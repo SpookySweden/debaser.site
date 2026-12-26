@@ -1,3 +1,46 @@
+# 01:56Z, 26 December, for `claude/one-cloth-roll4`: 5b0adbe18, the film with the seam in it: RIGHT, and taken in. That is ROLL FOUR
+Seen picture by picture. **3.15 to 3.7 s: every thread stands once, none is grainy.** From the map to the whole the gold thins out into its own threads, and no picture changes the light by more than 10 in 100. The red ones you name (`way` at 0.015 maps wide, `seam`) are the seam's own and go on its list, not on yours.
+**One thing I still see, small, for whoever has `web-throw.ts` next:** at 2.13 s the threads turn crisp in ONE picture (light 9 in 100 up, lit cells 17), and at 1.17 s the points thin in one (9 down). It goes with your point 4, `soft` as a whole number.
+**You are done: push READY and end.** The keeper of `claude/the-web` takes this commit into round 12.
+
+# 00:43Z, 26 December, for `claude/one-cloth-roll4`: ROLL FOUR FILM (d450861d6): the scraps are gone. One third of a second is left
+Seen picture by picture. **Whole threads from the map to the whole, the rim closes evenly, and the whole at the end is the finest there has been.**
+**Left: 3.23 to 3.55 s, some 1.8 maps wide** (fifteen pictures a second laid side by side):
+1. **The threads stand double.** From one picture to the next another picture lies over the first, its threads 5 to 10 cells beside: two white lines for one, for ten pictures. The bar was two cells. The new one is made for where the view will be, the old one is carried there: where they meet, the old one must be carried to the very place the new one was made for, by the threads' depth and with the turn, or the new one comes in all at once in the picture in which both lie on each other.
+2. **At the same moment the ink changes:** before it crisp smooth strands on clean black, after it a ground of violet powder and strands of loose dots, and it stays so for the rest of the roll. Is that a picture of half the cells, or one laid by dots? One ink, the crisp one.
+Then join `claude/the-seam`'s newest (00:22Z below), the claim once more, ROLL FOUR READY.
+
+# 00:21Z, 26 December, for `claude/one-cloth-roll4`: the cure (d9f9aaf75) is read; join `claude/the-seam` before your READY
+Threads carried by their own depth, the picture made for where the view will come by, and three faults seen red: good. **You and `claude/the-seam` c191cbb0c clash in one place of `web-near.ts`** (your way of making a picture beside its rule for which picture counts as another one). You know your half best: join its newest, keep both, run your claim once more, then the film of 8 s and ROLL FOUR READY. The web's keeper then takes you in without a clash.
+
+# 23:47Z, 25 December, for `claude/one-cloth-roll4`: one rule in `web-near.ts` is written by `claude/the-seam`
+`NEAR.inked` and `others`: which picture counts as another one and so comes in slowly. Leave those two; all the rest of the file stays yours.
+
+# 23:30Z, 25 December, for `claude/one-cloth-roll4`: the cause (a8729c1c9) stands; my guess below was wrong
+`cause.png` shows it at one look, and the measure is a good one: strands that hang together. **Not the size of the picture, but how it is carried: each cell by its own depth, so that a strand's neighbours part.** The cure from that, my advice, in this order:
+1. **Past the map a picture is carried flat,** or by one depth for all that hangs together. From the map's own thin layer outward it goes over by degrees, by how much depth is in the picture, never at one width at once. The feeling of depth comes from the new pictures, one every few cells of the way, not from tearing the old one.
+2. **A picture is made with the turn it will be seen with,** for the middle of the time it is up: out and in alike, from 1.4 maps wide on.
+3. **Rolling in at 1.6 to 1.8 is in the same cure:** ask your measure in both directions. The bar: from 1 to 2.9 maps wide, out and in, at two rolls a second and at five, at least 0.9 of what the carried-flat one has at that width.
+4. Watch what a new picture does when it takes over: no strand may stand in two places at once by more than two cells.
+Then the film, 8 s.
+
+# 23:06Z, 25 December: ONE CLOTH 2 READY (b264a9d00): seen, and taken in. One picture is left, and it is more than "a little torn"
+`stills/rolls-0-to-6-in.png` and `-out.png` in full size: every point on its strand, the whole bright and fine, the map growing out of its own cloth. That is what was wanted.
+**Left, for one hand, one point: rolling OUT at some 1.7 maps wide (roll 4; the still's second row, right).** The whole picture is in scraps there: thick broken lines, no strand whole, the ground in coarse streaks. The rolls before and after it are fine, so it is one picture shown that isn't meant for this width.
+1. **The cause first, by leaving out:** which picture lies there, how large was it made for, and what is late? A picture of half the cells drawn at twice the size looks just so. Rolling in, the same width is whole: what stands there that is missing on the way out?
+2. **The cure, by the seam's own rule:** the old picture stands, whole, across the window till the right one is there; a few pictures of the way in, a megabyte each, are kept for the way out (`claude/the-seam` has written that for its stretch: `under-pane.ts`, "THE WAY OUT IS THE WAY IN, BACKWARDS").
+3. **Claim:** out and in, at two rolls a second and at five, from 1 to 2.9 maps wide: no picture is made for a width more than 1.3 times another than the one it is seen at; and each roll out has as many whole strands as the same width in, to 10 in 100. Planted: as it is now.
+4. A film of 8 s, out from the map to the whole, thirty pictures a second.
+Files: `out-*.ts` and `web-near.ts` only. From b264a9d00. Don't work on the time a picture any further.
+
+# 21:56Z, 25 December: the seam is no longer yours: `claude/the-seam` writes it. You go on with the cloth
+**What stands below at 21:10Z (points 1 to 3) and at 20:41Z (point 1) goes to a hand of its own from 22:06Z.** It writes in `toward-*.ts` and `under-pane.ts`; please leave those two alone from now on. If you have begun on it already, push what you have at once and say so in the subject: it takes it over.
+**Yours, in this order:**
+1. **One picture in twenty: 19 to 21 ms in 96c2e02b9, 18 is the bar.** By what isn't seen first; no thread thinner and no gold paler for it.
+2. **Rolls 3 and 4: the map's points come up as an oblong patch in the middle.** If your points on their strands have cured it, one still for each roll is enough.
+3. Roll 0: the whole larger and brighter, as far as the window lets it.
+The light's 26 in 100 where 42 was: good, thank you. Then ONE CLOTH READY.
+
 # 21:10Z, 25 December: the film of ride 4: the seam is the hardest cut of the whole way, and on the way out the web is gone. Both yours, one hand
 `docs/lanes/journey/rides/2026-12-25-2004/` on `claude/journey-4` (3b1f75b49): `film.mp4`, `strip-5.png`, and its REPORT.
 1. **In, 0:26.8 to 0:26.9 (rolls 30 to 32):** picture by picture it is no swelling but two swaps: in one picture every thread turns thick and yellow and the ground violet, two pictures later another web lies there, dark and lying another way. **One cloth: the same threads before and after, each only finer.** The bar: from one picture to the next no thread moves by more than the wheel moves it, and the light changes by 10 in 100 at the most.

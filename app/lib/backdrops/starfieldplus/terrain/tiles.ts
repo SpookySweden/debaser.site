@@ -12,6 +12,7 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
+import { isFrozen } from './by-cause';
 import { BELTS, BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { GROWN as BEDS } from './grown/bedded';
@@ -72,6 +73,8 @@ export type Tile = {
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
+  /** THE CLEAN ICE: how far aside its tone is asked for by the finer patches this tile can hold (globe.ts `iceTorn`; null until somebody asks). */
+  tear: Float32Array | null;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -273,6 +276,7 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     kinds: null,
+    tear: null,
     parent,
     children: [null, null, null, null],
     born: -Infinity,
@@ -319,7 +323,7 @@ const BARE_COLD = new Set<number>([BIOME.SNOW, BIOME.ICE]);
 /** EYE WORLDS (eye.ts): the scorched middle's ground, whose lakes are dry white pans; no river reaches its burnt rock or its pans. */
 const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND]);
 const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT, BIOME.SALT_SAND]);
-const noWater = (w: World, biome: number): boolean => (w.kind === 'eye' && BURNT.has(biome)) || BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
+const noWater = (w: World, biome: number): boolean => (w.kind === 'eye' && BURNT.has(biome)) || BARE.has(biome) || (!isFrozen(w) && BARE_COLD.has(biome));
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -507,7 +511,7 @@ function placeIn(w: World, t: Tile, of: Tile, k: number, fp: number, a: number, 
       t.raw[k * 3 + 2] += DUNE[3];
     }
   }
-  t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
+  t.biome[k] =w.kind === 'airless' && w.past === undefined && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
   // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
   // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
   if (grown) {
@@ -533,7 +537,7 @@ function placeIn(w: World, t: Tile, of: Tile, k: number, fp: number, a: number, 
     if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
       if (ground < RO.level) t.biome[k] = BIOME.SALT;
     } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
-      t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || isFrozen(w) ? BIOME.SEA_ICE : BIOME.SHELF;
       if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
@@ -731,7 +735,7 @@ function streams(t: Tile, net: RiverNet): void {
     // (The deeper of the two valleys, not both.)
     if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
     if (SO.river > jitter && !(net.world.eight && noWater(net.world, biome))) {
-      t.biome[k] = iced(t, a, b, k, net.world) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      t.biome[k] = iced(t, a, b, k, net.world) || isFrozen(net.world) ? BIOME.SEA_ICE : BIOME.SHELF;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
       t.slope[k * 3 + 2] = 0;

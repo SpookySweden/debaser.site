@@ -3,6 +3,11 @@
  * way's end, so one glides down on the clouds, in among them, and ever slower into the deep; there is no ground and no wall, only no more light.
  */
 export const GAS_WAY = { on: false };
+/** How large the gas world followed stands in the picture being drawn (0: small, or none; 1: some 50 cells across its radius): the page keeps no afterglow of it (`draw-last.ts`, which puts it back to 0). */
+export const GAS_NEAR = { part: 0 };
+
+/** The small world of no name that the page practises its drawing on, among those the helper makes (`hand.ts`, `ahead.ts`). */
+export const PRACTICE_KEY = 'practice';
 
 /** Where the light ends, under the tops of the clouds, in the world's radii (Jupiter's 140 km would be 0.002: drawn three times as deep, so the decks stand apart). */
 export const DEEP = 0.0062;

@@ -1,5 +1,53 @@
 # Feedback
 
+## 26 December, 04:26Z: no hurry, a commit of its own after `lit-rock`: `check-record-alive.cjs` is red on `main` by itself, and hides the next real fault
+Found by the one who ships, on every clean computer. **The land isn't at fault in any of the three.** Read in the check:
+1. **SAME** ("level 8, its layers with it: " and nothing after) **and WASTE** ("} | | Node.js v24") **have one cause:** `same.cjs 8 --nearest` wants the bench's squares of level 8, `view.cjs` wants `out/needs.json`, and both are made by `Temp/record-alive/picture.cjs`, which nothing calls. A computer that has never seen the land has neither. **Cure:** before the groups, if one of the two is missing, the check runs `picture.cjs` once by itself (only when SAME or WASTE is asked for) and says how long it took.
+2. **Why nobody saw why:** `run` shows the LAST three lines, and of a broken Node program those are empty words. If it broke, show the first line with `Error:` in it, and only then the last ones.
+3. **PAGE:** one picture in a thousand under 1 ms, on a shared computer; seen 0.707, 0.954, 1.050, 1.060. That is the computer's own noise. **Judge it by what hangs on no clock, and by one that does, gently:** (a) COUNT what the page hands out: no square is copied when it is only asked for (its planted fault does just that, `structuredClone` at every asking: red by the count at once); (b) the time of the MIDDLE picture and of one in twenty against a ruler of fixed work timed in the same seconds; (c) one in a thousand is told, not judged.
+**Good when** the whole check is green three times on three fresh computers (`node scripts/fleet.cjs`), nothing lying ready, and every planted fault is still seen red. The bounds of the other claims stay as they are.
+Look at your own newer checks with the same eye: whatever wants another script's output makes it itself, or stops with the words of what is missing.
+
+## 26 December, 04:01Z: FOR THE KEEPER, before `lit-rock`: a state of the line to land on `main`, a small push on a branch of its own
+**`claude/line-landing`**, from 35be58fbf: `main` taken in (no clash in a dry merge), and `COUNTRY_ON = false`; the crowns are off with it. The line itself stays as it is, with both on.
+1. The programs' texts and the ten views are ca6f14aa3's, cell for cell (`off.cjs`), after `main` is in.
+2. **The ten fixed views, `main` left, this right, with `?land=1`,** as a board (`boards/21-landing`), and in a line each what one sees of it. Two look at it before it goes: the coordinator, and who plans the line. By what is known: one ring of land a touch softer (squares from 0.85 of the distance), all else the same.
+3. One more, for things anywhere: another living world than the prepared one, with the key, at a river from 1.7 and 17 m, `main` beside this.
+4. `public/` stays untouched. `npm run verify`, and the land's own checks with the switch off.
+Then a push "LINE LANDING READY". The one who ships takes it from there; you go on with `lit-rock` at once and don't wait.
+
+## 26 December, 03:58Z: `main` will get a new law of the two woods, switched off (`grown/stands.ts`, `STANDS.on`)
+Needle and broad wood go over into one another in stands, by the place's own warmth; no ruled edge any more. It comes with land for everybody's landing, off: every number is the old one. **It is turned on in the push that turns the world of the hour on, and with it the prepared world goes out.** Until then don't turn it on in the line, and pack nothing.
+
+## 26 December, 03:57Z: the ten views with THE COUNTRY 18 (ad49ce481) and THE CROWNS (35be58fbf), looked at in full size: both stay
+**Country: yes.** From 3 km and 700 m the gorge has its two faces at last, one in the light, one in deep blue; the coast has its pale edge; no fine crumbs on the meadows. And a raised rock dams its lake in it: the finest picture of the round.
+**Crowns: yes.** At 160 and 17 m a slope is trees, each with its foot and its shadow, and no longer a green skin. **What they owe:** the wood has grown THIN: where the country showed a closed wood, trees now stand apart on a green lawn (160 m, the middle; the slope on the left). That is the closed wood that is off (`CLOSED`). Its way in stands in `docs/lanes/over-the-crowns/FEEDBACK.md`: smaller lots first. Until then the floor under a wood stays the wood's own ink and not the meadow's, or a wood gets lighter as one comes nearer.
+**Next: `lit-rock`, then the clouds** (`claude/weather-on-line`: a first film is there and is very good). Then the near things' stones sorted by the river, in `land-for-all`'s FEEDBACK of 01:51Z.
+
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For every check with `?land=1` (ANY, the board, memory at the bank). Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+The hour of the key (`LAND_HOUR` 503.45) stays as it is, for the key goes out with the prepared world.
+
+## 26 December, 00:30Z: THE DOOR IS OPEN AGAIN, by a new rule: the line doesn't wait for a stopwatch any more (coordinator)
+The laptop's first row may take a while yet: it hangs on an answer that isn't there. The line is the workshop's, nobody sees it, and all switches for visitors stay as they are. So the rule of 25 December, 22:25Z ("the door takes nothing in whose price isn't known") is changed:
+1. **What changes 0 cells and makes less work or holds less goes in now:** `claude/the-line-next` 5be971e91, then `claude/the-line-light` 59f0d6e2c, each as one push. Then `LAYERS` 360, once its ten views are drawn and the same.
+2. **What makes the picture better and costs something goes in by its look, each as ONE push, each behind ONE switch of its own on the line** (`COUNTRY`, `CROWNS_ON`, lit rock's own, still to be made): the country 18 first (six views better, four the same), then `over-the-crowns`, then `lit-rock`. With the switch off the line has to be the push before it, cell for cell. So the laptop can time every one of them alone, whenever it comes, and what is over the bar is switched off and not dug out again.
+3. **`TIMES.md` gets a list of what is owed to the laptop:** per push the commit, the switch, and what to hold against what. Nothing of it goes to visitors before its row is there. That part of the rule stays, and so does the bar: 14 and 18.5 at 600 x 323, all six views.
+4. **The memory needs no stopwatch: measure it now,** by itself, as the 1,261 MB were: the line with 59f0d6e2c, and with `LAYERS` 360. The aim is 1,000 at the bank.
+5. **What the country breaks is mended before it is switched on:** `check-things-anywhere` LOST (4,329 cells, 200 allowed), and a raised rock and its lake in the country's own drawing. `check-fly-the-land` ANY (once in two or three runs the fall to another world hangs at some 219 m) comes before both: `main` has the same cure for a fall that waits for ever; see whether it still hangs with `main`'s side.
+Beside it: at the bank the land's two helpers never came to rest in the fifth ride (some 6,000 answers each). That cure is written elsewhere, on `round/land-helper.ts` (`WAITING`), and reaches you by `main`: don't write it a second time.
+**One hand keeps the line.** The keeper of before has stopped; whoever reads this as the lane's new session is the keeper, by `KEEPER.md` on the line.
+
+## 23:20Z: from the world of the hour: 1,261 MB at the bank, and the largest piece without a limit are the near things
+Counted there over the page without the land, card and all threads (240 x 130): the new ball 328, at 3 km 769, **at the bank 1,261;** the aim is 1,000. The card has 389 of it, the page's own thread some 345, the helpers for finer land and for near things 148 each. **The pools and lists of the near things (`near.ts`, `things-held.ts`: `ROOM`) have a limit by number, none in bytes.** Let them come under the land's one limit: what lies on the card isn't kept beside it, a list is handed over and not copied, leaves and trees past some 110 m aren't held at all once the crowns stand for them. This is what keeps the land from being switched on for everybody, so it goes right behind turning's cure.
+Smaller, when there is time: reeds stand in snow, for `grows` (`things-made.ts`) asks wetness alone; let it ask warmth too.
+
+## 22:25Z: THE MEASURE HAS CHANGED: the laptop, not the small chip
+**The land is timed on the laptop from now on; the server is no place for speed tests. The bar for each of the six views at 600 x 323: 14 ms in the middle, 18.5 for one in twenty.** The first row there is `main` and the line in turns; it is on its way. **Until it is there the door takes nothing in whose price isn't known.** What is in already stays in.
+- **All milliseconds before this hour,** in this file, in `ORDER.md`, in `TIMES.md`, in the lanes' feedback, **are no bars any more. They tell only what is dear beside what:** turning is half making and half direction; the country costs from high up and not on the ground; the leaves toward the wood. Those causes stand, and so do the cures for them.
+- The door's rule stays, with new figures: one joining at a time, all six views timed after each on the laptop, in turns with the row before. What brings one over the bar goes out again or stays switched off. How much dearer turning may get for one joining is told when the laptop's own doubt is known.
+- Meanwhile prepare the next joinings and hold them ready; prove them by cells and by counts (faces, reads, squares), which hang on no machine.
 
 ## 21:12Z: the two leaps of ride 4 (1:08.4 and 1:24.9) are the KEY's, both. Nothing to mend in the line
 Looked at picture by picture and read in `fly-the-land-on.ts`:

@@ -10,7 +10,7 @@ import { STREET, streets } from './streets';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array };
+export type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array; /** Which rows have changed since the kernel last read them (`tops.ts`). */ fresh: Uint8Array };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
 /** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
@@ -26,7 +26,7 @@ export function wholeOf(air: GasAir, curls: Curls): Uint8Array {
 const GREAT = [255, 255, 255, 255, 255, 255, 214, 120, 40, 40, 40];
 const headOf = (tower: number): number => 100 + Math.round(155 * ((tower - 40) / 215));
 export function makeSkin(air: GasAir, curls: Curls, whole = wholeOf(air, curls)): Skin {
-  return { air, curls, levels: [{ cells: whole, tops: new Uint8Array(0), high: new Uint8Array(0), lit: new Uint8Array(0), sun: 0, next: WINDOW, dim: new Uint8Array(0), x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0) }], fine: 0 };
+  return { air, curls, levels: [{ cells: whole, tops: new Uint8Array(0), high: new Uint8Array(0), lit: new Uint8Array(0), sun: 0, next: WINDOW, dim: new Uint8Array(0), x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0), fresh: new Uint8Array(0) }], fine: 0 };
 }
 
 /** Thunder towers stand on a loose lattice, one to so many of the map's squares: the same ones from above (here, from level `HEADS_FROM` up) and among them (`near.ts`). */
@@ -87,20 +87,22 @@ function stampHeads(air: GasAir, curls: Curls, l: number, from: number, row: num
   }
 }
 
-/** How much of a level's tone is by its streets: from the whole ball (none: the grown air as it is) to near by. */
-const OWN = [0, 0.4, 0.75, 1];
+/** How strongly a level's streets stand out: from the whole ball (none yet) to near by. */
+const OWN = [0, 0.22, 0.5, 0.75, 0.95, 1];
 /**
- * What tone the tops are at a place, seen from over them: a low sheet and a high one, each in streets along the wind (`streets.ts`), the high one closing evenly from a belt, where but a few
- * streets of it lie, to a calm zone, where but a few gaps are left. No step and no crust: a belt's edge is where the streets thin out. The streets are bent as the grown ice lies.
- * (`s0`: the whole fields, `fieldAt`.)
+ * What tone the tops are at a place, seen from over them. The grown air leads at every nearness (`led`: the very tone the whole ball has there), so a belt, a fold and a storm's rim seen from
+ * afar are found again from near by, only bigger. In it lie two sheets, a low one a little darker than that and a high one paler, each in streets along the wind (`streets.ts`): the high one
+ * closes evenly from a belt, where but a few streets of it lie, to a calm zone, where but a few gaps are left; evened out they are the grown tone again. (Once the sheets had tones of their own and
+ * opened and closed as much by chance as by the air: other belts than the world's stood there, and of its whites and its darks nothing.) (`s0`: the whole fields, `fieldAt`.)
  */
-function topOver(l: number, x: number, y: number, ice: number, thread: number, s0: number): number {
+function topOver(l: number, x: number, y: number, ice: number, led: number, s0: number): number {
   const { lie, heaps } = streets(), wy = y + (ice - 128) * 0.014;
   // (Three sizes, each from the halving that fits this level: whole fields where the high sheet closes or opens, a street some ten squares long, and the swellings it is heaped of.)
   const s1 = street(lie, Math.max(0, 3 - l), x * 9, wy * 12) - 128, s2 = street(heaps, Math.max(0, 5 - l), x * 34 + 91, wy * 56 + 37) - 128;
-  const c = Math.min(1, Math.max(0, ((ice - 122) * 0.95 + s0 * 0.75 + s1 * 0.8 + s2 * 0.3 + (thread - 128) * 0.5) / 170 + 0.5)), high = c * c * (3 - 2 * c);
-  const low = 50 + ice * 0.2 + s0 * 0.16 + s1 * 0.2, top = 136 + ice * 0.3 + s2 * 0.3;
-  const tone = low + (top - low) * high, own = OWN[Math.min(3, l)], out = tone * own + (ice * 0.86 + 14 + (thread - 128) * 0.42) * (1 - own);
+  // (In the darkest belt a few streets are left yet, and in the palest zone a few gaps.)
+  const open = (led - 122) * 1.5, c = Math.min(1, Math.max(0, ((open < -75 ? -75 : open > 75 ? 75 : open) + s0 * 0.35 + s1 * 0.85 + s2 * 0.3) / 170 + 0.5)), high = c * c * (3 - 2 * c);
+  const low = 22 + led * 0.45 + s0 * 0.1 + s1 * 0.18, top = 124 + led * 0.42 + s2 * 0.3;
+  const out = led + (low + (top - low) * high - led) * OWN[Math.min(5, l)];
   return out < 0 ? 0 : out > 255 ? 255 : out;
 }
 /** How far the high sheet closes over a whole field (128: neither way). Broad enough to be asked at every eighth square of a level. */
@@ -146,17 +148,18 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const dust = cells[p + 1] * w0 + cells[q + 1] * w1 + cells[p + down + 1] * w2 + cells[q + down + 1] * w3;
     const whirl = cells[p + 2] * w0 + cells[q + 2] * w1 + cells[p + down + 2] * w2 + cells[q + down + 2] * w3;
     const thread = cells[p + 3] * w0 + cells[q + 3] * w1 + cells[p + down + 3] * w2 + cells[q + down + 3] * w3;
-    if (tops !== null) {
-      if (n === 0 || (col & 7) === 0) { const c = col & ~7; field = fieldAt((c + 0.5) * k - 0.5, y); fields = (fieldAt((c + 8.5) * k - 0.5, y) - field) / 8; }
-      tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, thread, field + fields * (col & 7));
-    }
     // (The finer the curl, the lower it stands; and calm ice is smoother than a belt that is torn open.)
     const torn = 0.55 + 0.45 * Math.max(0, 1 - Math.abs(ice - 120) / 130);
     // (And the great curls come in clumps, not all over.)
     const wild = 0.35 + 1.3 * Math.max(0, Math.min(1, (whirl2(cells, w, xi, yi) - 4) / 26));
     // (A great storm's edge is a wall: the air it turns away rises round it.)
     const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
-    const high = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * rough + cy * rough * rough * 2.1) * torn;
+    const broad = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + ay * 0.1 * wild * torn, grain = (bx * rough + cy * rough * rough * 2.1) * torn, high = broad + grain;
+    if (tops !== null) {
+      if (n === 0 || (col & 7) === 0) { const c = col & ~7; field = fieldAt((c + 0.5) * k - 0.5, y); fields = (fieldAt((c + 8.5) * k - 0.5, y) - field) / 8; }
+      // (Its grain goes as the streets come: from near by they are what is fine on it.)
+      tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, broad + (l < 3 ? grain * (1 - 0.33 * l) : 0), field + fields * (col & 7));
+    }
     const o = at + ((col & mask) << 2);
     out[o] = high < 0 ? 0 : high > 255 ? 255 : high;
     const dirt = dust + (ax * 0.1 + by * 0.1) * wild + (thread - 128) * 0.2;
@@ -173,6 +176,8 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   if (l >= HEADS_FROM) stampHeads(air, curls, l, from, row, many, out, at, mask);
 }
 
+/** A level's window with nothing in it yet. (So none of its rows is new to anyone: all 512 said and laid at once, empty, were a long picture for nothing.) */
+export const newLevel = (l: number): Level => ({ cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW) });
 /**
  * The windows brought round the place (`x`, `y`, in the map's squares) as far as level `want`, at most `rows` rows made; says how many it made. Coarse levels first: what is far is
  * wanted before what is near.
@@ -181,7 +186,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
   let left = rows, lamp = Math.max(12, rows / 4);
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2) };
+    if (skin.levels[l] === undefined) skin.levels[l] = newLevel(l);
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;
@@ -211,7 +216,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
         else if (moved < 0 && moved > -WINDOW) fillRow(skin.air, skin.curls, l, cx, row, -moved, level.cells, r * WINDOW * 4, WINDOW - 1, level.tops);
         else fillRow(skin.air, skin.curls, l, cx, row, WINDOW, level.cells, r * WINDOW * 4, WINDOW - 1, level.tops);
         if (moved > 0) marks(level, l, r, moved < WINDOW ? level.rowX[r] + WINDOW : cx, Math.min(moved, WINDOW)); else marks(level, l, r, cx, moved > -WINDOW ? -moved : WINDOW);
-        level.rowX[r] = cx; level.rowY[r] = row;
+        level.rowX[r] = cx; level.rowY[r] = row; level.fresh[r] = 1;
         left -= Math.min(1, 0.01 + Math.abs(moved) / WINDOW);
       }
       if (whole) standing(level);
@@ -223,7 +228,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
           const r = row & (WINDOW - 1), fresh = row < y0 || row >= y1, over = row + ey < y0 || row + ey >= y1;
           for (let x = cx; x < cx + WINDOW; x += 32) {
             const c = x & (WINDOW - 1), here = fresh || x < x0 || x >= x1;
-            if (here) level.lit.fill(128, r * WINDOW + c, r * WINDOW + c + 32);
+            if (here) { level.lit.fill(128, r * WINDOW + c, r * WINDOW + c + 32); level.fresh[r] = 1; }
             if (here || over || x + ex < x0 || x + 31 + ex >= x1) level.dim[r * (WINDOW >> 5) + (c >> 5)] = 1;
           }
         }
@@ -274,7 +279,7 @@ function lightDim(level: Level, s: number, sun: SunLine, row: number, from: numb
   for (let x = from; x < from + WINDOW; x += 32) {
     const q = base + ((x & (WINDOW - 1)) >> 5);
     if (dim[q] === 0) continue;
-    dim[q] = 0; many += 1;
+    dim[q] = 0; many += 1; level.fresh[row & (WINDOW - 1)] = 1;
     lightRow(level, s, sun, row, x, x + 32);
   }
   return many / (WINDOW >> 5) + 0.01;

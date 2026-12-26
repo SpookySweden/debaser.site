@@ -1,6 +1,63 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 02:27Z: for the next hand (`claude/land-without-water-3`): JOIN FIRST, then the dry worlds
+**The dead worlds' look is done** (films 5 and 5b, 3df28f0af). What keeps them from landing, off, is the join alone. So, before anything of the list below:
+1. **Begin from today's `main`, not from the old branch.** `main` has `worlds-2` whole since 200b4f473. Bring over only what is this lane's: `land-without-water.ts` and `-on.ts`, `round/dead-*.ts`, `round/dry-square.ts`, `round/paper-dead-card.ts`, its checks and benches, and its own lines in shared files, each behind the switch. **In the sixteen files that clash `main`'s side stays;** then put this lane's few lines in again by hand. What `claude/land-for-all` has and `main` hasn't doesn't come along: if a piece of this lane rests on it, say which and why.
+2. **The fall that waited for ever** (`fly-the-land-on.ts`, `record-live.ts`): `main`'s cure stays. Prove that a dead world's fall ends with it: DOOR, and twenty falls on two worlds in turns.
+3. **`body.tide`** is told only while `PASTS.on` stands (`bodies.ts`): it must stand before the bodies are made. Take `paper-dead-card.ts` off check-structure's waiting list.
+4. **`paper.ts` is the line's:** `tearLight` gives every world with water its light back untouched; hold LIGHT once more after the join (0 of 192,000 cells).
+5. **Prove off = today's `main`** in the 336 pictures of the two journeys and in every body; `guard.cjs` whole; all your claims with their faults; the falls of 5 and 5b once more, and look whether they are still those films.
+**Then READY, off, for the dead worlds alone,** with `LAND_WITHOUT_WATER.dry` off beside it. That goes on by itself; don't hold it for the dry ones.
+**Not in the way of landing off, but of switching on:** memory in a first fall (443 to 661 MB, 500 allowed), 32 ms a square, and a real card's times. Write them at the top of the report as what is owed.
+**After READY** the dry worlds' list of 02:02Z, below, from 1 to 8. My "45" were all the deserts there are today, a tenth of sea or not: go by `noSea`, which is right, and not by my number. With the climate by cause on (`CLIMATE_FIRST.on`) more worlds are dry; count them then, and film with it on.
+
+## 26 December, 02:02Z: films 5 and 5b are RIGHT and have been passed on. DRY FILM: a first state, as you say yourself; the list
+**5 and 5b:** no ruled border, no comb, no joint on the way down; the hour is right. Your best work so far. Two crumbs, whenever you are there anyway: in 5 at about 8.0 s the ball halts for a tenth of a second and then takes a longer step (the wheel's pace); in 5b, some five seconds later, a big crater's shade has a toothed edge for a moment.
+
+**THE DRY WORLD, in this order. The first three decide whether one believes it:**
+1. **Steps on the ball, 7 to 10 s.** You name the cause: the climate is told in coarse cells. Read it evenly between the cells' middles (warmth, wet, as numbers; the kind is told afterwards, at the place), and let the place wander as at every border. No kind may ever be stored in a cell.
+2. **A lake is one level and one shore.** The great basin shows blue, rose and olive in rings: its floor stands in steps, and each step under the level is wet for itself. A lake fills a hollow from its lowest place to its own level, one sheet; what stands out of it is an island, few of them. Under some 12 cells wide it isn't drawn. Then darker where deep, one step, no more.
+3. **Green is thin there.** An olive ring as wide as the basin's wall says meadow. On a world this dry something grows where water reaches it: a narrow broken seam along the shore, wider only at the mouth of a valley, and none on the steep.
+4. **The clouds are today's:** green-white, dotted at the edge, over a dotted brown sky. With the climate's switches on they lie in belts and are few on so dry a world (`cloudsGiven`): film it with those on (`seas`, `on`, `winds`, `storm`, `ice`, and `PALE.ice`; not `air`). If they are green then too, find where the green comes from: cloud has the sun's colour, here a warm one. Say what stays dotted; the sky is the line's, not yours.
+5. **White ribbon along the crest, 11 to 13 s.** It reads as a river or a road. If it is ice: it lies where it is cold and shaded, on the side away from the sun and in hollows, and frays; never as one band of even width along an edge.
+6. **Dark blots on the slope, 14 s to the end.** Round and all of one size, like a hide. Say what they are first (shade of small hollows, or a kind of ground). A dry slope shows gullies, fans at its foot, and rock standing out in ribs, all pointing down.
+7. **Land by the lake.** What this world has and a dead one hasn't is its water: of the places found let a shore win, the sun as now. At one's feet: a darker wet strip, then a pale one where it dried. Ripples only with wind.
+8. **`PASTS.dry` for every world for which `noSea` holds:** yes, do it, in `planet.ts`, off as it is; `PASTS.wet` is then no longer needed. Kept worlds stay as they are; count how many worlds that gives a past to and which seas move by it (none should).
+**Cost, 73 ms a square:** only after 1 to 7. **Then DRY FILM 2,** the same world, and beside it one other from the 45, not chosen by you: the 20th of the list.
+
+## 25 December, 23:37Z: who else has `paper.ts` open, for your torn border between two tones of light
+**The line itself: nobody.** Go ahead. **Waiting outside it: the country** (`claude/the-line-waiting` dc30453a9, 23 lines), at your very spot: under 700 m a cell `main` no longer goes through the map's three lights (`light = l > lit ? 2 : ...`) but calls `countryLook` (`paper-country.ts`), which has two borders of its own (`DARK`, `LIT`). `claude/land-for-all` has some four lines elsewhere in the file.
+So that yours outlives the country's coming in:
+1. Make the tear a small function by itself (`l` in, `l` out, by the place's patches) and call it where `l` is known, not inside the comparison: then the country's joiner sets the same call beside its own `l`.
+2. Say in your REPORT what a dead world is known by in the card's program. The country asks that too: its woods, meadow and rivers have no business on a world without water.
+3. Your proof, living worlds the same to the last cell, is asked again after that join.
+
+## 25 December, 23:35Z: READY seen (8b1e63ebf). Film 4b is the first dead place worth showing; two ruled lines go first
+**What is right:** blocks beside the hole that threw them, blue half shade, the crater's wall behind, the sun low over it; the ball of film 4 with its broken rings and the black gorge; no rope. One land by one hand all the way down. Your report tells what isn't right before one asks.
+
+**A. Before anybody else sees 4b (small, in this order, nothing else beside it):**
+1. **The straight border, 12.4 to 14 s.** Neither a joint of levels nor a shade: it lies fast on the ground in every picture. It looks like the lava floor of a great crater against light dust. `aside()` moves the place by `TORN` 0.17 of a wave, and the noise seldom comes near 1: that is a ripple under a tenth of its length, and from some kilometres up a ruler. Try 0.35 to 0.5, and where lava ends let it run up into the low places and round the old rims, as a flood does. **Measure it on the picture, at each stop:** any stretch of a border 40 cells long strays from the straight by 4 cells and more, in nine of ten. The same for young dust: it ends in streaks away from its hole.
+2. **The second one, on the ball, about 9.7 s, at the left:** two tones of light meet in a ruled line. That is what `tornLight` is for. `paper.ts` is the line's: put it in for dead worlds alone, so that every living world stays the same to the last cell, prove that, and say so to the line.
+3. **The hour:** a sun of 7 degrees leaves the lit ground so dark that ground and shade lie close together; some eyes won't part them. Of the places the search finds, let one with the sun at 12 to 25 degrees win: long shades still, and light ground.
+4. **A comb:** in film 4, at the landing, right of the middle, one block has four even teeth. Your cure at 20:52Z held for most; find this one's cause (the furrows' length against the samples?).
+Then **DEAD FILM 5b**, and 5 beside it. I look at once.
+
+**B. After it, each for itself:**
+5. **37 ms a square: one try, no more.** Your own thought is the right one: a wall's variety and its spurs asked at every fourth sample where their wave is 16 samples and wider, laid between, and handed in to `basin`. Begin when `past.ts` is on `main` (it is being landed now, off), and ask for the change there as an extra word that is left out by everybody else. If it saves less than 6 ms, leave it: the fall waits 0.3 to 1.1 s and nobody sees why.
+6. **The 45 dry worlds with a little sea: yes, but as the next step, after the film.** Your ten lines are its plan. Till then their switch (`PASTS.dry`) stays off, and dead worlds can go on without them.
+7. **The great shade across a basin from high up: not here.** It comes with the line's own great shadow, when that is cheap enough.
+8. **Memory** is 0.14 GB over what was allowed, after a first fall. Not before the film; but look whether the first fall's squares can be let go when one leaves, not when the browser gets round to it.
+**For whoever times it on a real card, later:** the one picture that waited 13 s where the ground's camera takes over; a square's 37 ms; the shade's sheets.
+
+## 25 December, 22:31Z: THE WALLS ARE IN. Join `claude/worlds-2` (4435ea037, READY) and make DEAD FILM 3
+What changed in `past.ts`, sum by sum, stands in its REPORT under FOR LAND WITHOUT WATER (ten points). In this order:
+1. **`dead-fast.ts` brought up to it, `guard.cjs` over all dead worlds.** Everything you asked to import is exported now, so say nothing twice. A basin's wall is dearer than it was (8.3 thousandths of a millisecond a height for 5.0): count COST again; the bound stays 25 ms a square with one helper.
+2. **The ball as on their sheet:** hand `deadKind` a square's step as its last word (`cell`), or gorges have no black line on the page; `underMountain` for the great mountain's shade; `tornLight` for the borders of light. Hold your ball beside their `fifty-both-upright.png`, numbers 19, 31, 45 and 17: whoever has poor eyes must take both for the same.
+3. **`walls.png`, below:** brow, spurs, slides, pieces: right. Two things are yours in it. **At 20 km the lit flank is one even yellow band:** the spurs of 1 to 4 km are in the heights, so either that level's samples don't reach them or bare rock facing the sun runs into one flat light. Take the light away once and look at the heights; then steep ground nearer the dust in tone, as said on the 25th at 19:06Z. **And the dark spots round it are cut like paper:** where rock is told from dust, the border may follow the slope at large, but wants its edge torn and thin tongues down the slope.
+4. **DEAD FILM 3:** the same two worlds, the same way. Before it, your four stills (STAND) with blocks where they fell. The end of the first film b stays the bar.
+5. **Who is dead now:** `past.dead || (PASTS.dry && noSea(...))`: 45 dry worlds with a little sea get paper on the ball. On your ground not yet; the ten lines on what a little sea takes are still wanted.
+
 ## 25 December, 20:52Z: DEAD FILM 2 and the three stills (6aca33127)
 **Kept, and right:** the light is honest now; the ball by day with its gorge, its ringed basin and its rays (`dead-film-2`, 8 to 10 s) is as good as anything on paper; borders torn at every height; the strokes gone; memory within the bound after a second fall; one lands by day. **`shore.png` and `foot-blocks-2.png` are better places than both films end at:** a sunlit hill running down to a dark floor; long blue shades, bright rims. The end of the first film b stays the bar.
 

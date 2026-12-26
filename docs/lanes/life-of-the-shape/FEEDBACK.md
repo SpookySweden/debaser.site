@@ -34,3 +34,11 @@ There is one central mass outside the map; the dark on the map and yours are the
 5. The loose gold at the left (27:00, 40:00) is one far knot spread by the chart. With 2 it isn't there before 40:00; after that, more points for what lies far round, by how much it is spread, not more light for each.
 6. From within: the woven cloth for what is near, as you say. It is the only thing between this still and being finished.
 **Next push: the same six, the same side, and two between: 44:00 and 46:30.** Then film 2 whole, for with the round web nothing has to wait. A moment of 11 to 16 s is too slow for the page: say what it would be with the kernel, before the film's look is settled.
+
+## 26 December, 03:49Z: READY (597cba72d) taken: `stills/hour.png` in full size
+**27:00, 40:00 and 44:00 are right:** a few thick ropes, gold only in the great knots, no edge, no glass ball. 12:00 too, quieter, as it should be. 50:00 from outside is a clear dark with threads round it. Radius, falling off and size are as asked. Thank you.
+**Not yet right, for whoever goes on here:**
+1. **46:30 and 48:00:** the middle is dust and not threads, and the far skin stands round it as a thin ring again. Fewer points for what has little drawn together, and the skin's light by how thick it lies, so that it isn't an even rim. 44:00 shows the way.
+2. **50:00 from within:** the near threads are loose points. The first six stills had this view closer and calmer, with gold and red where threads are pressed. Take the woven cloth there, as your own point 3 says.
+3. **Not to be switched on before `MASS` is in the line,** or map and whole end in two different ways (your point 4).
+4. This branch isn't in `claude/the-web` yet. It needs a join of its own, after the web's round 12 is proved.

@@ -8,7 +8,7 @@ For everybody who works on the ground of a world. Read it whole before the brief
 - **To be there when near:** something at one's feet, a drop, a far wall, a range behind.
 - **Mass and room** for many kinds of country and many peoples on one world.
 - **Reasons:** water, wind, fire, life and hands will act on it by the same laws. Painted land can't answer.
-- **It runs,** falling and turning without a hitch, on a small chip too.
+- **It runs,** falling and turning without a hitch, with the laptop as the floor: 14 ms a picture in the middle, 18.5 for one in twenty, at 600 x 323, in each of the six views.
 
 ## The bar: what is good already, and why
 Pictures in `docs/lanes/land-board/bars/`.
