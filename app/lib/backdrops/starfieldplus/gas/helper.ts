@@ -1,6 +1,6 @@
 /**
  * INTO A GAS WORLD, the page's side of its helper thread: a world's air is grown there (`hand.ts`, some five seconds) and handed over finished; until then, and for good where there is
- * no helper, the page draws the ball as it always did.
+ * no helper, the page draws the ball as it always did. It is ordered when one SETS OFF for the world (`orderGas`), so the flight there hides nearly all of it; and never are two at work.
  */
 import type { Curls } from './curls';
 import type { GasAsked, GasMade } from './hand';
@@ -17,7 +17,8 @@ let fetching = false;
 let failed = 0;
 let idle: ReturnType<typeof setTimeout> | null = null;
 let curls: Curls | null = null;
-const out = new Map<string, GasAsked>();
+/** The one air at work, and whether it was ordered by one who goes there (else by a gas world that merely stands in the picture). */
+let out: { readonly key: string; readonly ordered: boolean } | null = null;
 const kept = new Map<string, Skin>();
 
 function stop(): void {
@@ -32,42 +33,63 @@ function stop(): void {
 }
 function rest(): void {
   if (idle !== null) clearTimeout(idle);
-  idle = setTimeout(() => (out.size === 0 ? stop() : rest()), IDLE_MS);
+  idle = setTimeout(() => (out === null ? stop() : rest()), IDLE_MS);
   (idle as { unref?: () => void }).unref?.();
 }
 function lost(): void {
   failed += 1;
   stop();
-  out.clear();
+  out = null;
 }
 /** A finished world put by, the one looked at longest ago let go (the checks put theirs in here too). */
 export function keep(key: string, skin: Skin): void {
   kept.set(key, skin);
   while (kept.size > KEEP) kept.delete(kept.keys().next().value as string);
 }
-/** The world `asked`, if it is here; else it is asked for. */
+/** A world's air, if it is here. */
+function hereOf(key: string): Skin | null {
+  const has = kept.get(key);
+  if (has === undefined) return null;
+  // (The last looked at is the last to go.)
+  kept.delete(key);
+  kept.set(key, has);
+  return has;
+}
+/** The world `asked`, if it is here; else it is asked for, unless another is at work: whoever goes to a world has had it ordered already. */
 export function skinOf(asked: GasAsked): Skin | null {
-  const has = kept.get(asked.key);
-  if (has !== undefined) {
-    // (The last looked at is the last to go.)
-    kept.delete(asked.key);
-    kept.set(asked.key, has);
-    return has;
-  }
-  if (failed >= 2 || out.has(asked.key)) return null;
+  const has = hereOf(asked.key);
+  if (has === null && out === null) ask(asked, false);
+  return has;
+}
+/** One sets off for this world: its air is grown now, and whatever else was at work is let go. */
+export function orderGas(asked: GasAsked): void {
+  if (hereOf(asked.key) !== null) return;
+  if (out === null || out.key !== asked.key || !out.ordered) ask(asked, true);
+}
+/** One goes elsewhere: the air that was ordered is let go, if it isn't here yet. */
+export function letGo(): void {
+  if (out === null || !out.ordered) return;
+  out = null;
+  worker?.postMessage(null);
+}
+function ask(asked: GasAsked, ordered: boolean): void {
+  if (failed >= 2) return;
   if (gasThread.start === null) {
-    if (typeof Worker === 'undefined' || fetching) return null;
+    if (typeof Worker === 'undefined' || fetching) return;
     fetching = true;
     void import('./boot').catch(() => void (failed = 2));
-    return null;
+    return;
   }
+  // (Already at work for one who merely saw it: it goes on.)
+  if (out !== null && out.key === asked.key) return void (out = { key: asked.key, ordered });
   try {
     if (worker === null) {
       worker = gasThread.start();
       // (A new thread knows no curls: it makes them again and says them again.)
       worker.onmessage = (e: MessageEvent<GasMade>) => {
         const { key, air, whole } = e.data;
-        out.delete(key);
+        // (One let go as it was done is a world like any other.)
+        if (out !== null && out.key === key) out = null;
         rest();
         curls = e.data.curls ?? curls;
         if (e.data.streets !== undefined) putStreets(e.data.streets);
@@ -79,18 +101,17 @@ export function skinOf(asked: GasAsked): Skin | null {
         lost();
       };
     }
-    out.set(asked.key, asked);
-    worker.postMessage(asked);
+    out = { key: asked.key, ordered };
+    worker.postMessage({ key: asked.key, seed: asked.seed, turn: asked.turn } satisfies GasAsked);
     rest();
   } catch {
     lost();
   }
-  return null;
 }
 /** Ends the helper and forgets its worlds (the checks). */
 export function endGas(): void {
   stop();
-  out.clear();
+  out = null;
   kept.clear();
   failed = 0;
 }

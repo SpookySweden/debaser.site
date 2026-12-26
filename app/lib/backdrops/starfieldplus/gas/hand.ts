@@ -11,17 +11,17 @@ export type GasAsked = { readonly key: string; readonly seed: number; readonly t
 /** `whole`: the ball's own map with its curls (`skin.ts` level 0), made here so the page never has to. `curls` and `streets` come once, with the first. */
 export type GasMade = { readonly key: string; readonly air: GasAir | null; readonly whole: Uint8Array | null; readonly curls?: Curls; readonly streets?: Streets };
 
-/** The helper's own hand: `take` a world, `goOn` a piece; what is done is said. The one asked last is worked at first. */
-export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked): void; goOn(): boolean } {
-  const line: { asked: GasAsked; work: Generator<void, GasAir, void> }[] = [];
+/** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. */
+export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked | null): void; goOn(): boolean } {
+  let job: { asked: GasAsked; work: Generator<void, GasAir, void> } | null = null;
   let curls: Curls | null = null, curling: Generator<void, Curls, void> | null = null, told = false;
   let streets: Streets | null = null, laying: Generator<void, Streets, void> | null = null;
   return {
     take(asked) {
-      const begun = line.findIndex((job) => job.asked.key === asked.key);
-      line.push(begun >= 0 ? line.splice(begun, 1)[0] : { asked, work: growSteps(asked) });
+      if (asked === null) job = null; else if (job?.asked.key !== asked.key) job = { asked, work: growSteps(asked) };
     },
     goOn() {
+      if (job === null) return false;
       if (curls === null) {
         curling ??= curlSteps();
         const step = curling.next();
@@ -34,15 +34,13 @@ export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked): 
         if (step.done === true) streets = step.value;
         return true;
       }
-      const job = line[line.length - 1];
-      if (job === undefined) return false;
-      const step = job.work.next();
+      const { asked, work } = job, step = work.next();
       if (step.done === true) {
-        line.splice(line.indexOf(job), 1);
-        say({ key: job.asked.key, air: step.value, whole: wholeOf(step.value, curls), ...(told ? {} : { curls, streets }) });
+        job = null;
+        say({ key: asked.key, air: step.value, whole: wholeOf(step.value, curls), ...(told ? {} : { curls, streets }) });
         told = true;
       }
-      return line.length > 0;
+      return job !== null;
     },
   };
 }

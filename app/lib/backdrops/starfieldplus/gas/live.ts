@@ -10,7 +10,7 @@ import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { skinOf } from './helper';
+import { letGo, orderGas, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
 import { wakeRings } from './rings';
 import type { Skin } from './skin';
@@ -34,6 +34,15 @@ export function gasKnown(systems: readonly StarSystem[], k: number, p: number): 
 }
 /** Whether the way goes down into this world (for the camera and the wheel: it doesn't wait for the air to be grown). */
 export const goesIn = (state: StarState, k: number, p: number): boolean => GAS_WAY.on && state.features.omega && gasKnown(state.systems, k, p) !== null;
+
+/** Whose way the air was ordered for: another sky's picture (one made ahead, that nobody is in) says nothing of it. */
+let orders: WeakRef<StarState> | null = null;
+/** Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. */
+export function gasAhead(state: StarState): void {
+  if (!GAS_WAY.on || !state.features.omega) return;
+  const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
+  if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
+}
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
 export function gasDistance(plain: number, radius: number): { distance: number; height: number } {
