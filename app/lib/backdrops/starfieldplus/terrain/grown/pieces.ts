@@ -6,6 +6,7 @@
  * Everything is a row of short steps (a generator), so a helper can bake a tile between two of them, or leave a piece unfinished: nothing of it is
  * anywhere but in its own work until its last step.
  */
+import { isFrozen, isRained } from '../by-cause';
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
@@ -27,8 +28,7 @@ import { bareAt, rocksOf, shownIn, type Rocks } from './strata';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (eye, volcanic, metal, airless; and ice worlds while `GROWN.ice` is off) keep today's. */
-const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
-export const isGrown = (w: World): boolean => (KINDS.has(w.kind) || (w.kind === 'ice' && GROWN.ice)) && w.hasSea;
+export const isGrown = (w: World): boolean => (isRained(w) || (isFrozen(w) && GROWN.ice)) && w.hasSea;
 
 /** How often the rain is solved for at each fineness, and how many of its rounds one solve is worth. */
 const SOLVES = [8, 2, 2];

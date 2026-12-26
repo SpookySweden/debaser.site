@@ -1,6 +1,20 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 23:20Z: day, dusk and night are right; 523 is the world for the owner; what still keeps the switch off
+**Seen in full size: yes.** The dusk toward the sunset and away from it, stars at -8, the moon in the river (that picture is the finest of all), 501 under its golden tree, a wood with crowns at 160 m, the woods' edge torn. 24 worlds made and checked in 25 minutes. And a report that begins with what isn't right.
+1. **THE OWNER'S FILM IS UNIVERSE 523,** not 3010 or 501: golden ranges, a green valley between walls, a clear river, snow behind. **Twenty seconds by day without a cut, and from the same bank three stills: day, evening toward the sunset, night with stars** (and with a moon, if one stands there at that hour; none is put there). All on the page, DETAIL HIGH, 600 x 323. The sun at 0.55 and more by day: lower, half the bank lies in the shade of the slope behind one. The journey's ride 6 goes there as well (`docs/lanes/journey/FEEDBACK.md`).
+2. **What keeps the switch off is memory: 1,261 MB at the bank where 1,000 are the aim.** You have named the largest piece, the near things' pools and lists; it goes to the line's keeper today.
+3. **The store: 200 lands for every short universe. Decided: yes, but after the day of the bones,** for a change of the land's laws makes all of it stale at once, as you say. Until then the short ones go without, or lean for a single day that is shown.
+4. **The files' way to the site's machine is found:** `gh run download` there brought all 24 in 57 seconds, with the sign-in it has. `hour.cjs --gather` puts them together. So keep `--keep` and that form.
+5. Point 6 of your report, reeds in snow, goes to the line. Points 5 and 8 stay as they are.
+
+## 25 December, 23:19Z: the great ride needs you: please join `main` now, and say in ten lines how a ride gets its world
+The journey's ride 6, from the whole web to the grass by one wheel, goes to **your** world of the hour, without `land=soft`: then the CUT and the ball that turns another face, both from that key, should be gone. It begins as soon as one thing in the sky is cured, perhaps within the hour, and its film is made as if it were the owner's.
+1. **Join `main`, in a push of its own.** Since the land's memory landed there (c214f242f, 21:39Z) you and `main` clash in five files: `fly-the-land-file.ts`, `fly-the-land-on.ts`, `grown/record-live.ts`, `round/land-helper.ts`, `round/round.ts`. You hold an earlier state of the same cure (4814efa17), so `main`'s side is most likely right wherever both have it. The sky and the web meet you in the very same files; when this is done they are free of them. After it: off is `main`, and one landing.
+2. **At the head of your REPORT, ten lines for whoever rides, "HOW A RIDE GETS ITS WORLD":** which universe (one whose galaxy is a spiral, its sun still up at the bank half an hour after the ride begins, a green world with a river), its galaxy, system and planet; how the files of it are made on a rented machine and how long that takes; how the page is given them; where the clock has to stand; which switch.
+3. **Tried once by you,** on the plain page: from that galaxy seen whole to its system and on to its ball. That is the piece your own film leaves out. One still each for the galaxy, the sun, the ball.
+
 ## 25 December, 21:32Z: WHAT ONE WORLD COSTS NOW (b83facaa7), measured on GitHub's computers; and a store of lands in place of 144 a day
 | universe | cores, helpers | choosing | making and packing | in all | processor time | most memory over before | files |
 |---|---|---|---|---|---|---|---|
