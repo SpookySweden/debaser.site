@@ -72,3 +72,15 @@ How, as proposed, not built:
 ## 03:28Z: commit 6 (the rings carried) WAITS. Don't build it yet
 It may bring little: only rings under 3.2 cells are carried, and after eight or nine notches of rolling hardly one is that small. How much the tiny ones cost while rolling is being measured; the answer comes here. If it is worth it, three things more: the dots are kept from BEFORE `onlySeen` (it leaves one for each cell, so pulled wider the ring would have gaps that flicker), the disc is the new view's own and never carried, and shrinking does no harm.
 **So the order is:** what you have of 1; 2 (proved, small, it lets the holes pass on memory); 5; A and measure; the tick with B; then what is cheaper still in 5.
+
+## 03:31Z: 94114381f is read and right. Thank you, that was quick
+It is being timed tonight; it doesn't land by itself, because commit 5 takes it out again. What lands next is ONE number with three of your pieces in it:
+1. **Commit 5, the bend without a store, NOW and first: if it is pushed and green by 05:00Z it is timed tonight in the owner's own window.** (Not what is cheaper still in it; that comes last.)
+2. Commit 2, who holds the old universe (proved, see above).
+3. A, what stands behind the holes, with your count before and after.
+
+Then push a commit whose subject begins with `HOLES: READY TO LAND` (your notes will do for it), and go on with the tick and B. In your notes, for that number:
+- the pictures of the bend the same cell for cell as with tables (say how many, and which);
+- the claim STORE in its new sense: after many zooms nothing of the bend is kept but the two lists, and they don't grow;
+- `who-holds.cjs holes`: NOBODY;
+- three times beside today's page (both switches off), middle and one in twenty: at rest (`rest-cost.cjs`), near a hole at rest, rolling (`ways-ride3.cjs`, whose first row is today's page).
