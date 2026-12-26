@@ -15,7 +15,9 @@ import { metric } from '../metre/net';
 import { snoise } from '../noise';
 import { LAYERS, dig, type Layers } from '../round/bed';
 import { LAND } from '../round/finer';
-import { paperOf } from '../round/paper';
+import { COUNTRY_ON } from '../round/country-switch';
+import { NUMBER, leadOf, nearOf, paperOf } from '../round/paper';
+import { countryOf } from '../round/paper-country';
 import { CORE, EDGE, FACES, RADIUS as R, SIDE, dot, facePoint, nameOf, type Square, type Three } from '../round/squares';
 import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, faceIn, onFace, ON, pieceAt, whereIs, whoAt } from './ball';
 import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
@@ -83,6 +85,13 @@ const ROWS = 12;
 const SHARES = 28;
 const WIDES = 60;
 
+/** Its rivers for the map, five to a stretch, out of a square's own (six to a stretch). */
+function coursesOf(A: Float32Array): Float32Array {
+  const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } return courses;
+}
+/** THE COUNTRY's calm ground and its woods, for the finished square (`round/paper-country.ts` countryOf): out of the same shares its inks are, so the page draws what the bench does. */
+const calmOf = (S: Square, u: Uint8Array): Uint8Array => countryOf(S.l, u, (S.paper as Uint8Array).map(nearOf), S.courses as Float32Array, leadOf, NUMBER.FRESH);
+
 export class RecordMade {
   private readonly told = new Map<string, Uint8Array>();
   private readonly handed = new Map<string, Handed>();
@@ -139,6 +148,7 @@ export class RecordMade {
     }
     yield; const courses = this.rolls[f]?.(l, f, i, j) ?? new Float32Array(0); yield;
     const S: Square = { l, f, i, j, h, kind, wet: new Uint8Array(N), cover, lines: new Float32Array(0), courses, paper: paperOf(u, h, courses, p.step) };
+    if (COUNTRY_ON) { yield; S.calm = calmOf(S, u); }
     // A WORLD FROM AFAR: with the last of level 0 comes the world's small sheet, out of all six by their shares (`round/afar.ts`).
     if (l === 0) this.lows.set(f, { shares: u, h: h.slice() }); if (name === LAST) { yield; for (let g = 0; g < 6; g += 1) if (!this.lows.has(g)) yield* this.ball(nameOf(0, g, 0, 0)); S.small = smallSheet([0, 1, 2, 3, 4, 5].map((g) => this.lows.get(g) as Face)); this.lows.clear(); }
     return S;
@@ -319,7 +329,7 @@ export class RecordMade {
     }
     const A = big.own;
     if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5]); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
-    if (l < 4) { const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } S.courses = courses; yield; S.paper = paperOf(u, h, courses, p.step); }
+    if (l < 4 || COUNTRY_ON) { S.courses = coursesOf(A); yield; S.paper = paperOf(u, h, S.courses, p.step); if (COUNTRY_ON) { yield; S.calm = calmOf(S, u); } }
     return S;
   }
 
@@ -372,6 +382,8 @@ export class RecordMade {
     for (let c = 0; c < A.length; c += 12) { const n = A[c + 8]; if (n < 0) continue; const x0 = A[c] - 16, y0 = A[c + 1] - 16, x1 = A[n * 12] - 16, y1 = A[n * 12 + 1] - 16, half = A[c + 3] / step + 3; if (Math.max(x0, x1) < -half || Math.max(y0, y1) < -half || Math.min(x0, x1) > CORE + half || Math.min(y0, y1) > CORE + half) continue; lines.push(x0, y0, x1, y1, A[c + 3], A[c + 7]); }
     dig(layers, SIDE, EDGE, h, cut, over); const { w } = this.land, is = kindOf(w);
     // (THINGS ANYWHERE: METRE's own great stones and trees go along; without them its ground stays bare.)
-    return { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over, stands: { stones: Float64Array.from(m.stones), trees: Float64Array.from(T), life: is.life, dry: is.name === 'dry' ? 1 : 0, seed: w.seed } };
+    const S: Square = { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over, stands: { stones: Float64Array.from(m.stones), trees: Float64Array.from(T), life: is.life, dry: is.name === 'dry' ? 1 : 0, seed: w.seed } };
+    if (COUNTRY_ON) { yield; S.courses = coursesOf(S.lines); S.paper = paperOf(u, h, S.courses, step); yield; S.calm = calmOf(S, u); }
+    return S;
   }
 }
