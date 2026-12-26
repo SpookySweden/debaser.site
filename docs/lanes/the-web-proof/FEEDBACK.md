@@ -1,6 +1,14 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:12Z, for `claude/the-web-proof-2`: CYCLE 10 needn't be ridden: it is reckoned. ONE NUMBER instead, in plain Node, that decides how the web is to live there
+`untilOf` ends a chain when the web has grown by `NEAR.grows`: at minute 14 after 48 s of an hour of 60 (you measured 48), at 24 after 144 (you: 144). At CYCLE 10 that is 8 and 24 s. So it can't hold there, whatever the order.
+**The way I'd go: a chain lives by real seconds, and meanwhile its threads are CARRIED: today a patch moves as one piece (`goes`); with a small table of how the cloth in it goes, each part would move by its own place.** Is that good enough? Measure it with the runs as they are (`under-hairs.ts`, `web-zoom.ts`; `Temp/ONE-CLOTH/patch.cjs` makes a chain in Node):
+- Universe 523 or 456; depths 2 and 4 (some 300 and 30 million); minutes 14, 20, 28; from there 1, 3 and 6 minutes of the hour on (10, 30, 60 s at CYCLE 10).
+- The dots' places at the later minute, truly run (`gs` with the later growth), against: **A** the earlier ones moved as one piece; **B** moved by a table of 16 x 16 x 8 over the patch, made of what the run's dots do in the FIRST small step (0.006 of growth) and carried on straight in growth.
+- Only dots in threads (thick by the leaf's own measure). The middle one and one in ten farthest, in cells of a window 600 wide.
+One small table, subject **HOW FAR THREADS STRAY.** If a table of 32 x 32 x 16 changes much, say so.
+
 ## 26 December, 03:10Z, for `claude/the-web-proof-2`: bc23461fd, ALL THE WAY ROUND: taken, all four points are with the seam
 Your fourth is the most important: a chain lasts 48 to 75 s where the helper needs 117 to 147. **Now CYCLE 10 by numbers, as short as you can:** at three stands (map, 316, 30 million), one page alone: how long do chains last there, how long does laying the two depths in the picture take, and is there ever a moment when they are laid? Two stills. Then end, or wait for nothing: the next push of the seam gets a fresh look.
 

@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 03:12Z: point 4 (a chain that lasts as long as the helper needs): build (b) and (c) of it, NOT (a) yet
+How long a chain may stand in a short hour is a matter of principle and is being measured now (the proof, subject HOW FAR THREADS STRAY). So of 03:10Z: the two depths in the picture first, the old chain whole until those are there, the finer ones when nobody waits. The length by the helper's own time comes with the number, and probably with a small table by which the parts are carried meanwhile.
+**First of all as before: points 1 and 2 as a push by themselves,** and the emptier shape.
+
 ## 26 December, 03:10Z: the ride is through the web, and it is RIGHT. The proof has been all the way round: three places left, the first two are lines
 `claude/journey-6` f71cc97d0 (your 562adbe49 with the failed leaf heard): 0 to 39 in 523, one net that grows finer down to the galaxy, no beam, no black, the limit on. That is what you built it for.
 `claude/the-web-proof-2` bc23461fd (your 04c7b1e38, shape, in to 9 million and out to the shape; REPORT-PROOF-12, "ALL THE WAY ROUND"):
