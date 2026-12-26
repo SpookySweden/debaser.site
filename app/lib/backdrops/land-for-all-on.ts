@@ -43,7 +43,7 @@ const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
 /** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
-const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
+const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -177,8 +177,8 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
     if (going) {
       left = apart(c.gAim, p.at);
       if (left > 1e-12) { const a = cross(c.gAim, p.at), l = Math.hypot(...a), axis: Three = l < 1e-14 ? unit(cross(c.gAim, Math.abs(c.gAim[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])) : [a[0] / l, a[1] / l, a[2] / l], by = Math.min(left, GLIDES * h * dt); c.gAim.set(turnedBy(c.gAim, axis, by)); c.tAim.set(turnedBy(c.tAim, axis, by)); left -= by; }
-      // (Its look comes round as one nears.)
-      if (left < h * 2) { const [e, n] = frameAt(p.at), to = [0, 1, 2].map((k) => Math.cos(p.yaw) * e[k] + Math.sin(p.yaw) * n[k]) as Three, g = [...c.gAim] as unknown as Three, w = apart(c.tAim, to), s = Math.sign(dot(cross(c.tAim, to), g)) || 1; if (w > 1e-9) c.tAim.set(turnedBy(c.tAim, g, s * Math.min(w, LOOKS_ROUND * dt))); }
+      // (Its look comes round as one nears; slower from high up, where the camera lifts it at the same time: together never over two degrees in a picture.)
+      if (left < h * 2) { const [e, n] = frameAt(p.at), to = [0, 1, 2].map((k) => Math.cos(p.yaw) * e[k] + Math.sin(p.yaw) * n[k]) as Three, g = [...c.gAim] as unknown as Three, w = apart(c.tAim, to), s = Math.sign(dot(cross(c.tAim, to), g)) || 1; if (w > 1e-9) c.tAim.set(turnedBy(c.tAim, g, s * Math.min(w, LOOKS_ROUND * Math.min(1, 0.03 / h) * dt))); }
       held = placeOf(c);
     }
     const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
