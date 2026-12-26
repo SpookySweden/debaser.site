@@ -265,6 +265,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
+| `../even-wheel.ts` | EVEN WHEEL (`EVEN_WHEEL.on`: its one switch, off; `?wheel=1` for one tab): how the eye goes after the wheel, one law for the web, the suns, the worlds and the ground. Where a roll goes stays each stage's own. Ask it `glideEnds`, `glideAt`; its proof `Temp/check-even-wheel.cjs` | |
 | `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
@@ -284,6 +285,36 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/drawing-in.ts` | THE DRAWING IN, the law: when each galaxy and each grain of dust is taken, and whether a hole or the dark's edge takes it. `DRAWN`: its switch, and the first cycle that goes by it. The rails import it and it imports them: nothing in it may be read as the file loads |
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
+
+### THE DRAWING OUT (2026-12-24, `MASS.on` in `drawing-in.ts`, **off**: a film for Luke first; `docs/lanes/drawing-out/FILM.md`)
+
+From the turn the whole map falls towards one side, and one straight edge of dark comes from there. With it off every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `../cyclical/drawing-in.ts`, its second half | the law: `massSide`, `fallen`, `drawnOut` (a place's way along the fall, and the share left of its ways across), `massEdge`, `massDate`. Who meets whom goes on by the dates without it (`meetRailsOf` in `rails.ts`) |
+| `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant. `VIEW`, `massMiddle`: how far in from the side the dark's edge stands on the picture, so that it grows and the whole way into it still fits beside it |
+| `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks (bent light, and what they eat), the dark with no line, the dust where a hole went in |
+| `../cyclical/sheet.ts` | whether the map goes round: every place of it is folded and measured by `foldOn` and `wayOn` |
+
+Proof: `Temp/check-omega-drawing-out.cjs` (the law) and `Temp/check-omega-drawing-out-look.cjs` (the pictures); stills and films: `Temp/drawing-out/`.
+
+## Black holes: one law (ONE BLACK HOLE, 2026-12-24, `ONE_HOLE.on` in `one-hole.ts`, **off**: films first; `docs/lanes/one-hole/REPORT.md`)
+
+What one sees of a hole is what falls into it and what stands behind it, everywhere: on the live map, in THE DRAWING OUT, in a galaxy. Off, every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES`; what makes a ring be SEEN to turn: `PIECES` (stretches of one arm that keep together; dealt once, in `starInto`), `weightOf` (few galaxies are heavy); a small ring's body and strokes: `SMALL`; how many stars a ring has: `roomIn` (`FULL`) |
+| `cyclical/one-hole-fast.ts`, `one-hole-kernel.ts` | the same stars by a small kernel, a whole ring in one call (`FAST`), and that kernel as text; made by `Temp/one-hole/kernel/build.sh` |
+| `cyclical/mass-holes.ts` | THE DRAWING OUT's holes and the law at one moment (`Now`, `onesOf`, the edge of the dark): for the picture and for the helper thread alike | |
+| `cyclical/mass-rings-hand.ts`, `-helper.ts`, `-boot.ts`, `mass-rings.worker.ts` | ONE BLACK HOLE's rings on the next picture of THE DRAWING OUT, worked out by a second helper thread with a cycle of its own; what is asked, taken, and when the picture does it itself (`ringsAhead` in `mass-draw.ts`) | `check-omega-ending-rings.cjs` |
+| `cyclical/mass-dust.ts`, `mass-dust-kernel.ts` | THE DRAWING OUT's dust (`mass-draw.ts`, `dustOf`) by a small kernel (`DUST_FAST`): its count and its dots (`Temp/ending/dust.c`, `build.sh`; `Temp/check-omega-ending-dust.cjs`) |
+| `cyclical/one-hole-map.ts` | on the map: who becomes one with whom and when (`bodiesOf`, made ahead by `bodiesAhead`), what each has taken (`mealsOf`), what there is now (`shownNow`), and its drawing (`bendRound`, `layBehinds`, `drawBodies`) |
+| `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |
+| `starfieldplus/one-heart.ts` | the same in a galaxy, until one is so near that `grand.ts` takes over |
+
+Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; with today's ending (`MASS.on` off), the first landing: `Temp/check-omega-holes-first.cjs`, its cost and memory `Temp/one-hole/cost-holes.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
 
 ## Worlds grown old and young, and what a dried sea left
 
