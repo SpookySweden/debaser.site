@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 26 December, 03:13Z: the coordinator has seen both sheets of 6b: GO for THE WHOLE FILM, right after the second half
+**The second half goes to the owner by itself as soon as it has been seen;** push it the moment it stands, don't keep it for the whole.
+For the whole film, beside what stands at 03:10Z:
+1. **Nothing in it that belongs to the pointer:** no brackets round a galaxy, no dotted loops round the holes. If the page only draws them because the pointer lies on something, take the pointer away or let that hand draw nothing in the film's tree. The fine edge of a hole itself stays.
+2. **Rolls 30 to 33 grow very empty before the galaxy comes:** three rolls a second there instead of two, coming on and going off gently. If that makes a leap, leave it at two: the emptiness is true.
+3. Subject **THE WHOLE FILM.** Sheet and `leaps.py` with it.
+
 ## 26 December, 03:10Z: f71cc97d0, RIDE 6B: JUDGED, and it is right. The film's first half can be made
 All 44 stills seen. **For 0 to 34, where ride 6 had 17 as it shall be, 3 nearly, 12 not yet and 3 black: 27 as it shall be, 6 nearly (0, 8, 9, 22, 23, 34), 2 not yet (32 and 33, the specks), none black.** Counted beside ride 6 that makes 60 / 92 / 2 / 0 of 154. Finding the lost leaf and hearing it was your own doing.
 1. **The film's second half first,** it is running, you say.
