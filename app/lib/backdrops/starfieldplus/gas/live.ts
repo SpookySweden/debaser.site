@@ -8,10 +8,10 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
-import { giveOnce, isReady, makeReady, practise } from './ahead';
+import { PRACTICE, giveOnce, isReady, makeReady, practise } from './ahead';
 import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { hereOf, letGo, orderGas, skinOf } from './helper';
+import { hereOf, letGo, orderGas, orderPractice, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
 import { tellRings } from './rings';
 import type { Skin } from './skin';
@@ -42,6 +42,17 @@ let orders: object | null = null;
 const marks = new WeakMap<StarState, object>();
 /** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
 const BUSY = 0.25;
+/** The first gas world of system `k` (null: it has none). */
+function firstOf(systems: readonly StarSystem[], k: number): Known | null {
+  for (let p = 0; p < (systems[k]?.planets.length ?? 0) && p < 16; p += 1) { const one = gasKnown(systems, k, p); if (one !== null) return one; }
+  return null;
+}
+/**
+ * From how many cells across its radius on the ball as it always was is large in the picture, and when it last was: then nothing is practised, for what the eye sees comes first. (Rolled to from its own sun
+ * it stands large till the air is there: so all of it is practised before, on the way to that sun or resting there.)
+ */
+export const PRACTISES = { waits: true, large: 60 };
+let largeAt = -Infinity;
 /**
  * Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. Then one piece, and never more,
  * of what is made ready out of sight (`ahead.ts`).
@@ -51,7 +62,11 @@ export function gasAhead(state: StarState): void {
   giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); orders = marks.get(state) ?? {}; marks.set(state, orders); } else if (orders !== null && orders === marks.get(state)) { letGo(); orders = null; }
-  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null && (visit?.arrive ?? 1) > BUSY) practise(one.look, state.clock, state.w, state.h);
+  // (Another sky's picture, that nobody is in, has nothing to say here.)
+  const near = visit === null ? null : one ?? firstOf(state.systems, visit.system);
+  if (near !== null && PRACTICE.left > 0) orderPractice();
+  if (makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) || near === null || (visit?.arrive ?? 1) <= BUSY) return;
+  if (!PRACTISES.waits || !(Math.abs(state.clock - largeAt) < 0.1)) practise(near.look, state.clock, state.w, state.h);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
@@ -119,7 +134,7 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   const one = gasKnown(state.systems, k, p);
   if (one === null) return false;
   const skin = skinOf(one), { clock } = state;
-  if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); return false; }
+  if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); if (s.rad[n] >= PRACTISES.large) largeAt = clock; return false; }
   const v = viewOf(w, h, state, here);
   // (Seen whole already: the threads that make its windows, and near by the near clouds, are to know this world before they are asked.)
   if (here.mine && !here.still && v.height < WAKES) tellRings(skin);

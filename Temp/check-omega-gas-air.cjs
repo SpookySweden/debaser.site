@@ -8,14 +8,15 @@
  *  6. BY THE WHEEL, ONE THING FOR THE EYE: rolled to from its own sun, no picture holds two of these three: the striped ball large (80 cells and more across its radius), a picture of practising, and the two balls going over into each other with near clouds (GAS AIR 2).
  *  7. BY THE WHEEL, as the air comes no memory is asked for: the kernel it was practised with goes over to it, and no picture lays more than a third of its map.
  *  8. THE NEAR CLOUDS COME AFTER the going over, all of them, and rise: from the first picture that has them to where they stand whole is a third of a second or more.
- * Claims 6 to 8 were red on 22d80cbfd. Red first: claims 1 and 2 on the code before (`--root <a copy of main before this lane>`): 6.3 pieces in one picture, and the old ball there until 8.4 s after arriving. Each has its planted fault as well.
+ *  9. NOTHING GOES OUT AT A BLOW: as the air comes no picture differs from the one before by more than a tenth of the light (today's pale sky over the horizon went from one picture to the next: 93 of 255).
+ * Claims 6 to 9 were red on 22d80cbfd. Red first: claims 1 and 2 on the code before (`--root <a copy of main before this lane>`): 6.3 pieces in one picture, and the old ball there until 8.4 s after arriving. Each has its planted fault as well.
  * Run: npm run checks -- --only check-omega-gas-air     Plants: node Temp/check-omega-gas-air.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 170_000).unref();
 const path = require('node:path'), { spawn } = require('node:child_process');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, ROOT = path.resolve(take('--root', path.join(__dirname, '..'))), only = take('--only', null), PLANT = process.env.AIR_PLANT ?? '';
-const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once' }, MANY = Object.keys(PLANTS).length;
+const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out' }, MANY = Object.keys(PLANTS).length;
 if (only === null) {
   const plants = args.includes('--plants'); let bad = 0, left = MANY;
   for (const n of Object.keys(PLANTS)) { const p = spawn(process.execPath, [__filename, '--only', n, '--root', ROOT], { env: { ...process.env, AIR_PLANT: plants ? PLANTS[n] : '' } }); let said = ''; p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d)); p.on('close', (code) => { const ok = plants ? code === 1 && said.includes(`FAIL ${n}`) : code === 0; if (!ok) bad += 1; console.log(plants ? `${ok ? 'seen red' : 'NOT SEEN'}: ${PLANTS[n]}: ${said.trim().split('\n')[0]}` : said.trim()); if (--left === 0) { console.log(bad ? `${bad} of ${MANY} ${plants ? 'plants not seen' : 'claims red'}` : `ok: all ${MANY} ${plants ? 'plants seen red' : 'claims'}`); process.exit(bad ? 1 : 0); } }); }
@@ -33,7 +34,7 @@ const wrap = (m, name, before, after) => { const was = m[name]; m[name] = (...a)
 wrap(NEAR, 'stretch', (a) => { if (!aside) add('a ring made on the page', (a[2] * (a[4] - a[3])) / 10_000); });
 wrap(NEAR, 'column', () => { if (!aside) add('a ring made on the page', 0.02); });
 wrap(SKIN, 'tend', null, (rows) => { if (!aside && rows > 0) add('rows made on the page', rows / 16); });
-const rooms = new Set(); wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !rooms.has(room)) { rooms.add(room); add('a kernel laid out'); } });
+const rooms = new Set(); if (!TOPS.LAID) wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !rooms.has(room)) { rooms.add(room); add('a kernel laid out'); } });
 wrap(DRAW, 'drawGas', (a) => { if (a[1] !== W) add('a picture practised'); else if (a[3].r > 30) add('own', 1e-6); });
 // (The world followed, by its own number: a neighbour's ball may stand large in the picture too.)
 const [k, p] = [7, 3]; wrap(CLOSE, 'bandedDisc', (a) => { if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
@@ -59,7 +60,7 @@ const threads = (state) => { while (said.length > 0 && said[0].due <= clock) { c
 const start = RINGS.ringThread.start; RINGS.ringThread.start = () => { const it = start(), post = it.postMessage; it.postMessage = (m, t) => { if ('air' in m) add('a thread told a world'); const was = aside; aside = true; post(m, t); aside = was; }; return it; };
 
 const w = P.open(W, H), px = new Uint32Array(W * H);
-const pic = (state) => { did = {}; clock += 1; threads(state); world.run(w, state, 1); SEE.seeThrough(w.values); px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); SEE.seeThrough(null); return heavy(); };
+const pic = (state) => { did = {}; clock += 1; const { made = 0, maps = 0 } = TOPS.LAID ?? {}; threads(state); world.run(w, state, 1); SEE.seeThrough(w.values); px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); SEE.seeThrough(null); const l = TOPS.LAID; if (l && l.made + l.maps > made + maps) add('a kernel laid out', Math.min(1, l.made - made + l.maps - maps)); return heavy(); };
 const must = (n, ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}: ${what}`); process.exit(ok ? 0 : 1); };
 const state = w.make(); for (let n = 0; n < 20; n += 1) pic(state);
 
@@ -97,26 +98,28 @@ if (only === '5') {
   ST.goTo(state, k, w.values, p); let had = false; for (let n = 0; n < 700; n += 1) { pic(state); had ||= HELP.practiceSkin?.() != null; }
   must(5, had && HELP.practiceSkin() === null && AHEAD.PRACTICE.left === 0 && AHEAD.PRACTICE.sheet.length === 0 && RINGS.ringShown().of === null, `the world practised on ${had ? 'came' : 'NEVER CAME'} and is ${HELP.practiceSkin?.() === null ? 'gone' : 'STILL HERE'}, ${AHEAD?.PRACTICE.left} pictures of it left, its sheet ${AHEAD?.PRACTICE.sheet.length} cells`);
 }
-if (only === '6' || only === '7' || only === '8') {
+if (only === '6' || only === '7' || only === '8' || only === '9') {
   // From its own sun by the wheel, in and in: the air comes over a ball large in the picture, one hanging just over its clouds.
   let laid = 0, asked = 0, rest = Infinity;
   if (PLANT === 'both') LIVE.PRACTISES.waits = false;
   if (PLANT === 'anew' && TOPS.SPARE) Object.defineProperty(TOPS.SPARE, 'room', { get: () => null, set() {} });
+  if (PLANT === 'sky-out') { const air = kit.of('starfieldplus', 'air.ts'); wrap(TOPS, 'roomPiece', null, (laidAll) => { if (laidAll && practice() === null) air.airSky = () => {}; }); }
   if (PLANT === 'at-once' && LIVE.RISES) { LIVE.RISES.from = -9; LIVE.RISES.in = 0.001; }
   const Memory = WebAssembly.Instance; WebAssembly.Instance = function (...a) { asked += 1; return new Memory(...a); };
-  if (TOPS.fillRoom) wrap(TOPS, 'fillRoom', (a) => { laid += (a[3] - a[2]) / (a[1].air.w * a[1].air.h); }); else wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !seenRooms.has(room)) { seenRooms.add(room); laid += 1; } });
+  if (!TOPS.LAID) wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !seenRooms.has(room)) { seenRooms.add(room); laid += 1; } });
   const seenRooms = new Set(); let near = 0; const practice = () => HELP.practiceSkin?.() ?? null; wrap(RINGS, 'tendRing', (a) => { if (a[0].skin !== practice()) near = a[0].comes ?? 1; });
   ST.goTo(state, k, w.values, -1); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(state); for (let n = 0; n < 60; n += 1) pic(state);
-  ST.goTo(state, k, w.values, p, true); const rows = [];
+  ST.goTo(state, k, w.values, p, true); const rows = [], before = new Uint32Array(px.length);
   for (let n = 0; n < 12 * SECOND; n += 1) {
     if (state.visit.arrive >= 1) { rest = Math.min(rest, n); if ((n - rest) % 12 === 0 && state.visit.zoom > 0.021) P.act(w, state, 'zoom-in'); }
-    laid = 0; asked = 0; near = 0; const each = pic(state); rows.push({ n, old: !!(did.its || did.tops), large: (did.wide ?? 0) >= 80, own: !!did.own, practised: (each['a picture practised'] ?? 0) > 0, near, laid, asked });
+    laid = 0; asked = 0; near = 0; const maps = TOPS.LAID?.maps ?? 0, each = pic(state); if (TOPS.LAID) laid = TOPS.LAID.maps - maps; let moved = 0; for (let i = 0; i < px.length; i += 1) moved += Math.abs(((px[i] >>> 8) & 255) - ((before[i] >>> 8) & 255)) / px.length; before.set(px); rows.push({ n, moved, old: !!(did.its || did.tops), large: (did.wide ?? 0) >= 80, own: !!did.own, practised: (each['a picture practised'] ?? 0) > 0, near, laid, asked });
   }
   const lastOld = rows.findLastIndex((r) => r.old), firstOwn = rows.findIndex((r) => r.own), at = (n) => `${((n - rest) / SECOND).toFixed(1)} s after arriving`, came = firstOwn >= 0 && lastOld > firstOwn && rows.some((r) => r.large);
   if (!came) must(only, false, 'the ball never went over into the new one: this proves nothing');
   const over = (r) => r.n >= firstOwn && r.n <= lastOld;
   if (only === '6') { const two = rows.filter((r) => (r.large ? 1 : 0) + (r.practised ? 1 : 0) + (over(r) && r.near > 0 ? 1 : 0) > 1 || (over(r) && r.near > 0)); must(6, two.length === 0, two.length === 0 ? 'no picture holds two of the three' : `${two.length} pictures do, ${two.filter((r) => r.large && r.practised).length} of them the striped ball large and practising, ${two.filter((r) => over(r) && r.near > 0).length} the going over with near clouds; the first ${at(two[0].n)}`); }
   if (only === '7') { const come = rows.filter((r) => r.n >= firstOwn - 40 && r.n <= lastOld), most = Math.max(...come.map((r) => r.laid)), all = come.reduce((t, r) => t + r.laid, 0), anew = come.reduce((t, r) => t + r.asked, 0); must(7, anew === 0 && most < 0.34 && all > 0.99, `as the air comes ${anew === 0 ? 'no new memory is asked for' : `memory for a new kernel is asked for ${anew} times`}, and the most a picture lays is ${(most * 100).toFixed(0)}% of its map (${(all * 100).toFixed(0)}% in all)`); }
+    if (only === '9') { const come = rows.filter((r) => r.n >= firstOwn - 8 && r.n <= lastOld + 4), worst = come.reduce((a, b) => (b.moved > a.moved ? b : a)); must(9, worst.moved <= 25.5, `the most that changes from one picture to the next is ${worst.moved.toFixed(0)} of 255, ${((worst.n - firstOwn) / SECOND).toFixed(2)} s from the new ball's first`); }
   const first = rows.findIndex((r) => r.n > 0 && r.near > 0), whole = rows.findIndex((r, i) => i >= first && r.near >= 1);
   must(8, first > lastOld && whole - first >= 20, first < 0 ? 'NO NEAR CLOUDS AT ALL' : `the first near clouds come ${((first - lastOld) / SECOND).toFixed(2)} s after the last of the old ball and stand whole ${((whole - first) / SECOND).toFixed(2)} s later`);
 }

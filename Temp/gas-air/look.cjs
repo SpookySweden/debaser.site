@@ -1,0 +1,30 @@
+// TO LOOK AT: the going over and the first near clouds, by the wheel, picture by picture (the very ride of coming.cjs; no measure of speed). Each copy in a process of its own.
+//   node Temp/gas-air/look.cjs <out folder> [k p] [--root <another copy>] [--late 3.2: seconds after arriving that the air comes] [--to 0.02] [--from 0 --till 2.2: seconds round its coming] [--step 6: every so many pictures] [--film: every picture, as an .mp4 of 60 a second] [--click]
+//   Writes <out>/<copy>.png, a sheet; says how much of the light changes from each picture to the next (one that stands out is a jump).
+'use strict';
+const path = require('node:path'), fs = require('node:fs'), { spawn, execFileSync } = require('node:child_process'), args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, flag = (name) => { const at = args.indexOf(name); if (at >= 0) args.splice(at, 1); return at >= 0; };
+const one = take('--one', null), root = take('--root', null), late = +take('--late', '3.2'), to = +take('--to', '0.02'), from = +take('--from', '0'), till = +take('--till', '2.2'), step = +take('--step', '6'), film = flag('--film'), click = flag('--click'), HERE = path.join(__dirname, '../..'), [out, k = '7', p = '3'] = args, [W, H] = [600, 323];
+if (one === null) { fs.mkdirSync(out, { recursive: true }); for (const r of [...(root === null ? [] : [path.resolve(root)]), HERE]) { const c = spawn(process.execPath, [__filename, path.resolve(out), k, p, '--one', r, '--late', late, '--to', to, '--from', from, '--till', till, '--step', step, ...(film ? ['--film'] : []), ...(click ? ['--click'] : [])].map(String)); let said = ''; c.stdout.on('data', (d) => (said += d)); c.stderr.on('data', (d) => (said += d)); c.on('close', () => console.log(said.trim())); } return; }
+const P = require(path.join(one, 'Temp/gas-way/page.cjs')), { K, kit, world, ST, engine, WAY, HELP } = P, SEE = kit.of('seeing', 'looking.ts'), HAND = kit.of('starfieldplus', 'gas', 'hand.ts'), name = one === HERE ? 'here' : path.basename(one);
+// (Some of the page's own is by the clock on the wall: here it goes by the pictures, or two copies would differ by how busy the machine is.)
+let wall = 1000; performance.now = () => wall;
+WAY.GAS_WAY.on = true; let clock = 0, kitMade = null, told = false, helper = null, job = null; const said = [], stand = require(path.join(one, 'Temp/gas-way/stand.cjs'))(kit);
+{ const hand = HAND.gasHand(() => {}, (m) => (kitMade = m)); hand.take({ key: 'x', seed: 1, turn: 1, goes: true }); while (kitMade === null && hand.goOn()); }
+HELP.gasThread.start = () => { const it = { onmessage: null, terminate() {}, postMessage(asked) { if (!told) { told = true; said.push({ due: clock + 60, made: kitMade }); } if (asked === null) job = null; else if (asked.key !== 'practice') { const air = K.air(asked.seed, asked.turn), whole = K.S.wholeOf(air, K.curlsOf()); job = { key: asked.key, air, whole, copies: [0, 1].map(() => ({ cells: air.cells.slice(), whole: whole.slice() })) }; } } }; helper = it; return it; };
+const w = P.open(W, H), px = new Uint32Array(W * H), state = w.make(); let there = null, air = null, was = null; const files = [], jumps = [], frames = path.join(out, `${name}-frames`);
+const pic = () => { clock += 1; wall += 1000 / 60; stand(state); while (said.length > 0 && said[0].due <= clock) helper.onmessage?.({ data: said.shift().made }); if (job !== null && (click ? state.visit.arrive > 0.7 : there !== null && clock >= there + late * 60)) { const m = job; job = null; helper.onmessage?.({ data: m }); air = clock; } world.run(w, state, 1); SEE.seeThrough(w.values); px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); SEE.seeThrough(null); };
+(async () => {
+  for (let n = 0; n < 60; n += 1) pic(); if (!click) { ST.goTo(state, +k, w.values, -1); while (state.visit.arrive < 1) pic(); for (let n = 0; n < 60; n += 1) pic(); }
+  ST.goTo(state, +k, w.values, +p, !click); while (state.visit.arrive < 1) pic(); there = clock; if (film) fs.mkdirSync(frames, { recursive: true });
+  const zero = () => (click ? there : air), zooms = [];
+  for (let n = 0; zero() === null || clock < zero() + till * 60; n += 1) {
+    if (n % 12 === 0 && state.visit.zoom > to) P.act(w, state, 'zoom-in'); pic();
+    const at = zero() === null ? -9 : (clock - zero()) / 60; if (at < from) { was = px.slice(); continue; }
+    let d = 0; if (was) for (let i = 0; i < px.length; i += 1) d += Math.abs((px[i] >>> 8 & 255) - (was[i] >>> 8 & 255)) / px.length; was = px.slice(); jumps.push(d.toFixed(1));
+    if (film) await K.png(px, W, H, path.join(frames, `${String(jumps.length).padStart(4, '0')}.png`), 2);
+    else if ((jumps.length - 1) % step === 0) { const f = path.join(out, `${name}-${files.length}.png`); await K.png(px, W, H, f); files.push(f); zooms.push(`${at.toFixed(2)}s ${state.visit.shown.toFixed(4)} h${(state.visit.under ?? NaN).toFixed(4)}`); }
+  }
+  if (film) { const bin = fs.readdirSync('/opt/pw-browsers').filter((f) => f.startsWith('ffmpeg')).map((f) => `/opt/pw-browsers/${f}/ffmpeg-linux`)[0]; try { execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', `${frames}/%04d.png`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', path.join(out, `${name}.mp4`)]); } catch { execFileSync(bin, ['-y', '-loglevel', 'error', '-framerate', '60', '-i', `${frames}/%04d.png`, '-c:v', 'libvpx', '-b:v', '3M', path.join(out, `${name}.webm`)]); } }
+  else { const rows = Math.ceil(files.length / 3); await K.sharp({ create: { width: 1816, height: 331 * rows, channels: 3, background: '#111' } }).composite(files.map((f, i) => ({ input: f, left: (i % 3) * 608, top: Math.floor(i / 3) * 331 }))).png().toFile(path.join(out, `${name}.png`)); files.forEach((f) => fs.unlinkSync(f)); }
+  console.log(`${name}: the air ${((air - there) / 60).toFixed(2)} s after arriving\n  ${zooms.join(' | ')}\n  from each picture to the next: ${jumps.join(' ')}`); process.exit(0);
+})();

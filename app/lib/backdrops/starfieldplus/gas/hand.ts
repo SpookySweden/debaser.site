@@ -23,6 +23,8 @@ function practiceAir(curls: Curls): GasAir {
   return { w, h, cells, belts: 5 };
 }
 
+// eslint-disable-next-line require-yield -- it is never begun
+function* nothing(): Generator<void, GasAir, void> { throw new Error('no air was asked for'); }
 /** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. `practice`: who wants a world to practise on, first of all. */
 export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade) => void) | null = null): { take(asked: GasAsked | null): void; goOn(): boolean } {
   let job: { asked: GasAsked; work: Generator<void, GasAir, void> } | null = null;
@@ -30,7 +32,8 @@ export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade)
   let streets: Streets | null = null, laying: Generator<void, Streets, void> | null = null;
   return {
     take(asked) {
-      if (asked === null) job = null; else if (job?.asked.key !== asked.key) job = { asked, work: growSteps(asked) };
+      // (The small world alone, by one who only goes to its sun: no air after it.)
+      if (asked?.key === PRACTICE_KEY) job ??= { asked, work: nothing() }; else if (asked === null) job = null; else if (job?.asked.key !== asked.key) job = { asked, work: growSteps(asked) };
     },
     goOn() {
       if (job === null) return false;
@@ -53,6 +56,7 @@ export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade)
         told = true;
         return true;
       }
+      if (job.asked.key === PRACTICE_KEY) { job = null; return false; }
       const { asked, work } = job, step = work.next();
       if (step.done === true) {
         job = null;

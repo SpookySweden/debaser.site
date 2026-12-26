@@ -24,6 +24,7 @@ let out: { readonly key: string; readonly ordered: boolean } | null = null;
 const kept = new Map<string, Skin>();
 
 function stop(): void {
+  asksPractice = false;
   if (worker !== null) {
     worker.onmessage = null;
     worker.onerror = (e: ErrorEvent) => e.preventDefault?.();
@@ -49,9 +50,14 @@ export function keep(key: string, skin: Skin): void {
   while (kept.size > KEEP) kept.delete(kept.keys().next().value as string);
 }
 /** The small world of no name the drawing is practised on (`ahead.ts`): it comes first of all, a second after the thread was started. */
-let practice: Skin | null = null;
+let practice: Skin | null = null, asksPractice = false, wants = true;
 export const practiceSkin = (): Skin | null => practice;
-export const practised = (): void => void (practice = null);
+export const practised = (): void => { practice = null; wants = false; };
+/** One sets off for a sun that has a gas world: only the small world is asked for, and no air. */
+export function orderPractice(): void {
+  if (!wants || practice !== null || asksPractice || out !== null) return;
+  ask({ key: PRACTICE_KEY, seed: 0, turn: 0 }, false);
+}
 /** A world's air, if it is here. */
 export function hereOf(key: string): Skin | null {
   const has = kept.get(key);
@@ -75,7 +81,7 @@ export function orderGas(asked: GasAsked): void {
 /** One goes elsewhere: the air that was ordered is let go, if it isn't here yet. */
 export function letGo(): void {
   if (out === null || !out.ordered) return;
-  out = null;
+  out = null; asksPractice = false;
   worker?.postMessage(null);
 }
 function ask(asked: GasAsked, ordered: boolean): void {
@@ -99,7 +105,8 @@ function ask(asked: GasAsked, ordered: boolean): void {
         if (air === null || whole === null || curls === null) return lost();
         rest();
         const skin = makeSkin(air, curls, whole);
-        if (key === PRACTICE_KEY) { practice = skin; return; }
+        // (Practised already, by a thread before this one: nothing is kept of it.)
+        if (key === PRACTICE_KEY) { if (wants) practice = skin; asksPractice = false; return; }
         // (One let go as it was done is a world like any other.)
         if (out !== null && out.key === key) out = null;
         if (e.data.copies !== undefined) copiesOf.set(skin, e.data.copies);
@@ -110,7 +117,7 @@ function ask(asked: GasAsked, ordered: boolean): void {
         lost();
       };
     }
-    out = { key: asked.key, ordered };
+    if (asked.key === PRACTICE_KEY) asksPractice = true; else out = { key: asked.key, ordered };
     worker.postMessage({ key: asked.key, seed: asked.seed, turn: asked.turn, goes: ordered } satisfies GasAsked);
     rest();
   } catch {
@@ -121,7 +128,7 @@ function ask(asked: GasAsked, ordered: boolean): void {
 export function endGas(): void {
   stop();
   out = null;
-  practice = null;
+  practice = null; wants = true;
   kept.clear();
   failed = 0;
 }
