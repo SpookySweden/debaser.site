@@ -1,10 +1,10 @@
 # THE DAY OF THE BONES, rehearsed: report
 Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude/land-beds`, `claude/bones-bound` (55d2ce09f, the newer bones of 19:36Z), and a mend of its own for land 28 km high. All three switches are on **in this branch only**. Rain and seas, no ice.
 
-**The chain works: from the switch to the landings 29 minutes, to pictures looked at an hour more, on one machine of four cores.** Three passes were made. **The day itself waits,** for the reasons just below.
+**Rehearsed: yes. Ready for the day: no.** The chain works: from the switch to the landings 29 minutes, to pictures an hour more, on one machine of four cores. But by the measure that decides, **two of the four worlds of the hour are won, one is lost outright,** and rivers still run on dams.
 
 ## What isn't right, the worst first
-1. **The deciding measure isn't won: see "The worlds of the hour".**
+1. **The deciding measure isn't won:** universe 503 is worse in all four views, 501 from 3 km. See "The worlds of the hour".
 2. **In a gorge's shade water and stones are flat and dark** (`boards/new-landing/`, row 10, second pass: WORSE). The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones there is far more shade. The landing's rule goes round it (six tenths of what lies before one is lit); the look isn't mended.
 3. **The first landing waits 1.3 to 1.6 s longer** (town 2.4 to 3.9 s, tables 1.8 to 3.1, film 2.7 to 4.2; two helpers, four cores, nothing beside; measured with the second pass' bones, only one turn each). Reckoned were 0.6 to 1 s. By FEEDBACK 15:29Z the two dear levels must come first in the queue: not done here, the queue is the page's (`fly-the-land-grow.ts`).
 4. **Close to a great river the drawing breaks** (`stills/tables-first-stand.png`): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.
@@ -34,7 +34,18 @@ Asked was: better in three of four, worse in none. **No universe does it.**
 | 503 | **worse** | better | better | **worse** | without the bones the rule finds a rock range now; with them the same place as before |
 | 501 | **worse** | better | same | same | the same place as before |
 
-**One of four, where none was.** Both bad banks are on great rivers (131 and 64 m wide). What cures them stands in `4-landings.cjs` and isn't in the hour's chooser: METRE's own bank looked at, no gutter, light on what lies before one's feet. **So before the day:** those three and the land close by into `Temp/land-for-all/choose.cjs`; then `7-hours.sh` again (an hour and a quarter on one machine).
+**One of four, where none was.** Both bad banks are on great rivers (131 and 64 m wide).
+
+**Last, with the bones of 22:51Z (841a94b56, `wet` on), their own table, and a second word in the rule:** nothing stands up before one's eyes (METRE's own ground to 40 m off). `stills/hours-last/`:
+| Universe | 3 km | 700 m | 160 m | The bank | |
+|---|---|---|---|---|---|
+| **3010** | better | better | better | better | **WON.** A deep valley between two flanks, a red bank in the sun over a bend |
+| **502** | better | better | better | same, a close call | **WON.** The river runs out of the picture at the bank |
+| 501 | **worse** | same | same | better | a dark olive highland where a golden coast was |
+| 503 | **worse** | **worse** | **worse** | **worse** | a plain under black-green wood; a mound of earth fills the bank's view all the same: it counted 0.04 as blocked where 0.03 is free, far too mild |
+
+**Two of four.** What differs isn't only the land: the chooser goes to another world or place each time, and its marks don't tell the winners from the losers (with the bones it marked 3010, 501 and 503 all lower than without, and the first of them won). **Before the day, in this order:** (a) the rivers on dams, in the bones; (b) into `Temp/land-for-all/choose.cjs`: the land close by, a harder word against what stands before one, METRE's bank and light as `4-landings.cjs` has them, and no more than half wood at 160 m; (c) `7-hours.sh` again, an hour and a quarter on one machine.
+**These newest bones are not in this branch's files,** only in a copy: they join it without a clash, but the landings and the board here are of 55d2ce09f. Their table lies ready: `measure/steep-table-841a94b56.txt` (rock told 1.78 for 1.57 grown at level 2; red at three levels, for want of place).
 
 ## The day in one command
 `bash Temp/bones-day/day.sh <the line before>` · before it `0-join.sh` · after it `7-hours.sh` for the measure that decides. Each step's own words: `measure/`.
@@ -43,7 +54,7 @@ Asked was: better in three of four, worse in none. **No universe does it.**
 |---|---|---|---|
 | 0 join | `0-join.sh` | 1 | A shallow copy calls both sides' files "added twice". Told the true ancestor (137e5eb46) all code joins by itself |
 | 1 switch, helper is bench | `1-switch.cjs`, `1-peaks.cjs`, `1-helper.cjs` | 47 | Nothing. 42 of 42 pieces the same byte for byte from a real thread; one that missed the switch: 42 of 42 other |
-| 2 steep ground | `2-tables.sh` | **1,250 to 1,460** | Grown twice by two scripts before, now once. A job killed for want of memory took the rest with it: now it is made again. On the fleet, a world a computer, some 5 minutes |
+| 2 steep ground | `2-tables.sh` | **1,250 to 1,460** | Grown twice by two scripts before, now once. A job killed for want of memory took the rest with it: now it is made again. It could go to the fleet, a world a computer: not tried |
 | 3 the ball's sums | inside 4 and 6 | 60 to 72 a world | The board summed the great rivers in four browsers at once (sixteen helpers of half a GB): once now |
 | 4 landings | `4-landings.cjs` | 220 for three, of it 135 for two balls | The old rule looks anywhere in the world; see below |
 | 5 near things | in `things.cjs`, or things anywhere | 168 | As its lane's check: `lanes.md` |
