@@ -5,6 +5,7 @@
 - That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.
 - **The bar: 2 cells at 292 and 91 million, 6 at 31.** The web isn't surer than 5 there.
 - **How long a chain may stand, moved as one piece: some 3 in 100 of growth** (at CYCLE 10 about 13 s at minute 14, 50 s at 24). What stands longer slips within itself: 6 cells at depth 2 and 35 at depth 3 in a great rope after 60 s, 3 and 7 at an ordinary place. **So a small table comes after all, but after your glide has been looked at, not now:** with it 2 and 4.
+- **The stills that decide about it, with your push THE TAKE-OVER GLIDES:** CYCLE 10, minute 14, at 292 and at 91 million, once at an ordinary place and once in a great rope with its knot: from the same eye the last picture before the take-over, the middle of the glide, the first after it. The rope at 91 million decides.
 
 ## 26 December, 03:40Z: for THE WAY OUT STANDS, two causes by name (all the way round on 1b7d74ddb: `claude/the-web-proof-2` 2fa94aa24, REPORT-PROOF-12, "THE WHOLE IN THE DARK, ... ALL THE WAY ROUND")
 **The shape is right again, 316 in, 313 to 329 out and 28 out as well.** Left:
