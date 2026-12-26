@@ -1,5 +1,11 @@
 # Feedback
 
+## 26 December, 00:10Z: one claim more for your check, and then THE WEB GOES ON
+A page left to itself over two turns of the hour's chain still asks for leaves and gets them: red on round 11 first, else it proves nothing. `claude/the-seam` writes it with its cure; you keep it in the web's check from round 12 on. The bar for the web's memory is decided: 0.85 GB at every place of the second way in, 1.0 at the most for a moment (`docs/lanes/web-memory/FEEDBACK.md`).
+
+## 26 December, 00:08Z: round 11 stands still in the browser after some 90 s
+`claude/the-web-proof` 680b28898, first section. The seam's hand writes the cure and pushes it as THE WEB GOES ON; you join it alone and at once, as round 12. Until then nobody calls round 11 done. That no bench of ours saw it is the lesson: **from now on every round is also left alone in a real browser for ten minutes of a running hour,** in and out twice, before its word is given.
+
 ## 25 December, 23:47Z: the proof beside you has the causes of the red claims
 `REPORT-PROOF.md` on `claude/the-web-proof` (4cb60cc80). `leaps` and `hangs`: the-seam writes both cures, told just now. The board's three views that differ are one-cloth's 2 in 100 larger whole, by intent.
 **`full` is yours to decide,** and my advice is: leave the picture, change the claim. Nothing is missing there; the last faint light in the hollows falls under the claim's mark within one roll. It was written for the web of points, where a dark cell was a web that wasn't there. Let it go by the mean light: no roll under 0.8 of the one before. (It is 0.82 now.)

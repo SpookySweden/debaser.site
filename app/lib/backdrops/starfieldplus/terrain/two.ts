@@ -91,7 +91,32 @@ export function inTwo(c: number, k: number, light = 1): number {
   const at = (v: number, i: number): number => Math.min(255, Math.round((v & 255) * light * (1 + (HUE[i] - 1) * k)));
   return pixel(at(c, 0), at(c >>> 8, 1), at(c >>> 16, 2));
 }
+/** A colour that is the second sun's own already, made ready for `TWO_INK` to lay `side` of that sun's light over it: what comes out is the colour itself. */
+export function beforeTwo(c: number, side: number): number {
+  const at = (n: number, i: number): number => Math.min(255, Math.round(((c >>> n) & 255) / (1 + (HUE[i] - 1) * groundTint * side)));
+  return pixel(at(0, 0), at(8, 1), at(16, 2));
+}
 export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT);
+/**
+ * TWO LIGHTS IN ONE AIR ARE ADDED (light, not paint): what each sun makes the sky is so strong as the eye has it (`e1`, `e2`, 0 to 1), and the eye's scale is no scale of light, so both are
+ * turned into light, added there, and turned back. The sky of two suns is in no colour darker than either's alone; one far brighter than the other all but drowns it, as by day the moon.
+ */
+const LIGHT_POWER = 2.2;
+const added = (e1: number, e2: number): number => (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER);
+// (Full day is the most two make; where one alone is over that already, it is as it was.)
+export const bothStrong = (e1: number, e2: number): number => (e2 <= 0 ? e1 : e1 <= 0 ? e2 : Math.min(Math.max(1, e1, e2), added(e1, e2)));
+/** The colour to draw at that strength (`bothStrong`): the one's `c1` as strong as `e1` and the other's `c2` as strong as `e2`, together. */
+export function bothInk(c1: number, e1: number, c2: number, e2: number): number {
+  // (By night neither gives any, and it is the night's own colour, the first's.)
+  const [a, b] = [Math.max(0, e1) + 0.02, Math.max(0, e2)];
+  if (b <= 0) return c1;
+  const by = added(a, b);
+  const of = (n: number): number => {
+    const [u, v] = [((c1 >>> n) & 255) * a, ((c2 >>> n) & 255) * b];
+    return Math.min(255, Math.round(added(u, v) / by));
+  };
+  return pixel(of(0), of(8), of(16));
+}
 
 /** A sun's height as the drawing takes it: its own, and lower the less of a dim one's light there is. */
 const upOf = (mu: number, lit: number): number => (lit >= WHOLE_LIT || mu <= UNDER ? mu : UNDER + ((mu - UNDER) * lit) / WHOLE_LIT);
@@ -123,6 +148,8 @@ const slope = (mu: number, lit: number, cold: boolean): number =>
 
 /** What the last ground asked about has: how much of its colour is the second sun's light (its slope's, and level ground's there), and how bright it is. */
 export const LIT = { side: 0, level: 0, light: 1 };
+/** The place `levelLit` was last asked about: each sun's height there, the one the drawing takes it at, and its light (`bothLit` is asked about the same place after: once worked out, not twice). */
+const HERE = { m1: 0.5, m2: 0.5, u1: 0.5, u2: 0.5, g1: 0.5, g2: 0.5 };
 const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
   const a = g1 * (0.12 + 0.88 * (f1 > 0 ? f1 : 0));
   const b = g2 * (0.12 + 0.88 * (f2 > 0 ? f2 : 0));
@@ -130,31 +157,36 @@ const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
 };
 /** The light on level ground at the way (x, y, z) of the facing frame, into LIT; the height the drawing goes by. */
 export function levelLit(x: number, y: number, z: number): number {
-  const m1 = firstHigh(x, y, z);
-  const m2 = secondHigh(x, y, z);
+  const m1 = (HERE.m1 = x * lx + y * ly + z * lz);
+  const m2 = (HERE.m2 = x * mx + y * my + z * mz);
   // (By the height the drawing takes each at: one that has hardly come yet leaves the night as dark as it is.)
-  const u1 = upOf(m1, lit1);
-  const u2 = upOf(m2, lit2);
-  LIT.level = LIT.side = sideOf(comeOf(u1) * lit1, comeOf(u2) * lit2, m1, m2);
+  const u1 = (HERE.u1 = upOf(m1, lit1));
+  const u2 = (HERE.u2 = upOf(m2, lit2));
+  const g1 = (HERE.g1 = comeOf(u1) * lit1);
+  const g2 = (HERE.g2 = comeOf(u2) * lit2);
+  LIT.level = LIT.side = sideOf(g1, g2, m1, m2);
   // (Where only the dimmer one shines it is a dimmer day, never a darker one than the night; none of it by night, which is as dark as it was: it goes with the night's own colours.)
   const d1 = dawnOf(u1);
   const d2 = dawnOf(u2);
-  const [g1, g2] = [d1 * Math.max(LEAST_DAY, lit1), d2 * Math.max(LEAST_DAY, lit2)];
-  LIT.light = 1 - (d1 > d2 ? d1 : d2) + (g1 > g2 ? g1 : g2);
+  const l1 = lit1 > LEAST_DAY ? lit1 : LEAST_DAY;
+  const l2 = lit2 > LEAST_DAY ? lit2 : LEAST_DAY;
+  // (As the brighter one goes down beside the other, its brightness goes as slowly as its colour: gone in a third of a degree, all the land grew darker from one picture to the next.)
+  const c1 = lit1 > 0 ? g1 / lit1 : 0;
+  const c2 = lit2 > 0 ? g2 / lit2 : 0;
+  const most = l1 >= l2 ? l2 + (l1 - l2) * (c1 > 1 - c2 ? c1 : 1 - c2) : l1 + (l2 - l1) * (c2 > 1 - c1 ? c2 : 1 - c1);
+  const day = d1 > d2 ? d1 : d2;
+  LIT.light = 1 - day + day * most;
   return u1 > u2 ? u1 : u2;
 }
 /**
- * The light on a slope (its normal n, in the planet's frame) at the ground (q): as `globe.ts` has it for one sun, over the day `day` there; LIT.side its colour.
+ * The light on a slope (its normal n, in the planet's frame) at the place `levelLit` was asked about: as `globe.ts` has it for one sun, over the day `day` there; LIT.side its colour.
  * (`levelLit` of the same place first.)
  */
-export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: number, qz: number, cold: boolean, day: number): number {
-  const m1 = qx * ax + qy * ay + qz * az;
-  const m2 = qx * bx + qy * by + qz * bz;
+export function bothLit(nx: number, ny: number, nz: number, cold: boolean, day: number): number {
+  const { m1, m2, u1, u2 } = HERE;
   const f1 = nx * ax + ny * ay + nz * az;
   const f2 = nx * bx + ny * by + nz * bz;
-  const u1 = upOf(m1, lit1);
-  const u2 = upOf(m2, lit2);
-  LIT.side = sideOf(comeOf(u1) * lit1, comeOf(u2) * lit2, f1, f2);
+  LIT.side = sideOf(HERE.g1, HERE.g2, f1, f2);
   if (day <= 0) return slope(m1, f1, cold);
   const s1 = slope(u1, u1 + f1 - m1, cold);
   const s2 = slope(u2, u2 + f2 - m2, cold);
@@ -168,10 +200,10 @@ export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: numb
   // (Not their sum: two suns either side would leave no slope darker than another.)
   return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
 }
-/** `bothLit` of level ground at (q), leaving LIT as it is. */
+/** `bothLit` of level ground there (q, its way in the planet's frame), leaving LIT as it is. */
 export function levelTone(qx: number, qy: number, qz: number, cold: boolean, day: number): number {
   const side = LIT.side;
-  const lit = bothLit(qx, qy, qz, qx, qy, qz, cold, day);
+  const lit = bothLit(qx, qy, qz, cold, day);
   LIT.side = side;
   return lit;
 }
@@ -186,4 +218,14 @@ export function glowWay(x: number, y: number, z: number, T1: number, T2: number)
 }
 /** Which way the brighter sun is, for the clouds' shadows; how much of one it throws (`mu` its height): none as the two change places, so none jumps (within some 6% of each other's light: `lit1` and `lit2` are what the eye makes of it). */
 export const mainSun = (): readonly [number, number, number] => (lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]);
+/**
+ * THE SHADOW'S COLOUR: a cloud before the brighter of two suns takes that one's light from the ground under it, and what is left there is the other's (and the sky's). `side` the second's share
+ * of the light in the open, `shade` how deep the shadow is, 0 to 1: its share in the shadow. Under one sun, or with the other down, the light is of one colour in it and out of it.
+ */
+const SHADOW_TAKES = 0.75;
+export function shadedSide(side: number, shade: number): number {
+  const left = 1 - SHADOW_TAKES * shade * mainShare();
+  const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side] : [1 - side, side * left];
+  return b / (a + b + 1e-9);
+}
 export const mainShare = (): number => Math.min(1, Math.abs(lit1 - lit2) / 0.005);
