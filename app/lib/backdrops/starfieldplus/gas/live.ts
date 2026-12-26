@@ -37,7 +37,9 @@ export function gasKnown(systems: readonly StarSystem[], k: number, p: number): 
 export const goesIn = (state: StarState, k: number, p: number): boolean => GAS_WAY.on && state.features.omega && gasKnown(state.systems, k, p) !== null;
 
 /** Whose way the air was ordered for: another sky's picture (one made ahead, that nobody is in) says nothing of it. */
-let orders: WeakRef<StarState> | null = null;
+let orders: object | null = null;
+/** (A mark for each sky, so that none is held on to for it.) */
+const marks = new WeakMap<StarState, object>();
 /** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
 const BUSY = 0.25;
 /**
@@ -48,7 +50,7 @@ export function gasAhead(state: StarState): void {
   if (!GAS_WAY.on || !state.features.omega) return;
   giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
-  if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
+  if (one !== null) { orderGas(one); orders = marks.get(state) ?? {}; marks.set(state, orders); } else if (orders !== null && orders === marks.get(state)) { letGo(); orders = null; }
   if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null && (visit?.arrive ?? 1) > BUSY) practise(one.look, state.clock, state.w, state.h);
 }
 
