@@ -33,7 +33,9 @@ function kernelNow(): Kernel | null {
 }
 
 /** At most so many boxes are looked into in a picture, and so many of a kind are found: beyond it the plain way is taken. */
-const RUNS = 16_384;
+const RUNS = 65_536;
+/** What a box is told by: seven numbers, and in the room of an eighth its first and its last. */
+const RUN = 8;
 const MOST = 700_000;
 const SLOTS = 4;
 /** The kernel's memory, for pictures of so many cells and kinds of so many things. */
@@ -43,7 +45,7 @@ function memoryFor(cells: number, each: number, strong: Float64Array): Memory | 
   if (k === null) return null;
   const room = Math.ceil((each * 1.15) / 16) * 16;
   const spots = Math.ceil(Math.max(cells, memory?.cells ?? 0) / 16) * 16;
-  const sizes = { lens: 256, tables: (3 * (FALLS + 1) + 512) * 4, strong: 2048, runs: RUNS * 48, who: MOST * 4, cell: MOST * 4, force: MOST * 4, best: spots * 4, ink: spots * 4 };
+  const sizes = { lens: 256, tables: (3 * (FALLS + 1) + 512) * 4, strong: 2048, runs: RUNS * RUN * 8, who: MOST * 4, cell: MOST * 4, force: MOST * 4, best: spots * 4, ink: spots * 4 };
   const at = {} as Memory['at'];
   let end = 0;
   for (const [name, bytes] of Object.entries(sizes)) {
@@ -60,7 +62,7 @@ function memoryFor(cells: number, each: number, strong: Float64Array): Memory | 
   const { buffer } = k.memory;
   new Float64Array(buffer, at.strong, 256).set(strong);
   memory = {
-    cells: spots, each: room, at, lens: new Float64Array(buffer, at.lens, 20), runs: new Float64Array(buffer, at.runs, RUNS * 6), runEnds: new Int32Array(buffer, at.runs, RUNS * 12), tables: new Float32Array(buffer, at.tables, 3 * (FALLS + 1) + 512),
+    cells: spots, each: room, at, lens: new Float64Array(buffer, at.lens, 24), runs: new Float64Array(buffer, at.runs, RUNS * RUN), runEnds: new Int32Array(buffer, at.runs, RUNS * RUN * 2), tables: new Float32Array(buffer, at.tables, 3 * (FALLS + 1) + 512),
     best: new Float32Array(buffer, at.best, spots), ink: new Uint32Array(buffer, at.ink, spots), slots: slots + base, held: Array.from({ length: SLOTS }, () => null), most: MOST,
   };
   return memory;
@@ -111,20 +113,22 @@ export function roomTurned(cells: number, each: number, strong: Float64Array, { 
   m.ink.fill(0, 0, cells);
   return { best: m.best.subarray(0, cells), ink: m.ink.subarray(0, cells) };
 }
-/** The boxes to look into: for each, what is taken off a place and added to it, down and deep; the last luck that shows; the first and the last in it. */
+/** The boxes to look into: for each, what is taken off a place and added to it, down, deep and across; the last luck that shows; the first and the last in it. */
 let many = 0;
 export const startRuns = (): void => void (many = 0);
-export function addRun(oy: number, py: number, oz: number, pz: number, until: number, first: number, last: number): void {
+export function addRun(oy: number, py: number, oz: number, pz: number, until: number, first: number, last: number, ox: number, px: number): void {
   const m = memory as Memory;
   if (many < RUNS) {
-    const k = many * 6;
+    const k = many * RUN;
     m.runs[k] = oy;
     m.runs[k + 1] = py;
     m.runs[k + 2] = oz;
     m.runs[k + 3] = pz;
     m.runs[k + 4] = until;
-    m.runEnds[k * 2 + 10] = first;
-    m.runEnds[k * 2 + 11] = last;
+    m.runs[k + 5] = ox;
+    m.runs[k + 6] = px;
+    m.runEnds[k * 2 + 14] = first;
+    m.runEnds[k * 2 + 15] = last;
   }
   many += 1;
 }

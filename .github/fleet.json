@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":10,"keep":"Temp/shots","name":"echo build && bash Temp/block-kernel/build.sh","command":"echo build && bash Temp/block-kernel/build.sh"}]

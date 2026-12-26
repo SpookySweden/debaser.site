@@ -64,8 +64,8 @@ __attribute__((export_name("room"))) i32 roomFor(i32 bytes) {
   return (i32)(&__heap_base + 16);
 }
 enum { PACK = 9, FALLS = 1024 };
-typedef struct { double c, s, at, open, thicker, cells, x0, y0, bw, bh, ws, light, middle, ox, eye, step, least, lucks, w, h; } Lens;
-typedef struct { double oy, py, oz, pz, until; i32 first, last; } Run;
+typedef struct { double c, s, at, open, thicker, cells, x0, y0, bw, bh, ws, light, middle, ox, eye, step, least, lucks, w, h, round, cb, sb, across; } Lens;
+typedef struct { double oy, py, oz, pz, until, ox, px; i32 first, last; } Run;
 /** The tables: the light behind the cut and before it, what is let in, and how far a thing of each luck shows behind and before. */
 typedef struct { float behind[FALLS + 1], before[FALLS + 1], lets[FALLS + 1], back[256], fore[256]; } Tables;
 #define V(v) wasm_f32x4_splat((float)(v))
@@ -80,16 +80,18 @@ typedef struct { float behind[FALLS + 1], before[FALLS + 1], lets[FALLS + 1], ba
  * Who comes to which cell, and how strongly; says how many (-1: more than there is room for, `most`). Four at a time, in singles: a thing at the very edge of its cell may come to the next one, one in some thousands.
  * What is chosen between two sums is chosen by mask, never asked.
  */
-__attribute__((export_name("find"))) i32 find(const Lens *L, const Tables *T, const Run *runs, i32 many, const float *pack, i32 *who, i32 *cell, float *force, i32 most) {
+/** (`round`: known when it is made, so that who has not gone round pays nothing for it: one way each, below.) */
+static inline __attribute__((always_inline)) i32 findIn(const i32 round, const Lens *L, const Tables *T, const Run *runs, i32 many, const float *pack, i32 *who, i32 *cell, float *force, i32 most) {
   const v128_t c = V(L->c), s = V(L->s), at = V(L->at), thicker = V(L->thicker), cells = V(L->cells), x0 = V(L->x0), y0 = V(L->y0), halfW = V(L->bw / 2), halfH = V(L->bh / 2), ws = V(L->ws), light = V(L->light), middle = V(L->middle), ox = V(L->ox), eye = V(L->eye), step = V(L->step), dim = V(L->least), lucks = V(L->lucks), W = V(L->w), H = V(L->h);
   const v128_t one = V(1), nought = V(0), all = V(FALLS), more = wasm_i32x4_splat(L->thicker > 0 ? -1 : 0), opened = wasm_i32x4_splat(L->open > 0 ? -1 : 0);
   const v128_t other = wasm_i32x4_splat(256), before = wasm_i32x4_splat(FALLS + 1), row = wasm_i32x4_splat((i32)L->w), order = wasm_i32x4_make(0, 1, 2, 3);
   const float width = (float)L->w;
+  const v128_t cb = V(L->cb), sb = V(L->sb), across = V(L->across);
   i32 n = 0;
   for (i32 r = 0; r < many; r += 1) {
     const Run *R = runs + r;
     // (Lucks are whole numbers: under so much is under the next whole one.)
-    const v128_t oy = V(R->oy), py = V(R->py), oz = V(R->oz), pz = V(R->pz), until = V(__builtin_ceil(R->until));
+    const v128_t oy = V(R->oy), py = V(R->py), oz = V(R->oz), pz = V(R->pz), until = V(__builtin_ceil(R->until)), xo = V(R->ox), px = V(R->px);
     const float *p = pack + (long)R->first * PACK;
     for (i32 i = R->first; i < R->last; i += 4, p += PACK * 4) {
       // (Those past the last are worked out with it, and never seen.)
@@ -99,7 +101,13 @@ __attribute__((export_name("find"))) i32 find(const Lens *L, const Tables *T, co
       if (n + 16 > most) return -1;
       TURN(p, x, y, z, mx)
       TURN(p + 4, my, mz, own, goes)
-      const v128_t qy = wasm_f32x4_add(py, wasm_f32x4_sub(wasm_f32x4_add(y, wasm_f32x4_mul(at, my)), oy)), qz = wasm_f32x4_add(pz, wasm_f32x4_sub(wasm_f32x4_add(z, wasm_f32x4_mul(at, mz)), oz));
+      const v128_t qy = wasm_f32x4_add(py, wasm_f32x4_sub(wasm_f32x4_add(y, wasm_f32x4_mul(at, my)), oy));
+      v128_t qz = wasm_f32x4_add(pz, wasm_f32x4_sub(wasm_f32x4_add(z, wasm_f32x4_mul(at, mz)), oz)), aside = nought;
+      if (round) {
+        const v128_t qx = wasm_f32x4_add(px, wasm_f32x4_sub(wasm_f32x4_add(x, wasm_f32x4_mul(at, mx)), xo));
+        aside = wasm_f32x4_add(wasm_f32x4_mul(qx, cb), wasm_f32x4_mul(qz, sb));
+        qz = wasm_f32x4_sub(wasm_f32x4_mul(qz, cb), wasm_f32x4_mul(qx, sb));
+      }
       const v128_t w = wasm_f32x4_sub(wasm_f32x4_mul(qz, c), wasm_f32x4_mul(qy, s)), off = wasm_f32x4_abs(w), behind = wasm_f32x4_gt(w, nought);
       const v128_t luckAt = wasm_i32x4_add(wasm_i32x4_trunc_sat_f32x4(q), wasm_v128_andnot(other, behind));
       const v128_t far = wasm_f32x4_add(own, LOOK(T->back, luckAt)), near = wasm_f32x4_lt(off, wasm_f32x4_add(PICK(wasm_f32x4_gt(far, goes), far, goes), thicker));
@@ -115,12 +123,19 @@ __attribute__((export_name("find"))) i32 find(const Lens *L, const Tables *T, co
       const v128_t unseen = wasm_v128_or(wasm_f32x4_le(strong, dim), wasm_v128_and(wasm_f32x4_lt(strong, one), wasm_f32x4_ge(q, wasm_f32x4_mul(strong, lucks))));
       v128_t seen = wasm_v128_andnot(wasm_v128_and(shows, near), unseen);
       if (!wasm_v128_any_true(seen)) continue;
-      const v128_t fy0 = wasm_f32x4_add(middle, wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(qy, c), wasm_f32x4_mul(qz, s)), cells)), fx0 = wasm_f32x4_sub(wasm_f32x4_mul(wasm_f32x4_add(x, wasm_f32x4_mul(at, mx)), cells), ox);
+      const v128_t fy0 = wasm_f32x4_add(middle, wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(qy, c), wasm_f32x4_mul(qz, s)), cells)), fx0 = round ? wasm_f32x4_add(across, wasm_f32x4_mul(aside, cells)) : wasm_f32x4_sub(wasm_f32x4_mul(wasm_f32x4_add(x, wasm_f32x4_mul(at, mx)), cells), ox);
       const v128_t pp = wasm_f32x4_div(one, wasm_f32x4_add(one, wasm_f32x4_div(PICK(behind, past, wasm_f32x4_neg(past)), eye)));
       const v128_t fy = wasm_f32x4_add(PICK(beyond, wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_sub(fy0, halfH), pp), halfH), fy0), y0), wide = PICK(beyond, wasm_f32x4_mul(ws, pp), ws);
       v128_t fx = wasm_f32x4_add(PICK(beyond, wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_sub(fx0, halfW), pp), halfW), fx0), x0);
-      fx = wasm_f32x4_sub(fx, wasm_f32x4_mul(wasm_f32x4_floor(wasm_f32x4_div(fx, wide)), wide));
+      if (!round) fx = wasm_f32x4_sub(fx, wasm_f32x4_mul(wasm_f32x4_floor(wasm_f32x4_div(fx, wide)), wide));
       seen = wasm_v128_and(seen, wasm_v128_and(wasm_f32x4_ge(fy, nought), wasm_f32x4_lt(fy, H)));
+      if (round) {
+        const v128_t cellAt = wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(fy), row), wasm_i32x4_trunc_sat_f32x4(fx));
+        const i32 its = wasm_i32x4_bitmask(wasm_v128_and(seen, wasm_v128_and(wasm_f32x4_ge(fx, nought), wasm_f32x4_lt(fx, W))));
+#define ONCE(k) who[n] = i + k; cell[n] = wasm_i32x4_extract_lane(cellAt, k); wasm_v128_store32_lane(force + n, strong, k); n += (its >> k) & 1;
+        ONCE(0) ONCE(1) ONCE(2) ONCE(3)
+        continue;
+      }
       const v128_t second = wasm_f32x4_add(fx, wide), rows = wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(fy), row);
       const v128_t at1 = wasm_i32x4_add(rows, wasm_i32x4_trunc_sat_f32x4(fx)), at2 = wasm_i32x4_add(rows, wasm_i32x4_trunc_sat_f32x4(second));
       const v128_t in1 = wasm_v128_and(seen, wasm_f32x4_lt(fx, W)), in2 = wasm_v128_and(seen, wasm_f32x4_lt(second, W)), third = wasm_v128_and(in2, wasm_f32x4_lt(wasm_f32x4_add(second, wide), W));
@@ -137,6 +152,9 @@ __attribute__((export_name("find"))) i32 find(const Lens *L, const Tables *T, co
     }
   }
   return n;
+}
+__attribute__((export_name("find"))) i32 find(const Lens *L, const Tables *T, const Run *runs, i32 many, const float *pack, i32 *who, i32 *cell, float *force, i32 most) {
+  return L->round != 0 ? findIn(1, L, T, runs, many, pack, who, cell, force, most) : findIn(0, L, T, runs, many, pack, who, cell, force, most);
 }
 /** All that were noted, painted. `tint`: of grains, whose strength goes by it (`strong`), times `by`; none: a galaxy is as strong as it was found. */
 __attribute__((export_name("paint"))) void paint(i32 n, const i32 *who, const i32 *cell, const float *force, const u32 *inks, const unsigned char *tint, const double *strong, double by, u32 floor, float *best, u32 *room) {

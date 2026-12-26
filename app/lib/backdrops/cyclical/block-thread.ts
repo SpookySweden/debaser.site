@@ -77,7 +77,7 @@ function movesOf(now: Moves, then: Moves, who: Int32Array, whoThen: Int32Array, 
 /** The galaxies put in order, each with its luck by its box in the block, and how far it goes. */
 function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces; order: Order } {
   const { count, holes, moves: _, holeMoves: __, pack: ___, full: ____, ...lists } = places;
-  const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
+  const { which, order } = orderOf(count, places.x, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
   const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
   const go = movesOf(places, then, places.who, then.who, count, then.count);
   // (One that falls into a hole on the other side of the first cut is dark while it goes through it, `placesAt`: it stands till the next answer has it beyond.)
@@ -102,7 +102,7 @@ function roomDust(all: DustPlaces, then: DustPlaces, share: number): RoomDust {
   const some = on.filter((i) => Math.imul(all.id[i] ^ 0x5bd1e995, 0x9e3779b1) >>> 0 < keep * 4294967296);
   const at = (from: Float32Array): Float32Array => Float32Array.from(some, (i) => from[i]);
   const [x, y, z] = [at(all.x), at(all.y), at(all.z)];
-  const { which, order } = orderOf(some.length, y, z, (i) => Math.imul(all.id[some[i]], 0x9e3779b1) >>> 24);
+  const { which, order } = orderOf(some.length, x, y, z, (i) => Math.imul(all.id[some[i]], 0x9e3779b1) >>> 24);
   const tint = Uint8Array.from(which, (i) => Math.imul(all.id[some[i]] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24);
   const go = movesOf({ x, y, z }, then, at32(some, all.id), then.id, some.length, then.count);
   const [xs, ys, zs] = [x, y, z].map((list) => inOrder(list, which));

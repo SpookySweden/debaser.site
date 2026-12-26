@@ -11,7 +11,7 @@ import { ease } from './cycle';
 import { goingRound } from './sheet';
 import { BY_HOLE } from './drawing-in';
 import { dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
-import { FALL, H, type Cycle } from './rails';
+import { FALL, H, W, type Cycle } from './rails';
 import { holeThere } from './rim-look';
 import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalState } from './sim';
 
@@ -40,8 +40,8 @@ export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0
 /** The sheet. `parts`: made in so many pictures. `sorts`: and, of the first cut, put in order in so many more. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
 export const SHEET = { parts: 56, sorts: 24, depth: D / 2, mist: 0.05 };
 
-/** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
-export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
+/** What the room is painted for. `a`: radians, how far the cut nods; `b`: how far one has gone round the block, about its own upright line, before that (so nothing ever tips over sideways).  `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
+export type Look = { a: number; b?: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
 /** What there is to paint: the universe's own galaxies as they run, and the block's as last heard. */
 export type Things = { cosmos: CyclicalState; places: BlockPlaces | null; order: Order | null; dust: RoomDust | null; spacing: number; /** The moment `places` is of, and the one its moves lead to. */ f: number; to: number };
 export type Chart = { x0: number; y0: number; bw: number; bh: number; cells: number };
@@ -76,7 +76,7 @@ export type Room = { best: Float32Array; ink: Uint32Array; w: number; h: number 
 export const newRoom = (): Room => ({ best: new Float32Array(0), ink: new Uint32Array(0), w: 0, h: 0 });
 
 /** The lens of one picture. */
-type Lens = { at: number; c: number; s: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; x0: number; y0: number; bw: number; bh: number; w: number; h: number; only: boolean; /** Making the sheet: all that lies off the cut to `SHEET.depth`, whatever its light. */ sheet: boolean; /** The chart leaves strips of the window free. */ strips: boolean; /** Which copies of the block round this one can be seen: how far each is, down and deep. */ copies: [number, number][] };
+type Lens = { at: number; c: number; s: number; /** Gone round (`Look.b`): then the universe's width no longer goes round on the screen, and its copies stand beside it as those over and behind it do. `x`, `across`: the middle's own place, and where that is on the chart. */ round: boolean; cb: number; sb: number; x: number; across: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; x0: number; y0: number; bw: number; bh: number; w: number; h: number; only: boolean; /** Making the sheet: all that lies off the cut to `SHEET.depth`, whatever its light. */ sheet: boolean; /** The chart leaves strips of the window free. */ strips: boolean; /** Which copies of the block round this one can be seen: how far each is, down and deep. */ copies: [number, number][] };
 /** One kind of thing in the block: where each is, how far from a cut it is still at full light and shows at all, and its luck (0 to 255): which are left out as the light falls. */
 type Swarm = { /** All of it side by side, for the turning room (none: the map's own, whose places are another each picture). */ pack: Float32Array | null; /** How far each goes (none: they are where they are now). */ moves: Moves | null; count: number; x: Float32Array; y: Float32Array; z: Float32Array; full: Float32Array; reach: Float32Array; luck: Uint8Array; /** The boxes they are in (`block-bins.ts`); none: in no order. */ from: Int32Array | null };
 
@@ -191,8 +191,8 @@ function noMoves(n: number): Moves {
  * `show` for all the things from `first` to `last` of a kind, as a picture of the turning room needs them: the very same cells and strengths, without a call for
  * each. `py`, `pz`: what is added to where each is (its box's middle, in this copy), `oy`, `oz`: taken off; `until`: the last luck that shows.
  */
-function showMany(lens: Lens, pack: Float32Array, first: number, last: number, oy: number, py: number, oz: number, pz: number, until: number, n: number): number {
-  const { c, s, open, thicker, cells, x0, y0, bw, bh, ws, w: wide0, h, light, middle, ox } = lens;
+function showMany(lens: Lens, pack: Float32Array, first: number, last: number, oy: number, py: number, oz: number, pz: number, until: number, n: number, xo = 0, px = 0): number {
+  const { round, cb, sb, across, c, s, open, thicker, cells, x0, y0, bw, bh, ws, w: wide0, h, light, middle, ox } = lens;
   const { at } = lens;
   const halfW = bw / 2;
   const halfH = bh / 2;
@@ -210,7 +210,13 @@ function showMany(lens: Lens, pack: Float32Array, first: number, last: number, o
     const q = pack[k + 8];
     if (q >= until) break;
     const qy = py + (pack[k + 1] + at * pack[k + 4] - oy);
-    const qz = pz + (pack[k + 2] + at * pack[k + 5] - oz);
+    let qz = pz + (pack[k + 2] + at * pack[k + 5] - oz);
+    let aside = 0;
+    if (round) {
+      const qx = px + (pack[k] + at * pack[k + 3] - xo);
+      aside = qx * cb + qz * sb;
+      qz = qz * cb - qx * sb;
+    }
     const w = qz * c - qy * s;
     const off = w < 0 ? -w : w;
     const own = pack[k + 6];
@@ -235,7 +241,7 @@ function showMany(lens: Lens, pack: Float32Array, first: number, last: number, o
     }
     if (most <= LEAST || (most < 1 && q >= most * lucks)) continue;
     let fy = middle + (qy * c + qz * s) * cells;
-    let fx = (pack[k] + at * pack[k + 3]) * cells - ox;
+    let fx = round ? across + aside * cells : (pack[k] + at * pack[k + 3]) * cells - ox;
     let wide = ws;
     if (past > 0) {
       const p = 1 / (1 + (w > 0 ? past : -past) / eye);
@@ -247,6 +253,14 @@ function showMany(lens: Lens, pack: Float32Array, first: number, last: number, o
     if (!(fy >= 0 && fy < h)) continue;
     const row = (fy | 0) * wide0;
     fx += x0;
+    if (round) {
+      if (!(fx >= 0 && fx < wide0)) continue;
+      who[n] = i;
+      cell[n] = row + (fx | 0);
+      force[n] = most;
+      n += 1;
+      continue;
+    }
     fx -= Math.floor(fx / wide) * wide;
     for (; fx < wide0; fx += wide) {
       who[n] = i;
@@ -276,19 +290,43 @@ function paintFound(n: number, { best, ink: inks }: Room, mixed: Uint32Array, in
   }
 }
 
-/** The copies of the block that a picture can see any of: the block is a square end on, turned by the cut's own angle. */
-function copiesOf({ c, s, open, thicker, sheet, y0, bh, h, cells }: Omit<Lens, 'copies'>): [number, number][] {
+/** Half of what a box of these sizes takes up as it is looked at: aside, down and deep. */
+function halvesOf({ c, s, cb, sb }: Pick<Lens, 'c' | 's' | 'cb' | 'sb'>, x: number, y: number, z: number): [number, number, number] {
+  const [aside, away] = [(Math.abs(cb) * x + Math.abs(sb) * z) / 2, (Math.abs(sb) * x + Math.abs(cb) * z) / 2];
+  return [aside, (Math.abs(c) * y) / 2 + Math.abs(s) * away, Math.abs(c) * away + (Math.abs(s) * y) / 2];
+}
+/** Where a place so far from the middle is, as it is looked at: aside, down and deep. */
+function turnedTo({ c, s, cb, sb }: Pick<Lens, 'c' | 's' | 'cb' | 'sb'>, x: number, y: number, z: number): [number, number, number] {
+  const away = z * cb - x * sb;
+  return [x * cb + z * sb, y * c + away * s, away * c - y * s];
+}
+/** How far the window goes from the chart's middle, either way across. */
+const wideOf = ({ x0, bw, w, cells }: Pick<Lens, 'x0' | 'bw' | 'w' | 'cells'>): number => Math.max(x0 + bw / 2, w - x0 - bw / 2) / cells;
+/** The copies of the block that a picture can see any of, each by how far off it stands, down, deep and across: the block is a square end on, turned by the cut's own angle. */
+function copiesOf(lens: Omit<Lens, 'copies'>): [number, number, number][] {
+  const { round, c, s, open, thicker, sheet, y0, bh, h, cells } = lens;
   const far = sheet ? SHEET.depth : REACHES + thicker + (open > 0 ? ROOM.far : 0);
   const fore = sheet ? SHEET.depth : REACHES + thicker + (open > 0 ? ROOM.before : 0);
   const tall = (Math.max(y0 + bh / 2, h - y0 - bh / 2) / cells + 0.01) * (1 + far / ROOM.eye);
   const corner = Math.hypot(H, D) / 2;
   const most = Math.ceil((Math.hypot(tall, Math.max(far, fore)) + corner) / Math.min(H, D));
-  const out: [number, number][] = [];
+  const out: [number, number, number][] = [];
+  if (round) {
+    const wide = (wideOf(lens) + 0.01) * (1 + far / ROOM.eye);
+    const half = halvesOf(lens, W, H, D);
+    const all = Math.ceil((Math.hypot(wide, tall, Math.max(far, fore)) + Math.hypot(W, H, D) / 2) / Math.min(H, D));
+    for (let i = -all; i <= all; i += 1) for (let j = -all; j <= all; j += 1) for (let k = -all; k <= all; k += 1) {
+      const [u, v, w] = turnedTo(lens, i * W, j * H, k * D);
+      // (The middle is never more than half a block from the thing nearest it: so each is as near as that to its copy's place.)
+      if (Math.abs(u) < wide + half[0] && Math.abs(v) < tall + half[1] && w < far + half[2] && w > -fore - half[2]) out.push([j * H, k * D, i * W]);
+    }
+    return out;
+  }
   for (let j = -most; j <= most; j += 1) {
     for (let k = -most; k <= most; k += 1) {
       const [dy, dz] = [j * H, k * D];
       const [v, w] = [dy * c + dz * s, dz * c - dy * s];
-      if (Math.abs(v) < tall + corner && w < far + corner && w > -fore - corner) out.push([dy, dz]);
+      if (Math.abs(v) < tall + corner && w < far + corner && w > -fore - corner) out.push([dy, dz, 0]);
     }
   }
   return out;
@@ -299,6 +337,7 @@ let NEAR = { pack: new Float32Array(0), who: new Int32Array(0), v: new Float64Ar
 /** Every copy round the block of every thing of a kind that shows in the picture, into the list of what was found; says how many that are. (`quick`: as the turning room needs them. The careful way, one at a time, makes the sheet, and counts for the checks.) */
 function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1, quick = false): number {
   if (swarm.from !== null) return sweepBoxes(lens, swarm, swarm.from, counts, part, parts, quick);
+  if (lens.round) return sweepRound(lens, swarm);
   const { count, x, y, z, full, reach, luck, moves } = swarm;
   const { c, s, thicker, copies } = lens;
   const { x: mx, y: my, z: mz } = moves ?? noMoves(count);
@@ -371,17 +410,52 @@ function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1, q
   return n;
 }
 
+/** The same for things in no order, gone round: each looked for in every copy that is in sight. */
+function sweepRound(lens: Lens, { count, x, y, z, full, reach, luck, moves }: Swarm): number {
+  const { x: mx, y: my, z: mz } = moves ?? noMoves(count);
+  const at = moves === null ? 0 : lens.at;
+  const goes = REACHES + lens.thicker + 1e-6;
+  const [back, fore] = lens.open > 0 ? [goes + ROOM.far, goes + ROOM.before] : [goes, goes];
+  const tall = Math.max(lens.y0 + lens.bh / 2, lens.h - lens.y0 - lens.bh / 2) / lens.cells + 2 / lens.cells;
+  const wide = wideOf(lens) + 2 / lens.cells;
+  if (NEAR.pack.length < count * PACK * 4) NEAR = { pack: new Float32Array(count * PACK * 4), who: new Int32Array(count * 4), v: new Float64Array(count), w: new Float64Array(count), y: new Float32Array(count), z: new Float32Array(count) };
+  const { pack, who } = NEAR;
+  let many = 0;
+  for (let i = 0; i < count; i += 1) {
+    const [px, py, pz] = [x[i] + at * mx[i], y[i] + at * my[i], z[i] + at * mz[i]];
+    const [wx, wy, wz] = [-W * Math.round((px - lens.x) / W), -H * Math.round((py - lens.y) / H), -D * Math.round((pz - lens.z) / D)];
+    const [u0, v0, w0] = turnedTo(lens, px + wx - lens.x, py + wy - lens.y, pz + wz - lens.z);
+    for (const [oy, oz, ox] of lens.copies) {
+      const [du, dv, dw] = turnedTo(lens, ox, oy, oz);
+      const w = w0 + dw;
+      // (Written so that one with no place, taken by its hole, is passed over too.)
+      if (!(w < back && w > -fore)) continue;
+      const far = 1 + (w > 0 ? w : 0) / ROOM.eye;
+      if (Math.abs(v0 + dv) / far > tall || Math.abs(u0 + du) / far > wide || (many + 1) * PACK > pack.length) continue;
+      pack.set([px, py, pz, wx + ox, wy + oy, wz + oz, full[i], reach[i], luck[i]], many * PACK);
+      who[many] = i;
+      many += 1;
+    }
+  }
+  const n = showMany({ ...lens, at: 1 }, pack, 0, many, lens.y, 0, lens.z, 0, 256, 0, lens.x, 0);
+  for (let k = 0; k < n; k += 1) hitWho[k] = who[hitWho[k]];
+  return n;
+}
+
 /** The same for things in boxes: a box out of sight is passed over, and one far off is looked into only as far as its light goes. */
 function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number, quick: boolean, note = false): number {
   const { x, y, z, full, reach, luck, moves } = swarm;
   const { x: mx, y: my, z: mz } = moves ?? noMoves(x.length);
   const at = moves === null ? 0 : lens.at;
-  const { c, s, open, thicker, cells, copies } = lens;
+  const { round, c, s, open, thicker, cells, copies } = lens;
   const pack = swarm.pack as Float32Array;
-  const [sizeY, sizeZ] = [H / BINS.y, D / BINS.z];
+  const [sizeX, sizeY, sizeZ] = [W / BINS.x, H / BINS.y, D / BINS.z];
   // (From a box's middle to its corner; the farthest any thing's face is.)
   // (And a little more: some have gone out of their box since it was sorted.)
-  const corner = Math.hypot(sizeY, sizeZ) / 2 + 0.003;
+  const half = halvesOf(lens, sizeX, sizeY, sizeZ).map((v) => v + 0.003);
+  const flat = Math.hypot(sizeY, sizeZ) / 2 + 0.003;
+  const [corner, foot] = round ? [half[2], half[1]] : [flat, flat];
+  const wide = wideOf(lens) + 2 / cells;
   const most = REACHES * (1 - EDGE);
   // (How far the window goes from the chart's middle, up or down.)
   const tall = Math.max(lens.y0 + lens.bh / 2, lens.h - lens.y0 - lens.bh / 2) / cells + 2 / cells;
@@ -390,14 +464,19 @@ function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean,
   for (let box = Math.floor((boxes * part) / parts); box < Math.floor((boxes * (part + 1)) / parts); box += 1) {
     const [first, last] = [from[box], from[box + 1]];
     if (first === last) continue;
-    const yc = ((box % BINS.y) + 0.5) * sizeY;
-    const zc = (Math.floor(box / BINS.y) + 0.5) * sizeZ - D / 2;
+    const row = Math.floor(box / BINS.x);
+    const xc = ((box % BINS.x) + 0.5) * sizeX;
+    const yc = ((row % BINS.y) + 0.5) * sizeY;
+    const zc = (Math.floor(row / BINS.y) + 0.5) * sizeZ - D / 2;
+    const dx = near(xc - lens.x, W);
     const dy = near(yc - lens.y, H);
     const dz = near(zc - lens.z, D);
     for (let k = 0; k < copies.length; k += 1) {
       const py = dy + copies[k][0];
       const pz = dz + copies[k][1];
-      const w = pz * c - py * s;
+      const px = dx + copies[k][2];
+      const [aside, down, deep] = round ? turnedTo(lens, px, py, pz) : [0, 0, 0];
+      const w = round ? deep : pz * c - py * s;
       const least = Math.abs(w) - corner;
       // The strongest light anything in the box can have here, and so the last luck that shows.
       let light = least < REACHES + thicker && (!lens.only || lens.strips) ? 1 : 0;
@@ -406,15 +485,16 @@ function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean,
       if (PUT.all && counts && least < REACHES + thicker) light = 1;
       if (lens.sheet) light = least < SHEET.depth ? 1 : 0;
       if (light <= LEAST) continue;
-      const v = py * c + pz * s;
-      if ((Math.abs(v) - corner) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
+      const v = round ? down : py * c + pz * s;
+      if ((Math.abs(v) - foot) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
+      if (round && (Math.abs(aside) - half[0]) / (1 + Math.max(0, w + corner) / ROOM.eye) > wide) continue;
       const until = light >= 1 ? 256 : light * (256 * SPARE);
       if (note) {
-        addRun(yc, py, zc, pz, until, first, last);
+        addRun(yc, py, zc, pz, until, first, last, xc, px);
         continue;
       }
-      if (quick) {
-        n = showMany(lens, pack, first, last, yc, py, zc, pz, until, n);
+      if (quick || round) {
+        n = showMany(lens, pack, first, last, yc, py, zc, pz, until, n, xc, px);
         continue;
       }
       for (let i = first; i < last; i += 1) {
@@ -452,12 +532,14 @@ export function seatAt(cosmos: CyclicalState, x: number, y: number, { bw, bh, ce
   const middle = fold(y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
   return { ox: view.ox, oy: y * cells - middle, ws: view.ws, hs: view.hs, middle };
 }
+/** Whether one has gone round at all: to be back where one began is as not to have gone. */
+const gone = (b = 0): boolean => Math.abs(near(b, 2 * Math.PI)) > 1e-9;
 /** The lens for a look at the universe, in this window. */
 function lensOf(cosmos: CyclicalState, look: Look, chart: Chart, { w, h }: EngineEnv, sheet = false): Lens {
   const { x0, y0, bw, bh, cells } = chart;
   const { ox, ws, middle } = seatAt(cosmos, look.x, look.y, chart);
   const seen: Omit<Lens, 'copies'> = {
-    at: look.at, c: Math.cos(look.a), s: Math.sin(look.a), y: look.y, z: look.z, open: look.open, thicker: sheet ? 0 : look.thicker, light: sheet ? ROOM.light : look.open * (ROOM.light + ROOM.moving * look.moving),
+    at: look.at, c: Math.cos(look.a), s: Math.sin(look.a), round: gone(look.b), cb: Math.cos(look.b ?? 0), sb: Math.sin(look.b ?? 0), x: look.x, across: near(look.x * cells - ox - bw / 2, ws) + bw / 2, y: look.y, z: look.z, open: look.open, thicker: sheet ? 0 : look.thicker, light: sheet ? ROOM.light : look.open * (ROOM.light + ROOM.moving * look.moving),
     cells, ox, ws, middle, x0, y0, bw, bh, w, h, only: look.only, sheet, strips: x0 > 0 || y0 > 0 || x0 + bw < w || y0 + bh < h,
   };
   return { ...seen, copies: copiesOf(seen) };
@@ -547,8 +629,8 @@ function turnRoom(room: Room, lens: Lens, things: Things, own: Swarm, dwarfs: Dw
   const turned = roomTurned(cells, Math.max(places.count, dust?.tint.length ?? 0), STRONG, { behind, before, lets: let_, back: backTo, fore: foreTo });
   if (turned === null) return false;
   const [galaxies, grains] = kindsOf(places, order, dust, cosmos.matterLut, GRAINS.map((name) => dye(palette, name)), floor);
-  const { c, s, at, open, thicker, cells: scale, x0, y0, bw, bh, ws, light, middle, ox, w, h } = lens;
-  const through = [c, s, at, open, thicker, scale, x0, y0, bw, bh, ws, light, middle, ox, ROOM.eye, step, LEAST, 256 * SPARE, w, h];
+  const { round, cb, sb, across, c, s, at, open, thicker, cells: scale, x0, y0, bw, bh, ws, light, middle, ox, w, h } = lens;
+  const through = [c, s, at, open, thicker, scale, x0, y0, bw, bh, ws, light, middle, ox, ROOM.eye, step, LEAST, 256 * SPARE, w, h, round ? 1 : 0, cb, sb, across];
   const kind = (of: object, swarm: Swarm, its: Kind, by: number): boolean => {
     startRuns();
     sweepBoxes(lens, swarm, swarm.from as Int32Array, false, 0, 1, true, true);
@@ -1166,6 +1248,9 @@ export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint3
   const middle = fold(look.y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const goes = look.rings ? spacing / 2 : HALF_CUT;
+  const turn = { c, s, cb: Math.cos(look.b ?? 0), sb: Math.sin(look.b ?? 0) };
+  const round = gone(look.b);
+  const across = near(look.x * cells - view.ox - bw / 2, view.ws) + bw / 2;
   // (As more is let in they give way to what stands before them.)
   const clear = 1 - ease(look.thicker / (HALF_CUT * 3));
   const tall = Math.max(H / 2, Math.max(y0 + bh / 2, env.h - y0 - bh / 2) / cells);
@@ -1173,6 +1258,20 @@ export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint3
   const go = places?.holeMoves ?? null;
   const hole = (x: number, y: number, z: number, mass: number, there: number): void => {
     if (!(mass > 0) || !(there > 0)) return;
+    if (round) {
+      // (Each of its copies by itself: across, they no longer stand in a row.)
+      const from = [near(x - look.x, W), near(y - look.y, H), near(z - look.z, D)];
+      for (let i = -1; i <= 1; i += 1) for (let j = -1; j <= 1; j += 1) for (let l = -1; l <= 1; l += 1) {
+        const [u, v, w] = turnedTo(turn, from[0] + i * W, from[1] + j * H, from[2] + l * D);
+        const shown = there * clear * (1 - ease(Math.max(0, Math.abs(w) - HALF_CUT - look.thicker) / goes));
+        if (!(shown > 0.05)) continue;
+        const p = 1 / (1 + (Math.max(0, Math.abs(w) - HALF_CUT) * Math.sign(w)) / ROOM.eye);
+        const r = discOf(mass, cells / k, bh) * p * shown;
+        const [cx, cy] = [x0 + (across + u * cells - bw / 2) * p + bw / 2, y0 + (middle + v * cells - bh / 2) * p + bh / 2];
+        if (r > 0.3 && cx > -4 * r && cx < env.w + 4 * r && cy > -4 * r && cy < env.h + 4 * r) drawHole(cosmos, pixels, env.w, env.h, cx, cy, r, 0, 0, floor, false, shown);
+      }
+      return;
+    }
     const [dy, dz] = [near(y - look.y, H), near(z - look.z, D)];
     let [v, w] = [0, Infinity];
     for (const py of [dy, dy - Math.sign(dy) * H]) for (const pz of [dz, dz - Math.sign(dz) * D]) {

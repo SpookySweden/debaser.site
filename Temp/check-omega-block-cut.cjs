@@ -8,8 +8,10 @@
  *     whole and goes back in; out, and home, the universe is its own again;
  *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
  *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
+ *  round: looked at from any side (`Look.b`): where each thing stands is where our own few sums have it, the boxes leave out nothing, once round is where one began,
+ *     a hair's turn moves nothing by a cell, there is no edge and no gap however far round, and nothing tips over sideways;
  *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
- *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip, beside, blink
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip, beside, blink, rolls, wraps, across, slab, whole
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -18,8 +20,14 @@ const { block, sky } = require('./BLOCK/run.cjs');
 
 /** Faults only seen with the room over the cut (`--room`). */
 const ROOMED = ['mute'];
-const CAUGHT_BY = { mute: 'hand', holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
+const CAUGHT_BY = { rolls: 'round', wraps: 'round', across: 'round', slab: 'round', whole: 'round', mute: 'hand', holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
+  // Gone round: the nod first and the way round after it (it tips over sideways); the universe's width still going round on the screen; no copies of it beside it; a box's half taken as if one looked at it from the front; a picture gone wholly round not the one one began with.
+  rolls: ['block-room.ts', '      aside = qx * cb + qz * sb;\n      qz = qz * cb - qx * sb;', '      const nod = qz * c - qy * s;\n      aside = qx * cb + nod * sb;\n      qz = (nod * cb - qx * sb + qy * s) / c;'],
+  wraps: ['block-room.ts', '    if (round) {\n      if (!(fx >= 0 && fx < wide0)) continue;', '    if (round) {\n      fx -= Math.floor(fx / wide) * wide;\n      if (!(fx >= 0 && fx < wide0)) continue;'],
+  across: ['block-room.ts', 'out.push([j * H, k * D, i * W]);', 'i === 0 && out.push([j * H, k * D, i * W]);'],
+  slab: ['block-room.ts', 'const [corner, foot] = round ? [half[2], half[1]] : [flat, flat];', 'const [corner, foot] = [flat, flat];'],
+  whole: ['block-room.ts', 'Math.abs(near(b, 2 * Math.PI)) > 1e-9', 'b !== 0'],
   // The room over a cut at rest, and nothing under it answering.
   mute: ['block.ts', 'b.off > 0 && !(REST.room && b.cut !== null && !b.cut.leaving);', 'b.off > 0;'],
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
@@ -257,6 +265,88 @@ part('look', () => {
   ok(cosmos.cycle === cycle && run.b.cut.fresh > 0.4505, `a little later it is filled again (at ${run.b.cut.fresh.toFixed(4)})`);
   ok(moved === 0 && kept > numbers.size * 0.95, `each galaxy keeps its number (${moved} of ${kept} moved; ${numbers.size - kept} gone)`);
   ok(off(before, after) < lit * 0.6, `and the picture is the same one a little on (${off(before, after)} cells differ of ${lit} lit)`);
+});
+
+/* ---------------------------------------------------------------- gone round it */
+part('round', () => {
+  const M = e.lib('cyclical/block-room.ts');
+  const { D } = e.lib('cyclical/block-fields.ts');
+  const run = onCut(45);
+  const { places, order, dust, spacing } = run.b.places;
+  const cosmos = { ...run.state.cosmos, ...run.b.cut.first };
+  const { env } = run;
+  const box = V.fitBox(env.w, env.h, env.solids);
+  const chart = { ...box, cells: Math.max(box.bw / W, box.bh / H) };
+  const things = { cosmos, places, order, dust, spacing, f: 0, to: 1 };
+  // (One long list, a copy: nothing kept of the one is used for the other.)
+  const plain = { ...things, places: { ...places }, order: { luck: order.luck, from: null }, dust: { ...dust, order: { luck: dust.order.luck, from: null } } };
+  const seen = (what, a, b, more = {}) => {
+    const room = M.newRoom();
+    M.paintRoom(room, what, { a: (a * Math.PI) / 180, b: (b * Math.PI) / 180, x: 0.5, y: 0.25, z: 0, thicker: 0, open: 1, moving: 1, rings: true, only: false, at: 0.6, ...more }, chart, e.palette, env);
+    return room;
+  };
+  const lit = (room) => room.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
+  const VIEWS = [[0, 30], [20, 75], [45, 90], [70, 200], [120, 320], [-35, -50, { x: 0.93, y: 0.02, z: 0.21 }], [10, 181, { x: 0.1, y: 0.4, z: -0.2, thicker: 0.05 }]];
+
+  // 1. Where our own few sums have them. All that lies on the cut is at its whole light, and nothing is drawn together there: so their cells are all the cells of whole light, but for the map's own.
+  const near = (v, span) => v - span * Math.round(v / span);
+  const { ox, middle } = M.seatAt(cosmos, 0.5, 0.25, chart);
+  const own = cosmos.cycle.matter.n;
+  let [asked, missing, strange, most] = [0, 0, 0, 0];
+  for (const [a, b] of VIEWS.filter((v) => v.length === 2)) {
+    const room = seen({ ...things, dust: null }, a, b);
+    const [ca, sa, cb, sb] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180), Math.cos((b * Math.PI) / 180), Math.sin((b * Math.PI) / 180)];
+    const across = near(0.5 * chart.cells - ox - chart.bw / 2, W * chart.cells) + chart.bw / 2;
+    const cells = new Map();
+    for (let i = 0; i < places.count; i += 1) for (let j = -3; j <= 3; j += 1) for (let k = -6; k <= 6; k += 1) for (let l = -6; l <= 6; l += 1) {
+      const [x, y, z] = [places.x[i] + 0.6 * places.moves.x[i] - 0.5 + j * W, places.y[i] + 0.6 * places.moves.y[i] - 0.25 + k * H, places.z[i] + 0.6 * places.moves.z[i] + l * D];
+      // (First round the upright line, then the nod.)
+      const [u, away] = [x * cb + z * sb, z * cb - x * sb];
+      const [v, w] = [y * ca + away * sa, away * ca - y * sa];
+      if (Math.abs(w) > places.full[i]) continue;
+      const [fx, fy] = [chart.x0 + across + u * chart.cells, chart.y0 + middle + v * chart.cells];
+      if (fx < 0 || fy < 0 || fx >= env.w || fy >= env.h) continue;
+      // (At the very edge of a cell singles and doubles may fall on either side.)
+      cells.set(Math.floor(fy) * env.w + Math.floor(fx), Math.min(fx % 1, 1 - (fx % 1), fy % 1, 1 - (fy % 1)) < 0.002);
+    }
+    asked += cells.size;
+    for (const [cell, edge] of cells) if (room.best[cell] < 1 && !edge) missing += 1;
+    let whole = 0;
+    for (let cell = 0; cell < room.best.length; cell += 1) if (room.best[cell] >= 1 && !cells.has(cell)) whole += 1;
+    strange = Math.max(strange, whole);
+    most = Math.max(most, whole / cells.size);
+  }
+  ok(asked > 3000 && missing === 0, `from five sides every galaxy on the cut stands where our own sums have it (${missing} of ${asked} missing)`);
+  ok(strange <= own && most < 0.5, `and no others are there but the map's own (at most ${strange}, of the map's ${own})`);
+
+  // 2. Boxes, and one long list.
+  let [worst, all] = [0, 0];
+  for (const view of VIEWS) {
+    const [a, b] = [seen(things, ...view), seen(plain, ...view)];
+    worst += off(a.best, b.best);
+    all += lit(a);
+  }
+  ok(worst === 0 && all > 100000, `from seven sides the boxes leave out nothing that shows (${worst} of ${all} lit cells differ)`);
+
+  // 3. Once round, and a hair's turn. (A hair: what is aside by one half of the universe goes deep by a twentieth of a cell.)
+  const still = seen(things, 30, 0);
+  ok(off(still.ink, seen(things, 30, 360).ink) === 0 && off(still.ink, seen(things, 30, -720).ink) === 0, 'once round, or twice the other way, is where one began');
+  const hair = seen(things, 30, 0.02);
+  ok(off(still.best, hair.best) < lit(still) * 0.12 && off(still.best, seen(things, 30, 20).best) > lit(still) * 0.6, `a hair's turn moves next to nothing (${off(still.best, hair.best)} cells of ${lit(still)}; twenty degrees ${off(still.best, seen(things, 30, 20).best)})`);
+
+  // 4. No edge and no gap: as much light in every upright strip and every level one, however far round.
+  const parts = (room, level) => {
+    const sums = new Float64Array(12);
+    for (let y = 0; y < env.h; y += 1) for (let x = 0; x < env.w; x += 1) sums[Math.floor(((level ? y / env.h : x / env.w)) * 12)] += room.best[y * env.w + x];
+    const mean = sums.reduce((n, v) => n + v, 0) / 12;
+    return Math.min(...sums) / mean;
+  };
+  const before = lit(seen(things, 30, 0));
+  for (const b of [15, 45, 90, 135, 180, 270]) {
+    const room = seen(things, 30, b);
+    const [upright, level] = [parts(room, false), parts(room, true)];
+    ok(upright > 0.4 && level > 0.4 && lit(room) > before * 0.6 && lit(room) < before * 1.6, `${b} degrees round there is no edge and no gap (the darkest twelfth ${upright.toFixed(2)} and ${level.toFixed(2)} of the mean; ${lit(room)} cells lit, ${before} from the front)`);
+  }
 });
 
 /* ---------------------------------------------------------------- the room is all there, however it is looked for */
