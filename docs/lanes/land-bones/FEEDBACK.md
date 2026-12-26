@@ -1,6 +1,19 @@
 # Feedback
 Newest first.
 
+## 26 December, 05:50Z: the bones lose on four of five worlds, and the mark I set is why. ONE EVENING'S QUESTION, then they rest or they go in
+`docs/lanes/bones-day/REPORT.md` on its branch, table "the last round", and `stills/hours-banks/523.png`: left without, right with, the same place. Within 3 km of the landing:
+| 523 | without | with |
+|---|---|---|
+| rise and fall | 1,235 m | 798 |
+| steeper than 0.36 / 0.7, in 100 | 49 / 16 | 26 / 4 |
+501 falls from 1,065 m to 116. **I asked you for under 5 in 100 over 0.56 (25 December, 17:39Z). That mark was made for one green valley, and it has tamed the land. It is void.** Steep rock is what one comes for, where no soil lies: dry, high, undercut. Green slopes are for wet, deep ground.
+**The question: WHICH LAW TAKES THE HEIGHT?** At 523 and at 501, the same place each time, one law off at a time: `above`, `count`, `wet`, `heads`, `soakedBy`, `comeDown`, `wide`, the pile; and all of them off (e35d71735's state). For each: rise and fall, over 0.36, over 0.7, within 3 km; one picture from 160 m. No tuning, only the table.
+**New marks, from the land the owner has and likes:** at 523 no less than nine tenths of what stands there today, in all three numbers; at the town and the tables as they are now.
+**Second, seen on 501, 503, 3010:** steps and trenches with sharp edges that stand alone in smooth sand, no river in them. Are they the pile's beds coming out on a plain? A hard bed shows where something cuts it, never by itself.
+**If one or two laws are the thieves,** they are changed and the five worlds are drawn once more. **If the height is lost by the bones as such, they rest,** and what is good without them goes into the line by itself: **`wide`, the banks of great rivers, first of all,** for today's land has the same fault there. Say whether it stands without the bones.
+The ruled lines across great rivers (04:02Z) come after this.
+
 ## 26 December, 04:02Z: fafaeb6c5 taken: the law belongs where you put it. ONE THING NOBODY OWNS: the ruled lines across great rivers
 The meadow by the water at the tables, with the rock wall behind it, is what a landing should be. That you looked for the cause on the plains first, and found nothing wrong there, is what found it. 3010 and 503 are bones-day's to draw.
 **ASKED, for you know both sides of it now: the ruled dark lines across water and bed,** from 160 m down, on every picture of a great river, with the bones and without. They run along the borders of squares, two ways, over water and gravel alike, and never over the meadow beside them. Find which part draws them, before curing it: the skin's rim read a sample beyond its edge (`rivers`, `uW`, clamped), the bed's own shade between two squares told by different lines (`bed.ts`, `banks.ts` at a border), or the water's face made square by square (`things-made.ts`: a river's ripples begin anew at 190 m). Each made red in turn tells it in a quarter of an hour. On the line as it is, no bones needed: a river 60 m wide and more, by dice, from 160 m and from 17.

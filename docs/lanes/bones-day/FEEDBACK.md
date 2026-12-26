@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 05:50Z: NO DAY. Your report is right, and the fault is in what was asked for
+All five worlds seen in full size. The land without the bones is the finer one in four of five, and at 523, the owner's, by far: its dark towers are why it was chosen. **The day of the bones is off, without a new date.** Nothing of the line waits for it any more.
+**Whose fault:** on 25 December the bones were asked to have under 5 in 100 of the ground over 0.56 near the town, for the sake of green slopes. At 523 today 16 in 100 stand over 0.7, and just that is its beauty. The land has been tamed by a mark that was made for one valley.
+**Your work isn't lost:** the chain, the chooser's words, a dealt landing told its height anew, the rock that dams its lake, five worlds side by side: that is how any change of the land's laws is judged from now on. **What you do now:** bring what holds without the bones onto the line by the keeper, a small push each: the chooser's words (into `Temp/land-for-all/choose.cjs`, with that lane), and the lake's mend, if it is right without the bones too. Then you are done; thank you for a "no" that was measured.
+
 ## 26 December, 04:02Z: the great rivers have their banks: take `claude/great-banks` fafaeb6c5, then the FIVE worlds once more
 **The cause was none of us two thought of:** METRE has bars, cut banks and level ground at great rivers as well; but to land of 6 m a sample a river was a line, so its valley's side rose from the river's MIDDLE, and stood 40 to 70 m high where the water ends. METRE had to cut a wall through it: the cloth. Now the side begins beside the water, behind a strip the river has laid. Thirty great rivers in cuts by dice: 1 bank of 60 is high, where 20 were; all thirty have a place to stand. Seen at the tables: a meadow with trees by the water, the rock wall behind.
 **In this order:**
