@@ -1428,6 +1428,8 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
     const { x0, pw, turned, bw, bh } = paneBox(w, h, k, i);
     if (pane.buf.length !== bw * bh) pane.buf = new Uint32Array(bw * bh);
     const buf = pane.buf;
+    // (Each pane has a moment of its own: whether the map goes round is that one's, THE DRAWING OUT.)
+    SHEET.flat = pane.rails.flat === true;
     renderPane(pane, buf, palette, { ...env, w: bw, h: bh }, pulse, viewAt(bw, bh, HOME_CAM), false);
     if (turned) {
       // On its side: the pane's column x is the buffer's row x.
@@ -1437,6 +1439,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
       }
     } else for (let y = 0; y < h; y += 1) pixels.set(buf.subarray(y * bw, y * bw + pw), y * w + x0);
   }
+  SHEET.flat = state.rails.flat === true;
   // The panes' dividers: a dotted line in the theme's ink, every other cell down the first column of each pane after the first
   // (a tile line, not a drawing).
   const ink = mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, dye(palette, 'moon-ink'), DIVIDER);
