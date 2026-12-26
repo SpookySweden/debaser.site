@@ -38,6 +38,8 @@ export const goesIn = (state: StarState, k: number, p: number): boolean => GAS_W
 
 /** Whose way the air was ordered for: another sky's picture (one made ahead, that nobody is in) says nothing of it. */
 let orders: WeakRef<StarState> | null = null;
+/** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
+const BUSY = 0.25;
 /**
  * Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. Then one piece, and never more,
  * of what is made ready out of sight (`ahead.ts`).
@@ -47,7 +49,7 @@ export function gasAhead(state: StarState): void {
   giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
-  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null) practise(one.look, state.clock, state.w, state.h);
+  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null && (visit?.arrive ?? 1) > BUSY) practise(one.look, state.clock, state.w, state.h);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */

@@ -2,7 +2,7 @@ import { gasHand, type GasAsked, type GasMade, movesOf } from './hand';
 
 /** The gas worlds' helper thread (see `./hand.ts`): takes what is asked at once, and goes on growing in between. */
 const scope = self as unknown as { onmessage: ((e: MessageEvent<GasAsked | null>) => void) | null; postMessage(msg: GasMade, transfer: Transferable[]): void };
-const hand = gasHand((made) => scope.postMessage(made, movesOf(made)));
+const say = (made: GasMade): void => scope.postMessage(made, movesOf(made)), hand = gasHand(say, say);
 let going = false;
 /** How long it works between two looks at what is asked (ms): each look costs it some four of standing still. */
 const STRETCH = 40;

@@ -23,8 +23,8 @@ function practiceAir(curls: Curls): GasAir {
   return { w, h, cells, belts: 5 };
 }
 
-/** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. */
-export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked | null): void; goOn(): boolean } {
+/** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. `practice`: who wants a world to practise on, first of all. */
+export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade) => void) | null = null): { take(asked: GasAsked | null): void; goOn(): boolean } {
   let job: { asked: GasAsked; work: Generator<void, GasAir, void> } | null = null;
   let curls: Curls | null = null, curling: Generator<void, Curls, void> | null = null, told = false;
   let streets: Streets | null = null, laying: Generator<void, Streets, void> | null = null;
@@ -46,10 +46,10 @@ export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked | 
         if (step.done === true) streets = step.value;
         return true;
       }
-      if (!told) {
+      if (!told && practice !== null) {
         // (Copies: what is said goes over whole, and the next worlds want them here.)
         const air = practiceAir(curls), again = (all: readonly Uint8Array[]): Uint8Array[] => all.map((a) => a.slice());
-        say({ key: PRACTICE_KEY, air, whole: wholeOf(air, curls), curls: again(curls), streets: { lie: again(streets.lie), heaps: again(streets.heaps) } });
+        practice({ key: PRACTICE_KEY, air, whole: wholeOf(air, curls), curls: again(curls), streets: { lie: again(streets.lie), heaps: again(streets.heaps) } });
         told = true;
         return true;
       }
@@ -57,7 +57,8 @@ export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked | 
       if (step.done === true) {
         job = null;
         const air = step.value, whole = wholeOf(air, curls);
-        say({ key: asked.key, air, whole, ...(asked.goes === true ? { copies: [0, 1].map(() => ({ cells: air.cells.slice(), whole: whole.slice() })) } : {}) });
+        say({ key: asked.key, air, whole, ...(told ? {} : { curls, streets }), ...(asked.goes === true ? { copies: [0, 1].map(() => ({ cells: air.cells.slice(), whole: whole.slice() })) } : {}) });
+        told = true;
       }
       return job !== null;
     },
