@@ -443,3 +443,14 @@ Measured by turns, four pairs, the 60 pictures round 36:00, 600 x 323, one compu
 - It also starts the helpers and asks them once, so they are ready at 36:00. Who opens the page between 36:00 and the end gets no practice before his first picture: that is point 10.
 **It doesn't touch the middle:** 15 to 17 ms there are the two pictures of the changeover (10b), still to do.
 **Claim:** the 60 pictures round 36:00 in a page that has run for two minutes: none over 35 ms that isn't there with the switches off; no practice picture costs more than 3 ms at once; the pictures from 35:00 to 36:00 are the same cell for cell with and without practice. Seen red without it.
+
+## 03:28Z, 26 December: d8ea1cc22, the way into the ending, read whole
+**This is right, and well thought out:** everything stands where it stood, only the dust passes over; the helpers are woken, the code practised in the quiet pictures before. My look at it and the timing follow; go on meanwhile. Three things from the reading:
+1. **`HAZE.left` counts pictures.** The old haze is laid anew at every third picture of a page, so two visitors at 30 and at 60 a second see another haze at the same moment. Let it go by the universe's moment: steps of a twentieth of a second, as the tiny rings' `momentIn` has them, and the haze AS IT IS at the step's beginning.
+2. **`PRACTICE.of` (with its rails), `HAZE.of` and `RINGS.woken` remember a cycle** beyond the picture that needed them. That holds the whole old universe in the next one (next point). `PRACTICE` can go as soon as 36:00 is there, `HAZE` when the dust has come; `woken` needs the cycle's number, not the cycle.
+3. How much a practice picture costs (every twentieth, 12 seconds long) please say in your notes: the claim is no more than 3 ms at once.
+
+### To 12: who holds the old universe, PROVED by a snapshot of the engine's memory
+Four places, and each holds all of it by itself, so all have to go: `INKS.of` and `ASIDE.cycle` in `one-hole-map.ts`, `hole` and `given` in `one-hole-fast.ts` (these are ordered from the other lane, `claude/holes-rest`; don't touch them), and **`RINGS.of` in `mass-draw.ts`: yours**, with the three under 2. Compare by a `WeakRef`, or hang it on the cycle by a `WeakMap`.
+**The proof:** `node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs one` (from `claude/ending-on-holes`, 82a11ef31), after joining the other lane's commit: "NOBODY, the old universe is gone". The helpers' threads work with the same files, so it serves them too.
+The tables of bent ways go altogether (the other lane builds the bend without a store): nothing to do for you there.

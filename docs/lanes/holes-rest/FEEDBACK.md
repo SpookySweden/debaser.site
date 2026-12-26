@@ -58,3 +58,17 @@ What the holes add to a picture while one rolls in to a hole and out (600 x 323,
 - Carried no farther than a tenth larger or smaller, and never over the limit of a tiny ring, else its strokes fall apart: then it is worked out.
 - **Claims:** at rest no cell is another than without carrying; while rolling no ring jumps by more than a cell when it is worked out again; the rings' own time while rolling under 0.3 ms. Red with the carrying kept on when the view stands still.
 **The order, all in all:** what you have of 1; 5; A and measure; the tick with B; 2 once its cause is proved; 6; then what is cheaper still in 5. Push each as soon as it is green. `HOLES REST READY` when all are in.
+
+## 03:28Z: commit 2, PROVED: who holds the old universe. Go ahead, right after what you have in hand
+By a snapshot of the engine's memory, the places emptied and the engine asked again. (An older sentence, that emptying them changes nothing, is wrong.)
+- **With the holes alone it is `INKS.of` in `one-hole-map.ts`, and nobody else:** emptied, 75 -> 55 MB ten minutes into the next cycle, 49 with the switches off. `LAST` does not hold it.
+- **With the ending on two more in your files:** `ASIDE.cycle` in `one-hole-map.ts`, and `hole` (with `given` beside it) in `one-hole-fast.ts`, the ring last laid: through its `pull` it keeps the cycle. Each holds all of it by itself, so please do all three. (The fourth, `RINGS.of` in `mass-draw.ts`, is the ending's lane's.) `one-hole-fast.ts` is yours as well from now on.
+How, as proposed, not built:
+- `INKS`: empty it at the end of `drawBodies`; its colours are good within one picture only.
+- `one-hole-fast.ts`: `hole = null` and `given = null` in a small `done()` after the last `lay` of a ring; not at the end of `lay()`, for `add()` may call that in the middle of a ring.
+- `ASIDE`: `cycle = null`, `f = -1` once its asker is done with it. Mind that moments are handed out and not copied.
+**The proof:** `node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs holes` (take the file from `claude/ending-on-holes`, 82a11ef31): it must say "NOBODY, the old universe is gone". Make it your claim, red with `INKS` left. The pictures stay the same, cell for cell.
+
+## 03:28Z: commit 6 (the rings carried) WAITS. Don't build it yet
+It may bring little: only rings under 3.2 cells are carried, and after eight or nine notches of rolling hardly one is that small. How much the tiny ones cost while rolling is being measured; the answer comes here. If it is worth it, three things more: the dots are kept from BEFORE `onlySeen` (it leaves one for each cell, so pulled wider the ring would have gaps that flicker), the disc is the new view's own and never carried, and shrinking does no harm.
+**So the order is:** what you have of 1; 2 (proved, small, it lets the holes pass on memory); 5; A and measure; the tick with B; then what is cheaper still in 5.
