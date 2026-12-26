@@ -181,3 +181,20 @@ Your notes are just as they should be, what isn't right first. And you found A2 
 3. Join the newest main.
 4. `HOLES: READY TO LAND` once more. Then the tick with B.
 `who-holds`, STORE, the same pictures and what is held needn't be done again where A2 doesn't touch them; say which you did.
+
+### b60306a93 and 3d364142b (04:32Z): read, right
+The copies passed over at once, each pane with its own sums, the lucks made ahead: all as it should be. They land with the rest. Still before `READY TO LAND` the second time: **A2** (`drawMatter` is yours for it), the times by the real stopwatch, the newest main.
+
+## 04:42Z: 31e04946e IN THE OWNER'S OWN WINDOW (600 x 323, six pairs, the real stopwatch): the numbers that count
+| today -> with the holes | middle / one in twenty, ms | more |
+|---|---|---|
+| **the map at rest, 30:00** | 7.8 / 18.8 -> 9.0 / 20.1 | **+1.32 / +1.66** |
+| near a hole at rest, 32:00 | 6.7 / 16.8 -> 6.0 / 14.5 | -0.73 / -2.24 |
+| rolling in, the first time and again | 5.8 / 15.6 -> 8.7 / 17.9 and 5.1 / 12.9 -> 7.6 / 14.5 | +2.87 / +2.37 and +2.55 / +1.66 |
+| rolling out | 5.7 / 15.0 -> 8.2 / 16.9 and 5.2 / 13.4 -> 7.7 / 15.6 | +2.5 / +2.0 |
+| near one as the wheel stops | 5.0 / 9.8 -> 6.5 / 12.6 and 5.0 / 7.4 -> 6.4 / 12.4 | +1.4 / +2.4 to +5.1 |
+| standing still there | 4.7 / 8.4 -> 5.7 / 11.3 | +1.0 / +3.1 |
+
+Memory holds (+5 MB on the move). **The machine makes 1.8 times the differences of the fleet's computers:** +0.28 ms there is +0.5 here. So the resting map must come down by some 0.45 ms on a fleet computer. By reckoning: A2 0.2 to 0.3, B some 0.15, the bend as a list 0.08, the dots as a list 0.1. All four are needed, then.
+For rolling your b60306a93 and A2 come on top of this already. After them the bend is the largest part there: `wayRow`, cell by cell; if you see how it gets cheaper by the row (the kernel, as for the dust), that is the next one after the resting map.
+**Standing still near a hole one in twenty is +3 ms:** some pictures there are far dearer than the others though nothing moves. Which, and what they do: count that when you take your three times anew.
