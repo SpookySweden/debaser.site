@@ -140,7 +140,9 @@ if (PART >= 1 && PART <= 4) {
   claim(`SAME: ${mass ? "claude/drawing-out's ending" : "main's map"}, ${PART % 2 === 1 ? 'resting' : 'whole'}`, () => {
     let base = '';
     try {
+      // Joined on main as one commit, the shared ancestor is from before that ending: then its own commit is asked.
       base = git('merge-base', 'HEAD', ref).trim();
+      if (mass && !git('show', `${base}:app/lib/backdrops/cyclical/drawing-in.ts`).includes('MASS =')) base = '939f5f85c';
       git('show', `${base}:app/lib/backdrops/cyclical/sim.ts`);
     } catch {
       return `NOT LOOKED AT: there is no ${ref} here`;
