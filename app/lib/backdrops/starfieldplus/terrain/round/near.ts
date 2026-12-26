@@ -73,7 +73,7 @@ export class Near {
   /** THINGS ANYWHERE: the programs another one has had made already, for a new frame begins without waiting; and all its places on the card given back. */
   takes(o: Near): void { this.asked = o.asked; this.askedOf = o.askedOf; this.fine = o.fine; this.most = o.most; this.budget = o.budget; this.pebbles = o.pebbles; this.time = o.time; this.wind = o.wind; this.shadows = o.shadows; }
   end(gl: WebGL2RenderingContext): void { const c = this.card; if (c !== null && c.gl === gl) { for (const v of [c.stones, c.blades, c.plain, c.leaves, c.face]) gl.deleteVertexArray(v); gl.deleteBuffer(c.faces); gl.deleteBuffer(c.index); } this.call.end(gl); this.shade?.end(gl); this.held?.end(gl); this.card = null; }
-  lost(): void { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shade?.lost(); }
+  lost(): void { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shade?.lost(); this.held?.lost(); }
   private into = (v: Three): Three => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])];
   private outOf = (v: Three): Three => [0, 1, 2].map((c) => v[0] * this.F[0][c] + v[1] * this.F[1][c] + v[2] * this.F[2][c]) as Three;
 
