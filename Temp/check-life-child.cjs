@@ -34,7 +34,7 @@ const PLANTS = {
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
-  'pouch-forgotten': [1, HARD, '|| npc.pouch?.hasFood)', ')'],
+  'pouch-forgotten': [1, HARD, "'care') || npc.pouch?.hasFood)", "'care'))"],
   'only-own-need': [2, HARD, 'const { des, child } = this.felt(npc);', 'const { des, child } = { des: this.desperation(npc), child: null };'],
   'life-unweighed': [3, 'village.js', '.join.life * Math.max', '.join.life * 0 * Math.max'],
   'hands-only': [3, HARD, 'const keepers = child ?', 'const keepers = false ?'],
