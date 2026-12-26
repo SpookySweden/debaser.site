@@ -1,6 +1,6 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:13Z. **Each section says which push it was measured on; the newest stand first.**
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:28Z. **Each section says which push it was measured on; the newest stand first.**
 
 ## In short
 | Asked | Answer | On |
@@ -28,6 +28,19 @@ No helper failed, nothing black, no oblong, and the shape stands at the end of b
 2. 323 million in (minute 15.5) and 28 out (16.6), hour of 60: smooth beams for all of the 12 s.
 3. **31 million in, hour of 10 (minute 20): a second, paler web shows through at the lower right,** still at the end of the 10 s.
 4. The opening view in the hour of 10: point 4 above.
+
+## THE CLAIM OF ONE ROPE: `Temp/check-omega-one-rope.cjs`, red on 049a56454 in both universes
+The same way in with helpers a fiftieth as slow, as usual, five times slower; then 150 s of standing till all of it is woven, and all three looked at in the same moment at the same width. `stills/proof-12-one-rope.png`: above 480, below 523; quick, usual, slow.
+| | 480, a fiftieth | 480, usual | 480, five times slower | 523, a fiftieth | 523, usual | 523, five times slower |
+|---|---|---|---|---|---|---|
+| **same:** the web about the galaxy beside the usual one's (bar 2 cells, 0.6 alike) | **31 cells beside** | | **another web** | **another web** (0.21) | | **another web** |
+| **one:** from 0.1 to 0.0065 maps wide the cloth goes under the galaxy by, across and in depth (bar 2 cells at 0.1) | **6.6, 31.7** | **7.0, 31.7** | **83.6, 0** | **6.0, 32.4** | **6.7, 32.5** | **51.4, 0** |
+| **lit:** the strand last looked for lies behind by (the light ends at 0.2) | 0.11 | 0.11 | **0.33** | **0.32** | 0.11 | 0.11 |
+
+- **In depth the cloth goes by 32 cells between the two widths** wherever the machine is quick enough to have the finer patches at 0.1. So even at one pace the rope one steers at isn't the one one comes to.
+- To the eye 523's first two are one rope with other fine threads round it; the check says another web, for it goes by the threads. Its bar of 0.6 may be hard on that; the 31 cells and the slow ones aren't in doubt.
+- **The check itself:** the usual ride held against itself holds (0 cells, 1.00), and with the planted 5 cells it says 5 and is red (`--self`, `--self --plant 5`). That it can be green over three paces nobody has seen yet.
+- Six rides, some eight minutes on four processors; `--keep <folder>` keeps them, and then it is only reckoned.
 
 ## WHERE THE ROPE WENT: it hangs on when each patch comes; and between f706e51e3 and 562adbe49 one more thing took it
 The way in alone, plain Node (`Temp/THE-WEB/proof-rope.cjs`, 384 x 216, universe 480, down to 0.0065 maps wide), each tree twice: with the bench's usual helpers, and with helpers so quick (a fiftieth) that nothing is late. Mean light nearer than 0.01:
