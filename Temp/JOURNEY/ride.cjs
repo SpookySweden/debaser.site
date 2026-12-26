@@ -418,6 +418,13 @@ async function ride(part) {
       if (part !== 'stretch') await still('down');
       let rolled = 0;
       for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); if (part !== 'stretch') await still('down'); else await made(6000); }
+      // (`--most 21 --stand 120`: one stands there so many seconds, the hour running at its true pace, and every ten what the web says of itself is written down: stand.json. FEEDBACK.md, 26 December, 00:25Z.)
+      const stand = Number(arg('--stand', 0));
+      if (stand > 0 && !(await inGalaxy())) {
+        const told = [];
+        await passes(stand * 1000);
+        for (let t = 0; t <= stand; t += 10) { const { map, under, toward, helpers } = await look(); told.push({ t, minute: await minuteNow(), wide: 2000 / map.z, under, toward, helpers }); fs.writeFileSync(path.join(out, 'stand.json'), JSON.stringify(told, null, 1)); log(`stands ${t} s`, JSON.stringify({ under, toward: toward?.says, helpers: helpers.map(({ kind, sent, got, owed, quiet }) => [kind.split(',').at(-1), sent, got, owed, quiet].join(' ')) })); if (t % 60 === 0) await still('down'); await sleep(10_000); }
+      }
       if (!(await inGalaxy())) throw new Error(rolled >= most ? 'as many rolls as asked' : 'the wheel never went in');
       await sleep(1500);
       await still('down');
