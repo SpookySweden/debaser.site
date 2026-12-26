@@ -31,6 +31,10 @@ function open(w: World, p: Three, e: Three, n: Three): boolean {
   }
   return true;
 }
+/** Whether a place lies under a dry world's water. */
+const drowned = (w: World, p: Three): boolean => w.hasSea && sample(w, p[0], p[1], p[2], 1e-5, false) < 0;
+/** ...and whether water lies before one there, some hundred metres to a few thousand off. */
+const overWater = (w: World, p: Three, to: Three): boolean => w.hasSea && [250, 700, 1600, 3500].some((far) => drowned(w, along(p, to, far)));
 const ROUND = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]] as const;
 
 /** HOW A PLACE LOOKS THE WAY ONE LOOKS: rays through sixty degrees ahead, out to 300 km, over the round ball. Degrees: the highest of the middle third, from the highest to the lowest of it all, and at how many distances (near, middle, far)
@@ -73,7 +77,7 @@ const SHADES = (dark: number): number => (dark < 0.22 ? 0.4 + 2.7 * dark : dark 
 /** A YOUNG HOLE of 200 to 800 m across the best of those near a place, for one who looks `to`: its rim before one, the wall behind it. One stands on what it threw out, 1.8 of its radii from its middle. */
 const HOLES = [10, 12] as const, REACHED = 7000;
 function holeBy(w: World, p: Three): Hole | null {
-  if (w.past === undefined) return null; let best: Hole | null = null, much = 0, s = 6.6; for (let k = 0; k < HOLES[0]; k += 1) s *= 1.9;
+  if (w.past === undefined || !w.past.dead) return null; let best: Hole | null = null, much = 0, s = 6.6; for (let k = 0; k < HOLES[0]; k += 1) s *= 1.9;
   for (let layer = HOLES[0]; layer <= HOLES[1]; layer += 1, s *= 1.9) holesNear(w.past, layer, p[0], p[1], p[2], Math.min(9, Math.ceil((REACHED * s) / RADIUS)), (h) => { const r = h.r * RADIUS; if (r < 100 || r > 420) return; const far = Math.sqrt((h.x - p[0]) ** 2 + (h.y - p[1]) ** 2 + (h.z - p[2]) ** 2) * RADIUS, m = (h.young - 0.8) * (1 - (0.5 * far) / REACHED) * Math.min(1, r / 200); if (far < REACHED && m > much) { much = m; best = h; } });
   return best;
 }
@@ -111,7 +115,7 @@ export function standNear(w: World, at: Three, sun: Three, wide: number, later: 
     while (foot < h.length - 5 && h[foot + 1] - h[foot] < rise / 25) foot += 1; let top = foot; while (top < h.length - 1 && h[top + 1] > h[top] + rise / 40) top += 1;
     const wall = h[top] - h[foot]; if (wall < 250) continue; const back = Math.min(FROM[1], Math.max(FROM[0], wall / SEEN)), s: Three = [o.p[1] * o.d[2] - o.p[2] * o.d[1], o.p[2] * o.d[0] - o.p[0] * o.d[2], o.p[0] * o.d[1] - o.p[1] * o.d[0]];
     // The open place nearest to where one would stand, a little nearer or farther or aside; and in the light, just outside the great shade, if there is one.
-    let p: Three | null = null, light = 0; for (let k = 0; k < 26 && light < 2; k += 1) { const q = along(along(o.p, o.d, (foot - HALF) * PACE - back * (1 + (((k * 7) % 11) - 4) * 0.12)), s, (((k * 5) % 9) - 4) * 0.25 * back); if (!open(w, q, o.d, s)) continue; const lit = litAt(q); if (p === null || lit > light) { p = q; light = lit; } }
+    let p: Three | null = null, light = 0; for (let k = 0; k < 26 && light < 2; k += 1) { const q = along(along(o.p, o.d, (foot - HALF) * PACE - back * (1 + (((k * 7) % 11) - 4) * 0.12)), s, (((k * 5) % 9) - 4) * 0.25 * back); if (drowned(w, q) || !open(w, q, o.d, s)) continue; const lit = litAt(q); if (p === null || lit > light) { p = q; light = lit; } }
     if (p === null) continue; const foot_ = p, hole = holeBy(w, p), scarp = ofScarp(w, o.p) ? 0.85 : 1;
     sample(w, p[0], p[1], p[2], 1e-5, true); const shore = PAST[4] > 0 && w.past !== undefined;
     for (const turn of [-ASIDE, ASIDE]) for (const by of hole === null ? [null] : [null, hole]) {
@@ -120,7 +124,7 @@ export function standNear(w: World, at: Three, sun: Three, wide: number, later: 
       if (by !== null) { const m: Three = [by.x, by.y, by.z], t = flatten(way, m), r = by.r * RADIUS, b: Three = [m[1] * t[2] - m[2] * t[1], m[2] * t[0] - m[0] * t[2], m[0] * t[1] - m[1] * t[0]]; at_ = along(along(m, t, -1.75 * r), b, turn > 0 ? 0.35 * r : -0.35 * r); lit = litAt(at_); if (lit === 0) continue; }
       const to = flatten(way, at_), high = dot(at_, sun), flat = unit([0, 1, 2].map((c) => sun[c] - high * at_[c])), ahead = dot(to, flat), sky = skyline(w, at_, to);
       // (Eight degrees of wall and more, five from the highest to the lowest, something near, something far; the sun from the side. Best round a young hole, where blocks say how large all is; then where a flood ends.)
-      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * LIT[lit] * (Math.abs(ahead - 0.3) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1) * scarp * Math.min(1.3, 0.7 + wall / 4000) * (by !== null ? 1.2 : shore ? 1.15 : 1) * groundIn(w, at_, to, sun); found.push({ at: at_, to, wall, why: by !== null ? 'hole' : shore ? 'shore' : 'wall', lit: lit > 0, good });
+      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * LIT[lit] * (Math.abs(ahead - 0.3) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1) * scarp * Math.min(1.3, 0.7 + wall / 4000) * (by !== null ? 1.2 : shore ? 1.15 : 1) * groundIn(w, at_, to, sun) * (overWater(w, at_, to) ? 1.35 : 1); found.push({ at: at_, to, wall, why: by !== null ? 'hole' : shore ? 'shore' : 'wall', lit: lit > 0, good });
     }
   }
   // (How it is shaded takes longest to say: it is asked of the sixteen best alone.)

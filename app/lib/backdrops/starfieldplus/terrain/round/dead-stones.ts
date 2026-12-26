@@ -42,7 +42,8 @@ export function holesNear(p: Past, layer: number, x: number, y: number, z: numbe
 export function stonesAt(w: World, x: number, y: number, z: number): number {
   const p = w.past; if (p === undefined) return 1; let most = 0;
   // ROUND A YOUNG HOLE: the most at its rim, none left at three radii; a few have rolled back in.
-  for (let layer = LAYERS[0]; layer <= LAYERS[1]; layer += 1) holesNear(p, layer, x, y, z, 1, (h) => {
+  // (Under air the small ones are worn away, and what they threw out with them.)
+  if (p.dead) for (let layer = LAYERS[0]; layer <= LAYERS[1]; layer += 1) holesNear(p, layer, x, y, z, 1, (h) => {
     const d = Math.sqrt((x - h.x) * (x - h.x) + (y - h.y) * (y - h.y) + (z - h.z) * (z - h.z)) / h.r; if (d >= 3) return;
     const t = (3 - d) / 2, much = smooth(YOUNG, 0.95, h.young) * (d < 0.85 ? 0.2 : d < 1 ? 0.2 + (d - 0.85) * 5.3 : t * t); if (much > most) most = much;
   });

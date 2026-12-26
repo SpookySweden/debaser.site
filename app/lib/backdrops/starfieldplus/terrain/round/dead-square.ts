@@ -27,7 +27,11 @@ export const METRES = RELIEF * RADIUS;
 export type DeadLie = { h: Float64Array; kinds: Uint8Array };
 
 /** Which of the land's own kinds each of them is, from 700 m a sample down: bare ground all of them, and each with an ink of its own in the table (`dead-land.ts` deadLook). */
-export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH, /* (no dead world has these two) */ [DEAD.SEA]: LAND.SOIL, [DEAD.LIFE]: LAND.SOIL };
+export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH, /* (no dead world has these two: dry-square.ts) */ [DEAD.SEA]: LAND.SEA, [DEAD.LIFE]: LAND.GRASS };
+/** A world with air, or with a little sea: made by `dry-square.ts`. */
+export const isDryGround = (w: Pick<World, 'thick' | 'hasSea'>): boolean => w.hasSea || w.thick >= 0.1;
+/** How far its land lies lifted (heights): one with a sea not at all, for its level is the line's own nought. */
+export const liftOf = (w: Pick<World, 'hasSea'>): number => (w.hasSea ? 0 : LIFTED);
 
 /** WHAT LIES THERE IS DECIDED ONCE, at the map's finest level: a wall is bare rock where the ground at large is steep, seen with that level's samples. (Told by each level's own samples nearly all ground near by would be rock: the finer one looks the steeper it is.) */
 export const AT_LARGE = 2 / 4 ** MAPPED / CORE;
@@ -99,7 +103,7 @@ export function atLarge(w: World, l: number, f: number, i: number, j: number, of
 }
 
 /** ...and as today's ground calls it, for whoever asks what lies there (`land-at.ts`). */
-export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK || kind === LAND.HEATH ? BIOME.ROCK : BIOME.REGOLITH);
+export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK || kind === LAND.HEATH ? BIOME.ROCK : kind === LAND.SEA ? BIOME.SEA : kind === LAND.GRASS ? BIOME.GRASS : BIOME.REGOLITH);
 
 /** YOUNG DUST ENDS IN STREAKS AWAY FROM ITS HOLE: round a young hit the place is moved toward it or from it, by so much of how wide its bright blanket is (past.ts `rayAt`), the same all along one line out of the hole; lines side by side by waves of
  * these many to a turn, as far as samples so wide show them. `STREAKS`: the farthest that goes (radians). */
@@ -131,7 +135,7 @@ export function tornAt(p: Past | undefined, x: number, y: number, z: number, h: 
 }
 
 /** Its small craters: as many as its past has; a world whose past isn't told has old ground's. */
-export const bareOf = (w: World, l = -1, f = 0, i = 0, j = 0): Bare => ({ seed: w.past?.seed ?? w.seed, small: w.past?.small ?? 0.3, ...(l === FINEST ? { stones: stonesOf(w, l, f, i, j) } : {}) });
+export const bareOf = (w: World, l = -1, f = 0, i = 0, j = 0): Bare => ({ seed: w.past?.seed ?? w.seed, small: isDryGround(w) ? 0 : (w.past?.small ?? 0.3), ...(l === FINEST ? { stones: stonesOf(w, l, f, i, j) } : {}) });
 
 /** WHERE A FLOOD ENDS (heights): how far a place lies over the lava's level, less than nought where lava lies; what was drowned counts as deep as it lay before. `MOST_OVER`: so far off it is certain. */
 const MOST_OVER = 0.045;
@@ -177,10 +181,11 @@ export function lieOf(w: World, l: number, f: number, i: number, j: number): Dea
 }
 
 /** ...as the drawer takes one. */
-export function squareOf(l: number, f: number, i: number, j: number, { h, kinds }: DeadLie, bare: Bare | null = null): Square {
+export function squareOf(l: number, f: number, i: number, j: number, { h, kinds }: DeadLie, bare: Bare | null = null, lift: number = LIFTED): Square {
   const high = new Float32Array(N), kind = new Uint8Array(N);
-  for (let k = 0; k < N; k += 1) { high[k] = (h[k] + LIFTED) * METRES; kind[k] = AS[kinds[k] as DeadKind]; }
+  for (let k = 0; k < N; k += 1) { high[k] = (h[k] + lift) * METRES; kind[k] = AS[kinds[k] as DeadKind]; }
   const S: Square = { l, f, i, j, h: high, kind, wet: new Uint8Array(N), cover: new Uint8Array(N), lines: new Float32Array(0) };
+  for (let k = 0; k < N; k += 1) if (kinds[k] === DEAD.LIFE) S.wet[k] = 140; // (Damp enough for grass: a dry meadow is straw in the line's words, and here straw is lava's ink.)
   if (l <= MAPPED) S.paper = deadPaper(kinds);
   if (bare !== null && l > MAPPED) swell(high, bare, l, f, i, j);
   if (bare !== null && l === FINEST) { pock(high, bare, l, f, i, j, 0); S.bare = bare; }

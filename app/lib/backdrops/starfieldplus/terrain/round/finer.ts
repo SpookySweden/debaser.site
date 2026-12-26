@@ -52,6 +52,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
   const lines: number[] = [], L = P.lines;
   for (let k = 0; k < L.length; k += 6) { const a = [(L[k] - x0) * 4, (L[k + 1] - y0) * 4, (L[k + 2] - x0) * 4, (L[k + 3] - y0) * 4], half = (L[k + 4] / step) * 4 + 4; if (Math.max(a[0], a[2]) < -half || Math.max(a[1], a[3]) < -half || Math.min(a[0], a[2]) > CORE + half || Math.min(a[1], a[3]) > CORE + half) continue; lines.push(...a, L[k + 4], L[k + 5]); }
   // (LAND WITHOUT WATER: small craters, and the blocks round the young ones.)
-  if (P.bare !== undefined) { pock(h, P.bare, l, P.f, i, j, step, (k) => { kind[k] = LAND.ROCK; }); more = { bare: P.bare }; }
+  // (Nothing of it lies on water: a dry world's lakes stay level.)
+  if (P.bare !== undefined) { const level = kind.some(isWater) ? h.slice() : null; pock(h, P.bare, l, P.f, i, j, step, (k) => { if (!isWater(kind[k])) kind[k] = LAND.ROCK; }); if (level !== null) for (let k = 0; k < h.length; k += 1) if (isWater(kind[k])) h[k] = level[k]; more = { bare: P.bare }; }
   return { l, f: P.f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), ...more };
 }
