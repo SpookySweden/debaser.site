@@ -1,5 +1,38 @@
 # THE SEAM: feedback
 
+## 26 December, 01:59Z: 562adbe49, ON THE WAY, came at 01:55Z: THE CURE IS YOURS TO THE END. Thank you, that is just what was missing
+One order, 255 MB that the leaves always have, the old leaves standing till the new are there: with the limit on, all of the light it has without. The rule of 01:45Z is settled by it.
+**Now, in this order:**
+1. **Universe 523 at 316 million, "never":** that is where ride 6 stood. `claude/journey-6` `Temp/JOURNEY/way-523.json` has the place.
+2. **All the way out again** (01:54Z): past the whole map the box about it comes within 20 s.
+3. **Join `claude/one-cloth-roll4` 5b0adbe18** (your f706e51e3 is in it; its film is right). One place in `web-near.ts`: the types `Made` and `Resting`, your `kept` and its `ready` both stay.
+4. Then the subject **THE WEB GOES ON** without "on the way". The bright knot at 25 to 26 and the 15.6 in 100 at 4.3 million come after that push, not before.
+There is no second helper to join: `web-memory`'s 376ee3f84 only reckons what one would cost (1.3 GB together, too much); its code is a small saving in `web-zoom.ts`.
+
+## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
+1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
+2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.
+3. **WEB-MEMORY, till 02:15Z:** join f706e51e3 now and read the order, so that you can begin on the minute; you look at `claude/the-seam` yourself at 02:15Z.
+
+**How both read it alike:** `git fetch origin && git log origin/claude/the-seam --since=2026-12-26T01:45:00Z --until=2026-12-26T02:15:59Z --oneline`. A line there that is about the cure: the-seam's. No such line: web-memory's.
+**Whoever writes it,** the order of the one helper's work and the claims are those of `docs/lanes/the-seam/FEEDBACK.md` on `main`, 01:22Z and below, and the picture to reach is `claude/journey-6` b7f35c9ff, `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 017 to 025.
+
+## 26 December, 01:54Z: ONE CLAIM MORE for whoever writes THE WEB GOES ON: in, down, and all the way OUT again
+Ride 6 is whole (`claude/journey-6` 80409c0e9, its REPORT, "200, 201 out"). After the bank and the whole way back the web is there again up to the whole map (195 to 199 are right). **One roll farther, at 1.05 maps wide, only the map's points stand on black, for two and a half minutes:** the page says it waits (`out.waits`), `wideCloth` gives nothing, and no helper has work. So the box about the map is wanted and nobody asks for it. By its look the same fault as the standstill; not proved.
+**The claim:** in to depth 5, out again to the shape in the dark, and the web about the map is there within 20 s, the second time as the first. What one looks at out there is the box (depth 0): it stands first in the order then, like the leaves on the way in.
+On the way out as well: 191 to 193 are the smooth beam, 190 is black (17 million light-years wide).
+
+## 26 December, 01:48Z: ONE place in full view is left, not two; and LOOK FIRST at 0:26.8
+- **25 to 26 is the only one.** In motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`, 0:25.5 to 0:25.8) the bright knot in the rope stands in large cells and goes over into another drawing within a third of a second. 30 to 31 is even and right.
+- **LOOK FIRST, mend nothing there meanwhile: the swaps at 0:26.8 and 0:26.9 in the films of rides 4 and 5** (the sections of 25 December). The film tool never waited for the way to one galaxy: its question went by a clock that stands while the film waits. So it outran the page. What you have measured on your own bench stands as it is, the matter laid twice above all; but whether anything is still left at 0:26.8 only a film with the mended tool can say (`Temp/JOURNEY/film.cjs` in 382c3a31d).
+
+## 26 December, 01:34Z: how it looks when the leaves do come, and the two places that are then left
+`claude/journey-6` b7f35c9ff has ridden universe 523 with ONE CLOTH 2's web (b264a9d00: two helpers, no limit): `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 014 to 040. **17 to 25 are the picture to reach for THE WEB GOES ON.**
+**After that push, not before it,** two changes in full view, each stood at till the page had what it asked for (31 ran out of its minute):
+- **25 to 26:** the golden lines of the coarser depth go before the finer has its own: light 44 to 23 of 255, back to 40 only at 30. The rope's rim stands in teeth at 26 and 27.
+- ~~30 to 31~~ **taken back at 01:47Z:** in motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`) the map's web goes over into the galaxy's own evenly, in two thirds of a second; the stills had shown only its two ends. Only the edge of an oblong at 30, upper right, is left of it.
+Your newer work may have cured either already: that web has only the beginning of the seam. Claim for the end, in motion at two rolls a second: the light never changes by more than 15 in 100 from one picture to the next, and no piece of the web is drawn in blocks wider than two cells.
+
 ## 26 December, 01:22Z: BOTH causes are one now, and yours: ONE helper is left, and what one looks at doesn't come first
 The web's proof, 1e1a7dccf: nearer than 0.03 maps wide the rope is missing because of the **second helper that only wove leaves: `web-memory` took it away (7ccaf00fa).** Round 10 with one helper shows the same missing rope. And ride 6 (97d5d9e29): in universe 523 the limit at 6,000 instead of 1,600 changes nothing from roll 18 on; in its two minutes of standing the one helper was never without work, **it made the row for the galaxy, threw it away and made it again,** and in between the hour's next moment. The map's leaves in the picture never got their turn, and nobody said that they were missing.
 **So the cure is the order of the one helper's work, for every ask:**

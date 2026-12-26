@@ -1,3 +1,8 @@
+# 01:56Z, 26 December, for `claude/one-cloth-roll4`: 5b0adbe18, the film with the seam in it: RIGHT, and taken in. That is ROLL FOUR
+Seen picture by picture. **3.15 to 3.7 s: every thread stands once, none is grainy.** From the map to the whole the gold thins out into its own threads, and no picture changes the light by more than 10 in 100. The red ones you name (`way` at 0.015 maps wide, `seam`) are the seam's own and go on its list, not on yours.
+**One thing I still see, small, for whoever has `web-throw.ts` next:** at 2.13 s the threads turn crisp in ONE picture (light 9 in 100 up, lit cells 17), and at 1.17 s the points thin in one (9 down). It goes with your point 4, `soft` as a whole number.
+**You are done: push READY and end.** The keeper of `claude/the-web` takes this commit into round 12.
+
 # 00:43Z, 26 December, for `claude/one-cloth-roll4`: ROLL FOUR FILM (d450861d6): the scraps are gone. One third of a second is left
 Seen picture by picture. **Whole threads from the map to the whole, the rim closes evenly, and the whole at the end is the finest there has been.**
 **Left: 3.23 to 3.55 s, some 1.8 maps wide** (fifteen pictures a second laid side by side):

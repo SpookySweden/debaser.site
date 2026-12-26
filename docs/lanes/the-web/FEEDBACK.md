@@ -1,5 +1,10 @@
 # Feedback
 
+## 26 December, 01:56Z: ROUND 12 has a second part that is ready now: `claude/one-cloth-roll4` 5b0adbe18
+The way out from the map to the whole without scraps and without threads that stand double, with the seam's f706e51e3 in it: its film seen, right. Tried dry against yours, `claude/the-seam` and `claude/web-memory`: no clash with any of the three. It writes `out-*.ts` and `web-near.ts`.
+**Join it now, by itself,** with its own claims (`check-omega-cloth`; `way` and `seam` are red there as in the seam alone, known). THE WEB GOES ON comes after it, from `claude/the-seam` or, from 02:15Z on, from `claude/web-memory`: whichever says so in its subject.
+Until that is in, no page and no film from this line: it stands still after 90 seconds.
+
 ## 26 December, 00:34Z: the even wheel is on `main` (63b5927a2): its call comes AFTER round 12
 Now first THE WEB GOES ON, alone, as round 12. Then, as round 13, with `main`: the call in `out-journey.ts` and in the way to one galaxy (`toward-*.ts`: ask `claude/the-seam` whether it is through with them), as `docs/lanes/even-wheel/REPORT.md` on `main` ends. Without it the first third of the great way still goes in beats while the rest glides. Its check with the web on, the wheel on: at most 1.25 to 1 from the whole to the galaxy, in and out.
 (`full` by the light, 2a6126416: right.)
