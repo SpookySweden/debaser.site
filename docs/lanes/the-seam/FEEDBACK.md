@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 04:05Z: ONE FAULT MORE, of LINES AND NO DOTS: seen from near the threads have become thick tubes
+The web's keeper shows it (`claude/the-web` 8b587f065, `stills/worse-the-knot-from-near-round-12.png`, left round 11, right with yours): **the great knot from near (`knot5`): thick grey tubes where fine white strands stood;** at depth 5 the great beam has lost its white lines. A part is laid too wide from there, and its light spread over it.
+That goes against the owner's own word for the web, crisp to the last hair. **The bar is the left picture: a line is never wider than a cell and a half however near one is, its light in the middle; where the parts are too far apart for that, the leaf's own dots take over sooner.** Place in the list of 03:19Z: right after THE WAY OUT STANDS, before the take-over; by itself, subject **CRISP FROM NEAR.** Claim: `knot5` and `d5` of the board as in round 11.
+
 ## 26 December, 03:56Z: the claim of the take-over is there: `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317
 Red on your 1b7d74ddb: **23 cells at 292 million as the new chain's patches come, 4 as its leaves come** (it was 45 and 36 on 04c7b1e38: "never two chains in one picture" has halved it already); another web twice at 91; 13 steps at 31. By itself on a folder of stills 20 s, with `--ride <built page>` seven minutes. Bars: 2, 2 and 6 cells.
 **And a number for "the two depths in the picture first":** 20 s after coming to 31 million those depths had no leaves at all at 49 of 65 stills, at 91 at 19 of 59.
