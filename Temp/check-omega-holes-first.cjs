@@ -69,13 +69,18 @@ function holesOf({ O, M, state }) {
   return shown.map((s) => {
     O.DOTS.n = 0;
     if (ask.ws === 0) Object.assign(O.CLIP, { w, h });
-    for (const ring of s.rings) M.ringOf(state.cosmos.cycle, ask, ring);
+    // (A tiny ring: what is laid of it, part of one step and part of the next.)
+    const laid = s.then === undefined ? undefined : M.tinyDots(state.cosmos.cycle, s.id);
+    if (laid === undefined) for (const ring of s.rings) M.ringOf(state.cosmos.cycle, ask, ring);
+    else { for (const list of ['x', 'y', 'z', 'light', 'ink', 'who']) O.DOTS[list].set(laid[list]); O.DOTS.n = laid.n; }
     O.CLIP.w = 0;
     let light = 0;
     // (What one sees of it: the light of its cells, in white ones' worth. Many dots in one cell are one; and only what is on the picture, whichever copy of it.)
     const on = (v, span, size) => { const u = span > 0 ? v - Math.floor(v / span) * span : v; return u >= 0 && u < size; };
     O.onlySeen(0xff000000);
-    for (let k = 0; k < O.DOTS.n; k += 1) { if (!on(O.DOTS.x[k], ask.ws, w) || !on(O.DOTS.y[k], ask.hs, h)) continue; const p = O.DOTS.ink[k]; light += (0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255)) / 255; }
+    // (Its copies lie as far apart as the map was wide at its own moment: as they are laid.)
+    const { ws, hs } = s.then ?? ask;
+    for (let k = 0; k < O.DOTS.n; k += 1) { if (!on(O.DOTS.x[k], ws, w) || !on(O.DOTS.y[k], hs, h)) continue; const p = O.DOTS.ink[k]; light += (0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255)) / 255; }
     const { x, y, r } = s.discs[0];
     return { id: s.id, x, y, r, light, bend: s.lenses[0].r, holes: s.rings.flatMap(({ body }) => body.holes), discs: s.discs, lenses: s.lenses };
   });
@@ -125,8 +130,7 @@ function stepsOf(from, to, meets) {
   }
   if (meets) assert.ok(it.M.bodiesOf(it.state.cosmos.cycle).unions.some((u) => u.at * 60 > from && u.at * 60 < to), `none meet from ${clock(from)} to ${clock(to)}`);
   const said = `${clock(from)} to ${clock(to)}: at the most a disc ${worst.r.toFixed(2)} cells (${worst.when.r}), its place ${worst.place.toFixed(2)} (${worst.when.place}), its ring's light ${(worst.light * 100).toFixed(0)} in 100 (${worst.when.light}), its bend ${worst.bend.toFixed(2)} cells (${worst.when.bend})`;
-  // (Its light: a tiny ring stands still for a tenth of a second and then turns by all of that, `TINY`: three of these pictures at once.)
-  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.4 && worst.bend < 0.8, said);
+  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.3 && worst.bend < 0.8, said);
   return said;
 }
 claim('TOGETHER: disc, ring and bend, and the heaviest last', () => {

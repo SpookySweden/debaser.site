@@ -625,6 +625,18 @@ export function layDots(pixels: Uint32Array, w: number, h: number, ground: numbe
   }
 }
 
+/** Dots of one cell each whose cells are known already, as `layDots` lays them: those from `a` to `b` of the list that are there at `now` (`comes` to `leaves`). `luma`: how bright each is. */
+export type Laid = { cell: Int32Array; ink: Uint32Array; luma: Int32Array; comes: Float32Array; leaves: Float32Array };
+export function layList(pixels: Uint32Array, { cell, ink, luma: bright, comes, leaves }: Laid, a: number, b: number, now: number): void {
+  for (let k = a; k < b; k += 1) {
+    if (comes[k] > now || leaves[k] <= now) continue;
+    const i = cell[k];
+    const was = pixels[i];
+    if (was === 0 || was === BLACK || bright[k] > luma(was)) pixels[i] = ink[k];
+  }
+}
+export const brightOf = luma;
+
 /** How near a place is to the dark of a list of discs that reach for each other: under 0 inside. `neck`: cells. */
 export function darkAt(x: number, y: number, discs: readonly Disc[], neck: number): number {
   let all = Infinity;
@@ -773,8 +785,10 @@ type Bend = { mx: number; my: number; ring: number; thins: boolean; a0: number; 
  * How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up). They stand from one picture to the next: `was` says whose they are, `now` whose are asked for, and `bendAll` works out anew only those of a hole that is
  * another, by a cell or by its size. So at rest nearly nothing is worked out. (`now` is one for all; what stands, each universe on show has of its own: `sumsFor`.)
  */
-export type Sums = { of: Int32Array; w: number; h: number; was: Bend[] };
-export const sumsFor = (): Sums => ({ of: new Int32Array(0), w: 0, h: 0, was: [] });
+export type Sums = { of: Int32Array; w: number; h: number; was: Bend[]; pairs: Pairs | null };
+/** The same as a list, once the sums have stood for a picture: `n` cells that have their light from elsewhere, and from which each (-1: from nowhere); `stands`: it is of these sums; `light`: what each gets, in the picture being drawn. */
+type Pairs = { stands: boolean; n: number; to: Int32Array; from: Int32Array; light: Uint32Array };
+export const sumsFor = (): Sums => ({ of: new Int32Array(0), w: 0, h: 0, was: [], pairs: null });
 const SUMS = { now: [] as Bend[], any: sumsFor() };
 /**
  * One more hole that bends: how far it moves each cell is added to what the others do (so light goes by several holes in one plane), and `bendAll` then looks
@@ -800,8 +814,8 @@ export function bendOne(w: number, h: number, cx: number, cy: number, ring: numb
 }
 const sameBend = (a: Bend, b: Bend): boolean => a.mx === b.mx && a.my === b.my && a.ring === b.ring && a.thins === b.thins;
 const meetBoxes = (a: Bend, b: Bend): boolean => a.a0 < b.a1 && b.a0 < a.a1 && a.b0 < b.b1 && b.b0 < a.b1;
-/** The sums from what they were to what is asked for now. */
-function sumsNow(sums: Sums, w: number, h: number): void {
+/** The sums from what they were to what is asked for now; true: they are the same. */
+function sumsNow(sums: Sums, w: number, h: number): boolean {
   const { now } = SUMS;
   if (sums.w !== w || sums.h !== h) Object.assign(sums, { of: new Int32Array(w * h), w, h, was: [] });
   const { was } = sums;
@@ -827,13 +841,23 @@ function sumsNow(sums: Sums, w: number, h: number): void {
   for (const one of comes) addWays(sums.of, w, one);
   sums.was = now;
   SUMS.now = [];
+  return goes.length === 0 && comes.length === 0;
 }
 function addWays(sums: Int32Array, w: number, { mx, my, ring, thins, a0, a1, b0, b1 }: Bend): void {
   for (let y = b0; y < b1; y += 1) wayRow(sums, y * w + a0, a0 - mx, a1 - 1 - mx, y - my, ring, thins);
 }
 export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.any): void {
   if (SUMS.now.length === 0) return;
-  sumsNow(own, w, h);
+  // (At rest: all that is moved is read first, and written then. No copy of the whole picture, and no box gone through.)
+  if (!sumsNow(own, w, h)) {
+    if (own.pairs !== null) own.pairs.stands = false;
+  } else {
+    if (own.pairs?.stands !== true) own.pairs = pairsOf(own);
+    const { n, to, from, light } = own.pairs;
+    for (let k = 0; k < n; k += 1) light[k] = from[k] < 0 ? 0 : pixels[from[k]];
+    for (let k = 0; k < n; k += 1) pixels[to[k]] = light[k];
+    return;
+  }
   const { of: sums, was: boxes } = own;
   if (sky.length < w * h) sky = new Uint32Array(w * h);
   sky.set(pixels.subarray(0, w * h));
@@ -848,6 +872,29 @@ export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.an
     const sy = y + down;
     pixels[i] = up !== down || sx < 0 || sx >= w || sy < 0 || sy >= h ? 0 : sky[sy * w + sx];
   }
+}
+/** That list, in the room of the last one if there is enough. */
+function pairsOf({ of: sums, was: boxes, w, h, pairs }: Sums): Pairs {
+  let many = 0;
+  for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let i = y * w + a0, end = y * w + a1; i < end; i += 1) if (sums[i] !== 0) many += 1;
+  const room = pairs !== null && pairs.to.length >= many ? pairs : { stands: true, n: 0, to: new Int32Array(many), from: new Int32Array(many), light: new Uint32Array(many) };
+  const { to, from } = room;
+  let n = 0;
+  for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let x = a0, i = y * w + x; x < a1; x += 1, i += 1) {
+    const v = sums[i];
+    if (v === 0) continue;
+    const across = (v << 18) >> 18;
+    const up = (v - across) >> 14;
+    const down = (up << 18) >> 18;
+    const sx = x + across;
+    const sy = y + down;
+    to[n] = i;
+    from[n] = up !== down || sx < 0 || sx >= w || sy < 0 || sy >= h ? -1 : sy * w + sx;
+    n += 1;
+  }
+  room.n = n;
+  room.stands = true;
+  return room;
 }
 /** (Over what any sum of ways comes to: that cell has its light from nowhere, by one hole at the least.) */
 const NOTHING = 0x10000000;
