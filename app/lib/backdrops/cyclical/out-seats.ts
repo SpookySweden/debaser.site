@@ -23,7 +23,7 @@ export const SEATS = {
   /** By here (times the map's width) each has its seat; and from here to there it goes back to its own place, where the shape hangs in the dark. */
   sits: 1.13, back: [2.35, 2.7] as const,
   /** Of what is left to its seat, so much a step. */
-  eases: 0.07,
+  eases: 0.1,
   /** Which of them are seen: at the map all; by `few` those on the greatest `least` of the strands, the dice moving each by up to `dice`, and each comes over `soft`. */
   all: 1.6, few: 1.65, least: 0.12, dice: 0.3, soft: 0.25,
   /** One without a strand stands as low as this (1: the thinnest strand). */

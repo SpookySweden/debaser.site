@@ -254,9 +254,9 @@ function cellOf([x, y]: readonly [number, number], { at, size }: Stand, lens: nu
   return { x: w / 2 + near(x - at[0], 1) / cell, y: h / 2 + near(y - at[1], 0.5) / cell };
 }
 /** What a picture made of the leaves is told beside its eye (`View` in `web-still.ts`). */
-export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'> & { /** Motion is off: a picture that has come is there at once. */ atOnce?: boolean; /** The leaves go to their finer places so much earlier (depths). */ early?: number; /** Steps since the last picture. */ steps?: number; /** Past the map, whose way is known (`out-view.ts`): how the view stands there once it is so many times as wide, no farther than it is to go. */ on?: (wider: number) => Stand };
+export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'> & { /** Motion is off: a picture that has come is there at once. */ atOnce?: boolean; /** The leaves go to their finer places so much earlier (depths). */ early?: number; /** Steps since the last picture. */ steps?: number; /** Past the map, whose way is known (`out-view.ts`): how the view stands there once it is so many times as wide, no farther than it is to go, and how the leaves are seen from there. */ on?: (wider: number) => { stand: Stand; seen: Partial<View> } };
 /** Past the map no picture is made for a view farther ahead than so (on the logarithm); and while one rolls it comes within so much of the way. */
-const AHEAD = { out: 0.14, in: 0.12, comes: 0.08, /** And none is made again of a view that differs from the last one's by less than this. */ same: 0.02, /** But by no picture more of another light than this comes at once (on the logarithm). */ light: 0.07 };
+const AHEAD = { out: 0.14, in: 0.12, comes: 0.08, /** And none is made again of a view that differs from the last one's by less than this. */ same: 0.02, /** But by no picture more of another light than this comes at once (on the logarithm). */ light: 0.11 };
 /** LATE, AND STILL ONE CLOTH: where finer leaves come only when one is already past the place where they go to their own places, they lie as the coarser ones do at first and go from there, in so many steps: a rope opens into its strands, and never do two webs lie over one another. */
 const OPENS = { steps: 75, from: 0.44 };
 const opened = new WeakMap<Patch, number>();
@@ -400,7 +400,8 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   if (told?.atOnce === true) for (const it of rest.made) it.much = 1;
   const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
   rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
-  while (rest.made.length > 5) rest.made.splice(stays >= covers && rest.made[0].much >= 1 && carriedTo(rest.made[0], stand, w, h, minute).whole ? 1 : 0, 1);
+  // (Past the map one fewer: they follow quicker there, and the lowest are hidden.)
+  while (rest.made.length > (told?.on === undefined ? 5 : 4)) rest.made.splice(stays >= covers && rest.made[0].much >= 1 && carriedTo(rest.made[0], stand, w, h, minute).whole ? 1 : 0, 1);
   const newest = rest.made.at(-1);
   // (One that doesn't cover the window any more, as when one rolls out, never keeps the next from being made.)
   // (Past the map, rolling in, the newest is made for a nearer view and never covers this one, while one under it does: then there is no haste, and a fourth would push out the lowest of the three that are drawn, at once.)
@@ -413,7 +414,9 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   const wider = rest.goings[5] > 1e-4 && !still ? (told !== null && deepOf(stand) > 0.6 ? 1.35 : Math.min(1.35, Math.exp(rest.goings[5] * (rest.took + 6)))) : 1;
   // (Past the map the way is known: there it is made for just where the view will come by, its turn with it, or it would be right nowhere.)
   const rolls = told?.on === undefined || still ? 0 : rest.goings[5];
-  const to = told?.on !== undefined && rolls !== 0 ? told.on(Math.exp(rolls > 0 ? AHEAD.out : -AHEAD.in)) : wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
+  // (And as it is seen from there: with the shape's end where it lies now, its rim would stand still and then leap.)
+  const there = told?.on === undefined || rolls === 0 ? null : told.on(Math.exp(rolls > 0 ? AHEAD.out : -AHEAD.in));
+  const to = there !== null ? there.stand : wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
   const depth = told?.steps === undefined ? deepOf(to) : openedTo(near, deepOf(to) + (told.early ?? 0), told.atOnce === true ? Infinity : told.steps);
   const patch = shows === null ? null : (near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, to) >= 0.4).at(-1)?.patch ?? shows);
   /** One is asked for; `came`: what is done with it. */
@@ -433,7 +436,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       last = under;
     }
     const [turn, whole] = [wovenTurn(patch), wovenWhole(patch)];
-    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...seenBy(told), ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
+    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...seenBy(told), ...there?.seen, ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
       rest.waits = false;
       rest.took += (Math.min(120, rest.since) - rest.took) * 0.4;
       const now = rest.last;
@@ -450,9 +453,10 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       came(it, now);
     });
   };
+  // (While one rolls past the map the next is asked for as soon as the newest is half there: those hidden under it, on their way out, don't count.)
   // (Where the newest is of just that view already, another would only cost.)
   const had = rolls !== 0 && newest !== undefined && newest.patch === patch && newest.turn === wovenTurn(patch) && apart(newest.stand, to, w, h) < AHEAD.same;
-  if (patch !== null && !had && !rest.waits && (short || rest.made.length < (still ? 2 : newest?.ink !== undefined ? 3 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && Math.abs(newest.depth - depth) < 0.01 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
+  if (patch !== null && !had && !rest.waits && (short || (rolls !== 0 && newest !== undefined && newest.much >= 0.5) || rest.made.length < (still ? 2 : newest?.ink !== undefined ? 3 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && Math.abs(newest.depth - depth) < 0.01 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
     rest.since = 0;
     ask(patch, to, (it, now) => {
       if (!far(to, now, w, h)) rest.made.push(it);
