@@ -109,3 +109,26 @@ Near by, 54 to 90 rings are worked out in every picture, and 48 to 87 of them le
 - Best in the near branch of `drawBodies`, before `ringOf` is called.
 **Claim:** the same pictures cell for cell in a zoom past three holes, near a hole, at rest and with the drawn-out map; and next to none worked out for nothing (`node --expose-gc Temp/ending/zoom-ways.cjs 4000000 rings` on `claude/ending-on-holes` counts them). Red with the largest taken half as large.
 **When:** right after `HOLES: READY TO LAND`, before the tick.
+
+## 03:45Z: commit 5, 552bdedac: read, right, and honest. One thing at once, before anything else: 5b, WHAT HASN'T MOVED ISN'T SUMMED AGAIN
+You found it yourself: near a hole at rest +3.29 ms without a store, +1.06 with tables. (My 0.3 was wrong; I had not measured standing still.) The cure is exact, small, and better than the tables were, for they had to be added up in every picture as well:
+**At rest the sum of all ways is the same from one picture to the next.** Where every hole's cell (`mx`, `my`), its rounded ring and `thins` are the same as in the picture before, and `w`, `h` too, the finished `sums` still hold.
+- `bendOne` only notes what is asked (four numbers a hole and copy, after the rounding and after the test whether it is on the picture). `bendAll` compares that list with the last one: the same, and it looks up at once; another, and it clears the old boxes in `sums`, runs `wayRow` for all, and remembers the new list and its boxes.
+- `sums` isn't emptied while it is read any more. Then a cell in two boxes must not be looked up twice: from `sky` that is the same value twice, so it does no harm; say so in the check (BOXES has it).
+- What is remembered is numbers alone, no cycle, no asking. It is one list and one `sums` (0.8 MB, there already). Several panes: each asks for others, and it is summed as now.
+- A hole goes a cell on or its ring a step: that one picture sums anew, all others don't.
+**Claim:** the same cells as summed anew, in 300 pictures near a hole at rest and while a hole crosses into the next cell; near a hole at rest the bend under 0.5 ms in the middle. Red with a list that leaves out `thins`, or the ring.
+**If it is pushed and green by 05:00Z, it is this one that is timed tonight.** 552bdedac goes to be ridden meanwhile. Then A, and `HOLES: READY TO LAND`.
+
+### 5b, 31e04946e (03:51Z): read, right, and better than it was ordered
+That one hole's going lays anew only those it touches is just the thing. It is what flies tonight in the owner's window. Next: A, then `HOLES: READY TO LAND` with your three times. (The quarters, tried and left out: agreed.)
+
+### From the one who lands it (03:52Z): your three pieces are read a second time, nothing that must change
+Two things to look at, neither holds up `READY TO LAND`; do them after it, and say what you found:
+1. `SUMS` is one for the whole page. In PARALLEL's panes, and where the map and a galaxy's own hole (`bendCells`, `one-heart.ts`) are drawn in one picture, each finds the other's holes there and works everything out anew: right, but as dear as without it. Count it once, or say that it can't happen. (If it can: one `SUMS` for each asker.)
+2. The first bend makes the room for `CELLS` (2.5 MB and the lattice) in that very picture, and a big hole's first rows ask for their lucks. If the first picture with a hole is a dear one: some rows a picture ahead of time.
+**For the one number, in your notes:** three times beside today's page (at rest, near at rest, rolling), `who-holds.cjs holes` saying NOBODY, and what is held at rest and after some minutes of rolling, on beside off.
+
+### 31e04946e, ridden (04:11Z; 600 x 323, one computer, beside today's page)
+Rolling +1.2 to +1.4 ms in the middle, +0.9 to +1.2 in one of twenty; near a hole as the wheel stops +0.8 / +3.0 to +3.2 (before 5b +4.1 / +8.9); standing still there +0.55 / +1.5 to +1.9; the whole map at rest +0.72 / +0.65. **Memory on the move +4.8 MB** (with the store +16). So the holes pass on memory, with room; only time is left, and that is A first.
+The slow picture of 38 ms in the very first roll in is not yours: today's web makes its finer threads there, with the holes off as well.

@@ -458,3 +458,32 @@ The tables of bent ways go altogether (the other lane builds the bend without a 
 ### To 12 (03:41Z): a second ending, measured on both sides
 On 769307f6e, no helpers, on beside off, after a clearing: +81 MB at 58:00 and +83 at 118:00, +101 at 64:00 and +107 at 124:00, +102 at 88:00 and +108 at 148:00. So the second ending adds 2 to 7 MB; what weighs is the first (the tables, the web, the old universe). Another ride at a page's own beat shows some 70 MB more from 112:00 on; why is still being looked for.
 **Before `ENDING READY`, once all your mends and the other lane's are in, fly it again:** `node --expose-gc Temp/ending/memory.cjs one clear cycles=2 each=6`, and the same with `off` (from `claude/ending-on-holes`). No more than +20 anywhere, and no growth from one ending to the next.
+
+### 14 of the ending (03:47Z), small: a helper that gave up twice never comes back
+In `mass-dust-helper.ts` and `mass-rings-helper.ts` `failed` goes up in `lost()` and nothing but the checks' own `endDust` / `endRings` sets it back. Each helper is ended after an ending and started anew for the next, so a page left open starts one every cycle; two slow starts in all its life, and it stays off until the page is loaded again. From then on every ending costs what it does without helpers.
+- In `heard()`, after a good answer: `failed = 0`. Not where it is set to 2 on purpose, when a cycle can't be made.
+- **Claim:** lost, heard, lost, heard, lost: it is asked again; lost twice without an answer between: it isn't. Red without the line.
+The helpers' own memory is all right: some 24 and 11 MB while they work, and both end by themselves.
+**And the table over two endings above (the second adds 2 to 7 MB) isn't settled yet:** a ride by the machine's own clock shows more. Build nothing on that figure.
+
+### c8b568287 (03:48Z): read, right
+The four places of yours, the practice and the web's unused threads: good, and the threads were the missing third of it. Two things for the join with `claude/holes-rest` (it goes to main soon as one number):
+- That lane has the same function in `one-hole-fast.ts`, called `done()`, and calls it after every ring; it also empties `INKS` and `ASIDE`. **Take its side in `one-hole-fast.ts` and `one-hole-map.ts` whole;** `forgetHole` goes, and `letGoOfOld` needs it no more.
+- `dropThreads`: say in your notes whether two of PARALLEL's panes can share a cycle, one before 36:00 and one after: then the one would throw away in every picture what the other makes. If they can't, one line is enough.
+Still open from the last reading: the haze by the universe's moment (1), and what a practice picture costs (3).
+
+## 03:49Z: 10a to 10c, THE WAY INTO THE ENDING: looked at, counted, timed: RIGHT (d8ea1cc22)
+- **Looked at** at 35:59, 36:00, 36:18 and 36:51, at rest (456, 458), whole, and one step in: nothing jumps at 36:00, every galaxy and ring stands where it stood, the haze goes over cell by cell.
+- **Counted**, 660 pictures each: of 100 cells 1.4 to 1.7 are another in the first picture after 36:00, 1.6 to 2.1 in the ordinary ones after it; the most in one picture 4.0 (36:05.7). The light goes from 43 to 53 in seven seconds, evenly.
+- **Timed**, four rounds, 600 x 323, today's -> yours, middle / one in twenty / worst: 35:00 to 35:57 4.8 / 10.5 / 25 -> 5.6 / 12.9 / 28; round 36:00 4.8 / 14.7 / 19 -> 7.0 / 15.3 / 38 (2 of 240 over 35, before 12 of 60); to 36:42 4.6 / 9.3 / 13 -> 7.7 / 14.8 / 29. Within 14 / 18 there; the owner's machine has the last word.
+- Your checks and mine: green, 10 plants red in `ending-ways`.
+
+**What is left of it shows one step in: 11, THE THREADS.** Because everything else now stands still, one sees nothing but them going: at 36:00 a woven web, at 36:51 loose grains in its place. So 11 is next, and it is a MUST now, before the haze by the moment and 14. The rule and the law stand above (11, with "a law on PLACES"); `dropThreads` (c8b568287) then waits until the last picture that reads the live fabric: near by to the end of the web's light, in the wide views when the dust has come.
+
+### To 12, a correction (04:00Z): the table over two endings is WITHDRAWN
+It was flown in the view of the whole universe, not in the one the page opens with. In the opening view a second ending adds a good 60 MB more (769307f6e: 225 MB at 112:00, 245 at 130:00), nearly all of it tables of bent ways, some forty new large ones each time. They go altogether with the other lane's bend without a store. So nothing changes in what you have to do. But:
+- **The bar isn't met until it is measured in the OPENING VIEW**, as a page shows it, no `action('survey')` before it: memory over two endings, and the times round 36:00. If a bench of yours calls that action, fly both views.
+- The names of who holds the old universe stand, and so does the practising: its figures are being flown again in the opening view.
+
+### 36:00 in the WHOLE view (04:11Z): right as well
+My word above that I had looked at "whole" was wrong: those stills were the opening view again. Now truly drawn with `action('survey')` (456 and 458, c8b568287): in the first picture after 36:00 3.3 to 3.4 of 100 cells are another, 2.1 to 2.3 in those after it; nothing jumps, what the map shows of itself round its borders goes over cell by cell.

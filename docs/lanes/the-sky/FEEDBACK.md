@@ -207,6 +207,8 @@ MENDED BY THE SHIPPER: the three browser benches asked for `playwright`, which G
 THE ROUND, over main 1cbc17ce1 and the sky: 366 tests asked, 350 judged there, 343 green. Red are the five above, `check-record-alive`
 (red on main too, the same claim) and `check-stream-look` (a time: 64 streams 4.03 ms, fails at 3.5; being run by turns with
 main on one computer, with the sixteen GitHub doesn't judge by its list: the shipper's, you hear if it is yours).
+**ANSWERED (the shipper, 03:48Z): nothing more is yours.** `check-stream-look` is green three times of three, with the sky and without: a slow computer. Of the others green: grand, omega, true-colour,
+floating-player, owed-renders, web-site-server; red on `main` in the same words: fly-the-land, land-in-the-picture, lands-together-2, world-afar, last-hand. The five tests above are the whole list.
 
 FOR WHOEVER GOES ON WITH TRUE WORLDS: `starfieldplus/inside.ts` (INSIDE A STORM) is being mended for everybody on
 claude/storm-entry (THINK CAUSES). The old branch claude/true-sizes-2 changes three places in it (how tall a storm stands, from
