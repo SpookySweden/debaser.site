@@ -271,6 +271,7 @@ Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/worl
 ## The way in: one switch, and a door that never stands (2026-12-25)
 
 `WAY_IN.on` in `starfieldplus/way-in.ts` (off) turns the arms (`ARMS`), the way down (`POSTS`) and the near ways (`NEAR_WAYS`) on together, as `?arms=1` does for one tab: the arms without the near ways end in the dark.
+A galaxy's suns lie along its disc on the last way to one of them: `light-stays.ts` `STAYS.flat` (the page's way and the kernel, `Temp/arms-swift/stays.c`). Proof: `Temp/check-omega-steer.cjs` (`--plants`).
 The even light under the band's points in a small galaxy: `band-make.ts` `evenOf`. Proof: `Temp/check-omega-small-sky.cjs` (`--picture`).
 Clouds seen from among a galaxy's arms: `nebula/live.ts` `farPart` (a far dark cloud gives way to the arms' lanes, as in the gulf to the band), `nebula/evenly.ts` `putEvenly` (laid smoothly, as the lanes are, by a kernel: `Temp/evenly/evenly.c`, `build.sh`; proof `Temp/check-omega-evenly.cjs`), `draw-gas.ts` `comeEvenly` (they come by their light, not by holes). Proof: `Temp/check-omega-stones.cjs` (`--plants`).
 A galaxy's neighbours seen from outside it: `cyclical/websky.ts` `skyOf` gives each its place, `galaxy.ts` `seenFrom` sees it there; from within they are infinitely far. Proof: `Temp/check-omega-neighbours.cjs` (`--plants`).

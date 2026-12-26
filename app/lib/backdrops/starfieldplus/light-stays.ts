@@ -25,6 +25,11 @@ export const STAYS = {
   /** ...and so much more of it from so far off to so near, in the galaxy's radii: there the arms' own glow is behind one, and the band not yet up. */
   more: 3,
   moreAt: [0.2, 0.05] as readonly [number, number],
+  /**
+   * ...and from there on the light lies along the disc: so many times as bright at right angles to its plane, so many times in it, and `by`: the square of how far out of it (as a sine) that has gone by half and more. (So near a sun the disc is as
+   * thick as one sees far: its suns stood evenly over the whole window, like snow, and there was nothing to steer by till the band came up.)
+   */
+  flat: { beside: 0.35, along: 2.2, by: 0.05 },
   /** The largest size is seen from so far, each next one from half as far; and so many sizes. */
   far: 3.2,
   sizes: 9,
@@ -181,7 +186,7 @@ const TIGHT = 0.002;
 /** Dealt ahead of time from so much of it on. */
 const EARLY = 0.4;
 const kept: Kept[] = [];
-let keptFor: { readonly crowds: Crowds; readonly focal: number; readonly w: number; readonly h: number; readonly many: number } | null = null;
+let keptFor: { readonly crowds: Crowds; readonly focal: number; readonly w: number; readonly h: number; readonly many: number; byPage: boolean } | null = null;
 /** How far the eye has gone and turned from where it was at `k`, in shares of so far. */
 function gone(k: Eye, x: number, y: number, z: number, f: readonly number[], far: number): number {
   let turned = 0;
@@ -339,7 +344,10 @@ let kernel: Kernel | null | undefined;
 let views: Views | null = null;
 /** Room in it for so many suns of a size. (Doubled whenever there are more: a wide window's.) */
 let cap = 8192;
+/** The check's: laid by the page's own sums, as where there is no kernel. */
+export const staysByPage = { on: false };
 function open(): Kernel | null {
+  if (staysByPage.on) return null;
   if (kernel !== undefined) return kernel;
   try {
     kernel = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(STAYS_KERNEL), (c) => c.charCodeAt(0)))).exports as unknown as Kernel;
@@ -353,7 +361,7 @@ function open(): Kernel | null {
 /** Whose suns by place stand in it. */
 let theirs: Crowds | null = null;
 /** The kernel told of this picture; null: there is none, and the page's own sums do it. */
-function told(w: number, h: number, crowds: Crowds, camera: Camera, ox: number, oy: number, oz: number, share: number): Kernel | null {
+function told(w: number, h: number, crowds: Crowds, camera: Camera, ox: number, oy: number, oz: number, share: number, level: number): Kernel | null {
   const k = open();
   if (k === null) return null;
   if (views === null && !roomFor(k, cap)) return null;
@@ -365,6 +373,7 @@ function told(w: number, h: number, crowds: Crowds, camera: Camera, ox: number, 
   }
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   v.say.set([ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, w, h, STAYS.near, STAYS.dust, share, ends[OUTS], STAYS.far, SLACK, BOX, STAYS.high, STAYS.ball[0], STAYS.ball[1], STAYS.cloud, STAYS.gaps, TURNED[0], TURNED[1]]);
+  v.say.set([level, STAYS.flat.beside - 1, STAYS.flat.by, STAYS.flat.along - STAYS.flat.beside], 32);
   v.dim.set(dim);
   k.begin();
   return k;
@@ -378,7 +387,7 @@ function roomFor(k: Kernel, many: number): boolean {
   const { buffer } = k.memory;
   const all = many * STAYS.sizes;
   views = {
-    say: new Float64Array(buffer, k.at(0), 32), dim: new Float32Array(buffer, k.at(3), dim.length), likely: new Uint16Array(buffer, k.at(8), SIDE * SIDE), worn: new Uint32Array(buffer, k.at(9), SIDE * SIDE),
+    say: new Float64Array(buffer, k.at(0), 40), dim: new Float32Array(buffer, k.at(3), dim.length), likely: new Uint16Array(buffer, k.at(8), SIDE * SIDE), worn: new Uint32Array(buffer, k.at(9), SIDE * SIDE),
     inks: new Uint32Array(buffer, k.at(10), 256), at: new Int32Array(buffer, k.at(11), all), ink: new Uint32Array(buffer, k.at(12), all), by: new Float32Array(buffer, k.at(13), all), far: new Float32Array(buffer, k.at(14), all),
   };
   cap = many;
@@ -389,7 +398,7 @@ function roomFor(k: Kernel, many: number): boolean {
  * The suns, `share` of their light. `crowds`: its suns by place; `inks`: suns by their heat, 64 of them from the coolest; `cools`: how far up those a galaxy of this age
  * still has; `own`: how much of its own heat's colour a sun has beside its place's.
  */
-export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number): void {
+export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number, level = 0): void {
   Object.assign(staysSeen, { share, asked: 0, drawn: 0, dealt: 0 });
   staysCells.count = 0;
   if (share <= 0) return;
@@ -397,8 +406,8 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const ways = [fx, fy, fz, rx, ry, rz, ux, uy, uz];
   const [halfW, halfH] = [w / 2, h / 2];
-  if (keptFor === null || keptFor.crowds !== crowds || keptFor.focal !== focal || keptFor.w !== w || keptFor.h !== h || keptFor.many !== STAYS.many) {
-    keptFor = { crowds, focal, w, h, many: STAYS.many };
+  if (keptFor === null || keptFor.crowds !== crowds || keptFor.focal !== focal || keptFor.w !== w || keptFor.h !== h || keptFor.many !== STAYS.many || keptFor.byPage !== staysByPage.on) {
+    keptFor = { crowds, focal, w, h, many: STAYS.many, byPage: staysByPage.on };
     kept.length = 0;
   }
   const [from, whole] = STAYS.comes;
@@ -406,7 +415,7 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
   const { near } = STAYS;
   // (As many of a size to a place that where one size hands on to the next there are `many` on the screen; the next has four times as many.)
   const side = Math.sqrt(TO_A_SQUARE / (STAYS.many * focal * focal)) * STAYS.far * 0.75;
-  const k = told(w, h, crowds, camera, ox, oy, oz, share);
+  const k = told(w, h, crowds, camera, ox, oy, oz, share, level);
   const dealt = (mine: Kept, size: number, loose: number): boolean => {
     Object.assign(mine, { x: ox, y: oy, z: oz, f: ways, loose });
     if (k === null) deal(mine, size, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
@@ -426,7 +435,7 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
       // (More than there is room for: twice the room, and all of it again. With no more to be had the page's own sums do it.)
       kept.length = 0;
       if (!roomFor(k!, cap * 2)) kernel = null;
-      drawStays(pixels, w, h, camera, unit, crowds, inks, cools, own, share, ground);
+      drawStays(pixels, w, h, camera, unit, crowds, inks, cools, own, share, ground, level);
       return;
     }
     staysSeen.dealt += 1;
@@ -437,7 +446,7 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
     const far = STAYS.far / 2 ** size;
     const lift = 1 / (far * (from - whole));
     staysSeen.asked += kept[size].n;
-    if (k === null) staysSeen.drawn += someSuns(pixels, w, h, kept[size], inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, lift, near, band);
+    if (k === null) staysSeen.drawn += someSuns(pixels, w, h, kept[size], inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, lift, near, band, level);
     else listed = k.asked(size, far, lift);
   }
   if (k !== null && listed > 0) staysSeen.drawn = layListed(pixels, w, h, k, listed, inks, cools, own, ground);
@@ -445,7 +454,8 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
   if (staysSeen.dealt === 0 && due >= 0 && !dealt(kept[due], due, SLACK)) kept.length = 0;
 }
 /** Those of a size that are in the picture; how many. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
-function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number): number {
+function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number, level: number): number {
+  const { beside, along, by: half } = STAYS.flat;
   const [fx, fy, fz, rx, ry, rz, ux, uy, uz] = ways;
   const { n: count, at, luck, ink: worn, heat } = mine;
   const [halfW, halfH, far2] = [w / 2, h / 2, far * far];
@@ -485,7 +495,8 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     }
     // (And the arms' clouds before it, `arms-seam.ts`: laid already in this picture.)
     if (veiled) much *= through(seam, (sy | 0) * w + (sx | 0), Math.sqrt(d2));
-    much *= share * luck[n];
+    const inPlane = half / (half + (dy * dy) / d2);
+    much *= share * luck[n] * (1 + level * (beside - 1 + (along - beside) * inPlane * inPlane));
     if (much < 0.05) continue;
     if (much > 1) much = 1;
     // Its colour: its place's, and its own heat's. (The brighter of the two in each channel: a sun never darkens the light it stands before.)

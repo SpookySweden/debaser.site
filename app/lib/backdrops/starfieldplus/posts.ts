@@ -167,10 +167,13 @@ export function cloudsNow(camera: { readonly x: number; readonly y: number; read
   return Math.max(deepNow(camera, r), evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r)));
 }
 const CLOUDS_COME = [1, 0.24] as const;
-/** ...with GALAXY ARMS the galaxy is seen whole till 2,500 light-years from a sun and is gone by 125; the near ways' band comes by as much, half and half at 500. (Never on without the near ways: there is nothing after it then.) */
+/** ...with GALAXY ARMS the galaxy is seen whole till 2,500 light-years from a sun and is gone by 60; the near ways' band comes by as much, half and half at some 700. (Never on without the near ways: there is nothing after it then.) */
 /** (...and the march comes in the flat disc's place over three rolls and more, not in one: in that one a galaxy turned into another.) */
 const HAND_ARMS = { near: [0.68, 0.2], flat: [9.5, 5] } as const;
-const LEAVES_ARMS = [0.0025, 0.05] as const;
+const LEAVES_ARMS = [0.0012, 0.05] as const;
+/** It goes by shares and not by steps (`goesArms`): so many times brighter than the band is it as it begins. Going evenly it lost as much light in the last rolls, where little was left, as in the first, and each of those brings one 1.6 times nearer: half the light went in one roll. */
+const BRIGHTER = 3;
+const goesArms = (part: number): number => (BRIGHTER ** part - 1) / (BRIGHTER - 1);
 /** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
 const HEART_ARMS = [0.025, 0.06] as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
@@ -181,5 +184,5 @@ export function deepNow(camera: { readonly x: number; readonly y: number; readon
   return Math.max(evenly(by[0], by[1], near), ease(clamp01((steep - flat[0]) / (flat[1] - flat[0]))));
 }
 /** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy; `middle`: how far off the galaxy's middle one is: near it its crowd of suns is round one, and its light alone would be a glare. */
-export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly((ARMS.on ? LEAVES_ARMS : HAND.leaves)[0], (ARMS.on ? LEAVES_ARMS : HAND.leaves)[1], away)) * evenly((ARMS.on ? HEART_ARMS : HAND.heart)[0], (ARMS.on ? HEART_ARMS : HAND.heart)[1], middle);
+export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : ARMS.on ? goesArms(evenly(LEAVES_ARMS[0], LEAVES_ARMS[1], away)) : evenly(HAND.leaves[0], HAND.leaves[1], away)) * evenly((ARMS.on ? HEART_ARMS : HAND.heart)[0], (ARMS.on ? HEART_ARMS : HAND.heart)[1], middle);
 

@@ -880,7 +880,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const { shown: roundNow, old: roundWas } = round;
   const up = roundNow === null ? 0 : round.risen;
   const inRound = seen.filter((v) => up > 0 && (has(roundNow, v) || has(roundWas, v)));
-  for (const v of seen) if (!inRound.includes(v)) lone(sheet, v);
+  // (One that has given way altogether has nothing to lay, and laying that cost as much as the others.)
+  for (const v of seen) if (!inRound.includes(v) && !(outOfTheWay(v.members[0]) <= 0 && (v.members[0].stood.guests ?? '') === '')) lone(sheet, v);
   if (up > 0 && roundNow !== null) {
     const with_ = (p: Pair) => (to: Int32Array): void => {
       for (const v of inRound) if (!has(p, v)) lone(to, v);

@@ -86,6 +86,8 @@ type Look = {
   stays: { readonly crowds: Crowds; readonly of: string; readonly map: Float32Array } | null; staying: { readonly dress: Dress; readonly crowds: Crowds; readonly heart: Heart | null; readonly of: Fit; rows: number } | null;
   /** How much of that light is told sun by sun just now (`amongShare`). */
   tells: number;
+  /** ...and how much of it lies along the disc (`light-stays.ts` STAYS.flat). */
+  level?: number;
 };
 /** By the galaxy: kept with it, for whoever looks at it again. */
 const LOOKS = new Map<number, Look>();
@@ -596,6 +598,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   const off = Math.log(Math.max(1e-6, way.away ?? 9)), nearer = ([from, to]: readonly [number, number]): number => evenly([Math.log(from), Math.log(to)], off);
   look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt));
+  look.level = way.away === undefined ? 0 : way.there * nearer(STAYS.moreAt);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
   // (GALAXY ARMS: on the way down as much as there is, evenly.)
@@ -637,7 +640,7 @@ export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Arra
   const unit = unitOf(field.kind, portrait.radius);
   dustRound(look.stays.map, look.mist?.dust ?? ask.gas, camera.x / unit, camera.z / unit);
   look.suns ??= sunInks(ask.palette);
-  drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground);
+  drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground, look.level ?? 0);
 }
 /** How much of it is told so in this picture: by how far off what is followed is, and less by what the band has. A step of what it needs is made: asked once a picture. */
 export function amongShare(portrait: Portrait, ask: HearthAsk): number {

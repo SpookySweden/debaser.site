@@ -44,7 +44,7 @@ extern u8 __heap_base;
 #define TO_A_SQUARE 12
 /** So many sizes at the most, and one list more: the one being dealt ahead. */
 #define SLOTS 16
-/* What the page says in P: 0 eye(3), 3 ahead(3), 6 right(3), 9 up(3); 12 focal, 13 w, 14 h, 15 near, 16 band, 17 share, 18 ends[OUTS]; for `deal` 19 how far the largest size is seen, 20 the most slack there is, 21 box, 22 how high they stand, 23 the ball's height, 24 the ball's reach, 25 cloud, 26 gaps, 27 and 28 the clouds' turn; for `shade` 29 how deep a cloud's front is, 30 how far up the inks go, 31 how much of its own heat's colour a sun has. */
+/* What the page says in P: 0 eye(3), 3 ahead(3), 6 right(3), 9 up(3); 12 focal, 13 w, 14 h, 15 near, 16 band, 17 share, 18 ends[OUTS]; for `deal` 19 how far the largest size is seen, 20 the most slack there is, 21 box, 22 how high they stand, 23 the ball's height, 24 the ball's reach, 25 cloud, 26 gaps, 27 and 28 the clouds' turn; for `shade` 29 how deep a cloud's front is, 30 how far up the inks go, 31 how much of its own heat's colour a sun has; 32 how much the light lies along the disc (`flatly`). */
 static f64 *P; static f32 *STEP, *FALL, *DIM, *HIGH, *BALLT, *THIN, *LUCK; static u16 *LIKELY; static u32 *WORN;
 static u32 top_, base_; static i32 cap_, listed_;
 /* The kept suns, list by list: x, y, z, how bright, its place's ink with its own heat in the top eighth; and the list for the page: which dot, how far, how bright, the ink, and which sun it is; beside them, the page's: the cloud there. */
@@ -250,9 +250,11 @@ __attribute__((export_name("asked"))) i32 asked(i32 slot, f64 far, f64 lift) {
       unsure = OR(unsure, AND(in, OR(NEAR_ONE(SUB(row, R), 0.0005), OR(NEAR_ONE(SUB(out, O), 0.0005), AND(NEAR_ONE(SUB(fall, D), 0.003), wasm_f32x4_gt(fall, F(0.5)))))));
     }
     /* (Too faint already, whatever cloud there is before it.) */
-    const V luck = MUL(share, wasm_v128_load(from->luck + n)); much = MUL(much, luck); V at = WHOLE(ADD(MUL(Y, w), X)), away = d;
+    const V luck = MUL(share, wasm_v128_load(from->luck + n)); much = MUL(much, luck);
+    /* (The brighter the nearer it is seen to the disc's own plane: `light-stays.ts` STAYS.flat.) */
+    const V lies = DIV(F(P[34]), ADD(F(P[34]), DIV(MUL(dy, dy), MOST(d2, F(1e-20))))), level = ADD(one, MUL(F(P[32]), ADD(F(P[33]), MUL(F(P[35]), MUL(lies, lies))))); much = MUL(much, level); V at = WHOLE(ADD(MUL(Y, w), X)), away = d;
     on = BITS(AND(ok, OR(unsure, wasm_f32x4_ge(much, faint)))); u32 again = on & BITS(unsure);
-    if (again) { i32 A[4]; f32 G[4], W[4]; wasm_v128_store(A, at); wasm_v128_store(G, much); wasm_v128_store(W, away); do { const i32 q = __builtin_ctz(again); again &= again - 1; f64 a = 0; const f64 m = truly(slot, n + q, A + q, &a); if (m < 0) { on &= ~(1u << q); continue; } G[q] = (f32)(m * (P[17] * from->luck[n + q])); W[q] = (f32)a; if (G[q] < 0.049999f) on &= ~(1u << q); } while (again); at = wasm_v128_load(A); much = wasm_v128_load(G); away = wasm_v128_load(W); }
+    if (again) { i32 A[4]; f32 G[4], W[4], L4[4]; wasm_v128_store(L4, level); wasm_v128_store(A, at); wasm_v128_store(G, much); wasm_v128_store(W, away); do { const i32 q = __builtin_ctz(again); again &= again - 1; f64 a = 0; const f64 m = truly(slot, n + q, A + q, &a); if (m < 0) { on &= ~(1u << q); continue; } G[q] = (f32)(m * (P[17] * from->luck[n + q])) * L4[q]; W[q] = (f32)a; if (G[q] < 0.049999f) on &= ~(1u << q); } while (again); at = wasm_v128_load(A); much = wasm_v128_load(G); away = wasm_v128_load(W); }
     const V draw = DRAW[on]; PUT(AT + to, at); PUT(AWAY + to, away); PUT(MUCH + to, much); PUT(INK + to, wasm_v128_load(from->ink + n)); PUT(WHO + to, OR(nth_, id)); to += HOW_MANY[on];
   }
   return listed_ = to;
@@ -262,6 +264,7 @@ __attribute__((export_name("asked"))) i32 asked(i32 slot, f64 far, f64 lift) {
 static u32 toned(i32 n, i32 veiled) {
   const i32 slot = (i32)(WHO[n] >> 24), k = (i32)(WHO[n] & 0xffffff); i32 at; f64 away, much = truly(slot, k, &at, &away); if (much < 0) return 0;
   if (veiled && VEIL[n] < 1) { const f64 veil = VEIL[n], t = (away / FAR[n] - 1) / P[29] + 0.5; much *= t <= 0 ? 1 : t >= 1 ? veil : 1 + (veil - 1) * t * t * (3 - 2 * t); }
+  { const f64 dy = K[slot].y[k] - P[1], lies = P[34] / (P[34] + dy * dy / (away * away)); much *= 1 + P[32] * (P[33] + P[35] * lies * lies); }
   much *= P[17] * K[slot].luck[k]; if (much < 0.05) return 0; if (much > 1) much = 1;
   const u32 c = INK[n], ink = INKS[(INT((c >> 24) * P[30]) >> 8) & 255]; const f64 mine = P[31] * much, its = much - mine; u32 rgb = 0xff000000u; for (i32 b = 0; b < 24; b += 8) rgb |= (u32)INT(((c >> b) & 255) * its + ((ink >> b) & 255) * mine) << b; return rgb;
 }
