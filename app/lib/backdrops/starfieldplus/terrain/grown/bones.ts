@@ -237,8 +237,8 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   }
 }
 /**
- * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to the higher of them (to the lower, and too many no longer lay as high as they were told), as far as what it runs into lets it: it never climbs.
- * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, that bank stands up to it.
+ * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to the higher of them (to the lower, and too many no longer lay as high as they were told), and to no more over any ground beside it than a slope holds, as far as what it runs into lets it: it never climbs.
+ * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, the ground leans up to it as steeply as it holds: one bank alone, and the wall stood a sample farther out.
  */
 export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean, far: ArrayLike<number>, steep: number, holds: Float32Array): void {
   const cells = n * n;
@@ -255,7 +255,7 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       const b = k - d;
       // (Two that face each other across it; what is water itself is no bank.)
       if (river[a] !== 0 || river[b] !== 0 || a === t || b === t) continue;
-      const v = ARRIVES.lower ? Math.min(h[a], h[b]) : Math.max(h[a], h[b]);
+      const v = Math.max(h[a], h[b]);
       if (v < bank) bank = v;
     }
     if (ARRIVES.edge > 0) for (let d = 0; d < 8; d += 1) {
