@@ -352,7 +352,11 @@ OUT void over(float *lit, int w, int h, const float *rest, const float *far, int
  * THE SAME FOR A PICTURE THAT IS INKED ALREADY (`carry` in web-cast.ts): `rest` and `px` are colours. `deep`: how deep each cell's matter lay, 0 to 255. Where it lies under nothing yet (`px` is `empty` there) it stands at once, however new it is: else what is beside an older
  * picture would come up out of black. And its soft rim is for what lies beneath: over nothing it would be a dark frame.
  */
-OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0, int h0, const float *m, float much, u32 empty) {
+/** (`own`: room for the numbers of so many columns, twice, and 512 more.) */
+#define COLUMNS 2048
+/** Every cell of one colour in another. */
+OUT void turned(u32 *px, int n, u32 from, u32 to) { const v128_t F = wasm_i32x4_splat((int)from), T = wasm_i32x4_splat((int)to); int i = 0; for (; i + 4 <= n; i += 4) { const v128_t v = LOAD(px + i), is = wasm_i32x4_eq(v, F); if (wasm_v128_any_true(is)) STORE(px + i, wasm_v128_bitselect(T, v, is)); } for (; i < n; i++) if (px[i] == from) px[i] = to; }
+OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0, int h0, const float *m, float much, u32 empty, float *own) {
   const v128_t F0 = SPLAT(m[12]), size = SPLAT(m[13]), half = SPLAT(m[14] / 127.5f), least = SPLAT(m[13] - m[14]), hw = SPLAT(w0 * 0.5f), hh = SPLAT(h0 * 0.5f), W0 = SPLAT(w0 - 0.05f), H0 = SPLAT(h0 - 0.05f), none = SPLAT(0), one = SPLAT(1), OX = SPLAT(m[9]), OY = SPLAT(m[10]), OZ = SPLAT(m[11]), wide = wasm_i32x4_splat(w0), M = SPLAT(much), ALL4 = SPLAT(256), EMPTY = wasm_i32x4_splat((int)empty), FULL = wasm_i32x4_splat(256), OPAQUE = wasm_i32x4_splat((int)0xff000000), low = wasm_i16x8_splat(256), SIZEZ = SUB(size, OZ), SIZEF = wasm_f32x4_div(F0, size), WW = SPLAT(w0), HE = SPLAT(h0), TALL = SPLAT(1.7778f), RIM = SPLAT(0.05f);
   // (An eye that looks the same way as the other: a cell's way is one number a row and one a column.)
   const int straight = m[0] == 0 && m[1] == 0; const v128_t D = SPLAT(1 / m[2]);
@@ -361,6 +365,35 @@ OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0,
   const v128_t BIG = SPLAT(12582912.0f), DOWN = SPLAT(0.484375f), BITS = wasm_i32x4_splat(0x3fffff);
   #define FLOORED(v) SUB(ADD(SUB(v, DOWN), BIG), BIG)
   #define AT(u, v) wasm_v128_and(ADD(ADD(MUL(FLOORED(v), WW), FLOORED(u)), BIG), BITS)
+  // (Then all that goes by the row or the column alone is reckoned once, and of how deep a cell lies there are 256: to the last bit the same numbers as below, a third sooner.)
+  if (straight && m[3 + 1] == 0 && m[6] == 0 && w <= COLUMNS && (w & 3) == 0) {
+    float *way = own, *deeps = own + COLUMNS; int *first = (int *)(own + COLUMNS + 512);
+    int x0 = w, x1 = 0;
+    for (int x = 0; x < w; x += 4) {
+      const v128_t X = ADD(SPLAT(x + 0.5f), wasm_f32x4_make(0, 1, 2, 3)); const float Y = 0.5f; const v128_t r = MUL(WAY(3), D), u0 = ADD(MUL(ADD(OX, MUL(SIZEZ, r)), SIZEF), hw), in = wasm_v128_and(wasm_f32x4_ge(u0, none), wasm_f32x4_lt(u0, W0)); STORE(way + x, r);
+      STORE(first + x, wasm_v128_bitselect(wasm_v128_and(ADD(FLOORED(u0), BIG), BITS), wasm_i32x4_splat(-1), in)); if (wasm_v128_any_true(in)) { if (x < x0) x0 = x; x1 = x + 4; }
+    }
+    for (int i = 0; i < 256; i += 4) { const v128_t z = ADD(least, MUL(wasm_f32x4_convert_i32x4(wasm_i32x4_make(i, i + 1, i + 2, i + 3)), half)), t = SUB(z, OZ), g = wasm_f32x4_div(F0, z); STORE(deeps + i * 2, wasm_i32x4_shuffle(t, g, 0, 4, 1, 5)); STORE(deeps + i * 2 + 4, wasm_i32x4_shuffle(t, g, 2, 6, 3, 7)); }
+    for (int y = 0; y < h; y++, px += w) {
+      const v128_t X = SPLAT(0); const float Y = y + 0.5f; const v128_t s = MUL(WAY(6), D), v0 = ADD(MUL(ADD(OY, MUL(SIZEZ, s)), SIZEF), hh); if (!wasm_v128_any_true(wasm_v128_and(wasm_f32x4_ge(v0, none), wasm_f32x4_lt(v0, H0)))) continue;
+      const u8 *row = deep + wasm_i32x4_extract_lane(wasm_v128_and(ADD(FLOORED(v0), BIG), BITS), 0) * w0;
+      for (int x = x0; x < x1; x += 4) {
+        const int *A = first + x; const v128_t in0 = wasm_i32x4_ge(LOAD(A), wasm_i32x4_splat(0)), r = LOAD(way + x);
+        #define DEEP(j) wasm_v128_load64_zero(deeps + 2 * row[A[j] < 0 ? 0 : A[j]])
+        const v128_t a = wasm_i64x2_shuffle(DEEP(0), DEEP(1), 0, 2), b = wasm_i64x2_shuffle(DEEP(2), DEEP(3), 0, 2), t = wasm_i32x4_shuffle(a, b, 0, 2, 4, 6), g = wasm_i32x4_shuffle(a, b, 1, 3, 5, 7);
+        const v128_t u1 = ADD(MUL(ADD(OX, MUL(t, r)), g), hw), v1 = ADD(MUL(ADD(OY, MUL(t, s)), g), hh), in = wasm_v128_and(in0, INSIDE(u1, v1)); if (!wasm_v128_any_true(in)) continue;
+        const v128_t near = MUL(wasm_f32x4_pmin(one, MUL(wasm_f32x4_pmin(wasm_f32x4_pmin(u1, SUB(WW, u1)), MUL(TALL, wasm_f32x4_pmin(v1, SUB(HE, v1)))), RIM)), ALL4), was = LOAD(px + x);
+        const v128_t p = wasm_v128_and(in, wasm_v128_and(ADD(wasm_v128_bitselect(ALL4, MUL(near, M), wasm_i32x4_eq(was, EMPTY)), BIG), BITS)), B = wasm_v128_and(AT(u1, v1), in);
+        v128_t it = wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 3), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 2), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 1), wasm_v128_load32_zero(rest + wasm_i32x4_extract_lane(B, 0)), 1), 2), 3);
+        if (!wasm_i32x4_all_true(wasm_i32x4_eq(p, FULL))) {
+          const v128_t p1 = wasm_i8x16_shuffle(p, p, 0, 1, 0, 1, 0, 1, 0, 1, 4, 5, 4, 5, 4, 5, 4, 5), p2 = wasm_i8x16_shuffle(p, p, 8, 9, 8, 9, 8, 9, 8, 9, 12, 13, 12, 13, 12, 13, 12, 13);
+          it = wasm_v128_or(OPAQUE, wasm_u8x16_narrow_i16x8(wasm_u16x8_shr(wasm_i16x8_add(wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(it), p1), wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(was), wasm_i16x8_sub(low, p1))), 8), wasm_u16x8_shr(wasm_i16x8_add(wasm_i16x8_mul(wasm_u16x8_extend_high_u8x16(it), p2), wasm_i16x8_mul(wasm_u16x8_extend_high_u8x16(was), wasm_i16x8_sub(low, p2))), 8)));
+        }
+        STORE(px + x, it);
+      }
+    }
+    return;
+  }
   for (int y = 0; y < h; y++, px += w) for (int x = 0; x < w; x += 4) {
     const v128_t X = ADD(SPLAT(x + 0.5f), wasm_f32x4_make(0, 1, 2, 3)); const float Y = y + 0.5f;
     const v128_t d = straight ? D : wasm_f32x4_div(one, WAY(0)), r = MUL(WAY(3), d), s = MUL(WAY(6), d);

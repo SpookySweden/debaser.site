@@ -1,0 +1,13 @@
+/* TWO WEBS, EACH ALONE, at one width after the other: the web under the map, and the way to one galaxy. Are they the same threads in the same places, and as bright?
+   node Temp/THE-SEAM/beside.cjs <folder> [--leave bent,pull..] [--wides 16,11,8,5.6,4] ; a picture of each pair beside the other, and `same`, `off` (cells), how bright. */
+'use strict';
+const fs = require('node:fs'), { stage, opt } = require('../ROPE-TO-GALAXY/wheel-kit.cjs'), { compare } = require('./against.cjs'), LEFT = require('./left.cjs');
+const out = process.argv[2], w = Number(opt('w', 384)), h = Number(opt('h', 216)), leave = ['told', ...(opt('leave', '') || '').split(',').filter(Boolean)], wides = opt('wides', '16,11,8,5.6').split(',').map(Number);
+const planted = (file, source) => { for (const n of leave) for (const [f, a, b] of LEFT[n]) if (file.replace(/\\/g, '/').endsWith(`/${f}`)) { if (!source.includes(a)) throw new Error(`${n}: nothing to change in ${f}`); source = source.replace(a, b); } return source; };
+(async () => { fs.mkdirSync(out, { recursive: true }); const p = await stage({ toward: true, web: true, n: Number(opt('n', 500)), minute: Number(opt('minute', 24)), w, h, skip: 1000, slow: 0.05, planted }), P = p.lib('toward-pane.ts'), dot = Number(opt('dot', 8813)), U = p.pane(), x = w / 2, y = h / 2;
+  const waits = (on, most = 8000) => { for (let k = 0; k < most && on(); k += 10) p.tick(10); }; p.over(dot, 12); p.tick(3); waits(() => U.underWaits() || U.underMakes()); p.over(dot, 24); p.tick(20); waits(() => U.underMakes());
+  for (const wide of wides) { for (let k = 0; k < 60 && p.wide(dot) / 1e6 > wide; k += 1) p.roll(1, x, y, 40); p.tick(40); waits(() => P.towardMakes()); waits(() => !U.underRests() && p.state.rung === 'cosmos', 600);
+    const one = (share) => { globalThis.__share = share; p.tick(80); p.draw(); p.draw(); return p.px.slice(); }, a = one(0), b = one(1), at = p.where(dot), r = compare(a, b, w, h, { by: 1, from: at, to: at }), l = compare(b, a, w, h, { by: 1, from: at, to: at }); globalThis.__share = undefined;
+    const both = new Uint32Array(w * 2 * h); for (let i = 0; i < h; i += 1) { both.set(a.subarray(i * w, i * w + w), i * w * 2); both.set(b.subarray(i * w, i * w + w), i * w * 2 + w); } const { view } = require('../ROPE-TO-GALAXY/wheel-kit.cjs'); view.png(`${out}/${leave.join('-')}-${wide}.png`, both, w * 2, h, 1, 0xff050703);
+    console.log(`${leave.slice(1).join() || 'as it is'} | ${(p.wide(dot) / 1e6).toFixed(2)} million (${p.state.rung}): same ${r.same.toFixed(3)}, off ${r.off.toFixed(1)}, mean light under ${l.mean.toFixed(1)} way ${r.mean.toFixed(1)}, lit under ${l.lit.toFixed(0)} way ${r.lit.toFixed(0)}; ${P.towardSays()}`); }
+  process.exit(0); })();

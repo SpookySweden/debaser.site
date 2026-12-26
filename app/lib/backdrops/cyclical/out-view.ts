@@ -28,7 +28,7 @@ export const OUT = {
   /** Not ready yet: so far the map gives. */
   gives: 1.05,
   /** So much nearer than the block is looked at from: the shape fills the window from top to bottom, and only its loose ends go over it. */
-  near: 0.93,
+  near: 0.91,
   /** How the shape hangs, if no hand has turned it. */
   turn: 0.35, tip: 0.21,
 };
