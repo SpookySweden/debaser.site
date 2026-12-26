@@ -5,6 +5,12 @@
 
 **Kept:** every picture with the switch off (0 of 1,008 differ from `main`'s), the key `?land=1`, the land by day to the bit. **Better:** a living world that is in the hour's universe by itself is flown to and landed on, at its real hour, while it turns; its evening glows and its night is blue.
 
+## HOW A RIDE GETS ITS WORLD
+1. **Which:** 523 (60 minutes), the owner's: spiral galaxy, patch 100,41, system 104, planet 1; sea, golden ranges, a green valley. Its sun shines 18:51 to 39:01 of its hour. **514** (patch 91,36, system 207, planet 0) is the green one whose sun shines longest, 16:52 to 48:35: the only one of the 24 still lit half an hour after a ride that begins by its light (begin 16:52 to 18:35).
+2. **A day there is short:** 18.6 s by the shared clock; on the ground the page slows it to some five minutes. So "the sun still up after half an hour" is had by arriving in a day, not by standing there.
+3. **Its files:** `node Temp/land-for-all/hour.cjs 523 --minutes 60` on a machine of four cores and 16 GB, 8 to 15 minutes; no graphics card. Which world it is stands in `Temp/land-for-all/day-60.json`. They lie in `Temp/land-for-all/out/hours/60/`: `523.json` and `523/`. From GitHub: `gh run download <run>`, then `hour.cjs --gather <that folder> <to>`.
+<!--RIDE-->
+
 ## What isn't right
 1. **AT THE BANK IT HOLDS TOO MUCH: 1,261 MB over the page without the land at 240 x 130, 1,305 at 600 x 323; the aim is 1,000.** Card and all threads together. The land's memory (`claude/land-memory` 4814efa17) is joined and made it no smaller there. Where it lies (240 x 130): the card 389, the helpers for finer land and near things 148 each, the two that grow 120 and 128, the page's own thread some 345. **The near things' pools and lists are the largest piece without a limit in bytes;** they are `terrain/round`'s, in another hand. Until that is mended the switch shouldn't go on.
 2. **No real card has drawn it.** Everything here came from a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, `READ BACK`, and the middle picture at the bank of 501.
