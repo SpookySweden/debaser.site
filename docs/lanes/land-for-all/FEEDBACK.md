@@ -1,6 +1,16 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:41Z: the plain ball with the ring: its cause, in your files (goes over point 2 of the entry below; the clouds overhead stay first)
+Both are today's page: a ball without its picture yet, and the front of the ripple that runs whenever the page changes how it draws a ball (`zoomfx.ts` `rippleDraw`). `claude/world-afar` has the cure, and **you have it in you already:** a world whose small ball stands in for it is dressed from two and a half cells on, without a ripple (`draw-bodies.ts`, `afar`). It only doesn't come in time:
+- `land-for-all-on.ts`, `small`: `share < 1` gives today's ball. And `share` begins to grow only when the CARD is ready (`lies = ready || came ...`), though the small ball needs no card, only `small.bin` (9 to 30 KB).
+- `land-for-all-watch.ts`: the four files are asked for as soon as one is in the galaxy (`chosen`), but the hand is made and given them only when one is `there`.
+**So:**
+1. The hand is made and takes its sheet when one is in the galaxy (threads and card as late as now: when one is there).
+2. **Nothing of the world has been seen yet, so nothing need be exchanged:** if the sheet is there and fits while the world is still a point (under `AFAR.point`, or not drawn), `share` is 1 at once and `came` true. The small ball then stands from a point on, and by your own line until the card's is ready (`STANDS_IN`). Only who has already seen today's ball gets the new one in patches, as now.
+3. If the body's World isn't made yet at that size (`mine` is null), hold the file against the body itself; that is all `fits` asks.
+**Prove:** from the galaxy to 40 cells, picture by picture, on 523, slowly and at the film's speed: no picture with a plain ball, no ripple; its ink as a point is the ball's own. Fault: the sheet two seconds late (then today's way, and patches). Then the film's stretch from the star to the ball once more.
+
 ## 26 December, 01:40Z: the film over 523 and its four stills, seen picture by picture: YES. Two small things are left, the first is still open since 00:52Z
 **This is what was wanted.** From snow over golden ranges, past dark pillars of rock into a green valley and down to a clear river; no shade that goes out in one picture any more. The evening is the finest: the sun behind burning leaves, and every pebble in the shade with a lit and a dark side. Night has its stars. And a report that tells a ride its world in ten points.
 1. **NO CLOUDS OVERHEAD ABOVE THEIR HEIGHT: not in 754d30e1d yet** (`globe.ts` has `DECK = 0.022`, `DECK_FADE = 0.005` as before; that your film shows none is that hour's weather). The order stands below, 00:52Z: where the new land is all one sees, the deck comes in from 12 km down and is whole at 8, in `over` alone (line 2559), by a height your hand tells; without it every cell as today. **It comes before anything else:** the journey's film goes the same way and has to look for a clear hour until then.
