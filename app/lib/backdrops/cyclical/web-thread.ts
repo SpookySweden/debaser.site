@@ -344,7 +344,7 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
 const bytesOf = ({ first, balls, parts, stars, kept }: NonNullable<Told['woven']>): number => first.byteLength + balls.byteLength + parts.byteLength + stars.byteLength + (kept?.byteLength ?? 0);
 /** The number of the word that a way has been left: nobody waits for an answer. */
 const LEFT = -2;
-type Weaving = { ask: (asked: Pick<ToWebThread, 'hairs' | 'under'>, of: { u: number; n: number; minute: number }) => void; /** It has a helper for pictures. */ rests: boolean; /** One step on from the web under the map to one galaxy, by the helper that has that web. */ toward: UnderHelper['toward']; away: () => void; busy: () => boolean; end: () => void };
+type Weaving = { ask: (asked: Pick<ToWebThread, 'hairs' | 'under'>, of: { u: number; n: number; minute: number }) => void; /** It has a helper for pictures. */ rests: boolean; /** One step on from the web under the map to one galaxy, by the helper that has that web. */ toward: UnderHelper['toward']; away: () => void; /** Asked whether there is anything to weave. */ pulse: () => void; busy: () => boolean; end: () => void };
 function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   if (start === null) return null;
   let worker: Worker;
@@ -456,6 +456,7 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
       worker.postMessage({ ...nothing, id: -1, minute: asked.minute, toward: asked } satisfies ToWebThread);
     },
     away: () => worker.postMessage({ ...nothing, id: LEFT, toward: null } satisfies ToWebThread),
+    pulse: weave,
     busy: () => out,
     end: () => {
       rests?.end();
@@ -465,7 +466,7 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   };
 }
 
-export type UnderHelper = { ask: (asked: UnderAsked) => void; /** One step on from the web under the map to one galaxy; one at a time (`heard`: null, it failed). */ toward: (asked: TowardAsked, heard: (step: TowardStep | null) => void) => void; /** Nobody is on that way any more. */ away: () => void; busy: () => boolean; end: () => void };
+export type UnderHelper = { /** IT ASKS BY ITSELF whether there is anything to weave, whoever else is quiet. */ pulse: () => void; ask: (asked: UnderAsked) => void; /** One step on from the web under the map to one galaxy; one at a time (`heard`: null, it failed). */ toward: (asked: TowardAsked, heard: (step: TowardStep | null) => void) => void; /** Nobody is on that way any more. */ away: () => void; busy: () => boolean; end: () => void };
 /** The same helpers for the web that lies under the map: patches bent to its galaxies, the looms and the pictures. What is made once a cycle, its ripples, another makes for them, which is then ended. `heard`: null, it failed. */
 export function startUnderHelper(heard: (patch: UnderPatch | null) => void): UnderHelper | null {
   if (start === null) return null;
@@ -517,6 +518,7 @@ export function startUnderHelper(heard: (patch: UnderPatch | null) => void): Und
     },
     busy: () => waits || weaving.busy(),
     toward: weaving.toward,
+    pulse: () => weaving.pulse(),
     away: weaving.away,
     end: () => {
       endMaker();

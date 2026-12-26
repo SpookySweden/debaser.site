@@ -93,6 +93,11 @@ export function makeList(): { patch: (name: number, depth: number, /** It has le
         const its = there.get(k)?.ways[way];
         return its === undefined || its.many === 0 || (its.many !== null && its.given >= its.many);
       };
+      // (Of a new chain first a quarter of each depth in the picture: then it can take the old one's place.)
+      for (const k of [sees, sees - 1]) {
+        const its = quarter(k, waysFor(ahead)[0]);
+        if (its !== null) return its;
+      }
       // (After the picture's own, before anything finer.)
       if (here(sees, waysFor(ahead)[0]) && here(sees - 1, waysFor(ahead)[0])) for (const k of [sees - 2, sees - 3, ...(sees <= 2 ? [0] : [])]) for (const way of k === 0 ? [0, 1, 2] : [waysFor(ahead)[0]]) {
         const its = quarter(k, way);
