@@ -10,7 +10,7 @@ import { askDust, dustFree, dustMoment, dustReady } from './mass-dust-helper';
 import { markOf } from './mass-rings-hand';
 import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from './mass-rings-helper';
 import { tiltOfHole } from './hole-look';
-import { ONE_HOLE } from './one-hole';
+import { HEATED, ONE_HOLE } from './one-hole';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
 import { BAND_OUT, GREAT_DARK, COPIES, c01, soft, luck, slide, nowOf, through, onesOf, layLineOf, line, type MassView, type Now, type Dark, type Mark, type Ones } from './mass-holes';
 import { H, LAST_SWALLOW, W, type Cycle, type CycleOptions, type HolePlaces, type RailState } from './rails';
@@ -256,7 +256,7 @@ const RINGS = { of: null as Cycle | null, f: -1, steps: [] as number[], key: '',
 function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, view: MassView, ask: MassAsk, zoom: number, ground: number): RingsReady | null {
   if (ask.own || ask.holes == null || ask.helped === undefined) return null;
   const { holes, helped } = ask;
-  const key = [w, h, view.s, view.ox, view.oy, ground, zoom, helped.cells, helped.apart].join(' ');
+  const key = [w, h, view.s, view.ox, view.oy, ground, zoom, helped.cells, helped.apart, HEATED.now.join()].join(' ');
   const goes = RINGS.of === cycle && RINGS.key === key ? now.f - RINGS.f : 0;
   const { shown } = RINGS;
   const asked = goes > 0 ? RINGS.asked : -1;
@@ -279,7 +279,7 @@ function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, v
     RINGS.asked = next;
     askRings(cycle, key, {
       u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
-      size: holes.size(0), one,
+      size: holes.size(0), one, heats: HEATED.now,
     });
   }
   const ready = ringsReady(cycle, key, now.f, BESIDE * step, BESIDE * step, shown);

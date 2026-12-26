@@ -1,7 +1,7 @@
 import { DRAWN, MASS } from './drawing-in';
 import { gatherBand, layFalls, planBand, rowsOf, type BandPlan } from './mass-band';
 import { greatDisc, layLineOf, nowOf, onesOf, type MassView } from './mass-holes';
-import { CLIP, DOTS, LATER, ONE_HOLE } from './one-hole';
+import { CLIP, DOTS, HEATED, LATER, ONE_HOLE } from './one-hole';
 import { fallingAt, ringOf } from './one-hole-map';
 import { advance, makeCycle, stateAt, type Cycle, type CycleOptions, type HolePlaces, type RailState } from './rails';
 
@@ -16,6 +16,8 @@ export type RingsAsked = {
   readonly u: number; readonly n: number; readonly made: CycleOptions; readonly laws: { readonly mass: typeof MASS; readonly drawn: typeof DRAWN }; readonly mark: number;
   /** The picture: its moment, its window, how the map lies in it; what a hole's disc goes by (`greatDisc`); how big a galaxy is drawn. */
   readonly f: number; readonly w: number; readonly h: number; readonly view: MassView; readonly zoom: number; readonly minutes: number; readonly ground: number; readonly cells: number; readonly apart: number; readonly size: number;
+  /** The run of heat as this view has it (`HEATED`). */
+  readonly heats: Uint32Array;
   /** Galaxies that are one with another now. */
   readonly one: Int32Array;
 };
@@ -61,6 +63,7 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
     // (All of them in one long list: `ringOf` lays on from where the last one ended.)
     DOTS.n = 0;
     Object.assign(CLIP, { w, h });
+    HEATED.now = asked.heats;
     Object.assign(LATER, { on: true, code: [], heat: [], share: [] });
     const of: number[] = [];
     for (const shown of ones.shown) {

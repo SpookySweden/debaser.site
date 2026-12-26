@@ -1,6 +1,7 @@
 /**
  * THE NEW ENDING (`MASS.on` with `ONE_HOLE.on`) in the other ways of looking at the map (docs/lanes/one-hole/FEEDBACK.md, 26 December, 7 to 9), by the site's own code:
  *   PANES: PARALLEL's four panes, the first at 42:12, 43:00, 44:12 and 48:36: each is drawn as if its own moment alone said whether the map goes round;
+ *   RINGS: the rings of today's map in HEAT and GASES: every star that glows does so in that view's own run and none in the plain one's; in NATURAL and without a view every picture is as it was, and so it is again after HEAT was looked through;
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -9,8 +10,10 @@ const { execFile } = require('node:child_process');
 const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   "the first pane's sheet for all": ['sim.ts', '    SHEET.flat = pane.rails.flat === true;\n', '', 'PANES'],
+  'orange in every view': ['sim.ts', '  if (ONE_HOLE.on) seeRings(palette);\n', '', 'RINGS'],
+  'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES'];
+const NAMES = ['PANES', 'RINGS'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -32,7 +35,7 @@ if (process.env.WAYS_CHILD === undefined) {
 }
 const clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
 /** An engine with both switches on; `also`: one more edit of its source. */
-function made(also = null) {
+function made(also = null, mass = true) {
   const e = engine((file, given) => {
     const name = file.replace(/\\/g, '/');
     let source = given;
@@ -42,23 +45,24 @@ function made(also = null) {
     return source.split(plant[1]).join(plant[2]);
   });
   const law = e.lib('cyclical/drawing-in.ts');
-  [law.DRAWN.from, law.MASS.on] = [0, true];
+  [law.DRAWN.from, law.MASS.on] = [0, mass];
   e.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
   return e;
 }
 /** A sky at minute `m` of universe `n`: `how`: its values; `whole`: the whole view. */
 function sky(e, n, m, { w = 480, h = 270, whole = false, how = {}, layer = 'off' } = {}) {
-  const see = e.lib('seeing/layers.ts').SEEING;
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
-  const values = e.values({ minutes: 10, ...how });
+  // (A way of seeing is no setting: the page lays it over them. NATURAL goes by COLOURS TRUE.)
+  const seenIn = (through) => ({ ...e.values({ minutes: 10, ...how, ...(through === 'natural' ? { colours: 'true' } : {}) }), ...(through === 'natural' || through === 'off' ? {} : { layer: through }) });
+  let values = seenIn(layer);
   const px = new Uint32Array(w * h);
   e.clock.now = e.moment(n, m / 60, 10);
-  see.layer = layer;
   const state = e.V.surveyEngine.init(env, values);
   if (whole) e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
-  const go = (at) => { e.clock.now = e.moment(n, at / 60, 10); see.layer = layer; e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return px; };
+  const seen = (at, through) => { e.clock.now = e.moment(n, at / 60, 10); values = seenIn(through); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return px; };
+  const go = (at) => seen(at, layer);
   go(m);
-  return { state, px, go, env, values, w, h };
+  return { state, px, go, seen, env, values, w, h };
 }
 const claim = (name, fn) => {
   if (process.env.WAYS_CHILD !== name.split(':')[0]) return;
@@ -87,4 +91,49 @@ claim('PANES: each pane goes round or not by its own moment', () => {
     said.push(clock(m));
   }
   return `the first at ${said.join(', ')}: 0 cells apart in each of the four`;
+});
+
+claim('RINGS: each view reads the heat of a ring in its own way', () => {
+  const said = [];
+  const counts = (px, table) => { const has = new Set(table); let n = 0; for (const p of px) if (has.has(p)) n += 1; return n; };
+  for (const layer of ['heat', 'gases']) {
+    const e = made(null, false);
+    const { HEATED } = e.lib('cyclical/one-hole.ts');
+    const table = e.lib('cyclical/ring-inks.ts').heatsOf(layer, e.palette);
+    const plain = [...HEATED.natural].filter((p) => !table.includes(p));
+    const own = [...table].filter((p) => !HEATED.natural.includes(p));
+    let [theirs, orange] = [0, 0];
+    for (const whole of [false, true]) {
+      const it = sky(e, 456, 33, { layer, whole, w: 600, h: 338 });
+      for (let k = 1; k <= 4; k += 1) it.go(33 + k / 300);
+      theirs += counts(it.px, own);
+      orange += counts(it.px, plain);
+    }
+    assert.ok(theirs > 100, `${layer}: only ${theirs} cells in its own run`);
+    assert.equal(orange, 0, `${layer}: ${orange} cells in the plain run`);
+    said.push(`${layer} ${theirs} cells`);
+  }
+  // (Off and in NATURAL: beside an engine that knows of no views here.)
+  let same = 0;
+  for (const layer of ['off', 'natural']) {
+    const no = (name, source) => (name.endsWith('cyclical/sim.ts') ? source.replace('  if (ONE_HOLE.on) seeRings(palette);\n', '') : source);
+    const [it, never] = [sky(made(null, false), 456, 33, { layer, w: 600, h: 338 }), sky(made(no, false), 456, 33, { layer, w: 600, h: 338 })];
+    for (let k = 1; k <= 6; k += 1) {
+      const [px, was] = [it.go(33 + k / 300), never.go(33 + k / 300)];
+      assert.equal(px.reduce((sum, p, i) => sum + (p === was[i] ? 0 : 1), 0), 0, `${layer}: another picture`);
+      same += 1;
+    }
+  }
+  // (Looked through HEAT and back, within one step of the tiny rings: none of them keeps a colour of it.)
+  const e = made(null, false);
+  const map = e.lib('cyclical/one-hole-map.ts');
+  const { HEATED } = e.lib('cyclical/one-hole.ts');
+  const hot = new Set([...e.lib('cyclical/ring-inks.ts').heatsOf('heat', e.palette)].filter((p) => !HEATED.natural.includes(p)));
+  const it = sky(e, 456, 33.0002, { w: 600, h: 338 });
+  const kept = () => map.LAST.shown.reduce((sum, one) => sum + [...(map.tinyDots(it.state.cosmos.cycle, one.id)?.ink ?? [])].filter((p) => hot.has(p)).length, 0);
+  it.seen(33.0003, 'heat');
+  assert.ok(kept() > 100, 'HEAT is seen in the tiny rings');
+  it.seen(33.0004, 'off');
+  assert.equal(kept(), 0, `${kept()} dots of the tiny rings still have HEAT's colours`);
+  return `${said.join(', ')}, none in the plain one; off and NATURAL: ${same} pictures as they were; nothing of HEAT is left when it is gone`;
 });
