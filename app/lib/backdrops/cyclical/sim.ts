@@ -20,7 +20,7 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
-import { COMES, drawMass, GREAT, greatDisc, type MassAsk } from './mass-draw';
+import { COMES, drawMass, fetchHelpers, GREAT, greatDisc, type MassAsk } from './mass-draw';
 import { weighMass } from './mass-weigh';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
@@ -29,7 +29,7 @@ import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gathe
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
-import { foldOn, SHEET, wayOn } from './sheet';
+import { foldOn, goingRound, SHEET, wayOn } from './sheet';
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
@@ -589,6 +589,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
   };
   built.rails = seenRails(cycle, rails, built.rails);
   SHEET.flat = built.rails.flat === true;
+  if (ONE_HOLE.on && SHEET.flat) fetchHelpers();
   traitsOf(cycle);
   liftsOf(cycle);
   if (f >= STILL_FROM) makeNext(built);
@@ -2293,7 +2294,7 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
 }
 /** THE DRAWING OUT: a picture of the map from the turn to POINT B. In its first moments the picture of before gives way to it, cell by cell. */
 let coming = new Uint32Array(0);
-function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
+function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean, soon?: MassAsk['soon']): void {
   const { w, h } = env;
   const { cycle, rails, root } = state;
   MASS_K.is = main ? view.k / lensOf(state) : 1;
@@ -2319,7 +2320,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
     holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h, MASS_K.is), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
     helped: { made: { detail: state.detail, share: state.share, spread: state.spread }, cells: low.s / MASS_K.is, apart: MASS_K.is },
-    own: shaped,
+    own: shaped, comes: soon === undefined ? hazeBefore(state, env, view, main) : undefined, soon,
   };
   // (WEIGHT is a chart of its own: what weighs, and none of the light.)
   const weighs = SEEING.layer === 'weight';
@@ -2327,6 +2328,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     const traits = traitsOf(cycle);
     weighMass(pixels, env, low, cycle, trueRails(rails), ask, palette, state.ground, (i) => (shaped ? smudgeRadius(view.z, traits[i]) * lensOf(state) : 0));
   } else drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own);
+  if (soon !== undefined) return;
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;
@@ -2336,8 +2338,60 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     if (weighs) putMass(pixels, w, h, weightInks(palette, state.ground === 0 ? pixel(0, 0, 0) : state.ground), x, y, r, true);
     else drawHole(state, pixels, w, h, x, y, r, 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
   }
-  // (WHOLE lays its own chart round its box: `survey.ts` does this itself.)
-  if (root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
+  // (Only WEIGHT has another chart before the turn than after it, and is drawn twice. WHOLE lays its own round its box: `survey.ts` does this itself.)
+  if (weighs && root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
+}
+/** So many seconds before the turn THE DRAWING OUT gets ready, the last of them for its helpers alone; till then it draws a picture nobody sees at every so many-th one. */
+const READY = { from: 12, last: 1, each: 20 };
+let unseen = new Uint32Array(0);
+const PRACTICE = { of: null as Cycle | null, raw: null as RailState | null, seen: null as SeenRails | null };
+/**
+ * THE DRAWING OUT is known to come: before it does its helper threads are woken and asked for its first pictures, and its own code is practised in quiet pictures (cold, its first ones take four times as long). What is drawn here nobody sees, and the picture
+ * proper is drawn after it: nothing of this stays.
+ */
+function massSoon(state: CyclicalState, palette: Palette, env: EngineEnv, pulse: number, view: View): void {
+  const { rails } = state;
+  const left = (WIDTH.turn - rails.f) * state.minutes * 60;
+  if (!(left > 0 && left < READY.from) || !massFrom(state.cycle.n) || env.still === true || SEEING.layer === 'weight') return;
+  const { w, h } = env;
+  const cam = { x: view.cx, y: view.cy, z: view.z, lift: view.lift };
+  const k = MASS_K.is;
+  if (unseen.length !== w * h) unseen = new Uint32Array(w * h);
+  SHEET.flat = true;
+  try {
+    // (WHOLE has another window after the turn than before it: there only the helper is woken.)
+    massPane(state, unseen, palette, env, pulse, viewAt(w, h, cam, view.k), true, 'ask');
+    if (left > READY.last && state.tick % READY.each === 0) {
+      // (Rails as the picture proper will have them, made the same way: another kind of thing in their place would spoil the code it is to warm.)
+      if (PRACTICE.of !== state.cycle) Object.assign(PRACTICE, { of: state.cycle, raw: newState(state.cycle), seen: newState(state.cycle) });
+      const raw = Object.assign(PRACTICE.raw as RailState, rails, { f: WIDTH.turn + 1e-5 * (1 + (state.tick % 7)) });
+      state.rails = PRACTICE.seen = seenRails(state.cycle, raw, PRACTICE.seen as SeenRails);
+      massPane(state, unseen, palette, { ...env, still: true }, pulse, viewAt(w, h, cam, view.k), true, 'practise');
+    }
+  } finally {
+    SHEET.flat = false;
+    state.rails = rails;
+    MASS_K.is = k;
+  }
+}
+/** In the first moments of the drawing out: the live map's haze as it lay before, by the rails as they are and going round, for the new dust to come over (`drawMass`). */
+function hazeBefore(state: CyclicalState, env: EngineEnv, view: View, main: boolean): MassAsk['comes'] {
+  const { cycle } = state;
+  const rails = trueRails(state.rails);
+  const come = ((rails.f - WIDTH.turn) * 60) / COMES;
+  if (come >= 1 || SEEING.layer === 'weight' || DARK.look === 'goo') return undefined;
+  const { w, h } = env;
+  const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
+  const calm = env.still === true || speed > 100;
+  return {
+    come, turn: turnOf,
+    haze: (into) => goingRound(() => {
+      const low = lowView(w, h, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k));
+      const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
+      drawUnseen(into, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high' }, cycle, rails, state.palette as Palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+      if (state.detail !== 'low') drawBent(into, w, h, { ...low, tick: state.tick }, cycle, rails, state.palette as Palette, state.ground, behindLight(cycle) * webShows(rails.f));
+    }),
+  };
 }
 /** In the first moments of the drawing out: `draw`, the picture of before, by the rails as they are and going round, where its cells have not given way yet. */
 export function comesOver(state: CyclicalState, pixels: Uint32Array, w: number, h: number, draw: (before: Uint32Array) => void): void {
@@ -2427,6 +2481,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     massPane(state, pixels, palette, env, pulse, view, main);
     return;
   }
+  if (main) massSoon(state, palette, env, pulse, view);
   if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
     weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
     return;

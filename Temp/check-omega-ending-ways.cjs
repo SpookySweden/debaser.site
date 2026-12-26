@@ -5,6 +5,8 @@
  *   DUST: the new ending in HEAT and GASES has none of the plain picture's blue dust and none of its pale points, in the picture's own lines and in the helpers' alike; NATURAL and off as they were;
  *   WEIGHT: at 46:00, 49:00 and 50:12, resting and whole, the dark from the left and from the right: no cell has a colour that is not on WEIGHT's scale, all of the dark is at its top, every hole is as well and lies in something lighter, and no helper is asked;
  *   PASSES: in WEIGHT nothing comes or goes at once, at the turn (36:00), nor as the last of it goes (to POINT B);
+ *   READY: what is practised before the turn leaves nothing behind: from 34:47 to 36:00 every picture is the one without it, cell for cell, and the helpers are asked before 36:00;
+ *   TURN: at 36:00 the picture goes on: from the last before it to the first after it hardly more changes than anywhere, resting, whole and near; with the old haze still there, and gone by 36:42;
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -17,10 +19,13 @@ const PLANTS = {
   'the dust stays blue': ['mass-draw.ts', "if (layer === 'heat' || layer === 'gases') {", 'if (false) {', 'DUST'],
   'the last points stay': ['mass-draw.ts', 'dull: mix(ground, run[0], 0.45), place: 0 }', 'dull: mix(ground, run[0], 0.45), place: pixel(190, 208, 255) }', 'DUST'],
   'the light on the scale': ['sim.ts', "  const weighs = SEEING.layer === 'weight';\n  if (weighs) {", "  const weighs = false;\n  if (SEEING.layer === 'weight') { drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own); weighLight(pixels, w, palette, state.ground); } else if (weighs) {", 'WEIGHT'],
+  'the practice stays': ['sim.ts', '    state.rails = rails;\n    MASS_K.is = k;', '    MASS_K.is = k;', 'READY'],
+  'the new dust at once': ['mass-draw.ts', 'turns[row + x] >= come ? old : fresh', 'fresh', 'TURN'],
+  'its neighbours at once': ['mass-draw.ts', '  if (comes !== undefined) goesRound(pixels, w, h, view, comes);\n', '', 'TURN'],
   'all gone at once': ['mass-weigh.ts', '/ 16 < gone) pixels[i] = 0;', '/ 16 < gone - 9) pixels[i] = 0;', 'PASSES'],
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES'];
+const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -248,4 +253,54 @@ claim('PASSES: in WEIGHT nothing comes or goes at once', () => {
     said.push(`${clock(from)} ${share.toFixed(1)}`);
   }
   return `at the most so many in 100 cells from one picture to the next: ${said.join(', ')}`;
+});
+
+claim('READY: what is practised leaves nothing behind', () => {
+  let n = 0;
+  for (const whole of [false, true]) {
+    const never = (name, source) => { if (!name.endsWith('cyclical/sim.ts')) return source; assert.ok(source.includes('from: 12, last: 1')); return source.replace('from: 12, last: 1', 'from: 0, last: 1'); };
+    const [e, other] = [made(), made(never)];
+    const [it, plain] = [sky(e, 456, 34.79, { whole }), sky(other, 456, 34.79, { whole })];
+    for (let m = 34.79; m < 36; m += 1 / 300) {
+      const [px, was] = [it.go(m), plain.go(m)];
+      let apart = 0;
+      for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i]) apart += 1;
+      assert.equal(apart, 0, `at ${clock(m)}, ${whole ? 'whole' : 'resting'}: ${apart} cells are others`);
+      n += 1;
+    }
+  }
+  // (A page with threads: both are asked before the first picture that needs them.)
+  const e = made();
+  let first = { dust: null, rings: null };
+  let now = 0;
+  for (const [file, name, what] of [['mass-dust-helper', 'dustThread', 'dust'], ['mass-rings-helper', 'ringsThread', 'rings']]) e.lib(`cyclical/${file}.ts`)[name].start = () => ({ postMessage() { first[what] ??= now; }, terminate() {} });
+  const it = sky(e, 456, 34.7);
+  for (let m = 34.7; m < 36.003; m += 1 / 600) { now = m; it.go(m); }
+  assert.ok(first.rings !== null && first.rings < 35 && first.dust !== null && first.dust < 36, `the rings' helper asked at ${first.rings}, the dust's at ${first.dust}`);
+  return `${n} pictures cell for cell; the rings' helper woken at ${clock(first.rings)}, the dust's asked at ${first.dust.toFixed(3)}`;
+});
+
+claim('TURN: the picture goes on at 36:00', () => {
+  const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+  const said = [];
+  for (const [what, z, most] of [['resting', null, 1.2], ['whole', 'whole', 2.4], ['near', 0.6, 1.2]]) {
+    const it = sky(made(), 456, 35.95, { whole: z === 'whole' });
+    if (typeof z === 'number') { const { root } = it.state.cosmos; root.cam = { x: 0.5, y: 0.25, z, lift: 0 }; root.camTo = { ...root.cam }; root.roamed = true; }
+    const { ground } = it.env;
+    let [was, at, usual] = [null, 0, 0];
+    for (let k = 0; k < 60; k += 1) {
+      const m = 35.95 + (k + 0.5) / 600;
+      const px = it.go(m).slice();
+      if (was !== null) {
+        let n = 0;
+        for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && Math.abs(luma(px[i] || ground) - luma(was[i] || ground)) > 30) n += 1;
+        if (m > 36 && m < 36 + 1 / 600) at = n; else usual = Math.max(usual, n);
+      }
+      was = px;
+    }
+    const share = (v) => (100 * v) / was.length;
+    assert.ok(share(at) < most, `${what}: ${share(at).toFixed(1)} in 100 cells change clearly at 36:00, elsewhere at the most ${share(usual).toFixed(1)}`);
+    said.push(`${what} ${share(at).toFixed(2)} (elsewhere at the most ${share(usual).toFixed(2)})`);
+  }
+  return `cells in 100 that change clearly from the last picture before to the first after: ${said.join(', ')}`;
 });

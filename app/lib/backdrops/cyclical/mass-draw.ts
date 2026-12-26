@@ -56,7 +56,11 @@ export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: num
   /** ONE BLACK HOLE (`one-hole-map.ts`), when it is on. */
   holes?: HolesAsk | null;
   /** For the helper that works the rings out: how the cycle was made, and what a hole's disc goes by (`greatDisc`). */
-  helped?: { made: CycleOptions; cells: number; apart: number } };
+  helped?: { made: CycleOptions; cells: number; apart: number };
+  /** In the first moments (`COMES`): how far the new dust has come (0 to 1), when a cell's turn is (0 to 1), and the live map's own haze laid round what is lit. */
+  comes?: { come: number; turn: (x: number, y: number) => number; haze: (into: Uint32Array) => void };
+  /** Before the turn, for nobody to see. `ask`: only the helpers are asked for the first pictures after it; `practise`: a picture is drawn, but for its dust, so that this file's code is warm by then. */
+  soon?: 'ask' | 'practise' };
 
 /* ---------------------------------------------------------------- the dust */
 
@@ -97,7 +101,7 @@ const BAND_BESIDE = 0.1;
  * The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. Where time goes quicker than that, a helper thread makes the
  * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment; `alone`: it is not to be asked); what is not ready is made here.
  */
-export function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now, alone = false): Uint32Array {
+export function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now, alone = false, askOnly = false): Uint32Array {
   let dust = DUSTS.get(cycle);
   if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { own: false, key: '', f: -1, goes: 0, shown: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
   const key = `${inks.key} ${now.s} ${now.down}`;
@@ -116,7 +120,7 @@ export function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: n
     const ready = dustReady(dust, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, dust.shown);
     const moment = dustMoment();
     const next = now.f + step;
-    if (next < STILL_FROM && dustFree()) {
+    if (next > WIDTH.turn && next < STILL_FROM && dustFree()) {
       const then = nowAt(next);
       turnFalls();
       layFalls(then.t);
@@ -128,6 +132,7 @@ export function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: n
       return ready;
     }
   }
+  if (askOnly) return dust.layer;
   // (The first of its own after the helper's: all at once, or its last own layer would come up again, long out of date.)
   if (!dust.own) Object.assign(dust, { own: true, part: 0, parts: 1 });
   const { sum } = dust;
@@ -228,16 +233,24 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   };
 
   // (Before anything is drawn: the helper then has the whole of this picture's time.)
+  if (ask.soon === 'ask') {
+    if (ask.holes != null && ONE_HOLE.on) ringsAhead(cycle, now, w, h, view, ask, zoom, ground);
+    dustOf(cycle, rails, now, w, h, rows, inks, false, (at2) => nowOf(cycle, at2, w, view), false, true);
+    return;
+  }
   const rings = ask.holes != null && ONE_HOLE.on && !still ? ringsAhead(cycle, now, w, h, view, ask, zoom, ground) : null;
 
   // The dust, under everything.
-  const dust = dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
-  if (side === 1) pixels.set(dust);
+  if (ask.soon === 'practise' && noDust.length !== w * h) noDust = new Uint32Array(w * h);
+  const dust = ask.soon === 'practise' ? noDust : dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
+  const { comes } = ask;
+  if (comes !== undefined) pixels.fill(0);
+  else if (side === 1) pixels.set(dust);
   else for (let y = 0; y < h; y += 1) for (let x = 0, i = y * w, j = i + w - 1; x < w; x += 1) pixels[j - x] = dust[i + x];
   before?.();
 
   // ONE BLACK HOLE: the holes as they are now; what falls into them, and what stands behind them, is drawn with them.
-  const ones = ask.holes != null && ONE_HOLE.on ? onesOf(cycle, now, w, h, ask.holes, zoom) : null;
+  const ones = ask.holes != null && ONE_HOLE.on ? onesOf(cycle, now, w, h, comes === undefined ? ask.holes : { ...ask.holes, come: comes.come }, zoom) : null;
   const falling = ones !== null ? fallingAt(cycle, f) : null;
 
   // The galaxies: those the band has not come near as the web has them; the band by itself (`mass-band.ts`), as the helper has worked it out, or here.
@@ -255,7 +268,23 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     gatherBand(cycle, rails, now, w, h, rows, ask, falling, true, null);
   }
   layBand(plan ?? planBand(cycle, rails.friction, now, w, h, zoom), zoom, inks, ask.ink, lay);
+  // (Everything else stands where it stood on the live map; only the dust is another, and the old haze gives way to it cell by cell. That lies round what is lit and keeps clear of it: so it comes after the galaxies.)
+  if (comes !== undefined) {
+    const { come, turn, haze } = comes;
+    // (It creeps: laid anew every third picture, and as it was in between, or at once on another view.)
+    const key = [w, h, view.s, view.ox, view.oy, inks.key].join(' ');
+    HAZE.left = HAZE.of === cycle && HAZE.key === key ? HAZE.left - 1 : 0;
+    if (hazes.length !== w * h) hazes = new Uint32Array(w * h);
+    if (HAZE.left <= 0) {
+      Object.assign(HAZE, { of: cycle, key, left: HAZE.each });
+      hazes.set(pixels.subarray(0, w * h));
+      haze(hazes);
+      onlyHaze(hazes, pixels, w * h);
+    }
+    shareOut(pixels, w, h, side, hazes, dust, come, turn);
+  }
   drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones, rings);
+  if (comes !== undefined) goesRound(pixels, w, h, view, comes);
 
   // The end: the last of the dust goes, and at POINT B there is nothing.
   if (f > LAST_SWALLOW) {
@@ -264,8 +293,64 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   }
 }
 
+let hazes = new Uint32Array(0);
+let noDust = new Uint32Array(0);
+/** Of `haze` only what is not lit in `pixels`. (By itself, as is the next: in a large function such a loop stays slow.) */
+function onlyHaze(haze: Uint32Array, pixels: Uint32Array, n: number): void {
+  for (let i = 0; i < n; i += 1) if (pixels[i] !== 0) haze[i] = 0;
+}
+/** Every empty cell has the old haze until its turn, and from then on the new dust. */
+let turns = new Float32Array(0);
+let turnsFor = '';
+function shareOut(pixels: Uint32Array, w: number, h: number, side: 1 | -1, haze: Uint32Array, dust: Uint32Array, come: number, turn: (x: number, y: number) => number): void {
+  // (When each cell's turn is never changes: once for a window.)
+  if (turnsFor !== `${w} ${h}`) {
+    turnsFor = `${w} ${h}`;
+    turns = new Float32Array(w * h);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) turns[y * w + x] = turn(x, y);
+  }
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      if (pixels[row + x] !== 0) continue;
+      const old = haze[row + x];
+      const fresh = dust[row + (side === 1 ? x : w - 1 - x)];
+      if (old === fresh) pixels[row + x] = old;
+      else pixels[row + x] = turns[row + x] >= come ? old : fresh;
+    }
+  }
+}
+const HAZE = { each: 3, of: null as Cycle | null, key: '', left: 0 };
+/**
+ * Beside the map, above it and below, the live map went round: there it was seen again, just as it is. Drawn out, its copies there stand elsewhere (`slide`). In the first moments those cells give way too, one by one: until its turn each
+ * shows what the map itself has at that place. (Where that is not on the picture, near by, the new one is there at once.)
+ */
+function goesRound(pixels: Uint32Array, w: number, h: number, { s, ox, oy }: MassView, { come, turn }: NonNullable<MassAsk['comes']>): void {
+  const [ws, hs] = [Math.round(W * s), Math.round(H * s)];
+  const [x0, y0] = [Math.round(-ox), Math.round(-oy)];
+  for (let y = 0; y < h; y += 1) {
+    const v = y - y0 - hs * Math.floor((y - y0) / hs) + y0;
+    if (v < 0 || v >= h) continue;
+    for (let x = 0; x < w; x += 1) {
+      // (On the map itself there is nothing to do.)
+      if (v === y && x >= x0 && x < x0 + ws) {
+        x = x0 + ws - 1;
+        continue;
+      }
+      const u = x - x0 - ws * Math.floor((x - x0) / ws) + x0;
+      if (u >= 0 && u < w && turn(x, y) >= come) pixels[y * w + x] = pixels[v * w + u];
+    }
+  }
+}
+
+/** Somebody comes in the middle of the ending: the files that start its helpers are fetched at once, or they would be there some pictures too late to be asked in the first. */
+export function fetchHelpers(): void {
+  ringsFree();
+  dustFree();
+}
+
 /** The rings of the picture before, by its moment and its look: from what the next one's is told; and the moment they were of (`shown`). */
-const RINGS = { of: null as Cycle | null, f: -1, steps: [] as number[], key: '', shown: -1, asked: -1 };
+const RINGS = { of: null as Cycle | null, f: -1, steps: [] as number[], key: '', shown: -1, asked: -1, woken: null as Cycle | null };
 /**
  * The rings of this picture as the second helper thread made them while the last one was drawn (`mass-rings-helper.ts`), or null: then they are worked out here. And the next picture's are asked for. Only of the whole map, where every
  * galaxy is as big as the others (near by they have shapes of their own), and while time goes on evenly.
@@ -280,24 +365,28 @@ function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, v
   const steps = goes > 0 ? [...RINGS.steps.slice(-4), goes] : [];
   Object.assign(RINGS, { of: cycle, f: now.f, steps, key, shown: now.f, asked });
   const far = 60 * 0.6 * now.s;
+  const what = (f: number): Parameters<typeof askRings>[2] => {
+    const one: number[] = [];
+    for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) one.push(i);
+    return {
+      u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
+      size: holes.size(0), one: Int32Array.from(one), heats: HEATED.now,
+    };
+  };
+  // (Its first answer takes long: it makes the whole cycle, and finds out who meets whom. So it is asked at once, whatever for: that one is thrown away.)
+  if (RINGS.woken !== cycle && ringsFree()) {
+    RINGS.woken = cycle;
+    askRings(cycle, '', what(Math.max(now.f, WIDTH.turn + 1e-5)));
+  }
   if (!(goes > 0) || goes * far > 4) return null;
   // (How far time goes in a picture: the middle of the last five, so that one long picture changes nothing.)
   const step = [...steps].sort((a, b) => a - b)[(steps.length - 1) >> 1];
-  let one: Int32Array | null = null;
   // (The next picture's and the one after it, each once: that one has a whole picture's time.)
   for (let k = asked > now.f + step * 0.5 ? 2 : 1; k <= 2 && ringsFree(); k += 1) {
     const next = now.f + step * k;
-    if (next >= LAST_SWALLOW || next < asked + step * 0.5) continue;
-    if (one === null) {
-      const all: number[] = [];
-      for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) all.push(i);
-      one = Int32Array.from(all);
-    }
+    if (next >= LAST_SWALLOW || next <= WIDTH.turn || next < asked + step * 0.5) continue;
     RINGS.asked = next;
-    askRings(cycle, key, {
-      u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
-      size: holes.size(0), one, heats: HEATED.now,
-    });
+    askRings(cycle, key, what(next));
   }
   const ready = ringsReady(cycle, key, now.f, BESIDE * step, BESIDE * step, shown);
   if (ready === null) return null;

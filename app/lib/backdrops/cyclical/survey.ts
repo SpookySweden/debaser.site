@@ -493,7 +493,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     own.charted = false;
     const seenBy = own.cam;
     own.cam = cam;
-    comesOver(cosmos, pixels, w, h, (before) => drawChart(state, survey, values, before, palette, env, true));
+    if (layerOfValues(values) === 'weight') comesOver(cosmos, pixels, w, h, (before) => drawChart(state, survey, values, before, palette, env, true));
     own.cam = seenBy;
     drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
     if (survey.mode === 'on') drawGoBracket(cosmos, pixels, palette, env);

@@ -323,3 +323,50 @@ All of them are among the first four pictures. A page that comes to 42:00 by its
 **To be tried:** ask the rings' helper once already IN the first picture (today only from the second on, when the step is known), and throw that answer away. It then makes its cycle during that long first picture, and should be there within a few pictures instead of 23. The same when another universe is gone to in the middle of the ending. Measure with `cold-why.cjs` before and after, six openings each way; write down what it brings, even if it is nothing.
 **Not to be done:** fewer dots a ring until the helper has answered. Somebody who has just come would see another picture than everybody else at the same moment.
 **Enough is:** the helpers there within ten pictures, and at most two pictures over 35 ms after the first. If the first two or three stay dear, say so and leave it.
+
+## 01:28Z, 26 December: d41c65327 looked at in full size. Points 2, 3, 4 and 5 are done
+**The film for the owner is right** and goes on. Counted picture by picture: the dark stands at 32 in 100 of the picture at 47:58 and at 44 at 50:29, grows evenly and never steps back; the whole light never changes by more than 3 in 100 from one picture to the next. It is made again only if a point still open changes a picture in the usual way of seeing.
+**From the right** it is as good as from the left, in both views. That a check of its own had a side is well found.
+**Your times:** yes, your machine is some 2.3 times slower than the one I measured on. A late helper costs time and never a wrong picture: that is what was wanted. Leave both.
+**Left, in this order:** join `claude/ending-on-holes` ("FIRST OF ALL"); the tiny rings by the moment (its own commit, `HOLES: `), for the holes wait for it; 7 WEIGHT; 9 PARALLEL's panes; 10 the first pictures; 8 HEAT and GASES; then 6, and `ENDING READY`.
+
+## 01:43Z, 26 December: point 10 is weightier than it said, a MUST. The way INTO the ending, at 36:00
+**A correction:** the ending begins at 36:00 (`WIDTH.turn`), and the page of the table in point 10 had been started at 40:30, inside it already. Measured again from 34:00 on (one run, EPYC 9V74, 600 x 323), the 60 pictures round 36:00:
+| | over 35 ms | the worst |
+|---|---|---|
+| live | 0 | 24 |
+| the holes, no helpers | 3 | 81 |
+| both helpers | **12** | **121** |
+
+So everybody who is watching meets it, once a cycle. And for the seconds after it the middle stays at 18 to 20 ms with both helpers (live 7): by the code because `comesOver` draws TWO whole pictures for 0.7 of a minute. Nobody has timed 36:00 to 43:00 yet; the table of the second landing begins at 42:15. (`node Temp/ending/cold-why.cjs --moments 43` on `claude/ending-on-holes`: cases map, into, into+1s, into+2s.)
+
+**10a. Be ready before it comes.** One knows beforehand that 36:00 is coming. At 35:00 (ten seconds before, at a cycle of 10 minutes) start both helpers, let them make their cycle and ask them for the first moments after 36:00; and practise the ending's own code in quiet pictures till then, a little each, into a picture nobody sees. What point 10 says of opening the page in the middle stays, as the smaller half.
+
+**10b. One picture, not two.** I laid the old and the new picture of the same moment beside one another. In the opening view at 36:00, 129,600 cells: 1,538 clearly apart, and by the look of it that is the dust. Galaxies, holes and rings stand at the very same places, as the law has it. So draw them ONCE, the new way, from the first picture on; and let only the DUST pass over, the old haze going out cell by cell as now and the new grains coming in one by one by their luck, over the same 0.7 of a minute. No second set of rings, no second bending.
+Check that nothing but dust differs at 36:00 before you build on it: say what else you find.
+
+**10c. Time it:** 35:00 to 43:00 like the rest, six pairs, middle, 95th, over 35 ms, the worst; the 60 pictures round 36:00 apart. **Enough is:** round 36:00 no more pictures over 35 ms than two, and from 36:00 to 36:42 no dearer than at 37:00.
+
+**Not yet for you:** one zoom step in from the opening view the web is a woven fabric before 36:00 and loose dust after it. That is a fault of the design, not of your work; it is being tried on a bench and comes here as point 11.
+Order: this comes right after the join and the tiny rings, before 7.
+
+### 11 of the ending (01:46Z, 26 December), before `ENDING READY`: near by, the web keeps its THREADS
+One zoom step in from the opening view (0.30 of the map) the web is a woven fabric until 36:00; from then on the ending draws its dust as loose grains, and the threads are gone. That was missing in the design. `WEAVE.png`: left as it is, right as wanted; 36:00, 44:00, 46:00, 47:48. The threads stay what they were, are drawn long with everything else, run unbroken into the band, and redden there.
+**How the bench does it:** the fabric is not made anew. It is the LIVE map's own (`drawUnseen`), laid as ever on the map as it stands before it is drawn out (the true rails, `goingRound`), and then READ through the law. For each cell of the picture: its column gives `r` and so `X`, by the table of `fallen` turned round; its row gives `Y = (y - down) / s * X / r`; the place on the map is `X - slide(Y) - far + 0.5` along and `Y` across, both folded into the map; its ink is what the live fabric has there. Where the picture is narrower than the map (`X / r` rows on one), the brightest of them. Reddening and thinning in the band as the grains have them now (`tonesOf`, `through`).
+At 36:00 the law changes no place, so there is nothing to pass over: **the changeover of 10b falls away in this view.**
+**Not in the wide views.** In the opening and the whole view the loose grains are finer and stay as they are; there the fabric gives solid blue patches (tried). So it goes by the zoom: all grains in the opening view, all threads at one step in, and between them grain by grain, as one rolls.
+**What is still to be found:**
+- The live fabric fades towards ITS ending, by `f`. Hold its strength as it is at 36:00. But where matter really has become little (47:48 and after) it must not just go dim: there the threads FRAY into their loose grains, more and more of them grains as they thin; by 49:30 all grains, as now.
+- At 44:00 one thread ends in a level cut at the left (`WEAVE.png`, second row). I think it is where a hole has swallowed its own part of the map; fray it as you frayed the band.
+- **The cost:** my reading took 4 to 30 ms, in plain code that works out every cell by itself. The columns' `X` can be had once a picture, and the rows are then straight sums: it should come to 1 to 2 ms. The fabric itself only for the part of the map that is seen, in slices as the live map does; it changes slowly, and what moves is only the reading.
+- From the right as well (tried at 458: right).
+**Its claims:** at 36:00, one step in, the fabric before and after is the same but for cells the galaxies' light changes; a thread followed from 42:00 to 47:30 never breaks; in the opening view nothing changes against today's branch. Films of ten seconds: one step in, 35:30 to 36:30, and 46:30 to 47:30.
+Order: after 7 and 9.
+
+#### To 11 (01:50Z, 26 December): a law on PLACES, not a fabric of the ending's own
+Today's web will be replaced: `claude/the-web`, one cloth from the whole down to a single galaxy, comes to main switched off. If the ending drew TODAY's fabric only, there would be a break at 36:00 again on the day the new one goes on. So the drawing-out is one law with two ways to ask it, in `drawing-out.ts`, pure, with nothing in it of how a web looks:
+- **`outOf(place, t)`**: where a place of the map is carried, or that it is taken: `along` and one share for every way ACROSS (`drawnOut` says it already; a sheet has one way across, a room two, `y` and `z` alike).
+- **`backOf(cell, t)`**: which place of the map stands at a cell of the picture, or that none does. This is the table of `fallen` turned round, as in 11.
+Today's fabric is a picture, so it is read with `backOf`. The new web is a cloud of points, each with a place of its own: each goes through `outOf` before it is looked at, and nothing is read back.
+**Claim:** `outOf(backOf(cell))` is that cell, to a hundredth of a cell, at twenty moments, from both sides; and the law's file imports nothing that draws.
+**Done and right by my count, 1438e90b0:** the join (28 pictures the same) and point 9, PARALLEL's panes (at 43:00, 44:12 and 48:36 as with my own mend). And to the last point of the list: the look in a real browser is also taken with the window put away for a minute and brought back.
