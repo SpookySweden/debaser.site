@@ -20,6 +20,7 @@ const LAW = 'even-wheel.ts', GROUND = 'starfieldplus/step-ground.ts', VISIT = 's
 const PLANTS = {
   beat: [LAW, '  if (gaps.length === 0) return LAW.beat;', '  if (gaps.length >= 0) return LAW.beat;', '1:suns'],
   stops: [LAW, "Math.max(it.size, 1e-6), LAW.over, most);", "Math.max(it.size, 1e-6), LAW.over, most); it.plan.v = 0;", '1:web'],
+  held: [VISIT, 'EVEN_WHEEL.on ? evenHold(visit, free) : ', '', '1:way'],
   seam: [LAW, 'Math.min(1.2 * Math.abs(rolls), Math.max(0.87 * Math.abs(rolls), Math.abs(same)))', 'Math.abs(same)', '1:seam'],
   stands: [VISIT, "glideTakes(c, 'ground', -c.lh, handedPace(", "glideTakes(c, 'ground', -c.lh, 0 * handedPace(", '1:seam'],
   foretold: ['starfieldplus/gas/live.ts', 'in: n / 60 }', 'in: 0 }', '8:clouds'],
@@ -58,8 +59,9 @@ const test = {
   1(stage) {
     const said = [];
     // (The seam: from an orbit down to the ground and on, and back.)
-    const far = [], seam = stage === 'seam', me = at(seam ? 'low' : stage);
+    const far = [], seam = stage === 'seam'; let me = at(seam ? 'low' : stage);
     for (const a of [2, 3, 4]) for (const way of ['in', 'out']) {
+      if (stage === 'way' && way === 'in' && a > 2) me = at(stage); // (A world goes on round its sun: each ride with the pointer on it afresh. A roll at its sun is half as long.)
       const times = even(seam ? (way === 'in' ? 14 : 13) : 10, a), list = K.ride(me, times, `wheel-${way}`, { each: () => { if (seam) { const g = me.state.galaxy, t = me.L('starfieldplus/whereabouts.ts').visitTarget(g, g.visit, { x: 0, y: 0, z: 0 }); far.push({ d: Math.hypot(g.camera.x - t.x, g.camera.y - t.y, g.camera.z - t.z), ground: (g.visit.terrain ?? null) !== null }); } } });
       K.rest(me, 60);
       const on = list.filter((q) => q.t > times[1] + 0.13 && q.t <= times[times.length - 1] + 1e-6 && q.pace !== null);
@@ -76,6 +78,7 @@ const test = {
       }
       {
         const P = on.map((q) => Math.abs(q.pace)), mean = P.reduce((x, y) => x + y, 0) / P.length;
+        if (stage === 'way') assert.ok(on.every((q) => q.stage === 'world'), `1 way ${way}, ${a} rolls a second: it is a world that is rolled at`);
         assert.ok(P.length > 60, `1 ${stage}: there is something to measure (${P.length})`);
         assert.ok(mean > 0.5, `1 ${stage}: the eye goes at all`);
         const [least, most] = [Math.min(...P) / mean, Math.max(...P) / mean];
