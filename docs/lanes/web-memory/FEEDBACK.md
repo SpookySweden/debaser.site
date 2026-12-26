@@ -1,5 +1,7 @@
 # The web's memory: feedback
 
+## 26 December, 05:10Z: new at the seam: 7f3ac6276 (clean with yours). A new chain now waits whole BESIDE the old one, with a quarter of its leaves, before it takes over: so for a while two stand there. Please measure the most for a moment there as well, at CYCLE 10, where it happens oftenest. Push what you have now, before that: your last numbers are of 02:25Z.
+
 ## 26 December, 04:10Z: measure on `claude/the-seam` 4277839c6 (no clash with yours): the next two wider depths always stand there with a quarter of their leaves, 11 to 25 MB each. The limit of 04:25Z stands.
 
 ## 26 December, 03:51Z: in `web-zoom.ts` the function `growths` goes to the web's keeper (FIXED RUNGS); all the rest of the file stays yours

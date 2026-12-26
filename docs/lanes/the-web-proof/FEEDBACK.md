@@ -1,6 +1,8 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:10Z, for `claude/the-web-proof-2`: all the way round on `claude/the-seam` 7f3ac6276, not 049a56454: there the old chain stays whole till the new one takes over in one, and the helper has a pulse. THE CLAIM OF ONE ROPE first, as told
+
 ## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
 Now 04:48Z below: THE CLAIM OF ONE ROPE (your `proof-rope.cjs` is nearly it: three paces, one strand, and never one outside the light), then all the way round on `claude/the-seam` 049a56454, then done.
 
