@@ -323,7 +323,7 @@ async function ride(part) {
       await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(path.join(out, file));
       // (The page's memory, the largest tab on this machine, at every still since ride 4: one ride at a time, or it is another's.)
       const mb = Math.max(0, ...execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l.includes('--type=renderer')).map((l) => Math.round(parseInt(l, 10) / 1000)));
-      stills.push({ file, part, mb, leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
+      stills.push({ file, part, mb, minute: Number((await minuteNow()).toFixed(4)), leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
       cut = '';
       log(`${file} roll ${roll} ${stretch} | ${far} | ${(waited / 1000).toFixed(1)} s${late ? ` LATE: ${late}` : ''} | moves ${stills.at(-1).moves}`);
       save();
@@ -341,7 +341,12 @@ async function ride(part) {
       return Math.abs(Math.log(v.shown / v.zoom)) < 0.02 && v.arrive >= 1;
     };
     // (The second of the hour passes at its true pace after a roll, and then the clock stands. Given in one jump the page took it for a hurrying hour, began the next moment's web too early, and while that waited for its minute nothing finer was made.)
-    const wheel = async (sense, longest = 6000) => { await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { const from = self.__at, since = performance.now(); Object.defineProperty(self, '__at', { configurable: true, get: () => from + Math.min(ms, performance.now() - since) }); }, way.step * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
+    // (`way.near`, ride 6: a day of the world of the hour is 18 seconds long. From where one follows it on a roll takes `near.step` of a second, or it would be noon at one still and night at the next; and at the first such roll the clock goes on, at its true pace, till the next of `near.mornings`.)
+    const passes = async (ms) => { for (const one of [page, thread]) await one.evaluate((ms) => { const from = self.__at, since = performance.now(); Object.defineProperty(self, '__at', { configurable: true, get: () => from + Math.min(ms, performance.now() - since) }); }, ms); };
+    const minuteNow = async () => ((await page.evaluate(() => self.__at)) - Date.UTC(2026, 11, 5)) / 60_000 - way.cycle * way.minutes;
+    let followed = false;
+    const morning = async () => { const now = await minuteNow(), next = way.near.mornings.find((m) => m > now); if (next === undefined) { log('no morning left', now); return; } log(`followed at minute ${now.toFixed(3)}; its landing has the morning at ${next}`); await passes((next - now) * 60_000); await sleep((next - now) * 60_000 + 500); };
+    const wheel = async (sense, longest = 6000) => { const v = way.near === undefined ? null : (await look()).sky?.visit, near = v != null && v.system === way.went.sun && v.planet === way.went.world; if (near && !followed) { followed = true; await morning(); } await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; await passes((near ? way.near.step : way.step) * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
     const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
     await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
     const outside = ({ out: o }) => o !== null && (o.k > 0 || o.to > 0), whole = ({ out: o }) => o !== null && o.k >= o.far * 0.995;
