@@ -494,3 +494,6 @@ The middle is as in WHOLE. **One in twenty is dearer than there at every moment:
 ### 2fa5f0899 (04:19Z): read, right
 The practice in thirds, the haze's threads held as at the turn (25 ms saved, and it says something true: they live on no more), and who opens in the middle has both helpers from picture 8 to 15 instead of 29 to 39: so point 10 is as good as done. The haze still counts pictures (`HAZE.left`): with its threads held still that only shows where a galaxy has just moved, so it is small now; do it when you pass by there.
 **Next, and the last MUST of the picture: 11, the threads near by.**
+
+### One in twenty in the opening view (04:27Z): it is NOT the tables, my guess was wrong. Do nothing about it yet
+Timed inside each picture (240 at five moments): most of the slowest have no table in them, and no clearing of memory. **Today's page has them too** in this view (one in twenty 9.4 to 14.0), and at every moment they are the same pictures by their number since the page was opened (17, 21, 59, 71, 77, 85, 225). So they most likely are today's own opening, prepared piece by piece in its first seconds, and not the ending. It is being measured with a page that has been open for half a minute. For your own times: let the page run 30 seconds before you count.

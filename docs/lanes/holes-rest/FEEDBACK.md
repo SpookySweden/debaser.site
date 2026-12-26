@@ -162,3 +162,6 @@ the rings worked out 0.34, the bend 0.12, the kept dots laid 0.17, the arcs laid
 2. **The bend at rest as a list:** the sums stand (5b), so which cells are another, and from where, stands as well. Keep these pairs (cell, source) with the sums; at rest read all sources first and then write: no copy of the whole picture, no walking through boxes of noughts.
 3. **The kept dots of a ring as a list for its view:** cell, ink and share, those behind the disc and those before it. Laid by one short loop each instead of being copied into `DOTS` and sorted out twice. With the tick's two steps that counts double.
 Each by itself, same picture, with its own number from `rest-cost.cjs`.
+
+### To A2, from the one who lands it (04:27Z)
+`drawMatter` is everybody's and runs today with the holes off. **Off, the new lines cost nothing for each galaxy:** ask once a picture whether there are `bents` at all, and not once a galaxy (the test inside `smudge === 0` on a constant that is null, or a loop of its own, whichever is the quicker: measure both). The number brings a time for it: the resting map with the holes OFF, main against yours, by turns on one computer, no more than its scatter. Off and in the new ending cell for cell as before.
