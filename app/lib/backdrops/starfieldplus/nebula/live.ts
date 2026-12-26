@@ -1426,10 +1426,10 @@ function keepStages(c: Cloud): void {
 }
 /**
  * THE CLOUD NEVER GOES OUT BETWEEN TWO STOPS. A fine picture of the next stop takes the helper most of a second, and till it came there was only the soft look: with little gas between the walls that is a black sky. So as the wheel turns, the first thing asked for is a QUICK one of the place it will leave you at: the same three depths, in dots
- * `cells` of the screen's wide (a fraction of the work), and then of the places on the way there that nothing holds for (`way`: so much of it), and, while you stand, of the stop after it and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
+ * `cells` of the screen's wide (a fraction of the work), and then of the middle of the way there, if nothing holds for that; and, while you stand, of the stop after it, and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
  * (An old picture left standing instead was walls of another place, and the greatest jump of the film: 2026-12-26.) `wants`: from so worn on another is wanted there; `keeps`: so many.
  */
-const WALLS = { on: true as boolean, cells: 9, wants: 0.3, behind: 0.14, keeps: 8, way: [0.5], till: 0.45 } as const;
+const WALLS = { on: true as boolean, cells: 9, wants: 0.3, behind: 0.14, keeps: 10, till: 0.45 } as const;
 function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now): void {
   if (!WALLS.on || held === null || c.walling || c.settled > 0 || thread.looks() > ASKED + 1) return;
   const g = goalIn(c);
@@ -1450,9 +1450,10 @@ function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now):
   const left = now.left ?? 1;
   const goes = Math.abs(Math.log(left)) > 0.03;
   // (While you stand, for a little on: the view goes slowly round, and one made for now would soon be of a moment gone.)
-  // (What is for later waits till the fine one of where you stand is there: each of these holds that one up.)
+  // (The next stop and the way to it before you set off again, for a roll is over sooner than two of these are made. The one behind you waits till the fine one of where you stand is there: each of these holds that one up.)
+  const between = (from: number, to: number): number => expOf((Math.log(from) + Math.log(to)) / 2);
   const stands = !goes && c.stages.some((s) => isHere(s, c, now));
-  const places = [at_(left, goes ? WALLS.till : 1), ...(goes ? WALLS.way.map((t) => at_(expOf(t * Math.log(left)), WALLS.till * t)) : []), ...(stands ? [at_(left * stride, 1.2), at_(left / stride, 1.2)] : [])];
+  const places = [at_(left, goes ? WALLS.till : 1), ...(goes ? [at_(between(1, left), WALLS.till / 2)] : []), at_(left * stride, 1.2), at_(between(left, left * stride), 1), ...(stands ? [at_(left / stride, 1.2), at_(between(left, left / stride), 1)] : [])];
   const at = places.find((p) => Math.hypot(p.x, p.y, p.z) < STAGES.begins && !holds(p));
   if (at === undefined) return;
   const [r, u, d] = [turned({ x: e.rx, y: e.ry, z: e.rz }, at.by), turned({ x: e.ux, y: e.uy, z: e.uz }, at.by), turned(f, at.by)];
