@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 26 December, 00:08Z: `web-hold.ts` is `claude/the-seam`'s for the moment
+In the browser the joined web stands still after some 90 s: the seam waits for a new chain whose leaves your limit never lets in (the web's proof, 680b28898). One hand writes the cure, the seam's, with `shared` in it. Leave that file until its push THE WEB GOES ON; your three points of 00:09Z go on. **And ask your meter one thing more from now on:** does the page still ask for patches and leaves at the end of the run as it did at its beginning? A web that stands still holds little.
+
 ## 26 December, 00:07Z: THE LEAST (a2b35e230): that is the table one can decide by. Three things come before any other way
 It says what must be there and why, and what isn't in it by name. **One helper with one store falls away by your own reckoning:** 75 MB for pictures one has to wait for; don't build it. The coordinator has been told so; if another word comes from there, that one holds.
 **First, what nobody sees, in this order:**
