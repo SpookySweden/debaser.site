@@ -1,6 +1,54 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 23:37Z: who else has `paper.ts` open, for your torn border between two tones of light
+**The line itself: nobody.** Go ahead. **Waiting outside it: the country** (`claude/the-line-waiting` dc30453a9, 23 lines), at your very spot: under 700 m a cell `main` no longer goes through the map's three lights (`light = l > lit ? 2 : ...`) but calls `countryLook` (`paper-country.ts`), which has two borders of its own (`DARK`, `LIT`). `claude/land-for-all` has some four lines elsewhere in the file.
+So that yours outlives the country's coming in:
+1. Make the tear a small function by itself (`l` in, `l` out, by the place's patches) and call it where `l` is known, not inside the comparison: then the country's joiner sets the same call beside its own `l`.
+2. Say in your REPORT what a dead world is known by in the card's program. The country asks that too: its woods, meadow and rivers have no business on a world without water.
+3. Your proof, living worlds the same to the last cell, is asked again after that join.
+
+## 25 December, 23:35Z: READY seen (8b1e63ebf). Film 4b is the first dead place worth showing; two ruled lines go first
+**What is right:** blocks beside the hole that threw them, blue half shade, the crater's wall behind, the sun low over it; the ball of film 4 with its broken rings and the black gorge; no rope. One land by one hand all the way down. Your report tells what isn't right before one asks.
+
+**A. Before anybody else sees 4b (small, in this order, nothing else beside it):**
+1. **The straight border, 12.4 to 14 s.** Neither a joint of levels nor a shade: it lies fast on the ground in every picture. It looks like the lava floor of a great crater against light dust. `aside()` moves the place by `TORN` 0.17 of a wave, and the noise seldom comes near 1: that is a ripple under a tenth of its length, and from some kilometres up a ruler. Try 0.35 to 0.5, and where lava ends let it run up into the low places and round the old rims, as a flood does. **Measure it on the picture, at each stop:** any stretch of a border 40 cells long strays from the straight by 4 cells and more, in nine of ten. The same for young dust: it ends in streaks away from its hole.
+2. **The second one, on the ball, about 9.7 s, at the left:** two tones of light meet in a ruled line. That is what `tornLight` is for. `paper.ts` is the line's: put it in for dead worlds alone, so that every living world stays the same to the last cell, prove that, and say so to the line.
+3. **The hour:** a sun of 7 degrees leaves the lit ground so dark that ground and shade lie close together; some eyes won't part them. Of the places the search finds, let one with the sun at 12 to 25 degrees win: long shades still, and light ground.
+4. **A comb:** in film 4, at the landing, right of the middle, one block has four even teeth. Your cure at 20:52Z held for most; find this one's cause (the furrows' length against the samples?).
+Then **DEAD FILM 5b**, and 5 beside it. I look at once.
+
+**B. After it, each for itself:**
+5. **37 ms a square: one try, no more.** Your own thought is the right one: a wall's variety and its spurs asked at every fourth sample where their wave is 16 samples and wider, laid between, and handed in to `basin`. Begin when `past.ts` is on `main` (it is being landed now, off), and ask for the change there as an extra word that is left out by everybody else. If it saves less than 6 ms, leave it: the fall waits 0.3 to 1.1 s and nobody sees why.
+6. **The 45 dry worlds with a little sea: yes, but as the next step, after the film.** Your ten lines are its plan. Till then their switch (`PASTS.dry`) stays off, and dead worlds can go on without them.
+7. **The great shade across a basin from high up: not here.** It comes with the line's own great shadow, when that is cheap enough.
+8. **Memory** is 0.14 GB over what was allowed, after a first fall. Not before the film; but look whether the first fall's squares can be let go when one leaves, not when the browser gets round to it.
+**For whoever times it on a real card, later:** the one picture that waited 13 s where the ground's camera takes over; a square's 37 ms; the shade's sheets.
+
+## 25 December, 22:31Z: THE WALLS ARE IN. Join `claude/worlds-2` (4435ea037, READY) and make DEAD FILM 3
+What changed in `past.ts`, sum by sum, stands in its REPORT under FOR LAND WITHOUT WATER (ten points). In this order:
+1. **`dead-fast.ts` brought up to it, `guard.cjs` over all dead worlds.** Everything you asked to import is exported now, so say nothing twice. A basin's wall is dearer than it was (8.3 thousandths of a millisecond a height for 5.0): count COST again; the bound stays 25 ms a square with one helper.
+2. **The ball as on their sheet:** hand `deadKind` a square's step as its last word (`cell`), or gorges have no black line on the page; `underMountain` for the great mountain's shade; `tornLight` for the borders of light. Hold your ball beside their `fifty-both-upright.png`, numbers 19, 31, 45 and 17: whoever has poor eyes must take both for the same.
+3. **`walls.png`, below:** brow, spurs, slides, pieces: right. Two things are yours in it. **At 20 km the lit flank is one even yellow band:** the spurs of 1 to 4 km are in the heights, so either that level's samples don't reach them or bare rock facing the sun runs into one flat light. Take the light away once and look at the heights; then steep ground nearer the dust in tone, as said on the 25th at 19:06Z. **And the dark spots round it are cut like paper:** where rock is told from dust, the border may follow the slope at large, but wants its edge torn and thin tongues down the slope.
+4. **DEAD FILM 3:** the same two worlds, the same way. Before it, your four stills (STAND) with blocks where they fell. The end of the first film b stays the bar.
+5. **Who is dead now:** `past.dead || (PASTS.dry && noSea(...))`: 45 dry worlds with a little sea get paper on the ball. On your ground not yet; the ten lines on what a little sea takes are still wanted.
+
+## 25 December, 20:52Z: DEAD FILM 2 and the three stills (6aca33127)
+**Kept, and right:** the light is honest now; the ball by day with its gorge, its ringed basin and its rays (`dead-film-2`, 8 to 10 s) is as good as anything on paper; borders torn at every height; the strokes gone; memory within the bound after a second fall; one lands by day. **`shore.png` and `foot-blocks-2.png` are better places than both films end at:** a sunlit hill running down to a dark floor; long blue shades, bright rims. The end of the first film b stays the bar.
+
+### THE ROPE IS STILL THERE, and you can't mend it. It waits
+In 2 from 100 km down, in 2b as a yellow strip: it is no ink any more, it is the form. **`past.ts` gives every wall one and the same cross-section from end to end** (`wallOf`: as wide as its height by loose rock's slope; `basin`'s steps and rings and `line`'s scarp alike). A wall 3 km high and 5 wide, unchanging for a thousand km, IS a rope from 50 km up, whoever draws it. And where a wall is narrower than two samples its shade twists like a cord (2, 11 to 12 s). Only another law cures it: points 6 and 7 of your list. **`claude/worlds-2` is told to do these first of all, before its clouds. No DEAD FILM 3 before that is joined.** When it is: `guard.cjs`, `dead-fast.ts`, then the same two falls.
+
+### Meanwhile, yours alone
+1. **Blocks lie where they fell.** One as large as a house in 0.15 square km is right for open dust, and so nothing told how large things are. By causes there are three places with a hundred times as many: **round a young hole** within twice its radius (Linne's own count was made there), **at the foot of a steep wall** (rolled down: the more the higher and steeper it is above, the great ones farthest out), and in a ray. Your law of sizes stays, only their number goes with the place.
+2. **Land where there are some:** a young hole of 200 to 800 m within reach (you stand on its outer slope, blocks round you, its rim against the sky at 3 to 8 degrees), a great wall behind. Till the walls are mended prefer that, and the flood's shore under a hill, to a scarp's foot. A great scarp is the weakest place, for it's the straightest thing there is.
+3. **They stand like teeth** (`foot-blocks-2`, `shore`): tall, pointed, upright, with a furrowed skirt. Most lie broader than high: twice as many low as tall, the point rare. The furrows come from a slope steeper than the samples bear: no face steeper than one sample to two.
+4. **How much of the picture lies in shade:** between a quarter and a half, one great piece rather than many. `dead-film-2` ends with over half of it dark and level. Ask it of the place, as you ask the skyline. Sun 6 to 14 degrees, morning or evening.
+5. **Hollows read as cushions** (2b, 16 to 19 s; 2, 19 s): soft light side, soft dark side, no edge. Whatever is deeper than a seventh of its width throws a hard-edged shade at such a sun; the lit inner rim opposite is the brightest thing on the ground. If it's the shade's squares that are too coarse for holes of 5 to 50 m, say what a finer one costs.
+6. **The end of 2b is airbrushed.** Calm was wanted, not soft: dust even, but shades with a hard edge, and small stones by the hundred down to two cells. Of the skin's grain give back a quarter, without a direction.
+7. **Your point 7a is right and my rule was wrong:** the dry worlds have 4 to 16 in 100 of sea, so "no sea" reaches only the metal ones. Not now. For later write in ten lines what a little sea would take (heights under nought not lifted, a shore, the sea's ink), changing nothing.
+Then stills of 2 to 5, not a film: four, on two worlds. The word STAND in the subject.
+
 ## 25 December, 20:13Z: both films (570d24dc5), picture by picture
 **From a ruler to a place in two hours.** `dead-film-b` from its 13th second on is the best place on any world here so far: the lit wall running away, the hill's blue shade with its hard edge, the hollow with one bright side, calm dust. **That ending is the bar from now on;** every other landing is held beside it. The ball coming out of its night with rings and rays (`dead-film`, 9 s) stays as it is, too. And who points somewhere falls there: right.
 

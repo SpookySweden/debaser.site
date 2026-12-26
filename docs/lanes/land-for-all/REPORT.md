@@ -5,16 +5,36 @@
 
 **Kept:** every picture with the switch off (0 of 1,008 differ from `main`'s), the key `?land=1`, the land by day to the bit. **Better:** a living world that is in the hour's universe by itself is flown to and landed on, at its real hour, while it turns; its evening glows and its night is blue.
 
+## HOW A RIDE GETS ITS WORLD
+1. **Which:** 523 (60 minutes), the owner's: spiral galaxy, patch 100,41, system 104, planet 1; sea, golden ranges, a green valley. Its sun shines 18:51 to 39:01 of its hour. **514** (patch 91,36, system 207, planet 0) is the green one whose sun shines longest, 16:52 to 48:35: the only one of the 24 still lit half an hour after a ride that begins by its light (begin 16:52 to 18:35).
+2. **A day there is short:** 18.6 s by the shared clock; on the ground the page slows it to some five minutes. So "the sun still up after half an hour" is had by arriving in a day, not by standing there.
+3. **Its files:** `node Temp/land-for-all/hour.cjs 523 --minutes 60` on a machine of four cores and 16 GB, 8 to 15 minutes; no graphics card. Which world it is stands in `Temp/land-for-all/day-60.json`. They lie in `Temp/land-for-all/out/hours/60/`: `523.json` and `523/`. From GitHub: `gh run download <run>`, then `hour.cjs --gather <that folder> <to>`.
+<!--RIDE-->
+
 ## What isn't right
 1. **AT THE BANK IT HOLDS TOO MUCH: 1,261 MB over the page without the land at 240 x 130, 1,305 at 600 x 323; the aim is 1,000.** Card and all threads together. The land's memory (`claude/land-memory` 4814efa17) is joined and made it no smaller there. Where it lies (240 x 130): the card 389, the helpers for finer land and near things 148 each, the two that grow 120 and 128, the page's own thread some 345. **The near things' pools and lists are the largest piece without a limit in bytes;** they are `terrain/round`'s, in another hand. Until that is mended the switch shouldn't go on.
 2. **No real card has drawn it.** Everything here came from a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, `READ BACK`, and the middle picture at the bank of 501.
 3. **It is there for about half of each universe.** Galaxies burn from about 0.27 to 0.85 of its life: at best 26 to 32 minutes of 60, 4 to 5.3 of 10. Before and after there is no mark and today's ground.
-4. **The coarser squares say needle wood where the finer say broad wood,** and it ends at a square's border: an upright ruled edge from some 20 km down to 3 (`stills/page-10-3010-ruled-edge.png`). It is the land's own, for everybody, and the line's to mend. HOURS.md says where.
+4. **`public/land`, the prepared world behind `?land=1`, was packed by the old law of the two woods** and wants packing anew by the line. The law was changed here, in `terrain/grown/stands.ts` (needle and broad wood go over into one another in stands, by the place's own warmth; the ruled edge is gone): until then ORDER and DIES in `check-record-alive.cjs` are red, and beside its files the key's world can have another wood at a rim. Counted: 0.5 to 2.4 cells of 100 at levels 0 to 4, none at 5 to 7.
 5. **The same land under another number.** The page tells a world's land from its body's number alone (`s168p1`), never from its galaxy: `worldBasics` is handed no `galaxySeed`. So two galaxies' `s168p1` are one land. Within a day the dealing takes no land twice; on the whole map it is so everywhere, today's ground included. To change it would make every world another one: not ours.
 6. **Reeds can stand in snow:** what grows is asked by wetness alone (`things-made.ts`, `grows`). The choosing keeps away from cold banks; the law is the line's.
 7. **No clouds from above over the new ball.** Today's lie over today's ball only. Seen from below the sky has them. The storm marks are kept off it until then.
 8. **The sky's coarse chequer is today's own** (5 steps by a high sun, 15 by a low one; `globe.ts` `SKY_STEPS`; the bench has 14). The violet is that world's air. Not touched.
 9. **What GitHub's computers made could not be brought into this container:** its network doesn't let that host through. The files of a day lie there for one day (`retention-days: 1`); whoever brings them to the site's machine fetches them from the run. What was looked at here was made here.
+
+10. **PACE is red on the way down:** pictures of some seconds on GitHub's computers and here. No program is asked before it is done (0, counted by itself; asked at once: 19), so what is left is the imitated card, which can't say "done" and blocks at each copy. **Only a real card can answer it.**
+11. **From 3 km to 160 m woods beyond the near ground are still dark sheets;** the choosing keeps them under half of the picture.
+12. **The evening's landing may lie in the hill's shade, or under rain.** Then nothing glows: it is that world's weather and hour. The stills say which they are.
+
+## Faults found by looking, and mended
+- **A landing 3,490 m over its own ground** (502): two choices of one universe had shared a folder.
+- **Two woods parted by a ruler** (3010): see 4.
+- **The evening was mud, the night side black.** Now what faces a low sun is bright and gold, its shade blue, and night falls evenly after sunset; a moon lies in the river.
+- **The land's light froze** wherever a picture took over 100 ms.
+- **The look turned 2.5 degrees in one picture** under a fast wheel, 1,300 km up: 1.6 now.
+- **The same land twice a day,** and nineteen seas of twenty-four.
+- **Deserts' first files were over 3 MB;** tops of 33 km broke the count.
+- **Two tools of ours took one name,** and the later swallowed the dealing of a day.
 
 ## What the page holds (501, MB, card and all threads together)
 | | 240 x 130 | 600 x 323 |

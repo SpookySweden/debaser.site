@@ -1,6 +1,7 @@
+import { isDry, isFrozen } from '../starfieldplus/terrain/by-cause';
 import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
-import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
+import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, isSeaIce, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
 import { WATER, heightOf, landAt, shownAt } from '../starfieldplus/terrain/land-at';
 import { landUnder } from '../starfieldplus/terrain/tiles';
@@ -79,7 +80,7 @@ function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, bio
 /** Whether a river worth a word runs here, drawn at a footprint (`bakeTile`: none on bare rock or snow, nor on an EYE's burnt middle; a frozen one is ice). Asked straight after the place's `biomeAt`. */
 function riverHere(w: World, net: RiverNet | null, [x, y, z]: Point, fp: number, biome: number): boolean {
   if (isGrownAt(w, x, y, z)) return landAt(w, x, y, z, fp, net).water === WATER.river;
-  if (!wet(net) || w.kind === 'ice' || biome === BIOME.ROCK || iced(w, x, y, z, biome) || (w.eight && BRUSH_ROCK[0] > 0.02) || (w.kind === 'eye' && (biome === BIOME.BASALT || biome === BIOME.SALT))) return false;
+  if (!wet(net) || isFrozen(w) || biome === BIOME.ROCK || iced(w, x, y, z, biome) || (w.eight && BRUSH_ROCK[0] > 0.02) || (w.kind === 'eye' && (biome === BIOME.BASALT || biome === BIOME.SALT))) return false;
   riverAt(net, x, y, z, fp, river);
   return river.river > 0.5 && river.flow >= RIVER_FLOW;
 }
@@ -188,9 +189,9 @@ function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
 export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   read(w, net, p);
   const { h, biome } = HERE;
-  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
+  if (isSea(biome)) return isSeaIce(biome) ? ICE : w.hasSea ? SEA : LAKE;
   if (biome === BIOME.LAVA) return LAVA;
-  if (lakeAt(w, net, p, h, biome)) return iced(w, p[0], p[1], p[2], biome) || w.kind === 'ice' ? ICE : LAKE;
+  if (lakeAt(w, net, p, h, biome)) return iced(w, p[0], p[1], p[2], biome) || isFrozen(w) ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
   if (bowl !== null && stands(w, bowl) && rimFrom(w, p, h, bowl) !== null) return BOWL;
   let [least, most] = [h, h];
@@ -206,7 +207,7 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   if (rise >= RISE.hills) return HILLS;
   if (COLD.has(biome)) return ICE;
   if (biome === BIOME.SAND && least < 0) return BEACH;
-  if (SANDS.has(biome) || (biome === BIOME.COLD_DESERT && w.kind === 'desert') || (biome === BIOME.BASALT && isEyed(w))) return DESERT;
+  if (SANDS.has(biome) || (biome === BIOME.COLD_DESERT && isDry(w)) || (biome === BIOME.BASALT && isEyed(w))) return DESERT;
   return TREES.has(biome) ? FOREST : PLAIN;
 }
 
@@ -218,7 +219,7 @@ export function wordAt(w: World, net: RiverNet | null, p: Point): { word: number
   const afloat = isSea(biome);
   if (afloat || kind === LAKE || kind === LAVA || kind === BOWL || !wet(net)) return { word: kind, afloat };
   if (riverHere(w, net, p, FP, biome)) return { word: RIVER, afloat };
-  if (w.kind !== 'ice' && !iced(w, p[0], p[1], p[2], biome)) {
+  if (!isFrozen(w) && !iced(w, p[0], p[1], p[2], biome)) {
     for (let k = 0; k < 6; k += 1) {
       const q = goFrom(p, (k * Math.PI) / 3, BESIDE);
       if (lakeAt(w, net, q, ground(w, q[0], q[1], q[2], FP, false), biome)) return { word: SHORE, afloat };
@@ -254,7 +255,7 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   read(w, net, q);
   const { h, slope, biome } = HERE;
   let kind: number;
-  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
+  if (isSea(biome)) kind = isSeaIce(biome) ? ICE : w.hasSea ? SEA : LAKE;
   else if (wanted.includes(LAND)) kind = LAND;
   // (By its real line, and as wide as `wordAt` will have it.)
   else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome) && riverHere(w, net, q, FP, biome)) kind = RIVER;
@@ -328,7 +329,7 @@ export function* search(w: World, net: RiverNet | null, p: Point, word: number, 
     return rim === null ? null : { thing: RIM, x: rim[0], y: rim[1], z: rim[2] };
   }
   const wanted = worthFrom(word, afloat);
-  const stream = wanted.includes(RIVER) && wet(net) && w.kind !== 'ice' ? yield* riversFrom(w, net, p) : null;
+  const stream = wanted.includes(RIVER) && wet(net) && !isFrozen(w) ? yield* riversFrom(w, net, p) : null;
   const dry = wanted.filter((thing) => thing !== RIVER);
   const inner = RINGS.first / RINGS.by;
   for (let far = RINGS.first; far <= RINGS.last && !(stream !== null && far > stream.far * RINGS.by); far *= RINGS.by) {

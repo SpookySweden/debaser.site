@@ -8,6 +8,8 @@
  *   NEW      the ball of a world that has no file: all 102 squares come, none twice, and by two helpers they are to the last bit what one alone tells
  *   WASTE    the 224 squares of a view, levels 4 to 7: hardly any land is let go and grown again (some 440 pieces are needed; 650 at the most)
  *   FILE     the prepared world's two files give back every ink and every share, and are not over 1.1 MB
+ *   ROOM     more wanted at once than the store holds: all of it comes all the same, and is let go once it has been used
+ *   STILL    squares are asked for and none comes for five seconds: one helper is started afresh, the other told; not while a world is still being made, nor in a page nobody sees; patience grows, and with a real helper that hangs half way all squares come, the same
  *   PAGE     the page's own part: under 1 ms a picture in 999 of 1,000, with 60 squares wanted and one coming in every tenth picture (six a second, more than two helpers make)
  *   OFF      nothing of it is reached by a plain import from the helper or the page: without the key no file more, no line opened, nothing held
  *   node Temp/check-record-alive.cjs [--only SAME,ORDER] [--plants]      the bench's squares must be there (first time some minutes: it makes them), then about two minutes
@@ -40,6 +42,20 @@ const CLAIMS = {
     ok(a.all[0].ended && a.all[1].ended && a.all.length === 2, 'not ended without work'); ok(L.get(3, 0, 1, 1) !== null, 'what had come went with them'); L.ask([]); ok(a.all.length === 2, 'begun again for nothing'); L.ask(['4/0/1/1']); ok(a.all.length === 4 && a.all[2]?.said[0].type === 'record-init' && wants(a.all[2]) === '4/0/1/1' && wants(a.all[3]) === '4/0/1/1', 'not begun again, or not told');
     a.all[3]?.onmessage?.({ data: { type: 'record-square', name: '4/0/1/1', no: 1, square: S('4/0/1/1'), ms: 1, grown: [1, 1] } }); L.ask([]); ok(L.get(4, 0, 1, 1) !== null, 'nothing comes of the new ones'); return [bad.length === 0, bad.join('; ') || 'they end without work and begin again with it, and nothing that came is lost'];
   },
+  async ROOM(plant) {
+    const { RecordLand } = live(plant), a = fake(); let L = null; const K = new STORE.Kept(9e6, null, (n) => L.needs(n)), names = Array.from({ length: 100 }, (_, k) => `5/0/${k}/7`), h = new Float32Array(27500); L = new RecordLand({ made: 1 }, null, none, a.start, 2, line, K); let p = 0, no = 0, lack = names;
+    for (; p < 300 && lack.length > 0; p += 1) { L.ask(lack); const want = a.all[0].said.filter((m) => m.type === 'record-want').at(-1)?.names ?? [], n = want[no % Math.max(1, want.length)]; if (n !== undefined && !L.has(n)) { no += 1; const i = +n.split('/')[2]; a.all[0].onmessage({ data: { type: 'record-square', name: n, no, square: { l: 5, f: 0, i, j: 7, h }, ms: 1, grown: [1, 1] } }); } lack = names.every((v) => L.has(v)) ? [] : names; }
+    const most = K.bytes; L.ask([]); K.set('5/1/0/0', { l: 5, h }); return [lack.length === 0 && K.bytes <= 9e6, `100 squares, 11 MB of them, in a store of 9: ${lack.length === 0 ? `there after ${p} pictures` : 'never there'}, ${(most / 1e6).toFixed(1)} MB then and ${(K.bytes / 1e6).toFixed(1)} afterwards`];
+  },
+  async STILL(plant) {
+    const { RecordLand } = live(plant), bad = [], ok = (v, w) => { if (!v) bad.push(w); }, own = performance.now; let now = 1e6; performance.now = () => now;
+    try { /* (No waiting in here: the clock is this check's own.) */
+      const a = fake(), L = new RecordLand({ made: 1 }, null, none, a.start, 2, () => [{ end: 'a' }, { end: 'b' }]), S = (n) => ({ l: +n[0], f: 0, i: 1, j: 1 }), pass = (s, each = 50) => { let n = 0; for (let t = 0; t < s * 1000; t += each) { now += each; L.ask(want); if (L.tidy() === true) n += 1; } return n; }, comes = (k, n, no) => a.all[k]?.onmessage?.({ data: { type: 'record-square', name: n, no, square: S(n), ms: 1, grown: [1, 1] } }), stands = (k) => a.all[k]?.onmessage?.({ data: { type: 'record-ready', ms: 1 } }); let want = ['3/0/1/1', '3/0/2/1'];
+      ok(pass(12) === 0, 'started afresh while the worlds were still being made'); stands(0); stands(1); comes(1, '3/0/1/1', 1); ok(pass(4) === 0, 'before its time'); ok(pass(2) === 1 && a.all.length === 3, 'not started afresh after five seconds'); ok(a.all[0].ended === true && !a.all[1].ended, 'the wrong one ended'); ok(a.all[2]?.said[0].type === 'record-init' && a.all[2]?.said[0].mate !== null && a.all[1].said.some((m) => m.type === 'record-mate'), 'the two have no line'); const w = [1, 2].map((k) => a.all[k]?.said.filter((m) => m.type === 'record-want').at(-1)); ok(w.every((m) => m?.names.join() === '3/0/2/1' && m.got[0] === 0), 'not told what is wanted');
+      stands(2); ok(pass(7) === 0, 'no patience the second time'); comes(2, '3/0/2/1', 1); L.ask(want); ok(L.get(3, 0, 2, 1) !== null, 'nothing comes of the new one'); want = []; ok(pass(29) === 0, 'started afresh with nothing wanted'); want = ['3/0/3/1']; ok(pass(4) === 0, 'time without a wish counted'); now += 3.6e6; ok(pass(0.5) === 0, 'an hour nobody looked counted'); ok(L.told.afresh === 1, `${L.told.afresh} times in all`);
+    } finally { performance.now = own; }
+    if (plant) return [bad.length === 0, bad.join('; ') || 'nothing wrong']; const [good, t] = await run('threads.cjs', ['12', '--hang']); return [bad.length === 0 && good, `${bad.join('; ') || 'after five seconds, the one that brings nothing, its fellow told; not without cause'}; a real one hangs: ${t}`];
+  },
   async PAGE(plant) { const all = [CLAIMS.page(plant), CLAIMS.page(plant), CLAIMS.page(plant)], at = [0, 1, 2].map((k) => Math.min(...all.map((v) => v[k]))); /* (The quietest of three: another program beside it only ever adds.) */ return [at[2] < 1, `${at[0].toFixed(3)} ms a picture in the middle, ${at[1].toFixed(3)} one in twenty, ${at[2].toFixed(3)} one in a thousand`]; },
   page(plant) {
     const { RecordLand } = live(plant), a = fake(), L = new RecordLand({}, {}, none, a.start, 2, line), N = 136 * 136, names = Array.from({ length: 2000 }, (_, k) => `5/0/${k}/7`), wanted = names.map((n) => n.replace('5/', '6/')), took = [], H = new Float32Array(N); /* (On the page a square's numbers come ready made from the helper's thread: making them here would be timed as the page's.) */ let come = 0;
@@ -63,14 +79,19 @@ const PLANTS = [
   { red: 'WASTE', what: 'made in whatever order they are asked for', plant: 'record-helper.ts|||goals = inTurn(m.names.filter((n) => !sent.has(n)));|||void inTurn; goals = m.names.filter((n) => !sent.has(n));' },
   { red: 'FILE', what: 'the rim two neighbours tell apart forgotten', plant: 'odd[k * 3] === mine|||odd[k * 3] === -1' },
   { red: 'PAGE', what: 'a copy handed out at every asking', plant: 'this.squares.set(name, S); return S;|||this.squares.set(name, S); return structuredClone(S);' },
-  { red: 'REST', what: 'ended with work in hand', plant: '{ this.busy = performance.now(); return; }|||this.busy = 0;' },
+  { red: 'REST', what: 'ended with work in hand', plant: '{ this.busy = performance.now(); return false; }|||this.busy = 0;' },
   { red: 'REST', what: 'helpers that stay', plant: 'this.threads = []; this.asleep = true; this.news = true;|||' },
   { red: 'REST', what: 'never begun again', plant: 'if (want.size > 0 && this.asleep) this.begin();|||' },
+  { red: 'ROOM', what: 'let go before it was used', plant: 'needs(name: string): boolean { return this.asked.has(name); }|||needs(name: string): boolean { return name === this.said; }' },
+  { red: 'STILL', what: 'nobody watches', plant: 'if (this.stir()) return true;|||' },
+  { red: 'STILL', what: 'the other has no new line', plant: "other.postMessage({ type: 'record-mate', mate: its }, [its as unknown as Transferable]);|||void its;" },
+  { red: 'STILL', what: 'an unseen hour counted', plant: 'Math.min(100, now - this.ticked)|||now - this.ticked' },
+  { red: 'STILL', what: 'no patience with a world being made', plant: 'WORLD_TAKES : 1|||1 : 1' },
   { red: 'OFF', what: 'a plain import in the helper', plant: "import type { ToRecord } from './record-helper';|||import { makeRecordHand, type ToRecord } from './record-helper'; export const kept = makeRecordHand;" },
 ];
 (async () => {
   let red = 0; const want = (n) => !only || only.includes(n), t0 = Date.now();
-  if (!args.includes('--plants')) for (const group of [['LOST', 'REST', 'PAGE', 'OFF'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
+  if (!args.includes('--plants')) for (const group of [['LOST', 'REST', 'ROOM', 'PAGE', 'OFF'], ['STILL'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
   else for (const p of PLANTS.filter((v) => want(v.red))) { let r; try { r = await CLAIMS[p.red](p.plant); } catch (e) { r = [null, String(e).slice(0, 300)]; } const seen = r[0] === false; if (!seen) red += 1; console.log(`${seen ? 'seen red' : 'NOT SEEN'} ${p.red}, ${p.what}: ${r[1].slice(0, 300)}`); }
   console.log(red ? `${red} not as it must be` : 'all as it must be', `(${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(red ? 1 : 0);
 })();

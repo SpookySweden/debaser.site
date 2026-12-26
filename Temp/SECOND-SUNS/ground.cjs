@@ -30,8 +30,10 @@ if (WAVES > 0) {
 const M = T.open(OUT);
 const at = (f) => require(`${OUT}/backdrops/starfieldplus/${f}.js`);
 const [TE, GR, CAM] = [at('terrain/index'), at('step-ground'), at('terrain/camera')];
-// (The readable ground, switched off for visitors since 2026-12-23: these are its pictures.)
-at('terrain/finish').READ.on = true;
+// (The readable ground, switched off for visitors since 2026-12-23: these are its pictures. `--live 1`: visitors' own ground.)
+at('terrain/finish').READ.on = opt('live', '') === '';
+// (A second sun in visitors' sky: here unless `--sky off`.)
+if (at('terrain/sunair').SECOND_SKY !== undefined) at('terrain/sunair').SECOND_SKY.on = opt('sky', '') !== 'off';
 const [W, H, CELL] = [num('w', 480), num('h', 270), num('cell', 4)];
 const [K, P] = [num('sys', 180), num('world', 1)];
 const share = num('share', 0.3);
@@ -40,6 +42,21 @@ if (g === null) throw new Error('no such galaxy then');
 const { state, env, v, galaxy } = g;
 const system = galaxy.systems[K];
 const step = () => M.D.omegaEngine.step(state, v, env);
+// `--apart 32`: from the first time in its year that its two suns stand so many degrees apart in its sky (every `--t`, `--from` and `--find` counts from then). Before it is flown to: a year passed underfoot loses the ground.
+if (opt('apart', '') !== '') {
+  const now = M.SP.simTime(galaxy), want = num('apart', 32);
+  const angle = (sec) => {
+    const a = M.U.placeOnOrbit(system.planets[P], now + sec, { x: 0, y: 0, z: 0 }), b = M.U.placeOnOrbit(system.companions[0].orbit, now + sec, { x: 0, y: 0, z: 0 });
+    const d = [b.x - a.x, b.y - a.y, b.z - a.z];
+    return (Math.acos(Math.max(-1, Math.min(1, -(a.x * d[0] + a.y * d[1] + a.z * d[2]) / Math.hypot(a.x, a.y, a.z) / Math.hypot(...d)))) * 180) / Math.PI;
+  };
+  let [off, season] = [999, 0];
+  for (let sec = 0; sec < 60_000 && off > 1; sec += 1) { const o = Math.abs(angle(sec) - want); if (o < off) [off, season] = [o, sec]; }
+  console.log(`its suns ${angle(0).toFixed(0)} degrees apart, and ${angle(season).toFixed(0)} in ${season} s`);
+  galaxy.heldT -= season;
+  galaxy.t += season;
+  if (galaxy.simRate !== undefined) galaxy.simT += season;
+}
 M.SP.goTo(galaxy, K, v, P);
 for (let n = 0; n < 3000 && !(galaxy.visit !== null && galaxy.visit.terrain); n += 1) { step(); if (galaxy.visit?.arrive >= 1) galaxy.visit.zoom *= 0.98; }
 const terrain = galaxy.visit?.terrain;
@@ -83,6 +100,37 @@ const spotOf = (n, way) => {
 /** Each sun's height and how far to the right of ahead, in degrees, at a place. */
 const seen = (s, list) => list.map((d) => ({ up: deg(Math.asin(dot(d, s.g))), right: deg(Math.atan2(dot(d, cross(s.t, s.g)), dot(d, s.t))) }));
 
+if (opt('beside', '') !== '') {
+  // `--beside 4`: the best evenings with the two side by side, over `--days 14`: as the one goes down the other stands 3 to 18 degrees up, 16 to 52 to the side of it, and follows it down before long.
+  // (On many worlds a year is a few days long: how far apart the two stand is another matter every evening, so it is the evening itself that is looked for.)
+  hour(0); const was = suns()[0]; hour(0.01);
+  const day = (Math.PI * 2 * 0.01) / Math.acos(Math.min(1, dot(was, suns()[0]))), N = 160;
+  const hours = Array.from({ length: N * num('days', 14) }, (_, n) => { hour((day * n) / N); return suns().slice(0, 2); }), up = (d, p) => deg(Math.asin(Math.max(-1, Math.min(1, dot(d, p)))));
+  const best = new Map();
+  for (let n = 0; n < 6000; n += 5) {
+    const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]], high = Math.abs(p[1]) > 0.93 ? -1 : TE.sample(world, ...p, 0.01, false);
+    if (high < 0.01 || high > 0.35) continue;
+    for (let i = 30; i < hours.length - 40; i += 1) for (const k of [0, 1]) {
+      if (!(dot(hours[i - 1][k], p) > 0 && dot(hours[i][k], p) <= 0)) continue;
+      const other = hours[i][1 - k], h = up(other, p);
+      if (h < 3 || h > 18 || up(hours[i - 14][1 - k], p) < h || up(hours[i - 14][k], p) < 6) continue;
+      let j = i; while (j < i + 34 && dot(hours[j][1 - k], p) > 0) j += 1;
+      if (j >= i + 34 || up(hours[j + 6][k], p) > -5) continue;
+      const flat = [hours[i][k], hours[Math.round((i + j) / 2)][1 - k]].map((d) => { const l = dot(d, p); return unit(d.map((x, m) => x - p[m] * l)); }), wide = deg(Math.acos(Math.max(-1, Math.min(1, dot(...flat)))));
+      if (wide < 16 || wide > 52) continue;
+      const mid = unit(flat[0].map((x, m) => x + flat[1][m])), e = unit(cross([0, 1, 0], p)), way = Math.round(((Math.atan2(dot(mid, cross(p, e)), dot(mid, e)) / (Math.PI * 2)) * 24 + 24)) % 24, s = spotOf(n, way);
+      let [sea, land] = [0, 0];
+      for (let r = 1; r <= 8; r += 1) for (const side of [-0.45, -0.15, 0.15, 0.45]) if (TE.sample(world, ...unit(p.map((x, m) => x + (s.t[m] + cross(s.t, s.g)[m] * side) * r * 0.014)), 0.01, false) < 0) sea += 1; else land += 1;
+      const score = Math.min(sea, land) / 16 + (wide > 24 && wide < 42 ? 1 : 0) + (h > 6 && h < 14 ? 0.7 : 0) + (sea > 4 ? 0.5 : 0), at = (m) => +((day * m) / N).toFixed(2), key = Math.round(i / 20);
+      if ((best.get(key)?.score ?? -1) < score) best.set(key, { score, n, way, wide: Math.round(wide), left: Math.round(h), last: 1 - k, sea, land, first: at(i), second: at(j) });
+    }
+  }
+  const list = [...best.values()].sort((a, b) => b.score - a.score);
+  console.log(`a day is ${day.toFixed(1)} s; its evenings with both side by side: ${list.length}`);
+  for (const b of list.slice(0, num('beside', 4))) console.log(JSON.stringify(b));
+  process.exit(0);
+}
+
 if (opt('find', '') !== '') {
   // A day of it, a hundredth at a time; every place whose view has both set, one well after the other, the coast near and the sea out to where they go down.
   // (Its day by its sun's own round of its sky: its turning and its year together.)
@@ -104,7 +152,8 @@ if (opt('find', '') !== '') {
     const flat = [0, 1].map((k) => { const d = hours[down[k]][k]; const h = dot(d, p); return unit(d.map((x, i) => x - p[i] * h)); });
     const mid = unit(flat[0].map((x, i) => x + flat[1][i]));
     const wide = deg(Math.acos(Math.max(-1, Math.min(1, dot(flat[0], flat[1])))));
-    if (wide > 55) continue;
+    // (`--wide 15`: at least so many degrees apart along the horizon.)
+    if (wide > 60 || wide < num('wide', 0)) continue;
     const e = unit(cross([0, 1, 0], p));
     const way = Math.round(((Math.atan2(dot(mid, cross(p, e)), dot(mid, e)) / (Math.PI * 2)) * 24 + 24)) % 24;
     const s = spotOf(n, way);
@@ -139,7 +188,9 @@ const pose = () => {
   c.gVel.fill(0); c.tVel.fill(0); c.lhVel = c.userVel = 0; c.idle = -1e9; c.held = null;
   terrain.sun = null; terrain.late = 0;
 };
-const frame = (sec) => { hour(sec); pose(); step(); pose(); hour(sec); };
+// (The step ends at the hour asked for: the clock put back after it left the camera where the world is a moment later, and off one that goes fast round its suns that is out in space.)
+let went = 0;
+const frame = (sec) => { hour(sec - went); const was = M.SP.simTime(galaxy); pose(); step(); went = M.SP.simTime(galaxy) - was; pose(); };
 const pixels = new Uint32Array(W * H);
 const palette = T.inks(M.E);
 const picture = () => { M.D.omegaEngine.render(state, v, pixels, palette, env); return T.rgb(pixels, W, H, CELL); };
@@ -171,6 +222,23 @@ if (opt('moons', '') !== '') {
   process.exit(0);
 }
 
+if (opt('why', '') !== '') {
+  // `--why 1`: where the camera is and what is in the way, when no ground is drawn.
+  const planet = system.planets[P], out = [];
+  for (const sec of opt('t', '0').split(',').map(Number)) {
+    settle(sec, 60);
+    const a = M.U.placeOnOrbit(planet, M.SP.simTime(galaxy), { x: 0, y: 0, z: 0 }), cam = galaxy.camera, vt = galaxy.visit;
+    const d = [cam.x - system.x - a.x, cam.y - system.y - a.y, cam.z - system.z - a.z];
+    out.push({ sec, drawn: handed !== null, far: Math.hypot(...d), radius: planet.radius, size: at('state').sizeOf === undefined ? null : 1, visit: vt === null ? null : { system: vt.system, planet: vt.planet, arrive: vt.arrive, terrain: !!vt.terrain, zoom: vt.zoom }, how: galaxy.sb.how[K], life: galaxy.sb.how.length, away: vt?.terrain ? Math.exp(vt.terrain.c.lh) : null, speed: (() => { const b = M.U.placeOnOrbit(planet, M.SP.simTime(galaxy) + 1 / 60, { x: 0, y: 0, z: 0 }); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / planet.radius; })() });
+  }
+  for (const o of out) console.log('WHY', JSON.stringify(o));
+  // (What the last picture had to draw of this system: its bodies in the lists, and how many there were in all.)
+  const ds = Object.keys(require.cache).filter((k) => k.startsWith(path.normalize(OUT))).map((k) => require.cache[k].exports?.scratch).find((x) => x?.which !== undefined), mineIs = [];
+  for (let i = 0; i < ds.which.length; i += 1) if (ds.system[i] === K && ds.rad[i] > 0) mineIs.push(`${i}: which ${ds.which[i]} kind ${ds.kind[i]} rad ${ds.rad[i].toFixed(1)} at ${ds.sx[i].toFixed(0)},${ds.sy[i].toFixed(0)}`);
+  console.log('WHY lists', ds.which.length, 'long; of this system', mineIs.length, mineIs.slice(0, 12).join(' | '), '| bands', planet.bands, 'kind', world.kind);
+  process.exit(0);
+}
+
 (async () => {
   const film = opt('film', '');
   if (film === '') {
@@ -189,7 +257,8 @@ if (opt('moons', '') !== '') {
   const [part, of] = opt('part', '0/1').split('/').map(Number);
   const [a, b] = [Math.round((all * part) / of), Math.round((all * (part + 1)) / of)];
   const time = (k) => from + ((to - from) * k) / all;
-  settle(time(a));
+  // (`--settle 600`: pictures drawn before the first, for a world come to by a leap in its year: its climate, and so its snow, follows after a while.)
+  settle(time(a), num('settle', 90));
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W * CELL}x${H * CELL}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', opt('crf', '20'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', film], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let k = a; k < b; k += 1) { frame(time(k)); if (!ff.stdin.write(picture())) await new Promise((r) => ff.stdin.once('drain', r)); }
   ff.stdin.end();

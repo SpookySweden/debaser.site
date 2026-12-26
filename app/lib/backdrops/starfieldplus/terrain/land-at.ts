@@ -5,7 +5,7 @@
  * It is the tiles' own reading (`tiles.ts` `readPlace`, which bakes every sample the same way): so what is said here is what is drawn there. Whoever needs the land at a place, and not a whole tile of it, asks here and nowhere
  * else: NEW GROUND's `ROCK.bedAt` is `inkOfBed`, its kinds and its water are `LAND`'s. Nothing is grown by asking: the finest land that is in answers.
  */
-import { BIOME, isSea, type Biome } from './biome';
+import { BIOME, isSea, isSeaIce, type Biome } from './biome';
 import { LAID, nearIsle, onIsle } from './grown/reefs';
 import { OUT, sample, type World } from './planet';
 import type { RiverNet } from './rivers';
@@ -61,7 +61,7 @@ export function landAt(w: World, x: number, y: number, z: number, wide: number, 
   to.ice = to.grown ? UNDER[7] : 0;
   to.tongue = to.grown && UNDER[10] > 0 ? UNDER[11] : 9;
   to.river = to.grown ? UNDER[4] : 9;
-  to.frozen = kind === BIOME.SEA_ICE;
+  to.frozen = isSeaIce(kind);
   to.water = WATER.none;
   to.deep = 0;
   to.wide = 0;

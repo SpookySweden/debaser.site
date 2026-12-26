@@ -1,6 +1,10 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 22:51Z: the bones are 841a94b56 now, `wet` ON; one fault still holds the day up
+The town has its range (2.8 degrees) and green slopes; JOINTS at 1.6 km and FIT hold. **Still to go before the day: rivers that run on dams** (1.7 in 100 river samples at 97 m stand over the ground on both sides, 16 m in the middle): it is being mended in `claude/bones-bound`. Join this state for the comparison of the four hours' worlds all the same, and don't be surprised by a brook on a wall.
+**The soft ceiling belongs INTO the day** (no land higher than rock bears): one red joint hangs on a mountain 19 km high that then won't be there.
+
 ## 25 December, 19:47Z: on the rehearsal (fac716814), all pictures seen in full size. The land is right; the day becomes smaller, not greater
 **Better, and it is the line's own land now:** the town at 700 m and 160 m: a deep valley with ribs, wood in it, rock where it is steepest, and at 17 m a red bank over a river with trees behind. `day.sh`, `four-ways.md` and `lanes.md` are the best rehearsal this land has had; four-ways' point 3 (old squares handed out under new land) would have cost others days.
 **The six WORSE from the old stands decide nothing.** The river cuts elsewhere now, so an old eye stands in reeds. And no landing is fixed any more: since this evening the land everybody comes to is THE WORLD OF THE HOUR (`docs/lanes/land-for-all`), and its landing is chosen on the land as it is. So:
