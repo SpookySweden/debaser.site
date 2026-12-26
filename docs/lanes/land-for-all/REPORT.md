@@ -18,7 +18,7 @@
 10. **Seen once on the plain page:** `stills/owner-ride-523-galaxy.png`, `-sun`, `-ball`, and `films/owner-film.mp4`.
 
 ## What isn't right
-1. **AT THE BANK IT HOLDS TOO MUCH: 1,183 MB over the page without the land** at 240 x 130 (1,261 before `main`'s cure was joined), 928 half a minute later, when the growing threads have ended; the aim is 1,000. At 600 x 323 it was 1,305 before that cure and hasn't been measured since. Card and all threads together. **The near things' pools and lists are the largest piece without a limit in bytes;** they are `terrain/round`'s, with the line's keeper. **This is what keeps the switch off.**
+1. **MEMORY AT THE BANK STANDS AT THE LIMIT, and goes over it while land is still growing.** The aim is 1,000 MB over the page without the land, card and all threads together. Settled: **970 at 600 x 323,** 928 at 240 x 130. While its growing threads still work: **1,183** at 240 x 130 (1,261 before `main`'s cure); that peak wasn't caught at 600 x 323, where everything had ended when the bank was reached. **The near things' pools and lists have no limit in bytes yet;** they are `terrain/round`'s, with the line's keeper. **This is what keeps the switch off.**
 2. **No real card has drawn it.** Everything here came from a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, `READ BACK`, and the middle picture at the bank of 501.
 3. **It is there for about half of each universe.** Galaxies burn from about 0.27 to 0.85 of its life: at best 26 to 32 minutes of 60, 4 to 5.3 of 10. Before and after there is no mark and today's ground.
 4. **`public/land`, the prepared world behind `?land=1`, was packed by the old law of the two woods** and wants packing anew by the line. The law was changed here, in `terrain/grown/stands.ts` (needle and broad wood go over into one another in stands, by the place's own warmth; the ruled edge is gone): until then ORDER and DIES in `check-record-alive.cjs` are red, and beside its files the key's world can have another wood at a rim. Counted: 0.5 to 2.4 cells of 100 at levels 0 to 4, none at 5 to 7.
@@ -56,7 +56,7 @@
 | half a minute later | 1,263 | 928 |
 | let go again | 4 | |
 
-At 600 x 323, before: the ball 355, 3 km 895, the bank 1,305.
+At 600 x 323: before the cure the ball 355, 3 km 895, the bank 1,305; **after it the ball 354, 3 km 945, the bank 970,** half a minute later 965, let go 22.
 **Ten falls, two worlds in turns** (to 900 m): at the most 1,095 (1,011 the run before: it hangs on the moment); let go each time 100 to 102 MB in all, against 96 to 103 with the switch off; a minute after the last 103 against 103. **Nothing grows from fall to fall.**
 
 ## Proved, each with its planted fault seen red
