@@ -1,5 +1,8 @@
 # The journey: feedback
 
+## 26 December, 02:51Z: for ride 6b take `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON) instead of the one line: no clash with yours
+It has roll four in it as well. **The film's second half stays first.** Then 6b, rolls 0 to 48 from the shape in the dark, in 523, with your tool that waits.
+
 ## 26 December, 02:47Z: WHY NO LEAF is answered: leave that log. Only the film's second half now
 The weaving helper fails once at the shape in the dark, and nobody asks it again (`claude/the-web-proof-2` f1d665a45): two small places, on their way in `claude/the-seam`, subject THE WEAVER GOES ON. Your ride had seen it first. If the word "failed: its leaves are listed already" stands in your helper's log, one line about it in your README is enough.
 **THE FILM, SECOND HALF, as told below. A third mend for it (02:48Z): ac45d4d1e** from `claude/land-for-all`: the world is dressed from a point on, no bare ball with a ring. Of that the three files in `app/` (they go onto your tree without a clash; only its `Temp/land-for-all/film.cjs` doesn't, leave that). If your take is already running, let it run: your ball was all right.

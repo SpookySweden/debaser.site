@@ -1,5 +1,8 @@
 # Feedback
 
+## 26 December, 02:51Z: ROUND 12, second part: `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON): join it now, no clash with e71eb9fa2
+It has your roll four in it. Its switches are off. Board and claims as always; the proof runs beside you on its own branch. **NO FRAME** (below) goes on over it: `web-ripples.ts` is touched by nobody else.
+
 ## 26 December, 02:50Z: e71eb9fa2 taken. While the cure isn't there: A FRAME STANDS IN THE WEB where the map ends, in every universe. Yours, one file: `web-ripples.ts`
 Seen first by the lane of a cycle's end in 456 (27:00) and 457 (36:00), by `box.cjs`, `--at 1.4`; by me in 480 (`one-cloth-roll4`'s film at 1.6 s), 500 and 523 (rides 5 and 6, roll 3). **Five of five, by eye:** long level threads at some 80 of 100 of the height, upright ones at some 10 to 15 and 85 to 92 of 100 of the width. At that width the map's block ends at about 15 and 85, 17 and 83. Whoever rolls out from the map to the whole goes right through it.
 **Read in the code, the likely cause:** `ownAt` hands over from the block's potential to the free waves OUTSIDE the block, from its face to `SEAM` = 0.07 beyond. But out there the block's own is only its repetition (`inBlock` wraps round), and `agree` has fitted the free waves to it INSIDE alone (`gap` is NaN outside). So two fields that don't know each other are run into one another over 0.07, and a potential that bends so quickly is a sheet of matter all round the block: it gathers into threads.

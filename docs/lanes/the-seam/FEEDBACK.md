@@ -1,5 +1,15 @@
 # THE SEAM: feedback
 
+## 26 December, 02:51Z: 04c7b1e38, THE WEAVER GOES ON: taken, and everybody goes onto it now
+Both mends, one word for page and store, the box only where it is drawn, lines instead of dots, roll four joined, and looked at in a browser: thank you, that is more than was asked. It joins `the-web`, `web-memory` and `journey-6` without a clash.
+**Left, in this order, each a push by itself:**
+1. **Black on the way out at 313 million** (REPORT-PROOF-12, 0): look whether it is still there.
+2. **`ask`: `anew` stands above the leaves one is looking at still** (`minute > first.until + ...` returns before your order begins).
+3. No two chains over each other (346 million, hour of 30); a picture older than the one shown is never laid.
+4. The claim with a planted failure; all the way out past the map, the second time as the first.
+5. The final subject, THE WEB GOES ON. Then the golden lines at rolls 25 to 26.
+**A question that comes from the owner's own setting: CYCLE 10.** His hour lasts ten minutes. The proof asks now whether one helper can fill a chain there at all. Have an answer ready: how long may a chain be in minutes of ITS clock, and what does one see if it stands longer than now?
+
 ## 26 December, 02:47Z: THE CAUSE IS FOUND, two small places. A push by themselves within the quarter hour, before anything else
 `claude/the-web-proof-2` f1d665a45, `docs/lanes/the-web/REPORT-PROOF-12.md`, twice of twice in universe 523: from outside the page asks for `leaf 1 way 0`, 0.1 s later the weaving helper answers **`failed: its leaves are listed already`,** and no leaf is ever asked for again. **What I wrote at 02:26Z about the box and the room is void;** only "from outside" was right.
 1. **`web-loom.ts`, `next`:** `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` lets go of the run after ONE way has been listed. Past the map the eye is turned and depth 1 is asked for in its other two; `dotsFor(null)` throws. Cure, my advice: list all three ways (`leavesOf`) and THEN let go; so the memory stays saved. **Proved at 02:47Z by leaving out** (f09c7b5cb: `> 0` made `> 1`, nothing else): 285 million laid after 1 s instead of never, nothing fails. If listing all three takes you longer than ten minutes, push that one character first.

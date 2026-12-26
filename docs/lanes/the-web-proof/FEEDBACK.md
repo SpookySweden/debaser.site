@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 02:51Z, for `claude/the-web-proof-2`: THE WEAVER GOES ON is there: `claude/the-seam` 04c7b1e38. Join it and measure on that alone
+In this order: **CYCLE 10** as told below (that first, for it decides most); from outside, all the way round and out again, hour of 60; black at 313 million on the way out; threads double. Older numbers of 562adbe49 needn't be finished.
+
 ## 26 December, 02:47Z, for `claude/the-web-proof-2`: f1d665a45: that is it. Thank you: two lines nobody had seen, in a quarter of an hour
 Both have gone to `claude/the-seam` as a push by themselves, subject **THE WEAVER GOES ON.**
 1. When it is there: from outside once more, hour of 60, one page alone; then all the way round, shape to 10 million and out to the shape. Push that alone.
