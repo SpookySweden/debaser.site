@@ -17,7 +17,7 @@ const page = `${bundle}\nwindow.__need = __need;`;
 const dyes = require(path.join(tree, 'Temp/NEBULAE/png.cjs')).dyes();
 (async () => {
   const server = http.createServer((q, r) => { r.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); r.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); r.setHeader('Content-Type', q.url.endsWith('.js') ? 'text/javascript' : 'text/html'); r.end(q.url === '/w.js' ? worker : q.url === '/p.js' ? page : '<!doctype html><canvas id=c width=600 height=323></canvas><script src=/p.js></script>'); }).listen(0), port = server.address().port;
-  const browser = await chromium.launch({ args: ['--enable-blink-features=ForceEagerMeasureMemory'] }), tab = await browser.newPage(); tab.on('pageerror', (e) => console.log('ERROR', String(e).slice(0, 300)));
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--site-per-process', '--enable-blink-features=ForceEagerMeasureMemory'] }), tab = await browser.newPage(); tab.on('pageerror', (e) => console.log('ERROR', String(e).slice(0, 300)));
   await tab.goto(`http://localhost:${port}/`);
   const D = require(path.join(tree, 'Temp/NEBULAE/png.cjs')).dyes(), names = await tab.evaluate(() => __need('engine.ts').DYES), rgb = Object.fromEntries(names.map((n) => [n, D(n).map((q) => Math.round(q * 255))]));
   const told = await tab.evaluate(async ({ rgb, many }) => {
