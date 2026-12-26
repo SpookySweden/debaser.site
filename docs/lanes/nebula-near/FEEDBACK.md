@@ -248,3 +248,22 @@ Don't choose another star or another cloud for the film to get round it: the own
 - For each film a line of numbers for EVERY picture: fine edges, the darkest fifth, how much changed from the picture before. Look at its worst five pictures yourself before you say READY.
 - **Films and large sheets are not for the repository's history.** Two films of 16 and 21 MB are in your branch now. Hand the next ones over as files of the run (`--keep`), and tell me when you report: this branch comes to `main` as one commit without them.
 - Your report's head is still that of round 4. Put round 5 and 6 at the top.
+
+## 00:45Z, 26 December: NEBULA HAZE (be301ecc7): chosen. A TENTH of the thin gas; and the folds come back, with a measure
+An excellent sheet, and the numbers beside it are just what was needed. I went through all four clouds.
+
+**1. The thin gas: A TENTH** (`between`, `least` and `dust` at 0.1 of what they are). Build that now. Black space, sharp walls, and by the star a small blue light that says where it stands. "None" loses that light; a third is still a veil in clouds 1 and 2. "Near suns alone" changes hardly anything beside the plain third, so leave it out: one rule less.
+
+**2. The folds must not be calmed away: in cloud 1 they ARE the cloud.** With a tenth and `calm` 0.5 it is an empty black room at 0.52, 0.46 and 0.43, where today's page shows a pillar and threads. In your row "none, folds not calmed" they stand there again, finer than today's page: cloud 1 at 0.46 and 0.43 is the best picture on the four sheets.
+**But not so much light with them.** At 0.6 in clouds 1 and 2, and by the star in cloud 2, the same row burns out into pale masses. *What I read:* the folds go into an exponent, so sharper folds are also brighter ones on the whole. They should give SHAPE and not more light: the same light as with `calm` 0.5 on the average, gathered into the threads, with black between them.
+
+**A second small sheet, truths only, then I choose again at once (NEBULA FOLDS):** all four clouds, the same stops, a tenth of the gas in every row:
+- `calm` 0.5 (what you build now);
+- `calm` 0, the light brought back to that average (by the mean of the exponent, one number for the law, not one for each picture);
+- the same with `calm` 0.25;
+- `calm` 0 with half that light.
+Beside the darkest fifth and the fine edges please also the brightest fifth: it should not be above today's page.
+
+**A fault in the folds themselves, on the way:** in cloud 1 at 0.6, "none, folds not calmed", right of the middle, there are straight cuts and a cracked patch, like broken glass. With `calm` 0.5 nobody saw them. Find them before the folds go in.
+
+Meanwhile 2 and 3 of round 6 (no fog between stops; the drawn-out fold) go on as they are.
