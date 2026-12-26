@@ -1421,6 +1421,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const rested = now.now - held_.turned > STAGES.waits;
   // (For where you stand, one a little worn will do as long as at rest: made anew at every stop for that little, it left no time for the fine fire, and without that a ledge in the gas stood there in wide dots as a box with a right angle: 0.79 of its size off, 2026-12-25.)
   let stops: Ahead | null = null;
+  const isMade = (p: Ahead): boolean => { const f = turned(look_, p.by); return good.some((s) => Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) < 0.02 * Math.max(1, s.off) && s.fx * f.x + s.fy * f.y + s.fz * f.z > 0.998); };
   // (While the wheel keeps its beat, and that is too quick for a picture of here and one of the next: only the next, or each would come as you leave.)
   const one = Math.max(STAGES.quick, timeOf(least) * now.less.dots ** 2);
   const beats = now.now - held_.turned < 1.2 * held_.every && held_.every < 2.2 * one + 0.3;
@@ -1431,7 +1432,9 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
     if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 ? STAGES.rests : STAGES.wants)) continue;
     // (Half of the while it will be good: till the view has turned too far, or the way round has gone by what stands near.)
     const round_ = Math.abs(turns_) * Math.hypot(p.x - (g?.x ?? 0), p.y - (g?.y ?? 0), p.z - (g?.z ?? 0));
-    stops = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
+    const middle = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
+    // (One for the middle of that while may be there and not hold yet as it begins: then the same one was made over and over, six in two seconds. So then one for its beginning; and none, where that is there too.)
+    stops = middle !== null && !isMade(middle) ? middle : isMade(p) ? null : p;
   }
   // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
   // (A quick one, however long you stay: one that took a second and a half held up the first that was wanted as you rolled off.)

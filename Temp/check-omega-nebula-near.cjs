@@ -52,10 +52,11 @@ if (isMainThread) {
   const JOBS = {
     afar: () => {
       const KP = of('kept'), V = of('volume'), MK = of('makers'), R = of('march'), { inks } = { inks: inksOf(L) };
-      let [n, other] = [0, 0];
+      // (Dot for dot by the plain code; by the helper's kernel, whose numbers are half as long, as near as nobody can tell.)
+      const Q = of('looking'); let [n, other, off_, all] = [0, 0, 0, 0];
       for (const seed of [3, 9, 71]) { const v = V.finish(MK.makeNebula({ kind: 'birth', seed, along: seed * 0.7, long: 1.4, thick: 0.6, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }], side: 40 })); V.finish(V.lightVolume(v, 0.4, () => true));
-        for (const off of [2.37, 2.6, 4]) for (const w of [[0, 0.3, 1], [1, 0.1, -0.4]]) { const [x, y, z] = norm(w).map((q) => q * off), f = KP.outside(x, y, z, 80), a = V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks)), b = V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks, 1, both)); n += 1; if (R.skyOf(off) > 0.045) throw new Error('not afar'); if (a.under.some((q, k) => q !== b.under[k]) || a.over.some((q, k) => q !== b.over[k]) || a.near.some((q, k) => q !== b.near[k])) other += 1; } }
-      return [{ ok: other === 0, say: `afar it is the same: under 4.5 in 100 of the sky ${n - other} of ${n} pictures of three clouds are dot for dot today's` }];
+        for (const off of [2.37, 2.6, 4]) for (const w of [[0, 0.3, 1], [1, 0.1, -0.4]]) { const [x, y, z] = norm(w).map((q) => q * off), f = KP.outside(x, y, z, 80), a = V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks)), [c, b] = [true, false].map((kernel) => { Q.LOOKS.kernel = kernel; return V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks, 1, both)); }); n += 1; for (let k = 0; k < c.under.length; k += 1) { all += 1; if (Math.abs((c.over[k] >>> 24) - (b.over[k] >>> 24)) > 3 || [0, 8, 16].some((s) => Math.abs(((c.over[k] >>> s) & 255) - ((b.over[k] >>> s) & 255)) > 20)) off_ += 1; } if (R.skyOf(off) > 0.045) throw new Error('not afar'); if (a.under.some((q, k) => q !== b.under[k]) || a.over.some((q, k) => q !== b.over[k]) || a.near.some((q, k) => q !== b.near[k])) other += 1; } }
+      return [{ ok: off_ / all < 0.01 && all > 50000, say: `and by the helper's kernel ${(100 * off_ / all).toFixed(2)} dots in 100 are others (1 allowed: a tone falls the other way)` }, { ok: other === 0, say: `afar it is the same: under 4.5 in 100 of the sky ${n - other} of ${n} pictures of three clouds are dot for dot today's` }];
     },
     full: () => {
       const R = of('march'), { v, on, told } = cloudOf(L), out = R.newTold(), ds = 2 / R.LOOK.steps, gaps = [];

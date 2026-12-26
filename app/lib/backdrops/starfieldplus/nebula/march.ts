@@ -157,11 +157,11 @@ export const NEARER = {
   even: 0.1,
   /** A WALL OF DUST RIGHT BEFORE YOU (whole up to the first of `wall`, none from the second on: half blocks) was an even brown: you thought the cloud was gone. Its folds stand out in what light there is (`relief`), more so toward the suns (`turned`), and on the whole it is no lighter (`sinks`); and it is thin between them (`thins`: how strongly; `clears`: on the whole), so stars stand in it, reddened. */
   wall: [0.25, 0.9] as readonly number[],
-  relief: 9,
-  turned: 24,
-  sinks: 1.1,
-  /** ...and by so many times more light in all falls on it there, what its suns throw round into the shade: with none its folds were there and nobody saw them, three seconds of an empty brown. */
-  lifts: 0.9,
+  relief: 6,
+  turned: 18,
+  sinks: 0.8,
+  /** ...and by so many times more light in all falls on it there, what its suns throw round into the shade: with none its folds were there and nobody saw them, three seconds of an empty brown. (By how far inside one is: all at once as one came into the wall it was a cut.) */
+  lifts: 1.2,
   thins: 3,
   clears: 0.8,
   calm: 0,
@@ -720,7 +720,7 @@ function foldedBy(much: number, walled: number, finer: number, x: number, y: num
   const by = 0.03;
   const [a, b, c] = finger;
   const turned = walled - grainAt(x - a * by, y - b * by, z - c * by, threads, beside);
-  return (1 + NEARER.lifts * much) * Math.max(0.12, Math.min(3, expOf(much * (NEARER.relief * (walled + 0.7 * finer) + NEARER.turned * turned - NEARER.sinks))));
+  return (1 + NEARER.lifts * phase.inside * much) * Math.max(0.12, Math.min(3, expOf(much * (NEARER.relief * (walled + 0.7 * finer) + NEARER.turned * turned - NEARER.sinks))));
 }
 /** How much of the galaxy's light the dust of a dark cloud throws toward one who looks along a unit way, against as much every way alike. (`sky`: the way most of it comes from, as long as the share that does.) */
 export function thrownOn(sky: SkyLight, dx: number, dy: number, dz: number): number {
