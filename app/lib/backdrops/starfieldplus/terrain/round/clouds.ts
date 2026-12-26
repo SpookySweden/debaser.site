@@ -159,6 +159,8 @@ const DOME_UP = 250, /** ...and made ready under so many. */ WARM_UNDER = 100_00
 function domeWay(u: number, v: number): Three { const x = u * 2 - 1, y = v * 2 - 1; let a = 0, b = 0; if (Math.abs(x) > Math.abs(y)) { const f = (Math.PI / 4) * (y / x); a = x * Math.cos(f); b = x * Math.sin(f); } else if (y !== 0) { const f = Math.PI / 2 - (Math.PI / 4) * (x / y); a = y * Math.cos(f); b = y * Math.sin(f); } const z = 1 - (a * a + b * b) * (1 + DOME_LOW), s = Math.sqrt(Math.max(0, (1 + z) * (1 + DOME_LOW))); return [a * s, b * s, z]; }
 /** What a cell's look is made of: the two ways across the picture and the one ahead. (A ball that stands beside the picture's middle is seen by an eye whose two ways lean along the look, `fly-the-land-on.ts` byCard: so that the land falls into the right cells. The way back takes the lean out of them and puts it on the look.) */
 function waysOf({ right: R, down: D, ahead: H }: Eye): number[] { const a = -dot(R, H), b = -dot(D, H), r = [0, 1, 2].map((k) => R[k] + a * H[k]), d = [0, 1, 2].map((k) => D[k] + b * H[k]); return [...r, ...d, ...[0, 1, 2].map((k) => H[k] + a * r[k] + b * d[k])]; }
+/** So many pictures a map takes to come, and half as long as it then lies. */
+const LEAD = 60;
 /** The layer of the map that holds the whole ball. */
 const BALL = HALVES.length - 1;
 /** THE CLOUDS round an eye: which maps lie on the card, and the picture's own numbers. */
@@ -199,11 +201,17 @@ export class Clouds {
   prepare(gl: WebGL2RenderingContext, eye: Eye, sun: Three, light?: { sunInk: Three; skyInk: Three }): void { if (light !== undefined) this.hold = heldTo(light);
     const { sky } = this; if (sky === null) return; const l = Math.sqrt(dot(eye.at, eye.at)), at = turned([eye.at[0] / l, eye.at[1] / l, eye.at[2] / l], windOf(sky.drift));
     this.seen = sun; this.here = at; this.sun = turned(sun, windOf(sky.drift)); const c = this.start(gl); c.programs.look(); this.lays(gl); this.warm(gl, c, eye);
+    this.going(at);
     // ONE MAP AT A TIME is asked for, the one that lies worst: not there yet (the widest first), its middle left behind, or of an older weather; and only when the helper is free, so it is made for where one is, not for where one was. A map one has gone halfway out of isn't shown any more: from orbit the sky passes by at 160 km a second, and its edge would stand in the picture.
     const up = eye.up ?? l - RADIUS; let next = -1, worst = 0; for (let k = 0; k < HALVES.length; k += 1) { if (up > FROM[k]) { if (up > FROM[k] * 1.2 && this.job?.map.layer !== k) { this.maps[k] = null; this.had[k] = null; } continue; } const m = this.maps[k], gone = m === null ? 1e9 : (Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS) / HALVES[k]; if (m !== null && k < BALL && gone > 0.5) { this.maps[k] = null; this.had[k] = null; }
       const old = this.had[k] !== String(this.step); if (this.asked[k] !== null || (!old && gone < 0.2)) continue; const bad = this.maps[k] === null ? 10 + k : gone * 5 + (old ? 1 : 0); if (bad > worst) { worst = bad; next = k; } }
-    if (next < 0 || this.away) return; const key = String(this.step); this.asked[next] = key; this.away = true; void this.helper({ layer: next, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.away = false; this.come.push({ map, key }); }, () => { this.away = false; });
+    if (next < 0 || this.away) return; const key = String(this.step); this.asked[next] = key; this.away = true; void this.helper({ layer: next, middle: this.aheadOf(at, HALVES[next]), sky, seed: this.seed, broad: this.broad }).then((map) => { this.away = false; this.come.push({ map, key }); }, () => { this.away = false; });
   }
+  /** How far the sky under the eye goes on in a picture (of the world's radius each way), evenly: from orbit it turns away faster than a map is made and laid. */
+  private readonly goes: Three = [0, 0, 0]; private stood: Three | null = null;
+  private going(at: Three): void { const s = this.stood; this.stood = at; if (s === null) return; for (let c = 0; c < 3; c += 1) { const d = at[c] - s[c]; this.goes[c] += ((Math.abs(d) < 0.1 ? d : 0) - this.goes[c]) * 0.15; } }
+  /** Where a map's middle is to lie: as far on as the eye will be when it has come and has lasted half its time, and never so far that one stands outside it now. */
+  private aheadOf(at: Three, half: number): Three { const g = this.goes, far = Math.hypot(g[0], g[1], g[2]) * LEAD, most = (0.3 * half) / RADIUS, k = far < 0.02 * most ? 0 : LEAD * Math.min(1, most / far), v = [0, 1, 2].map((c) => at[c] + g[c] * k), l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
   /** The helper has one in hand. */
   private away = false;
   /** One picture's share of what is to be laid on the card. Where nothing of a map has been shown yet it goes faster. */

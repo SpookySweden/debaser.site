@@ -12,7 +12,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | ca6f14aa3 | `LAYERS` 360: 40 pieces of land fewer on the card | 0 cells differ |
 | ad49ce481 | the country 18, on (section 19) | six better, four the same |
 | 35be58fbf | the crowns, on (section 20) | three better, seven the same |
-| this one | lit rock, on (section 21) | four better, six the same |
+| cde13fbfb | lit rock, on (section 21) | four better, six the same |
+| the last one | a wood's floor stays the wood's own ink (section 20, 2) | 160 m better, 17 m a little; the others the same |
 
 ### ANY: why the fall to another world hung, and its cure
 `main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
@@ -38,6 +39,13 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | ...and with 360 layers | 345 | 633 | **1,022** | **908** |
 
 Two rides of the line, one of each other. The card holds 389, 382 and 365. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 20 to 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
+
+### `check-record-alive` red by itself (FEEDBACK 04:26Z): mended, the land was never at fault
+- **SAME and WASTE** wanted what only `picture.cjs` makes and nobody called: the check makes it first now where it isn't there, once, and says so.
+- **Of a program that broke** it shows the first line with its error, not the last three of nothing.
+- **PAGE** is judged by a count (is what the page hands out the very square that came? 0 of 16,050 are copies) and by its work in the middle and one in twenty against a ruler of fixed work beside it (0.2 and 0.3 rulers, 1 allowed). One in a thousand is only told. **Its planted fault had rotted:** the words it changes were long gone, so nothing was planted. It is seen again, by count and by ruler.
+- **With lit rock on** SAME told 36 parents that weren't the sum of their sixteen: rubble is told outright by walls, as rock is, and this reader didn't know. Now 0; all squares byte for byte.
+- **QUIET of `check-fly-the-land`** was red by my own mend of last night: `main` loads the switch's two files itself by now. It asks now that nothing else of the land comes without the key; its fault is seen (50 files).
 
 ## Where each branch stands
 | Branch | |
@@ -103,12 +111,12 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 
 **Two things of the look are new here,** for as the lane left it 160 m was worse than the line:
 1. **A wood keeps its ink until its trees are there** (`crown-sun.ts` `knownAt`). One switch for the whole picture had turned every wood into a bright bare meadow while its trees were coming, and for good where land has none to give. Now it goes over only as far out as all squares lie on the card, by a soft ring that grows evenly.
-2. **A dense wood's floor is dark** (`DENSE`, `paper-country.ts`): it takes the wood's own ink by how much wood the record says. On one light floor the closed wood was a park with dots.
+2. **A wood's floor stays the wood's own ink** (`DENSE`, `paper-country.ts`): three quarters of it wherever the record says wood, so the calm dark shape a wood is from afar holds as one comes down and the trees stand in it. (With the crowns' push it went by how much wood is said, and between the trees one still saw a lawn: FEEDBACK 03:57Z. All of it is too much: from 300 to 100 m a wood went a seventh darker.) INK now: 114, 110, 107, 107, 101 from 3 km down to 100 m. `boards/20-crowns/floor-valley.png`. **`check-crowns` hung on luck:** with half of the wood's squares on a computer the rest came while it looked, and 100 m read 97, 103 or 92 for the same code. It makes all of them first now; SLOPE's bound is 6 in 100 and no longer 10, or its fault went unseen.
 
 3. **The crowns leave the grown trees room only as far as those have come** (`things-held.ts` `grown`, `near.ts` `swap`). They kept some hundred metres round the eye free whatever stood there: on every arrival, and for good with a lost helper, one stood in a bare ring. LOST of `check-things-anywhere` showed it (39,796 cells unlike), and holds now with 0.
 
 **Checks with the crowns on:** `check-crowns`: all hold, each with its fault seen. `check-things-anywhere`: all hold but THREAD (a clock, on a machine with other work beside it: red before too, so it is owed to the laptop). `check-fly-the-land`: LAND, LOST, NONE, ANY hold; the page and the bench draw the same from 4 km and 160 m, and from 1.7 m but for 2 cells in 1,000.
-- **Three checks were changed, and why.** INK counts from 3 km now and not from 1,500 m, each step within a tenth: a wood used to go a tenth darker at once where the trees began (114 to 103), before the count began; now 116, 111, 108, 107, 103. The bar for the whole way is 0.83 (it was 0.90 for the shorter way; the whole way was 0.833 before, and is 0.888). PORT holds the sums against the valley's tool with the crowns off, for that tool doesn't know their stems. LOST waits until every crown is there before it compares.
+- **Three checks were changed, and why.** INK counts from 3 km now and not from 1,500 m, each step within a tenth: a wood used to go a tenth darker at once where the trees began (114 to 103), before the count began; with the crowns' push 116, 111, 108, 107, 103. The bar for the whole way is 0.83 (it was 0.90 for the shorter way; the whole way was 0.833 before). PORT holds the sums against the valley's tool with the crowns off, for that tool doesn't know their stems. LOST waits until every crown is there before it compares.
 
 **Off, it is the push before,** all 86 texts letter for letter (`Temp/over-the-crowns/off.cjs`). It stands on the country: with that off it is off.
 **My own mistake, told so that nobody trusts an old picture:** in the first join the line that makes the crowns ready was lost, and the first board judged a wood without any. Since then every line of the lane was looked for in the joined tree, here and in lit-rock.
