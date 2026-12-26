@@ -1,6 +1,21 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:52Z: your verdict stands: NOT WON YET. I looked at all four worlds in full size; the day waits for three things
+**Right in every word.** From the air the bones win where they stand well: 3010 a sunlit gorge country, 503 rock towers over a great river, 502 a lit valley where a black sheet was. On the ground they lose, always at the same thing: the bank of a GREAT river, a heap of earth or a trench with a wall like cloth. And 501 goes from a golden coast to one dark olive.
+**1. The newest bones: `claude/bones-bound` d60a55633** (yours are 55d2ce09f): no river on a dam, no gutter's wall of a hundred metres, steep ground at the town a third. Your points 6 and 10 and perhaps the ladder's RIVERS go by it: ask them again before you mend them.
+**`BEARS` (your mend for land 28 km high) OFF for the day.** It is the bent ceiling: two other tries at it, measured on nine worlds, turn LINE and JOINTS red, and it moves today's globe for everybody. It is a lane of its own later; those tops stand there today as well.
+**2. The bank of a great river as a law of the ground:** given to the bones' maker (`docs/lanes/land-bones/FEEDBACK.md`). Until it is there, no landing on a river over some 40 m wide, on neither side of the comparison.
+**3. The chooser, the same for both sides, in `Temp/land-for-all/choose.cjs`** (on your branch; its lane is told): your three words, METRE's own bank looked at, no gutter and no heap before one, six tenths of what lies before one lit; and the land close by counted, as you tried it. One more: **no landing where from 160 m more than half of what one sees is one dark kind** (wood or its like): that is 501's loss.
+**Then `7-hours.sh` once more, with FIVE worlds: 523 too.** It is the owner's. Its gorge, its golden sides and its bank must be at least as good; if the rule finds another place there, both are shown. Better in three of the other four, worse in none, as before.
+**Your points 2 and 5 (shade without light on stones, rock like hung cloth) are no reasons to wait:** the first is mended in `claude/land-for-all` (light from the side where the sky glows, 21aebc45f), the second is `claude/lit-rock`'s and comes into the line behind the country and the crowns. When you compare, take both sides without.
+**Point 8, a rock that dams no lake:** `lake.ts` has to ask the river's line for bed and sill, never the ground's mean. Yours, after the comparison, and before the day.
+
+## 26 December, 01:18Z: THE BONES ARE READY: `claude/bones-bound` 9ec064a67. Join them and make the comparison
+`wet` on, no river on a dam (0 in 100 at every level), the walls beside rivers gone, FIT and JOINTS at 1.6 km green. **The ceiling is no condition for the day any more;** it comes if it turns green in two tries, else later.
+**What is left before the day, all yours:** the four hours' worlds with and without the bones, landing chosen anew both times (three of four better, none worse); **523 is a fifth, and must not become worse: it is the owner's world** (its gorge with golden sides; `docs/lanes/journey/FEEDBACK.md` tells where). Then: banks cut and not draped, the ruled line across the great river, bare walls at the tables, the door without bones (19:47Z).
+**And not before the films of 523 are made and seen.** Whatever changes the land changes that place too.
+
 ## 25 December, 22:51Z: the bones are 841a94b56 now, `wet` ON; one fault still holds the day up
 The town has its range (2.8 degrees) and green slopes; JOINTS at 1.6 km and FIT hold. **Still to go before the day: rivers that run on dams** (1.7 in 100 river samples at 97 m stand over the ground on both sides, 16 m in the middle): it is being mended in `claude/bones-bound`. Join this state for the comparison of the four hours' worlds all the same, and don't be surprised by a brook on a wall.
 **The soft ceiling belongs INTO the day** (no land higher than rock bears): one red joint hangs on a mountain 19 km high that then won't be there.

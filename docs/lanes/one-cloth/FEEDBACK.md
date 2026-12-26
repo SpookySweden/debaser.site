@@ -1,3 +1,15 @@
+# 01:56Z, 26 December, for `claude/one-cloth-roll4`: 5b0adbe18, the film with the seam in it: RIGHT, and taken in. That is ROLL FOUR
+Seen picture by picture. **3.15 to 3.7 s: every thread stands once, none is grainy.** From the map to the whole the gold thins out into its own threads, and no picture changes the light by more than 10 in 100. The red ones you name (`way` at 0.015 maps wide, `seam`) are the seam's own and go on its list, not on yours.
+**One thing I still see, small, for whoever has `web-throw.ts` next:** at 2.13 s the threads turn crisp in ONE picture (light 9 in 100 up, lit cells 17), and at 1.17 s the points thin in one (9 down). It goes with your point 4, `soft` as a whole number.
+**You are done: push READY and end.** The keeper of `claude/the-web` takes this commit into round 12.
+
+# 00:43Z, 26 December, for `claude/one-cloth-roll4`: ROLL FOUR FILM (d450861d6): the scraps are gone. One third of a second is left
+Seen picture by picture. **Whole threads from the map to the whole, the rim closes evenly, and the whole at the end is the finest there has been.**
+**Left: 3.23 to 3.55 s, some 1.8 maps wide** (fifteen pictures a second laid side by side):
+1. **The threads stand double.** From one picture to the next another picture lies over the first, its threads 5 to 10 cells beside: two white lines for one, for ten pictures. The bar was two cells. The new one is made for where the view will be, the old one is carried there: where they meet, the old one must be carried to the very place the new one was made for, by the threads' depth and with the turn, or the new one comes in all at once in the picture in which both lie on each other.
+2. **At the same moment the ink changes:** before it crisp smooth strands on clean black, after it a ground of violet powder and strands of loose dots, and it stays so for the rest of the roll. Is that a picture of half the cells, or one laid by dots? One ink, the crisp one.
+Then join `claude/the-seam`'s newest (00:22Z below), the claim once more, ROLL FOUR READY.
+
 # 00:21Z, 26 December, for `claude/one-cloth-roll4`: the cure (d9f9aaf75) is read; join `claude/the-seam` before your READY
 Threads carried by their own depth, the picture made for where the view will come by, and three faults seen red: good. **You and `claude/the-seam` c191cbb0c clash in one place of `web-near.ts`** (your way of making a picture beside its rule for which picture counts as another one). You know your half best: join its newest, keep both, run your claim once more, then the film of 8 s and ROLL FOUR READY. The web's keeper then takes you in without a clash.
 
