@@ -1,7 +1,27 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 04:24Z.
+**Still being measured.** What stands here was seen by 04:43Z.
+
+## WHERE THE ROPE WENT: it hangs on when each patch comes; and between f706e51e3 and 562adbe49 one more thing took it
+The way in alone, plain Node (`Temp/THE-WEB/proof-rope.cjs`, 384 x 216, universe 480, down to 0.0065 maps wide), each tree twice: with the bench's usual helpers, and with helpers so quick (a fiftieth) that nothing is late. Mean light nearer than 0.01:
+| Tree | Usual helpers | Quick helpers | With quick helpers one sees |
+|---|---|---|---|
+| b264a9d00 | **6.4** | 20.7 | a dense golden knot of strands about the galaxy |
+| 557411443 | 5.2 | 15.5 | another web, thinner |
+| c191cbb0c | 5.5 | 20.5 | the knot |
+| f706e51e3 | 5.5 | 20.8 | the knot |
+| 562adbe49 | | 6.9 | **thin strands, no knot** |
+| 04c7b1e38 | | 6.7 | the same |
+| 1b7d74ddb | 6.1 | 6.8 | the same |
+| 4277839c6 | 6.1 | 6.8 | the same |
+| 4277839c6 with `slides: 1000` | 6.1 | 6.8 | the same, **to the last digit of light and place** |
+
+`stills/proof-12-where-the-rope-went.png`: above, usual helpers: round 10 (from the long ride), b264a9d00, f706e51e3, 1b7d74ddb; below, quick ones: b264a9d00, f706e51e3, 562adbe49, 1b7d74ddb.
+1. **b264a9d00 isn't a good end on this ride:** with the usual helpers its rope is gone too. (In 523, on the built page, the journey saw it there.) Round 10 has a rope with the usual ones, and it is another one than the knot the quick ones give.
+2. **So as far as f706e51e3 it is lateness:** the same tree has 5.5 or 20.8 by its helpers' pace alone. Which strand the galaxy ends on hangs on when each patch came.
+3. **Between f706e51e3 and 562adbe49 something else is added:** from there on the knot is gone however quick the helpers are. Of the pushes named at 04:10Z none does that.
+4. **The limit on the slide (`slides`) changes nothing here.**
 
 ## 2. The ride of 758 pictures beside round 10's (1b7d74ddb; 562adbe49 gives the same to a cell's breadth of light)
 `stills/proof-12-the-ride-beside-round-10.png`, in pairs, left round 10, right now: 0.23, 0.12, 0.06, 0.03 maps wide in; 0.020, 0.013, 0.008, and standing at 0.0065. The bench's own clock, so nothing here hangs on this machine.
