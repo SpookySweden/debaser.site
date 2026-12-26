@@ -26,8 +26,9 @@ import type { Camera } from '../universe';
 import { NIGHT, farNow } from '../faraway';
 import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
+import { putEvenly, readyEvenly } from './evenly';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putEvenly, putSheet, readyDepths, shownAt, Stand, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putSheet, readyDepths, shownAt, Stand, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -901,7 +902,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (drawn > 0 && !held.bare) {
     if (bandNow.arms > 0) putEvenly(pixels, sheet, w, bandNow.arms, now.ground, shares.told ? shares.gone : null);
     else putSheet(pixels, sheet, shares.told ? shares.gone : null, w);
-  }
+  } else if (bandNow.arms > 0) readyEvenly(w, h);
   // (On the way to a cloud that is looked through: the kernel is made in pictures that have nothing of it to lay yet.)
   if (anyMet() && [...clouds.values()].some((c) => goesIn(c) && (c.softly || c.soft !== null))) readyDepths(w, h);
   const about = round.shown?.a.open ?? null;

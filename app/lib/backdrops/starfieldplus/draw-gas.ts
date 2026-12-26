@@ -249,7 +249,7 @@ function comeEvenly(pixels: Uint32Array, bare: Uint32Array, left: number, ground
   const t = Math.round(left * 256), o = 256 - t;
   for (let i = 0; i < pixels.length; i += 1) {
     if (pixels[i] === bare[i]) continue;
-    const [a, b] = [pixels[i] === 0 ? ground : pixels[i], bare[i] === 0 ? ground : bare[i]];
+    const a = pixels[i] === 0 ? ground : pixels[i], b = bare[i] === 0 ? ground : bare[i];
     const ink = ((((a & 0xff00ff) * t + (b & 0xff00ff) * o) >>> 8) & 0xff00ff) | ((((a & 0xff00) * t + (b & 0xff00) * o) >>> 8) & 0xff00);
     pixels[i] = ink === (ground & 0xffffff) ? 0 : ink | 0xff000000;
   }
