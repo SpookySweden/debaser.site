@@ -6,8 +6,10 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 const { COPY, NEXT, env, WAY, SEARCH } = require('./ride.cjs');
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')); way.minute = way.film?.minute ?? way.minute; // (another minute than the ride's: this way takes less of the hour, and the sun is to stand as high at the bank)
+const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')); way.minute = Number(arg('--minute', way.film?.minute ?? way.minute)); const SCOUT = process.argv.includes('--scout'); /* (`--scout --minute 25.35`: the same way with nothing filmed and hardly a wait, to read how the sun stands over the landing: scout.txt) */ // (another minute than the ride's: this way takes less of the hour, and the sun is to stand as high at the bank)
 const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597 + Number(arg('--port', 0)), 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, LONG = { 'the land of the hour': 90, 'the way to one galaxy': 300 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+/** Pictures a roll on the web, by the zoom one is at: where it grows empty before the galaxy (rolls 30 to 33) three rolls a second, coming on and going off gently (FEEDBACK.md, 26 December, 03:13Z). */
+const THIN = [[63, 15], [80, 13], [100, 11], [215, 10], [270, 12], [340, 14], [Infinity, 15]];
 /** Where one rests, in this order: the first roll at which it is true. */
 const RESTS = [
   ['the opening view, the whole map', (s) => !s.outside && !s.inside && s.z >= 1],
@@ -104,10 +106,10 @@ const RESTS = [
       }
       const ms = Date.now() - from; if (ms > 80) { owing += 1; slowest = Math.max(slowest, ms); }
     };
-    const frames = async (many) => { for (let k = 0; k < many; k += 1) { if (!process.argv.includes('--late')) await drawnOut(); await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
+    const frames = async (many) => { for (let k = 0; k < many; k += 1) { if (!SCOUT && !process.argv.includes('--late')) await drawnOut(); await page.evaluate(() => window.__frame()); if (SCOUT) { n += 1; continue; } const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
     const hold = async (cap, more = () => false) => {
       const from = Date.now(); let quiet = 0, left = '';
-      while (Date.now() - from < (Object.entries(LONG).find(([what]) => left.includes(what))?.[1] ?? cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
+      while (Date.now() - from < (SCOUT ? (left.includes('the land of the hour') ? 60 : 0.1) : Object.entries(LONG).find(([what]) => left.includes(what))?.[1] ?? cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
         const l = await look(); left = needs(l) || (more(l) ? "the land's files" : ''); if (left === '') { if ((quiet += 1) >= 2) break; } else quiet = 0; await page.evaluate(() => window.__same()); }
       const s = (Date.now() - from) / 1000;
       if (s > 0.8) told.waits.push({ at: Number((n / FPS).toFixed(1)), s: Number(s.toFixed(1)), still: left });
@@ -127,15 +129,15 @@ const RESTS = [
       if (from !== null && from <= 1.8) {
         const apart = ({ sky: { xs, ys, world, sun } }) => Math.hypot(world.x - sun.x, world.y - sun.y) > 14 && world.x > 12 && world.x < W - 12 && world.y > 12 && world.y < H - 12 && xs.every((x, k) => k === way.went.world || x === null || Number.isNaN(x) || Math.hypot(x - world.x, ys[k] - world.y) > 9);
         let k = 0; for (let alone = 0; k < 240 && alone < 10; k += 1) { alone = apart(await says()) ? alone + 1 : 0; await frames(1); }
-        log(`its world stood alone after ${k} pictures, ${from.toFixed(2)} off`);
-        for (let n_ = 0; n_ < 2; n_ += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
+        { const { sky: { xs, ys, world, sun } } = await says(); log(`its world stood alone after ${k} pictures, ${from.toFixed(2)} off`, JSON.stringify({ world, sun: [sun.x, sun.y].map(Math.round), ahead: sun.ahead > 0, others: xs.map((x, i) => (x === null || Number.isNaN(x) ? null : [Math.round(x), Math.round(ys[i])])) })); }
+        for (let n_ = 0; n_ < 2; n_ += 1) { await point((await says()).sky?.world); await sleep(30); await frames(1); } // (a real picture: the page hears of the pointer's place with it, and a roll before that counts where the pointer was)
       }
       if ((atSun(await says()) ?? 1) < 0.5) throw new Error('its world never stood clear of its sun: set out at another second (film.minute)');
       const l = await says(), v = l.sky?.visit;
       if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
       else if (!l.inside) await point(l.map);
-      else if (!opened) { if (!v || v.system !== way.went.sun || (v.planet < 0 && v.shown > 12)) await point(l.sky?.sun); else if (v.planet < 0 && v.shown > 1.8) await page.mouse.move(24 * CELL, 24 * CELL); /* (at the sun the pointer lies aside, where no world goes by under it: the wheel goes on to the sun) */ else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
+      else if (!opened) { if (!v || v.system !== way.went.sun || (v.planet < 0 && v.shown > 12)) await point(l.sky?.sun); else if (v.planet < 0 && v.shown > 1.8) await page.mouse.move(24 * CELL, 24 * CELL); /* (at the sun the pointer lies aside, where no world goes by under it: the wheel goes on to the sun) */ else if (v.planet === way.went.world) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
       await hide();
       told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)), away: l.sky?.away ?? undefined, ...sunOf(l) });
       await page.mouse.wheel(0, -100);
@@ -145,7 +147,8 @@ const RESTS = [
       // (From one pace to the other over a second or two: a picture fewer with each roll, and before the sun, by how near it is, one more with each.)
       const dark = next > 0 && next < RESTS.length && RESTS[next][0] === 'at its sun', off = l.sky?.visit?.shown ?? Infinity;
       since = dark ? since + 1 : 0;
-      const pace = dark ? Math.max(10, A_ROLL - since, off > 100 ? 10 : off > 63 ? 11 : off > 39 ? 12 : off > 24 ? 13 : 14) : A_ROLL;
+      if (SCOUT && v?.planet >= 0) fs.appendFileSync(path.join(out, 'scout.txt'), `${roll}\t${(n / FPS).toFixed(1)}\t${l.sky?.away ?? ''}\t${sunOf(l).sun ?? ''}\n`);
+      const pace = dark ? Math.max(10, A_ROLL - since, off > 100 ? 10 : off > 63 ? 11 : off > 39 ? 12 : off > 24 ? 13 : 14) : l.inside || l.outside ? A_ROLL : THIN.find(([z]) => l.z < z)[1];
       await frames(4); await hold(cap); await frames(pace - 4);
       const now = await says();
       if (now.sent && !opened) { await hold(90, (it) => !it.opened); opened = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'CUT: the land has opened' }); }

@@ -16,7 +16,7 @@ Asked at 02:26Z. `claude/the-seam` 562adbe49, built, universe 523, from the whol
 ## THE TRY: with that error heard, the web goes on, from the whole to the galaxy (03:10Z)
 In the ride's copy alone, four lines in `web-thread.ts`'s `worker.onmessage` (`ride.cjs --build --hear`): `failed` with number 0 and a leaf in hand: `weaves = null; return weave();`. The limit as it is, 600. Begun at the whole, as ride 6.
 - **`heard-14-to-22.png`, `heard-24-to-35.png`:** left the web with two helpers and no limit, right this one. All the threads are there. From 24 to 30 it is one net that grows finer and leads to the galaxy itself; **no beam, no blocks, no black roll, and no change of picture at 25 to 26 or 30 to 31.**
-- **Waiting (`heard.tsv`),** beside a film on the same machine: most rolls 1 to 4 s. Over 20 s: 6 and 7 at the map (the first of each depth), 20 (36 s), and 31, LATE, for the way to one galaxy.
+- **Waiting (`heard.tsv`),** beside a film on the same machine: most rolls 1 to 4 s. Over 20 s: 6 (31 s), 20 (36 s), 33 (31 s); LATE, a minute: 7, the web under the map, and 31 and 32, the way to one galaxy.
 - **What isn't right yet:** from 18 on the great rope slides away from the mark, up and to the left, and at 22 it is nearly out of the picture; the galaxy hangs on a finer thread. With the two helpers the mark stayed at the rope's rim. At 32 the galaxy's web stands in loose specks for one or two rolls.
-- **Not measured:** what this web holds (the tab's number in the stills is the film's, beside it), and the way out from the galaxy with it.
+- **It held 1.3 GB** in the tab at roll 39, read once. **Not measured:** the way out from the galaxy with it.
 - It is a try and no cure: the sideways leaves of that patch are still asked for and still fail, up to three times each way.

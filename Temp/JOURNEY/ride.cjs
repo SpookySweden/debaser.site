@@ -188,6 +188,8 @@ if (WHY) PROBES.push(
         const told = whyTold ?? {`],
   ['cyclical/web-loom.ts', 'export function makeList(): { ', 'export function makeList(): { why: () => object; '],
 );
+// (`--bare`, for the film: nothing that belongs to the pointer: no bracket about the galaxy under it.)
+if (process.argv.includes('--bare')) PROBES.push(['cyclical/dive.ts', "    if (state.rung === 'cosmos') drawGoBracket(state.cosmos, pixels, palette, env);\n", "    if ((globalThis as { __bracket?: boolean }).__bracket === true) drawGoBracket(state.cosmos, pixels, palette, env);\n"]);
 const treeOf = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() + '\n' + require('node:crypto').createHash('sha1').update(execFileSync('git', ['diff', 'HEAD', '--', 'app', 'public', 'package.json'], { cwd: ROOT, maxBuffer: 1e9 }) + JSON.stringify(PROBES)).digest('hex');
 function build() {
   const mark = path.join(COPY, '.journey'), tree = treeOf();
