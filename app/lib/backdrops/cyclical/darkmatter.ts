@@ -180,7 +180,7 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   Object.assign(kept, { at: f, steps: view.steps ?? NaN });
   const whole = (n: number): Field => {
     const field = kept.spare.pop() ?? newField();
-    for (const _ of fieldThen(kept, field, n, cycle)) void _;
+    for (const all = fieldThen(kept, field, n, cycle); !piece(all); );
     return Object.assign(field, { was: null, since: -1, ready: -1, glide: -1 });
   };
   const drop = (): void => {
@@ -235,7 +235,7 @@ function workOnField(cycle: Cycle, f: number): void {
     kept.target.bucket = target;
     kept.making = fieldThen(kept, kept.target, target, cycle);
   }
-  if (kept.making.next().done !== true || kept.target === null) return;
+  if (!piece(kept.making) || kept.target === null) return;
   Object.assign(kept.target, { was: null, ready: f, glide: -1 });
   if (kept.back) Object.assign(kept.shown, { was: kept.target, since: bucket / MOMENTS, as: 256, glide: f });
   else kept.ahead.push(kept.target);
@@ -501,8 +501,13 @@ export type DarkView = { readonly seen?: number; readonly tick?: number; /** How
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
-/** What the last frame drew, for the pictures and the checks (`grid`: the width of the grid the threads shown were laid on; `keeps`: the one they keep now). */
-export const DREW = { slid: 0, specks: 0, sparks: 0, vaults: 0, grid: 0, keeps: 0 };
+/** What the last frame drew, for the pictures and the checks (`grid`: the width of the grid the threads shown were laid on; `keeps`: the one they keep now; `pieces`: of the fields and sets made, since a check last set it to 0). */
+export const DREW = { slid: 0, specks: 0, sparks: 0, vaults: 0, grid: 0, keeps: 0, pieces: 0 };
+/** One piece of a field or a set made; whether that was the last of it. */
+function piece(making: Generator<void, void>): boolean {
+  DREW.pieces += 1;
+  return making.next().done === true;
+}
 
 /** The vaults in view this frame: the screen place of each, its ring, its number. */
 const seen: { x: number; y: number; e: number; v: Vault; line: number }[] = [];
@@ -1349,7 +1354,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   const now = field.bucket / MOMENTS;
   if ((first && !hidden) || (slept && !more && own.shown.bucket !== field.bucket)) {
     // At once the first time, and for a page that slept: it stands, till the one before it is there too.
-    for (const _ of layThreads(own, own.shown, field, wide, tall)) void _;
+    for (const all = layThreads(own, own.shown, field, wide, tall); !piece(all); );
     Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: comes, afresh: false });
     own.next.bucket = own.was.bucket = -1;
     return true;
@@ -1361,7 +1366,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   if (own.afresh) {
     // (In sight before it is done: the rest of it now.)
     let done = false;
-    do done = own.making?.next().done !== false; while (!hidden && !done);
+    do done = own.making === null || piece(own.making); while (!hidden && !done);
     if (done) Object.assign(own, { afresh: false, making: null });
     return true;
   }
@@ -1378,7 +1383,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
       })();
     }
     if (own.back && own.making !== null) {
-      if (own.making.next().done === true) Object.assign(own, { making: null, back: false, from: now, as: 256, glide: f });
+      if (piece(own.making)) Object.assign(own, { making: null, back: false, from: now, as: 256, glide: f });
       return true;
     }
   }
@@ -1415,7 +1420,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     }
   }
   if (own.making === null) return false;
-  if (own.making.next().done === true) Object.assign(own, { making: null, ready: f });
+  if (piece(own.making)) Object.assign(own, { making: null, ready: f });
   return true;
 }
 

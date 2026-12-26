@@ -10,6 +10,8 @@
  *           has no meetings: no marks, the two of a meeting where they would be alone. Held to its number, and red if that grows (`LIST`).
  *   depth   in a galaxy, at a sun with its worlds, by a world's ground, all looking from one place: one who came a minute ago (30 pictures a second) beside one who came 20 s ago.
  *           In the galaxy not one cell; the others are LEFT too, each held to its number (`DEPTHS`): what glows on behind a thing that moves, and the clouds' samples, a quarter a picture.
+ *   share   no picture does more than its SHARE of the making of the web's fields and threads, counted in pieces (`DREW.pieces`), not in milliseconds: after the first picture of whoever
+ *           has just come (at eight moments between two sets, 60 and 30 pictures a second), and on the way back from a galaxy.
  * Broken on purpose at the end of every run (PLANTS): each must fail, at the part named. The first is a time counted from the page's opening.
  *   node Temp/check-same-for-all.cjs [--no-plants] [--only map:10:32]          about two minutes, four side by side
  */
@@ -40,7 +42,10 @@ const PLANTS = {
 const LIST = 620;
 /** Cells of 300 x 162 (22,317, 5,322 and 48,600 of them lit): on 25 December 0, 51 and 1,943. */
 const DEPTHS = { galaxy: 0, system: 60, ground: 2000 };
-const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list', ...Object.keys(DEPTHS).map((place) => `depth:${place}`)];
+/** Pieces a picture, by how many pictures a second there are: a piece a sixtieth of a second. */
+const SHARE = { 60: 1, 30: 2 };
+const SHARES = [10, 60].flatMap((minutes) => ['come', 'back'].map((way) => `share:${minutes}:${way}`));
+const PARTS = [...SHARES, ...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list', ...Object.keys(DEPTHS).map((place) => `depth:${place}`)];
 const [only, plant] = [arg('--only'), arg('--plant')];
 
 if (only === null) {
@@ -79,6 +84,28 @@ if (only === null) {
     assert.equal(r.at, t, "the bench's clock is true");
     return r;
   };
+  /** Into the lit galaxy nearest the middle 36 seconds before the moment, and from 7.8 on home by ESC. */
+  const homeAgain = () => {
+    let [k, dot] = [0, -1];
+    const go = (me) => {
+      k += 1;
+      const { rails, cycle } = me.state.cosmos;
+      if (me.back <= 36 && dot < 0) {
+        let best = 9;
+        for (let i = 0; i < cycle.matter.n; i += 1) {
+          const off = Math.hypot(rails.matterX[i] - 0.5, rails.matterY[i] - 0.25);
+          if (rails.matterIn[i] === 0 && cycle.ignite[i] <= rails.f && off < best) [best, dot] = [off, i];
+        }
+        me.L('cyclical/dive.ts').dive(me.state, dot, me.v, me.env);
+        me.dot = dot;
+      }
+      if (me.back <= 7.8 && k % 30 === 0 && !me.home) {
+        me.act('wide');
+        me.home = me.state.rung === 'cosmos';
+      }
+    };
+    return go;
+  };
   const [part, a, b] = only.split(':');
   // (The list of the hour's meetings is made at once here, as in node: how long a page waits for it is `list`.)
   const listed = { list: true };
@@ -92,6 +119,29 @@ if (only === null) {
       assert.equal(d.cells, 0, `${at}:00 of ${minutes} minutes, ${name}: ${d.cells} of ${d.lit} lit cells differ from one who came ${SOON} s ago`);
       console.log(`${at}:00 of ${minutes} minutes, ${name}: 0 of ${d.lit} lit cells differ`);
     }
+  } else if (part === 'share') {
+    const minutes = Number(a);
+    const heaps = [];
+    const all = (name, fps, at, how, from) => {
+      let [most, sum, n, last] = [0, 0, 0, null];
+      const count = (me) => {
+        const { DREW } = me.L('cyclical/darkmatter.ts');
+        // (What the picture before did: the first of all, which makes what stands, is let be.)
+        if (last !== null && from(last)) [most, sum, n] = [Math.max(most, DREW.pieces), sum + DREW.pieces, n + 1];
+        DREW.pieces = 0;
+        last = { k: last === null ? 0 : last.k + 1, back: me.back };
+      };
+      see(minutes, at, { ...listed, fps, ...how, go: (me) => { count(me); how.go?.(me); } });
+      assert.ok(sum > 20, `${name}: work was seen (${sum} pieces in ${n} pictures)`);
+      heaps.push([most, SHARE[fps], `${name}, ${fps} pictures a second: ${most} pieces in one picture, ${SHARE[fps]} at the most`]);
+    };
+    if (b === 'come') {
+      // (Three seconds from its opening, at eight places between two sets' moments: 400 of them a cycle.)
+      for (let eighth = 0; eighth < 8; eighth += 1) for (const fps of eighth % 4 === 0 ? [60, 30] : [60]) all(`just come, ${eighth} eighths on`, fps, ((133 + eighth / 8) * 60) / 400, { before: 3 }, ({ k }) => k > 0);
+    } else for (const fps of [60, 30]) all('back from a galaxy', fps, 20, { before: 40, far: 10, farFps: 4, go: homeAgain() }, ({ back }) => back <= 7.8);
+    const worst = heaps.sort((x, y) => y[0] / y[1] - x[0] / x[1])[0];
+    assert.ok(worst[0] <= worst[1], worst[2]);
+    console.log(`the most in ${heaps.length} rides: ${worst[2]}`);
   } else if (part === 'depth') {
     const [cells, lit] = require('./same-for-all/depths.cjs').depth(a, { plants: plants.map((p) => [...p]) });
     assert.ok(cells <= DEPTHS[a], `${a}: ${cells} of ${lit} lit cells differ, ${DEPTHS[a]} at the most till now`);
@@ -107,27 +157,11 @@ if (only === null) {
     assert.ok(d.cells <= LIST, `without the list of meetings ${d.cells} of ${d.lit} lit cells differ, ${LIST} at the most till now`);
     console.log(`LEFT: in a page's first nine seconds, without the list of meetings, ${d.cells} of ${d.lit} lit cells differ (${LIST} at the most)`);
   } else if (part === 'back') {
-    let [k, dot] = [0, -1];
-    const go = (me) => {
-      k += 1;
-      const { rails, cycle } = me.state.cosmos;
-      if (me.back <= 36 && dot < 0) {
-        // The lit galaxy nearest the middle.
-        let best = 9;
-        for (let i = 0; i < cycle.matter.n; i += 1) {
-          const off = Math.hypot(rails.matterX[i] - 0.5, rails.matterY[i] - 0.25);
-          if (rails.matterIn[i] === 0 && cycle.ignite[i] <= rails.f && off < best) [best, dot] = [off, i];
-        }
-        me.L('cyclical/dive.ts').dive(me.state, dot, me.v, me.env);
-      }
-      if (me.back <= 7.8 && k % 30 === 0 && !me.home) {
-        me.act('wide');
-        me.home = me.state.rung === 'cosmos';
-      }
-    };
+    const go = homeAgain();
     const one = see(60, 20, { before: SOON, ...listed });
     const other = see(60, 20, { before: 40, far: 10, farFps: 4, ...listed, go });
     const { root, rails } = other.state.cosmos;
+    const { dot } = other.me;
     assert.ok(other.me.home && root.cam.z === 1 / root.apart, 'he has been in a galaxy and is home');
     const per = Math.max(w, 2 * h);
     const [x, y] = [w / 2 + (rails.matterX[dot] - 0.5) * per, h / 2 + (rails.matterY[dot] - 0.25) * per];
