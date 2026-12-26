@@ -974,8 +974,9 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
  * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
 /** `wide` by `tall`: the grid it was laid on (GL6c: drawn on it, whatever the grid the next is laid on). */
+/** `heirs`: for a set on another grid than the one before it, which of its own each of the older ones is (-1: none), so that the older ones' order goes over to its own a speck at a time (`drawTween`). */
 /** `ways`: how each slides from the set before (`slide.ts`); `stands`: where each is, for a set with none (the first of a sky; one laid on another grid). */
-type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; seenAs: string; cell: Int32Array };
+type Laid = { ways: Ways | null; heirs: Int32Array | null; stands: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; seenAs: string; cell: Int32Array };
 /**
  * SAME FOR ALL: `shown`, on the screen; `was`, the one before, which it takes the place of from the moment `from`, over so much of the cycle (`over`); `next`, the one being made, or made and waiting
  * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'; `afresh`: `shown` itself is being laid, out of sight.
@@ -984,7 +985,7 @@ type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; t
 type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; missed: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
-const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
+const newLaid = (): Laid => ({ ways: null, heirs: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
 const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, missed: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
@@ -1089,6 +1090,7 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1):
   now.pair = null;
   now.taken = null;
   now.ways = null;
+  now.heirs = null;
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
   // (GL6c: the one before may be on another grid: read on this one.)
   const [rx, ry] = [wide / was.wide, tall / was.tall];
@@ -1112,6 +1114,9 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1):
   now.taken = t.taken;
   yield;
   now.ways = yield* waysIn(now, was);
+  if (now.ways !== null) return;
+  now.heirs = new Int32Array(was.n).fill(-1);
+  for (let i = 0; i < now.n; i += 1) if (t.pair[i] >= 0) now.heirs[t.pair[i]] = i;
 }
 
 /**
@@ -1169,8 +1174,8 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
     no[i + w] = 1;
     drawn += 1;
   };
-  // (GL6c: the one before may be on another grid: read on this one.)
-  const [rx, ry] = [wide / was.wide, tall / was.tall];
+  // (GL6c: the one before may be on another grid: read on this one. By its width both ways, as it was drawn till now: by its height too, a whole number of rows, one speck in five stepped a cell up or down at once.)
+  const [rx, ry] = [wide / was.wide, wide / was.wide];
   const [halfWide, halfTall] = [wide / 2, tall / 2];
   const { n, x, y, ink, luck: lucks } = now;
   const [wasX, wasY] = [was.x, was.y];
@@ -1178,10 +1183,30 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   const { ways } = now;
   const plain = ways !== null && amp === 0 && kept === 256 && clearOf === 1;
   if (plain) drawn += slideAll(pixels, mark, no, lit, now, ways, cut, share, { w, h, by, ox, oy, ws, hs });
-  else for (let i = 0; i < n; i += 1) {
+  const taken = now.taken as Uint8Array;
+  const fade = (j: number): void => {
+    if (taken[j] === 1 || was.luck[j] < cut || was.luck[j] >= share) return;
+    let cx = Math.floor(((wasX[j] + 0.5) * rx - 0.5 + 0.5 + amp * (spot(j, 0) - 0.5)) * by - ox);
+    if (cx < 0) cx += ws;
+    let cy = Math.floor(((wasY[j] + 0.5) * ry - 0.5 + 0.5 + amp * (spot(j, 1) - 0.5)) * by - oy);
+    if (cy < 0) cy += hs;
+    if (cx < left || cx >= right || cy < top || cy >= foot || no[(cy + 1) * w + cx] !== 0) return;
+    put(cx, cy, was.ink[j], j);
+  };
+  // (Onto another grid: first those that are not themselves yet, `inked`, in the older set's order, those with no twin among them; then the rest in their own. In its own order at once, 2,568 cells changed
+  // hands in one picture, at 44:33 of one hour: of two that come to one cell the first has it, and those with no twin came last.)
+  const { heirs } = now;
+  const before = heirs === null || plain ? 0 : was.n;
+  if (!plain) for (let q = 0; q < before + n; q += 1) {
+    const i = q < before ? (heirs as Int32Array)[q] : q - before;
+    if (i < 0) {
+      fade(q);
+      continue;
+    }
     const luck = lucks[i];
     if (luck >= share) continue;
     const j = pair[i];
+    if (before > 0 && q < before === (j < 0 || inked(i, cut))) continue;
     let X = x[i];
     let Y = y[i];
     if (j >= 0) {
@@ -1209,18 +1234,8 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
     if (cy < top || cy >= foot || no[(cy + 1) * w + cx] !== 0) continue;
     put(cx, cy, j < 0 || inked(i, cut) ? ink[i] : was.ink[j], i);
   }
-  const taken = now.taken as Uint8Array;
   const gone = ways?.gone ?? null;
-  for (let k = 0, many = gone === null ? was.n : gone.length; k < many; k += 1) {
-    const j = gone === null ? k : gone[k];
-    if (taken[j] === 1 || was.luck[j] < cut || was.luck[j] >= share) continue;
-    let cx = Math.floor(((wasX[j] + 0.5) * rx - 0.5 + 0.5 + amp * (spot(j, 0) - 0.5)) * by - ox);
-    if (cx < 0) cx += ws;
-    let cy = Math.floor(((wasY[j] + 0.5) * ry - 0.5 + 0.5 + amp * (spot(j, 1) - 0.5)) * by - oy);
-    if (cy < 0) cy += hs;
-    if (cx < left || cx >= right || cy < top || cy >= foot || no[(cy + 1) * w + cx] !== 0) continue;
-    put(cx, cy, was.ink[j], j);
-  }
+  if (before === 0) for (let k = 0, many = gone === null ? was.n : gone.length; k < many; k += 1) fade(gone === null ? k : gone[k]);
   DREW.specks += drawn;
   DREW.slid = n;
 }
@@ -1248,6 +1263,7 @@ function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: 
   out.pair = null;
   out.taken = null;
   out.ways = null;
+  out.heirs = null;
   out.stands = null;
   out.seenAs = '';
   out.bucket = field.bucket;
