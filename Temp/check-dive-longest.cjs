@@ -13,7 +13,7 @@
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'dive-longest-out');
-const [MORE, SPARE, ROUNDS, FIRST] = [1.4, 8, 5, 5];
+const [MORE, SPARE, ROUNDS, FIRST] = [1.4, 5, 5, 5];
 const FAULT = ['app/lib/backdrops/starfieldplus/terrain/globe.ts', 'const ozone = warming ? 1 : ozoneOf(w, v.lived);', 'const ozone = ozoneOf(w, v.lived);'];
 
 /** One dive, as the page makes it: its longest pictures, how long each was and which one, the longest first. */

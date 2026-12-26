@@ -7,6 +7,8 @@
  *   4 that changes nothing: the pictures of the way in are the ones of a page that nobody touched till its own warm-up had drawn as often, cell for cell
  *   5 a galaxy's dots, laid out by rounds in pieces, are those the sort gave
  *   6 A VERY SLOW MACHINE GETS IN: however long each look at the clock takes, so much is made in every picture that waits
+ *   7 WORK AHEAD GOES ON on a page that is steadily behind: with two or three steps in every picture, whichever step it began with, the warm-up gets on, and the galaxy in the middle of the web and the one
+ *     for the turn of a universe are made
  * Reads no real clock.   node Temp/check-omega-first-dive.cjs [--only 1,3]    --plants (each planted fault must be caught)
  * Its files: app/lib/backdrops/cyclical/dive.ts, cyclical/galaxies.ts, cyclical/hearth-map.ts, starfieldplus/hearth.ts, starfieldplus/hearth-live.ts, starfieldplus/hearth-dots.ts, starfieldplus/sim.ts, shared/slices.ts
  */
@@ -22,6 +24,7 @@ const PLANTS = {
   atonce: ['cyclical/galaxies.ts', '  FIRST.steps = null;\n  const made', '  const made', '3'],
   longer: [DIVE, 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && PICTURE.late;', 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && (PICTURE.late || (WARM.drawn < WARM.most && ((globalThis as any).HELD = ((globalThis as any).HELD ?? 0) + 1) < 9));', '2'],
   stuck: [DIVE, 'if (n >= WAITED_LEAST && now >= until) break;', 'if (now >= until) break;', '6'],
+  parity: [DIVE, '  if (!PICTURE.late) state.odd = !state.odd;', '  state.odd = !state.odd;', '7'],
   waits: [DIVE, 'WARM.drawn < Math.min(FIRST_DRAWN, WARM.most)', 'WARM.drawn < FIRST_DRAWN', '6'],
   rounds: ['starfieldplus/hearth-dots.ts', 'sorts[q] = byRound.flat();', 'sorts[q] = byRound.reverse().flat();', '5'],
 };
@@ -38,7 +41,7 @@ if (process.argv.includes('--plants')) {
   process.exit(missed === 0 ? 0 : 1);
 }
 const planted = opt('plant') === null ? [] : [PLANTS[opt('plant')].slice(0, 3)];
-const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5', '6'];
+const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5', '6', '7'];
 // (Some of the engine's work goes by how long a picture took: a clock of the check's own, or two rides alike would differ by the machine's mood.)
 let asked = 0;
 performance.now = () => (asked += 0.01);
@@ -47,9 +50,9 @@ const ok = (good, words) => { claims += 1; if (!good) { bad += 1; console.log(` 
 const hash = (px) => { let s = 0; for (let i = 0; i < px.length; i += 1) s = (Math.imul(s, 31) + px[i]) | 0; return s; };
 
 /** A page just opened, its view as near as the web goes on a galaxy not made yet; the hour stands, and the clock goes on by `tick` ms each time it is asked. */
-function page({ tick = 0.02, warm = false, waited = false } = {}) {
+function page({ tick = 0.02, warm = false, waited = false, f = 0.43 } = {}) {
   asked = 0;
-  const me = side(ROOT, { plants: planted });
+  const me = side(ROOT, { f, plants: planted });
   const [D, G, F] = [me.O, me.L('cyclical/galaxies.ts'), me.L('starfieldplus/sim.ts')];
   let at = 0;
   me.S.CYCLICAL_CLOCK.perf = () => (at += tick);
@@ -170,6 +173,36 @@ if (only.includes('6')) for (const [tick, off] of [[0.02, false], [12, false], [
   if (off) p.D.WARM.most = 0;
   const { rows } = dive(p, 1, 0, 400);
   ok(rows.some((r) => r.shown), `6 each look at the clock ${tick} ms on${off ? ', the warm-up switched off' : ''}: one is in after ${rows.length} pictures`);
+}
+if (only.includes('7')) for (const steps of [2, 3]) for (const odd of [false, true]) {
+  const words = `${steps} steps a picture, begun on an ${odd ? 'odd' : 'even'} one`;
+  const till = (p, there, most = 400) => { p.me.state.odd = odd; let k = 0; for (; k < most && !there(); k += 1) p.picture(steps); return k; };
+  // Nobody at the pointer, the whole map: the warm-up.
+  const a = page();
+  a.me.env.pointer = null;
+  const warmed = till(a, () => a.D.WARM.drawn > 0);
+  ok(a.D.WARM.drawn > 0, `7 ${words}: the warm-up draws (${warmed} pictures)`);
+  // The web near by, nobody at the pointer, all warm: the galaxy in the middle is `standStep`'s alone to make.
+  const b = page({ warm: true });
+  const { matter } = b.me.cosmos.cycle;
+  const seedOf = (i) => b.G.galaxySeed(b.me.cosmos.u, b.me.cosmos.n, matter, i);
+  let dot = 0;
+  while (b.me.cosmos.rails.matterIn[dot] === 1 || b.G.galaxyMade(seedOf(dot))) dot += 1;
+  b.me.cosmos.root.cam = { ...b.me.S.camForDot(b.me.cosmos, dot, 30, 192, 108, b.me.env) };
+  b.me.cosmos.root.camTo = { ...b.me.cosmos.root.cam };
+  b.me.env.pointer = null;
+  const had = b.G.MADE.kept;
+  const stood = till(b, () => b.G.MADE.kept > had);
+  ok(b.G.MADE.kept > had, `7 ${words}: the galaxy in the middle of the web is made (${stood} pictures)`);
+  // Put out of a galaxy at the end of a universe: the next one's, `stayStep`'s alone.
+  const c = page({ warm: true, f: 0.99 });
+  c.me.env.pointer = null;
+  const { cosmos } = c.me;
+  const [hole] = cosmos.cycle.holes;
+  c.me.state.stay = { n: cosmos.n, hole: hole.id, x: cosmos.rails.holeX[0], y: cosmos.rails.holeY[0], at: c.me.now, of: null, dot: -1 };
+  const before = c.G.MADE.kept;
+  const next = till(c, () => c.G.MADE.kept > before);
+  ok(cosmos.next !== null && c.me.state.stay !== null && c.G.MADE.kept > before, `7 ${words}: the galaxy for the turn of the universe is made (${next} pictures)`);
 }
 console.log(`${claims} claims, ${bad} red`);
 process.exit(bad === 0 ? 0 : 1);
