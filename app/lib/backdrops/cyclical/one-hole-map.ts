@@ -454,15 +454,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
   const reach = hole.r * 11;
   // (On the live map one is never passed over: a galaxy that falls to a hole off the picture may be on it, and where the map goes round, a copy of the hole.)
   if (flat !== null && (hole.x < -reach || hole.x > ask.w + reach || hole.y < -reach || hole.y > ask.h + reach)) return;
-  // (Its disc well off the picture: only what is on its way in, or thrown out, can still be on it.)
-  const away = ws === 0 && hs === 0 ? Math.max(-hole.x, hole.x - ask.w, -hole.y, hole.y - ask.h) : 0;
-  const wide = hole.r * 3.8 * roomAt(hole.r);
-  // (As far as the ring goes across and up, by how it leans and how flat it is seen; its far half is lifted a little.)
-  const { ax, ay, bx, by } = hole.plane;
-  const [ringX, ringY] = [Math.sqrt(ax * ax + bx * bx), Math.sqrt(ay * ay + by * by)].map((v) => hole.r * roomAt(hole.r) * Math.max(2.4, 3.6 * v));
-  const off = away > 0 && (-hole.x > ringX || hole.x - ask.w > ringX || -hole.y > ringY || hole.y - ask.h > ringY);
-  // (Its beams go out along its axis alone: is their strip off the picture too, nothing it threw out can be on it.)
-  const dark = off && (away > hole.r * 9.5 || ((hole.pull == null || hole.still === true) && !beamsReach(hole, ask.w, ask.h)));
+  const { away, wide, off, dark } = offPicture(hole, ask, ws === 0 && hs === 0);
   // As many dots as a ring of its size has room for once it feeds well, and by what it has taken: little, a few; nothing for long, none.
   // (Counted over the longest a dot goes round: or, once it takes no more, each of the last ones would be given more and more dots.)
   let taken = 0;
@@ -532,6 +524,39 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
   // (A hole that comes or goes is less than a cell for a while: its ring, which by then lies on one cell, comes and goes with it.)
   const fades = flat === null ? soft(hole.r / LEAST_RING) : 1;
   if (fades < 1) for (let k = before; k < DOTS.n; k += 1) DOTS.light[k] *= fades;
+}
+/** How far a hole is off the picture (0: it is on it, or the map goes round), and how wide its ring; `off`: nothing of its ring is on the picture; `dark`: nor of its beams. */
+function offPicture(hole: Hole, { w, h }: HolesAsk, once: boolean): { away: number; wide: number; off: boolean; dark: boolean } {
+  // (Its disc well off the picture: only what is on its way in, or thrown out, can still be on it.)
+  const away = once ? Math.max(-hole.x, hole.x - w, -hole.y, hole.y - h) : 0;
+  const wide = hole.r * 3.8 * roomAt(hole.r);
+  // (As far as the ring goes across and up, by how it leans and how flat it is seen; its far half is lifted a little.)
+  const { ax, ay, bx, by } = hole.plane;
+  const [ringX, ringY] = [Math.sqrt(ax * ax + bx * bx), Math.sqrt(ay * ay + by * by)].map((v) => hole.r * roomAt(hole.r) * Math.max(2.4, 3.6 * v));
+  const off = away > 0 && (-hole.x > ringX || hole.x - w > ringX || -hole.y > ringY || hole.y - h > ringY);
+  // (Its beams go out along its axis alone: is their strip off the picture too, nothing it threw out can be on it.)
+  const dark = off && (away > hole.r * 9.5 || ((hole.pull == null || hole.still === true) && !beamsReach(hole, w, h)));
+  return { away, wide, off, dark };
+}
+/** Of all that fall into a body's holes now (or did so just before): how near the one that comes from farthest must have its hole to the picture to be seen, the width of the ring left out. For a copy that is farther off, and `dark`, `ringOf` would lay nothing. */
+function fromFarthest(cycle: Cycle & HolePlaces, { f, cell, size }: HolesAsk, body: Body): number {
+  const meals = mealsOf(cycle);
+  const [zero, unit] = [cell(0, 0), cell(1, 1)];
+  const [ux, uy] = [unit.x - zero.x, unit.y - zero.y];
+  let most = 0;
+  for (let n = 0; n < body.holes.length; n += 1) {
+    const [at, who] = [meals.at[body.holes[n]], meals.who[body.holes[n]]];
+    const fell = fellOf(body, n, at.length);
+    for (let q = upTo(at, f - FALL * 0.5); q < at.length && at[q] <= f + FALL; q += 1) {
+      if (Number.isNaN(fell[q * 2])) {
+        const { x, y } = fellThere(cycle, meals, body, n, who[q], at[q] - FALL, null);
+        fell[q * 2] = x;
+        fell[q * 2 + 1] = y;
+      }
+      most = Math.max(most, (Math.abs(fell[q * 2] * ux) + Math.abs(fell[q * 2 + 1] * uy)) * 1.2 + size(who[q]));
+    }
+  }
+  return most;
 }
 /** From this half width on, in cells, a ring has all its light. */
 const LEAST_RING = 0.5;
@@ -854,10 +879,15 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
     // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
     if (ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
       const { x, y, r } = one.discs[0];
+      const farthest = one.rings.map(({ body }) => fromFarthest(cycle, one.then ?? ask, body));
       eachWay(x, y, r * 11 + 0.55 * ask.ws, ask, (dx, dy) => {
         DOTS.n = 0;
         Object.assign(CLIP, { w, h });
-        for (const ring of one.rings) ringOf(cycle, one.then ?? ask, ring, { dx, dy });
+        // (Nearly all of the map's copies are so far off that nothing of them is on the picture.)
+        one.rings.forEach((ring, n) => {
+          const { away, wide, dark } = offPicture({ ...ring.hole, x: ring.hole.x + dx, y: ring.hole.y + dy }, ask, true);
+          if (!(dark && away > farthest[n] + wide)) ringOf(cycle, one.then ?? ask, ring, { dx, dy });
+        });
         CLIP.w = 0;
         layDots(pixels, w, h, ask.ground, false);
         layDiscs(pixels, w, h, one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
