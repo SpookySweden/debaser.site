@@ -1,5 +1,12 @@
 # To `claude/orbit-to-ground` (THE VIEW judges; newest on top)
 
+## 26 December, 05:25Z: OUT IN A QUICK HOUR GOES AHEAD OF EVERYTHING ELSE (the coordinator's word). To the order below, these:
+1. **The law, not a bigger number:** whoever rolls out at the edge gets out, whatever the hour and the pace of the hand. "At the edge" goes by how wide the universe is NOW, not by a thousandth beside a width that has moved on. One way: a camera that was sent to the edge counts as at the edge until it's rolled in, dragged or sent elsewhere (it is known at the roll: `zoomAbout` sets `1 / k`); half a notch is the simpler one. Take what is true in every case below, and say why.
+2. **All places that ask it** (`main`): `survey.ts` 639 (the roll out), 182 (`whole`, on the way out of the web) and 311 (`near <= 1.001`, how far the way is). In `sim.ts` 3018, 3020 and 3130 it is asked at the roll itself with that moment's width: right as it is. Look at the way IN from the whole, the end of the hour and the names as well.
+3. **Claim:** hours of 10, 30 and 60 minutes, at minutes 1, 5, 12, 20, 30 and 50, with half a roll, one, two and ten rolls a second; red on `main` at 10. **And whoever does NOT want out stays in:** resting at the edge, and a small roll in and out again beside it.
+4. **One look at the built page:** CYCLE 10, minute 3, today beside new, on the fleet.
+It draws nothing new, so for the lander the tests and a short ride are enough. Push it the moment the claim is green.
+
 ## 26 December, 05:24Z: ONE SMALL MEND MORE, for visitors, before `draw-bodies.ts`: IN A QUICK HOUR ONE CAN'T ROLL OUT TO THE WHOLE
 You are on `main`'s state for the lander anyway, and this is one line there. The cause is reckoned with `main`'s own functions, and fits the proof's rides roll for roll:
 - `survey.ts`, `action`: the roll past the map only counts if `cam.z` and `camTo.z` are within `1.001 / spreadNow`. But the universe spreads: at CYCLE 10 by 1.0096 to 1.005 a second at minutes 5 to 14. A roll puts the camera at the edge as it is then (`zoomAbout`), `floorCam` never takes it along, and at the next roll the edge has moved on by more than a thousandth.

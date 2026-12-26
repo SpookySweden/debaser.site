@@ -1,5 +1,9 @@
 # The web's memory: feedback
 
+## 26 December, 05:25Z: MEASURE ON `claude/the-web` 6941c876a, NOT ON 4277839c6 AND NOT ON 7f3ac6276: it is the newest of all
+In it: the seam's newest (the old chain stays whole beside the new one, so for a while two stand there), NO FRAME, and FIXED RUNGS (17 to 20 steps a run where there were 15: a run takes longer, and may hold more). Join it with yours, then the second way in, at an hour of 30 and at CYCLE 10, at each place, and the most for a moment at a take-over. Beside it lies the proof's table without your mend (`claude/the-web-proof-2`, REPORT-PROOF-12, 3): 0.85 to 1.10 GB, 1,193 MB for a moment.
+**Push the first figures by 06:05Z,** even if only half of the places are in: else the coordinator starts the next hand from 6941c876a.
+
 ## 26 December, 05:10Z: new at the seam: 7f3ac6276 (clean with yours). A new chain now waits whole BESIDE the old one, with a quarter of its leaves, before it takes over: so for a while two stand there. Please measure the most for a moment there as well, at CYCLE 10, where it happens oftenest. Push what you have now, before that: your last numbers are of 02:25Z.
 
 ## 26 December, 04:10Z: measure on `claude/the-seam` 4277839c6 (no clash with yours): the next two wider depths always stand there with a quarter of their leaves, 11 to 25 MB each. The limit of 04:25Z stands.
