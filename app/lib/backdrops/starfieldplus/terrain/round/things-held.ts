@@ -2,14 +2,14 @@
  * THINGS ANYWHERE, the page's side: which squares are wanted from where one is and where one is going, the pool their rows lie in, and what is given up behind one. The helpers make them (`things-made.ts`); here they are only laid down,
  * so much a picture that the page never waits. What hasn't come is missing only as "plainer": the land's own skin already has the mean of it.
  */
-import { ACROSS, type Cut } from './call-up';
+import type { Cut } from './call-up';
 import type { LandHelpers } from './land-helper';
 import { Near, type Part, type Things } from './near';
 import { FACES, RADIUS, dot, type Eye, type Three } from './squares';
 import { CLASSES, thingsName, type Class, type Flow, type Patch, type Things1 } from './things-made';
 
 /** Room for so many things: today's one landing (1,431,740) and a third. Tiles and parts to go with them. */
-const ROOM = { things: 1_900_544, tiles: 65_536, parts: 12_288, water: 32_768 };
+const ROOM = { things: 1_900_544, tiles: 65_536, parts: 12_288, water: 16_384 };
 const UNIT = 256;
 /** The page's own share a picture (milliseconds), and rows to the card at a time. */
 const SPEND = 0.6, ROWS = 4096, CELLS = 5000;
@@ -91,7 +91,7 @@ export class Held {
   private readonly F: readonly [Three, Three, Three]; private frame = 0; private last: { x: number; y: number; z: number; t: number } | null = null; private speed: Three = [0, 0, 0]; private from = { x: 1e9, y: 1e9 };
   /** `at`, `height`: the place whose frame all is told in, and the ground's height there. */
   constructor(readonly helpers: LandHelpers, readonly at: Three, readonly height: number, water?: Things['water'], private readonly clock: () => number = () => performance.now()) {
-    const tall = Math.ceil((ROOM.things * 2) / ACROSS); this.cut = { things: ROOM.things, tiles: 1, rows: new Float32Array(ACROSS * tall * 4), reach: new Float32Array(ROOM.things), whose: new Uint32Array(ROOM.things), box: new Float32Array(ROOM.tiles * 6), from: new Uint32Array(ROOM.tiles + 1), big: new Float32Array(ROOM.tiles), part: new Uint32Array(ROOM.tiles), first: new Uint32Array(ROOM.parts + 1) };
+    this.cut = { things: ROOM.things, tiles: 1, rows: NONE, whose: NOBODY, few: new Array<Float32Array | null>(ROOM.tiles).fill(null), fewAt: new Uint32Array(ROOM.tiles), reach: new Float32Array(ROOM.things), box: new Float32Array(ROOM.tiles * 6), from: new Uint32Array(ROOM.tiles + 1), big: new Float32Array(ROOM.tiles), part: new Uint32Array(ROOM.tiles), first: new Uint32Array(ROOM.parts + 1) };
     this.water = water === undefined ? { body: new ArrayBuffer(ROOM.water * 280), index: new Uint32Array(ROOM.water * 36), parts: [], reach: CLASSES.W.reach, level: height } : null; this.flows = new Float32Array(this.water?.body ?? new ArrayBuffer(0)); if (this.water === null) this.classes = this.classes.filter((c) => c !== 'W');
     for (let t = 0; t < ROOM.tiles; t += 1) this.empty(t); this.near = new Near({ at: [at[0], at[1], at[2]], parts: [{ ...NOTHING, lo: height, hi: height }], body: new ArrayBuffer(0), cut: this.cut, water: this.water ?? water }); this.near.held = this; helpers.onThings = (t) => { if (t.at !== undefined && (t.at[0] !== at[0] || t.at[1] !== at[1] || t.at[2] !== at[2])) return; /* (made for a frame one has left) */ this.inbox.push(t); this.here.add(t.name); this.told.came += 1; };
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
@@ -163,7 +163,7 @@ export class Held {
   /** The next little piece of laying down. False: nothing is left. */
   private lay(gl: WebGL2RenderingContext): boolean {
     const d = this.dead.pop(); if (d !== undefined) { this.near.flowed(gl, d[0], d[1]); return true; }
-    const s = this.coming[0]; if (s !== undefined) { const n = Math.min(ROWS, s.made.cut.things - s.sent), a = s.things * UNIT; if (n > 0) { this.cut.rows.set(s.made.cut.rows.subarray(s.sent * 8, (s.sent + n) * 8), (a + s.sent) * 8); this.near.call.rowsLaid(gl, a + s.sent, n); s.sent += n; } else { this.coming.shift(); this.show(gl, s); } return true; }
+    const s = this.coming[0]; if (s !== undefined) { const n = Math.min(ROWS, s.made.cut.things - s.sent), a = s.things * UNIT; if (n > 0) { this.near.call.begin(gl); this.near.call.rowsLaid(gl, a + s.sent, n, s.made.cut.rows, s.sent * 8); s.sent += n; } else { this.coming.shift(); this.show(gl, s); } return true; }
     const t = this.inbox.shift(); if (t === undefined) return this.roof.go(gl); if (!this.lying.has(t.name)) this.room(t); return true;
   }
   /** A place in the pool; where there is none, what lies farthest beyond what it is told from goes for it. */
@@ -176,11 +176,18 @@ export class Held {
   private middle(name: string): { x: number; y: number; r: number } { const [l, f, i, j] = name.slice(2).split('/').map(Number), w = 2 / 4 ** l, F = FACES[f], a = -1 + (i + 0.5) * w, b = -1 + (j + 0.5) * w, p = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]) as Three, d = dot(p, this.F[2]), m = 1 + a * a + b * b; return { x: (dot(p, this.F[0]) / d) * RADIUS, y: (dot(p, this.F[1]) / d) * RADIUS, r: (w * RADIUS) / Math.sqrt(m) * 0.6 }; }
   /** Its rows are all on the card: from now on it is asked like all else. */
   private show(gl: WebGL2RenderingContext, s: Lying): void {
-    const C = this.cut, c = s.made.cut, a = s.things * UNIT, { parts } = this.near; C.reach.set(c.reach, a); C.whose.set(c.whose, a); C.box.set(c.box, s.tiles * 6); C.big.set(c.big, s.tiles); for (let t = 0; t <= c.tiles; t += 1) C.from[s.tiles + t] = c.from[t] + a; for (let t = 0; t < c.tiles; t += 1) C.part[s.tiles + t] = c.part[t] + s.parts; this.empty(s.tiles + c.tiles); C.part[s.tiles + c.tiles] = 0; for (let k = 0; k <= s.made.parts.length; k += 1) C.first[s.parts + k] = c.first[k] + s.tiles;
+    const C = this.cut, c = s.made.cut, a = s.things * UNIT, { parts } = this.near; C.reach.set(c.reach, a); this.stones(s, c); C.box.set(c.box, s.tiles * 6); C.big.set(c.big, s.tiles); for (let t = 0; t <= c.tiles; t += 1) C.from[s.tiles + t] = c.from[t] + a; for (let t = 0; t < c.tiles; t += 1) C.part[s.tiles + t] = c.part[t] + s.parts; this.empty(s.tiles + c.tiles); C.part[s.tiles + c.tiles] = 0; for (let k = 0; k <= s.made.parts.length; k += 1) C.first[s.parts + k] = c.first[k] + s.tiles;
     while (parts.length < s.parts + s.made.parts.length + 1) parts.push(NOTHING); s.made.parts.forEach((p, k) => { p.come = 0.02; parts[s.parts + k] = p; }); this.growing.add(s); C.tiles = this.tiles.top; s.shown = true; if (s.made.water !== undefined) this.flow(gl, s, s.made.water); if (s.made.roof !== null) this.roof.put(s.made.roof, 1); this.told.laid += 1;
-    // (What lies in the pool needn't be kept twice.)
-    s.made = { name: s.name, parts: s.made.parts, roof: s.made.roof, cut: { ...c, rows: NONE, reach: NONE, box: NONE } };
+    // (What lies in the pool or on the card needn't be kept twice.)
+    s.made = { name: s.name, parts: s.made.parts, roof: s.made.roof, cut: { things: c.things, tiles: c.tiles, rows: NONE, reach: NONE, box: NONE, big: NONE, whose: NOBODY, from: NOBODY, part: NOBODY, first: NOBODY } };
   }
+  /** Of its stones, where each lies and how wide it is (`Cut.few`): the rows themselves lie on the card alone. */
+  private stones(s: Lying, c: Cut): void {
+    const { few, fewAt } = this.cut as Required<Cut>, is = (t: number): boolean => s.made.parts[c.part[t]].what === 'stone'; let n = 0; for (let t = 0; t < c.tiles; t += 1) if (is(t)) n += c.from[t + 1] - c.from[t]; if (n === 0) return;
+    const F = new Float32Array(n * 4), { rows } = c; let to = 0; for (let t = 0; t < c.tiles; t += 1) { if (!is(t)) continue; few[s.tiles + t] = F; fewAt[s.tiles + t] = to; for (let k = c.from[t] * 8, e = c.from[t + 1] * 8; k < e; k += 8, to += 4) { F[to] = rows[k]; F[to + 1] = rows[k + 1]; F[to + 2] = rows[k + 2]; F[to + 3] = rows[k + 3]; } }
+  }
+  /** THE CARD WAS LOST, and with it the rows: all of it is let go, and asked for anew. (The water's pool lies here as well, and is sent whole when there is a card again.) */
+  lost(): void { for (const s of [...this.lying.values()]) this.go(s); this.dead.length = 0; this.limit = 1e9; this.lack = true; }
   /** Its water into the pool: the rows, and faces from each row of a stretch to the next. Where there is no room the land's own paint stays (the square isn't told as there). */
   private flow(gl: WebGL2RenderingContext, s: Lying, f: Flow): void {
     const w = this.water, n = f.body.length / 70; if (w === null || n === 0) return; const at = this.rows.take(n); if (at < 0) { this.told.refused += 1; s.shown = false; return; } s.row = at; s.many = n; this.flows.set(f.body, at * 70); w.index.fill(0, at * 36, (at + n) * 36);
@@ -188,7 +195,7 @@ export class Held {
   }
   private go(s: Lying): void {
     if (s.many > 0 && this.water !== null) { this.rows.give(s.row, s.many); const w = this.water; let n = 0; for (const p of w.parts) if (p[0] < s.row || p[0] >= s.row + s.many) w.parts[n++] = p; w.parts.length = n; w.index.fill(0, s.row * 36, (s.row + s.many) * 36); this.dead.push([s.row, s.many]); }
-    const { parts } = this.near; if (s.shown) { for (let k = 0; k <= s.made.parts.length; k += 1) parts[s.parts + k] = NOTHING; for (let t = 0; t <= s.made.cut.tiles; t += 1) this.empty(s.tiles + t); } if (s.units > 0) this.things.give(s.things, s.units); this.tiles.give(s.tiles, s.made.cut.tiles + 1); this.parts.give(s.parts, s.made.parts.length + 1); if (s.made.roof !== null && s.shown) this.roof.put(s.made.roof, -1); this.lying.delete(s.name); this.here.delete(s.name); this.growing.delete(s); const k = this.coming.indexOf(s); if (k >= 0) this.coming.splice(k, 1); this.told.gone += 1;
+    const { parts } = this.near; if (s.shown) { for (let k = 0; k <= s.made.parts.length; k += 1) parts[s.parts + k] = NOTHING; for (let t = 0; t <= s.made.cut.tiles; t += 1) { this.empty(s.tiles + t); (this.cut.few as (Float32Array | null)[])[s.tiles + t] = null; } } if (s.units > 0) this.things.give(s.things, s.units); this.tiles.give(s.tiles, s.made.cut.tiles + 1); this.parts.give(s.parts, s.made.parts.length + 1); if (s.made.roof !== null && s.shown) this.roof.put(s.made.roof, -1); this.lying.delete(s.name); this.here.delete(s.name); this.growing.delete(s); const k = this.coming.indexOf(s); if (k >= 0) this.coming.splice(k, 1); this.told.gone += 1;
   }
   /** Its places on the card are given back. */
   end(gl: WebGL2RenderingContext): void { this.roof.end(gl); }
@@ -203,7 +210,7 @@ export function landHere(gl: WebGL2RenderingContext, now: Near | null, helpers: 
   const held = now?.held ?? null; if (held !== null) { const d = dot(eye.at, held.at); if (d > 0 && Math.sqrt(Math.max(0, re * re - d * d)) < FRAME) return now; if (up < FROM * 0.5) return now; }
   const next = new Held(helpers, [eye.at[0] / re, eye.at[1] / re, eye.at[2] / re], re - RADIUS - up); if (now !== null) { next.near.takes(now); now.end(gl); } return next.near;
 }
-const NONE = new Float32Array(0);
+const NONE = new Float32Array(0), NOBODY = new Uint32Array(0);
 const ON = [0, 0];
 /** Which face a unit way goes through, and where on it: into `ON`. */
 function faceOf(p: Three): number { let f = 0, top = -1; for (let k = 0; k < 6; k += 1) { const F = FACES[k], d = p[0] * F[0] + p[1] * F[1] + p[2] * F[2]; if (d > top) { top = d; f = k; } } const F = FACES[f]; ON[0] = (p[0] * F[3] + p[1] * F[4] + p[2] * F[5]) / top; ON[1] = (p[0] * F[6] + p[1] * F[7] + p[2] * F[8]) / top; return f; }

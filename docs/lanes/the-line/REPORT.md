@@ -26,12 +26,37 @@ Their reports are sections 17 and 18 on those branches; how to go on: `KEEPER.md
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
-| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready on `claude/the-line-next` (section 17); 360 layers after it |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready on `claude/the-line-next` (section 17); 360 layers after it; the near things' memory on `claude/the-line-light` (section 18) |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 18. NEXT BUT ONE, waiting outside on `claude/the-line-light`: the near things' memory (FEEDBACK 23:20Z)
+**What the near things hold at the bank, counted and not guessed** (`Temp/things-anywhere/weigh.cjs`: every row of numbers that can be reached, each once; 1.88 million things, 722 squares, all at rest):
+| MB | before | now | |
+|---|---|---|---|
+| the page: the pool's lists | 78.4 | **15.6** | the rows lie on the card alone |
+| the page: what each square leaves behind | 7.8 | **0** | lists nobody reads any more |
+| the page: the water's pool | 13.9 | **6.9** | room for 16,384 rows; the bank takes 4,530 |
+| the page: patches of the roof's sheet, and the sheet | 37.9 | 37.9 | |
+| the page: the rest | 5.7 | 5.7 | |
+| each helper: trees grown before | 40 and 44 | **14 and 14** | a limit in bytes, no longer 900 trees |
+| each helper: land it was given, land it made | 87.5 | 87.5 | main's own limits |
+| **in all, page and both helpers** | **403** | **269** | **134 less** |
+
+On the card some 7 less (the water's pool twice). **The aim was 1,000 MB from 1,261: this is about half the way, reckoned and not measured on a real card.** Please measure it as the 1,261 were.
+**Kept:** five views with things made on the spot (the bank, toward the wood, to the meadow, from 17 m, down at the stones): 0 cells differ, not by one step.
+**How:**
+- A pool's rows go straight from the square onto the card. The list needs only where a stone lies and how wide it is, to choose its shape: four numbers for each of 331,000 stones (`Cut.few`), 5 MB for 61.
+- **If the card is lost, its things are gone with it** and are asked for anew; before they were sent again at once. They come as after a landing, nearest first.
+- A helper forgets the drawn land of a square together with the square, so nothing is held past the limit that way.
+**What is left, by size:** on the card the skins 125 and the shades' nets 94, the things' own rows 61, the corners' store 47; in the page the roof's patches 21. The rows get smaller when the crowns stand for what is past 110 m (961,000 of the 1.88 million are leaves and wood of far trees: class A and B, their own share is 812,000).
+
+**The page's thread:** as before (six falls from 4 km in ten seconds, in turns: over a millisecond in 80, 89, 78 pictures of 600 now, in 70, 81, 76 before). The bench tells it with a card for the rows now; before it sent none and told too little.
+**Checks:** all ten views 0 cells differ; types, lint; `check-things-anywhere` all ten and all planted faults; `check-call-up`, `check-fly-the-land` (all, LOST and AWAY among them), `check-land-kept`, `check-choose-land` SPARE, FAST, LENT: all hold.
+**Not done of FEEDBACK 23:20Z:** leaves and trees past 110 m let go (needs the crowns); reeds in snow (`grows` asks wetness alone): a law of the land, so best with the lane that has `things-made.ts`.
 
 ## 17. NEXT, waiting outside on `claude/the-line-next`: a skin drawn straight into its layer; and `main` with the land's memory limits
 **Not in the line yet:** the door takes nothing in whose price isn't known until the laptop's first row is there (FEEDBACK 22:25Z). **Please time it in turns with the line (e490198eb), all six views.** It is a push that goes in as it stands.
