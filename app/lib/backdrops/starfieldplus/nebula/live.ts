@@ -613,7 +613,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12);
-  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
+  // (Two skies sharing the dots by a dead sun, and all next to still: six, so both together are no more work than the one.)
+  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : share < 1 ? 6 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
   const begun = held.row + 1 < held.turns;
@@ -660,8 +661,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   held.slidAll += cut ? 1e3 : swing + slide;
   // (The sky round you in one picture and the clouds' own in the others.)
   const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
-  // (Set where only every other of the big rows is gone over, below.)
-  let halves = false;
+  // (In a cloud lit by a dead sun both skies are up over many turns of the wheel, and two whole ones in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of the big rows is gone over, and the next is its double, 2026-12-26.)
+  const halves = big && share < 1 && how.gone !== true;
+  if (halves) rows = [[0, 4]];
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
@@ -706,12 +708,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    // (In a cloud lit by a dead sun both are up over many turns of the wheel, and two whole skies in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of these rows is gone over, and the next is its double, 2026-12-26.)
-    halves = big && share < 1;
-    if (halves) rows = [[0, 4]];
     over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
-    if (halves) for (let j = 0; j + 2 < h; j += 4) sheet.copyWithin((j + 2) * w, j * w, j * w + w);
   }
+  if (halves) for (let j = 0; j + 2 < h; j += 4) sheet.copyWithin((j + 2) * w, j * w, j * w + w);
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);

@@ -1033,9 +1033,9 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   fly(c, ex, ey, ez, how.full === true);
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
-  const high = how.tall === true ? 2 : big;
   const scattered = how.scattered === true;
   const page = ground & 0xffffff;
+  const high = how.tall === true ? 2 : big;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
   const floor = how.floor ?? 0;
