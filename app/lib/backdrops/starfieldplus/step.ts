@@ -104,7 +104,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     state.terrain.whole = env.still === true;
     // (WORLDS LET GO: the ground of worlds long left, one a picture, once one has arrived and stays in orbit.)
     const v = state.visit;
-    keepWorlds(state.terrain, state.systems, v, v === null || (v.arrive >= 1 && !v.terrain && Math.abs(v.zoom / v.shown - 1) < 0.01), terrainWorld);
+    keepWorlds(state.terrain, state.systems, v, v === null || (v.arrive >= 1 && !v.terrain && Math.abs(v.zoom / v.shown - 1) < 0.01), state.clock);
   }
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).

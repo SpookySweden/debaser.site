@@ -7,9 +7,9 @@
  */
 import { LAND } from '../../fly-the-land';
 import type { StarSystem } from '../universe';
-import type { TerrainState } from './globe';
+import { BAKE_MS, type TerrainState, terrainWorld } from './globe';
 import type { World } from './planet';
-import { TILE, type WorldTiles } from './tiles';
+import { TILE, type WorldTiles, bakeSome } from './tiles';
 
 /**
  * How many bytes of worlds may stay. The heaviest world there can be is 17 MB, so whoever goes to and fro between any two finds both, and a third as most worlds are.
@@ -51,17 +51,29 @@ function letGo(ts: TerrainState, key: string, w: World): void {
 }
 
 /**
- * A step's share of it (`step.ts`): at most one world goes. `to`: the planet followed or flown to. `rests`: neither a flight nor a fall is on. `ask` (`terrainWorld`): a world flown back to
- * is asked for as one sets off, every step, as the first visit asks for one whose colour nobody knows yet.
+ * A world flown back to is asked for as one sets off, a slice a step, and then its rivers (at the first visit they come while its colour is learnt, which is known by now): so it is there
+ * as soon as it was the first time. True once it has both.
  */
-export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to: { system: number; planet: number } | null, rests: boolean, ask: (ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number) => World | null): void {
+function madeAgain(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, clock: number): boolean {
+  const w = terrainWorld(ts, systems, system, planet);
+  if (w === null) return false;
+  const wt = ts.seen.get(w.key)?.tiles ?? ts.made?.get(w.key);
+  if (wt === undefined || wt.rivers.baked) return true;
+  bakeSome(wt, clock, BAKE_MS, () => performance.now(), ts.frame);
+  return wt.rivers.baked;
+}
+
+/**
+ * A step's share of it (`step.ts`): at most one world goes. `to`: the planet followed or flown to. `rests`: neither a flight nor a fall is on.
+ */
+export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to: { system: number; planet: number } | null, rests: boolean, clock: number): void {
   const key = to === null || to.planet < 0 ? '' : `${to.system}:${to.planet}:-1`;
   const followed = (ts.followed ??= new Set());
   if (key !== '' && to !== null) {
     // (Last of the row: followed last.)
     followed.delete(key);
     followed.add(key);
-    if (ts.gone?.has(key) === true && (ts.worlds.has(key) || ask(ts, systems, to.system, to.planet) !== null)) ts.gone.delete(key);
+    if (ts.gone?.has(key) === true && madeAgain(ts, systems, to.system, to.planet, clock)) ts.gone.delete(key);
   }
   // (With FLY THE LAND's key worlds are drawn from afar by what is kept of them, and one of them is not of its seed: there all stay.)
   if (LAND.hand !== null) return;
