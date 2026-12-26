@@ -104,7 +104,7 @@ const BACK_IN = 0.08;
 export const EDGE = { from: 0.82, to: 1.14 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
-const ROUND_STAR = { from: 0.2, to: 0.48 };
+export const ROUND_STAR = { from: 0.2, to: 0.48 };
 export const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
