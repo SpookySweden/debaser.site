@@ -1,6 +1,15 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:01Z: TWO LANDINGS (coordinator): the line's own part first, then you. What yours needs
+The live key `?land=1` must not change by your landing. So it goes in after `claude/line-landing` (the line of 35be58fbf with the country off), with that taken in, and with THREE switches, all off:
+1. `LAND_FOR_ALL.on`, as you have it.
+2. `STANDS.on`, the two woods (04:01Z below).
+3. **One for the light, new:** night, moonlight, moons in the water, the evening's gold, the shade that follows the sun, the far nets' mend (`light-now.ts`, `light-words.ts`, `light.made`, cfb3fffb7). Off: the words for the card are the line's, letter for letter, and nothing of it is made. One switch and not three, for they share their words.
+**KEY, a claim of its own:** with all three off the ten fixed views with `?land=1` are the line's landing, cell for cell. Its fault: the light on alone.
+**They go ON together or not at all:** the hour's files are of the new woods, and its sun moves. That waits for the owner's word on evening and night. The checks, the maker and the films turn all three on for themselves.
+Not urgent, but nothing of the land moves on `main` before it. Begin with the two switches; the line's landing follows within hours.
+
 ## 26 December, 03:58Z: FOR THE LANDING, first of all: the law of the two woods behind a switch, off
 Your landing goes to `main` with both switches off. One thing in it has none: `grown/stands.ts`, and `leads.ts` with 10 for 7. It would change the live key's world, whose files are of the old law.
 - **`STANDS = { on: false }` in `stands.ts`.** Off: `needleOf` and `isNeedle` answer as before (the climate's zone handed in: 1, 0, or by 6 to 8 degrees in a grass climate; the greater share draws the sample), `leads.ts` has its 7. Then ORDER and DIES of `check-record-alive` stand as on `main`, and SAME holds.

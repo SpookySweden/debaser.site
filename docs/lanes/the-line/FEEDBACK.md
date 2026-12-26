@@ -1,5 +1,13 @@
 # Feedback
 
+## 26 December, 04:01Z: FOR THE KEEPER, before `lit-rock`: a state of the line to land on `main`, a small push on a branch of its own
+**`claude/line-landing`**, from 35be58fbf: `main` taken in (no clash in a dry merge), and `COUNTRY_ON = false`; the crowns are off with it. The line itself stays as it is, with both on.
+1. The programs' texts and the ten views are ca6f14aa3's, cell for cell (`off.cjs`), after `main` is in.
+2. **The ten fixed views, `main` left, this right, with `?land=1`,** as a board (`boards/21-landing`), and in a line each what one sees of it. Two look at it before it goes: the coordinator, and who plans the line. By what is known: one ring of land a touch softer (squares from 0.85 of the distance), all else the same.
+3. One more, for things anywhere: another living world than the prepared one, with the key, at a river from 1.7 and 17 m, `main` beside this.
+4. `public/` stays untouched. `npm run verify`, and the land's own checks with the switch off.
+Then a push "LINE LANDING READY". The one who ships takes it from there; you go on with `lit-rock` at once and don't wait.
+
 ## 26 December, 03:58Z: `main` will get a new law of the two woods, switched off (`grown/stands.ts`, `STANDS.on`)
 Needle and broad wood go over into one another in stands, by the place's own warmth; no ruled edge any more. It comes with land for everybody's landing, off: every number is the old one. **It is turned on in the push that turns the world of the hour on, and with it the prepared world goes out.** Until then don't turn it on in the line, and pack nothing.
 
