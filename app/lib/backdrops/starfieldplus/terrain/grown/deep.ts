@@ -1480,7 +1480,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     for (let c = 0; c < N * N; c += 1) if ((fixed[c] === 0 || own[c] >= 0) && to[c] >= 0 && fixed[to[c]] !== GROUND.ICE) way[c] = to[c];
     const run = runOf(way);
     cutInto(N, h, line, river, free, way, run, says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
-    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE));
+    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE), far, held, holds);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };
