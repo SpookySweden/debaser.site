@@ -46,7 +46,7 @@ const PLANTS = {
   'sleeps-through': [4, 'village.js', '.some((c) => (0, ages_1.isSmall)(c) &&', '.some((c) => false &&'],
   'bushes-win': [8, FARM, 'return !s.broke.has(npc) && this.leaves(npc, s);', 'return this.leaves(npc, s);'],
   'sooner-than-nobody': [8, HARD, 'if (best && best.score > 0)', 'if (true)'],
-  'childs-bread-given': [10, 'core/sim/Social.js', 'fetch?.())', 'undefined)'],
+  'childs-bread-given': [3, 'core/sim/Social.js', 'fetch?.())', 'undefined)'],
   'kids-uncounted': [5, FARM, 'const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;', 'const kids = 0;'],
   'join-unmoved': [5, FARM, 'of?.want ?? 0);', '0);'],
   'no-second-thought': [6, HARD, 'const mine = h.rationed(npc, child ?? undefined);', 'const mine = null;'],
