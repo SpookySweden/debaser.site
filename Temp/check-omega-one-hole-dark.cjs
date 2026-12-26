@@ -16,7 +16,6 @@
  *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives;
  *   STANDS: what stood from the picture before gives the very cells that working all of it out anew gives, however holes come, go, grow, move and overlap, and at rest nothing is worked out;
  *   BEHIND: what stands behind the holes, kept at rest, is what working all of it out gives, for a page that has been there and for one that has just come, and in the very next picture of another view; no galaxy twice, none missing;
- *   MARGIN: the list of those who may stand behind one is always young enough: the quickest galaxy that ends behind a hole, in three universes, is slower than it reckons with, by a third at the least;
  *   FOR NOTHING: near by, a copy of a ring that leaves no dot on the picture is passed over, but for a few, and every picture is the one with all of them worked out;
  *   LET GO: thirty seconds into the next cycle nothing holds the old one any more, with today's ending and with the new one;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
@@ -46,17 +45,16 @@ const PLANTS = {
   'a hole that moved still stands': ['one-hole.ts', 'a.mx === b.mx && a.my', 'Math.abs(a.mx - b.mx) < 2 && a.my', /STANDS/],
   'a luck rounded': ['one-hole.ts', 'CELLS, { luck: new Uint32Array(', 'CELLS, { luck: new Float32Array(', /STORE/],
   'a wisp from the next row': ['one-hole.ts', 'const row = at[y + half] * wide;', 'const row = (at[y + half] + 1) * wide;', /STORE/],
-  'kept over a change of view': ['one-hole-map.ts', '  if (kept !== undefined && same && f >= kept.f', '  if (kept !== undefined && Math.abs(f - kept.f) < 0.002) return kept;\n  if (kept !== undefined && same && f >= kept.f', /BEHIND/],
+  'tiles that keep their holes over a change of view': ['one-hole-map.ts', 'if (was === undefined || !alike) kept', 'if (was === undefined) kept', /BEHIND/],
   'arcs that forget their hole': ['one-hole-map.ts', 'if (arcs.mark[q] !== mark || arcs.x[q]', 'if (arcs.mark[q] === 0 || arcs.x[q]', /BEHIND/],
-  'no tiles beside': ['one-hole-map.ts', 'for (let j = 0; j <= 2 * more; j += 1) near.fill(1, (y + j) * wide + x, (y + j) * wide + x + 2 * more + 1);', 'near[(y + more) * wide + x + more] = 1;', /BEHIND/],
-  'a list for a whole second': ['one-hole-map.ts', 'tiles: 2, pace: 0.48 }', 'tiles: 2, pace: 0.18 }', /MARGIN/],
+  'one in a meeting taken along': ['sim.ts', ' && (pairs === null || pairs.flags[i] === 0)) addBehind(', ') addBehind(', /BEHIND/],
   'the farthest half as far': ['one-hole-map.ts', '  return most;\n', '  return most * 0.5;\n', /FOR NOTHING/],
   'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
   'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
   'the moment aside is kept': ['one-hole-map.ts', 'if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });', '', /LET GO 1/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'MARGIN', 'FOR NOTHING', 'LET GO 0', 'LET GO 1', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'FOR NOTHING', 'LET GO 0', 'LET GO 1', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -483,12 +481,13 @@ claim('STANDS: what stands from the picture before is right', () => {
   return `${pictures} pictures of 12 holes that come, go, grow, move and overlap: the same as anew; ${own.SUMS.count} worked out instead of ${anew.SUMS.count}, none in ${same} at rest`;
 });
 
-/** A page at minute `m` whose list of what is behind can be read; `all`: it keeps nothing, and works everything out in every picture. */
-function behindPage(m, all, z, n = N) {
+/** A page at minute `m` whose list of what is behind can be read; `all`: it keeps nothing, and looks for them among all galaxies before the web is drawn, as it was at first. */
+function behindPage(m, all, z) {
   const own = engine((file, source) => {
-    if (!/cyclical[\\/]one-hole-map\.ts$/.test(file)) return source;
-    let text = plant !== undefined && !all ? source.split(plant[1]).join(plant[2]) : source;
-    for (const [from, to] of [['const BEHINDS:', 'export const BEHINDS:'], ['const ASIDE_OF =', 'export const ASIDE_OF ='], ['const NEAR_HOLES =', 'export const NEAR_HOLES ='], ...(all ? [['  if (kept !== undefined && same &&', '  if (kept !== undefined && false &&']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    const name = file.replace(/\\/g, '/');
+    let text = plant !== undefined && !all && name.endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source;
+    const edits = name.endsWith('cyclical/one-hole-map.ts') ? [['const BEHINDS:', 'export const BEHINDS:'], ...(all ? [['if (ask.flat === null && ask.of !== undefined) out.kept', 'if (ask.flat === null && ask.s < 0) out.kept']] : [])] : all && name.endsWith('cyclical/sim.ts') ? [['if (bents !== null && isDeep(', 'if (bents !== null || isDeep(']] : [];
+    for (const [from, to] of edits) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
     return text;
   });
   own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
@@ -499,7 +498,7 @@ function behindPage(m, all, z, n = N) {
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
   const values = own.values({ minutes: 10 });
   const px = new Uint32Array(w * h);
-  own.clock.now = own.moment(n, m / 60, 10);
+  own.clock.now = own.moment(N, m / 60, 10);
   const state = own.V.surveyEngine.init(env, values);
   return {
     px, map, state,
@@ -508,12 +507,12 @@ function behindPage(m, all, z, n = N) {
       root.roamed = true;
       root.cam = { x, y: 0.25, z: zoom, lift: 0 };
       root.camTo = { ...root.cam };
-      own.clock.now = own.moment(n, at / 60, 10);
+      own.clock.now = own.moment(N, at / 60, 10);
       own.V.surveyEngine.step(state, values, env);
       px.fill(0);
       own.V.surveyEngine.render(state, values, px, own.palette, env);
     },
-    who() { const { who } = map.NEAR_HOLES.get(state.cosmos.cycle); return [...map.BEHINDS.who.subarray(0, map.BEHINDS.n)].map((q) => who[q]); },
+    who: () => [...map.BEHINDS.who.subarray(0, map.BEHINDS.n)],
   };
 }
 claim('BEHIND: kept or not, the same', () => {
@@ -541,30 +540,6 @@ claim('BEHIND: kept or not, the same', () => {
   assert.ok(behind / pictures > 100, `only ${(behind / pictures).toFixed(0)} behind`);
   return `${pictures} pictures, ${(behind / pictures).toFixed(0)} galaxies behind holes in each: the same ones, none twice, 0 cells apart; two views in between, and a page that has just come`;
 });
-claim('MARGIN: nobody comes from farther than is looked', () => {
-  const said = [];
-  for (const [n, from, to] of [[456, 18, 21], [456, 46, 48], [457, 17.75, 19], [461, 40, 45.5]]) {
-    const page = behindPage(from, false, 1 / 3, n);
-    let [quickest, when, many] = [0, 0, 0];
-    for (let m = from; m < to; m += 0.125) {
-      page.go(m);
-      const { rails } = page.state.cosmos;
-      const [x, y] = [rails.matterX.slice(), rails.matterY.slice()];
-      page.go(m + 0.02);
-      for (const i of page.who()) {
-        const far = Math.max(...[[rails.matterX[i] - x[i], 1], [rails.matterY[i] - y[i], R.H]].map(([d, span]) => Math.abs(d - span * Math.round(d / span))));
-        many += 1;
-        if (far / 0.02 * 0.6 > quickest) [quickest, when] = [far / 0.02 * 0.6, m];
-      }
-    }
-    assert.ok(many > 100, `only ${many}`);
-    const { pace } = page.map.ASIDE_OF;
-    assert.ok(quickest * 4 / 3 < pace, `universe ${n}, ${clock(when)}: ${quickest.toFixed(3)} of the map in a hundredth of a cycle, reckoned with is ${pace}`);
-    said.push(`${n} at ${clock(when)} ${quickest.toFixed(3)}`);
-  }
-  return `the quickest, in widths of the map in a hundredth of a cycle (${behindPage(33, false, 1 / 3).map.ASIDE_OF.pace} is reckoned with): ${said.join(', ')}`;
-});
-
 claim('FOR NOTHING: no ring is worked out that nobody sees', () => {
   const [w, h] = [480, 270];
   const pages = [false, true].map((all) => {

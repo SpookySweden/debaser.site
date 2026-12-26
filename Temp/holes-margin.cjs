@@ -1,9 +1,0 @@
-// How many cells a galaxy that ends behind a hole goes in the second before, by the moment and by how large the map is.
-'use strict';
-const { engine, random } = require('./THE-VIEW/load.cjs'), N = Number(process.argv[2] ?? 456), w = 480, h = 270;
-const own = engine((file, s) => (/cyclical[\\/]one-hole-map\.ts$/.test(file) ? s.replace('const BEHINDS:', 'export const BEHINDS:') : s)); own.lib('cyclical/drawing-in.ts').MASS.on = false; own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true; const map = own.lib('cyclical/one-hole-map.ts');
-const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h);
-own.clock.now = own.moment(N, 14 / 60, 10); const state = own.V.surveyEngine.init(env, values), { root } = state.cosmos; root.roamed = true; const rows = new Map();
-const go = (m, z) => { root.cam = { x: 0.5, y: 0.25, z, lift: 0 }; root.camTo = { ...root.cam }; own.clock.now = own.moment(N, m / 60, 10); own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); };
-for (let m = 14; m < 50.5; m += 0.25) { go(m, 1 / 3); const { rails } = state.cosmos, x = rails.matterX.slice(), y = rails.matterY.slice(); go(m + 0.02, 1 / 3); const { s } = map.LAST.ask; let [most, who, n] = [0, -1, 0]; for (const i of map.BEHINDS.who.subarray(0, map.BEHINDS.n)) { const r = (d, p) => Math.abs(d - p * Math.round(d / p)); const d = Math.max(r(rails.matterX[i] - x[i], 1), r(rails.matterY[i] - y[i], 0.5)); n += 1; if (d > most) [most, who] = [d, i]; } rows.set(m, [most, n, s, who]); }
-const worst = [...rows].sort((a, b) => b[1][0] - a[1][0]).slice(0, 3); console.log('MARGIN', N, 's at rest', rows.get(33)[2].toFixed(0), worst.map(([m, [d, n, s]]) => `${m}: ${(d * 5000).toFixed(1)} thousandths of the map a second, ${(d * 5 * s).toFixed(1)} cells of ${n}`).join(' | '));
