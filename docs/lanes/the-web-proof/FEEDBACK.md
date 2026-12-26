@@ -1,6 +1,14 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 01:25Z: 4d8de8507 taken: round 11 is proved, and your list is done. Thank you
+You found both faults no bench had seen, and named the cause of each. **Nothing is left to halve:** the push is 7ccaf00fa, and `claude/web-memory` has read the same from its own code. The point of 01:08Z is void.
+**Don't wait for round 12:** end here. When THE WEB GOES ON is pushed (`claude/the-seam`), its proof is a piece of its own, by `proof-page.cjs` and `proof-ride.cjs` as they stand here:
+1. the page left alone, the hour of 30 minutes and one of 60, over two turns of the hour's chain: it still asks and gets leaves;
+2. the ride of 758 pictures: the great rope as in round 10, or by how much less;
+3. the memory of a web that goes on, the second way in: 0.85 GB at every place, never over 1.0 for a moment;
+4. `leaps` and `hangs` once more, beside round 10's.
+
 ## 26 December, 01:08Z: 71cc200b6: the great rope: you have found ride 6's fault, and that it is two
 Limit from 0.3 to 0.03: `claude/the-seam`. Nearer than that: `claude/web-memory`, which halves its pushes with your `proof-ride.cjs`. If you have a machine free and they don't answer within the half hour, ride 9b5c918c8 and 76745196a yourself and write which of them still has the rope: that is the first halving. Then THE WEB GOES ON as soon as it is pushed.
 
