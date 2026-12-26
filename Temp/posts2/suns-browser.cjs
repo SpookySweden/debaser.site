@@ -5,7 +5,7 @@
  * The bar: the middle picture 4 ms, one in twenty 5, the longest 10. OVER is printed beside what is over; with --limits it ends with 1 then. (2: it could not be measured at all.)
  */
 'use strict';
-const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), ts = require('typescript'), { chromium } = require('playwright'), { rideOf } = require('./rides.cjs');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), ts = require('typescript'), { chromium } = require('playwright-core'), { rideOf } = require('./rides.cjs');
 const ROOT = path.join(__dirname, '..', '..'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, LIMITS = [4, 5, 10], EVERY = 4, WARM = 200, WINDOWS = ['384x216', '480x258', '600x323'], AGES = opt('ages', 'young,old').split(',');
 /** The one module and all it asks for as one script, as `../hearth/pack.cjs` does it (that one starts from the engine, which need not know the suns yet). */
 function pack(first) {
@@ -30,7 +30,7 @@ function inPage({ seed, map, gas, young, loose, cams, w, h, dyes, law, rounds, w
   const only = opt('only', null), windows = only ? [only] : WINDOWS, law = JSON.parse(opt('law', '{}')), rounds = Number(opt('rounds', 5)), q = (l, x) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * x))], began = Date.now(), busy = os.loadavg()[0];
   if (!windows.every((s) => /^\d+x\d+$/.test(s)) || !(rounds >= 1)) throw new Error('--only takes a window as 480x258, --rounds a number from 1');
   const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*#([0-9a-fA-F]{6})/g)].map(([, n, x]) => { const [r, g, b] = [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); return [n, (0xff000000 | (b << 16) | (g << 8) | r) >>> 0]; }));
-  const code = pack('app/lib/backdrops/starfieldplus/arms-suns.ts'), rides = AGES.flatMap((age) => [0, 1, 2].map((nth) => ({ age, nth, ride: rideOf(age, nth, '384x216') }))), browser = await chromium.launch();
+  const code = pack('app/lib/backdrops/starfieldplus/arms-suns.ts'), rides = AGES.flatMap((age) => [0, 1, 2].map((nth) => ({ age, nth, ride: rideOf(age, nth, '384x216') }))), browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
   try {
     const page = await browser.newPage(), errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.setDefaultTimeout(0);
     await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }, body: '<!doctype html><title>suns</title>' })); await page.goto('http://localhost/');
