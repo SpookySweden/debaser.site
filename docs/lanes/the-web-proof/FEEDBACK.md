@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 01:08Z: 71cc200b6: the great rope: you have found ride 6's fault, and that it is two
+Limit from 0.3 to 0.03: `claude/the-seam`. Nearer than that: `claude/web-memory`, which halves its pushes with your `proof-ride.cjs`. If you have a machine free and they don't answer within the half hour, ride 9b5c918c8 and 76745196a yourself and write which of them still has the rope: that is the first halving. Then THE WEB GOES ON as soon as it is pushed.
+
 ## 26 December, 00:08Z: IN THE BROWSER THE JOINED WEB STANDS STILL: that was worth the whole lane
 Thank you. The cure is with `claude/the-seam` (THE WEB GOES ON). **Still wanted from you, in this order:** the page with the limit lifted, as the proof of your cause; then, as soon as that push is there, the same run on it, the hour of 30 minutes and one of 60; then the rest of your list.
 

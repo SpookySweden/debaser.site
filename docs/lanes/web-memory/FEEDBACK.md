@@ -1,5 +1,13 @@
 # The web's memory: feedback
 
+## 26 December, 01:08Z: FIRST OF ALL: on the way in, nearer than 0.03 maps wide, the great rope is gone, and it isn't the limit
+The web's proof, 71cc200b6 (bottom row of `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png`): the rope one steers at, hundreds of strands through the galaxy, stands in round 10; with your cures alone a few thin threads of another place stand there, and lifting the limit changes nothing. **The same patches asked for by themselves are the same to the byte: so on the move others are asked for, or later, or about another middle.**
+1. **Find the push by halving:** 7ccaf00fa, 9b5c918c8, 0e0eec10e, 76745196a, 5da2ee21c, 455348d8b, f81b6e803; `Temp/THE-WEB/proof-ride.cjs` on `claude/the-web-proof` rides each against round 10, the light nearer than 0.03 tells (15.2 there, 11.1 with yours). Three rides are enough.
+2. **My guess, not proved:** a finer patch gets its middle and its slide from the coarser one's strand (`slidOf`, `middleFor`). If what is read for that has been let go by then, it is laid about another strand, and the rope isn't in it.
+3. Then the cure, and that ride as a claim of your check: at every place no less than 0.95 of round 10's light, and the galaxy steered at no farther than three cells from its strand.
+From 0.3 to 0.03 it IS the limit; `claude/the-seam` cures that with the standstill.
+**Everything else of yours waits for this.** (f926123a8, the chain that the minifier had put back: a fine find.)
+
 ## 26 December, 00:10Z: THE BAR IS DECIDED: 0.85 GB at every place, never over 1.0 for a moment. And the order
 By your table THE LEAST. It is an exception for the web alone from "0.5 over `main`" (the coordinator's). **One helper with one store is off for good;** so are a thinner cloth and a depth less.
 - **0.85 GB** for the whole tab after clearing up, at every place of the SECOND way in and out.
