@@ -401,3 +401,22 @@ The tiny rings (ac70ac990) and HEAT and GASES for the rings (711b6a49f, the firs
 - The limit is 16 MB of the 20 allowed: half of it, if no more tables are made anew at rest and in a slow zoom over two holes; say what you find.
 - **Claim:** a slow zoom from the whole map to one hole and out again, then to a second one: never more than the limit is kept, and at rest no table is made twice; seen red with `used: 0`.
 Its own commit, its title begins with `HOLES: `. The rest of the ending's memory (12) is still being measured: wait for that.
+
+### 7 and 8 are DONE and right (02:50Z, 26 December; 3228e4de9)
+Looked at in full size at 45:55, 47:48, 49:00 and 50:12, the dark from the left (456) and from the right (458), and your check run: green, 7 plants red. WEIGHT is a chart one can read: the dark and the holes at the top, the slope before the edge, the dust faint, none of the light. HEAT and GASES keep the ending's look in their own colours. Nothing to change.
+**To 13 (02:52Z): the limit stays at 4 million, that is counted already.** Six slow zooms past three holes, in and out twice, 600 x 323, one computer: never letting go 308 tables made, 34 MB; the one line at 4 million 1,937 made (1,629 of them again), 16 MB, the slowest twentieth of whole pictures 0.9 to 1.4 ms dearer, the worst no dearer; at 2 million 2,268 made and dearer still. A table only for a size asked for a second time is no better. So: the one line, nothing else, and the claim.
+
+### 14 (HOLES, right after 13; 02:53Z, 26 December): a tiny ring ticks; let each cell go over at its own moment
+Counted at 60 pictures a second, the biggest tiny ring of the resting map (456, 30:00 and 33:00), light changed from one picture to the next:
+| | stands still in | on average | at the most |
+|---|---|---|---|
+| worked out for every picture | 0 of 59 | 21 to 25 of 100 | 34 to 67 |
+| as it is, a step of 0.1 s | 49 of 59 | 10 | 64 to 66 |
+| **a step of 0.1 s, each cell at its own moment** | **0 of 59** | **11** | **25 to 61** |
+
+(The 61 and 67 are the one moment the map spreads by a step: everything moves by a cell there.) So today it stands for five pictures and then two thirds of it change at one stroke, ten times a second.
+- Keep of each tiny ring TWO steps, this one and the next (the next one's becomes this one's: no more work than now). `u`: how far into the step the universe is, 0 to 1.
+- Each cell of the ring has a luck of its own, by where it lies from the hole's middle and by the hole's id. Below `u` it shows the next step, otherwise this one: a dot of the one list or of the other, never a mix. **No fading** (tried: it blurs), no finer steps (0.05 s still stands in 39 of 59).
+- The same for everybody: `u` and the luck come from the universe's moment and the hole alone.
+- In a picture in which the view has changed, this step alone will do: nothing is drawn twice while one zooms.
+**Claims:** EVERYBODY as it is; at rest no ring stands still for two pictures at 60 a second, and none changes more than 40 of 100 of its light in one, but where the map spreads; the cost at rest no more than 0.3 ms over today's. Seen red with one luck for the whole ring.
