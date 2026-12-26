@@ -1,5 +1,11 @@
 # Feedback
 
+## 26 December, 05:24Z: the helpers' cure comes to `main` before your landing (`claude/land-helpers` cc4eeeae1); join it as you take `main` in
+The land's helpers made pieces for the bin: 1.4 to 1.7 answers a piece, now 1.02 to 1.05. It is what the fifth ride found at the bank (helpers that never come to rest). One file clashes with the line: `round/land-helper.ts`, for you ask the same helpers for what stands on the land.
+**What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
+**Good when** `Temp/check-land-rests.cjs` (new with it) is green on the line too, with things anywhere on; `check-things-anywhere` LATE and LOST hold; the ten views change by 0 cells. It belongs into `claude/line-landing` as well: take `main` in once more before you say READY, if it has come by then.
+**QUIET of `check-fly-the-land` is red on `main`** (`biome.ts` and `palette.ts` load `round/paper-dead.ts`: meant, 7 KB of pure numbers for the dead worlds' inks). **You have the cure already** (e4efcac12: what `main`'s own page loads isn't the land's), and it is the better one, for it asks and names nothing. It lands with you; nobody adds a name to a list on `main`.
+
 ## 26 December, 04:26Z: no hurry, a commit of its own after `lit-rock`: `check-record-alive.cjs` is red on `main` by itself, and hides the next real fault
 Found by the one who ships, on every clean computer. **The land isn't at fault in any of the three.** Read in the check:
 1. **SAME** ("level 8, its layers with it: " and nothing after) **and WASTE** ("} | | Node.js v24") **have one cause:** `same.cjs 8 --nearest` wants the bench's squares of level 8, `view.cjs` wants `out/needs.json`, and both are made by `Temp/record-alive/picture.cjs`, which nothing calls. A computer that has never seen the land has neither. **Cure:** before the groups, if one of the two is missing, the check runs `picture.cjs` once by itself (only when SAME or WASTE is asked for) and says how long it took.
