@@ -227,7 +227,7 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
 /** A galaxy too small to be round is one cell, this far up the scale: it weighs little beside the web it lies in. As it grows round its middle comes up to the top. */
 const SPECK = Math.round(TONES * 0.36);
 /** One round weight at (`x`, `y`), `r` cells across its half. It never makes a cell of the map less than it was. */
-function putMass(pixels: Uint32Array, w: number, h: number, tones: Uint32Array, x: number, y: number, r: number, hole: boolean): void {
+export function putMass(pixels: Uint32Array, w: number, h: number, tones: Uint32Array, x: number, y: number, r: number, hole: boolean): void {
   const top = tones[TONES - 1];
   if (r < 1 && !hole) {
     if (!(x >= 0 && x < w && y >= 0 && y < h)) return;

@@ -20,7 +20,8 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
-import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
+import { COMES, drawMass, GREAT, greatDisc, type MassAsk } from './mass-draw';
+import { weighMass } from './mass-weigh';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
 import { seeRings } from './ring-inks';
@@ -42,7 +43,7 @@ import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swar
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
-import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
+import { putMass, weighLight, weighSmall, weighWeb, weightInks } from '../seeing/weigh-web';
 import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, oneWithAt, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -2306,7 +2307,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   const shaped = view.z >= ZOOM.smudgeFrom || openAt(deep.height) > 0;
   const own = shaped ? (): void => drawMatter(state, pixels, w, h, view, heat, -1, seen, env.still === true) : null;
   pixels.fill(0);
-  drawMass(pixels, w, h, low, cycle, trueRails(rails), {
+  const ask: MassAsk = {
     ink: (i) => (pairs === null ? inkOf(state, i, heat, 0, dwarfs) : burstInk(state, i, inkOf(state, i, heat, 0, dwarfs))),
     one: (i) => pairs !== null && oneWith(state, i) !== i,
     off: (i) => {
@@ -2319,15 +2320,21 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h, MASS_K.is), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
     helped: { made: { detail: state.detail, share: state.share, spread: state.spread }, cells: low.s / MASS_K.is, apart: MASS_K.is },
     own: shaped,
-  }, palette, state.ground, env.still === true, own);
+  };
+  // (WEIGHT is a chart of its own: what weighs, and none of the light.)
+  const weighs = SEEING.layer === 'weight';
+  if (weighs) {
+    const traits = traitsOf(cycle);
+    weighMass(pixels, env, low, cycle, trueRails(rails), ask, palette, state.ground, (i) => (shaped ? smudgeRadius(view.z, traits[i]) * lensOf(state) : 0));
+  } else drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own);
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;
     const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
-    if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
-  }
-  if (SEEING.layer === 'weight') {
-    weighLight(pixels, w, palette, state.ground);
+    if (!(mass > 0)) continue;
+    const [x, y, r] = [poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h)];
+    if (weighs) putMass(pixels, w, h, weightInks(palette, state.ground === 0 ? pixel(0, 0, 0) : state.ground), x, y, r, true);
+    else drawHole(state, pixels, w, h, x, y, r, 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
   }
   // (WHOLE lays its own chart round its box: `survey.ts` does this itself.)
   if (root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));

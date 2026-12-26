@@ -645,8 +645,8 @@ export function darkAt(x: number, y: number, discs: readonly Disc[], neck: numbe
 /** A disc: middle and half width in cells; `long`: how far out of round (1: round), along (`c`, `s`). */
 export type Disc = { x: number; y: number; r: number; long: number; c: number; s: number };
 export const discAt = (x: number, y: number, r: number): Disc => ({ x, y, r, long: 1, c: 1, s: 0 });
-/** The discs, quite black. */
-export function layDiscs(pixels: Uint32Array, w: number, h: number, discs: readonly Disc[], neck = 0): void {
+/** The discs, quite black (or in another ink: WEIGHT's). */
+export function layDiscs(pixels: Uint32Array, w: number, h: number, discs: readonly Disc[], neck = 0, ink = BLACK): void {
   if (discs.length === 0) return;
   if (discs.length === 1 && discs[0].long === 1) {
     const { x: mx, y: my, r } = discs[0];
@@ -655,7 +655,7 @@ export function layDiscs(pixels: Uint32Array, w: number, h: number, discs: reado
       const left = r * r - dy * dy;
       if (left < 0) continue;
       const half = Math.sqrt(left);
-      for (let x = Math.max(0, Math.ceil(mx - half - 0.5)); x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = BLACK;
+      for (let x = Math.max(0, Math.ceil(mx - half - 0.5)); x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = ink;
     }
     return;
   }
@@ -663,7 +663,7 @@ export function layDiscs(pixels: Uint32Array, w: number, h: number, discs: reado
   const [x0, x1] = [Math.min(...discs.map((d) => d.x)) - reach, Math.max(...discs.map((d) => d.x)) + reach];
   const [y0, y1] = [Math.min(...discs.map((d) => d.y)) - reach, Math.max(...discs.map((d) => d.y)) + reach];
   for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(h - 1, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(w - 1, x1); x += 1) {
-    if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = BLACK;
+    if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = ink;
   }
 }
 

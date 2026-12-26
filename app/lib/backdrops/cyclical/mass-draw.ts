@@ -73,6 +73,10 @@ function askOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, r
 /** The dust's five tones in every column of the picture: redder near the edge. */
 function tonesOf(now: Now, w: number, inks: Inks): Uint32Array {
   const tones = new Uint32Array(w * 5);
+  if (inks.tones !== undefined) {
+    for (let x = 0; x < w; x += 1) for (let tone = 1; tone <= 4; tone += 1) tones[x * 5 + tone] = inks.tones[tone - 1];
+    return tones;
+  }
   for (let x = 0; x < w; x += 1) {
     const ink = mix(inks.dust, inks.deep, 0.8 * soft((c01(through(now, (x + 0.5 - now.at) / now.s)) - 0.15) / 0.2));
     for (let tone = 1; tone <= 4; tone += 1) tones[x * 5 + tone] = mix(inks.ground, ink, 0.125 * tone);
@@ -91,9 +95,9 @@ const BESIDE = 0.2;
 const BAND_BESIDE = 0.1;
 /**
  * The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. Where time goes quicker than that, a helper thread makes the
- * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment); what is not ready is made here.
+ * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment; `alone`: it is not to be asked); what is not ready is made here.
  */
-function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now): Uint32Array {
+export function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now, alone = false): Uint32Array {
   let dust = DUSTS.get(cycle);
   if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { own: false, key: '', f: -1, goes: 0, shown: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
   const key = `${inks.key} ${now.s} ${now.down}`;
@@ -108,7 +112,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   const step = Math.min(goes, dust.goes > 0 ? dust.goes : goes);
   Object.assign(dust, { f: now.f, goes });
   const full = (5 * goo.n) / (H * now.s * now.s);
-  if (!jumped && dust.parts <= HELPED && creep > 0) {
+  if (!alone && !jumped && dust.parts <= HELPED && creep > 0) {
     const ready = dustReady(dust, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, dust.shown);
     const moment = dustMoment();
     const next = now.f + step;
@@ -168,7 +172,9 @@ export const dustSeen = (cycle: Cycle): number => DUSTS.get(cycle)?.shown ?? -1;
 /* ---------------------------------------------------------------- its inks */
 
 /** (`place` 0: that light is not seen in this view at all.) */
-type Inks = { key: string; layer: typeof SEEING.layer; of: Palette; ground: number; dust: number; deep: number; red: number; dull: number; place: number; heat: Uint32Array };
+type Inks = { key: string; layer: typeof SEEING.layer; of: Palette; ground: number; dust: number; deep: number; red: number; dull: number; place: number; heat: Uint32Array;
+  /** The dust's four tones as they are to be, the same all over (WEIGHT). */
+  tones?: readonly number[] };
 let inksKept: Inks | null = null;
 /** The run of heat: ember, rust, amber, gold, near white. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 92, 26, 40], [0.3, 196, 74, 34], [0.55, 246, 146, 40], [0.8, 255, 204, 84], [1, 255, 244, 206]];
@@ -360,6 +366,23 @@ function joined(a: number, b: number, k: number): number {
   return Math.min(a, b) - (q * q * k) / 4;
 }
 
+/** All of the great dark in one ink, up to its edge in each row (`line`), and the necks between it and the holes near by. */
+export function layDark(pixels: Uint32Array, w: number, h: number, side: 1 | -1, darks: readonly Dark[], ink: number): void {
+  for (let y = 0; y < h; y += 1) {
+    const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
+    // (As far as the neck can swell: a quarter of its width past the hole's own rim, for each of them.)
+    const swells = row.reduce((sum, d) => sum + Math.max(2, d.r * 0.9 * d.near) / 4, 0);
+    const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells));
+    // (Up to its edge it is all black; beyond, only a hole near by reaches into the picture.)
+    const dark = Math.max(0, Math.min(w, Math.floor(line[y] + 0.5)));
+    pixels.fill(ink, y * w + (side === 1 ? 0 : w - dark), y * w + (side === 1 ? dark : w));
+    if (row.length > 0) for (let x = dark; x < to; x += 1) {
+      let all = x + 0.5 - line[y];
+      if (all > 0) for (const d of row) all = joined(all, Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) - d.r, Math.max(2, d.r * 0.9 * d.near));
+      if (all <= 0) pixels[y * w + (side === 1 ? x : w - 1 - x)] = ink;
+    }
+  }
+}
 /** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
 function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null, rings: RingsReady | null = null): void {
   const { darks, marks } = ones ?? darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
@@ -378,20 +401,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   }
   // The dark, the holes, and the neck between them: black, and nothing round it.
   if (ones === null) for (const d of darks) if (d.near === 0) round(d, d.r, (i) => (pixels[i] = BLACK));
-  if (there) for (let y = 0; y < h; y += 1) {
-    const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
-    // (As far as the neck can swell: a quarter of its width past the hole's own rim, for each of them.)
-    const swells = row.reduce((sum, d) => sum + Math.max(2, d.r * 0.9 * d.near) / 4, 0);
-    const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells));
-    // (Up to its edge it is all black; beyond, only a hole near by reaches into the picture.)
-    const dark = Math.max(0, Math.min(w, Math.floor(line[y] + 0.5)));
-    pixels.fill(BLACK, y * w + (now.side === 1 ? 0 : w - dark), y * w + (now.side === 1 ? dark : w));
-    if (row.length > 0) for (let x = dark; x < to; x += 1) {
-      let all = x + 0.5 - line[y];
-      if (all > 0) for (const d of row) all = joined(all, Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) - d.r, Math.max(2, d.r * 0.9 * d.near));
-      if (all <= 0) lay(x, y, BLACK);
-    }
-  }
+  if (there) layDark(pixels, w, h, now.side, darks, BLACK);
   if (ones !== null) drawBodies(pixels, cycle, ones.ask, ones.shown, rings);
   else if (GREAT_DARK.glow > 0) for (const d of darks) if (d.meal > 0) eats(d);
 

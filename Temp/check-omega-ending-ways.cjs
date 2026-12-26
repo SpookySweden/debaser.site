@@ -3,6 +3,8 @@
  *   PANES: PARALLEL's four panes, the first at 42:12, 43:00, 44:12 and 48:36: each is drawn as if its own moment alone said whether the map goes round;
  *   RINGS: the rings of today's map in HEAT and GASES: every star that glows does so in that view's own run and none in the plain one's; in NATURAL and without a view every picture is as it was, and so it is again after HEAT was looked through;
  *   DUST: the new ending in HEAT and GASES has none of the plain picture's blue dust and none of its pale points, in the picture's own lines and in the helpers' alike; NATURAL and off as they were;
+ *   WEIGHT: at 46:00, 49:00 and 50:12, resting and whole, the dark from the left and from the right: no cell has a colour that is not on WEIGHT's scale, all of the dark is at its top, every hole is as well and lies in something lighter, and no helper is asked;
+ *   PASSES: in WEIGHT nothing comes or goes at once, at the turn (36:00), nor as the last of it goes (to POINT B);
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -14,9 +16,11 @@ const PLANTS = {
   'orange in every view': ['sim.ts', '  if (ONE_HOLE.on) seeRings(palette);\n', '', 'RINGS'],
   'the dust stays blue': ['mass-draw.ts', "if (layer === 'heat' || layer === 'gases') {", 'if (false) {', 'DUST'],
   'the last points stay': ['mass-draw.ts', 'dull: mix(ground, run[0], 0.45), place: 0 }', 'dull: mix(ground, run[0], 0.45), place: pixel(190, 208, 255) }', 'DUST'],
+  'the light on the scale': ['sim.ts', "  const weighs = SEEING.layer === 'weight';\n  if (weighs) {", "  const weighs = false;\n  if (SEEING.layer === 'weight') { drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own); weighLight(pixels, w, palette, state.ground); } else if (weighs) {", 'WEIGHT'],
+  'all gone at once': ['mass-weigh.ts', '/ 16 < gone) pixels[i] = 0;', '/ 16 < gone - 9) pixels[i] = 0;', 'PASSES'],
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES', 'RINGS', 'DUST'];
+const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -177,4 +181,71 @@ claim('DUST: the ending in the colours of each view', () => {
     said.push(lit);
   }
   return `none of ${said.reduce((a, b) => a + b, 0)} lit cells has the plain picture's blue, with the helpers or without`;
+});
+
+claim('WEIGHT: a map of what weighs, and none of the light', () => {
+  const said = [];
+  for (const n of [456, 458]) for (const m of [46, 49, 50.2]) for (const whole of [false, true]) {
+    const e = made();
+    const X = e.lib('cyclical/mass-holes.ts');
+    const map = e.lib('cyclical/one-hole-map.ts');
+    let asked = 0;
+    for (const [file, name] of [['mass-dust-helper', 'dustThread'], ['mass-rings-helper', 'ringsThread']]) e.lib(`cyclical/${file}.ts`)[name].start = () => { asked += 1; return { postMessage() {}, terminate() {} }; };
+    const it = sky(e, n, m, { layer: 'weight', whole, w: 600, h: 338 });
+    for (let k = 1; k <= 4; k += 1) it.go(m + k / 600);
+    const { px, w, h } = it;
+    const what = `universe ${n} at ${clock(m)}, ${whole ? 'whole' : 'resting'}`;
+    const tones = e.lib('seeing/weigh-web.ts').weightInks(e.palette, it.env.ground);
+    const top = tones[tones.length - 1];
+    const step = new Map([...tones].map((ink, k) => [ink, k]));
+    step.set(0, 0);
+    const side = e.lib('cyclical/drawing-in.ts').massSide(it.state.cosmos.cycle);
+    const at = (x, y) => step.get(px[y * w + (side === 1 ? x : w - 1 - x)]);
+    assert.ok(px.every((p) => step.has(p)), `${what}: a colour that is not on the scale`);
+    // The dark: all it is up to its edge in each row.
+    let [dark, off, sum, others] = [0, 0, 0, 0];
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      if (x + 0.5 < X.line[y] - 0.5) { dark += 1; if (at(x, y) !== tones.length - 1) off += 1; } else { others += 1; sum += at(x, y); }
+    }
+    assert.equal(off, 0, `${what}: ${off} of the dark's ${dark} cells are not at the top`);
+    if (m > 46.5) assert.ok(dark > w * h * 0.25, `${what}: the dark is only ${dark} cells`);
+    assert.ok(sum / others < (tones.length - 1) * 0.6, `${what}: the rest is as heavy as the dark`);
+    // The holes: each at the top, and what lies round it (between 1.3 and 1.8 of its half widths off) lighter in the middle.
+    let holes = 0;
+    for (const one of map.LAST.shown) for (const d of one.discs) {
+      if (one.near > 0 || d.r < 2 || d.x - 2 * d.r < 0 || d.x + 2 * d.r > w || d.y - 2 * d.r < 0 || d.y + 2 * d.r > h) continue;
+      let [mine, all, round, many] = [0, 0, 0, 0];
+      for (let y = Math.floor(d.y - 2 * d.r); y <= d.y + 2 * d.r; y += 1) for (let x = Math.floor(d.x - 2 * d.r); x <= d.x + 2 * d.r; x += 1) {
+        const far = Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) / d.r;
+        const v = step.get(px[y * w + x]);
+        if (far < 0.8) { all += 1; if (v === tones.length - 1) mine += 1; } else if (far > 1.3 && far < 1.8) { round += v; many += 1; }
+      }
+      assert.equal(mine, all, `${what}: a hole of ${d.r.toFixed(0)} cells has ${all - mine} cells under the top`);
+      // (Two close together lie in each other's round.)
+      const alone = !map.LAST.shown.some((o) => o !== one && o.discs.some((q) => Math.hypot(q.x - d.x, q.y - d.y) < 2 * d.r + q.r)) && one.discs.length === 1;
+      if (alone) assert.ok(round / many < (tones.length - 1) * 0.8, `${what}: a hole of ${d.r.toFixed(0)} cells in as heavy a round`);
+      holes += 1;
+    }
+    assert.ok(holes > 0 || m > 50, `${what}: no hole was looked at`);
+    assert.equal(asked, 0, `${what}: a helper was asked`);
+    said.push(holes);
+  }
+  return `${said.length} pictures of two universes, ${said.reduce((a, b) => a + b, 0)} holes and the whole of the dark at the top, nothing off the scale`;
+});
+
+claim('PASSES: in WEIGHT nothing comes or goes at once', () => {
+  const said = [];
+  for (const whole of [false, true]) for (const [from, to] of [[35.97, 36.12], [50.9, 51.02]]) {
+    const it = sky(made(), 456, from, { layer: 'weight', whole });
+    let [was, most, when] = [null, 0, 0];
+    for (let m = from; m < to; m += 1 / 600) {
+      const px = it.go(m).slice();
+      if (was !== null) { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i]) n += 1; if (n > most) [most, when] = [n, m]; }
+      was = px;
+    }
+    const share = (100 * most) / was.length;
+    assert.ok(share < 14, `${share.toFixed(0)} in 100 of the picture change at once at ${Math.floor(when)}:${((when % 1) * 60).toFixed(1)}`);
+    said.push(`${clock(from)} ${share.toFixed(1)}`);
+  }
+  return `at the most so many in 100 cells from one picture to the next: ${said.join(', ')}`;
 });
