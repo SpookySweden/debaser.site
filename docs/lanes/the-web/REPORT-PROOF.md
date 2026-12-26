@@ -10,6 +10,18 @@ Seen in the page itself (built, mock data, `?journey=cloth`, an hour of 30 minut
 - **The cause, proved by leaving out:** the same page with the memory's limit alone lifted (`HOLDS.most` 6,000) goes on: the very patch the other stops at gets its leaves at once, and there is web to every edge, in and out (`stills/proof-11-the-limit-lifted.png`: left the joined line, right the limit lifted; 100 million in, 30 million, 100 million out. Left, on the way out, is the old oblong in the black again). It then holds 1.1 to 1.2 GB. Two of the joins wait for each other:
   1. the seam (`under-pane.ts`, `weaveAnew`): the old chain stands till every patch of the new one that is to be seen from here is woven, and until then nothing else is asked for;
   2. web-memory (`web-hold.ts`, `shared`): the leaves have 140 MB together (600 less 460), less the pictures the page keeps. The old chain's leaves are in the picture and always come first; the new chain's are not in the picture and have to fit in what is left. They don't, so they are never woven.
+- **Whose, each built and ridden by itself** (the hour 30 minutes long, so twice as quick as the page's own; opening view, 100 million, 30 million, 100 million out):
+
+| State | Asks on to the end? | At 30 million, after 25 s of rest | The tab |
+|---|---|---|---|
+| *before* (round 10) | yes, till it was stopped | a full rope | **over 9 GB at 172 s: stopped** |
+| *cures* (web-memory alone) | yes | **no web, only the coarse blown up** (`stills/proof-11-round-10-and-the-memory-alone.png`: left round 10, right the memory's; third row the way out) | 0.8 to 1.0 GB |
+| *seam* (with most of web-memory) | **no: stands still after 95 s,** at the same patch | | 0.7 to 1.2 |
+| *cloth* | CLOTHROW | | |
+| *joined* | **no: after 97 s** | threads there | 0.7 to 1.1 |
+| *joined*, the limit lifted | yes | threads there, to every edge | 1.0 to 1.3 |
+
+So the join didn't make it; the seam's branch had it already. **And the limit costs something by itself:** with web-memory alone nothing stands still, but in half a minute of rest the leaves of what one looks at don't come: four patches were asked for one after the other (77 to 109 s) before one leaf of the depth in the picture. This machine is slow (a patch 5 to 15 s), a visitor's is quicker; the order is the same.
 - **For the seam and web-memory together:** what the coming chain waits for has to count as in the picture, or the old chain's patches have to go one by one as the new ones come.
 
 ## 4. The map's width with every switch off: `main`'s, letter for letter
