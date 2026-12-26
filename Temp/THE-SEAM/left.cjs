@@ -9,7 +9,7 @@ module.exports = {
   /** Nothing of the way to one galaxy is ever asked for: the web under the map alone. */
   way: [['toward-pane.ts', '  if (its.done || its.out || goes === null', '  if (its.done || its.out || goes !== undefined || goes === null']],
   /** Leaves drawn afresh have twice the matter again, and all at once at 1.6 times. */
-  twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [3, 4.2]', 'afresh: [1.599, 1.6]']],
+  twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [3.4, 4.8]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
   none: [],
   /** As it was: the leaves have what the others leave, and while the way to one galaxy is made that is nothing. */ tight: [['web-hold.ts', 'Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes)', '(HOLDS.most - 460 - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes']],
@@ -25,7 +25,7 @@ module.exports = {
   /** Parts are laid as dots, however near one is. */
   dots: [['web-throw.ts', 'const long = view.fine === 0 ? 1 :', 'const long = view.fine < 9 ? 0 :']],
   /** Leaves are never drawn afresh from their dots, however near. */
-  afresh: [['web-throw.ts', 'afresh: [3, 4.2]', 'afresh: [1e8, 1e9]']],
+  afresh: [['web-throw.ts', 'afresh: [3.4, 4.8]', 'afresh: [1e8, 1e9]']],
   /** The way's cloth isn't laid by the map's bend. */
   bend: [['toward-make.ts', 'bend = !had.to ? null :', 'bend = had.to !== undefined ? null :']],
   /** The galaxy pulls all it can at every width; and the way's own light and inks everywhere. */

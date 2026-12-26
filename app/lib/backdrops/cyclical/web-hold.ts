@@ -13,16 +13,20 @@ const MB = 1048576;
 const leavesMost = (): number => Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes);
 
 /** A patch whose leaves are there, or are to be: by the box's three ways, how many bytes, and how many when all of it was last there or will be. */
-export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number] };
-export const holding = (name: number, depth: number): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0] });
+export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number]; /** Bent to the map's galaxies: it has leaves square to the eye there and no others (`web-loom.ts`). */ flat: boolean };
+export const holding = (name: number, depth: number, flat = false): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0], flat });
 /** What one looks at: how deep, which way, and by which patches. */
 export type Looks = { sees: number; depth: number; ahead: readonly number[]; names: readonly (number | undefined)[] };
+/** ONE WORD FOR BOTH SIDES: which depths the page waits for (`under-pane.ts`). They are in the picture, whatever is reckoned here from how deep it is: by two words each waited for what the other didn't let in. */
+export const WANTS: { depths: readonly number[] } = { depths: [] };
 /** How far a way of a patch is from being seen: 0, it is in the picture. */
-function rankOf({ name, depth: k }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+function rankOf({ name, depth: k, flat }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+  if (flat && way !== 2) return 30;
   // (A leaf nearly edge on has no share in a picture.)
   if (sharesOf(ahead, undefined, depth)[way] < THROW.least) return 20 + Math.abs(k - depth);
-  const seen = k === sees || k === sees - 1 || (sees < 1 && k === 1);
-  if (seen) return names.includes(name) ? 0 : 1;
+  if (names.includes(name) || WANTS.depths.includes(k)) return 0;
+  // (The whole box is in a picture only where that says so: under the map it is never drawn.)
+  if (k === sees || (k === sees - 1 && k > 0) || (sees < 1 && k === 1)) return 1;
   return k === sees + 1 ? 2 : k === 0 && depth < 1.6 ? 3 : 4 + Math.abs(k - depth);
 }
 /** All of a patch's leaves of a way are there. */

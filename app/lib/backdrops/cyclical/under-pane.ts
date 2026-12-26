@@ -14,7 +14,7 @@ import { goneAt } from './web-throw';
 import { aged, followed, following, layersOf, newNear, openedTo, runsAt, taken, untilOf, type Near } from './web-near';
 import type { Stand } from './web-eye';
 import { seenAt } from './web-loom';
-import { PAGE, WAITS } from './web-hold';
+import { PAGE, WAITS, WANTS } from './web-hold';
 import { startUnderHelper, wovenFor, wovenTurn, type UnderHelper } from './web-thread';
 import { HOUR } from './web-words';
 
@@ -69,6 +69,7 @@ type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Ne
 const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, 0), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, looked: 0, rests: 0, at: '', pin: -1, depths: null, stood: [], free: false, ahead: 0, waits: 0, seen: '', ours: false, web: new Uint32Array(0), had: new Uint32Array(0), plane: NaN, width: 0, drawn: 0, second: null, over: new Uint32Array(0) });
 let pane: Pane | null = null;
 export function endUnder(): void {
+  WANTS.depths = [];
   KEPT.all.clear();
   WIDE.centre = null;
   pane?.helper?.end();
@@ -165,6 +166,7 @@ function watched(its: Pane, deep: number, steps: number): void {
   const lacks = lacking(near, deep);
   LACKS.leaves = lacks && deep > 1.04 && PANE.left > 0;
   const sees = seesNow(near, deep);
+  WANTS.depths = [sees - 1, sees].filter((k) => k >= DEPTHS.first);
   LACKS.bare = LACKS.leaves && [sees - 1, sees].some((k) => k >= DEPTHS.first && !wovenAt(its, k));
   its.ahead = lacks || !lacking(near, deep + ROLL.deep) ? 0 : its.ahead + steps;
   const seen = `${near.patches.length} ${near.patches.at(-1)?.patch.minute ?? 0} ${near.patches.reduce((sum, { patch }) => sum + wovenTurn(patch), 0)} ${its.asking?.depth ?? '-'}`;
@@ -215,9 +217,11 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     its.waits = 0;
     return anew();
   }
-  if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - 0.01) return anew();
+  if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - Math.max(0.01, first.until - first.minute)) return anew();
   // WHAT ONE LOOKS AT COMES FIRST: the patches of the two depths in the picture, and then their leaves. Nothing that lies farther ahead before those are there: a helper makes one thing after the other, and four patches for later were four patches' time without a leaf.
   const sees = seesNow(near, deep);
+  // (Of each depth only the newest patch can be woven. So where the picture lacks a depth that the hour's next moment has made already, that moment takes over at once and doesn't wait for its minute.)
+  if (near.next.some(({ depth }) => (depth === sees - 1 || depth === sees) && !there.some((it) => it.depth === depth && wovenFor(it, 2)))) return void followed(near, minute, true);
   if (near.next.length === 0) for (const k of [sees - 1, sees]) {
     if (k <= DEPTHS.first) continue;
     const patch = there.find((one) => one.depth === k);
