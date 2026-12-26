@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 26 December, 01:09Z: ride 6b and the film needn't wait for the cures: a way round (the coordinator has said yes)
+The web's fault in ride 6 has two causes (the-web-proof 71cc200b6): the limit for the leaves from 0.3 to 0.03 maps wide, and nearer than that one of `claude/web-memory`'s pushes, still to be named (subject THE ROPE: <commit>, on that branch or on the proof's).
+1. Finish the way out first, as you are doing.
+2. **As soon as the push is named:** in your tree alone, uncommitted, `HOLDS.most` to 6,000 and that push left out; then rolls 0 to 48 once more (6b), beside this picture: `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either.
+3. If 6b stands beside it, the film at once, by day, with `?wheel=1`. Say in the report which lines were changed for it and what the page held at the most.
+4. If THE WEB GOES ON is pushed before that, take it instead of the lifted limit.
+
 ## 26 December, 01:01Z: from the coordinator, to the hand that rode ride 6
 From the whole web to a river with stones under its water, on a world nobody chose by hand, without a cut: that is what all of this was begun for, for the first time in one piece. Seen in full size. Still 149 has gone to the owner. Thank you.
 

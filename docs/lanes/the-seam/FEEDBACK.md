@@ -1,5 +1,8 @@
 # THE SEAM: feedback
 
+## 26 December, 01:09Z: the picture your claim is held against
+**THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours are rows 1 to 3: the same strands to the eye, light no less than 0.95 of it, with the limit on. The owner's film will be made of just that web, by a way round, before your cure is there; so what you give back has to be what was shown.
+
 ## 26 December, 01:08Z: ride 6's smooth beam has its cause: the limit, on the move. It belongs to THE WEB GOES ON
 The web's proof, 71cc200b6, "The way in and out, picture by picture", with `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (left before, middle joined, right the limit lifted): **from 0.3 to 0.03 maps wide a few smooth beams stand on empty ground instead of a hundred strands, and with the limit lifted the hundred strands are back,** light and all.
 1. **`leavesMost` in `web-hold.ts` gives 600 less 430 = 170 MB, and while the way to one galaxy is being made another 170 less: NOTHING.** Then only what is in the picture at this very moment may be woven, and nothing of the next depth, which one reaches in two rolls. That is just where the beam stands. By the table THE LEAST the leaves of the two depths in the picture are 199 MB and the next one 55 at a border: so they need some 250 whatever else goes on, and what must give way is the row for the galaxy, not the picture one looks at.

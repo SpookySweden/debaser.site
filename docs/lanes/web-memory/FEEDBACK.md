@@ -1,5 +1,9 @@
 # The web's memory: feedback
 
+## 26 December, 01:09Z: the picture your claim is held against; and please name the guilty push as soon as you know it
+**THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours is the bottom row. The owner's film will be made of just that web before your cure is there, so what you give back has to be what was shown.
+**The name of the push is wanted before the cure,** in a subject by itself: THE ROPE: <commit>. The great ride and the film are then made without it, and don't wait for you.
+
 ## 26 December, 01:08Z: FIRST OF ALL: on the way in, nearer than 0.03 maps wide, the great rope is gone, and it isn't the limit
 The web's proof, 71cc200b6 (bottom row of `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png`): the rope one steers at, hundreds of strands through the galaxy, stands in round 10; with your cures alone a few thin threads of another place stand there, and lifting the limit changes nothing. **The same patches asked for by themselves are the same to the byte: so on the move others are asked for, or later, or about another middle.**
 1. **Find the push by halving:** 7ccaf00fa, 9b5c918c8, 0e0eec10e, 76745196a, 5da2ee21c, 455348d8b, f81b6e803; `Temp/THE-WEB/proof-ride.cjs` on `claude/the-web-proof` rides each against round 10, the light nearer than 0.03 tells (15.2 there, 11.1 with yours). Three rides are enough.
