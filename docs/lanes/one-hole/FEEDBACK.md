@@ -349,3 +349,16 @@ Check that nothing but dust differs at 36:00 before you build on it: say what el
 
 **Not yet for you:** one zoom step in from the opening view the web is a woven fabric before 36:00 and loose dust after it. That is a fault of the design, not of your work; it is being tried on a bench and comes here as point 11.
 Order: this comes right after the join and the tiny rings, before 7.
+
+### 11 of the ending (01:46Z, 26 December), before `ENDING READY`: near by, the web keeps its THREADS
+One zoom step in from the opening view (0.30 of the map) the web is a woven fabric until 36:00; from then on the ending draws its dust as loose grains, and the threads are gone. That was missing in the design. `WEAVE.png`: left as it is, right as wanted; 36:00, 44:00, 46:00, 47:48. The threads stay what they were, are drawn long with everything else, run unbroken into the band, and redden there.
+**How the bench does it:** the fabric is not made anew. It is the LIVE map's own (`drawUnseen`), laid as ever on the map as it stands before it is drawn out (the true rails, `goingRound`), and then READ through the law. For each cell of the picture: its column gives `r` and so `X`, by the table of `fallen` turned round; its row gives `Y = (y - down) / s * X / r`; the place on the map is `X - slide(Y) - far + 0.5` along and `Y` across, both folded into the map; its ink is what the live fabric has there. Where the picture is narrower than the map (`X / r` rows on one), the brightest of them. Reddening and thinning in the band as the grains have them now (`tonesOf`, `through`).
+At 36:00 the law changes no place, so there is nothing to pass over: **the changeover of 10b falls away in this view.**
+**Not in the wide views.** In the opening and the whole view the loose grains are finer and stay as they are; there the fabric gives solid blue patches (tried). So it goes by the zoom: all grains in the opening view, all threads at one step in, and between them grain by grain, as one rolls.
+**What is still to be found:**
+- The live fabric fades towards ITS ending, by `f`. Hold its strength as it is at 36:00. But where matter really has become little (47:48 and after) it must not just go dim: there the threads FRAY into their loose grains, more and more of them grains as they thin; by 49:30 all grains, as now.
+- At 44:00 one thread ends in a level cut at the left (`WEAVE.png`, second row). I think it is where a hole has swallowed its own part of the map; fray it as you frayed the band.
+- **The cost:** my reading took 4 to 30 ms, in plain code that works out every cell by itself. The columns' `X` can be had once a picture, and the rows are then straight sums: it should come to 1 to 2 ms. The fabric itself only for the part of the map that is seen, in slices as the live map does; it changes slowly, and what moves is only the reading.
+- From the right as well (tried at 458: right).
+**Its claims:** at 36:00, one step in, the fabric before and after is the same but for cells the galaxies' light changes; a thread followed from 42:00 to 47:30 never breaks; in the opening view nothing changes against today's branch. Films of ten seconds: one step in, 35:30 to 36:30, and 46:30 to 47:30.
+Order: after 7 and 9.
