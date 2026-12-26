@@ -1,7 +1,7 @@
 /*
  * WHY THE ENDING'S FIRST SECOND IS DEAR (THINK DRAWING IN 2 asked, 2026-12-26). Each case in a process of its own: nothing warmed up, the helpers' code loaded, a picture every 60th of a second.
  *   node Temp/ending/cold-why.cjs [--moments 43,46]
- * live, one (one hole, no helpers), both. `cold`: somebody opens the page there. `again`: the same process goes on to another universe: code warm, every table new. `into`: the page has run since 40:30 and comes to the ending by itself (its first 60 pictures from 42:00 on).
+ * live, one (one hole, no helpers), both. `cold`: somebody opens the page there. `again`: the same process goes on to another universe: code warm, every table new. `into`: the page has run for twenty seconds before the ending begins (`WIDTH.turn`) and comes to it by itself: the 60 pictures from just before that on, and the 60 a second later; `map`: the map before it.
  */
 'use strict';
 const { Session } = require('node:inspector/promises'), { spawnSync } = require('node:child_process'), { Worker } = require('node:worker_threads'), path = require('node:path'), { engine, random } = require('../THE-VIEW/load.cjs');
@@ -25,6 +25,6 @@ if (!process.argv.includes('--case')) { console.log(`WHY ${require('node:os').cp
     console.log(`WHY ${kind} ${tag} ${m}: first picture ${pics[0].ms.toFixed(0)} ms; the next 60: ${at(ms, 0.5).toFixed(1)} / ${at(ms, 0.95).toFixed(1)}, over 35: ${ms.filter((v) => v > 35).length}, the worst ${at(ms, 1).toFixed(0)}${kind === 'both' ? `; both helpers there from picture ${k0 < 1 ? '-' : k0 + 1}` : ''}; by tens ${[0, 1, 2, 3, 4, 5].map((d) => at(ms.slice(d * 10, d * 10 + 10), 0.5).toFixed(0)).join(' ')}`);
     const slow = list.filter((q) => q.ms > 35); console.log(`WHY ${kind} ${tag} ${m}   first ten: ${top(list.slice(0, 10), 12)}\nWHY ${kind} ${tag} ${m}   last ten: ${top(list.slice(50), 8)}${slow.length ? `\nWHY ${kind} ${tag} ${m}   over 35 (${slow.map((q) => `${q.k}:${q.ms.toFixed(0)}`).join(' ')}): ${top(slow, 12)}` : ''}`);
   };
-  if (how === 'into') { const go = sky(456, 40.5); await look('into', go, Math.round((42 - 40.5) * 600)); } else { await look('cold', sky(456, m), 0); await look('again', sky(460, m), 0); }
+  if (how === 'into') { const turn = e.lib('cyclical/cosmology.ts').WIDTH.turn * 60, go = sky(456, turn - 2); console.log(`WHY ${kind}: the ending begins at ${turn.toFixed(2)}`); await look('map', go, 1100); await look('into', go, 34); await look('into+1s', go, 0); await look('into+2s', go, 0); } else { await look('cold', sky(456, m), 0); await look('again', sky(460, m), 0); }
   process.exit(0);
 })().catch((e) => { console.log(`WHY failed: ${e.stack}`); process.exit(1); });
