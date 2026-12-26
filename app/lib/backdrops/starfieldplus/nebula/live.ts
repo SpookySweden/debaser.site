@@ -391,7 +391,7 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * the sky round you is there, and good, that takes over in `settles`, once none of these is good here any more: it has not their fine fire. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `stops`: so many of the places the wheel leaves you at, one made in `quick` seconds, `waits` seconds from one to the next, and none may be missing for so many more (`looksOn`); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (One that ends on the screen counts for so much more worn.) */ short: 0.2, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+const STAGES = { turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.2, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
 /** How far one not made yet will hold, each way, from what those so far off the middle did (`old.cjs`): the nearer the gas, the less far. */
 const willHold = (off: number): number => Math.max(0.07, (off - 0.5) * 0.25);
 /** How worn one is for somebody there; and how much it holds for one there who looks that way. */
@@ -457,7 +457,7 @@ function lastsHere(c: Cloud, now: Now): boolean {
   for (let till = 0.5; till <= STAGES.leadsBy; till += 0.5) {
     const by = held.turns_ * till;
     const [p, f] = [turned({ x: c.e.x - g.x, y: 0, z: c.e.z - g.z }, by), turned({ x: c.e.fx, y: c.e.fy, z: c.e.fz }, by)];
-    if (!c.stages.some((s) => !s.quick && s.word.startsWith(now.inks) && isGood(s, g.x + p.x, c.e.y, g.z + p.z, f.x, f.y, f.z, mostWorn(s)))) return false;
+    if (!c.stages.some((s) => !s.quick && s.word.startsWith(now.inks) && isGood(s, g.x + p.x, c.e.y, g.z + p.z, f.x, f.y, f.z, mostWorn(s, c)))) return false;
   }
   return true;
 }
@@ -466,12 +466,14 @@ function hides(s: Stage, c: Cloud, now: Now): boolean {
   const { on, to } = c.stands;
   if (!rests_(now) || s.quick || s.fire !== null || s.fired || on === null || s === on || s === to || on.quick || on.fire === null) return false;
   const { e } = c;
-  return s.tick >= on.tick && isHere(s, c, now) && isGood(on, e.x, e.y, e.z, e.fx, e.fy, e.fz, STAGES.holds[0]);
+  return s.tick >= on.tick && isHere(s, c, now) && !forNext(on, c) && isGood(on, e.x, e.y, e.z, e.fx, e.fy, e.fz, STAGES.holds[0]);
 }
 /** Whether it is as good as one made for here and now. */
-const isHere = (s: Stage, c: Cloud, now: Now): boolean => !s.quick && s.word.startsWith(now.inks) && (!c.stood.changes || Math.abs(s.tick - now.tick) <= oldAfter(c)) && isGood(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz, mostWorn(s));
+const isHere = (s: Stage, c: Cloud, now: Now): boolean => !s.quick && s.word.startsWith(now.inks) && (!c.stood.changes || Math.abs(s.tick - now.tick) <= oldAfter(c)) && isGood(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz, mostWorn(s, c));
+/** Whether it was made for a stop nearer your star than you are: the gas between the two, a veil right before you, is not in it (so it stood at a star in place of the right one, and a blue cloud was missing: 2026-12-26). */
+const forNext = (s: Stage, c: Cloud): boolean => { const g = goalIn(c); return g !== null && Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) < 0.85 * Math.hypot(c.e.x - g.x, c.e.y - g.y, c.e.z - g.z); };
 /** How worn one may be where you stand: without its fine fire (it was made for another stop) less, for one made for here gets that. */
-const mostWorn = (s: Stage): number => (s.fire !== null || s.firing || s.fired ? STAGES.rests : STAGES.plain);
+const mostWorn = (s: Stage, c: Cloud): number => (forNext(s, c) ? STAGES.next : s.fire !== null || s.firing || s.fired ? STAGES.rests : STAGES.plain);
 const heldBy = (s: Stage | undefined, { e, come }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, 1 + (STAGES.last - 1) * (1 - come)));
 /** How far off a stage is from you, looking its way (Infinity: it does not hold here). */
 const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : (reaches(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz) ? 0 : STAGES.short) + (s.quick ? (rests_(now) ? WALLS.calm : WALLS.behind) : 0) + wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
@@ -1366,7 +1368,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const word = stageWord(all, now);
   const look_ = { x: e.fx, y: e.fy, z: e.fz };
   const good = c.stages.filter((s): s is Stage => !!s && !s.quick && s.word === word && (!c.stood.changes || Math.abs(s.tick - now.tick) <= oldAfter(c)));
-  const holds = (p: Ahead, worn: number = STAGES.wants): boolean => { const f = turned(look_, p.by); return good.some((s) => isGood(s, p.x, p.y, p.z, f.x, f.y, f.z, worn === STAGES.rests ? mostWorn(s) : worn)); };
+  const holds = (p: Ahead, worn: number = STAGES.wants): boolean => { const f = turned(look_, p.by); return good.some((s) => isGood(s, p.x, p.y, p.z, f.x, f.y, f.z, worn === STAGES.rests ? mostWorn(s, c) : worn)); };
   const [least, most] = STAGES.dots;
   const cells = 2 * across * camera.focal * STAGES.spare;
   // (Only as much of the screen as the clouds fill there is looked at (`kept.ts` `cutTo`), and so many the finer are its dots: for the same time, never finer than the cells.)
@@ -1465,7 +1467,7 @@ function keepStages(c: Cloud): void {
  * `cells` of the screen's wide (a fraction of the work), and then of the middle of the way there, if nothing holds for that; and, while you stand, of the stop after it, and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
  * (An old picture left standing instead was walls of another place, and the greatest jump of the film: 2026-12-26.) `wants`: from so worn on another is wanted there; `keeps`: so many.
  */
-const WALLS = { on: true as boolean, cells: 9, wants: 0.3, behind: 0.14, calm: 0.4, keeps: 10, till: 0.45 } as const;
+const WALLS = { on: true as boolean, cells: 6, /** ...in a roll and while the wheel keeps so quick a beat (seconds), so wide: one that comes too late is a hole. */ hurried: 9, beat: 1.5, wants: 0.3, behind: 0.14, calm: 0.4, keeps: 10, till: 0.45 } as const;
 function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now): void {
   if (!WALLS.on || held === null || c.walling || c.settled > 0 || thread.looks() > ASKED + 1) return;
   const g = goalIn(c);
@@ -1497,7 +1499,7 @@ function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now):
   const at = places.find((p, n) => Math.hypot(p.x, p.y, p.z) < STAGES.begins && !(n === 0 && fine) && !holds(p));
   if (at === undefined) return;
   const [r, u, d] = [turned({ x: e.rx, y: e.ry, z: e.rz }, at.by), turned({ x: e.ux, y: e.uy, z: e.uz }, at.by), turned(f, at.by)];
-  const dots = Math.max(24, Math.round(((2 * across * now.camera.focal * STAGES.spare) / WALLS.cells) * now.less.dots));
+  const dots = Math.max(24, Math.round(((2 * across * now.camera.focal * STAGES.spare) / (goes || now.now - held.turned < WALLS.beat ? WALLS.hurried : WALLS.cells)) * now.less.dots));
   const by_ = 1 / c.stood.size;
   const { frame, whole } = cutTo(front({ ...e, fx: d.x, fy: d.y, fz: d.z, rx: r.x, ry: r.y, rz: r.z, ux: u.x, uy: u.y, uz: u.z }, across, up, STAGES.spare, dots), all.map((m) => ({ x: (m.stood.x - c.stood.x) * by_ - at.x, y: (m.stood.y - c.stood.y) * by_ - at.y, z: (m.stood.z - c.stood.z) * by_ - at.z, size: m.stood.size * by_ })));
   const tick = c.staging ? c.stageTick : Math.round(now.tick);

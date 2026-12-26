@@ -578,6 +578,46 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
     return { ...f, under, over, near: knotted(sums, weighs, kw, kh, f.plane), kw, kh, deep: true as const };
   });
 }
+/**
+ * A QUICK PICTURE'S DOTS RUN INTO EACH OTHER (`live.ts` `WALLS`): each is several cells wide, and a bright rim in them stood there as a row of boxes. `by` times as many each way, each by the four round it across and the four up and down (a cubic spline: no box, no lattice), so it is a soft picture of the walls. By the helper, some hundredths of a second.
+ */
+export function smoothed(tiles: readonly Tile[], by: number): Tile[] {
+  const EVEN = Math.max(1, Math.round(INK_INSIDE.even * 255));
+  // (By how far a new dot lies past an old one: how much each of the four has.)
+  const weighs = Array.from({ length: by }, (_, n) => { const u = (n + 0.5) / by - 0.5, t = u < 0 ? u + 1 : u; return { back: u < 0 ? 1 : 0, w: [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6] }; });
+  return tiles.map((t) => {
+    const { w, h, under, over } = t;
+    const [W, H] = [w * by, h * by];
+    const wide = new Float32Array(W * h * 4);
+    for (let j = 0; j < h; j += 1) for (let x = 0; x < W; x += 1) {
+      const { back, w: its } = weighs[x % by];
+      const to = (j * W + x) * 4;
+      for (let k = 0; k < 4; k += 1) {
+        const at = j * w + Math.max(0, Math.min(w - 1, ((x / by) | 0) - back - 1 + k));
+        const much = its[k];
+        wide[to] += (under[at] & 255) * much;
+        wide[to + 1] += ((under[at] >>> 8) & 255) * much;
+        wide[to + 2] += ((under[at] >>> 16) & 255) * much;
+        wide[to + 3] += (over[at] >>> 24) * much;
+      }
+    }
+    const [under_, over_] = [new Int32Array(W * H), new Int32Array(W * H)];
+    for (let y = 0; y < H; y += 1) {
+      const { back, w: its } = weighs[y % by];
+      const rows = its.map((_, k) => Math.max(0, Math.min(h - 1, ((y / by) | 0) - back - 1 + k)) * W);
+      for (let x = 0; x < W; x += 1) {
+        const [a, b, c, d] = [(rows[0] + x) * 4, (rows[1] + x) * 4, (rows[2] + x) * 4, (rows[3] + x) * 4];
+        const sum = (n: number): number => (wide[a + n] * its[0] + wide[b + n] * its[1] + wide[c + n] * its[2] + wide[d + n] * its[3] + 0.5) | 0;
+        const light = sum(0) | (sum(1) << 8) | (sum(2) << 16);
+        const hides = sum(3);
+        if (light === 0 && hides === 0) continue;
+        under_[y * W + x] = light;
+        over_[y * W + x] = EVEN | (hides << 24);
+      }
+    }
+    return { ...t, w: W, h: H, under: under_, over: over_ };
+  });
+}
 /** THE FINE FIRE has dots of its own, only where there is any: of a picture kept in depths the dots `at`, each looked at again as `k` by `k`. (A thread a cell wide can't stand in dots of three to five cells, and all of a picture so fine takes many seconds.) */
 export type Fires = { readonly k: number; readonly at: Uint32Array };
 /** ...and as they are laid: `index`: for each dot of the picture 1 and the number of its patch, or 0; the depths' own dots, patch by patch; `come`: how much of those after the first `there` show (of 256: they come point by point). */
