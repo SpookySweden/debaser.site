@@ -1,5 +1,8 @@
 # Feedback
 
+## 26 December, 05:58Z: joining the seam's b98cf9455 (when the proof has spoken) there will be ONE clash, in `tended`, one line
+The seam: `takesOver(near);` in the place of your `if (!last1) turnsOver(near, 1 + Math.log2(true1) / 2, minute);` (`turnsOver` is gone there). So: `if (!last1) takesOver(near);`, and look with `check-omega-last-cloth` whether a patch of the last chain may still take its place past 36:00 when its first quarter comes (it should: what is missing comes at once; only nothing new is asked for). Till then please nothing more in `under-pane.ts`: the seam is in it. That I sent you there was my doing.
+
 ## 26 December, 05:57Z: 6ff24084e, THE LAST CLOTH IS HELD: seen and taken; the ending's lane is told. And your HANDOVER.md is as one should be
 35:54 and 36:06 are the same web, and it stands to 50:00. That it costs its room till the cycle ends (0.3 GB before) goes to the memory's next hand. Now the mixed rungs, two tries; then the board on the sound state; then wait for "b98cf9455 MAY BE JOINED" from the proof.
 
