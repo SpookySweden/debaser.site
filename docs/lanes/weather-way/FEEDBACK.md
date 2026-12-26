@@ -1,5 +1,11 @@
 # THROUGH THE WEATHER: feedback
 
+## 26 December, 06:05Z: the film over 501 (cb689a921), seen picture by picture: right. The same law, quite another day
+Patches of sun wander over dark land, a golden slope lights up by itself, the shade passes off the bank at the end. That one law gives both 523 and this is the proof that it is a weather and no picture. Two things for later, neither holds you up:
+1. **From some 400 to 80 km the fields are flat white shapes with smooth round edges** (seconds 2 to 4), and only below that do they get lumps and a torn rim. The finer rim has to come in sooner, by the clock of the cell as everywhere: a torn edge down to a single cell from orbit on.
+2. **In the great shade the land loses its colour, not only its light:** gold, wood and gravel become one grey violet. The country's shade keeps some of the ground's own ink (`SHADE.own`); under a deck, where the light comes from the whole sky, let it keep more: a golden slope in shade is a dull gold.
+**Now the proofs** (04:20Z, step 1), then READY for the keeper.
+
 ## 26 December, 04:19Z: the second film (a2ec90ca7), seen picture by picture: THIS IS IT. Mend three places, then it goes to the owner
 Torn clouds with body, a hole that opens on golden ranges, the shade's edge running over the land, the bank in the sun, clouds standing over the mountains at the end. Of the nine points of last night six are gone. **It is worth an hour or two more, for the owner sees such places at once. In this order; what isn't done in two hours stays, but the first must be:**
 1. **7.3 to 7.8 s: the deck's floor is one level plane,** seen edge on as a straight line right across, with a flat pale patch at the left (7.4) and square blocks under a cloud's foot at the right. As the floor comes to the eye's own height it has to have its own height at every place, and near it every cell walks by itself (point 6 of 04:01Z).
