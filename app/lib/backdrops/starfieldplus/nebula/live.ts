@@ -29,7 +29,7 @@ import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, cutTo, type Lies, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putSheet, readyDepths, Stand, shownAt, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
-import { expOf, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
+import { expOf, eyeSets, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
 import type { Lamp } from './volume';
 import { sheetIn } from './sheets';
 import { forgetAirs, grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -840,7 +840,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (soft === null) return;
     c.laid.soft = true;
     const much = insideAt(off);
-    const how: Laid = { light: thereYet(c) * nightAt(off, now.night ?? 0), hides: hidesAt(off) * thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, sky: { off, inside: much, expose: now.expose, dark: c.stood.making.kind === 'dark', ball: { air: mixedAir(soft.within, soft.before, 1 - much), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true } } };
+    const how: Laid = { light: thereYet(c) * nightAt(off, now.night ?? 0), hides: hidesAt(off) * thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, sky: { off, inside: much, expose: now.expose, dark: c.stood.making.kind === 'dark', sets: setsIn(c, e), ball: { air: mixedAir(soft.within, soft.before, 1 - much), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true } } };
     for (const [first, every] of rows) layAlone(to, w, h, e, first, every, how);
   };
   /** The one or two made ahead that are nearest to where you are: from the one into the other by the place alone, so however you roll nothing jumps. */
@@ -1012,17 +1012,21 @@ function tell(clouds: readonly Cloud[], tick: number): void {
   seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
+/** How the eye has set itself at a place of a cloud (its own places): by what its small air told. */
+const setsIn = ({ soft }: Cloud, at: { x: number; y: number; z: number }): number => (soft?.within.bright === undefined || soft.within.bright.length === 0 ? 1 : eyeSets(soft.within.bright, at.x, at.y, at.z));
 /** What a sky round you is laid by, that was met as haze: and where it is open, the ball of gas the page looks through itself, from where you are. */
 function skyOf(shot: Shot, p: Pair, clouds: ReadonlyMap<string, Cloud>, now: Now): Laid['sky'] {
   if (!anyMet()) return undefined;
   const dark = clouds.get(shot.near)?.stood.making.kind === 'dark';
   const { open, off, inside } = shot;
   const c = open === null ? undefined : clouds.get(open.name);
-  if (open === null || c === undefined) return { off, inside, expose: now.expose, dark };
+  const nearest = clouds.get(shot.near);
+  const sets = nearest === undefined ? 1 : setsIn(nearest, { x: (shot.x - nearest.stood.x) / nearest.stood.size, y: (shot.y - nearest.stood.y) / nearest.stood.size, z: (shot.z - nearest.stood.z) / nearest.stood.size });
+  if (open === null || c === undefined) return { off, inside, expose: now.expose, dark, sets };
   // (The next age's air takes this one's place line by line, as its picture does dot by dot.)
   const next = shot === p.a && p.b !== null && p.b.frames === p.a.frames ? p.b.open : null;
   const ball: Ball = { air: open.air, other: next !== null && next.air !== open.air ? next.air : null, part: p.part, x: open.x, y: open.y, z: open.z, much: open.much };
-  return { off, inside, expose: now.expose, dark, eye: c.e, ball };
+  return { off, inside, expose: now.expose, dark, sets, eye: c.e, ball };
 }
 function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, least: number, most: number, row: number, every: number, how_: Laid, sky: ((s: Shot) => Laid['sky']) | null = null): number {
   const { a, b } = p;
@@ -1451,7 +1455,7 @@ function airOf(t: Tile, { stood }: Cloud): Air {
   const { kind, sky } = stood.making;
   // (A dark one has one lamp: the galaxy, as far off as makes no odds.)
   if (kind === 'dark') return { n, cells, by: t.near, dark: true, lamps: sky === undefined ? [] : [{ x: sky[0] * 1e4, y: sky[1] * 1e4, z: sky[2] * 1e4, power: 1 }] };
-  return { n, cells, by: t.near, lamps: [...stood.making.lamps].filter((_, k) => stood.on[k]).sort((p, q) => q.power - p.power).slice(0, 5) };
+  return { n, cells, by: t.near.slice(0, 5), bright: t.near.slice(5), lamps: [...stood.making.lamps].filter((_, k) => stood.on[k]).sort((p, q) => q.power - p.power).slice(0, 5) };
 }
 /** The looks wanted most, asked for. */
 function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {

@@ -20,7 +20,7 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
-import { AIR, grainBySlices } from './march';
+import { AIR, brightRound, grainBySlices } from './march';
 import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
 import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
@@ -151,7 +151,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         for (;;) {
           const step = work.next();
           if (step.done === true) {
-            airs.push({ nx: 0, ny: 0, nz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, plane: 0, left: 0, low: 0, wide: 0, high: 0, w: 0, h: 0, kw: 0, kh: 0, under: new Int32Array(step.value.cells.buffer as ArrayBuffer), over: new Int32Array(0), near: step.value.by });
+            airs.push({ nx: 0, ny: 0, nz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, plane: 0, left: 0, low: 0, wide: 0, high: 0, w: 0, h: 0, kw: 0, kh: 0, under: new Int32Array(step.value.cells.buffer as ArrayBuffer), over: new Int32Array(0), near: parts[0].v.kind === 'birth' ? Float32Array.from([...step.value.by, ...brightRound(parts[0].v, parts[0].on)]) : step.value.by });
             break;
           }
           yield;

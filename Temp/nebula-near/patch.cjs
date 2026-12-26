@@ -12,9 +12,11 @@ if (opt.one !== undefined) {
   let tile = null;
   const helper = of('helper').makeHelper((m) => { if (m.type === 'seen') [tile] = m.tiles; }, () => 0);
   helper.take({ type: 'look', id: 1, parts: [{ block: { name: 't', side: 96, making: s.making }, age: s.age, on: s.on, x: c.x, y: c.y, z: c.z }], frames: [{ nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: 0, left: (x0 - W / 2) / f, low: (H / 2 - y0 - h) / f, wide: w / f, high: h / f, w, h }], inks: s.inks, long: 1, law: { near: true, inside: true, dark: false, cell: 1 / f } });
+  const V = of('volume'), q_ = V.finish(of('makers').makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(q_, s.age, (n_) => s.on[n_]));
+  const sets = M.eyeSets(M.brightRound(q_, s.on), c.x, c.y, c.z);
   const sheet = new Int32Array(w * h), stack = new Int32Array(w * h), off = Math.hypot(c.x, c.y, c.z);
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const at = (h - 1 - j) * w + i; stack[j * w + i] = tile.under[at] | ((tile.over[at] >>> 24) << 24); }
-  A.layAir(sheet, stack, w, h, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), s.inks.expose, false), ground: s.ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
+  A.layAir(sheet, stack, w, h, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), s.inks.expose, false, sets), ground: s.ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
   fs.writeFileSync(`${out}.${l}.${n}`, Buffer.from(Uint32Array.from(sheet, (q) => ((q & 0xffffff) === 0 ? s.ground : (q & 0xffffff) | 0xff000000) >>> 0).buffer));
   process.exit(0);
 }
