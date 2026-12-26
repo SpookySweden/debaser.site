@@ -497,3 +497,11 @@ The practice in thirds, the haze's threads held as at the turn (25 ms saved, and
 
 ### One in twenty in the opening view (04:27Z): it is NOT the tables, my guess was wrong. Do nothing about it yet
 Timed inside each picture (240 at five moments): most of the slowest have no table in them, and no clearing of memory. **Today's page has them too** in this view (one in twenty 9.4 to 14.0), and at every moment they are the same pictures by their number since the page was opened (17, 21, 59, 71, 77, 85, 225). So they most likely are today's own opening, prepared piece by piece in its first seconds, and not the ending. It is being measured with a page that has been open for half a minute. For your own times: let the page run 30 seconds before you count.
+
+### HOW TIMES ARE TAKEN FROM NOW ON (04:28Z): the real stopwatch, the opening view, a page that has been open for a while
+`Temp/THE-VIEW/load.cjs` gives the engine a pretend stopwatch that goes on by a quarter of a millisecond each time it is ASKED. For pictures that is right (the same work in the same picture). For TIMES it is wrong: what the page makes ahead is held to its few ms by that watch, so with it the slow pictures come out dearer than they are, on both sides. All our timing benches had it, mine too.
+- **What stands:** the middles by turns, as differences. **What counts for nothing:** one in twenty, the longest, and how many over 35 ms, on either side.
+- **In a bench that times**, after `engine()`: `const S = own.lib('cyclical/sim.ts').CYCLICAL_CLOCK; S.perf = () => performance.now(); own.lib('starfieldplus/grand.ts').CARE.now = S.perf; own.lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.perf;` In checks that compare pictures leave it as it is.
+- **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
+- Main beside it by turns, on one computer, always.
+For you: `way-in.cjs` and `split.cjs` that way, and all times for `ENDING READY` anew: 35:00 to 36:50, 42:15, 45:00, 47:00, 48:30, 50:12, and who opens mid-ending. My "2 of 240 over 35 ms" round 36:00 was by the pretend watch, like the 12 of 60 before it: that it is much better stands, the numbers themselves don't. The threads (11) come first all the same.
