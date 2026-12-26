@@ -383,9 +383,9 @@ function onSide(shot: Shot, now: Now): boolean {
   const [bx, by, bz] = [shot.x - goal.x, shot.y - goal.y, shot.z - goal.z];
   return x * bx + y * by + z * bz > 0.75 * Math.hypot(x, y, z) * Math.hypot(bx, by, bz);
 }
-/** Whether you go nearer to your star or farther off, however slowly (a roll's last bit is no roll any more, `rolling`): so many hundredths of the cloud a second. (Not turning round it: as far off, the glow is as bright, and what is up is right still.) */
+/** Whether you go nearer to your star or farther off, however slowly (a roll's last bit is no roll any more by `rolling`, and a quick turn on the spot is one): so many hundredths of the cloud a second. (Not turning round it: as far off, the glow is as bright, and what is up is right still.) */
 function goes(now: Now): boolean {
-  if (held === null || rolling(now)) return held !== null;
+  if (held === null) return false;
   const { goal, speed } = held;
   if (goal === null) return false;
   const [x, y, z] = [now.camera.x - goal.x, now.camera.y - goal.y, now.camera.z - goal.z];
