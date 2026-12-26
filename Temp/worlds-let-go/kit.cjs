@@ -7,10 +7,10 @@ const B = require('../soft-landing/lib.cjs');
 const FRAME = 1000 / 60;
 
 /** `which`: 'new' (the files as they are) or 'git:<commit>'. `plants`: [[file, from, to]]. */
-async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, from = 0.2 } = {}) {
+async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, from = 0.2, real: own = false } = {}) {
   let clock = 1000;
   // (Within a picture it goes on by a hair at each asking: whatever works till its share is up does the same work in every run.)
-  const time = { now: () => (clock += 0.02), mark() {}, measure() {} };
+  const time = own ? performance : { now: () => (clock += 0.02), mark() {}, measure() {} };
   const L = B.loader(which, plants, time);
   const [E, K, C, S, O] = ['engine.ts', 'knobs.ts', 'cyclical/cycle.ts', 'cyclical/sim.ts', 'cyclical/dive.ts'].map(L);
   const SIM = L('starfieldplus/sim.ts');
@@ -18,9 +18,9 @@ async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, f
   L('starfieldplus/terrain/tiles.ts').bakeHand.start = null;
   // (What the terrain draws: which world, how big its ball, how much of it is in the picture.)
   const drawn = { key: '', r: 0, near: false, wanted: 0 };
-  const real = G.terrainDraw;
+  const draws = G.terrainDraw;
   G.terrainDraw = (ts, w, px, wide, tall, view) => {
-    const said = real(ts, w, px, wide, tall, view);
+    const said = draws(ts, w, px, wide, tall, view);
     if (wide === W && tall === H && px === pixels) Object.assign(drawn, { view, key: w.key, r: view.r, near: view.camera !== undefined, wanted: said.wanted, in: view.cx + view.r > 0 && view.cx - view.r < W && view.cy + view.r > 0 && view.cy - view.r < H });
     return said;
   };
@@ -49,18 +49,23 @@ async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, f
   };
   p.play = (n, each) => { for (let i = 0; i < n; i += 1) { p.step(); p.draw(); each?.(i); } };
   p.step(); p.draw();
-  const m = state.cosmos.cycle.matter;
-  let dot = -1;
-  for (let i = Math.floor(m.n * from); i < m.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1) dot = i;
-  p.dot = dot;
-  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
-  p.act('wheel-in');
-  for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) p.step();
-  if (state.rung !== 'galaxy') throw new Error('never reached the galaxy');
+  /** Into the galaxy of the first dot from so far along the list. */
+  p.enter = (share) => {
+    const m = state.cosmos.cycle.matter;
+    let dot = -1;
+    for (let i = Math.floor(m.n * share); i < m.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1) dot = i;
+    p.dot = dot;
+    S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+    p.act('wheel-in');
+    for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) p.step();
+    if (state.rung !== 'galaxy') throw new Error('never reached the galaxy');
+    const { sunHere } = L('starfieldplus/sun-now.ts');
+    for (let n = 0; n < 900 && !p.g.systems.some((_, k) => sunHere(p.g, k) !== null); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
+    // (A world made a slice a picture, as in a browser.)
+    p.g.terrain.sliced = true;
+  };
+  p.enter(from);
   const { sunHere } = L('starfieldplus/sun-now.ts');
-  for (let n = 0; n < 900 && !p.g.systems.some((_, k) => sunHere(p.g, k) !== null); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
-  // (A world made a slice a picture, as in a browser.)
-  p.g.terrain.sliced = true;
   p.lit = (k) => sunHere(p.g, k)?.state === 'shining';
   return p;
 }

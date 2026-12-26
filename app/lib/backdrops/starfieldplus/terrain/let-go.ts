@@ -3,6 +3,8 @@
  * every one ever looked at was kept. What goes is made again from its seed when one comes back, the same to the last cell, by the very road of a first visit (`globe.ts` `madeSome`, a slice a
  * picture); only an edited world itself is put aside (`TerrainState.aside`), for its seed does not know the edit.
  *
+ * A galaxy one has left gets a new sky when one comes back to it, but the old sky is still held here and there on the page: all its ground goes, once one is in another.
+ *
  * Which stay: the one followed or flown to, always, and the one whose colour is being learnt (`own-ink.ts`); then those followed last. Those made only for their colour from afar go first.
  */
 import { LAND } from '../../fly-the-land';
@@ -33,6 +35,22 @@ function groundBytes(wt: WorldTiles | undefined): number {
 export function worldBytes(ts: TerrainState, w: World): number {
   const seen = ts.seen.get(w.key);
   return WORLD_BYTES + groundBytes(seen?.tiles) + (seen?.detail.byteLength ?? 0) + groundBytes(ts.made?.get(w.key)) + (ts.madeDetail?.get(w.key)?.byteLength ?? 0);
+}
+
+/** The galaxy one is in, and those left whose worlds still have ground. */
+let here: TerrainState | null = null;
+let left: TerrainState[] = [];
+function inAnother(ts: TerrainState): void {
+  if (here !== null) left.push(here);
+  here = ts;
+  left = left.filter((each) => each !== ts);
+}
+/** The world of a galaxy that goes next: those never followed first, then the one followed longest ago. */
+function nextOf(ts: TerrainState, key: string): [string, World] | null {
+  const may = (k: string): boolean => k !== key && k !== ts.learns && k !== ts.retune?.key && (ts.worlds.get(k) ?? null) !== null;
+  const goes = [...ts.worlds.keys()].find((k) => ts.followed?.has(k) !== true && may(k)) ?? [...(ts.followed ?? [])].find(may);
+  const w = goes === undefined ? null : (ts.worlds.get(goes) ?? null);
+  return goes === undefined || w === null ? null : [goes, w];
 }
 
 /** One world's ground let go. Edited by hand (or about to be made again for it), the world itself is put aside. */
@@ -77,11 +95,18 @@ export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to:
   }
   // (With FLY THE LAND's key worlds are drawn from afar by what is kept of them, and one of them is not of its seed: there all stay.)
   if (LAND.hand !== null) return;
+  if (here !== ts) inAnother(ts);
+  if (left.length > 0 && rests) {
+    const [old] = left;
+    old.learns = old.retune = undefined;
+    const goes = nextOf(old, '');
+    if (goes === null) left.shift();
+    else letGo(old, ...goes);
+    return;
+  }
   let all = 0;
   for (const w of ts.worlds.values()) if (w !== null) all += worldBytes(ts, w);
   if (all <= WORLDS_KEPT.bytes * (rests ? 1 : WORLDS_KEPT.waits)) return;
-  const may = (k: string): boolean => k !== key && k !== ts.learns && k !== ts.retune?.key && (ts.worlds.get(k) ?? null) !== null;
-  const goes = [...ts.worlds.keys()].find((k) => !followed.has(k) && may(k)) ?? [...followed].find(may);
-  const w = goes === undefined ? undefined : ts.worlds.get(goes);
-  if (goes !== undefined && w !== undefined && w !== null) letGo(ts, goes, w);
+  const goes = nextOf(ts, key);
+  if (goes !== null) letGo(ts, ...goes);
 }

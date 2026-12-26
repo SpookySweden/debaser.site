@@ -10,6 +10,7 @@
  * 6. SOON: a world flown back to is made no later on the way than at the first visit, and its ground is whole no later after arriving.
  * 7. QUIET: at most one world a step goes, and none while a flight or a fall is on.
  * 8. COLOURS: with room for none, every world of a system still gets its colour from afar, and none is made over and over for it.
+ * 9. ANOTHER: in another galaxy, the ground of the one left goes, whoever still holds its sky.
  */
 'use strict';
 const { spawn } = require('node:child_process');
@@ -22,7 +23,8 @@ const PLANTS = {
   there: ['the world followed may go', [[LET, 'k !== key && k !== ts.learns', 'k !== ts.learns']]],
   edited: ['an edited world is not put aside', [[LET, 'if (ts.firstWorlds?.has(key) === true || ts.turning?.has(key) === true)', 'if (key === \'\')']]],
   same: ['a world come back to has its neighbour\'s rivers', [['globe.ts', '  const tiles = yield* tilesSteps(world);', '  const tiles = yield* tilesSteps(ts.gone === undefined ? world : { ...world, seed: world.seed + 1, sea: world.sea + 0.01 });']]],
-  both: ['those made for their colour go last', [[LET, "[...ts.worlds.keys()].find((k) => !followed.has(k) && may(k)) ?? [...followed].find(may)", '[...followed].find(may) ?? [...ts.worlds.keys()].find(may)']]],
+  both: ['those made for their colour go last', [[LET, 'ts.followed?.has(k) !== true && may(k)) ?? [...(ts.followed ?? [])].find(may)', 'ts.followed?.has(k) === true && may(k)) ?? [...ts.worlds.keys()].find(may)']]],
+  another: ['the galaxy left keeps its ground', [[LET, 'left.length > 0 && rests', 'left.length > 1e9']]],
   soon: ['not asked for on the way', [[LET, 'madeAgain(ts, systems, to.system, to.planet, clock)', 'ts.worlds.has(key)']]],
   quiet: ['let go in the flight', [[LET, '(rests ? 1 : WORLDS_KEPT.waits)', '1']]],
   colours: ['the one whose colour is learnt may go', [[LET, ' && k !== ts.learns', '']]],
@@ -132,6 +134,18 @@ const RUNS = {
     const each = (part) => { const n = p.g.terrain.gone?.size ?? 0, went = n - before; before = n; if (went <= 0) return; all += went; most = Math.max(most, went); if (part !== 'orbit') moving += went; };
     for (const one of K.worldsOf(p, 6)) K.visit(p, one, { look: 60, each });
     return [all >= 4 && most === 1 && moving === 0, `${all} worlds went, at most ${most} a step, ${moving} of them while one flew or fell`];
+  },
+  async another(o) {
+    // (A moment of a cycle in which both have worlds in the light.)
+    const p = await K.open({ ...o, at: Date.UTC(2026, 11, 26, 1, 18), from: 0.4 }), first = K.worldsOf(p, 3);
+    for (const one of first) K.visit(p, one, { look: 20, low: 0 });
+    const old = p.g.terrain, was = old.seen.size;
+    for (let i = 0; i < 4000 && p.state.rung !== 'cosmos'; i += 1) { if (i % 12 === 0) p.act('wheel-out'); p.step(); if (i % 3 === 0) p.draw(); }
+    for (let i = 0; i < 12; i += 1) { p.act('wheel-out'); p.play(8); }
+    p.enter(0.5);
+    const [one] = K.worldsOf(p, 1);
+    K.visit(p, one, { look: 40, low: 0 });
+    return [p.g.terrain !== old && was === 3 && old.seen.size === 0 && old.worlds.size === 0 && p.g.terrain.seen.size === 1, `${was} worlds with ground in the galaxy left, ${old.seen.size} once in another, where ${p.g.terrain.seen.size} has`];
   },
   async colours(o) {
     const p = await K.open(room(ways(o))), systems = new Map(), ts = p.g.terrain, makes = new Map();
