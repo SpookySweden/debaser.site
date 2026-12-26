@@ -8,6 +8,7 @@
  *   ONE STAGE: the same galaxy is at the same stage at the same moment in both views;
  *   LETS GO: what a hole bends comes back to its place over more than a second as the dark takes the hole, never at once;
  *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
+ *   BESIDE: a hole that all but touches the dark where that is swollen towards another one is reached for as well: the dark takes notice of it before it stands against it;
  *   NO NAME: while the map is drawn out no name comes up by itself;
  *   AT REST: the tiny rings of the resting map, worked out every third picture, are never behind by more than what moves in two pictures, and on another view they are its own at once;
  *   BY TURNS: at rest no picture works out more than a third of the tiny rings and one, from the start and after a roll in and out: the work never comes in one lump;
@@ -29,13 +30,14 @@ const PLANTS = {
   'a band for each view': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: (300 / s) * BAND_OUT.wide * c01', /ONE STAGE/],
   'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
+  'the straight edge only': ['mass-holes.ts', 'darks.forEach((d, k) => (d.near = near[k]));', '', /BESIDE/],
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'each: 3, within: 0.07', 'each: 40, within: 9', /AT REST/],
   'all in one picture': ['one-hole-map.ts', '(tinies.picture + one.id) % TINY.each === 0', 'tinies.picture % TINY.each === 0', /BY TURNS/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'BESIDE', 'NO NAME', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -55,7 +57,10 @@ if (process.env.DARK_CHILD === undefined) {
   })();
   return;
 }
-const e = engine((file, source) => {
+/** (The holes by the dark's edge in the picture last drawn, told for BESIDE.) */
+const told = (source) => { const end = 'return { ask, shown, bents: behindsOf(ask, shown), darks, marks };'; assert.ok(source.includes(end)); return source.replace(end, `globalThis.DARKS = darks; ${end}`); };
+const e = engine((file, given) => {
+  const source = file.replace(/\\/g, '/').endsWith('cyclical/mass-holes.ts') ? told(given) : given;
   if (plant === undefined || !file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
   assert.ok(source.includes(plant[1]), 'the plant finds its place');
   return source.split(plant[1]).join(plant[2]);
@@ -254,6 +259,27 @@ claim('NECK: the dark swells out round to a hole that goes in', () => {
   assert.ok(edge.some((x) => x > 10), 'the dark is on the picture');
   assert.ok(most <= 30, `${most} rows one above the other, down to row ${at}`);
   return `at the most ${most} rows one above the other`;
+});
+
+claim('BESIDE: a hole beside a swelling is reached for too', () => {
+  let [n, least] = [0, 1];
+  const it = picture(46.5, 1);
+  const { h } = it;
+  for (let m = 46.5; m < 50.4; m += 1 / 60) {
+    it.go(m);
+    for (const d of globalThis.DARKS) {
+      const row = Math.floor(d.y);
+      if (row < 0 || row >= h || d.u > 0 || d.r < 4) continue;
+      // (How far its rim is from the dark in its own row, in its own half widths.)
+      const gap = (d.x - d.r - X.line[row]) / d.r;
+      if (gap > 0.15) continue;
+      n += 1;
+      least = Math.min(least, d.near);
+      assert.ok(d.near > 0.5, `${clock(m)}: a hole of ${d.r.toFixed(0)} cells stands ${(gap * d.r).toFixed(1)} from the dark, which has come ${(d.near * 100).toFixed(0)} in 100 of its way to it`);
+    }
+  }
+  assert.ok(n > 5, `only ${n} looked at`);
+  return `${n} times one all but touches: the dark has come at the least ${(least * 100).toFixed(0)} in 100 of its way to it`;
 });
 
 claim('NO NAME: none comes up by itself in the ending', () => {
