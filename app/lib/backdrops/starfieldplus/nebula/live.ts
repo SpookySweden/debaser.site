@@ -1433,7 +1433,7 @@ function keepStages(c: Cloud): void {
  * `cells` of the screen's wide (a fraction of the work), and then of the middle of the way there, if nothing holds for that; and, while you stand, of the stop after it, and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
  * (An old picture left standing instead was walls of another place, and the greatest jump of the film: 2026-12-26.) `wants`: from so worn on another is wanted there; `keeps`: so many.
  */
-const WALLS = { on: true as boolean, cells: 9, wants: 0.3, behind: 0.14, keeps: 10, till: 0.45 } as const;
+const WALLS = { on: true as boolean, cells: 6, wants: 0.3, behind: 0.14, keeps: 10, till: 0.45 } as const;
 function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now): void {
   if (!WALLS.on || held === null || c.walling || c.settled > 0 || thread.looks() > ASKED + 1) return;
   const g = goalIn(c);
