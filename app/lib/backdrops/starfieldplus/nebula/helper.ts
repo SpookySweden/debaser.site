@@ -20,6 +20,7 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
+import { LOOKS, readyLooking } from './looking';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
@@ -147,6 +148,17 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     }
     return joined(tiles);
   }
+  /** Which clouds a galaxy will ever have. */
+  const dealt = (msg: Extract<ToHelper, { type: 'deal' }>): void => {
+    const { field, suns, from, to, lives: each, seed, told } = msg.galaxy;
+    if (told !== undefined) {
+      const byBook = livesOf(told.book);
+      say({ type: 'dealt', id: msg.id, all: allOf(suns, gasByBook(told.book, suns, told.fate, fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage)), seed, byBook) }, []);
+      return;
+    }
+    const lives = { from, to, of: (k: number) => each[k] };
+    say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
+  };
   /** Goes on with a patient look, or else the making, for so long (ms). */
   const goOn = (ms: number): void => {
     const first = patient[0];
@@ -199,14 +211,12 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return;
       }
       if (msg.type === 'deal') {
-        const { field, suns, from, to, lives: each, seed, told } = msg.galaxy;
-        if (told !== undefined) {
-          const byBook = livesOf(told.book);
-          say({ type: 'dealt', id: msg.id, all: allOf(suns, gasByBook(told.book, suns, told.fate, fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage)), seed, byBook) }, []);
-          return;
+        dealt(msg);
+        // (On a thread of its own, what looks at them is made ready now, before the first of them is asked for: the folds, and the kernel with them. The page's own hand makes it with its first look, a piece at a time.)
+        if (LOOKS.today && !slices) {
+          toEnd(grainBySlices());
+          readyLooking();
         }
-        const lives = { from, to, of: (k: number) => each[k] };
-        say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
         return;
       }
       const parts = readyFor(msg);

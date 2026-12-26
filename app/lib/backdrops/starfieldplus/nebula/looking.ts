@@ -12,8 +12,8 @@ import { CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './vo
 export const LOOKS = { today: false, last: '' };
 /** The most lines at once. */
 export const LINES = 128;
-/** So many bytes of blocks lie in its memory at the most, but for what one look needs: some two of the finest. What is asked for beyond that is carried in anew, at a thousandth of a second or two. */
-const ROOM = 18e6;
+/** So many bytes of blocks lie in its memory at the most, but for what one look needs: one of the finest, or some small ones. What is asked for beyond that is carried in anew, in a thousandth of a second or two. (More of them there would be as much more memory, for good: it never shrinks.) */
+const ROOM = 9e6;
 /** Numbers before a line's slabs, and in each; and as many lamps as the kernel has places for. */
 const [HEAD, TELLS, LAMPS, STRONG] = [1, 10, 64, 8];
 const APART = HEAD + SLABS * TELLS;

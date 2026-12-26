@@ -154,7 +154,7 @@ function main(plant) {
       // (Full to its lower edge: what lies between two dots is told only once both are there.)
       'a fine piece of the sky': () => [3, 20].map((n) => V.finish(K.paint([seenOf(birth, one, at(0.4))], K.within(() => 34)[n], inks))),
       // (...and so even that hardly any between two is looked at: those before them must not wait for a full batch.)
-      'an even piece': () => [3, 20, 40].map((n) => V.finish(K.paint([seenOf(dark, one, at(0.8))], { ...K.within(() => 34)[n], wide: 0.2, high: 0.2 }, inks))),
+      'an even piece': () => [...Array(54).keys()].map((n) => V.finish(K.paint([seenOf(dark, one, at(0.8))], { ...K.within(() => 34)[n], left: 0, low: 0, wide: 0.05, high: 0.05 }, inks))),
       'a small one': () => V.finish(K.paint([seenOf(birth, one, at(2.2))], K.outside(...at(2.2), 16), inks)),
     })) {
       const pair = two(make), [n, lights, most] = dots(pair);
@@ -221,7 +221,7 @@ function main(plant) {
       assert.ok(d < 0.05, `lit anew, ${name}: ${what}`);
     }
     const mb = Q.held() / 1e6;
-    assert.ok(mb < 26, `its memory grew to ${mb.toFixed(1)} million bytes`);
+    assert.ok(mb < 20, `its memory grew to ${mb.toFixed(1)} million bytes`);
     return `40 looks at seven blocks; its memory ${mb.toFixed(1)} million bytes`;
   });
 }

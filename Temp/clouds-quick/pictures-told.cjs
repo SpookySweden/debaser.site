@@ -1,0 +1,12 @@
+/* eslint-disable */
+/* The table and the sheets of `pictures.cjs`: node Temp/clouds-quick/pictures-told.cjs <folder of folders> <out folder>. A sheet a scene: today, the new one, and ten times the difference between them (on grey nothing: on black), row by row from outside, at the rim, by the star. */
+const fs = require('node:fs'), path = require('node:path'), { png } = require('../NEBULAE/png.cjs'), [from, out] = process.argv.slice(2), rows = [];
+for (const d of fs.readdirSync(from)) { const dir = path.join(from, d); if (!fs.statSync(dir).isDirectory()) continue; for (const f of fs.readdirSync(dir).filter((q) => q.endsWith('.json'))) for (const r of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) rows.push({ ...r, dir, n: f.slice(0, -5) }); }
+const sum = (l, k) => l.reduce((s, r) => s + r[k], 0), line = (name, l) => `${name.padEnd(52)} ${String(l.length).padStart(3)} pictures: ${((100 * sum(l, 'others')) / sum(l, 'cells')).toFixed(3)}% of the cells others, ${((1e4 * sum(l, 'over3')) / sum(l, 'cells')).toFixed(2)} in 10,000 by more than 3 of 255, ${((1e4 * sum(l, 'over8')) / sum(l, 'cells')).toFixed(2)} by more than 8, the worst picture ${((1e4 * Math.max(...l.map((r) => r.over3 / r.cells)))).toFixed(1)}; the greatest ${Math.max(...l.map((r) => r.most))}; mean ${(sum(l, 'mean') / l.length).toFixed(4)}`;
+console.log(line('all', rows)); for (const key of ['scene', 'place', 'layer', 'size']) for (const v of [...new Set(rows.map((r) => r[key]))]) console.log(line(`  ${v}`, rows.filter((r) => r[key] === v)));
+const own = rows.filter((r) => r.notMain !== null); console.log(`switch off beside main: ${own.length} pictures, ${sum(own, 'notMain')} cells others`);
+if (out !== undefined) for (const s of [...new Set(rows.map((r) => r.scene))]) for (const [size, layer] of [['600x323', 'natural'], ['480x258', 'heat']]) {
+  const l = rows.filter((r) => r.scene === s && r.size === size && r.layer === layer); if (l.length === 0) continue; const [w, h] = size.split('x').map(Number), cards = [];
+  l.forEach((r, k) => { const [a, b] = ['plain', 'quick'].map((q) => { const f = fs.readFileSync(path.join(r.dir, `${r.n}-${size}-${layer}-${k}.${q}`)); return new Uint32Array(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); }); cards.push(a, b, Uint32Array.from(a, (c, i) => (0xff000000 | [0, 8, 16].reduce((o, z) => o | (Math.min(255, 10 * Math.abs(((c >>> z) & 255) - ((b[i] >>> z) & 255))) << z), 0)) >>> 0)); });
+  png(path.join(out, `${s.replace(/ /g, '-')}-${layer}-${w}.png`), cards, 3, w, h, 1, 0xff050703);
+}
