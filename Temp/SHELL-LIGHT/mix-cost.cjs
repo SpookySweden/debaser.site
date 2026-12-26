@@ -2,7 +2,7 @@
  * WHAT LAYING TWO SKIES COSTS (SUNS, 2026-12-26): NEBULA LOOK's flight by a dead sun (`dead-flight.cjs`), and of every picture how long the clouds took, and in that each sky's laying (round, own), the crossing over and the rest.
  *   node Temp/SHELL-LIGHT/mix-cost.cjs - name=<x> [near=0.33 (how near the star it goes)] [turn=0] [stay=12]     COST lines: middle / one in twenty, ms
  */
-const fs = require('node:fs'), path = require('node:path'), { home, clouds, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs'), { shape } = require('./whole.cjs');
+const fs = require('node:fs'), path = require('node:path'), { home, clouds, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs'), { shape } = require('../NEBULA-LOOK/whole.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('='))), [W, H] = [600, 323], late = Number(opt.late ?? 1), sun = Number(opt.sun ?? 20), seed = Number(opt.cloud ?? 1167491264), beat = Math.round(Number(opt.rests ?? 2.7) * 60);
 const L = loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts'), HP = L.of('starfieldplus/nebula/helper.ts'), T = L.of('starfieldplus/nebula/kept.ts'), DL = L.of('cyclical/dead-lamps.ts');
 DL.DEAD_LAMPS.on = opt.lamp !== 'no'; if (opt.finer !== undefined) { if (T.COARSE === undefined) throw new Error('no such switch here'); T.COARSE.finer = Number(opt.finer); }
