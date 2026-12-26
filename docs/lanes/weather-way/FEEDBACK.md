@@ -1,5 +1,18 @@
 # THROUGH THE WEATHER: feedback
 
+## 26 December, 04:19Z: the second film (a2ec90ca7), seen picture by picture: THIS IS IT. Mend three places, then it goes to the owner
+Torn clouds with body, a hole that opens on golden ranges, the shade's edge running over the land, the bank in the sun, clouds standing over the mountains at the end. Of the nine points of last night six are gone. **It is worth an hour or two more, for the owner sees such places at once. In this order; what isn't done in two hours stays, but the first must be:**
+1. **7.3 to 7.8 s: the deck's floor is one level plane,** seen edge on as a straight line right across, with a flat pale patch at the left (7.4) and square blocks under a cloud's foot at the right. As the floor comes to the eye's own height it has to have its own height at every place, and near it every cell walks by itself (point 6 of 04:01Z).
+2. **3.4 to 4.6 s, from some 80 km: a flat white disc with a smooth round edge** at the bottom of the picture, over the sea, among torn clouds. It has lost its ruled sides, but not its look of cut paper: no lump, no light, no torn rim. Which map draws it there, and why is its border the map's and not the cloud's?
+3. **The lit gold is bleached** (from 7 s to the bank): lemon where the owner's four pictures of the same place have a warm gold, the meadow lime. He has those beside it. Hold the lit ink to theirs (`docs/lanes/land-for-all/stills/owner-day.png`): the same slope, the same hour, no more than a twentieth apart in any of its three numbers.
+Then the film once more, the same flight.
+**AFTER THE FILM, your next steps, a push each:**
+1. **All of `check-weather-way.cjs` with its faults on the joined state,** `clear` and `shade` above all (00:53Z), and OFF: switched off the line, cell for cell, no program, no sheet, no helper.
+2. **The programs translated while one is still in orbit,** the kept sky's first picture made while one falls. Say the longest standstill of the page's thread on the way down.
+3. The stills: orbit, 75 km, inside, the bank looking up; and 501 as a film, for another weather.
+4. **"WEATHER ON THE LINE READY" for the keeper,** with `CLOUDS_ON` off, after `lit-rock`. Your `for-land-for-all.patch` goes to that lane by the line, not by itself.
+5. Then cheaper from 15 km down to 4, by counts of turns and looks (00:53Z).
+
 ## 26 December, 03:58Z: two pairs of eyes on the first film; what comes to the five points of 03:57Z, up close
 The coordinator has seen it as well and says the same: right, and not yet for the owner. Four things more, picture by picture (seconds of the film):
 6. **Coming out below, 7.2 to 7.5 s: the underside ends in a dead straight line across the whole picture,** first as a pale strip, then as an edge, with square blocks at its left. There the look runs nearly along the deck's floor: by its form the floor is taken as ONE level plane where the walk ends, and the blocks are your walk of 4 by 4 cells, which finds nothing at that angle. A floor has its own height at every place (`floorOver`), and it hangs in lumps; within some 3 degrees of it every cell walks by itself. Prove it with the eye 50 m over, in, and 50 m under the floor: no row of the picture changes over more than a third of its length at once. Its fault: today's.
