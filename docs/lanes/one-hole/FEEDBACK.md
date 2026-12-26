@@ -487,3 +487,10 @@ It was flown in the view of the whole universe, not in the one the page opens wi
 
 ### 36:00 in the WHOLE view (04:11Z): right as well
 My word above that I had looked at "whole" was wrong: those stills were the opening view again. Now truly drawn with `action('survey')` (456 and 458, c8b568287): in the first picture after 36:00 3.3 to 3.4 of 100 cells are another, 2.1 to 2.3 in those after it; nothing jumps, what the map shows of itself round its borders goes over cell by cell.
+
+### The times of the ending in the OPENING VIEW (04:17Z; ac70ac990, so before your last three mends; both helpers, one computer)
+The middle is as in WHOLE. **One in twenty is dearer than there at every moment: 17.0 to 18.0 ms, at 47:00 20.8** (WHOLE 10.4 to 15.6, 18.7), where the limit is 18. That is the number to watch now. My guess are the tables of bent ways, larger and more often anew in this view; they go with the other lane's bend. So: once `claude/holes-rest` is on main and joined, time 42:15, 45:00, 47:00, 48:30 and 50:12 again, opening view, and put middle and one in twenty into your notes.
+
+### 2fa5f0899 (04:19Z): read, right
+The practice in thirds, the haze's threads held as at the turn (25 ms saved, and it says something true: they live on no more), and who opens in the middle has both helpers from picture 8 to 15 instead of 29 to 39: so point 10 is as good as done. The haze still counts pictures (`HAZE.left`): with its threads held still that only shows where a galaxy has just moved, so it is small now; do it when you pass by there.
+**Next, and the last MUST of the picture: 11, the threads near by.**
