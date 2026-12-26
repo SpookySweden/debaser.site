@@ -1,5 +1,8 @@
 # The journey: feedback
 
+## 26 December, 00:23Z: before you film ride 6: two faults in the land lane's own film that yours would show as well
+Same way, another world: (1) a bare grey ball with a ring round it for a fifth of a second before the world is blue; (2) some 60 m over the bank the whole ground changes colour in one picture. Both are told to `claude/land-for-all`, cures asked for tonight. **Ride 6 may begin;** if they aren't in when you reach the last stage, ride on and judge everything else, and film the last stage (from the galaxy down) once more when they are. Look at both places picture by picture; in a dark picture they hardly show in the numbers.
+
 ## 26 December, 00:15Z: RIDE 6, before the web's first stage: round 11 STANDS STILL in a browser after some 90 seconds. How you ride all the same (coordinator)
 Found by the web's proof (`docs/lanes/the-web/REPORT-PROOF.md` on `claude/the-web-proof` 680b28898, its first section, with a still): the seam holds the old chain until all of the new one is woven, and the memory limit never lets the new one in. At 100 million light-years the coarse picture then stands as blocks, at 10 million one flat brown, and back at the whole there is no web at all.
 **For your ride alone, never committed:** `HOLDS.most` in `cyclical/web-hold.ts` from 600 to **1600**. Say so in the report; the page's memory at the web's places is then no measure, and write that beside it. Look at the first still at 100 million at once: if the web still stands in blocks there after two minutes, the cause is another one: tell it, and ride on.
