@@ -18,6 +18,7 @@ import { CORE, EDGE as MARGIN, KEEPS, ON, SIZE, nameOf, netAt, onFace, onNet, pi
 import { riversOf } from './deep';
 import { DX, DY } from './grid';
 import { smooth, strawOf, whiteWithin } from './leads';
+import { needleOf } from './stands';
 import { lives, type Water } from './life';
 import { UPS, pieceSteps, whole, type Land, type Piece, type WorldLand } from './pieces';
 import { SKY, hillsAt, ownHeight, rangeOf, skyAt } from './rough';
@@ -157,7 +158,7 @@ function lay(who: string, heat: number, rain: number, up: number, g: number, pat
   if (grassy) { const straw = left * strawOf(rain, heat); ONE[K.STRAW] += straw; left -= straw; }
   const all = GROUND[who]; if (all !== undefined) { ONE[all] += left; return; }
   const marsh = left * 0.03 * river; ONE[K.MARSH] += marsh; left -= marsh;
-  const likes = (grassy ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * (1 - smooth(1, 26, up)) * (1 - smooth(0.02, 0.1, g)) + patch, wood = left * smooth(-SOFT, SOFT, likes) * (1 - river), needle = who === 'BOREAL' ? 1 : grassy ? 1 - smooth(6, 8, heat) : 0;
+  const likes = (grassy ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * (1 - smooth(1, 26, up)) * (1 - smooth(0.02, 0.1, g)) + patch, wood = left * smooth(-SOFT, SOFT, likes) * (1 - river), needle = needleOf(heat, patch);
   ONE[K.NEEDLE] += wood * needle; ONE[K.BROAD] += wood * (1 - needle); ONE[K.MEADOW] += left - wood;
 }
 

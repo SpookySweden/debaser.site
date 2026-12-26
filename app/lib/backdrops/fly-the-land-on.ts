@@ -8,7 +8,7 @@
 import { omegaDoor } from './cyclical/block-door';
 import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
-import { mix, pixel, type EngineEnv, type Palette } from './engine';
+import { pixel, type EngineEnv, type Palette } from './engine';
 import { Book } from './fly-the-land-book';
 import { CARE, lastHand, letGo } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
@@ -23,7 +23,6 @@ import { simTime, type StarState, type TerrainView } from './starfieldplus/state
 import { dressSteps, globeFrame, type GlobeView } from './starfieldplus/terrain/globe';
 import { AFAR, SAMPLES, cellsOf, drawAfar, fromDisc, type From } from './starfieldplus/terrain/round/afar';
 import { sunHere } from './starfieldplus/sun-now';
-import { AIR_BINS, AIR_LOW, airBin, makeAir } from './starfieldplus/terrain/atmosphere';
 import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
 import { makeWorld, worldBasics, type World } from './starfieldplus/terrain/planet';
 import { isGrown } from './starfieldplus/terrain/grown/pieces';
@@ -34,21 +33,19 @@ import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { Kept } from './starfieldplus/terrain/round/kept';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
-import { lookOf } from './starfieldplus/terrain/round/look';
+import { LightNow, frameAt, lightsOf, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
-import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
-import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
 
 const N = SIDE * SIDE;
 
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
-type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
-type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
+export type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
+export type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
 /** The squares of one file, each made of its bytes when it is first asked for; null while the file is closed. */
-function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square | null> {
+export function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square | null> {
   const M = heads.length, C = 34, out = new Map<string, () => Square | null>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
   let at = M * (N * 5 + C * C);
   const lines = heads.map(([, many]) => { const from = at; at += many * 8; return from; });
@@ -80,6 +77,8 @@ function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square
 }
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
+/** The threads' starters sent for, once. (No threads: what is in the files, and no other world.) */
+export const bootUp = (): Promise<typeof boot> => import('./fly-the-land-boot').then((its) => (boot = its), () => null);
 /** So many bytes of squares are kept at once: those made of the files, finer ones made here, and those the helpers grow, all together. (What one stands before asks for some 75 MB of them.) */
 const KEPT = 90e6;
 /** Nobody has seen the land for so long (ms): all of it is let go (`rest`). */
@@ -89,9 +88,9 @@ export const REST = { after: 120_000, times: 0 };
 const ROOTS = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 
 /** THE MAP of the files' squares (`map.bin`): inks and its own rivers on levels 2 and 3, how wide the cuts are that rivers lie in on levels 2 to 4. As `Temp/fly-the-land/pack.cjs` lays them. */
-type MapHead = [name: string, inks: number, runs: number, cuts: number];
-type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts'>;
-function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
+export type MapHead = [name: string, inks: number, runs: number, cuts: number];
+export type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts' | 'stands'>;
+export function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
   const b = new Uint8Array(a), where = new Map<string, { head: MapHead; ink: number; run: number; cut: number }>(); let ink = 0, run = 0, cut = 0;
   for (const head of heads) { where.set(head[0], { head, ink, run, cut }); ink += head[1] * N; run += head[2] * 9; cut += head[3]; }
   return (name) => {
@@ -121,13 +120,14 @@ export class Files implements Source {
   private opened = 0;
   get told(): { grown: number; asked: number; opened: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0, opened: this.opened }; }
   get failed(): string | null { return this.deep?.failed ?? null; }
-  add(heads: readonly Head[], f: { body: ArrayBuffer; unpack: () => Promise<ArrayBuffer> }): void { const book = new Book(f.body, f.unpack); this.books.push(book); for (const [n, make] of squaresIn(heads, book)) this.packed.set(n, make); }
+  /** `only`: which of its squares are taken. */
+  add(heads: readonly Head[], f: { body: ArrayBuffer; unpack: () => Promise<ArrayBuffer> }, only: (name: string) => boolean = () => true): void { const book = new Book(f.body, f.unpack); this.books.push(book); for (const [n, make] of squaresIn(heads, book)) if (only(n)) this.packed.set(n, make); }
   /** Files nobody reads any more are closed, and helpers nobody wants anything of end. True: the land stood still, and a helper was started afresh. */
   tidy(after?: number): boolean { if (!this.spoken && this.foot !== null) this.ask([]); this.spoken = false; for (const b of this.books) b.tidy(after); return this.deep?.tidy(after) === true; }
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.made); }
-  end(): void { this.deep?.end(); this.deep = null; this.made.clear(); }
+  end(): void { this.deep?.end(); this.deep = null; this.made.clear(); this.packed.clear(); this.books.length = 0; this.lies.length = 0; }
   /** One of the files' own. */
   private filed(name: string): Square | null {
     const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack(); if (S === null) return null; this.opened += 1;
@@ -162,10 +162,7 @@ export class Files implements Source {
   }
   /** The finest level there is of a place. */
   finest(p: Three): number {
-    let f = 0, top = -1;
-    FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
-    const F = FACES[f], x = (dot(p, F.slice(3, 6)) / top + 1) / 2, y = (dot(p, F.slice(6, 9)) / top + 1) / 2;
-    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.deep?.has(name)) return l; }
+    for (let l = 8; l > 0; l -= 1) { const name = this.under(p, l); if (this.packed.has(name) || this.made.has(name) || this.deep?.has(name)) return l; }
     return 0;
   }
   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */
@@ -183,54 +180,34 @@ export class Files implements Source {
   }
 }
 
-/* ---- Its light: the bench's own reading of the site's sky and evening (`Temp/round-ground/sky.cjs`, `hour.cjs`). */
-const DEPTH = 0.85, clamp = (v: number): number => Math.min(1, Math.max(0, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, parts = (c: number): Three => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-const lum = (c: number): number => { const [r, g, b] = parts(c); return 0.3 * r + 0.59 * g + 0.11 * b; };
-const asBright = (c: number, like: number): number => { const k = lum(like) / Math.max(1, lum(c)), [r, g, b] = parts(c).map((v) => Math.min(255, Math.round(v * k))); return pixel(r, g, b); };
-/** The light with the sun toward `sun` (east, north, up), and the sky low down toward a way round. */
-function light(palette: Palette, sun: Three, heat: number, thick: number) {
-  const pure = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0), white = whiteUnder(pure, heat), ink = inLight(pixel(255, 244, 226), heat), air = makeAir(palette, pixel(112, 158, 66), ink, Math.max(0.02, thick), 0.02, 'temperate'), mu = sun[2];
-  const bin = (a: ArrayLike<number>): number => a[Math.max(0, Math.min(AIR_BINS - 1, (((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1)) | 0))], colour = bin(air.colour), own = air.sky[airBin(mu)], strong = 0.25 + 0.75 * DEPTH;
-  const topInk = mix(colour, air.night, 0.2), plain = mix(mix(colour, own, 0.6), white, 0.4), lowInk = mix(plain, asBright(own, plain), 0.4 * clamp(mu * 4)), day = Math.max(bin(air.light), mu >= 0 ? 0.5 : 0), lift = 0.06 + 0.14 * DEPTH, bright = lift + (1 - lift) * day, pale = 0.4 * bin(air.light), twilight = Math.max(0.02, thick) * Math.max(0, 1 - Math.abs(mu) / 0.3);
-  airFrame({ suns: [{ x: sun[0], y: sun[1], z: sun[2], ink, lit: 1 }], up: [0, 0, 1], pole: [0, 1, 0], dip: 0, cam: [0, 0, 0, 0, -1, 0, 0, 0, -1, 1, 0, 0], camK: 0.4, depth: DEPTH, dusty: false, within: 1, seed: 1, sky: air.sky[AIR_BINS - 1], dusk: air.dusk, white, plain: false, unseen: false });
-  const there = { ink: 0, strength: 0, red: 0 };
-  sunlightAt(SUNLIGHT[0], mu, there);
-  const at = (x: number, y: number, z: number, dither: number): number => {
-    const down = (1 - z) ** 3, sd = x * sun[0] + y * sun[1] + z * sun[2], to = sd > 0 ? sd * sd * down : 0, f = Math.min(STEPS, Math.floor(strong * (bright * (0.55 + 0.45 * down) + pale * down + twilight * to * 1.2) * STEPS + dither));
-    if (f <= 0) return black;
-    let c = mix(topInk, lowInk, down); const warm = Math.min(1, twilight * to * 1.6);
-    if (warm > 0.02) c = mix(c, air.dusk, warm);
-    if (f < STEPS) c = mix(black, c, f / STEPS);
-    HERE[0] = glows() > 0 ? glowAt(0, x, y, z) : 0;
-    return lit(c, dither);
-  };
-  const low = (w: number): Three => { const o: Three = [0, 0, 0]; for (let m = 0; m < 16; m += 1) parts(at(Math.cos(w) * 0.9995, Math.sin(w) * 0.9995, 0.03, (m + 0.5) / 16)).forEach((v, c) => { o[c] += v / 255 / 16; }); return o; };
-  const mid = [0, 1, 2].map((c) => lerp(parts(topInk)[c], parts(lowInk)[c], 0.5) / 255), top = Math.max(...mid);
-  return { low, light: { sun: 0.9 * there.strength, sky: lerp(0.44, 0.45, clamp(mu / 0.35)) * (thick > 0 ? 1 : 0.35), sunInk: (thick > 0 ? parts(there.ink).map((v) => v / 255) : [1, 1, 1]) as Three, skyInk: mid.map((v) => lerp(1, v / top, 0.55)) as Three } };
-}
-const NOON: Three = [Math.sin(215 * (Math.PI / 180)) * Math.cos(34 * (Math.PI / 180)), Math.cos(215 * (Math.PI / 180)) * Math.cos(34 * (Math.PI / 180)), Math.sin(34 * (Math.PI / 180))];
-/** East and north at a place, as the drawer has them. */
-const frameAt = (q: Three): [Three, Three] => { const l = Math.hypot(q[0], q[2]) || 1e-9, e: Three = [q[2] / l, 0, -q[0] / l]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; };
-function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number, thick: number): Look {
-  const [e, n] = frameAt(q), noon = light(palette, NOON, heat, thick).light, now = light(palette, [dot(sun, e), dot(sun, n), dot(sun, q)], heat, thick), none: Three = [0, 0, 0], round: Three = [0, 0, 0];
-  for (let k = 0; k < 24; k += 1) now.low((k / 24) * 2 * Math.PI).forEach((v, c) => { round[c] += v / 24; });
-  return lookOf({ heat, sun, light: now.light, noon, there: thick > 0 ? now.low(Math.atan2(dot(way, n), dot(way, e))) : none, round: thick > 0 ? round : none, air: { thick } });
-}
-
 /* ---- The hand. */
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
-type Turn = readonly [Three, Three, Three];
+export type Turn = readonly [Three, Three, Three];
 const turned = (Q: Turn, x: number, y: number, z: number): Three => [Q[0][0] * x + Q[0][1] * y + Q[0][2] * z, Q[1][0] * x + Q[1][1] * y + Q[1][2] * z, Q[2][0] * x + Q[2][1] * y + Q[2][2] * z];
 const back = (Q: Turn, v: Three): Three => [0, 1, 2].map((c) => Q[0][c] * v[0] + Q[1][c] * v[1] + Q[2][c] * v[2]) as Three;
-const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
+export const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: Three, b: Three): Three => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** On foot: the lowest the eye comes over the ground (metres), and below which height the keys are steps. */
-const STAND = 1.7, FOOT = 12;
+export const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
-const WAITS = 9;
+export const WAITS = 9;
 /** What the check and the films read, and may hold still. */
 export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number; /** A WORLD FROM AFAR: how the ball stood, how many cells wide to a side, its light. */ afar: { d: From; r: number; look: Look } | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0, afar: null };
+
+/* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and for which place its light is told. */
+const own = new Float64Array(9);
+/** The eye before it, in the land's own frame. */
+export const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>, Q: Turn): From => {
+  const M = view.frame ?? globeFrame(view.spin, view.tilt, own), sun = turned(Q, ...unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three)), b = view.camera;
+  if (b !== undefined) return { at: turned(Q, b.px, b.py, b.pz), right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf ?? 0.5) / view.r, cx: view.cx, cy: view.cy, sun };
+  const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
+  return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
+};
+/** The suns and the night's lights of a view, in the land's own frame. `sun`: its first one there. */
+export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights' | 'nightFrom'>, sun: Three, Q: Turn): Lights {
+  const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z));
+}
 
 export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
@@ -248,7 +225,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
-  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
+  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, heat = 0.4; const hours = new LightNow();
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
@@ -268,7 +245,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
     all.add(told.heads, first);
-    void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
+    void bootUp();
     for (const name of told.more) { const f = await file(name); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
     const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     // (Made ready in a thread of its own; where there is none, here.)
@@ -286,7 +263,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let unseen = 0, stepped = 0;
   const rest = (): void => {
     round?.helpers?.end(); round?.lost(); if (source !== files) source?.end(); files?.end(); letGo(); REST.times += 1; unseen = 0;
-    round = null; on = null; source = files = null; waiting = things = null; ready = false; owes = false; since = come = 0; fence = null; eye = null; lookFor = null; ground = NaN; empty = null; bytes = new Uint8Array(0);
+    round = null; on = null; source = files = null; waiting = things = null; ready = false; owes = false; since = come = 0; fence = null; eye = null; hours.anew(); ground = NaN; empty = null; bytes = new Uint8Array(0);
     Object.assign(SEEN, { eye: null, round: null, files: null, land: false, come: 0 });
   };
 
@@ -357,34 +334,15 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
-    if (w === prepared) waiting = things;
+    if (w === prepared) waiting = things; else made.anywhere = true; // (THINGS ANYWHERE: another world has no packed list; what stands there its helpers make, square by square.)
     return made;
   };
 
   /* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and who draws it. */
-  const own = new Float64Array(9);
-  /** The eye before it, in the land's own frame. */
-  const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>, Q: Turn): From => {
-    const M = view.frame ?? globeFrame(view.spin, view.tilt, own), sun = turned(Q, ...unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three)), b = view.camera;
-    if (b !== undefined) return { at: turned(Q, b.px, b.py, b.pz), right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf ?? 0.5) / view.r, cx: view.cx, cy: view.cy, sun };
-    const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
-    return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
-  };
-  /** Its light as the card has it, for the place under one. (A look is made anew only where it would be another.) */
-  const lookNow = (g: Three, sun: Three, way: Three, palette: Palette, warm: number, thick: number): Look => {
-    const k = lookFor; if (k !== null && dot(k.sun, sun) >= 0.9999995 && dot(k.at, g) >= 0.99999 && dot(k.way, way) >= 0.9998) return k.look;
-    lookFor = { sun, at: g, way, look: lookAt(palette, g, sun, way, warm, thick) }; return lookFor.look;
-  };
-  /**
-   * For which place the light is told, so many radii off: near, the one under one (there the evening is the evening). From afar one sees a world, not a place: then for one the sun stands well over, on the way from there toward the sun,
-   * or a ball seen from its evening side would lie in the evening's light all over. From one to the other evenly, by how high one is: from 1,500 km on, wholly at 9,000.
-   */
-  const litOver = (g: Three, sun: Three, away: number): Three => {
-    const x = Math.min(1, Math.max(0, Math.log(((away - 1) * RADIUS) / 1.5e6) / Math.log(6))), s = dot(g, sun), to = s + (Math.max(s, NOON[2]) - s) * x * x * (3 - 2 * x); if (to <= s) return g;
-    const aside = [0, 1, 2].map((c) => g[c] - s * sun[c]) as Three, l = Math.hypot(...aside) || 1, k = Math.sqrt(1 - to * to) / l; return [0, 1, 2].map((c) => sun[c] * to + aside[c] * k) as Three;
-  };
+  /** Its light as the card has it, for the place under one (`round/light-now.ts`). `L`: its suns and what lights its night, as the view has them. */
+  const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, warm: number, thick: number): Look => hours.now(g, way, palette, L.heat ?? warm, thick, L);
   /** How the ball stood when it was last drawn, and the colour it is a point of then; how large it is drawn out of sight for that. */
-  const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
+  const points = new LightNow(), stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
   const byCard = (world: World, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
@@ -428,7 +386,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
       for (let k = 0; k < 9; k += 1) {
         const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, turnOf(world)); cells.fill(0);
-        drawAfar(cells, side, side, own, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, warmOf(world), world.thick), d);
+        drawAfar(cells, side, side, own, points.now(litOver(unit(d.at), d.sun, 60), d.ahead, stood.palette, warmOf(world), world.thick, { sun: d.sun, heat: null, two: null, nights: [] }), d);
         for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
           const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
           sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
@@ -439,8 +397,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     afar(world, view, pixels, w, h) {
       if (dead || prepared === null || (world !== prepared && (boot === null || !isGrown(world))) || (view.camera !== undefined && ready && come >= 1 && world === on)) return false;
       // (The world one follows is told how far off it is. No other is ever sent for, nor drawn by the card: it has one land at a time.)
-      const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world);
-      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, warm, world.thick);
+      const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world), L = lightsIn(view, d.sun, turnOf(world)); d.sun = L.sun;
+      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), L, d.ahead, view.palette, warm, world.thick);
       if (followed && world !== prepared) {
         // ANY LIVING WORLD: as soon as one goes to it its helpers begin, and with its level 0 comes its small sheet. Until then it is today's ball.
         if (view.camera === undefined && (world !== on || round === null)) round = over_(world, look);
@@ -488,7 +446,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       unseen = 0; if (world === prepared && files === null) { if (!coming) fetchLand().catch(failed_); return null; } // (Its land is still on the way: A WORLD FROM AFAR's small ball stands there.)
       // (Its own land under its own sky; only the prepared one is turned, to its prepared hour.)
       const turn = world === prepared ? Q : SAME, warm = world === prepared ? heat : (world.sunHeat ?? 0.4);
-      if (world !== on) lookFor = null;
+      if (world !== on) hours.anew();
       const away = Math.hypot(b.px, b.py, b.pz), g = turned(turn, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(up);
       // (The ground under one, over the sea its floor: so deep the drawer lays the water. By a square about as fine as one can tell from there; it is ridden softly, for finer land comes in under one's feet.)
       const land = world === on ? source : world === prepared ? files : null, want = land === null ? 0 : land.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4)))));
@@ -496,7 +454,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + up;
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
-      const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick);
+      const L = lightsIn(view, turned(turn, ...sun), turn), S = L.sun, look = lookNow(litOver(g, S, away), L, eye.ahead, view.palette, warm, world.thick);
       if (world !== on || round === null) round = over_(world, look);
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;
@@ -533,12 +491,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 let gone = 0;
 
 /** Seconds the new land takes to come over today's. */
-const COMES = 1.1;
+export const COMES = 1.1;
 /** Which cells go first: patches of 40 cells down to 5, a place's turn by how many others come before it, so that as much comes in each picture. */
-function makePatches() {
+export function makePatches() {
   let w = 0, h = 0, turn = new Uint8Array(0), mask: OffscreenCanvas | null = null, own: OffscreenCanvas | null = null, cells: ImageData | null = null;
   const draw = (x: number, y: number, s: number): number => { let v = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b); v = Math.imul(v ^ (v >>> 13) ^ y, 0xc2b2ae35); v = Math.imul(v ^ (v >>> 16) ^ s, 0x27d4eb2f); return ((v ^ (v >>> 15)) >>> 0) / 4294967296; };
   return {
+    /** Each cell's turn, 0 to 255. */
+    turn: (): Uint8Array => turn,
     ready(wide: number, tall: number): void {
       if (wide === w && tall === h) return; w = wide; h = tall; const v = new Uint16Array(w * h), count = new Uint32Array(65536); turn = new Uint8Array(w * h);
       for (let y = 0, k = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, k += 1) {

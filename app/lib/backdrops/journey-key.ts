@@ -1,4 +1,5 @@
 import type { LandKey } from './fly-the-land';
+import { LAND_FOR_ALL } from './land-for-all';
 import { GAS_WAY } from './starfieldplus/gas/way';
 import { TRUE_WORLDS } from './starfieldplus/true-worlds';
 import { wayIn } from './starfieldplus/way-in';
@@ -37,5 +38,5 @@ export function webWay(search: string): WebWay | null {
   return said(search, 'web') === 'in' ? 'in' : 'cloth';
 }
 
-/** The land's own key, where the address says nothing of the land. */
-export const landWith = (search: string): LandKey | null => (journeyKey(search) === null ? null : 'card');
+/** The land's own key, where the address says nothing of the land. (None where LAND FOR EVERYBODY is on: then the way goes down to the world of the hour, where it is, and no prepared one is put in its place.) */
+export const landWith = (search: string): LandKey | null => (journeyKey(search) === null || LAND_FOR_ALL.on ? null : 'card');

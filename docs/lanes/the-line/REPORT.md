@@ -14,12 +14,103 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/hand-on-the-land` | **in** (f144a7679) |
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
-| the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
+| the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready; 360 layers next |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | in (ac014b00c), **switched off**: section 12 |
+| `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 16. The first cure mended: whole where it always was; and check-call-up holds again
+**Please time this push instead of 967d9326f,** turning and the fall, against 18.9 and 13.8: it asks for as many squares, only the look between them is set better. For the one who guards the views: `boards/15-turning/` is drawn anew (before left, now right).
+**Why:** 967d9326f made two claims of the dig red (HEAP, FALL), found by the second keeper (`docs/lanes/call-up/MENDED.md`). A square's colours were whole only from 0.5 of the full distance, its shape from 0.64; before they were from 0.55 and 0.72. Now both ends lie where they always did, and only the outer ring is gone. The map's squares keep theirs too (`WANT` in `squares.ts`: `skin`, `shape`, `mapSkin`, `mapShape`).
+
+| | before the cure (445adec1a) | 967d9326f | now |
+|---|---|---|---|
+| cells changed against before, in 100: ball / map / 15 km / 3 km | | 0.39 / 0.18 / 3.99 / 4.81 | **0 / 0.01 / 2.53 / 2.96** |
+| ... 700 m / 160 m / 17 m / bank / river | | 6.37 / 5.22 / 4.23 / 3.64 / 0.63 | **4.04 / 3.34 / 3.24 / 2.82 / 0.37** |
+| dig HEAP, cells left wrong | 0 | 20, red | **0** |
+| dig FALL, right in the sixth picture (99 asked) | 99.3 | 98.8, red | **99.1** |
+| places between corners over half a cell off (4 allowed) | 4.5 | 4.8 | **4.4** |
+| skins made in 5 s of turning | 432 | 329 | 329 |
+
+**The ten views:** looked at in full size against the line before the cure: ball and map the same to the cell, the other eight the same pictures. None worse.
+**Taken in:** the second keeper's `check-call-up` (951cda571): BESIDE, DIG, PEBBLES and SHADOWS are held against today's own drawer and no longer against one from before the shadows. (FEEDBACK 16:54Z, point 2.)
+**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
+**Red, and whose:** PLACES as above, less than before the cure. Over the fresh land the dig's FIVE, AWAY, HELP, BACK and FILL are red with and without the cure (BACK and FILL run on 445adec1a too, over the same land: the same numbers). `check-hand-lake` NOBODY, for it holds the programs' text against e75454e3e, and the cure changes two lines of it: it gets this push as its new measure with the next.
+
+### Point 3, counted: a list of its own is worth it for the cuts, not for the rivers
+Of the squares in use **81 to 86 in 100 have water** (walking 200 of 248, turning 244 of 290, falling 199 of 245), not some 160 of 400: a list for rivers saves 60 layers at the most. The cuts are only ever read on levels 2 to 4, and at most 63 such squares are in sight or lie under one that is, from any height: 128 layers would do for 400, 9 MB.
+
+### Ready and waiting outside: a skin drawn straight into its layer (point 5)
+Built and proved: nine copies fewer for each skin, ten where cuts lie; above level 4 cuts are no longer cleared, drawn and copied for nobody. **Ten views: 0 cells differ, not by one step.** It comes as the next push, when this one's two numbers are there.
+
+## 15. Turning's first cure: a square is asked for from where it begins to show (FEEDBACK 19:15Z, point 1)
+**Please time it:** turning and the fall, against 18.9 and 13.8. This push also holds section 14's, which has no number of its own yet. **For the one who guards the views:** `boards/15-turning/`: 160 m, 17 m and the bank in full size, before left, now right.
+**What it does:** a square was wanted from its full distance D on, and began to show at 0.96 D. Now it is wanted from 0.85 D on, shows from there and is whole at 0.5 D; its shape rises along with it. All of it hangs on one table, `WANT` in `squares.ts`. **Kept:** nine views to the eye the same, single cells at edges differ. **Worse:** nothing I can see; the ground just past each step is a little softer, as reckoned.
+
+| While turning for 5 s, counted without a card | before | now |
+|---|---|---|
+| squares wanted at once, at the most | 356 | **262** |
+| squares made | 432 | **329** |
+| pieces drawn | 976 | **762** |
+| squares in the picture | 196 | **156** |
+
+| View | cells changed, in 100 |
+|---|---|
+| ball, map, coast | 0.39 / 0.18 / 0.58 |
+| 15 km, 3 km, 700 m | 3.99 / 4.81 / 6.37 |
+| 160 m, 17 m | 5.22 / 4.23 |
+| bank, river | 3.64 / 0.63 |
+
+- **Not for the map:** squares over 70 km wide are asked for from 0.96 D. At 0.85 the ball lost folds of its mountains and the map some of its contour lines: my first try, thrown away.
+- **The fall needed a second number.** Land that is behind rises faster, by how much nearer it is than where it was asked for; that pace was set for the old distance, and land came later in a fall (one picture in twenty: 159,923 cells of 193,800, where the oldest way had 145,932). Now the pace counts from the new distance: 137,247, in the middle 52,461 against 68,332.
+- **Turning's old hair is gone** (`check-choose-land` TURNING, red since the cures): 0 cells late.
+- `check-choose-land` CHOICE holds the choosing against a frozen copy that asks from the whole distance; it now sets both to that one. Its two planted faults are still caught.
+- **To the question about `bake`** (point 5): see below, "Drawing into the layer".
+
+### Drawing into the layer (the question in point 5)
+No reason against it in the drawing itself: the pass that takes a skin apart reads only the packed sheet, never a skin. What stands in the way is small: each coarser step is made out of the finer one's own flat sheet, and a sheet can't be read out of the same store it is drawn into. So the coarser steps must be made out of the packed sheet too (4 and 16 of its cells, rounded twice, to stay the same byte for byte). Then all ten copies for a skin fall away. It comes as a cure of its own, after the list and the edge.
+
+**Checks:** types; `check-choose-land`: 16 of 16 (its two CHOICE faults caught). `check-things-anywhere`: all ten hold. `check-fly-the-land` LAND, LOST, NONE, FIRST hold, BENCH 0.00 at five heights. `check-round-ground` GRAIN, BEHIND, SKYLINE, SKIRTS, BUDGET hold.
+**Red, and whose:** PLACES, **a hair worse by this cure:** 4.8 of 100 places at 160 m lie over half a cell off, 4.5 before, 4 allowed. It is the softer ring itself. **ANY is unsteady:** in one run of two the fall to another world hung at 219 m through 1,540 pictures, with other checks beside it; by itself it came down to 2.4 m in 264. Seen once before this cure too. Why isn't found; it may be slowness, it may be a fall that waits for a square that doesn't come.
+`npm run verify`, tokens and `check-structure` are green.
+
+### Points 2 and 4, tried without a card, not in this push
+| | wanted at the most | skins made in 5 s | cells late, one picture in twenty |
+|---|---|---|---|
+| turning: as it is / 360 layers | 290 / 294 | 329 / **343** | 0 / 0 |
+| turning fast: as it is / 360 layers | 358 / 358 | 643 / **722** | 6,015 / **11,619** |
+| turning fast: past 0.3 the parent alone | 324 | 642 | 6,015 |
+| falling: as it is / 360 layers | 245 / 248 | 553 / 552 | same |
+
+- **360 layers are paid for in making:** 4 in 100 more skins while one turns, 12 while one turns fast, for some 50 MB. So it is timed by itself, and turning may take a little of its gain back.
+- **Point 4 saves nothing at an ordinary turn:** land is asked for past 0.3 only from 34 degrees a second on, and even a fast turn makes no skin less for it. I would leave it out.
+
+**`LAYERS`** goes to 360 next (FEEDBACK 19:35Z), a push of its own. `main` is taken in; its pale ice is off there and here.
+
+## 14. Things anywhere switched on (30d812a07), where one lands without a packed list
+**Please time it:** turning and the fall, against 18.9 and 13.8. **Kept:** ten views, 0 cells differ: a packed landing keeps its lists and its hand. **Better:** on any other living world grass, stones and trees come by themselves as one falls (`boards/14-things-on/another-world.png`: a dry world nobody prepared, low red sun, 836 squares, 400,000 things). **Worse:** nothing in the views.
+- `ANYWHERE` is true; `round.anywhere` is set by the page (`fly-the-land-on.ts`) for every world but the prepared one. On the card one thing is new in each program: where the sheet of leaves lies is told (45 letters).
+- **What was missing for it:** the record's helper didn't hand METRE's trees and great stones on with its squares of level 8, so other worlds' ground would have stayed bare, switch or no switch. It does now (`grown/record-made.ts`); the squares are else byte for byte the bench's (8 of 8 over fresh land).
+- **Seen there and not mended:** the ground of that world has patches with straight edges, some tens of metres wide. They lie in the land, not in the things.
+- `main` is taken in too: the hills' nets ask for their squares bit by bit.
+
+**Checks:** types, lint, tokens, `npm run verify`, `check-structure`, `check-hand-lake --plants` green. `check-fly-the-land`: all hold (SAME, QUIET, BENCH 0.00 at five heights, LAND, LOST, NONE, FIRST with 113 to 127 ms, ANY). `check-things-anywhere`: all ten hold; THREAD is over 1 ms in 13 of 100 pictures of a fast fall, in the middle 0.6.
+
+### Turning: counted, for whoever times it
+What the near things draw from the bank, everything there and nothing being made, eight directions (0: up the river, the standing view). Leaves, in thousands of faces:
+
+| | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| c2fcecb64, before the record | 77 | 83 | 42 | 35 | 109 | 79 | 46 | 60 | **67** |
+| now | 160 | 153 | 74 | 52 | 74 | 168 | **224** | 161 | **133** |
+
+Trunks 7.7 and 15.2 in the mean; all near things together 189 and 265. The land's faces are the same in all directions (some 299). So the record's thicker wood is **twice the leaves in the mean and up to five times in one direction**, paid by the direction and not by any making. It speaks for the second cause of 18:09Z; a count isn't a time, so I built no cure. The dearest direction for a row of its own: **270 degrees**.
+
+### The dig's five red claims (17:34Z): not the cures
+FIVE, AWAY, LOW, HELP, SUN are red here too, with the same kind of numbers. In a clean copy of 4ef79fa20, the push **before** the cures, LOW and AWAY are just as red over freshly grown land (93.9 and 96.3), and hold over the older land kept here (99.5 and 100.0), before the cures and after. So they came with the fresh land. Which part of it, I haven't found: 4 to 6 of 100 changed cells are right some pictures late, and nearly all are right in the end.
 
 ## 13. `main` taken in, with the flight that landed there (4c3fe3d0b, and `fly-the-land` as it stood, 00d44ced8)
 No new join: this is what `main` holds already, so that the line and the page don't drift apart. **Every program's words, land and near things, are letter for letter those of section 12**, so whoever times that push has timed this one. **Kept:** ten views, 0 cells differ. **Better:** the first visit without a standstill (the flight's own work: the sheet of leaves told in strips, the ground's program used once beforehand). **Worse:** nothing.

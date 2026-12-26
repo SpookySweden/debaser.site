@@ -4,9 +4,9 @@
 // WAITS ARE CUT OUT, AND NOTHING ELSE: where the page's helpers still owe something for this place, the moment stands (the page goes on drawing it with no time gone) till they have answered, `CAP` seconds at the most. Each such wait is told in film.json with the film's second.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
-const { COPY, NEXT, env, WAY } = require('./ride.cjs');
+const { COPY, NEXT, env, WAY, SEARCH } = require('./ride.cjs');
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8'));
+const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')); way.minute = way.film?.minute ?? way.minute; // (another minute than the ride's: this way takes less of the hour, and the sun is to stand as high at the bank)
 const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597, 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 /** Where one rests, in this order: the first roll at which it is true. */
 const RESTS = [
@@ -53,7 +53,7 @@ const RESTS = [
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
     page.on('crash', () => errors.push('THE PAGE CRASHED'));
-    await page.goto(`http://localhost:${PORT}/forum?journey=1&land=soft`, { waitUntil: 'load', timeout: 120_000 });
+    await page.goto(`http://localhost:${PORT}/forum${SEARCH(way, '?journey=1&land=soft')}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
     let thread = null;
     for (let k = 0; k < 200 && thread === null; k += 1) { for (const w of page.workers()) if (await w.evaluate(() => self.__isSky === true && self.__map !== undefined).catch(() => false)) thread = w; if (thread === null) await sleep(300); }
@@ -62,16 +62,16 @@ const RESTS = [
     await hide();
     const inside = (fn, given) => thread.evaluate(fn, given);
     const look = async () => {
-      const now = await inside(() => ({ map: self.__map ?? null, sky: self.__sky ?? null, out: self.__out ?? null, sent: self.__landSent === true, opened: self.__opened === true, under: self.__underSays?.() ?? null, toward: self.__towardSays?.() ?? null, land: self.__land ?? null, helpers: (self.__helpers ?? []).filter((it) => !it.ended).map((it) => ({ kind: it.kind, got: it.got, owed: it.owed, quiet: performance.now() - it.last })) }));
+      const now = await inside(() => ({ map: self.__map ?? null, sky: self.__sky ?? null, out: self.__out ?? null, sent: self.__landSent === true, opened: self.__opened === true, under: self.__underSays?.() ?? null, toward: self.__towardSays?.() ?? null, land: self.__land ?? null, hour: self.__hour ?? null, helpers: (self.__helpers ?? []).filter((it) => !it.ended).map((it) => ({ kind: it.kind, got: it.got, owed: it.owed, quiet: performance.now() - it.last })) }));
       now.inside = await page.evaluate(() => document.querySelector('[data-cyclical-galaxy]') !== null);
       now.outside = now.out !== null && (now.out.k > 0 || now.out.to > 0);
       return now;
     };
     /** What is still being made for this place, in the ride's own words (`makes` in ride.cjs). */
-    const needs = ({ map, out: o, under, toward, land, helpers, inside: galaxy, outside }) => {
+    const needs = ({ map, out: o, under, toward, land, hour, sky, helpers, inside: galaxy, outside }) => {
       const left = [], owes = helpers.filter((it) => it.kind !== 'hush' && ((it.got > 0 && it.owed > 0 && it.quiet < 20_000) || it.quiet < 250));
       if (outside) { if (o.waits || owes.length > 0) left.push('the web outside'); }
-      else if (galaxy) { if (owes.length > 0) left.push(`helpers: ${[...new Set(owes.map((it) => it.kind))].join(' + ')}`); if (land !== null && land.waiting > 0) left.push('squares of land'); }
+      else if (galaxy) { if (owes.length > 0) left.push(`helpers: ${[...new Set(owes.map((it) => it.kind))].join(' + ')}`); if (land !== null && land.waiting > 0) left.push('squares of land'); if (hour !== null && hour.followed && !hour.dead && hour.high && sky?.size > 40 && !hour.ready) left.push('the land of the hour'); }
       else {
         if (under !== null && !under.failed && (under.first || under.asked || under.came > 0)) left.push('the web under the map');
         if (toward !== null && toward.fresh && 2e9 / map.z < 2e7) { const wide = 2000 / map.z, [, row, list] = /row (\d): ([\d. ]*)/.exec(toward.says) ?? [, '2', ''], has = (a, b) => list.trim().split(' ').filter(Boolean).map(Number).some((v) => v >= a && v <= b); if (!toward.done && !(row === '2' && (wide >= 16 ? has(15, 17) : has(wide * 0.98, wide * 1.45)))) left.push('the way to one galaxy'); }

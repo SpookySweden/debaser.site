@@ -93,7 +93,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
         const fate = fateAt(cos.cycle, i, newFate());
         const place = stageIntoBuf(newPlace(), fate, cos.rails.f);
         const at = dotAt(cos, i, env);
-        dots.push({ i, kind: spec.kind, stage: place.stage, swallow: fate[SWALLOW_AT], f: cos.rails.f, x: at.x, y: at.y });
+        dots.push({ i, seed: galaxySeed(cos.u, cos.n, matter, i), kind: spec.kind, stage: place.stage, swallow: fate[SWALLOW_AT], f: cos.rails.f, x: at.x, y: at.y });
       }
       G.__dots = dots;
     }
@@ -135,6 +135,17 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   }
   // GRAND (\`./grand.ts\`): OMEGA's giant hole bends the whole sky`],
 ];
+// RIDE 6 (`--hours <folder>`: what Temp/land-for-all/hour.cjs made, `out/hours`): THE WORLD OF THE HOUR, in the copy alone, never in the tree. Its one switch on, its files at /land-hours; a card the processor imitates counts, and however slow this
+// machine is the land isn't given up for it. And the web's limit in memory lifted (FEEDBACK.md, 26 December, 00:15Z), until its cure is in the tree (`--lift 0`: as it is).
+const HOURS = arg('--hours', null), LIFT = Number(arg('--lift', 1600));
+if (HOURS !== null) PROBES.push(
+  ['land-for-all.ts', "= { on: false, at: '/land-hours' }", "= { on: true, at: '/land-hours' }"],
+  ['land-for-all.ts', '  slow: 25,\n', '  slow: Infinity,\n'],
+  ['last-hand.ts', '  soft: false,\n', '  soft: true,\n'],
+  ['land-for-all-on.ts', 'dt = SEEN.dt ?? Math.min(', 'dt = (globalThis as { __filmDt?: number }).__filmDt ?? SEEN.dt ?? Math.min('],
+  ['land-for-all-on.ts', '      drawn = false; SEEN.come = share;', '      (globalThis as { __hour?: object }).__hour = { followed, share, ready, dead, high, why: SEEN.failed, sun: SEEN.look?.sun ?? null, at: performance.now() };\n      if (round !== null) (globalThis as { __land?: object }).__land = { waiting: round.told.waiting, at: performance.now() };\n      drawn = false; SEEN.come = share;'],
+);
+if (LIFT > 0) PROBES.push(['cyclical/web-hold.ts', 'most: 600,', `most: ${LIFT},`]);
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', NEXT_TELEMETRY_DISABLED: '1' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const NEXT = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -159,6 +170,7 @@ function build() {
     fs.unlinkSync(f); // (its link only: the tree keeps its own)
     fs.writeFileSync(f, text.replace(from, () => to));
   }
+  if (HOURS !== null) { fs.rmSync(path.join(COPY, 'public/land-hours'), { recursive: true, force: true }); fs.cpSync(path.resolve(HOURS), path.join(COPY, 'public/land-hours'), { recursive: true }); }
   // (The tree's own types are checked by the tree: the copy's probes aren't.)
   const config = path.join(COPY, 'next.config.ts'), said = fs.readFileSync(config, 'utf8'), head = /const nextConfig: NextConfig = \{\n/;
   if (!head.test(said)) throw new Error('next.config.ts has moved');
@@ -173,8 +185,10 @@ function build() {
 
 /* ---- One part. */
 const PARTS = { in: ['?journey=1&land=soft', 4591], out: ['?journey=1&land=soft&web=out', 4592], under: ['?journey=1&land=soft&web=under', 4593], top: ['?journey=cloth', 4594], all: ['?journey=1&land=soft', 4595], stretch: ['?journey=1&land=soft', 4596] };
+/** (`way.land` 'hour': the galaxy's own world is the one of the hour, and no prepared one is asked for.) */
+const SEARCH = (way, search) => (way.land === 'hour' ? search.replace('&land=soft', '') : search);
 async function ride(part) {
-  const [search, P0] = PARTS[part], PORT = P0 + Number(arg('--port', 0)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')), choose = process.argv.includes('--choose'), most = Number(arg('--most', 999)), LIMIT = Number(arg('--minutes', 170)) * 60_000;
+  const [asked, P0] = PARTS[part], PORT = P0 + Number(arg('--port', 0)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')), search = SEARCH(way, asked), choose = process.argv.includes('--choose'), most = Number(arg('--most', 999)), LIMIT = Number(arg('--minutes', 170)) * 60_000;
   const out = path.join(path.resolve(arg('--to', path.join(ROOT, 'Temp/shots/journey'))), part), started = Date.now();
   if (way.went === null && part === 'under' && !choose) throw new Error('way.json has nowhere to go yet: --choose');
   fs.rmSync(out, { recursive: true, force: true });
@@ -218,7 +232,7 @@ async function ride(part) {
     const hide = () => page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
     await hide();
     const inside = (fn, given) => thread.evaluate(fn, given);
-    const look = () => inside(() => ({ map: self.__map ?? null, sky: self.__sky ?? null, web: self.__web ?? null, out: self.__out ?? null, sent: self.__landSent === true, opened: self.__opened === true, shown: self.__shown ?? 0, ticks: self.__ticks ?? 0, under: self.__underSays?.() ?? null, toward: self.__towardSays?.() ?? null, land: self.__land === undefined ? null : { ...self.__land, at: undefined, old: performance.now() - self.__land.at }, helpers: (self.__helpers ?? []).filter((it) => !it.ended).map(({ last, ...it }) => ({ ...it, quiet: Math.round(performance.now() - last) })) }));
+    const look = () => inside(() => ({ map: self.__map ?? null, sky: self.__sky ?? null, web: self.__web ?? null, out: self.__out ?? null, sent: self.__landSent === true, opened: self.__opened === true, shown: self.__shown ?? 0, ticks: self.__ticks ?? 0, under: self.__underSays?.() ?? null, toward: self.__towardSays?.() ?? null, hour: self.__hour ?? null, land: self.__land === undefined ? null : { ...self.__land, at: undefined, old: performance.now() - self.__land.at }, helpers: (self.__helpers ?? []).filter((it) => !it.ended).map(({ last, ...it }) => ({ ...it, quiet: Math.round(performance.now() - last) })) }));
     const inGalaxy = () => page.evaluate(() => document.querySelector('[data-cyclical-galaxy]') !== null);
     const grab = async () => Buffer.from(await page.evaluate(([w, h]) => { const c = document.createElement('canvas'); [c.width, c.height] = [w, h]; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(document.querySelector('.backdrop-canvas'), 0, 0); const d = g.getImageData(0, 0, w, h).data; let s = ''; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); }, [W, H]), 'base64');
     let roll = 0, cut = '';
@@ -239,7 +253,7 @@ async function ride(part) {
     /** WHAT THE PAGE STILL HAS TO MAKE for where one is, in its own words; '' when nothing. (Of the helpers: one that has a question to answer; which of them never answer is told by `MUTE`.) */
     const MUTE = 20_000;
     const makes = async (now) => {
-      const { map, web, out: o, under, toward, land, helpers } = now, left = [];
+      const { map, sky, web, out: o, under, toward, land, hour, helpers } = now, left = [];
       const owes = helpers.filter((it) => it.kind !== 'hush' && (it.got > 0 && it.owed > 0 && it.quiet < MUTE || it.quiet < 700)); // (`hush`: an order, never answered)
       if (part === 'in') {
         if (web === null || web.view === 'wait') return 'the web';
@@ -258,6 +272,8 @@ async function ride(part) {
       if (await inGalaxy()) {
         if (owes.length > 0) left.push(`helpers: ${owes.map((it) => it.kind).join(' + ')}`);
         if (land !== null && land.old < 3000 && land.waiting > 0) left.push('squares of land');
+        // (The world of the hour: its land comes over today's from high up, and only once the card has drawn all of the ball.)
+        if (hour !== null && hour.followed && !hour.dead && hour.high && sky?.size > 40 && hour.share < 1) left.push('the land of the hour');
       } else if (!(o !== null && o.k > 0)) {
         if (under !== null && !under.failed && (under.first || under.asked || under.came > 0)) left.push('the web under the map');
         if (under !== null && under.comes) left.push('its strands coming in');
@@ -383,10 +399,11 @@ async function ride(part) {
         await inside(() => { self.__askDots = true; });
         await until(() => inside(() => self.__dots !== undefined), 20_000);
         const { wants } = way, dots = await inside(() => self.__dots), f = way.minute / 60;
-        const could = dots.filter((d) => d.kind === wants.kind && wants.stage.includes(d.stage) && d.swallow > f + 0.12 && d.x > 60 && d.x < W - 60 && d.y > 40 && d.y < H - 40).sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2));
+        const could = wants.seed !== undefined ? dots.filter((d) => d.seed === wants.seed) : dots.filter((d) => d.kind === wants.kind && wants.stage.includes(d.stage) && d.swallow > f + 0.12 && d.x > 60 && d.x < W - 60 && d.y > 40 && d.y < H - 40).sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2));
         log(`galaxies: ${dots.length}, ${could.length} would do`, JSON.stringify(could[0]));
         if (could.length === 0) throw new Error('no such galaxy');
-        way.went = { u: (await look()).map.u, n: (await look()).map.n, galaxy: could[Number(arg('--galaxy', 0))].i };
+        way.went = { u: (await look()).map.u, n: (await look()).map.n, galaxy: could[Number(arg('--galaxy', 0))].i, ...wants.its };
+        if (wants.its !== undefined) fs.writeFileSync(WAY, JSON.stringify(way, null, 2) + '\n');
       } else { const { map } = await look(); if (map.u !== way.went.u || map.n !== way.went.n) throw new Error(`another universe: ${map.u} ${map.n}`); }
       await inside((i) => { self.__want = i; }, way.went.galaxy);
       await sleep(400);
@@ -459,5 +476,5 @@ async function ride(part) {
   for (const e of [...new Set(errors)].slice(0, 6)) log('  ', e.slice(0, 300));
   process.exit(0);
 }
-module.exports = { COPY, NEXT, env, WAY };
+module.exports = { COPY, NEXT, env, WAY, SEARCH };
 if (require.main === module) { if (process.argv.includes('--build')) build(); else ride(arg('--part', 'in')); }

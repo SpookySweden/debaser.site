@@ -1,0 +1,10 @@
+{
+  "": "RIDE 6's WAY (docs/lanes/journey/FEEDBACK.md, 25 December, 23:20Z): universe 523 of 60 minutes, down to the world of the hour that is in it by itself. `minute` was chosen so that the sun stands high over the landing as one comes to the bank; `film.minute` the same for the film, which takes less of the hour. Stages and strides as in way.json.",
+  "cycle": 523,
+  "minute": 24,
+  "minutes": 60,
+  "step": 1,
+  "land": "hour",
+  "wants": { "seed": 34057613, "its": { "sun": 104, "world": 1, "landing": [-0.877884, 0.4602776, 0.1321525] } },
+  "went": null
+}

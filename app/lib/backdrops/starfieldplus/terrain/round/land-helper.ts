@@ -37,7 +37,7 @@ export function sideOf(S: Square): Side {
 export type Row = { row: Float32Array; base: number; low: number; high: number; off: [number, number] };
 /** THINGS ANYWHERE: what stands there is asked of the same helpers: the names (`thingsName`), the first the most; in whose frame; the height their sheet is told from; and how many have come of this helper's (what is on its way isn't made again). */
 export type ThingsAsked = { at: Three; base: number; want: string[]; got: number };
-export type LandAsked = { give?: Square; want?: string[]; things?: ThingsAsked };
+export type LandAsked = { give?: Square; want?: string[]; things?: ThingsAsked; };
 export type LandMade = { name: string; square?: Square; row?: Row; things?: Things1; /** It hasn't (or no more) the grown square of this name. */ lacks?: string };
 
 /** A square's own place from its name; `C` before it: a node's. */
@@ -61,9 +61,7 @@ export class LandHand {
   private readonly grown: Kept;
   private readonly made: Kept;
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
-  /** (The grown squares that the things asked for stand on: they stay too, as `under` does.) */
-  private standOn = new Set<string>();
-  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => this.say({ name: '', lacks: name }, []), (name) => this.under.has(name) || this.unread.has(name) || this.standOn.has(name)); }
+  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => { this.lands.delete(name); this.say({ name: '', lacks: name }, []); }, (name) => this.under.has(name) || this.unread.has(name)); }
   /* ---- THINGS ANYWHERE: a slice of a job between two pieces of land. */
   private things: ThingsAsked | null = null;
   private doing: { name: string; steps: Generator<undefined, Things1> } | null = null;
@@ -94,10 +92,12 @@ export class LandHand {
   /** One piece of land, and a little of what stands on it (all of a slice, where no land is wanted). False: nothing is left. */
   goOn(): boolean { const land = this.want.length > 0 && this.piece(), things = this.stand(land ? 2 : 7); return land || things || this.want.length > 0; }
   take(m: LandAsked): void {
-    if (m.things !== undefined) { this.hear(m.things); this.standOn = new Set(m.things.want.flatMap((n) => rootsOf(n.slice(2)))); }
+    if (m.things !== undefined) this.hear(m.things);
     if (m.give !== undefined) { const S = m.give, n = nameOf(S.l, S.f, S.i, S.j); this.unread.add(n); if (this.unread.size > UNREAD) this.unread.delete(this.unread.values().next().value as string); this.grown.set(n, S); }
     // (The newest wish list is the one that counts: whoever turned away wants the old one no more.)
-    if (m.want !== undefined) { this.want = m.want; this.under = new Set(m.want.flatMap(rootsOf)); }
+    if (m.want !== undefined) this.want = m.want;
+    // (What stands there grows on the same squares: they stay as well.)
+    if (m.want !== undefined || m.things !== undefined) this.under = new Set([...this.want.flatMap(rootsOf), ...(this.things?.want.map((n) => { const [l, f, i, j] = placeOf(n.slice(2)); return rootOf(l, f, i, j); }) ?? [])]);
   }
   private square(l: number, f: number, i: number, j: number): Square | null {
     const name = nameOf(l, f, i, j), had = (l <= GROWN ? this.grown : this.made).get(name); this.unread.delete(name); if (had !== null) return had;

@@ -8,6 +8,7 @@
  *  - THREE LIGHTS out of the slope read broad: sunlit, plain, shade. Each kind has its three inks in a table made beforehand, so nothing is mixed at a look.
  */
 import { at as inkAt, lightOf, litBy } from '../ground-inks';
+import { LIGHT_WORDS } from './light-words';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** The families, four numbers each. (SHALLOWS, SEA and DEEP are told by depth, lakes are FRESH.) */
@@ -155,7 +156,7 @@ export const through = (air: { uAirClean: readonly number[]; uAirLow: readonly n
 const SOONER = 2.5;
 /** THE LOOK. `head`: the card's language, `patches`: words.ts' own patches fixed to the ground, `skin`: texels along a skin. */
 export const paperF = (head: string, patches: string, skin: number): string => `${head}${SLOPE}
-in vec3 vUV; in vec3 vWas; in vec3 vR; in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; in vec2 vLie; uniform sampler2DArray uSheet, uWays; uniform highp sampler2DArray uBroad; uniform vec3 uInks[${PAPER.length * 6}]; uniform vec3 uPale; uniform vec3 uTurn[${PAPER.length}]; uniform float uTall, uCell; uniform vec3 uThrough; /* one over what comes through the air straight down */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare;
+in vec3 vUV; in vec3 vWas; in vec3 vR; in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; in vec2 vLie; uniform sampler2DArray uSheet, uWays; uniform highp sampler2DArray uBroad; uniform vec3 uInks[${PAPER.length * 6}]; uniform vec3 uPale; uniform vec3 uTurn[${PAPER.length}]; uniform float uTall, uCell; uniform vec3 uThrough; /* one over what comes through the air straight down */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; uniform vec3 uSun, uFrom; ${LIGHT_WORDS} out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare;
 ${patches}
 /* An ink so many times darker as the eye counts it. */
 vec3 darker(vec3 c, float k) { float y = dot(pow(c, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)); return c * pow(max(0.02, ((y + 0.05) / k - 0.05) / max(y, 1e-3)), 1.0 / 2.2); }
@@ -208,9 +209,9 @@ void main() {
     if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, own_)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${(RIVERS.more / Math.log2(RIVERS.each)).toFixed(4)} * log2(root / ${RIVERS.from}.0))) { ink = ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE}.0 : ${NUMBER.FRESH}.0; a_ = mix(a_, uInks[${PAPER.length} + int(ink)], smoothstep(0.13, 0.4, abs(vDown))); } } }
   float turn = ${TO_LINE.toFixed(1)} - ${TO_LINE.toFixed(1)} * smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(TURNS[0]).toFixed(3)}, log2(metres)); if (turn > 0.0) a_ *= mix(vec3(1), uTurn[int(ink)], turn);
   /* The round shading toward night and the thin air, as the line has them; an ink is itself wherever the sun stands as high as at noon (34 degrees) or higher. */
-  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk); if (!sea) c = max(c, vec3(${LIGHTS.floor.map((v) => (v / 255).toFixed(4)).join(', ')}) * smoothstep(0.0, 0.3, vSun.z));
+  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + mix(min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22), sunFalls(vSun.z, vSun.z), uNight.w > 0.0 ? turn : 0.0) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk); if (!sea) c = max(c, vec3(${LIGHTS.floor.map((v) => (v / 255).toFixed(4)).join(', ')}) * smoothstep(0.0, 0.3, vSun.z));
   /* (A map is looked at through no air: what lies straight under one is taken off everywhere, so the rim keeps its own; it comes back evenly before the line's own drawing takes over.) */
   vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
-  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.95, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
+  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.95, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); vec3 far_ = mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)); if (uNight.w > 0.0) otherLight(c, far_, a_, 1.0, vec2(0), 1.0, 0.0, vDown, normalize(uFrom * 1000.0 + vR), vSun, vec3(0)); oC = vec4(mix(c, far_, air), 1);
   /*LAST*/
 }`;

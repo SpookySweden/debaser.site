@@ -5,6 +5,8 @@ import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { sendForLand } from './fly-the-land-send';
+import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
+import { watchForLand } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -172,6 +174,9 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         // (THE JOURNEY sends for it once one is on the way to a world: at a step.)
         if (message.journey === undefined) sendNow();
       }
+      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
+      else LAND_WATCH.now?.end();
       return;
     }
     if (engine === null || state === null) {
@@ -187,6 +192,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (LAND_WATCH.now !== null && engine === ENGINES.cyclical) LAND_WATCH.now.step(state);
       if (landWaits !== null && dueForLand(state)) {
         byJourney = true;
         sendNow();

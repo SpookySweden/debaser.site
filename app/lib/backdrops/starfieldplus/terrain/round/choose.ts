@@ -5,7 +5,7 @@
  * WHO WALKS sees new land ahead (the ring just outside the distance at which a piece is wanted). WHO TURNS sees new land at one edge: there it is asked for as far past the edge as one turns while it is made, and room for it is
  * made by giving up what one turns away from.
  */
-import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { FAINT, MESHES, PASTS, RADIUS, SIDE, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 import type { Row } from './land-helper';
 import type { Round } from './round';
 
@@ -86,9 +86,9 @@ export class Choice {
 
   /** Has nothing moved, neither eye nor sun? And how fast does one turn? */
   private moved(eye: Eye, dt: number): boolean {
-    const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
+    const w = this.was, { sun } = this.R.look, a = eye.ahead, lit = this.R.light.tells(this.R); let still = true; /* (A sun that goes on asks no other land: `light-skins.ts` follows it.) */
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
-    for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
+    for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || (w[k + 9] !== sun[k] && !lit)) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
     const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
   }
@@ -117,7 +117,7 @@ export class Choice {
   /** A piece rises out of what it lies on. One that should have given way to its kids long ago is behind: it rises the faster, up to six times, the farther behind it is. Beside the picture nobody sees it: whole at once. */
   private rise(eye: Eye, dt: number): number {
     const { R } = this, D = R.drawn; let rising = 0;
-    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far) / 1.8) ** 2))); }
+    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far)) ** 2))); }
     return rising;
   }
 
@@ -150,7 +150,7 @@ export class Choice {
   private readonly spot: Three = [0, 0, 0];
   /** How gladly the skin of a square is given up: how far past the edge it lies (radians), farther counting on the side one turns away from; how far out of the distance at which it is wanted; and one whose finer ones are wanted goes last, for it is all that would stand there. */
   private leave(mid: Three, high: number, wide: number, eye: Eye): number {
-    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = wide / STEPS / (R.step * eye.cell), far = Math.max(0, len - wide * 0.7);
+    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = splitAt(wide, eye.cell, R.step), far = Math.max(0, len - wide * 0.7);
     const angle = Math.max(0, Math.acos(Math.min(1, Math.max(-1, (x * a[0] + y * a[1] + z * a[2]) / len))) - Math.asin(Math.min(1, (wide * 0.7) / len)) - Math.atan((eye.w / 2) * eye.cell)), side = (x * q[0] + y * q[1] + z * q[2]) * this.turn;
     return angle * (side < 0 ? AWAY : 1) + FAR_OFF * Math.max(0, far / want - 1) - (far < want / 4 ? STAND_IN : 0);
   }
@@ -187,7 +187,7 @@ export class Choice {
     for (let k = 0; k < M.length; k += 1) one(M[k].node, M[k].far < 1e9, true);
     for (let k = 0; k < this.under.length; k += 1) one(this.under[k].node, this.under[k].far < 1e9, false);
     if (R.told.waiting === 0) skins = this.calmed(gl, H, skins, full);
-    if (skins > 0 && R.told.waiting === 0 && !full()) this.sunGone(gl, H);
+    if (skins > 0 && R.told.waiting === 0 && !R.light.tells(R) && !full()) this.sunGone(gl, H);
     // The ring ahead: whoever turns, only when nothing else waits.
     if (this.turn === 0 || M.length === 0) for (let k = 0; k < this.soon.length; k += 1) one(this.soon[k], true, false);
     if (H.told.out > 0) this.busy = true; H.send();
@@ -202,7 +202,7 @@ export class Choice {
       if (n.slot < 0 && corners > 0) { const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if ((up !== null && A === null) || !this.lay(gl, n, far < 1e9, null, S, A)) continue; corners -= 1; }
     }
     if (R.told.waiting === 0) skins = this.calmed(gl, null, skins, () => false);
-    if (skins > 0 && R.told.waiting === 0) this.sunGone(gl, null);
+    if (skins > 0 && R.told.waiting === 0 && !R.light.tells(R)) this.sunGone(gl, null);
     if (ask.length > 0) R.source.ask(ask);
   }
   /** The eye has gone up or down: skins as calm as it wants them, those in sight and what they lie on. How many more skins this picture may make. */
