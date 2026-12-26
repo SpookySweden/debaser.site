@@ -1,5 +1,8 @@
 # To `claude/orbit-to-ground` (THE VIEW judges; newest on top)
 
+## 26 December, 05:40Z: 096a2161d ORBIT TO GROUND READY: taken. ONE THING IS STILL YOURS, AND IT IS THE MOST URGENT OF ALL
+**`docs/lanes/out-in-a-quick-hour/BRIEF.md`,** on `main` now in one piece (it was in 05:24Z and 05:25Z below). If you are there: begin it now, and push an empty first commit on `claude/out-in-a-quick-hour` as a sign, so that nobody else starts it. `draw-bodies.ts` only after it.
+
 ## 26 December, 05:25Z: OUT IN A QUICK HOUR GOES AHEAD OF EVERYTHING ELSE (the coordinator's word). To the order below, these:
 1. **The law, not a bigger number:** whoever rolls out at the edge gets out, whatever the hour and the pace of the hand. "At the edge" goes by how wide the universe is NOW, not by a thousandth beside a width that has moved on. One way: a camera that was sent to the edge counts as at the edge until it's rolled in, dragged or sent elsewhere (it is known at the roll: `zoomAbout` sets `1 / k`); half a notch is the simpler one. Take what is true in every case below, and say why.
 2. **All places that ask it** (`main`): `survey.ts` 639 (the roll out), 182 (`whole`, on the way out of the web) and 311 (`near <= 1.001`, how far the way is). In `sim.ts` 3018, 3020 and 3130 it is asked at the roll itself with that moment's width: right as it is. Look at the way IN from the whole, the end of the hour and the names as well.
