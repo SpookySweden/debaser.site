@@ -210,7 +210,7 @@ export class Choice {
     const { R } = this, near = R.calm === 0 || R.calm === 1 ? 1e-6 : 0.12;
     for (let k = 0; k < R.drawn.length; k += 1) for (let up = 0; up < 2; up += 1) {
       const n = R.drawn[k].node; if (n.l - up < CALM_FROM) break; const s = up === 0 ? this.skinOf(n) : this.skinOver(n); if (s === null || Math.abs(s.calm - R.calm) < near) continue;
-      this.busy = true; if (skins <= 0 || full()) return skins; const S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; }
+      this.busy = true; const enough = skins <= 0 || full(); if (enough && H === null) return skins; const S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; } if (enough) continue; /* (Asked for all the same: whatever isn't named in a picture loses its place there, and was made for nothing.) */
       R.bake(gl, S, s.name, s.layer, R.hand === null); H?.laid(s.name); skins -= 1;
     }
     return skins;

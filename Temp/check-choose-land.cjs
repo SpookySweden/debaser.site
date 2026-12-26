@@ -35,7 +35,7 @@ const PLANTS = [
   { red: 'BUDGET', what: 'a kept picture that nobody counts', at: [[C, 'return s > knobs.faces; }', 'return s > knobs.faces && this.at !== this.R.frame - 1; }']] },
   { red: 'REST', what: 'unseen pieces pushing one another out', at: [[C, 'return this.leastBy > this.leave(facePoint', 'return this.leastBy > -1e9 || this.leastBy > this.leave(facePoint']] },
   { red: 'WOKEN', what: 'only the eye and the sun wake it', at: [[C, 'if (w[k] !== v) still = false; w[k] = v; };', 'w[k] = v; };']] },
-  { red: 'LENT', what: 'nobody hears what else is asked for', at: [[H, 'if (this.others.includes(m.name)) this.lend(m.name, m.square);', '']] },
+  { red: 'LENT', what: 'nobody hears what else is asked for', at: [[H, 'if (other) this.lend(m.name, m.square);', '']] },
   { red: 'TURNING', what: 'the helper lets go what it needs', at: [['round/kept.ts', 'if (this.needed?.(old) === true) continue; ', ''], [H, 'const GIVEN = 50e6', 'const GIVEN = 4e6']] },
   { red: 'SPARE', what: 'a helper that keeps all it makes', at: [['round/kept.ts', 'if (this.bytes <= this.most || old === name) break;', 'break;']] },
   { red: 'PICTURE', what: 'a skin laid down as its neighbour', at: [[C, 'R.bake(gl, S, n.square, layer, false); H.laid(n.square);', 'R.bake(gl, { ...S, h: S.h.map((v, k) => S.h[k ^ 1]) }, n.square, layer, false); H.laid(n.square);']] },
