@@ -36,8 +36,9 @@ import { Kept } from './starfieldplus/terrain/round/kept';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
+import { COUNTRY_ON } from './starfieldplus/terrain/round/country-switch';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
-import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
+import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, restAt, standAt, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
 import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
@@ -248,7 +249,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
-  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
+  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, restHigh = 0, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
@@ -393,7 +394,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const drawer = round, up = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell; drawer.look = look;
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
     // (The ball stands where it stands: an eye that looks aside by just so much, to a part of a cell.)
-    const lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]], it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(up), up };
+    const lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]], it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(up), rest: 0, up };
     if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
     if (!ready && !rested()) return false;
@@ -489,13 +490,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       // (Its own land under its own sky; only the prepared one is turned, to its prepared hour.)
       const turn = world === prepared ? Q : SAME, warm = world === prepared ? heat : (world.sunHeat ?? 0.4);
       if (world !== on) lookFor = null;
-      const away = Math.hypot(b.px, b.py, b.pz), g = turned(turn, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(up);
+      const away = Math.hypot(b.px, b.py, b.pz), g = turned(turn, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = COUNTRY_ON ? standAt(up) : tallAt(up);
       // (The ground under one, over the sea its floor: so deep the drawer lays the water. By a square about as fine as one can tell from there; it is ridden softly, for finer land comes in under one's feet.)
       const land = world === on ? source : world === prepared ? files : null, want = land === null ? 0 : land.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4)))));
       const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
-      const r = RADIUS + ground * tall + up;
-      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
+      // (THE COUNTRY: how tall a place is drawn goes by how far off it lies, told from the broad height of the land round here; so the eye rides on the ground as it is drawn under it.)
+      restHigh = restAt((l, f, i, j) => files?.get(l, f, i, j) ?? null, g, up) ?? restHigh; const r = COUNTRY_ON ? RADIUS + restHigh + (ground - restHigh) * tall + up : RADIUS + ground * tall + up;
+      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, rest: restHigh, up };
       const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick);
       if (world !== on || round === null) round = over_(world, look);
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);

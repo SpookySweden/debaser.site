@@ -1,0 +1,6 @@
+// OFF IS THE LINE BEFORE: every program's words, letter for letter, against another tree's: node Temp/country/off.cjs <the other tree> [on: the switch turned on here, to see that it changes them]
+const path = require('node:path'), ON = process.argv.includes('on'), A = require(path.resolve(process.argv[2], 'Temp/round-ground/world.cjs')).code(), B = require('../round-ground/world.cjs').code(ON ? [['country-switch.ts', 'COUNTRY_ON: boolean = false', 'COUNTRY_ON: boolean = true']] : []);
+const of = (C) => { const out = {}; for (const [set, all] of [['', C.PROGRAMS], ['laked ', C.lakePrograms()]]) for (const [n, two] of Object.entries(all)) two.forEach((t, k) => { out[`${set}${n} ${k ? 'inks' : 'corners'}`] = t; }); return out; };
+const a = of(A), b = of(B), names = [...new Set([...Object.keys(a), ...Object.keys(b)])], off = names.filter((n) => a[n] !== b[n]);
+for (const n of off) { const s = a[n] ?? '', t = b[n] ?? ''; let k = 0; while (k < s.length && s[k] === t[k]) k += 1; console.log(n, s.length, t.length, 'first at', k, JSON.stringify(s.slice(Math.max(0, k - 60), k + 100)), '|', JSON.stringify(t.slice(k, k + 100))); }
+console.log(`${names.length} texts, ${off.length} differ`); process.exit(off.length ? 1 : 0);

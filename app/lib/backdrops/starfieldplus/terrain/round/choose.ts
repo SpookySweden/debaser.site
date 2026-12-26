@@ -5,7 +5,8 @@
  * WHO WALKS sees new land ahead (the ring just outside the distance at which a piece is wanted). WHO TURNS sees new land at one edge: there it is asked for as far past the edge as one turns while it is made, and room for it is
  * made by giving up what one turns away from.
  */
-import { FAINT, MESHES, PASTS, RADIUS, SIDE, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { COUNTRY_ON } from './country-switch';
+import { FAINT, MESHES, PASTS, RADIUS, SIDE, cornersOf, dot, edgesOf, drawnHigh, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 import type { Row } from './land-helper';
 import type { Round } from './round';
 
@@ -89,7 +90,7 @@ export class Choice {
     const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
     for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
-    const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
+    const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, COUNTRY_ON ? eye.rest : eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
   }
   /** Is the choice of a picture ago still good for this eye? How far it has turned, its middle or its right side, whichever more; and how far it has gone, against how near the nearest land is. */
@@ -150,14 +151,14 @@ export class Choice {
   private readonly spot: Three = [0, 0, 0];
   /** How gladly the skin of a square is given up: how far past the edge it lies (radians), farther counting on the side one turns away from; how far out of the distance at which it is wanted; and one whose finer ones are wanted goes last, for it is all that would stand there. */
   private leave(mid: Three, high: number, wide: number, eye: Eye): number {
-    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = splitAt(wide, eye.cell, R.step), far = Math.max(0, len - wide * 0.7);
+    const { R } = this, e = eye.at, g = RADIUS + drawnHigh(mid, high, eye), x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = splitAt(wide, eye.cell, R.step), far = Math.max(0, len - wide * 0.7);
     const angle = Math.max(0, Math.acos(Math.min(1, Math.max(-1, (x * a[0] + y * a[1] + z * a[2]) / len))) - Math.asin(Math.min(1, (wide * 0.7) / len)) - Math.atan((eye.w / 2) * eye.cell)), side = (x * q[0] + y * q[1] + z * q[2]) * this.turn;
     return angle * (side < 0 ? AWAY : 1) + FAR_OFF * Math.max(0, far / want - 1) - (far < want / 4 ? STAND_IN : 0);
   }
   private gone(s: Skin): void { s.gone = true; if (s.up !== null) s.up.kids -= 1; this.R.skins.delete(s.name); if (s.map >= 0) this.R.freeMaps.push(s.map); }
   /** Is there room for one more map's sheet? If not, the one longest unseen that nothing lies on gives its place. */
   private roomForMap(): boolean {
-    const { R } = this; if (R.freeMaps.length > 0) return true; let old: Skin | null = null; for (const s of R.skins.values()) if (s.map >= 0 && s.kids === 0 && s.seen < R.frame - 1 && (old === null || s.seen < old.seen)) old = s;
+    const { R } = this; if (R.freeMaps.length > 0) return true; let old: Skin | null = null, least = 1e9; if (!COUNTRY_ON) { for (const s of R.skins.values()) if (s.map >= 0 && s.kids === 0 && s.seen < R.frame - 1 && (old === null || s.seen < old.seen)) old = s; } else /* (A fine piece counts as unseen longer by thirty pictures a level, and the coarsest three stay: a whole land would stand on nothing for a picture.) */ for (const s of R.skins.values()) { const l = s.name.charCodeAt(0) - 48, age = s.seen - 30 * l; if (s.map >= 0 && s.kids === 0 && l > 2 && s.seen < R.frame - 1 && age < least) { old = s; least = age; } }
     if (old === null) return false; if (old === this.least) this.least = null; this.gone(old); R.free.push(old.layer); return true;
   }
   /** A skin has been made (`round.bake`), or the same again under another sun. */
