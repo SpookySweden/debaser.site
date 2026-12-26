@@ -381,8 +381,14 @@ function onSide(shot: Shot, now: Now): boolean {
   const [bx, by, bz] = [shot.x - goal.x, shot.y - goal.y, shot.z - goal.z];
   return x * bx + y * by + z * bz > 0.75 * Math.hypot(x, y, z) * Math.hypot(bx, by, bz);
 }
-/** Whether you go anywhere, however slowly (a roll's last bit is no roll any more, `rolling`): so many hundredths of the cloud your star is in a second. */
-const goes = (now: Now): boolean => held !== null && (rolling(now) || Math.hypot(held.speed.x, held.speed.y, held.speed.z) > 0.01 * (held.before.members[0]?.stood.size ?? Infinity));
+/** Whether you go nearer to your star or farther off, however slowly (a roll's last bit is no roll any more, `rolling`): so many hundredths of the cloud a second. (Not turning round it: as far off, the glow is as bright, and what is up is right still.) */
+function goes(now: Now): boolean {
+  if (held === null || rolling(now)) return held !== null;
+  const { goal, speed } = held;
+  if (goal === null) return false;
+  const [x, y, z] = [now.camera.x - goal.x, now.camera.y - goal.y, now.camera.z - goal.z];
+  return Math.abs(x * speed.x + y * speed.y + z * speed.z) > 0.01 * (held.before.members[0]?.stood.size ?? Infinity) * Math.max(1e-9, Math.hypot(x, y, z));
+}
 /** BETWEEN A DEAD SUN'S OWN SKY (or the one from where you rested by it) AND THE ONE BEFORE IT: how much of the newer there is, by where you are between the two places, coming and going alike (null: no such going over). So the glow is as bright as it is from there: brightest a little before the star, and calmer at it, where one looks through half the gas and not through all of it. */
 function starLeft(v: View, now: Now): number | null {
   const before = held?.before.shown?.a;
@@ -448,7 +454,9 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): 
   else if (by !== null && v.waits !== null && v.old !== null && v.shown !== null) {
     // (One asked for on the way and come late is from another place: seen from here it flared.)
     const { waits } = v;
-    const near = Math.hypot(waits.x - now.camera.x, waits.y - now.camera.y, waits.z - now.camera.z) < (onSide(held?.before.shown?.a ?? waits, now) ? 0.03 : 0.12) * (held?.before.members[0]?.stood.size ?? 0);
+    const [size, g] = [held?.before.members[0]?.stood.size ?? 0, held?.goal ?? now.camera];
+    const far = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }): number => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    const near = far(waits, now.camera) < 0.15 * size && Math.abs(far(waits, g) - far(now.camera, g)) < 0.03 * size;
     if (!near) v.waits = null;
     else Object.assign(v, { under: { one: v.old, much: v.swapped }, old: v.shown, shown: { a: waits, b: null, part: 0, turned: 0 }, waits: null, swapped: 0 });
   }
@@ -649,7 +657,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12);
   // (Two skies sharing the dots by a dead sun, and all next to still: six, so both together are no more work than the one.)
-  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : share < 1 ? 6 : 4;
+  const two = share < 1 || (round.old !== null && (round.under !== null || starLeft(round, now) !== null));
+  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : two ? 6 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
   const begun = held.row + 1 < held.turns;
@@ -697,7 +706,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (The sky round you in one picture and the clouds' own in the others.)
   const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
   // (In a cloud lit by a dead sun both skies are up over many turns of the wheel, and two whole ones in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of the big rows is gone over, and the next is its double, 2026-12-26.)
-  const halves = big && share < 1 && how.gone !== true;
+  const halves = big && two && how.gone !== true;
   if (halves) rows = [[0, 4]];
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
