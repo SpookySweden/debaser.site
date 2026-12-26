@@ -1,5 +1,9 @@
 # WEB MEMORY: report
 
+## THE ROPE: 7ccaf00fa
+**The push that lost the great rope nearer than 0.03 maps wide is 7ccaf00fa:** it took away the second helper that only wove leaves (up to there `web-thread.ts` starts one or two of them, from there on none). It isn't a patch laid about another strand: every patch and leaf is the same, but the finest leaves come later than the hand. The proof is the web's own (1e1a7dccf: round 10, ridden with one helper, shows the same poor picture); I have read the code for which push it was, not ridden it again.
+**It can't be left out by itself:** all later cures stand on it. A film without it is a film of the web before all of them (round 10: up to 9 GB in a tab). Or the joined web with the limit lifted: right down to 0.03 maps wide, poor nearer than that.
+
 ## THE LEAST
 Reckoned from sizes (`Temp/WEB-MEMORY/sizes.cjs`: every list and every kernel's need, by the page's own code), for the dearest place: 10 million light-years and one galaxy, the second way in. The picture shows depths 4 and 5 there.
 
