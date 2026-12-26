@@ -162,6 +162,16 @@ CYCLE 10, universe 523, minute 9 to 19, one page alone, 100 s each, about three 
 - **What it can't tell:** the bar of 2 cells has not been seen green over a whole ride, for there is no ride without a take-over that leaps. The quiet seconds between show that it can be.
 - By itself on a folder of stills: 20 s. With `--ride <built page>` the three rides first: seven minutes.
 
+### On the sound state (`claude/the-web` 5bff49d63 with 049a56454): the fixed rungs take a third of the leap
+| Wide | 1b7d74ddb | with the fixed rungs |
+|---|---|---|
+| 292 million | 23 cells, then 4 | **15 cells,** then another web for a second and 3 |
+| 91 million | another web twice; 9, 8, 6, 5 | another web once; 8, 8, 7, 6, 3 |
+| 31 million | over 6 at 8 steps | **none over 6: that part is green,** and so the first ride on which it has been |
+| the depths in the picture without any leaves after 20 s | 2 of 58, 19 of 59, 49 of 65 stills | 5 of 59, 21 of 61, 40 of 64 |
+
+One ride of each. At 31 million no chain took over in the time, so that green says that the quiet is quiet, not that a take-over is.
+
 ### All the way round in the hour of 10 (1b7d74ddb, 10 s a stand; `stills/proof-12-whole-hour-of-10.png`: 31 in, 10 in, 31 out after 4 s and after 10)
 1. **31 million on the way out: the oblong again.** The picture of 10 million hangs small in the middle of an older one, with straight edges, for the whole stand.
 2. **Rolled out from the opening view, from minute 6 to 13, one never left the map:** 60 rolls, a roll a second, and the way out stayed at 0. At minute 30 the same hand came out at once. Seen once; the cause not looked for.
