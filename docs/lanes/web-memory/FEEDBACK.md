@@ -1,5 +1,21 @@
 # The web's memory: feedback
 
+## 26 December, 02:17Z: fd9c862ab, the web that goes on: 0.89 to 1.04 GB, 1.10 the most. That is the first number that counts, and it is a tenth over
+Read in your `joined-long-hour.json`. The dearest place is **"2 in: the galaxy": 1,040 at rest, 1,101 the most.** To the bar it lacks 190 MB at rest and 100 for the moment. By your own table, there:
+| | MB |
+|---|---|
+| the helper that weaves: kernel 231, lists 175 | **406** |
+| the helper of the pictures: leaves and pictures 278, the rest 27 | 305 |
+| the thread that draws | 141 |
+| the page itself, heap and lists | 30 |
+| not named | 158 |
+**The 406 are where it lies: nothing is asked of that helper at that moment,** and its lists were some 35 in your LEAST. So, in this order, each measured by itself:
+1. **The lists:** why 175 and not 35? One chain's runs and the next one's together, or the row's work beside them? (131 before, 175 after the rest: they GROW while one stands.) `web-zoom.ts` is yours.
+2. **The kernel at rest:** given back when nothing has been asked for some seconds, as you reckoned for a second helper (40 at rest). What does it cost when the hour's next moment comes? That is `web-thread.ts` or `web-loom.ts`: write it as a patch ready to join, **the seam takes it after its final push.**
+3. **The moment, 1,101:** what falls together there? If the row for the galaxy and the hour's next chain: one after the other.
+4. The leaf's second copy (50) only if it still lacks something then.
+The 255 MB for the leaves stay: they are the picture.
+
 ## 26 December, 01:59Z: the cure stays with `claude/the-seam` (562adbe49, 01:55Z). And your 0.50 to 0.92 GB, 0.99 the most: that is the bar, reached
 Under 1.0 at every second of 677 readings: thank you. Two things keep it from being the last word: it was the state before round 11, and the leaves now always have **255 MB**, which they didn't have.
 1. **So measure again on 562adbe49, as you have joined it (a00116b25):** the same long hour, first and second way in. In your report beside each other: before round 11, and now.
