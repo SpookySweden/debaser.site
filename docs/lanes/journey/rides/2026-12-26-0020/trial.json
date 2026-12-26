@@ -1,0 +1,1081 @@
+{
+ "frames": 3402,
+ "errors": [
+  "page.evaluate: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /opt/pw-browsers/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,D"
+ ],
+ "rolls": [
+  {
+   "roll": 1,
+   "at": 3.4
+  },
+  {
+   "roll": 2,
+   "at": 3.9
+  },
+  {
+   "roll": 3,
+   "at": 4.4
+  },
+  {
+   "roll": 4,
+   "at": 4.9
+  },
+  {
+   "roll": 5,
+   "at": 5.4
+  },
+  {
+   "roll": 6,
+   "at": 5.9
+  },
+  {
+   "roll": 7,
+   "at": 6.4
+  },
+  {
+   "roll": 8,
+   "at": 6.9
+  },
+  {
+   "roll": 9,
+   "at": 7.4
+  },
+  {
+   "roll": 10,
+   "at": 7.9
+  },
+  {
+   "roll": 11,
+   "at": 8.4
+  },
+  {
+   "roll": 12,
+   "at": 8.9
+  },
+  {
+   "roll": 13,
+   "at": 9.4
+  },
+  {
+   "roll": 14,
+   "at": 13.3
+  },
+  {
+   "roll": 15,
+   "at": 13.8
+  },
+  {
+   "roll": 16,
+   "at": 14.3
+  },
+  {
+   "roll": 17,
+   "at": 14.8
+  },
+  {
+   "roll": 18,
+   "at": 15.3
+  },
+  {
+   "roll": 19,
+   "at": 15.8
+  },
+  {
+   "roll": 20,
+   "at": 16.3
+  },
+  {
+   "roll": 21,
+   "at": 16.8
+  },
+  {
+   "roll": 22,
+   "at": 17.3
+  },
+  {
+   "roll": 23,
+   "at": 21.2
+  },
+  {
+   "roll": 24,
+   "at": 21.7
+  },
+  {
+   "roll": 25,
+   "at": 22.2
+  },
+  {
+   "roll": 26,
+   "at": 22.7
+  },
+  {
+   "roll": 27,
+   "at": 23.2
+  },
+  {
+   "roll": 28,
+   "at": 23.7
+  },
+  {
+   "roll": 29,
+   "at": 24.2
+  },
+  {
+   "roll": 30,
+   "at": 24.7
+  },
+  {
+   "roll": 31,
+   "at": 25.2
+  },
+  {
+   "roll": 32,
+   "at": 25.7
+  },
+  {
+   "roll": 33,
+   "at": 26.2
+  },
+  {
+   "roll": 34,
+   "at": 26.7
+  },
+  {
+   "roll": 35,
+   "at": 27.2
+  },
+  {
+   "roll": 36,
+   "at": 27.7
+  },
+  {
+   "roll": 37,
+   "at": 28.2
+  },
+  {
+   "roll": 38,
+   "at": 28.7
+  },
+  {
+   "roll": 39,
+   "at": 29.2
+  },
+  {
+   "roll": 40,
+   "at": 29.7
+  },
+  {
+   "roll": 41,
+   "at": 30.2
+  },
+  {
+   "roll": 42,
+   "at": 30.7
+  },
+  {
+   "roll": 43,
+   "at": 31.2
+  },
+  {
+   "roll": 44,
+   "at": 31.7
+  },
+  {
+   "roll": 45,
+   "at": 32.2
+  },
+  {
+   "roll": 46,
+   "at": 32.7
+  },
+  {
+   "roll": 47,
+   "at": 33.2
+  },
+  {
+   "roll": 48,
+   "at": 37.1
+  },
+  {
+   "roll": 49,
+   "at": 37.6
+  },
+  {
+   "roll": 50,
+   "at": 38.1
+  },
+  {
+   "roll": 51,
+   "at": 38.6
+  },
+  {
+   "roll": 52,
+   "at": 42.5
+  },
+  {
+   "roll": 53,
+   "at": 43
+  },
+  {
+   "roll": 54,
+   "at": 43.5
+  },
+  {
+   "roll": 55,
+   "at": 44
+  },
+  {
+   "roll": 56,
+   "at": 44.5
+  },
+  {
+   "roll": 57,
+   "at": 45
+  },
+  {
+   "roll": 58,
+   "at": 45.5
+  },
+  {
+   "roll": 59,
+   "at": 46
+  },
+  {
+   "roll": 60,
+   "at": 46.5
+  },
+  {
+   "roll": 61,
+   "at": 47
+  },
+  {
+   "roll": 62,
+   "at": 47.5
+  },
+  {
+   "roll": 63,
+   "at": 48
+  },
+  {
+   "roll": 64,
+   "at": 48.5
+  },
+  {
+   "roll": 65,
+   "at": 49
+  },
+  {
+   "roll": 66,
+   "at": 49.5
+  },
+  {
+   "roll": 67,
+   "at": 50
+  },
+  {
+   "roll": 68,
+   "at": 50.5
+  },
+  {
+   "roll": 69,
+   "at": 51
+  },
+  {
+   "roll": 70,
+   "at": 51.5
+  },
+  {
+   "roll": 71,
+   "at": 52
+  },
+  {
+   "roll": 72,
+   "at": 52.5
+  },
+  {
+   "roll": 73,
+   "at": 53
+  },
+  {
+   "roll": 74,
+   "at": 53.5
+  },
+  {
+   "roll": 75,
+   "at": 54
+  },
+  {
+   "roll": 76,
+   "at": 54.5
+  },
+  {
+   "roll": 77,
+   "at": 55
+  },
+  {
+   "roll": 78,
+   "at": 55.5
+  },
+  {
+   "roll": 79,
+   "at": 56
+  },
+  {
+   "roll": 80,
+   "at": 56.5
+  },
+  {
+   "roll": 81,
+   "at": 57
+  },
+  {
+   "roll": 82,
+   "at": 57.5
+  },
+  {
+   "roll": 83,
+   "at": 58
+  },
+  {
+   "roll": 84,
+   "at": 58.5
+  },
+  {
+   "roll": 85,
+   "at": 59
+  },
+  {
+   "roll": 86,
+   "at": 59.5
+  },
+  {
+   "roll": 87,
+   "at": 60
+  },
+  {
+   "roll": 88,
+   "at": 60.5
+  },
+  {
+   "roll": 89,
+   "at": 61
+  },
+  {
+   "roll": 90,
+   "at": 64.9
+  },
+  {
+   "roll": 91,
+   "at": 65.4
+  },
+  {
+   "roll": 92,
+   "at": 65.9
+  },
+  {
+   "roll": 93,
+   "at": 66.4
+  },
+  {
+   "roll": 94,
+   "at": 66.9
+  },
+  {
+   "roll": 95,
+   "at": 67.4
+  },
+  {
+   "roll": 96,
+   "at": 73.1
+  },
+  {
+   "roll": 97,
+   "at": 74
+  },
+  {
+   "roll": 98,
+   "at": 74.5
+  },
+  {
+   "roll": 99,
+   "at": 75
+  },
+  {
+   "roll": 100,
+   "at": 75.5
+  },
+  {
+   "roll": 101,
+   "at": 76
+  },
+  {
+   "roll": 102,
+   "at": 76.5
+  },
+  {
+   "roll": 103,
+   "at": 77
+  },
+  {
+   "roll": 104,
+   "at": 77.5
+  },
+  {
+   "roll": 105,
+   "at": 78
+  },
+  {
+   "roll": 106,
+   "at": 78.5
+  },
+  {
+   "roll": 107,
+   "at": 79
+  },
+  {
+   "roll": 108,
+   "at": 79.5
+  },
+  {
+   "roll": 109,
+   "at": 80
+  },
+  {
+   "roll": 110,
+   "at": 80.5
+  },
+  {
+   "roll": 111,
+   "at": 81
+  },
+  {
+   "roll": 112,
+   "at": 81.5
+  },
+  {
+   "roll": 113,
+   "at": 82
+  },
+  {
+   "roll": 114,
+   "at": 82.5
+  },
+  {
+   "roll": 115,
+   "at": 83,
+   "sun": -0.1,
+   "share": 0.33333333333333326
+  },
+  {
+   "roll": 116,
+   "at": 83.5,
+   "sun": -0.08,
+   "share": 0.7878787878787874
+  },
+  {
+   "roll": 117,
+   "at": 84,
+   "sun": -0.06,
+   "share": 1
+  },
+  {
+   "roll": 118,
+   "at": 84.5,
+   "sun": -0.04,
+   "share": 1
+  },
+  {
+   "roll": 119,
+   "at": 85,
+   "sun": -0.02,
+   "share": 1
+  },
+  {
+   "roll": 120,
+   "at": 85.5,
+   "sun": 0,
+   "share": 1
+  },
+  {
+   "roll": 121,
+   "at": 86,
+   "sun": 0.02,
+   "share": 1
+  },
+  {
+   "roll": 122,
+   "at": 86.5,
+   "sun": 0.04,
+   "share": 1
+  },
+  {
+   "roll": 123,
+   "at": 87,
+   "sun": 0.06,
+   "share": 1
+  },
+  {
+   "roll": 124,
+   "at": 87.5,
+   "sun": 0.08,
+   "share": 1
+  },
+  {
+   "roll": 125,
+   "at": 88,
+   "sun": 0.11,
+   "share": 1
+  },
+  {
+   "roll": 126,
+   "at": 91.9,
+   "sun": 0.27,
+   "share": 1
+  },
+  {
+   "roll": 127,
+   "at": 92.4,
+   "sun": 0.28,
+   "share": 1
+  },
+  {
+   "roll": 128,
+   "at": 92.9,
+   "sun": 0.3,
+   "share": 1
+  },
+  {
+   "roll": 129,
+   "at": 93.4,
+   "away": 2.1063908737263306,
+   "sun": 0.32,
+   "share": 1
+  },
+  {
+   "roll": 130,
+   "at": 93.9,
+   "away": 1.9022791273214006,
+   "sun": 0.33,
+   "share": 1
+  },
+  {
+   "roll": 131,
+   "at": 94.4,
+   "away": 1.5518823504390455,
+   "sun": 0.34,
+   "share": 1
+  },
+  {
+   "roll": 132,
+   "at": 94.9,
+   "away": 1.3132113543174897,
+   "sun": 0.35,
+   "share": 1
+  },
+  {
+   "roll": 133,
+   "at": 95.4,
+   "away": 1.1815301592893734,
+   "sun": 0.36,
+   "share": 1
+  },
+  {
+   "roll": 134,
+   "at": 95.9,
+   "away": 1.105400073231364,
+   "sun": 0.36,
+   "share": 1
+  },
+  {
+   "roll": 135,
+   "at": 96.4,
+   "away": 1.0611898798176589,
+   "sun": 0.36,
+   "share": 1
+  },
+  {
+   "roll": 136,
+   "at": 96.9,
+   "away": 1.0355240077023529,
+   "sun": 0.36,
+   "share": 1
+  },
+  {
+   "roll": 137,
+   "at": 97.4,
+   "away": 1.0206235801675916,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 138,
+   "at": 97.9,
+   "away": 1.0119730881551747,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 139,
+   "at": 98.4,
+   "away": 1.0069510161870727,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 140,
+   "at": 98.9,
+   "away": 1.0040354355881957,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 141,
+   "at": 99.4,
+   "away": 1.0023427855651599,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 142,
+   "at": 99.9,
+   "away": 1.0013601119592597,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 143,
+   "at": 100.4,
+   "away": 1.0007896175259194,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 144,
+   "at": 100.9,
+   "away": 1.000458415083401,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 145,
+   "at": 101.4,
+   "away": 1.0002661344027857,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 146,
+   "at": 101.9,
+   "away": 1.0001545052135297,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 147,
+   "at": 102.4,
+   "away": 1.0000896985160805,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 148,
+   "at": 102.9,
+   "away": 1.0000520747721275,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 149,
+   "at": 103.4,
+   "away": 1.0000302321823218,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 150,
+   "at": 103.9,
+   "away": 1.0000175513940932,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 151,
+   "at": 104.4,
+   "away": 1.0000101895202715,
+   "sun": 0.37,
+   "share": 1
+  },
+  {
+   "roll": 152,
+   "at": 104.9,
+   "away": 1.0000059155599157,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 153,
+   "at": 105.4,
+   "away": 1.0000034342980026,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 154,
+   "at": 105.9,
+   "away": 1.0000019937931386,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 155,
+   "at": 106.4,
+   "away": 1.0000011575032441,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 156,
+   "at": 106.9,
+   "away": 1.000000671992362,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 157,
+   "at": 107.4,
+   "away": 1.0000003901274028,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 158,
+   "at": 107.9,
+   "away": 1.0000002711778737,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": 159,
+   "at": 108.4,
+   "away": 1.000000266834092,
+   "sun": 0.38,
+   "share": 1
+  },
+  {
+   "roll": -1,
+   "at": 113.3
+  }
+ ],
+ "rests": [
+  {
+   "at": 0,
+   "name": "the whole, in the dark"
+  },
+  {
+   "at": 9.9,
+   "name": "the opening view, the whole map"
+  },
+  {
+   "at": 17.8,
+   "name": "a rope"
+  },
+  {
+   "at": 33.7,
+   "name": "the galaxy whole"
+  },
+  {
+   "at": 39.1,
+   "name": "among its arms"
+  },
+  {
+   "at": 61.5,
+   "name": "at its sun"
+  },
+  {
+   "at": 88.5,
+   "name": "at the world"
+  },
+  {
+   "at": 108.9,
+   "name": "the bank"
+  }
+ ],
+ "waits": [
+  {
+   "at": 0.4,
+   "s": 5,
+   "still": ""
+  },
+  {
+   "at": 4.5,
+   "s": 5.1,
+   "still": ""
+  },
+  {
+   "at": 5,
+   "s": 0.9,
+   "still": ""
+  },
+  {
+   "at": 8,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 8.5,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 9,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 9.5,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 10.3,
+   "s": 28,
+   "still": ""
+  },
+  {
+   "at": 14.9,
+   "s": 5.7,
+   "still": ""
+  },
+  {
+   "at": 26.8,
+   "s": 41.3,
+   "still": ""
+  },
+  {
+   "at": 39.5,
+   "s": 2,
+   "still": ""
+  },
+  {
+   "at": 42.6,
+   "s": 1.3,
+   "still": ""
+  },
+  {
+   "at": 74.1,
+   "s": 1.1,
+   "still": ""
+  },
+  {
+   "at": 82.6,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 83.1,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 83.6,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 84.1,
+   "s": 1,
+   "still": ""
+  },
+  {
+   "at": 87.6,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 88.1,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 88.9,
+   "s": 20.1,
+   "still": ""
+  },
+  {
+   "at": 92,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 92.5,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 93,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 93.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 94,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 94.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 95,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 95.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 96,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 96.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 97,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 97.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 98,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 98.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 99,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 99.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 100,
+   "s": 6.1,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 100.5,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 101,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 101.5,
+   "s": 6.2,
+   "still": "helpers: things + record-want"
+  },
+  {
+   "at": 102,
+   "s": 6.1,
+   "still": "helpers: things + record-want"
+  },
+  {
+   "at": 102.5,
+   "s": 6.2,
+   "still": "helpers: things"
+  },
+  {
+   "at": 103,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 103.5,
+   "s": 6.1,
+   "still": "helpers: things"
+  },
+  {
+   "at": 104,
+   "s": 6.2,
+   "still": "helpers: want + things + record-want"
+  },
+  {
+   "at": 104.5,
+   "s": 6.1,
+   "still": "helpers: things"
+  },
+  {
+   "at": 105,
+   "s": 6,
+   "still": ""
+  },
+  {
+   "at": 105.5,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 106,
+   "s": 6.5,
+   "still": "helpers: want"
+  },
+  {
+   "at": 106.5,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 107,
+   "s": 6.1,
+   "still": ""
+  },
+  {
+   "at": 107.5,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 108,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 108.5,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 109.3,
+   "s": 3.3,
+   "still": ""
+  }
+ ],
+ "turn": 3398
+}

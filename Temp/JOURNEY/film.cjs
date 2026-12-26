@@ -91,7 +91,20 @@ const RESTS = [
     tape = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb0', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-c:v', 'ffv1', '-level', '3', path.join(out, 'film.mkv')], { stdio: ['pipe', 'inherit', 'inherit'] });
     await page.evaluate(() => window.__gate());
     await sleep(500);
-    const frames = async (many) => { for (let k = 0; k < many; k += 1) { await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
+    /** IN THE WEB each picture waits till the helper that draws the web's pictures owes none (three seconds at the most): here one takes it so long that ten of the film's went by meanwhile, the old one was drawn out into blocks, and the new one had to hurry. On a page that keeps up it is there within a few. */
+    let owing = 0, slowest = 0; const asked = {};
+    const drawnOut = async () => {
+      const from = Date.now(), galaxy = await page.evaluate(() => document.querySelector('[data-cyclical-galaxy]') !== null); if (galaxy) return;
+      for (;;) {
+        // (`still`: a picture; `leaf`, `under`: the threads it is drawn of, longer in the making.)
+        const owes = await inside(() => (self.__helpers ?? []).filter((it) => !it.ended && it.owed > 0 && it.got > 0).map((it) => it.kind.split(',').pop())), long = Date.now() - from;
+        for (const o of owes) asked[o] = (asked[o] ?? 0) + 1;
+        if (!((owes.includes('still') && long < 3000) || (owes.some((o) => o === 'leaf' || o === 'under') && long < 20_000))) break;
+        await sleep(25);
+      }
+      const ms = Date.now() - from; if (ms > 80) { owing += 1; slowest = Math.max(slowest, ms); }
+    };
+    const frames = async (many) => { for (let k = 0; k < many; k += 1) { if (!process.argv.includes('--late')) await drawnOut(); await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
     const hold = async (cap, more = () => false) => {
       const from = Date.now(); let quiet = 0, left = '';
       while (Date.now() - from < (Object.entries(LONG).find(([what]) => left.includes(what))?.[1] ?? cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
@@ -130,10 +143,17 @@ const RESTS = [
       await frames(4); await hold(cap); await frames(A_ROLL - 4);
       const now = await says();
       if (now.sent && !opened) { await hold(90, (it) => !it.opened); opened = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'CUT: the land has opened' }); }
-      if (next < RESTS.length && RESTS[next][1](now)) { await rest(RESTS[next][0], 3); next += 1; }
+      if (next < RESTS.length && RESTS[next][1](now)) {
+        await rest(RESTS[next][0], 3);
+        // (`way.film.sun`: one goes on looking at the ball till the sun stands so high over the landing (its sine), ten seconds more at the most. The page keeps the world one follows on its day side, so the second one sets out at says nothing of it; and down on the ground the day all but stands.)
+        if (RESTS[next][0] === 'at the world' && way.film?.sun !== undefined) { let k = 0; for (; k < 300 && !((sunOf(await look()).sun ?? 1) >= way.film.sun); k += 1) await frames(1); log(`looked ${(k / FPS).toFixed(1)} s longer at the ball`); }
+        next += 1;
+      }
       if (roll % 10 === 0) log(`roll ${roll}`, `${(n / FPS).toFixed(1)} s of film`, `z ${now.z.toFixed(1)}`, `shown ${now.shown.toFixed(1)}`, `radii ${now.radii.toFixed(1)}`, `away ${now.sky?.away}`);
       const a = now.sky?.away; same = now.sky?.away != null && was !== null && a > was * 0.9999999 ? same + 1 : 0; was = a ?? null;
     }
+    log(`${owing} pictures waited for the web's own, ${slowest} ms at the most`); told.owing = { pictures: owing, most: slowest, asked }; log(JSON.stringify(told.owing));
+    if (process.argv.includes('--short')) throw new Error('as many rolls as asked');
     await rest('the bank', 4);
     // OUT AGAIN, without a stop but at the galaxy whole and at the end.
     turn = told.turn = n;

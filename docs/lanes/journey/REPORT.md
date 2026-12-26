@@ -35,7 +35,7 @@
 - `nebula/live.ts`: the sky's side, whole. `grown/record-live.ts`, `fly-the-land-file.ts`, `round/round.ts`: land-for-all's own join of `main`. `shade.ts`, `land-helper.ts`: land-for-all's. `light-way.ts`: the web's width and land-for-all's words, both.
 - `backdrop.worker.ts`: the journey's key and the watcher for the world of the hour stand side by side.
 - `journey-key.ts`, one line: where `LAND_FOR_ALL` is on, the key asks for no prepared world. With the switch off it is as it was.
-- Types green, lint green over the files joined by hand. **Not run:** the lanes' own checks over the whole, the key's own check, the page without the key against `main`.
+- Types green, lint green over the files joined by hand. The key's claim holds with its seven planted faults (`check-journey.cjs --plants`). **Not run:** the lanes' own checks over the whole, and the page without the key against `main`.
 
 ### The page's memory (the one tab from outside, GB; every still has its own in `rolls.tsv`)
 | | The whole web | The map | In the rope | At the galaxy's door | The galaxy whole | Among the arms | At one sun | The ball | The bank |
@@ -74,6 +74,18 @@
 | 9, 10 | the finer web comes in as a field whose edge one sees, right | `one-cloth` |
 | 55 to 63 | nine rolls nearly alike: 10,900 to 7,300 widths of the system | the arms' stride |
 | `young-1.png`, 0 to 9 | the web in giant blocks behind the young galaxy. **That build had round 11 without the-seam's newest;** in the great ride, with it, no such block was seen | cured, it seems, by c191cbb0c |
+
+### In motion, from the galaxy to the river: `trial-galaxy-to-river.mp4` (1 minute 20, 1,920 x 1,080), for the builders
+**Not the film:** that waits for a web that goes on (FEEDBACK 01:34Z, 01:47Z). This is the second half of a take that began at the whole (0:33 of it, `trial.json` has its rolls, waits and the sun's height). Two rolls a second, `?wheel=1`, by day; the lanes' newest (`the-sky` ee6420b95, `land-for-all` ed2aeb38a, `main` as of 01:14Z).
+- **`leaps.py` finds not one leap in these 80 seconds.** Ride 5's film had its CUT and the ball's turn here. The beats of the wheel are gone: 2 pictures by the count, 184 before.
+- **Looked at** as sheets of one to three pictures a second, the ball's coming picture by picture; not as a running film, which I can't see.
+- **The bare grey ball with a ring** (FEEDBACK 00:23Z): not here. A grey-blue point turns blue within some eight pictures (at 0:49 of the piece), four of them with a pale rim.
+- **The ground changing colour over the bank:** no leap; between 200 and 100 m (1:10 to 1:11) the valley's floor still goes from olive to bright green, evenly now.
+- **Clouds overhead from 75 km down** (1:04) are still there, in coarse dots. *`fly-the-land`.*
+- **The sky's shade goes over the snow range** at 1:06; from there to 1:10 much of the land lies in shade, for the sun is only 0.36 high (its sine).
+- **How to have a higher sun:** the second one sets out at says nothing of it, for the page keeps a followed world on its day side; and on the ground the day all but stands (a thousandth a second), so no evening comes in ten seconds. **The sun rises while one looks at the ball,** 0.04 a second. `film.sun` in `way-523.json`: the film looks at it so long that some 0.6 should be left at the bank. Reckoned, not yet filmed.
+- **Two faults of the film's own, mended** (both were in ride 5's as well): it never waited for the way to one galaxy; and it never asked whether a picture of the web was still being drawn. How much of ride 5's cut at 0:26.9 was the page's is open.
+- **To make it again:** `ride.cjs --build --hours <folder>`, `film.cjs <folder> --way Temp/JOURNEY/way-523.json`.
 
 ### How it was ridden
 `way-523.json`: minute 24 as in ride 5, the galaxy by its seed, the same stages and strides; from where one follows its world on a roll takes a tenth of a second of the hour instead of a whole one.
