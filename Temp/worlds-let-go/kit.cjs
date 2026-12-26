@@ -7,7 +7,7 @@ const B = require('../soft-landing/lib.cjs');
 const FRAME = 1000 / 60;
 
 /** `which`: 'new' (the files as they are) or 'git:<commit>'. `plants`: [[file, from, to]]. */
-async function open({ which = 'new', plants = [], W = 480, H = 270 } = {}) {
+async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, from = 0.2 } = {}) {
   let clock = 1000;
   // (Within a picture it goes on by a hair at each asking: whatever works till its share is up does the same work in every run.)
   const time = { now: () => (clock += 0.02), mark() {}, measure() {} };
@@ -26,7 +26,8 @@ async function open({ which = 'new', plants = [], W = 480, H = 270 } = {}) {
   };
   S.AUTO.on = false;
   const pace = { now: 0 };
-  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round(0.3 * 3_600_000 + pace.now);
+  // (`at`: a moment of the real clock, to know a page's worlds beforehand.)
+  S.CYCLICAL_CLOCK.now = () => Math.round((at ?? C.CYCLE_EPOCH + 24.3 * 3_600_000) + pace.now);
   let seed = 7;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   Math.random = random;
@@ -38,10 +39,11 @@ async function open({ which = 'new', plants = [], W = 480, H = 270 } = {}) {
   const engine = O.omegaEngine;
   const state = engine.init(env, v);
   const p = {
-    L, G, O, SIM, state, pixels, drawn, W, H,
+    dot: -1, L, G, O, SIM, state, pixels, drawn, W, H,
     act: (a) => engine.action(state, a, v, env),
     step: () => { pace.now += FRAME; clock += FRAME; engine.step(state, v, env); },
     draw: () => engine.render(state, v, pixels, palette, env),
+    later: (ms) => { pace.now += ms; for (let n = 0; n < 60; n += 1) p.step(); p.draw(); },
     values: () => O.galaxyValues(state, v),
     get g() { return state.galaxy; },
   };
@@ -49,7 +51,8 @@ async function open({ which = 'new', plants = [], W = 480, H = 270 } = {}) {
   p.step(); p.draw();
   const m = state.cosmos.cycle.matter;
   let dot = -1;
-  for (let i = Math.floor(m.n / 5); i < m.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1) dot = i;
+  for (let i = Math.floor(m.n * from); i < m.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1) dot = i;
+  p.dot = dot;
   S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
   p.act('wheel-in');
   for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) p.step();
