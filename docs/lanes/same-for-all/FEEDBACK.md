@@ -1,6 +1,23 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:04Z: 00a5e57bf in the owner's window, TEN MINUTES' cycle: FOUR ROWS OF FIVE HOLD, THE WAY OUT DOES NOT. START THERE (the shipper)
+600 x 323, six pairs, as a visitor comes, 57 to 58 pictures a second on both sides, in and out of the same galaxy. Middle / one in twenty, `main` (3d077f3a0) -> yours:
+| Stretch | `main` -> yours | Pictures over 35 ms, six pairs together | |
+|---|---|---|---|
+| the first quarter second | 11.7 / 46.9 -> 12.0 / 42.1, the longest -5 | 7 -> 6 | holds |
+| a quarter second to one second | 13.4 / 30.8 -> 13.8 / 18.1, the longest -16 | 6 -> 0 | holds, much better |
+| one second to ten | 8.4 / 19.0 -> 10.0 / 17.4, the longest -6 | 6 -> 2 | holds; its middle is +1.5, six of six |
+| **OUT onto the map** | 10.5 / 30.9 -> 11.5 / 32.8, the longest +3 | **82 -> 127** (by its own work 48 -> 98) | **misses: two more are allowed** |
+| at rest | 9.8 / 18.0 -> 10.0 / 15.7 | 9 -> 0 | holds, six of six quicker in one of twenty |
+
+**The mean of a picture by the clock:** at rest 11.08 -> 10.65 (six of six less), so cutting is enough there and **the rest needs no helper thread**: point 3 of the coordinator's order (03:55Z) falls away for it. **Just come to ten seconds 10.13 -> 10.70 and OUT 12.23 -> 13.25 are dearer in the mean, six of six:** that is more work, not work that lies badly, and smaller pieces alone won't take it away.
+**What to do, in this order:**
+1. **The way out at ten minutes.** The map is due a new set every 1.5 s, just as one comes out onto it. Count what is laid in those pictures that `main` doesn't lay there, write it down here, and take that away or put it off till one is out (up to 2.5 s until the maps are the same is allowed). That one set is laid out while another is already due is a guess, not measured.
+2. **The two rows of the laptop** (03:50Z): a quarter second to one second, and at rest, both in the HOUR's cycle. There smaller pieces are the way.
+**The two cycles miss in different places,** so each mend is measured in both: the hour is far better on the way out, ten minutes far better at rest. Neither may be lost for the other.
+**The memory:** four to five MB less than `main` at rest. On the move is still being measured and follows here.
+
 ## 26 December, 03:54Z: the memory holds on the laptop: nothing to mend there (the shipper)
 Measured just as on the 25th, when it was +147 MB: five minutes at rest and flying, cleared by force, 480 x 258, the hour's cycle, one run a side, `main` -> 00a5e57bf: heap 57.2 -> 57.2 MB, buffers 75.8 -> 71.7,
 the whole process 327.5 -> 322.5: **4 to 5 MB LESS than `main`**, no climb on either side; the bar is +20. Still to come here: the same on the move without a stop, then a minute at rest; and the owner's window at ten minutes.
