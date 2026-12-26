@@ -16,9 +16,9 @@ function measure({ Q, FI }, many = 300, seed = 1, deep = 12) {
   const { SIDE: W, EDGE: E } = Q, N = W * W, rnd = (n, k) => { let v = Math.imul(n * 7919 + k * 104729 + seed * 31337, 0x9e3779b1); v ^= v >>> 15; v = Math.imul(v, 0x85ebca6b); return ((v ^ (v >>> 13)) >>> 0) / 4294967296; }, rows = [];
   for (let n = 0; n < many; n += 1) {
     const all = 4 ** 8, i8 = Math.floor(rnd(n, 1) * all), j8 = Math.floor(rnd(n, 2) * all), f = n % 6, a = -1 + ((i8 + 0.3 + 0.4 * rnd(n, 3)) * 2) / all, b = -1 + ((j8 + 0.3 + 0.4 * rnd(n, 4)) * 2) / all, P = Q.facePoint(f, a, b, [0, 0, 0]);
-    // (Sizes evenly by their logarithm, a fist's to a house's. Its ground is called water, which has no grain of its own: what stands up is the block.)
+    // (Sizes evenly by their logarithm, a fist's to a house's. Its ground is called salt, which has no grain to speak of: what stands up is the block.)
     const size = 0.12 * (5.2 / 0.12) ** rnd(n, 5); globalThis.ONE = { seed: Math.floor(rnd(n, 6) * 4e9) | 0, size, x: P[0], y: P[1], z: P[2] };
-    let S = { l: 8, f, i: i8, j: j8, h: new Float32Array(N), kind: new Uint8Array(N).fill(13), wet: new Uint8Array(N), cover: new Uint8Array(N), lines: new Float32Array(0), bare: { seed: 5, small: 0 } };
+    let S = { l: 8, f, i: i8, j: j8, h: new Float32Array(N), kind: new Uint8Array(N).fill(12), wet: new Uint8Array(N), cover: new Uint8Array(N), lines: new Float32Array(0), bare: { seed: 5, small: 0 } };
     for (let l = 9; l <= deep; l += 1) {
       const s = 2 / 4 ** l; S = FI.finerOf(S, Math.floor((a + 1) / s), Math.floor((b + 1) / s)); const { h } = S, half = size / ((s * Q.RADIUS) / Q.CORE); if (half < 2.2 || half > 16) continue; let at = 0; for (let k = 0; k < N; k += 1) if (h[k] > h[at]) at = k; const top = h[at], cx = at % W, cy = (at / W) | 0; if (top < 0.05 * size || Math.min(cx, cy) < 26 || Math.max(cx, cy) > W - 27) continue;
       for (const step of [2, 4]) { const c = 24 / step, x0 = E + Math.round((cx - E) / step) * step, y0 = E + Math.round((cy - E) / step) * step, H = []; for (let q = -c; q <= c; q += 1) for (let p = -c; p <= c; p += 1) { const x = x0 + p * step, y = y0 + q * step; H.push(x < E || y < E || x > W - 5 || y > W - 5 ? 0 : Q.overBlocks(h, y * W + x, step)); } const o = sides(H, 2 * c + 1, top); rows.push({ l, step, size, steps: half / step, tops: o.tops, high: o.peak / top }); }
