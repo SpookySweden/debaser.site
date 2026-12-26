@@ -170,7 +170,8 @@ function watched(its: Pane, deep: number, steps: number): void {
   LACKS.bare = LACKS.leaves && [sees - 1, sees].some((k) => k >= DEPTHS.first && !wovenAt(its, k));
   its.ahead = lacks || !lacking(near, deep + ROLL.deep) ? 0 : its.ahead + steps;
   const seen = `${near.patches.length} ${near.patches.at(-1)?.patch.minute ?? 0} ${near.patches.reduce((sum, { patch }) => sum + wovenTurn(patch), 0)} ${its.asking?.depth ?? '-'}`;
-  its.waits = lacks && seen === its.seen ? its.waits + steps : 0;
+  // (While a leaf is in hand that is no waiting: on a slow machine one takes twenty seconds. Only should its answer be lost it is counted, six times slower.)
+  its.waits = lacks && seen === its.seen ? its.waits + (its.helper?.weaves() === true ? steps / 6 : steps) : 0;
   its.seen = seen;
   WAITS.long = its.waits >= WAITS_MOST[0];
   // (With empty hands the helper asks again by itself, about once a second: else what had no room when it was last asked is never woven.)
@@ -198,7 +199,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (dot < 0) return;
   const there = near.patches.filter((it) => !it.goes).map((it) => it.patch as UnderPatch);
   const takes = Math.max(0.05, its.takes * its.pace);
-  const send = (patch: { slid?: V3; depth: number; dot: number; at: readonly [number, number]; follows?: boolean; anew?: boolean; minute: number; until: number }): void => {
+  const send = (patch: { depth: number; dot: number; at: readonly [number, number]; follows?: boolean; anew?: boolean; minute: number; until: number }): void => {
     const map = patch.anew === true ? mapOf(state, its) : undefined;
     const [x, y] = [state.rails.matterX[patch.dot], state.rails.matterY[patch.dot]];
     if (its.helper === null) {
@@ -215,7 +216,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     }
     its.asking = { depth: patch.depth, next: patch.follows === true, minute: patch.minute, until: patch.until, anew: patch.anew === true };
     its.asked = 0;
-    its.helper.ask({ u: state.u, n: state.n, spread: state.spread, minute: patch.minute, until: patch.until, depth: patch.depth, pin: patch.dot, by: [shortest(patch.at[0] - x, W), shortest(patch.at[1] - y, H)], follows: patch.follows, anew: patch.anew, map, slid: patch.slid });
+    its.helper.ask({ u: state.u, n: state.n, spread: state.spread, minute: patch.minute, until: patch.until, depth: patch.depth, pin: patch.dot, by: [shortest(patch.at[0] - x, W), shortest(patch.at[1] - y, H)], follows: patch.follows, anew: patch.anew, map });
   };
   const anew = (): void => send({ depth: DEPTHS.first, dot, at: middleFor(DEPTHS.first, at, view, true1), anew: true, minute, until: untilOf(minute, takes * 5, HOUR.to) });
   // (Nothing there, or all that is there has run out long ago while nobody looked. Or it was waited for too long.)
@@ -237,12 +238,12 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (near.next.length > 0 && near.next[0].minute !== first.until) for (const k of pairOf(sees)) {
     if (near.next.some(({ depth }) => depth === k)) continue;
     const { minute: begins, until: ends } = near.next[0];
-    return send({ depth: k, dot, at: middleFor(k, at, view, true1), minute: begins, until: ends, slid: slidOf(near.next as UnderPatch[], k - 1) });
+    return send({ depth: k, dot, at: middleFor(k, at, view, true1), minute: begins, until: ends });
   }
   if (near.next.length === 0) for (const k of [sees - 1, sees]) {
     if (k <= DEPTHS.first) continue;
     const patch = there.find((one) => one.depth === k);
-    const ends = { minute: first.minute, until: first.until, slid: slidOf(there, k - 1) };
+    const ends = { minute: first.minute, until: first.until };
     if (patch === undefined || patch.minute !== first.minute) return send({ depth: k, dot, at: middleFor(k, at, view, true1), ...ends });
   }
   if ((lacking(near, deep) || (near.next.length > 0 && near.next[0].minute !== first.until)) && its.waits < WAITS_MOST[0]) return;
@@ -257,7 +258,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const patch = there.find((one) => one.depth === k);
     const middle = middleFor(k, at, view, true1);
     // (Made of the cloth that lies under it now, where the coarser one has been moved to.)
-    const ends = { minute: first.minute, until: first.until, slid: slidOf(there, k - 1) };
+    const ends = { minute: first.minute, until: first.until };
     if (patch === undefined) return send({ depth: k, dot, at: middle, ...ends });
     const by = shiftOf(state, patch, minute, plane);
     const off1 = Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H)));
@@ -270,7 +271,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const patch = there.find((one) => one.depth === k);
     const middle = middleFor(k, at, view, true1);
     const by = patch === undefined ? null : shiftOf(state, patch, minute, plane);
-    if (patch === undefined || by === null || patch.minute !== first.minute || Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H))) > PANE.off * wideOf(k)) return send({ depth: k, dot, at: middle, minute: first.minute, until: first.until, slid: slidOf(there, k - 1) });
+    if (patch === undefined || by === null || patch.minute !== first.minute || Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H))) > PANE.off * wideOf(k)) return send({ depth: k, dot, at: middle, minute: first.minute, until: first.until });
   }
   if (its.ahead > 0 && its.ahead < ROLL.waits) return;
   its.free = true;
@@ -284,7 +285,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   const until = near.next[0]?.until ?? untilOf(first.until, takes * (there.length + 1), HOUR.to);
   if (until <= first.until) return;
   const by = shiftOf(state, next, minute, plane);
-  send({ depth: next.depth, dot: next.pin, at: [next.middle[0] + by[0], next.middle[1] + by[1]], follows: true, minute: first.until, until, slid: next.asked });
+  send({ depth: next.depth, dot: next.pin, at: [next.middle[0] + by[0], next.middle[1] + by[1]], follows: true, minute: first.until, until });
 }
 /** The map as it is now, for a chain begun anew. */
 function mapOf(state: CyclicalState, its: Pane): Float32Array {
@@ -335,17 +336,15 @@ function take(its: Pane, still: boolean): void {
  */
 /** Its share of what is left, a step. */
 const EASES = 0.07;
-/** No patch is moved farther than this for its galaxy, across and in depth (its own widths). */
+/**
+ * No patch is moved farther than this for its galaxy, across and in depth (its own widths): the last few cells to a strand of the rope it hangs on. A ROPE IS CHOSEN ONCE, and not here: the helper says which one runs through a galaxy, from the web itself (`newLevel` in `under-hairs.ts`: at the first finer depth the thickest,
+ * then the strand that stands out), so everybody sees the same place. And the helper is never told how far a patch has been moved here: that goes by what a picture held just then, so by how quick the machine is, and the finer patch chose another strand on every machine.
+ */
 const MOVES = [0.035, 0.05] as const;
 type Slide = { now: V3; to: V3; /** For which galaxy it was last looked for, with so many ways of leaves there, and how deep. */ of: string };
 const SLIDES = new WeakMap<Patch, Slide>();
 /** Whose strand is looked for: the one the wheel holds, or the one a patch hangs on. */
 const heldBy = ({ rails, root: { aim } }: CyclicalState, { pin }: UnderPatch): number => (aim !== null && aim.dot >= 0 && rails.matterIn[aim.dot] !== 1 ? aim.dot : pin);
-/** How far what is there of a depth, or of a coarser one, has been moved for the galaxy it hangs on. */
-const slidOf = (there: readonly UnderPatch[], k: number): V3 => {
-  const its = there.filter(({ depth }) => depth >= DEPTHS.first && depth <= k).at(-1);
-  return its === undefined ? [0, 0, 0] : (SLIDES.get(its)?.to ?? its.asked);
-};
 /** Where every patch lay when the picture that is awaited was asked for (`underPane`). */
 const ASKED: { at: Map<Patch, { by: V3; slid: V3 }> } = { at: new Map() };
 const PLACED = new WeakSet<object>();

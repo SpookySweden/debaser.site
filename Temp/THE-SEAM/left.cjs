@@ -12,6 +12,8 @@ module.exports = {
   twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
   none: [],
+  /** The helper is told how far the coarser patch has been moved for a strand in a picture. */
+  ropes: [['under-pane.ts', 'map });', 'map, slid: SLIDES.get(near.patches.filter((it) => !it.goes && it.patch.depth > 0 && it.patch.depth < patch.depth).at(-1)?.patch as Patch)?.to });']],
   /** A leaf's list of squares is handed over with it, and gone. */
   handed: [['web-weave.ts', 'blocks: which.slice()', 'blocks: which']],
   /** No wider depth stands ready for the way out. */
