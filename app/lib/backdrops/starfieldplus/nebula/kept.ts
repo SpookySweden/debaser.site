@@ -476,6 +476,8 @@ const part = nothing();
 const LAYERS = DEPTHS.length + 1;
 /** So much brighter, at the most, is the red of a depth made for what the dust before it takes (`paintDeep`): more, and it blazed as soon as that dust had moved off it. */
 const REDS_BACK = 1.8;
+/** A thread down to so much of a dot's width is seen in one kept in depths. (The whole of it while its dots ran into each other; now that each stands by itself with a frayed border, threads half as wide stand in it, and without them a cloud of thin threads was a haze: 2026-12-26.) */
+export const SEES = { half: 0.35 };
 /** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
 const WHOLE = 4;
 const NUMBERS = WHOLE + LAYERS * 4;
@@ -486,7 +488,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const { w, h } = f;
   const all = fires === undefined ? w * h : fires.at.length * fires.k * fires.k;
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
-  const how = metAt(law, c.v.kind, off, f.wide / w);
+  const how = metAt(law, c.v.kind, off, (f.wide / w) * SEES.half);
   // (`DEPTHS` told from here: from the cloud's middle as you come, from yourself once you are in it.)
   const middle = Math.max(DEPTHS_WITHIN, off);
   const inner = how.inside;
@@ -496,7 +498,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   // (How steep a slope is, is told by the cells of the screen: from one wide dot to the next it is as many times as much, and slow haze was taken for a rim.)
   const cells = law?.cell === undefined ? 1 : Math.max(1, f.wide / w / law.cell);
   const STEEP_IS = INK.steep * cells;
-  const beside = others.map((o) => ({ told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
+  const beside = others.map((o) => ({ told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), (f.wide / w) * SEES.half) }));
   const lines = new Lines([c, ...others], long, [how, ...beside.map((q) => q.how)]);
   const slabs: (typeof told.slab)[number][] = [];
   const ats: number[] = [];

@@ -395,7 +395,7 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * the sky round you is there, and good, that takes over in `settles`, once none of these is good here any more: it has not their fine fire. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `stops`: so many of the places the wheel leaves you at, one made in `quick` seconds, `waits` seconds from one to the next, and none may be missing for so many more (`looksOn`); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { /** (Farther off than that, in its sizes, a cloud is before you and not round you.) */ before: 1.2, turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.6, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], /** (How crisp its dots stand beside each other: `kept.ts` `Laid.edge`.) */ edge: 0, cost: 1.1e-5, old: 10, keeps: 7 } as const;
+const STAGES = { /** (Farther off than that, in its sizes, a cloud is before you and not round you.) */ before: 1.2, turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.6, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, /** (...and so many it is given: as one circles by near gas a finer one is worn as it comes; its fire comes after.) */ spends: 0.45, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], /** (How crisp its dots stand beside each other: `kept.ts` `Laid.edge`.) */ edge: 0, cost: 1.1e-5, old: 10, keeps: 7 } as const;
 /** How far one not made yet will hold, each way, from what those so far off the middle did (`old.cjs`): the nearer the gas, the less far. */
 const willHold = (off: number): number => Math.max(0.07, (off - 0.5) * 0.25);
 /** How worn one is for somebody there; and how much it holds for one there who looks that way. */
@@ -1456,7 +1456,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const near = (p: Ahead): number => Math.max(Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) / (2 * willHold(Math.hypot(from.x, from.y, from.z))), Math.abs(p.by - from.by) / (STAGES.looks[0] * 1.6));
   while (long < 4 && near(path(first + long)) < 1) long += 0.1;
   { const { frame } = framed(from, 1000); fills = Math.min(1, (frame.wide * frame.high) / (4 * across * up * STAGES.spare ** 2)); }
-  const share_ = Math.max(least / Math.sqrt(fills), Math.min(1, most / Math.sqrt(fills), Math.sqrt((stops === null ? 0.45 * Math.max(long, first) : Math.min(STAGES.quick * (nth > 1 && !outward_ && (held_.every < STAGES.stayed || now.now - held_.turned > 0.4) ? 1.5 : 1), beats ? 0.7 * held_.every : Infinity)) / (fills * timeOf(1)))));
+  const share_ = Math.max(least / Math.sqrt(fills), Math.min(1, most / Math.sqrt(fills), Math.sqrt((stops === null ? 0.45 * Math.max(long, first) : Math.min(STAGES.spends * (nth > 1 && !outward_ && (held_.every < STAGES.stayed || now.now - held_.turned > 0.4) ? 1.5 : 1), beats ? 0.7 * held_.every : Infinity)) / (fills * timeOf(1)))));
   const dots = Math.max(24, Math.round(cells * share_ * now.less.dots * (c.stood.making.kind === 'dark' ? 0.55 : 1)));
   const takes = dots * dots * (up / across) * stageCost * fills;
   // (Made for the middle of the while it is wanted: it holds as far before its place as beyond it.)
@@ -1492,7 +1492,7 @@ function keepStages(c: Cloud): void {
  * `cells` of the screen's wide (a fraction of the work), and then of the middle of the way there, if nothing holds for that; and, while you stand, of the stop after it, and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
  * (An old picture left standing instead was walls of another place, and the greatest jump of the film: 2026-12-26.) `wants`: from so worn on another is wanted there; `keeps`: so many.
  */
-const WALLS = { on: true as boolean, cells: 3.4, /** ...in a roll and while the wheel keeps so quick a beat (seconds), so wide: one that comes too late is a hole. */ hurried: 3.8, beat: 1.5, wants: 0.3, behind: 0.14, /** (Before a cloud its gas is far off, and a fine picture a little worn is better than a fresh soft one: it went from sharp to soft and back at every stop.) */ outside: 0.36, calm: 0.4, /** (Seconds, and one stays; and seconds between two of them then.) */ stays: 1.2, apart: 1, keeps: 10, till: 0.45 } as const;
+const WALLS = { on: true as boolean, cells: 3.4, /** ...in a roll and while the wheel keeps so quick a beat (seconds), so wide: one that comes too late is a hole. */ hurried: 3.8, beat: 1.5, wants: 0.3, behind: 0.14, /** (Before a cloud its gas is far off, and a fine picture a little worn is better than a fresh soft one: it went from sharp to soft and back at every stop.) */ outside: 0.36, calm: 1.2, /** (Seconds, and one stays; and seconds between two of them then.) */ stays: 1.2, apart: 1, keeps: 10, till: 0.45 } as const;
 function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now): void {
   if (!WALLS.on || held === null || c.walling || c.settled > 0 || thread.looks() > ASKED + 1) return;
   const g = goalIn(c);
@@ -1524,8 +1524,10 @@ function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now):
   // (At rest none for where you stand, as long as a fine one holds.)
   const fine = rests_(now) && c.stages.some((s) => !s.quick && s.word === word && isGood(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, STAGES.holds[0]));
   // (And what is for later waits, as long as the next fine one or its fire is being made: these would go before it.)
-  if (fine && !long && (c.staging || c.stages.some((s) => s.firing))) return;
-  const at = places.find((p, n) => Math.hypot(p.x, p.y, p.z) < STAGES.begins && !(n === 0 && fine) && !holds(p));
+  // (And who rests waits for the fine one, with any picture at all standing there: a quick one is half its work now, went before it, and came up in the place of the one that was worn by then: from fine to bricks at rest, 2026-12-26.)
+  const rests = rests_(now) && c.stands.on !== null;
+  if ((fine || rests) && (c.staging || c.stages.some((s) => s.firing))) return;
+  const at = places.find((p, n) => Math.hypot(p.x, p.y, p.z) < STAGES.begins && !(n === 0 && (fine || rests)) && !holds(p));
   if (at === undefined) return;
   // (Who stays looks at the fine one: of these no more than one in so long, or they took all the helper's time, and the fine threads never came: 2026-12-26.)
   if (long && at !== places[0] && now.now - c.wallAt < WALLS.apart) return;
