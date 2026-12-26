@@ -9,6 +9,7 @@
  *
  * While the sun stands and nobody goes far it costs nothing. When it runs, some steps are made each picture, and the edge glides from the last told to the new.
  */
+import { CROWNS_ON } from './crown-switch';
 import { Programs } from './programs';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, nameOf, type Square, type Three } from './squares';
 
@@ -157,7 +158,7 @@ export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNe
 /* (Its level told: a plain reading in a loop asks for its neighbours, and a small card then goes through every net for every cell. There is one level, so the number is the same.) */
 vec3 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return textureLod(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z), 0.0).rgb; }
 /* (Asked a sample or so along the sun's own way: else a steep wall would lie in the shade of its own sample. What is nearer than that the skins and the near square tell.) */
-vec2 farLit1(vec3 w, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? 0.5 : 1.25); vec3 e = farEdge(${M} + k, w.xy); if (uFarHow.z < 1.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); float s = FAR_STEP[k], soft = e.y * uFarHow.w + 0.03 * s; return vec2(smoothstep(-soft, soft, w.z - e.x + 0.08 * s), e.z); }
+vec2 farLit1(vec3 w, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? 0.5 : 1.25); vec3 e = farEdge(${M} + k, w.xy); if (uFarHow.z < 1.0) ${CROWNS_ON ? '{ vec2 o = abs(w.xy - uFarNets[k].xy); if (max(o.x, o.y) < FAR_STEP[k] * 124.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); } /* (OVER THE CROWNS: only where the last net knew the place: past its rim it would tell the rim\'s own hill, and a great shadow lay over a valley while one fell.) */' : 'e = mix(farEdge(k, w.xy), e, uFarHow.z);'} float s = FAR_STEP[k], soft = e.y * uFarHow.w + 0.03 * s; return vec2(smoothstep(-soft, soft, w.z - e.x + 0.08 * s), e.z); }
 /* (What of the sky the land leaves the place is told along with it: farOpen.) */
 float farLit(vec3 w) { if (uFarHow.w <= 0.0) return 1.0;
   for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[${M} + k].xy); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; vec2 l = farLit1(w, k); if (x > 0.85) l = mix(l, k + 1 < ${M} ? farLit1(w, k + 1) : vec2(1), (x - 0.85) / 0.15); farOpen = l.y; return l.x; } return 1.0; }

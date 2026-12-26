@@ -110,6 +110,8 @@ export class Held {
   }
   /** How far off the nearest water is that hasn't come (0: some is lacking right here). */
   private dry(x: number, y: number): number { const w = this.wants.get('W'); if (w === undefined) return 0; const gone = Math.hypot(x - w.x, y - w.y); for (const [name, far] of w.list) { const s = this.lying.get(name); if (s === undefined || !s.shown) return Math.max(0, Math.min(CLASSES.W.reach, far - gone)); } return Math.max(0, CLASSES.W.reach - gone); }
+  /** OVER THE CROWNS: so far out every grown tree stands there, and is done growing in; nothing where none are told (`crowns.ts` leaves them room only so far: with none here, late or for good, the crowns stand up to one's feet). */
+  grown(x: number, y: number): number { const w = this.wants.get('B'); if (w === undefined || w.list.length === 0) return 0; const gone = Math.hypot(x - w.x, y - w.y); for (const [name, far] of w.list) { const s = this.lying.get(name); if (s === undefined || !s.shown || this.growing.has(s)) return Math.max(0, Math.min(CLASSES.B.reach, far - gone)); } return Math.max(0, CLASSES.B.reach - gone); }
   /** Where the land leaves its rivers to this water: round one's feet, told from the eye. */
   face(): [number, number, number, number] | null { return this.clear > 1 ? [this.foot[0], this.foot[1], this.foot[2], this.clear] : null; }
   /**

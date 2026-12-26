@@ -121,10 +121,16 @@ export function siteAt(p: Patch, u: number, v: number, deep: number): void {
 }
 
 /**
- * HOW THICK TREES COME by the share of wood the level above gives a place (0 to 1): the chance a seed there comes up, of a quarter that ever do (more and the trees by one place cost three times what they did; a wood holds some hundred and more to the hectare). In groves, as METRE has them: where only some of it is wood the trees stand together.
+ * HOW THICK TREES COME by the share of wood the level above gives a place (0 to 1): of a quarter that ever do (more and the trees by one place cost three times what they did; a wood holds some hundred and more to the hectare). In groves, as METRE has them: where only some of it is wood the trees stand together.
  * `grove`: METRE's own, about -1 to 1. (METRE's own trees along a river's bank are the river's and stay: lines have no share.)
  */
-export function comes(share: number, grove: number): number { const t = (share + 0.22 * grove * (share < 0.98 ? 1 : 0) - 0.3) / 0.35, s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); return share < 0.02 ? 0 : s; }
+export function comes(share: number, grove: number): number { if (!CLOSED.on) { const t = (share + 0.22 * grove * (share < 0.98 ? 1 : 0) - 0.3) / 0.35, s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); return share < 0.02 ? 0 : s; } if (share < 0.02) return 0; const t = (share - 0.5 + CLOSED.grove * grove) / 0.22 + 0.5, s = share > 0.98 || t >= 1 ? 1 : t <= 0 ? 0 : t * t * (3 - 2 * t); return s; }
+/**
+ * OVER THE CROWNS (docs/lanes/over-the-crowns/FEEDBACK.md, 14:56Z): A GROWN WOOD IS CLOSED. Where the record says wood, the ground its crowns cover is the share it says (`Temp/over-the-crowns/cover.cjs`): old trees whose crowns touch, young ones under and between them. How high they stand goes by warmth, water and soil:
+ * 15 to 22 m and 7 to 10 m wide in warm land with enough water, toward cold or dry land lower and wider apart. `come`: the chance of a seed, `old`: how many of them are old; `grove`: how strongly groves gather what isn't a whole wood.
+ * OFF: seen from above it is the aim (stills 6-closed-wood), but near.ts and its pool can't hold it yet, and `grow` makes poles of tall trees (REPORT.md there says what it needs). Off, every tree is as it was.
+ */
+const CLOSED: { readonly on: boolean; readonly come: number; readonly old: number; readonly grove: number } = { on: false, come: 1.7, old: 0.5, grove: 0.42 };
 type Tree = { X: number; Y: number; high: number; wide: number; years: number; kind: number; dead: number; well: number; no: number };
 /** The trees of face `g` in the piece: ten numbers each (METRE.md, 5), the height still 0. `line` says what running water is near a place of face `g`. */
 export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], f: number, i: number, j: number, line: (X: number, Y: number) => Near | null, out: number[], wood?: (x: number, y: number, z: number) => number): void {
@@ -145,7 +151,7 @@ export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], 
     // (Half the seeds never come up anywhere: the valley's own count, for sixteen square metres.)
     metricAt(p, (I * SEED) / 4 - p.i0, (J * SEED) / 4 - p.j0);
     const share = (SEED * SEED * AREA[0]) / 16;
-    if (chance > 0.5 * share) continue;
+    if (chance > (CLOSED.on ? CLOSED.come : 0.5) * share) continue;
     const X = (I + r(22)) * SEED;
     const Y = (J + r(23)) * SEED;
     const u = X / 4 - p.i0;
@@ -183,12 +189,16 @@ export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], 
     if (told >= 0) {
       if (which < 0 || (which !== 1 && which !== 3)) which = which < 0 || told > 1 ? (told > 1 ? 2 : 0) : which;
       well = Math.max(well, 0.45);
-      if (chance > share * Math.max(0.24 * thick, beside ? Math.min(0.5, come) : 0)) continue;
+      if (chance > share * Math.max((CLOSED.on ? CLOSED.come : 0.24) * thick, beside ? Math.min(0.5, come) : 0)) continue;
     } else {
       if (which < 0) continue;
       if (chance > share * Math.min(0.5, [come, come, dry * 1.4 + 0.008, Math.max(stony, come * 0.35)][which])) continue;
     }
     const luck = r(24);
+    if (CLOSED.on && told >= 0 && r(29) < CLOSED.old && chance <= share * CLOSED.come * thick) { // (An old tree of a closed wood.)
+      const warm = smooth((p.cold[q] - 1) / 9), damp = smooth((SITE.wet - 0.12) / 0.3), fit = (0.45 + 0.55 * warm) * (0.62 + 0.38 * damp) * clamp(0.6 + SITE.soil * 1.4, 0, 1), tall = (15 + 7 * luck) * fit, needle = told > 1 || which === 2;
+      at.set((J - y0) * wide + I - x0, { X, Y, high: tall, wide: (4 + 1 * r(26)) * (0.7 + 0.3 * fit) * (needle ? 0.86 : 1), years: 30 + Math.floor(30 * luck), kind: needle ? 2 : 0, dead: r(27) < 0.03 ? (r(28) < 0.45 ? 2 : 1) : 0, well: clamp(0.62 + 0.5 * well, 0, 1), no: (g * 8388608 + I) * 8388608 + J }); continue;
+    }
     const years = r(25) < 0.055 ? 26 + Math.floor(30 * luck) : 4 + Math.floor(15 * luck * (0.55 + 0.45 * r(26)));
     const good = clamp(0.62 + 0.5 * well, 0, 1) * clamp(0.5 + SITE.soil, 0, 1);
     const high = (0.75 + (years > 19 ? 19 + (years - 19) * 0.12 : years) * TREES[which].high) * good;
