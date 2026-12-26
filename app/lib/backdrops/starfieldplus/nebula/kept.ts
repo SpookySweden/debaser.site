@@ -916,8 +916,8 @@ const overFloor = (all3: number, floor: number): number => {
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
-const REDS = 0x02000000;
-const MARKS = VEIL | REDS;
+export const REDS = 0x02000000;
+export const MARKS = VEIL | REDS;
 /* ------------------------------------------------------------------ laid as a body: every dot where its own gas is */
 
 /** Which of the 54 round you a way is in (the order `within` makes them in); a picture from outside is one tile. */
@@ -1809,77 +1809,6 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   }
 }
 
-/**
- * The sheet over the picture EVENLY, for a cloud seen from among a galaxy's arms (GALAXY ARMS), whose own lanes and glow are smooth: in dots of its own with black holes between them it was of another stuff than they. What the cells
- * round each hide and shine is that place's: so much of what is behind comes through, the red of it best, and the cloud's light is on it. `much`: how far it goes to that from the dots (`putSheet`), as the arms come and go.
- */
-export function putEvenly(picture: Uint32Array, sheet: Int32Array, w: number, much: number, ground: number, gone: Uint8Array | null = null): void {
-  const h = (sheet.length / w) | 0, across = Math.ceil(w / 4) + 1, page = ground & 0xffffff, [gr, gg, gb] = [page & 255, (page >>> 8) & 255, page >>> 16];
-  const part = Math.round(much * 256), rest = 256 - part;
-  if (gone !== null) gone.fill(0);
-  if (COLS.a.length !== w + 2) Object.assign(COLS, { a: new Int32Array(w + 2), b: new Int32Array(w + 2), d: new Int32Array(w + 2 * WIDE + 1) });
-  // (Two sums in a number: `a` red and blue, `b` green, of a column's three cells; `d` how many of its seven hide, and how many redden. The columns go along the row: taken anew at every cell it was ten times as long.)
-  const { a, b, d } = COLS;
-  d.fill(0);
-  const dust = (y: number, by: number): void => {
-    for (let x = 0, at = y * w; x < w; x += 1, at += 1) {
-      const mine = sheet[at];
-      if ((mine & MARKS) !== 0) d[x + WIDE] += (mine & VEIL) !== 0 ? by : by << 16;
-    }
-  };
-  for (let y = 0; y < Math.min(WIDE, h); y += 1) dust(y, 1);
-  for (let y = 0; y < h; y += 1) {
-    if (y + WIDE < h) dust(y + WIDE, 1);
-    if (y > WIDE) dust(y - WIDE - 1, -1);
-    const row = y * w, up = y === 0 ? row : row - w, down = y === h - 1 ? row : row + w, high = Math.min(h - 1, y + WIDE) - Math.max(0, y - WIDE) + 1;
-    let any = 0;
-    for (let x = 0; x < w; x += 1) {
-      const p = sheet[up + x], q = sheet[row + x], r = sheet[down + x];
-      any |= d[x + WIDE];
-      if ((p | q | r) === 0) { a[x + 1] = 0; b[x + 1] = 0; continue; }
-      any = 1;
-      a[x + 1] = (p & 0xff00ff) + (q & 0xff00ff) + (r & 0xff00ff);
-      b[x + 1] = ((p >>> 8) & 255) + ((q >>> 8) & 255) + ((r >>> 8) & 255);
-    }
-    if (any === 0) continue;
-    [a[0], b[0], a[w + 1], b[w + 1]] = [a[1], b[1], a[w], b[w]];
-    let [sa, sb, sd] = [a[0] + a[1], b[0] + b[1], 0];
-    for (let x = 0; x < 2 * WIDE; x += 1) sd += d[x];
-    for (let x = 0; x < w; x += 1) {
-      sa += a[x + 2];
-      sb += b[x + 2];
-      sd += d[x + 2 * WIDE];
-      if ((sa | sb | sd) !== 0) {
-        const at = row + x, seen = picture[at], was = (seen === 0 ? page : seen) & 0xffffff;
-        const each = 1 / (high * ((x + WIDE < w ? x + WIDE : w - 1) - (x > WIDE ? x - WIDE : 0) + 1)), reds = (sd >>> 16) * each, open = 1 - (sd & 0xffff) * each;
-        let r = (was & 255) * (open - reds * 0.09) + (sa & 0xffff) * NINTH;
-        let g = ((was >>> 8) & 255) * (open - reds * 0.29) + sb * NINTH;
-        let c = (was >>> 16) * (open - reds * 0.43) + (sa >>> 16) * NINTH;
-        const mine = sheet[at];
-        if (gone !== null && (mine & VEIL) !== 0) gone[(y >> 2) * across + (x >> 2)] += 1;
-        if (part < 256) {
-          ONE[0] = seen;
-          ONE_SHEET[0] = mine;
-          putSheet(ONE, ONE_SHEET);
-          const dot = ONE[0] === 0 ? page : ONE[0];
-          r = ((dot & 255) * rest + Math.min(255, r) * part) / 256;
-          g = (((dot >>> 8) & 255) * rest + Math.min(255, g) * part) / 256;
-          c = (((dot >>> 16) & 255) * rest + Math.min(255, c) * part) / 256;
-        }
-        // (Never darker than the page is where nothing stands.)
-        const ri = (r + 0.5) | 0, gi = (g + 0.5) | 0, bi = (c + 0.5) | 0;
-        const ink = (ri < gr ? gr : ri > 255 ? 255 : ri) | ((gi < gg ? gg : gi > 255 ? 255 : gi) << 8) | ((bi < gb ? gb : bi > 255 ? 255 : bi) << 16);
-        picture[at] = ink === page ? 0 : ink | 0xff000000;
-      }
-      sa -= a[x];
-      sb -= b[x];
-      sd -= d[x];
-    }
-  }
-}
-/** So many cells to each side the dust is taken evenly over (its light over one): thin dust is a scatter without a pattern, and over the nine about a cell alone it was still powder. */
-const WIDE = 3;
-const COLS = { a: new Int32Array(0), b: new Int32Array(0), d: new Int32Array(0) }, NINTH = 1 / 9, ONE = new Uint32Array(1), ONE_SHEET = new Int32Array(1);
 /**
  * The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. `gone`: told, for a picture `w` wide, how many cells of each four by four
  * hide (one over at the end of each row), for the even light laid behind the clouds after them (`system-dust.ts` layFaint).
