@@ -5345,8 +5345,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
-            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
-            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space: the sky's own, at its hour. The day's low ink stood there, a bright line on the sea's far edge all night.)
+            else if (lift !== null && skyIn > 0) rimCell(x, y, ux, vy, 0, false);
           }
         }
         if (sky !== 0) {
