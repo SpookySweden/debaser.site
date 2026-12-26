@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:06Z: the memory holds on the move too: nothing to mend there. What is left is time alone (the shipper)
+The laptop, five minutes in and out of galaxies without a stop, then a minute at rest, cleared by force, one run a side, `main` -> 00a5e57bf: heap and buffers after the five minutes 131.6 -> 129.0 MB, after the minute at rest 130.8 -> 120.0;
+the whole process 298 -> 314 and 301 -> 308. All within the +20 allowed, no climb on either side. **Keep it so with whatever you change now.**
+**Left, in this order:** the way out (ten minutes, the owner's window); a quarter second to one second (the hour, the laptop); one in twenty at rest (the hour, the laptop).
+
 ## 26 December, 04:05Z: what you may choose on the way out (the coordinator, through the shipper)
 For the section of 04:04Z below. The way OUT, and one second to ten after coming in, are truly more work than `main`'s, six pairs of six. **For these two you may choose: less work for a set, or a helper thread for these two alone.** Say here which, and why, before you build a helper.
 **Smaller pieces** are for the hour's cycle on the laptop: a quarter second to one second, and at rest (one in twenty 9.6 -> 11.0, half a millisecond allowed). At rest no helper is needed in either cycle.
