@@ -1,11 +1,11 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:28Z. **Each section says which push it was measured on; the newest stand first.**
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it), 7f3ac6276 (05:25Z). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:32Z. **Each section says which push it was measured on; the newest stand first.**
 
 ## In short
 | Asked | Answer | On |
 |---|---|---|
-| **1. Does the web go on in a real browser?** | **Yes: in from the dark to 10 million and out to the dark again, hours of 60 and of 10 minutes, web to every edge at every stand, none black** | 049a56454 |
+| **1. Does the web go on in a real browser?** | **Yes: in from the dark to 10 million and out to the dark again, hours of 60 and of 10 minutes, web to every edge at every stand, none black** | 049a56454; **not on 7f3ac6276, the push after it** |
 | ... universe 523 at 316 million | the "never" is gone: laid at once to 17 s from minute 19 on; at minutes 15 to 16 not always within 12 or 25 s, but a web to every edge stands there | 04c7b1e38 on |
 | ... one roll past the map, and the shape | there at once | 049a56454 |
 | ... over two turns of the chain | yes, hours of 60, 20 and 10: it asks and gets leaves to the end | |
@@ -21,6 +21,20 @@ Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push b
 5. Coarse for longer than one waits: a smooth beam where a hundred strands belong, 12 s and more, in the first third of the hour. One helper hasn't the time; the leaves take 57 to 64 in 100 of it.
 
 **Not asked over:** universe 500, the universe of the earlier proof: its run was broken off for more pressing orders (one stand, the map: right), and not taken up again. All of the browser's numbers here are 523's.
+
+## 7f3ac6276, THE OLD CHAIN STAYS WHOLE, ALL THE WAY ROUND: worse than the push before it. **For a film: 049a56454, not this one**
+Universe 523, hour of 60 from minute 14, one page alone, 12 s a stand, the very same ride on both pushes. `stills/proof-12-old-chain-beside.png`, in pairs, left 049a56454, right 7f3ac6276: 106, 28, 11 million in; 106, 323 out; the shape.
+| | 049a56454 | 7f3ac6276 |
+|---|---|---|
+| 258 to 28 million in | strands, from 106 on | **one smooth beam all the way, in coarse blocks at 28** |
+| 11 million in | two thin strands | **black: 5 in 100 lit, no picture made in 12 s** |
+| 106 million out | a web to every edge | **a fine oblong within a coarse one, its straight edges in view** |
+| 323 million out | a hundred strands | **one smooth beam** |
+| the shape at the end | there at once | **black for two stands (30 s), the way out waiting** |
+
+**Why, by the asks:** the chain of 14.1 had only its first depth woven when its minutes ran out. The new one of 15.1 was begun at 62 s and **waited beside it for 87 s,** till at 149 s it had what the picture needed, and meanwhile the hand had gone from the map down to 11 million: what stood was the old chain's depth 1 alone. "Whole" is what the old chain never was. The fault grows with the way: each roll asks for a deeper depth of the new one before it may come. **What would help by this:** let the new one take over depth by depth where the old one has nothing of that depth at all; whole at once only where the old one has it.
+At the shape: the box of 14.1 had no leaves any more, and none were asked for a new one, as on 1b7d74ddb.
+No helper failed.
 
 ## 049a56454, ALL THE WAY ROUND (`stills/proof-12-last-round-trip.png`: hour of 60: 323 million in, 11 in; hour of 10: 31 in, the shape at the end)
 No helper failed, nothing black, no oblong, and the shape stands at the end of both. **Only what isn't right:**
