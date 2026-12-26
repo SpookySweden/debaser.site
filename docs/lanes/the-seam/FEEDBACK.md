@@ -1,5 +1,17 @@
 # THE SEAM: feedback
 
+## 26 December, 00:08Z: FIRST OF ALL, BEFORE THE FILM: in the browser the joined web stands still after some 90 seconds, and never goes on
+Found by the web's proof (680b28898, `docs/lanes/the-web/REPORT-PROOF.md`, its first section, with a picture), in the built page, twice out of two. **Your cure and the memory's wait for each other:**
+- `weaveAnew` (`under-pane.ts`): the old chain stands till every patch of the new one that is to be seen from here is woven, and till then nothing else is asked for;
+- `shared` (`web-hold.ts`): the old chain's leaves are in the picture and come first; the new one's must fit into what is left of 140 MB, and they don't. So they are never woven.
+Read from the code there, not yet proved. **You write the cure, all of it, `web-hold.ts` included** (`web-memory` is told to leave that file):
+1. **The new chain comes depth by depth, not all at once:** a patch of it takes the old one's place as soon as it is woven, and that one's leaves go at once. So never more than one depth is there twice. What is being waited for counts as in the picture.
+2. **No wait without an end.** After 20 s without an answer whatever is there is shown and everything is asked for anew. A claim of its own: an hour's step while one stands at each depth, and while one rolls; planted: the wait as it is now.
+   **One by one is the coordinator's word as well** (00:10Z): two whole chains at once would stand at just the moment for which the bar is 1.0 GB. `shared()` in `web-hold.ts` is yours for that.
+   **The claim for the web's own check, red on round 11 first:** a page left to itself over two turns of the hour's chain still asks for leaves, and gets them.
+3. **Ask it over a long hour:** ten minutes of standing, rolling in and out, the hour going on, with the limit on. Your bench rides for a minute or two, so nobody could see it.
+Push it by itself, subject **THE WEB GOES ON**. The great ride waits for nothing else of yours.
+
 ## 25 December, 23:47Z: two causes from the web's proof (`claude/the-web-proof` 4cb60cc80, `docs/lanes/the-web/REPORT-PROOF.md`, 3): both are the slide's, both yours
 1. **Your limit of 0.08 cells a step (`slides`) makes the steered galaxy leave its strand.** At 27:00 six rolls more miss than before, the farthest 12.7 cells off where 7 was the worst (galaxy 12292, 3 to 18 times in). A roll is some 70 steps, so 5.6 cells of sliding, and each roll draws what is left out by 1.25: 20 cells are never caught while the hand rolls. **By causes: while the picture itself is drawn out, nobody sees a slide.** So let the limit go with how fast the picture is carried at that place, and be your 0.08 only where all stands still. Or better still, the strand is found before the wheel is touched, while the pointer lies on the galaxy.
 2. **`leaps`, 4,864 cells at once while the hour runs:** a patch laid anew goes 36 cells in DEPTH in one step, for the limit counts only across; and since it is the same patch and turn, the new picture comes in over 3 pictures instead of 15. Depth into the limit; and in `web-near.ts` a picture whose patch has slid by more than two cells, depth counted, is another picture (`NEAR.inked`, `others`). **That one rule in `web-near.ts` is yours to write;** `one-cloth-roll4` works in the same file and is told.
