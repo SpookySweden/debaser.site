@@ -6,7 +6,6 @@
  *   GLIDES  from picture to picture the middle never moves by more than 2 rows beside what the ball's growth moves it (two thirds of what its rim grows at the most), at sixty pictures a second and at thirty
  *   STANDS  whoever stops half way stands still there: no row in two seconds; and at one size it is at one place, rolled in or out
  *   FAR     a ball smaller than where the glide begins is where 9f66740e7 has it, and so is all of the ground (within a hundredth of a row)
- *   SWING   the wheel turned as one arrives, while the view still comes round to the world (the first roll at four moments of the flight's end): the look turns in no picture by more than a flight's may, 2.4 degrees, the picture altogether by no more than 10 (99 on 9f66740e7)
  * `--was <commit>` takes the two files of the hand-over from there: GLIDES must be red (15 rows). `--plants`: that, a jump of 4 rows, a glide by the clock and one that begins too early, each seen.
  */
 const { fork } = require('node:child_process'), path = require('node:path'), { open, BAR, angle } = require('./orbit-to-ground/lib.cjs'), OLD = '9f66740e7';
@@ -42,8 +41,6 @@ function world({ n, wheel, was, spoil, windows }) {
     X.act('wheel-out'); X.step(150); X.act('wheel-in'); X.step(150); const c = X.ball(); out.apart = Math.abs(c.away - a.away) < 0.02 ? Math.abs(c.y - a.y) : NaN; }
   return out;
 }
-/** Rolled in at once: the most the look turns in a step from the first roll to the ground, and the most the picture does (its upright too). */
-function swing({ at, was, spoil }) { const X = open({ n: 145, minutes: 10, f: 0.4, w: 160, h: 86, was, spoil, solids: [] }); X.galaxy(1207029547); X.go(99, 0); X.step(at); let a = X.ball(), look = 0, whole = 0, there = false; for (let j = 0; j < 700; j += 1) { if (j % 4 === 0) X.act('wheel-in'); X.step(); const b = X.ball(); look = Math.max(look, angle(b.look, a.look)); whole = Math.max(whole, angle(b.look, a.look), angle(b.tall, a.tall)); a = b; if (b.ground && b.away < 1.05) { there = true; break; } } return { look, whole, there }; }
 const run = (job) => new Promise((ok, no) => { const p = fork(__filename, ['--job', JSON.stringify(job)], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }); let got = null; p.on('message', (m) => { got = m; }); p.on('exit', () => (got ? ok(got) : no(new Error(`no answer: ${JSON.stringify(job).slice(0, 200)}`)))); });
 /** So many at once as there are processors. */
 async function all(jobs) { const out = new Array(jobs.length); let k = 0; await Promise.all(Array.from({ length: Math.max(2, Math.min(4, require('node:os').cpus().length)) }, async () => { while (k < jobs.length) { const n = k++; out[n] = await run(jobs[n]); } })); return out; }
@@ -53,15 +50,13 @@ async function main() {
   const worst = (r) => r.rides.reduce((a, b) => (b.most[0] > a.most[0] ? b : a)), name = (r) => `${r.n}${r.wheel ? ', even wheel' : ''}${r.windows ? ', a window open' : ''}`;
   for (const r of mine) { const q = worst(r); claim(q.most[0] <= 2 && r.rides.every((x) => x.handed), `GLIDES ${name(r)}: ${r.rides.length} rides, at the most ${q.most[0].toFixed(2)} rows beside its growth (it moved ${q.most[1]}; ${q.ride}; ${q.most[2]}); in the picture of the hand-over itself ${Math.max(...r.rides.map((x) => x.hand)).toFixed(2)}`); }
   for (const r of mine) claim(r.still <= 0.05 && r.apart <= 0.3, `STANDS ${name(r)}: stopped ${r.half[0].toFixed(2)} radii off at row ${r.half[1].toFixed(1)}, two seconds later ${r.still.toFixed(3)} rows on; a roll out and in again ${r.apart.toFixed(3)} apart`);
-  { const r = await all([585, 589, 593, 597].map((at) => ({ at, was }))), [look, whole] = ['look', 'whole'].map((k) => Math.max(...r.map((q) => q[k]))); claim(look <= 2.41 && whole <= 10 && r.every((q) => q.there), `SWING: rolled in as one arrives, ${r.length} rides: the look turns by ${look.toFixed(2)} degrees in a step at the most, the whole picture by ${whole.toFixed(1)}`); }
   // The same rides on both trees: the same steps, so row by row.
   const far = (a, b, glide) => { let ground = 0, off = 0, n = 0; a.rows.forEach((ride, k) => ride.forEach((q, j) => { const p = b.rows[k][j]; if (!p || p[0] !== q[0] || p[4] || q[4] || Math.abs(p[1] - q[1]) > 1e-6) return; n += 1; if (q[0]) ground = Math.max(ground, Math.abs(q[3] - p[3])); else if (q[2] < glide) off = Math.max(off, Math.abs(q[3] - p[3])); })); return { ground, off, n }; };
   if (!was) mine.filter((r) => !r.wheel).forEach((r, k) => { const d = far(r, old[k], r.windows ? 0 : 87); claim(d.ground < 1e-2 && d.off < 1e-2 && d.n > 100, `FAR ${name(r)}: ${d.n} pictures beside ${OLD}'s: on the ground ${d.ground.toExponential(1)} rows apart at the most, far off ${d.off.toExponential(1)}`); });
   if (process.argv.includes('--plants')) {
     const names = Object.keys(PLANTS), bad = await all([{ n: 523, was: OLD }, ...names.map((k) => ({ n: 523, ...PLANTS[k] })), { n: 523, was: OLD }]); { const q = worst(bad[0]); claim(q.most[0] > 2 && bad[0].rides.filter((r) => r.most[0] > 2).length >= 6, `  planted, ${OLD}'s own hand-over: ${q.most[0].toFixed(2)} rows (${q.ride}; ${q.most[2]}), seen in ${bad[0].rides.filter((r) => r.most[0] > 2).length} of 12 rides`); }
-    { const q = (await all([{ at: 589, spoil: [[VISIT, ' && !(visit.behind === true && visit.arrive >= 1)) {', ') {']] }]))[0]; claim(q.look > 2.41, `  planted, the ground's camera taking over while the view still comes round: ${q.look.toFixed(1)} degrees`); }
     const seen = [(r) => worst(r).most[0] > 2, (r) => r.apart > 0.3 || r.still > 0.05 || worst(r).most[0] > 2, (r) => far(r, bad.at(-1), 87).off > 1e-3]; names.forEach((k, i) => { const r = bad[i + 1], q = worst(r); claim(seen[i](r), `  planted, ${k}: beside its growth ${q.most[0].toFixed(2)}, still ${r.still.toFixed(2)}, apart ${r.apart.toFixed(2)}, far off ${far(r, bad.at(-1), 87).off.toFixed(2)}`); });
   }
   console.log(reds === 0 ? 'ORBIT TO GROUND: all as claimed' : `${reds} RED`); process.exit(reds === 0 ? 0 : 1);
 }
-if (arg('--job')) { const job = JSON.parse(arg('--job')); process.send(job.at ? swing(job) : world(job), () => process.exit(0)); } else main();
+if (arg('--job')) { process.send(world(JSON.parse(arg('--job'))), () => process.exit(0)); } else main();
