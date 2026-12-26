@@ -73,6 +73,8 @@ export type Tile = {
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
+  /** THE CLEAN ICE: how far aside its tone is asked for by the finer patches this tile can hold (globe.ts `iceTorn`; null until somebody asks). */
+  tear: Float32Array | null;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -274,6 +276,7 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     kinds: null,
+    tear: null,
     parent,
     children: [null, null, null, null],
     born: -Infinity,

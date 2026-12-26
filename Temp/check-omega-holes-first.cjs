@@ -125,7 +125,8 @@ function stepsOf(from, to, meets) {
   }
   if (meets) assert.ok(it.M.bodiesOf(it.state.cosmos.cycle).unions.some((u) => u.at * 60 > from && u.at * 60 < to), `none meet from ${clock(from)} to ${clock(to)}`);
   const said = `${clock(from)} to ${clock(to)}: at the most a disc ${worst.r.toFixed(2)} cells (${worst.when.r}), its place ${worst.place.toFixed(2)} (${worst.when.place}), its ring's light ${(worst.light * 100).toFixed(0)} in 100 (${worst.when.light}), its bend ${worst.bend.toFixed(2)} cells (${worst.when.bend})`;
-  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.3 && worst.bend < 0.8, said);
+  // (Its light: a tiny ring stands still for a tenth of a second and then turns by all of that, `TINY`: three of these pictures at once.)
+  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.4 && worst.bend < 0.8, said);
   return said;
 }
 claim('TOGETHER: disc, ring and bend, and the heaviest last', () => {

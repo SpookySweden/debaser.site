@@ -24,13 +24,13 @@ __attribute__((export_name("grow"))) int grow(u32 end) {
 }
 /** Where the lists lie: the picture, the net's (`N_`), the blocks, the inks (four numbers each), the ringlets and their sums. */
 static u32 *px;
-static float *net[8];
+static float *net[12];
 static const int *list;
 static const float *ink, *ringlet, *sums;
-enum { N_X, N_Y, N_L, N_T, N_Q, N_FR, N_FG, N_FB };
+enum { N_X, N_Y, N_L, N_T, N_Q, N_FR, N_FG, N_FB, N_R, N_G, N_B, N_A };
 __attribute__((export_name("lies"))) void lies(u32 pixels, u32 nets, u32 each, u32 blocks, u32 inks, u32 ringlets, u32 ringsums) {
   px = (u32 *)pixels; list = (const int *)blocks; ink = (const float *)inks; ringlet = (const float *)ringlets; sums = (const float *)ringsums;
-  for (int n = 0; n < 8; n += 1) net[n] = (float *)(nets + n * each);
+  for (int n = 0; n < 12; n += 1) net[n] = (float *)(nets + n * each);
 }
 #define F(v) wasm_f32x4_splat(v)
 #define I(v) wasm_i32x4_splat(v)
@@ -61,6 +61,38 @@ static inline double mind(double a, double b) { return a < b ? a : b; }
 static inline double maxd(double a, double b) { return a > b ? a : b; }
 static inline double absd(double a) { return __builtin_fabs(a); }
 static inline int floori(double v) { return (int)__builtin_floor(v); }
+/*
+ * The blocks of nothing but the sky's own haze (`skyBlock` in draw.ts), a cell at a time and in double numbers, the same sums in the same order: the same picture to the last cell.
+ * `skylies`: where their list lies, and draw.ts's own tables: the light's steps by its root (`ROOT`), how light each is (`TONE`), the two patterns (`BAYER`, `AIRY`).
+ */
+static const int *skylist; static const float *ROOT, *BAYER, *AIRY; static const double *TONE;
+__attribute__((export_name("skylies"))) void skylies(u32 blocks, u32 root, u32 tone, u32 bayer, u32 airy) { skylist = (const int *)blocks; ROOT = (const float *)root; TONE = (const double *)tone; BAYER = (const float *)bayer; AIRY = (const float *)airy; }
+static inline u32 inkof(double r, double g, double b, double kr, double kg, double kb) { return 0xff000000u | (u32)(int)(b > kb ? b : kb) << 16 | (u32)(int)(g > kg ? g : kg) << 8 | (u32)(int)(r > kr ? r : kr); }
+static inline u32 between(u32 a, u32 b, double f) { return 0xff000000u | (u32)(int)((a >> 16 & 255) * (1 - f) + (b >> 16 & 255) * f) << 16 | (u32)(int)((a >> 8 & 255) * (1 - f) + (b >> 8 & 255) * f) << 8 | (u32)(int)((a & 255) * (1 - f) + (b & 255) * f); }
+__attribute__((export_name("skies"))) void skies(int many, u32 black, u32 ground) {
+  const int w = (int)P[W], step = (int)P[STEP], x0 = (int)P[X0], x1 = (int)P[X1], y0 = (int)P[Y0], y1 = (int)P[Y1], cols = (int)P[COLS];
+  const double inv = P[INV], kr = black & 255, kg = black >> 8 & 255, kb = black >> 16 & 255;
+  const float *R = net[N_R], *G = net[N_G], *B = net[N_B], *A = net[N_A];
+  for (int n0 = 0; n0 < many; n0 += 1) {
+    const int g = skylist[n0], j = g / cols, bx = x0 + (g - j * cols) * step, by = y0 + j * step, xe = bx + step - 1 < x1 ? bx + step - 1 : x1, ye = by + step - 1 < y1 ? by + step - 1 : y1, g1 = g + 1, g2 = g + cols, g3 = g2 + 1;
+    const double r = ((double)R[g] + R[g1] + R[g2] + R[g3]) / 4, gr = ((double)G[g] + G[g1] + G[g2] + G[g3]) / 4, b = ((double)B[g] + B[g1] + B[g2] + B[g3]) / 4, most = maxd(maxd(r, gr), maxd(b, 1e-6)), cr = r / most, cg = gr / most, cb = b / most;
+    const double s0 = maxd(R[g], maxd(G[g], B[g])), s1 = maxd(R[g1], maxd(G[g1], B[g1])), s2 = maxd(R[g2], maxd(G[g2], B[g2])), s3 = maxd(R[g3], maxd(G[g3], B[g3]));
+    for (int y = by; y <= ye; y += 1) {
+      const double ty = (y - by) * inv, uy = 1 - ty, aa = A[g] * uy + A[g2] * ty, ad = (A[g1] * uy + A[g3] * ty - aa) * inv, sa = s0 * uy + s2 * ty, sd = (s1 * uy + s3 * ty - sa) * inv;
+      const float *bay = BAYER + ((y & 3) << 2), *airy = AIRY + ((y & 7) << 3); u32 *line = px + y * w;
+      const double half = (xe - bx) / 2.0, mid = aa + ad * half, full = sa + sd * half, light = mid < 0.97 ? full / maxd(1e-3, mid) : full;
+      if (light < 0.5) { for (int x = bx; x <= xe; x += 1) { const double hides = aa + ad * (x - bx); if (hides >= 0.97 || airy[x & 7] < hides) line[x] = black; } continue; }
+      const double q = ROOT[light >= 255 ? 1024 : (int)(light * 4.0157)]; const int n = (int)q; const double k0 = TONE[n], k1 = TONE[n + 1], from = 1 - (q - n);
+      const u32 low = inkof(cr * k0, cg * k0, cb * k0, kr, kg, kb), high = inkof(cr * k1, cg * k1, cb * k1, kr, kg, kb);
+      const double f0 = (mid - 0.35) * 1.6, f = mid < 0.35 ? 0 : f0 > 1 ? 1 : f0 * f0; const u32 over = f > 0 ? between(ground, low, f) : 0, overs = f > 0 ? between(ground, high, f) : 0;
+      for (int x = bx; x <= xe; x += 1) {
+        const double hides = aa + ad * (x - bx); const int up = bay[x & 3] >= from;
+        if (hides >= 0.97 || airy[x & 7] < hides) line[x] = up ? high : low;
+        else if (f > 0) { const u32 was = line[x]; line[x] = was == 0 ? (up ? overs : over) : between(was, up ? high : low, f); }
+      }
+    }
+  }
+}
 static int fits(int l, double a, double b, double c, double d) {
   const Level *v = &levels[l]; const double s = 1 << l;
   return v->here && (a - 1) * s >= v->x && (b + 2) * s < v->x + SIDE && (c - 1) * s >= v->y && (d + 2) * s < v->y + SIDE;

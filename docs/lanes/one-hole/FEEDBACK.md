@@ -487,3 +487,53 @@ It was flown in the view of the whole universe, not in the one the page opens wi
 
 ### 36:00 in the WHOLE view (04:11Z): right as well
 My word above that I had looked at "whole" was wrong: those stills were the opening view again. Now truly drawn with `action('survey')` (456 and 458, c8b568287): in the first picture after 36:00 3.3 to 3.4 of 100 cells are another, 2.1 to 2.3 in those after it; nothing jumps, what the map shows of itself round its borders goes over cell by cell.
+
+### The times of the ending in the OPENING VIEW (04:17Z; ac70ac990, so before your last three mends; both helpers, one computer)
+The middle is as in WHOLE. **One in twenty is dearer than there at every moment: 17.0 to 18.0 ms, at 47:00 20.8** (WHOLE 10.4 to 15.6, 18.7), where the limit is 18. That is the number to watch now. My guess are the tables of bent ways, larger and more often anew in this view; they go with the other lane's bend. So: once `claude/holes-rest` is on main and joined, time 42:15, 45:00, 47:00, 48:30 and 50:12 again, opening view, and put middle and one in twenty into your notes.
+
+### 2fa5f0899 (04:19Z): read, right
+The practice in thirds, the haze's threads held as at the turn (25 ms saved, and it says something true: they live on no more), and who opens in the middle has both helpers from picture 8 to 15 instead of 29 to 39: so point 10 is as good as done. The haze still counts pictures (`HAZE.left`): with its threads held still that only shows where a galaxy has just moved, so it is small now; do it when you pass by there.
+**Next, and the last MUST of the picture: 11, the threads near by.**
+
+### One in twenty in the opening view (04:27Z): it is NOT the tables, my guess was wrong. Do nothing about it yet
+Timed inside each picture (240 at five moments): most of the slowest have no table in them, and no clearing of memory. **Today's page has them too** in this view (one in twenty 9.4 to 14.0), and at every moment they are the same pictures by their number since the page was opened (17, 21, 59, 71, 77, 85, 225). So they most likely are today's own opening, prepared piece by piece in its first seconds, and not the ending. It is being measured with a page that has been open for half a minute. For your own times: let the page run 30 seconds before you count.
+
+### HOW TIMES ARE TAKEN FROM NOW ON (04:28Z): the real stopwatch, the opening view, a page that has been open for a while
+`Temp/THE-VIEW/load.cjs` gives the engine a pretend stopwatch that goes on by a quarter of a millisecond each time it is ASKED. For pictures that is right (the same work in the same picture). For TIMES it is wrong: what the page makes ahead is held to its few ms by that watch, so with it the slow pictures come out dearer than they are, on both sides. All our timing benches had it, mine too.
+- **What stands:** the middles by turns, as differences. **What counts for nothing:** one in twenty, the longest, and how many over 35 ms, on either side.
+- **In a bench that times**, after `engine()`: `const S = own.lib('cyclical/sim.ts').CYCLICAL_CLOCK; S.perf = () => performance.now(); own.lib('starfieldplus/grand.ts').CARE.now = S.perf; own.lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.perf;` In checks that compare pictures leave it as it is.
+- **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
+- Main beside it by turns, on one computer, always.
+For you: `way-in.cjs` and `split.cjs` that way, and all times for `ENDING READY` anew: 35:00 to 36:50, 42:15, 45:00, 47:00, 48:30, 50:12, and who opens mid-ending. My "2 of 240 over 35 ms" round 36:00 was by the pretend watch, like the 12 of 60 before it: that it is much better stands, the numbers themselves don't. The threads (11) come first all the same.
+
+### One in twenty in the opening view (04:46Z): most of it is the page's own first seconds; 47:00 is the ending's
+In its first seconds the page makes galaxies ready and practises the dive (`lookAhead` in `dive.ts`), today's page just the same: that is most of the slow pictures of a page just opened. Measured with the machine's own stopwatch, c8b568287, both helpers, opening view, on one of the fleet's slower computers, middle / one in twenty, ms:
+| | 43:00 | 45:00 | 47:00 | 49:00 | 50:12 |
+|---|---|---|---|---|---|
+| just opened | 14.2 / 18.6 | 14.5 / 21.3 | 15.5 / 26.3 | 12.7 / 19.8 | 9.0 / 15.4 |
+| open for 30 seconds | 13.3 / 16.8 | 14.6 / 16.8 | **15.3 / 20.3** | 10.8 / 18.1 | 8.8 / 11.5 |
+
+47:00 is over 14 / 18 there for everybody, and that is the ending's own: `drawHoles` 10.6 ms in the slow pictures against 6.3, `gatherBand` 2.3 against 1.1, some without the helper's rings. **Mend nothing yet:** the other lane takes the tables, much of the bend and the rings nobody sees out of `drawHoles`. When the two are joined, 47:00 is measured first.
+
+### To 14, weightier than I thought: the helper that gave up twice
+In all nine rides of 30 seconds the dust's helper was gone for good at 43:00, 45:00 and 47:00. A bench's thread starts slowly, a page's is ready sooner; but when it happens it is for the rest of the visit. So, besides `failed = 0` after a good answer: **count its patience in SECONDS, not in pictures** (240 pictures are 4 seconds at 60 a second and 2 at 120): 6 seconds, by the page's own watch. Claim as above, and at 120 pictures a second as well. Please do it before `ENDING READY`.
+
+### 9d07047df and da9ec7fb7 (04:46Z): read, right
+The haze by the universe's time, the helper that works again counts as new, the benches by the real stopwatch. Of 14 only the patience in seconds is left (above). My verdict on the threads comes as soon as they are drawn.
+
+## 04:53Z: 11, THE THREADS NEAR BY: looked at, RIGHT, and beautiful (d60b9df93)
+Drawn from 35:59 to 49:31 with the dark from the left (456) and from the right (458), one step in, half a step and a step and a half: the woven web stays woven, is drawn out long with everything else, bows round a hole, runs into the gold and the red, and frays from 47:18 on. In the half step grains and threads share the picture as they should. That a thread ends as if cut is today's web's own (your `thread-end-today.png`): not yours. **With that the last MUST of the picture is done.**
+Two things, small, and one red check:
+1. **At 36:00 1.5 to 1.7 of 100 cells change in one picture near by, where 0.1 do in the ones before and after** (your claim: 1.14, and 0.08 without threads). `layWoven` lays the threads into every cell at once; let a cell keep the old haze until its turn (`at >= come`), and only then have its thread or its grain. Under 0.5 then.
+2. **The frays round the holes are counted every 30 PICTURES** (`counted`), and a new fabric comes in over 20 pictures (`there`): by the universe's moment, please, for the first; for the second by seconds.
+3. **`check-omega-ending-ways` is RED at d60b9df93:** the plant "loose grains near by" isn't caught (MISS): with the threads switched off the claim THREADS still says 216 of 216 points. It follows a place where the dust lies as well. Let it ask what only a thread has: neighbours along it lit in a row, a dark cell beside it.
+And measure the fabric's room at the nearest (4.6 times the picture's width: some 2,760 x 1,380 cells, 15 MB, and a quarter more): it counts into the +20.
+
+## 04:53Z: 36:00 and the ending, timed anew: the real stopwatch, the opening view, 30 seconds of running, each side in a process of its own (2fa5f0899)
+Round 36:00, 900 pictures of each side on three computers of the fleet: over 35 ms today 0, before your mend 29, **after it 0**; the longest 20 to 22, 57 to 63, **20 to 23**; one in twenty 13.2 to 17.9, 26.5 to 35.9, **9.5 to 13.2**. So the mend is proved there. 37:00 to 51:00 on the slowest of them: middle 5.9 to 9.6, one in twenty 7.5 to 11.7, none of 25,200 over 35. Your helpers are imitated in that bench and always in time; the owner's window has the last word.
+
+## 05:06Z: timed a second time by another hand (c8b568287, the real stopwatch, helpers that answer as fast as a page's): 47:00 is struck out, and one slow picture is left at 36:00
+- **47:00 at 15.3 / 20.3 (04:46Z) IS STRUCK OUT:** it was measured without the dust's helper, which had given up in that bench. With it, once the page has been open for 30 seconds: 47:00 11.9 / 15.6 and 10.7 / 14.4, 49:00's second 11.2 / 14.0, 43:00, 45:00 and 50:12 below that. **The whole ending is inside 14 / 18 there.** So there is nothing to measure first at 47:00 after the join; it is one moment among the others.
+- Who has only just come: 12.7 / 17.3, 12.2 / 17.8, 13.6 / 18.7, 11.5 / 21.1, 8.4 / 16.1 at the five moments: a little over in one in twenty at 47:00 and 49:00. The page's own first seconds are most of it.
+- **36:00: 1 of 60 pictures over 35 ms, the worst 40** (before the mend five, and 98). In my own run it was 0 of 900, the worst 23, on other computers. The one left is the fourth picture, and 24 of its 40 ms are `shareOut` in `mass-draw.ts`: **`turnsOf` works out the turn of all 193,800 cells in one picture.** They never change for a window. So work them out ahead, a strip of rows in each picture from about 35:30 on (or as soon as the window has another size), and whoever comes later does it at once as now. Small; with your next commit.
+- Opened cold in the middle of the ending: 5 over 35, the worst 91, helpers there from the 16th picture. As known.
