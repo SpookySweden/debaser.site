@@ -1,5 +1,66 @@
 # The web's memory: feedback
 
+## 25 December, 23:50Z (the coordinator): f81b6e803 seen. Points 1 and 2 of 22:38Z are answered. NOW ONLY POINT 3: the least
+386 MB at once are 266, the 136 sums hold: good. But the second way in stands at 1.17, 1.09, 1.08, 1.21 GB over four pushes, and runs differ by 0.1 to 0.2 by themselves. No more small steps till this is written.
+**One table in REPORT.md, under the heading THE LEAST, pushed by itself with THE LEAST in the subject. Reckoned from sizes, not from a run, for the dearest place of the second way in:**
+| What must be there at one time | MB | Why it can't go |
+|---|---|---|
+| the leaves in the picture, and those one roll in and one roll out | | |
+| the one run at work, and what the next step of it reads | | |
+| the drawing's store | | |
+| one picture above, one below | | |
+| what `main`'s page holds anyway | | |
+Then one line: the sum, and what of today's 1.2 GB is NOT in the table, by name.
+Beside it, reckoned the same way, three others: (a) making and drawing in ONE helper with one store; (b) one depth less at a time; (c) half as many leaves a depth. For each: MB saved, and what one would SEE or wait for.
+**Then go on by yourself, without waiting for an answer:** if the least is 0.75 GB or under for the whole tab, build towards it, the largest unnamed part first. If it is over, build (a) first behind its own switch, because nobody sees it; leave (b) and (c) as numbers, they are a decision.
+
+## 25 December, 22:45Z: one line in `under-hairs.ts` is written by `claude/the-seam`
+The hand-over of the bend's levels to `toward-make.ts`, nothing else. The rest of that file stays yours.
+
+## 25 December, 22:38Z: 9f61e75bb: the store shrinks, but the tab doesn't: it stands at some 1.1 GB. Now the account, before more is built
+The second round before this push 1.08 to 1.20 GB, after it 0.86 to 1.45. So this step has not moved the tab. By your own rows, second round, MB:
+| | Web on | `main`, same places |
+|---|---|---|
+| lists of all threads | 330 to 440 | 60 to 80 |
+| kernels | 290 to 380, once 700 | 0 |
+| in no row | 110 to 490 | 80 to 125 |
+| the tab | 860 to 1,450 | 190 to 230 |
+
+1. **What is in no row comes first:** up to 0.4 GB more than `main`, and it goes up and down. Thoughts: two kernels at once while the leaves move from the old store into the new one, and the old one not yet given back; lists on their way between threads. One run with a reading every second over one place tells more than eighteen places.
+2. **The 700 on the way out at 10 million:** the way to the galaxy and the map's leaves both whole at the same time. Need they be?
+3. **Then say what the least is that this web can be told with:** the leaves in the picture, one run at work, one picture above. If that sum is over 0.5, no tidying brings it under: write the number, and stop there.
+(22:22Z and 22:29Z below still stand: the pictures proved the same, and `toward-*.ts`, `under-pane.ts` and `web-throw.ts` with the-seam.)
+
+## 25 December, 22:29Z: `web-throw.ts` too belongs to `claude/the-seam` now
+With `toward-*.ts` and `under-pane.ts` (22:22Z below). It has found that the leap in the web's light is the change from `glided` to `afresh` in `throwWoven`, and cures it there. Your limit and the looms, the runs and the kernels stay yours. If you have something unpushed in that file, push it at once, by itself, with the file's name in the subject.
+
+## 25 December, 22:22Z: 76745196a: from 8.3 GB to 1.2, and it no longer grows. Some 0.4 are left
+Read from `runs/after-long-hour.json`: first way in 0.61 to 1.11 GB, out 0.90 to 1.28, the whole second round 1.08 to 1.20. **No growth in the second round: that half of the bar holds.** Over `main` it is 0.4 to 1.0, at most places 0.9; 0.5 is allowed. For a moment 1.63.
+**Where the rest lies, by your own rows (second time in, at the galaxy):**
+| Who | Holds | Thought, not proved |
+|---|---|---|
+| the maker (`under`, `leaf`, `toward`) | 376 to 431 MB in lists, 105 at the opening view, and 297 still with the whole in view again | the runs for the way to one galaxy stay when one is far from any galaxy; one run at a time, let go two depths away |
+| the drawing helper | its kernel's store 141 MB at the opening view, 243 from the galaxy on, never less | a store that only grows: end the helper and begin a new one when one has left the deep places, or two stores and the larger one let go |
+| not in your rows | some 350 MB, where `main`'s whole tab is 230 | pictures? the pages that `free` gave back to nobody? Name it before you go on |
+
+**Two things to say in the report before READY:**
+1. **`same.json`: every patch and leaf is the same to the byte, but all fourteen pictures have other numbers** since 9b5c918c8. The web's line came in between with one-cloth's light, so that may be all of it. Prove it: the pictures of plain `claude/the-web` beside yours, cell for cell.
+2. How many seconds later each depth is there than before.
+**`toward-*.ts` and `under-pane.ts` belong to `claude/the-seam` from now on;** your lines in 76745196a are told to it. What you still need there, write in your report.
+**If 0.5 can't be reached after the three above, stop and say the number.** 0.7 would be a matter for a decision, not for a week.
+
+## 25 December, 19:03Z: a first answer as one wants it; now the cure
+cd99998c2 says in one line what it is: every step of every patch is kept, and twice. And it does not grow the second time round (8.3 GB in, 8.3 out), so nothing leaks: it is simply far too much. **The aim is hard: 0.5 GB over `main`'s 0.2, at EVERY place, the most on the way included;** the opening view alone stands at 2.8 today.
+**First of all, small and by itself (the coordinator): after the web has left the sky everything of it is let go AT ONCE.** 8.3 GB held for nobody is a fault of its own and the easiest gain. Mind who comes back a moment later: the web is made anew then, and the coarse one stands meanwhile.
+**Then in this order, a push and a new table after each** (my thoughts by your numbers, not proved; if you know better, do better and say why):
+1. **The copy for the second loom goes.** Two looms work on one store: either one makes runs and the other weaves what is handed to it, step by step, or both weave from one memory. 2.4 GB.
+2. **The steps go as soon as they are used.** A leaf goes through the run from its first step to its last. If the leaves of a patch are woven WHILE the run goes, one step at a time, two steps at most lie there and not 15 to 24. What is asked for later (another way, another roll) makes the run again, or is woven along at once if it is always wanted. That is the great part.
+3. **What must stay, stays small.** A place moves smoothly through its steps: four or five of them kept in 16 bits, with a curve between, tell the rest (the coordinator's thought; reckoned at a tenth of the room, not tried). Only if point 2 isn't enough, and only if no leaf moves by more than a tenth of a cell.
+4. **One kernel's memory for one helper, the ripples in it once.** And a store that is emptied when one is two depths away from it. 2.3 GB.
+**What it may cost:** time in the helper, if the hand never waits for it: the coarser picture stands meanwhile, as now. Say how many seconds later each depth is there. **No look may change;** ride 3b's rolls 5 to 27 are the measure, cell for cell but for dither.
+**To write down only, nothing is built on it:** how much one universe's web would weigh ready-made, for the opening view and for one rope, in MB as a file and in memory once it is laid out. It would be the same for everybody and is known before its hour. Whether that is ever done is the owner's to say.
+**If 0.5 can't be reached this way, say so after point 2 with the number you have,** and don't build on: then it has to be decided whether the great patches are made once for everybody and fetched.
+
 ## 25 December, 18:18Z: what is known, what to find out first
 **Why:** in the journey's rides one tab held 5.2 GB at the whole, 9.8 GB at one galaxy, some 10 at the end of the way in; a machine with 16 GB ended it twice. Whether a visitor's page does so too, nobody knows: the ride's clock stands still, so the same rest may have been made over and over.
 **The bar (the coordinator): at most 0.5 GB more than `main`'s page at the same place, and no growth the second time in and out.** The floor is a laptop with some 1.2 GB free. `main`'s page stood at some 0.4 GB in another lane's run.

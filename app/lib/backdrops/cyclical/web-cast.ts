@@ -23,7 +23,7 @@ export type Caster = {
   /** Pictures that are inked already (`Rest.ink`), carried along and laid over one another; `none` where there is nothing of them. False: it can't. */
   glide: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Under the map, which has black ground everywhere. True: only one of them, this picture has cost enough already. */ hurry?: boolean) => boolean;
   /** Pictures that have their colours, carried to where one stands; without the kernel there are none. */
-  carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
+  /** It begins again as a new one. */ anew?: () => void; carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
@@ -123,7 +123,7 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number; /** Set: its points have a light and an ink of their own (`THREAD`), so many times the web's light. */ light?: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
+export type Rest = { /** Its colours, a byte each, in place of `lit` (`carry` alone). */ inked?: Uint32Array; /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[]; /** How far of the web only the layer is left that the woven web is lit in. */ layer?: number; /** The web's own points glide to where the woven web has them (`web-glide.ts`). */ glide?: Glide };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
@@ -256,9 +256,15 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
   const places = new Map<object, { at: number; bytes: number }>();
   const spare: { at: number; bytes: number }[] = [];
+  /** Where all that a picture needs lies; its finer sums last. */
+  let lies = { bytes: 0, at: 0 };
+  const spareOf = (w: number, h: number): number => {
+    const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
+    return (w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4;
+  };
   let sized = { w: 0, h: 0, net: 0, pixels: 0, lit: 0, fine: 0, room: 0 };
   /** The pictures at rest that lie in the kernel: each is put there once, and its room given to another when it is gone. */
-  let resting: { of: Float32Array | null; at: number; cells: number }[] = [];
+  let resting: { of: Float32Array | Uint32Array | null; at: number; cells: number }[] = [];
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   const gliding: { at: number; of: Float32Array | null } = { at: 0, of: null };
   let shown: readonly Shown[] = [];
@@ -311,8 +317,13 @@ export function newCaster(/** How much of what has changed in the scale of its i
   }
   function size(w: number, h: number): void {
     if (sized.w === w && sized.h === h) return;
-    // (A window seldom changes size: its old room is left lying.)
-    sized = { w, h, net: room((w + 2) * (h + 2) * 16), pixels: room(w * h * 4), lit: room((w + 2) * (h + 2) * 12), fine: 0, room: 0 };
+    // (Another size lies where the last one lay, if there is room for it, and finds it as empty as new.)
+    const bytes = [(w + 2) * (h + 2) * 16, w * h * 4, (w + 2) * (h + 2) * 12, w * h * 16, spareOf(w, h)].map((v) => Math.ceil(v / 16) * 16);
+    const all = bytes.reduce((sum, v) => sum + v, 0);
+    if (all > lies.bytes) lies = { bytes: all, at: room(all) };
+    else new Uint8Array(memory.buffer, lies.at, lies.bytes).fill(0);
+    const at = bytes.map((_, i) => lies.at + bytes.slice(0, i).reduce((sum, v) => sum + v, 0));
+    sized = { w, h, net: at[0], pixels: at[1], lit: at[2], fine: at[3], room: at[4] };
   }
 
   /** One laying of points told to the kernel. `on`: over what lies there already. */
@@ -410,7 +421,6 @@ export function newCaster(/** How much of what has changed in the scale of its i
   }
   /** The finer runs, so `much` of them over what stands in the pixels: their points laid down as matter, or the picture made at rest, and both in the inks of the flat pictures. */
   function finely(w: number, h: number, over: Layers, palette: Palette, ground: number, minute: number, much: number): number {
-    fineRoom(w, h);
     const F = new Float32Array(memory.buffer);
     F.set(HEATS, heats / 4);
     const depth = over.depth ?? 1;
@@ -451,25 +461,27 @@ export function newCaster(/** How much of what has changed in the scale of its i
     warmth = warmth === null ? read : warmth.map((v, i) => v + (read[i] - v) * Math.min(1, 0.06 * eases));
     return drawn;
   }
-  /** Room for the finer sums of a picture. */
-  function fineRoom(w: number, h: number): void {
-    if (sized.fine !== 0) return;
-    const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
-    Object.assign(sized, { fine: room(w * h * 16), room: room((w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4) });
-  }
   /** Pictures made at rest carried to where one stands, one over the other, into those sums. */
   function laidOn(rests: readonly Rest[], w: number, h: number): void {
     for (const rest of rests) {
       const cells = rest.far.length;
-      let its1 = resting.find((it) => it.of === rest.lit);
+      let its1 = resting.find((it) => it.of === (rest.inked ?? rest.lit));
       if (its1 === undefined) {
-        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        for (const it of resting) if (!rests.some(({ lit, inked }) => (inked ?? lit) === it.of)) it.of = null;
         its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
         if (!resting.includes(its1)) resting = [...resting, its1];
         const G = new Float32Array(memory.buffer);
-        G.set(rest.lit, its1.at / 4);
+        const { inked } = rest;
+        if (inked === undefined) G.set(rest.lit, its1.at / 4);
+        else for (let i = 0, o = its1.at / 4; i < cells; i += 1, o += 4) {
+          const v = inked[i];
+          G[o] = v & 255;
+          G[o + 1] = (v >>> 8) & 255;
+          G[o + 2] = (v >>> 16) & 255;
+          G[o + 3] = 1;
+        }
         G.set(rest.far, its1.at / 4 + cells * 4);
-        its1.of = rest.lit;
+        its1.of = inked ?? rest.lit;
       }
       new Float32Array(memory.buffer).set(rest.by, by / 4);
       its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
@@ -478,7 +490,6 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** The same alone, for pictures that have their colours already (`toward-pane.ts`): four numbers a cell, whatever they are; good until the next call. */
   function carry(rests: readonly Rest[], w: number, h: number): Float32Array {
     size(w, h);
-    fineRoom(w, h);
     new Float32Array(memory.buffer).fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
     laidOn(rests, w, h);
     return new Float32Array(memory.buffer, sized.fine, w * h * 4);
@@ -539,7 +550,15 @@ export function newCaster(/** How much of what has changed in the scale of its i
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return true;
   }
-  return { kernel: true, glide, hold, strands, paint, dots, carry };
+  /** As it was when it was made. */
+  function anew(): void {
+    warmth = null;
+    floor = -1;
+    carriedLast = null;
+    for (const it of [...resting, ...inkeds]) it.of = null;
+    if (lies.bytes > 0) new Uint8Array(memory.buffer, lies.at, lies.bytes).fill(0);
+  }
+  return { kernel: true, anew, glide, hold, strands, paint, dots, carry };
 }
 /** So little of a picture isn't seen. */
 const HARDLY = 0.025;

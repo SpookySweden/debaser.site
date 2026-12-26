@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const OUT = process.env.SORTS_HOOKUP_OUT || path.join(__dirname, 'sorts-hookup-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.SORTS_HOOKUP_OUT || path.join(__dirname, 'sorts-hookup-out'));
 const ST = require(path.join(OUT, 'cyclical', 'structure.js'));
 const facts = [];
 const ODD = [0, 3, 7, 14, 29];

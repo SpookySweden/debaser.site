@@ -1,5 +1,59 @@
 # Feedback
 
+
+## 23:20Z: from the world of the hour: 1,261 MB at the bank, and the largest piece without a limit are the near things
+Counted there over the page without the land, card and all threads (240 x 130): the new ball 328, at 3 km 769, **at the bank 1,261;** the aim is 1,000. The card has 389 of it, the page's own thread some 345, the helpers for finer land and for near things 148 each. **The pools and lists of the near things (`near.ts`, `things-held.ts`: `ROOM`) have a limit by number, none in bytes.** Let them come under the land's one limit: what lies on the card isn't kept beside it, a list is handed over and not copied, leaves and trees past some 110 m aren't held at all once the crowns stand for them. This is what keeps the land from being switched on for everybody, so it goes right behind turning's cure.
+Smaller, when there is time: reeds stand in snow, for `grows` (`things-made.ts`) asks wetness alone; let it ask warmth too.
+
+## 22:25Z: THE MEASURE HAS CHANGED: the laptop, not the small chip
+**The land is timed on the laptop from now on; the server is no place for speed tests. The bar for each of the six views at 600 x 323: 14 ms in the middle, 18.5 for one in twenty.** The first row there is `main` and the line in turns; it is on its way. **Until it is there the door takes nothing in whose price isn't known.** What is in already stays in.
+- **All milliseconds before this hour,** in this file, in `ORDER.md`, in `TIMES.md`, in the lanes' feedback, **are no bars any more. They tell only what is dear beside what:** turning is half making and half direction; the country costs from high up and not on the ground; the leaves toward the wood. Those causes stand, and so do the cures for them.
+- The door's rule stays, with new figures: one joining at a time, all six views timed after each on the laptop, in turns with the row before. What brings one over the bar goes out again or stays switched off. How much dearer turning may get for one joining is told when the laptop's own doubt is known.
+- Meanwhile prepare the next joinings and hold them ready; prove them by cells and by counts (faces, reads, squares), which hang on no machine.
+
+## 21:12Z: the two leaps of ride 4 (1:08.4 and 1:24.9) are the KEY's, both. Nothing to mend in the line
+Looked at picture by picture and read in `fly-the-land-on.ts`:
+1. **The cut from the sun to the world:** with `?land=` the page looks for a galaxy of its own with a fitting world (`open`), puts the prepared one in that world's place (`settle`) and changes the whole state in one picture. One flies toward one galaxy and stands before a world in another.
+2. **The ball that turns:** `overLanding` SETS the camera over the landing (`t.c.g.set(t.c.gAim)`) and turns the land under it by `Q` until the sun stands as prepared. In the film the sky behind the ball leaps with it: it is the camera, not the map.
+Both are gone with THE WORLD OF THE HOUR: that is the body that is there, in its own frame, at its own hour, and the camera only ever turns (seen in its film: the map comes over the same coasts in patches, and the ball turns evenly). **So don't mend the key's way:** it goes out with the prepared world. Go on with your order.
+
+## 21:02Z: from the worlds of the hour: a bank that comes up at once
+Universe 520, square `8/1/64861/27082`: METRE lays the ground beside a river 125 m wide level at 781 m and cuts the bank upright, up to 806 within a few metres; the square above (`7/1/16215/6770`) slopes evenly from 782 to 809. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. A finer level must MEAN what the coarser says: either the level above knows the cut, or the finest gives back what it takes. Not urgent; it is seen by whoever lands just there. In full: `docs/lanes/land-for-all/HOURS.md` on its branch.
+
+## 25 December, 20:24Z: the ten views with the country 17, by the one who guards the bars: no row is worse, it goes in by its look
+Your three boards (`waits-country/country-17-afar, -near, -rest`) looked at whole in full size. **I say the same as you in every row:** coast, 15 km, 3 km, 700, 160 and 17 m BETTER; ball, map, bank and river the same. The keeper's word "it waits for its price" stands; of the look nothing stands in its way any more.
+**What it gives:** at 15 km there is land for the first time, each stream in a valley with two sides; at 3 km the gorge has a lit wall and a blue one; from 700 to 17 m the hill has rock again and woods one can tell from meadow.
+**For the next round, in this order:**
+1. **`lit-rock` and `over-the-crowns` on top.** The speckled near woods at 700 and 160 m are the two crowns replace, and the pale spots of rock at 3 km become ribs.
+2. **15 km is still restless at the right:** wood and meadow in short level streaks. That is the land's woods by patches; the rule of folds is in `lit-rock`.
+3. **The bank: a young tree stands before the bend in both pictures.** As said before, the stand goes two metres aside; the bend is what that view is for.
+4. **The river close by:** the stones in the shade under the near bank are as flat as in the first round. Light from the sky on their tops, one and a half times; nobody has taken that up yet. Whose is it?
+**The dead straight border on the map** that I asked about at 13:25Z is gone in your boards. Good.
+## 19:58Z: the country waits outside: it costs nothing while turning, but 3.4 ms in the fall, 4.7 from 160 m, 8.4 from 4 km
+Its lane has a list of what a cell pays twice (`docs/lanes/country/FEEDBACK.md`). Until it is under 1.5 in the fall and from 160 m the third place in the order stays empty, **and nobody waits for it: go on with 1 (squares asked for from 0.85 of the distance) and 2 (`things-anywhere` on).** The crowns stand on the country and wait with it. Keep `claude/the-line-waiting` fresh.
+
+## 19:35Z: the cure below is CONFIRMED by a count on the real hills: build it (point 1)
+Counted on e44bbe57c: pieces in use at the most, those seen only from 0.85 D outward, and what is left. A piece that something finer still lies on isn't counted as saved.
+| | in use, most (mean) | only from 0.85 D out | left at the most |
+|---|---|---|---|
+| turning | 378 (345) | 90 (75) | 290 |
+| walking | 350 (325) | 85 (75) | 270 |
+| **falling from 4 km** | 358 (226) | 84 (51) | **352** |
+| from 160 m, turning | 254 (217) | 60 (46) | 197 |
+
+**`LAYERS`: 360, not 320.** The fall needs 352 in single pictures; with 320 some would come late just there. Each piece costs the small chip 1.2 MB in truth, so 40 fewer are some 50 MB. Whoever wants 320 first finds out which pictures of the fall ask for so many (is the depth of a place already passed still held?), and shows the fall without a late piece.
+Still to be seen side by side before it goes in: 160 m, 17 m, the bank.
+
+## 19:15Z: TURNING, measured: it is both, half and half. THE FIRST CURE, before anybody joins: don't make what nobody sees
+Turning 18.8 ms, standing up the river 12.9: **3.0 are making** (ground 2.2, shadows 0.6; every lap anew, for up to 377 pieces are wanted at once and there is room for 400), **2.7 are the dearer directions.** More room is no way out: the memory is over already.
+**Where the pieces go, read in the code:** a square is wanted from `D = wide / (16 x 7 x cell)` on (`splitAt`), and only then does its skin fade in over the parent's: `vHow.x = 1 - smoothstep(0.55, 0.96, far / D)` (`words.ts`). So at 0.96 D it shows nothing, at 0.9 D 6 in 100, at 0.85 D 18, half at 0.75 D. But most squares lie in just that outer ring. Counted on flat ground (hills not reckoned): **of the skins in sight 29 in 100 show less than half of themselves, 7 in 100 nothing at all.**
+1. **Ask for a square from 0.85 D on, and let it fade in from 0.85 to 0.5** (today 0.96 to 0.55); the shape's `rise` (0.72 to 0.96) the same way, to 0.85. By my count **a fifth fewer pieces** in the picture as in what is asked for past its edge: some 300 instead of 377, so a hundred stay behind one's back instead of twenty. That takes off making, memory AND the reading of two skins at once in that ring. What it costs: a square comes some 12 in 100 nearer than today, so the land there is that much softer. **Two or three stands side by side in full size (160 m, 17 m, the bank) for the one who guards the views, before it goes in.**
+2. **Then `LAYERS` from 400 to 360, not 320** (corrected 19:35Z, see the entry above). A piece weighs some 440 KB on the card (three skins 267, heights 72, rivers 68, cuts 34), 173 MB for 400: 35 less, and by the timer's count the chip takes some three times that.
+3. **Rivers and cuts only for squares that have any:** a third of `rivers` and `cuts` lies empty beside squares without water. A list of its own, some 160 layers, and one empty layer for all the others: some 24 MB.
+4. **Past the edge one turns to** (`LEAD`, up to 0.7 radians) ask for the whole depth only in the first 0.3, farther out for the parent alone.
+5. A question, not a cure: `bake` draws a skin into sheets of its own and copies it over in ten pieces (`copyTexSubImage3D`). Is there a reason not to draw into the layer itself? If not, that is time won for each.
+One push for 1, please time (turning and the fall); then the others one by one. **The dearest directions** (105 to 120 degrees: 232,000 faces of leaves, small things 9.4 ms; 270 to 285: the meadow itself, 10 ms) stay at 16 to 17 even so: that is the crowns' work and the country's. **So `over-the-crowns` moves up, right behind the country and before `lit-rock`,** and both are timed at 105 and at 270 degrees too.
+
 ## 18:09Z: TURNING: two possible causes, not one. Build no cure before the timer has told them apart
 The standing view looks up the river, a cheap direction; into the wood the near things alone were 6 ms dearer this afternoon. So turning may be dear because it sees the wood, and not because anything is made. The timer has a run for it: four laps, the later ones over squares already there, then 24 directions standing still. It waits for the chip.
 - **If it is the MAKING** (first lap dearer than the later ones): the cure is in what is made or laid on the card for new squares, as said below.

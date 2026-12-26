@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const OUT = process.env.LANES_OUT || path.join(__dirname, 'lanes-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.LANES_OUT || path.join(__dirname, 'lanes-out'));
 const LN = require(path.join(OUT, 'starfieldplus', 'lanes.js'));
 const C = require(path.join(OUT, 'cyclical', 'chart.js'));
 const ST = require(path.join(OUT, 'cyclical', 'structure.js'));

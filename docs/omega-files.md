@@ -78,6 +78,19 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The galaxy's map (2026-12-25)
+
+One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | the switch, and where one stands to read it (`POST`) |
+| `cyclical/post-map.ts` | when it comes and goes (`COMES`), the view's own turn stopped for it (`HOLDS`), what is in it, its dots, what steps back beside them (`BACK`) |
+| `post-names.ts` | pure: its words, how large (`lettersOf`), and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `cyclical/dive.ts` (its steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`, `--text-map-name` in the tokens. Proof: `Temp/check-omega-galaxy-map.cjs` (`--plants`); times `Temp/galaxy-map/browser.cjs`, `steps.cjs`; where it comes `stops.cjs`; one look `map.cjs`; the real page `copy.sh` and `page.cjs`; the film `film.cjs`.
+
 ## Suns' lives (2026-12-23)
 
 ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
@@ -162,13 +175,17 @@ goes by: `docs/lanes/gas-world/FACTS.md`; what isn't right yet: `REPORT.md` besi
 | `way.ts` | the switch; how high the camera stands for a roll (`heightAt`), how deep the way is (`DEEP`) |
 | `grow.ts`, `curls.ts` | pure: a world's air grown (its belts by its turning, `beltsOf`; its storms by whirls eating each other), and the square of stirred air that makes its edges finer. No built-in sines: the same in every browser |
 | `helper.ts`, `boot.ts`, `hand.ts`, `gas.worker.ts` | the helper thread that grows it (5 to 8 s), its page side, and the thread's own |
-| `skin.ts` | the air at every nearness: the whole map, and ten windows round the camera, each twice as fine, filled a few rows a picture; how high each square stands (two sheets, a step between, the towers' heads: `TOWER_GRID`) and the sun on it, long shadows and all, worked out once a square (`lightRow`) |
+| `skin.ts` | the air at every nearness: the whole map, and ten windows round the camera, each twice as fine, filled a few rows a picture; what tone its tops have from over them (`topOver`: streets along the wind, the same for the light on them), from how near which towers' heads stand out (`GREAT`), and the sun on it, worked out once a square (`lightRow`) |
+| `streets.ts` | pure: the two squares those tops are laid of, long soft lenses of cloud and the swellings they are heaped of; made in the helper |
 | `looks.ts` | which clouds a world has: by its warmth (`cyclical/variety.ts` `warmthAt`, the EDIT card's own) and its size; and those in the world's own colour, the page's ink for it (`dyedBy`) |
 | `draw.ts` | the drawer: the ball and its tops, its haze, its ring and that one's shadow (`ringLets`), its lightning; every cell of a picture, by a small painter for each kind of block (keep them small: in one piece the browser kept throwing its quick version away) |
-| `near.ts` | the clouds round one: heaps of round heads seen once as a ring of columns, looked up as the camera moves (`lookAll`), one ring passing into the next; a cloud's folds, round swellings on swellings (`heapOf`) |
+| `near.ts` | pure: the clouds round one: heaps of round heads worked out as a ring of columns, for one place and moment (`column`): soft rims, veils as a layer of their own, a tower white only where it has risen clear of its deck; far off the heads sink into their deck and take its tone (`sunkAt`) |
+| `rings.ts`, `ring-hand.ts`, `ring.worker.ts`, `ring-boot.ts` | those rings kept: two helper threads make one for every picture, for where the camera will be then (`zoomfx.ts` `HEARD`: near the clouds the view sets off six steps after the wheel, so that is known); with no threads the page makes them, half as fine |
+| `rows.ts`, `rows-hand.ts` | the windows' rows (`skin.ts` `tend`), made by the second of those threads |
+| `tops.ts`, `tops-kernel.ts` | the tops from afar painted four cells at a time in WebAssembly (from `Temp/gas-way/tops.c`, by `build-tops.sh`); without it `draw.ts` does it. **Change `topsBlock` or `levelsOf` in `draw.ts`, and `tops.c` must follow** (`Temp/gas-way/same.cjs` says whether they agree) |
 | `live.ts` | what the page asks: `drawGasWorld` (`draw-bodies.ts`), `gasDistance` and `goesIn` (`step-visit.ts`, `framing.ts`), `gasSaid` (the corner's words: `readout.ts` `GAS_WORDS`) |
 
-Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there.
+Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there; `measure.html` beside them (made by `measure.cjs`) times it on any machine by a double click. The film's own ride is `ride.cjs`; single moments of it `moments.cjs`, its faults `faults.cjs`, to look it through `sheet.cjs`, how far near clouds are bent `bent.cjs`; one stretch's times `stretches.cjs`, the threads' `helpers.cjs`. The real page: a copy built with mock data and the switch on `built.cjs`, driven by a mouse `page-drive.cjs`, weighed beside `main`'s `page-memory.cjs` (both by `page-open.cjs`, which sets the site's clock: before some minute of the hour a world isn't born yet).
 
 ## Galaxies meeting on the map (2026-12-23)
 

@@ -1,7 +1,7 @@
 /*
- * HOW WIDE THE MAP IS (docs/lanes/rope-to-galaxy/FEEDBACK.md, 13:31Z, 2026-12-25; `MAP_LY` in app/lib/backdrops/cyclical/sim.ts): 2 billion
- * light-years at its widest, a piece of what there is. The number is for distances that are said, and for nothing else.
- *   1. it moves nothing: three cycles at five hours are made with the file's own number and with the old one (93e9), each in a run of its
+ * HOW WIDE THE MAP IS (docs/lanes/rope-to-galaxy/FEEDBACK.md, 13:31Z, 2026-12-25; app/lib/backdrops/cyclical/map-width.ts): with the web on 2 billion
+ * light-years at its widest, a piece of what there is; with none 93 billion, as ever (that the page then says what `main` says: check-omega-web-width). The number is for distances that are said, and for nothing else.
+ *   1. it moves nothing: three cycles at five hours are made with the web's number and with none (93e9), each in a run of its
  *      own, and every galaxy's place, zoom and life, every hover but for its light-years, every reading but the distances, and every picture
  *      (the whole map, two zooms in, and on the way into a galaxy) are the same to the last digit;
  *   2. what is said goes with it: the view, the ruler and the nearest galaxy are as many times shorter as the number is, no more and no less;
@@ -18,14 +18,15 @@ const path = require('node:path');
 
 const LIB = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const SIM = path.join(LIB, 'cyclical', 'sim.ts');
-const NUMBER = /export const MAP_LY = ([\d.e]+);/;
+const WIDE = path.join(LIB, 'cyclical', 'map-width.ts');
+const NUMBER = /export const WEB_LY = ([\d.e]+);/;
 const OLD = 93e9;
 const PLANTS = {
-  'a zoom that reads it': [': cam.z * k;', ': cam.z * k * (MAP_LY / 2e9);'],
-  'a place that reads it': ['  const creeping = state.rails.f >= 0', '  state.cycle.matter.qx[7] = 0.4 / (MAP_LY / 2e9);\n  const creeping = state.rails.f >= 0'],
-  'a life that reads it': ['newFate()), state.rails.f).stage)', 'newFate()), state.rails.f * (MAP_LY / 2e9)).stage)'],
-  'a distance that does not': ['here.nearest[0].distance * MAP_LY', 'here.nearest[0].distance * 2e9'],
-  'the old number back': ['MAP_LY = 2e9;', 'MAP_LY = 92e9;'],
+  'a zoom that reads it': [': cam.z * k;', ': cam.z * k * (mapLy() / 2e9);'],
+  'a place that reads it': ['  const creeping = state.rails.f >= 0', '  state.cycle.matter.qx[7] = 0.4 / (mapLy() / 2e9);\n  const creeping = state.rails.f >= 0'],
+  'a life that reads it': ['newFate()), state.rails.f).stage)', 'newFate()), state.rails.f * (mapLy() / 2e9)).stage)'],
+  'a distance that does not': ['here.nearest[0].distance * mapLy()', 'here.nearest[0].distance * 2e9'],
+  'the old number back': [NUMBER, 'export const WEB_LY = 92e9;'],
 };
 const CYCLES = [350, 411, 424];
 const HOURS = [0.15, 0.3, 0.5, 0.6, 0.88];
@@ -46,17 +47,19 @@ function make(ly, plant) {
   performance.now = () => (ticks += 0.01);
   const real = fs.readFileSync;
   let text = real(SIM, 'utf8');
-  if (plant !== undefined) {
+  let wide = real(WIDE, 'utf8');
+  if (plant !== undefined && PLANTS[plant][0] === NUMBER) wide = wide.replace(...PLANTS[plant]);
+  else if (plant !== undefined) {
     const [from, to] = PLANTS[plant];
     if (text.split(from).length !== 2) throw new Error(`no such text to plant, or more than one: ${from}`);
     text = text.replace(from, () => to);
   }
-  // (0: the file's own.)
-  if (ly !== 0) text = text.replace(NUMBER, `export const MAP_LY = ${ly};`);
-  fs.readFileSync = (file, ...rest) => (path.resolve(String(file)) === SIM ? text : real(file, ...rest));
+  fs.readFileSync = (file, ...rest) => (path.resolve(String(file)) === SIM ? text : path.resolve(String(file)) === WIDE ? wide : real(file, ...rest));
   const { loadTs } = require('./cyclical/ts-load.cjs');
   const mod = (name) => loadTs(path.join(LIB, ...`${name}.ts`.split('/')));
   const [D, S, C, F, R] = ['dive', 'sim', 'cycle', 'fate', 'readout'].map((n) => mod(`cyclical/${n}`));
+  // (0: the web on, as wide as the file says.)
+  if (ly === 0) mod('cyclical/map-width').widthSaid('under-on');
   const [E, P] = [mod('engine'), mod('cyclical/places')];
   const [w, h] = [240, 120];
   const values = mod('knobs').parseValues(mod('cyclical/def').CYCLICAL_DEF, { detail: 'low', cell: 4 });
@@ -74,7 +77,7 @@ function make(ly, plant) {
   /** Light-years, as a hover or the corner says them. */
   const LY = /[\d,.]+(?: (?:MILLION|BILLION))? LY\b/g;
   const DISTANCES = ['view-ly', 'ruler-ly', 'near-galaxy-ly', 'home-ly'];
-  const out = { ly: S.MAP_LY, same: {}, far: {}, last: [], whole: [], lit: 0, empty: 0 };
+  const out = { ly: mod('cyclical/map-width').mapLy(), same: {}, far: {}, last: [], whole: [], lit: 0, empty: 0 };
   const picture = (engine, state) => {
     const px = new Uint32Array(w * h);
     engine.render(state, values, px, palette, env);

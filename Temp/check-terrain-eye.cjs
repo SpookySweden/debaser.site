@@ -153,7 +153,7 @@ if (ask('OTHERS')) {
   READ.on = true;
   EVENING.on = evening;
   const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
-  claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')} (another ground change meant? pin again: node Temp/eye-digest.cjs > Temp/terrain-eye-others.json)` : ''}`);
+  claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')} (another ground change meant? pin again: node Temp/eye-digest.cjs . --read-off > Temp/terrain-eye-others.json)` : ''}`);
 }
 
 /* ------------------------------------------------------------------ SUN */

@@ -12,7 +12,8 @@ import { inMeeting, MEET, pairLift } from './pair-map';
 import { KIND_IDS } from './places';
 import { W, type Cycle, type RailState } from './rails';
 import { middleCell, webZoom } from './road';
-import { dotAt, longOf, placeZoom, seenZoom, smudgeRadius, spreadOf, traitsOf, MAP_LY, webOvalOf, ZOOM, type CyclicalState, type Followed, type Root } from './sim';
+import { dotAt, longOf, placeZoom, seenZoom, smudgeRadius, spreadOf, traitsOf, webOvalOf, ZOOM, type CyclicalState, type Followed, type Root } from './sim';
+import { WEB_LY } from './map-width';
 import { trueShare } from './width-words';
 
 /**
@@ -35,7 +36,7 @@ export const WAY = {
   whole: { wide: 0.66, high: 0.86 },
 };
 /** The map at its widest, in light-years. */
-export const MAP = { ly: MAP_LY };
+export const MAP = { ly: WEB_LY };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** The window in cells, as last drawn. */

@@ -6,12 +6,14 @@ import type { UnderPatch } from './under-hairs';
 import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
-import { newCaster, type Caster } from './web-cast';
+import { newCaster, type Caster, type Rest } from './web-cast';
 import { PATCHES as DEPTHS } from './under-words';
+import { ease } from './web-ripples';
 import { wideOf, type Patch } from './web-hairs';
 import { goneAt } from './web-throw';
 import { aged, followed, following, layersOf, newNear, openedTo, runsAt, taken, untilOf, type Near } from './web-near';
 import type { Stand } from './web-eye';
+import { PAGE } from './web-hold';
 import { startUnderHelper, wovenFor, type UnderHelper } from './web-thread';
 import { HOUR } from './web-words';
 
@@ -44,17 +46,29 @@ export const PANE = {
   dear: 9,
   /** How much of this web is left where the way to one galaxy has taken over (`toward-pane.ts`); 1 without it. */
   left: 1,
-  /** While that way has all of the picture, this web's is made for one who stands so near (times the map's width; 11 million light-years wide), whatever is seen: so that whoever rolls out finds it there. */
+  /** While that way has all of the picture, this web's is made for one who stands so near (times the map's width), whatever is seen: so that whoever rolls out finds it there. That way says where (`toward-pane.ts`): made for one much farther out it would come back in coarse blocks. */
   back: 180,
+  /** No patch slides by more than so many cells a step: slower than one can see, and a picture that is on its way meanwhile lands where the others are. */
+  slides: 0.08,
+  /** THE WAY OUT IS THE WAY IN, BACKWARDS: of the pictures seen on the way in one is kept for every so many times nearer, and no more than so many. */
+  keeps: { every: 1.8, most: 10 },
+  /** A picture shown so many times larger than it was made for goes out by its light, evenly, and at the second number it is gone: farther drawn out a web is nothing but blocks. */
+  blocks: [2.4, 4] as readonly number[],
+  /** How much of the light of those there are stays by that now; and how much larger than made for the most drawn out of those one sees is. */
+  stays: 1,
+  out: 1,
+  /** What the way to one galaxy keeps (bytes), told by it. */
+  theirs: 0,
   /** For the benches: today's picture, with the web kept. */
   shut: false,
 };
 type V3 = readonly [number, number, number];
 type Asking = { depth: number; next: boolean; minute: number; until: number; anew: boolean };
-type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; /** Steps since it was last looked what is wanted. */ looked: number; rests: number; at: string; pin: number; depths: Float32Array | null; /** A chain begun anew is on its way, in `near.next`: it takes over only once it is woven, down to the depth one looks at. */ anew: boolean; ours: boolean; web: Uint32Array; had: Uint32Array; plane: number };
-const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, 0), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, looked: 0, rests: 0, at: '', pin: -1, depths: null, anew: false, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), plane: NaN });
+type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; /** Steps since it was last looked what is wanted. */ looked: number; rests: number; at: string; pin: number; depths: Float32Array | null; /** A chain begun anew is on its way, in `near.next`: it takes over only once it is woven, down to the depth one looks at. */ anew: boolean; ours: boolean; web: Uint32Array; had: Uint32Array; plane: number; /** `true1` of the last step. */ width: number; /** For a fourth picture: its own painter, and what it laid. */ second: Caster | null; over: Uint32Array };
+const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, 0), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, looked: 0, rests: 0, at: '', pin: -1, depths: null, anew: false, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), plane: NaN, width: 0, second: null, over: new Uint32Array(0) });
 let pane: Pane | null = null;
 export function endUnder(): void {
+  KEPT.all.clear();
   WIDE.centre = null;
   pane?.helper?.end();
   pane = null;
@@ -69,6 +83,11 @@ export const underGoes = (): { helper: UnderHelper; pin: number; idle: boolean }
   return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null };
 };
 
+/** How far the galaxy's own piece of cloth lies beside it now (map widths, right, down and behind): the finest patch is slid so that the nearest strand runs through it. */
+export const underSlid = (): V3 => {
+  const last = pane?.near.patches.filter((it) => !it.goes && it.patch.depth > 0).at(-1)?.patch as UnderPatch | undefined;
+  return last?.slid === undefined ? [0, 0, 0] : [last.slid[0] - last.asked[0], last.slid[1] - last.asked[1], last.slid[2] - last.asked[2]];
+};
 /** Something more is being made for what is looked at now. */
 export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0 || pane.near.rest.waits);
 
@@ -253,6 +272,18 @@ const slidOf = (there: readonly UnderPatch[], k: number): V3 => {
   const its = there.filter(({ depth }) => depth >= DEPTHS.first && depth <= k).at(-1);
   return its === undefined ? [0, 0, 0] : (SLIDES.get(its)?.to ?? its.asked);
 };
+/** Where every patch lay when the picture that is awaited was asked for (`underPane`). */
+const ASKED: { at: Map<Patch, { by: V3; slid: V3 }> } = { at: new Map() };
+const PLACED = new WeakSet<object>();
+/** The one that has come lies where its patch lay then, not where that has slid to since: else it would stand beside the others by as much. */
+function asAsked(near: Near): void {
+  for (const it of near.rest.made) {
+    if (PLACED.has(it)) continue;
+    PLACED.add(it);
+    const its = ASKED.at.get(it.patch);
+    if (its !== undefined) Object.assign(it, its);
+  }
+}
 function settle(near: Near, steps: number, state: CyclicalState): void {
   const made = near.rest.made.at(-1);
   if (made !== undefined && made.woven && made.looked !== true) {
@@ -292,6 +323,8 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   if (PANE.shut) return null;
   const minute = state.rails.f * 60;
   // (Another way of seeing, another part of the hour, a meeting's lens: the map alone.)
+  // (Past its part of the hour it doesn't come back before the next cycle: all of it is let go.)
+  if (minute >= HOUR.to && pane !== null) endUnder();
   if (minute < HOUR.from || minute >= HOUR.to || (SEEING.layer !== 'off' && SEEING.layer !== 'natural') || SEEING.lens !== null) return null;
   const key = `${state.u} ${state.n} ${state.spread} ${state.cycle.matter.n}`;
   if (pane === null || pane.key !== key) {
@@ -340,8 +373,14 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   if (first === undefined) return null;
   // (Each patch goes with the galaxy it hangs on.)
   const deep = 1 + Math.log2(true1) / 2;
+  asAsked(near);
   settle(near, still ? Infinity : steps, state);
   let last: V3 = [0, 0, 0];
+  let lies: V3 = [0, 0, 0];
+  // (While the picture itself is drawn out nobody sees a slide: it may go as fast as what lies a quarter of the window off goes by then, but never by more than half a cell a step. At rest `slides` alone.)
+  const drawn = its.width > 0 && steps > 0 ? Math.abs(Math.log(true1 / its.width)) / steps : 0;
+  its.width = true1;
+  const creep = ((PANE.slides + Math.min(0.5, (drawn * env.w) / 4)) * Math.max(1, steps)) / (baseOf(env.w, env.h) * true1);
   for (const { patch, goes } of near.patches) {
     // (One whose own is not known yet lies as it was asked for: by the coarser one's slide then.)
     const { asked, pin } = patch as UnderPatch;
@@ -352,11 +391,100 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
     const gone = goneAt(openedTo(near, openedAt(deep)), patch.depth);
     const slid = patch.depth <= DEPTHS.first ? own : (own.map((v, c) => last[c] + (v - last[c]) * gone) as unknown as V3);
     if (!goes && patch.depth > 0) last = slid;
-    patch.by = shiftOf(state, patch as UnderPatch, minute, plane).map((v, c) => v - asked[c] + slid[c]) as unknown as V3;
-    patch.slid = slid;
+    // (Never faster than one can't see: from where it lies, or, just come, from where the coarser one does.)
+    const had = patch.slid ?? (before ?? patch).slid ?? lies;
+    const far1 = Math.hypot(slid[0] - had[0], slid[1] - had[1]);
+    const share = still || had === slid || far1 <= creep ? 1 : creep / far1;
+    // (Depth by itself, else a long way in depth would hold it back across: three times as fast, for of that one sees a sixth.)
+    const deep1 = Math.abs(slid[2] - had[2]);
+    const share2 = still || had === slid || deep1 <= 3 * creep ? 1 : (3 * creep) / deep1;
+    const now = had.map((v, c) => v + (slid[c] - v) * (c === 2 ? share2 : share)) as unknown as V3;
+    if (!goes && patch.depth > 0) lies = now;
+    patch.by = shiftOf(state, patch as UnderPatch, minute, plane).map((v, c) => v - asked[c] + now[c]) as unknown as V3;
+    patch.slid = now;
   }
   return { its, first: first.patch as UnderPatch, plane, height, true1, minute, steps };
 }
+/**
+ * NO MORE THAN FOUR PICTURES ARE LAID, nearly always three or fewer (each costs the page some milliseconds), and those one sees the most of: how much of each comes through those over it. (By their order alone, the lowest and the last two, the very one that all but fills the eye was left out as soon as two more came: a flash.)
+ */
+function seenMost(rests: readonly Rest[], w: number): readonly Rest[] {
+  const all = rests.slice();
+  while (all.length > 4) {
+    const reach = all.map((it) => reachOf(it, w));
+    const seen = all.map(() => 0);
+    // (Ring by ring from the middle outward: one that is smaller than the window hides nothing beyond its own edge.)
+    for (let r = 0.05; r < 1; r += 0.1) {
+      let over = r;
+      for (let i = all.length - 1; i >= 0; i -= 1) {
+        if (reach[i] < r) continue;
+        seen[i] += all[i].much * over;
+        over *= 1 - all[i].much;
+      }
+    }
+    // (The lowest goes only where the next one fills the window too: there is never a hole.)
+    const from = all[1].whole === true ? 0 : 1;
+    let least = from;
+    for (let i = from; i < all.length; i += 1) if (seen[i] < seen[least]) least = i;
+    all.splice(least, 1);
+    if (least === 0) all[0] = { ...all[0], much: 1 };
+  }
+  return all;
+}
+/** How far from the middle a picture reaches, but for its soft edge: 1, to the window's sides (`carriedTo` in `web-near.ts`). */
+function reachOf({ by, w: w0, whole }: Rest, w: number): number {
+  if (whole === true) return 1;
+  return Math.min(1, (0.9 * w0 * by[13]) / Math.max(1e-9, (by[13] - by[11]) * Math.abs(by[3]) * w * by[12]));
+}
+type Made = Near['rest']['made'][number];
+/**
+ * PICTURES OF THE WAY IN, KEPT FOR THE WAY OUT. A coarser patch's leaves are let go while one is deep in a finer one (`web-hold.ts`), and rolling out they aren't woven again in time: an oblong of web would hang in the black. So of what one saw a few whole pictures stay, a megabyte each;
+ * whichever is a little wider than the window lies under all others (`rest.base`), and shows only where they don't reach. By how near they were made.
+ */
+const KEPT = { of: '', all: new Map<number, Made>() };
+export const keptBytes = (): number => [...KEPT.all.values()].reduce((sum, { ink, deeps }) => sum + (ink?.byteLength ?? 0) + (deeps?.byteLength ?? 0), 0);
+function keepSome(near: Near, stand: Stand, of: string, minute: number): void {
+  const { all } = KEPT;
+  if (KEPT.of !== of) all.clear();
+  KEPT.of = of;
+  const rung = (size: number): number => Math.round(Math.log(size) / Math.log(PANE.keeps.every));
+  for (const it of near.rest.made) {
+    if (it.much < 1 || it.ink === undefined || it.patch.depth < DEPTHS.first) continue;
+    const k = rung(it.stand.size);
+    const had = all.get(k);
+    // (The widest of its rung: rolling in the later ones are narrower.)
+    if (had !== undefined && had.patch === it.patch && (had.stand.size > it.stand.size * 1.001 || (had.whole && !it.whole))) continue;
+    all.set(k, it);
+    // (The farthest from where one is goes first.)
+    if (all.size > PANE.keeps.most) all.delete([...all.keys()].sort((a, b) => Math.abs(b - k) - Math.abs(a - k))[0]);
+  }
+  // (Its patch has another one in its place, of the hour's next minutes: it goes on with that from where it lies now.)
+  for (const [k, it] of all) {
+    if (near.patches.some(({ patch, goes }) => patch === it.patch && !goes)) continue;
+    const next = near.patches.find(({ patch, goes }) => !goes && patch.depth === it.patch.depth)?.patch;
+    if (next === undefined || next.by === undefined || it.patch.by === undefined) all.delete(k);
+    else {
+      const [now, was] = [next.by, it.patch.by];
+      all.set(k, { ...it, patch: next, runs: runsAt(next, minute), by: now.map((v, c) => v - was[c] + it.by[c]) as unknown as V3 });
+    }
+  }
+  const { base } = near.rest;
+  if (base !== null && !MINE.has(base)) return;
+  const list = [...all.values()].filter((it) => it.stand.size > stand.size * 0.5 && it.stand.size < stand.size * PANE.blocks[1]).sort((a, b) => a.stand.size - b.stand.size);
+  // (None is wider: then the widest there is, for some web is better than none.)
+  const wider = list.find((it) => it.stand.size > stand.size * 1.02) ?? list.at(-1);
+  if (wider === undefined) near.rest.base = null;
+  else if (base === null || base.ink !== wider.ink || base.patch !== wider.patch) {
+    // (The one that lay there doesn't go at once: it stands over the wider one, beneath all others, and gives way as they do.)
+    if (base !== null && base.ink !== wider.ink && base.stand.size < wider.stand.size && near.rest.made.length > 0) {
+      const old = { ...base, much: 1 };
+      PLACED.add(old);
+      near.rest.made.unshift(old);
+    }
+    MINE.add((near.rest.base = { ...wider, much: 1 }));
+  }
+}
+const MINE = new WeakSet<Made>();
 /** The picture: what is under the map, and how much of the dust is left beside it. */
 export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette, view: View): Under | null {
   if (OUTSIDE.on) return NOTHING_THERE;
@@ -378,9 +506,32 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const true2 = true1 / out;
   const ground = (state.ground === 0 ? 0xff000000 : state.ground) >>> 0;
   const steered = heldBy(state, finest);
+  keepSome(near, stand, `${w} ${h} ${ground} ${palette.orchid} ${palette.tangerine}`, minute);
+  PAGE.bytes = PANE.theirs + keptBytes();
+  // (While two are still coming in over one that fills the window no other is asked for: more than three can't be laid, and whichever is left out is missed.)
+  const { rest } = near;
+  const full = COVERS.now && rest.made.filter(({ much }) => much < 1).length >= 2;
+  const waited = rest.waits;
+  if (full) rest.waits = true;
+  const wants = rest.waits;
   const { over } = layersOf(near, stand, w, h, minute, { square: true, half: PANE.layer * true2, shine: PANE.shine, ink: { palette, ground, minute }, atOnce: env.still === true, steps, early: earlyAt(1 + Math.log2(true2) / 2), dot: steered < 0 ? undefined : { is: steered, at: [state.rails.matterX[steered], state.rails.matterY[steered]] } });
-  const rests = over.rests ?? [];
+  if (full) rest.waits = waited;
+  // (A picture shows its patch where it lay when it was ASKED for; it is noted where it lies as the picture comes, and while it slides those are two places.)
+  if (!wants && rest.waits) ASKED.at = new Map(near.patches.map(({ patch }) => [patch, { by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0] }]));
+  const rests = seenMost(over.rests ?? [], w);
   COVERS.now = rests.some(({ whole, much }) => whole && much >= 1);
+  // (Each by its own size, and all of them by how much of each one sees.)
+  let [over1x, lights, all, most] = [1, 0, 0, 1];
+  for (const { much, stand: its1 } of [...(near.rest.base === null ? [] : [near.rest.base]), ...near.rest.made].reverse()) {
+    const by = its1.size / stand.size;
+    const seen = ease(much) * over1x;
+    const stays = 1 - clear(Math.log(by / PANE.blocks[0]) / Math.log(PANE.blocks[1] / PANE.blocks[0]));
+    over1x *= 1 - ease(much);
+    lights += seen * stays;
+    all += seen;
+    if (seen * stays > 0.03) most = Math.max(most, by);
+  }
+  Object.assign(PANE, { stays: all > 0 ? lights / all : 1, out: most });
   // (Nothing is laid then, and no dust comes back either.)
   if (PANE.left <= 0) return NOTHING_THERE;
   // (As much of the dust goes out as there is of the cloth.)
@@ -390,8 +541,23 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const { web, had, caster } = its;
   return {
     lay: (pixels, dust) => {
-      caster.glide(web, w, h, rests, ground, env.still !== true && performance.now() - BEGUN.at > PANE.dear);
-      if (PANE.left < 1) for (let i = 0; i < web.length; i += 1) web[i] = over1(ground, web[i], Math.round(PANE.left * 256));
+      // (Never in a hurry where a picture of another light is coming: half there it would be shown whole, or not at all, and all of it would flash.)
+      const lights = near.rest.made.map(({ light }) => light ?? 0);
+      // (Nor where a kept one lies beneath: that alone would be shown.)
+      const kept = near.rest.base !== null && rests[0]?.ink === near.rest.base.ink;
+      const even = !kept && Math.max(...lights) < 1.06 * Math.min(...lights) + 0.5;
+      caster.glide(web, w, h, rests.slice(0, 3), ground, env.still !== true && even && performance.now() - BEGUN.at > PANE.dear);
+      // (A fourth, as when one rolls out quickly: the painter lays three, so it is laid by itself and over them.)
+      if (rests.length > 3) {
+        const [last, second] = [rests[3], (its.second ??= newCaster())];
+        if (its.over.length !== web.length) its.over = new Uint32Array(web.length);
+        second.glide(its.over, w, h, [{ ...last, much: 1 }], 0, false);
+        const share = Math.round(last.much * 256);
+        for (let i = 0; i < web.length; i += 1) if (its.over[i] !== 0) web[i] = over1(web[i], its.over[i], share);
+      }
+      INKS.read(web, ground);
+      const much = PANE.left * PANE.stays;
+      if (much < 1) for (let i = 0; i < web.length; i += 1) web[i] = INKS.dimmed(web[i], much);
       if (come >= 1) {
         for (let i = 0; i < web.length; i += 1) if (pixels[i] === 0) pixels[i] = web[i];
         return;
@@ -415,6 +581,59 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
 /** Whether a picture of this web fills the window, as one stands now (or, while the way to one galaxy has all of it, as one would come back). */
 const COVERS = { now: false };
 export const underCovers = (): boolean => COVERS.now;
+/**
+ * A WEB THAT GIVES WAY GOES DOWN ITS OWN INKS: gold through rose to violet to the ground, as where there is less matter. (Its gold laid thinner on the ground is olive, which no matter has.) Which ink a light has is read off the picture itself. `light`: the mean of all its cells, over the ground.
+ */
+const lightAt = (v: number): number => (77 * (v & 255) + 151 * ((v >>> 8) & 255) + 28 * ((v >>> 16) & 255)) >> 8;
+export const INKS = {
+  light: 0,
+  ground: 0xff000000,
+  /** Red, green, blue for each light. */
+  ramp: new Float32Array(256 * 3),
+  /** Read off a picture; every so many cells will do, and what no cell has lies between those that have. */
+  read(web: Uint32Array, ground: number): void {
+    const sum = new Float64Array(256 * 4);
+    const g = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
+    const dark = lightAt(ground);
+    let [all, n] = [0, 0];
+    for (let i = 0; i < web.length; i += 5, n += 1) {
+      const v = web[i] === 0 ? ground : web[i];
+      const l = lightAt(v);
+      all += Math.max(0, l - dark);
+      sum[l * 4] += v & 255;
+      sum[l * 4 + 1] += (v >>> 8) & 255;
+      sum[l * 4 + 2] += (v >>> 16) & 255;
+      sum[l * 4 + 3] += 1;
+    }
+    INKS.light = all / Math.max(1, n);
+    INKS.ground = ground;
+    let last = Math.min(255, dark);
+    let had = g;
+    for (let l = 0; l <= last; l += 1) INKS.ramp.set(g, l * 3);
+    for (let l = last + 1; l < 256; l += 1) {
+      if (sum[l * 4 + 3] < 3 && l < 255) continue;
+      const own = sum[l * 4 + 3] < 3 ? had.map((v) => Math.min(255, v + l - last)) : [0, 1, 2].map((c) => sum[l * 4 + c] / sum[l * 4 + 3]);
+      for (let k = last + 1; k <= l; k += 1) for (let c = 0; c < 3; c += 1) INKS.ramp[k * 3 + c] = had[c] + ((own[c] - had[c]) * (k - last)) / (l - last);
+      [last, had] = [l, own];
+    }
+  },
+  /** An ink with so much of its light. One that isn't the web's (a galaxy's) keeps its own hue. */
+  dimmed(v: number, much: number): number {
+    const { ramp, ground } = INKS;
+    const its = v === 0 ? ground : v;
+    if (much >= 1 || its === ground) return its;
+    const dark = lightAt(ground);
+    const l = lightAt(its);
+    const to = l <= dark ? l : Math.round(dark + (l - dark) * much);
+    let out = 0xff000000;
+    for (let c = 0; c < 3; c += 1) {
+      const g = (ground >>> (c * 8)) & 255;
+      const own = g + (((its >>> (c * 8)) & 255) - g) * much + ramp[to * 3 + c] - (g + (ramp[l * 3 + c] - g) * much);
+      out |= (own < 0 ? 0 : own > 255 ? 255 : (own + 0.5) | 0) << (c * 8);
+    }
+    return out >>> 0;
+  },
+};
 /** One ink over another, so many 256ths of it. */
 const over1 = (a: number, b: number, much: number): number => (0xff000000 | ((((a & 0xff00ff) * (256 - much) + (b & 0xff00ff) * much) >>> 8) & 0xff00ff) | ((((a >>> 8) & 255) * (256 - much) + ((b >>> 8) & 255) * much) & 0xff00)) >>> 0;
 /** Past the whole map the chart is still drawn now and then, for what is the map's own hand (`out-map.ts`): then neither its dust nor the cloth is in it. */

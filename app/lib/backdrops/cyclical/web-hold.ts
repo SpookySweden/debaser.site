@@ -1,0 +1,48 @@
+import { sharesOf, THROW } from './web-throw';
+
+/**
+ * HOW MUCH THE WEB MAY HOLD, one limit over all its threads together (docs/lanes/web-memory/REPORT.md). Three hold something: the helper that makes patches and weaves their leaves (it keeps no more than it is at work with, `web-zoom.ts`: a fixed share),
+ * the helper of the pictures (the leaves: each lies there and nowhere else), and the page (the pictures of the way to one galaxy). The leaves have what the others leave: what is farthest from what one looks at goes first, and of two alike what was longest not looked at;
+ * and nothing is woven that would have to go at once. What has gone is woven again when one comes near it: the same leaf to the last digit.
+ */
+export const HOLDS = { /** Megabytes, all together. */ most: 600, /** Of these the helper that weaves, at work: its runs' dots and what is kept for them (some 220), and its kernel (160 to 220, given back after each piece of work). */ weaver: 430, /** And while it makes the way to one galaxy, which has leaves of its own and wide pictures. */ toward: 170, /** A way of a patch that nobody has woven yet is taken to be so large. */ way: 55 };
+/** What the page itself holds (bytes), told by `toward-pane.ts`; and whether that way is being made. */
+export const PAGE = { bytes: 0, makes: false };
+const MB = 1048576;
+/** So much the leaves may have (bytes). */
+const leavesMost = (): number => (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes;
+
+/** A patch whose leaves are there, or are to be: by the box's three ways, how many bytes, and how many when all of it was last there or will be. */
+export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number] };
+export const holding = (name: number, depth: number): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0] });
+/** What one looks at: how deep, which way, and by which patches. */
+export type Looks = { sees: number; depth: number; ahead: readonly number[]; names: readonly (number | undefined)[] };
+/** How far a way of a patch is from being seen: 0, it is in the picture. */
+function rankOf({ name, depth: k }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+  // (A leaf nearly edge on has no share in a picture.)
+  if (sharesOf(ahead, undefined, depth)[way] < THROW.least) return 20 + Math.abs(k - depth);
+  const seen = k === sees || k === sees - 1 || (sees < 1 && k === 1);
+  if (seen) return names.includes(name) ? 0 : 1;
+  return k === sees + 1 ? 2 : k === 0 && depth < 1.6 ? 3 : 4 + Math.abs(k - depth);
+}
+/** Which ways of which patches may be there, the nearest first until the limit is reached (what is in the picture always), and which have to go for it. */
+export function shared(all: readonly Holding[], looks: Looks): { may: (name: number, way: number) => boolean; goes: { name: number; way: number }[] } {
+  const list = all.flatMap((it) => [0, 1, 2].map((way) => ({ it, way, rank: rankOf(it, way, looks) }))).sort((a, b) => a.rank - b.rank || b.it.name - a.it.name || a.way - b.way);
+  const most = leavesMost();
+  const fits = new Set<string>();
+  let sum = 0;
+  for (const { it, way, rank } of list) {
+    sum += Math.max(it.bytes[way], it.full[way] > 0 ? it.full[way] : HOLDS.way * MB);
+    if (rank > 0 && sum > most) break;
+    fits.add(`${it.name} ${way}`);
+  }
+  let there = all.reduce((s, { bytes }) => s + bytes[0] + bytes[1] + bytes[2], 0);
+  const goes: { name: number; way: number }[] = [];
+  for (const { it, way } of list.reverse()) {
+    if (there <= most) break;
+    if (it.bytes[way] === 0 || fits.has(`${it.name} ${way}`)) continue;
+    there -= it.bytes[way];
+    goes.push({ name: it.name, way });
+  }
+  return { may: (name, way) => fits.has(`${name} ${way}`), goes };
+}

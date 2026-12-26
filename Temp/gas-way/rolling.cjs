@@ -2,17 +2,17 @@
 //   node Temp/gas-way/rolling.cjs [600x323] [from 0.04] [to 0.01] [rounds 4] [--old <another copy's folder>] [k p]        off (today's), on, and on as the other copy has it, in turns. Under a minute.
 'use strict';
 setTimeout(() => process.exit(3), 150_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
+const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright'), { put } = require('./real.cjs');
 const args = process.argv.slice(2), at = args.indexOf('--old'), old = at >= 0 ? args.splice(at, 2)[1] : null, [size = '600x323', from = '0.04', to = '0.01', rounds = '4', k = '7', p = '3'] = args;
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 async function inPage({ dyes, size, from, to, rounds, k, p, names }) {
   const [w, h] = size.split('x').map(Number), sides = []; let made = null;
   for (const [name, on] of names) {
-    const L = window[name], E = L('engine.ts'), G = L('starfieldplus/gas/way.ts').GAS_WAY, S = L('starfieldplus/sim.ts'), K = L('knobs.ts'), SEE = L('seeing/looking.ts'), HELP = L('starfieldplus/gas/helper.ts'), V = L('starfieldplus/gas/live.ts');
+    const L = window[name]; try { L('starfieldplus/gas/rings.ts'); L.rings = true; } catch { L.rings = false; } const E = L('engine.ts'), G = L('starfieldplus/gas/way.ts').GAS_WAY, S = L('starfieldplus/sim.ts'), K = L('knobs.ts'), SEE = L('seeing/looking.ts'), HELP = L('starfieldplus/gas/helper.ts'), V = L('starfieldplus/gas/live.ts');
     L('starfieldplus/hearth.ts').HEARTH.on = false;
     const palette = Object.fromEntries(E.DYES.filter((n) => dyes[n]).map((n) => [n, E.pixelFromHex(dyes[n])])), env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: E.pixel(18, 8, 14) };
     const values = K.parseValues(L('cyclical/def.ts').CYCLICAL_DEF, { music: 0, moments: 0, detail: 'high', twinkle: 0, colours: 'true' }), px = new Uint32Array(w * h), en = S.starfieldplusEngine, spent = {};
-    if (on) for (const [file, fn] of [['skin.ts', 'tend'], ['near.ts', 'tendRing'], ['draw.ts', 'drawGas'], ['draw.ts', 'drawGasRing']]) { const m = L(`starfieldplus/gas/${file}`), was = m[fn]; m[fn] = (...a) => { const t = performance.now(), r = was(...a); spent[fn] = (spent[fn] ?? 0) + performance.now() - t; return r; }; }
+    if (on) for (const [file, fn] of [['skin.ts', 'tend'], [L.rings ? 'rings.ts' : 'near.ts', 'tendRing'], ['draw.ts', 'drawGas'], ['draw.ts', 'drawGasRing']]) { const m = L(`starfieldplus/gas/${file}`), was = m[fn]; m[fn] = (...a) => { const t = performance.now(), r = was(...a); spent[fn] = (spent[fn] ?? 0) + performance.now() - t; return r; }; }
     G.on = on; const state = L('cyclical/dive.ts').galaxyOf(L('cyclical/galaxies.ts').HOME_SEED, env);
     const pic = () => { G.on = on; for (const f in spent) spent[f] = 0; const t = performance.now(); en.step(state, values, env); SEE.seeThrough(values); px.fill(0); en.render(state, values, px, palette, env); SEE.seeThrough(null); return performance.now() - t; };
     pic(); S.goTo(state, k, values, p); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic();
@@ -25,9 +25,9 @@ async function inPage({ dyes, size, from, to, rounds, k, p, names }) {
   for (let r = 0; r < rounds; r += 1) for (const way of ['zoom-in', 'zoom-out']) {
     for (let n = 0; n < 12; n += 1) for (const s of sides) {
       const z = s.state.visit.zoom; if (way === 'zoom-in' ? z > to : z < from) s.act(way); else if (n > 9) continue;
-      for (let i = 0; i < 12; i += 1) { const ms = s.pic(); if (r === 0) continue; s.took.push(ms); (s.places[`${way} ${n} ${i}`] ??= []).push(ms); for (const f in s.spent) (s.parts[f] ??= []).push(s.spent[f]); s.slow.push([ms, s.state.visit.shown, way, ...Object.values(s.spent)]); }
+      for (let i = 0; i < 12; i += 1) { const ms = s.pic(); if (s.on) await new Promise(requestAnimationFrame); if (r === 0) continue; s.took.push(ms); (s.places[`${way} ${n} ${i}`] ??= []).push(ms); for (const f in s.spent) (s.parts[f] ??= []).push(s.spent[f]); s.slow.push([ms, s.state.visit.shown, way, ...Object.values(s.spent)]); }
     }
-    for (const s of sides) for (let i = 0; i < 30; i += 1) { const ms = s.pic(); if (i > 9 && r > 0) s.rest.push(ms); }
+    for (const s of sides) for (let i = 0; i < 30; i += 1) { const ms = s.pic(); if (s.on) await new Promise(requestAnimationFrame); if (i > 9 && r > 0) s.rest.push(ms); }
     await new Promise((d) => setTimeout(d, 5));
   }
   return sides.map(({ on, took, places, rest, parts, slow }) => ({ on, took, each: Object.values(places).map((a) => a.sort((x, y) => x - y)[a.length >> 1]), rest, parts, slow: slow.sort((a, b) => b[0] - a[0]).slice(0, 10) }));
@@ -35,7 +35,7 @@ async function inPage({ dyes, size, from, to, rounds, k, p, names }) {
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage(); page.on('pageerror', (e) => console.log(String(e)));
   await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })); await page.goto('http://localhost/');
-  await page.addScriptTag({ content: pack(ROOT, '__new') }); if (old) await page.addScriptTag({ content: pack(path.resolve(old), '__old') });
+  await put(page, pack(ROOT, '__new'), '__new'); if (old) await put(page, pack(path.resolve(old), '__old'), '__old');
   const names = [['__new', false], ['__new', true], ...(old ? [['__old', true]] : [])], said = ['off (today)', 'on', 'on, the other copy'];
   // (One copy of the code can hold but one world's switch and rings: off and on share it, each setting the switch before its picture.)
   // (A cloud machine is lent out to others too: how much of its time was taken meanwhile, by its own count, and how fast it does a fixed sum before and after.)
