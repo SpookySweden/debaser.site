@@ -121,7 +121,7 @@ const RESTS = [
       if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
       else if (!l.inside) await point(l.map);
-      else if (!opened) { if (!v || v.system !== way.went.sun || (v.planet < 0 && v.shown > 1.8)) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
+      else if (!opened) { if (!v || v.system !== way.went.sun || (v.planet < 0 && v.shown > 12)) await point(l.sky?.sun); else if (v.planet < 0 && v.shown > 1.8) await page.mouse.move(24 * CELL, 24 * CELL); /* (at the sun the pointer lies aside, where no world goes by under it: the wheel goes on to the sun) */ else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
       await hide();
       told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)), away: l.sky?.away ?? undefined, ...sunOf(l) });
       await page.mouse.wheel(0, -100);
