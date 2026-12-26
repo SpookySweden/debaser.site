@@ -31,7 +31,7 @@ export function giveOnce(): void {
 if (GAS_WAY.on) giveOnce();
 
 /** The heights it is practised at (radii over the tops): the near clouds first, for they are the dearest to meet unpractised; then the whole ball, and the deep. So many pictures at each, on a sheet so wide and high. */
-const HEIGHTS = [0.018, 0.012, 0.004, 2, 0.4, 0.05, 0.0025, 0.0008, -0.0015, -0.004], QUICKLY = 2, /** And which way one looks at each. */ TURNS = [0, 3.04, 3.04, 0, 0, 1.9, 4.4, 0.1, 2.5, 5.2], NEAREST = 3, EACH = 15, WIDE = 150, HIGH = 81;
+const HEIGHTS = [0.018, 0.012, 0.004, 0.013, 2, 0.4, 0.05, 0.0025, 0.0008, -0.0015, -0.004], /** How fast one goes in at each (its share a picture; at the fourth quickly OUT: a ring is bent the other way then, and at the first roll back that was met unpractised). */ PACE = [0.02, 0.02, 0.04, -0.045, 0.012, 0.012, 0.02, 0.02, 0.02, 0.02, 0.02], /** And which way one looks at each. */ TURNS = [0, 3.04, 3.04, 3.04, 0, 0, 1.9, 4.4, 0.1, 2.5, 5.2], NEAREST = 4, EACH = 15, WIDE = 150, HIGH = 81;
 /** (`left`: pictures still to come; for the checks as well.) */
 export const PRACTICE = { left: HEIGHTS.length * EACH, sheet: new Uint32Array(0) };
 /** The first pictures at each height are small: what the browser meets for the first time it does ten times as slowly. */
@@ -80,8 +80,7 @@ export function practise(look: GasLook, clock: number, w: number, h: number, bal
   // (Among the near clouds a picture counts when there is a ring of them to draw: the threads take most of a second to wake, and it was gone through without a single one. Not for ever.)
   if (base > 0.03 || ringShown().of === skin || waited >= WAITS) PRACTICE.left -= 1; else { waited += 1; if (waited % 6 !== 1) return true; }
   const wide = Math.round(WIDE * Math.min(1, (of + 2) / GROWS)), high = Math.round(HIGH * Math.min(1, (of + 2) / GROWS));
-  // (At one of them quickly, so that a ring is seen from beside its place.)
-  const near = base < 0.06, heightOf = (k: number): number => base * (1.17 - Math.min(k, HOLDS) * (at === QUICKLY ? 0.04 : near ? 0.02 : 0.012)), height = heightOf(of);
+  const near = base < 0.06, heightOf = (k: number): number => base * ((PACE[at] < 0 ? 0.8 : 1.17) - Math.min(k, HOLDS) * PACE[at]), height = heightOf(of);
   // (Near by through the page's own lens, a small window cut out of its picture: with a small one's the clouds went by a quarter as fast, and what a ring bent by many cells asks for was met for the first time among the first real ones.)
   const focal = near ? Math.max(w, h) * 0.55 : wide * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
   const sheet = PRACTICE.sheet.subarray(0, wide * high), ringed = of % 3 === 0;
