@@ -80,13 +80,28 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
 }
 const FEW = 3;
 /** THE PAGE'S LIST: which leaf is woven next, whoever has a hand free, and which ways of which patches are whole. */
-export function makeList(): { patch: (name: number, depth: number, /** It has leaves square to the third way alone. */ flat?: boolean) => void; next: (looked: Looked, /** Whether there is room for it (`web-hold.ts`). */ may?: (name: number, way: number) => boolean) => Asks | null; /** One could not be woven: it is asked for again. */ again: (asks: Asks) => void; /** A way of a patch has been let go: it is woven again when it is wanted. */ forget: (name: number, way: number) => void; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
-  type Way = { given: number; got: Set<number>; many: number | null };
+export function makeList(): { patch: (name: number, depth: number, /** It has leaves square to the third way alone. */ flat?: boolean) => void; next: (looked: Looked, /** Whether there is room for it (`web-hold.ts`). */ may?: (name: number, way: number, /** One of its first quarter. */ first?: boolean) => boolean) => Asks | null; /** One could not be woven: it is asked for again. */ again: (asks: Asks) => void; /** A way of a patch has been let go: it is woven again when it is wanted; `but`: but for its first quarter. */ forget: (name: number, way: number, but?: boolean) => void; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
+  type Way = { given: number; got: Set<number>; many: number | null; /** So many are its first quarter (every fourth). */ first: number | null };
   const there = new Map<number, { name: number; ways: Way[] }>();
   return {
-    patch: (name, depth, flat = false) => void there.set(depth, { name, ways: [0, 1, 2].map((way) => ({ given: 0, got: new Set(), many: flat && way !== 2 ? 0 : null })) }),
+    patch: (name, depth, flat = false) => void there.set(depth, { name, ways: [0, 1, 2].map((way) => ({ given: 0, got: new Set(), many: flat && way !== 2 ? 0 : null, first: null })) }),
     next: ({ depth, ahead, square }, may = () => true) => {
       const sees = seenAt(depth);
+      /** The first quarter of a depth's way (`web-hold.ts`: the wider ones stand whole). */
+      const quarter = (k: number, way: number): Asks | null => {
+        const it = there.get(k);
+        const its = it?.ways[way];
+        return it === undefined || its === undefined || its.many === 0 || its.given >= (its.first ?? 1) || !may(it.name, way, true) ? null : { name: it.name, way, at: its.given++ };
+      };
+      const here = (k: number, way: number): boolean => {
+        const its = there.get(k)?.ways[way];
+        return its === undefined || its.many === 0 || (its.many !== null && its.given >= its.many);
+      };
+      // (After the picture's own, before anything finer.)
+      if (here(sees, waysFor(ahead)[0]) && here(sees - 1, waysFor(ahead)[0])) for (const k of [sees - 2, sees - 3, ...(sees <= 2 ? [0] : [])]) for (const way of k === 0 ? [0, 1, 2] : [waysFor(ahead)[0]]) {
+        const its = quarter(k, way);
+        if (its !== null) return its;
+      }
       // (Under the map one rolls on from depth to depth without a rest: the first few leaves of each that is there, which make a cloth of it, before the many that make it rich.)
       if (square === true) for (const k of [sees, sees + 1, sees + 2]) {
         const its = there.get(k)?.ways[waysFor(ahead)[0]];
@@ -114,14 +129,19 @@ export function makeList(): { patch: (name: number, depth: number, /** It has le
       const its = [...there.values()].find((it) => it.name === name)?.ways[way];
       if (its !== undefined) its.given = Math.min(its.given, at);
     },
-    forget: (name, way) => {
+    forget: (name, way, but = false) => {
       const its = [...there.values()].find((it) => it.name === name);
-      if (its !== undefined) its.ways[way] = { given: 0, got: new Set(), many: its.ways[way].many };
+      if (its !== undefined) {
+        const { many, first } = its.ways[way];
+        const stays = but ? (first ?? 0) : 0;
+        its.ways[way] = { given: stays, got: new Set(Array.from({ length: stays }, (_, i) => i)), many, first };
+      }
     },
     told: ({ name, way, at, woven, ranks, many }) => {
       const its = [...there.values()].find((it) => it.name === name)?.ways[way];
       if (its === undefined) return -1;
       its.many = many;
+      its.first = ranks[0] ?? null;
       its.given = Math.max(its.given, at + 1);
       if (woven !== null) its.got.add(at);
       let first = 0;

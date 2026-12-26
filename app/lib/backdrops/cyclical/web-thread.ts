@@ -203,7 +203,7 @@ export const wovenWhole = (patch: Patch): boolean => RESTS.get(patch)?.whole(pat
 /** Leaves turned farther than this from the eye can't stand for the web alone; nor can a patch so much coarser than what one looks at, nor one that ends in the picture: from what one looks at it must reach so far (of the picture's width), with so much of its ball. */
 const ENOUGH = { faces: 0.5, coarser: 2.3, reach: 0.45, ball: 0.88 };
 /** The helper of the pictures at rest: told of every cloth as it comes, and of the net once. Null where there can be none; one that fails is let go, and the points stand. */
-function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: Patch, name: number, flat: boolean) => void; leaf: (told: Told, stage: number, came: { bytes: number; got: number }) => void; /** That way of a patch can't be woven: nobody waits for it. */ none: (name: number, way: number) => void; /** What there is room for; and what there is none for any more has gone. */ room: (looked: Looked, gone: (name: number, way: number) => void) => (name: number, way: number) => boolean; end: () => void }) | null {
+function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: Patch, name: number, flat: boolean) => void; leaf: (told: Told, stage: number, came: { bytes: number; got: number }) => void; /** That way of a patch can't be woven: nobody waits for it. */ none: (name: number, way: number) => void; /** What there is room for; and what there is none for any more has gone. */ room: (looked: Looked, gone: (name: number, way: number, but?: boolean) => void) => (name: number, way: number, first?: boolean) => boolean; end: () => void }) | null {
   if (start === null) return null;
   let worker: Worker;
   try {
@@ -246,13 +246,14 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       if (goes.length > 0 && !failed) {
         id += 1;
         send({ goes });
-        for (const { name, way } of goes) {
+        for (const { name, way, but } of goes) {
           const its = live.find((it) => it.name === name);
           if (its === undefined) continue;
-          its.there[way] = false;
-          its.stage[way] = -1;
-          its.holds.bytes[way] = 0;
-          gone(name, way);
+          its.there[way] = but === true;
+          its.stage[way] = but === true ? 0 : -1;
+          its.holds.bytes[way] = but === true ? its.holds.first[way] : 0;
+          if (but !== true) its.holds.first[way] = 0;
+          gone(name, way, but);
         }
       }
       return may;
@@ -261,6 +262,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       const its = live.find((it) => it.name === name);
       if (failed || its === undefined || woven === null) return;
       its.holds.bytes[way] += bytes;
+      if (stage >= 0 && its.holds.first[way] === 0) its.holds.first[way] = its.holds.bytes[way];
       its.holds.full[way] = got >= many ? its.holds.bytes[way] : Math.max(its.holds.full[way], (its.holds.bytes[way] / got) * many);
       id += 1;
       send({ live: live.map((it) => it.name), leaf: { name, wide: wideOf(its.depth), woven, way, stage: Math.max(stage, its.stage[way]) } }, leafLists(woven));
@@ -368,8 +370,8 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   let weaves: Asks | null = null;
   /** Which ways of which patches have been let go since the last leaves came. */
   const went = new Set<string>();
-  const may = (looked: Looked): ((name: number, way: number) => boolean) => rests?.room(looked, (name, way) => {
-    list.forget(name, way);
+  const may = (looked: Looked): ((name: number, way: number, first?: boolean) => boolean) => rests?.room(looked, (name, way, but) => {
+    list.forget(name, way, but);
     went.add(`${name} ${way}`);
     if (weaves?.name === name && weaves.way === way) weaves = { ...weaves, name: NaN };
   }) ?? (() => true);

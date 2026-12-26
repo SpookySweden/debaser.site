@@ -12,6 +12,10 @@ module.exports = {
   twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [3.4, 4.8]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
   none: [],
+  /** A leaf's list of squares is handed over with it, and gone. */
+  handed: [['web-weave.ts', 'blocks: which.slice()', 'blocks: which']],
+  /** No wider depth stands ready for the way out. */
+  narrow: [['web-hold.ts', '(k > 0 ? k === sees - 2 || k === sees - 3 : sees <= 2)', '(k > 9 && sees > 9)']],
   /** The whole box is laid in lines as well, over two cells each. */
   thin: [['web-throw.ts', 'const long = P === SIDE ? 0 :', 'const long = P === SIDE ? 1 :']],
   /** The first leaf of the second patch can't be woven, once. */

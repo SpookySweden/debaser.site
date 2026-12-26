@@ -63,7 +63,7 @@ export function setsOut({ room }: Held, leaf: HeldLeaf, dots: Int16Array): void 
 /** A leaf's dots as they lie in the kernel (sixteen bits, four to a dot). */
 export const dotsOf = ({ room }: Held, { kept }: HeldLeaf): Int16Array => (kept === null ? new Int16Array(0) : new Int16Array(room.memory.buffer, kept.at, kept.dots * 4));
 /** LEAVES LET GO (`goes`), of whichever patch in one kernel: the others move together, so that their room is there again. `all`: every patch that has leaves in it; nothing else may lie there. */
-export function letGo(room: WeaveRoom, all: readonly Held[], goes: (held: Held, leaf: { way: number }) => boolean): void {
+export function letGo(room: WeaveRoom, all: readonly Held[], goes: (held: Held, leaf: { way: number; rank: number }) => boolean): void {
   let to = Infinity;
   for (const held of all) for (const leaf of held.leaves) to = Math.min(to, leaf.from);
   if (to === Infinity) return;
