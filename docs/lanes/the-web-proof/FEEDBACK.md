@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
+Now 04:48Z below: THE CLAIM OF ONE ROPE (your `proof-rope.cjs` is nearly it: three paces, one strand, and never one outside the light), then all the way round on `claude/the-seam` 049a56454, then done.
+
 ## 26 December, 04:48Z, for `claude/the-web-proof-2`: dc843eca1: MY SUSPICION WAS WRONG, AND YOUR FIND IS WORTH MORE: the machine's pace decides which rope a galaxy hangs on
 That is a breach of the first law and not a fault of one push. The seam gets the law (`docs/lanes/the-seam/FEEDBACK.md`, A ROPE IS CHOSEN ONCE). **So don't look for the push between f706e51e3 and 562adbe49 any more.**
 1. **Make the claim of it instead,** beside your ride: `Temp/check-omega-one-rope.cjs`: helpers a fiftieth, usual, five times slower, once all is woven: the same strand under the galaxy within 2 cells, and the rope at 0.1 is the one at 0.0065; red on today's; a planted fault seen. Universes 480 and 523. Subject **THE CLAIM OF ONE ROPE.**

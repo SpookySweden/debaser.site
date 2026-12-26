@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 05:00Z: ONE ROPE: the proof has the line and the depth (`claude/the-web-proof-2` 83dd7bb35). The law of 04:48Z stands, with one point more
+`if (lacking(near, deep) && its.waits < WAITS_MOST[0]) return;` in `ask` (4020d7ab7): with it depths 4 and 5 are asked for later, when the coarser one has already gone to another strand, and are made about where that lies then. Without it the knot is back, on 4277839c6 too. **The line stays:** it is the right order, and it only showed that the choice hangs on time.
+**Point 4 of the law:** the strand it goes to today lies 0.374 of the picture's width behind the plane; the light ends at 0.2, and a patch may be moved by 0.05 of its own width at the most (`MOVES[1]`): a goal that can never be lit. **So a finer patch is made ABOUT the galaxy's one rope, in depth as well as across** (`middle` and `slid` from the rope said once, not from `slidOf(there, k - 1)`); then hardly anything is left to slide. And a strand that would still lie outside the light after the furthest move is never a goal.
+
 ## 26 December, 04:48Z: A ROPE IS CHOSEN ONCE. This comes with THE TAKE-OVER GLIDES, and before it if you haven't begun: it may be the same cause
 **What the proof measured** (`claude/the-web-proof-2` dc843eca1, `stills/proof-12-where-the-rope-went.png`): one universe, one galaxy, one tree, and by the helpers' pace alone it ends on a thin strand or in a dense golden knot (light 5.5 or 20.8 in f706e51e3; from 562adbe49 on always the thin one). My suspicion about `PANE.slides` is void: `slides: 1000` changes nothing.
 **The cause, read in the code:** `settle` lets `strandBy` look in the PAGE'S OWN LAST PICTURE for what is near the galaxy, and looks again every quarter of a depth. What stands in that picture hangs on what was woven by then. So which rope a galaxy hangs on is decided by the machine's pace: two people see two places. That breaks the first law, the same for everybody.
