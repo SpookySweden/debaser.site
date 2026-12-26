@@ -381,7 +381,8 @@ const rolledOut = (state, values, env, most = 80) => {
       for (; presses < 60 && run.rung === 'cosmos'; ) {
         engine.action(run, 'zoom-in', v, keyEnv);
         presses += 1;
-        for (let s = 0; s < 6; s += 1) engine.step(run, v, keyEnv);
+        // (Each come to rest before the next: how many it takes is asked, not how quickly they are made. Ten a second, till EVEN WHEEL: it is as near a tenth of a second later, and one more was pressed meanwhile.)
+        for (let s = 0; s < 40; s += 1) engine.step(run, v, keyEnv);
       }
       ok(run.rung !== 'cosmos' && presses <= most, `the + key alone from zoom 1 over ${name} galaxy (lift ${lift[at].toFixed(3)}): dived in ${presses} presses (at most ${most})`);
     }
@@ -784,6 +785,9 @@ const rolledOut = (state, values, env, most = 80) => {
   Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
   const map = {};
   for (const told of ['near', 'share']) Object.defineProperty(farSky, told, { configurable: true, enumerable: true, get: () => map[told], set: (now) => { if (now !== undefined) map[told] = now; } });
+  // (EVEN WHEEL: OMEGA tells the wheel's law each step and each roll, for the web and its galaxies alike; the plain one is told the same. Each from a hand at rest.)
+  const WHEEL = require(path.join(OUT, 'even-wheel.js'));
+  WHEEL.wheelAnew();
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -797,10 +801,11 @@ const rolledOut = (state, values, env, most = 80) => {
   // The plain one runs on the knobs the dot's galaxy runs on (push 3: its phase laid over the reader's own; the clock stands
   // still here, so they stay as they are).
   const lv = { ...O.galaxyValues(state, v) };
+  WHEEL.wheelAnew();
   const own = play(
-    (e) => SFP.step(plain, lv, e),
+    (e) => { WHEEL.wheelStep(); SFP.step(plain, lv, e); },
     (px, e) => SFP.render(plain, lv, px, palette, e),
-    (a, e) => SFP.action(plain, a, lv, e),
+    (a, e) => { WHEEL.wheelHeard(a); SFP.action(plain, a, lv, e); },
     (x, y, m, e) => SFP.press(plain, x, y, lv, e, m),
     (x, y) => words(plain, x, y),
     (e) => SFP.meters(plain, lv, e),
@@ -1028,7 +1033,9 @@ const rolledOut = (state, values, env, most = 80) => {
     height: 150,
     getContext: () => ({ createImageData: (cw, ch) => ({ data: new Uint8ClampedArray(cw * ch * 4), width: cw, height: ch }), putImageData: (image) => pictures.push(image.data) }),
   };
-  thread({ type: 'init', engine: 'cyclical', canvas, w, h, values: v, solids: [], palette, ground: 0 });
+  // (`wheel`: told as the page tells it, `CanvasBackdrop.tsx`; untold, the thread keeps the old way of the wheel.)
+  const wheel = require(path.join(OUT, 'even-wheel.js')).EVEN_WHEEL.on;
+  thread({ type: 'init', engine: 'cyclical', canvas, w, h, values: v, solids: [], palette, ground: 0, wheel });
   const there = [];
   for (const [what, a] of script) {
     if (what === 'action') thread({ type: 'action', name: a });
@@ -1049,7 +1056,7 @@ const rolledOut = (state, values, env, most = 80) => {
     return replies.find((r) => r.type === 'drawn').meters.find((m) => m.id === 'scale').value;
   };
   const inside = meters();
-  thread({ type: 'init', engine: 'cyclical', w: w + 60, h: h - 20, values: v, solids: [], palette, ground: 0 });
+  thread({ type: 'init', engine: 'cyclical', w: w + 60, h: h - 20, values: v, solids: [], palette, ground: 0, wheel });
   ok(inside > 0 && meters() === inside && !replies.some((r) => r.type === 'failed'), `a resized window keeps you where you were (${inside})`);
   ok(pictures.at(-1).length === (w + 60) * (h - 20) * 4, 'at its new size');
 }
