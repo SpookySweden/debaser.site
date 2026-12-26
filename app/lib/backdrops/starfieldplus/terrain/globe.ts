@@ -124,6 +124,11 @@ export type TerrainState = {
    */
   madeFrom?: Map<string, MadeFrom>;
   relook?: Map<string, MadeFrom & { at: number }>;
+  /** WORLDS LET GO (`let-go.ts`): the planets followed, the last one last; the worlds whose ground went; those of them that were edited, as they were; and the world whose colour is being learnt (`own-ink.ts`). */
+  followed?: Set<string>;
+  gone?: Set<string>;
+  aside?: Map<string, World>;
+  learns?: string;
 };
 
 /** What a world's ground is made from that EDIT can change on the rails (its turning aside: TURNS T5's `turned`). */
@@ -152,6 +157,12 @@ export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], s
   if (ts.bodies === null) ts.bodies = bodiesOf(systems);
   const sys = ts.bodies[system];
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  const kept = asideOf(ts, key, body, sys?.suns[0]);
+  if (kept !== undefined) {
+    for (const _ of backSteps(ts, key, kept));
+    ts.worlds.set(key, kept);
+    return kept;
+  }
   if (body !== undefined) (ts.madeFrom ??= new Map()).set(key, madeFromOf(body, sys.suns[0]));
   const world = body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : makeWorld(body, sys.suns[0]);
   ts.worlds.set(key, world);
@@ -309,9 +320,33 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   }
   const sys = ts.bodies[system];
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  const kept = asideOf(ts, `${system}:${planet}:${moon}`, body, sys?.suns[0]);
+  if (kept !== undefined) return yield* backSteps(ts, `${system}:${planet}:${moon}`, kept);
   if (body !== undefined) (ts.madeFrom ??= new Map()).set(`${system}:${planet}:${moon}`, madeFromOf(body, sys.suns[0]));
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
   return yield* dressSteps(ts, yield* worldSteps(body, sys.suns[0]));
+}
+/** WORLDS LET GO: an edited world that was put aside when its ground went (`let-go.ts`); none if its body has been made another since. */
+function asideOf(ts: TerrainState, key: string, body: Body | undefined, sun: Pick<Sun, 'heat'> | undefined): World | undefined {
+  const kept = ts.aside?.get(key);
+  const was = ts.madeFrom?.get(key);
+  if (kept !== undefined && was !== undefined && body !== undefined && sameMade(madeFromOf(body, sun), was)) return kept;
+  if (kept !== undefined) {
+    ts.aside?.delete(key);
+    ts.firstWorlds?.delete(key);
+    ts.turning?.delete(key);
+  }
+  return undefined;
+}
+/** ...its ground made again as it came to be: its rivers and its clouds those of the world before the edit, its tiles baked for it as it is now (`retuned`). */
+function* backSteps(ts: TerrainState, key: string, kept: World): Generator<undefined, World> {
+  yield* dressSteps(ts, ts.firstWorlds?.get(key) ?? kept);
+  const wt = ts.made?.get(kept.key);
+  if (wt !== undefined) {
+    wt.world = kept;
+    bakeAgain(wt);
+  }
+  return kept;
 }
 /** A world as it was worked out, and all that its first picture needs: its inks' ground, its ground's first tiles, its clouds. */
 export function* dressSteps(ts: TerrainState, world: World): Generator<undefined, World> {

@@ -1,0 +1,75 @@
+/**
+ * WORLDS LET GO: the ground of the last few worlds stays, the others' goes. A world looked at is some 10 to 17 MB (its river net 6.6, its tiles up to 8, its clouds, the world itself 1.2), and
+ * every one ever looked at was kept. What goes is made again from its seed when one comes back, the same to the last cell, by the very road of a first visit (`globe.ts` `madeSome`, a slice a
+ * picture); only an edited world itself is put aside (`TerrainState.aside`), for its seed does not know the edit.
+ *
+ * Which stay: the one followed or flown to, always, and the one whose colour is being learnt (`own-ink.ts`); then those followed last. Those made only for their colour from afar go first.
+ */
+import { LAND } from '../../fly-the-land';
+import type { StarSystem } from '../universe';
+import type { TerrainState } from './globe';
+import type { World } from './planet';
+import { TILE, type WorldTiles } from './tiles';
+
+/**
+ * How many bytes of worlds may stay. The heaviest world there can be is 17 MB, so whoever goes to and fro between any two finds both, and a third as most worlds are.
+ * `waits`: over so many times that, one goes even while a flight or a fall is on (who flies on and on without ever arriving).
+ */
+export const WORLDS_KEPT = { bytes: 40_000_000, waits: 2 };
+/** The world itself, its noises and its climate's means. */
+const WORLD_BYTES = 1_200_000;
+/** A tile's rows: height, slope, own fine slope, kind, and the slope its kinds go by. */
+const tileBytes = (wt: WorldTiles): number => {
+  const [t] = wt.roots;
+  return t === undefined ? 0 : t.height.byteLength + t.slope.byteLength + t.raw.byteLength + t.biome.byteLength + t.biomeSlope.byteLength + TILE;
+};
+function groundBytes(wt: WorldTiles | undefined): number {
+  if (wt === undefined) return 0;
+  let all = wt.count * tileBytes(wt);
+  for (const row of Object.values(wt.rivers)) if (ArrayBuffer.isView(row)) all += row.byteLength;
+  return all;
+}
+/** What is kept of a world, in bytes. */
+export function worldBytes(ts: TerrainState, w: World): number {
+  const seen = ts.seen.get(w.key);
+  return WORLD_BYTES + groundBytes(seen?.tiles) + (seen?.detail.byteLength ?? 0) + groundBytes(ts.made?.get(w.key)) + (ts.madeDetail?.get(w.key)?.byteLength ?? 0);
+}
+
+/** One world's ground let go. Edited by hand (or about to be made again for it), the world itself is put aside. */
+function letGo(ts: TerrainState, key: string, w: World): void {
+  if (ts.firstWorlds?.has(key) === true || ts.turning?.has(key) === true) (ts.aside ??= new Map()).set(key, w);
+  else {
+    ts.madeFrom?.delete(key);
+    ts.relook?.delete(key);
+  }
+  if (ts.rest !== undefined && ts.rest.seen === ts.seen.get(w.key)) ts.rest = undefined;
+  ts.worlds.delete(key);
+  ts.seen.delete(w.key);
+  ts.made?.delete(w.key);
+  ts.madeDetail?.delete(w.key);
+  (ts.gone ??= new Set()).add(key);
+}
+
+/**
+ * A step's share of it (`step.ts`): at most one world goes. `to`: the planet followed or flown to. `rests`: neither a flight nor a fall is on. `ask` (`terrainWorld`): a world flown back to
+ * is asked for as one sets off, every step, as the first visit asks for one whose colour nobody knows yet.
+ */
+export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to: { system: number; planet: number } | null, rests: boolean, ask: (ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number) => World | null): void {
+  const key = to === null || to.planet < 0 ? '' : `${to.system}:${to.planet}:-1`;
+  const followed = (ts.followed ??= new Set());
+  if (key !== '' && to !== null) {
+    // (Last of the row: followed last.)
+    followed.delete(key);
+    followed.add(key);
+    if (ts.gone?.has(key) === true && (ts.worlds.has(key) || ask(ts, systems, to.system, to.planet) !== null)) ts.gone.delete(key);
+  }
+  // (With FLY THE LAND's key worlds are drawn from afar by what is kept of them, and one of them is not of its seed: there all stay.)
+  if (LAND.hand !== null) return;
+  let all = 0;
+  for (const w of ts.worlds.values()) if (w !== null) all += worldBytes(ts, w);
+  if (all <= WORLDS_KEPT.bytes * (rests ? 1 : WORLDS_KEPT.waits)) return;
+  const may = (k: string): boolean => k !== key && k !== ts.learns && k !== ts.retune?.key && (ts.worlds.get(k) ?? null) !== null;
+  const goes = [...ts.worlds.keys()].find((k) => !followed.has(k) && may(k)) ?? [...followed].find(may);
+  const w = goes === undefined ? undefined : ts.worlds.get(goes);
+  if (goes !== undefined && w !== undefined && w !== null) letGo(ts, goes, w);
+}
