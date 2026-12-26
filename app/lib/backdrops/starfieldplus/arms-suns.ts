@@ -68,7 +68,10 @@ function open(): Kernel | null {
 const floats = (k: Kernel, what: number, many: number): Float32Array => new Float32Array(k.memory.buffer, k.at(what), many);
 
 /** Whose suns stand in the kernel, and what is being made: the field where they stand, some rows a picture. */
-const now = { seed: Number.NaN, map: null as Float32Array | null, row: 0, turns: 0, there: 0, law: '', inked: '', heart: 0, halo: 0, many: 0, stream: 0, room: 0 };
+const now = { /** Whether the kernel's list of suns is the one last made for `LAST`; and whose dust and clouds were before them then. */ stands: false, behind: '', seed: Number.NaN, map: null as Float32Array | null, row: 0, turns: 0, there: 0, law: '', inked: '', heart: 0, halo: 0, many: 0, stream: 0, room: 0 };
+/** All the numbers the kernel is told for this picture, and was for the one its list was made for. */
+const TOLD = new Float32Array(256);
+const LAST = new Float32Array(256);
 /** Rows of the field worked out in one picture; and in how many pictures the same galaxy, a little older, goes over into what it is now. */
 const ROWS = 32;
 const TURNS = 60;
@@ -96,7 +99,7 @@ export function sunsReady(look: SunsLook): boolean {
     const balls = clusters(look.seed & 0xffff, look.map, look.young, loose);
     floats(k, 5, own.list.length).set(own.list);
     floats(k, 6, balls.list.length).set(balls.list);
-    Object.assign(now, { heart: own.heart, stream: own.list.length / 5, halo: balls.halo, many: balls.many });
+    Object.assign(now, { stands: false, heart: own.heart, stream: own.list.length / 5, halo: balls.halo, many: balls.many });
     // (The first time all of it at once: nobody sees it yet.)
     if (now.turns === 0) k.toward(1);
     now.turns = now.turns === 0 ? 1 : TURNS;
@@ -124,6 +127,7 @@ function inked(k: Kernel, look: ArmsLook): void {
     }
   });
   now.inked = key;
+  now.stands = false;
 }
 
 /** What the last picture had: how many suns were asked and how many stand in it, and where (the checks: across, down, how far off, how bright, which ink). */
@@ -142,10 +146,12 @@ export function sunsIn(pixels: Uint32Array, w: number, h: number, camera: Camera
   if (now.room !== w * h) {
     if (k.window(w * h) === 0) return;
     now.room = w * h;
+    now.stands = false;
   }
   const loose = look.loose ?? 0;
   now.there = Math.min(1, now.there + 1 / 20);
   if (now.turns > 1) {
+    now.stands = false;
     k.toward(1 / now.turns);
     now.turns -= 1;
   }
@@ -153,37 +159,53 @@ export function sunsIn(pixels: Uint32Array, w: number, h: number, camera: Camera
   const { buffer } = k.memory;
   // (A small galaxy has no march before it: what the last one saw was another galaxy.)
   const dusty = loose < 1 && seenThrough.upto !== null && seenThrough.by > 0 && Math.ceil(w / seenThrough.by) === seenThrough.W && Math.ceil(h / seenThrough.by) === seenThrough.H;
-  const P = floats(k, 0, 64);
-  P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, share * (now.there >= 1 ? 1 : now.there), LAW.dust[0], LAW.dust[1], 0, 1 / BOX, LAW.spill, LAW.faintest, VEIL_DEEP, 1 / LAW.crisp, 0.16 + (LAW.heap.tall - 0.16) * loose]);
-  new Uint32Array(buffer, k.at(0), 64)[16] = look.ground >>> 0;
-  if (dusty) floats(k, 16, seenThrough.W * seenThrough.H * 4).set(seenThrough.upto as Float32Array);
+  TOLD.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, share * (now.there >= 1 ? 1 : now.there), LAW.dust[0], LAW.dust[1], 0, 1 / BOX, LAW.spill, LAW.faintest, VEIL_DEEP, 1 / LAW.crisp, 0.16 + (LAW.heap.tall - 0.16) * loose]);
   const veiled = seam.w === w && seam.h === h;
-  if (veiled) {
-    floats(k, 14, w * h).set(seam.veil);
-    floats(k, 15, w * h).set(seam.veilFar);
-  }
-  k.begin(dusty ? seenThrough.W : 0, seenThrough.H, seenThrough.by, veiled ? 1 : 0);
-  k.eye(w, h);
   const blue = LAW.blue * look.young;
   const thick = LAW.thick.map((v) => v + (LAW.heap.thick - v) * loose);
   const bare = 1 - Math.min(1, look.gas * 1.4);
   const [more, brighter] = [0, 1].map((k) => 1 + (LAW.bare[k] + (LAW.heap.bare[k] - LAW.bare[k]) * loose - 1) * bare);
   const sizes = [...LAW.small, ...LAW.great];
-  const F = floats(k, 1, sizes.length * 16);
+  const F = TOLD.subarray(64);
   sizes.forEach(({ box, sees, many, bright }, n) => {
     const great = n >= LAW.small.length;
     const heaped = 1 + ((great ? LAW.heap.great : LAW.heap.many) - 1) * loose;
     const wide = 1 + (LAW.heap.far - 1) * loose;
     F.set([box, sees * box * (great || box < 0.08 ? 1 : wide), !great && box >= 0.08 ? 1 : 0, many * more * heaped, many * blue * heaped * (1 + (LAW.heap.blue - 1) * loose), LAW.least, great ? 0.02 * (box / 0.016) * box * box * bright * brighter : 3 * box * bright * brighter * wide, great ? LAW.top : LAW.most, great ? 1 : 0, LAW.soft, great ? LAW.near[1] : LAW.near[0], thick[0], thick[1], box <= 0.16 ? LAW.knots : 0, n + 1, 1], n * 16);
   });
-  for (let n = 0; n < sizes.length; n += 1) k.family(n, look.seed & 0xffff);
-  if (LAW.heart > 0 && loose < 1) k.own(0, now.heart, 0.75 * LAW.heart, 1.5);
-  if (LAW.stream > 0 && loose < 1) k.own(now.heart, now.stream, 0.9 * LAW.stream, 1.5);
-  if (LAW.halo > 0) k.balls(0, now.halo, LAW.room, 99);
-  if (LAW.disc > 0) k.balls(now.halo, now.many, LAW.room, LAW.reach);
   // (Of a small one's glow there is the less, the farther one has come out of it.)
   const out = Math.max(0, Math.min(1, (Math.hypot(camera.x, camera.y, camera.z) / unit - LAW.heap.leaves[0]) / (LAW.heap.leaves[1] - LAW.heap.leaves[0])));
-  k.crowd(w, h, LAW.crowd, LAW.keeps, LAW.cap, LAW.heap.mist * loose * Math.max(1, Math.min(2, look.wide ?? 1)) * (1 - out * out * (3 - 2 * out)));
+  TOLD.set([LAW.heap.mist * loose * Math.max(1, Math.min(2, look.wide ?? 1)) * (1 - out * out * (3 - 2 * out)), LAW.heart, LAW.stream, LAW.halo, LAW.disc, LAW.room, LAW.reach, LAW.crowd, LAW.keeps, LAW.cap, loose], 32);
+  // (While nothing has moved, neither the eye nor what stands before them, they are the very same suns: they are only laid again.)
+  const behind = `${look.seed}|${w}|${h}|${veiled ? seam.made : -1}|${dusty ? seenThrough.made : -1}`;
+  if (!now.stands || now.behind !== behind || !TOLD.every((v, n) => v === LAST[n])) {
+    LAST.set(TOLD);
+    Object.assign(now, { stands: true, behind });
+    floats(k, 0, 64).set(TOLD.subarray(0, 64));
+    floats(k, 1, sizes.length * 16).set(F.subarray(0, sizes.length * 16));
+    if (dusty) floats(k, 16, seenThrough.W * seenThrough.H * 4).set(seenThrough.upto as Float32Array);
+    if (veiled) {
+      floats(k, 14, w * h).set(seam.veil);
+      floats(k, 15, w * h).set(seam.veilFar);
+      if (seam.square !== null) {
+        const { through, farthest } = seam.square;
+        const to = floats(k, 19, through.length * 2);
+        for (let n = 0; n < through.length; n += 1) {
+          to[n * 2] = through[n];
+          to[n * 2 + 1] = farthest[n];
+        }
+      }
+    }
+    k.begin(dusty ? seenThrough.W : 0, seenThrough.H, seenThrough.by, veiled ? (seam.square === null ? 1 : 2) : 0);
+    k.eye(w, h);
+    for (let n = 0; n < sizes.length; n += 1) k.family(n, look.seed & 0xffff);
+    if (LAW.heart > 0 && loose < 1) k.own(0, now.heart, 0.75 * LAW.heart, 1.5);
+    if (LAW.stream > 0 && loose < 1) k.own(now.heart, now.stream, 0.9 * LAW.stream, 1.5);
+    if (LAW.halo > 0) k.balls(0, now.halo, LAW.room, 99);
+    if (LAW.disc > 0) k.balls(now.halo, now.many, LAW.room, LAW.reach);
+    k.crowd(w, h, LAW.crowd, LAW.keeps, LAW.cap, TOLD[32]);
+  }
+  new Uint32Array(buffer, k.at(0), 64)[16] = look.ground >>> 0;
   const picture = new Uint32Array(buffer, k.at(13), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   k.lay(w, h);

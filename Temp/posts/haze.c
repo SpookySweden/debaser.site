@@ -22,7 +22,7 @@ extern u8 __heap_base;
 #define ABS wasm_f32x4_abs
 #define SEL wasm_v128_bitselect
 /* (UPTO: four numbers more a line: how much dust there is up to four distances, so that a sun is dimmed by what lies before it and by nothing else.) */
-static f32 *P, *TABLE, *STEP, *SKY, *UPTO, *LUCK, *LIT; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
+static f32 *P, *TABLE, *STEP, *SKY, *UPTO, *LUCK, *LIT, *BEFORE; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
 static u32 top_; static i32 luckw_, luckh_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 /** Rooms, once: the numbers, the heart's table, the pattern, the maps at four finenesses (eight small numbers a place), the folds. */
@@ -34,11 +34,11 @@ __attribute__((export_name("open"))) i32 open_(void) {
 static u32 base_;
 /** ...and by the window: what each line saw (`many` of them), the picture. */
 __attribute__((export_name("window"))) i32 window_(i32 many, i32 cells) {
-  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64), l_ = room((u32)(cells + 4096) * 4 * 2), e_ = room((u32)many * 16 + 64);
+  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64), l_ = room((u32)(cells + 4096) * 4 * 2), e_ = room((u32)many * 16 + 64), b_ = room((u32)cells / 4 + 16384);
   const u32 have = __builtin_wasm_memory_size(0) * 65536u; if (top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1) return 0;
-  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; LUCK = (f32 *)l_; LIT = (f32 *)e_; luckw_ = 0; SKYROOM = many; return 1;
+  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; LUCK = (f32 *)l_; LIT = (f32 *)e_; BEFORE = (f32 *)b_; luckw_ = 0; SKYROOM = many; return 1;
 }
-__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : (i32)PIX; }
+__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : what == 8 ? (i32)BEFORE : (i32)PIX; }
 /** The coarser maps out of the finest: each place the mean of four. */
 __attribute__((export_name("coarser"))) void coarser(void) {
   for (i32 k = 1; k < 4; k += 1) { const i32 n = SIDE >> k, was = n * 2; for (i32 y = 0; y < n; y += 1) for (i32 x = 0; x < n; x += 1) for (i32 c = 0; c < 8; c += 1) { const i16 *q = MAP[k - 1] + ((y * 2) * was + x * 2) * 8 + c; MAP[k][(y * n + x) * 8 + c] = (i16)((q[0] + q[8] + q[was * 8] + q[was * 8 + 8] + 2) >> 2); } }
@@ -203,48 +203,62 @@ static void lucky(i32 w, i32 h) {
       V luck_ = wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_splat((i32)((u32)x0 * 0x1f123bb5u + (u32)y * 0x5f356495u)), wasm_i32x4_make(0, 0x1f123bb5, 0x3e24776a, 0x5d36b31f)), wasm_i32x4_const_splat(0x2c1b3c6d)); luck_ = wasm_v128_xor(luck_, wasm_u32x4_shr(luck_, 15)); luck_ = wasm_i32x4_mul(luck_, wasm_i32x4_const_splat(0x297a2d39));
       wasm_v128_store(LUCK + y * ((w + 3) & ~3) + x0, SUB(MUL(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(luck_, 12)), F(1 / 1048576.0)), F(0.5))); }
 }
-__attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by, f32 share, u32 ground, f32 veil, f32 opens) {
+/** Down to whole numbers, for those from nought to some millions: the browser's own way has to mind all others, and takes three times as long. */
+static inline V down(V v) { return wasm_i32x4_sub(ADD(wasm_f32x4_trunc(v), F(8388608.0f)), wasm_i32x4_const_splat(0x4b000000)); }
+/** For every four dots of a row, the same in all rows: between which two lines they lie (none: not all between the same two), and how far from the one to the other. */
+#define COLUMNS 2048
+static i32 BETWEEN[COLUMNS]; static V ALONG_[COLUMNS];
+static void columns(i32 w, i32 W, f32 inv) {
+  for (i32 x0 = 0; x0 < w && x0 < COLUMNS * 4; x0 += 4) { const f32 a_ = (x0 + 0.5f) * inv - 0.5f, b_ = (x0 + 3 + 0.5f) * inv - 0.5f; const i32 one_ = (i32)a_; BETWEEN[x0 >> 2] = a_ >= 0 && b_ <= W - 1.001f && one_ == (i32)b_ ? one_ : -1; ALONG_[x0 >> 2] = SUB(SUB(MUL(ADD(F(x0), wasm_f32x4_const(0.5f, 1.5f, 2.5f, 3.5f)), F(inv)), F(0.5f)), F(one_)); }
+}
+/** Three colours of four dots, each a whole number that may run over, packed (what is over the top is the top). */
+static inline V packed(V r, V g, V b) { const V rg = wasm_i16x8_narrow_i32x4(r, g), ba = wasm_i16x8_narrow_i32x4(b, wasm_i32x4_const_splat(255)), all = wasm_u8x16_narrow_i16x8(rg, ba); return wasm_i8x16_shuffle(all, all, 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15); }
+__attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by, f32 share, u32 ground, f32 veil, f32 opens, f32 hides) {
   lucky(w, h); const f32 *EYED = SKY;
   /* (How far the eye is open, once for each line, not for each dot. Closing, it leaves the brightest as bright: a white heart went grey.) */
   if (opens != 1) { EYED = LIT; for (i32 n = 0; n < W * H; n += 1) { const V c = wasm_v128_load(SKY + n * 4); const f32 r_ = wasm_f32x4_extract_lane(c, 0), g_ = wasm_f32x4_extract_lane(c, 1), b_ = wasm_f32x4_extract_lane(c, 2); f32 m = (r_ > g_ ? (r_ > b_ ? r_ : b_) : (g_ > b_ ? g_ : b_)) * (1 / 255.0f); m = m > 1 ? 1 : m; const f32 o = opens < 1 ? opens + (1 - opens) * m * m * m * m : opens; wasm_v128_store(LIT + n * 4, MUL(c, F(o))); } }
   const f32 inv = 1 / by; const V low = wasm_i32x4_const_splat(255), full = wasm_i32x4_const_splat((i32)0xff000000), Ground = wasm_i32x4_splat((i32)ground), Share = F(share * 0.994f);
+  columns(w, W, inv);
   for (i32 y = 0; y < h; y += 1) {
-    f32 v = (y + 0.5f) * inv - 0.5f; v = v < 0 ? 0 : v > H - 1.001f ? H - 1.001f : v; const i32 j = (i32)v; const V b = F(v - j); const f32 *r0 = EYED + j * W * 4, *r1 = r0 + W * 4, *pattern = STEP + (y & 3) * 4, *luckrow = LUCK + y * ((w + 3) & ~3); u32 *row = PIX + y * w; i32 was_ = -9; V left = F(0), right = F(0);
+    f32 v = (y + 0.5f) * inv - 0.5f; v = v < 0 ? 0 : v > H - 1.001f ? H - 1.001f : v; const i32 j = (i32)v; const V b = F(v - j); const f32 *r0 = EYED + j * W * 4, *r1 = r0 + W * 4, *pattern = STEP + (y & 3) * 4, *luckrow = LUCK + y * ((w + 3) & ~3); u32 *row = PIX + y * w; i32 was_ = -9; V left = F(0), right = F(0), l0 = F(0), l1 = F(0), l2 = F(0), r0_ = F(0), r1_ = F(0), r2_ = F(0); i32 set_ = -9;
     // (Four dots to a line, as nearly always: a line's own four lie half way to its neighbour on either side, so three lines and two sets of shares do for all four at once.)
     const i32 four = by == 4; V before = F(0), here = F(0), after = F(0);
 #define NODE(i) ({ const i32 i_ = (i) < 0 ? 0 : (i) > W - 1 ? W - 1 : (i); const V p_ = wasm_v128_load(r0 + i_ * 4); ADD(p_, MUL(SUB(wasm_v128_load(r1 + i_ * 4), p_), b)); })
     if (four) { here = NODE(0); before = here; after = here; }
+    const f32 *before_ = BEFORE + (y >> 2) * ((w + 3) >> 2);
     for (i32 x0 = 0; x0 < w; x0 += 4) {
+      /* (`hides`: a square of dots that lets no more through than that lies behind the arms' clouds, and nothing is laid there. BEFORE says how much each does.) */
+      if (hides > 0 && !four && before_[x0 >> 2] <= hides) continue;
       V R, G, B; i32 one_;
       if (four) {
         const i32 m = x0 >> 2; if (m > 0) { before = here; here = after; } after = NODE(m + 1); const V lo = SUB(before, here), hi = SUB(after, here), l_ = wasm_f32x4_const(0.375f, 0.125f, 0, 0), h_ = wasm_f32x4_const(0, 0, 0.125f, 0.375f);
 #define FOUR_(k) ADD(wasm_i32x4_shuffle(here, here, k, k, k, k), ADD(MUL(wasm_i32x4_shuffle(lo, lo, k, k, k, k), l_), MUL(wasm_i32x4_shuffle(hi, hi, k, k, k, k), h_)))
         R = FOUR_(0); G = FOUR_(1); B = FOUR_(2);
-      } else if (({ const f32 a_ = (x0 + 0.5f) * inv - 0.5f, b_ = (x0 + 3 + 0.5f) * inv - 0.5f; one_ = (i32)a_; a_ >= 0 && b_ <= W - 1.001f && one_ == (i32)b_; })) {
+      } else if (one_ = x0 < COLUMNS * 4 ? BETWEEN[x0 >> 2] : -1, one_ >= 0) {
         // (All four between the same two lines, as nearly always where a line stands for many dots: the same sums, once for all four.)
         if (one_ != was_) { const V a0 = wasm_v128_load(r0 + one_ * 4), a1 = wasm_v128_load(r1 + one_ * 4), b0 = wasm_v128_load(r0 + one_ * 4 + 4), b1 = wasm_v128_load(r1 + one_ * 4 + 4); left = ADD(a0, MUL(SUB(a1, a0), b)); right = SUB(ADD(b0, MUL(SUB(b1, b0), b)), left); was_ = one_; }
-        const V at_ = SUB(SUB(MUL(ADD(F(x0), wasm_f32x4_const(0.5f, 1.5f, 2.5f, 3.5f)), F(inv)), F(0.5f)), F(one_));
-#define SAME_(k) ADD(wasm_i32x4_shuffle(left, left, k, k, k, k), MUL(wasm_i32x4_shuffle(right, right, k, k, k, k), at_))
-        R = SAME_(0); G = SAME_(1); B = SAME_(2);
+        if (set_ != one_) { set_ = one_; l0 = wasm_i32x4_shuffle(left, left, 0, 0, 0, 0); l1 = wasm_i32x4_shuffle(left, left, 1, 1, 1, 1); l2 = wasm_i32x4_shuffle(left, left, 2, 2, 2, 2); r0_ = wasm_i32x4_shuffle(right, right, 0, 0, 0, 0); r1_ = wasm_i32x4_shuffle(right, right, 1, 1, 1, 1); r2_ = wasm_i32x4_shuffle(right, right, 2, 2, 2, 2); }
+        const V at_ = ALONG_[x0 >> 2];
+        R = ADD(l0, MUL(r0_, at_)); G = ADD(l1, MUL(r1_, at_)); B = ADD(l2, MUL(r2_, at_));
       } else {
       V c[4]; for (i32 q = 0; q < 4; q += 1) { f32 u = (x0 + q + 0.5f) * inv - 0.5f; u = u < 0 ? 0 : u > W - 1.001f ? W - 1.001f : u; const i32 i = (i32)u; if (i != was_) { const V a0 = wasm_v128_load(r0 + i * 4), a1 = wasm_v128_load(r1 + i * 4), b0 = wasm_v128_load(r0 + i * 4 + 4), b1 = wasm_v128_load(r1 + i * 4 + 4); left = ADD(a0, MUL(SUB(a1, a0), b)); right = SUB(ADD(b0, MUL(SUB(b1, b0), b)), left); was_ = i; } c[q] = ADD(left, MUL(right, F(u - i))); }
       const V p = wasm_i32x4_shuffle(c[0], c[1], 0, 4, 1, 5), q = wasm_i32x4_shuffle(c[2], c[3], 0, 4, 1, 5), r = wasm_i32x4_shuffle(c[0], c[1], 2, 6, 3, 7), s = wasm_i32x4_shuffle(c[2], c[3], 2, 6, 3, 7); R = wasm_i64x2_shuffle(p, q, 0, 2); G = wasm_i64x2_shuffle(p, q, 1, 3); B = wasm_i64x2_shuffle(r, s, 0, 2);
       }
       const V top = MAX(R, MAX(G, B)), Q_ = MUL(top, F(share));
       // (FADES: the pattern's first dots come all at once where light is one part in 255, so the faintest light ended in a line, a circle round the heart. Each dot asks a little more or less than its light, by its own fixed luck, and so the light thins out to nothing.)
-      const V n_ = wasm_v128_load(luckrow + x0), much_ = MUL(MIN(MUL(Q_, F(FADES)), F(5)), MAX(F(0), SUB(F(1), MUL(Q_, F(1 / 40.0))))), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MAX(F(0), ADD(Q_, MUL(n_, much_)))), wasm_i32x4_const_splat(LEVELS - 1));
+      const V n_ = wasm_v128_load(luckrow + x0), much_ = MUL(MIN(MUL(Q_, F(FADES)), F(5)), MAX(F(0), SUB(F(1), MUL(Q_, F(1 / 40.0))))), level = wasm_i32x4_min(down(MAX(F(0), ADD(Q_, MUL(n_, much_)))), wasm_i32x4_const_splat(LEVELS - 1));
       V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
       step = MUL(step, MIN(F(1), DIV(ADD(wasm_f32x4_convert_i32x4(level), F(1)), MAX(Q_, F(1e-3)))));
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (veil > 0) { shows = wasm_i32x4_const_splat(-1); if (x0 + 4 > w) shows = wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0)); } else if (!wasm_v128_any_true(shows)) continue;
       if (veil >= 1 && x0 + 4 <= w) { /* (The march is all there is: nothing under it to be read or mixed. The same sums, without what comes to nought.) */
         const V laid = MUL(step, Share), page = SUB(F(1), MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))));
-#define ALONE(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(MUL(F(ground >> shift & 255), page), MUL(C, laid))))
-        const V o = wasm_v128_or(wasm_v128_or(full, ALONE(R, 0)), wasm_v128_or(wasm_i32x4_shl(ALONE(G, 8), 8), wasm_i32x4_shl(ALONE(B, 16), 16)));
+#define ALONE(C, shift) down(ADD(MUL(F(ground >> shift & 255), page), MUL(C, laid)))
+        const V o = packed(ALONE(R, 0), ALONE(G, 8), ALONE(B, 16));
         const V was = wasm_v128_load(row + x0); wasm_v128_store(row + x0, SEL(o, was, wasm_v128_andnot(wasm_i32x4_const_splat(-1), wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))))); continue;
       }
       const V was = wasm_v128_load(row + x0), under = SEL(Ground, was, wasm_i32x4_eq(was, F(0))), laid = MUL(step, Share), cover = MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))), rest = SUB(F(1), MAX(cover, F(veil))), page = MAX(F(0), SUB(F(veil), cover));
-#define MIXED(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), rest), MUL(F(ground >> shift & 255), page)), MUL(C, laid))))
-      const V o = wasm_v128_or(wasm_v128_or(full, MIXED(R, 0)), wasm_v128_or(wasm_i32x4_shl(MIXED(G, 8), 8), wasm_i32x4_shl(MIXED(B, 16), 16))); wasm_v128_store(row + x0, SEL(o, was, veil > 0 ? wasm_v128_andnot(shows, wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))) : shows));
+#define MIXED(C, shift) down(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), rest), MUL(F(ground >> shift & 255), page)), MUL(C, laid)))
+      const V o = packed(MIXED(R, 0), MIXED(G, 8), MIXED(B, 16)); wasm_v128_store(row + x0, SEL(o, was, veil > 0 ? wasm_v128_andnot(shows, wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))) : shows));
     }
   }
 }

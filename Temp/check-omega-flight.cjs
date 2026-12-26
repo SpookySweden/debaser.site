@@ -39,6 +39,7 @@ const WHOLE = {
   grains: ['starfieldplus/body.ts', 'outside > 0 ? null :', 'true ? null :'],
   'far stars': ['starfieldplus/in-view.ts', 'if (x * fx + y * fy + z * fz + reach < ahead && ', 'if (false && '],
   'light paths': ['starfieldplus/grand.ts', 'if (!(far > 2 * ALL_WITHIN)) return 0;', 'if (far > 0) return 0;'],
+  'light paths of a hole too far to bend': ['starfieldplus/grand.ts', 'if (last >= FADE_TO && far >= FADE_TO) return;', ''],
   'map reads': ['starfieldplus/wisps.ts', '(x, y, z, enough = Infinity) => {', '(x, y, z) => {\n    const enough = Infinity;'],
   'the gas a giant has': ['starfieldplus/draw-gas.ts', 'return gasMost * gasNow + light <= WISPS.floor', 'return false'],
   'things round the hole': ['starfieldplus/around.ts', 'if (!twice || beside) {', 'if (false) {'],

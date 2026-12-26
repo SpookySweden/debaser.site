@@ -154,7 +154,8 @@ export function cloudsReady(seed: number, map: Float32Array, folds: Uint8Array |
   return DEALT.has(seed);
 }
 
-const put = { list: null as Float32Array | null, folds: null as Uint8Array | null, w: 0, h: 0 };
+const put = { list: null as Float32Array | null, folds: null as Uint8Array | null, w: 0, h: 0, /** What the planes in the kernel were worked out for, of how many clouds, and by what number the seam knows them. */ asked: new Float32Array(40), many: 0, made: -1, /** Whether the last picture's planes stood for this one. */ stood: false };
+const asks = new Float32Array(40);
 /** The folds put in, a place wider each way than they are, the first again: what is asked for between two never has to go round. */
 function foldsIn(k: Kernel, folds: Uint8Array): void {
   const [f, wide] = [FOLDS_SIDE, FOLDS_SIDE + 1];
@@ -166,7 +167,7 @@ function foldsIn(k: Kernel, folds: Uint8Array): void {
     to[at + f] = folds[from];
   }
   k.coarser();
-  put.folds = folds;
+  Object.assign(put, { folds, made: -1 });
 }
 
 type Ink = readonly [number, number, number];
@@ -185,42 +186,61 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const wide = (w + 3) & ~3;
   const sheet = new Uint32Array(buffer, k.at(3), wide * h);
   const [veil, far] = [new Float32Array(buffer, k.at(4), wide * h), new Float32Array(buffer, k.at(5), wide * h)];
+  const squares = (wide >> 2) * ((h + 3) >> 2);
+  const square = { through: new Float32Array(buffer, k.at(8), squares), farthest: new Float32Array(buffer, k.at(9), squares) };
   if (wide === w) sheet.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   else for (let y = 0; y < h; y += 1) sheet.set(pixels.subarray(y * w, y * w + w), y * wide);
   k.lay(w, h, ground >>> 0);
   if (wide === w) {
     // (The suns look at the planes where they lie.)
     pixels.set(sheet);
-    Object.assign(seam, { w, h, veil, veilFar: far });
+    Object.assign(seam, { w, h, veil, veilFar: far, square });
     return true;
   }
-  clearSeam(w, h);
+  if (!put.stood) clearSeam(w, h);
   for (let y = 0; y < h; y += 1) {
     const from = y * wide;
     pixels.set(sheet.subarray(from, from + w), y * w);
+    if (put.stood) continue;
     seam.veil.set(veil.subarray(from, from + w), y * w);
     seam.veilFar.set(far.subarray(from, from + w), y * w);
   }
+  seam.square = square;
+  if (!put.stood) put.made = seam.made += 1;
   return true;
+}
+/** So little of what lies behind them comes through a square of dots that nothing need be laid there. (The clouds themselves are asked no further behind that: `hidden` in the kernel's source.) */
+export const HIDES = 0.02;
+/** The clouds of this picture worked out before anything is laid under them: how much comes through each square of four dots by four, at the most; null: there are none. (`drawClouds` finds them done.) */
+export function cloudsBefore(w: number, h: number, camera: Camera, unit: number, clouds: Dealt, folds: Uint8Array, share: number): Float32Array | null {
+  const k = cloudKernel();
+  if (k === null || share <= 0 || !cloudsOnly(k, w, h, camera, unit, clouds, folds, share)) return null;
+  return new Float32Array(k.memory.buffer, k.at(8), ((w + 3) >> 2) * ((h + 3) >> 2));
 }
 /** The planes alone, in the kernel's own memory (the checks look at them there). */
 export function cloudsOnly(k: Kernel, w: number, h: number, camera: Camera, unit: number, clouds: Dealt, folds: Uint8Array, share: number): boolean {
   if (put.w !== w || put.h !== h) {
     if (k.window(w, h) === 0) return false;
-    Object.assign(put, { w, h });
+    Object.assign(put, { w, h, made: -1 });
   }
   if (put.folds !== folds) foldsIn(k, folds);
   if (put.list !== clouds.list || clouds.fresh === true) {
     clouds.fresh = false;
     new Float32Array(k.memory.buffer, k.at(1), clouds.list.length).set(clouds.list);
-    put.list = clouds.list;
+    Object.assign(put, { list: clouds.list, made: -1 });
   }
   // (In a larger window a cloud is asked at no more places than in the small one: it has more dots, and no more in it.)
   const wide = CLOUDS.fine > 1 ? 1 : Math.min(1, 384 / w);
   const by = 1 / camera.focal;
-  const P = new Float32Array(k.memory.buffer, k.at(0), 40);
-  P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, share, CLOUDS.light, CLOUDS.fine, CLOUDS.folds]);
-  P.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0] * wide, CLOUDS.every[1] * wide, CLOUDS.small, CLOUDS.fine > 1 ? 1 : CLOUDS.flat], 25);
+  asks.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, share, CLOUDS.light, CLOUDS.fine, CLOUDS.folds]);
+  asks.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0] * wide, CLOUDS.every[1] * wide, CLOUDS.small, CLOUDS.fine > 1 ? 1 : CLOUDS.flat], 25);
+  // (While neither the eye nor a cloud has moved the planes are what they were: at rest a third of the picture's time went into working them out again. `made`: nor has anybody written over them.)
+  put.stood = put.made === seam.made && put.many === clouds.many && asks.every((v, n) => v === put.asked[n]);
+  if (put.stood) return true;
+  put.asked.set(asks);
+  new Float32Array(k.memory.buffer, k.at(0), 40).set(asks);
   k.clouds(w, h, clouds.many);
+  put.many = clouds.many;
+  put.made = seam.made += 1;
   return true;
 }

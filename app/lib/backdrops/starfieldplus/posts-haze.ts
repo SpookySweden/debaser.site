@@ -10,7 +10,7 @@ import { askFolds } from './folds-helper';
 import { FOLDS_SIDE, foldsBySlices } from './nebula/folds';
 import { HAZE } from './posts-haze-kernel';
 
-type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; mend(W: number, H: number, from: number, turned: number, gone: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number, veil: number, opens: number): void; level(many: number): number; work(): number };
+type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; mend(W: number, H: number, from: number, turned: number, gone: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number, veil: number, opens: number, hides: number): void; level(many: number): number; work(): number };
 /**
  * The switch (the checks), and the numbers one can turn, each from where the flat disc hands over (0) to where one is in the gas (1): how thick the dust; how rough the gas; how much of the old suns' light; how much the cold
  * gas shows of itself; what is too faint to count (`toe`: so that it is dark between the bright places); how far a cloud's young light and its births are drawn in when one stands beside them (`young`, `births`), and how blue it is. And how long a stretch
@@ -214,15 +214,17 @@ const FAINT = 0.04;
 const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
+/** What stands before the march (the arms' clouds): how much each square of four dots by four lets through at the most, and from how little on nothing is laid behind it. */
+export type Before = { readonly through: Float32Array; readonly hides: number };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
 const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2, /** ...and with GALAXY ARMS, where suns carry the light: opened wide, an old galaxy's last gas was a grey sheet. */ suns: 1.5 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
-export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null };
+export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null, /** Another number with every march. */ made: 0 };
 /**
  * One picture of it over what is there. `every`: a line of sight for so many dots, each way; `turns`: only every second row of lines anew, the others as the last picture had them (1 and 2, in turn); 3: nothing has moved, none anew.
  * `share`: how much of it, 0 to 1; `near`: how far one has come into it, 0 to 1 (`LOOK`); `veil`: how much of what is there goes for it; `moves`: how far the view has turned and the eye has gone since the last picture (`mend` in the kernel's source).
  */
-export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, every: number, share: number, ground: number, near: number, turns: 0 | 1 | 2 | 3 = 0, veil = 0, moves: Two = [0, 0]): boolean {
+export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, every: number, share: number, ground: number, near: number, turns: 0 | 1 | 2 | 3 = 0, veil = 0, moves: Two = [0, 0], before: Before | null = null): boolean {
   const k = hazeKernel();
   if (k === null || inside.map === null) return false;
   const [W, H] = [Math.ceil(w / every), Math.ceil(h / every)];
@@ -254,12 +256,16 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   }
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
   shifted(P, W, H, w, h, every);
-  if (turns !== 3) k.march(W, H, 0, 1);
+  if (turns !== 3) {
+    k.march(W, H, 0, 1);
+    seenThrough.made += 1;
+  }
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
   const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns + (EYE.most - EYE.suns) * Math.min(1, inside.young) : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
-  k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
+  if (before !== null) new Float32Array(buffer, k.at(8), before.through.length).set(before.through);
+  k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens, before?.hides ?? 0);
   pixels.set(picture);
   Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4), upto: new Float32Array(buffer, k.at(7), W * H * 4) });
   return true;
@@ -276,7 +282,7 @@ const STANDS = 0.02;
 /** How many dots a line of sight stands for, each way: about as many lines whatever the window, for each asks often (`often`). (GALAXY ARMS: fewer, for what has an edge stands before it; and calmer so: 185 flashes on the bench's way, 273 before.) */
 export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8) * (ARMS.on ? (cells > 150_000 ? 2.2 : 1.5) : 1);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
-export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
+export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number, before: Before | null = null): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
   const name = `${of}|${w}|${h}|${inside.left}`;
   const close = Math.max(0.05, Math.hypot(now[0], now[1], now[2]) - 1);
@@ -298,7 +304,7 @@ export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camer
   }
   if (turns === 1 || turns === 2) last.fresh += 1;
   last.of = name;
-  return drawHaze(pixels, w, h, camera, unit, inks, heart, every, share, ground, near, turns, veil, went);
+  return drawHaze(pixels, w, h, camera, unit, inks, heart, every, share, ground, near, turns, veil, went, before);
 }
 /** Moved by more than this between two pictures (a flight, a view put elsewhere) all of it is worked out anew. */
 const JUMP = 0.12;
