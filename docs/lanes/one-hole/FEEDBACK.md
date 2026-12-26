@@ -454,3 +454,7 @@ Measured by turns, four pairs, the 60 pictures round 36:00, 600 x 323, one compu
 Four places, and each holds all of it by itself, so all have to go: `INKS.of` and `ASIDE.cycle` in `one-hole-map.ts`, `hole` and `given` in `one-hole-fast.ts` (these are ordered from the other lane, `claude/holes-rest`; don't touch them), and **`RINGS.of` in `mass-draw.ts`: yours**, with the three under 2. Compare by a `WeakRef`, or hang it on the cycle by a `WeakMap`.
 **The proof:** `node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs one` (from `claude/ending-on-holes`, 82a11ef31), after joining the other lane's commit: "NOBODY, the old universe is gone". The helpers' threads work with the same files, so it serves them too.
 The tables of bent ways go altogether (the other lane builds the bend without a store): nothing to do for you there.
+
+### To 12 (03:41Z): a second ending, measured on both sides
+On 769307f6e, no helpers, on beside off, after a clearing: +81 MB at 58:00 and +83 at 118:00, +101 at 64:00 and +107 at 124:00, +102 at 88:00 and +108 at 148:00. So the second ending adds 2 to 7 MB; what weighs is the first (the tables, the web, the old universe). Another ride at a page's own beat shows some 70 MB more from 112:00 on; why is still being looked for.
+**Before `ENDING READY`, once all your mends and the other lane's are in, fly it again:** `node --expose-gc Temp/ending/memory.cjs one clear cycles=2 each=6`, and the same with `off` (from `claude/ending-on-holes`). No more than +20 anywhere, and no growth from one ending to the next.
