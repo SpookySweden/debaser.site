@@ -1,6 +1,116 @@
 # THE JOURNEY: report
 
-**The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top. Ride 4 and what follows is on `claude/journey-4`; `claude/journey` rides no more.
+**The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top. Ride 5 is on `claude/journey-5`, ride 4 on `claude/journey-4`; `claude/journey` rides no more.
+
+## Ride 5, 25 December, 22:37Z to 23:24Z: `rides/2026-12-25-2237/`, on `claude/journey-5`
+**The whole way once more, by one wheel, in ride 4's own galaxy: 197 stills, 2 CUTs (both the land's), no page error.** Beside ride 4 in `beside-1.png` and on; `marks.tsv` says for every roll what isn't right and whose it is.
+
+**Is the dark cured? Yes, on the way in.** 61 to 72 have 4.2 to 7.7 cells of 100 brighter than 24 of 255, where ride 4 had 1.1 to 3.4: single suns, thousands of them, and from 69 on a band among them. They lie rather evenly, like snow, so there is light all the way but till 69 little to steer by. **On the way out it is worse than ride 4:** once out of the galaxy there is no web at all for six stills.
+
+| Marks | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Way in, ride 4 (0 to 146) | 53 | 77 | 6 | 11 |
+| **Way in, ride 5 (0 to 146, FEEDBACK 23:17Z)** | **58** | **76** | **13** | **0** |
+| Way out, ride 4 (50 stills) | 10 | 27 | 7 | 6 |
+| **Way out, ride 5 (49 stills, this lane's marks)** | **8** | **30** | **1** | **10** |
+
+| Count, by the number alone | Ride 4 | Ride 5 |
+|---|---|---|
+| Black on the way in | 18 | 6: 39 to 44, the galaxy small in the dark, which is no black picture to the eye |
+| Black on the way out | 6 | 10: 180 to 189 |
+| CUTs | 2 | 2: 88 in, 157 out |
+| LATE | 9 | 15: 32, 61 to 63, 141 to 147 at the bank, 148, 175, 184, 185 |
+
+**What went in**
+| | |
+|---|---|
+| `claude/the-sky` 1bfb1e2bc | the light, the door, the neighbours' place, near ways 3 |
+| `claude/the-web` feefb8628, round 10 | the only source of the web |
+| `main` 6f1002355 | with the land's memory |
+| **Left out** | `claude/the-seam` and `claude/web-memory`: neither said READY when the ride set off (22:37Z), and `web-memory` wasn't in the web |
+| Switches, by the key only | the sky's own ONE switch for the arms and the near ways (`wayIn`), true worlds, the gas way, one cloth with the way to one galaxy |
+
+**What the joins had to decide**
+- `cyclical/dive.ts`: `skyNow` as the sky's report says. **More than text:** the door that never stands measured how far one has crept from `ZOOM.most`; with the way to one galaxy on the web goes farther in than that, so it would have stood still there and eaten the rolls. It measures from `deepestOf` now, in both places. Not proved by a check of its own; in the ride nothing stood.
+- `terrain/round/land-helper.ts`: `main`'s store with a limit in bytes, beside the things that stand on the land; the squares they stand on are kept as well. **`claude/land-for-all` has made the same join its own way, and a little better** (it also lets go of a dropped square's land): take that one.
+- `fly-the-land-on.ts`: two cures for the same fall that stood still; `main`'s stands.
+- `starfieldplus/nebula/`: the sky's side, as told. **So `main`'s cure for a dead sun's glow (c3f7f0e89) is not in this ride:** the sky joined `main` before it. This way meets no such cloud. For the sky to take in.
+- Types green, lint green over the files joined by hand, the key's claim holds with its seven planted faults (one of them looks at the sky's switch now); of the land's checks `check-choose-land` REST and SPARE hold, in a tree where nothing stands on the land. **Not run:** the lanes' own checks over the whole, and the page without the key against `main`.
+
+### The page's memory (the one tab from outside, GB; every still has its own in `rolls.tsv`)
+| | The whole web | The map | In the rope | At the galaxy's door | The galaxy whole | Among the arms | At one sun | The ball | The bank |
+|---|---|---|---|---|---|---|---|---|---|
+| In | 5.4 | 8.3 | 8.5 | 10.2 | 10.3 | 10.3 | 10.3 | 10.4 | 10.9 |
+| Out | **11.9** | 11.8 | 11.6 | 11.6 | | 10.4 | 10.8 | 10.6 | 10.6 |
+
+As in ride 4, half a GB less at the end. It is the web's still: 10.2 of it are there before one is in a galaxy. `claude/web-memory`, which cures it, isn't in here.
+
+### Better than ride 4
+- **61 to 72: the dark is gone** (above). 73 to 87: one calm band of single suns, no grey in it.
+- **88 to 121: the grey blotches behind one's world are gone,** or a faint haze at most.
+- **1 to 4:** the map's dust comes up on its threads; no oblong patch.
+- **31:** no yellow tubes over everything.
+- **179 to 183, out:** the row of grey discs that stood still beside a shrinking galaxy is gone. (From within, at 175 to 178, it still lies over the sky.)
+
+### Not right, the worst first
+| Rolls | What | Whose |
+|---|---|---|
+| **184 to 189, out** | **No web at all, six stills, from 9.5 to 270 million light-years wide:** a few points on black. The page knows of its web here (`under` has six depths, the way to one galaxy says `row 1:` and has no picture) and is making that of the hour's NEXT moment (`next` has all six depths) while nothing is laid for this one. The same fault as ride 4's 189 to 192, now from the galaxy's edge on. 184 and 185 waited a minute each. Then 190, one flat violet tube with stepped edges | the web under the map and the way to one galaxy (`under-pane.ts`, `toward-*.ts`); `claude/the-seam` has it in hand |
+| **51 to 58** (and 49, 50, 59, 60) | **New: the stones.** Round balls of loose dots, black, rose and blue, come up over the galaxy whole; among the arms they are flat grey, green and brown lumps with an edge, before the glow. Read in the code, not tried: `hearth-live.ts` `clouds: ARMS.on ? (1 - plain) ** 1.5`, by which the clouds come in little by little from far out (the sky's join 19) and are laid as a share of their dots | `the-sky` |
+| **30** | from 79 cells of 100 lit to 9 in one roll: golden ropes to dark powder. The seam of ride 4 (31 to 32), one roll sooner | the way to one galaxy; `claude/the-seam` |
+| 32 | another drawing of the web in one roll, brown with yellow dashes, after a minute; from 33 on a closed yellow ring hangs beside the galaxy | the same |
+| 129 to 131 | two flat greens to the horizon | `fly-the-land` |
+| 88; 116 to 117; 157 out | the CUT; the ball turns another face to one in one roll; the CUT on the way out | the land's key; gone with `land-for-all`, says FEEDBACK |
+| 141 to 148 | **New: at the bank the two helper threads never get done.** The picture stands and is whole, but they go on being asked and answering: at the bank some 6,000 answers each, where 18 m up they had 2,300, and in ride 4 all was quiet after 8 to 24 s at rest. What is thrown away for the limit's sake seems to be asked for again at once; I haven't tried whether it is `main`'s limit alone or my join of it | the land's memory (`kept.ts`, `land-helper.ts`) |
+| 158 to 169, out | the grey blotches are still there, behind the ball by night and all round its sun. One comes out at another sun than one went in by, in a small galaxy | `near-ways` (its band there) |
+| 122 to 125 | from stars to blue in one roll, at 250 km; the clouds are there in one roll and over one who is 76 km up | `fly-the-land` |
+| 100 to 110 | ten of these eleven rolls change under 2 cells of 100 | `true-worlds` with `near-ways` |
+| 39 | the galaxy's threads are gone in one roll (ride 4: at 43) | the way to one galaxy |
+| 61 to 63, 175 | a minute late: a cloud still being looked at | `nebula` |
+
+### The stretch from the arms to the first sun, in a young and in an old galaxy (`young-1.png`, `-2`, `old-1.png`, `-2`; every roll in numbers in `young.tsv`, `old.tsv`)
+Same universe and hour's length, another minute: `way-young.json` (minute 18, galaxy 9201, sun 197) and `way-old.json` (minute 29.1, galaxy 8813, which is the one of the great ride, grown old; sun and world stand in the file). The stills were taken from the galaxy whole on; on the web before it the ride waited 6 s a roll at the most.
+
+| | Lit cells of 100, among the arms to the sun | The most the light falls from one roll to the next | |
+|---|---|---|---|
+| Young | 55 to 8 (at 9,250 widths of the system off), up again to 41, then evenly down to 3.2 at the sun | 0.49 at 11,600, 0.68 at 9,250, 0.48 at 113, 0.67 at 71 | two torn blue clouds one flies past (25 to 28) are the finest thing on this way; **the stones are here too:** balls of loose dots at 11 to 19, from 21 to 34 one flat grey-brown stone in the middle of the band |
+| Grown (the great ride, 49 to 87) | 54 to 4.2, up again to 12.7 | 0.43 in cells, at 15,950 (26.8 to 11.4) | the stones, 49 to 60 |
+| Old | 45 to 6.4, up again to 9 | 0.70, at 131 | **the evenest of the three:** red glow, torn lanes, then a broad band of suns all the way; one rose cloud of loose dots at 9 to 11, no other stone |
+
+- **No roll is black among the arms in any of the three.** Under 3 cells are only the galaxy itself while it is still small (young 3 and 4, old 0 and 1).
+- **The young one is the poorest at the sun:** 3.2 to 3.9 cells of 100, a thin band over an empty lower half, where grown and old have 9 to 10. There the light falls to half in one roll at 113, where the arms hand over. *`near-ways`, with the arms.*
+- **New, and ugly: old 2 to 7, coarse yellow and grey blocks over the whole sky behind the galaxy,** for six rolls, gone in one at 8. The way to one galaxy had only its pictures for 4 and 2 million light-years ready (`row 1: 4.00 2.00`) and stretched the last of them to a view several times narrower. This ride hurried on the web, so it isn't in the great one, which waited; but whoever rolls straight in is just as quick. *`toward-*.ts`.*
+
+### The film, in and out: `film-in.mp4` (1 minute 42) and `film-out.mp4` (1 minute 14), 1,920 x 1,080
+One take of 5,298 pictures, no page error, laid down as two files for their size; **the seconds below go through both,** so `film-out` begins at 1:42.2. Two rolls a second, rests as in ride 4: the whole (0:00), the map (0:10), a rope (0:18), the galaxy whole (0:35), its arms (0:39), the sun (1:00), the world (1:19), the bank (1:38); on the way out none but the last (2:53). 480 x 270 cells of four screen dots; the corner's words aren't in it.
+**What was cut out:** only waits, as in ride 4: 48 on the way in, 280 s, and 42 on the way out, 267 s, each with its second in `film.json`. Most lie between the ball and the bank, both ways, 6 s a roll, for the two helper threads that never get done.
+**Looked at** as sheets of two pictures a second all the way, and the hardest leaps picture against picture; not as a running film, which I can't see. **The film goes faster than the ride waits, so it shows some things the stills don't,** and the other way round.
+
+| Second | What leaps | Whose |
+|---|---|---|
+| all along | the movement goes in beats, two a second, as in ride 4 (184 pictures by the count) | the wheel's law |
+| 0:09.9 | on the map one picture is a shade darker and the next is back | `one-cloth` |
+| **0:26.9 to 0:26.93** | **the hardest cut on the way in, the same as in ride 4:** the web swells to thick yellow in one picture, with the other one seen through it, and in the next there is only the other, dark, lying another way | the way to one galaxy; `the-seam` |
+| 0:28.6; 0:29.7 | the ropes lose a third of their light in one picture; then half of it in three | the same |
+| 0:38 to 0:46 | the stones come up, grow, and go by as grey and brown lumps | `the-sky` |
+| 0:46.0 | the glow drops by a sixth in one picture | the arms |
+| **1:07.0 to 1:07.5** | the CUT: from the sun in its band to a sky all but empty, which spins; half a second later the band is there at once, **and it is the old one with its grey blotches, with a red cloud,** behind one's world till 1:24. The stills had them on the way out alone | `fly-the-land` (the CUT); `near-ways` (the blotches, in a small galaxy) |
+| **1:23.3** | the ball turns another face to one in one picture | the land's key |
+| 1:27 to 1:27.5 | the clouds are there at once | `fly-the-land` |
+| 1:38 to 1:42 | at rest on the bank the clouds go in steps, every fourth picture, and nothing else moves | see below |
+| 2:15 to 2:15.5 | a grey band becomes an even field of suns within half a second | galaxy arms (small galaxies) |
+| 2:22 on | star-birth clouds, the finest thing on the way out | |
+| **2:26.7** | the web is behind the galaxy in one picture: coarse, blurred, yellow | the way to one galaxy |
+| **2:31.7** | **all of it is gone in one picture; for four seconds a speck on black** (the stills' 184 to 189) | the web under the map and the way to one galaxy; `the-seam` |
+| **2:35.9 to 2:36.3** | a web comes in three pictures, swells to white and yellow, and is another one, finer and torn, a third of a second later | the same |
+| 2:43.0; 2:46.0 to 2:46.8 | the web is an oblong in the black for a moment, twice; then the wider one is there at once (2:43.3, 2:46.8) | the web under the map |
+| 2:52.3 | the map's points go out in one picture | `one-cloth` |
+
+**The clouds that go in steps (asked at 21:10Z): read in the code, not tried on the plain page.** The land draws a new picture only when the card has finished the last one (`rested` in `fly-the-land-on.ts`), and till then the old one stands. The card is imitated here and slow, so that would be this machine and not the page's clock.
+
+### How it was ridden
+`way.json` as at ride 3. One page, nothing beside it but strips and sheets made of stills already taken. 47 minutes; the two stretches five minutes each; the film 20.
+**To make it again:** `node Temp/JOURNEY/ride.cjs --build`; `node Temp/JOURNEY/ride.cjs --part all --to <folder>`; `node Temp/JOURNEY/strip.cjs <folder> docs/lanes/journey/rides/<date-time> --before <the last ride>`; `node Temp/JOURNEY/marks.cjs <the ride> <a list>`; `node Temp/JOURNEY/ride.cjs --part stretch --way Temp/JOURNEY/way-young.json --to <folder>` and `stretch-strip.cjs`; `node Temp/JOURNEY/film.cjs <folder>`; `leaps.py <film.mkv> <film.json>` (new: the wheel's own beat is counted apart); `film-sheets.py`; `look.cjs` (stills in full size beside the last ride's).
 
 ## Ride 4, 25 December, 20:04Z to 20:47Z: `rides/2026-12-25-2004/`
 **From the whole web in the dark to the grass on a bank and out to the whole again, by one wheel: 198 stills, 2 CUTs (both the land's), no page error.** Beside ride 3 in `beside-1.png` and on; `beside.tsv` says for every roll which of ride 3's lies beside it, `marks.tsv` what isn't right and whose it is.

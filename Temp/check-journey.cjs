@@ -103,7 +103,7 @@ const same = (root, only) => { const r = spawnSync(process.execPath, [SKY, arg('
 const LINE = () => /^ {2}'true-worlds[^\n]*\n/m.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/journey-key.ts'), 'utf8'))[0];
 const FAULTS = {
   'a switch forgotten': () => broken('journey-key.ts', LINE(), ''),
-  'the arms without the near ways': () => broken('journey-key.ts', '  NEAR_WAYS.on = true;\n', ''),
+  'the arms without the near ways': () => broken('starfieldplus/way-in.ts', 'POSTS.on = NEAR_WAYS.on = on;', 'POSTS.on = on;'),
   'the thread never opens them': () => broken('backdrop.worker.ts', '      if (message.journey !== undefined) openAll();\n', ''),
   'the land sent for too early': () => broken('backdrop.worker.ts', 'if (message.journey === undefined) sendNow();', 'sendNow();'),
   'two ways of the web at once': () => broken('cyclical/web-words.ts', "webWay(search) === 'in'", 'webWay(search) !== null'),
