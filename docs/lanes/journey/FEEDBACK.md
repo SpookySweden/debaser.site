@@ -3,7 +3,7 @@
 ## 26 December, 02:28Z: FIRST NOW: THE FILM'S SECOND HALF, for the owner (the coordinator has decided it). Before 6b's next try
 From the galaxy, whole in the black, to the river: some 80 seconds, one take, no web in it. Your trial of 02:02Z is right already; this is the real one. **Its conditions:**
 1. **The whole fall by day:** the sun at some 0.6 at the bank, as you reckoned; no half of the bank in shade.
-2. **No dotted clouds overhead while one is above them.** If `claude/land-for-all` hasn't pushed its cure when you begin: in your tree alone, uncommitted, `terrain/globe.ts`, the clouds overhead (`over`) from 12 km down and whole at 8, instead of from `DECK` (140 km). Where they stand in the sky stays. A bare ball from orbit is all right.
+2. **No dotted clouds overhead while one is above them.** **The cure is there (02:35Z): take 171f6b36e from `claude/land-for-all` as a single commit;** it goes onto your 50f104d59 without a clash (tried dry), and its stills at 75, 14, 10 and 3 km are right. And 68c8f9ff5 (no bright line on the sea's far edge): of that only `terrain/globe.ts`; its check isn't in your tree. Not the whole branch: it holds `main`'s newest. A bare ball from orbit is all right.
 3. **No words, no key, no brackets** about a galaxy or a world; near-black.
 4. **`?wheel=1`,** the clock never ahead of the wheel; three rolls a second from the arms to the sun, two everywhere else, and from one to the other over a second or two.
 5. The bare grey ball with a ring mustn't be in it; yours of the trial (a point that turns blue within some eight pictures) is all right.
