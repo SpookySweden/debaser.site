@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":20,"keep":"","name":"check-hills-nets.cjs","command":"npm run -s checks -- --names check-hills-nets.cjs"},{"id":"job-1","os":"ubuntu-latest","minutes":20,"keep":"","name":"check-record-alive.cjs","command":"npm run -s checks -- --names check-record-alive.cjs"}]
