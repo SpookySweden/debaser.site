@@ -20,12 +20,12 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
-import { COMES, drawMass, fetchHelpers, GREAT, greatDisc, type MassAsk } from './mass-draw';
+import { COMES, drawMass, fetchHelpers, GREAT, letGoOfOld, greatDisc, type MassAsk } from './mass-draw';
 import { weighMass } from './mass-weigh';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
 import { seeRings } from './ring-inks';
-import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, LAST as LAST_HOLES, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
@@ -34,7 +34,7 @@ import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, ne
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
-import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, riseOf, shownScale as scaleAt, type Rise, type Round, type Thing } from './darkmatter';
+import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, riseOf, shownScale as scaleAt, type Rise, type Round, type Thing, dropThreads } from './darkmatter';
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
@@ -589,6 +589,11 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
   };
   built.rails = seenRails(cycle, rails, built.rails);
   SHEET.flat = built.rails.flat === true;
+  // (What was kept of the universe before is let go of: a whole cycle hangs on each of these.)
+  letGoOfOld();
+  Object.assign(PRACTICE, { of: null, raw: null, seen: null });
+  LAST_HOLES.ask = null;
+  LAST_HOLES.shown = [];
   if (ONE_HOLE.on && SHEET.flat) fetchHelpers();
   traitsOf(cycle);
   liftsOf(cycle);
@@ -2329,6 +2334,8 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     weighMass(pixels, env, low, cycle, trueRails(rails), ask, palette, state.ground, (i) => (shaped ? smudgeRadius(view.z, traits[i]) * lensOf(state) : 0));
   } else drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own);
   if (soon !== undefined) return;
+  if (PRACTICE.of !== null) Object.assign(PRACTICE, { of: null, raw: null, seen: null });
+  if (ask.comes === undefined && !weighs) dropThreads(cycle);
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;

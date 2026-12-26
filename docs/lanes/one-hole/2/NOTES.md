@@ -150,6 +150,21 @@ The lane's checks, made for 456, were run on 458 as well, and the ones that went
 
 **One did see it.** For a third of a second it stood against the dark, and then at once was part of it; at 49:16 a hole of 29 cells even stood 15 cells inside the swelling before the dark took notice. Its nearness counts from where the dark stands in its row now, swollen by the others (`swollen`, `mass-holes.ts`), so a neck grows: `beside-before.png`, `beside-now.png` (a fifth of a second from one to the next; the black shown grey). Claim BESIDE, its plant red.
 
+## 12. Memory: who holds the old universe
+
+Found by a snapshot of the heap at 64:00, 600 x 323. Four hold a whole old cycle, and 50 MB of its threads with it:
+- `PRACTICE` in `sim.ts` (new, 10a) and the last `hole` in `one-hole-fast.ts`, whose `pull` knows its universe: **mended** (`letGoOfOld`, `forgetHole`).
+- **For the hand that has `one-hole-map.ts`: `INKS.of` (an ask, whose functions know the cycle) and `ASIDE.cycle`.** Both have to be set to null when another universe is built. With these two let go of by the measurement the old one is gone; without, not.
+
+During the ending the live map's threads and far dust stood by unused, 50 MB: dropped once the changeover is over (`dropThreads`). `FELL` is innocent (3 MB).
+
+| MB, heap and buffers, after clearing up | 46:00 | 52:00 | 58:00 | 64:00 |
+|---|---|---|---|---|
+| over both switches off, without the bent ways' store | -4 | 6 | 6 | 10 |
+| that store (`WAYS_KEPT`, point 13, not mine) | 24 | 39 | 39 | 38 |
+
+`node Temp/check-omega-ending-holds.cjs` (its plants red).
+
 ## What isn't right, or open
 
 1. **Not looked at in a browser**, nor in THE BLOCK while it turns with the new ending on main's new room, but for its check.

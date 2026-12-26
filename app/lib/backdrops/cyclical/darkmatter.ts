@@ -417,6 +417,8 @@ function linedUp(off: number): number {
   return 1 - ease((Math.abs(off) - GLIMPSE.held) / GLIMPSE.pale);
 }
 
+/** The web of this universe is not drawn any more (THE DRAWING OUT has dust of its own): its threads and its far dust, some 50 MB, are let go. Asked for again, they are made again. */
+export const dropThreads = (cycle: Cycle): boolean => OWNS.delete(cycle);
 /**
  * The dark matter's effects, over the galaxies' picture and under the black holes' (which bend it too): the far light, the
  * vaults, the sparks. `clock`: ms, for the sparks (it stands while SANDBOX is paused). `still`: reduced motion, or time running too fast to follow (no sparks, no opening).

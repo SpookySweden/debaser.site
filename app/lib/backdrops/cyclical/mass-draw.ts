@@ -12,6 +12,7 @@ import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from '.
 import { tiltOfHole } from './hole-look';
 import { SEEING } from '../seeing/layers';
 import { HEATED, ONE_HOLE } from './one-hole';
+import { forgetHole } from './one-hole-fast';
 import { heatsOf } from './ring-inks';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
 import { BAND_OUT, GREAT_DARK, COPIES, c01, soft, luck, slide, nowOf, through, onesOf, layLineOf, line, type MassView, type Now, type Dark, type Mark, type Ones } from './mass-holes';
@@ -347,6 +348,13 @@ function goesRound(pixels: Uint32Array, w: number, h: number, { s, ox, oy }: Mas
 export function fetchHelpers(): void {
   ringsFree();
   dustFree();
+}
+
+/** Another universe has begun: nothing of the old one is kept here. */
+export function letGoOfOld(): void {
+  Object.assign(RINGS, { of: null, f: -1, steps: [], key: '', shown: -1, asked: -1, woken: null });
+  Object.assign(HAZE, { of: null, key: '', left: 0 });
+  forgetHole();
 }
 
 /** The rings of the picture before, by its moment and its look: from what the next one's is told; and the moment they were of (`shown`). */
