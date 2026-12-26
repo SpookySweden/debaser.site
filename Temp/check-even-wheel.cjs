@@ -9,7 +9,9 @@
  *   7 a roll in the middle of a click's flight goes on from its pace
  *   8 whoever asks where a glide ends is told where it ends and when (`glideEnds`); rolls still owed (`owedNow`) are carried out at the hand's pace, all of them
  *   9 switched off (it is shipped on since 2026-12-26): ten ways by the wheel are the pictures of `--base` (else origin/main, its switch off as well), cell for cell
- *   10 a sky made in the very moment a hand rolls out of another one sets off by its own first roll, as if there had been none
+ *   10 a sky made in the very moment a hand rolls out of another one sets off by its own first roll, as if there had been none, and is where it would have been to the last digit
+ *   11 what no wheel sent goes as it always did: a storm ridden down from orbit to the ground is at every step as high as with the law switched off
+ *   12 let go of in the middle of a roll (a star marked and gone to does so), the eye stands where it is at once: it goes no hair's breadth on
  * node Temp/check-even-wheel.cjs [--only 1,4]     all at once, each claim in a process of its own, some four side by side
  * node Temp/check-even-wheel.cjs --plants         each planted fault must be seen by its claim
  */
@@ -39,6 +41,9 @@ const PLANTS = {
   told: [LAW, 'in: Math.max(0, plan.ends - CLOCK.now) }', 'in: Math.max(0, plan.ends - plan.t) }', '8:suns'],
   owed: [LAW, '  owed.next += beat();', '  owed.next += beat() * 1.6;', '8:suns'],
   anew: [LAW, '  Object.assign(LAST, { v: 0, size: 0, on: -Infinity });\n', '', '10:web'],
+  clock: [LAW, '  if (CLOCK.told === null) Object.assign(CLOCK, { now: 0, was: 0, ends: 0 });\n', '', '10:web'],
+  rides: [VISIT, ' && glideEnds(visit) !== null && visit.shown', ' && visit.shown', '11:storm'],
+  runson: [LAW, '  } else if (x === goal) {', '  } else if (x === goal && CLOCK.now < 0) {', '12:law'],
   shipped: [LAW, '{ on: true as boolean }', '{ get on() { return true; }, set on(v: boolean) { void v; } }', '9:suns'],
 };
 const PLANT = opt('--plant');
@@ -240,7 +245,7 @@ const test = {
 test[10] = () => {
   const film = (rolled) => {
     const me = at('web'), E = me.L('cyclical/dive.ts').omegaEngine;
-    if (rolled) K.ride(me, even(6, 4), 'wheel-out', { rest: 0 }); else K.rest(me, 75);
+    if (rolled) K.ride(me, even(6, 4), 'wheel-out', { rest: 0 }); else { K.rest(me, 75); for (let k = 0; k < 35; k += 1) me.L(LAW).wheelStep(); } // (The same moment for the sky, another for the law's clock.)
     const s = E.init(me.env, me.v), said = [];
     for (let k = 0; k < 90; k += 1) { if (k % 12 === 0) E.action(s, 'wheel-in', me.v, me.env); E.step(s, me.v, me.env); said.push(Math.log(s.cosmos.root.cam.z)); }
     return said;
@@ -248,9 +253,37 @@ test[10] = () => {
   const [alone, after] = [film(false), film(true)], off = Math.max(...alone.map((u, k) => Math.abs(u - after[k]))) / K.ONE;
   assert.ok(Math.abs(alone[89] - alone[0]) > 2 * K.ONE, '10 (it goes somewhere)');
   assert.ok(off < 0.01, `10 a sky made while a hand rolled out of another goes another way than one by itself: ${off.toFixed(3)} rolls off`);
+  assert.equal(after.findIndex((u, k) => u !== alone[k]), -1, '10 a sky made after another is at some moment a last digit from where it would have been');
   say(`ok 10 a sky made while a hand rolled out of another: ${off.toExponential(1)} rolls off the way it goes by itself`);
 };
-const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'clouds', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'], 10: ['web'] };
+test[11] = () => {
+  const { loadOf, sceneAt } = require('./weather/place.cjs');
+  const ride = (on) => {
+    const me = at('web', { on }), said = []; me.point(null); me.act(loadOf(sceneAt(3, 2, 0))); K.rest(me, 600);
+    const [storm] = me.state.galaxy.storms.list.filter((o) => !o.over && o.light >= 1).sort((a, b) => b.top - a.top); assert.ok(storm, '11 (a storm to ride)');
+    me.act(`storm:${storm.name}`); for (let k = 0; k < 420; k += 1) { me.picture(); const { stage, u } = K.read(me); said.push([stage, u]); }
+    return said;
+  };
+  const [was, now] = [ride(false), ride(true)], down = was.findIndex(([stage]) => stage === 'ground');
+  assert.ok(down > 60 && down < 360 && was[419][1] - was[down][1] > 5, '11 (it comes down to the ground)');
+  let most = 0; now.forEach(([stage, u], k) => { assert.equal(stage, was[k][0], '11 a storm ridden comes to the ground at another moment'); most = Math.max(most, Math.abs(u - was[k][1])); });
+  assert.ok(most < 1e-6, `11 a storm ridden down, no wheel touched, is up to ${most.toFixed(2)} rolls from where it was without the law`);
+  say(`ok 11 a storm ridden from orbit to the ground (there after ${down} steps), no wheel touched: ${most.toExponential(1)} rolls off the way it always went`);
+};
+test[12] = () => {
+  const W = require('./no-hitch/kit.cjs').loader(K.ROOT, PLANT === null ? [] : [PLANTS[PLANT].slice(0, 3)])(LAW); put += PLANT === null ? 0 : 1; let most = 0, went = 0;
+  W.EVEN_WHEEL.on = true;
+  for (const out of [true, false]) for (const again of ['wheel-in', 'wheel-out', null]) for (const every of [4, 9, 20]) {
+    const who = {}; let x = 0, goal = 0; const step = () => { W.wheelStep(); x = W.glide(who, 'near', x, goal) ?? x; };
+    for (let k = 0; k < 6; k += 1) { W.wheelHeard(out ? 'wheel-out' : 'wheel-in'); goal += (out ? -1 : 1) * K.ONE; for (let j = 0; j < every; j += 1) step(); }
+    went = Math.max(went, Math.abs(goal - x)); const stood = (goal = x); if (again !== null) W.wheelHeard(again);
+    for (let k = 0; k < 40; k += 1) { step(); most = Math.max(most, Math.abs(x - stood) / K.ONE); }
+  }
+  assert.ok(went > 0.3 * K.ONE, '12 (it was in the middle of a roll)');
+  assert.ok(most < 1e-9, `12 let go of in the middle of a roll the eye goes on by ${most.toFixed(2)} rolls`);
+  say('ok 12 let go of in the middle of a roll, in or out, the eye stands where it is');
+};
+const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'clouds', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'], 10: ['web'], 11: ['storm'], 12: ['law'] };
 
 const run = (args) => new Promise((done) => { const p = spawn(process.execPath, [__filename, ...args, ...(opt('--base') === null ? [] : ['--base', opt('--base')])]); let said = ''; p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 async function all(jobs, each) { const left = [...jobs]; await Promise.all(Array.from({ length: Math.min(4, left.length) }, async () => { while (left.length > 0) { const job = left.shift(); await each(job); } })); }

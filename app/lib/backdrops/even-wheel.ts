@@ -137,8 +137,9 @@ type Held = { kind: Kind; x: number; goal: number; v: number; size: number; plan
 const HELD = new WeakMap<object, Held>();
 /** What moved last, for the next stage to go on from. */
 const LAST = { kind: 'near' as Kind, v: 0, size: Math.log(1.25), on: -Infinity, ends: 0 };
-/** A sky made anew: the hand and the pace that ran in the one before are not its own. */
+/** A sky made anew: the hand and the pace that ran in the one before are not its own; and where no page tells the time, its clock begins at nought (the same place to the last digit, whatever sky there was before it). */
 export function wheelAnew(): void {
+  if (CLOCK.told === null) Object.assign(CLOCK, { now: 0, was: 0, ends: 0 });
   Object.assign(HAND, { way: 0, at: -Infinity, count: 0, heard: 0, before: 0, own: false, next: null });
   HAND.gaps.length = 0;
   Object.assign(LAST, { v: 0, size: 0, on: -Infinity });
@@ -169,6 +170,9 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
   else if (Math.abs(went) <= 1e-9) {
     // (Told from elsewhere, or as it was: the same way on.)
     if (it.plan !== null) Object.assign(it.plan, { x: it.plan.x + moved, goal });
+  } else if (x === goal) {
+    // (Sent to just where it is: what was still to be rolled is let go, as when a star is marked and gone to (`mark-live.ts`), so it stands. Slowed down softly it went on past, most of a roll, under the way that had set off from there.)
+    [it.plan, it.v, LAST.v] = [null, 0, 0];
   } else if (rolls > 0 && !(there && it.plan === null)) {
     // A roll, or some: planned anew from its own moment, on the way it was on then.
     const t = Math.min(CLOCK.now, HAND.at), was = it.plan === null ? { x: it.x, v: it.v } : at(it.plan, t);
