@@ -1,1 +1,0 @@
-{"at":"2026-12-25T21:04:09.971Z","kind":"only","args":["--only","check-zz-spread"],"total":1,"failed":1,"failedChecks":["check-zz-spread.cjs"],"crashed":[],"skipped":[],"notJudged":[]}
