@@ -292,3 +292,19 @@ Seen by the one who runs all this, on `haze-cloud-3.jpg` in full size, and I agr
    - **the face is not one skin:** its light goes by how the gas lies toward the sun and how deep one sees into it; dark cracks are places where cold gas stands before it, soft at the edges, and not drawn lines.
    Please add ONE row to the sheet: a tenth of the gas, `calm` 0 with the light brought back to the average, AND light through the rims. *Guess:* the law has this for what is seen from afar (`stream`, the skins) and it is lost inside through `calm`, or by how near gas counts. Look there before you make anything new: it should be the same law, near and far.
 2. **The black must hold stars.** On a sheet of truths they are left out on purpose. On the page the galaxy's band, its suns and the other clouds have to stand in that black, as in today's row, which lives by them; dimmed and reddened only where dust is before them. When you build the tenth in, look at that first: a black that stays empty on the page is a fault. A still of each cloud by the star, today beside new, is enough to show it.
+
+## 01:14Z, 26 December: NEBULA FOLDS (87f97b5cb): chosen: YOUR LAST ROW, with the rims held back where a lump is small
+You were right to add that row, and right that the average I had asked for is the empty room. The straight cuts are gone; thank you for finding their cause.
+
+**The base, build it in: `calm` 0, half of the light brought back, light through the rims.** In cloud 3 the rock is gas now, and the pillar at 0.60 is the finest thing on all these sheets. Clouds 1 and 2 are right with it as well.
+
+**But not as it stands, for cloud 0.** The dark lump under the blue light (0.45 and 0.34, rows 2 to 5) is the best inside we have, and the picture people will be shown first. In your last two rows it is melted into a pale pink wash, and by its star everything is fog again (139 to 146 for the brightest fifth, today's page 101 to 105). Two things, one after the other:
+
+1. **A rim is thin against its own wall.** *What I read:* the rim is a fixed depth (`rim` 4 times `smoke`). A wall in cloud 3 is much thicker than that, so only its edge lets light through. A lump in cloud 0 is hardly thicker, so ALL of it is rim, and it goes. So let the rim be a share of how thick the gas is there, along the line or by how far in the densest of it lies, and no more than the fixed depth. If that can't be had cheaply: `rim` about 1.5 and `lets` about 0.5, and look whether cloud 3 stays gas.
+   *The test:* cloud 0 at 0.45 and 0.34: the lump stands, dark, with the bright edge above it, as in row 2; its darkest part no lighter than there. And cloud 3 at 0.60 and 0.42 beside it: no hard outline.
+2. **One number can't light a bright cloud and a faint one: an eye does.** From outside the eye is set by the bright gas already. Inside it should set itself too, by how bright the gas round that PLACE is: made once by the helper with the sky, and going over slowly with the place, never by the single picture (or it pumps as one turns). So cloud 0 comes down to about today's 100 to 105 for the brightest fifth by its star, and cloud 1 keeps what it has. Between them no more than about 3 to 1; a faint cloud stays a faint one.
+   If this costs more than an hour, leave it and say so: then `strands` and the brought-back light a little lower for all, so that cloud 0 is no more than 115, is good enough for the film.
+
+**Two small things:** the faces of the heads in cloud 2 (0.46, 0.42) and of the walls in cloud 3 have gone olive and dull, with a red line round them: still a little like an outline. Some of the skin back (`skins` 0.3 to about 0.5), and warmer.
+
+**Don't wait for me with this.** Hold it by the two tests above, build it in, and go on with the quick coarse walls, the drawn-out fold, the stars in the black and the brown wall. One sheet of the end state, the same four clouds, goes with the film. I look at both.
