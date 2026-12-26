@@ -105,6 +105,8 @@ export const EDGE = { from: 0.72, to: 1.1 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
 export const ROUND_STAR = { from: 0.18, to: 0.58 };
+/** ...and none of its picture from outside nearer to the star than this, where the star's two skies share the dots: three in one picture were three milliseconds more. */
+const ALONE = 0.24;
 export const RIM = { from: 1.02, to: 1.16 };
 /** The most dots across a tile. */
 const MOST = { outside: 480, within: 150 };
@@ -408,6 +410,7 @@ function shareIn(c: Cloud): number {
   const left = (at: number, { from, to }: { from: number; to: number }): number => Math.max(0, Math.min(1, (to - at) / (to - from)));
   const far = holdsGoal(c) && held !== null ? held.away / c.stood.size : null;
   if (far === null) return left(c.off, EDGE);
+  if (far < ALONE && c.off < 1) return 1;
   return Math.min(left(c.off, RIM), Math.max(left(c.off, { from: Math.min(EDGE.from, EDGE.to - TURNS * far), to: EDGE.to }), left(far, ROUND_STAR)));
 }
 /** Whether the sky round you still shows a lit cloud you have come out of. (With only unlit ones left round you it had all the dots again: it rose once more, that cloud still in it, and lay as a red fog over half the picture to four sizes off; NEBULA LOOK, 2026-12-25.) */
