@@ -36,6 +36,10 @@
 14. **In the film** the meadow's green comes over paler ground at 19.9 to 20.2 s, and the pebbles on the right bank fill in at 23.3 to 24.5 s.
 15. **Who comes back and falls at once,** before the files are ready, has today's ground for that fall. Town lights, storm rays, the sky's sound and the home label don't ask `land-at.ts`.
 
+16. **The shade's bound holds only where pictures come often.** At three a second and more: 1.9 degrees behind at the most over sunset, night and sunrise (3 asked, 4 the hard bound). At about one a second with a sun three times as fast a picture: skins 4.1, middle square 5.7. After a leap of the clock it is wrong for some ten pictures.
+17. **The black shade** (8 pictures in an earlier film, 100 to 200 m up over 3010) is gone, in the owner's film too. **What cured it isn't known:** before the join of `main` the cure here took it from 20.7 cells of 100 to 5.3; on the joined tree the line's own files show none either (1.1; with the cure 3.5). It costs nothing that can be measured. The line's keeper may take the simpler one.
+18. **`films/a-day-at-160-m-501.mp4` and the sheets of the light** are from before the last changes to the shades. A red sun's sky stays blue. A moon in the water was seen on the bench alone.
+
 ## Faults found by looking, and mended
 - **A landing 3,490 m over its own ground** (502): two choices of one universe had shared a folder.
 - **Two woods parted by a ruler** (3010): see 4.
@@ -105,3 +109,9 @@ Run https://github.com/SpookySweden/debaser.site/actions/runs/51854858559: its f
 | 523 | sea | 0.57 | 10.52 | 323 |
 | 524 | desert | 2.92 | 9.39 | 248 |
 
+## The light: what it costs (ms a picture, imitated card)
+Colour of sun, sky and air 0.085; the skins' shade 5.6 with the card, 21 at the most, of it the thread 0.12 to 0.35; its program's first use once 80 to 207. By day, with the sun over 21 degrees, no cell and no number is other than before.
+
+## The last proof
+On clean computers at `66e15cb8a`, ten of ten: types, lint, build, tokens, the whole light check, the hours' check, SAME (0 of 1,008), QUIET, and OFF, FAR, WHO, FITS, FEET, LOST, DOOR, LEFT (https://github.com/SpookySweden/debaser.site/actions/runs/51878441568). Before it, at `9d57074ae`, every check this can touch: 22,235 claims. Red there and not mended here: PACE (10 above), `check-things-anywhere` and `check-record-alive` (the line's bench files, the old `public/land`). SPREAD was ours and is mended.
+**Step 2, any living world grown on the page, is not begun.**
