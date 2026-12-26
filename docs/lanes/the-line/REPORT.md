@@ -1,16 +1,36 @@
 # THE LINE: report
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
-## STOPPED, 26 December: the door is shut until the laptop has timed the line
-Nothing may join whose price isn't known, and no price can be known before the laptop's first row (FEEDBACK 25 December, 22:25Z). **Ready outside, each as one push, in this order:**
-| | Branch | What it brings | Cells changed in the ten views |
-|---|---|---|---|
-| 1 | `claude/the-line-next` 5be971e91 | turning: a skin drawn straight into its layer, ten copies fewer each; `main` with its memory limits | 0 |
-| 2 | `claude/the-line-light` 59f0d6e2c (on 1) | the near things hold 269 MB at the bank, not 403 (counted). **Please measure it by itself: it needs no times** | 0 |
-| 3 | one number, `LAYERS` 360 | some 50 MB less, 4 in 100 more skins made while turning | not drawn |
-| 4 | `claude/the-line-waiting` 6633edc77 (on 2) | the country 18 | six views better, four the same |
+## The door is open again (FEEDBACK 26 December, 00:30Z): what went in since
+**What isn't right, first:** ANY's fall is still slow on a busy machine, only no longer for ever; nothing below has a time yet (`docs/lanes/round-ground/TIMES.md`, "Owed to the laptop").
+| Push | | Ten views |
+|---|---|---|
+| a5f7a088b | `the-line-next`: a skin drawn straight into its layer, `main`'s memory limits (section 17) | 0 cells differ |
+| 6482bfbd9 | `the-line-light`: the near things' memory (section 18) | 0 cells differ |
+| this one | the fall that sometimes hung (below) | no word of a program changed |
 
-Their reports are sections 17 and 18 on those branches; how to go on: `KEEPER.md` here.
+### ANY: why the fall to another world hung, and its cure
+`main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
+- **Now a helper at work says so once a second** (`record-helper.ts` `BEATS`), and only true silence counts, for 15 s: one step of its work can't be broken off to speak, and the longest takes over a second with nothing beside it.
+- **Do the two ever wait for each other?** `Temp/record-alive/silence.cjs`: both in one process, their messages in an order thrown by dice. Two throws, some 60 squares each: never.
+- ANY's own limit was a clock of 70 s, which told a slow, whole fall as one that hangs. It has 240 s now and ends as soon as it is down; it also says how many helpers were started afresh.
+
+| ANY | before | now |
+|---|---|---|
+| with a load of 12 on 4 cores | 1 of 3 landed; the others stood at 224 km and 5.4 km | landed (2.2 m, whole, no hole) |
+| on two shared cores, the same load beside it | after 105 s 224 km up | landed (2.8 m, whole, no hole); after 105 s 140 m up |
+
+**Not right yet:** in both of these runs one helper was still started afresh, once: under such a load even 15 s of silence happen. It costs some seconds and no land.
+
+**Checks:** types, lint; `check-fly-the-land` ANY, GATE; `check-record-alive` LOST, REST, ROOM, PAGE, OFF, DIES, STILL (a real one that hangs is still replaced: 12 of 12 squares, 0 other than the bench's), with a new fault for it, seen red.
+
+### The memory at the bank, measured as the 1,261 were (universe 501, 240 x 130, over the page without the land)
+| MB | ball | 3 km | the bank | half a minute there |
+|---|---|---|---|---|
+| told 25 December, 23:20Z | 328 | 769 | 1,261 | |
+| the line, 6482bfbd9 | 361 / 333 | 725 / 656 | **1,057 / 1,035** | **924 / 922** |
+
+Two rides. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
 
 ## Where each branch stands
 | Branch | |
