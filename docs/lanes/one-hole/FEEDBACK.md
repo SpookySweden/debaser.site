@@ -520,3 +520,14 @@ In all nine rides of 30 seconds the dust's helper was gone for good at 43:00, 45
 
 ### 9d07047df and da9ec7fb7 (04:46Z): read, right
 The haze by the universe's time, the helper that works again counts as new, the benches by the real stopwatch. Of 14 only the patience in seconds is left (above). My verdict on the threads comes as soon as they are drawn.
+
+## 04:53Z: 11, THE THREADS NEAR BY: looked at, RIGHT, and beautiful (d60b9df93)
+Drawn from 35:59 to 49:31 with the dark from the left (456) and from the right (458), one step in, half a step and a step and a half: the woven web stays woven, is drawn out long with everything else, bows round a hole, runs into the gold and the red, and frays from 47:18 on. In the half step grains and threads share the picture as they should. That a thread ends as if cut is today's web's own (your `thread-end-today.png`): not yours. **With that the last MUST of the picture is done.**
+Two things, small, and one red check:
+1. **At 36:00 1.5 to 1.7 of 100 cells change in one picture near by, where 0.1 do in the ones before and after** (your claim: 1.14, and 0.08 without threads). `layWoven` lays the threads into every cell at once; let a cell keep the old haze until its turn (`at >= come`), and only then have its thread or its grain. Under 0.5 then.
+2. **The frays round the holes are counted every 30 PICTURES** (`counted`), and a new fabric comes in over 20 pictures (`there`): by the universe's moment, please, for the first; for the second by seconds.
+3. **`check-omega-ending-ways` is RED at d60b9df93:** the plant "loose grains near by" isn't caught (MISS): with the threads switched off the claim THREADS still says 216 of 216 points. It follows a place where the dust lies as well. Let it ask what only a thread has: neighbours along it lit in a row, a dark cell beside it.
+And measure the fabric's room at the nearest (4.6 times the picture's width: some 2,760 x 1,380 cells, 15 MB, and a quarter more): it counts into the +20.
+
+## 04:53Z: 36:00 and the ending, timed anew: the real stopwatch, the opening view, 30 seconds of running, each side in a process of its own (2fa5f0899)
+Round 36:00, 900 pictures of each side on three computers of the fleet: over 35 ms today 0, before your mend 29, **after it 0**; the longest 20 to 22, 57 to 63, **20 to 23**; one in twenty 13.2 to 17.9, 26.5 to 35.9, **9.5 to 13.2**. So the mend is proved there. 37:00 to 51:00 on the slowest of them: middle 5.9 to 9.6, one in twenty 7.5 to 11.7, none of 25,200 over 35. Your helpers are imitated in that bench and always in time; the owner's window has the last word.

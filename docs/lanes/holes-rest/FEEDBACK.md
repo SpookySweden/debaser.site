@@ -207,3 +207,11 @@ In the owner's window (600 x 323) and on the laptop, beside today's page by turn
 31e04946e had +1.32 / +1.66 at rest, +2.5 to +2.9 / +1.7 to +2.4 rolling, up to +5.1 in one of twenty as the wheel stops. On a computer of the fleet +1.5 there is about +0.8.
 **So: A2, then B with the tick, the bend as a list, the dots as a list; after A2 take the three times and say whether +0.8 rolling (fleet) is in reach.** The bend's rows in a kernel come AFTER the switch, unless the zoom can't get there without: then say so at once, with the figure.
 **What makes the dear pictures as the wheel stops** (one in twenty +5.1, though few change size any more) isn't known: find those pictures and what they do, before you mend anything there.
+
+### The laptop, six pairs (04:50Z; 1a4cdcfe8, 480 x 258): the same story
+At rest 7.71 / 17.22 -> 9.15 / 19.26: +1.47 / +2.20. Near a hole at rest quicker than today, -1.39 / -2.18. It makes twice the differences of the fleet's computers: +0.25 there is +0.5 here. So on both machines some 0.8 to 1 ms must still go at rest.
+
+### Two additions to the bar (04:51Z)
+1. **Standing still near a hole, from half a second after the wheel on, counts as REST: +0.5 / +0.5.** 31e04946e had +1.0 / +3.1 there.
+2. **Each side rides alone in a process of its own.** With both in one, the clearing up of memory falls on one of them, by chance on the holes' side: so its slow pictures looked worse than they are. The middles aren't touched. Your `holes-times.cjs` draws both sides by turns in ONE process: for one in twenty, the longest and "over 35 ms" let each side run alone, one after the other by turns (as `way-in.cjs` does), and keep the one process for the middles.
+How often and how long memory is cleared up belongs to it all the same: what makes less rubbish makes fewer slow pictures. Per picture new lists and objects are still made for every hole (`shownNow`, `lookOf`, `eachWay`'s askers): once the four pieces are in, look there.
