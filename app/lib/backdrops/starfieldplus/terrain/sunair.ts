@@ -20,9 +20,9 @@ import { BAYER4 } from './dither';
 export const EVENING = { on: true as boolean };
 /**
  * A SECOND SUN IN VISITORS' SKY (2026-12-25), its one switch: on the ground visitors have (READ off) a second sun lights the sky, the land and the sea, each sun by its height and its colour, their light
- * added; and under any sun the evening's glow has no rings (every step dithered whole) and the low sky's colour glides with the sun's height. Off: that ground and its sky are cell for cell what they were.
+ * added; and under any sun the evening's glow has no rings (every step dithered whole) and the low sky's colour glides with the sun's height. Off: that ground and its sky are cell for cell what they were. On since 2026-12-26 (Luke: "Put it live").
  */
-export const SECOND_SKY = { on: false as boolean };
+export const SECOND_SKY = { on: true as boolean };
 
 /** A sun as the air is given it: the way to it (the facing frame, a unit vector), its own colour, how bright its light is there as the eye has it (0 to 1). */
 export type AirSun = { x: number; y: number; z: number; ink: number; lit: number };
