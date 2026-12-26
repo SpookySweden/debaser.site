@@ -1,5 +1,10 @@
 # Feedback
 
+## 26 December, 05:29Z: three words more on the join of the helpers' cure, from its maker (he will read it: put the number into the push's subject)
+1. **Names:** `sent` holds by NAME what is on its way, and a wish list leaves those out. A square of stones and the land's square under it must never have one name. They haven't, by reading: `thingsName` puts two letters before the place. Keep it so, and let stones never enter the land's `sent` or `placed`.
+2. **The pool's limit:** what is wanted isn't pushed out, and what has no room isn't asked for AT ALL. `gladly` does it by what was turned away before; if the count shows squares made more than once all the same, ask by a guessed size beforehand (he takes 0.25 MB for a coarse square of land, 0.75 for a fine one). A limit alone had made single squares of land up to 38 times.
+3. **The check:** it holds the hour, as `check-land-rests.cjs` does; and the case of the full pool gets a fault of its own, **a pool that takes no notice of its room,** or nobody knows whether the count would see it.
+
 ## 26 December, 05:27Z: to the join of cc4eeeae1 in `round/land-helper.ts`: stones and trees are A THIRD KIND, and there is a trap in two names
 Its maker asks which they are: a skin (gets its place by `wish`), or lent (`others`, takes none). **Neither.** They have a way of their own beside the land's list: `wishThings` asks, `stand` makes them between two pieces of land, and what comes goes by `onThings` straight into the pool (`things-held.ts`) and never into the store of finished squares. So they take no place there (`place`, `weighs`), and `WAITING` doesn't count them.
 **THE TRAP, two names that both sides use for different things.** (Corrected 05:27Z: two fields of one name in one class the compiler does refuse; the trap is to strike one of the two then, as if they were the same.)
