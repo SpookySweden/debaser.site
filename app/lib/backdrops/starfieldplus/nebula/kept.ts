@@ -629,7 +629,7 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
 /** What the way out by a dead sun brought to every cloud (2026-12-26); each off, and every picture is as it was, cell for cell (`check-omega-near-ways` 1). `ends`: the faintest dots go over with the rest, `crossOver`. `nets`: at rest the places are reckoned once for a few pictures, `Net`. */
 export const SWIFT = { ends: true, nets: true };
-export type Laid = { /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, and for how many they hold. */ net?: { readonly now: number; readonly holds: number; readonly turn: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+export type Laid = { /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, for how many they hold, and how far everything has moved in all till now (cells) and may move while they do. */ net?: { readonly now: number; readonly holds: number; readonly turn: number; readonly moved: number; readonly lags: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
@@ -1013,9 +1013,9 @@ let netX = new Float64Array(0);
 let netY = new Float64Array(0);
 /**
  * THE NET OF A PICTURE LAID WHILE THE SKY STANDS NEXT TO STILL is kept for as many pictures as one round of the rows takes (`live.ts` `turns`). Only every fourth row is gone over then, two of the eight between two rows of the net, and to reckon the net
- * for those was nearly half of all the laying (2026-12-26). In that time nothing moves by more than a seventh of a cell. Each picture's in its turn, so no one picture on the screen has all of them to do.
+ * for those was nearly half of all the laying (2026-12-26). And no longer than till all has moved by a small part of a cell (by how far it has, and not by how many pictures: one from before a quick turn was taken up again right after it). Each picture's in its turn, so no one picture on the screen has all of them to do.
  */
-type Net = { made: number; w: number; h: number; full: boolean; tiles: readonly Tile[]; n0: number; n1: number; j0: number; j1: number; have: Uint8Array; k: Int32Array; x: Float64Array; y: Float64Array };
+type Net = { made: number; moved: number; w: number; h: number; full: boolean; tiles: readonly Tile[]; n0: number; n1: number; j0: number; j1: number; have: Uint8Array; k: Int32Array; x: Float64Array; y: Float64Array };
 const nets = new WeakMap<readonly Tile[], Net>();
 /**
  * Lays a kept picture, looked at from (ex, ey, ez), on a SHEET (a cell's ink, and `VEIL`), over what is on it, for the cells whose own
@@ -1071,12 +1071,12 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   }
   let kept_: Net | null = null;
   if (how.net !== undefined && SWIFT.nets) {
-    const { now, holds, turn } = how.net;
+    const { now, holds, turn, moved, lags } = how.net;
     const last = nets.get(kept);
-    const good = last !== undefined && last.w === w && last.h === h && last.full === (how.full === true) && last.tiles === tiles && now >= last.made && now - last.made < holds && ((now + turn) % holds !== 0 || now === last.made);
+    const good = last !== undefined && last.w === w && last.h === h && last.full === (how.full === true) && last.tiles === tiles && now >= last.made && now - last.made < holds && moved - last.moved <= lags && ((now + turn) % holds !== 0 || now === last.made);
     if (good) [n0, n1, j0, j1] = [last.n0, last.n1, last.j0, last.j1];
     const rows = Math.ceil(h / BAND) + 1;
-    kept_ = good ? last : { made: now, w, h, full: how.full === true, tiles, n0, n1, j0, j1, have: last?.have.length === rows ? last.have.fill(0) : new Uint8Array(rows), k: last?.k.length === rows * across ? last.k : new Int32Array(rows * across), x: last?.x.length === rows * across ? last.x : new Float64Array(rows * across), y: last?.y.length === rows * across ? last.y : new Float64Array(rows * across) };
+    kept_ = good ? last : { made: now, moved, w, h, full: how.full === true, tiles, n0, n1, j0, j1, have: last?.have.length === rows ? last.have.fill(0) : new Uint8Array(rows), k: last?.k.length === rows * across ? last.k : new Int32Array(rows * across), x: last?.x.length === rows * across ? last.x : new Float64Array(rows * across), y: last?.y.length === rows * across ? last.y : new Float64Array(rows * across) };
     if (!good) nets.set(kept, kept_);
   }
   if (netK.length < across * 2) {
