@@ -102,6 +102,12 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** The blocks of a look, there and lit. (Of one look at a time to its end: two lightings would write over each other.) */
   function* readied(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Seen[], void> {
     yield* grainBySlices();
+    if (LOOKS.today) {
+      // (A piece of its own: some thousandths of a second, once.)
+      yield;
+      readyLooking();
+      yield;
+    }
     still();
     const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     const all: Seen[] = [];
@@ -212,7 +218,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       }
       if (msg.type === 'deal') {
         dealt(msg);
-        // (On a thread of its own, what looks at them is made ready now, before the first of them is asked for: the folds, and the kernel with them. The page's own hand makes it with its first look, a piece at a time.)
+        // (On a thread of its own, what looks at them is made ready now, before the first of them is asked for: the folds, and the kernel with them. The page's own hand makes it with its first look, `readied`.)
         if (LOOKS.today && !slices) {
           toEnd(grainBySlices());
           readyLooking();
