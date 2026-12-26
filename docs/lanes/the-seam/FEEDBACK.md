@@ -1,5 +1,15 @@
 # THE SEAM: feedback
 
+## 26 December, 05:36Z: 7f3ac6276 IS WORSE THAN 049a56454 IN THE BROWSER, AND THE RULE BEHIND IT WAS MINE. This goes before ONE ROPE
+**What is seen** (`claude/the-web-proof-2` c4760a396, `stills/proof-12-old-chain-beside.png`, in pairs, left yours of 04:33Z): one smooth beam all the way in, in coarse blocks at 28 million; black at 11; an oblong with straight edges at 106 out; the shape black for 30 s. The chain of 14.1 had only its first depth when its minutes ran out; the new one waited 87 s beside it, while the hand went on, and each roll asked for a deeper depth of it before it might come.
+I had written "the old chain stays whole till the new one's two depths are woven". **It never was whole. The law put right, depth by depth:**
+1. **What stands goes only when what takes its place is woven** (its first quarter), at the same depth.
+2. **Where nothing stands, the first that comes goes in at once,** whichever chain it is of. Never does a woven patch wait beside black, or beside a coarser one drawn out.
+3. The same for the box at the shape: its leaves stay till the new box's first quarter is there; and a box without leaves is asked for at once, before anything else.
+4. A new chain is not made to wait for depths the hand came to after it was begun.
+That two chains then lie in one picture for a while was a fault as long as each was another web. **With the FIXED RUNGS (`claude/the-web` 5bff49d63) they are the same one to a few cells: so join that first** (6941c876a is your own tip with it).
+**The claim that was missing:** your `out` begins with a web that stands. Begin at minute 14 of an hour of 60 with NOTHING woven, a roll or two and 12 s a stand, in to 10 million and out to the shape, helpers as usual and five times slower: web to every edge at every stand from the second on, no straight edge within the picture, no block larger than 049a56454 has there. Red on 7f3ac6276. **And please one ride in the built page before each push that touches `ask` or the take-over.** Subject **WHAT STANDS STAYS, WHAT IS MISSING COMES AT ONCE.** The pulse stays.
+
 ## 26 December, 05:31Z: ONE ROPE has its claim: `Temp/check-omega-one-rope.cjs` on `claude/the-web-proof-2` efa1483f4, red on 049a56454 in 480 and in 523
 Six rides, eight minutes, `--tree` takes yours. Three paces of the helpers, one moment, one width: **31 cells beside, or another web altogether.** And worth more than that: **even at the usual pace the cloth goes by 32 cells in DEPTH under the galaxy between 0.1 and 0.0065 maps wide** (across 7). So the rope one steers at isn't the one one comes to: that is what slides out of the picture in the film. With the finer patches made about the one rope, in depth too, all three numbers should fall at once: same, one, lit.
 If the chain's middle, moment and growths are the same at every pace, the woven web is the same to the last thread; so its bar of 0.6 is no hard one for a right cure.

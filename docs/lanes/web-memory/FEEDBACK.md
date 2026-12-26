@@ -1,5 +1,9 @@
 # The web's memory: feedback
 
+## 26 December, 05:36Z: NOT ON 6941c876a: it holds the seam's 7f3ac6276, and that is worse in the browser (black at the shape as well)
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+1. STANDING AT THE WHOLE on that: hours of 30 and 10, two new chains. If you have already stood on 6941c876a, push what you saw. 2. The row after the leaves, in `toward-*.ts`. 3. The table on that state.
+
 ## 26 December, 05:27Z: 50bd95b5a: seen. THE WHOLE GOES DARK is the find of the hour; thank you for standing still long enough. Three things, in this order
 1. **Join `claude/the-web` 6941c876a (clean, tried dry) and stand there again first, before any memory:** `Temp/WEB-MEMORY/stand.cjs`, hours of 30 and of 10, long enough for two new chains. In it the seam's 7f3ac6276 (04:08Z's state was yours) lets a new chain wait beside the old one until it can take over all at once. **Is the whole still going dark? And the first 15 s of the way there, black as well?** Push that by itself, subject STANDING AT THE WHOLE: the seam waits for it.
 2. **The row after the leaves, not beside them** (your 100 MB off the most): you may do it yourself, as long as it stays in `toward-*.ts`: nobody else is there now. One claim: the way to one galaxy is there no later than a second after it is today.
