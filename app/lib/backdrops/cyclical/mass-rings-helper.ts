@@ -3,6 +3,7 @@
  * ready is taken, and where nothing is, or not of near enough a moment, the picture works its rings out itself (`one-hole-map.ts`, `drawBodies`), as everywhere there is no thread. The line that starts it is in `mass-rings-boot.ts`.
  */
 import type { RingsAsked, RingsMade } from './mass-rings-hand';
+import type { BandPlan } from './mass-band';
 import { DOTS, type Later } from './one-hole';
 
 /** Where the thread is started from (`mass-rings-boot.ts` fills it in; a check puts its own there); the switch. */
@@ -102,7 +103,7 @@ export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id'
   }
 }
 /** Lays the dots of body `id`'s ring into `DOTS` (which are empty), and gives what the inks left open are made of; null: it is not among them. */
-export type RingsReady = (id: number) => Later | null;
+export type RingsReady = ((id: number) => Later | null) & { /** The band before the edge, of the same moment. */ readonly band: BandPlan | null };
 /** The rings made for `whose` map, if they are of this look (`key`), of a moment no more than `within` before `f` and `ahead` after it, and of a later one than `after`, the last that was shown: nothing stands still or goes back. */
 export function ringsReady(whose: object, key: string, f: number, within: number, ahead: number, after: number): RingsReady | null {
   let best: Made | null = null;
@@ -112,7 +113,7 @@ export function ringsReady(whose: object, key: string, f: number, within: number
   const { f: at0 } = best;
   made = made.filter((one) => one.f > at0);
   const { rings, at } = best;
-  return (id) => {
+  const lays = (id: number): Later | null => {
     const k = at.get(id);
     if (k === undefined || rings.of === null) return null;
     const [from, many] = [rings.of[k + 1], rings.of[k + 2]];
@@ -125,6 +126,7 @@ export function ringsReady(whose: object, key: string, f: number, within: number
     DOTS.n = many;
     return rings;
   };
+  return Object.assign(lays, { band: rings.band });
 }
 /** The moment they are of that were taken last. */
 export const ringsMoment = (): number => taken?.f ?? -1;
