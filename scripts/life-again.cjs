@@ -97,7 +97,15 @@ function one(asked, before, after, built, on) {
   let child = null;
   v.removeNpc = (npc, left, cause) => {
     names.set(npc.id, npc.data.name);
-    if (npc.data.name === name) gone = { day: v.clock.day, time: v.clock.timeText(), cause, years: npc.years };
+    if (npc.data.name === name) {
+      // (How it stood when they went: what there still was in the village to eat, and who was fed.)
+      const by = npc.carer;
+      const f = v.farming;
+      const stores = f.stores.map((s) => ({ holds: f.holds(s), seed: Math.floor(s.seed), theirs: by ? f.mayEat(by, s) : false, far: by ? Math.round(Math.hypot(s.x - by.x, s.y - by.y)) : null })).filter((s) => s.holds >= 1);
+      const bushes = v.foodSpots.filter((s) => v.hasFood(s) && Math.hypot(s.x - npc.data.x, s.y - npc.data.y) <= 480).length;
+      const heart = (n) => Math.round((100 * n.life.value) / Math.max(1, n.life.max));
+      gone = { day: v.clock.day, time: v.clock.timeText(), cause, years: npc.years, state: `then: ${by ? `${by.data.name}'s heart ${heart(by)}%` : 'nobody raising them'}; ${bushes} bushes bearing; ${v.everyone.length} people; stores with anything: ${stores.map((s) => `${s.holds}${s.seed ? ` (${s.seed} seed)` : ''}${s.theirs ? ' theirs' : ` ${s.far} px off`}`).join(', ') || 'none'}` };
+    }
     removed(npc, left, cause);
   };
   while (v.clock.day < Number(day) - before) v.step(DAY_STEPS);
@@ -116,10 +124,10 @@ function one(asked, before, after, built, on) {
     .filter((e) => ['theft', 'gave-food', 'refused-food', 'trade', 'refused-trade', 'broke-ration', 'shared-store', 'turned-away', 'took-in', 'left-alone', 'starving', 'ate-seed', 'leaving', 'set-out'].includes(e.type))
     .filter((e) => e.detail?.for === name || mine.has(named(e.actor)) || mine.has(named(e.target)))
     .map((e) => `day ${e.day} ${e.time} ${e.type} by ${named(e.actor)}${e.target ? ` to ${named(e.target)}` : ''}${typeof e.detail?.for === 'string' ? ` for ${e.detail.for}` : ''}: ${e.reason}`)
-    .slice(0, 40);
+    .slice(-60);
   const by = first ? v.everyone.find((n) => n === first) : null;
   const fate = gone
     ? `${name} (${gone.years}) ${gone.cause === 'starved' ? 'starved' : `gone: ${gone.cause}`} on day ${gone.day} ${gone.time}`
     : `${name} (${child.years}) lives, day ${v.clock.day}, a heart ${Math.round((100 * child.life.value) / child.life.max)}% full`;
-  process.send({ fate: `${fate}; raised by ${first ? `${first.data.name}${by ? '' : ' (gone since)'}` : 'nobody'}`, tried }, () => process.exit(0));
+  process.send({ fate: `${fate}; raised by ${first ? `${first.data.name}${by ? '' : ' (gone since)'}` : 'nobody'}${gone?.state ? `; ${gone.state}` : ''}`, tried }, () => process.exit(0));
 }
