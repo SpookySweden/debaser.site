@@ -7,11 +7,11 @@ const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, MINUTES = 60;
  * quick machine the claims looked at half a cloud, and on a busy one at another half (claim 9: red once in fifteen runs). What TIMES pictures says `told: false`. One clock for every engine of a process.
  */
 const TOLD = { t: 1e6, now: () => (TOLD.t += 0.001) }, REAL = performance.now.bind(performance), STEP = 1000 / 60;
-function stand(which, { told = true, near = true, worlds = process.env.WORLDS === '1', plant = null, w = 384, h = 216, detail = 'high', root, fixed = false } = {}) {
+function stand(which, { told = true, near = true, worlds = process.env.WORLDS === '1', plant = null, lay = [], w = 384, h = 216, detail = 'high', root, fixed = false } = {}) {
   // (Some of the engine's work goes by how long a picture took, so no two runs are the same: `fixed`, that clock from its start, and every other and every chance goes by how often it is asked.)
   performance.now = told ? TOLD.now : REAL;
   if (fixed) { let t = 1e6, r = 1; TOLD.t = 1e6; performance.now = TOLD.now; process.hrtime.bigint = () => BigInt(Math.round((t += 0.001) * 1e6)); Date.now = () => Math.round(t); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296); }
-  const K = load(root, 'now', plant), { S, C, D, E } = K;
+  const K = load(root, 'now', plant, lay), { S, C, D, E } = K;
   // (A tree of before the near ways has no switch.)
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
   // (And TRUE WORLDS over them: `worlds`.)

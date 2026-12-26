@@ -1,6 +1,7 @@
 /**
  * TRUE WORLDS (docs/lanes/true-worlds/BRIEF.md): a world as big against its sun as it is, and where each has been. Each claim by the real engine; each has a planted fault that must turn it red.
  *   node Temp/check-omega-true-worlds.cjs [--only 2,3]     node Temp/check-omega-true-worlds.cjs --plants
+ * Claim 1's "before" is this same tree with every call of it taken out as text (TAKEN_OUT): by nothing in git's history, so it holds however this came in and whatever the near ways have become since.
  */
 const { spawn } = require('node:child_process');
 const args = process.argv.slice(2), opt = (name) => { const at = args.indexOf(name); return at < 0 ? null : args[at + 1]; };
@@ -21,6 +22,26 @@ const CLAIMS = {
   13: ['a moon\'s way: none while its world is a point, coming in evenly as that opens into a disc; a third of a round at the most, and fainter than the faintest of a world\'s own', [`${SP}trails.ts`, 'soft(MOONS_WAY.from, MOONS_WAY.whole, disc);', '1;', '=> MOONS_WAY.light * Math.max(0, 1 - behind / MOONS_WAY.reach);', '=> trailLight(behind, false);']],
   11: ['the way to a world, four places of it together, is dearer than the near ways\' by no more than a twentieth (told by time, so run after the rest, with nothing beside it)', [`${SP}trails.ts`, 'layAll(on, n, round);', 'for (let again = 0; again < 60; again += 1) layAll(on, n, round);']],
 };
+/**
+ * Every place that asks TRUE WORLDS anything (`true-worlds.ts`, `true-bodies.ts`, `trails.ts`), and what stands there without it: [file, from, to, from, to...]. A `from` of two is the whole piece from the first up to the second, which stays.
+ * Each must be there exactly once, or the claim stops with its name (`SPARKLE/kit.cjs`, `lay`); and one not listed here stops it too (`noneOfIt`).
+ */
+const TAKEN_OUT = [
+  [`${SP}whereabouts.ts`, 'moonsOf(planet.radius, moonsIn(state))) * worldShare(state);', 'moonsOf(planet.radius, moonsIn(state)));', 'a.share = worldShare(state);', '', 'STRETCH_RATIOS.WORLD = worldShare(state);', '', '(planet.radius * size * worldShare(state))', '(planet.radius * size)'],
+  [`${SP}stretch.ts`, 'if (k.WORLD !== undefined) m *= k.WORLD;', ''],
+  [`${SP}spheres.ts`, '(dx * (a.share ?? 1))', 'dx', '(dy * (a.share ?? 1))', 'dy', '(dz * (a.share ?? 1))', 'dz'],
+  [`${SP}framing.ts`, '/ knob) * worldShare(state) * state', '/ knob) * state', 'sizeOf(state, values) * worldShare(state);', 'sizeOf(state, values);'],
+  [`${SP}flights.ts`, 'const share = worldShare(state);', '', 'share * Math.min(usual / share, ', 'Math.min(usual, '],
+  [`${SP}draw-open.ts`, 'setNear(state);', '', "if (truly('trails')) pointAt(state, env?.pointer ?? null);", '', '.radius * size * worldShare(state);', '.radius * size;'],
+  [`${SP}draw-worlds.ts`, 'const share = worldShare(state);', 'const share = 1;', ['if (share !== 1 && k === visiting', 'if (share === 1 && k === visiting'], ''],
+  [`${SP}draw-orbits.ts`, ["if (truly('trails') && readable) {", 'if (orbitsShown > 0 && orbitOnScreen > 3'], '', 'planet.radius * size * worldShare(state) * focal) / Math.max(NEAR_LEAST, off);', 'planet.radius * size * focal) / Math.max(NEAR_LEAST, off);'],
+  [`${SP}draw-moons.ts`, 'const share = worldShare(state);', 'const share = 1;', ["if (moons && truly('trails') && readable) {", 'if (moons) {'], '', 'moon.radius * size * worldShare(state) * focal', 'moon.radius * size * focal'],
+  [`${SP}draw-bodies.ts`, 'moon.radius * size * worldShare(state),', 'moon.radius * size,', 'other.radius * size * worldShare(state),', 'other.radius * size,', 'planet.radius * size * worldShare(state) * (close', 'planet.radius * size * (close', 'size: size * worldShare(state) }', 'size }'],
+  [`${SP}draw-added.ts`, ['function freeTrail(', '/** What was added, and the holes'], '', '(b.kind === PLANET ? worldShare(state) : 1) * ', '', ["if (truly('trails') && f.readable", 's.kind[drawn] = 1;'], ''],
+  ['cyclical/edit-live.ts', '(r * 3.5 + 0.3) * worldShare(galaxy) *', '(r * 3.5 + 0.3) *', '(f.r * 3.5 + 0.3) * worldShare(galaxy) :', 'f.r * 3.5 + 0.3 :'],
+  ['cyclical/dive.ts', ['function toGround(', '/**'], '', 'toGround(galaxy) ?? ', '', 'planet.radius * worldShare(galaxy) * galaxy.camera.focal', 'planet.radius * galaxy.camera.focal'],
+  ['cyclical/fated-live.ts', ['function sinks(', '/** A sinking body'], '', 'sinks(live, b, moon, size);', '', 'sinks(live, b, planet, size);', ''],
+];
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
 else {
@@ -52,9 +73,9 @@ function one(c, planted) {
   const takeUp = (T, k, m) => { const { g } = T; T.point(null); T.atSun(k); for (let n = 0; n < 60 && g.visit.zoom < 6; n += 1) { const p = T.spot(k, m), s = T.spot(k, -1); const wide = p !== null && p.x > 4 && p.x < T.w - 4 && p.y > 4 && p.y < T.h - 4; if (wide && Math.hypot(p.x - s.x, p.y - s.y) > 13 + g.sunR) { T.point(p); return true; } T.point(wide || p === null ? s : null); T.act(p === null || !wide ? 'wheel-out' : 'wheel-in'); T.go(20, 10); if (g.visit.system !== k) return false; } return false; };
   if (c === '1') {
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
-    const ride = (opts) => { const T = stand('middle', { w: 300, h: 162, fixed: true, ...opts }), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); if (opts.near === false && T.W) T.W.on = true; T.atSun(who.sun); see(); for (let n = 0; n < 3; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 4; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } at(T, who.sun, who.planet); see(); for (let n = 0; n < 5; n += 1) { T.act('wheel-in'); T.go(16, 8); see(); } for (let n = 0; n < 9; n += 1) { T.act('wheel-out'); T.go(20, 10); see(); } return list; };
-    const before = beforeTree(), told = []; let other = 0;
-    for (const near of [true, false]) { const a = ride({ near, root: before }), b = ride({ near, plant }), n = a.filter((v, i) => v !== b[i]).length; other += n; told.push(`the near ways ${near ? 'on' : 'off (this on)'}: ${n} of ${a.length} pictures other (${new Set(a).size} different ones among them)`); }
+    const ride = (opts) => { const T = stand('middle', { w: 300, h: 162, fixed: true, ...opts }), { who, g } = T, list = []; if (opts.lay) noneOfIt(T); const see = () => list.push(hash(T.pixels)); if (opts.near === false && T.W) T.W.on = true; T.atSun(who.sun); see(); for (let n = 0; n < 3; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 4; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } at(T, who.sun, who.planet); see(); for (let n = 0; n < 5; n += 1) { T.act('wheel-in'); T.go(16, 8); see(); } for (let n = 0; n < 9; n += 1) { T.act('wheel-out'); T.go(20, 10); see(); } return list; };
+    const lay = takenOut(), told = []; let other = 0;
+    for (const near of [true, false]) { const a = ride({ near, lay }), b = ride({ near, plant }), n = a.filter((v, i) => v !== b[i]).length; other += n; told.push(`the near ways ${near ? 'on' : 'off (this on)'}: ${n} of ${a.length} pictures other (${new Set(a).size} different ones among them)`); }
     say(other === 0, told.join('; '));
   }
   if (c === '2') {
@@ -198,15 +219,15 @@ function one(c, planted) {
     say(good, `from so many of its orbit's radii off: ${told.join('; ')}`);
   }
 }
-/** The near ways as they were before this, in a folder of its own. */
-function beforeTree() {
-  const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), root = path.join(__dirname, '..');
-  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9 }).trim();
-  // (The newest of the near ways in this branch, and what `main` has brought since, without this lane's files: today's tree with the lane's own changes taken back.)
-  // (Joined into a line of lanes, the others' files and mends are in it too: then it is the line as it stood just before this came into it.)
-  const [came, ...from] = git('log', '-1', '--first-parent', '--diff-filter=A', '--format=%H %P', 'HEAD', '--', 'app/lib/backdrops/starfieldplus/true-worlds.ts').split(' ');
-  const before = came !== '' && from.length > 1 ? from[0] : git('merge-base', 'HEAD', 'origin/claude/near-ways');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worlds-before-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, before, 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
-  return dir;
+/** TAKEN_OUT with its pieces written out, as the kit lays it over. */
+function takenOut() {
+  const fs = require('node:fs'), path = require('node:path');
+  return TAKEN_OUT.map(([file, ...edits]) => {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', file), 'utf8').replace(/\r\n/g, '\n');
+    return [file, ...edits.map((e) => { if (!Array.isArray(e)) return e; const from = text.indexOf(e[0]), to = text.indexOf(e[1], from + e[0].length); if (from < 0 || to < 0) throw new Error(`${file}: no piece from "${e[0]}" to "${e[1]}"`); return text.slice(from, to); })];
+  });
+}
+/** That "before" is without it altogether: a file still asked by anything is loaded (an import nothing uses is not), so a call not in TAKEN_OUT shows here. */
+function noneOfIt(T) {
+  for (const f of ['true-worlds', 'true-bodies', 'trails']) { let there = true; try { T.K.at(`starfieldplus/${f}`); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; there = false; } if (there) throw new Error(`something still asks ${f}.ts: take that call out too (TAKEN_OUT)`); }
 }
