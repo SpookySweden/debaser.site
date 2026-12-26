@@ -271,7 +271,7 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     placeFromTerrain(state, visit, terrain, target, radius);
     const length = Math.hypot(ox, oy, oz) || 1;
     visit.yaw = Math.atan2(-ox, -oz);
-    // (...and as steep as it stood there, over a pole too (`visitStep` brings it down from there): held to what a hand may tip, the place leapt by up to 13 degrees, the ball by 44 cells.)
+    // (...and as steep as it stood there, over a pole too: held to what a hand may tip, the place leapt by up to 13 degrees, the ball by 44 cells.)
     visit.pitch = Math.asin(Math.max(-1, Math.min(1, -oy / length)));
     const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
     const zoom = (CAMERA_FROM * 1.0005 * radius) / Math.max(1e-9, visitDistance(state, visit, values, room, 1));

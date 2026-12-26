@@ -65,12 +65,6 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     letEyeGo(visit);
   }
   if (side !== null) Object.assign(visit, side);
-  // (Come up right over a pole: steeper than the camera looks. Let down to there, no faster than it goes round to the day.)
-  else if (under === null && visit.arrive >= 1 && Math.abs(visit.pitch) > STEEPEST && state.dragX === null) {
-    const same = visit.lean === visit.pitch;
-    visit.pitch -= Math.sign(visit.pitch) * Math.min(Math.abs(visit.pitch) - STEEPEST, 0.007);
-    if (same) visit.lean = visit.pitch;
-  }
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.
   if (state.features.omega && state.storms.ride !== null && visit.planet >= 0) rideOrbit(state.storms, skyNow(state), visit, skylineZoom(state, visit, values), PITCH_MOST_ORBIT, dx !== 0 || dy !== 0);
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
@@ -182,11 +176,13 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // (THE HOLE IS FAR: come right to it, it is nearer than anything is ever placed: a place the same way, one off, is looked at instead.)
   const off = visit.heart?.truly === undefined ? 0 : Math.hypot(lx, ly, lz);
   const at = off > 0 ? { x: camera.x + lx / off, y: camera.y + ly / off, z: camera.z + lz / off } : target;
+  // (ORBIT TO GROUND: 1.5, but for one come up from the ground right over a pole: straight at the ball there too.)
+  const steepest = visit.planet >= 0 && k >= 1 ? Math.max(1.5, Math.abs(visit.pitch)) : 1.5;
   for (let n = 0; n < 2 && facing > 0; n += 1) {
     projectNear(camera, at.x, at.y, at.z, state.w, state.h, aimAt);
     if (aimAt.depth <= NEAR_LEAST) break;
     camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
-    camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
+    camera.pitch = Math.max(-steepest, Math.min(steepest, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
     aimCamera(camera);
   }
   // Close up beside a window (SKYLINE and the air: the planet's middle far below a narrow bare patch at the side) the two fall
@@ -530,8 +526,6 @@ function highLeft(state: StarState, visit: Visit, away: number, off: number): nu
   return off * left * left * (3 - 2 * left);
 }
 const GROWS = 2.25;
-/** The steepest the orbit's camera itself looks. */
-const STEEPEST = 1.5;
 /** Those nearer than CAMERA_FROM whose ground isn't made yet: the orbit still has them. */
 const WAITED = new WeakSet<Visit>();
 
