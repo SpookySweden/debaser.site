@@ -537,8 +537,8 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   FELT.storm = storm * under;
   if (light > 0.02 && under < 1) flashFromAbove(storms, pixels, w, h, view, light * (1 - under), sunX, sunY, sunZ);
   if (under <= 0 || clouds.length === 0 || !low) {
-    // (Not the first pictures of a page: they have enough to make ready.)
-    if (PRACTICE.left > 0 && storms.list.length > 0 && clouds.length > 0 && (PRACTICE.left -= 1) < PRACTICE.times) practise(view, w, h);
+    // (Not the first pictures of a page: they have enough to make ready. And as soon as there is a storm anywhere on the world one goes to: whoever falls into one has it before him for some ten pictures only.)
+    if (PRACTICE.left > 0 && storms.list.length > 0 && (PRACTICE.left -= 1) < PRACTICE.times) practise(view, w, h);
     return FELT;
   }
   look(storms, pixels, w, h, view, { tall, D, ux, uy, uz, high, under, light, sun: sunX * ux + sunY * uy + sunZ * uz });
