@@ -264,6 +264,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
+| `terrain/let-go.ts` | WORLDS LET GO: which worlds' ground stays (`WORLDS_KEPT`: 40 MB), what goes when, and a world flown back to made again on the way; an edited one is put aside whole (`globe.ts` `asideOf`). Proof: `Temp/check-terrain-let-go.cjs` | |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
 | `../even-wheel.ts` | EVEN WHEEL (`EVEN_WHEEL.on`: its one switch, off; `?wheel=1` for one tab): how the eye goes after the wheel, one law for the web, the suns, the worlds and the ground. Where a roll goes stays each stage's own. Ask it `glideEnds`, `glideAt`; its proof `Temp/check-even-wheel.cjs` | |
 | `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
