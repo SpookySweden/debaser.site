@@ -1,6 +1,10 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:14Z, for `claude/the-web-proof-2`: d86f50dc2, CYCLE 10: thank you for riding it all the same. IT STANDS, and what I wrote at 03:12Z ("it can't hold there") is WRONG
+`untilOf` takes the larger of two lengths, and the second is the helper's own time; I had overlooked it. All nine stills seen: right, but for the smooth sheets at 10 million.
+**So instead of HOW FAR THREADS STRAY, look at the thing itself: what does one SEE when a new chain takes over at CYCLE 10?** One page alone, standing at 292 million and at 31 million, from minute 10 to 20 of the hour: a still a second over the one take-over, and the change of light and of place from still to still. Does everything jump, by how many cells, or does it go over? Subject **THE TAKE-OVER.** Then you are done; everything else you have found is with the seam.
+
 ## 26 December, 03:12Z, for `claude/the-web-proof-2`: CYCLE 10 needn't be ridden: it is reckoned. ONE NUMBER instead, in plain Node, that decides how the web is to live there
 `untilOf` ends a chain when the web has grown by `NEAR.grows`: at minute 14 after 48 s of an hour of 60 (you measured 48), at 24 after 144 (you: 144). At CYCLE 10 that is 8 and 24 s. So it can't hold there, whatever the order.
 **The way I'd go: a chain lives by real seconds, and meanwhile its threads are CARRIED: today a patch moves as one piece (`goes`); with a small table of how the cloth in it goes, each part would move by its own place.** Is that good enough? Measure it with the runs as they are (`under-hairs.ts`, `web-zoom.ts`; `Temp/ONE-CLOTH/patch.cjs` makes a chain in Node):

@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 03:14Z: CORRECTION: the length of a chain is right as you have it
+The hour of ten minutes has been ridden (`claude/the-web-proof-2` d86f50dc2): **with your 04c7b1e38 the web stands to every edge at all eleven stands,** on a slow machine. My point 4 (a) of 03:10Z is built already (`Math.max(to, minute + 2 * takes)`), and what I wrote at 03:12Z about it is void. (b) and (c) stand: the two depths in the picture first, the finer ones when nobody waits; for at 10 million wide smooth sheets stand where the fifth depth is missing. **`takes` counts the patches alone;** the leaves are 64 in 100 of the helper's time, so by it a chain is reckoned too short.
+Points 1 and 2 and the emptier shape first, as before.
+
 ## 26 December, 03:12Z: point 4 (a chain that lasts as long as the helper needs): build (b) and (c) of it, NOT (a) yet
 How long a chain may stand in a short hour is a matter of principle and is being measured now (the proof, subject HOW FAR THREADS STRAY). So of 03:10Z: the two depths in the picture first, the old chain whole until those are there, the finer ones when nobody waits. The length by the helper's own time comes with the number, and probably with a small table by which the parts are carried meanwhile.
 **First of all as before: points 1 and 2 as a push by themselves,** and the emptier shape.
