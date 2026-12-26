@@ -124,6 +124,21 @@ export function edgeAt(f: number, share: number): number {
 const [fold, nearOn] = [foldOn, wayOn];
 const spreadNow = (cosmos: CyclicalState): number => mapSpread(cosmos.n, cosmos.rails.f);
 
+/** Each web's camera that a roll has sent to the edge: how near that was then. */
+const SENT = new WeakMap<Root, number>();
+/**
+ * Whether one stands at the web's edge, as far out as it goes. A camera sent there is there until it is sent nearer, however far space has spread since: in an hour of ten minutes the
+ * edge moves on by a hundredth a second, and whoever rolled once a second was asked to be within a thousandth of it, and never got out. (Coming there it counts from half a roll off.)
+ */
+const atEdge = (cosmos: CyclicalState): boolean => {
+  const { cam, camTo } = cosmos.root, edge = 1.001 / spreadNow(cosmos);
+  return (camTo.z <= edge || SENT.get(cosmos.root) === camTo.z) && cam.z <= Math.max(edge, camTo.z * Math.sqrt(ZOOM.step));
+};
+/** Told after each roll out. */
+const sentOut = (cosmos: CyclicalState): void => {
+  if (cosmos.root.camTo.z * spreadNow(cosmos) <= 1.001) SENT.set(cosmos.root, cosmos.root.camTo.z);
+};
+
 /** (A hair off the web's own middle: a moved camera draws what crosses an edge on both sides of it, and here both show.) */
 const MIDDLE: Cam = { ...HOME_CAM, x: HOME_CAM.x + 1e-9 };
 
@@ -179,7 +194,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   const { n, detail } = cosmos;
   const from = { ...nearEnd(state, { left, picked: null, n, detail }, env) };
   // (The whole web already, dragged somewhere: the chart keeps its middle there.)
-  const whole = from.z * spreadNow(cosmos) <= 1.001;
+  const whole = from.z * spreadNow(cosmos) <= 1.001 || (state.rung === 'cosmos' && atEdge(cosmos));
   const to = whole && left.roamed ? { x: from.x, y: from.y, z: 1 } : { ...MIDDLE };
   const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true };
   const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, tick: 0, drawn: 0, swaps: new Map(), rolls: [] };
@@ -636,9 +651,11 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     if (name === SURVEY_ACTION) return start(state, values, env);
     // Rolled out as far as the web goes, once more: the last of it.
     const { cosmos } = state;
-    const least = 1.001 / spreadNow(cosmos);
-    if ((name === 'wheel-out' || name === 'zoom-out') && state.rung === 'cosmos' && cosmos.root.cam.z <= least && cosmos.root.camTo.z <= least) return start(state, values, env);
-    return omegaEngine.action?.(state, name, values, env);
+    const out = name === 'wheel-out' || name === 'zoom-out';
+    if (out && state.rung === 'cosmos' && atEdge(cosmos)) return start(state, values, env);
+    omegaEngine.action?.(state, name, values, env);
+    if (out && state.rung === 'cosmos') sentOut(cosmos);
+    return;
   }
   if (name === SURVEY_ACTION || name === 'wide') {
     if (survey.mode === 'there') return;
