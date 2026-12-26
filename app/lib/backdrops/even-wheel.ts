@@ -137,6 +137,12 @@ type Held = { kind: Kind; x: number; goal: number; v: number; size: number; plan
 const HELD = new WeakMap<object, Held>();
 /** What moved last, for the next stage to go on from. */
 const LAST = { kind: 'near' as Kind, v: 0, size: Math.log(1.25), on: -Infinity, ends: 0 };
+/** A sky made anew: the hand and the pace that ran in the one before are not its own. */
+export function wheelAnew(): void {
+  Object.assign(HAND, { way: 0, at: -Infinity, count: 0, heard: 0, before: 0, own: false, next: null });
+  HAND.gaps.length = 0;
+  Object.assign(LAST, { v: 0, size: 0, on: -Infinity });
+}
 /** Not moved for longer than this (seconds), it is another flight. */
 const GAP = 0.1;
 /** What a stage sends on by itself so long after a roll is still that roll's (a door that opened late). */

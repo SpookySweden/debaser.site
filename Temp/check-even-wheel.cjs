@@ -9,6 +9,7 @@
  *   7 a roll in the middle of a click's flight goes on from its pace
  *   8 whoever asks where a glide ends is told where it ends and when (`glideEnds`); rolls still owed (`owedNow`) are carried out at the hand's pace, all of them
  *   9 switched off (it is shipped on since 2026-12-26): ten ways by the wheel are the pictures of `--base` (else origin/main, its switch off as well), cell for cell
+ *   10 a sky made in the very moment a hand rolls out of another one sets off by its own first roll, as if there had been none
  * node Temp/check-even-wheel.cjs [--only 1,4]     all at once, each claim in a process of its own, some four side by side
  * node Temp/check-even-wheel.cjs --plants         each planted fault must be seen by its claim
  */
@@ -37,6 +38,7 @@ const PLANTS = {
   seen: ['cyclical/sim.ts', "glideSeen(root, 'near', lz, Math.log(z), lt);", "glideSeen(root, 'near', lz, lz, lt);", '7:web'],
   told: [LAW, 'in: Math.max(0, plan.ends - CLOCK.now) }', 'in: Math.max(0, plan.ends - plan.t) }', '8:suns'],
   owed: [LAW, '  owed.next += beat();', '  owed.next += beat() * 1.6;', '8:suns'],
+  anew: [LAW, '  Object.assign(LAST, { v: 0, size: 0, on: -Infinity });\n', '', '10:web'],
   shipped: [LAW, '{ on: true as boolean }', '{ get on() { return true; }, set on(v: boolean) { void v; } }', '9:suns'],
 };
 const PLANT = opt('--plant');
@@ -235,7 +237,20 @@ const test = {
     say(`ok 9  ${stage}: off, in and out: ${now.length} pictures, ${new Set(now).size} different ones among them, are ${base}'s, cell for cell`);
   },
 };
-const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'clouds', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'] };
+test[10] = () => {
+  const film = (rolled) => {
+    const me = at('web'), E = me.L('cyclical/dive.ts').omegaEngine;
+    if (rolled) K.ride(me, even(6, 4), 'wheel-out', { rest: 0 }); else K.rest(me, 75);
+    const s = E.init(me.env, me.v), said = [];
+    for (let k = 0; k < 90; k += 1) { if (k % 12 === 0) E.action(s, 'wheel-in', me.v, me.env); E.step(s, me.v, me.env); said.push(Math.log(s.cosmos.root.cam.z)); }
+    return said;
+  };
+  const [alone, after] = [film(false), film(true)], off = Math.max(...alone.map((u, k) => Math.abs(u - after[k]))) / K.ONE;
+  assert.ok(Math.abs(alone[89] - alone[0]) > 2 * K.ONE, '10 (it goes somewhere)');
+  assert.ok(off < 0.01, `10 a sky made while a hand rolled out of another goes another way than one by itself: ${off.toFixed(3)} rolls off`);
+  say(`ok 10 a sky made while a hand rolled out of another: ${off.toExponential(1)} rolls off the way it goes by itself`);
+};
+const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'clouds', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'], 10: ['web'] };
 
 const run = (args) => new Promise((done) => { const p = spawn(process.execPath, [__filename, ...args, ...(opt('--base') === null ? [] : ['--base', opt('--base')])]); let said = ''; p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 async function all(jobs, each) { const left = [...jobs]; await Promise.all(Array.from({ length: Math.min(4, left.length) }, async () => { while (left.length > 0) { const job = left.shift(); await each(job); } })); }
@@ -247,12 +262,12 @@ async function all(jobs, each) { const left = [...jobs]; await Promise.all(Array
     const only = opt('--only')?.split(',');
     await all(Object.entries(PLANTS).filter(([name]) => !only || only.includes(name)), async ([name, plant]) => {
       const { code, said } = await run(['--part', plant[3], '--plant', name]), line = /AssertionError[^:]*: (.*)/.exec(said)?.[1] ?? null;
-      if (code !== 0 && line !== null && line.startsWith(plant[3][0])) say(`seen   ${name}: ${line}`);
+      if (code !== 0 && line !== null && line.startsWith(plant[3].split(':')[0])) say(`seen   ${name}: ${line}`);
       else { bad += 1; say(`MISSED ${name} (${plant[3]}): ${said.trim().split('\n').slice(0, 6).join(' | ')}`); }
     });
   } else {
     const only = opt('--only')?.split(',');
-    await all(Object.entries(PARTS).flatMap(([n, l]) => l.map((s) => `${n}:${s}`)).filter((p) => !only || only.includes(p) || only.includes(p[0])), async (p) => { const { code, said } = await run(['--part', p]); if (code === 0) process.stdout.write(said); else { bad += 1; say(`FAILED ${p}: ${/AssertionError[^:]*: (.*)/.exec(said)?.[1] ?? said.trim().split('\n').slice(0, 8).join(' | ')}`); } });
+    await all(Object.entries(PARTS).flatMap(([n, l]) => l.map((s) => `${n}:${s}`)).filter((p) => !only || only.includes(p) || only.includes(p.split(':')[0])), async (p) => { const { code, said } = await run(['--part', p]); if (code === 0) process.stdout.write(said); else { bad += 1; say(`FAILED ${p}: ${/AssertionError[^:]*: (.*)/.exec(said)?.[1] ?? said.trim().split('\n').slice(0, 8).join(' | ')}`); } });
   }
   if (bad > 0) { say(`${bad} not as it should be`); process.exitCode = 1; } else say('all as it should be');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
