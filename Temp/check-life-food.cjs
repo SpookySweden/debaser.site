@@ -34,7 +34,7 @@ const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
 // (Restated for LIFE FIVE: the bushes keep the land's own calendar, strangers come with a sack and offers, and a hard spring changes what is laid by.)
 // (Restated for LIFE SIX: a child's hunger is its carer's, and a ration or the seed is opened before a neighbour is robbed.)
-const PINNED = 'b20e966fc42f6d28';
+const PINNED = 'af5cb4d61914a6f7';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {

@@ -191,7 +191,7 @@ export class HardTimes {
   // as far as the child is one with it (care: how close they are, and who it is). Nothing while either has food on them, or there is food
   // for the child the usual way. Null = none.
   forChild(npc: Npc): { child: Npc; want: number } | null {
-    if (!this.data.enabled || npc.yours || npc.quest || npc.data.beast || !can(npc, 'care') || npc.pouch?.hasFood) return null;
+    if (!this.data.enabled || npc.yours || npc.quest || npc.data.beast || !can(npc, 'care')) return null;
     const now = this.clock.elapsed;
     const known = this.theirs.get(npc);
     if (known && known.at === now) return known.of;

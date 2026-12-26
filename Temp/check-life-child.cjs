@@ -37,7 +37,7 @@ const PLANTS = {
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
-  'pouch-forgotten': [1, HARD, "'care') || npc.pouch?.hasFood)", "'care'))"],
+  'pouch-forgotten': [1, HARD, 'npc.pouch?.hasFood || child.pouch?.hasFood', 'child.pouch?.hasFood'],
   'only-own-need': [2, HARD, 'const { des, child } = this.felt(npc);', 'const { des, child } = { des: this.desperation(npc), child: null };'],
   'life-unweighed': [3, 'village.js', '.join.life * Math.max', '.join.life * 0 * Math.max'],
   'hands-only': [3, HARD, 'const keepers = child ?', 'const keepers = false ?'],
@@ -45,7 +45,7 @@ const PLANTS = {
   'spares-anything': [3, FARM, 'return clamp01(this.daysLeft(s) / Math.max(1, this.ahead(keeper)));', 'return 1;'],
   'sleeps-through': [4, 'village.js', '.some((c) => (0, ages_1.isSmall)(c) &&', '.some((c) => false &&'],
   'bushes-win': [8, FARM, 'return !s.broke.has(npc) && this.leaves(npc, s);', 'return this.leaves(npc, s);'],
-  'sooner-than-nobody': [6, HARD, 'if (best && best.score > 0)\n                    [mine.sooner', 'if (true)\n                    [mine.sooner'],
+  'sooner-than-nobody': [8, HARD, 'if (best && best.score > 0)', 'if (true)'],
   'childs-bread-given': [10, 'core/sim/Social.js', 'fetch?.())', 'undefined)'],
   'kids-uncounted': [5, FARM, 'const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;', 'const kids = 0;'],
   'join-unmoved': [5, FARM, 'of?.want ?? 0);', '0);'],
@@ -264,10 +264,13 @@ claim(3, 'whoever is asked weighs that it is for a child', () => {
   Object.assign(s, { grain: 0, seed: 90 });
   assert.ok(!farm.canGive(b, a) && !asked(), 'but never for the seed');
   Object.assign(s, { grain: 500, seed: 0 });
-  b.pouch.takeFood();
+  empty(b);
+  b.pouch.add('bread');
   const eaten = farm.book.eaten;
   assert.ok(village.social.askFor(a, b, 1, () => farm.handOut(b, a), kid));
   assert.ok(a.pouch.hasFood && s.grain === 499 && farm.book.eaten === eaten + 1, 'out of their store, and counted');
+  assert.ok(b.pouch.hasFood, 'and what is in their hands stays there');
+  empty(b);
   assert.equal(events.filter((e) => e.type === 'gave-food').pop().detail.for, kid.data.name);
   empty(a);
   assert.ok(!village.social.askFor(a, b, 0, () => farm.handOut(b, a), kid));
@@ -361,6 +364,7 @@ claim(6, 'breaking the ration comes to mind before robbing', () => {
   village.hardTimes.hooks.rationed = ration;
   assert.ok(village.hardTimes.run(a, { kind: 'ration' }, own, village.clock.elapsed));
   assert.equal(events.filter((e) => e.type === 'broke-ration').length, 1);
+  assert.equal(events.find((e) => e.type === 'broke-ration').detail.sooner, 1, 'sooner than rob, it says, for there was somebody to rob');
   assert.equal(farm.larder(a), mine, 'then it is open to them');
   const had = mine.grain;
   for (let i = 0; i < 40 && mine.grain === had; i += 1) {
@@ -394,6 +398,12 @@ claim(8, 'the seed kept back is such a promise too', () => {
   const own = choices(one).find((o) => o.kind === 'ration');
   assert.match(own?.why ?? '', /ONLY THE SEED/);
   village.hardTimes.run(a, { kind: 'ration' }, own, village.clock.elapsed);
+  assert.equal(events.find((e) => e.type === 'broke-ration').detail.sooner, 0, 'with nobody to take from, it says no such thing');
+  // (A bush that bears a walk away, past the door: a store that was being spared for it is opened all the same.)
+  const spot = village.foodSpots[0];
+  Object.assign(spot, { x: a.data.x + 400, y: a.data.y });
+  village.setFood(spot, true);
+  assert.equal(farm.larder(a), mine, 'having made up their mind, they do not spare it for the bushes');
   a.place(mine.x, mine.y);
   assert.ok(farm.draw(a), 'and then they do');
   assert.ok(mine.seed < 40 && events.some((e) => e.type === 'ate-seed'));
