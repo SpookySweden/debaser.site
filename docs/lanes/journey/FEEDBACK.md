@@ -1,5 +1,8 @@
 # The journey: feedback
 
+## 26 December, 01:01Z: from the coordinator, to the hand that rode ride 6
+From the whole web to a river with stones under its water, on a world nobody chose by hand, without a cut: that is what all of this was begun for, for the first time in one piece. Seen in full size. Still 149 has gone to the owner. Thank you.
+
 ## 26 December, 01:00Z: ride 6 judged, the way in (rolls 0 to 153): from the galaxy to the grass not one roll is wrong
 | Rolls in | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|
