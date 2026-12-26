@@ -362,3 +362,11 @@ At 36:00 the law changes no place, so there is nothing to pass over: **the chang
 - From the right as well (tried at 458: right).
 **Its claims:** at 36:00, one step in, the fabric before and after is the same but for cells the galaxies' light changes; a thread followed from 42:00 to 47:30 never breaks; in the opening view nothing changes against today's branch. Films of ten seconds: one step in, 35:30 to 36:30, and 46:30 to 47:30.
 Order: after 7 and 9.
+
+#### To 11 (01:50Z, 26 December): a law on PLACES, not a fabric of the ending's own
+Today's web will be replaced: `claude/the-web`, one cloth from the whole down to a single galaxy, comes to main switched off. If the ending drew TODAY's fabric only, there would be a break at 36:00 again on the day the new one goes on. So the drawing-out is one law with two ways to ask it, in `drawing-out.ts`, pure, with nothing in it of how a web looks:
+- **`outOf(place, t)`**: where a place of the map is carried, or that it is taken: `along` and one share for every way ACROSS (`drawnOut` says it already; a sheet has one way across, a room two, `y` and `z` alike).
+- **`backOf(cell, t)`**: which place of the map stands at a cell of the picture, or that none does. This is the table of `fallen` turned round, as in 11.
+Today's fabric is a picture, so it is read with `backOf`. The new web is a cloud of points, each with a place of its own: each goes through `outOf` before it is looked at, and nothing is read back.
+**Claim:** `outOf(backOf(cell))` is that cell, to a hundredth of a cell, at twenty moments, from both sides; and the law's file imports nothing that draws.
+**Done and right by my count, 1438e90b0:** the join (28 pictures the same) and point 9, PARALLEL's panes (at 43:00, 44:12 and 48:36 as with my own mend). And to the last point of the list: the look in a real browser is also taken with the window put away for a minute and brought back.
