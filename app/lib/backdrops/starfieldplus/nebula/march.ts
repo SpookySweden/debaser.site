@@ -154,15 +154,30 @@ export const NEARER = {
   /** ...and how unevenly light falls on a wall of dust you stand before, by its small folds, where no sun faces it: a wall in the shade was a flat sheet of one colour (`even`: a fold as thick as that is as bright as without). */
   sheets: 3,
   even: 0.1,
-  calm: 0.5,
+  /** A WALL OF DUST RIGHT BEFORE YOU (whole up to the first of `wall`, none from the second on: half blocks) was an even brown: you thought the cloud was gone. Its folds stand out in what light there is (`relief`), more so toward the suns (`turned`), and on the whole it is no lighter (`sinks`); and it is thin between them (`thins`: how strongly; `clears`: on the whole), so stars stand in it, reddened. */
+  wall: [0.25, 0.9] as readonly number[],
+  relief: 6,
+  turned: 12,
+  sinks: 0.7,
+  thins: 3,
+  clears: 0.8,
+  calm: 0,
   /** ...and how much of the light the folds' own strength adds is taken back (the logarithm of it, for what fills the hollow): folds stand in an exponent, so sharper ones are brighter ones on the whole; they are to give shape and no more light. ONE number for the law (`Temp/nebula-near/folds.cjs mean`). */
-  spent: 0,
-  /** LIGHT GOES THROUGH A WALL WHERE IT IS THIN (0: a wall is one skin with a hard outline: a cave): how much of all this there is. Its rim, the front so near (`rim`, times `LOOK.smoke`), throws its sun's light on toward you as thin gas does, warmer (`warmer`: so much less blue) for the dust it came through; frays (`frays`: its threads so much stronger there); its skin burns edge on as it does from afar (6); and light comes round its small bumps (`round`), so no face is cut up by black lines. */
-  rims: 0,
-  rim: 1.6,
-  warmer: 0.3,
+  spent: 0.556,
+  /** LIGHT GOES THROUGH A WALL WHERE IT IS THIN, and what streams off it frays (`rims` 0: none of it; a wall is one skin with a hard outline, a cave): its rim, the front so near (`rim`, times `LOOK.smoke`), thins out to `lets` of its dust with no step at the front, its own threads stronger by `frays`, and throws its sun's light on toward you as thin gas does, warmer for what it came through (`warmer`: so much less blue). */
+  rims: 1,
+  rim: 4,
+  share: 0.4,
+  behind: [0.06, 0.15, 0.3] as readonly number[],
+  lets: 0.15,
   frays: 1.1,
+  warmer: 0.3,
+  /** ...its skin is so much of what it was (`skins`), as bright edge on as from afar, and light comes round its small bumps (`round`): no face cut up by black lines; and the gas streaming off it goes `far` times as far, gathered into threads (`strands`: how strongly; `dims`: the light that adds, taken back, by its logarithm). */
+  skins: 0.5,
   round: 0.35,
+  far: 1.6,
+  strands: 9,
+  dims: 3.4,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
   dust: 0.06,
   veils: 5,
@@ -280,6 +295,51 @@ function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   }
   airs.set(v, { word, air });
   return air;
+}
+/**
+ * INSIDE, AN EYE SETS ITSELF, by how bright the gas round that PLACE is: one number lit a bright cloud into fog, or left a faint one black (NEBULA FOLDS, 2026-12-26). For places `EYES` a side: the mean light from all round, by the looks themselves, a few and with long steps (`light`), and from it how far the eye closes: open
+ * up to `from`, then as the root of how much brighter, never under `least` (so between a faint cloud and a bright one three to one, and a faint one stays a faint one). By the place alone, never by the picture: it goes over slowly as one goes, and does not pump as one turns.
+ */
+export const EYES = 6;
+export const EYE_SETS = { from: 0.9, least: 0.34 };
+const eyesOf = new WeakMap<Volume, { word: string; bright: Float32Array }>();
+/** (To the corners, the sides and the edges of a cube, without a sine.) */
+const ROUND_WAYS = ((): readonly (readonly [number, number, number])[] => {
+  const all: [number, number, number][] = [];
+  for (let k = -1; k <= 1; k += 1) for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (Math.abs(i) + Math.abs(j) + Math.abs(k) !== 2 && (i !== 0 || j !== 0 || k !== 0)) { const l = Math.sqrt(i * i + j * j + k * k); all.push([i / l, j / l, k / l]); }
+  return all;
+})();
+export function brightRound(v: Volume, on: readonly boolean[]): Float32Array {
+  const word = `${v.age}/${on.join()}/${v.lightings ?? 0}`;
+  const known = eyesOf.get(v);
+  if (known !== undefined && known.word === word) return known.bright;
+  const bright = new Float32Array(EYES ** 3);
+  const told = newTold();
+  const how: Phase = { near: 1, inside: 1, pixel: 0.03, cell: 0.03, to: Infinity };
+  for (let k = 0, to = 0; k < EYES; k += 1) for (let j = 0; j < EYES; j += 1) for (let i = 0; i < EYES; i += 1, to += 1) {
+    const [x, y, z] = [((i + 0.5) / EYES) * 2 - 1, ((j + 0.5) / EYES) * 2 - 1, ((k + 0.5) / EYES) * 2 - 1];
+    if (x * x + y * y + z * z > 1.3) continue;
+    let sum = 0;
+    for (const [a, b, c] of ROUND_WAYS) {
+      look(v, on, x, y, z, a, b, c, 0.5, told, 3, how);
+      let light = 0;
+      for (let q = told.n - 1; q >= 0; q -= 1) { const { dust, glow, lit } = told.slab[q]; light = light * expOf(-0.92 * dust) + glow + 0.0016 * lit * Math.min(1, dust); }
+      // (As an eye has it: twice as bright is a step more, or one blazing line would close it to all the others.)
+      sum += Math.sqrt(light);
+    }
+    bright[to] = (sum / ROUND_WAYS.length) * (sum / ROUND_WAYS.length);
+  }
+  eyesOf.set(v, { word, bright });
+  return bright;
+}
+/** How far the eye is open at a place in the cloud that has such lights (1: whole). */
+export function eyeSets(bright: Float32Array, x: number, y: number, z: number): number {
+  const at = (q: number): number => Math.max(0, Math.min(EYES - 1.001, ((q + 1) / 2) * EYES - 0.5));
+  const [gx, gy, gz] = [at(x), at(y), at(z)];
+  const [ix, iy, iz] = [gx | 0, gy | 0, gz | 0];
+  let sum = 0;
+  for (let c = 0; c < 2; c += 1) for (let b = 0; b < 2; b += 1) for (let a = 0; a < 2; a += 1) sum += bright[((iz + c) * EYES + iy + b) * EYES + ix + a] * (a === 0 ? 1 - gx + ix : gx - ix) * (b === 0 ? 1 - gy + iy : gy - iy) * (c === 0 ? 1 - gz + iz : gz - iz);
+  return sum <= EYE_SETS.from ? 1 : Math.max(EYE_SETS.least, Math.sqrt(EYE_SETS.from / sum));
 }
 /** The way the starlight goes at a place, into `way`: a unit way from the sun, and how much of one mind the suns are there (0: from every side alike). */
 const way = new Float64Array(4);
@@ -491,14 +551,24 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const cold = coldOf(f, age);
     let dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
     // (How much this is a wall's thin rim: 1 at its front, 0 a little way in.)
-    const thinRim = rims > 0 && cold > 0 && !ember ? rims * (1 - smooth(0, LOOK.smoke * NEARER.rim, f - age)) : 0;
+    // (A RIM IS THIN AGAINST ITS OWN WALL: no more than so much of how far in the densest of it lies (`share`), asked for a little way on along the light that eats it. With one depth for all a small dark lump was all rim, and melted into a pale wash.)
+    let thinRim = 0;
+    if (rims > 0 && cold > 0 && !ember && f - age < LOOK.smoke * NEARER.rim) {
+      let deepest = f - age;
+      for (const on_ of NEARER.behind) if (gasHere(cells, n, x + finger[0] * on_, y + finger[1] * on_, z + finger[2] * on_) > LEAST_GAS) deepest = Math.max(deepest, there[0] - age);
+      thinRim = rims * (1 - smooth(0, Math.min(LOOK.smoke * NEARER.rim, NEARER.share * deepest), f - age));
+    }
+    // (And there its dust thins out to nothing, with no step at the front.)
+    if (thinRim > 0) { const left = 1 - thinRim; dusty *= NEARER.lets + (1 - NEARER.lets) * left * left; }
     if (outside > 0 && dusty > 0) dusty *= 1 - outside * (1 - LOOK.left) * (1 - Math.exp(-Math.max(0, f - age) / LOOK.swept));
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
     const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;
     const finer = nears > 0 && !ember ? nears * finerAt(x, y, z, s) : 0;
     const great = greatest[0];
-    const thick = g * (nears > 0 ? expOf(LOOK.threads * (1 + NEARER.frays * thinRim) * (walled + finer) - NEARER.frays * thinRim) : Math.exp(LOOK.threads * walled));
+    // (A wall of dust right before you: how much of one it is here.)
+    const before_ = nears > 0 && !whole && cold > 0 && !ember && kind === 'birth' ? nears * cold * (1 - smooth(NEARER.wall[0], NEARER.wall[1], s)) : 0;
+    const thick = (before_ > 0 ? expOf(before_ * (NEARER.thins * (walled + 0.5 * finer) - NEARER.clears)) : 1) * g * (nears > 0 ? expOf(LOOK.threads * (1 + NEARER.frays * thinRim) * (walled + finer) - NEARER.frays * thinRim) : Math.exp(LOOK.threads * walled));
     // (It ends where the cloud does.)
     const rim = inside > 0 && !ember ? inside * smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z)) : 0;
     if (ds > short * 0.35 && thick * dusty * ds * counts * dust > 0.35 && !ember) {
@@ -516,14 +586,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const way = f / age;
         glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * near * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 0.14 + 0.86 * (1 - smooth(0.5, 1, way)) * (0.4 + 0.6 * pale));
       } else if (near > 0) {
-        const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
+        const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / (0.06 * (1 + rims * (NEARER.far - 1))))) | 0)];
         const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
         const share = (1 - cold) * ds;
         // (Eaten a moment ago it still stands off the skin, thick; then it spreads and fills the hollow, till it is blown away.)
         // (Inside, between them, lies what they came out of: thin, soft, everywhere.)
         const hollow = nears > 0 ? spread * expOf(LOOK.folds * (1 - NEARER.calm * inside) * (fine + 0.55 * finer) - NEARER.spent * inside) + (rim > 0 ? rim * (NEARER.least + (NEARER.between * Math.min(0.6, spread)) / 0.3) * expOf(NEARER.drifts * great) : 0) : spread * Math.exp(LOOK.folds * fine);
         // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
-        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5], LOOK.hollow * hollow * hollow * share * near];
+        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5] * (rims > 0 ? expOf(rims * (NEARER.strands * (fine + finer) - NEARER.dims)) : 1), LOOK.hollow * hollow * hollow * share * near];
         glows(skins, 0.32 + 0.1 * pale);
         glows(fills, 0.38 + LOOK.oxygen * pale);
         haze = LOOK.haze * hollow * (1 - cold);
@@ -535,7 +605,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     if (before >= 0 && before > age !== f > age) {
       const back = ds * (1 - (age - before) / (f - before));
       along = s;
-      const skin = LOOK.skin * (ember ? 0.3 : 1) * skinAt(v, air, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz) * (inside > 0 ? 1 - inside * (1 - smooth(0.02, NEARER.skin, s)) : 1);
+      const skin = LOOK.skin * (ember ? 0.3 : 1) * (1 - rims * (1 - NEARER.skins)) * skinAt(v, air, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz) * (inside > 0 ? 1 - inside * (1 - smooth(0.02, NEARER.skin, s)) : 1);
       // (Seen from the open side the skin is before the dust, from behind after it.)
       if (f > age) {
         glows(skin, 0.16);
@@ -549,7 +619,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const stops = ((thick * dusty + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     // How far the next step goes. (Long since eaten, the gas changes only as slowly as its folds do: the farther. Close by, where a dot is small: less far.)
     const stepped = ds;
-    ds = cold === 0 && age - f > 0.25 ? short * 1.6 : short;
+    // (Inside, evenly longer, and no thread of thin gas makes it shorter, below: threads are thinner than a step, and where one line's steps fell otherwise than its neighbour's they met other ones: the gas was cut up straight, like broken glass, 2026-12-26.)
+    ds = cold === 0 && (inside > 0 || age - f > 0.25) ? short * (inside > 0 ? 1 + 0.6 * smooth(0.1, 0.5, age - f) : 1.6) : short;
     if (s < 0.4) ds *= 0.4 + 1.5 * s;
     if (stops > 0) {
       let all = here[0];
@@ -596,7 +667,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own. In both its thick lumps have less than what lies between them, so it has folds and is no flat patch.)
-        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2])) * onward;
+        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2])) * onward * (before_ > 0 ? foldedBy(before_, walled, finer, x, y, z, threads, beside) : 1);
         sLit += falls;
         sSky += falls;
         sStays += falls;
@@ -607,7 +678,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;
-      ds = Math.max(short * 0.3, Math.min(ds, (0.35 * stepped) / stops));
+      if (cold > 0 || inside <= 0) ds = Math.max(short * 0.3, Math.min(ds, (0.35 * stepped) / stops));
     }
   }
   close();
@@ -621,6 +692,13 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   return out;
 }
 
+/** A WALL IN THE SHADE HAS FOLDS OF ITS OWN: by how much brighter than on the whole one of them is, by how it stands out and by whether it turns toward the suns that ate the cloud (`finger`, as last asked for): their light, thrown about, comes from there. */
+function foldedBy(much: number, walled: number, finer: number, x: number, y: number, z: number, threads: number, beside: number): number {
+  const by = 0.03;
+  const [a, b, c] = finger;
+  const turned = walled - grainAt(x - a * by, y - b * by, z - c * by, threads, beside);
+  return Math.max(0.12, Math.min(3, expOf(much * (NEARER.relief * (walled + 0.7 * finer) + NEARER.turned * turned - NEARER.sinks))));
+}
 /** How much of the galaxy's light the dust of a dark cloud throws toward one who looks along a unit way, against as much every way alike. (`sky`: the way most of it comes from, as long as the share that does.) */
 export function thrownOn(sky: SkyLight, dx: number, dy: number, dz: number): number {
   const share = Math.sqrt(sky[0] * sky[0] + sky[1] * sky[1] + sky[2] * sky[2]);

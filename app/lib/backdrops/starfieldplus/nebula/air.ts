@@ -19,7 +19,7 @@ export const KNOTS = 96;
 /** ...and of the small ones that are there before it. */
 export const SOFT_KNOTS = 64;
 const HAS = 5;
-export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[]; /** Of a dark cloud: the more dust a line meets, the less of the galaxy's light is left on it (`march.ts` `SKYLIT`). */ readonly dark?: boolean; /** Two airs as one (`mixedAir`). */ readonly mixed?: Mixed };
+export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; /** How bright it is round each place in the cloud (`march.ts` `brightRound`). */ readonly bright?: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[]; /** Of a dark cloud: the more dust a line meets, the less of the galaxy's light is left on it (`march.ts` `SKYLIT`). */ readonly dark?: boolean; /** Two airs as one (`mixedAir`). */ readonly mixed?: Mixed };
 /** So much of each of what `a` says and so much of `b`; all that ever come of the same two have one `place` in the kernel's memory. */
 export type Mixed = { readonly a: Air; readonly b: Air; readonly p: Float32Array; readonly q: Float32Array; readonly place: object };
 const WHOLE = 65535;

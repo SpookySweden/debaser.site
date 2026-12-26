@@ -19,7 +19,7 @@ function meanOf(calm) {
   }
   return Math.log(a / b) / 2;
 }
-const LAWS = [['calm 0.5 (built now)', 0.5, 0, 0], ['calm 0, light brought back', 0, 1, 0], ['calm 0.25, light brought back', 0.25, 1, 0], ['calm 0, half that light', 0, 1, 0, Math.log(2) / 2], ['calm 0, light back, light through the rims', 0, 1, 1]];
+const LAWS = [['calm 0.5 (built now)', 0.5, 0, 0], ['calm 0, light brought back', 0, 1, 0], ['calm 0.25, light brought back', 0.25, 1, 0], ['calm 0, half that light', 0, 1, 0, Math.log(2) / 2], ['calm 0, light back, light through the rims', 0, 1, 1], ['the same, only half the light brought back', 0, 1, 1, -0.556]];
 if (process.argv[2] === 'mean') { for (const c of [0, 0.25, 0.5]) console.log(`calm ${c}: ${meanOf(c).toFixed(3)}`); process.exit(0); }
 const text = fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus', M), 'utf8'), own = (k) => new RegExp(`\n  ${k}: [\\d.]+,`).exec(text)[0], swap = (k, v) => [M, own(k), `\n  ${k}: ${v},`];
 const swapsOf = ([, calm, back, rims, more = 0]) => [swap('calm', calm), swap('spent', (back ? meanOf(calm) : 0) + more), swap('rims', rims)];
