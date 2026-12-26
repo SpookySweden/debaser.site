@@ -1,7 +1,14 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 02:59Z.
+**Still being measured.** What stands here was seen by 03:10Z.
+
+## THE WEAVER GOES ON, 04c7b1e38, ALL THE WAY ROUND: out again the web dies for good, and in between it is late
+Universe 523, hour of 60, from minute 14, one page alone, 25 s at each stand: shape, map, in to 9 million, out to the shape. `stills/proof-12-weaver-round-trip.png`, row by row: 329, 108, 28 million in; 9.3 in, 28 and 108 out; 329 out, 1.05 maps wide, the shape.
+1. **Back at the shape: nothing but the map's points on black, 25 s long, and it never comes back.** At 426.8 s the helper answers **`failed: no map to go by`** (`under-hairs.ts`:203), and `under-pane.ts`:202 makes `its.failed` of it for good: from then on `ask` returns at once, and `underWaits` says that nothing is missing. By the log: `patch 0 next` (the box of minute 21.4) comes, takes its place beside depth 1 of 17.9, and is asked for again at once for 17.9: but the helper's chain has gone on to 21.4, and begins none anew without a map. **By the code it is this push's own new line in `ask`:** `near.next.some(({ depth }) => (depth === sees - 1 || depth === sees) && ...) return void followed(near, minute, true)`: at the map `sees` is 1, so `sees - 1` is the box, and it takes over alone. It wants `depth >= DEPTHS.first`, as `WANTS` has it. **And a patch that fails should not end the web:** as with the leaves, ask again, with `anew`.
+2. **Before that, for 80 s at the map with the helper idle, nobody asked for the box's leaves** (depth 0 of 17.9 has none, 326 to 409 s). "The box takes room only where it is drawn" (`web-hold.ts`, `web-loom.ts`): so whoever rolls out finds black in any case, till it is woven. It wants to be asked for when nothing else is.
+3. **Black at 313 million on the way out is cured:** 55 in 100 lit, web to every edge.
+4. **From 329 down to 9 million and back to 329 the depths in the picture were never laid within 25 s.** At 108 million one smooth beam stands for the hundred strands; at 28 flat wedges; at 9.3 yellow blobs and a hard black edge, upper left; **out again at 28 the old picture in coarse blocks, 2.6 times drawn out, and not one new picture made in 25 s.** The chains made at minute 14 to 17 last 48, 57 and 75 s; to weave down to depth 5 this machine needed 117 to 147. An order of leaves takes 8.4 s on the average here, 31 the longest. So the chain is begun anew before it is ever whole. From minute 24 (chains of 144 s) the same way in was laid.
 
 ## THE WEAVER GOES ON, 04c7b1e38: FROM OUTSIDE IT IS GREEN
 Universe 523, hour of 60, minute 24, one page alone, the same way as below. Nothing fails, every leaf asked for is answered, and both places are cured in the code as well (a leaf that fails lets the next one go on).
@@ -13,7 +20,7 @@ Universe 523, hour of 60, minute 24, one page alone, the same way as below. Noth
 | 31 million | not reached | laid after 10 s |
 
 `stills/proof-12-weaver-from-outside.png`: left 562adbe49, right 04c7b1e38; above the shape in the dark, below 285 million.
-**One thing to look at: the shape in the dark has grown much emptier.** 31 in 100 cells lit where it was 56, mean light 14.1 where it was 20.9, in the same minute: the great strands stand, most of the fine ones between them are gone. Roll four came in with this push (`out-*.ts`, `web-near.ts`) and so did the word that a patch bent to the map has leaves one way only (`web-loom.ts`, `web-hold.ts`): which of the two it is, or whether it is meant so, I haven't taken apart yet.
+**One thing to look at: the shape in the dark has grown much emptier.** 31 in 100 cells lit where it was 56, mean light 14.1 where it was 20.9, in the same minute: the great strands stand, most of the fine ones between them are gone. Roll four came in with this push (`out-*.ts`, `web-near.ts`) and so did the word that a patch bent to the map has leaves one way only (`web-loom.ts`, `web-hold.ts`): which of the two it is, the seam takes apart (feedback of 03:01Z).
 
 ## FROM OUTSIDE on 562adbe49: red, and the cause is found: the helper that weaves fails once, and nobody ever asks it again
 Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","map",1000,316,100,30]'`, twice:
