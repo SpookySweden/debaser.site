@@ -193,12 +193,11 @@ void main() { vec2 q = (gl_FragCoord.xy / ${SHADE}.0 * 2.0 - 1.0) * uHalf / ${R}
   oC = vec4(clamp(0.5 + 2.5 * most, 0.0, 1.0), top / 20000.0, 0, 0); }`;
 /** (paper.ts, and the country's `SHADE.ink`.) */
 const SHADE_INK = 'vec3(0.173, 0.235, 0.478)';
-/** How much of that ink, and how much of a thing's own, at the least and more as it faces the sun: close by as the country has it there (paper-country.ts FORM: 0.4 and 0.44 in the middle), so that no edge shows where one drawing takes over from the other. */
 /**
  * SHADE UNDER A CLOUD, one law for ground, grass, trees, stones: half of it the thing's own ink, darker, half the deep blue, and that only as strong as the thing is light by itself: so darks stay dark and nothing goes milky. Under a cloud the light comes from the whole sky: what is turned up, or has much of it
  * over it, is lighter. `sun`: how a face would stand to the sun; `up`: how it is turned (1 upward); `open`: how much of the sky it sees.
  */
-const SHADE_LAW = `vec3 cloudShade(vec3 own, float sun, float up, float open) { float light = dot(own, vec3(0.3, 0.59, 0.11)); return (own * (0.30 + 0.12 * sun) + ${SHADE_INK} * (0.10 + 0.72 * light)) * (0.74 + 0.26 * up) * (0.42 + 0.58 * open); }
+const SHADE_LAW = `vec3 cloudShade(vec3 own, float sun, float up, float open) { float light = dot(own, vec3(0.3, 0.59, 0.11)); return (own * (0.27 + 0.10 * sun) + ${SHADE_INK} * (0.12 + 0.80 * light)) * (0.74 + 0.26 * up) * (0.42 + 0.58 * open); }
 `;
 /** The land's own question: whether a cloud stands between a place (told from the eye, as drawn, in the world's axes) and the sun: one look into the shade's maps. The shade falls by the TRUE heights, however tall land and clouds are drawn. */
 const CLOUD_SHADE = `${SHADE_LAW}uniform float uCLit; uniform highp sampler2DArray uCShade; uniform vec3 uSE[${MAPS}], uSN[${MAPS}], uSEye; uniform vec4 uSHalf, uSLay, uSHow; /* each map's two ways in the world's axes, one over half its width, its layer; the eye from the world's middle, uSHow: its height, its distance from there, how many times too tall, the broad height of the land round one */
@@ -207,7 +206,7 @@ ${COUNTRY_ON ? `float cStands(float d) { return d <= ${STAND.from}.0 ? 1.0 : min
   for (int k = 0; k < ${MAPS}; k += 1) { vec2 q = vec2(dot(uSE[k], at), dot(uSN[k], at)) * uSHalf[k]; if (uSHalf[k] <= 0.0 || max(abs(q.x), abs(q.y)) > 0.9 && k < ${MAPS - 1}) continue; vec2 v = textureLod(uCShade, vec3(q * 0.5 + 0.5, uSLay[k]), 0.0).xy; return v.x > 0.5 && h < v.y * 20000.0 ? 0.0 : 1.0; } return 1.0; }
 `;
 /** THE SHADE IS AN INK, the paper's own (docs/lanes/country/BRIEF.md): deep blue over the ground's, whatever it runs across, so river and slope are still read in it; water only darker. It dims with the hour as lit level ground does. */
-const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix(cloudShade(a.rgb, max(0.0, facing_), up, 1.0) * 1.12, a.rgb * vec3(0.62, 0.65, 0.78), wetNow) * now; } else c *= uCLit;
+const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix(cloudShade(a.rgb, max(0.0, facing_), up, 1.0) * 0.92, a.rgb * vec3(0.62, 0.65, 0.78), wetNow) * now * uCLit; } else c *= uCLit;
 `;
 /** The land's own words (words.ts, its cells) with that question in them: where a cloud stands before the sun it is in shade, one shade and not two where a hill's lies already. */
 /** (The sun is told only where those words don't know it already.) */
@@ -226,7 +225,7 @@ void cloudNear(vec3 r) { vec2 v = textureLod(uCShade, vec3(uCNear[0] + r.x * uCN
 `;
 export const nearUnderClouds = (f: string): string => { const of = (t: string, a: string, b: string): string => { if (t.split(a).length !== 2) throw new Error(`clouds: not once in the near things' words: ${a}`); return t.replace(a, () => b); };
   let t = of(f, 'vec3 veil; float down; void airTo(vec3 r) {', `${NEAR_SHADE}vec3 veil; float down; void airTo(vec3 r) { cloudNear(r);`); const from = t.indexOf('vec3 inked('), at = t.indexOf('float across = 1.0 - down * down', from); if (from < 0 || at < 0) throw new Error('clouds: no light in the near things\' words');
-  t = `${t.slice(0, at)}if (inCloud > 0.5) { vec3 now_ = (uSkyInk + uSunInk * 1.22 * max(0.0, uSun.z)) / vec3(1.066, 1.064, 1.059); c = cloudShade(ink, min(1.0, sun), up, open) * 1.12 * now_; } else c *= uCLit; ${t.slice(at)}`;
+  t = `${t.slice(0, at)}if (inCloud > 0.5) { vec3 now_ = (uSkyInk + uSunInk * 1.22 * max(0.0, uSun.z)) / vec3(1.066, 1.064, 1.059); c = cloudShade(ink, min(1.0, sun), up, open) * 0.92 * now_ * uCLit; } else c *= uCLit; ${t.slice(at)}`;
   return t.includes('float lit = sunOn(vR, uSun * 0.02, uSun * 0.3);') ? of(t, 'float lit = sunOn(vR, uSun * 0.02, uSun * 0.3);', 'float lit = sunOn(vR, uSun * 0.02, uSun * 0.3) * (1.0 - inCloud);') : t; };
 /** The crowns over the woods (crown-words.ts): a cloud's shade is the shade they have already, whoever throws it. */
 export const crownUnderClouds = (f: string): string => { const a = 'bool dark = sun < 0.5 || s < 0.05;', b = 'c *= day;'; if (f.split(a).length !== 2 || f.split(b).length !== 2) throw new Error('clouds: no light in the crowns\' words'); return put(f, 'void main() {\n  float d = length(vR)', asks(f)).replace(a, () => 'bool dark = sun < 0.5 || s < 0.05 || cloudLit(vR) < 0.5;').replace(b, () => 'c *= day * (dark ? 1.0 : uCLit);'); };

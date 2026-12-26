@@ -242,11 +242,11 @@ One layer of clouds with a height over the new land: on the ball from orbit, sti
 | File (`starfieldplus/terrain/round/`) | What it does |
 |---|---|
 | `weather-hand.ts` | WHO CALLS THEM, for whoever shows the new land (`fly-the-land-on.ts`; `land-for-all-on.ts` by `docs/lanes/weather-on-line/for-land-for-all.patch`): sends for the rest, starts the helper, hands on the very climate today's clouds are drawn from; the wind by how near one is (`paceAt`); `has`: which world has them |
-| `clouds.ts` | the maps round the eye (`makeMap`, the helper's work), which are asked for from how high (`FROM`), laid on the card in strips; the sky kept by direction for who stands on the ground, made ready on the way down (`warm`); what the near things are told (`nearTell`) |
+| `clouds.ts` | the maps round the eye (`makeMap`, the helper's work), asked for one at a time, the worst first (`prepare`; from how high: `FROM`), laid on the card in strips; the sky kept by direction for who stands on the ground, made ready on the way down (`warm`); what the near things are told (`nearTell`) |
 | `cloud-words.ts` | the card's words: a block's walk, a cell's in two goes (`Kind`), the shade's map, the land's and the near things' own words with a cloud's shade in them; how tall a cloud stands (`TRUE`: as the land under it, `squares.ts` `standAt`) |
 | `clouds-boot.ts`, `clouds.worker.ts`, `clouds-helper.ts` | where all of that is loaded; the helper's thread, and what it does |
 
-Hooks: `round.ts` (`sky`; `CORNERS_AT`: the corners at number 16, so 0 is a cloud's shade's), `near.ts` (`under`), `fly-the-land.ts` (`deck`, `clouded`), `terrain/globe.ts` (the deck overhead), `draw-bodies.ts` (a storm seen from inside, its rain, lightning and ring are silent where these are). Proof: `Temp/check-weather-way.cjs` (`--fault`); off is the line: `Temp/weather-way/off.cjs`, `loaded.cjs`; what it asks of the card: `units.cjs`, `two.cjs`; stills and films on the page: `page-stills.cjs`, `page-film.cjs`.
+Hooks: `round.ts` (`sky`; `CORNERS_AT`: the corners at number 17, so 0 is a cloud's shade's), `near.ts` and `crowns.ts` (`under`), `fly-the-land.ts` (`deck`, `clouded`), `terrain/globe.ts` (the deck overhead), `draw-bodies.ts` (a storm seen from inside, its rain, lightning and ring are silent where these are). Proof: `Temp/check-weather-way.cjs` (`--fault`); off is the line: `Temp/weather-way/off.cjs`, `loaded.cjs`; what it asks of the card: `units.cjs`, `two.cjs`; stills and films on the page: `page-stills.cjs`, `page-film.cjs`.
 
 ## The near ways (2026-12-25)
 
