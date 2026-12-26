@@ -1,6 +1,6 @@
 # LAND OF THE HOUR: report (step 1)
 
-**To see it:** `films/web-to-bank-3010.mp4` (22 s, the page's own thread, no key, CYCLE 10, NATURAL, DETAIL HIGH, 600 x 323). Then `stills/`: `page-*` is the page, `bench-*` the bench at the same place, `evening-*` and `nine-lights` the light, `mark-sheet` the mark.
+**For the owner:** `films/owner-film.mp4` (universe 523, 26 s from the web to the bank without a cut, the page's own thread, no key, NATURAL, DETAIL HIGH, 600 x 323); `stills/owner-day`, `owner-evening`, `owner-evening-sunset`, `owner-night`: one bank, one look, the weather as it fell; `owner-mark`: the mark on the web (of 501). Beside them `page-*` is the page, `bench-*` the bench, `evening-*`, `page-dusk` and `nine-lights` the light; `films/web-to-bank-3010.mp4` a universe of ten minutes.
 **The switch `LAND_FOR_ALL.on` is false, and so is the mark's own, `LAND_MARK.on`.**
 
 **Kept:** every picture with the switch off (0 of 1,008 differ from `main`'s), the key `?land=1`, the land by day to the bit. **Better:** a living world that is in the hour's universe by itself is flown to and landed on, at its real hour, while it turns; its evening glows and its night is blue.
@@ -9,10 +9,16 @@
 1. **Which:** 523 (60 minutes), the owner's: spiral galaxy, patch 100,41, system 104, planet 1; sea, golden ranges, a green valley. Its sun shines 18:51 to 39:01 of its hour. **514** (patch 91,36, system 207, planet 0) is the green one whose sun shines longest, 16:52 to 48:35: the only one of the 24 still lit half an hour after a ride that begins by its light (begin 16:52 to 18:35).
 2. **A day there is short:** 18.6 s by the shared clock; on the ground the page slows it to some five minutes. So "the sun still up after half an hour" is had by arriving in a day, not by standing there.
 3. **Its files:** `node Temp/land-for-all/hour.cjs 523 --minutes 60` on a machine of four cores and 16 GB, 8 to 15 minutes; no graphics card. Which world it is stands in `Temp/land-for-all/day-60.json`. They lie in `Temp/land-for-all/out/hours/60/`: `523.json` and `523/`. From GitHub: `gh run download <run>`, then `hour.cjs --gather <that folder> <to>`.
-<!--RIDE-->
+4. **When:** universe n begins on 5 December 2026, 00:00 UTC, plus n hours. **523 is 26 December, 19:00 to 20:00 UTC, its sun 19:18:51 to 19:39:01.**
+5. **Switch:** `LAND_FOR_ALL.on = true` in `app/lib/backdrops/land-for-all.ts`; no key in the address. With `LAND_MARK.on` a ring and the word LAND show where to go.
+6. **The page is given the files** at `LAND_FOR_ALL.at`, `/land-hours`: it asks for `/land-hours/60/523.json`, then `/land-hours/60/523/<file>?v=<sum>`. On a local site that is `public/land-hours/60/` (not in the repository).
+7. **The page:** CYCLICAL OMEGA, CYCLE 60 minutes, NATURAL, DETAIL HIGH; a real card, a browser that tells 8 GB or more, no phone. Else today's ground, without a word.
+8. **A script's clock:** `CYCLICAL_CLOCK.now` (`cyclical/sim.ts`) replaced inside the drawing worker, as `Temp/land-for-all/thread.js` does. The film begins at 0.44416 of the hour, 26:39, and lands by day; `film.cjs --f 0.44 --high 0.7` finds the moment anew.
+9. **The way in:** ten seconds in OMEGA, then the small file is asked for. Point at the galaxy, roll in until one is inside, go to system 104, its planet 1 (the film gives that choice by script, not by a click). At the ball wait until the new one has come over, then only the wheel: it leads to the landing by itself; dragging the land or walking ends that.
+10. **Seen once on the plain page:** `stills/owner-ride-523-galaxy.png`, `-sun`, `-ball`, and `films/owner-film.mp4`.
 
 ## What isn't right
-1. **AT THE BANK IT HOLDS TOO MUCH: 1,261 MB over the page without the land at 240 x 130, 1,305 at 600 x 323; the aim is 1,000.** Card and all threads together. The land's memory (`claude/land-memory` 4814efa17) is joined and made it no smaller there. Where it lies (240 x 130): the card 389, the helpers for finer land and near things 148 each, the two that grow 120 and 128, the page's own thread some 345. **The near things' pools and lists are the largest piece without a limit in bytes;** they are `terrain/round`'s, in another hand. Until that is mended the switch shouldn't go on.
+1. **AT THE BANK IT HOLDS TOO MUCH: 1,183 MB over the page without the land** at 240 x 130 (1,261 before `main`'s cure was joined), 928 half a minute later, when the growing threads have ended; the aim is 1,000. At 600 x 323 it was 1,305 before that cure and hasn't been measured since. Card and all threads together. **The near things' pools and lists are the largest piece without a limit in bytes;** they are `terrain/round`'s, with the line's keeper. **This is what keeps the switch off.**
 2. **No real card has drawn it.** Everything here came from a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, `READ BACK`, and the middle picture at the bank of 501.
 3. **It is there for about half of each universe.** Galaxies burn from about 0.27 to 0.85 of its life: at best 26 to 32 minutes of 60, 4 to 5.3 of 10. Before and after there is no mark and today's ground.
 4. **`public/land`, the prepared world behind `?land=1`, was packed by the old law of the two woods** and wants packing anew by the line. The law was changed here, in `terrain/grown/stands.ts` (needle and broad wood go over into one another in stands, by the place's own warmth; the ruled edge is gone): until then ORDER and DIES in `check-record-alive.cjs` are red, and beside its files the key's world can have another wood at a rim. Counted: 0.5 to 2.4 cells of 100 at levels 0 to 4, none at 5 to 7.
@@ -26,6 +32,10 @@
 11. **From 3 km to 160 m woods beyond the near ground are still dark sheets;** the choosing keeps them under half of the picture.
 12. **The evening's landing may lie in the hill's shade, or under rain.** Then nothing glows: it is that world's weather and hour. The stills say which they are.
 
+13. **The page's crowns at 160 m** weren't there over 501 after 143 s here, where the bench has them: it makes the near ones first, about a square a second on this machine. Not seen to its end.
+14. **In the film** the meadow's green comes over paler ground at 19.9 to 20.2 s, and the pebbles on the right bank fill in at 23.3 to 24.5 s.
+15. **Who comes back and falls at once,** before the files are ready, has today's ground for that fall. Town lights, storm rays, the sky's sound and the home label don't ask `land-at.ts`.
+
 ## Faults found by looking, and mended
 - **A landing 3,490 m over its own ground** (502): two choices of one universe had shared a folder.
 - **Two woods parted by a ruler** (3010): see 4.
@@ -36,16 +46,33 @@
 - **Deserts' first files were over 3 MB;** tops of 33 km broke the count.
 - **Two tools of ours took one name,** and the later swallowed the dealing of a day.
 
-## What the page holds (501, MB, card and all threads together)
-| | 240 x 130 | 600 x 323 |
+## What the page holds (501, 240 x 130, MB, card and all threads together, over the page without the land)
+| | before `main`'s cure | after |
 |---|---|---|
-| before: the page without the land | 83 | |
-| over that: the new ball | 328 | 355 |
-| 3 km | 769 | 895 |
-| **at the bank** | **1,261** | **1,305** |
+| the page without the land | 83 | |
+| the new ball | 328 | |
+| 3 km | 769 | |
+| **at the bank** | **1,261** | **1,183** |
+| half a minute later | 1,263 | 928 |
 | let go again | 4 | |
 
-**Ten falls, two worlds in turns** (to 900 m, not to the bank): over the land 981, 956, 964, 1,015, 981; let go each time 100 to 101, against 94 to 99 with the switch off; a minute after the last 101 against 99. **Nothing grows from fall to fall.** The most was 1,011 over the page: red by 11 against the limit.
+At 600 x 323, before: the ball 355, 3 km 895, the bank 1,305.
+**Ten falls, two worlds in turns** (to 900 m): at the most 1,095 (1,011 the run before: it hangs on the moment); let go each time 100 to 102 MB in all, against 96 to 103 with the switch off; a minute after the last 103 against 103. **Nothing grows from fall to fall.**
+
+## Proved, each with its planted fault seen red
+| Claim | Found |
+|---|---|
+| Switch off, pictures | 0 of 1,008 differ from `main`'s |
+| Switch off, files | none asked for, no thread more; six small files of ours, named one by one |
+| Far from it | its small file and nothing more |
+| The body in the file is the body in the sky | 48 universes of 48, at three DETAILs; one hour later: red in 48 |
+| One lands at the chosen place | 0.01 m and 0.00 degrees off |
+| NO LEAP | 1.64 degrees in a sixtieth of a second at the most; the camera set over the landing: 51 |
+| No program asked before it is done | 0; asked at once: 22 |
+| A file that doesn't fit, a lost card at any stage, a phone, a slow card | today's ground, no word |
+| Today's ground under somebody's feet | never exchanged |
+| What the page grows joins the files | 21 of 21 squares, byte for byte |
+| The evening | the brightest lit ground keeps 0.80 to 1.02 of its daylight down to 4 degrees; shade 0.31 blue against 0.17 |
 
 ## (d) A day: 24 of 24 dealt universes are MADE, not only chosen
 501 to 524, on GitHub's free computers, one universe a computer: all done in 1,483 s, **each checked where it was made** (dry, by its river, not mostly in the dark; every square on the one above it; first files under 3 MB; the whole way straight down in it). Choosing took 1,384 s before that. 7 seas, 9 deserts, 8 green, no kind twice running, no land twice. What one costs: HOURS.md.
