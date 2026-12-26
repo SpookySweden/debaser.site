@@ -425,3 +425,21 @@ Counted at 60 pictures a second, the biggest tiny ring of the resting map (456, 
 
 **To 12, memory (03:04Z, 26 December), measured over three cycles:** it doesn't pile up; a second ending adds nothing. But one whole old universe stays held in the next one, with 41 MB of its web: +101 MB at 64:00 and about as much on to 208:00, both switches on beside off. The helpers have no part in it. The holes ALONE do the same for a while at the beginning of the next cycle (+26 at 64:00, +32 at 190:00, else +2 to +8), so this too comes before the holes' switch. Who holds it is being looked for: `NOW`, `ASIDE`, `LAST`, `INKS` in `one-hole-map.ts`, `RINGS` in `mass-draw.ts`. **Letting the web's lists go in `drawUnseen` does nothing (tried): not that.**
 **To 13, for the ENDING only:** with the one line, 3,118 tables of bent ways are made in half a cycle there instead of 421: 16 MB is too little for the ending. That is no reason to wait with 13; it belongs to 12: a table without its corners outside the circle and its outermost ring, where a way is a cell or none, is a fifth to a third smaller. To be counted before ENDING READY.
+
+#### To 10a (03:15Z, 26 December): what the jolt AT 36:00 is, and its cure: PRACTISE THE ENDING BEFOREHAND
+Measured by turns, four pairs, the 60 pictures round 36:00, 600 x 323, one computer (Xeon 6975P-C; `node Temp/ending/thrown.cjs rounds=4 practise=4` on `claude/ending-on-holes`):
+| | pictures over 35 ms | the worst, ms | one in twenty, ms |
+|---|---|---|---|
+| no helpers, as it is | 3, 3, 2, 3 | 71, 71, 69, 70 | 33 to 37 |
+| no helpers, practised | 0, 0, 0, 0 | 32, 32, 31, 34 | 22 to 23 |
+| both helpers, as it is | 2, 4, 3, 2 | 85, 99, 81, 87 | 32 to 38 |
+| both helpers, practised | 1, 0, 1, 1 | 49, 29, 39, 40 | 28 to 30 |
+
+**Why:** in the ending's first picture 100 to 150 pieces of the browser's quick code are thrown away, because objects get another shape there, or a field is written for the first time. Practised, that has happened before.
+**How:**
+- Pictures of the ending on a sky of its own, shown to nobody: the real code with the real shapes, the changeover (36:21) and the ending proper (43:00).
+- **Never several whole ones at once: the practice costs as much as the jolt.** Spread over quiet pictures well before 36:00, small ones first, as `practise` in `starfieldplus/gas/ahead.ts` does it (on `claude/gas-air`, 22d80cbfd). How small they may be and still work isn't known: count it.
+- The sky it practises on is a whole cycle more: let go of it as soon as it's done (12). And nothing of what is seen may change by it: not a cell, no store, no "last one" that remembers it.
+- It also starts the helpers and asks them once, so they are ready at 36:00. Who opens the page between 36:00 and the end gets no practice before his first picture: that is point 10.
+**It doesn't touch the middle:** 15 to 17 ms there are the two pictures of the changeover (10b), still to do.
+**Claim:** the 60 pictures round 36:00 in a page that has run for two minutes: none over 35 ms that isn't there with the switches off; no practice picture costs more than 3 ms at once; the pictures from 35:00 to 36:00 are the same cell for cell with and without practice. Seen red without it.
