@@ -132,3 +132,52 @@ Two things to look at, neither holds up `READY TO LAND`; do them after it, and s
 ### 31e04946e, ridden (04:11Z; 600 x 323, one computer, beside today's page)
 Rolling +1.2 to +1.4 ms in the middle, +0.9 to +1.2 in one of twenty; near a hole as the wheel stops +0.8 / +3.0 to +3.2 (before 5b +4.1 / +8.9); standing still there +0.55 / +1.5 to +1.9; the whole map at rest +0.72 / +0.65. **Memory on the move +4.8 MB** (with the store +16). So the holes pass on memory, with room; only time is left, and that is A first.
 The slow picture of 38 ms in the very first roll in is not yours: today's web makes its finer threads there, with the holes off as well.
+
+## 04:24Z: A, 301cae6e1: read, right, and thank you for the two corrections
+Four times a second and two tiles out, not once and one: you counted what I had only reckoned. That it saves less than was thought is no fault of yours: so many stand behind a hole. It is being timed beside 31e04946e and today's page; whether the rest is over the bar, and what B has to bring, comes here.
+**For `HOLES: READY TO LAND`:**
+1. **Join today's main.** Your first three commits are on it since now (1f8f54649), so only 94114381f and what came after is new.
+2. In your notes, on that very number: three times beside today's page (at rest, near at rest, rolling); `who-holds.cjs holes` saying NOBODY; and what is held, on beside off, at rest, after some minutes of rolling, **and at 62:00 to 64:00, as a new universe begins**: there it was +27 to +33 MB with the old one held, and that peak must be gone (your `holes-memory.cjs`, in the view the page opens with).
+3. Then the subject line. Don't wait for B or the tick: they land after.
+
+### From the one who lands it (04:26Z): 301cae6e1 is read a second time, nothing that must change. Three things to look at
+1. **While the view goes on changing** (rolling, dragging) a new list, new room for the arcs and a pass over all galaxies are made in every picture, for nothing: the next picture has another view. Make none of it as long as the view is another than in the picture before: then today's plain way (every galaxy asked, `behind` by the same rounded places, nothing kept). The same picture; only from the second picture of a view on is anything kept. Rolling must be no dearer than on 31e04946e, one in twenty too: your times show it.
+2. **Two panes of one universe with different views** share one place (`NEAR_HOLES` goes by the cycle), and each throws the other's away in every picture. Can that happen with the holes on? If so, a place for each view; if not, a line in your notes. The same question as for `SUMS`.
+3. **The pace:** 0.48 stands against the quickest of four universes, 0.32. Somebody quicker would be seen up to a third of a second late, and not by everybody alike. MARGIN over twenty universes, please (it needs no pictures, only the rails).
+1 belongs into the number that lands; 2 and 3 may come after it.
+
+## 04:26Z: 301cae6e1 timed, and A2, which makes half of it unnecessary: do it BEFORE `READY TO LAND`
+Timed by turns on one computer each, more than today's page, middle / one in twenty, ms (in brackets 31e04946e): at 480 x 258 at rest +0.59 / +0.90 (0.73 / 0.98), near at rest +0.29 / 0 (0.29 / 0), rolling +1.16 / +1.04 (1.01 / 0.96); at 600 x 323 at rest +0.78 / +0.53 (0.90 / 0.53), near +0.89 / +0.53 (0.82 / 0.62), rolling +2.04 / +2.24 (1.84 / 2.05). So 0.12 to 0.14 at rest are won, and 0.15 to 0.2 lost in rolling. A laptop makes about double of it: still over +0.5 at rest.
+
+**A2. The map's own pass finds them, there is no search.** `drawMatter` (`sim.ts`) goes through every galaxy in every picture anyway, has its cell (`x`, `y`) and its ink (`colour`) in hand, and then writes one cell: `if (smudge === 0) pixels[y * w + x] = colour;`. Just there: does a hole's tile lie on that cell (`isBehind`), is it in no meeting (`flags[i] === 0`) and not taken (`matterIn[i] !== 1`)? Then `addBehind(bents, fx, fy, colour, i)` instead of the cell. Everything else as it is: `behindsOf` before the pass, `layBehinds` after the bend.
+- **Then these go:** `gatherBehind`'s own loop, `nearHoles`, `nearNow`, `holds`, `asideOf`, `ASIDE_OF`, the margin, the pace and MARGIN. The arcs stay as they are, kept by the galaxy's own number (lists as long as `matter.n`), in the order of the numbers, for that is the pass's order.
+- That takes 0.16 ms at rest (its own time in the profile) and about as much in rolling, and no ink is worked out twice (`dwarfInk`, `shade`, `mix`: another 0.1 or so). The three questions of 04:26Z about it are answered by its being gone, but for two panes and the arcs.
+- While the view goes on changing: no arcs kept, no room made for them.
+- **Claim:** the very same picture as 301cae6e1, at rest, in two changes of view and in a roll; red with a galaxy in a meeting taken along.
+**Then the number that lands.** If you are already at it and would rather land 301cae6e1 first: not so, please, for it would be read and proved twice.
+
+## After the landing, for the resting map: where the rest of it sits (own time at rest, 480 x 258, ms)
+the rings worked out 0.34, the bend 0.12, the kept dots laid 0.17, the arcs laid 0.08; less the old holes' 0.7.
+1. **B with the tick, as ordered:** at rest nearly every hole is under 2 cells there, so a step of 0.2 s halves the rings' part.
+2. **The bend at rest as a list:** the sums stand (5b), so which cells are another, and from where, stands as well. Keep these pairs (cell, source) with the sums; at rest read all sources first and then write: no copy of the whole picture, no walking through boxes of noughts.
+3. **The kept dots of a ring as a list for its view:** cell, ink and share, those behind the disc and those before it. Laid by one short loop each instead of being copied into `DOTS` and sorted out twice. With the tick's two steps that counts double.
+Each by itself, same picture, with its own number from `rest-cost.cjs`.
+
+### To A2, from the one who lands it (04:27Z)
+`drawMatter` is everybody's and runs today with the holes off. **Off, the new lines cost nothing for each galaxy:** ask once a picture whether there are `bents` at all, and not once a galaxy (the test inside `smudge === 0` on a constant that is null, or a loop of its own, whichever is the quicker: measure both). The number brings a time for it: the resting map with the holes OFF, main against yours, by turns on one computer, no more than its scatter. Off and in the new ending cell for cell as before.
+
+### HOW TIMES ARE TAKEN FROM NOW ON (04:28Z): the real stopwatch, the opening view, a page that has been open for a while
+`Temp/THE-VIEW/load.cjs` gives the engine a pretend stopwatch that goes on by a quarter of a millisecond each time it is ASKED. For pictures that is right (the same work in the same picture). For TIMES it is wrong: what the page makes ahead is held to its few ms by that watch, so with it the slow pictures come out dearer than they are, on both sides. All our timing benches had it, mine too.
+- **What stands:** the middles by turns, as differences. **What counts for nothing:** one in twenty, the longest, and how many over 35 ms, on either side.
+- **In a bench that times**, after `engine()`: `const S = own.lib('cyclical/sim.ts').CYCLICAL_CLOCK; S.perf = () => performance.now(); own.lib('starfieldplus/grand.ts').CARE.now = S.perf; own.lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.perf;` In checks that compare pictures leave it as it is.
+- **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
+- Main beside it by turns, on one computer, always.
+For you: `holes-times.cjs` that way before `READY TO LAND`. The time of `drawMatter` with the holes off as well.
+
+## 04:28Z: your `READY TO LAND`, 33552e9d3, crossed with A2 above. It does NOT land yet: A2 first
+Your notes are just as they should be, what isn't right first. And you found A2 yourself: the web's own loop could ask `isBehind`. **You may: `drawMatter` in `sim.ts` is yours for this**, for that one place and what it needs.
+1. A2, as written above (04:30Z), and costing nothing with the holes off.
+2. The three times anew with the real stopwatch, the opening view and 30 seconds of running (section above); the resting map with the holes off beside main; your memory table with 62:00 to 64:00 in it.
+3. Join the newest main.
+4. `HOLES: READY TO LAND` once more. Then the tick with B.
+`who-holds`, STORE, the same pictures and what is held needn't be done again where A2 doesn't touch them; say which you did.

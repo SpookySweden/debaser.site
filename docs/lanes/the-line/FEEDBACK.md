@@ -1,5 +1,13 @@
 # Feedback
 
+## 26 December, 04:26Z: no hurry, a commit of its own after `lit-rock`: `check-record-alive.cjs` is red on `main` by itself, and hides the next real fault
+Found by the one who ships, on every clean computer. **The land isn't at fault in any of the three.** Read in the check:
+1. **SAME** ("level 8, its layers with it: " and nothing after) **and WASTE** ("} | | Node.js v24") **have one cause:** `same.cjs 8 --nearest` wants the bench's squares of level 8, `view.cjs` wants `out/needs.json`, and both are made by `Temp/record-alive/picture.cjs`, which nothing calls. A computer that has never seen the land has neither. **Cure:** before the groups, if one of the two is missing, the check runs `picture.cjs` once by itself (only when SAME or WASTE is asked for) and says how long it took.
+2. **Why nobody saw why:** `run` shows the LAST three lines, and of a broken Node program those are empty words. If it broke, show the first line with `Error:` in it, and only then the last ones.
+3. **PAGE:** one picture in a thousand under 1 ms, on a shared computer; seen 0.707, 0.954, 1.050, 1.060. That is the computer's own noise. **Judge it by what hangs on no clock, and by one that does, gently:** (a) COUNT what the page hands out: no square is copied when it is only asked for (its planted fault does just that, `structuredClone` at every asking: red by the count at once); (b) the time of the MIDDLE picture and of one in twenty against a ruler of fixed work timed in the same seconds; (c) one in a thousand is told, not judged.
+**Good when** the whole check is green three times on three fresh computers (`node scripts/fleet.cjs`), nothing lying ready, and every planted fault is still seen red. The bounds of the other claims stay as they are.
+Look at your own newer checks with the same eye: whatever wants another script's output makes it itself, or stops with the words of what is missing.
+
 ## 26 December, 04:01Z: FOR THE KEEPER, before `lit-rock`: a state of the line to land on `main`, a small push on a branch of its own
 **`claude/line-landing`**, from 35be58fbf: `main` taken in (no clash in a dry merge), and `COUNTRY_ON = false`; the crowns are off with it. The line itself stays as it is, with both on.
 1. The programs' texts and the ten views are ca6f14aa3's, cell for cell (`off.cjs`), after `main` is in.

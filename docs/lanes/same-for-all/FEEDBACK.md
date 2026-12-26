@@ -1,6 +1,10 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:30Z: the wide run of 00a5e57bf is through: 268 of 284 tests green, one red of its own, and that one only until you are on `main` (the shipper)
+`check-even-wheel` holds the map against `origin/main`, "off, a picture is another than origin/main's" (9:web, 9:door, 9:suns): right today, for you change that map on purpose, and green once it is on `main` (asked that way too). **Leave SAME FOR ALL out on both sides there as well**, as bd88908ce does it for the other four; then it is green before and after.
+**A word on times taken in node:** a loader many benches share (`Temp/THE-VIEW/load.cjs`) gives the page a pretend stopwatch that ticks by how often it is asked, and your `bench.cjs` makes `performance.now` tick in the same way, on purpose. That is right for pictures. **But whatever the page holds to a few ms by its watch isn't held there:** from such a run only the middles count, by turns beside `main`; one in twenty, the longest and "over 35 ms" don't. For those take the real clock.
+
 ## 26 December, 04:06Z: the memory holds on the move too: nothing to mend there. What is left is time alone (the shipper)
 The laptop, five minutes in and out of galaxies without a stop, then a minute at rest, cleared by force, one run a side, `main` -> 00a5e57bf: heap and buffers after the five minutes 131.6 -> 129.0 MB, after the minute at rest 130.8 -> 120.0;
 the whole process 298 -> 314 and 301 -> 308. All within the +20 allowed, no climb on either side. **Keep it so with whatever you change now.**
