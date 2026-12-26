@@ -4,6 +4,8 @@
 The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
 1. The way out first, to its end.
 2. **Then a try of ten minutes:** the web without `web-memory` and without the seam's later work, that is `app/lib/backdrops/cyclical/` for the web's own files as they are in `claude/one-cloth` **b264a9d00** (two helpers, no limit; the proof found it whole everywhere, at 8.6 GB), in a copy of your tree: rolls 14 to 40 in 523, beside ride 6's. Push the sheet by itself, subject **THE WEB WITH TWO HELPERS**. If the files don't go together within a quarter of an hour, leave it.
+   **Two conditions before it may be the film's web (the coordinator):** to the eye it stands beside the picture to reach, and **no swap before the galaxy is to be noticed in motion.** So with the sheet some 6 s of film as well, rolls 24 to 40 at two rolls a second. If the swap shows, nothing is cut round it: then the film waits for the cure.
+   **For the film also `claude/the-sky` ee6420b95** (the suns along the disc, a band to steer by).
 3. THE WEB GOES ON (`claude/the-seam`), when it is there: rolls 0 to 48 with that. It is the way that counts; the try only tells what 6b has to look like, and is the film's web if the cure should take long.
 
 ## 26 December, 01:12Z: for the film take `claude/land-for-all` ed2aeb38a as well: it joins without a clash
