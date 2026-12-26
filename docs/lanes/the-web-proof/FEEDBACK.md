@@ -1,6 +1,13 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 04:21Z, for `claude/the-web-proof-2`: WHERE THE ROPE WENT: DON'T HALVE. TRY ONE NUMBER FIRST
+Read in the code, not run. The rule that lays a patch on its strand (`settle`, `MOVES`, `EASES` in `under-pane.ts`) has the same numbers in b264a9d00 and now, and `slid` is still handed on to each finer patch. **What is new is a limit on how fast a patch may slide** (`PANE.slides` 0.08 cells a step, `creep`, first in aad92eada).
+**My suspicion:** `settle` looks for the strand NEAREST the galaxy in the last picture, and again every quarter of a depth. Before the limit the patch was already on its rope by the next look. Now it is still on the way; another, thin strand lies nearer at that moment, becomes the new goal, and the rope is given up for good.
+1. **The trial, one run:** 4277839c6 with `slides: 1000` (so `creep` never holds), same ride. Rope back: that is it. Write at each look what it chose: how far off, how deep, how strong, and where the rope was then.
+2. Not back: only then by leaving out, in this order, for these alone touch where a patch lies: aad92eada, ba6152188 (the map's bend), 557411443 (one eye, the longer lens), c191cbb0c, f706e51e3 (depth by itself), 562adbe49. The kernel's pushes in between say they change memory and order only.
+Then the way round on 4277839c6, as told at 04:10Z.
+
 ## 26 December, 04:10Z, for `claude/the-web-proof-2`: 9783af60c, point 2: THE ROPE NEAR THE GALAXY ISN'T DARKER, IT IS SOMEWHERE ELSE. Two last pieces, both yours if you are still there
 In your strip, right column: from 0.03 on the golden rope runs through the galaxy at the mark in round 10; now other, thin strands stand there. Ride 6b and the film show the same in 523: from roll 18 on the great rope slides out of the picture, and the galaxy hangs on a thin thread. With b264a9d00 it was still right there (journey-6 b7f35c9ff). So it lies between b264a9d00 and 562adbe49.
 1. **Which push, by leaving out, plain Node, the ride of 758 pictures down to 0.0065:** f706e51e3 first (my suspicion: "the slide's depth by itself": only a thin layer is lit, and a web that slides in depth to the nearest strand leaves the great rope outside it), then c191cbb0c, then 557411443 ("one eye for both webs"). Which is the first without the rope? And in it: how deep does the rope lie beside the lit layer? Subject **WHERE THE ROPE WENT.**

@@ -1,5 +1,8 @@
 # THE SEAM: feedback
 
+## 26 December, 04:21Z: WHERE THE ROPE WENT, a suspicion for you to keep in mind (read, not run; the proof tries it first)
+`settle` takes the strand nearest the galaxy in the last picture and looks again every quarter of a depth; since aad92eada a patch may only creep (`PANE.slides`), so at the next look it isn't on its rope yet, and a thin strand that happens to lie nearer becomes the goal. If the proof finds it so, the cure is not a faster slide (that would be seen) but **a galaxy that keeps its rope: the look begins from where the patch is GOING (`its.to`), not from where it is, and a new strand is only taken if the old one has truly ended.** Nothing to do before the proof has said so; go on with CRISP FROM NEAR.
+
 ## 26 December, 04:10Z: 4277839c6, THE WAY OUT STANDS: taken; green in your claim with helpers five times slower as well, and it joins everybody without a clash. The proof goes round on it once more
 **Still wanted from 03:40Z: the pulse.** `weave()` is still only called by events; your quarter first has taken the occasion from it, not the cause. One line, with the next push.
 **Next: CRISP FROM NEAR** (04:05Z below), then THE TAKE-OVER GLIDES.
