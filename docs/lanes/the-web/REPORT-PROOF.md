@@ -3,6 +3,15 @@ Branch `claude/the-web-proof`, from `claude/the-web` 5ed724c29 (round 11's three
 
 **The states beside one another:** *before* feefb8628 (round 10) · *cures* 455348d8b (round 10 with `web-memory` alone) · *seam* ba6152188 (with most of `web-memory`) · *cloth* b264a9d00 (one-cloth 2, with the beginning of the seam) · *joined* 5ed724c29.
 
+## FIRST: in a real browser the joined web stands still after some 90 seconds, and never goes on
+Seen in the page itself (built, mock data, `?journey=cloth`, an hour of 30 minutes, 600 x 323), in both runs of it so far. `stills/proof-11-the-page-stands-still.png`, by rows: the opening view, the whole, 1 billion; **100 million: the coarse picture blown up into blocks; 10 million: one flat brown;** before the galaxy; out again the same; **back at the whole: no web at all, only the map's dots.**
+- **What the helpers say** (`Temp/THE-WEB/proof-page.cjs`: the meter, with every word to and from them): none fails. The patch of depth 3 comes at 97 s, and after it the page asks for no leaf and no patch any more. In the long run the count stayed at 17 patches, 20 leaves and 133 pictures from the galaxy on, for eight minutes, all the second way in and out.
+- **Why no bench saw it:** the node benches ride for a minute or two of an hour of 60. It takes an old chain on the screen and a new one asked for because the hour has moved on.
+- **The cause, read from the code; not proved yet (a page with the limit lifted is being built).** Two of the joins wait for each other:
+  1. the seam (`under-pane.ts`, `weaveAnew`): the old chain stands till every patch of the new one that is to be seen from here is woven, and until then nothing else is asked for;
+  2. web-memory (`web-hold.ts`, `shared`): the leaves have 140 MB together (600 less 460), less the pictures the page keeps. The old chain's leaves are in the picture and always come first; the new chain's are not in the picture and have to fit in what is left. They don't, so they are never woven.
+- **For the seam and web-memory together:** what the coming chain waits for has to count as in the picture, or the old chain's patches have to go one by one as the new ones come.
+
 ## 4. The map's width with every switch off: `main`'s, letter for letter
 | | |
 |---|---|
@@ -29,12 +38,21 @@ Each picture taken apart (`Temp/THE-WEB/proof-leaps.cjs`): at the leap **the web
 ### `full`: RED still (one roll emptier than the last by 22 in 100 cells; it was 26, the bar is 10). Nothing is missing in the picture
 Roll by roll (`Temp/THE-WEB/proof-full.cjs`): it is one roll, from 18 to 23 times in, and one single picture fills the window all the while. The rope and its strands run on whole. **What goes is the last faint light in the hollows:** it falls under the check's mark of 12 (the bare ground is 7) nearly everywhere within that one roll; the mean of all light goes from 32.7 to 26.9. The claim was written for the web of points, where a cell unlit was web not there. To be decided by the keeper: a slower fall between depths 3.3 and 3.5, or a claim that goes by the light and not by a mark so near the ground.
 
-### `hangs`: RED, and worse than before the joins. Six of the eight misses at 27:00 are the seam's
-| | rolls that hold | the farthest | its misses |
-|---|---|---|---|
-| 27:00, round 8's word | 70 of 72 | 7 cells | |
-| 27:00, joined | **64 of 72** | **12.7** | all eight at one galaxy, 12292, from 3 to 18 times in; the other two hold at every roll (1.0 at the most) |
-| that galaxy with the seam's limit left out | 22 of 24 (16 with it) | 6.0 | at 11.7 and 35.8 times in: these two were there before |
-| 12:00, joined | 58 of 63 (round 8: 59) | 13.0 (9) | at galaxy 7091: 71 and 84 times in, 68 out |
+### `hangs`: RED, and worse than before the joins. All that is worse is the seam's, by one number
+| | rolls that hold | the farthest |
+|---|---|---|
+| 27:00: round 8 and 10 | 70 of 72 | 7 cells |
+| 27:00: joined | **64 of 72** | **12.7** (4.8 times in) |
+| 27:00: joined, the seam's limit left out | 70 of 72 | 6.0 |
+| 12:00: round 8 and 10 | 59 of 63 | 9 cells |
+| 12:00: joined | **58 of 63** | **13.0** (84 times in) |
+| 12:00: joined, the seam's limit left out | 59 of 63 | 9.0 |
 
-**Cause:** `slides: 0.08` in `under-pane.ts` (only the seam has it): no patch slides by more than 0.08 cells a step. A roll of the wheel is some 70 steps here, so 5.6 cells of sliding, and each roll draws what is left out by 1.25: a strand 20 cells off is never caught while one rolls. The limit is there so that no thread is seen to glide; both can't be had by this number alone. **For `claude/the-seam`:** a limit that grows with the wheel (while the picture is being drawn out nobody sees a glide of a cell), or the slide found before the wheel is touched.
+34:00: all 75 rolls hold, the farthest 3.0 (joined, as in round 10).
+
+**The limit:** `slides: 0.08` in `under-pane.ts` (only the seam has it): no patch slides by more than 0.08 cells a step. A roll of the wheel is some 70 steps here, so 5.6 cells of sliding, and each roll draws what is left out by 1.25: a strand 20 cells off is never caught while one rolls. At 27:00 all eight misses are at one galaxy, 12292, from 3 to 18 times in; the other two hold at every roll.
+It is there so that no thread is seen to glide; this number alone can't give both. **For `claude/the-seam`:** a limit that grows while the wheel turns (nobody sees a cell's glide in a picture that is being drawn out by a quarter), or the slide found before the wheel is touched.
+**What was red before all three joins and still is** (two rolls at 27:00, four at 12:00) isn't any join's.
+
+### `check-omega-toward`, `way`: GREEN on the joined line
+All five parts hold: 22 rolls from zoom 24 to the galaxy whole, never more than 1.01 cells off its place, no roll over 1.25 times, **no picture more than 2.27 times as bright or dark as the one before (bar 3; one-cloth's report had 4.8 at the first roll in),** at the most 88 in 100 cells black. Which join cures it: still running.
