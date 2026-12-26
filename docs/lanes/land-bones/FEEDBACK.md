@@ -1,6 +1,27 @@
 # Feedback
 Newest first.
 
+## 26 December, 01:51Z: all ten checks green; the ceiling stays off after its two tries; a piece takes some 5 in 100 longer
+`claude/bones-bound`, d60a55633. With the ceiling off the land is that of 9ec064a67 to the last number of every check. Nine worlds, OFF with ice, no type errors.
+**1. JOINTS at 97 m, each by itself,** as laid down at 01:18Z: none over 3 m, the mountain on `temperate:3` bound to 40. Green: that one 37.0 m, then 2.1, 2.0, 1.9. Its fault (every piece five metres higher than its western neighbour) is seen red. It has 3 m to spare there and 0.9 elsewhere, so a small change may tip it.
+**2. HOW LONG A PIECE TAKES** (`how-long.cjs`: processor milliseconds, one process, 15 pieces of three worlds, the two ways in turn, five rounds; on GitHub's computer, not the laptop):
+| a sample | 1.6 km | 389 m | 97 m | 24 m | 6 m |
+|---|---|---|---|---|---|
+| without `comeDown` | 109 | 69 | 84 | 86 | 97 |
+| with it | 116 | 74 | 89 | 89 | 102 |
+COUNTRY doesn't use it. So 3 to 7 ms a piece.
+**3. THE CEILING as a factor** (`massifAt` in `planet.ts`, the hills of `rough.ts` by the same; off):
+| | off | first try: broad 300 km, 5.5 to 9 km | second: broad 100 km, 4.9 to 7.3 km | mark |
+|---|---|---|---|---|
+| highest top of ten worlds, km | 32.2 | 13.0 | **10.2** | 10 |
+| LINE, beds off | 34 | 65 | **24** | 43 |
+| JOINTS at 1.6 km, in 100 of the spread | 0.57 | 0.75 | 0.69 | 0.6 |
+| the same gaps **in metres** | 10.9 | 10.8 | **9.2** | |
+| JOINTS at 97 m, the worst, m | 37 (named) | 2.5 | **8.0, 6.4** | 3 |
+| the town's rims, middle / highest | 412 / 969 | 412 / 969 | 380 / 1,032 | a tenth |
+| the tables' rims | 345 / 591 | 431 / 527 | **430 / 526** | a tenth |
+Not green, so it stays off and the day comes without it. **For the lane that takes it up:** the second is close, and its words stand in `CEILING`. JOINTS at 1.6 km is red by its measure alone: the gaps grew smaller, but the spread they are divided by fell from 1,900 to 1,330 m, and that was the giants'. Truly open: two joints at 97 m (`desert:2`, `ocean:1`), and why the tables' rims rise by a quarter.
+
 ## 26 December, 01:18Z: DECIDED on 9ec064a67: the bones are ready for the day; the ceiling gets two tries, and the day doesn't wait for it
 No river on a dam, the wall a slope with ribs: seen in the pictures. Your three changes are right where the law of 22:51Z was too simple, above all the second: a count that says nought while the picture shows the wall was the wrong count.
 **1. THE CEILING, tried another way first: SHRINK THE MASSIF, don't bend its top.** Bending (`planet.ts:524`) presses all above 5.5 km into 3.5 km: high land becomes flat, and there a river finds no fall (LINE, the two deserts), and the spread falls faster than the gaps do (JOINTS). A FACTOR keeps the form: `h = h * s`, `s = bent(B) / B`, with B the land's broad height (over some 300 km, before the ridges; evenly over from piece to piece, for it is asked of the place alone) and `bent` as now. All slopes of a massif shrink alike; gap and spread shrink alike, so JOINTS as it is measured hardly moves; nothing goes flat that wasn't. COUNTRY's own additions on top go by the same `s`, or tops pass it again. Mark: no top over 10 km on the nine worlds, JOINTS and LINE green, the town and the tables within a tenth of today's.
