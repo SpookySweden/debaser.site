@@ -124,10 +124,12 @@ function one(asked, before, after, built, on) {
     .filter((e) => ['theft', 'gave-food', 'refused-food', 'trade', 'refused-trade', 'broke-ration', 'shared-store', 'turned-away', 'took-in', 'left-alone', 'starving', 'ate-seed', 'leaving', 'set-out'].includes(e.type))
     .filter((e) => e.detail?.for === name || mine.has(named(e.actor)) || mine.has(named(e.target)))
     .map((e) => `day ${e.day} ${e.time} ${e.type} by ${named(e.actor)}${e.target ? ` to ${named(e.target)}` : ''}${typeof e.detail?.for === 'string' ? ` for ${e.detail.for}` : ''}: ${e.reason}`)
-    .slice(-60);
+    ;
+  // (The first of it and the last: what was tried at once, and how it ended.)
+  const kept = tried.length > 60 ? [...tried.slice(0, 30), '...', ...tried.slice(-30)] : tried;
   const by = first ? v.everyone.find((n) => n === first) : null;
   const fate = gone
     ? `${name} (${gone.years}) ${gone.cause === 'starved' ? 'starved' : `gone: ${gone.cause}`} on day ${gone.day} ${gone.time}`
     : `${name} (${child.years}) lives, day ${v.clock.day}, a heart ${Math.round((100 * child.life.value) / child.life.max)}% full`;
-  process.send({ fate: `${fate}; raised by ${first ? `${first.data.name}${by ? '' : ' (gone since)'}` : 'nobody'}${gone?.state ? `; ${gone.state}` : ''}`, tried }, () => process.exit(0));
+  process.send({ fate: `${fate}; raised by ${first ? `${first.data.name}${by ? '' : ' (gone since)'}` : 'nobody'}${gone?.state ? `; ${gone.state}` : ''}`, tried: kept }, () => process.exit(0));
 }
