@@ -1,0 +1,2 @@
+// Hands bench.cjs a job and waits for its answer: node Temp/over-the-crowns/ask.cjs '<job>' [low|noon]
+const fs = require('node:fs'), path = require('node:path'), D = path.join(__dirname, 'out', `jobs-${process.argv[3] ?? 'noon'}`), n = `${Date.now()}`; fs.writeFileSync(path.join(D, `${n}.tmp`), process.argv[2]); fs.renameSync(path.join(D, `${n}.tmp`), path.join(D, `${n}.job`)); const t = setInterval(() => { const f = path.join(D, `${n}.said`); if (fs.existsSync(f)) { console.log(fs.readFileSync(f, 'utf8')); clearInterval(t); } }, 200);
