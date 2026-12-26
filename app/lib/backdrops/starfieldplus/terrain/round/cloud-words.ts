@@ -139,7 +139,7 @@ void main() { vec2 q = (gl_FragCoord.xy / ${SHADE}.0 * 2.0 - 1.0) * uHalf / ${R}
   for (int k = 0; k < 9; k += 1) { float alt = m.y + m.z * (0.045 + 0.075 * float(k)); vec3 o = at + sun * ((alt - ${SHADE_AT}.0) / s); vec2 h = cHigh(o); vec3 n = cMap(cWhere(o, h.y), px); float v = cIn(o, h, n, px * 0.5, true); most = max(most, v); if (v > 0.0) top = h.x; }
   oC = vec4(clamp(0.5 + 2.5 * most, 0.0, 1.0), top / 20000.0, 0, 0); }`;
 /** The land's own question: whether a cloud stands between a place (told from the eye, as drawn, in the world's axes) and the sun: one look into the shade's maps. The shade falls by the TRUE heights, however tall land and clouds are drawn. */
-const CLOUD_SHADE = `uniform highp sampler2DArray uCShade; uniform vec3 uSE[${MAPS}], uSN[${MAPS}], uSEye; uniform vec4 uSHalf, uSLay, uSHow; uniform vec3 uSun; /* each map's two ways in the world's axes, one over half its width, its layer; the eye from the world's middle, uSHow: its height, its distance from there, how many times too tall */
+const CLOUD_SHADE = `uniform highp sampler2DArray uCShade; uniform vec3 uSE[${MAPS}], uSN[${MAPS}], uSEye; uniform vec4 uSHalf, uSLay, uSHow; /* each map's two ways in the world's axes, one over half its width, its layer; the eye from the world's middle, uSHow: its height, its distance from there, how many times too tall */
 float cloudLit(vec3 r) { float b = 2.0 * dot(uSEye, r) + dot(r, r), l = sqrt(uSHow.y * uSHow.y + b), h = (uSHow.x + b / (l + uSHow.y)) / uSHow.z; vec3 p = (uSEye + r) / l; float s = dot(p, uSun); if (s < 0.03) return 1.0; vec3 at = p * ${R} + uSun * ((${SHADE_AT}.0 - h) / s); at *= ${R} / length(at);
   for (int k = 0; k < ${MAPS}; k += 1) { vec2 q = vec2(dot(uSE[k], at), dot(uSN[k], at)) * uSHalf[k]; if (uSHalf[k] <= 0.0 || max(abs(q.x), abs(q.y)) > 0.9 && k < ${MAPS - 1}) continue; vec2 v = textureLod(uCShade, vec3(q * 0.5 + 0.5, uSLay[k]), 0.0).xy; return v.x > 0.5 && h < v.y * 20000.0 ? 0.0 : 1.0; } return 1.0; }
 `;
@@ -147,7 +147,9 @@ float cloudLit(vec3 r) { float b = 2.0 * dot(uSEye, r) + dot(r, r), l = sqrt(uSH
 const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix((0.52 * vec3(0.173, 0.235, 0.478) + a.rgb * (0.24 + 0.2 * max(0.0, facing_))) * (0.85 + 0.15 * up), a.rgb * vec3(0.66, 0.68, 0.8), wetNow) * now; }
 `;
 /** The land's own words (words.ts, its cells) with that question in them: where a cloud stands before the sun it is in shade, one shade and not two where a hill's lies already. */
+/** (The sun is told only where those words don't know it already.) */
+const asks = (land: string): string => (/uniform [^;]*\buSun\b/.test(land) ? '' : 'uniform vec3 uSun; ') + CLOUD_SHADE;
 const put = (t: string, before: string, more: string): string => { if (t.split(before).length !== 2) throw new Error(`clouds: not once in the land's words: ${before}`); return t.replace(before, () => more + before); };
-export const underClouds = (land: string): string => put(put(land, 'void main() {\n  vSquare', CLOUD_SHADE), '  float across = 1.0 - vDown', SHADED);
+export const underClouds = (land: string): string => put(put(land, 'void main() {\n  vSquare', asks(land)), '  float across = 1.0 - vDown', SHADED);
 /** The map's own words (paper.ts): there a cloud's shade is the darkest of its three lights, on land and sea. */
-export const mapUnderClouds = (map: string): string => put(put(map, 'void main() {\n  float own_', CLOUD_SHADE), '  int one = light * ', '  if (light > 0 && cloudLit(vR) < 0.5) light = 0;\n');
+export const mapUnderClouds = (map: string): string => put(put(map, 'void main() {\n  float own_', asks(map)), '  int one = light * ', '  if (light > 0 && cloudLit(vR) < 0.5) light = 0;\n');

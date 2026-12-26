@@ -333,7 +333,7 @@ export function* dressSteps(ts: TerrainState, world: World): Generator<undefined
   return world;
 }
 
-export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number; /** CLIMATE FIRST: its one great storm (`../climate.ts` `eyeAt`): its latitude and its longitude on the grid, its width, the way it winds. */ eye?: { north: number; lon: number; wide: number; way: number } };
+export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number; /** How warm it is and how much water its air holds (`round/clouds.ts` asks: how high a cloud's floor lies). */ heat?: ArrayLike<number>; wet?: ArrayLike<number>; /** CLIMATE FIRST: its one great storm (`../climate.ts` `eyeAt`): its latitude and its longitude on the grid, its width, the way it winds. */ eye?: { north: number; lon: number; wide: number; way: number } };
 
 /**
  * TERRAIN READABLE: the climate moves in steps (climate.ts CLIMATE_DT: ten a second, fewer near the ground where time is slow), and over their even drift the
@@ -2552,7 +2552,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
-  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const own = LAND.hand?.deck?.(w) ?? null; // (LAND FOR EVERYBODY: over the new land it comes in lower down)
+  const over = viaCam && v.weather !== null && skyIn > 0 ? ((own?.from ?? DECK) - (D - 1)) / (own?.fade ?? DECK_FADE) : 0;
   const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
   const deck = deckIn > 0 ? v.weather : null;
   if (deck !== null) {

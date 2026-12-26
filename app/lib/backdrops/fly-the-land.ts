@@ -30,6 +30,10 @@ export type LandHand = {
   small: (world: World | null | undefined, view: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>) => boolean;
   /** ...and a point's colour: the mean of that ball's lit half, as it stands now. Null: another world's. */
   ink: (world: World | null | undefined) => number | null;
+  /** From how high up the clouds overhead come in over that world, and how much lower they are whole (radii); null: as over today's ground. */
+  deck?: (world: World) => { from: number; fade: number } | null;
+  /** THE WEATHER ON THE LINE (`starfieldplus/terrain/round/weather-hand.ts`): whether that world has the new clouds. Then none of today's sky asks today's: no storm is seen from inside, and none rains or flashes. */
+  clouded?: (world: World | null | undefined) => boolean;
   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */
   show: (context: OffscreenCanvasRenderingContext2D, image: ImageData) => 'shown' | 'old' | 'again';
 };

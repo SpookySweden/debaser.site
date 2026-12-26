@@ -501,6 +501,7 @@ export function drawBodies(f: AddBodies) {
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
     // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
     const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
+    const clouded = LAND.hand?.clouded?.(its) === true; // (THE WEATHER ON THE LINE: it has the new clouds, so no storm of today's rains or flashes there)
     const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
     // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
     let gassy = false;
@@ -560,7 +561,7 @@ export function drawBodies(f: AddBodies) {
           clock: state.clock,
           airClock: airClock(state),
           manmade: values.manmade === true,
-          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt, eye: eyeOf(state, s.system[n], (s.which[n] - 1) % 16, climate) },
+          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, heat: climate.heat, wet: climate.wet, rows: LAT, cols: LON, sunAt: climate.sunAt, eye: eyeOf(state, s.system[n], (s.which[n] - 1) % 16, climate) },
         });
         if (groundDrawn.near) groundNear = true;
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
@@ -604,7 +605,7 @@ export function drawBodies(f: AddBodies) {
     else drawPlanet(level >= 1);
     // INSIDE A STORM (OMEGA's, `inside.ts`): seen through the storms, from low down; over the ground here, over a giant after its air.
     const inside = (): void => {
-      if (gassy || !INSIDE.on || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
+      if (gassy || !INSIDE.on || clouded || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
       const planet = (s.which[n] - 1) % 16;
       const grid = WEATHER.on ? state.weather.grids.get(state.storms.key) : undefined;
       if (grid === undefined || state.storms.key !== s.system[n] * 16 + planet) return;
@@ -652,7 +653,7 @@ export function drawBodies(f: AddBodies) {
         if (SKY.on) {
           const planet = (s.which[n] - 1) % 16;
           const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
-          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate, INSIDE.on && deck === GAS_DECK) };
+          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate, clouded || (INSIDE.on && deck === GAS_DECK)) };
           skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], day, airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           if (state.features.skySound && !(INSIDE.on && overAir)) takeHeard(state);
         }

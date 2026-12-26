@@ -38,6 +38,7 @@ import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
+import { NO_DECK, WeatherHand } from './starfieldplus/terrain/round/weather-hand';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
 import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
@@ -244,12 +245,12 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const rested = (): boolean => { if (fence === null) return true; const { gl, sync, whole } = fence; if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) return false; gl.deleteSync(sync); fence = null; if (whole) { ready = true; say('THE NEW GROUND'); } return true; };
   const drew = (drawer: Round): void => { if (drawer.drawn.length > 0) since += 1; const { card } = CARE, sync = card?.fenceSync(card.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null; if (card !== null && sync !== null) { card.flush(); fence = { gl: card, sync, whole: since > 0 && (drawer.told.waiting === 0 || since > 60) }; } };
   let opening: Generator<void, OmegaState> | null = null;
-  let come = 0; const patches = makePatches();
+  let come = 0; const patches = makePatches(), /** The clouds between, and who makes them. */ weather = new WeatherHand();
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
   let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
-  const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
+  const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); weather.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
   /** ...and of any other living world one has gone to: its helpers make it with level 0. */
@@ -285,7 +286,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
    */
   let unseen = 0, stepped = 0;
   const rest = (): void => {
-    round?.helpers?.end(); round?.lost(); if (source !== files) source?.end(); files?.end(); letGo(); REST.times += 1; unseen = 0;
+    round?.helpers?.end(); weather.end(); round?.lost(); if (source !== files) source?.end(); files?.end(); letGo(); REST.times += 1; unseen = 0;
     round = null; on = null; source = files = null; waiting = things = null; ready = false; owes = false; since = come = 0; fence = null; eye = null; lookFor = null; ground = NaN; empty = null; bytes = new Uint8Array(0);
     Object.assign(SEEN, { eye: null, round: null, files: null, land: false, come: 0 });
   };
@@ -387,13 +388,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
-  const byCard = (world: World, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
+  const byCard = (world: World, view: GlobeView, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
     unseen = 0; if (world === prepared && files === null) { if (!coming) fetchLand().catch(failed_); return false; }
     if (world !== on || round === null) round = over_(world, look);
     const drawer = round, up = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell; drawer.look = look;
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
     // (The ball stands where it stands: an eye that looks aside by just so much, to a part of a cell.)
     const lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]], it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(up), up };
+    weather.over(drawer, world, view, look.sun);
     if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
     if (!ready && !rested()) return false;
@@ -436,6 +438,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       }
       return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
     },
+    deck(world) { return this.clouded?.(world) === true ? NO_DECK : null; },
+    clouded(world) { return !dead && !!world && world === on && ready && come >= 1 && weather.has(world); },
     afar(world, view, pixels, w, h) {
       if (dead || prepared === null || (world !== prepared && (boot === null || !isGrown(world))) || (view.camera !== undefined && ready && come >= 1 && world === on)) return false;
       // (The world one follows is told how far off it is. No other is ever sent for, nor drawn by the card: it has one land at a time.)
@@ -449,7 +453,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       const own = sheetOf(world); if (own === null) return false;
       if (followed) Object.assign(SEEN, { afar: { d, r, look }, look }); stands.set(world, { stood: view, point: null });
       // (The camera's own way brings the land in, `takes`; until it is there this stands for it.)
-      if (view.camera !== undefined) this.takes(world, view, w, h); else if (followed && r > AFAR.from && byCard(world, d, look, r, pixels, w, h)) return true;
+      if (view.camera !== undefined) this.takes(world, view, w, h); else if (followed && r > AFAR.from && byCard(world, view, d, look, r, pixels, w, h)) return true;
       if (dead) return false;
       drawAfar(pixels, w, h, own, look, d); return true;
     },
@@ -501,7 +505,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;
       if (waiting !== null) { round.near = waiting; waiting = null; }
-      Object.assign(SEEN, { eye, look: round.look, round, files: source });
+      weather.over(round, world, view, S); Object.assign(SEEN, { eye, look: round.look, round, files: source });
       owes = ready && come >= 1;
       if (!owes) { patches.ready(w, h); return null; }
       // (THE PAGE'S BALL A LITTLE SMALLER than the land's, or it stands out past it by a cell: seen from so much higher that its rim lies a cell and a half further in.)
