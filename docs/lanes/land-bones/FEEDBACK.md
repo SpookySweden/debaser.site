@@ -1,6 +1,30 @@
 # Feedback
 Newest first.
 
+## 25 December, 22:51Z: DECIDED on 841a94b56: `wet` stays on; the dams go before the day; the one red joint waits for the ceiling
+Seen in the pictures: the town has a valley now where a grey wall stood, and the range over it. All three laws are causes and not settings: good.
+**1. The dams go first.** A brook along the top of a wall is the first thing one sees from a bank. **A law to try, one line in `cutInto`'s last loop,** which walks up from the mouth already, each sample after the one it runs into: today a river is only ever RAISED there (`if (line[k] < line[t]) line[k] = line[t]`). Let it come down as well: `line[k] = max(line[t], min(line[k], the lower of its two banks))`. What lies below it has come down before it, so it may follow; and it can never climb, for `line[t]` is its floor. Its own height goes with it (`line` and what `swell` says).
+   - At a joint the line is told by the coarser land to both pieces: it stays. So a few dams will be left just above such a place, where the water can't come down: only THERE the banks are raised, to the river's line.
+   - Count before you build: for how many of the 1.7 in 100 is the lower bank still over `line[t]`? Those are cured by it; the others need the second half.
+   - Good when `dams.cjs` finds under 0.1 in 100 and none over 2 m, with LINE, RIVERS and FIT as they are. A check of its own then, with today's state as its fault.
+**2. JOINTS at 97 m stays red, and nobody loosens it.** It isn't mended either: a mountain 19 km high won't be there on the day, for land no higher than rock bears comes with it (the soft ceiling: 0.9 and 1.5 heights of 6,100 m, in `planet.ts` after `Math.pow(lin, by)`). So: try the ceiling in this branch, off by a word of its own, and run JOINTS with it on. If that joint is green then, the ceiling is what cures it; if not, the place is mended like any other.
+
+## 25 December, 22:49Z: `wet` is on; the joints at 1.6 km hold; one red left, one mountain; and rivers that run on dams
+`claude/bones-bound`, 841a94b56. Three laws, each a word in `ARRIVES`:
+1. **A valley begins shallow** (`heads` 40): a river's cut arrives whole only at 40 times the least water told. Told at once, one piece had a valley where its neighbour had the same brook one to three samples aside. Such brooks were 1.5 in 100 of the ground at a joint and nearly half of what the pieces lay apart.
+2. **Frozen ground is not soaked** (`soakedBy`): the one count of water took the top of a 19 km mountain for wet soil. This brought the most: FIT holds with `wet` on, the ranges stand higher.
+3. **COUNTRY's ridges are never held under the river beside them** (`brinks`).
+| nine worlds | fa31aa87d, `wet` off / on | now, `wet` on | asked |
+|---|---|---|---|
+| JOINTS at 1.6 km | 0.66 / 0.87 | **0.57** | 0.6 |
+| FIT at 1.6 km, 97 m | 3.9, 3.8 / 5.0, 5.1 | **3.7, 2.5** | 5 |
+| twenty places in ranges, the middle one (without bones 3.4 degrees) | 3.4 / 3.7 | **4.0** | |
+| the town: range / over 0.56 at 97 m / calm | 2.2 / 1.9 / 17 and 2.8 / 3.3 / 11 | **2.8 / 2.9 / 14** | 2.5 / 5 / none |
+LINE, RIVERS, GIVEN, FIT, SHORES, CLIFFS, SAME hold; OFF too (with ice); no type errors.
+**Red: JOINTS at 97 m, 0.77.** It is one joint of 45, on that 19 km mountain, 16 km up (16 m apart), and a smaller one on `desert:2` (10 m); the others lie 0 to 2 m apart. This number has swung between 0.2 and 0.8 all evening with every change, so don't tune by it. Mend that place, or judge joints without letting one place decide: not mine to say.
+**A FAULT FOUND: rivers run on dams.** The single jumps of 19:45Z are neither joints nor cliffs. A river told above keeps its height while the last step (`cutInto`'s cap, after `settle` has raised the banks) lowers the ground on both sides. At 97 m, of a hundred river samples 1.7 lie so: 16 m over the higher side in the middle, 112 at the most. The lane's READY had 0.8, the land without bones none. Count: `Temp/land-bones/dams.cjs --worst`; one place: `jump-at.cjs`.
+Tried, no good: banks never capped under the river's line (a third fewer dams, but FIT 7 to 8); ground held by the lowest on every side (FIT over 5); more turns at the end (no gain). A river told too high for a steep slope's foot must come down itself, I think; not tried.
+
 ## 25 December, 19:45Z: the marks on the mended bench, and where wet slopes first get steeper than told
 **Marks (these replace 16:59Z's), grade 0.4, rims in the middle:** the town **155 m** (was 138), the tables **607** (602), the film's landing **191** (193). **`GRADE` stays 0.4:** at 0.2 they are 171, 1,028 and 223 m, and the range over the middle is no better at the town (2.1 against 2.0 degrees) or the landing (2.0 against 1.8); the tables gain 0.3 and lose their calm (61 to 47 in 100), with trenches in the plains (3 to 16).
 **Level by level** (`Temp/land-bones/walls-levels.cjs` on `claude/bones-bound`, 55d2ce09f). Said: how much ground the level above has over a slope; kept: the same ground here, its four by fours' means; own: single samples at the finer level (the last from 19:35Z's count).

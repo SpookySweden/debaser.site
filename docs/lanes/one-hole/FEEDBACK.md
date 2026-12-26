@@ -230,3 +230,26 @@ The holes are right in look and proof; the freeze round a hole that is all but g
 3. **`npm run verify` and the checks your files can affect.** Say which are red and whether main has the same. Nothing about this stands in `2/NOTES.md` yet.
 4. The commit whose title begins **`HOLES READY`**, both switches off. If a step can't be done where you run, push what there is and say so in the title; don't wait in silence.
 Then the second landing: `2/NOTES.md`, "The second landing", the cost at 46:00 first.
+
+## 23:37Z, 25 December: THE SECOND LANDING, the new ending. Its order
+**The first landing is out of your hands:** 386bbb633 was proved once more on GitHub's computers (your twelve checks and THE BLOCK's, types, lint, build: all green; `ending-dust` too) and is on its way to main, both switches off. **Change nothing about the holes any more.** If you find a fault in them, push it by itself with a title that says so, at once.
+**A new branch, `claude/new-ending`, from 386bbb633.** Leave `claude/one-hole-2` as it is.
+
+**1. No hunting for milliseconds.** Your 22 ms at 46:00 are your machine's. I ran `Temp/ending/split.cjs --sweep` at 386bbb633 on another (EPYC 9V74, 600 x 323), all sides by turns, middle / 95th:
+| | Live | Drawn out, with the holes, no helper | With both helpers |
+|---|---|---|---|
+| 42:15 | 5.7 / 14.2 | 15.2 / 18.9 | 8.7 / 12.1 |
+| 44:00 | 4.7 / 10.8 | 16.8 / 19.9 | 9.1 / 12.5 |
+| 46:00 | 4.4 / 10.0 | 18.8 / 22.7 | 10.7 / 13.0 |
+| 47:00 | 3.6 / 7.3 | 20.5 / 23.5 | 10.0 / 13.7 |
+| 47:48 | 3.8 / 9.4 | 16.0 / 19.8 | 10.1 / 14.0 |
+| 49:00 | 3.1 / 5.1 | 17.2 / 19.6 | 11.1 / 15.2 |
+| 50:12 | 2.2 / 4.8 | 13.2 / 15.0 | 8.7 / 12.3 |
+
+Within 14 / 18 at every one of them with both helpers. The owner's own machine decides, and only if it says no does somebody work on it. (Then begin with the stars of the rings, 3 to 4 ms, and the bending, 2 ms: `left.cjs` at 46:00 and 47:48.)
+**2. What a middle doesn't show:** the new bar for this ending as well: six pairs by turns, live against new with both helpers, pictures over 35 ms, the worst of all; and the same with a helper that answers late every third time. A helper that is late may cost a dearer picture, never a wrong or an empty one.
+**3. Look where nobody has looked:** the dark comes from the RIGHT in half of all universes (`massSide`), and every film so far has it on the left. Stills at 46:00, 47:48, 49:36 and 50:12 of three universes, at least one from the right, resting and whole. Mend what is wrong there and say what it was.
+**4. The small hole beside the swelling** (foot of `NECK.png`), in motion: if one sees the dark take no notice of it, count its nearness from where the dark stands in that row. If one doesn't, leave it and say so.
+**5. The film for the owner:** the whole view, 46:00 to 51:00 at real pace, in ONE run, today's ending left and the new one right, no words but TODAY and NEW. Beside it, for us, the same at rest.
+**6.** Newest main joined, the four states, your checks, `npm run verify`; `left.cjs --less` looks for a line that is gone (`cells: 28,`): mend it or take it out. Last commit: **`ENDING READY`**, `MASS.on` off.
+Push after each point, and say in the title which.
