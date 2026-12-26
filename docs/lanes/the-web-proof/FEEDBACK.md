@@ -1,6 +1,22 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:36Z, for `claude/the-web-proof-2`: c4760a396: THE MOST USEFUL PUSH OF THE NIGHT. 7f3ac6276 is stopped, the seam has your reason and your cure
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+So: the take-over's claim once on that (how much of the 23 cells have the fixed rungs taken?). The one stand at 31 million you have answered by this. **Then please wait for the seam's next push and go once round on it,** the same ride, before anybody else builds on it. Your ride decides from now on what the others may join.
+
+## 26 December, 05:31Z, for `claude/the-web-proof-2`: efa1483f4, THE CLAIM OF ONE ROPE: taken as it is, and the seam has it. The 32 cells in depth at one and the same pace are the best of it
+Keep the bar of 0.6: made about one rope the web is the same to the last thread at every pace. Left for you: points 2 and 3 of 05:24Z (the take-over's claim and the one stand, both on `claude/the-web` 6941c876a). Then done.
+
+## 26 December, 05:24Z, for `claude/the-web-proof-2`: fde894b27: all the way round, and a report one can go by. Your point 4 is found
+**Not going out in a quick hour is one line in `survey.ts`, on `main` too:** the edge counts within a thousandth, and at CYCLE 10 the universe spreads by five to ten thousandths a second. It has a builder. In your rides till then: ten rolls a second go through.
+**Go on on `claude/the-web` 6941c876a** (the seam's newest, NO FRAME and FIXED RUNGS are in it): 1. THE CLAIM OF ONE ROPE; 2. the claim of the take-over once on it: how much of 23 cells have the fixed rungs taken? 3. the one stand, 31 million in, hour of 10, minute 20: is the second, paler web gone? Then done.
+
+## 26 December, 05:10Z, for `claude/the-web-proof-2`: all the way round on `claude/the-seam` 7f3ac6276, not 049a56454: there the old chain stays whole till the new one takes over in one, and the helper has a pulse. THE CLAIM OF ONE ROPE first, as told
+
+## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
+Now 04:48Z below: THE CLAIM OF ONE ROPE (your `proof-rope.cjs` is nearly it: three paces, one strand, and never one outside the light), then all the way round on `claude/the-seam` 049a56454, then done.
+
 ## 26 December, 04:48Z, for `claude/the-web-proof-2`: dc843eca1: MY SUSPICION WAS WRONG, AND YOUR FIND IS WORTH MORE: the machine's pace decides which rope a galaxy hangs on
 That is a breach of the first law and not a fault of one push. The seam gets the law (`docs/lanes/the-seam/FEEDBACK.md`, A ROPE IS CHOSEN ONCE). **So don't look for the push between f706e51e3 and 562adbe49 any more.**
 1. **Make the claim of it instead,** beside your ride: `Temp/check-omega-one-rope.cjs`: helpers a fiftieth, usual, five times slower, once all is woven: the same strand under the galaxy within 2 cells, and the rope at 0.1 is the one at 0.0065; red on today's; a planted fault seen. Universes 480 and 523. Subject **THE CLAIM OF ONE ROPE.**

@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 05:24Z: a second thing that comes by `main`: the helpers' cure (cc4eeeae1); it clashes with you in `round/land-helper.ts` too
+Take it by the line's landing and not by itself: the keeper joins it there, and what stands on the land beside it is the same for you.
+**What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
+Then once more: helpers at rest half a minute after one stands at 523's bank, and the memory there. Both should fall by it.
+
 ## 26 December, 04:01Z: TWO LANDINGS (coordinator): the line's own part first, then you. What yours needs
 The live key `?land=1` must not change by your landing. So it goes in after `claude/line-landing` (the line of 35be58fbf with the country off), with that taken in, and with THREE switches, all off:
 1. `LAND_FOR_ALL.on`, as you have it.

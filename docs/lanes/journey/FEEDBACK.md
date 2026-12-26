@@ -1,5 +1,7 @@
 # The journey: feedback
 
+## 26 December, 05:17Z: for THE WHOLE FILM, 2: the ball's part is there: `claude/orbit-to-ground` d6bef8268 (stands on the land of the hour 9f66740e7). Still missing: ONE ROPE (the seam), FIXED RUNGS (the web's keeper)
+
 ## 26 December, 04:17Z: THE FIRST TAKE HAS GONE TO THE OWNER. This lane rests; what stands below about a second take is void
 The jump at 1:28.7 is being mended for his page itself, by a lane of its own (`docs/lanes/orbit-to-ground/BRIEF.md`). **THE WHOLE FILM, 2 is flown once and not before all of this is there:** ORBIT TO GROUND READY; the web with its rope at the galaxy (WHERE THE ROPE WENT), CRISP FROM NEAR, NO FRAME and FIXED RUNGS; the land's newest look if ONE LAND says so. Then: this branch's tools, 65c11138d's README, "To make it again", 19 minutes. Whoever does it finds the order here.
 
