@@ -14,7 +14,7 @@ const kindOf = (m) => (m.type !== 'look' ? m.type : `${m.frames.length > 1 ? 'sk
 H.nebulaThread.start = () => {
   thread = new Worker(path.join(__dirname, 'helper-thread.cjs'), { workerData: { tree, today: opt.today === undefined ? undefined : opt.today === '1' } });
   const it = { onmessage: null, onerror: null, terminate() { thread.terminate(); }, postMessage(m) { if (m.type === 'look' || m.type === 'deal') looks.push({ id: m.id, of: m.parts?.map((p) => p.block.name.split(' ')[1]?.slice(-3)).join('+'), from: m.parts?.length === 1 ? +Math.hypot(m.parts[0].x, m.parts[0].y, m.parts[0].z).toFixed(2) : undefined, kind: kindOf(m), dots: m.type === 'look' ? m.frames.reduce((s, f) => s + f.w * f.h, 0) : 0, clouds: m.parts?.length, sides: m.parts?.map((p) => p.block.side), at: real.now() - began, stop: now.stop, off: now.off, way: now.way }); else if (m.type === 'drop') for (const l of looks) if (l.took === undefined && l.kind.endsWith('patient')) l.dropped = true; thread.postMessage(m); } };
-  thread.on('message', (m) => { if (m.type === 'memory') { memory.push([m.arrays, m.own]); return; } const l = m.id === undefined ? undefined : looks.find((q) => q.id === m.id); if (l !== undefined) l.took = real.now() - began - l.at; it.onmessage?.({ data: m }); });
+  thread.on('message', (m) => { if (m.type === 'memory') { memory.push(m); return; } const l = m.id === undefined ? undefined : looks.find((q) => q.id === m.id); if (l !== undefined) l.took = real.now() - began - l.at; it.onmessage?.({ data: m }); });
   thread.on('error', (e) => { console.error('the helper died:', e); process.exit(3); });
   return it;
 };
@@ -88,6 +88,6 @@ const CLOCK = way === 'dead' ? null : { cycle: 253, minutes: 180, f: 0.38 };
   for (let n = 0; n < 40 && now.off < 5; n += 1) await turn('wheel-out', 'out');
   thread.postMessage('memory'); for (let k = 0; k < 30 && memory.length < 2; k += 1) await paint();
   fs.writeFileSync(opt.to, JSON.stringify({ one: opt.one, way, looks, frames, names, memory, seen: Y.NEBULAE_SEEN }));
-  console.log(`offs ${[...new Map(frames.map((f) => [f[2], f[3]])).values()].map((q) => q.toFixed(2)).join(' ')}`); console.log(`${opt.one} ${way}: ${now.stop} stops, ${frames.length} pictures in ${((real.now() - start0) / 1000).toFixed(0)} s, ${looks.length} asked, the helper's arrays and the kernel's memory after fifteen seconds by the star and at the end ${memory.map(([a, b]) => `${a.toFixed(0)} + ${b.toFixed(0)}`).join(', ')} MB, ${looks.filter((l) => l.took === undefined && !l.dropped).length} never answered; helper: ${JSON.stringify(Y.NEBULAE_SEEN.why)}`);
+  console.log(`offs ${[...new Map(frames.map((f) => [f[2], f[3]])).values()].map((q) => q.toFixed(2)).join(' ')}`); console.log(`${opt.one} ${way}: ${now.stop} stops, ${frames.length} pictures in ${((real.now() - start0) / 1000).toFixed(0)} s, ${looks.length} asked, the helper holds after fifteen seconds by the star, and at the end: ${memory.map((m) => `${m.blocks} blocks ${m.arrays.toFixed(1)} + light lists ${m.lists.toFixed(1)} + kernel ${m.own.toFixed(1)} = ${(m.arrays + m.lists + m.own).toFixed(1)} MB`).join('; ')}, ${looks.filter((l) => l.took === undefined && !l.dropped).length} never answered; helper: ${JSON.stringify(Y.NEBULAE_SEEN.why)}`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(2); });
