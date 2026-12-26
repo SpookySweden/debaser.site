@@ -369,6 +369,9 @@ export function cameraLetGo(c: TerrainCamera): void {
   c.heldSpin.fill(0);
 }
 
+/** How far one notch goes, in the logarithm of the height. */
+export const notchOf = (c: TerrainCamera): number => (Math.log(CAMERA_FROM - 1) - Math.log(c.floor)) / NOTCHES;
+
 /**
  * The wheel: `notches` toward the ground (negative: away) at screen point (u, v). Each takes the same share off the height
  * (NOTCHES from 2.4 radii to the floor), and the ground pointed at stays where it is on the screen once the springs settle.
@@ -376,7 +379,7 @@ export function cameraLetGo(c: TerrainCamera): void {
 export function cameraWheel(c: TerrainCamera, notches: number, u: number, v: number): void {
   c.idle = 0;
   const top = Math.log(CAMERA_FROM - 1);
-  const step = (top - Math.log(c.floor)) / NOTCHES;
+  const step = notchOf(c);
   const pointed = groundAt(c, u, v, hit2);
   // Aim: the new height; then turn the aimed pose so the point pointed at is under the pointer at the aimed pose.
   const was = { g: Float64Array.from(c.g), t: Float64Array.from(c.t), lh: c.lh };
@@ -439,16 +442,19 @@ export function cameraClimb(c: TerrainCamera, away: number): void {
 /**
  * One step of `dt` seconds: the springs ease toward their aims; idle long enough near the ground, the camera drifts over
  * the land, steered toward what `steer` (a ground point's interest, higher is better: coasts, ranges) likes ahead.
- * `fovHalf`: half the screen's height as an angle, as the view is drawn.
+ * `fovHalf`: half the screen's height as an angle, as the view is drawn. `lh`: where the wheel's one glide has its height now (`even-wheel.ts`); the ground pointed at stays where it is on the screen all the way there then.
  */
-export function cameraStep(c: TerrainCamera, dt: number, fovHalf: number, steer?: (x: number, y: number, z: number) => number): void {
+export function cameraStep(c: TerrainCamera, dt: number, fovHalf: number, steer?: (x: number, y: number, z: number) => number, lh: number | null = null): void {
   c.fovHalf = fovHalf;
   if (!(dt > 0)) return;
   c.idle += dt;
   if (c.held === null && c.idle > IDLE_AFTER) drift(c, dt, steer);
   // Height and the user's tilt: plain springs.
   const lhVel = [c.lhVel];
-  c.lh = damp(c.lh, c.lhAim, lhVel, 0, SPRING_HEIGHT, dt);
+  const togo = Math.exp(c.lhAim) - Math.exp(c.lh);
+  const share = lh === null || Math.abs(togo) < 1e-15 ? null : Math.min(1, Math.max(0, (Math.exp(lh) - Math.exp(c.lh)) / togo));
+  if (lh !== null) [lhVel[0], c.lh] = [(lh - c.lh) / dt, lh];
+  else c.lh = damp(c.lh, c.lhAim, lhVel, 0, SPRING_HEIGHT, dt);
   c.lhVel = lhVel[0];
   const userVel = [c.userVel];
   c.user = damp(c.user, c.userAim, userVel, 0, SPRING_TURN, dt);
@@ -466,7 +472,8 @@ export function cameraStep(c: TerrainCamera, dt: number, fovHalf: number, steer?
   // Ground point and heading: springs on the vectors, put back on the sphere and along the ground. The heading is first
   // carried with the ground point (so a pan alone never turns it), then sprung toward its aim.
   const from = Float64Array.from(c.g);
-  for (let i = 0; i < 3; i += 1) c.g[i] = damp(c.g[i], c.gAim[i], c.gVel, i, SPRING_PAN, dt);
+  if (share !== null) for (let i = 0; i < 3; i += 1) [c.gVel[i], c.g[i]] = [((c.gAim[i] - c.g[i]) * share) / dt, c.g[i] + (c.gAim[i] - c.g[i]) * share];
+  else for (let i = 0; i < 3; i += 1) c.g[i] = damp(c.g[i], c.gAim[i], c.gVel, i, SPRING_PAN, dt);
   normalise(c.g);
   const k = dot(c.gVel, c.g);
   for (let i = 0; i < 3; i += 1) c.gVel[i] -= k * c.g[i];

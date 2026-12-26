@@ -41,6 +41,7 @@ import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } fr
 import { GALAXY_MAP } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
+import { EVEN_WHEEL, wheelHeard, wheelStep } from '../even-wheel';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -1554,6 +1555,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
 }
 
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
+  if (EVEN_WHEEL.on) wheelStep();
   if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
   if (firstToCome() || FIRST.steps !== null) firstReady(state, values, env);
   PICTURE.late = env.behind === true && env.still !== true;
@@ -2049,6 +2051,7 @@ function letHeldGo(state: OmegaState): void {
 let stillRoll = 0;
 
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.

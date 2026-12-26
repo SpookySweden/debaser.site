@@ -36,7 +36,7 @@ const { spawnSync } = require('node:child_process');
 const TERRAIN = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain');
 /** Every plant: what it breaks, the file and the text it plants on, what it puts there, and the claim that must turn red. */
 const PLANTS = [
-  { n: 1, red: 'RIVERS', file: 'tiles.ts', what: 'snow and ice draw no frozen channel on an ice world', from: "(w.kind !== 'ice' && BARE_COLD.has(biome))", to: 'BARE_COLD.has(biome)' },
+  { n: 1, red: 'RIVERS', file: 'tiles.ts', what: 'snow and ice draw no frozen channel on an ice world', from: '(!isFrozen(w) && BARE_COLD.has(biome))', to: 'BARE_COLD.has(biome)' },
   { n: 2, red: 'RIVERS', file: 'tiles.ts', what: 'round eight draws no river', from: '!(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))', to: '!(w.eight && RO.lake <= 0.5)' },
   { n: 3, red: 'RIVERS', file: 'tiles.ts', what: 'round eight draws no stream', from: 'SO.river > jitter && !(net.world.eight && noWater(net.world, biome))', to: 'SO.river > jitter && !net.world.eight' },
   { n: 4, red: 'SLOPES', file: 'tiles.ts', what: "round eight's slope is flat (no light on it)", from: 't.slope[k * 3] = OUT[1];\n  t.slope[k * 3 + 1] = OUT[2];\n  t.slope[k * 3 + 2] = OUT[3];\n  if (w.eight) {\n    t.raw[k * 3] = RAW[0];\n    t.raw[k * 3 + 1] = RAW[1];\n    t.raw[k * 3 + 2] = RAW[2];', to: 't.slope[k * 3] = w.eight ? 0 : OUT[1];\n  t.slope[k * 3 + 1] = w.eight ? 0 : OUT[2];\n  t.slope[k * 3 + 2] = w.eight ? 0 : OUT[3];\n  if (w.eight) {\n    t.raw[k * 3] = 0;\n    t.raw[k * 3 + 1] = 0;\n    t.raw[k * 3 + 2] = 0;' },

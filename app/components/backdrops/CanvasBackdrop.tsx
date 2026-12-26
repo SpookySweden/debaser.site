@@ -15,6 +15,7 @@ import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
+import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -222,6 +223,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    // EVEN WHEEL: `?wheel=1` in the address. (Its thread is told with its first message.)
+    const even = engine.id === 'cyclical' && !still && (EVEN_WHEEL.on || wheelAsked(window.location.search));
+    if (even) EVEN_WHEEL.on = true;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -284,7 +288,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -372,14 +376,16 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       pressing = false;
       busyUntil = performance.now() + BUSY_AFTER_MS;
     };
-    const act = (action: string) => {
+    /** `at`: when the wheel was rolled (EVEN WHEEL). */
+    const act = (action: string, at?: number) => {
       if (thread !== null) {
         // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
         // thread of its own): one key, one file. A copy sent no shot makes no picture.
-        tell({ type: 'action', name: action, shot: action === 'photo' && shutter() ? shotHere(cell, env.w, env.h) : undefined });
+        tell({ type: 'action', name: action, shot: action === 'photo' && shutter() ? shotHere(cell, env.w, env.h) : undefined, at });
         return;
       }
       if (state === null) return;
+      if (at !== undefined) rollMoment(at);
       const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
       // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
@@ -389,7 +395,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       else if (stills && !again) settleSoon();
       if (was !== null) fadeOut(was, element);
     };
-    const stopActions = onBackdropAction(engine.id, act);
+    const stopActions = onBackdropAction(engine.id, (action) => act(action));
     // STARFIELDPLUS's FIND: the wheel over the bare desk zooms onto what the pointer is over (R1130-41), and with nothing
     // focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`). CYCLICAL
     // OMEGA's camera on the cosmos takes the same (SPEC-starfield-3 push 1, `../../lib/backdrops/cyclical/sim.ts`).
@@ -409,7 +415,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
-      for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
+      for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out', even ? event.timeStamp : undefined);
       unlabel();
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide', ...(engine.id === 'cyclical' ? { w: 'survey', W: 'survey' } : {}) };
@@ -649,12 +655,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           meters,
           // STARFIELDPLUS's MUSIC, read off the page's sound graph here (only while the knob is up, as the engine reads it).
           loud: universe && Number(values.music) > 0 ? loudness.current() : undefined,
+          time: even ? time : undefined,
         });
         sent = { values, palette, ground, solids: env.solids };
         env.trail = undefined;
         working = true;
         return;
       }
+      if (even) wheelTime(time);
       for (let n = 0; n < steps && state !== null; n += 1) {
         env.behind = n > 0;
         engine.step(state, sized(), env);

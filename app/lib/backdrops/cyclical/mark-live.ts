@@ -1,3 +1,4 @@
+import { EVEN_WHEEL, glide } from '../even-wheel';
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { fallOf, glareCross, glareOf, newGlareCells, sunTiers } from '../starfieldplus/beacons';
@@ -388,7 +389,9 @@ function stepGo(galaxy: StarState, go: Go, star: number): number {
   if (go.t <= 0 && go.home !== null && go.home.arrive < 1) return 0;
   // (Slowing as it comes to where the rolls end, never a dead stop.)
   const gap = go.goal - go.t;
-  const want = stepT(go.leg, go.t, Math.abs(gap) < 0.004 ? go.goal : go.t + gap * MARK_LIVE.ease);
+  // (EVEN WHEEL: by the one law; the way's own caps stand, and what they hold back is made up.)
+  const by = EVEN_WHEEL.on ? glide(go, 'leg', go.t, go.goal) : null;
+  const want = stepT(go.leg, go.t, by ?? (Math.abs(gap) < 0.004 ? go.goal : go.t + gap * MARK_LIVE.ease));
   if (want === go.t) return want;
   const a = poseOn(galaxy, go, go.t, poseA);
   poseOn(galaxy, go, want, poseB);

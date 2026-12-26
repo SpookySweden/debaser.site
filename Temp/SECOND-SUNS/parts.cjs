@@ -15,6 +15,12 @@ module.exports = {
     ['none by the cell (horizon, core)', [A, 'function litNear(c, d, k, at, t, cores, u, v) {', 'function litNear(c, d, k, at, t, cores, u, v) {\n return c;']],
     none,
   ],
+  two: [
+    ['no second sun', [G, '(read || sunair_1.SECOND_SKY.on) && v.second', 'read && v.second']],
+    ['its light not on the ground', [G, 'const twoRow = (bj) => {', 'const twoRow = (bj) => {\n return;']],
+    ['its glow not in the sky', [G, 'if (second !== undefined) {\n            // (Each', 'if (false) {\n            // (Each']],
+    ['a flat part in each step', [A, 'all: 1 }', 'all: 0.6 }']],
+  ],
   also: [
     ['no glow in the sky', [G, 'const glowBlock = (xs, xe, ys, ye, s00) => {', 'const glowBlock = (xs, xe, ys, ye, s00) => {\n return;']],
     ['...laid on, not coloured', [A, 'function lit(c, bayer) {', 'function lit(c, bayer) {\n return c;']],

@@ -1,3 +1,16 @@
+# 00:43Z, 26 December, for `claude/one-cloth-roll4`: ROLL FOUR FILM (d450861d6): the scraps are gone. One third of a second is left
+Seen picture by picture. **Whole threads from the map to the whole, the rim closes evenly, and the whole at the end is the finest there has been.**
+**Left: 3.23 to 3.55 s, some 1.8 maps wide** (fifteen pictures a second laid side by side):
+1. **The threads stand double.** From one picture to the next another picture lies over the first, its threads 5 to 10 cells beside: two white lines for one, for ten pictures. The bar was two cells. The new one is made for where the view will be, the old one is carried there: where they meet, the old one must be carried to the very place the new one was made for, by the threads' depth and with the turn, or the new one comes in all at once in the picture in which both lie on each other.
+2. **At the same moment the ink changes:** before it crisp smooth strands on clean black, after it a ground of violet powder and strands of loose dots, and it stays so for the rest of the roll. Is that a picture of half the cells, or one laid by dots? One ink, the crisp one.
+Then join `claude/the-seam`'s newest (00:22Z below), the claim once more, ROLL FOUR READY.
+
+# 00:21Z, 26 December, for `claude/one-cloth-roll4`: the cure (d9f9aaf75) is read; join `claude/the-seam` before your READY
+Threads carried by their own depth, the picture made for where the view will come by, and three faults seen red: good. **You and `claude/the-seam` c191cbb0c clash in one place of `web-near.ts`** (your way of making a picture beside its rule for which picture counts as another one). You know your half best: join its newest, keep both, run your claim once more, then the film of 8 s and ROLL FOUR READY. The web's keeper then takes you in without a clash.
+
+# 23:47Z, 25 December, for `claude/one-cloth-roll4`: one rule in `web-near.ts` is written by `claude/the-seam`
+`NEAR.inked` and `others`: which picture counts as another one and so comes in slowly. Leave those two; all the rest of the file stays yours.
+
 # 23:30Z, 25 December, for `claude/one-cloth-roll4`: the cause (a8729c1c9) stands; my guess below was wrong
 `cause.png` shows it at one look, and the measure is a good one: strands that hang together. **Not the size of the picture, but how it is carried: each cell by its own depth, so that a strand's neighbours part.** The cure from that, my advice, in this order:
 1. **Past the map a picture is carried flat,** or by one depth for all that hangs together. From the map's own thin layer outward it goes over by degrees, by how much depth is in the picture, never at one width at once. The feeling of depth comes from the new pictures, one every few cells of the way, not from tearing the old one.
