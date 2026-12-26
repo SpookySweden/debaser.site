@@ -522,6 +522,7 @@ claim(11, 'a child emptier than they are is fed before they eat', () => {
   aged(village, kid, 0);
   empty(kid);
   heart(a, 0.5);
+  farm.start(a, [a]).grain = 200;
   // And so it goes, minute by minute, when they are starving too: theirs eats first.
   heart(a, 0.45);
   heart(kid, 0.12);
