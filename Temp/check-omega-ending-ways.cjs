@@ -2,6 +2,7 @@
  * THE NEW ENDING (`MASS.on` with `ONE_HOLE.on`) in the other ways of looking at the map (docs/lanes/one-hole/FEEDBACK.md, 26 December, 7 to 9), by the site's own code:
  *   PANES: PARALLEL's four panes, the first at 42:12, 43:00, 44:12 and 48:36: each is drawn as if its own moment alone said whether the map goes round;
  *   RINGS: the rings of today's map in HEAT and GASES: every star that glows does so in that view's own run and none in the plain one's; in NATURAL and without a view every picture is as it was, and so it is again after HEAT was looked through;
+ *   DUST: the new ending in HEAT and GASES has none of the plain picture's blue dust and none of its pale points, in the picture's own lines and in the helpers' alike; NATURAL and off as they were;
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -11,9 +12,11 @@ const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   "the first pane's sheet for all": ['sim.ts', '    SHEET.flat = pane.rails.flat === true;\n', '', 'PANES'],
   'orange in every view': ['sim.ts', '  if (ONE_HOLE.on) seeRings(palette);\n', '', 'RINGS'],
+  'the dust stays blue': ['mass-draw.ts', "if (layer === 'heat' || layer === 'gases') {", 'if (false) {', 'DUST'],
+  'the last points stay': ['mass-draw.ts', 'dull: mix(ground, run[0], 0.45), place: 0 }', 'dull: mix(ground, run[0], 0.45), place: pixel(190, 208, 255) }', 'DUST'],
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES', 'RINGS'];
+const NAMES = ['PANES', 'RINGS', 'DUST'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -136,4 +139,42 @@ claim('RINGS: each view reads the heat of a ring in its own way', () => {
   it.seen(33.0004, 'off');
   assert.equal(kept(), 0, `${kept()} dots of the tiny rings still have HEAT's colours`);
   return `${said.join(', ')}, none in the plain one; off and NATURAL: ${same} pictures as they were; nothing of HEAT is left when it is gone`;
+});
+
+/** Both helper threads of the ending, each with an engine of its own, answering before the next picture. */
+function helped(e) {
+  const line = [];
+  const [dust, rings] = [['mass-dust-helper', 'dustThread'], ['mass-rings-helper', 'ringsThread']].map(([file, name]) => e.lib(`cyclical/${file}.ts`)[name]);
+  const ready = e.lib('cyclical/mass-rings-helper.ts');
+  const real = ready.ringsReady;
+  const taken = { rings: 0 };
+  ready.ringsReady = (...given) => { const got = real(...given); if (got) taken.rings += 1; return got; };
+  const thread = (hand) => () => { const it = { onmessage: null, onerror: null, terminate() { line.length = 0; }, postMessage(said) { const mine = structuredClone(said); line.push(() => it.onmessage?.({ data: hand(mine) })); } }; return it; };
+  dust.start = thread(engine().lib('cyclical/mass-dust-hand.ts').dustHand());
+  rings.start = thread(engine().lib('cyclical/mass-rings-hand.ts').ringsHand());
+  return { between: () => { for (const job of line.splice(0)) job(); }, taken };
+}
+claim('DUST: the ending in the colours of each view', () => {
+  const said = [];
+  // (The plain picture's own colours: its dust's four blue tones, and its pale points. It has thousands of them.)
+  for (const layer of ['off', 'heat', 'gases']) for (const m of [46, 48.5, 50.1]) for (const help of [false, true]) {
+    const e = made();
+    const threads = help ? { at: e } : null;
+    const it = sky(e, 456, m, { layer, whole: true, w: 600, h: 338 });
+    // (The engines of the threads are made last: the loader's own is that of the engine made last.)
+    const hands = threads === null ? null : helped(e);
+    for (let k = 1; k <= 14; k += 1) { hands?.between(); it.go(m + k / 600); }
+    if (hands !== null) assert.ok(hands.taken.rings > 5, `the rings' helper was taken ${hands.taken.rings} times`);
+    const { mix, pixel, dye } = e.lib('engine.ts');
+    const page = it.env.ground;
+    const dust = mix(dye(e.palette, 'royal-blue'), dye(e.palette, 'orchid'), 0.25);
+    const plain = new Set([...[1, 2, 3, 4].map((n) => mix(page, dust, 0.125 * n)), mix(page, pixel(190, 208, 255), 0.95)]);
+    let [cells, lit] = [0, 0];
+    for (const p of it.px) if (p !== 0 && p !== page && (p & 0xffffff) !== 0) { lit += 1; if (plain.has(p)) cells += 1; }
+    assert.ok(lit > 4000, `${layer} at ${clock(m)}: only ${lit} cells lit`);
+    if (layer === 'off') { assert.ok(cells > 1000, `the plain picture has only ${cells} of them`); continue; }
+    assert.equal(cells, 0, `${layer} at ${clock(m)}${help ? ' with the helpers' : ''}: ${cells} of ${lit} cells have the plain picture's blue`);
+    said.push(lit);
+  }
+  return `none of ${said.reduce((a, b) => a + b, 0)} lit cells has the plain picture's blue, with the helpers or without`;
 });

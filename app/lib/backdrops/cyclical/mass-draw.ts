@@ -10,7 +10,9 @@ import { askDust, dustFree, dustMoment, dustReady } from './mass-dust-helper';
 import { markOf } from './mass-rings-hand';
 import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from './mass-rings-helper';
 import { tiltOfHole } from './hole-look';
+import { SEEING } from '../seeing/layers';
 import { HEATED, ONE_HOLE } from './one-hole';
+import { heatsOf } from './ring-inks';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
 import { BAND_OUT, GREAT_DARK, COPIES, c01, soft, luck, slide, nowOf, through, onesOf, layLineOf, line, type MassView, type Now, type Dark, type Mark, type Ones } from './mass-holes';
 import { H, LAST_SWALLOW, W, type Cycle, type CycleOptions, type HolePlaces, type RailState } from './rails';
@@ -165,12 +167,14 @@ export const dustSeen = (cycle: Cycle): number => DUSTS.get(cycle)?.shown ?? -1;
 
 /* ---------------------------------------------------------------- its inks */
 
-type Inks = { key: string; of: Palette; ground: number; dust: number; deep: number; red: number; dull: number; place: number; heat: Uint32Array };
+/** (`place` 0: that light is not seen in this view at all.) */
+type Inks = { key: string; layer: typeof SEEING.layer; of: Palette; ground: number; dust: number; deep: number; red: number; dull: number; place: number; heat: Uint32Array };
 let inksKept: Inks | null = null;
 /** The run of heat: ember, rust, amber, gold, near white. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 92, 26, 40], [0.3, 196, 74, 34], [0.55, 246, 146, 40], [0.8, 255, 204, 84], [1, 255, 244, 206]];
 function inksOf(palette: Palette, ground: number): Inks {
-  if (inksKept !== null && inksKept.of === palette && inksKept.ground === ground) return inksKept;
+  const { layer } = SEEING;
+  if (inksKept !== null && inksKept.of === palette && inksKept.ground === ground && inksKept.layer === layer) return inksKept;
   const heat = new Uint32Array(65);
   for (let n = 0; n <= 64; n += 1) {
     const v = n / 64;
@@ -180,8 +184,15 @@ function inksOf(palette: Palette, ground: number): Inks {
     heat[n] = mix(pixel(a[1], a[2], a[3]), pixel(b[1], b[2], b[3]), (v - a[0]) / (b[0] - a[0]));
   }
   const ink = (name: Parameters<typeof dye>[1]): number => dye(palette, name);
+  if (layer === 'heat' || layer === 'gases') {
+    // (FOUR WAYS OF SEEING. The dust as the map's is dyed there, `darkmatter.ts`. In the band light is stretched: in HEAT it cools down its run and is gone before its last pale dots; and no filter of GASES lets that through either.)
+    const run = heatsOf(layer, palette);
+    const [bright, dark] = layer === 'heat' ? [ink('light-red'), ink('deep-red')] : [ink('daffodil'), ink('sepia-ink')];
+    inksKept = { key: `${layer} ${ground} ${bright} ${dark} `, layer, of: palette, ground, heat: run, dust: mix(bright, dark, 0.5), deep: dark, red: run[8], dull: mix(ground, run[0], 0.45), place: 0 };
+    return inksKept;
+  }
   inksKept = {
-    key: `${ground} ${ink('royal-blue')} ${ink('orchid')} `, of: palette, ground, heat,
+    key: `${ground} ${ink('royal-blue')} ${ink('orchid')} `, layer, of: palette, ground, heat,
     dust: mix(ink('royal-blue'), ink('orchid'), 0.25), deep: ink('deep-red'),
     red: pixel(176, 18, 34), dull: pixel(122, 84, 84), place: pixel(190, 208, 255),
   };
@@ -398,7 +409,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
     if (x < 0 || x >= w || pixels[y * w + (now.side === 1 ? x : w - 1 - x)] === BLACK) continue;
     // (ONE BLACK HOLE: the faintest nearest to the edge, and none goes at once.)
     const seen = ones === null ? 0.95 : (0.25 + 0.7 * soft((x - line[y]) / (0.05 * now.s))) * soft((1 - age) * 4) * soft(m.gone / 0.06);
-    for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, seen);
+    if (inks.place !== 0) for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, seen);
   }
 
   /** `put` at every cell within `r` of a hole's middle. */

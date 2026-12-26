@@ -319,6 +319,8 @@ export function layBand(plan: BandPlan, zoom: number, inks: { readonly place: nu
   for (let k = 0; k < plan.n; k += 1) {
     const [a, b, i, kind] = [plan.x[k], plan.y[k], plan.i[k], plan.kind[k]];
     if (kind === 0) {
+      // (In a way of seeing that has no light for it: nothing.)
+      if (inks.place === 0) continue;
       lay(a, b, inks.place, 0.95);
       if (big) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) lay(a + dx, b + dy, inks.place, 0.95);
       continue;
