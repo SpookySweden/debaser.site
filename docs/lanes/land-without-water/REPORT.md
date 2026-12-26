@@ -37,7 +37,7 @@ Over 34 degrees of sun the land near by went on growing lighter and yellower tha
 
 ### Seen, not cured
 - In 5b at 13.3 s the edge of the great shade ends in stripes at the right, where the middle square of shade goes over into the far one (seen once before).
-- The rims of holes some hundred metres wide have a fine even fringe from 1 km up: the same mesh, on coarser levels, where `overBlocks` isn't used.
+- The rims of holes some hundred metres wide have a fine even fringe from 1 km up in the films. Standing still there (`put.cjs`) it isn't so: it is there only while the finer land is on its way.
 
 - In 5 at 14.3 s, some hundred metres up, the brow of the hole is a few straight pieces for a moment, till its finer land is there.
 
