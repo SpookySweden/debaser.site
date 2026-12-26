@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 00:52Z: AT ONCE, for ride 6's film: no clouds overhead while one is above them
+At 75 km coarse dotted clouds hang over one. The cause is a number of today's ground: `globe.ts` `DECK = 0.022` radii is 140 km, `DECK_FADE` 32 more; so the deck comes in overhead from 140 km down. **Where the new land is all one sees, the deck comes in from 12 km down and is whole at 8:** let the view carry that (a height told by your hand, none told: today's number), and use it in `over` alone (line 2559); where the clouds stand in the sky (`deckAt`) stays as it is, or they would change their size on the ground.
+Off, or on any world without the new land: every cell as today. Prove it by the 1,008 pictures, and by one still each at 75, 14, 10 and 3 km on 523: none, none, some, all.
+A bare ball from orbit is all right in this film. The real clouds, one layer from orbit to the bank, are being joined beside the line (`docs/lanes/weather-way/FEEDBACK.md`) and reach you with it. Tell the journey when this is pushed.
+
 ## 26 December, 00:23Z: `owner-film` and the `owner-` stills, seen picture by picture: the way holds; NOT YET for the owner. Four things
 **Right:** from the web to the bank without a cut, no leap, the woods' edge torn, today's clouds fading as the ball grows, the last three seconds at the bank. The mark is quiet and clear.
 1. **A bare grey ball** stands where the world will be, from 9.75 to 9.95 s, with a ring of light round it; then it is the blue world in one picture. Either the world is dressed before one is near enough to see it as a disc, or it comes out of a point in its own colour. If today's page does it everywhere, say so: then it belongs to whoever has the bodies.
