@@ -1,8 +1,9 @@
 /**
  * THE POSTS (docs/lanes/the-posts/BRIEF.md), round 1: a galaxy's map at rest, and the way down through its disc.
  *   1 off, every picture is the one the code before it drew: into a galaxy, down among its arms, out, a dwarf (against the commit it was begun on; `--base <commit>`; a shallow copy without it says so)
- *   2 the map comes only at rest and only at the post, 0.8 s after the view stands; a roll puts it out in 0.15 s; the pointer alone leaves it; motion off it is there or not
- *   3 every name stands beside its own thing (the sun it names, where the engine draws that sun), no two overlap, none is on the heart, on a road or on a border: five galaxies, three windows
+ *   2 with GALAXY_MAP on beside it: the galaxy's map comes at rest outside, never at a rest on the way down, and again after the same rolls out, a place in the disc followed or the heart
+ *   3 with both on: no word of that map lies on the heart
+ *   (the rest of what 2 and 3 asked, when the map comes and goes and where its names stand, is Temp/check-omega-galaxy-map.cjs's now, claims 2 and 3)
  *   4 in and out by the same rolls: the same places, dot for dot the same disc; and the light changes by no more than 5 in 100 a roll
  *   5 IT CLOSES: at the lowest point no square of the picture has more than a tenth of bare black; and along every line of sight the gas grows with the distance as the sum of a disc that thins out evenly has it: no step, no gap
  *   6 what one points at stays within two cells of its place all the way down and out
@@ -12,18 +13,16 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
-const { open, side, dotOf, into } = require('./posts/kit.cjs'), { sizeOf } = require('./posts/map.cjs');
+const { open, side, dotOf, into } = require('./posts/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const POSTS = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', HAZE = 'starfieldplus/posts-haze.ts', LIVE = 'starfieldplus/hearth-live.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   on: [POSTS, 'export const POSTS = { on: false as boolean };', 'export const POSTS = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
-  rolling: [MAP, '  const stands = moved < STILL && post.glide === null && !post.rolled &&', '  const stands =', '2'],
-  onway: [MAP, 'Math.abs(rollsOff(galaxy, kind)) <= POST.rolls + 0.05 && allIn(galaxy, kind, c);\n  post.stands', 'true;\n  post.stands', '2'],
-  carried: [MAP, 'Math.abs(Math.log(to / visit.shown)) > Math.log(POST.step) * (POST.rolls + 0.3)', 'false', '2'],
-  mirrored: [MAP, "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: p.x,", "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: w - p.x,", '3'],
-  heaped: ['post-names.ts', '    if (out.some((o) =>', '    if (false && out.some((o) =>', '3'],
-  crossed: ['post-names.ts', 'const { heart, lines = [] } = says;', 'const { heart } = says; const lines: number[] = [];', '3'],
+  either: [POSTS, 'export const GALAXY_MAP = { on: false as boolean };', 'export const GALAXY_MAP = { get on() { return !POSTS.on; }, set on(v: boolean) { void v; } };', '2'],
+  onway: [MAP, 'onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && inPicture(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));', 'onPost(asked);', '2'],
+  hearted: [MAP, 'visit.planet < 0 && visit.arrive >= 1;', 'visit.planet < 0 && visit.arrive >= 1 && visit.heart === undefined;', '2'],
+  covered: ['post-names.ts', 'if (heart !== null && !off(heart.x, heart.y, heart.r * 0.9)) return false;', '', '3'],
   another: [POSTS, '  const low = (visit.low ??= begun(', '  if (visit.zoom > visit.shown * 1.0005) return own;\n  const low = (visit.low ??= begun(', '4'],
   sheets: [HAZE, 'LOOK.until], 34);', '[0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOK.until) ?? 0.01], 34);', '5'],
   black: [HAZE, 'old: [0.27, 0.12] as Two', 'old: [0.27, 0] as Two', '5'],
@@ -50,42 +49,24 @@ const test = {
     const [a, b] = [film(base, []), film(ROOT, plants)]; performance.now = own; assert.equal(a.length, b.length); const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); return `${a.length} pictures, cell for cell`;
   },
   2() {
-    const me = open({ nth: 3, plants }), M = me.L(MAP), now = () => M.mapNow(me.g), T = M.COMES; me.point(192, 108);
-    // (At the post: how long from the last movement till it begins.)
-    let stood = 0, last = null, began = null; for (let k = 0; k < 240 && began === null; k += 1) { me.step(); me.draw(); const c = me.cam(), at = [c.x, c.y, c.z, c.fx * me.R, c.fy * me.R]; const moved = last === null ? 9 : Math.max(...at.map((v, n) => Math.abs(v - last[n]))) / me.R; last = at; stood = moved < 1e-5 ? stood + 1 / 60 : 0; if (now().suns > 0) began = stood; }
-    assert.ok(began !== null, 'at rest at the post no map comes'); assert.ok(began >= T.after - 0.25 && began <= T.after + 0.15, `it comes ${began.toFixed(2)} s after the view stands`);
-    rest(me, 100); assert.deepEqual([now().suns, now().rest], [1, 1], 'it is not all there after 1.2 s more');
-    me.point(250, 60); rest(me, 30); assert.equal(now().suns, 1, 'the pointer alone puts it out');
-    // A roll: gone in 0.15 s; and never there while one rolls on.
-    me.act('wheel-in'); let gone = 0; for (let k = 0; k < 60; k += 1) { me.step(); if (now().suns > 0) gone = k + 1; } assert.ok(gone / 60 <= T.out + 0.021, `a roll puts it out in ${(gone / 60).toFixed(2)} s`);
-    let seen = 0; for (let n = 0; n < 9; n += 1) { me.act(n < 4 ? 'wheel-out' : 'wheel-in'); for (let j = 0; j < 14; j += 1) { me.step(); me.draw(); if (now().suns > 0) seen += 1; } } assert.equal(seen, 0, `it shows while one rolls (${seen} pictures)`);
-    // On the way: rest at three places, no map.
-    for (let n = 0; n < 9; n += 1) { me.roll(1, 24, (j) => j % 3 === 0 && me.draw()); if (n % 3 === 1) { rest(me, 130); assert.equal(now().suns, 0, `it shows at rest on the way, ${me.far().toFixed(2)} off the middle`); } }
-    // A rest within two rolls of it, coming: the bed takes one there; leaving it, not.
-    for (let n = 0; n < 30 && me.far() < 1.9; n += 1) me.roll(-1, 16); me.roll(-1, 30); for (let n = 0; n < 2; n += 1) me.roll(1, 16); rest(me, 200); const far = me.far(); assert.ok(Math.abs(far - me.P.POST.at) < 0.03, `the bed leaves one ${far.toFixed(2)} off`); assert.equal(now().suns, 1);
-    me.roll(1, 30); rest(me, 120); assert.ok(me.far() < me.P.POST.at / 1.1, 'one roll away from the post is taken back');
-    // Beside a sun at the rim, just out of it: within two rolls of the post by the galaxy's middle, but not by the hand's: nobody is carried off from there.
-    { const rim = open({ nth: 3, plants }), v = rim.g.visit, out = (n) => Math.abs(Math.hypot(rim.g.systems[n].x, rim.g.systems[n].z) / rim.R - 0.97), k = rim.g.systems.reduce((b, _, n) => (out(n) < out(b) ? n : b), 0), q = rim.g.systems[k], off = () => { const c = rim.cam(); return Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z) / rim.R; };
-      for (const it of ['spot', 'heart', 'low', 'off', 'trail', 'twist', 'held']) delete v[it]; Object.assign(v, { system: k, yaw: Math.atan2(-q.x, -q.z), pitch: -0.28, arrive: 1, zoom: 5000, shown: 5000 }); rim.g.outer.slip = 0; for (let n = 0; n < 4; n += 1) rim.step();
-      for (let n = 0; n < 24 && off() < 0.085; n += 1) rim.roll(-1, 12); rim.roll(1, 20); const [was, from] = [off(), rim.far()]; assert.ok(was > 0.05 && was < 0.12 && from > 1, `beside no sun at the rim: ${was.toFixed(2)}, ${from.toFixed(2)}`); for (let n = 0; n < 150 && rim.state.rung === 'galaxy'; n += 1) rim.step(); assert.ok(rim.state.rung === 'galaxy' && off() < was * 1.3, `the bed carries one off from beside a sun at the rim, from ${was.toFixed(2)} radii to ${off().toFixed(2)}`); }
-    // Pointing at its very middle all the way in, as nearly everybody does: the road follows the heart itself then.
-    const mid = open({ nth: 3, plants, post: 4 }), N = mid.L(MAP); for (let k = 0; k < 40; k += 1) mid.step(); for (let k = 0; k < 12 && mid.far() > 1.9; k += 1) { const [x, y] = cellOf(mid.cam(), { x: 0, y: 0, z: 0 }, 384, 216); mid.point(x, y); mid.roll(1, 70); } rest(mid, 220); assert.ok(mid.g.visit.heart !== undefined, 'the middle pointed at, the heart is not followed'); assert.equal(N.mapNow(mid.g).suns, 1, 'pointing at the middle, no map comes');
-    // Motion off.
-    const still = open({ nth: 3, plants, still: true }), S = still.L(MAP); for (let k = 0; k < 4; k += 1) { still.step(); still.draw(); } const a = S.mapNow(still.g); assert.ok(a.suns === 1 && a.rest === 1 && a.says !== null, 'motion off, it is not there'); for (let n = 0; n < 5; n += 1) { still.act('wheel-in'); still.step(); still.draw(); } assert.equal(S.mapNow(still.g).suns, 0, 'motion off, it stays on the way');
-    return `${began.toFixed(2)} s after the view stands; gone in ${(gone / 60).toFixed(2)} s; the bed to ${far.toFixed(2)} radii`;
-  },
-  3() {
-    const said = []; const cases = [['spiral', 3, 384, 216], ['spiral', 0, 480, 258], ['spiral', 6, 600, 323], ['giant', 0, 384, 216], ['dwarf', 1, 384, 216]].filter((_, k) => k % 2 === Number(opt('--part', 0)));
-    for (const [kind, nth, w, h] of cases) {
-      const me = open({ kind, nth, w, h, plants, post: kind === 'spiral' ? 1.55 : kind === 'dwarf' ? 3.4 : 2.3 }), M = me.L(MAP); me.point(w / 2, h / 2); rest(me, 200); const { says } = M.mapNow(me.g); assert.ok(says !== null, `${kind} ${nth}: no map`); const c = me.cam();
-      let suns = 0; for (const n of says.names) if (n.star !== undefined) { const s = me.g.systems[n.star], [x, y] = cellOf(c, s, w, h); assert.equal(n.text, s.name); assert.ok(Math.hypot(x - n.x, y - n.y) < 1, `${kind} ${nth}: ${n.text} stands ${Math.hypot(x - n.x, y - n.y).toFixed(0)} cells from its sun`); suns += 1; }
-      if (kind !== 'dwarf') { const [x, y] = cellOf(c, { x: 0, y: 0, z: 0 }, w, h), heart = says.names.find((n) => n.kind === 'heart'); assert.ok(heart && Math.hypot(heart.x - x, heart.y - y) < 1, 'the heart is named elsewhere'); }
-      // (An arm's name stands on its arm: the angle it is at is the arm's.)
-      const { placeNames } = me.L('post-names.ts'), cell = 1920 / w, placed = placeNames(says, (n) => sizeOf(n, cell), w, h, 12);
-      for (const p of placed) { const n = p.name, near = [n, ...(n.places ?? [])].some((q) => Math.hypot(Math.max(p.x - q.x, 0, q.x - p.x - p.w), Math.max(p.y - q.y, 0, q.y - p.y - p.h)) <= n.room + 9); assert.ok(near, `${n.text} is written far from its thing`); for (let q = 0; q < says.lines.length; q += 2) assert.ok(says.lines[q] <= p.x || says.lines[q] >= p.x + p.w || says.lines[q + 1] <= p.y || says.lines[q + 1] >= p.y + p.h, `${kind} ${nth}: ${n.text} lies on a road or a border`); for (const o of placed) assert.ok(o === p || p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y, `${kind} ${nth}: ${n.text} and ${o.name.text} overlap`); if (says.heart !== null) assert.ok(Math.hypot(Math.max(p.x - says.heart.x, 0, says.heart.x - p.x - p.w), Math.max(p.y - says.heart.y, 0, says.heart.y - p.y - p.h)) >= says.heart.r * 0.89, `${n.text} is on the heart`); }
-      assert.ok(suns > 0 || kind === 'dwarf', `${kind} ${nth}: no great sun`); said.push(`${kind} ${suns} suns, ${placed.length} of ${says.names.length} words`);
+    // (Rolled in from outside and out again by the same rolls, resting on the way: at a place in the disc, and at the very middle, where the heart itself is followed.)
+    const said = []; for (const [x, y, what] of [[0.45, 0.62, 'a place in the disc'], [0.5, 0.5, 'the middle']]) {
+      const mid = what === 'the middle', me = open({ nth: 3, plants, post: mid ? 4 : 1.9 }), M = me.L(MAP), onHeart = () => me.point(...cellOf(me.cam(), { x: 0, y: 0, z: 0 }, me.w, me.h).slice(0, 2)), now = () => M.mapNow(me.g), comes = () => { for (let k = 0; k < 400 && now().rest < 1; k += 1) { me.step(); me.draw(); } return now().rest === 1 && now().says !== null; }; me.point(x * me.w, y * me.h); if (mid) for (let k = 0; k < 12 && me.far() > 1.9; k += 1) { onHeart(); me.roll(1, 70); }
+      const pointed = () => assert.equal(me.g.visit.heart !== undefined, mid, 'the middle pointed at, the heart is not followed; or it is, a place in the disc pointed at'); pointed();
+      assert.ok(comes(), `${what} pointed at: at rest outside, ${me.far().toFixed(2)} off, no map comes`); const from = me.far(); let low = 0;
+      for (let n = 1; n <= 8; n += 1) { if (mid) onHeart(); me.roll(1, 40, (j) => j % 3 === 0 && me.draw()); if (n % 3 !== 2) continue; rest(me, 150); low = Math.max(low, me.g.visit.low?.now ?? 0); assert.equal(now().suns, 0, `${what} pointed at: it shows at rest on the way, ${me.far().toFixed(2)} off the middle`); }
+      assert.ok(low > 0.9, 'it never went the lower way');
+      for (let n = 0; n < 8; n += 1) me.roll(-1, 40, (j) => j % 3 === 0 && me.draw()); assert.ok(comes(), `${what} pointed at: out again by the same rolls, ${me.far().toFixed(2)} off, no map comes`); pointed(); said.push(`${what}: at ${from.toFixed(2)} and out again at ${me.far().toFixed(2)}, none on the way`);
     }
     return said.join('; ');
+  },
+  3() {
+    const said = []; for (const [kind, nth, w, h] of [['spiral', 3, 384, 216], ['spiral', 0, 480, 258], ['spiral', 6, 600, 323], ['giant', 0, 384, 216]]) {
+      const me = open({ kind, nth, w, h, plants, post: kind === 'spiral' ? 1.9 : 2.3 }), M = me.L(MAP), N = me.L('post-names.ts'); me.point(w / 2, h / 2); for (let k = 0; k < 400 && M.mapNow(me.g).rest < 1; k += 1) { me.step(); me.draw(); }
+      const { says } = M.mapNow(me.g); assert.ok(says !== null && says.heart !== null, `${kind} ${nth}: no map, or no heart on it`); const { heart } = says, placed = N.placeNames(says, (n) => N.sizeOf(n, N.lettersOf(w, 5)), w, h, 18); assert.ok(placed.length > 2, `${kind} ${nth}: only ${placed.length} words`);
+      for (const p of placed) assert.ok(Math.hypot(Math.max(p.x - heart.x, 0, heart.x - p.x - p.w), Math.max(p.y - heart.y, 0, heart.y - p.y - p.h)) >= heart.r * 0.89, `${kind} ${nth}: ${p.name.text} is on the heart`); said.push(`${kind} ${nth} ${placed.length} words`);
+    }
+    return `${said.join(', ')}, none on the heart`;
   },
   4() {
     const me = open({ nth: Number(opt('--nth', 3)), plants }), { w, h } = me, H = me.L(LIVE); { const [mx, my] = opt('--heart') ? cellOf(me.cam(), { x: 0, y: 0, z: 0 }, w, h) : [0.45 * w, 0.62 * h]; me.point(mx, my); } rest(me, 60); me.roll(1, 40); const at = [], lights = [];
@@ -130,7 +111,7 @@ const test = {
     assert.ok(named > 100 && asked > 100, `only ${asked} to point at, ${named} named`); return `${asked} suns to point at in ten pictures, each in its place as before; ${named} say their names as before`;
   },
 };
-const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3', '--heart', '1'], ['5'], ['6'], ['7'], ['8']];
+const JOBS = [['1'], ['2'], ['3'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3', '--heart', '1'], ['5'], ['6'], ['7'], ['8']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {
