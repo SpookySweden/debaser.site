@@ -629,7 +629,7 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
 /** What the way out by a dead sun brought to every cloud (2026-12-26); each off, and every picture is as it was, cell for cell (`check-omega-near-ways` 1). `ends`: the faintest dots go over with the rest, `crossOver`. `nets`: at rest the places are reckoned once for a few pictures, `Net`. */
 export const SWIFT = { ends: true, nets: true };
-export type Laid = { /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, for how many they hold, and how far everything has moved in all till now (cells) and may move while they do. */ net?: { readonly now: number; readonly holds: number; readonly turn: number; readonly moved: number; readonly lags: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+export type Laid = { /** Each row laid is four rows of the screen (else as `big` has it): the pattern of its dots counts in those, or half its steps never came and all of it was darker or brighter by a hair. */ tall?: boolean; /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, for how many they hold, and how far everything has moved in all till now (cells) and may move while they do. */ net?: { readonly now: number; readonly holds: number; readonly turn: number; readonly moved: number; readonly lags: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
@@ -1035,6 +1035,7 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   const { ground, big } = how;
   const scattered = how.scattered === true;
   const page = ground & 0xffffff;
+  const high = how.tall === true ? 2 : big;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
   const floor = how.floor ?? 0;
@@ -1117,9 +1118,9 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
     const py = LINE[3];
     const { under, over, w: tw, h: th } = t;
     const row = j * w;
-    const tones = ((j >> big) & 3) << 2;
-    const veils = (((j >> big) + 2) & 3) << 2;
-    const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
+    const tones = ((j >> high) & 3) << 2;
+    const veils = (((j >> high) + 2) & 3) << 2;
+    const noise = ((j >> high) & (SPREAD - 1)) * SPREAD;
     let x = (LINE[0] * FINE) | 0;
     let y = (LINE[1] * FINE) | 0;
     const dx = (px * FINE) | 0;
@@ -1130,7 +1131,7 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
     // (In big dots two cells side by side are one dot, and are looked up once.)
     const many = blur > 100 || big > 0 ? 2 : 1;
     // (And so do the two rows of a pair: each row scattered by itself drew an edge as a comb of level hairs.)
-    const pairs = many === 2 ? ((j >> 1) & (SPREAD - 1)) * SPREAD : noise;
+    const pairs = many === 2 ? ((j >> (high > 1 ? high : 1)) & (SPREAD - 1)) * SPREAD : noise;
     for (let i = i0; i < i1; i += many, x = (x + dx * many) | 0, y = (y + dy * many) | 0) {
       let tx = x;
       let ty = y;
@@ -1284,7 +1285,7 @@ export function boxOf(w: number, h: number, c: From): Box {
  * ONE PICTURE GIVES WAY TO ANOTHER in its brightness: `other` (the same sky with the new one laid) is let into `sheet` (with the old one), `much` of it (0 to 1), on every `every`th row from `first` on. Both keep the
  * dots they have; only how bright each cell is goes over from one to the other. (Cell by cell, some already the new one's and some still the old's, it was a storm of loose dots.)
  */
-export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: number, much: number, first: number, every: number, ground: number, box: Box = [0, w, 0, h]): void {
+export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: number, much: number, first: number, every: number, ground: number, box: Box = [0, w, 0, h], tall = false): void {
   const t = Math.round(Math.max(0, Math.min(1, much)) * 256);
   if (t === 0) return;
   const page = ground & 0xffffff;
@@ -1292,7 +1293,8 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   const [comes, goes] = SWIFT.ends ? [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)] : [FAINT, FAINT];
   const [i0, i1, j0, j1] = box;
   for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
-    const veils = (j & 3) << 2;
+    const veils = ((tall ? j >> 2 : j) & 3) << 2;
+    const tones = ((tall ? j >> 2 : j >> 1) & 3) << 2;
     for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
       const a = sheet[at];
       const b = other[at];
@@ -1309,7 +1311,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
       const y = q === 0 ? page : q;
       const ink = ((((x & 0xff00ff) * (256 - t) + (y & 0xff00ff) * t) >>> 8) & 0xff00ff) | ((((x & 0xff00) * (256 - t) + (y & 0xff00) * t) >>> 8) & 0xff00);
       // (Come from the empty sky or gone into it, what is hardly brighter than the page is the page: so it goes from its faint parts to its bright ones, and not all of it in the last picture.)
-      sheet[at] = (p === 0 || q === 0) && (ink & 255) - (page & 255) + (((ink >>> 8) & 255) - ((page >>> 8) & 255)) + ((ink >>> 16) - (page >>> 16)) < ((p === 0 ? comes : goes) * BAYER[((at >> 1) & 3) + (((j >> 1) & 3) << 2)]) >> 7 ? veil : ink | veil;
+      sheet[at] = (p === 0 || q === 0) && (ink & 255) - (page & 255) + (((ink >>> 8) & 255) - ((page >>> 8) & 255)) + ((ink >>> 16) - (page >>> 16)) < ((p === 0 ? comes : goes) * BAYER[((at >> 1) & 3) + tones]) >> 7 ? veil : ink | veil;
     }
   }
 }

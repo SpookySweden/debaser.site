@@ -101,10 +101,10 @@ const BEHIND = 0.8;
 const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it by where you are between the two), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge; but none of it outside its `RIM`). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
-const EDGE = { from: 0.82, to: 1.16 };
+const EDGE = { from: 0.82, to: 1.14 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
-const ROUND_STAR = { from: 0.2, to: 0.5 };
+const ROUND_STAR = { from: 0.2, to: 0.48 };
 const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
@@ -622,7 +622,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12);
-  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
+  // (Two skies sharing the dots by a dead sun, and all next to still: six, so both together are no more work than the one.)
+  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : share < 1 ? 6 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
   const begun = held.row + 1 < held.turns;
@@ -669,6 +670,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   held.slidAll += cut ? 1e3 : swing + slide;
   // (The sky round you in one picture and the clouds' own in the others.)
   const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
+  // (In a cloud lit by a dead sun both skies are up over many turns of the wheel, and two whole ones in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of the big rows is gone over, and the next is its double, 2026-12-26.)
+  const halves = big && share < 1 && how.gone !== true;
+  if (halves) rows = [[0, 4]];
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
@@ -684,7 +688,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const stays = (by: number): number => (lent === 0 ? by : 1 - (1 - by) * (1 - lent));
     const outs = v === round ? 1 : stays(outOfTheWay(near));
     const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;
-    const how: Laid = { net: lasting < 2 ? undefined : { now: held?.pictures ?? 0, holds: lasting, moved: held?.slidAll ?? 0, lags: LAGS, turn: v === round ? 0 : 1 + (views.indexOf(v) % (lasting - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    const how: Laid = { tall: halves, net: lasting < 2 ? undefined : { now: held?.pictures ?? 0, holds: lasting, moved: held?.slidAll ?? 0, lags: LAGS, turn: v === round ? 0 : 1 + (views.indexOf(v) % (lasting - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? HERE : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
@@ -696,7 +700,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     one(to);
     two(other);
     // (Evenly, and not slow at its ends: it would be half as quick again in the middle.)
-    for (const [first, every] of rows) crossOver(to, other, w, h, much, first, every, now.ground, box);
+    for (const [first, every] of rows) crossOver(to, other, w, h, much, first, every, now.ground, box, halves);
   };
   const seen = views.filter((v) => v !== round && v.shown !== null && v.risen > 0 && v.members[0].ahead);
   const lone = (to: Int32Array, v: View, deep: number, box = boxOf(w, h, v.members[0].e)): void =>
@@ -713,17 +717,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    // (In a cloud lit by a dead sun, where both are up over many turns of the wheel: as you fly, all in big dots, what shares the dots with the sky round you goes over every other of these rows, and the next is its double: two whole skies in one picture were a millisecond more, 2026-12-26.)
-    const own = (to: Int32Array): void => {
-      const all = rows;
-      const halves = big && share < 1;
-      if (halves) rows = [[0, 4]];
-      inRound.forEach((v) => lone(to, v, 1));
-      rows = all;
-      if (halves) for (let j = 0; j + 2 < h; j += 4) to.copyWithin((j + 2) * w, j * w, j * w + w);
-    };
-    over(sheet, up, own, (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
+    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
   }
+  if (halves) for (let j = 0; j + 2 < h; j += 4) sheet.copyWithin((j + 2) * w, j * w, j * w + w);
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
