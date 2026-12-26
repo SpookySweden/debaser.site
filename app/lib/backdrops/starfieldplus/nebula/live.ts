@@ -122,6 +122,8 @@ const REST_FLYING = 6;
 const AT_ONCE = 40;
 /** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. */
 const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
+/** Its dots may be laid where they were so many pictures ago that nothing has moved by more than this since (cells; `kept.ts` `Net`). */
+const LAGS = 0.3;
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -651,12 +653,12 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   held.fines = big ? 4 : whole ? 0 : left - bands;
   // (Those go over every row themselves.)
   if (big || bands > 0) held.row = turns - 1;
-  const rows = how.gone === true ? [] : big ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : Array.from({ length: held.row - from + 1 }, (_, n) => [from + n, turns]);
+  let rows = how.gone === true ? [] : big ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : Array.from({ length: held.row - from + 1 }, (_, n) => [from + n, turns]);
   for (const [first, every] of rows) for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const s of new Set([...views, held.home, held.before].flatMap((v) => [v.shown?.a, v.shown?.b, v.old?.a, v.old?.b, ...v.ready]))) for (const t of [...(s?.tiles ?? []), ...(s?.later?.tiles ?? [])]) bytes += t.under.byteLength * 2;
   held.pictures += 1;
   // (The sky round you in one picture and the clouds' own in the others.)
-  const holds_ = turns >= 4 && !whole && !big ? { now: held.pictures, holds: turns } : null;
+  const holds = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
@@ -672,7 +674,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const stays = (by: number): number => (lent === 0 ? by : 1 - (1 - by) * (1 - lent));
     const outs = v === round ? 1 : stays(outOfTheWay(near));
     const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;
-    const how: Laid = { net: holds_ === null ? undefined : { ...holds_, turn: v === round ? 0 : 1 + (views.indexOf(v) % (turns - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    const how: Laid = { net: holds < 2 ? undefined : { now: held?.pictures ?? 0, holds, turn: v === round ? 0 : 1 + (views.indexOf(v) % (holds - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? HERE : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
@@ -701,7 +703,15 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
+    // (As you fly, all in big dots, what shares the dots with the sky round you goes over every other of these rows, and the next is its double: two whole skies in one picture were a millisecond more, 2026-12-26.)
+    const own = (to: Int32Array): void => {
+      const all = rows;
+      if (big) rows = [[0, 4]];
+      inRound.forEach((v) => lone(to, v, 1));
+      rows = all;
+      if (big) for (let j = 0; j + 2 < h; j += 4) to.copyWithin((j + 2) * w, j * w, j * w + w);
+    };
+    over(sheet, up, own, (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
   }
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
