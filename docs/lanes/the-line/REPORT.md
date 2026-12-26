@@ -8,7 +8,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | a5f7a088b | `the-line-next`: a skin drawn straight into its layer, `main`'s memory limits (section 17) | 0 cells differ |
 | 6482bfbd9 | `the-line-light`: the near things' memory (section 18) | 0 cells differ |
 | e617b321f | the fall that sometimes hung (below) | no word of a program changed |
-| the next | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
+| c9d6b6abc | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
+| the next | `LAYERS` 360: 40 pieces of land fewer on the card | 0 cells differ |
 
 ### ANY: why the fall to another world hung, and its cure
 `main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
@@ -29,9 +30,11 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | MB | ball | 3 km | the bank | half a minute there |
 |---|---|---|---|---|
 | told 25 December, 23:20Z | 328 | 769 | 1,261 | |
+| the same state, measured here again (dc8a0556f) | 335 | 735 | 1,215 | 991 |
 | the line, 6482bfbd9 | 361 / 333 | 725 / 656 | **1,057 / 1,035** | **924 / 922** |
+| ...and with 360 layers | 345 | 633 | **1,022** | **908** |
 
-Two rides. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
+Two rides of the line, one of each other. The card holds 389, 382 and 365. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 20 to 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
 
 ## Where each branch stands
 | Branch | |

@@ -28,7 +28,7 @@ export type Knobs = { stepCells: number; deepest: number; faces: number; skins: 
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
 /** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise; steps of 255 a cell may go in a picture while the eye is still; looks a cell at an edge. */
 export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.9, most: 8, looks: 4 };
-const SLOTS = 4096, LAYERS = 400, /** Pictures between two stores laid out. */ LAYS = 6, NEAR = 0.04, FAR = 2e8;
+const SLOTS = 4096, LAYERS = 360, /** Pictures between two stores laid out. */ LAYS = 6, NEAR = 0.04, FAR = 2e8;
 
 /** A river comes into sight where its own land is so many samples (and so, there, cells) across, and is wholly there at so many. By nearness alone. */
 const PLAIN = [8, 44] as const;
