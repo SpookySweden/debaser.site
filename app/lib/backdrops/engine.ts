@@ -21,6 +21,8 @@ export type Palette = Readonly<Record<string, number>>;
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 export type EngineEnv = {
+  /** This step makes up for a picture that came late: there's none between it and the step before. Whoever steps and draws by turns says nothing. */
+  behind?: boolean;
   /** The grid's size, in cells. */
   w: number;
   h: number;

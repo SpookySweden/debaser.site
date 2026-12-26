@@ -1,5 +1,5 @@
 /**
- * THE FIRST DIVE AFTER A FRESH START (2026-12-25: 180 to 250 ms in one picture on two real machines): what a dive costs is spread over pictures, not over steps, for a page that is behind takes up to three steps in one.
+ * THE FIRST DIVE AFTER A FRESH START (2026-12-25: 180 to 250 ms in one picture on two real machines): what a dive costs is spread over pictures, not over steps, for a page that is behind takes up to three steps in one (and says so: `env.behind`).
  *   1 ONE COST A PICTURE: with one step a picture or three, no picture before the galaxy is shown has two of these: the galaxy finished, its sky made, a step of its sky
  *   2 THE WAY IN IS NOT A STEP LONGER: from its sky made till it is shown as many pictures as once all is warm, whatever the clock says and however many steps a picture takes
  *     (The first shape of this cure practised on the way in: 27 steps later than main, and twelve checks of other lanes went red.)
@@ -16,7 +16,7 @@ const ROOT = require('node:path').join(__dirname, '..');
 const DIVE = 'cyclical/dive.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  late: [DIVE, 'PICTURE.late = PICTURE.steps > 1 && ', 'PICTURE.late = false && ', '1'],
+  late: [DIVE, 'PICTURE.late = env.behind === true && ', 'PICTURE.late = false && ', '1'],
   together: [DIVE, 'const finished = (): boolean => MADE.kept !== PICTURE.kept;', 'const finished = (): boolean => false;', '1'],
   never: [DIVE, 'const FIRST_DRAWN = 1;', 'const FIRST_DRAWN = 0;', '3'],
   atonce: ['cyclical/galaxies.ts', '  FIRST.steps = null;\n  const made', '  const made', '3'],
@@ -58,7 +58,7 @@ function page({ tick = 0.02, warm = false, waited = false } = {}) {
   const { starfieldplusEngine } = F;
   const { step } = starfieldplusEngine;
   starfieldplusEngine.step = (sky, ...rest) => { drawn.steps.set(sky, (drawn.steps.get(sky) ?? 0) + 1); return step(sky, ...rest); };
-  const picture = (steps = 1) => { for (let n = 0; n < steps; n += 1) me.engine.step(me.state, me.v, me.env); me.engine.render(me.state, me.v, me.px, me.palette, me.env); };
+  const picture = (steps = 1) => { for (let n = 0; n < steps; n += 1) { me.env.behind = n > 0; me.engine.step(me.state, me.v, me.env); } me.engine.render(me.state, me.v, me.px, me.palette, me.env); };
   me.engine = me.L('cyclical/survey.ts').surveyEngine;
   // (`waited`: nobody touched it till the warm-up had drawn as many small pictures as the practice does.)
   for (let k = 0; k < 6 || (waited && D.WARM.drawn < 1); k += 1) picture();

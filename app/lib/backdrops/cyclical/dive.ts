@@ -358,12 +358,11 @@ function clickedAhead(cosmos: CyclicalState): number {
 const BESIDE = { own: 0, took: 0, most: 13, least: 2 };
 /**
  * ONE COST A PICTURE. A page that is behind takes two or three steps before it draws again, and what a dive spreads over its steps (what is made ahead, the galaxy made, its sky, its first step)
- * fell into that one picture: 180 to 200 ms, which made the next one late as well. So the first step of a picture alone takes such a cost, and in the second and third (`late`) the web goes on by itself.
- * (Whoever takes more steps than that and draws nothing is no page: each of those counts as a picture.)
+ * fell into that one picture: 180 to 200 ms, which made the next one late as well. So the first step of a picture alone takes such a cost, and in those that make up for a late one (`late`: the page says
+ * so, `env.behind`) the web goes on by itself.
  */
-const PICTURE = { steps: 0, late: false, /** How many galaxies were made before it: one finished in it is gone into in the next. */ kept: 0 };
+const PICTURE = { late: false, /** How many galaxies were made before it: one finished in it is gone into in the next. */ kept: 0 };
 const finished = (): boolean => MADE.kept !== PICTURE.kept;
-const PAGE_STEPS = 3;
 /** The work of one picture that is not for it: what is asked for ahead, then the warm-up, for up to `ms`, less where the pictures themselves are heavy (NO HITCH). */
 function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number, least = 1): void {
   if (PICTURE.late) return;
@@ -893,7 +892,6 @@ function frameDone(state: OmegaState, values: Values): void {
     PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;
   }
   BESIDE.took = 0;
-  PICTURE.steps = 0;
   PACE_METER.from = -1;
   const clock = state.cosmos.root.sandbox.clock;
   if (!clock.own || !(clock.pace > 0)) {
@@ -1266,13 +1264,15 @@ function standWanted(state: OmegaState, env: EngineEnv): number {
   const { aim, cam } = cosmos.root;
   const { matterIn } = cosmos.rails;
   if (env.still === true || panesShown(cosmos) !== 1 || scaleAt(cosmos.rails.f) < 1) return -1;
-  const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > STAND.made;
+  // (The page's first is asked for two rolls sooner: it takes so much longer, `firstReady`.)
+  const made = WARM.drawn < FIRST_DRAWN ? STAND.made / ZOOM.step ** 2 : STAND.made;
+  const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > made;
   // (Riding a meeting, the two are seen in it, however near one goes by, till you roll in.)
   if (MEET.on && riding(cosmos) !== null && cam.z < STAND_MET.from) return -1;
   if (aim !== null && aim.dot >= 0 && near(aim.dot)) return aim.dot;
   const had = state.stand ?? null;
   if (had !== null && dotHeld({ cosmos, dot: had.dot, seed: had.seed }) && near(had.dot)) return had.dot;
-  if (cam.z <= STAND.made) return -1;
+  if (cam.z <= made) return -1;
   const dot = dotFor(state, true, env);
   return dot >= 0 && near(dot) ? dot : -1;
 }
@@ -1554,8 +1554,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
   if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
   if (WARM.drawn < FIRST_DRAWN || FIRST.steps !== null) firstReady(state, values, env);
-  PICTURE.steps += 1;
-  PICTURE.late = PICTURE.steps > 1 && PICTURE.steps <= PAGE_STEPS && env.still !== true;
+  PICTURE.late = env.behind === true && env.still !== true;
   if (!PICTURE.late) PICTURE.kept = MADE.kept;
   // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
   if (state.rung !== 'galaxy') state.workFrom = -1;

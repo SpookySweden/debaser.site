@@ -173,6 +173,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       env.trail = message.trail;
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
+        env.behind = n > 0;
         engine.step(state, values, env);
         // The way the pointer came is spent on the first step, as on the page.
         env.trail = undefined;
