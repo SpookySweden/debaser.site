@@ -1,5 +1,10 @@
 # THE SEAM: feedback
 
+## 26 December, 02:29Z: the browser says it more exactly: FROM THE MAP the web goes on, FROM OUTSIDE it doesn't
+- **`claude/the-web-proof-2` c022d4615** (`docs/lanes/the-web/REPORT-PROOF-12.md`), the same 562adbe49, universe 523, begun at the map: it asks and gets on up to 250 s, 316 million laid after 14 and 16 s. **`claude/journey-6` 50f104d59,** begun at the shape in the dark: no leaf from the whole map on. So begin with fact 1 and 2 of 02:26Z below; the proof is asked to run it from outside right now.
+- **Two new faults from the same report, both yours:** (1) **`ask` in `under-pane.ts`:** a chain whose minutes have run out is begun anew BEFORE the leaves one is looking at; the word for that stands above your order. It belongs to "the hour's next moment", last. (2) **Threads double** at 346 million, some ten cells apart, while depth 1 is of the new chain and 0 and 2 of the old (`stills/proof-12-threads-double.png`): two chains are never to be laid over each other; the older stands until the new one has the two depths in the picture.
+Order now: from outside; `anew` last; no double threads; then as below.
+
 ## 26 December, 02:26Z: BEFORE ALL ELSE: in the browser 562adbe49 doesn't go on yet. From roll 8 on no leaf is asked for
 `claude/journey-6` 50f104d59, `docs/lanes/journey/rides/2026-12-26-0020/6b-web-goes-on/` (README, `what-the-web-says-at-10.txt`, `beside-8-and-10.png`): universe 523, minute 24, the built page. At 8, 9 and 10 (the whole map and just inside it) `LACKS` is true to the end, the weaving helper is idle, a patch every 20 to 50 s, never a leaf; two minutes long, with the hour running. What one sees are the great strands alone.
 **Read in your code, three facts:**
