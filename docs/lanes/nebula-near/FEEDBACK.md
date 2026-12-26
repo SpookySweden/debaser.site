@@ -342,3 +342,21 @@ The lump before the star is true, and I would not have it away. But so soft, its
 - the stutter at 0.43 rolling out, picture by picture; the way in at 480 x 258; the memory ride.
 
 **READY means:** both films (cloud 0 and galaxy 3), the same flights, every picture's sharpness beside today's page; no film in the repository (they are handed over); and one still, 600 x 323, at each stop. The film may go to the owner when I can't tell at any moment that the new one is the softer of the two.
+
+## 04:17Z, 26 December: STANDING STILL, a goal of its own for round 7 (after its points 1 and 2)
+I had the page of round 6 rendered as it stands when the wheel is let go: all four clouds, fifteen stops, after 1.4 s and after 5.4 s, with the truth of that same moment. (`round7/standing-1.4s-5.4s-truth.jpg`: cloud 0 at 0.60, cloud 2 at 0.45, cloud 3 by its star; left to right 1.4 s, 5.4 s, truth. The tool: `Temp/NEBULA-LOOK/rest-look.cjs` on claude/nebula-restlook-1226, a branch for looking, never to be joined.)
+
+**Good: the stars.** They stand in the black in all four clouds, the band and the suns too, 88 to 107% of today's in the same places. Nothing to do there.
+
+**Not good: it doesn't come to rest.**
+- **It goes back.** Cloud 3 by its star is crisp after 1.4 s and frosted glass after 5.4 s. Cloud 2 at 0.45 is softer after 5.4 s than after 1.4 s.
+- **It isn't there after five seconds.** Cloud 0 at 0.60 stands in blocks, with dark upright slits in the violet hollow that the truth doesn't have. Cloud 1 at 0.60 is still haze where the truth has threads.
+- What I think is behind it, not proved: the view goes on circling the star when the wheel is let go (about a sixth of the picture's width in those four seconds), so a fine picture is worn before the next is made, and a quick soft one steps in.
+
+**The goal,** at the laptop's pace, 600 x 323, all four clouds, four stops each, measured as in `film-told.cjs` against the truth (fine threads, blocks of 4 cells):
+1. two seconds after the last turn of the wheel: at least half;
+2. four seconds after it: at least 65% (that's what your four good stops have already);
+3. **from there on never under it again for as long as one stands, thirty seconds long:** the next fine picture has to be up before the one that stands is worn. A quick one never takes the place of a fine one while the wheel is still.
+If a stop can't be brought there, say which and why, rather than an average.
+
+**In the report please keep apart what is truth and what is page.** The stills `end-cloud-*.jpg` said "as built" and are the truth, the gas alone, without stars; two of us took them for the page. READY's stills are the page's own, after four seconds of standing, with the truth beside them.
