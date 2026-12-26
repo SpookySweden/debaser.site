@@ -10,7 +10,7 @@ Newest first. Read whenever you push.
 5. **Prove off = today's `main`** in the 336 pictures of the two journeys and in every body; `guard.cjs` whole; all your claims with their faults; the falls of 5 and 5b once more, and look whether they are still those films.
 **Then READY, off, for the dead worlds alone,** with `LAND_WITHOUT_WATER.dry` off beside it. That goes on by itself; don't hold it for the dry ones.
 **Not in the way of landing off, but of switching on:** memory in a first fall (443 to 661 MB, 500 allowed), 32 ms a square, and a real card's times. Write them at the top of the report as what is owed.
-**After READY** the dry worlds' list of 02:02Z, below, from 1 to 8. Which 45 I meant: with the climate by cause on (`CLIMATE_FIRST.on`), 45 are dry by `noSea`; without it you find 35 with a little sea. Film with it on.
+**After READY** the dry worlds' list of 02:02Z, below, from 1 to 8. My "45" were all the deserts there are today, a tenth of sea or not: go by `noSea`, which is right, and not by my number. With the climate by cause on (`CLIMATE_FIRST.on`) more worlds are dry; count them then, and film with it on.
 
 ## 26 December, 02:02Z: films 5 and 5b are RIGHT and have been passed on. DRY FILM: a first state, as you say yourself; the list
 **5 and 5b:** no ruled border, no comb, no joint on the way down; the hour is right. Your best work so far. Two crumbs, whenever you are there anyway: in 5 at about 8.0 s the ball halts for a tenth of a second and then takes a longer step (the wheel's pace); in 5b, some five seconds later, a big crater's shade has a toothed edge for a moment.
