@@ -567,7 +567,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const finer = nears > 0 && !ember ? nears * finerAt(x, y, z, s) : 0;
     const great = greatest[0];
     // (A wall of dust right before you: how much of one it is here.)
-    const before_ = nears > 0 && cold > 0 && !ember && kind === 'birth' ? nears * cold * (1 - smooth(NEARER.wall[0], NEARER.wall[1], s)) : 0;
+    const before_ = nears > 0 && !whole && cold > 0 && !ember && kind === 'birth' ? nears * cold * (1 - smooth(NEARER.wall[0], NEARER.wall[1], s)) : 0;
     const thick = (before_ > 0 ? expOf(before_ * (NEARER.thins * (walled + 0.5 * finer) - NEARER.clears)) : 1) * g * (nears > 0 ? expOf(LOOK.threads * (1 + NEARER.frays * thinRim) * (walled + finer) - NEARER.frays * thinRim) : Math.exp(LOOK.threads * walled));
     // (It ends where the cloud does.)
     const rim = inside > 0 && !ember ? inside * smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z)) : 0;

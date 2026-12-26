@@ -24,7 +24,9 @@ const PLANTS = {
 if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
 // (A plant is only shown to the part that must see it.)
 const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], twice: ['round'], stays: ['round'], held: ['way0', 'way1'], fog: ['way0', 'way1'], discs: ['round'], alone: ['among'], pops: ['among'], plain: ['dark'], floor: ['dark'], cut: ['cut1', 'cut2'], old: ['stops'], bare: ['stops'] };
-const PARTS = plant !== null ? SEES[plant] : ['stops', 'way0', 'way1', 'among', 'dark', 'round', 'afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
+// (`only=round,suns`: those parts alone.)
+const only = process.argv.find((a) => a.startsWith('only='))?.slice(5).split(',');
+const PARTS = only !== undefined ? only : plant !== null ? SEES[plant] : ['stops', 'way0', 'way1', 'among', 'dark', 'round', 'afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
 if (isMainThread) {
   const { told } = require('./nebula-near/cloud.cjs'), said = told(), all = {}, todo = [...PARTS];
   let left = todo.length;
@@ -93,7 +95,8 @@ if (isMainThread) {
       const KP = of('kept'), A = of('air'), R = of('march'), V = of('volume'), { v, on, told } = cloudOf(L), inks = inksOf(L), [W, H] = [300, 162], f0 = 0.9 * H, eye = [0.1, 0.08, 0.1], look = norm([-0.3, -0.1, -0.35]), r = norm([look[2], 0, -look[0]]), u = [look[1] * r[2] - look[2] * r[1], look[2] * r[0] - look[0] * r[2], look[0] * r[1] - look[1] * r[0]];
       const air = { n: 64, ...V.finish(A.airing(v, on, KP.eyeWithin(inks.eye), 64)), lamps: told.lamps }, cam = (e) => ({ x: e[0], y: e[1], z: e[2], fx: look[0], fy: look[1], fz: look[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal: f0 });
       const sky = (law) => KP.joined(KP.within((x, y, z) => (x * look[0] + y * look[1] + z * look[2] > 0.1 ? 64 : 6)).map((f) => V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], f, inks, 1, law)))), cell = 1 / f0, open = sky({ ...both, open: 0, cell }), whole = sky({ ...both, cell });
-      const lay = (tiles, c, ball) => { const s = new Int32Array(W * H); KP.lay(s, W, H, c, tiles, ...eye, 0, 256, 0, 1, { light: 1, hides: 1, scattered: true, ground: inks.ground, big: 0, full: true, sky: { off: Math.hypot(...eye), inside: 1, expose: 1, ...(ball ? { eye: c, ball: { air, other: null, part: 0, x: eye[0], y: eye[1], z: eye[2], much: 1 } } : {}) } }); return s; };
+      const sets = R.eyeSets(R.brightRound(v, on), ...eye);
+      const lay = (tiles, c, ball) => { const s = new Int32Array(W * H); KP.lay(s, W, H, c, tiles, ...eye, 0, 256, 0, 1, { light: 1, hides: 1, scattered: true, ground: inks.ground, big: 0, full: true, sky: { off: Math.hypot(...eye), inside: 1, expose: 1, sets, ...(ball ? { eye: c, ball: { air, other: null, part: 0, x: eye[0], y: eye[1], z: eye[2], much: 1 } } : {}) } }); return s; };
       const soft = (s) => { const o = []; for (let j = 0; j + 6 <= H; j += 6) for (let i = 0; i + 6 <= W; i += 6) for (const by of [0, 8, 16]) { let n = 0; for (let y = 0; y < 6; y += 1) for (let x = 0; x < 6; x += 1) n += (s[(j + y) * W + i + x] >>> by) & 255; o.push(n / 36); } return o; };
       const to = eye.map((q, k) => q + 0.07 * r[k] + 0.07 * look[k]), c1 = cam(to), t = V.finish(KP.paint([{ v, on, x: to[0], y: to[1], z: to[2] }], { nx: look[0], ny: look[1], nz: look[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -W / 2 / f0, low: -H / 2 / f0, wide: W / f0, high: H / f0, w: W, h: H }, inks, 1, { ...both, cell })), px = new Int32Array(W * H);
       for (let j = 0; j < H; j += 1) for (let i = 0; i < W; i += 1) { const k = j * W + i, ink = KP.WHICH[((j & 63) << 6) + (i & 63)] < (t.under[k] >>> 24) ? t.over[k] & 0xffffff : t.under[k] & 0xffffff; px[(H - 1 - j) * W + i] = ink; }
