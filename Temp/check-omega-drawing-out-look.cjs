@@ -118,6 +118,8 @@ function sky(e, n, m, { w = 588, h = 330, whole = true, frames = 2 } = {}) {
 
 const PART = Number(process.env.LOOK_PART);
 if (PART > 0) {
+  // (What SAME FOR ALL changed on the map, 2026-12-26, is not this law's: `check-same-for-all.cjs`. The dark matter's light left out on every side; on this one the map's size, a feeding ring's colour and when a name comes as they were.)
+  const bare = (file, source) => (file.replace(/\\/g, '/').endsWith('cyclical/darkmatter.ts') ? source.replace(/\r\n/g, '\n').replace("DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;') : source);
   const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
   claim(`SAME: universe ${456 + ((PART - 1) % 3)}`, () => {
     let base = '';
@@ -130,9 +132,15 @@ if (PART > 0) {
     const changed = new Set(git('diff', '--name-only', base, '--', 'app').split('\n').filter(Boolean));
     const old = site(false, (file, source) => {
       const name = path.relative(REPO, file).replace(/\\/g, '/');
-      return changed.has(name) ? git('show', `${base}:${name}`) : source;
+      return bare(file, changed.has(name) ? git('show', `${base}:${name}`) : source);
     });
-    const [off, on] = [site(false), site(true)];
+    const [off, on] = [false, true].map((mass) => {
+      const e = site(mass, (file, source) => bare(file, planted(file, source)));
+      e.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false;
+      e.lib('cyclical/sim.ts').RESTS.on = false;
+      Object.assign(e.lib('cyclical/light-way.ts').STAYS, { right: 0, least: 0 });
+      return e;
+    });
     const n = 456 + ((PART - 1) % 3);
     const same = (a, b, what) => {
       let k = 0;

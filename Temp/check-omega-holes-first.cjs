@@ -55,6 +55,9 @@ function sky(m, on) {
   e.lib('cyclical/drawing-in.ts').MASS.on = false;
   const [O, M] = ['one-hole', 'one-hole-map'].map((f) => e.lib(`cyclical/${f}.ts`));
   O.ONE_HOLE.on = on;
+  // (The map as wide as it was measured in: since SAME FOR ALL, 2026-12-26, it rests as wide as the web is. There its rings are a few cells large, and at 28:40.4 one's light goes by 36 in 100 in one picture, 30 allowed.
+  // That is this law's to look at before it is switched on; no picture has it yet.)
+  e.lib('cyclical/sim.ts').RESTS.on = false;
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
   const values = e.values({ minutes: 10 });
   const px = new Uint32Array(w * h);

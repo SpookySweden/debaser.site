@@ -134,6 +134,8 @@ function sky(e, m, { w = 480, h = 270, whole = false, z = 0, x = 0.5, y = 0.25, 
 const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
 
+/** (What SAME FOR ALL changed on the map, 2026-12-26, is not this law's: `check-same-for-all.cjs`. The dark matter's light left out on both sides; here the map's size and a feeding ring's colour as they were.) */
+const bare = (file, source) => (file.replace(/\\/g, '/').endsWith('cyclical/darkmatter.ts') ? source.replace(/\r\n/g, '\n').replace("DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;') : source);
 if (PART >= 1 && PART <= 4) {
   const mass = PART > 2;
   const ref = mass ? 'origin/claude/drawing-out' : 'origin/main';
@@ -150,13 +152,16 @@ if (PART >= 1 && PART <= 4) {
     const changed = new Set(git('diff', '--name-only', base, '--', 'app').split('\n').filter(Boolean));
     const old = engine((file, source) => {
       const name = path.relative(REPO, file).replace(/\\/g, '/');
-      return changed.has(name) ? git('show', `${base}:${name}`) : source;
+      return bare(file, changed.has(name) ? git('show', `${base}:${name}`) : source);
     });
     const law = old.lib('cyclical/drawing-in.ts');
     law.DRAWN.from = 0;
     if (law.MASS !== undefined) law.MASS.on = mass;
     old.GROUND = old.lib('theme.ts').themeGround('signal', true);
-    const now = site(undefined, mass);
+    const now = site(undefined, mass, (file, source) => bare(file, planted(file, source)));
+    now.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false;
+    now.lib('cyclical/sim.ts').RESTS.on = false;
+    Object.assign(now.lib('cyclical/light-way.ts').STAYS, { right: 0, least: 0 }); // (A name at once, as then.)
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };

@@ -29,7 +29,8 @@ const PLANTS = {
   'a band for each view': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: (300 / s) * BAND_OUT.wide * c01', /ONE STAGE/],
   'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
-  'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
+  // (With what keeps any name from flashing up, SAME FOR ALL, 2026-12-26: with that one alone gone nothing flashes.)
+  'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;\n  // (Motion off, the picture is one still after another: each says what is right in it.)\n  const way = lightWay(state, env, cell, env.still !== true);', 'const way = lightWay(state, env, cell);', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'each: 3, within: 0.07', 'each: 40, within: 9', /AT REST/],
   'all in one picture': ['one-hole-map.ts', '(tinies.picture + one.id) % TINY.each === 0', 'tinies.picture % TINY.each === 0', /BY TURNS/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
