@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:29Z, for `claude/the-web-proof-2`: 77733eab7, THE TAKE-OVER: that is the last piece that was missing for the owner's hour, and the claim by place is a tool worth keeping
+It is with the seam, word for word. **You are done after the way round on 1b7d74ddb** (hour of 60, then 10; only what is wrong, with a still each). Leave `proof-over.cjs` and `proof-jump.py` where they are: the seam's claim goes by them.
+
 ## 26 December, 03:24Z, for `claude/the-web-proof-2`: after THE TAKE-OVER join `claude/the-seam` 1b7d74ddb and go once all the way round: hour of 60, then of 10
 523, begun at the shape: in to 10 million, out to the shape, 10 s a stand. Only what isn't right, with a still each: black, an oblong, dead at the whole, double. Then you are done.
 

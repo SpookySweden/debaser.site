@@ -1,5 +1,13 @@
 # THE SEAM: feedback
 
+## 26 December, 03:29Z: AFTER "THE WAY OUT STANDS": THE TAKE-OVER. It is point 3 of the list now, and it decides whether the owner can have the web on at CYCLE 10
+`claude/the-web-proof-2` 77733eab7, REPORT-PROOF-12, "THE TAKE-OVER", `proof-12-the-take-over.png` (04c7b1e38, hour of 10, 523, one page left standing for 100 s): in between the web goes evenly, 1 cell a second. **When a new chain takes over, the whole web leaps: at 292 million 45 cells up, 15 s later 36 to the right; at 91 million 49.** The light doesn't change by it. Seen: it is the same web each time, pushed aside as one piece, while the holes and galaxies stand still.
+1. **First leap** (72 to 74 s): the new patch is there, not woven, and the older leaves are drawn at ITS place, off by the two middles alone (`web-thread.ts`, `ask`, `off`). They want their own patch's place: its pin, its `goes`, its `runs`.
+2. **Second leap** (87 to 89 s): the new leaves at their own. As long as one stands in the same neighbourhood the next chain ought to FOLLOW (the same bend, the same piece under each galaxy) and not be begun anew. So a chain has to last until the next one is WOVEN: `takes` with the leaves in it (57 to 64 in 100 of the helper's time).
+3. **What is still off then glides,** the new one from the old one's place to its own in one or two seconds, by the galaxy both hang on.
+4. **31 million, rolled straight in at CYCLE 10: one smooth beam for 100 s,** for the depths between were never woven before the chain ran out: the two depths in the picture first.
+**Claim, by PLACE:** `Temp/THE-WEB/proof-over.cjs` and `proof-jump.py` on that branch: 100 s at 292, 91 and 31 million, hour of 10: from one second to the next at most 3 cells beside what the hour itself moves. Red on 1b7d74ddb first. Subject **THE TAKE-OVER GLIDES.**
+
 ## 26 December, 03:24Z: 1b7d74ddb: THE SHAPE IS FULL AGAIN: seen, right (point 2 of the list of 03:19Z), and `browser-in-and-out.jpg` at 17, 16, 96 and 293 million is the finest your web has shown on the real page
 With it `anew` in its place, no two chains in one picture, a failed leaf asked again and the copied buffer mended. **What is left of that list: point 1, THE WAY OUT STANDS,** as far as it isn't in already:
 - the line that takes the box (`near.next.some(... depth === sees - 1 ...)`): `depth >= DEPTHS.first`; no failed PATCH ends the web (`its.failed`);
