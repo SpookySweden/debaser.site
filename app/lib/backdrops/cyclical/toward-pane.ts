@@ -37,7 +37,7 @@ export const PANE = {
   /** From the first width to the last a picture is made (light-years). */
   from: 2.27e7, to: 1.4e5,
   /** How the web under the map gets darker near the galaxy (`veilAt`): from this width on (light-years), by that power of it. */
-  veils: { from: 7.6e6, by: 1.7 },
+  veils: { from: 1.3e7, by: 1 },
   /** So many steps for a picture that has just come to be all there. */
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
@@ -81,7 +81,7 @@ const atWidest = (way: Way, f: number): Way => {
   return { ...way, wide: way.wide * by, size: way.size * by, whole: way.whole * by };
 };
 /**
- * NEAR A GALAXY BLACK IS RIGHT: its strands are wider than the window there, or fall into it as thin streams. The galaxy's own web gets darker so by itself, and the map's, where it still has to stand for that one, by the same measure (what the two give in the row's own pictures: 0.4 of the light at 4.2 million light-years, a tenth at 2.1),
+ * NEAR A GALAXY BLACK IS RIGHT: its strands are wider than the window there, or fall into it as thin streams. The galaxy's own web gets darker so by itself, and the map's, where it still has to stand for that one, about as much (a third of its light is left at 4.2 million light-years, a sixth at 2.1),
  * by nearness alone, in as out.
  */
 const veilAt = (wide: number): number => Math.min(1, (wide / PANE.veils.from) ** PANE.veils.by);
@@ -218,19 +218,22 @@ function taking(its: Pane, way: Way, onMap: boolean): void {
   its.wide = way.wide;
   let quick = 1 / goes;
   let even = PANE.even;
+  let must = 0;
   if (its.pace > 1e-4) {
     const end = [...its.there, ...its.before].reduce((v, { station }) => Math.max(v, reaches(station, w)), 0);
     // (So many steps are left till then, but for a few.)
-    const left = Math.max(1, Math.log(end / way.wide) / its.pace - 6);
-    if (left < 1.15 * goes * its.gone && way.wide * PANE.ends > end) {
+    const left = Math.max(1, Math.log(end / way.wide) / its.pace - 10);
+    if (left < 1.6 * goes * its.gone && way.wide * PANE.ends > end) {
       goal = 0;
+      must = (steps * its.gone) / left;
       quick = Math.max(quick, its.gone / left);
       even = PANE.quickest;
     }
   }
   const most = steps * quick;
   // STEERED BY THE LIGHT ITSELF: how much the last picture's own light changed for the step it took (`turns` below) says how large the next step may be.
-  const may = Math.min(most, (even * Math.max(1, steps)) / 2 / Math.max(1e-3, its.turn));
+  // (But where its pictures are about to end it has to be done by then, whatever the light says: a cut is worse.)
+  const may = Math.max(must, Math.min(most, (even * Math.max(1, steps)) / 2 / Math.max(1e-3, its.turn)));
   its.gone += Math.max(-may, Math.min(may, goal - its.gone));
 }
 /** What a finished picture's light says of the step that led to it. */
@@ -337,7 +340,11 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   if (its.done && its.there.every((it) => it.age >= 1)) its.before = [];
   const fits = ({ station: s }: There): boolean => reaches(s, w) >= way.wide && s.wide < way.wide * 2.9;
   const rank = (it: There): number => (it.whole ? 0 : 2) + (its.there.includes(it) ? 0 : 1);
-  const best = [...its.there, ...its.before].filter(fits).sort((a, b) => rank(a) - rank(b) || Math.abs(Math.log(a.station.wide / way.wide)) - Math.abs(Math.log(b.station.wide / way.wide)))[0];
+  // (Rolling out the one that comes next is taken early enough to be all there before this one ends.)
+  const soon = way.wide * Math.exp(Math.min(0.6, 1.4 * PANE.turns * Math.max(0, its.pace)));
+  const fitting = [...its.there, ...its.before].filter(fits);
+  const far = fitting.filter(({ station: s }) => reaches(s, w) >= soon);
+  const best = (far.length > 0 ? far : fitting).sort((a, b) => rank(a) - rank(b) || Math.abs(Math.log(a.station.wide / way.wide)) - Math.abs(Math.log(b.station.wide / way.wide)))[0];
   if (best === undefined) return;
   // (IT COMES BY TIME, however fast one rolls: over the one that stands, or from under it, if it is the wider.)
   if (its.next !== null) {

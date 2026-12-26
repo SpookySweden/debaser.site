@@ -37,7 +37,7 @@ type Work = { key: string; near: Run | null; ground: { coarse: Ground | null; fi
  * ONE CLOTH WITH THE MAP'S. Where the web under the map hands over (`near[0]`, light-years, and wider) a picture here is made by that one's own rules: the same leaves, laid by the same bend, drawn into strands by the same tide, all of its matter in the same inks. What this way has of its own comes from nothing as one
  * comes nearer, all of it at `near[1]`, by nearness alone and the same on the way out: the galaxy's pull (each thread sets out from where the map has it: `setsOut`), what is hot going over from thread to haze, the darker ground.
  */
-export const OWN = { near: [8e6, 1.8e6] as readonly [number, number], /** The deepest inks the web under the map has (`INKED` in `web-still.ts`), and how bright its small galaxies are (`PANE.shine` in `under-pane.ts`). */ inks: 3.5, stars: 0.5 };
+export const OWN = { near: [1.05e7, 1.1e6] as readonly [number, number], /** The deepest inks the web under the map has (`INKED` in `web-still.ts`), and how bright its small galaxies are (`PANE.shine` in `under-pane.ts`). */ inks: 3.5, stars: 0.5 };
 export const ownAt = (wide: number): number => {
   const t = Math.max(0, Math.min(1, Math.log(OWN.near[0] / wide) / Math.log(OWN.near[0] / OWN.near[1])));
   return t * t * (3 - 2 * t);
