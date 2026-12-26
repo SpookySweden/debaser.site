@@ -62,11 +62,12 @@ function climateOf(w: World, l: number, f: number, i: number, j: number, off: Fl
 
 /** Water's place in half a byte of the map's inks (paper.ts HALF): shallows, sea, deep. */
 const HALVES = [13, 14, 15] as const;
-/** The square's water made what the line's drawer takes for a sea: under its level, its own kind, and on the map by how deep it is; land stands over it. */
+/** The square's water made what the line's drawer takes for a sea: under its level, its own kind, and on the map by how deep it is; land stands over it. (No bank is made: the ground runs out under the water as it lies, and the water's face is level, `Square.lakes`.) */
 export function layWater(S: Square, h: Float64Array, kinds: Uint8Array): void {
+  S.lakes = true;
   for (let k = 0; k < N; k += 1) {
-    if (h[k] >= 0) { if (S.h[k] < 2) S.h[k] = 2; continue; }
-    const z = h[k] * METRES; S.h[k] = z < -2 ? z : -2; if (kinds[k] !== DEAD.SEA) continue; // (Ice on it lies level too.)
+    if (h[k] >= 0) { if (S.h[k] < 0.01) S.h[k] = 0.01; continue; }
+    const z = h[k] * METRES; S.h[k] = z < -0.01 ? z : -0.01; if (kinds[k] !== DEAD.SEA) continue; // (Ice on it lies level too.)
     S.kind[k] = LAND.SEA; if (S.paper !== undefined) S.paper[k] = HALVES[z > -DEPTHS[0] ? 0 : z > -DEPTHS[1] ? 1 : 2] * 17;
   }
 }

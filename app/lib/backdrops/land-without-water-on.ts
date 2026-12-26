@@ -283,7 +283,7 @@ export function makeDeadHand(): DeadLandHand {
       ownOf(world, view); drawn = true; if (share <= 0 && ready && up < RULES.from) return null; // (lower than that nothing comes, so nothing is drawn for it)
       const M = view.frame, b = view.camera, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three), L = lightsIn(view, sun, SAME);
       const away = Math.hypot(b.px, b.py, b.pz), g: Three = [b.px / away, b.py / away, b.pz / away], high = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(high);
-      const want = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4)))));
+      const under_ = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4))))), want = mine?.hasSea === true ? Math.max(0, under_) : under_; // (Over a lake its face, not its floor.)
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-gone / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + high, ahead: Three = [b.fx, b.fy, b.fz];
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up: high };

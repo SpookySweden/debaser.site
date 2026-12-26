@@ -27,7 +27,7 @@ export const METRES = RELIEF * RADIUS;
 export type DeadLie = { h: Float64Array; kinds: Uint8Array };
 
 /** Which of the land's own kinds each of them is, from 700 m a sample down: bare ground all of them, and each with an ink of its own in the table (`dead-land.ts` deadLook). */
-export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH, /* (no dead world has these two: dry-square.ts) */ [DEAD.SEA]: LAND.SEA, [DEAD.LIFE]: LAND.GRASS };
+export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH, /* (no dead world has these two: dry-square.ts) */ [DEAD.SEA]: LAND.SEA, [DEAD.LIFE]: LAND.MOSS };
 /** A world with air, or with a little sea: made by `dry-square.ts`. */
 export const isDryGround = (w: Pick<World, 'thick' | 'hasSea'>): boolean => w.hasSea || w.thick >= 0.1;
 /** How far its land lies lifted (heights): one with a sea not at all, for its level is the line's own nought. */
@@ -103,7 +103,7 @@ export function atLarge(w: World, l: number, f: number, i: number, j: number, of
 }
 
 /** ...and as today's ground calls it, for whoever asks what lies there (`land-at.ts`). */
-export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK || kind === LAND.HEATH ? BIOME.ROCK : kind === LAND.SEA ? BIOME.SEA : kind === LAND.GRASS ? BIOME.GRASS : BIOME.REGOLITH);
+export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK || kind === LAND.HEATH ? BIOME.ROCK : kind === LAND.SEA ? BIOME.SEA : kind === LAND.MOSS ? BIOME.GRASS : BIOME.REGOLITH);
 
 /** YOUNG DUST ENDS IN STREAKS AWAY FROM ITS HOLE: round a young hit the place is moved toward it or from it, by so much of how wide its bright blanket is (past.ts `rayAt`), the same all along one line out of the hole; lines side by side by waves of
  * these many to a turn, as far as samples so wide show them. `STREAKS`: the farthest that goes (radians). */
@@ -185,7 +185,6 @@ export function squareOf(l: number, f: number, i: number, j: number, { h, kinds 
   const high = new Float32Array(N), kind = new Uint8Array(N);
   for (let k = 0; k < N; k += 1) { high[k] = (h[k] + lift) * METRES; kind[k] = AS[kinds[k] as DeadKind]; }
   const S: Square = { l, f, i, j, h: high, kind, wet: new Uint8Array(N), cover: new Uint8Array(N), lines: new Float32Array(0) };
-  for (let k = 0; k < N; k += 1) if (kinds[k] === DEAD.LIFE) S.wet[k] = 140; // (Damp enough for grass: a dry meadow is straw in the line's words, and here straw is lava's ink.)
   if (l <= MAPPED) S.paper = deadPaper(kinds);
   if (bare !== null && l > MAPPED) swell(high, bare, l, f, i, j);
   if (bare !== null && l === FINEST) { pock(high, bare, l, f, i, j, 0); S.bare = bare; }

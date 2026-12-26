@@ -44,7 +44,7 @@ export class DeadHand {
     if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide, m.fall.later) }, []); return; }
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
     const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), dry = isDryGround(w), lie = dry ? dryLieOf(w, l, f, i, j) : l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), S = squareOf(l, f, i, j, lie, bareOf(w, l, f, i, j), liftOf(w)); if (dry && w.hasSea) layWater(S, lie.h, lie.kinds);
-    if (!dry) S.wet = new Uint8Array(0); S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
+    S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
     this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   }
 }
@@ -93,7 +93,7 @@ export class DeadLand implements Source {
   private hear(m: FromDead, k: number): void {
     this.news = true; if ('small' in m) { const S = this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]); if (S !== undefined) S.small = m.small; return; }
     if ('stand' in m) { const had = this.stand ?? null; if (had === null || (m.stand !== null && (m.stand.lit === true || had.lit !== true))) this.stand = m.stand; return; } // (No place in the light is given up for one in the dark.)
-    this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; if (m.square.wet.length === 0) m.square.wet = NONE; m.square.cover = NONE; this.held.set(m.name, m.square);
+    this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; m.square.wet = m.square.cover = NONE; this.held.set(m.name, m.square);
     // (The six coarsest are there: the small sheet, from what they are.)
     if (m.square.l === 0 && !this.sheet) { const all = FACES_.map((n) => this.squares.get(n) ?? this.held.get(n)); if (all.every((S) => S !== undefined)) { this.sheet = true; this.threads[k]?.postMessage({ faces: all.map((S) => ({ h: (S as Square).h, paper: (S as Square).paper as Uint8Array })) }); } }
     this.send();
@@ -198,7 +198,7 @@ export function dryLook(look: Look, own: Own, thick: number): Look {
     for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255;
     for (const one of OF_INK) { const half = one & 15, place = half < 4 ? half : half < 14 ? half + 2 : half + 4; for (let n = 0; n < 6; n += 1) for (let c = 0; c < 3; c += 1) paper[(n * P + place) * 3 + c] = its[(n * P + place) * 3 + c]; }
     // (What is green there has a third of the dust in it: a lush one stood on the world's own colour like a sticker.)
-    const dust = OF_INK[DEAD.DUST] & 15, bare = dust < 4 ? dust : dust + 2; for (let c = 0; c < 3; c += 1) { ink[LAND.GRASS * 3 + c] += (ink[LAND.SOIL * 3 + c] - ink[LAND.GRASS * 3 + c]) * DUSTY_GREEN; for (let n = 0; n < 6; n += 1) { const o = n * P * 3 + c, g_ = o + NUMBER.GRASS * 3; paper[g_] += (paper[o + bare * 3] - paper[g_]) * DUSTY_GREEN; } }
+    const dust = OF_INK[DEAD.DUST] & 15, bare = dust < 4 ? dust : dust + 2; for (let c = 0; c < 3; c += 1) { ink[LAND.GRASS * 3 + c] += (ink[LAND.SOIL * 3 + c] - ink[LAND.GRASS * 3 + c]) * DUSTY_GREEN; ink[LAND.MOSS * 3 + c] = ink[LAND.GRASS * 3 + c]; for (let n = 0; n < 6; n += 1) { const o = n * P * 3 + c, g_ = o + NUMBER.GRASS * 3; paper[g_] += (paper[o + bare * 3] - paper[g_]) * DUSTY_GREEN; } }
     T = { from: look.paper, ink, paper }; dryTables.set(own, T);
   }
   const sky = own.sky ?? [1, 1, 1], tinted = (v: Three): Three => v.map((x, c) => Math.min(1, x * sky[c])) as unknown as Three;
