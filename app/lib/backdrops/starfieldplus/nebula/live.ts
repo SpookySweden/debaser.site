@@ -589,7 +589,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (Out of a cloud quickly, and what was seen from within goes as quickly: up still when you were two sizes off, it made the cloud twice as wide.)
   const leaves = Math.max(1, ...[...clouds.values()].filter((c) => round.shown?.a.names.includes(c.stood.name) && c.off > 0.9).map((c) => outward(c) / LEISURE));
   const share = (held.share = shareOf(round));
-  goOn(round, now, dt, round.here, share < round.risen || into === undefined ? GOES * leaves : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)), share);
+  // (Where the sharing could begin only late, for want of a picture to share with, it catches up in a third of a second and not in one picture: a jump, and every row at once.)
+  goOn(round, now, dt, round.here, round.here && share > 0 && share < round.risen ? GOES : share < round.risen || into === undefined ? GOES * leaves : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)), share);
   if (!round.here && round.risen <= 0) forget(round);
   if (round.risen <= 0 && showsLeft(round)) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);

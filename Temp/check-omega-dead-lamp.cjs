@@ -55,7 +55,7 @@ const PLANTS = {
   fog: ['SIDES', LIVE, '(showsLeft(round) ? 0 : ', '('],
   atyourback: ['SIDES', LIVE, '!c.ahead || (c.view.shown', '(c.view.shown'],
   oneturn: ['SIDES', LIVE, 'const TURNS = 0.6;', 'const TURNS = 0;'],
-  takesturns: ['STILL', LIVE, 'const ready = there === null || leavesStar || (here !== null && off_(here) < off_(there)) ? here : there;', 'const ready = now.now % 5 < 2.5 ? here : there;'],
+  breathes: ['STILL', LIVE, 'const goal = up ? most : 0;', 'const goal = up ? (v.shown.a.round && !rolling(now) && now.now % 6 < 3 ? 0.4 * most : most) : 0;'],
   edgebyclock: ['CLICKS', LIVE, '  if (!litNow(c)) return 1;\n', '  if (!litNow(c)) return 1;\n  if (c.off < 2) return c.off < 0.98 ? 1 : 0;\n'],
   starbyclock: ['CLICKS', LIVE, 'v.old === null || v.shown === null || held.nears ||', 'v !== null ||'],
   atthestar: ['CLICKS', LIVE, 'const BEFORE_STAR = 0.18;', 'const BEFORE_STAR = 0.02;'],
