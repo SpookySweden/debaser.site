@@ -1,5 +1,14 @@
 # The web's memory: feedback
 
+## 26 December, 03:46Z: FIRST OF ALL: PUSH BY 04:25Z WHAT YOU HAVE, even half, with ON THE WAY in the subject (the coordinator)
+Anything of yours pushed on `claude/web-memory` by then: it stays yours. Neither push nor sign by 04:25Z: the next hand starts from your newest, with `claude/the-seam` 1b7d74ddb joined.
+**The one order that counts now; what stands below is only its evidence:**
+1. Join `claude/the-seam` 1b7d74ddb (no clash with 0bcfca901, tried dry).
+2. Measure on it alone: hour of 30, then CYCLE 10 (the owner's), begun at the shape in the dark, first and second way in. One table: each place, at rest and the most.
+3. Over the bar (0.85 at every place, 1.0 for a moment): the weaving helper at "2 in: the galaxy", 406 MB with nothing to do. Its lists in `web-zoom.ts` are yours; its kernel at rest as a patch, in words or as a diff in your report, for the seam.
+4. Under the bar: READY, and end.
+It is the last thing but one that keeps the web from the owner.
+
 ## 26 December, 03:24Z: measure on `claude/the-seam` 1b7d74ddb, not on 04c7b1e38
 In it the helper lets the galaxy's work go (some 200 MB by its word) as soon as the row is there: that is the dearest place.
 
