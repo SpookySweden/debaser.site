@@ -997,6 +997,8 @@ const rolledOut = (state, values, env, most = 80) => {
   replies.length = 0;
   const v = omegaValues({});
   const script = [['step', 2], ...Array.from({ length: 16 + Math.ceil(Math.log(S.ZOOM.most / 16) / Math.log(1.25)) }, () => ['action', 'wheel-in']), ['step', 30], ['action', 'wheel-in'], ['step', 90]];
+  /** The most steps a page makes up for in one picture (`CanvasBackdrop.tsx`). */
+  const PAGE_STEPS = 3;
   // On the page, twice: the first makes the galaxy (as fast as the machine has time to), so it is in the keep both times after.
   const onPage = () => {
     Math.random = seeded(5);
@@ -1008,13 +1010,14 @@ const rolledOut = (state, values, env, most = 80) => {
     for (const [what, a] of script) {
       if (what === 'action') engine.action(state, a, v, env);
       else {
-        // (As the page and the thread do: a step that makes up for a late picture is told so.)
+        // (As a page that is behind goes: up to three steps, each after the first told that it makes up for a late picture, and a picture.)
         for (let n = 0; n < a; n += 1) {
-          env.behind = n > 0;
+          env.behind = n % PAGE_STEPS > 0;
           engine.step(state, v, env);
+          if (n % PAGE_STEPS !== PAGE_STEPS - 1 && n !== a - 1) continue;
+          px.fill(0);
+          engine.render(state, v, px, palette, env);
         }
-        px.fill(0);
-        engine.render(state, v, px, palette, env);
         page.push(hash(new Uint8ClampedArray(px.buffer)));
       }
     }
@@ -1037,7 +1040,7 @@ const rolledOut = (state, values, env, most = 80) => {
   for (const [what, a] of script) {
     if (what === 'action') thread({ type: 'action', name: a });
     else {
-      thread({ type: 'step', steps: a, pointer: centre, meters: false, loud: null });
+      for (let n = 0; n < a; n += PAGE_STEPS) thread({ type: 'step', steps: Math.min(PAGE_STEPS, a - n), pointer: centre, meters: false, loud: null });
       there.push(pictures.length);
     }
   }
