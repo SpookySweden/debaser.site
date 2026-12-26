@@ -80,11 +80,11 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
 }
 const FEW = 3;
 /** THE PAGE'S LIST: which leaf is woven next, whoever has a hand free, and which ways of which patches are whole. */
-export function makeList(): { patch: (name: number, depth: number) => void; next: (looked: Looked, /** Whether there is room for it (`web-hold.ts`). */ may?: (name: number, way: number) => boolean) => Asks | null; /** A way of a patch has been let go: it is woven again when it is wanted. */ forget: (name: number, way: number) => void; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
+export function makeList(): { patch: (name: number, depth: number, /** It has leaves square to the third way alone. */ flat?: boolean) => void; next: (looked: Looked, /** Whether there is room for it (`web-hold.ts`). */ may?: (name: number, way: number) => boolean) => Asks | null; /** A way of a patch has been let go: it is woven again when it is wanted. */ forget: (name: number, way: number) => void; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
   type Way = { given: number; got: Set<number>; many: number | null };
   const there = new Map<number, { name: number; ways: Way[] }>();
   return {
-    patch: (name, depth) => void there.set(depth, { name, ways: [0, 1, 2].map(() => ({ given: 0, got: new Set(), many: null })) }),
+    patch: (name, depth, flat = false) => void there.set(depth, { name, ways: [0, 1, 2].map((way) => ({ given: 0, got: new Set(), many: flat && way !== 2 ? 0 : null })) }),
     next: ({ depth, ahead, square }, may = () => true) => {
       const sees = seenAt(depth);
       // (Under the map one rolls on from depth to depth without a rest: the first few leaves of each that is there, which make a cloth of it, before the many that make it rich.)

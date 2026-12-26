@@ -201,7 +201,7 @@ export const wovenWhole = (patch: Patch): boolean => RESTS.get(patch)?.whole(pat
 /** Leaves turned farther than this from the eye can't stand for the web alone; nor can a patch so much coarser than what one looks at, nor one that ends in the picture: from what one looks at it must reach so far (of the picture's width), with so much of its ball. */
 const ENOUGH = { faces: 0.5, coarser: 2.3, reach: 0.45, ball: 0.88 };
 /** The helper of the pictures at rest: told of every cloth as it comes, and of the net once. Null where there can be none; one that fails is let go, and the points stand. */
-function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: Patch, name: number) => void; leaf: (told: Told, stage: number, came: { bytes: number; got: number }) => void; /** What there is room for; and what there is none for any more has gone. */ room: (looked: Looked, gone: (name: number, way: number) => void) => (name: number, way: number) => boolean; end: () => void }) | null {
+function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: Patch, name: number, flat: boolean) => void; leaf: (told: Told, stage: number, came: { bytes: number; got: number }) => void; /** What there is room for; and what there is none for any more has gone. */ room: (looked: Looked, gone: (name: number, way: number) => void) => (name: number, way: number) => boolean; end: () => void }) | null {
   if (start === null) return null;
   let worker: Worker;
   try {
@@ -263,7 +263,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       its.there[way] = true;
       turn += 1;
     },
-    hold: (patch, name) => {
+    hold: (patch, name, flat) => {
       const { net, cloth } = patch;
       delete patch.net;
       delete patch.cloth;
@@ -272,7 +272,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       names.set(patch, name);
       // (And of those before it the last that is woven: it stands until this one is.)
       const old = live.filter((it) => it.depth === patch.depth);
-      const mine = [...new Set([...old.filter((it) => it.there.includes(true)).slice(-1), ...old.slice(-1)]), { name, depth: patch.depth, middle: patch.middle, there: [false, false, false], stage: [-1, -1, -1], holds: holding(name, patch.depth) }];
+      const mine = [...new Set([...old.filter((it) => it.there.includes(true)).slice(-1), ...old.slice(-1)]), { name, depth: patch.depth, middle: patch.middle, there: [false, false, false], stage: [-1, -1, -1], holds: holding(name, patch.depth, flat) }];
       live = [...live.filter((it) => it.depth !== patch.depth), ...mine];
       // (No thick cloth: it is seen by its leaves alone.)
       if (cloth === undefined) return;
@@ -346,6 +346,8 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   }
   let out = false;
   let id = 0;
+  /** The patch asked for is bent to the map's galaxies (`Holding.flat`). */
+  let flat = false;
   let steps: ((step: TowardStep | null) => void) | null = null;
   const stepped = (step: TowardStep | null): void => {
     const to = steps;
@@ -396,8 +398,8 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   const done = (patch: Patch | null): void => {
     out = false;
     if (patch !== null) {
-      rests?.hold(patch, id);
-      if (patch.depth >= DEPTHS.first || 'centre' in patch) list.patch(id, patch.depth);
+      rests?.hold(patch, id, flat);
+      if (patch.depth >= DEPTHS.first || 'centre' in patch) list.patch(id, patch.depth, flat);
       if (rests !== null) RESTS.set(patch, rests);
       delete patch.cloth;
     }
@@ -406,6 +408,8 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   };
   worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
     if (data.type === 'leaf') return woven(data.told);
+    // (One that couldn't be woven: there is no such leaf. Else this helper would wait for its answer for ever, and weave no other.)
+    if (data.type === 'failed' && data.id === 0) return void (weaves !== null && woven({ ...weaves, woven: null, many: 0, ranks: [], ms: 0 }));
     // (The steps to one galaxy have a number below nothing: the patches' go up.)
     if (data.id === LEFT) return;
     if (data.id < 0) return stepped(data.type === 'toward' ? data.step : null);
@@ -421,6 +425,7 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
     ask: (asked, { u, n, minute }) => {
       id += 1;
       out = true;
+      flat = asked.under !== undefined && asked.under.depth > 0;
       worker.postMessage({ id, u, n, spread: 0, minute, ...asked } satisfies ToWebThread);
     },
     toward: (asked, told) => {

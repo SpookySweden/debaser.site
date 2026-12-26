@@ -43,15 +43,40 @@ and the galaxy's pull, which is meant, but was all there from the first picture 
 ## THE CURES
 | What | Where |
 |---|---|
-| **One light for one matter:** the double count is gone; leaves are drawn from their dots only from 2.2 to 3.2 times nearer on, by degrees and by nearness alone | `web-throw.ts` |
+| **One light for one matter:** the double count is gone; leaves are drawn from their dots only from 3.4 to 4.8 times nearer on, by degrees and by nearness alone; till then in parts that are lines (see LINES AND NO DOTS) | `web-throw.ts`, `scripts/web-kernel/weave.c` |
 | **One cloth:** the galaxy's web is asked for, bent, slid, drawn together and inked as the map's is, by an eye as far off | `toward-make.ts`, `toward-pane.ts`, one line in `under-hairs.ts` (the bend handed over) |
 | **Its own comes from nothing:** each of its threads sets out from where the map has it (`setsOut`), and goes to where the galaxy draws it between 10.5 and 1.1 million light-years, by nearness alone, the same out as in; so do the darker ground and what is hot | `ownAt` in `toward-make.ts` |
 | **Near a galaxy black is right:** the map's web, where it still has to stand for the other, gets darker as one comes nearer, down its own inks (gold, rose, violet, black: no olive) | `veilAt`, `INKS` |
 | **No web in blocks:** no picture is drawn out more than 2.4 times at its full light; from there to 4 times it goes out | `PANE.blocks` in `under-pane.ts` |
 | **The way out:** at the most TEN whole pictures of the way in are kept, one for every 1.8 times nearer: half a megabyte each at 384 x 216, 1.2 at 600 x 323; so 12 MB at the most, taken off what the leaves may have, so all together stays under `web-memory`'s limit | `keepSome` in `under-pane.ts` |
-| **What is on the screen comes before what comes next:** `claude/one-cloth`'s beginning, as it was (a chain begun anew waits till it is woven) | `under-pane.ts` |
+| **What is on the screen comes before what comes next:** see THE WEB GOES ON | `under-pane.ts`, `web-hold.ts` |
 | **A slide nobody sees:** 0.08 cells a step at rest, more while the wheel carries the picture along, depth counted; and a picture lies where its patch lay when it was asked for | `under-pane.ts`; the one rule in `web-near.ts` |
 | **No flash:** of more than three pictures the three one sees most of are laid; no more than two come at once; no hurry where one of another light is coming, or a kept one lies beneath | `seenMost` in `under-pane.ts` |
 | **The hand-over steers itself:** by how much the finished picture's own light changed for the last step | `turns` in `toward-pane.ts` |
 
-**The 5 seconds (`PANE.stays`):** they are no cause of the web being gone. Whoever stands in a galaxy longer than that finds its row gone, and the map's web and the kept pictures stand for it till it is made again. It needs nothing more to be kept.
+**The 5 seconds (`PANE.stays`):** they are no cause of the web being gone, but of a jump by the galaxy itself (30 in 100 at 1.4 million light-years, after four minutes among its stars): its pictures went with the helper's work. Now only the work goes, after 5 s (30 s when all was made): some 170 MB. The pictures stay ten minutes: some 2 MB each.
+
+## THE WEB GOES ON
+**The causes of the standstill, and of the smooth beams:**
+| Cause | What it did |
+|---|---|
+| a new chain of patches stood ready and waited to be woven, while the limit held room for the old one only | both waited for each other: nothing more was asked for |
+| the leaves had 140 MB (600 less 460), and none at all while the galaxy's row was made | the depth one rolls into was never woven: a few smooth beams on empty ground |
+| **a chain was begun anew every ten to twenty seconds**, whenever the map had drifted five cells off its web, before anything one looks at | the one helper was never without work, and no chain was ever whole |
+| the galaxy's row was begun from far out, and thrown away after 5 s | made, thrown away and made again |
+
+**Now there is one order for the one helper:** 1. the leaves of the two depths in the picture, and the patches they need; 2. the depth the next roll comes to; 3. the row for one galaxy, only from 22.7 million light-years on (two rolls before any of it is seen); 4. the hour's next moment, and a chain begun anew because the map has drifted. Each is asked for piece by piece, so the lower gives way at the next piece.
+- A new patch takes the old one's place depth by depth; the old one's leaves stand till the new one's are there, and go at once then. No more than one depth is there twice.
+- **The leaves always have 255 MB:** the two depths in the picture (199 at the dearest place by THE LEAST) and the next (55). The weaver's share is reckoned anew at 340 (it was 460).
+- `underWaits` is true till both depths in the picture are laid. Nobody waits without an end: after 20 s the leaves of the picture come whatever the limit says, after 60 s all of it is begun anew.
+
+## LINES AND NO DOTS
+Each part of a leaf now carries which way its thread runs and how far it is to the next part, in the lowest bits of its heat and its matter: no more room than before. Seen from nearer than it was cut for it is laid as a line of that length, its matter spread over it, soft at its ends.
+| Seen so many times nearer | Alike to the same leaf drawn whole (1: the same) | As dots, as it was | One picture of it, ms: in lines, drawn whole |
+|---|---|---|---|
+| 1.6 | 0.97 | 0.92 | |
+| 2.4 | 0.94 | 0.84 | 478, 10,637 (a busy machine) |
+| 3 | 0.94 | | 448, 8,001 |
+| 3.6 | 0.92 | | 262, 6,544 |
+
+**The leaf's second list of dots can't go:** from some 4 times nearer on lines are no cloth any more (single strokes, crosswise), and there drawing it whole is quick (0.1 to 0.7 s). The finer leaves set out from it as well.
