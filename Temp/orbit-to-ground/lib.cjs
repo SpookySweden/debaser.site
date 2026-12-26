@@ -2,7 +2,9 @@
 // OMEGA's own steps without a page: the site's files read as they stand (or as they stood: `was`, a commit; or with a line spoiled: `spoil`), a universe at an hour, its galaxy, a flight to one of its worlds, and where the ball is in the picture.
 const fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), ts = require('typescript'), { execFileSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '../..'), LIB = path.join(ROOT, 'app/lib');
-const git = (rev, file) => execFileSync('git', ['show', `${rev}:${path.relative(ROOT, file).replace(/\\/g, '/')}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+// (A commit a shallow clone doesn't have is fetched first.)
+const here = (rev) => { try { execFileSync('git', ['cat-file', '-e', `${rev}^{commit}`], { cwd: ROOT, stdio: 'ignore' }); } catch { execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', rev], { cwd: ROOT }); } };
+const git = (rev, file) => here(rev) ?? execFileSync('git', ['show', `${rev}:${path.relative(ROOT, file).replace(/\\/g, '/')}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
 /** The files that hold the hand-over: with `was` these are taken from that commit, everything else as it stands. */
 const MINE = ['step-visit.ts', 'step-ground.ts'].map((n) => path.join(LIB, 'backdrops/starfieldplus', n));
 const text = (file, o) => { let s = o.was && MINE.includes(file) ? git(o.was, file) : fs.readFileSync(file, 'utf8'); for (const [f, a, b] of o.spoil ?? []) if (file.endsWith(f)) { if (!s.includes(a)) throw new Error(`nothing to spoil in ${f}: ${a}`); s = s.replace(a, b); } return s; };

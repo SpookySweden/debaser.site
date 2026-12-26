@@ -1,15 +1,15 @@
 /* eslint-disable */
 /**
- * ORBIT TO GROUND (docs/lanes/orbit-to-ground/BRIEF.md): from the orbit's camera to the ground's and back the ball never jumps in the picture.      node Temp/check-orbit-to-ground.cjs [--plants] [--was 9f66740e7]
+ * ORBIT TO GROUND (docs/lanes/orbit-to-ground/BRIEF.md): from the orbit's camera to the ground's and back the ball never jumps in the picture.      node Temp/check-orbit-to-ground.cjs [--plants] [--was fb7da812d]
  * By place, not by eye: the ball's middle and rim as the page's own camera has them, step by step (a sixtieth of a second), with the site's own steps and no browser. Three worlds (523's sea, 505's green one, 502's desert),
  * by day and over the night side, one, two and five rolls a second, in and out; every switch as it stands, and again with EVEN WHEEL on; a page with a bar at its foot (the ball stands at row 120 of 270), and with a window open.
  *   GLIDES  from picture to picture the middle never moves by more than 2 rows beside what the ball's growth moves it (two thirds of what its rim grows at the most), at sixty pictures a second and at thirty
  *   STANDS  whoever stops half way stands still there: no row in two seconds; and at one size it is at one place, rolled in or out
- *   FAR     a ball smaller than where the glide begins is where 9f66740e7 has it, and so is all of the ground (within a hundredth of a row)
+ *   FAR     a ball smaller than where the glide begins is where fb7da812d has it, and so is all of the ground (within a hundredth of a row)
  * `--was <commit>` takes the two files of the hand-over from there: GLIDES must be red (15 rows). `--plants`: that, a jump of 4 rows, a glide by the clock and one that begins too early, each seen.
  */
-const { fork } = require('node:child_process'), path = require('node:path'), { open, BAR, angle } = require('./orbit-to-ground/lib.cjs'), OLD = '9f66740e7';
-const day = () => require('./land-for-all/day-60.json').worlds, WORLDS = [523, 505, 502], arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
+const { fork } = require('node:child_process'), path = require('node:path'), { open, BAR, angle } = require('./orbit-to-ground/lib.cjs'), OLD = 'fb7da812d06ae7c3e03ce4d85b2b57381b4e5d4e';
+const day = () => require('./orbit-to-ground/worlds.json').worlds, WORLDS = [523, 505, 502], arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const VISIT = 'starfieldplus/step-visit.ts', PLANTS = {
   'a jump of 4 rows': { spoil: [[VISIT, 'return off * left * left * (3 - 2 * left);', 'return Math.min(-4, off * left * left * (3 - 2 * left));']] },
   'a glide by the clock': { spoil: [[VISIT, 'return off * left * left * (3 - 2 * left);', 'const b = state.clock; const v = visit as unknown as { e?: number }; if (left > 0.6) v.e = undefined; else v.e ??= b; return v.e === undefined ? off : off * Math.max(0, 1 - (b - v.e) / 4);']] },
