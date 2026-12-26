@@ -3,6 +3,21 @@
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
 **Still being measured.** What stands here was seen by 03:10Z.
 
+## CYCLE 10, the owner's own hour: the web holds, always one chain behind
+04c7b1e38, universe 523, hour of 10 minutes, begun at the map at minute 5, DETAIL HIGH, 600 x 323, one page alone, 12 s at each stand. `stills/proof-12-hour-of-10.png`, row by row: 891, 292, 96 million in; 31, 10 in, 31 out; 120, 292 million, 1.1 billion out.
+**What one sees: web to every edge at all eleven stands, in and out, none black, nothing double in the stills.** At 96 million the rope has fewer strands than belong there; at 10 it is wide smooth sheets with straight edges.
+| Stand (minute) | The depths in the picture laid, of their own chain |
+|---|---|
+| the whole map (8.5) | at once |
+| 891 million in (10.5) | not within 12 s: an older chain stands there |
+| 292, 96, 31, 10 in (12 to 17) | not within 12 s |
+| 31 out (18.6) | at once |
+| 120, 292 out (20 to 22) | not within 12 s |
+| 1.1 billion out (23.5) | after 11 s |
+
+**One helper can't do it on this machine, by a factor of 1.8 at the least.** The chain of 8.6 to 15.4 lasts 68 s; from its asking its depths were woven after 16, 131, 56 and 85 s (1 to 4), the fifth not after 120. The chain of 5.4 lasts 44 s, and got no farther than depth 2. The third, 18.0 to 34.8, has 168 s.
+**What the helper's time is made up of** (`proof-chain.cjs`, 193 s): patches 11, 5.1 s each, 29 in 100; orders of leaves 16, 7.7 s each and 25 the longest, **64 in 100**; idle 3. Pictures come from the other helper, one every 0.6 s, and hold nobody up. So the leaves are the dear part, not the patches. **What a visitor's machine needs isn't known from here;** where it is twice as quick, one helper is just enough.
+
 ## THE WEAVER GOES ON, 04c7b1e38, ALL THE WAY ROUND: out again the web dies for good, and in between it is late
 Universe 523, hour of 60, from minute 14, one page alone, 25 s at each stand: shape, map, in to 9 million, out to the shape. `stills/proof-12-weaver-round-trip.png`, row by row: 329, 108, 28 million in; 9.3 in, 28 and 108 out; 329 out, 1.05 maps wide, the shape.
 1. **Back at the shape: nothing but the map's points on black, 25 s long, and it never comes back.** At 426.8 s the helper answers **`failed: no map to go by`** (`under-hairs.ts`:203), and `under-pane.ts`:202 makes `its.failed` of it for good: from then on `ask` returns at once, and `underWaits` says that nothing is missing. By the log: `patch 0 next` (the box of minute 21.4) comes, takes its place beside depth 1 of 17.9, and is asked for again at once for 17.9: but the helper's chain has gone on to 21.4, and begins none anew without a map. **By the code it is this push's own new line in `ask`:** `near.next.some(({ depth }) => (depth === sees - 1 || depth === sees) && ...) return void followed(near, minute, true)`: at the map `sees` is 1, so `sees - 1` is the box, and it takes over alone. It wants `depth >= DEPTHS.first`, as `WANTS` has it. **And a patch that fails should not end the web:** as with the leaves, ask again, with `anew`.
