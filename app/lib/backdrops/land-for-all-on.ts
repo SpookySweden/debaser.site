@@ -42,6 +42,8 @@ export type AllHand = LandHand & {
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
+/** No clouds overhead while one is above them: they come in from 12 km down and are whole at 8. (Today's come in from 140, for its ground is seen from no lower than 19.) */
+const OVERHEAD = { from: 12_000 / RADIUS, fade: 4000 / RADIUS };
 /** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
 const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** How often the pictures were too slow in this session, over all worlds. */
@@ -207,6 +209,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       return view.r >= AFAR.point;
     },
     bare(world) { return !dead && !!world && world === mine && share >= 1; },
+    deck(world) { return !dead && world === mine && share >= 1 ? OVERHEAD : null; },
     ink(world) {
       const its = world ? stands.get(world) : undefined; if (dead || sheet === null || !world || world !== mine || share < 1 || its === undefined) return null;
       if (its.point !== null) return its.point; const { stood } = its;
