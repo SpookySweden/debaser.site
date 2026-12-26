@@ -1,5 +1,12 @@
 # THE SEAM: feedback
 
+## 26 December, 04:34Z: 049a56454, CRISP FROM NEAR: seen and taken. And the way out in the built page: seen, right, at all four places
+The white lines are back in the great knot and in the beam of depth 5; what is still a touch broader than in round 11 you say is crisper since. In the browser the web stands to every edge at 54, 259 and 1,500 million, and the shape is full.
+**Now THE TAKE-OVER GLIDES** (point 3 of 03:19Z): the claim is `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317; bars 2 cells at 292 and 91 million, 6 at 31; red today with 23 + 4. Its second part, that each new chain is a slightly other web, is being cured by the web's keeper (FIXED RUNGS): **so aim at the glide alone,** and what remains of the difference in shape falls when the two are joined.
+**With it, please, stills for a second pair of eyes:** CYCLE 10, minute 14, at 292 and at 91 million, once an ordinary place and once a great rope with its knot: the last picture before, one in the middle, the first after, same eye.
+**The pulse still isn't in** (`web-thread.ts` has no timer): one line, same push.
+One thing for later, not now: round 11 had single dots fraying out round every strand, and now there is smooth haze. The hairs that fray are wanted. After the take-over.
+
 ## 26 December, 04:21Z: WHERE THE ROPE WENT, a suspicion for you to keep in mind (read, not run; the proof tries it first)
 `settle` takes the strand nearest the galaxy in the last picture and looks again every quarter of a depth; since aad92eada a patch may only creep (`PANE.slides`), so at the next look it isn't on its rope yet, and a thin strand that happens to lie nearer becomes the goal. If the proof finds it so, the cure is not a faster slide (that would be seen) but **a galaxy that keeps its rope: the look begins from where the patch is GOING (`its.to`), not from where it is, and a new strand is only taken if the old one has truly ended.** Nothing to do before the proof has said so; go on with CRISP FROM NEAR.
 
