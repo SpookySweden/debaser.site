@@ -1,14 +1,14 @@
 // @serial: measures speed. TO A GAS WORLD AS A VISITOR FLIES: a page just opened, a click, the flight, and rolling in and out from the moment one is there, not waiting for its air. Real threads, a screen's own beat.
-//   node Temp/gas-air/flight.cjs [k p] [--pairs 1] [--on: that side alone] [--root <another copy or a commit>] [--size 600x323] [--after 14: seconds after arriving] [--near: from its own sun, a short flight] [--to 0.02: how far in it rolls] [--dear: with --names, what the dearest pictures among the clouds do] [--among: the pictures among the clouds, by what they had to do] [--rest: hangs still there instead of rolling] [--names: by the browser's profiler, what each long picture did] [--over 35]
+//   node Temp/gas-air/flight.cjs [k p] [--pairs 1] [--on: that side alone] [--root <another copy or a commit>] [--size 600x323] [--after 14: seconds after arriving] [--near: from its own sun, a short flight] [--to 0.02: how far in it rolls] [--dear: with --names, what the dearest pictures among the clouds do] [--among: the pictures among the clouds, by what they had to do] [--wheel: from its own sun, as the wheel goes there, in a second] [--rest: hangs still there instead of rolling] [--names: by the browser's profiler, what each long picture did] [--over 35]
 // Off beside on by turns, each on a fresh page; ms a picture: its step and drawing, and what came in from the threads since the last. Half a minute a side.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, flag = (name) => { const at = args.indexOf(name); if (at >= 0) args.splice(at, 1); return at >= 0; };
-const pairs = +take('--pairs', '1'), root = take('--root', ROOT), size = take('--size', '600x323'), after = +take('--after', '14'), over = +take('--over', '35'), names = flag('--names'), trace = flag('--trace'), alone = flag('--on'), rest = flag('--rest'), near = flag('--near'), json = take('--json', null), to = +take('--to', '0.02'), dear = flag('--dear'), among = flag('--among'), [k = '7', p = '3'] = args;
+const pairs = +take('--pairs', '1'), root = take('--root', ROOT), size = take('--size', '600x323'), after = +take('--after', '14'), over = +take('--over', '35'), names = flag('--names'), trace = flag('--trace'), alone = flag('--on'), rest = flag('--rest'), wheel = flag('--wheel'), near = flag('--near') || wheel, json = take('--json', null), to = +take('--to', '0.02'), dear = flag('--dear'), among = flag('--among'), [k = '7', p = '3'] = args;
 setTimeout(() => process.exit(3), (pairs * 2 * (after + 25) + 40) * 1000).unref();
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 /** In the page: the engine as the page runs it, its three threads ready to be started, what each says timed as it comes. */
-async function inPage({ dyes, size, k, p, on, after, rest, near, to }) {
+async function inPage({ dyes, size, k, p, on, after, rest, near, to, wheel }) {
   const [w, h] = size.split('x').map(Number), L = window.__new, E = L('engine.ts'), S = L('starfieldplus/sim.ts'), K = L('knobs.ts'), SEE = L('seeing/looking.ts'), HELP = L('starfieldplus/gas/helper.ts'), V = L('starfieldplus/gas/live.ts'), R = L('starfieldplus/gas/rings.ts');
   L('starfieldplus/hearth.ts').HEARTH.on = false; L('starfieldplus/gas/way.ts').GAS_WAY.on = on;
   let handed = 0; const said = [], t00 = performance.now();
@@ -23,7 +23,7 @@ async function inPage({ dyes, size, k, p, on, after, rest, near, to }) {
   for (let n = 0; n < 90; n += 1) await next('before');
   // (`near`: from its own sun, a short flight.)
   if (near) { S.goTo(state, k, values, -1); while (state.visit.arrive < 1) await next('before'); for (let n = 0; n < 60; n += 1) await next('before'); }
-  const set = performance.now() - t00; S.goTo(state, k, values, p); while (state.visit.arrive < 1) await next('flight');
+  const set = performance.now() - t00; S.goTo(state, k, values, p, wheel); while (state.visit.arrive < 1) await next('flight');
   const there = performance.now() - t00; let air = null; const one = V.gasKnown(state.systems, k, p);
   const seen = () => { if (on && air === null && (HELP.airHere?.(one.key) ?? HELP.skinOf(one) !== null)) air = performance.now() - t00; }; seen();
   let way = 'zoom-in';
@@ -63,7 +63,7 @@ function packed(entry) {
     let cdp = null, t0 = 0;
     if (names) { cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); await page.evaluate(() => { const f = function theMark() { const t = performance.now(); while (performance.now() - t < 12) { /* told apart by its name */ } return performance.now(); }; window.MARK = f(); }); }
     if (trace) await browser.startTracing(page, { screenshots: false, categories: ['v8', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-v8.gc', 'disabled-by-default-v8.compile', 'v8.wasm', 'disabled-by-default-v8.wasm.detailed'] });
-    const o = await page.evaluate(inPage, { dyes, size, k: +k, p: +p, on, after, rest, near, to }), mark = await page.evaluate(() => window.MARK ?? 0);
+    const o = await page.evaluate(inPage, { dyes, size, k: +k, p: +p, on, after, rest, near, to, wheel }), mark = await page.evaluate(() => window.MARK ?? 0);
     if (trace) {
       // (Among the clouds: what the browser itself did in the dearest tenth of the pictures and in the middle ones, on the page's own thread and beside it.)
       const { traceEvents: all } = JSON.parse((await browser.stopTracing()).toString()), open = new Map(), pics = [];
