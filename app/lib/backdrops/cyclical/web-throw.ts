@@ -15,7 +15,7 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  */
 export const THROW = {
   /** A part is laid along its thread as far as to the next one: from so many times nearer than it was cut for on, all of the gap at so many, and no longer than so many cells. */
-  long: { from: 0.8, to: 1.1, most: 40 }, half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for begins to be drawn from its dots, and from so much nearer all of it is: by nearness alone, and either way lays the same matter in a cell (`Temp/THE-SEAM/light.cjs`). (It takes a hundred times as long: no sooner than the parts would be grain.) */ afresh: [3.4, 4.8] as readonly [number, number], most: 0.5, haze: 60, /** In a heap only what stands out has its light (`veiled` in weave.c). */ veil: { heap: 25, about: 12, out: 2, least: 0.1 }, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], /** And those beyond the map. */ beyond: 0.7, /** Over so much (map widths) the map's own cloth goes over into the cloth about it. */ rim: 0.14, comes: [3.8, 4.2], few: 10, body: { few: 4, from: 3, to: 4 }, least: 0.004, sets: [0.5, 1.05] };
+  long: { from: 0.8, to: 1.1, most: 40 }, half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for begins to be drawn from its dots, and from so much nearer all of it is: by nearness alone, and either way lays the same matter in a cell (`Temp/THE-SEAM/light.cjs`). (It takes a hundred times as long: no sooner than the parts would be grain.) */ afresh: [2.2, 3.2] as readonly [number, number], most: 0.5, haze: 60, /** In a heap only what stands out has its light (`veiled` in weave.c). */ veil: { heap: 25, about: 12, out: 2, least: 0.1 }, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], /** And those beyond the map. */ beyond: 0.7, /** Over so much (map widths) the map's own cloth goes over into the cloth about it. */ rim: 0.14, comes: [3.8, 4.2], few: 10, body: { few: 4, from: 3, to: 4 }, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
@@ -63,7 +63,7 @@ export function setsOut({ room }: Held, leaf: HeldLeaf, dots: Int16Array): void 
 /** A leaf's dots as they lie in the kernel (sixteen bits, four to a dot). */
 export const dotsOf = ({ room }: Held, { kept }: HeldLeaf): Int16Array => (kept === null ? new Int16Array(0) : new Int16Array(room.memory.buffer, kept.at, kept.dots * 4));
 /** LEAVES LET GO (`goes`), of whichever patch in one kernel: the others move together, so that their room is there again. `all`: every patch that has leaves in it; nothing else may lie there. */
-export function letGo(room: WeaveRoom, all: readonly Held[], goes: (held: Held, leaf: { way: number }) => boolean): void {
+export function letGo(room: WeaveRoom, all: readonly Held[], goes: (held: Held, leaf: { way: number; rank: number }) => boolean): void {
   let to = Infinity;
   for (const held of all) for (const leaf of held.leaves) to = Math.min(to, leaf.from);
   if (to === Infinity) return;
@@ -192,8 +192,8 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
   // (So near that its parts lie farther apart than the cells. And the brightest galaxies are seen from farthest: five doublings of them come between the two depths.)
   // (In a picture of fewer cells every part is laid softly, for in a hollow they lie farther apart still.)
   const soft = view.fine === 0 ? 1 : Math.min(3, Math.floor(((zoom * w) / PARTS.cells) * 0.62));
-  // (Seen from nearer than it was cut for each part is laid along its thread as far as to the next, by degrees; in a picture of fewer cells always.)
-  const long = view.fine === 0 ? 1 : Math.max(0, Math.min(1, ((zoom * w) / PARTS.cells - THROW.long.from) / (THROW.long.to - THROW.long.from)));
+  // (Seen from nearer than it was cut for each part is laid along its thread as far as to the next, by degrees; in a picture of fewer cells always. But never the whole box, whose fine threads are a cell wide and no more: spread over two they would lose their light, and half of them be gone from the shape in the dark.)
+  const long = P === SIDE ? 0 : view.fine === 0 ? 1 : Math.max(0, Math.min(1, ((zoom * w) / PARTS.cells - THROW.long.from) / (THROW.long.to - THROW.long.from)));
   // (In a picture of fewer cells each would light a whole patch: there all are fainter.)
   const thin = (view.shine ?? 1) * Math.min(1, (w / (1.12 * 384)) * (w / (1.12 * 384)));
   const [low, high] = THROW.comes;

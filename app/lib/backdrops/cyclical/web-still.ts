@@ -43,7 +43,7 @@ export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { 
 export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
 export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
 export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
-export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** Leaves let go: a way of a patch each (`web-hold.ts`). */ goes?: readonly { name: number; way: number }[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
+export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** Leaves let go: a way of a patch each (`web-hold.ts`). */ goes?: readonly { name: number; way: number; but?: boolean }[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
 /** How thick matter lies in the thinnest tenth of a picture (doublings over even matter). */
 export function thinnest(lit: Float32Array): number {
   const some = new Float32Array(Math.floor(lit.length / 28));
@@ -110,11 +110,14 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
     if (cloth !== undefined && room !== null) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
     if (live !== undefined) for (const id of cloths.keys()) if (!live.includes(id)) cloths.delete(id);
     if (store !== null && (goes !== undefined || (live !== undefined && [...leaves.keys()].some((id) => !live.includes(id))))) {
-      const gone = (id: number, way: number): boolean => (live !== undefined && !live.includes(id)) || (goes ?? []).some((it) => it.name === id && it.way === way);
+      const dead = (id: number): boolean => live !== undefined && !live.includes(id);
+      const goer = (id: number, way: number): { but?: boolean } | undefined => (goes ?? []).find((it) => it.name === id && it.way === way);
+      // (But for its first quarter: every fourth leaf, a whole picture by itself.)
+      const gone = (id: number, way: number, rank: number): boolean => dead(id) || (goer(id, way) !== undefined && !(goer(id, way)?.but === true && rank === 0));
       const names = new Map([...leaves].map(([id, { held }]): [Held, number] => [held, id]));
-      letGo(store, [...names.keys()], (held, { way }) => gone(names.get(held) as number, way));
+      letGo(store, [...names.keys()], (held, { way, rank }) => gone(names.get(held) as number, way, rank));
       for (const [id, its] of leaves) {
-        for (let way = 0; way < 3; way += 1) if (gone(id, way)) [its.there[way], its.held.stage[way]] = [false, -1];
+        for (let way = 0; way < 3; way += 1) if (gone(id, way, 1)) [its.there[way], its.held.stage[way]] = gone(id, way, 0) ? [false, -1] : [true, 0];
         if (live !== undefined && !live.includes(id)) leaves.delete(id);
       }
       store = tight(store, [...leaves.values()].map(({ held }) => held));

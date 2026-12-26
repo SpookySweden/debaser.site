@@ -42,8 +42,8 @@ export const PANE = {
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
   lasts: 1.5, off: 0.12,
-  /** While one is elsewhere (ms): so long its helper keeps its work (170 MB) for a row that isn't all there, and for one that is; and so long the pictures there are stay (2 MB each): whoever has stood among its stars for some minutes rolls out into them. */
-  stays: [5_000, 30_000, 600_000] as readonly number[],
+  /** While one is elsewhere (ms): so long its helper keeps its work (some 200 MB) for a row that isn't all there (for one that is it goes at once); and so long the pictures there are stay (2 MB each): whoever has stood among its stars for some minutes rolls out into them. */
+  stays: [5_000, 600_000] as readonly number[],
   /** How heavy a galaxy's halo is (suns), and its scale radius against an ordinary spiral's: by kind (Behroozi 2019, from its suns' weight). */
   halo: { dwarf: 1e11, spiral: 1.3e12, giant: 6e12 } as Record<Way['kind'], number>,
   /** When its threads come whole, and from when on none do (minutes of the hour). */
@@ -60,6 +60,12 @@ export const endToward = (): void => {
   ROW.wanted = false;
   UNDER.left = 1;
 };
+/** Its helper lets its work go; the pictures stay. */
+const laidBy = (its: Pane): void => {
+  its.rests = true;
+  PAGE.makes = false;
+  underGoes()?.helper.away();
+};
 /** On the map, or among the galaxy's stars: the web under the map is whole again. */
 export const towardAway = (): void => {
   UNDER.left = 1;
@@ -67,12 +73,8 @@ export const towardAway = (): void => {
   // (Nobody has been on this way for a while: its pictures go. They are made again as they were.)
   if (pane === null) return;
   const gone = CYCLICAL_CLOCK.now() - pane.tick;
-  if (gone > PANE.stays[pane.there.length + pane.before.length > 0 ? 2 : 0]) endToward();
-  else if (!pane.rests && gone > PANE.stays[pane.done ? 1 : 0]) {
-    pane.rests = true;
-    PAGE.makes = false;
-    underGoes()?.helper.away();
-  }
+  if (gone > PANE.stays[pane.there.length + pane.before.length > 0 ? 1 : 0]) endToward();
+  else if (!pane.rests && gone > PANE.stays[0]) laidBy(pane);
 };
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;
@@ -135,7 +137,7 @@ function ask(its: Pane): void {
     if (step.key !== its.key) return;
     its.done = step.done;
     if (step.stars !== null) its.stars = step.stars;
-    if (step.station === null) return;
+    if (step.station === null) return void (step.done && laidBy(its));
     // (The whole row takes the quick one's place, once all of it is there.)
     if (step.phase === 2 && its.phase === 1) {
       its.phase = 2;
@@ -143,6 +145,7 @@ function ask(its: Pane): void {
       its.there = [];
     }
     its.there.push({ station: step.station, age: 0, whole: step.phase === 2 });
+    if (step.done) laidBy(its);
   });
 }
 /** A picture of a place carried to where one is (`over` in kernel.c). */
