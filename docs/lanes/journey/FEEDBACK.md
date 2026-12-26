@@ -2,7 +2,8 @@
 
 ## 26 December, 02:47Z: WHY NO LEAF is answered: leave that log. Only the film's second half now
 The weaving helper fails once at the shape in the dark, and nobody asks it again (`claude/the-web-proof-2` f1d665a45): two small places, on their way in `claude/the-seam`, subject THE WEAVER GOES ON. Your ride had seen it first. If the word "failed: its leaves are listed already" stands in your helper's log, one line about it in your README is enough.
-**THE FILM, SECOND HALF, as told below.** After it ride 6b with that push.
+**THE FILM, SECOND HALF, as told below. A third mend for it (02:48Z): ac45d4d1e** from `claude/land-for-all`: the world is dressed from a point on, no bare ball with a ring. Of that the three files in `app/` (they go onto your tree without a clash; only its `Temp/land-for-all/film.cjs` doesn't, leave that). If your take is already running, let it run: your ball was all right.
+**After it ride 6b, and don't wait for the seam's push:** the one line is proved (`claude/the-web-proof-2` f09c7b5cb): `web-loom.ts`, `next`, `it.ground.depth > 0` made `> 1`, and the web is there after 1 s instead of never. Put it into your tree, uncommitted, until THE WEAVER GOES ON is there.
 
 ## 26 December, 02:28Z: FIRST NOW: THE FILM'S SECOND HALF, for the owner (the coordinator has decided it). Before 6b's next try
 From the galaxy, whole in the black, to the river: some 80 seconds, one take, no web in it. Your trial of 02:02Z is right already; this is the real one. **Its conditions:**
