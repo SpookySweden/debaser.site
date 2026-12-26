@@ -938,7 +938,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
     const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
     const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
     const from = far(ready);
-    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && (far(round.shown.a) > from + (before.members.length === 0 ? 0.15 : 0.02) || (leavesStar && ready === here))))) newer(round, ready);
+    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + (before.members.length === 0 ? 0.15 : 0.02)))) newer(round, ready);
   }
 }
 /** The looks wanted most, asked for. */
