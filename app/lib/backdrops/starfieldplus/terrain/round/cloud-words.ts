@@ -57,8 +57,8 @@ float cLumps(vec3 o, float eps, float px, bool fine, float less, float crown) {
   return min(${MOST}, v) - less; }
 /* How far off the nearest cloud is at the least, in true metres. */
 float cFree(vec3 w, float alt) { int l = int(w.z + 0.5); vec3 s = uCSlab[l]; float v = clamp((alt - s.x) / (s.y - s.x), 0.0, 1.0) * ${HIGH - 1}.0 + 0.5; return max(textureLod(uCFree, vec3(w.xy, (uCLay[l] * ${HIGH}.0 + v) / ${HIGH * MAPS * 2}.0), 0.0).r * s.z, max(s.x - alt, alt - s.y)); }
-/* What the map says at a place: how much, floor, thickness. The gaps between a field's groups are torn into it apart (the fourth number), and close again where they would be a few cells wide. */
-vec3 cMap(vec3 at, float px) { vec4 m = textureLod(uCMap, vec3(at.xy, uCLay[int(at.z + 0.5)]), 0.0); m.x = max(0.0, m.x + m.w * (at.z < 0.5 ? 1.0 : 1.0 - smoothstep(1200.0, 3500.0, max(px, cWide)))); return m.xyz; }
+/* What the map says at a place: how much, floor, thickness. The gaps between a field's groups are torn into it apart (the fourth number), and close again where they would be a few cells wide: first in a field's middle, where they would be crumbs, last at its edge, which stays torn. */
+vec3 cMap(vec3 at, float px) { vec4 m = textureLod(uCMap, vec3(at.xy, uCLay[int(at.z + 0.5)]), 0.0); float inner = smoothstep(0.525, 0.575, m.x); m.x = max(0.0, m.x + m.w * (at.z < 0.5 ? 1.0 : 1.0 - smoothstep(mix(2200.0, 700.0, inner), mix(7000.0, 2200.0, inner), max(px, 0.4 * cWide)))); return m.xyz; }
 /* HOW DEEP IN A CLOUD a place is: over 0 inside. A level floor, lumps, fewer of them the higher. m: what the map says there (how much, floor, thickness); h: cHigh. */
 float cIn(vec3 o, vec2 h, vec3 m, float px, bool fine) {
   float alt = cTrue(o, h).x, u = (alt - m.y) / m.z; if (u <= 0.0 || u >= 1.0 || m.x <= ${(1 - MOST).toFixed(3)}) return u <= 0.0 ? -0.6 : -0.3;
@@ -83,8 +83,15 @@ precision highp float; precision highp int; precision highp sampler2DArray; prec
 const SHELL = `/* Where a look crosses the shell at a height as drawn: near and far; none: x over y. */
 vec2 shell(float at) { float c = (at - uCHow.x) * (2.0 * ${R} + at + uCHow.x), b = uCHow.y * eyeUp, d = b * b + c; if (d <= 0.0) return vec2(1.0, -1.0); float s = sqrt(d), q = b < 0.0 ? s - b : -s - b; return b < 0.0 ? vec2(-c / q, q) : vec2(q, -c / q); }`;
 export const cloudV = `${HEAD}out vec2 vAt; void main() { vAt = vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1); gl_Position = vec4(vAt, 0, 1); }`;
-export const cloudF = (dome: boolean): string => `${HEAD}${VEIL_FOR_CARD}${CLOUD_BODY}${dome ? DOME_WORDS : ''}
-in vec2 vAt; layout(location = 0) out vec4 oC;${dome ? ' layout(location = 1) out vec4 oFar;' : ''} uniform vec4 uSee; uniform mat3 uWay; uniform vec3 uSun, uCloud[4], uThere, uRound; uniform int uLooks; uniform float uFine; /* uSee: half the picture as slopes, the depth's two numbers */
+/**
+ * A CLOUD'S CELL. `cell`: found and lit by itself; `dome`: the same for the sky kept by direction. From high up, where nearly every cell is cloud, in two goes: `first` finds and lights one cell in four and says how far off it is and which of the four lights it has;
+ * `rest` takes those as they are, and lets a cell between begin a step before what the ones round it found, and only look whether that holds. Where they don't agree, at a rim, it finds its own from the beginning; and where they have another light each, its own light. So no edge is coarser than a cell.
+ */
+export type Kind = 'cell' | 'dome' | 'first' | 'rest';
+/** The ones round a cell agree where the farthest is this share farther off than the nearest; and how far before and past them it looks, as a share of the way. */
+const AGREE = 0.035, ASIDE = 0.004;
+export const cloudF = (kind: Kind): string => { const dome = kind === 'dome'; return `${HEAD}${VEIL_FOR_CARD}${CLOUD_BODY}${dome ? DOME_WORDS : ''}
+in vec2 vAt; layout(location = 0) out vec4 oC;${dome ? ' layout(location = 1) out vec4 oFar;' : ''}${kind === 'rest' ? ' uniform highp sampler2D uFirst;' : ''} uniform vec4 uSee; uniform mat3 uWay; uniform vec3 uSun, uCloud[4], uThere, uRound; uniform int uLooks; uniform float uFine; uniform vec2 uWide; /* uSee: half the picture as slopes, the depth's two numbers */
 float eyeUp; /* the look's slope at the eye */
 ${SHELL}
 /* INSIDE A CLOUD the nearest of it opens: one sees 100 to 300 m, to the nearest lumps, which stand out there as sheets one behind the other. How much of it is taken away at a place some metres off. */
@@ -93,11 +100,11 @@ float inOn(vec3 o, vec3 m, float px) { vec2 h = cHigh(o); return cIn(o, h, m, px
 uniform highp sampler2D uAhead;
 /* How high a cloud reaches, as a share of its thickness, by how much the lumps that are told at so many metres a cell can add; a little under its top. */
 float reachAt(float much, float px) { float over = 0.5 + min(${(MOST - 0.5).toFixed(3)}, 0.325 * dot(vec4(1.0, 0.64, 0.41, 0.262), smoothstep(4.0, 8.0, vec4(${HEAP}.0, ${HEAP / 2}.0, ${HEAP / 4}.0, ${HEAP / 8}.0) / px))) - 1.0 + much; return over <= 0.0 ? 0.0 : min(1.0, (0.25 + pow(over / ${THINS}, 0.66667)) * (0.25 + 0.75 * min(1.0, much * 1.25))) - 0.01; }
-void main() {
-  vec3 look = ${dome ? `domeWay(gl_FragCoord.xy / ${DOME}.0)` : 'uWay * vec3(vAt.x * uSee.x, -vAt.y * uSee.y, 1.0)'}; float l = length(look); vec3 d = uCTurn * (look / l); eyeUp = dot(d, uCEye) / uCHow.y;
-  /* From where on there may be cloud, and from where on none any more: told for its block (aheadF). */
-  vec2 span = texelFetch(uAhead, ivec2(gl_FragCoord.xy) / ${BLOCK}, 0).xy; float t = span.x, end = span.y; if (end <= t) discard;
-  float was = t, on = -1.0, vWas = -1.0, vOn = 0.0; int looks = 0; vec3 m;
+/* THE RIM ITSELF: nearer and nearer, by where it should lie between a look outside and one inside, until the two are three cells apart, and then there. The map goes so evenly that round one place it is asked once. */
+float rim(vec3 d, float was, float vWas, float on, float vOn, vec3 m) { for (int k = 0; k < 9; k += 1) { if (on - was < 3.0 * uCHow.w * on) return mix(was, on, vWas / (vWas - vOn)); float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } } return on; }
+/* THE WALK: how far off the first cloud on a look is (under nought: none); m: what the map says there. */
+float find(vec3 d, float t, float end, out vec3 m) {
+  float was = t, on = -1.0, vWas = -1.0, vOn = 0.0; int looks = 0; m = vec3(0);
   /* Most of the way there is no cloud: a look leaps as far as the nearest one is off, whichever way that lies; close to one it goes step by step, each a share of how far off the eye is. All of a turn is told along the look by sums of its length: its height, its slope, its place in the map (the finest that holds it, chosen anew only where the look leaves it). */
   float up2 = 2.0 * uCHow.y * eyeUp, far2 = uCHow.y * uCHow.y, r = 1.0; vec2 h = cHigh(d * t); cWide = uCHow.w * t / max(0.02, abs(uCHow.y * eyeUp + t) / h.y); int on_map = int(cWhere(d * t, h.y).z + 0.5); vec2 mA = uCFrom[on_map] * uCHalf[on_map], mB = vec2(dot(uCE[on_map], d), dot(uCN[on_map], d)) * uCHalf[on_map]; vec3 w = vec3(0, 0, on_map); bool beside = false;
   for (int k = 0; k < uLooks * 2 + 24 && looks < uLooks && t < end; k += 1) {
@@ -112,8 +119,10 @@ void main() {
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
-  if (on < 0.0) discard; /* (The rim itself: nearer and nearer, by where it should lie between a look outside and one inside, until the two are three cells apart, and then there. The map goes so evenly that round one place it is asked once.) */
-  for (int k = 0; k < 9; k += 1) { if (on - was < 3.0 * uCHow.w * on) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
+  return on < 0.0 ? on : rim(d, was, vWas, on, vOn, m);
+}
+/* WHICH OF THE FOUR LIGHTS a place of a cloud has. */
+int lightOf(vec3 d, float on, vec3 m) {
   vec3 o = d * on, up = normalize(uCEye + o), sun = uCTurn * uSun; vec2 there_ = cTrue(o, cHigh(o)); float tall_ = there_.y, px = uCHow.w * on, q = min(300.0 * tall_, max(px * 2.0, 75.0 - 50.0 * (1.0 - smoothstep(200.0, 900.0, on)))); /* (Never so far that it comes out over and under the whole cloud.) */
   /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step, and no more of them once the light is the same whatever the rest say. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
@@ -122,14 +131,28 @@ void main() {
   /* To who looks up at it a floor lets the sun through where little cloud stands over it, and hangs unevenly: lower where the great lumps are heavy. */
   if (dot(d, up) > 0.0 && dot(g, up) < 0.0 && high - m.y < 440.0) { vec4 n = textureLod(uCLump, uCLumpAt + o / ${L}, 0.0); f += 0.34 + 0.8 * max(0.0, 0.47 - 0.6 * n.x - 0.4 * n.y); sink += 0.34 / 6.0; }
   for (int k = 1; k <= 6; k += 1) { if (step(ends, vec3(f - sink * dark)) == step(ends, vec3(f - sink * (dark + float(7 - k))))) break; vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * tall_); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = cMap(cWhere(o2, h.y), px); dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0); }
-  vec3 lit = step(ends, vec3(f - sink * dark)); int li = int(lit.x + lit.y + lit.z);
+  vec3 lit = step(ends, vec3(f - sink * dark)); return int(lit.x + lit.y + lit.z);
+}
+void inked(vec3 d, float on, int li, float l) {
+  vec3 up = normalize(uCEye + d * on); float day = dot(up, uCTurn * uSun), high = cTrue(d * on, cHigh(d * on)).x;
   vec3 c = uCloud[li] * (0.05 + 0.95 * smoothstep(-0.12, 0.1, day));
   /* The air between, as it lies over the land (words.ts). */
   float down = dot(d, up), from = max(0.0, uCHow.x * 0.001), way = on * 0.001; if (from > 90.0) { vec2 a = shell(90000.0); way = max(0.0, way - max(0.0, a.x * 0.001)); from = 90.0; } vec3 veil = oneVeil(from, high * 0.001, way); float across_ = 1.0 - down * down;
   oC = vec4(mix(c, mix(uRound, uThere, across_ * across_) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, day)), veil), 1.0);
   /* (From high up a little nearer than it is: the land's skirts would show through it by a quarter of a cell.) */
-  ${dome ? 'oFar = vec4(on);' : 'gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(on * (1.0 - 0.03 * smoothstep(1.5e5, 4e5, on)) / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0);'}
-}`;
+  ${kind === 'first' ? '' : dome ? 'oFar = vec4(on);' : 'gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(on * (1.0 - 0.03 * smoothstep(1.5e5, 4e5, on)) / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0);'}
+}
+void main() {
+  vec3 look = ${dome ? `domeWay(gl_FragCoord.xy / ${DOME}.0)` : kind === 'first' ? 'uWay * vec3(((floor(gl_FragCoord.xy) * 2.0 + 0.5) / uWide * 2.0 - 1.0) * uSee.xy * vec2(1, -1), 1.0)' : 'uWay * vec3(vAt.x * uSee.x, -vAt.y * uSee.y, 1.0)'}; float l = length(look); vec3 d = uCTurn * (look / l); eyeUp = dot(d, uCEye) / uCHow.y;
+  /* From where on there may be cloud, and from where on none any more: told for its block (aheadF). */
+  vec2 span = texelFetch(uAhead, ivec2(gl_FragCoord.xy) / ${kind === 'first' ? BLOCK / 2 : BLOCK}, 0).xy; if (span.y <= span.x) discard;
+  vec3 m; float on = -1.0; int li = -1;
+${kind === 'rest' ? `  ivec2 c = ivec2(gl_FragCoord.xy), g = c / 2, odd = c & 1, last = textureSize(uFirst, 0) - 1; vec4 A = texelFetch(uFirst, g, 0); if (odd == ivec2(0)) { if (A.x < 0.0) discard; inked(d, A.x, int(A.y), l); return; }
+  vec4 B = texelFetch(uFirst, min(g + ivec2(odd.x, 0), last), 0), C = texelFetch(uFirst, min(g + ivec2(0, odd.y), last), 0), D = texelFetch(uFirst, min(g + odd, last), 0); float near = min(min(A.x, B.x), min(C.x, D.x)), far = max(max(A.x, B.x), max(C.x, D.x)); if (far < 0.0) discard;
+  if (near > 0.0 && far - near < ${AGREE} * near) { float a = max(span.x, near - ${ASIDE} * near), b = far + ${ASIDE} * far; vec3 o = d * a; m = cMap(cWhere(o, cHigh(o).y), uCHow.w * a); float v = inOn(o, m, uCHow.w * a); if (v <= 0.0) { float w = inOn(d * b, m, uCHow.w * b); if (w > 0.0) on = rim(d, a, v, b, w, m); } if (on > 0.0 && A.y == B.y && A.y == C.y && A.y == D.y) li = int(A.y); }
+  if (on < 0.0)` : ' '} on = find(d, span.x, span.y, m); if (on < 0.0) discard;
+  if (li < 0) li = lightOf(d, on, m); ${kind === 'first' ? 'oC = vec4(on, li, 0, 1);' : 'inked(d, on, li, l);'}
+}`; };
 /** ONE WALK FOR A BLOCK OF CELLS: from where on any of its looks may meet a cloud, and from where on none does any more (metres; no cloud on the way: the first past the second). It goes along the block's middle, as wide as the block is, by how far off the nearest cloud lies: so nothing is
  * passed that a cell of it could meet. */
 export const aheadF = (dome: boolean): string => `${HEAD}${CLOUD_BODY}${dome ? DOME_WORDS : ''}
@@ -169,8 +192,10 @@ ${COUNTRY_ON ? `float cStands(float d) { return d <= ${STAND.from}.0 ? 1.0 : min
 `;
 /** (paper.ts, and the country's `SHADE.ink`.) */
 const SHADE_INK = 'vec3(0.173, 0.235, 0.478)';
+/** How much of that ink, and how much of a thing's own, at the least and more as it faces the sun: close by as the country has it there (paper-country.ts FORM: 0.4 and 0.44 in the middle), so that no edge shows where one drawing takes over from the other. */
+const SHADE_OF = COUNTRY_ON ? { much: '0.40', own: '0.37', by: '0.13' } : { much: '0.52', own: '0.24', by: '0.2' };
 /** THE SHADE IS AN INK, the paper's own (docs/lanes/country/BRIEF.md): deep blue over the ground's, whatever it runs across, so river and slope are still read in it; water only darker. It dims with the hour as lit level ground does. */
-const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix((0.52 * ${SHADE_INK} + a.rgb * (0.24 + 0.2 * max(0.0, facing_))) * (0.85 + 0.15 * up), a.rgb * vec3(0.66, 0.68, 0.8), wetNow) * now; }
+const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix((${SHADE_OF.much} * ${SHADE_INK} + a.rgb * (${SHADE_OF.own} + ${SHADE_OF.by} * max(0.0, facing_))) * (0.85 + 0.15 * up), a.rgb * vec3(0.66, 0.68, 0.8), wetNow) * now; }
 `;
 /** The land's own words (words.ts, its cells) with that question in them: where a cloud stands before the sun it is in shade, one shade and not two where a hill's lies already. */
 /** (The sun is told only where those words don't know it already.) */
@@ -189,5 +214,5 @@ void cloudNear(vec3 r) { vec2 v = textureLod(uCShade, vec3(uCNear[0] + r.x * uCN
 `;
 export const nearUnderClouds = (f: string): string => { const of = (t: string, a: string, b: string): string => { if (t.split(a).length !== 2) throw new Error(`clouds: not once in the near things' words: ${a}`); return t.replace(a, () => b); };
   let t = of(f, 'vec3 veil; float down; void airTo(vec3 r) {', `${NEAR_SHADE}vec3 veil; float down; void airTo(vec3 r) { cloudNear(r);`); const from = t.indexOf('vec3 inked('), at = t.indexOf('float across = 1.0 - down * down', from); if (from < 0 || at < 0) throw new Error('clouds: no light in the near things\' words');
-  t = `${t.slice(0, at)}if (inCloud > 0.5) { vec3 now_ = (uSkyInk + uSunInk * 1.22 * max(0.0, uSun.z)) / vec3(1.066, 1.064, 1.059); c = (0.52 * ${SHADE_INK} + ink * (0.24 + 0.2 * min(1.0, sun))) * (0.85 + 0.15 * up) * (0.5 + 0.5 * open) * now_; } ${t.slice(at)}`;
+  t = `${t.slice(0, at)}if (inCloud > 0.5) { vec3 now_ = (uSkyInk + uSunInk * 1.22 * max(0.0, uSun.z)) / vec3(1.066, 1.064, 1.059); c = (${SHADE_OF.much} * ${SHADE_INK} + ink * (${SHADE_OF.own} + ${SHADE_OF.by} * min(1.0, sun))) * (0.85 + 0.15 * up) * (0.5 + 0.5 * open) * now_; } ${t.slice(at)}`;
   return t.includes('float lit = sunOn(vR, uSun * 0.02, uSun * 0.3);') ? of(t, 'float lit = sunOn(vR, uSun * 0.02, uSun * 0.3);', 'float lit = sunOn(vR, uSun * 0.02, uSun * 0.3) * (1.0 - inCloud);') : t; };

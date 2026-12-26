@@ -80,7 +80,7 @@ export function makeMap(told: typeof cloudAt, job: Job, picture: Uint8Array): Cl
     if (Q !== null) { const [x, y, z] = V; for (let k = 0; k < 3; k += 1) V[k] += (45_000 * snoise(Q, x * 14 + 31 * k, y * 14, z * 14) + 18_000 * snoise(Q, x * 37, y * 37 + 17 * k, z * 37)) / RADIUS; const l = Math.hypot(V[0], V[1], V[2]); for (let k = 0; k < 3; k += 1) V[k] /= l; }
     skyAt(told, job, V[0], V[1], V[2], step, map, o);
   }
-  if (layer === 3) wholePieces(map);
+  if (layer === 3) { evened(map); wholePieces(map); }
   for (let j = 0, o = 0; j < MAP; j += 1) for (let i = 0; i < MAP; i += 1, o += 4) {
     const a = ((i + 0.5) * step - half) / RADIUS, b = ((j + 0.5) * step - half) / RADIUS, q = 1 - a * a - b * b; if (q <= 0.0004) { map[o + 1] = 2000; map[o + 2] = THICK; continue; }
     const w = Math.sqrt(q), x = c[0] * w + e[0] * a + n[0] * b, y = c[1] * w + e[1] * a + n[1] * b, z = c[2] * w + e[2] * a + n[2] * b; const more = map[o + 3], much = map[o] + (layer === 0 ? more : Math.max(0, more)); if (much <= NONE) continue;
@@ -89,6 +89,8 @@ export function makeMap(told: typeof cloudAt, job: Job, picture: Uint8Array): Cl
   }
   return { layer, middle: c, e, n, map, free: top > 0 ? freeAir(low, high, floor, top, (2 * half) / FREE, FREE_STEP[layer]) : new Uint8Array(0), top, floor, any: top > 0 };
 }
+/** THE BALL: the pattern's own finest threads, one or two samples wide, stand out of a field's edge there like a comb's teeth. Each place takes the middle of the five round it, along and across: a tooth goes, a coast of cloud stays where it was. */
+function evened(map: Float32Array): void { const row = new Float32Array(MAP); for (const [from, next] of [[MAP, 1], [1, MAP]] as const) for (let s = 0; s < MAP; s += 1) { for (let q = 0; q < MAP; q += 1) row[q] = map[(s * from + q * next) * 4]; for (let q = 2; q < MAP - 2; q += 1) map[(s * from + q * next) * 4] = (row[q - 2] + row[q - 1] + row[q] + row[q + 1] + row[q + 2]) / 5; } }
 /** THE BALL: a weather seen from space is great pieces. What stands alone there under some twenty cells of a picture isn't told, and no hole so small in a field. */
 function wholePieces(map: Float32Array): void {
   const seen = new Uint8Array(MAP * MAP), part: number[] = []; for (let s = 0; s < seen.length; s += 1) { if (seen[s] !== 0) continue; const cloud = map[s * 4] > 0.5; part.length = 0; part.push(s); seen[s] = 1; for (let i = 0; i < part.length; i += 1) { const p = part[i], x = p % MAP; for (const [d, ok] of [[1, x < MAP - 1], [-1, x > 0], [MAP, p < seen.length - MAP], [-MAP, p >= MAP]] as const) if (ok && seen[p + d] === 0 && map[(p + d) * 4] > 0.5 === cloud) { seen[p + d] = 1; part.push(p + d); } } if (part.length < SMALLEST) for (const p of part) map[p * 4] = cloud ? 0.3 : 0.53; }
@@ -122,16 +124,20 @@ const AFAR = [124 / 148, 138 / 156, 178 / 172] as const;
 /** What stands and lies close by, and the water's own face (near-words.ts). */
 const NEAR_NAMES = ['stone', 'pebble', 'blade', 'wood', 'leaf', 'water', 'pool'] as const;
 /** Every program of the clouds, the land's own three with a cloud's shade in them among them. */
-const TEXTS = (): [string, readonly [string, string]][] => [['look', [cloudV, cloudF(false)]], ['ahead', [cloudV, aheadF(false)]], ['shade', [cloudV, shadeF]], ['land', [PROGRAMS.land[0], underClouds(PROGRAMS.land[1])]], ['paper', [PROGRAMS.paper[0], mapUnderClouds(PROGRAMS.paper[1])]], ['dug', [PROGRAMS.dug[0], underClouds(PROGRAMS.dug[1])]], ['domeLook', [cloudV, cloudF(true)]], ['domeAhead', [cloudV, aheadF(true)]], ['domeLay', [cloudV, domeF]], ...NEAR_NAMES.map((n): [string, readonly [string, string]] => [`near ${n}`, [NEAR_PROGRAMS[n][0], nearUnderClouds(NEAR_PROGRAMS[n][1])]])];
+const TEXTS = (): [string, readonly [string, string]][] => [['look', [cloudV, cloudF('cell')]], ['first', [cloudV, cloudF('first')]], ['rest', [cloudV, cloudF('rest')]], ['ahead', [cloudV, aheadF(false)]], ['shade', [cloudV, shadeF]], ['land', [PROGRAMS.land[0], underClouds(PROGRAMS.land[1])]], ['paper', [PROGRAMS.paper[0], mapUnderClouds(PROGRAMS.paper[1])]], ['dug', [PROGRAMS.dug[0], underClouds(PROGRAMS.dug[1])]], ['domeLook', [cloudV, cloudF('dome')]], ['domeAhead', [cloudV, aheadF(true)]], ['domeLay', [cloudV, domeF]], ...NEAR_NAMES.map((n): [string, readonly [string, string]] => [`near ${n}`, [NEAR_PROGRAMS[n][0], nearUnderClouds(NEAR_PROGRAMS[n][1])]])];
 /** Without these no cloud is shown; with the others the sky over who stands on the ground is kept, and land that is dug or raised takes a cloud's shade. */
-const NEEDED = ['look', 'ahead', 'shade', 'land', 'paper'] as const, DOMED = ['domeLook', 'domeAhead', 'domeLay'] as const;
+const NEEDED = ['look', 'first', 'rest', 'ahead', 'shade', 'land', 'paper'] as const, DOMED = ['domeLook', 'domeAhead', 'domeLay'] as const;
 /** What of the land takes a cloud's shade: as it lies, dug, raised or laked, and the map of each. */
 export type Under = 'land' | 'dug' | 'paper' | 'rock' | 'rockPaper';
 /** A cloud's four lights as counted in the lane's aim, dark to light, and the light they were counted under (the fall's own hour, as `sunInk` and `skyInk` tell it). Under another each goes with the light it is made of: the dark one the sky's, the brightest the sun's. */
 const CLOUD = [[148, 156, 172], [187, 194, 206], [211, 217, 225], [228, 230, 235]] as const, CLOUD_SUN: Three = [0.943, 0.878, 0.778], CLOUD_SKY: Three = [0.358, 0.404, 0.474], SUNNY = [0.1, 0.45, 0.75, 0.95] as const;
 export const cloudInks = (sun: Three, sky: Three): number[] => CLOUD.flatMap((ink, k) => ink.map((v, c) => (v / 255) * (SUNNY[k] * (sun[c] / CLOUD_SUN[c]) + (1 - SUNNY[k]) * (sky[c] / CLOUD_SKY[c]))));
+/** A picture of the clouds' own, and the frame it is made in. */
+type Cells = { w: number; h: number; t: WebGLTexture; f: WebGLFramebuffer };
 /** Colour and light as the cloud wants them (`look.ts`). */
 type Lit = { sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+/** From how low down each map is asked for: from higher up a cell covers more than the next one's samples do (metres). So the ball's own, the only one seen from orbit, is made anew as fast as the helper can. */
+const FROM = [9e5, 4.5e6, 2e7, Infinity] as const;
 /** Strips a map is laid on in: its numbers, from which on its free air, from which on its shade, and all. */
 const FREE_FROM = 8, SHADE_FROM = 11, STEPS = 27, /** ...and so many a picture for a map of which nothing has been shown yet. */ AT_FIRST = 5;
 /** The sky is kept by direction under so many metres over the ground; tiles made anew a picture; how far one may go from where a tile was made (a cloud 1,000 m off moves by half a cell then). */
@@ -152,16 +158,17 @@ export class Clouds {
   /** WHAT IS BEING LAID ON THE CARD, a strip a picture: a map (its numbers, its free air, its shade) or only a new shade; the old one is shown until the new is whole. */
   private job: { map: CloudMap; key: string | null; sun: Three; lay: number; shade: number; step: number } | null = null;
   private sun: Three = [0, 0, 0];
-  /** ...and in the world's own axes. */
+  /** ...and in the world's own axes; and the place under the eye, in the clouds' own air. */
   private seen: Three = [0, 0, 0];
+  private here: Three = [0, 1, 0];
   private sky: Sky | null = null;
   private step = 0;
-  private card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** Is what was shown on it (again)? */ laid: boolean; /** The sky kept by direction; made while one still falls (`warm`). */ sky: { ink: WebGLTexture; far: WebGLTexture; blocks: WebGLTexture; f: WebGLFramebuffer; bf: WebGLFramebuffer; warm: number } | null; frame: WebGLFramebuffer; map: WebGLTexture; free: WebGLTexture; shade: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject; blocks: { w: number; h: number; t: WebGLTexture; f: WebGLFramebuffer } | null } | null = null;
+  private card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** Is what was shown on it (again)? */ laid: boolean; /** The sky kept by direction; made while one still falls (`warm`). */ sky: { ink: WebGLTexture; far: WebGLTexture; blocks: WebGLTexture; f: WebGLFramebuffer; bf: WebGLFramebuffer; warm: number } | null; frame: WebGLFramebuffer; map: WebGLTexture; free: WebGLTexture; shade: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject; blocks: Cells | null; /** One cell in four (cloud-words.ts Kind). */ quarter: Cells | null } | null = null;
   /** The land's words for rocks and lakes with a cloud's shade in them: asked for with the first such piece. */
   private rocks: Programs | null = null;
   private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12), lay: new Float32Array(4), slab: new Float32Array(12), near: new Float32Array(8) };
   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
-  knobs = { near: 40, far: 16, fine: 0.02, dome: true };
+  knobs = { near: 40, far: 16, fine: 0.02, dome: true, /** From so high up in two goes (cloud-words.ts Kind). */ two: 250 };
   /** `helper` makes a map somewhere else and hands it back when it is whole. */
   constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job) => Promise<CloudMap>, private readonly picture: Uint8Array) {}
   lost(): void { const j = this.job; this.card = null; this.rocks = null; this.job = null; if (j !== null && j.key !== null) this.come.unshift({ map: j.map, key: j.key }); }
@@ -176,8 +183,8 @@ export class Clouds {
   /** Before a picture: which maps want making anew (the eye has gone a tenth of one, or the weather a step), and those that have come. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, sun: Three): void {
     const { sky } = this; if (sky === null) return; const l = Math.sqrt(dot(eye.at, eye.at)), at = turned([eye.at[0] / l, eye.at[1] / l, eye.at[2] / l], windOf(sky.drift));
-    this.seen = sun; this.sun = turned(sun, windOf(sky.drift)); const c = this.start(gl); c.programs.look(); this.lays(gl); this.warm(gl, c, eye);
-    for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k], gone = m === null ? 1e9 : Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS; if (this.asked[k] !== null || (this.had[k] === String(this.step) && gone < 0.2 * HALVES[k])) continue; const key = String(this.step); this.asked[k] = key; void this.helper({ layer: k, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.come.push({ map, key }); }); }
+    this.seen = sun; this.here = at; this.sun = turned(sun, windOf(sky.drift)); const c = this.start(gl); c.programs.look(); this.lays(gl); this.warm(gl, c, eye);
+    const up = eye.up ?? l - RADIUS; for (let k = 0; k < HALVES.length; k += 1) { if (up > FROM[k]) { if (up > FROM[k] * 1.2 && this.job?.map.layer !== k) { this.maps[k] = null; this.had[k] = null; } continue; } const m = this.maps[k], gone = m === null ? 1e9 : Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS; if (this.asked[k] !== null || (this.had[k] === String(this.step) && gone < 0.2 * HALVES[k])) continue; const key = String(this.step); this.asked[k] = key; void this.helper({ layer: k, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.come.push({ map, key }); }); }
   }
   /** One picture's share of what is to be laid on the card. Where nothing of a map has been shown yet it goes faster. */
   private lays(gl: WebGL2RenderingContext): void {
@@ -207,7 +214,7 @@ export class Clouds {
     gl.getExtension('EXT_color_buffer_float');
     gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number, size: number = MAP): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, size, size, HALVES.length * 2); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
     const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), shade = layers(gl.RG8, 1, gl.LINEAR, gl.LINEAR, SHADE), free = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, free); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, FREE, FREE, HIGH * HALVES.length * 2); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
-    const programs = new Programs(gl, 'clouds', TEXTS()); this.card = { gl, programs, P: programs.done, laid: false, sky: null, frame, free, shade, blocks: null, map, lump, none: gl.createVertexArray() as WebGLVertexArrayObject }; return this.card;
+    const programs = new Programs(gl, 'clouds', TEXTS()); this.card = { gl, programs, P: programs.done, laid: false, sky: null, frame, free, shade, blocks: null, map, lump, none: gl.createVertexArray() as WebGLVertexArrayObject, quarter: null }; return this.card;
   }
   /** The land's words with a cloud's shade in them, once they are translated: until then the plain ones draw. Those for rocks and lakes are asked for with the first such piece. */
   under(gl: WebGL2RenderingContext, name: Under): Program | undefined {
@@ -238,8 +245,8 @@ export class Clouds {
   }
   /** The near things' words with a cloud's shade in them (`near.ts` asks), once they are translated. */
   near(gl: WebGL2RenderingContext, name: string): Program | undefined { return this.nearest() === null ? undefined : this.start(gl).P[`near ${name}`]; }
-  /** The finest map there is that has a cloud: its shade is what lies round one's feet. */
-  private nearest(): CloudMap | null { const m = this.maps[0] ?? this.maps[1]; return m !== null && m.any ? m : null; }
+  /** The map whose shade lies round one's feet: the finest that has a cloud and holds the place, as the ground beside it is told (cloud-words.ts cloudLit), so that no tree stands in another light than the earth under it. */
+  private nearest(): CloudMap | null { const { here } = this; for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k]; if (m !== null && m.any && (k === HALVES.length - 1 || Math.max(Math.abs(dot(here, m.e)), Math.abs(dot(here, m.n))) * RADIUS < 0.88 * HALVES[k])) return m; } return null; }
   /** ...and what they must be told: where in that map's shade a place lies, which so near goes evenly with the place. `into`: from the world's axes to the frame they are told in. (cloud-words.ts NEAR_SHADE; the same sum as `cloudLit`.) */
   nearTell(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye, into: (v: Three) => Three): void {
     const m = this.nearest(); if (m === null) return; const c = this.start(gl), k = m.layer, sun = this.seen, l = Math.sqrt(dot(eye.at, eye.at)), up: Three = [eye.at[0] / l, eye.at[1] / l, eye.at[2] / l], by = -windOf((this.sky as Sky).drift), e = turned(m.e, by), n = turned(m.n, by), high = l - RADIUS, half = HALVES[k];
@@ -257,11 +264,11 @@ export class Clouds {
   private see(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye, lens: readonly [number, number]): void { gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, waysOf(eye)); }
   /** The clouds into what is bound, with their depth, before the land: what they hide is then never worked out. */
   draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number], into: WebGLFramebuffer | null): void {
-    if (!this.any) return; const c = this.start(gl), up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, kept = this.knobs.dome && up < DOME_UP && c.programs.has(DOMED) && this.keep(gl, c, eye, look, into); if (!kept) this.ahead(gl, c, eye, into);
-    const { p, at } = kept && c.sky !== null ? c.P.domeLay : c.P.look; gl.useProgram(p); gl.bindVertexArray(c.none); this.see(gl, at, eye, lens);
+    if (!this.any) return; const c = this.start(gl), up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, kept = this.knobs.dome && up < DOME_UP && c.programs.has(DOMED) && this.keep(gl, c, eye, look, into); const two = !kept && up >= this.knobs.two; if (!kept) this.ahead(gl, c, eye, into, two ? look : null);
+    const { p, at } = kept && c.sky !== null ? c.P.domeLay : two ? c.P.rest : c.P.look; gl.useProgram(p); gl.bindVertexArray(c.none); this.see(gl, at, eye, lens);
     if (kept && c.sky !== null) { gl.uniformMatrix3fv(at.uDome, false, this.tiles.frame); ([[c.sky.ink, 'uSky'], [c.sky.far, 'uFar']] as const).forEach(([t, u], k) => { gl.activeTexture(gl.TEXTURE4 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(at[u], 4 + k); }); gl.activeTexture(gl.TEXTURE0); }
-    else { this.hand(gl, at, eye); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, (c.blocks as { t: WebGLTexture }).t); gl.uniform1i(at.uAhead, 5); gl.activeTexture(gl.TEXTURE0); this.light(gl, at, look, up); }
-    gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); if (kept) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); } this.clear(gl);
+    else { this.hand(gl, at, eye); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, (c.blocks as { t: WebGLTexture }).t); gl.uniform1i(at.uAhead, 5); if (two) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, (c.quarter as { t: WebGLTexture }).t); gl.uniform1i(at.uFirst, 8); } gl.activeTexture(gl.TEXTURE0); this.light(gl, at, look, up); }
+    gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); if (kept || two) { gl.activeTexture(two ? gl.TEXTURE8 : gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); } this.clear(gl);
   }
   /** Of the kept sky: the frame it was begun in; where each tile looks, where the eye was when it was made, and when that was (-1: not made). `made`: how many tiles this picture made. */
   readonly tiles = { frame: new Float32Array(9), way: new Float32Array(TILES * TILES * 3), from: new Float64Array(TILES * TILES * 3), at: new Int32Array(TILES * TILES).fill(-1), now: 0, made: 0, light: '' };
@@ -299,10 +306,16 @@ export class Clouds {
   }
   /** For so many pictures more the sky isn't kept. */
   private falls = 0;
-  /** One look for each block of cells: from where to where it may meet a cloud. */
-  private ahead(gl: WebGL2RenderingContext, c: NonNullable<Clouds['card']>, eye: Eye, into: WebGLFramebuffer | null): void {
-    const w = Math.ceil(eye.w / BLOCK), h = Math.ceil(eye.h / BLOCK); if (c.blocks === null || c.blocks.w !== w || c.blocks.h !== h) { if (c.blocks !== null) { gl.deleteTexture(c.blocks.t); gl.deleteFramebuffer(c.blocks.f); } const t = gl.createTexture() as WebGLTexture, f = gl.createFramebuffer() as WebGLFramebuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, w, h); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); c.blocks = { w, h, t, f }; }
-    const { p, at } = c.P.ahead; gl.bindFramebuffer(gl.FRAMEBUFFER, c.blocks.f); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); this.see(gl, at, eye, [0, 0]); gl.uniform2f(at.uGrown, (w * BLOCK) / eye.w, (h * BLOCK) / eye.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  /** A picture of so many cells, made anew where it was another size. */
+  private cells(gl: WebGL2RenderingContext, had: Cells | null, w: number, h: number): Cells {
+    if (had !== null && had.w === w && had.h === h) return had; if (had !== null) { gl.deleteTexture(had.t); gl.deleteFramebuffer(had.f); } const t = gl.createTexture() as WebGLTexture, f = gl.createFramebuffer() as WebGLFramebuffer;
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, w, h); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { w, h, t, f };
+  }
+  /** One look for each block of cells: from where to where it may meet a cloud. `lit`: and then one cell in four found and lit, for the others to begin with. */
+  private ahead(gl: WebGL2RenderingContext, c: NonNullable<Clouds['card']>, eye: Eye, into: WebGLFramebuffer | null, lit: Lit | null): void {
+    const w = Math.ceil(eye.w / BLOCK), h = Math.ceil(eye.h / BLOCK), B = (c.blocks = this.cells(gl, c.blocks, w, h)); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(c.none);
+    { const { p, at } = c.P.ahead; gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.viewport(0, 0, w, h); gl.useProgram(p); this.hand(gl, at, eye); this.see(gl, at, eye, [0, 0]); gl.uniform2f(at.uGrown, (w * BLOCK) / eye.w, (h * BLOCK) / eye.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (lit !== null) { const { p, at } = c.P.first, Q = (c.quarter = this.cells(gl, c.quarter, Math.ceil(eye.w / 2), Math.ceil(eye.h / 2))); gl.bindFramebuffer(gl.FRAMEBUFFER, Q.f); gl.viewport(0, 0, Q.w, Q.h); gl.colorMask(true, true, true, true); gl.clearColor(-1, -1, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(p); this.see(gl, at, eye, [0, 0]); this.hand(gl, at, eye); gl.uniform2f(at.uWide, eye.w, eye.h); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.uniform1i(at.uAhead, 5); gl.activeTexture(gl.TEXTURE0); this.light(gl, at, lit, eye.up ?? 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
   clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D, 5], [gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_2D_ARRAY, 0], [gl.TEXTURE_3D, 6], [gl.TEXTURE_3D, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }

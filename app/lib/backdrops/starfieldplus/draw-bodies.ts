@@ -501,7 +501,7 @@ export function drawBodies(f: AddBodies) {
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
     // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
     const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
-    const clouded = LAND.hand?.clouded?.(its) === true; // (THE WEATHER ON THE LINE: it has the new clouds, so no storm of today's rains or flashes there)
+    const clouded = LAND.hand?.clouded?.(its) === true; // (THE WEATHER ON THE LINE: it has the new clouds, so no storm of today's rains, flashes or has its ring there)
     const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
     // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
     let gassy = false;
@@ -633,7 +633,7 @@ export function drawBodies(f: AddBodies) {
         });
       }
     };
-    if (gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) rings();
+    if ((gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) && !clouded) rings();
     if (gassy && overAir) hearAir(f, n);
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what

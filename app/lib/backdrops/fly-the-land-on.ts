@@ -396,7 +396,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
     // (The ball stands where it stands: an eye that looks aside by just so much, to a part of a cell.)
     const lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]], it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(up), rest: 0, up };
-    weather.over(drawer, world, view, look.sun);
+    weather.over(drawer, world, view, look.sun, up);
     if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
     if (!ready && !rested()) return false;
@@ -507,7 +507,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;
       if (waiting !== null) { round.near = waiting; waiting = null; }
-      weather.over(round, world, view, S); Object.assign(SEEN, { eye, look: round.look, round, files: source });
+      weather.over(round, world, view, S, up); Object.assign(SEEN, { eye, look: round.look, round, files: source });
       owes = ready && come >= 1;
       if (!owes) { patches.ready(w, h); return null; }
       // (THE PAGE'S BALL A LITTLE SMALLER than the land's, or it stands out past it by a cell: seen from so much higher that its rim lies a cell and a half further in.)
