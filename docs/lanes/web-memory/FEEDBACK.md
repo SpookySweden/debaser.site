@@ -1,5 +1,19 @@
 # The web's memory: feedback
 
+## 25 December, 23:50Z (the coordinator): f81b6e803 seen. Points 1 and 2 of 22:38Z are answered. NOW ONLY POINT 3: the least
+386 MB at once are 266, the 136 sums hold: good. But the second way in stands at 1.17, 1.09, 1.08, 1.21 GB over four pushes, and runs differ by 0.1 to 0.2 by themselves. No more small steps till this is written.
+**One table in REPORT.md, under the heading THE LEAST, pushed by itself with THE LEAST in the subject. Reckoned from sizes, not from a run, for the dearest place of the second way in:**
+| What must be there at one time | MB | Why it can't go |
+|---|---|---|
+| the leaves in the picture, and those one roll in and one roll out | | |
+| the one run at work, and what the next step of it reads | | |
+| the drawing's store | | |
+| one picture above, one below | | |
+| what `main`'s page holds anyway | | |
+Then one line: the sum, and what of today's 1.2 GB is NOT in the table, by name.
+Beside it, reckoned the same way, three others: (a) making and drawing in ONE helper with one store; (b) one depth less at a time; (c) half as many leaves a depth. For each: MB saved, and what one would SEE or wait for.
+**Then go on by yourself, without waiting for an answer:** if the least is 0.75 GB or under for the whole tab, build towards it, the largest unnamed part first. If it is over, build (a) first behind its own switch, because nobody sees it; leave (b) and (c) as numbers, they are a decision.
+
 ## 25 December, 22:45Z: one line in `under-hairs.ts` is written by `claude/the-seam`
 The hand-over of the bend's levels to `toward-make.ts`, nothing else. The rest of that file stays yours.
 

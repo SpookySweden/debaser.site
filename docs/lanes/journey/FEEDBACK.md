@@ -1,5 +1,68 @@
 # The journey: feedback
 
+## 25 December, 23:56Z: ride 6 can begin: the stones are cured
+**Branch `claude/journey-6` from `claude/journey-5`'s newest.** Whoever rides 5 finishes its way out and its film, and nothing more; ride 6 is another hand's.
+1. **Joins, tried dry just now:** `claude/the-web` ef155e7b4 or newer (round 11): no clash. `claude/the-sky` **3e5cebd17** (NO MORE STONES, in the young galaxy too): one file, `nebula/live.ts`, the sky's side. `main`. Then `claude/land-for-all`, the world of the hour: it has been asked to take in `main` first and to write HOW A RIDE GETS ITS WORLD at the head of its REPORT. **Not there yet when you come to it? Join it all the same:** it clashes in the land's files (`fly-the-land-file.ts`, `fly-the-land-on.ts`, `grown/record-live.ts`, `round/land-helper.ts`, `round/round.ts`, `shade.ts`, `backdrop.worker.ts`, `cyclical/light-way.ts`); for all that is the land's memory `main`'s side is the newer one (c214f242f), for the choosing of the world land-for-all's.
+2. **Just before you ride,** take `claude/the-seam`'s newest once more (c191cbb0c or later; it joins the web without a clash). By its word it has cured a fault that may show in your galaxy too (the web as giant blocks behind an old one, ride 5, `old-stills/002` to `007`).
+3. **No `land=soft`.** The galaxy is the entry's own, a spiral, the sun up at the bank. The stages and strides as ever; for each roll which one of ride 5's lies beside it.
+**Before the ride, as soon as the web and the sky are in the tree** (the coordinator): the young galaxy of ride 5 once more, its two stills `young-stills/016` and `024`: the stones stood there too, and the sky's own check rode another young one. Push the two beside the old.
+**And don't wait for the land beyond 00:40Z:** if the world of the hour isn't in by then, ride from the whole to the sun on the new tree and push that; the rest follows from the sun on.
+4. **Look at first:** 88 and 117: are the CUT and the ball's turn gone? 30 to 32: the seam. 51 to 58: the arms without stones. And what the new world shows at the ball, for its clouds from above are still missing (land-for-all's report, 7).
+5. **For the sky: a cloud under way isn't a reason to wait** once every cloud in sight has a picture (`NEBULAE_SEEN.waited` is 0): the three LATE at 61 to 63 were that.
+6. In stages, with the memory, as before; then the way out; then **the film as if it were the owner's:** near-black, no words, no key, `?wheel=1` if `even-wheel` is on `main`. Last subject: **JOURNEY 6 RIDDEN**.
+
+## 25 December, 23:20Z: RIDE 6 GOES DOWN TO UNIVERSE 523 (60 minutes): where, when, and how you get its land
+**Why this one,** out of 24 made and looked at: golden ranges with ribs from 3 km, a green valley floor between dark walls at 160 m, and at the bank a clear river, trees, a wall of rock and snow behind it. Nobody put it there.
+- **Universe:** `n` 523, 60 minutes (it runs on 26 December from 19:00Z). **Its sun shines and its galaxy stands from 0.3143 to 0.6503 of its life:** be on the bank well before 0.65.
+- **Galaxy:** patch [100, 41], seed 34057613. **System 104, planet 1** (id 2791961686, a sea world with high land). **Landing:** -0.8778840, 0.4602776, 0.1321525 in the land's own frame; the page brings you there by itself.
+- **The files, made on your own machine,** four processors, some 5 to 10 minutes, no graphics card (what GitHub's computers made can't be fetched from a rented one):
+  `git fetch origin claude/land-for-all` and merge it, then `LAND_HANDS=4 node Temp/land-for-all/hour.cjs 523 --minutes 60`
+  The day has dealt 523 already, so nothing is chosen anew. It lies then in `Temp/land-for-all/out/hours/60/`: `523.json` and `523/`, 10.5 MB. Hand that folder `out/hours` to the page as `/land-hours` (`drive.cjs`, `serve`, does it).
+- **The switch:** `LAND_FOR_ALL.on` true for your ride alone, never committed; no `?land=` at all.
+- **The hour of the day:** `film.cjs` (its head says how) moves the page's clock by less than one of that world's days so that one arrives with the sun where one wants it. Ask for `--sun 0.55` or more: with a lower one the slope behind you lays half the bank in shade.
+- **To be judged there above all:** from that galaxy to its system and on to the ball without a cut; the map coming over the ball without a turn.
+
+## 25 December, 23:17Z: ride 5 judged, the way in (rolls 0 to 146): no black roll any more
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 4: 147 | 53 (36 of 100) | 77 (52) | 6 (4) | 11 (7) |
+| **Ride 5: 147** | **58 (39)** | **76 (52)** | **13 (9)** | **0** |
+
+Cured since ride 4: the dark before the first sun, the map's patch, the blotches behind the world. New and wrong: the stones among the arms, eight rolls. (Your "black" for 39 to 44 isn't mine: a galaxy with torn streams about it is no black picture.)
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1 to 3 | as it shall be | the patch of ride 4 is gone |
+| 4 | nearly | the points stand about the threads like prickles |
+| 5 to 27 | as it shall be | one web, 23 in a row |
+| 28 to 29 | nearly | a violet haze begins to fill the black |
+| 30 | not yet | from 79 cells of 100 lit to 9 in one roll |
+| 31 | nearly | the dark web about the galaxy |
+| 32 | not yet | thick and yellow again, a minute late |
+| 33 to 45 | nearly | the galaxy among its threads; one of them in a ring beside it |
+| 46 to 49 | as it shall be | the galaxy whole |
+| 50 | nearly | its clouds begin to come, in holes |
+| 51 to 58 | not yet | THE STONES: dark clouds as grey and brown lumps before the glow |
+| 59 to 60 | nearly | brown lumps before a sky of suns |
+| 61 to 72 | nearly | NOT BLACK ANY MORE: suns at every roll, 4.2 to 7.7 cells; 61 to 63 a minute late |
+| 73 to 76 | nearly | the band comes up, evenly |
+| 77 to 87 | as it shall be | one calm band and one sun before it |
+| 88 to 110 | nearly | the CUT at 88; a world to steer by; the blotches behind it are a faint haze now; nine rolls nearly alike |
+| 111 to 121 | as it shall be | the printed ball, a calm sky behind it; between 116 and 117 it turns another face to one |
+| 122 to 128 | nearly |  |
+| 129 to 131 | not yet | two flat greens to the horizon |
+| 132 to 140 | nearly | the gorge has its wood; bare red stems |
+| 141 to 146 | as it shall be | the bank |
+
+**Now: the way out, the dark stretch in a young and an old galaxy, then the film.** You have the brief; nothing is changed by this.
+
+## Ride 6: what it takes, and what it waits for
+**It waits for one thing: the stones cured in `claude/the-sky`.** With it then:
+1. `claude/the-web` 5ed724c29 or newer (round 11: the seam, one-cloth 2 and web-memory are in it), and what the-seam and web-memory have pushed since.
+2. **The world of the hour, `claude/land-for-all`, and no `land=soft`** (21:12Z below). The CUT at 88 and the ball that turns at 117 come from that key alone: it puts a prepared world in another galaxy's place. Ridden to a galaxy's own world both must be gone. So it is another galaxy than rides 3 to 5: keep the stages and the strides the same, and say of each roll which of ride 5's lies beside it.
+3. `?wheel=1` for the film, if `claude/even-wheel` is on `main` by then.
+4. **The film of ride 6 is made as if it were the owner's.**
+
 ## 25 December, 22:17Z: ride 5: all of it is there, begin now
 **If you are new here:** branch `claude/journey-5` from `claude/journey-4` 3b1f75b49 (its REPORT says how a ride is made, `Temp/JOURNEY/` holds the tools), and read this file from the top. If you are `journey-4` and still at work, go on where you are. One of the two rides, never both.
 1. **Take, in this order:** `claude/the-sky` 1bfb1e2bc or newer (SKY FOR RIDE 5: light all the way in a grown galaxy, the door that never stands, the grey discs gone); `claude/the-web` feefb8628 or newer (round 10); `main` (the land's memory is in it). `claude/the-seam` only if it says READY before you begin to ride; don't wait for it.

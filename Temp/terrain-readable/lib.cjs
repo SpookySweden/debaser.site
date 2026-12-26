@@ -70,6 +70,8 @@ function load({ rev, plants = [], more } = {}) {
   more?.(get);
   // (What air does to a sun, the same.)
   if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
+  // (`SECOND_SKY=1`: with a second sun in visitors' sky and the evening without rings, off for visitors till Luke's yes: every check of the sky holds with it on and off.)
+  if (L.Air?.SECOND_SKY !== undefined && process.env.SECOND_SKY === '1') L.Air.SECOND_SKY.on = true;
   // (The high air over one's head, the same.)
   if (over[path.join(TERRAIN, 'overhead.ts')] !== undefined) L.High = get(path.join(TERRAIN, 'overhead.ts'));
   if (over[path.join(TERRAIN, 'ozone.ts')] !== undefined) L.Ozone = get(path.join(TERRAIN, 'ozone.ts'));
