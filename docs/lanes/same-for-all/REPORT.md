@@ -1,5 +1,18 @@
 # SAME FOR ALL: report
 
+## The third session (26 December): the pieces cut to the time there is
+
+### First, what one set costs (00a5e57bf, before any mend)
+At rest at 32:00, 600 x 323, by `Temp/same-for-all/set-cost.cjs`, twice each, nothing beside it:
+
+| Cycle | All pieces of a set | The field | The threads | They lie in | A set is due every |
+|---|---|---|---|---|---|
+| the hour's | 114 and 110 ms | 9.6 ms in 16 pieces | 105 and 101 ms in 29 pieces, the largest 9 | 45 pictures of 540 | 9 s |
+| ten minutes' | 112 and 108 ms | 9.6 ms in 16 pieces | 102 and 98 ms in 29 pieces, the largest 10 | 45 pictures of 90 | 1.5 s |
+
+That is well over the 45 ms the FEEDBACK names. But `main` pays for its sets too. At ten minutes its middle picture at rest is 6.8 to 6.9 ms, that of 00a5e57bf 7.1 to 7.2, and one with none of this work 6.0 to 6.3. Laid
+evenly over 90 pictures a set is some 1.2 ms in each. So it comes out at about the +0.5 allowed, and has to be measured before a helper thread is thought of.
+
 ## The second session (26 December): the same map, without the heaped work
 
 Whoever has just come, or comes home from a galaxy, gets the same map as everybody, and no picture on the way has more than its share of the work: one piece a sixtieth of a second (before: up to 6, and 40 on the way home).
