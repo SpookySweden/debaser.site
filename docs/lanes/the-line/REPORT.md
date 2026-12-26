@@ -1,6 +1,17 @@
 # THE LINE: report
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
+## STOPPED, 26 December: the door is shut until the laptop has timed the line
+Nothing may join whose price isn't known, and no price can be known before the laptop's first row (FEEDBACK 25 December, 22:25Z). **Ready outside, each as one push, in this order:**
+| | Branch | What it brings | Cells changed in the ten views |
+|---|---|---|---|
+| 1 | `claude/the-line-next` 5be971e91 | turning: a skin drawn straight into its layer, ten copies fewer each; `main` with its memory limits | 0 |
+| 2 | `claude/the-line-light` 59f0d6e2c (on 1) | the near things hold 269 MB at the bank, not 403 (counted). **Please measure it by itself: it needs no times** | 0 |
+| 3 | one number, `LAYERS` 360 | some 50 MB less, 4 in 100 more skins made while turning | not drawn |
+| 4 | `claude/the-line-waiting` 6633edc77 (on 2) | the country 18 | six views better, four the same |
+
+Their reports are sections 17 and 18 on those branches; how to go on: `KEEPER.md` here.
+
 ## Where each branch stands
 | Branch | |
 |---|---|
