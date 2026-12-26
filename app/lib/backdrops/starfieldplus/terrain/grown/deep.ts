@@ -703,6 +703,7 @@ const WIDE_FROM = 5;
 const WIDE_FULL = 16;
 const STRIP = 14;
 const STRIP_OVER = 0.5;
+const STRIP_FADES = 30;
 const SIDE_STANDS = 1;
 const SIDE_REACH = 110;
 /** The banks of a river handed down stand over it by this much of a sample. */
@@ -1250,6 +1251,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   /* 4b. THE LAND'S BONES: A GREAT RIVER IS NO LINE. Its water lies half its width to either side, and beside that is ground it has laid down: a strip where one stands. Only then its valley's side goes up, as steeply as it holds. (Told by its middle alone the side stood 40 m high where the water ends.) */
   /** (A brook that comes to it runs on that strip: so high its water may lie there, by the great one's; null: no great river here.) */
   let under: Float32Array | null = null;
+  /** How far the rock's beds show, 0 to 1: on a strip that a river has laid itself there is gravel and no step of rock, and they come up again where its valley's side does (null: they show everywhere). */
+  let rocky: Float32Array | null = null;
   if (bones && ARRIVES.wide) for (const r of list) {
     const water = 0.5 * CHANNEL * Math.sqrt(r.water);
     if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
@@ -1272,6 +1275,11 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
         const d = apart(x - px, y - py);
         if (d > reachM) continue;
         const most = r.line[q + 2] + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
+        const bare = 1 - great * (1 - smooth(room, room + STRIP_FADES, d));
+        if (bare < 1) {
+          rocky ??= new Float32Array(N * N).fill(1);
+          if (bare < rocky[c]) rocky[c] = bare;
+        }
         if (d < room) {
           under ??= new Float32Array(N * N).fill(1e9);
           if (most < under[c]) under[c] = most;
@@ -1637,6 +1645,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     const out = floor;
     const shown = beddedIn(w, here, h, from, cell, (x, y) => dryAt(y * N + x), at, (c) => fixed[c] === GROUND.SEA || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.ICE || area[c] >= GREAT, (c) => area[c] >= GREAT || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.SEA, even, above, curved, out);
     if (shown !== null) {
+      if (rocky !== null) for (let c = 0; c < N * N; c += 1) if (rocky[c] < 1) out[c] = h[c] + (out[c] - h[c]) * rocky[c];
       p.bare = p.h;
       p.h = new Float32Array(K2);
       p.lifts = new Float32Array(K2);
