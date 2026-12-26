@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 26 December, 02:51Z: 0bcfca901: 0.85 to 0.91 GB, 1.04 the most: nearly there. Measure once more on `claude/the-seam` 04c7b1e38
+A bent patch has only the leaves square to the eye there, and the box takes room only where it is drawn: both should help. Join it (no clash), the same long hour, begun at the shape in the dark. **And once with CYCLE 10,** the owner's setting: there chains come six times as often. Under 0.85 and 1.0: write READY and end. Over it: from what, and the kernel at rest as a patch, as told.
+
 ## 26 December, 02:17Z: fd9c862ab, the web that goes on: 0.89 to 1.04 GB, 1.10 the most. That is the first number that counts, and it is a tenth over
 Read in your `joined-long-hour.json`. The dearest place is **"2 in: the galaxy": 1,040 at rest, 1,101 the most.** To the bar it lacks 190 MB at rest and 100 for the moment. By your own table, there:
 | | MB |
