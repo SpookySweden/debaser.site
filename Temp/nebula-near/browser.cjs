@@ -341,7 +341,11 @@ function count(px, was, soon) {
     }
     await sleep(MEMORY ? 15_000 : 0);
     await memory('in the cloud, at rest');
-    for (let n = 0; n < 50 && (await inGalaxy()); n += 1) {
+    // (Till 2026-12-26 this ride stood at 0.6 of the cloud's size and called it far out: whether one is in a galaxy is asked of a mark the page no longer has. By the cloud itself: forty of its sizes.)
+    let far = 0;
+    if (MEMORY) for (let n = 0; n < 40 && far < 40; n += 1) { const c = (await look()).sky?.cloud; if (c) far = c.off / c.size; await roll('out'); await sleep(400); }
+    if (MEMORY) console.log(`rolled out to ${far.toFixed(0)} of its sizes`);
+    else for (let n = 0; n < 50 && (await inGalaxy()); n += 1) {
       const c = (await look()).sky?.cloud;
       if (MEMORY && c && c.off > c.size * 3) { await memory('out again, just now'); await sleep(120_000); await memory('out again, two minutes on'); await browser.close(); done(errors.length > 0 ? 1 : 0, errors[0]); }
       await roll('out'); await sleep(400); await still('out from the nebula', 'nebula-out', n % 2 === 1); }
