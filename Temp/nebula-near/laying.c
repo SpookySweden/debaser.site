@@ -129,6 +129,10 @@ static inline V over(V was, V own, V keeps) {
 static const int *fireAt; static const u32 *fireDots; static const u8 *fireHows; static int fireK, fireThere, fireCome, fireRow;
 EX(fires) void fires(const int *at, const u32 *d, const u8 *h, int k, int there, int come) { fireAt = at; fireDots = d; fireHows = h; fireK = k; fireThere = there; fireCome = come; }
 #define EACH 0x0001000100010001ull
+/* how many times as steeply as evenly one wide dot goes over into the next (`kept.ts` `Laid.edge`; 1: evenly) */
+static int EDGE = 1;
+EX(edges) void edges(int by) { EDGE = by; }
+static inline u32 edged(int f) { f = (f - 128) * EDGE + 128; return f < 0 ? 0 : f > 256 ? 256 : f; }
 static inline void cells(int i0, int i1, int at, int x, int y, int dx, int dy, int many, int half, int blur, const int row, const int soft, const int inner, const int fire) {
   const int mostX = (int)((tw - 1.01) * FINE), mostY = (int)((th - 1.01) * FINE), rim = tw >> 3;
   for (int i = i0; i < i1; i += many, at += many, x += dx, y += dy) {
@@ -146,7 +150,7 @@ static inline void cells(int i0, int i1, int at, int x, int y, int dx, int dy, i
       const u32 *q = dots + (sy >> 16) * tw + (sx >> 16);
       u64 ab = *(const u64 *)q, cd = *(const u64 *)(q + tw);
       if (!fire && (ab | cd) == 0) continue;
-      u32 fx = (sx >> 8) & 255, fy = (sy >> 8) & 255, w1 = ((256 - fx) * (256 - fy)) >> 8, w2 = (fx * (256 - fy)) >> 8, w3 = ((256 - fx) * fy) >> 8, w4 = 256 - w1 - w2 - w3;
+      u32 fx = edged((sx >> 8) & 255), fy = edged((sy >> 8) & 255), w1 = ((256 - fx) * (256 - fy)) >> 8, w2 = (fx * (256 - fy)) >> 8, w3 = ((256 - fx) * fy) >> 8, w4 = 256 - w1 - w2 - w3;
       own = wasm_i16x8_add(wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(wasm_i64x2_splat(ab)), wasm_u64x2_make(w1 * EACH, w2 * EACH)), wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(wasm_i64x2_splat(cd)), wasm_u64x2_make(w3 * EACH, w4 * EACH)));
       own = wasm_u16x8_shr(wasm_i16x8_add(own, wasm_i64x2_shuffle(own, own, 1, 0)), 8);
       if (!fire && wasm_i64x2_extract_lane(own, 0) == 0) continue;
@@ -196,7 +200,9 @@ static inline void four_(int at, V vx, V vy, int many, V by, V wide, const u8 *n
   /* (the upper two dots of two look-ups in one, and the lower two) */
   const V a0 = wasm_v128_load64_lane(q1, wasm_v128_load64_zero(q0), 1), b0 = wasm_v128_load64_lane(q1 + tw, wasm_v128_load64_zero(q0 + tw), 1), a1 = wasm_v128_load64_lane(q3, wasm_v128_load64_zero(q2), 1), b1 = wasm_v128_load64_lane(q3 + tw, wasm_v128_load64_zero(q2 + tw), 1);
   if (!wasm_v128_any_true(wasm_v128_or(wasm_v128_or(a0, b0), wasm_v128_or(a1, b1)))) return;
-  const V fx = wasm_v128_and(wasm_i32x4_shr(sx, 8), low), fy = wasm_v128_and(wasm_i32x4_shr(sy, 8), low), gx = wasm_i32x4_sub(one, fx), gy = wasm_i32x4_sub(one, fy);
+  const V half_ = wasm_i32x4_splat(128), steep = wasm_i32x4_splat(EDGE);
+#define EDGED(f) wasm_i32x4_min(wasm_i32x4_max(wasm_i32x4_add(TIMES(wasm_i32x4_sub(f, half_), steep), half_), none), one)
+  const V fx = EDGED(wasm_v128_and(wasm_i32x4_shr(sx, 8), low)), fy = EDGED(wasm_v128_and(wasm_i32x4_shr(sy, 8), low)), gx = wasm_i32x4_sub(one, fx), gy = wasm_i32x4_sub(one, fy);
   const V w1 = wasm_u32x4_shr(TIMES(gx, gy), 8), w2 = wasm_u32x4_shr(TIMES(fx, gy), 8), w3 = wasm_u32x4_shr(TIMES(gx, fy), 8), w4 = wasm_i32x4_sub(wasm_i32x4_sub(wasm_i32x4_sub(one, w1), w2), w3);
   const V up = wasm_v128_or(w1, wasm_i32x4_shl(w2, 16)), down = wasm_v128_or(w3, wasm_i32x4_shl(w4, 16));
 #define BESIDE(v) wasm_i8x16_shuffle(v, v, 0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15)
@@ -380,11 +386,11 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
 }
 /* the rows of a stack wiped */
 EX(wipe) void wipe(u32 *s, int w, int h, int first, int every) { for (int j = first; j < h; j += every) __builtin_memset(s + j * w, 0, w * 4); }
-/* every other row of a stack is what lies between the two beside it (a half goes down in two cells and up in the next two, or it were darker on the whole) */
+/* every other row of a stack is what lies between the two beside it (a half goes down in two cells and up in the next two, or it were darker on the whole); of crisp dots (`edges`) the one above it once more: what lies between two is a smear */
 EX(between) void between(u32 *s, u8 *c, int w, int h, int first, int every) {
   const V low = wasm_i32x4_const(0x01010101, 0x01010101, 0, 0);
   for (int j = first + every; j < h; j += every * 2) {
-    u32 *to = s + j * w; const u32 *a = to - w * every, *b = j + every < h ? to + w * every : a; int i = 0;
+    u32 *to = s + j * w; const u32 *a = to - w * every, *b = j + every < h && EDGE == 1 ? to + w * every : a; int i = 0;
     for (; i + 4 <= w; i += 4) { V x = wasm_v128_load(a + i), y = wasm_v128_load(b + i); wasm_v128_store(to + i, wasm_i8x16_sub(wasm_u8x16_avgr(x, y), wasm_v128_and(wasm_v128_xor(x, y), low))); }
     for (; i < w; i++) to[i] = (a[i] & b[i]) + (((a[i] ^ b[i]) >> 1) & 0x7f7f7f7f);
     __builtin_memcpy(c + j * w, c + (j - every) * w, w);

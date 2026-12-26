@@ -52,6 +52,8 @@ const PATIENT = 40;
 /** ...and at one made ahead, that only gives way to a quick one. */
 const GIVING = 80;
 
+/** Whether a quick picture's dots run into each other (OFF since round 7: a soft picture is worse than a coarse one). */
+export const SMOOTH = { on: false };
 type Kept = { block: Volume; bytes: number; lit: string };
 
 /**
@@ -133,7 +135,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   function* painted(parts: Seen[], f: Frame, { inks, long, law, deep, fires, burns, quick }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
     if (deep === true) {
       const made = yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1), fires);
-      const tiles = quick === true ? smoothed(made, 2) : made;
+      const tiles = quick === true && SMOOTH.on ? smoothed(made, 2) : made;
       return burns === undefined ? tiles : [{ ...tiles[0], burns: firesIn(tiles, burns.most, burns.spare) }, ...tiles.slice(1)];
     }
     return [yield* paint(parts, f, inks, long, law)];

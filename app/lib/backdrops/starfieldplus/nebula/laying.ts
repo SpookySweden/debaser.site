@@ -20,7 +20,7 @@ const WIDE = 1.2;
 const [RUN, BAND] = [16, 8];
 
 type Kernel = {
-  readonly memory: WebAssembly.Memory; room(bytes: number): number; begin(): void; says(): number; which(): number; asideX(): number; asideY(): number; bayer(): number;
+  readonly memory: WebAssembly.Memory; room(bytes: number): number; begin(): void; edges(by: number): void; says(): number; which(): number; asideX(): number; asideY(): number; bayer(): number;
   wipe(stack: number, w: number, h: number, first: number, every: number): void;
   depth(w: number, h: number, first: number, every: number, big: number, full: number, n0: number, n1: number, j0: number, j1: number, stack: number, clears: number, dots: number, hows: number, near: number, tw: number, th: number, kw: number, kh: number, have: number, on: number, x: number, y: number, some: number, lits: number): number;
   blocks(dots: number, w: number, h: number, out: number): void;
@@ -183,6 +183,7 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
   if (r === null) return null;
   const { k, says } = r;
   const { first, every } = q;
+  k.edges(how.edge ?? 1);
   const [i0, i1, j0, j1] = q.box;
   const full = how.full === true;
   // (Every row at once of two pictures, one giving way to the other, their dots so much wider than the cells: every other row is looked up, and the one under it lies between the two beside it. Not the same to the last cell: 2 to 4 in 100 are more than 4 of 255 other than they

@@ -1077,7 +1077,7 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of one kept in depths, with nothing of its clouds cut off (`cutTo`): the part of the screen they are on, and only that is gone over. */ readonly box?: Box; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; /** How the eye has set itself there (`march.ts` `eyeSets`). */ readonly sets?: number; readonly eye?: From; readonly ball?: Ball } };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Of one kept in depths whose dots are wider than the cells: so many times as steeply as evenly one goes over into the next (a whole number; 1: evenly, a smear when they are wide). */ readonly edge?: number; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of one kept in depths, with nothing of its clouds cut off (`cutTo`): the part of the screen they are on, and only that is gone over. */ readonly box?: Box; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; /** How the eye has set itself there (`march.ts` `eyeSets`). */ readonly sets?: number; readonly eye?: From; readonly ball?: Ball } };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
@@ -1625,6 +1625,8 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   };
   let band = -1;
   let looked = 0;
+  const steep = how.edge ?? 1;
+  const edged = (f: number): number => Math.max(0, Math.min(256, (f - 128) * steep + 128));
   const run = (t: Tile, i0: number, i1: number, j: number): void => {
     const px = LINE[2];
     const py = LINE[3];
@@ -1679,8 +1681,8 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
           sx = sx < 0 ? 0 : sx > (tw - 1.01) * FINE ? ((tw - 1.01) * FINE) | 0 : sx;
           sy = sy < 0 ? 0 : sy > (th - 1.01) * FINE ? ((th - 1.01) * FINE) | 0 : sy;
           const q = (sy >> 16) * tw + (sx >> 16);
-          const fx = (sx >> 8) & 255;
-          const fy = (sy >> 8) & 255;
+          const fx = edged((sx >> 8) & 255);
+          const fy = edged((sy >> 8) & 255);
           const w1 = ((256 - fx) * (256 - fy)) >> 8;
           const w2 = (fx * (256 - fy)) >> 8;
           const w3 = ((256 - fx) * fy) >> 8;
