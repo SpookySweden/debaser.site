@@ -1,7 +1,27 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 03:36Z.
+**Still being measured.** What stands here was seen by 03:52Z.
+
+## THE CLAIM OF THE TAKE-OVER: `Temp/check-omega-take-over.cjs`, red on 1b7d74ddb at all three widths
+CYCLE 10, universe 523, minute 9 to 19, one page alone, 100 s each, about four stills in five seconds. **The web is held against the galaxies of the very same stills:** the page says where each of some 3,000 stands, and every part of the window is looked for on the next still about the place its own galaxies have gone to.
+| Wide | Quiet, a second | Over 2 cells, or another web | 20 s after coming, the depths in the picture without any leaves |
+|---|---|---|---|
+| 292 million | 0.3 cells | **23 cells** (75 to 77 s, the new chain's patches come), 4 (89 to 90 s, its leaves), 3 | at 2 stills of 58 |
+| 91 million | 0.6 | another web twice (77 and 92 s, the same two moments), 9, 8, 6, 5 cells | at 19 of 59 |
+| 31 million | 0.9 | 10 to 15 cells a second for the first 8 s, 13 steps in all | **at 49 of 65** |
+
+- **The planted fault is seen:** at 292 million the web moved by 5 cells from the middle still on: 5 cells told, at just that second, everything else as before (`--plant 5`).
+- 45 and 36 cells were 04c7b1e38's, and counted from still to still; on 1b7d74ddb it is 23 and 4 at 292 million, against the galaxies. Less, not cured.
+- A finer depth woven for the first time (24 s, 45 s) is told and isn't red: that is no take-over.
+- **What it can't tell:** the bar of 2 cells has not been seen green over a whole ride, for there is no ride without a take-over that leaps. The quiet seconds between show that it can be.
+- By itself on a folder of stills: 20 s. With `--ride <built page>` the three rides first: seven minutes.
+
+### All the way round in the hour of 10 (1b7d74ddb, 10 s a stand; `stills/proof-12-whole-hour-of-10.png`: 31 in, 10 in, 31 out after 4 s and after 10)
+1. **31 million on the way out: the oblong again.** The picture of 10 million hangs small in the middle of an older one, with straight edges, for the whole stand.
+2. **Rolled out from the opening view, from minute 6 to 13, one never left the map:** 60 rolls, a roll a second, and the way out stayed at 0. At minute 30 the same hand came out at once. Seen once; the cause not looked for.
+3. Out at the shape, minute 30: black for some 6 s, then it is there. So in this hour the box does come; the lasting black of the hour of 60 didn't.
+4. 31 in one smooth beam; 10 in half empty. No black stand but the one of 3.
 
 ## THE WHOLE IN THE DARK, 1b7d74ddb, ALL THE WAY ROUND, hour of 60
 Universe 523, from minute 14, one page alone, 25 s a stand: shape, map, in to 9 million, out to the shape. `stills/proof-12-whole-round-trip.png`: 108 million in, 28 in, 9.3 in, the shape at the end. **Only what isn't right:**
