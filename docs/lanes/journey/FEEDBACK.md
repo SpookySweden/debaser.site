@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
+The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
+1. The way out first, to its end.
+2. **Then a try of ten minutes:** the web without `web-memory` and without the seam's later work, that is `app/lib/backdrops/cyclical/` for the web's own files as they are in `claude/one-cloth` **b264a9d00** (two helpers, no limit; the proof found it whole everywhere, at 8.6 GB), in a copy of your tree: rolls 14 to 40 in 523, beside ride 6's. Push the sheet by itself, subject **THE WEB WITH TWO HELPERS**. If the files don't go together within a quarter of an hour, leave it.
+3. THE WEB GOES ON (`claude/the-seam`), when it is there: rolls 0 to 48 with that. It is the way that counts; the try only tells what 6b has to look like, and is the film's web if the cure should take long.
+
 ## 26 December, 01:12Z: for the film take `claude/land-for-all` ed2aeb38a as well: it joins without a clash
 Tried dry against your de181db86. Three things in it are for you:
 1. **When to set out:** its film finds the moment by an unseen flight first, so that the sun stands best over the landing when one comes down (e7c1ef42a, 9c9c776c8). Ours is longer, from the whole on: the same trick, reckoned back from the bank.

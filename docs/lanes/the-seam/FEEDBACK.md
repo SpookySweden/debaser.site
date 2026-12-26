@@ -1,5 +1,13 @@
 # THE SEAM: feedback
 
+## 26 December, 01:22Z: BOTH causes are one now, and yours: ONE helper is left, and what one looks at doesn't come first
+The web's proof, 1e1a7dccf: nearer than 0.03 maps wide the rope is missing because of the **second helper that only wove leaves: `web-memory` took it away (7ccaf00fa).** Round 10 with one helper shows the same missing rope. And ride 6 (97d5d9e29): in universe 523 the limit at 6,000 instead of 1,600 changes nothing from roll 18 on; in its two minutes of standing the one helper was never without work, **it made the row for the galaxy, threw it away and made it again,** and in between the hour's next moment. The map's leaves in the picture never got their turn, and nobody said that they were missing.
+**So the cure is the order of the one helper's work, for every ask:**
+1. the leaves of the two depths in the picture; 2. the patch they need; 3. the depth one roll ahead; 4. the row for the galaxy, and only from the width on where it is seen within two rolls; 5. the hour's next moment, patch by patch.
+A piece of work of a lower kind gives way as soon as one of a higher is asked for, between two of its steps. **The row, once made, isn't thrown away** till the new one is there.
+`underWaits` is true till 1 is done; then rides, films and checks wait of themselves.
+If that isn't quick enough by your claim (0.95 of round 10's light on the ride of 758 pictures), write by how much: then the second helper comes back, for its price in MB.
+
 ## 26 December, 01:09Z: the picture your claim is held against
 **THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours are rows 1 to 3: the same strands to the eye, light no less than 0.95 of it, with the limit on. The owner's film will be made of just that web, by a way round, before your cure is there; so what you give back has to be what was shown.
 

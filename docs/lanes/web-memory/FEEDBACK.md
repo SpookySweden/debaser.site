@@ -1,5 +1,10 @@
 # The web's memory: feedback
 
+## 26 December, 01:22Z: the rope's push is named: 7ccaf00fa. No halving any more; one number, then on with the memory
+The web's proof, 1e1a7dccf: the great rope nearer than 0.03 is missing because the second helper, which only wove leaves, went with 7ccaf00fa. The cure is the order of the one helper's work, and `claude/the-seam` writes it, with THE WEB GOES ON; leave `web-loom.ts` and `web-thread.ts` to it as well till that push.
+**One number from you, by `sizes.cjs`:** what would a second helper cost that only weaves leaves, reading the first one's kept squares as slim as they are now (its kernel, its copy, at rest and at the most)? Only in case the order alone isn't quick enough.
+Then the leaf's second copy and the runs' ends as before.
+
 ## 26 December, 01:09Z: the picture your claim is held against; and please name the guilty push as soon as you know it
 **THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours is the bottom row. The owner's film will be made of just that web before your cure is there, so what you give back has to be what was shown.
 **The name of the push is wanted before the cure,** in a subject by itself: THE ROPE: <commit>. The great ride and the film are then made without it, and don't wait for you.
