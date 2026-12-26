@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:40Z: the film over 523 and its four stills, seen picture by picture: YES. Two small things are left, the first is still open since 00:52Z
+**This is what was wanted.** From snow over golden ranges, past dark pillars of rock into a green valley and down to a clear river; no shade that goes out in one picture any more. The evening is the finest: the sun behind burning leaves, and every pebble in the shade with a lit and a dark side. Night has its stars. And a report that tells a ride its world in ten points.
+1. **NO CLOUDS OVERHEAD ABOVE THEIR HEIGHT: not in 754d30e1d yet** (`globe.ts` has `DECK = 0.022`, `DECK_FADE = 0.005` as before; that your film shows none is that hour's weather). The order stands below, 00:52Z: where the new land is all one sees, the deck comes in from 12 km down and is whole at 8, in `over` alone (line 2559), by a height your hand tells; without it every cell as today. **It comes before anything else:** the journey's film goes the same way and has to look for a clear hour until then.
+2. **The plain ball before the world is dressed** stands there for some seven pictures still (9.8 to 10.0 s), bluish now, with a bright ring in it. If that is today's own way for every world, write one line about it in your report, where it is made (file and line), and leave it: it goes to whoever has the bodies. If it comes from the film's quick flight alone, say that.
+Memory at the bank, 1,183 MB and 928 half a minute later: the rest is the near things', told to the line's keeper, who has brought them from 403 to 269 MB since (6482bfbd9). Take the line in when he has pushed again, and count once more.
+
 ## 26 December, 00:52Z: AT ONCE, for ride 6's film: no clouds overhead while one is above them
 At 75 km coarse dotted clouds hang over one. The cause is a number of today's ground: `globe.ts` `DECK = 0.022` radii is 140 km, `DECK_FADE` 32 more; so the deck comes in overhead from 140 km down. **Where the new land is all one sees, the deck comes in from 12 km down and is whole at 8:** let the view carry that (a height told by your hand, none told: today's number), and use it in `over` alone (line 2559); where the clouds stand in the sky (`deckAt`) stays as it is, or they would change their size on the ground.
 Off, or on any world without the new land: every cell as today. Prove it by the 1,008 pictures, and by one still each at 75, 14, 10 and 3 km on 523: none, none, some, all.
