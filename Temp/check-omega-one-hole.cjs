@@ -323,12 +323,10 @@ claim('RUB OUT: a hole is its disc and nothing else', () => {
     alone(`${what} at ${m}`, () => {
       const px = new Uint32Array(W * H);
       const ask = { ...map.LAST.ask, one: () => true };
-      // (Three pictures: the tiny rings are worked out by turns, a third of them on each.)
-      for (let turn = 0; turn < 3; turn += 1) {
-        px.fill(0);
-        map.bendRound(px, ask, map.LAST.shown);
-        map.drawBodies(px, it.state.cosmos.cycle, ask, map.LAST.shown);
-      }
+      // (None as it was at a moment of its own: a tiny ring's is kept, with all it had eaten.)
+      const shown = map.LAST.shown.map((one) => ({ ...one, then: undefined }));
+      map.bendRound(px, ask, shown);
+      map.drawBodies(px, it.state.cosmos.cycle, ask, shown);
       return { px };
     });
   }
