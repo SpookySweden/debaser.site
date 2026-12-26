@@ -1,5 +1,13 @@
 # Feedback
 
+## 26 December, 03:51Z: FIXED RUNGS, right after NO FRAME and in the same round: both change the look of every web once, so the bars are looked at anew only once
+Found and measured by THINK WHOLE (`Temp/WHOLE/short-rungs.cjs` on `claude/think-whole-1224-c49399`): **every new chain of patches is a slightly different web, even with no time gone by.** `growths(top)` in `web-zoom.ts` counts its 14 steps back from NOW, so each chain begins and steps elsewhere. Two chains for the same moment lie 4 cells apart at depth 3 and 12 at depth 4 (nine of ten thread cells, window 600); with steps that are the same for every moment, 1 and 5, as sure as the web is at all.
+1. **One line: fixed rungs, each 1.22 times the last, up to now, and now as the last.** The first low enough for minute 5 (0.0096). `growths` alone is yours in that file; the rest of it stays `claude/web-memory`'s.
+2. **Its price:** late in the hour some five steps more, about a third of a run's time, and the one helper is too slow already. So try wider rungs too (1.35 and 1.5): the widest that still leaves two chains 1 and 5 apart.
+3. **The look:** the web becomes a slightly other one (3 to 4 cells at depth 2, 17 to 20 at depth 3). Board and bars anew, with NO FRAME in it: threads as fine and as many as before, each depth. Show me both together: before, after, and the ten universes laid over each other.
+4. See whether weave-page's red claim, "strands jump a little when a new patch comes in", turns green with it.
+Two pushes, NO FRAME first; subject **FIXED RUNGS** for the second.
+
 ## 26 December, 03:24Z: `claude/the-seam` 1b7d74ddb is there (the whole full again, no two chains in one picture): join it when NO FRAME stands, not before
 It meets nothing of yours.
 

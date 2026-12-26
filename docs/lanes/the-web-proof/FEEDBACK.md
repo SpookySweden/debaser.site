@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:51Z, for `claude/the-web-proof-2`: the bar of THE CLAIM OF THE TAKE-OVER is 2 cells at 292 and 91 million and 6 at 31
+Measured by THINK WHOLE: the same web, woven about a middle a little beside, already differs by 5 there; nothing can be better. Measure at an ordinary place, and once in a great rope: tell the two apart.
+
 ## 26 December, 03:40Z, for `claude/the-web-proof-2`: 2fa94aa24, all the way round: taken, with the causes to the seam. Now only THE CLAIM OF THE TAKE-OVER (03:30Z below), then you are done
 Seven pushes tonight, and each of them has found what nobody else could see. Thank you.
 

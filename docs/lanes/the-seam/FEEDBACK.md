@@ -1,5 +1,11 @@
 # THE SEAM: feedback
 
+## 26 December, 03:51Z: for THE TAKE-OVER GLIDES (point 3), measured by THINK WHOLE: what you can reach and what you can't
+- **Your part stands as it is:** the older leaves at their own place, the next chain woven before the old one ends, the two depths in the picture first, the rest over one to two seconds.
+- That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.
+- **The bar: 2 cells at 292 and 91 million, 6 at 31.** The web isn't surer than 5 there.
+- **How long a chain may stand, moved as one piece: some 3 in 100 of growth** (at CYCLE 10 about 13 s at minute 14, 50 s at 24). What stands longer slips within itself: 6 cells at depth 2 and 35 at depth 3 in a great rope after 60 s, 3 and 7 at an ordinary place. **So a small table comes after all, but after your glide has been looked at, not now:** with it 2 and 4.
+
 ## 26 December, 03:40Z: for THE WAY OUT STANDS, two causes by name (all the way round on 1b7d74ddb: `claude/the-web-proof-2` 2fa94aa24, REPORT-PROOF-12, "THE WHOLE IN THE DARK, ... ALL THE WAY ROUND")
 **The shape is right again, 316 in, 313 to 329 out and 28 out as well.** Left:
 1. **THE HELPER HAS NO PULSE.** Out at the shape only the map's points, to the end; the box's patch is there, the helper has nothing in hand for 133 s, and not one leaf is ordered. `weave()` is only called when a picture is asked for, a leaf comes back or a patch is there. If at that one moment `next` has nothing (`lacks`, `over`, a patch still out), nobody ever asks again. That has been behind a good half of tonight's standstills, each time in another dress. **Cure: whenever its hands are empty, it asks again by itself, once a second, whoever is quiet** (`weave()` on a clock, as long as the page is seen and something of the list isn't woven). By my own sum there would have been room for the box at the map (45 + 45 + 53 of 255 MB), so it is most likely the asking and not `may`; read, not run.
