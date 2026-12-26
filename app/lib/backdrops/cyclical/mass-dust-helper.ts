@@ -58,11 +58,8 @@ function heard({ data }: MessageEvent<DustMade>): void {
   const { whose, key, f } = asked;
   asked = null;
   if (data.layer === null) return lost();
-<<<<<<< HEAD
   // (It works: what went wrong before counts no more. A page left open starts one every cycle.)
   failed = 0;
-=======
->>>>>>> origin/main
   // (The one before it is done with: its room is the next one's.)
   spare = made?.layer ?? null;
   made = { whose, key, f, layer: data.layer };

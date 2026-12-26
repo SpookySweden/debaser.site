@@ -1,18 +1,14 @@
 /*
  * THE DRAWN-OUT ENDING: what it costs and where. Skies of one process by turns, a cycle of 10 minutes, DETAIL HIGH: the ending that is live, drawn out, drawn out with one hole, that with the dust's helper beside it, and with the rings' too (what a helper takes is counted by itself).
  *   node Temp/ending/split.cjs --sweep [--size 600x323]                  middle / 95th in 100 at each minute from 42:15 to 51:30
-<<<<<<< HEAD
  *   node Temp/ending/split.cjs --threads [--size 600x323]                as on the page: both helpers on real threads beside the picture, a picture every 60th of a second; drawn with one hole and with both, by turns of twenty pictures; how many took the helpers', and what each helper took
  *   node Temp/ending/split.cjs --cold [--moments 43,44,...]              as a visitor flies it: a process of its own for each moment and each kind, who comes in ten seconds before it; nothing is warmed up and nothing waited for,
  *                                                                        every picture counts, the first is said by itself; how long until each helper is there, and what it is before and after (lines ENDCOLD)
-=======
->>>>>>> origin/main
  *   node Temp/ending/split.cjs --lines [--moment 46] [--side out|one]    a profile: each part with all it calls, and by itself; the dearest lines, with their text
  */
 'use strict';
 const path = require('node:path'), { Session } = require('node:inspector/promises'), { engine, random } = require('../THE-VIEW/load.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const [w, h] = opt('size', '600x323').split('x').map(Number), N = Number(opt('pictures', 60)), cpu = require('node:os').cpus()[0].model.trim(), sources = new Map(), ts = require('typescript');
-<<<<<<< HEAD
 /** Helpers whose code is loaded and that have done nothing yet, for a cold start: a browser gets finished code, and here each would first translate all of it (seconds). */
 const STANDBY = new Map(), standBy = (name) => new Promise((ok, no) => { const { Worker } = require('node:worker_threads'), it = new Worker(path.join(__dirname, 'thread.cjs'), { workerData: name }); it.once('message', () => { STANDBY.set(name, it); ok(); }); it.once('error', no); });
 const side = (kind, m, real = false) => {
@@ -24,21 +20,11 @@ const side = (kind, m, real = false) => {
   if (kind === 'both' && !real) e.lib('cyclical/mass-rings-helper.ts').ringsThread.start = thread(engine().lib('cyclical/mass-rings-hand.ts').ringsHand(), beside2); // (A world of its own, as a worker has.)
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes: 10 }), px = new Uint32Array(w * h); e.clock.now = e.moment(456, m / 60, 10); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
   return { px, e, took: [], beside, beside2, used, end: () => Promise.all(threads.map((q) => q.terminate())), go: () => { for (const job of line.splice(0)) job(); e.clock.now += 1000 / 60; const t = performance.now(); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return performance.now() - t; } };
-=======
-const side = (kind, m) => {
-  const e = engine((file, text) => { sources.set(path.basename(file), text); return `${text}\n;/* */\n//# sourceURL=${path.basename(file)}`; }), law = e.lib('cyclical/drawing-in.ts'); law.DRAWN.from = 0; law.MASS.on = kind !== 'live'; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = kind === 'one' || kind === 'helped' || kind === 'both'; const line = [], beside = [];
-  const beside2 = [], thread = (hand, beside) => () => { const it = { onmessage: null, onerror: null, terminate() { line.length = 0; }, postMessage(said) { line.push(() => { const mine = structuredClone(said), t = performance.now(), data = hand(mine); beside.push(performance.now() - t); it.onmessage?.({ data }); }); } }; return it; };
-  if (kind === 'helped' || kind === 'both') e.lib('cyclical/mass-dust-helper.ts').dustThread.start = thread(e.lib('cyclical/mass-dust-hand.ts').dustHand(), beside);
-  if (kind === 'both') e.lib('cyclical/mass-rings-helper.ts').ringsThread.start = thread(engine().lib('cyclical/mass-rings-hand.ts').ringsHand(), beside2); // (A world of its own, as a worker has.)
-  const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes: 10 }), px = new Uint32Array(w * h); e.clock.now = e.moment(456, m / 60, 10); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
-  return { px, e, took: [], beside, beside2, go: () => { for (const job of line.splice(0)) job(); e.clock.now += 1000 / 60; const t = performance.now(); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return performance.now() - t; } };
->>>>>>> origin/main
 };
 const at = (l, q = 0.5) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)].toFixed(1), clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
 module.exports = { side, at, clock, cpu, w, h, N };
 if (require.main === module) (async () => {
   if (process.argv.includes('--sweep')) for (const m of [42.25, 43, 44, 45, 46, 47, 47.8, 49, 50.2, 51, 51.5]) { const kinds = ['live', 'out', 'one', 'helped', 'both'], sides = kinds.map((k) => side(k, m)); for (let k = 0; k < 30 + N; k += 1) for (let j = 0; j < 5; j += 1) { const s = sides[(j + k) % 5], ms = s.go(); if (k >= 30) s.took.push(ms); } console.log(`END ${cpu}, ${w} x ${h}, ${clock(m)} | live ${at(sides[0].took)} / ${at(sides[0].took, 0.95)} | drawn out ${at(sides[1].took)} / ${at(sides[1].took, 0.95)} | with one hole ${at(sides[2].took)} / ${at(sides[2].took, 0.95)} | and the helper ${at(sides[3].took)} / ${at(sides[3].took, 0.95)}, which takes ${sides[3].beside.length ? at(sides[3].beside) : '-'} beside it | and the rings' helper ${at(sides[4].took)} / ${at(sides[4].took, 0.95)}, which takes ${sides[4].beside2.length ? `${at(sides[4].beside2)} / ${at(sides[4].beside2, 0.95)}` : '-'} beside it`); }
-<<<<<<< HEAD
   // (Each picture is timed by the machine's own clock, outside the sky; the sky has a clock of its own that goes on by a sixtieth of a second a picture. Both are proved here, once.)
   if (process.argv.includes('--threads')) { const s = side('one', 45), c0 = s.e.clock.now, t0 = performance.now(); let sum = 0; for (let k = 0; k < 30; k += 1) sum += s.go(); const real = performance.now() - t0, went = s.e.clock.now - c0; console.log(`CLOCK ${cpu}: 30 pictures one after another, ${sum.toFixed(0)} ms by the bench's sum, ${real.toFixed(0)} by the machine; the sky's own clock went on by ${went.toFixed(0)} (500 and what it is asked): ${Math.abs(sum - real) < real * 0.03 && went >= 500 && went < 700 ? 'ok' : 'RED'}`); }
   if (process.argv.includes('--threads')) for (const m of [43, 44, 45, 46, 47, 47.8, 49, 50.2]) {
@@ -57,8 +43,6 @@ if (require.main === module) (async () => {
     const two = (l) => (l.length === 0 ? '-' : `${at(l.map((q) => q.ms))} / ${at(l.map((q) => q.ms), 0.95)}, longest ${Math.max(...l.map((q) => q.ms)).toFixed(0)} (${l.length})`), there = (what) => { const k = all.findIndex((q) => q[what]); return k < 0 ? 'never' : `picture ${k + 1}, ${((all[k].at - all[0].at) / 1000).toFixed(1)} s`; }, k0 = kind === 'both' ? Math.max(all.findIndex((q) => q.dust), all.findIndex((q) => q.rings)) : 0, seen = all.slice(600);
     console.log(`ENDCOLD ${cpu}, ${w} x ${h}, in at ${clock(m - 1)} for ${clock(m)}, ${kind === 'one' ? 'one hole, no helpers' : 'both helpers'} | the sky made in ${made.toFixed(0)} ms, the first picture ${all[0].ms.toFixed(0)} ms | from the second on, all: ${two(all.slice(1))} | first second: ${two(all.slice(1, 60))}${kind === 'both' ? ` | dust's helper there: ${there('dust')}, rings': ${there('rings')} | until both: ${two(all.slice(1, Math.max(1, k0)))} | after: ${two(all.slice(Math.max(1, k0)))}` : ''} | at the moment itself: ${two(seen)}${kind === 'both' ? `, helped ${seen.filter((q) => q.dust && q.rings).length}` : ''}`); await s.end(); process.exit(0);
   }
-=======
->>>>>>> origin/main
   if (!process.argv.includes('--lines')) return;
   const m = Number(opt('moment', 46)), kind = opt('side', 'out'), me = side(kind, m), tag = `END ${clock(m)} ${kind}`; for (let k = 0; k < 40; k += 1) me.go();
   const s = new Session(); s.connect(); await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 120 }); await s.post('Profiler.start'); for (let k = 0; k < N * 2; k += 1) me.took.push(me.go()); const { profile: p } = await s.post('Profiler.stop'), n2 = N * 2; console.log(`${tag}: ${cpu}, ${w} x ${h}, ${at(me.took)} / ${at(me.took, 0.95)}`);
