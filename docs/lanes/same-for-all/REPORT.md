@@ -1,5 +1,58 @@
 # SAME FOR ALL: report
 
+## The second session (26 December): the same map, without the heaped work
+
+Whoever has just come, or comes home from a galaxy, gets the same map as everybody, and no picture on the way has more than its share of the work: one piece a sixtieth of a second (before: up to 6, and 40 on the way home).
+Two people still differ in 0 cells.
+
+### What isn't right
+1. **A newcomer needs up to 2 seconds, not 1.2, until his map is everybody's.** Measured at eight places between two sets: 0.5 to 1.5 seconds at 60 pictures a second, 1.95 at the worst at 30. The check holds it to 2 (`SOON`). Till then some 100 to 280 cells of 300 x 162 are of a moment before.
+2. **In the hour's cycle one picture in twenty is still slower in the first two seconds than on `main`:** 14 to 15 ms there, 19 to 21 here. Each such picture lays a piece of the threads, which `main` doesn't do then. None is long.
+3. **The 147 MB more memory did not show here, not on 6b47ff202 either,** so I can't say that this mends it. Five minutes in node: `main` 274, 6b47ff202 270, now 268 MB. The real page in Chromium for a minute and a half, the whole browser: at 1920 x 1040 283, 275, 241 MB, at 2560 x 1440 319, 317, 306 (it
+   goes up and down by some 40). The laptop has to say it.
+4. **Home from a galaxy the old web's far light stands about half a second,** then goes over to this moment's in a quarter of a second. It is far off and faint there.
+5. **Whoever opens his page inside a galaxy** has no old field to stand: his first picture of the map makes one whole, as on `main`. Not measured.
+6. What the first session left (its report is below) is left still.
+
+### The figures
+Six pairs by turns, nothing beside them, the coordinator's tool (`Temp/shipper/same-time.cjs`), 600 x 323, `main` 0fb2ae8da -> this:
+
+| Stretch | Pictures over 35 ms | The longest (ms) | One in twenty (ms) |
+|---|---|---|---|
+| hour's cycle, JUST COME | 0 0 1 0 0 1 -> 1 0 0 0 0 0 | 28 to 41 -> 31 to 38 | 14.6 -> 20.2 |
+| hour's cycle, OUT | 1 0 0 0 2 0 -> 0 0 0 0 1 0 | 30 to 40 -> 25 to 37 | 16.4 -> 15.4 |
+| ten minutes' cycle, JUST COME | 2 2 1 1 2 1 -> 1 0 0 0 0 1 | 41 to 65 -> 30 to 47 | 20.5 -> 20.3 |
+| ten minutes' cycle, OUT | none -> none | 25 to 28 -> 25 to 34 | 13.9 -> 15.8 |
+
+The same machine on 6b47ff202 with `main` joined: just come 9 3 8 5 7 4, the longest 70 to 84; out 2 8 4 3 3 11, 72 to 84. At rest and in: level (at rest 10.8 -> 11.1 one in twenty in the hour's cycle, in 22 -> 20).
+
+### What was heaped, and the mends, each by itself
+| Place | What it was | Now |
+|---|---|---|
+| just come | three bites a picture, up to 8, for a second; and heavy ones among them | a piece a picture; the set BEFORE only where it is still worth it (else the next one at once); room, squares and ways are pieces of their own, and the first bite of each kind is a third |
+| home from a galaxy, the field | made whole in one picture | what stood there stands until it is made, a piece a picture (`Fields.late`) |
+| home from a galaxy, the threads | a whole set laid as it came into sight | laid beside the old one, which goes over to it speck by speck (`Threads.afresh`) |
+| after a picture that was late | up to eight bites in the next | more only where two pictures running are slow |
+
+A page that was hidden still has its first picture made whole: nobody is watching a movement then.
+
+### Found on the way
+- **A page opened in the very step the web took apart kept the old zoom for good:** 14,189 cells of 300 x 162. Mended (`newRoot`), with a claim.
+- **Whoever came just before a set's moment never had that set.** Mended (`OWN`).
+- **Slide, part 5** was right: the threads' step onto a new grid changed 2,568 cells in one picture; now 1,258, of 1,300 allowed.
+- **A hole that showed itself feeding with nothing falling in** (`hole-look` 2): whether it feeds is asked of this very moment now. How bright its ring is stays held for a fifth of a window, the same fifth for all: asked of every moment it changed 1,591 times a cycle in place of 817, 628 of them within a second of
+  the last. The check counts at the moment a look says it is of.
+- **No moon is lost by this.** `moon-weight` let its system go a sixtieth of a second earlier. At that one hour the same moon is taken at the same step, 1871, with the switch on and off alike; at the seven hours round it none is. The check lets go at the hour it was proved at.
+- true-moons, near-ways, hearth and the pins of `check-cyclical` hold older pictures: with SAME FOR ALL off they are equal to the last cell. `uv1a` 1 is green here. `thread-field` has a new planted fault, which bites (0.091; 0.018 without it, 0.04 allowed).
+- The 447 compiled files are out.
+
+### The proof
+PROOF_HERE
+
+---
+
+# The first session
+
 Two people at one moment see one resting map, to the last cell, a second after either of them came. Before, up to 49,779 cells differed (nearly all that are lit).
 
 ## What isn't right
