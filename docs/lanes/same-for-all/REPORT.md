@@ -12,7 +12,8 @@ Two people still differ in 0 cells.
    goes up and down by some 40). The laptop has to say it.
 4. **Home from a galaxy the old web's far light stands about half a second,** then goes over to this moment's in a quarter of a second. It is far off and faint there.
 5. **Whoever opens his page inside a galaxy** has no old field to stand: his first picture of the map makes one whole, as on `main`. Not measured.
-6. What the first session left (its report is below) is left still.
+6. **For ONE HOLE, before it is switched on:** on the map as it rests now a small ring's light goes by 36 in 100 in one picture at 28:40.4 (30 allowed by its own check, `holes-first`); on the map as wide as it was measured in, by less. Nobody sees it while `ONE_HOLE.on` is false.
+7. What the first session left (its report is below) is left still.
 
 ### The figures
 Six pairs by turns, nothing beside them, the coordinator's tool (`Temp/shipper/same-time.cjs`), 600 x 323, `main` 0fb2ae8da -> this:
@@ -45,6 +46,7 @@ A page that was hidden still has its first picture made whole: nobody is watchin
 - **No moon is lost by this.** `moon-weight` let its system go a sixtieth of a second earlier. At that one hour the same moon is taken at the same step, 1871, with the switch on and off alike; at the seven hours round it none is. The check lets go at the hour it was proved at.
 - true-moons, near-ways, hearth and the pins of `check-cyclical` hold older pictures: with SAME FOR ALL off they are equal to the last cell. `uv1a` 1 is green here. `thread-field` has a new planted fault, which bites (0.091; 0.018 without it, 0.04 allowed).
 - **A step drawn twice was two pictures in a window just resized** (10 cells, `rolls` 4): the second drawing did another piece of the work. Drawn again it does none now.
+- ONE HOLE's checks (`one-hole`, `drawing-out-look`, `holes-first`) hold `main`'s older map: with SAME FOR ALL left out on both sides, equal to the last cell. In `one-hole-dark` the planted flash of a name needed our half second gone too: nothing flashes otherwise.
 - `no-hitch`: one planted fault had lost its line in the first session and one was caught no more; both bite again.
 - The 447 compiled files are out.
 
@@ -52,7 +54,10 @@ A page that was hidden still has its first picture made whole: nobody is watchin
 `Temp/check-same-for-all.cjs`, all 24 parts and 16 planted faults: every part holds, every fault is caught. New in it: `share` (pieces of work a picture, never milliseconds: at eight moments between two sets in both cycles, at 60 and 30 pictures a second, and home from a galaxy); seen red on the code of
 6b47ff202 first: 6 pieces in one picture just after coming, 40 (hour's cycle) and 32 (ten minutes') on the way home. And `map:10:20.15`, a page opened as the web takes a step. A page that was slow, one that slept, one that came home: 0 cells, as strict as before but for the 2 seconds.
 
-On the fleet, on commit a852c0125 with `main` of 02:00Z joined, 51 checks, types, lint and tokens: 50 of 51 green. Red is only `check-record-alive`, which is `main`'s own (FEEDBACK, 00:45Z). The one change after it is slide's window, run here. (Slide's part 4 is red in my own container only: another compiler; on the fleet it is green.)
+On the fleet: commit a852c0125, 51 checks: 50 green, red only `check-record-alive`, which is `main`'s own (FEEDBACK, 00:45Z). Then ONE HOLE landed on `main` (switched off) and was joined, two lines by hand (`sim.ts`, `light-way.ts`: both sides kept): cb047625c, with its own checks as well: types, lint and 49 checks green at once; `one-hole`, `drawing-out-look`, `holes-first` and `one-hole-dark` green after what is said of them above, `hole-look` at the second go (its
+stopwatch, 4.25 ms of 4, on a busy computer). One of the fleet's computers ran out of its time with five checks in hand: `ending-rings`, `gentle-block`, `survey`, `true-moons` and `slide` were run here instead, green (but for `slide` 4, below).
+On that joined state again, here: the whole of `check-same-for-all`, and three pairs of times: just come 29 to 34 -> 30 to 31 ms at the longest, out 67 to 80 -> 27 to 48.
+(`slide` 4, `disc` 4 and `ending-dust` 4 are red in my own container only: another compiler; on the fleet all three are green.)
 
 Not looked at: `npm run verify`, the laptop, other DETAILs than HIGH, PARALLEL's panes.
 
