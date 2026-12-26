@@ -476,7 +476,7 @@ const forNext = (s: Stage, c: Cloud): boolean => { const g = goalIn(c); return g
 const mostWorn = (s: Stage, c: Cloud): number => (forNext(s, c) ? STAGES.next : s.fire !== null || s.firing || s.fired ? STAGES.rests : STAGES.plain);
 const heldBy = (s: Stage | undefined, { e, come }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, 1 + (STAGES.last - 1) * (1 - come)));
 /** How far off a stage is from you, looking its way (Infinity: it does not hold here). */
-const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : (reaches(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz) ? 0 : STAGES.short) + (s.quick ? (rests_(now) ? WALLS.calm : WALLS.behind) : 0) + wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
+const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : (rests_(now) && !s.quick && forNext(s, c) ? WALLS.calm : 0) + (reaches(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz) ? 0 : STAGES.short) + (s.quick ? (rests_(now) ? WALLS.calm : WALLS.behind) : 0) + wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
 /** The one that stands, the one taking its place, and how far that has. */
 function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
   const { on, to, much } = c.stands;
@@ -546,7 +546,7 @@ function standNow(c: Cloud, now: Now, dt: number): void {
   stands.gave = Math.abs(stands.share - had) + (was === stands.on ? Math.abs(stands.much - from) : 1 - from);
 }
 /** Told every so many cells, whether a picture made ahead is there; and within so much of its width of its edge it goes over into the soft look. */
-const BARE = { knot: 16, rim: 0.09 } as const;
+const BARE = { knot: 16, rim: 0.05 } as const;
 /** What all of some parts of the screen lie in. */
 const boxAll = (all: readonly Box[]): Box => [Math.min(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1])), Math.min(...all.map((q) => q[2])), Math.max(...all.map((q) => q[3]))];
 /** One picture giving way to another by more than this in one picture of the page has every row laid at once. (Slower, a row laid a picture ago is by so little another that it is not seen; and every row of two pictures is twice the work of all else a cloud costs.) */
@@ -913,13 +913,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     putKept(to, v, p, near);
   };
   /** The cloud looked through anew. */
-  const putSoft = (to: Int32Array, c: Cloud): void => {
+  const putSoft = (to: Int32Array, c: Cloud, of: readonly (readonly number[])[] = rows): void => {
     const { soft, e, off } = c;
     if (soft === null) return;
     c.laid.soft = true;
     const much = insideAt(off);
     const how: Laid = { light: thereYet(c) * nightAt(off, now.night ?? 0), hides: hidesAt(off) * thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, sky: { off, inside: much, expose: now.expose, dark: c.stood.making.kind === 'dark', sets: setsIn(c, e), ball: { air: mixedAir(soft.within, soft.before, 1 - much), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true } } };
-    for (const [first, every] of rows) layAlone(to, w, h, e, first, every, how);
+    for (const [first, every] of of) layAlone(to, w, h, e, first, every, how);
   };
   /** The one or two made ahead that are nearest to where you are: from the one into the other by the place alone, so however you roll nothing jumps. */
   const putStages = (to: Int32Array, c: Cloud): void => {
@@ -932,8 +932,11 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     let soft: Int32Array | null = null;
     if (bare !== null) {
       soft = sheetIn(7, w * h);
-      for (const [first, every] of rows) for (let j = first; j < h; j += every) soft.set(to.subarray(j * w, j * w + w), j * w);
-      putSoft(soft, c);
+      // (Of all rows every other one: it is soft, and at the rim alone.)
+      const half = rows.length === 1 && rows[0][1] === 1 ? [[0, 2]] : rows;
+      for (const [first, every] of half) for (let j = first; j < h; j += every) soft.set(to.subarray(j * w, j * w + w), j * w);
+      putSoft(soft, c, half);
+      if (half !== rows) for (let j = 1; j < h; j += 2) soft.copyWithin(j * w, (j - 1) * w, j * w);
     }
     for (const [first, every] of rows) cells += layBetween(to, w, h, c.e, a, b, much, 0, 256, first, every, how);
     if (bare !== null && soft !== null) for (const [first, every] of rows) filled(to, soft, bare, first, every);
