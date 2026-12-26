@@ -13,7 +13,7 @@ import { bareSpot, planetMost, radiusOf, visitDistance } from './framing';
 import { nearly } from './near-ways';
 import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
 import { rideGround } from './storms';
-import { clampPitch, ease, sizeOf, visitAt, visitTarget } from './whereabouts';
+import { ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
 const GROUND_DAY = 600;
@@ -265,11 +265,14 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   const radius = radiusOf(state, visit, values);
   if (awayOf(c) > CAMERA_FROM - 1e-3) {
     // BACK OUT: the orbit looks at the planet's middle from where the camera is, CAMERA_FROM radii out.
+    // (ORBIT TO GROUND: from the side it was drawn from last. The view that carries on looks where it looked in that picture: gone on round the world by a step meanwhile, up to
+    // a degree with the ground's own turning, the ball was thrown up to 5 cells aside.)
+    const { px: ox, py: oy, pz: oz } = terrain.sky;
     placeFromTerrain(state, visit, terrain, target, radius);
-    const [ox, oy, oz] = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
     const length = Math.hypot(ox, oy, oz) || 1;
     visit.yaw = Math.atan2(-ox, -oz);
-    visit.pitch = clampPitch(Math.asin(Math.max(-1, Math.min(1, -oy / length))));
+    // (...and as steep as it stood there, over a pole too (`visitStep` brings it down from there): held to what a hand may tip, the place leapt by up to 13 degrees, the ball by 44 cells.)
+    visit.pitch = Math.asin(Math.max(-1, Math.min(1, -oy / length)));
     const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
     const zoom = (CAMERA_FROM * 1.0005 * radius) / Math.max(1e-9, visitDistance(state, visit, values, room, 1));
     visit.zoom = zoom;
