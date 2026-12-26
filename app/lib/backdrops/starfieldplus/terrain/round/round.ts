@@ -299,7 +299,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
 
   /** Land has come or risen close by: once all of it lies still, the near square of the sun's is made with it. */
   private moving = false;
-  private risen(): void { let some = this.told.corners > 0; for (const { node: n, far } of this.drawn) if (n.risen < 1 && far < 60) { some = true; break; } if (this.moving && !some) this.near?.shade?.landed(); this.moving = some; }
+  private risen(): void { if (this.near?.shade) this.near.shade.moves = this.told.corners > 0 || this.drawn.some(({ node: n }) => n.risen < 1); let some = this.told.corners > 0; for (const { node: n, far } of this.drawn) if (n.risen < 1 && far < 60) { some = true; break; } if (this.near?.shade) this.near.shade.risesHere = some; if (this.moving && !some) this.near?.shade?.landed(); this.moving = some; }
   /** Is this node drawn as a map (paper.ts)? By its nearness alone, a whole node at a time. */
   private onMap({ node: n, far }: Pick, eye: Eye): boolean { return n.l <= PAPER_LEVELS && (n.l < 2 || far * eye.cell >= PAPER_FROM) && (this.choice.skinOf(n)?.map ?? -1) >= 0; }
   /** What of the land lies in a square of the sun's, into it. How many faces. */
