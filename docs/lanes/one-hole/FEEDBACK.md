@@ -1,5 +1,7 @@
 # Feedback for claude/one-hole, newest at the foot. Read it whenever you push.
 
+**FIRST (03:05Z, 26 December): 13 and 14 are no longer yours.** Another hand takes the holes at rest on `claude/holes-rest` (docs/lanes/holes-rest/BRIEF.md); you keep the ending whole. If you have 13 half done, push it at once as it is, with the subject `HOLES: 13 ON THE WAY`, and go on with the ending. `one-hole.ts` and `one-hole-map.ts` are the other hand's until it says `HOLES REST READY`: if the ending needs something in them, write it into your notes and go round it for now. Next for you: 36:00 (10a to 10c), 11, 10, 12 as far as it is the ending's, the browser.
+
 ## 20:17Z, 24 December: the films looked at
 **A great step.** Rings of real clumps, every hole with its own tilt, a galaxy going in as itself, two becoming one without a pop, and the cause of the pop found. The owner has `ending.mp4` and `map-near.mp4`; his word follows here. What my eye still wants:
 1. **HEAT.** The rings are chalk white now; the gold of film-2 is missed, and it had a cause: what falls in is squeezed and rubbed until it glows. So colour by heat, by one law: far out in the meal's own colour, then deep red, orange, gold, and nearly white only at the inner edge; hotter where much falls, dull red where little does. The side coming towards us brighter and a touch whiter. That also makes a small ring found sooner on the live map (your point 1), by light that is somebody's.
@@ -391,3 +393,89 @@ Measured once, both switches on, 28:00 to 58:00: +71 MB where 20 are allowed, al
 
 ### Done and right (02:37Z, 26 December)
 The tiny rings (ac70ac990) and HEAT and GASES for the rings (711b6a49f, the first half of point 8): read whole, proved on main alone (15 of 15, off is main cell for cell), looked at at rest and near by. They go to main with point 9 as 1a4cdcfe8. **Join main before your next push** once they are there, and take main's side in `mass-draw.ts` only where it is the same line. Next: 36:00 (10a to 10c), then 7.
+**To the last point of the list, the real browser:** note the page's memory there too, at 28:00, 36:00, 46:00 and 58:00, both switches on beside both off. All that is measured so far (12) was measured in node, which doesn't see what a browser keeps for the picture.
+**To 12, memory (02:40Z, 26 December):** it doesn't come back in the next universe either. 28:00 to 82:00, both switches on beside off, picture buffers: +94 MB at 52:00 and 58:00, +114 from 64:00 to 82:00 (the next one's 22:00); the heap only +3.5. The bar is +20, and nothing more with a second ending. The two helpers are looked at first: each has the engine and a whole cycle of its own, and should be gone 20 seconds after its last question. The number comes here.
+**One more claim:** after an ending and 30 seconds of the next universe both workers are gone and nothing of the old cycle is held (`LAST`, `INKS.of`, `RINGS.of`, what the helpers keep); seen red with one of them left standing.
+
+### 13 (HOLES, before anything else; 02:41Z, 26 December): the store of bent ways never lets go
+`waysOf` in `one-hole.ts`: past its limit a new entry goes in with `used: 0`, so it is the first in the list of those unused for longest, and the loop stops at `one === kept` before it has thrown anything out. From then on every new size is kept for ever, over cycles too. **It concerns the holes by themselves:** zooming past holes, one passes up to 458 sizes at 600 x 323 (109 MB) and 504 at 960 x 540 (298 MB), and as many again for a hole that thins out. The holes' switch waits for this.
+- A new entry is used NOW (`used: WAYS_KEPT.turn`); the one just asked for is never thrown out, the others go oldest first till there is room.
+- The limit is 16 MB of the 20 allowed: half of it, if no more tables are made anew at rest and in a slow zoom over two holes; say what you find.
+- **Claim:** a slow zoom from the whole map to one hole and out again, then to a second one: never more than the limit is kept, and at rest no table is made twice; seen red with `used: 0`.
+Its own commit, its title begins with `HOLES: `. The rest of the ending's memory (12) is still being measured: wait for that.
+
+### 7 and 8 are DONE and right (02:50Z, 26 December; 3228e4de9)
+Looked at in full size at 45:55, 47:48, 49:00 and 50:12, the dark from the left (456) and from the right (458), and your check run: green, 7 plants red. WEIGHT is a chart one can read: the dark and the holes at the top, the slope before the edge, the dust faint, none of the light. HEAT and GASES keep the ending's look in their own colours. Nothing to change.
+**To 13 (02:52Z): the limit stays at 4 million, that is counted already.** Six slow zooms past three holes, in and out twice, 600 x 323, one computer: never letting go 308 tables made, 34 MB; the one line at 4 million 1,937 made (1,629 of them again), 16 MB, the slowest twentieth of whole pictures 0.9 to 1.4 ms dearer, the worst no dearer; at 2 million 2,268 made and dearer still. A table only for a size asked for a second time is no better. So: the one line, nothing else, and the claim.
+
+### 14 (HOLES, right after 13; 02:53Z, 26 December): a tiny ring ticks; let each cell go over at its own moment
+Counted at 60 pictures a second, the biggest tiny ring of the resting map (456, 30:00 and 33:00), light changed from one picture to the next:
+| | stands still in | on average | at the most |
+|---|---|---|---|
+| worked out for every picture | 0 of 59 | 21 to 25 of 100 | 34 to 67 |
+| as it is, a step of 0.1 s | 49 of 59 | 10 | 64 to 66 |
+| **a step of 0.1 s, each cell at its own moment** | **0 of 59** | **11** | **25 to 61** |
+
+(The 61 and 67 are the one moment the map spreads by a step: everything moves by a cell there.) So today it stands for five pictures and then two thirds of it change at one stroke, ten times a second.
+- Keep of each tiny ring TWO steps, this one and the next (the next one's becomes this one's: no more work than now). `u`: how far into the step the universe is, 0 to 1.
+- Each cell of the ring has a luck of its own, by where it lies from the hole's middle and by the hole's id. Below `u` it shows the next step, otherwise this one: a dot of the one list or of the other, never a mix. **No fading** (tried: it blurs), no finer steps (0.05 s still stands in 39 of 59).
+- The same for everybody: `u` and the luck come from the universe's moment and the hole alone.
+- In a picture in which the view has changed, this step alone will do: nothing is drawn twice while one zooms.
+**Claims:** EVERYBODY as it is; at rest no ring stands still for two pictures at 60 a second, and none changes more than 40 of 100 of its light in one, but where the map spreads; the cost at rest no more than 0.3 ms over today's. Seen red with one luck for the whole ring.
+
+**To 12, memory (03:04Z, 26 December), measured over three cycles:** it doesn't pile up; a second ending adds nothing. But one whole old universe stays held in the next one, with 41 MB of its web: +101 MB at 64:00 and about as much on to 208:00, both switches on beside off. The helpers have no part in it. The holes ALONE do the same for a while at the beginning of the next cycle (+26 at 64:00, +32 at 190:00, else +2 to +8), so this too comes before the holes' switch. Who holds it is being looked for: `NOW`, `ASIDE`, `LAST`, `INKS` in `one-hole-map.ts`, `RINGS` in `mass-draw.ts`. **Letting the web's lists go in `drawUnseen` does nothing (tried): not that.**
+**To 13, for the ENDING only:** with the one line, 3,118 tables of bent ways are made in half a cycle there instead of 421: 16 MB is too little for the ending. That is no reason to wait with 13; it belongs to 12: a table without its corners outside the circle and its outermost ring, where a way is a cell or none, is a fifth to a third smaller. To be counted before ENDING READY.
+
+#### To 10a (03:15Z, 26 December): what the jolt AT 36:00 is, and its cure: PRACTISE THE ENDING BEFOREHAND
+Measured by turns, four pairs, the 60 pictures round 36:00, 600 x 323, one computer (Xeon 6975P-C; `node Temp/ending/thrown.cjs rounds=4 practise=4` on `claude/ending-on-holes`):
+| | pictures over 35 ms | the worst, ms | one in twenty, ms |
+|---|---|---|---|
+| no helpers, as it is | 3, 3, 2, 3 | 71, 71, 69, 70 | 33 to 37 |
+| no helpers, practised | 0, 0, 0, 0 | 32, 32, 31, 34 | 22 to 23 |
+| both helpers, as it is | 2, 4, 3, 2 | 85, 99, 81, 87 | 32 to 38 |
+| both helpers, practised | 1, 0, 1, 1 | 49, 29, 39, 40 | 28 to 30 |
+
+**Why:** in the ending's first picture 100 to 150 pieces of the browser's quick code are thrown away, because objects get another shape there, or a field is written for the first time. Practised, that has happened before.
+**How:**
+- Pictures of the ending on a sky of its own, shown to nobody: the real code with the real shapes, the changeover (36:21) and the ending proper (43:00).
+- **Never several whole ones at once: the practice costs as much as the jolt.** Spread over quiet pictures well before 36:00, small ones first, as `practise` in `starfieldplus/gas/ahead.ts` does it (on `claude/gas-air`, 22d80cbfd). How small they may be and still work isn't known: count it.
+- The sky it practises on is a whole cycle more: let go of it as soon as it's done (12). And nothing of what is seen may change by it: not a cell, no store, no "last one" that remembers it.
+- It also starts the helpers and asks them once, so they are ready at 36:00. Who opens the page between 36:00 and the end gets no practice before his first picture: that is point 10.
+**It doesn't touch the middle:** 15 to 17 ms there are the two pictures of the changeover (10b), still to do.
+**Claim:** the 60 pictures round 36:00 in a page that has run for two minutes: none over 35 ms that isn't there with the switches off; no practice picture costs more than 3 ms at once; the pictures from 35:00 to 36:00 are the same cell for cell with and without practice. Seen red without it.
+
+## 03:28Z, 26 December: d8ea1cc22, the way into the ending, read whole
+**This is right, and well thought out:** everything stands where it stood, only the dust passes over; the helpers are woken, the code practised in the quiet pictures before. My look at it and the timing follow; go on meanwhile. Three things from the reading:
+1. **`HAZE.left` counts pictures.** The old haze is laid anew at every third picture of a page, so two visitors at 30 and at 60 a second see another haze at the same moment. Let it go by the universe's moment: steps of a twentieth of a second, as the tiny rings' `momentIn` has them, and the haze AS IT IS at the step's beginning.
+2. **`PRACTICE.of` (with its rails), `HAZE.of` and `RINGS.woken` remember a cycle** beyond the picture that needed them. That holds the whole old universe in the next one (next point). `PRACTICE` can go as soon as 36:00 is there, `HAZE` when the dust has come; `woken` needs the cycle's number, not the cycle.
+3. How much a practice picture costs (every twentieth, 12 seconds long) please say in your notes: the claim is no more than 3 ms at once.
+
+### To 12: who holds the old universe, PROVED by a snapshot of the engine's memory
+Four places, and each holds all of it by itself, so all have to go: `INKS.of` and `ASIDE.cycle` in `one-hole-map.ts`, `hole` and `given` in `one-hole-fast.ts` (these are ordered from the other lane, `claude/holes-rest`; don't touch them), and **`RINGS.of` in `mass-draw.ts`: yours**, with the three under 2. Compare by a `WeakRef`, or hang it on the cycle by a `WeakMap`.
+**The proof:** `node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs one` (from `claude/ending-on-holes`, 82a11ef31), after joining the other lane's commit: "NOBODY, the old universe is gone". The helpers' threads work with the same files, so it serves them too.
+The tables of bent ways go altogether (the other lane builds the bend without a store): nothing to do for you there.
+
+### To 12 (03:41Z): a second ending, measured on both sides
+On 769307f6e, no helpers, on beside off, after a clearing: +81 MB at 58:00 and +83 at 118:00, +101 at 64:00 and +107 at 124:00, +102 at 88:00 and +108 at 148:00. So the second ending adds 2 to 7 MB; what weighs is the first (the tables, the web, the old universe). Another ride at a page's own beat shows some 70 MB more from 112:00 on; why is still being looked for.
+**Before `ENDING READY`, once all your mends and the other lane's are in, fly it again:** `node --expose-gc Temp/ending/memory.cjs one clear cycles=2 each=6`, and the same with `off` (from `claude/ending-on-holes`). No more than +20 anywhere, and no growth from one ending to the next.
+
+### 14 of the ending (03:47Z), small: a helper that gave up twice never comes back
+In `mass-dust-helper.ts` and `mass-rings-helper.ts` `failed` goes up in `lost()` and nothing but the checks' own `endDust` / `endRings` sets it back. Each helper is ended after an ending and started anew for the next, so a page left open starts one every cycle; two slow starts in all its life, and it stays off until the page is loaded again. From then on every ending costs what it does without helpers.
+- In `heard()`, after a good answer: `failed = 0`. Not where it is set to 2 on purpose, when a cycle can't be made.
+- **Claim:** lost, heard, lost, heard, lost: it is asked again; lost twice without an answer between: it isn't. Red without the line.
+The helpers' own memory is all right: some 24 and 11 MB while they work, and both end by themselves.
+**And the table over two endings above (the second adds 2 to 7 MB) isn't settled yet:** a ride by the machine's own clock shows more. Build nothing on that figure.
+
+### c8b568287 (03:48Z): read, right
+The four places of yours, the practice and the web's unused threads: good, and the threads were the missing third of it. Two things for the join with `claude/holes-rest` (it goes to main soon as one number):
+- That lane has the same function in `one-hole-fast.ts`, called `done()`, and calls it after every ring; it also empties `INKS` and `ASIDE`. **Take its side in `one-hole-fast.ts` and `one-hole-map.ts` whole;** `forgetHole` goes, and `letGoOfOld` needs it no more.
+- `dropThreads`: say in your notes whether two of PARALLEL's panes can share a cycle, one before 36:00 and one after: then the one would throw away in every picture what the other makes. If they can't, one line is enough.
+Still open from the last reading: the haze by the universe's moment (1), and what a practice picture costs (3).
+
+## 03:49Z: 10a to 10c, THE WAY INTO THE ENDING: looked at, counted, timed: RIGHT (d8ea1cc22)
+- **Looked at** at 35:59, 36:00, 36:18 and 36:51, at rest (456, 458), whole, and one step in: nothing jumps at 36:00, every galaxy and ring stands where it stood, the haze goes over cell by cell.
+- **Counted**, 660 pictures each: of 100 cells 1.4 to 1.7 are another in the first picture after 36:00, 1.6 to 2.1 in the ordinary ones after it; the most in one picture 4.0 (36:05.7). The light goes from 43 to 53 in seven seconds, evenly.
+- **Timed**, four rounds, 600 x 323, today's -> yours, middle / one in twenty / worst: 35:00 to 35:57 4.8 / 10.5 / 25 -> 5.6 / 12.9 / 28; round 36:00 4.8 / 14.7 / 19 -> 7.0 / 15.3 / 38 (2 of 240 over 35, before 12 of 60); to 36:42 4.6 / 9.3 / 13 -> 7.7 / 14.8 / 29. Within 14 / 18 there; the owner's machine has the last word.
+- Your checks and mine: green, 10 plants red in `ending-ways`.
+
+**What is left of it shows one step in: 11, THE THREADS.** Because everything else now stands still, one sees nothing but them going: at 36:00 a woven web, at 36:51 loose grains in its place. So 11 is next, and it is a MUST now, before the haze by the moment and 14. The rule and the law stand above (11, with "a law on PLACES"); `dropThreads` (c8b568287) then waits until the last picture that reads the live fabric: near by to the end of the web's light, in the wide views when the dust has come.

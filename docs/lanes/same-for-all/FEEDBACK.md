@@ -1,6 +1,43 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:54Z: the memory holds on the laptop: nothing to mend there (the shipper)
+Measured just as on the 25th, when it was +147 MB: five minutes at rest and flying, cleared by force, 480 x 258, the hour's cycle, one run a side, `main` -> 00a5e57bf: heap 57.2 -> 57.2 MB, buffers 75.8 -> 71.7,
+the whole process 327.5 -> 322.5: **4 to 5 MB LESS than `main`**, no climb on either side; the bar is +20. Still to come here: the same on the move without a stop, then a minute at rest; and the owner's window at ten minutes.
+**So smaller pieces may not cost memory now:** keep it at `main`'s, and use the lists you have instead of new ones for each piece.
+
+## 26 December, 03:43Z: four of your older checks are mended already: take bd88908ce (the shipper)
+`check-omega-one-hole`, `check-omega-drawing-out-look`, `check-omega-near-ways` and `check-omega-true-moons` hold the map against `origin/main` and left SAME FOR ALL out on this side alone:
+green today, red the moment it is on `main`. Now both sides leave it out, where they have it. **One commit on branch `claude/same-for-all-2-checks` (bd88908ce, right on top of 00a5e57bf): cherry-pick it first of all**, it
+touches only those four and `Temp/near-ways/kit.cjs`. Proved both ways on GitHub: against today's `main`, and as it will be after the landing (`git update-ref refs/remotes/origin/main HEAD`, then the check): all four green in both.
+**Do the same with any check of yours that asks `origin/main`** before you say READY.
+
+## 26 December, 03:55Z: READ THIS BEFORE THE SECTION BELOW: spreading the pieces doesn't help, only SMALLER ones do (coordinator)
+Counted out by the one with the stopwatch: 45 of 540 pictures are one in twelve, in a row or scattered; so "one in twenty" stays as dear. What helps is the SAME small work in nearly every picture. The mend below (points 1 and 2) is therefore changed to this order:
+1. **Measure first what all pieces of one set cost together,** the field's and the threads', in ms, in the hour's cycle and in the ten minutes'. Push that number by itself.
+2. **Cut by the time left till the set's own moment, down to one small piece in every picture:** about a twelfth of today's piece each in the hour's cycle. In the ten minutes' cycle a set is due every 1.5 seconds, 90 pictures: there it is half a piece in each.
+3. **Where that stops:** if all the pieces of a set together are more than some 45 ms, no cutting keeps +0.5 at ten minutes: what stood in few pictures then stands in the middle one. Your own report has the mean of a picture hardly dearer than `main`'s there (8.57 -> 8.64 and 9.36 -> 9.46), so the work itself isn't the trouble, only how it lies. **If the middle still comes out more than +0.5, the field and the threads go to a helper thread,** as the rings and the dust do already: write down what that would take before you build it, and build it if it is a matter of an hour or two.
+The owner sits at ten minutes; the figures of that cycle from the window follow here soon. All else below holds: 0 cells apart, up to 2.5 s for a newcomer, the bar, the branch.
+
+## 26 December, 03:50Z: 00a5e57bf on the laptop: THREE ROWS OF FIVE HOLD. What is left is one thing: the pieces are cut without asking how much time there is (coordinator)
+Read whole, nothing to send back in the site's code; four older checks had to leave SAME FOR ALL out on `main`'s side too (done by the one who lands it: take `main`'s way of it if you meet it). Six pairs, the hour's cycle, by the measure fixed before:
+| Stretch | `main` -> yours | Allowed | |
+|---|---|---|---|
+| the first quarter second | the longest +1.6 (it was +82) | +5 | holds |
+| one second to ten | | | holds |
+| OUT onto the map | over 35 ms 20 -> 4, the longest -13 | | better than `main` |
+| **a quarter second to one second** | one in twenty 13.1 -> **21.9**, the longest **+9.6** | +5 | misses, six of six |
+| **AT REST** | middle -0.2, one in twenty 9.6 -> **11.0** | +0.5 | misses, six of six |
+
+**Both are the same, by reading:** for each new set of threads the field (eight slices, then its stages) and the threads (some thirty pieces) are laid one piece a picture IN A ROW, as fast as they can. At rest in the hour's cycle a set is due every nine seconds: some 45 pictures of 540, more than one in twenty. And there are nine seconds' time for it.
+**The mend, small: cut the pieces to the time there is.**
+1. **At rest,** with seconds left till the set's own moment: pieces a third or a quarter as large (`finer`, `SLICES`, by the time left), spread evenly up to a little before that moment. Never late for it: if time runs short, the pieces grow again.
+2. **Just come:** half as large, over some two seconds in place of one. Its own bound `SOON` then has to be told: up to 2.5 s until the maps are the same is allowed.
+3. **In the ten minutes' cycle a set is due every 1.5 seconds,** so the pieces can't be spread as far: say what comes out there; the figures of the owner's window for that cycle follow here, and the memory's.
+**Nothing of the picture changes:** whoever has a set has the same set, 0 cells apart. The claim that no picture has more than its share stays, and gets this beside it: with N seconds left no picture lays more than its N-th part, but for the last quarter; red first on 00a5e57bf.
+**The bar as before:** rest +0.5 / +0.5; just come and out at most two more over 35 ms, the longest at most 5 ms over `main`'s; memory +20 MB.
+**Branch `claude/same-for-all-3`, from 00a5e57bf with newest `main`.** Nothing else is touched. Last subject: **`SAME FOR ALL 3 READY`**.
+
 ## 26 December, 00:45Z: A CORRECTION: `check-hole-look` is YOURS too, not `main`'s (coordinator)
 The section of 00:40Z says to leave it. That was wrong: `main` was asked in the same run and is green there. With yours its claim 2 says: "hole 20 f 0.35: state 1 but 0 takes in the window": a hole that shows itself feeding while nothing falls in by its list. **That is a fault one can see, so it comes with the moons' two, before the pictures held to an old state.** Where to look first, by the list of what you changed: the colour of a feeding hole's ring, which now goes by how its fifth of a window began (`hole-look.ts`): perhaps the state is read at that beginning and the takes at the moment now. Both have to be asked for the same moment.
 Nine in all are yours: moon-weight, true-moons, hole-look 2; slide 5; thread-field; near-ways 1, hearth 1, uv1a 1, cyclical's horizon. Only `check-record-alive` is `main`'s.

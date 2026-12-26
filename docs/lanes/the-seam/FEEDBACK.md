@@ -1,5 +1,92 @@
 # THE SEAM: feedback
 
+## 26 December, 03:51Z: for THE TAKE-OVER GLIDES (point 3), measured by THINK WHOLE: what you can reach and what you can't
+- **Your part stands as it is:** the older leaves at their own place, the next chain woven before the old one ends, the two depths in the picture first, the rest over one to two seconds.
+- That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.
+- **The bar: 2 cells at 292 and 91 million, 6 at 31.** The web isn't surer than 5 there.
+- **How long a chain may stand, moved as one piece: some 3 in 100 of growth** (at CYCLE 10 about 13 s at minute 14, 50 s at 24). What stands longer slips within itself: 6 cells at depth 2 and 35 at depth 3 in a great rope after 60 s, 3 and 7 at an ordinary place. **So a small table comes after all, but after your glide has been looked at, not now:** with it 2 and 4.
+- **The stills that decide about it, with your push THE TAKE-OVER GLIDES:** CYCLE 10, minute 14, at 292 and at 91 million, once at an ordinary place and once in a great rope with its knot: from the same eye the last picture before the take-over, the middle of the glide, the first after it. The rope at 91 million decides.
+
+## 26 December, 03:40Z: for THE WAY OUT STANDS, two causes by name (all the way round on 1b7d74ddb: `claude/the-web-proof-2` 2fa94aa24, REPORT-PROOF-12, "THE WHOLE IN THE DARK, ... ALL THE WAY ROUND")
+**The shape is right again, 316 in, 313 to 329 out and 28 out as well.** Left:
+1. **THE HELPER HAS NO PULSE.** Out at the shape only the map's points, to the end; the box's patch is there, the helper has nothing in hand for 133 s, and not one leaf is ordered. `weave()` is only called when a picture is asked for, a leaf comes back or a patch is there. If at that one moment `next` has nothing (`lacks`, `over`, a patch still out), nobody ever asks again. That has been behind a good half of tonight's standstills, each time in another dress. **Cure: whenever its hands are empty, it asks again by itself, once a second, whoever is quiet** (`weave()` on a clock, as long as the page is seen and something of the list isn't woven). By my own sum there would have been room for the box at the map (45 + 45 + 53 of 255 MB), so it is most likely the asking and not `may`; read, not run.
+2. **Black at 9.3 million on the way IN, new with this push:** depths 1 to 4 were of the chain of 16.1, none woven, and the leaves of 14.9 that had stood till then were gone. "Never two chains in one picture" mustn't mean "none". **The older chain stays WHOLE, all its depths, until the two depths in the picture of the new one are woven; then all of it changes at once.**
+3. The same is behind the two ropes at 108 million (depth 3 of 14.9 over depths of 16.1).
+**Claim:** your `whole` stands 25 s at the map and at the shape, not a bench's moment, with a helper slowed by four: at the shape the box is there within 20 s. The proof's way: shape, map, in to 9 million, out to the shape, 523 from minute 14.
+
+## 26 December, 03:29Z: AFTER "THE WAY OUT STANDS": THE TAKE-OVER. It is point 3 of the list now, and it decides whether the owner can have the web on at CYCLE 10
+`claude/the-web-proof-2` 77733eab7, REPORT-PROOF-12, "THE TAKE-OVER", `proof-12-the-take-over.png` (04c7b1e38, hour of 10, 523, one page left standing for 100 s): in between the web goes evenly, 1 cell a second. **When a new chain takes over, the whole web leaps: at 292 million 45 cells up, 15 s later 36 to the right; at 91 million 49.** The light doesn't change by it. Seen: it is the same web each time, pushed aside as one piece, while the holes and galaxies stand still.
+1. **First leap** (72 to 74 s): the new patch is there, not woven, and the older leaves are drawn at ITS place, off by the two middles alone (`web-thread.ts`, `ask`, `off`). They want their own patch's place: its pin, its `goes`, its `runs`.
+2. **Second leap** (87 to 89 s): the new leaves at their own. As long as one stands in the same neighbourhood the next chain ought to FOLLOW (the same bend, the same piece under each galaxy) and not be begun anew. So a chain has to last until the next one is WOVEN: `takes` with the leaves in it (57 to 64 in 100 of the helper's time).
+3. **What is still off then glides,** the new one from the old one's place to its own in one or two seconds, by the galaxy both hang on.
+4. **31 million, rolled straight in at CYCLE 10: one smooth beam for 100 s,** for the depths between were never woven before the chain ran out: the two depths in the picture first.
+**Claim, by PLACE:** `Temp/THE-WEB/proof-over.cjs` and `proof-jump.py` on that branch: 100 s at 292, 91 and 31 million, hour of 10: the web against the holes and galaxies of the same picture, at every take-over no more than 2 cells off. **The proof makes the check now (`Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2`, subject THE CLAIM OF THE TAKE-OVER), red on 1b7d74ddb; you needn't.** Subject **THE TAKE-OVER GLIDES.**
+
+## 26 December, 03:24Z: 1b7d74ddb: THE SHAPE IS FULL AGAIN: seen, right (point 2 of the list of 03:19Z), and `browser-in-and-out.jpg` at 17, 16, 96 and 293 million is the finest your web has shown on the real page
+With it `anew` in its place, no two chains in one picture, a failed leaf asked again and the copied buffer mended. **What is left of that list: point 1, THE WAY OUT STANDS,** as far as it isn't in already:
+- the line that takes the box (`near.next.some(... depth === sees - 1 ...)`): `depth >= DEPTHS.first`; no failed PATCH ends the web (`its.failed`);
+- the two wider depths always there with a quarter of their leaves, the box at the map; no picture with black where it ends.
+Your `whole` claim goes in and out twice at your bench's pace: let it also run with the hour at 20 and 10 minutes and 10 s a stand, and in 523. Then 3 and 4.
+
+## 26 December, 03:19Z: ONE LIST. It stands over every older one below; those are only the evidence
+On the way IN your web is right, in rides, in the browser, at hours of 60, 20 and 10. **All that is left red is on the way OUT, and it is one thing:** going in, the finer web comes in time; going out, nobody has the wider one ready.
+| Seen | Where |
+|---|---|
+| the web dies for good at the whole, "no map to go by" | proof bc23461fd: `ask` takes the box (`sees - 1` = 0) and it takes over alone |
+| nobody weaves the box while the helper is idle at the map; then black outside | the same |
+| a billion wide on the way out: no web for 40 s and more, only the map's dust | the web's keeper, 649011b29: a new patch of depth 1 took the old one's place before its leaves were there, and no picture was asked for from 529 to 593 s |
+| at 31 million a small picture in a hard black oblong, coarse blocks round it, 20 s and more (hour of 20) | proof a42988601, `proof-12-hour-of-20.png`: the finer depth had leaves, no coarser one had any |
+| a helper failed once: "detached or out-of-bounds ArrayBuffer", `leaf 7 0` and `patch 0` asked together | the web's keeper, 587 s |
+
+**THE LAW: whoever stands anywhere has the next two WIDER depths standing whole, always, and out at the map the box.** Not all their leaves: every fourth makes a whole picture (`rankOf` 0), some 11 to 15 MB a depth. Those are never let go, before anything finer is; and a new chain never takes the place of a depth before its own first quarter is laid. **A picture is never shown with black where it ends:** what doesn't fill the window lies over one that does, or isn't laid.
+**The pushes, each by itself:**
+1. **THE WAY OUT STANDS:** the `ask` line (`depth >= DEPTHS.first`), no failed patch ends the web, the law above. Claim: shape, in to 10 million, out to the shape, twice, 10 s at each stand, hours of 60 and 10: at every stand web to every edge within 5 s.
+2. **THE SHAPE IS FULL AGAIN:** the half of its fine threads that went with d0f62975a or 04c7b1e38 (0.95 of the cells and the light of before).
+3. The two depths in the picture first, finer ones when nobody waits; `takes` with the leaves in it.
+4. The final subject. Then the golden lines at 25 to 26, the specks at 32 and 33, stepped strands from near, the ring-like grain.
+
+## 26 December, 03:14Z: CORRECTION: the length of a chain is right as you have it
+The hour of ten minutes has been ridden (`claude/the-web-proof-2` d86f50dc2): **with your 04c7b1e38 the web stands to every edge at all eleven stands,** on a slow machine. My point 4 (a) of 03:10Z is built already (`Math.max(to, minute + 2 * takes)`), and what I wrote at 03:12Z about it is void. (b) and (c) stand: the two depths in the picture first, the finer ones when nobody waits; for at 10 million wide smooth sheets stand where the fifth depth is missing. **`takes` counts the patches alone;** the leaves are 64 in 100 of the helper's time, so by it a chain is reckoned too short.
+Points 1 and 2 and the emptier shape first, as before.
+
+## 26 December, 03:12Z: point 4 (a chain that lasts as long as the helper needs): build (b) and (c) of it, NOT (a) yet
+How long a chain may stand in a short hour is a matter of principle and is being measured now (the proof, subject HOW FAR THREADS STRAY). So of 03:10Z: the two depths in the picture first, the old chain whole until those are there, the finer ones when nobody waits. The length by the helper's own time comes with the number, and probably with a small table by which the parts are carried meanwhile.
+**First of all as before: points 1 and 2 as a push by themselves,** and the emptier shape.
+
+## 26 December, 03:10Z: the ride is through the web, and it is RIGHT. The proof has been all the way round: three places left, the first two are lines
+`claude/journey-6` f71cc97d0 (your 562adbe49 with the failed leaf heard): 0 to 39 in 523, one net that grows finer down to the galaxy, no beam, no black, the limit on. That is what you built it for.
+`claude/the-web-proof-2` bc23461fd (your 04c7b1e38, shape, in to 9 million and out to the shape; REPORT-PROOF-12, "ALL THE WAY ROUND"):
+1. **Out again the web dies for good:** `failed: no map to go by`. By the code your new line in `ask`: `near.next.some(({ depth }) => (depth === sees - 1 || ...)` also takes the BOX (at the map `sees - 1` is 0) and hands over to it alone. It wants `depth >= DEPTHS.first`. **And no failed patch may end the web:** `its.failed` for good is the same trap as the leaf's; ask again, with `anew`.
+2. **For 80 s at the map nobody asked for the box's leaves, with the helper idle:** whoever rolls out finds black. With nothing else to do they are to be woven.
+3. **Black at 313 million is cured.** Take that off your list.
+4. **The chain is too short for the helper.** At minute 14 to 17 of an hour of 60 chains last 48 to 75 s; to weave down to depth 5 that machine needs 117 to 147. So it is begun anew before it is ever whole, and what one looks at is never laid. A quicker machine moves that border but doesn't take it away: **with the owner's CYCLE 10 the hour turns six times as quickly.** So a law and not a number: **(a) a chain lasts at least twice as long as the last one took to be laid as far as the picture needs it; (b) of a new chain first only the two depths in the picture, and the old one stands whole until those are there; (c) the finer depths only when nobody waits.** What does one see when a chain stands that long, the galaxies going on meanwhile? Show it: three stills in CYCLE 10.
+**Order: the emptier shape (03:01Z) and 1, together or one after the other, within the half hour; then 2; then 4.** Beside it, small: at rolls 32 and 33 the galaxy's own web stands in loose specks.
+
+## 26 December, 03:01Z: green from outside in the browser. But THE SHAPE IN THE DARK HAS LOST HALF ITS THREADS with 04c7b1e38: that first
+`claude/the-web-proof-2` 5505c6e50, `stills/proof-12-weaver-from-outside.png`, 523, the same minute, 600 x 323: nothing fails any more, 1.1 billion at once, 285 million after 17 s, 93 at once, 31 after 10. **But above, the whole in the dark: 31 of 100 cells lit where there were 56, mean light 14.1 where it was 20.9.** The great strands stand, most of the fine ones between them are gone. I have seen both: it was a full, deep web, now it is a coarse net. That is the picture every way out ends with, and the left one is the one to keep.
+**Not roll four by itself:** its own film (5b0adbe18, 480) is dense at the whole. So one of your two:
+1. **d0f62975a, LINES AND NO DOTS (my first suspicion, not proved):** direction and length lie in the lowest bits of a part's heat and matter. Seen from far, where a fine thread has hardly any matter in a part, those bits may be most of what it had.
+2. **04c7b1e38:** `flat`, or the box's rank, letting something go that the whole is drawn of.
+**Leave out one, then the other,** the shape in the dark in 523 at minute 24, cells lit and mean light. Then the cure as a push by itself. **Claim: the whole at rest has at least 0.95 of the cells and the light of before d0f62975a,** at the shape, 2 and 1.4 maps wide. After it the list of 02:52Z as it stands.
+Beside it, small: from 1.2 billion to 900 million a fine ring-like grain lies in the hollows (`browser-from-outside.jpg`, upper row).
+
+## 26 December, 02:51Z: 04c7b1e38, THE WEAVER GOES ON: taken, and everybody goes onto it now
+Both mends, one word for page and store, the box only where it is drawn, lines instead of dots, roll four joined, and looked at in a browser: thank you, that is more than was asked. It joins `the-web`, `web-memory` and `journey-6` without a clash.
+**Left, in this order, each a push by itself:**
+1. **Black on the way out at 313 million** (REPORT-PROOF-12, 0): look whether it is still there.
+2. **`ask`: `anew` stands above the leaves one is looking at still** (`minute > first.until + ...` returns before your order begins).
+3. No two chains over each other (346 million, hour of 30); a picture older than the one shown is never laid.
+4. The claim with a planted failure; all the way out past the map, the second time as the first.
+5. The final subject, THE WEB GOES ON. Then the golden lines at rolls 25 to 26.
+**A question that comes from the owner's own setting: CYCLE 10.** His hour lasts ten minutes. The proof asks now whether one helper can fill a chain there at all. Have an answer ready: how long may a chain be in minutes of ITS clock, and what does one see if it stands longer than now?
+
+## 26 December, 02:47Z: THE CAUSE IS FOUND, two small places. A push by themselves within the quarter hour, before anything else
+`claude/the-web-proof-2` f1d665a45, `docs/lanes/the-web/REPORT-PROOF-12.md`, twice of twice in universe 523: from outside the page asks for `leaf 1 way 0`, 0.1 s later the weaving helper answers **`failed: its leaves are listed already`,** and no leaf is ever asked for again. **What I wrote at 02:26Z about the box and the room is void;** only "from outside" was right.
+1. **`web-loom.ts`, `next`:** `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` lets go of the run after ONE way has been listed. Past the map the eye is turned and depth 1 is asked for in its other two; `dotsFor(null)` throws. Cure, my advice: list all three ways (`leavesOf`) and THEN let go; so the memory stays saved. **Proved at 02:47Z by leaving out** (f09c7b5cb: `> 0` made `> 1`, nothing else): 285 million laid after 1 s instead of never, nothing fails. If listing all three takes you longer than ten minutes, push that one character first.
+2. **`web-thread.ts`, `startWeaving`:** an order for leaves has the number 0, so nobody takes its `failed`; `weaves` stays full and `weave()` returns at once for ever. Cure: a failure of a leaf is told, the order freed and asked again; after three times that way counts as not there, so that neither helper nor picture waits for it.
+**Claim:** the way begins at the shape in the dark (`--way '["shape","past","map",1000,316,100,30]'`), and a planted failure of one leaf doesn't stop the next. **Subject: THE WEAVER GOES ON.** Proof and ride take it at once.
+**Then, in this order:** (a) `ask`: a chain that has run out is begun anew only after the leaves one is looking at; (b) **black on the way out:** at 313 million no web at all for 25 s, the leaves of depths 1 and 2 had been let go while one was near, and nothing stood for them; (c) no two chains laid over each other; (d) all the way out past the map; (e) roll four's join and the final subject. The bright knot after that.
+
 ## 26 December, 02:29Z: the browser says it more exactly: FROM THE MAP the web goes on, FROM OUTSIDE it doesn't
 - **`claude/the-web-proof-2` c022d4615** (`docs/lanes/the-web/REPORT-PROOF-12.md`), the same 562adbe49, universe 523, begun at the map: it asks and gets on up to 250 s, 316 million laid after 14 and 16 s. **`claude/journey-6` 50f104d59,** begun at the shape in the dark: no leaf from the whole map on. So begin with fact 1 and 2 of 02:26Z below; the proof is asked to run it from outside right now.
 - **Two new faults from the same report, both yours:** (1) **`ask` in `under-pane.ts`:** a chain whose minutes have run out is begun anew BEFORE the leaves one is looking at; the word for that stands above your order. It belongs to "the hour's next moment", last. (2) **Threads double** at 346 million, some ten cells apart, while depth 1 is of the new chain and 0 and 2 of the old (`stills/proof-12-threads-double.png`): two chains are never to be laid over each other; the older stands until the new one has the two depths in the picture.

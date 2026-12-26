@@ -1,5 +1,26 @@
 # The web's memory: feedback
 
+## 26 December, 03:51Z: in `web-zoom.ts` the function `growths` goes to the web's keeper (FIXED RUNGS); all the rest of the file stays yours
+It may make a run a third longer late in the hour: reckon with it when you read a helper's time, not its megabytes.
+
+## 26 December, 03:46Z: FIRST OF ALL: PUSH BY 04:25Z WHAT YOU HAVE, even half, with ON THE WAY in the subject (the coordinator)
+Anything of yours pushed on `claude/web-memory` by then: it stays yours. Neither push nor sign by 04:25Z: the next hand starts from your newest, with `claude/the-seam` 1b7d74ddb joined.
+**The one order that counts now; what stands below is only its evidence:**
+1. Join `claude/the-seam` 1b7d74ddb (no clash with 0bcfca901, tried dry).
+2. Measure on it alone: hour of 30, then CYCLE 10 (the owner's), begun at the shape in the dark, first and second way in. One table: each place, at rest and the most.
+3. Over the bar (0.85 at every place, 1.0 for a moment): the weaving helper at "2 in: the galaxy", 406 MB with nothing to do. Its lists in `web-zoom.ts` are yours; its kernel at rest as a patch, in words or as a diff in your report, for the seam.
+4. Under the bar: READY, and end.
+It is the last thing but one that keeps the web from the owner.
+
+## 26 December, 03:24Z: measure on `claude/the-seam` 1b7d74ddb, not on 04c7b1e38
+In it the helper lets the galaxy's work go (some 200 MB by its word) as soon as the row is there: that is the dearest place.
+
+## 26 December, 03:19Z: the web's keeper has measured the joined web in a browser, 19 minutes, hour of 30: 1.01 to 1.07 GB the second way in, 1.23 the most
+(`claude/the-web` 649011b29, `docs/lanes/the-web/REPORT.md`, round 12, second part, 3.) It hasn't your 0bcfca901 yet. So: join `claude/the-seam` 04c7b1e38 with yours, measure the same way, and say which of the two tells the truth. **Two wider depths will always stand with a quarter of their leaves soon, some 25 MB more: reckon with that.**
+
+## 26 December, 02:51Z: 0bcfca901: 0.85 to 0.91 GB, 1.04 the most: nearly there. Measure once more on `claude/the-seam` 04c7b1e38
+A bent patch has only the leaves square to the eye there, and the box takes room only where it is drawn: both should help. Join it (no clash), the same long hour, begun at the shape in the dark. **And once with CYCLE 10,** the owner's setting: there chains come six times as often. Under 0.85 and 1.0: write READY and end. Over it: from what, and the kernel at rest as a patch, as told.
+
 ## 26 December, 02:17Z: fd9c862ab, the web that goes on: 0.89 to 1.04 GB, 1.10 the most. That is the first number that counts, and it is a tenth over
 Read in your `joined-long-hour.json`. The dearest place is **"2 in: the galaxy": 1,040 at rest, 1,101 the most.** To the bar it lacks 190 MB at rest and 100 for the moment. By your own table, there:
 | | MB |
