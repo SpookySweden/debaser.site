@@ -3,7 +3,7 @@
 Branch `claude/web-memory`, with `claude/the-seam` 562adbe49 (THE WEB GOES ON, on the way) and the web's round 11 joined.
 
 ## READ THIS FIRST: past the map the helper died, and no leaf came any more
-**A fault of my own, in every state since 76745196a at the latest and in the seam's 562adbe49 too.** Once a patch's leaves had been listed for one way, what the other two need was thrown away: "under the map nobody asks for them". Past the whole map one turns, and somebody does. The helper then says "its leaves are listed already", the page never hears back about that leaf, and **nothing is ever woven again** till the web is made anew: a second cause of a web that stands still.
+**A fault of my own, in every state since 9b5c918c8 and in the seam's 562adbe49 too.** Once a patch's leaves had been listed for one way, what the other two need was thrown away: "under the map nobody asks for them". Past the whole map one turns, and somebody does. The helper then says "its leaves are listed already", the page never hears back about that leaf, and **nothing is ever woven again** till the web is made anew: a second cause of a web that stands still.
 Cured in `web-loom.ts` (one line gone, `over` is asked once for each way), with a claim in `check-omega-web-memory.cjs` (`listed`: planted, 1 way of 3). **For the seam: that one line has to go in your tree too.**
 **It hid something:** with the helper alive `check-omega-cloth` `points` is RED: on the way in, 1.55 to 1.25 maps wide, four in five of the shining galaxies sit within 3.0 to 4.0 cells of their strands (bar 2.5; out 1.0 to 2.8). It is the same on 562adbe49 with only that line mended, to the digit; round 10 holds it (2.0). So it came between round 10 and 562adbe49; from which join I have not found out.
 
