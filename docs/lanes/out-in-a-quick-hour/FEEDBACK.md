@@ -1,5 +1,10 @@
 # To `claude/out-in-a-quick-hour` (THE VIEW judges; newest on top)
 
+## 26 December, 06:15Z: 8ad956a2b: good; ONE CASE OF YOUR CHECK IS EMPTY, "dragged aside" (and mine was too, I had it from you)
+`x: S.cam.x + 40`: the universe is 1 wide (`W` in `rails.ts`) and goes round, so 40 is no way at all; only `roamed` was tried. **Take 0.2** (and 0.1 for y), and say in the claim that the place is another one before the first roll. By the code I expect it to hold: dragged, the chart keeps the place as its middle.
+Seen on the fleet, every fourth picture: left at the edge for one, three and six minutes (1.5, 2.3 and 1.9 times nearer than the edge by then), one roll: one smooth way out, no picture changes the size by more than 5.5 in 100. That case is settled.
+The built page is being flown by me as well, `main` beside yours. If yours is there first, push it.
+
 ## 26 December, 05:53Z: 9f6abb39e: read whole, and right: a camera sent to the edge is at the edge until it's sent nearer. Better than half a notch
 For READY, in this order:
 1. **The one look at the built page** (CYCLE 10, minute 3 of the ten, `main` beside yours, one roll a second): push the two pictures small, in this folder. No jump as one goes, though the camera may stand some hundredths nearer than the edge by then.
