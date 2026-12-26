@@ -54,6 +54,11 @@ export type Falls = { at: Three; sun: Three; later: Three; wide: number; round: 
 /** Names a helper has before it: one it makes and one that waits, so that it never stands idle for a message, and what is no longer wanted is made at the most once. */
 const AHEAD = 2;
 
+/** A SQUARE NOBODY WANTS ANY MORE GIVES ITS BYTES BACK AT ONCE, not when the browser next clears up. (Not the noughts all of them share, nor the whole world's small sheet, which stays while one is in the galaxy.) */
+function letGo(S: Square): void {
+  for (const v of [S.h, S.kind, S.paper, S.lines]) { const b = v?.buffer as (ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }) | undefined; if (b !== undefined && b !== NONE.buffer && b.byteLength > 0) b.transfer?.(0); }
+}
+
 export class DeadLand implements Source {
   private threads: (DeadThread | null)[] = [];
   private busy: Set<string>[] = [];
@@ -126,7 +131,7 @@ export class DeadLand implements Source {
     for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.keep(n, S); }
     this.want = [...want]; this.told.want = want.size; this.send();
   }
-  end(): void { for (const t of this.threads) if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } this.threads = this.threads.map(() => null); this.busy.forEach((b) => b.clear()); this.squares.clear(); this.held.clear(); this.want = []; }
+  end(): void { for (const t of this.threads) if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } this.threads = this.threads.map(() => null); this.busy.forEach((b) => b.clear()); for (const m of [this.squares, this.held]) { for (const S of m.values()) letGo(S); m.clear(); } this.want = []; }
 }
 
 /* ---- Its look. */
