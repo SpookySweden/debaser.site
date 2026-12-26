@@ -18,7 +18,7 @@
 10. **Seen once on the plain page:** `stills/owner-ride-523-galaxy.png`, `-sun`, `-ball`, and `films/owner-film.mp4`.
 
 ## What isn't right
-1. **MEMORY AT THE BANK STANDS AT THE LIMIT, and goes over it while land is still growing.** The aim is 1,000 MB over the page without the land, card and all threads together. Settled: **970 at 600 x 323,** 928 at 240 x 130. While its growing threads still work: **1,183** at 240 x 130 (1,261 before `main`'s cure); that peak wasn't caught at 600 x 323, where everything had ended when the bank was reached. **The near things' pools and lists have no limit in bytes yet;** they are `terrain/round`'s, with the line's keeper. **This is what keeps the switch off.**
+1. **MEMORY AT THE BANK: under the 1,000 MB at full size, over it for a while in the small picture.** Over the page without the land, card and all threads together, over 501, the line's cure (c9d6b6abc) joined: **854 at 600 x 323** (1,305, then 970 before); **1,102 at 240 x 130** (1,261, then 1,183), measured while the growing threads still worked, half a minute later as well. Let go: nothing left of it. One run each. The near things' pools and lists have no limit in bytes yet (the line's keeper).
 2. **No real card has drawn it.** Everything here came from a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, `READ BACK`, and the middle picture at the bank of 501.
 3. **It is there for about half of each universe.** Galaxies burn from about 0.27 to 0.85 of its life: at best 26 to 32 minutes of 60, 4 to 5.3 of 10. Before and after there is no mark and today's ground.
 4. **`public/land`, the prepared world behind `?land=1`, was packed by the old law of the two woods** and wants packing anew by the line. The law was changed here, in `terrain/grown/stands.ts` (needle and broad wood go over into one another in stands, by the place's own warmth; the ruled edge is gone): until then ORDER and DIES in `check-record-alive.cjs` are red, and beside its files the key's world can have another wood at a rim. Counted: 0.5 to 2.4 cells of 100 at levels 0 to 4, none at 5 to 7.
@@ -40,6 +40,10 @@
 17. **The black shade** (8 pictures in an earlier film, 100 to 200 m up over 3010) is gone, in the owner's film too. **What cured it isn't known:** before the join of `main` the cure here took it from 20.7 cells of 100 to 5.3; on the joined tree the line's own files show none either (1.1; with the cure 3.5). It costs nothing that can be measured. The line's keeper may take the simpler one.
 18. **`films/a-day-at-160-m-501.mp4` and the sheets of the light** are from before the last changes to the shades. A red sun's sky stays blue. A moon in the water was seen on the bench alone.
 
+19. **Rolling in while today's page still swings round to the day side,** the look jumps in one picture: 93 degrees with the switch off, 53 with the land. Today's own (the terrain camera in `starfieldplus/step-visit.ts`); for whoever has the flights.
+20. **As a point (under 2.5 cells) a world has no night side:** arriving over its night a grey dot turns into a dark ball.
+21. **The line's newer COUNTRY (ad49ce481) isn't joined:** it changes the look with which these pictures were judged. A step of its own.
+
 ## Faults found by looking, and mended
 - **A landing 3,490 m over its own ground** (502): two choices of one universe had shared a folder.
 - **Two woods parted by a ruler** (3010): see 4.
@@ -48,20 +52,23 @@
 - **The look turned 2.5 degrees in one picture** under a fast wheel, 1,300 km up: 1.6 now.
 - **The same land twice a day,** and nineteen seas of twenty-four.
 - **Deserts' first files were over 3 MB;** tops of 33 km broke the count.
+- **Clouds hung over one from 140 km down:** now they come in from 12 km and are whole at 8 (`stills/overhead-523-*`).
+- **A plain ball with a ring stood where the world would be:** now it is dressed from a point on.
+- **A bright line on the sea's far edge,** the same by day and night: what the card leaves open there is that hour's sky now.
 - **Two tools of ours took one name,** and the later swallowed the dealing of a day.
 
-## What the page holds (501, 240 x 130, MB, card and all threads together, over the page without the land)
-| | before `main`'s cure | after |
-|---|---|---|
-| the page without the land | 83 | |
-| the new ball | 328 | |
-| 3 km | 769 | |
-| **at the bank** | **1,261** | **1,183** |
-| half a minute later | 1,263 | 928 |
-| let go again | 4 | |
+## What the page holds (501, MB over the page without the land, card and all threads together)
+| | first | `main`'s cure | the line's c9d6b6abc |
+|---|---|---|---|
+| 600 x 323: the ball | 355 | 354 | 314 |
+| 3 km | 895 | 945 | 833 |
+| **the bank** | **1,305** | **970** | **854** |
+| 240 x 130: the ball | 328 | | 313 |
+| 3 km | 769 | | 731 |
+| **the bank, land still growing** | **1,261** | **1,183** | **1,102** |
+| let go | 4 | 22 | none |
 
-At 600 x 323: before the cure the ball 355, 3 km 895, the bank 1,305; **after it the ball 354, 3 km 945, the bank 970,** half a minute later 965, let go 22.
-**Ten falls, two worlds in turns** (to 900 m): at the most 1,095 (1,011 the run before: it hangs on the moment); let go each time 100 to 102 MB in all, against 96 to 103 with the switch off; a minute after the last 103 against 103. **Nothing grows from fall to fall.**
+The page without the land: 98 to 125. **Ten falls, two worlds in turns** (to 900 m, before the line's cure): let go each time 100 to 102 in all, against 96 to 103 with the switch off; a minute after the last 103 against 103. **Nothing grows from fall to fall.**
 
 ## Proved, each with its planted fault seen red
 | Claim | Found |
