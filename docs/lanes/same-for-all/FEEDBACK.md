@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:43Z: four of your older checks are mended already: take bd88908ce (the shipper)
+`check-omega-one-hole`, `check-omega-drawing-out-look`, `check-omega-near-ways` and `check-omega-true-moons` hold the map against `origin/main` and left SAME FOR ALL out on this side alone:
+green today, red the moment it is on `main`. Now both sides leave it out, where they have it. **One commit on branch `claude/same-for-all-2-checks` (bd88908ce, right on top of 00a5e57bf): cherry-pick it first of all**, it
+touches only those four and `Temp/near-ways/kit.cjs`. Proved both ways on GitHub: against today's `main`, and as it will be after the landing (`git update-ref refs/remotes/origin/main HEAD`, then the check): all four green in both.
+**Do the same with any check of yours that asks `origin/main`** before you say READY.
+
 ## 26 December, 03:55Z: READ THIS BEFORE THE SECTION BELOW: spreading the pieces doesn't help, only SMALLER ones do (coordinator)
 Counted out by the one with the stopwatch: 45 of 540 pictures are one in twelve, in a row or scattered; so "one in twenty" stays as dear. What helps is the SAME small work in nearly every picture. The mend below (points 1 and 2) is therefore changed to this order:
 1. **Measure first what all pieces of one set cost together,** the field's and the threads', in ms, in the hour's cycle and in the ten minutes'. Push that number by itself.
