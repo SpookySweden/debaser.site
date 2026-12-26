@@ -12,7 +12,7 @@ const worker = `${bundle}
 const __s = performance.now(); ${opt.today === '1' ? "__need('starfieldplus/nebula/looking.ts').LOOKS.today = true;" : ''}
 const H = __need('starfieldplus/nebula/helper.ts').makeHelper((m, t) => postMessage({ ...m, sent: performance.timeOrigin + performance.now() }, t), () => performance.now()); let going = false;
 const goOn = () => { going = H.more(); if (!going) return; H.goOn(); setTimeout(goOn, 8); };
-onmessage = (e) => { if (e.data.ready) { const a = performance.now(), M = __need('starfieldplus/nebula/march.ts'); for (const _ of M.grainBySlices()); const b = performance.now(); ${opt.today === '1' ? "const ok = __need('starfieldplus/nebula/looking.ts').readyLooking();" : 'const ok = null;'} postMessage({ type: 'ready', folds: b - a, kernel: performance.now() - b, ok }); return; } H.take(e.data); if (!going) goOn(); };`;
+onmessage = (e) => { if (e.data.own) { postMessage({ type: 'ready', own: ${opt.today === '1' ? "__need('starfieldplus/nebula/looking.ts').held() / 1e6" : '0'} }); return; } if (e.data.ready) { const a = performance.now(), M = __need('starfieldplus/nebula/march.ts'); for (const _ of M.grainBySlices()); const b = performance.now(); ${opt.today === '1' ? "const ok = __need('starfieldplus/nebula/looking.ts').readyLooking();" : 'const ok = null;'} postMessage({ type: 'ready', folds: b - a, kernel: performance.now() - b, ok }); return; } H.take(e.data); if (!going) goOn(); };`;
 const page = `${bundle}\nwindow.__need = __need;`;
 const dyes = require(path.join(tree, 'Temp/NEBULAE/png.cjs')).dyes();
 (async () => {
@@ -24,7 +24,8 @@ const dyes = require(path.join(tree, 'Temp/NEBULAE/png.cjs')).dyes();
     const E = __need('engine.ts'), K = __need('starfieldplus/nebula/kept.ts'), palette = Object.fromEntries(Object.entries(rgb).map(([n, c]) => [n, E.pixel(...c)])), inks = { eye: __need('seeing/layers.ts').eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 }, out = { looks: [], memory: {} };
     // The page draws all the while: a picture whenever the browser asks for one, and how long each waited.
     const waits = []; let last = performance.now(), runs = true; const tick = (t) => { waits.push([t, t - last]); last = t; if (runs) requestAnimationFrame(tick); }; requestAnimationFrame(tick); await new Promise((r) => setTimeout(r, 700)); waits.length = 0;
-    const count = async (when) => { const m = await performance.measureUserAgentSpecificMemory(); const of = (f) => m.breakdown.filter(f).reduce((s, b) => s + b.bytes, 0) / 1e6; out.memory[when] = { all: m.bytes / 1e6, helper: of((b) => b.attribution.some((a) => a.scope.includes('Worker'))), page: of((b) => b.attribution.some((a) => a.scope === 'Window')) }; };
+    // (What the kernel holds is asked for first: Chrome's count clears up as it counts.)
+    const count = async (when) => { const own = await new Promise((r) => { hear.set('ready', (d) => r(d.own)); w.postMessage({ own: true }); }); const m = await performance.measureUserAgentSpecificMemory(); const of = (f) => m.breakdown.filter(f).reduce((s, b) => s + b.bytes, 0) / 1e6; out.memory[when] = { own, all: m.bytes / 1e6 + own, helper: of((b) => b.attribution.some((a) => a.scope.includes('Worker'))), page: of((b) => b.attribution.some((a) => a.scope === 'Window')) }; };
     const w = new Worker('/w.js'), hear = new Map(); let id = 0; w.onmessage = ({ data }) => { hear.get(data.type === 'ready' ? 'ready' : data.id)?.(data); }; w.onerror = (e) => { throw new Error(e.message); };
     const ask = (m) => new Promise((r) => { const n = (id += 1), from = performance.now(); hear.set(n, (d) => { if (d.type === 'busy') return; r({ took: performance.now() - from, tiles: d.tiles?.length }); }); w.postMessage({ ...m, id: n }); });
     const from = performance.now(); out.ready = await new Promise((r) => { hear.set('ready', r); w.postMessage({ ready: true }); }); out.ready.all = performance.now() - from;
@@ -41,6 +42,6 @@ const dyes = require(path.join(tree, 'Temp/NEBULAE/png.cjs')).dyes();
   console.log(`${opt.one}: made ready: the folds ${told.ready.folds.toFixed(0)} ms, the kernel ${told.ready.kernel.toFixed(1)} ms (${told.ready.ok}), from the first word ${told.ready.all.toFixed(0)} ms`);
   for (const k of [0, 1, 2]) console.log(`${opt.one}: ${told.looks[0][k + 1][0]}: the first ever ${told.looks[0][k + 1][1].toFixed(0)} ms, the later ones ${told.looks.slice(1).map((l) => l[k + 1][1].toFixed(0)).join(' ')}`);
   console.log(`${opt.one}: the page meanwhile: ${JSON.stringify(told.waits)}`);
-  for (const [when, m] of Object.entries(told.memory)) console.log(`${opt.one}: MB ${when.padEnd(20)} all ${m.all.toFixed(1)}, the helper ${m.helper.toFixed(1)}, the page ${m.page.toFixed(1)}`);
+  for (const [when, m] of Object.entries(told.memory)) console.log(`${opt.one}: MB ${when.padEnd(20)} all ${m.all.toFixed(1)}, the helper ${m.helper.toFixed(1)}, the page ${m.page.toFixed(1)}, the kernel's own ${m.own.toFixed(1)} (Chrome's count leaves it out: added to all)`);
   await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

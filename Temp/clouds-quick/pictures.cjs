@@ -21,9 +21,9 @@ const BLOCKS = new Map();
 function side(tree, today, scene, [w, h], layer) {
   const { home, clouds, lookAt } = require(path.join(tree, 'Temp', 'NEBULAE', 'fly.cjs')), { loader } = require(path.join(tree, 'Temp', 'NEBULAE', 'loader.cjs')), L = loader(tree), H = L.of('starfieldplus/nebula/helper.ts'), Y = L.of('starfieldplus/nebula/live.ts'), NOW = L.of('starfieldplus/sun-now.ts'), W = L.of('starfieldplus/whereabouts.ts');
   if (today !== null) L.of('starfieldplus/nebula/looking.ts').LOOKS.today = today;
-  const MK = L.of('starfieldplus/nebula/makers.ts'), own = MK.makeNebula, say = []; let hand = null, only = null;
+  const MK = L.of('starfieldplus/nebula/makers.ts'), own = MK.makeNebula, say = []; let hand = null, only = null, seenIn = '';
   MK.makeNebula = function* (m) { const key = JSON.stringify(m); if (!BLOCKS.has(key)) BLOCKS.set(key, yield* own(m)); return structuredClone(BLOCKS.get(key)); };
-  H.nebulaThread.start = () => { let t = 0; const helper = H.makeHelper((m) => say.push(m), () => (t += 0.02)), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => { if (m.type === 'make' && !m.block.name.includes(only)) return; helper.take(m); } }; hand = () => { for (let k = 0; k < 400 && helper.more(); k += 1) helper.goOn(); while (say.length > 0) it.onmessage?.({ data: say.shift() }); }; return it; };
+  H.nebulaThread.start = () => { let t = 0; const helper = H.makeHelper((m) => say.push(m), () => (t += 0.02)), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => { if (m.type === 'look') seenIn = L.of('seeing/layers.ts').SEEING.layer; if (m.type === 'make' && !m.block.name.includes(only)) return; helper.take(m); } }; hand = () => { for (let k = 0; k < 400 && helper.more(); k += 1) helper.goOn(); while (say.length > 0) it.onmessage?.({ data: say.shift() }); }; return it; };
   const t0 = Date.now(), tell = (what) => { if (opt.watch === '1') console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)} s ${what}`); }, p = home(L, { w, h, minute: scene.minute ?? 24, cycle: 60, which: scene.which, changes: { cell: 4 } }), g = p.sky();
   // (Its way of seeing is not one of the knobs, so `parseValues` leaves it out.)
   p.v.layer = layer;
@@ -44,7 +44,7 @@ function side(tree, today, scene, [w, h], layer) {
     let zoom = off === 0 ? 1.2 : 200;
     if (off > 0) for (let k = 0; k < 40; k += 1) { Object.assign(g.visit, { zoom, shown: zoom }); lookAt(p, it, 0.25); p.step(1); zoom *= Math.min(4, Math.max(0.25, off / eye())); }
     for (let k = 0; k < 44; k += 1) { Object.assign(g.visit, { zoom, shown: zoom }); if (off > 0) lookAt(p, it, 0.25); p.step(1000 / 12); hand?.(); p.draw(); hand?.(); if (k % 16 === 0) tell(`${place} ${k}: ${Y.NEBULAE_SEEN.looks} looks and makings out`); }
-    shots.push({ place, off: eye(), px: p.keep(), seen: { ...Y.NEBULAE_SEEN }, layer: L.of('seeing/layers.ts').SEEING.layer });
+    shots.push({ place, off: eye(), px: p.keep(), seen: { ...Y.NEBULAE_SEEN }, layer: seenIn });
     if (shots.at(-1).layer !== layer) throw new Error(`seen in ${shots.at(-1).layer} and not in ${layer}`);
   }
   return { shots, name: `${it.kind} ${it.seed}, ${it.suns.length} suns` };

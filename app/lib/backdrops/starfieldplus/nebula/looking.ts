@@ -12,7 +12,7 @@ import { CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './vo
 export const LOOKS = { today: false, last: '' };
 /** The most lines at once. */
 export const LINES = 128;
-/** So many bytes of blocks lie in its memory at the most, but for what one look needs: one of the finest, or some small ones. What is asked for beyond that is carried in anew, in a thousandth of a second or two. (More of them there would be as much more memory, for good: it never shrinks.) */
+/** So many bytes of blocks lie in its memory at the most, but for what one look needs: one of the finest, or some small ones: no more than the lists it spares the helper itself (`airOf`) for a few clouds. What is asked for beyond that is carried in anew, in a thousandth of a second or two. (More of them there would be as much more memory, for good: it never shrinks.) */
 const ROOM = 9e6;
 /** Numbers before a line's slabs, and in each; and as many lamps as the kernel has places for. */
 const [HEAD, TELLS, LAMPS, STRONG] = [1, 10, 64, 8];
@@ -64,14 +64,17 @@ function take(k: Kernel, bytes: number): number {
 }
 const sizesOf = (v: Volume): number[] => {
   const each = v.m ** 3 * 4;
-  return [v.cells.byteLength + 16, each * 6 + 16, each * 3, each * Math.max(1, v.strong.length), v.bare.length, each];
+  return [v.cells.byteLength + 16, each * 6 + 16, each * 3, each * Math.max(1, v.strong.length), v.bare.length, v.lent == null ? 0 : each];
 };
 /** The block in the kernel's memory, as it is lit now. */
 function heldIn(r: Room, v: Volume, on: readonly boolean[]): Held {
   const { k } = r;
   let mine = r.blocks.get(v);
+  // (A guest came, and with it a list of whose light is whose: it has no place there yet.)
+  if (mine !== undefined && v.lent != null && mine.lent === 0) mine = { ...mine, word: '', lent: take(k, v.m ** 3 * 4) };
+  if (mine !== undefined) r.blocks.set(v, mine);
   if (mine === undefined) {
-    const [cells, air, ways, falls, bare, lent] = sizesOf(v).map((s) => take(k, s));
+    const [cells, air, ways, falls, bare, lent] = sizesOf(v).map((s) => (s === 0 ? 0 : take(k, s)));
     r.used += sizesOf(v).reduce((a, b) => a + b, 0);
     mine = { word: '', cells, air, ways, falls, bare, lent };
     new Uint16Array(k.memory.buffer, cells, v.cells.length).set(v.cells);

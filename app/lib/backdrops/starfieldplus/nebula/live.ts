@@ -29,6 +29,7 @@ import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, Piece, putSheet, Stand, shownAt, TILE_REACH, turnInto, turnSlowly, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
+import { LOOKS } from './looking';
 import { lentBy, OWN, paleAt, strengthOf } from './march';
 import type { Lamp } from './volume';
 
@@ -1097,6 +1098,19 @@ function dotsFor(v: View, round: boolean, { camera: { focal }, less }: Now, roug
 }
 /** How long you coast once the wheel is still (seconds). */
 const COASTS = 0.12;
+/**
+ * WHAT STANDS SHARP DOES NOT GO SOFT AGAIN WHILE YOU STAND STILL: a rough picture is there at once, but it takes the place of one no coarser than itself, and a moment later a fine one its own. Where the fine one comes nearly as soon (by the kernel, `looking.ts`), that alone is asked for. Only within so many seconds (from
+ * outside; and the sky round you, once one of those has been seen to take no longer), and never where what stands is too far out of place to be kept that long.
+ */
+const SOON_FINE = { outside: 0.6, sky: 2.5 };
+/** How long the last fine sky round you took to come (seconds). */
+let skyTook = Infinity;
+function finelySoon(v: View, all: boolean, home: boolean, now: Now): boolean {
+  if (!LOOKS.today || home || rolling(now) || v.shown === null || v.shown.a.round !== all) return false;
+  const { a } = v.shown;
+  if (all) return skyTook < SOON_FINE.sky && v.out <= OUT.rough * 3 && a.dots > dotsFor(v, true, now, true) * 1.2;
+  return v.took < SOON_FINE.outside && a.dots >= dotsFor(v, false, now, true) && !bent(v.members[0], a);
+}
 function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): void {
   const c = v.members[0];
   const { camera } = now;
@@ -1119,7 +1133,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const { x, y, z } = like ?? (all ? soon : lead);
   // A rough one where it must come at once: the first, and as you fly by, and one you are in till the sky round you has it.
   // (The way out, made ready while you rest in a cloud, is a good one.)
-  const rough = home ? homeReady(now, false, v) === null : kept >= 0 || (!all && c.off < LEAVE && (held?.round.drift ?? 0) < 2) ? false : v.shown === null ? all || c.cells > 20 : v.drift > OUT.rough || v.out > OUT.rough || (!all && (round || hurry(c)));
+  const rough = finelySoon(v, all, home, now) ? false : home ? homeReady(now, false, v) === null : kept >= 0 || (!all && c.off < LEAVE && (held?.round.drift ?? 0) < 2) ? false : v.shown === null ? all || c.cells > 20 : v.drift > OUT.rough || v.out > OUT.rough || (!all && (round || hurry(c)));
   // (At a whole tick: looks within one share one lighting of the block, and that is a third of the helper's work.)
   let tick = Math.round(now.tick);
   if (like !== null) {
@@ -1167,6 +1181,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
       restTill = held.at + long * (held.flies ? REST_FLYING : REST);
       // (How long one takes that is made with patience says nothing of how soon one comes that is wanted now.)
       if (!patient) v.took += (long - v.took) * 0.5;
+      else if (!rough) skyTook = long;
     }
     shot.tiles = tiles.map((t) => new Piece(t));
     if (then !== null && tiles.every((t) => t.later !== undefined)) shot.later = { ...shot, asked: tick, tick: tick + then.ticks, tiles: tiles.map((t) => new Piece({ ...t, ...t.later })) };

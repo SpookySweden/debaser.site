@@ -9,19 +9,19 @@ globalThis.__timing = true;
 const tree = path.resolve(opt.tree ?? path.join(__dirname, '..', '..')), { loader } = require(path.join(tree, 'Temp', 'nebula-body', 'world.cjs')), L = loader(tree), [w, h] = (opt.size ?? '600x323').split('x').map(Number), way = opt.way ?? 'birth';
 const H = L.of('starfieldplus/nebula/helper.ts'), T = L.of('starfieldplus/nebula/kept.ts'), Y = L.of('starfieldplus/nebula/live.ts');
 if (opt.today !== undefined && fs.existsSync(path.join(tree, 'app/lib/backdrops/starfieldplus/nebula/looking.ts'))) L.of('starfieldplus/nebula/looking.ts').LOOKS.today = opt.today === '1';
-const began = real.now(), looks = [], frames = []; let thread = null, now = { stop: 0, off: 99 };
+const began = real.now(), looks = [], frames = []; const memory = []; let thread = null, now = { stop: 0, off: 99 };
 const kindOf = (m) => (m.type !== 'look' ? m.type : `${m.frames.length > 1 ? 'sky' : 'outside'} ${Math.max(...m.frames.map((f) => f.w))}${m.patient ? ' patient' : ''}`);
 H.nebulaThread.start = () => {
   thread = new Worker(path.join(__dirname, 'helper-thread.cjs'), { workerData: { tree, today: opt.today === undefined ? undefined : opt.today === '1' } });
-  const it = { onmessage: null, onerror: null, terminate() { thread.terminate(); }, postMessage(m) { if (m.type === 'look' || m.type === 'deal') looks.push({ id: m.id, kind: kindOf(m), dots: m.type === 'look' ? m.frames.reduce((s, f) => s + f.w * f.h, 0) : 0, clouds: m.parts?.length, sides: m.parts?.map((p) => p.block.side), at: real.now() - began, stop: now.stop, off: now.off, way: now.way }); else if (m.type === 'drop') for (const l of looks) if (l.took === undefined && l.kind.endsWith('patient')) l.dropped = true; thread.postMessage(m); } };
-  thread.on('message', (m) => { if (m.type === 'memory') return; const l = m.id === undefined ? undefined : looks.find((q) => q.id === m.id); if (l !== undefined) l.took = real.now() - began - l.at; it.onmessage?.({ data: m }); });
+  const it = { onmessage: null, onerror: null, terminate() { thread.terminate(); }, postMessage(m) { if (m.type === 'look' || m.type === 'deal') looks.push({ id: m.id, of: m.parts?.map((p) => p.block.name.split(' ')[1]?.slice(-3)).join('+'), from: m.parts?.length === 1 ? +Math.hypot(m.parts[0].x, m.parts[0].y, m.parts[0].z).toFixed(2) : undefined, kind: kindOf(m), dots: m.type === 'look' ? m.frames.reduce((s, f) => s + f.w * f.h, 0) : 0, clouds: m.parts?.length, sides: m.parts?.map((p) => p.block.side), at: real.now() - began, stop: now.stop, off: now.off, way: now.way }); else if (m.type === 'drop') for (const l of looks) if (l.took === undefined && l.kind.endsWith('patient')) l.dropped = true; thread.postMessage(m); } };
+  thread.on('message', (m) => { if (m.type === 'memory') { memory.push([m.arrays, m.own]); return; } const l = m.id === undefined ? undefined : looks.find((q) => q.id === m.id); if (l !== undefined) l.took = real.now() - began - l.at; it.onmessage?.({ data: m }); });
   thread.on('error', (e) => { console.error('the helper died:', e); process.exit(3); });
   return it;
 };
 let laid = []; const was = T.lay;
 T.lay = (sheet, w_, h_, c, tiles, ex, ey, ez, least, most, ...more) => { const round = tiles.length === 54, far = Math.hypot(c.x, c.y, c.z), t = round ? tiles.reduce((a, b) => (b.w > a.w ? b : a)) : tiles[0], cells = t.wide * c.focal * (round ? 1 : Math.hypot(ex, ey, ez) / Math.max(0.2, far));
   // (How sharp: its dots for every cell of the screen they lie on, one and no more.)
-  laid.push([round ? 1 : 0, Math.min(1, t.w / cells), (most - least) / 256, far]); return was(sheet, w_, h_, c, tiles, ex, ey, ez, least, most, ...more); };
+  laid.push([round ? 1 : 0, Math.min(1, t.w / cells), (most - least) / 256, far, t.w, +Math.hypot(ex, ey, ez).toFixed(2)]); return was(sheet, w_, h_, c, tiles, ex, ey, ez, least, most, ...more); };
 
 const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts'), W = L.of('starfieldplus/whereabouts.ts'), NOW = L.of('starfieldplus/sun-now.ts');
 const CLOCK = way === 'dead' ? null : { cycle: 253, minutes: 180, f: 0.38 };
@@ -61,9 +61,9 @@ const CLOCK = way === 'dead' ? null : { cycle: 253, minutes: 180, f: 0.38 };
     if (it && now.off > 30 && way !== 'dead') { step(); now.off = off(); return; }
     hold(); step(); laid = []; const from = real.now(); draw(); const ms = real.now() - from; count += 1;
     if (it) now.off = off();
-    // (Of the sky round you and of the nearest cloud from outside, each by how far up it is.)
-    const near = Math.min(...laid.filter((q) => q[0] === 0).map((q) => q[3])), its = laid.filter((q) => q[0] === 1 || q[3] === near), much = its.reduce((s, q) => s + q[2], 0), sharp = its.reduce((s, q) => s + q[1] * q[2], 0) / Math.max(1, much);
-    frames.push([+(real.now() - began).toFixed(1), +ms.toFixed(2), now.stop, +now.off.toFixed(3), +sharp.toFixed(3), +much.toFixed(2), laid.length, now.still ? 1 : 0]);
+    // (Of the sky round you and of the cloud flown to from outside, each by how far up it is.)
+    const its = laid.filter((q) => q[0] === 1 || Math.abs(q[3] / now.off - 1) < 0.02), much = its.reduce((s, q) => s + q[2], 0), sharp = its.reduce((s, q) => s + q[1] * q[2], 0) / Math.max(1, much);
+    frames.push([+(real.now() - began).toFixed(1), +ms.toFixed(2), now.stop, +now.off.toFixed(3), +sharp.toFixed(3), +much.toFixed(2), laid.length, now.still ? 1 : 0, its.map((q) => `${q[0] ? 'sky ' : ''}${q[4]}@${q[5]}x${q[2].toFixed(1)}`).join('+')]);
     const next = start + ((count + late) * 1000) / 60, wait = next - real.now(); if (wait < -100) late += Math.ceil((-wait * 60) / 1000);
     await new Promise((r) => (wait > 1 ? setTimeout(r, wait) : setImmediate(r)));
   };
@@ -84,9 +84,10 @@ const CLOCK = way === 'dead' ? null : { cycle: 253, minutes: 180, f: 0.38 };
   const turn = async (action, name) => { now.stop += 1; now.still = false; now.way = name; if (now.off > 30) { start = real.now(); count = late = 0; } act(action); for (let k = 0; k < (now.off > 30 ? 40 : 150) && (k < 13 || !settled()); k += 1) await paint(); now.still = true; if (now.off < 6) { for (let k = 0; k < rest; k += 1) await paint(); keep(`${name} ${now.off.toFixed(2)}`); } };
   const nearEnough = () => { const e = eye(), s = sunAt(); return way === 'dead' ? Math.hypot(e.x - s.x, e.y - s.y, e.z - s.z) / it.size < 0.12 : way === 'birth' ? Math.hypot(e.x - s.x, e.y - s.y, e.z - s.z) / it.size < 0.12 : now.off < 0.35; };
   for (let n = 0, least = Infinity, past = 0; n < 60 && !nearEnough(); n += 1) { if (now.off < least) least = now.off; else if ((past += 1) > 10) break; if (way !== 'dead' && (way === 'birth' ? g.visit?.system !== heart || g.visit.shown > 3 : now.off > 0.35)) point(); await turn('wheel-in', 'in'); }
-  now.stop += 1; now.way = 'stay'; for (let k = 0; k < Number(opt.stay ?? 15) * 60; k += 1) { await paint(); if (k === 120) keep('two seconds by it'); } keep('fifteen seconds by it');
+  now.stop += 1; now.way = 'stay'; for (let k = 0; k < Number(opt.stay ?? 15) * 60; k += 1) { await paint(); if (k === 120) keep('two seconds by it'); } keep('fifteen seconds by it'); thread.postMessage('memory'); await paint(); await paint();
   for (let n = 0; n < 40 && now.off < 5; n += 1) await turn('wheel-out', 'out');
-  fs.writeFileSync(opt.to, JSON.stringify({ one: opt.one, way, looks, frames, names, seen: Y.NEBULAE_SEEN }));
-  console.log(`offs ${[...new Map(frames.map((f) => [f[2], f[3]])).values()].map((q) => q.toFixed(2)).join(' ')}`); console.log(`${opt.one} ${way}: ${now.stop} stops, ${frames.length} pictures in ${((real.now() - start0) / 1000).toFixed(0)} s, ${looks.length} asked, ${looks.filter((l) => l.took === undefined && !l.dropped).length} never answered; helper: ${JSON.stringify(Y.NEBULAE_SEEN.why)}`);
+  thread.postMessage('memory'); for (let k = 0; k < 30 && memory.length < 2; k += 1) await paint();
+  fs.writeFileSync(opt.to, JSON.stringify({ one: opt.one, way, looks, frames, names, memory, seen: Y.NEBULAE_SEEN }));
+  console.log(`offs ${[...new Map(frames.map((f) => [f[2], f[3]])).values()].map((q) => q.toFixed(2)).join(' ')}`); console.log(`${opt.one} ${way}: ${now.stop} stops, ${frames.length} pictures in ${((real.now() - start0) / 1000).toFixed(0)} s, ${looks.length} asked, the helper's arrays and the kernel's memory after fifteen seconds by the star and at the end ${memory.map(([a, b]) => `${a.toFixed(0)} + ${b.toFixed(0)}`).join(', ')} MB, ${looks.filter((l) => l.took === undefined && !l.dropped).length} never answered; helper: ${JSON.stringify(Y.NEBULAE_SEEN.why)}`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(2); });
