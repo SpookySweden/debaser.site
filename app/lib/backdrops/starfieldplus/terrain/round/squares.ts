@@ -41,6 +41,8 @@ export type Node = {
   mid: Three; wide: number; low: number; high: number;
   /** The box round it on the level ground: its two ways and half how long it is along them. */
   ea: Three; eb: Three; hx: number; hy: number;
+  /** How far its rim lies under the plane through its middle, for the ball is round (metres); and how far from its middle it reaches, as a turn (radians). */
+  sag: number; span: number;
   /** Where its corners lie on the card (-1: not made), 0 to 1 how far it has risen out of its parent, and when it was last asked for. */
   slot: number; risen: number; seen: number;
   /** How far off it is drawn (metres, up and down, before it is made taller) with every second of its corners, and with every fourth. */
@@ -59,7 +61,10 @@ export function makeNode(g: number, f: number, i: number, j: number, parent: Nod
   ea[0] /= len; ea[1] /= len; ea[2] /= len;
   const eb: Three = [mid[1] * ea[2] - mid[2] * ea[1], mid[2] * ea[0] - mid[0] * ea[2], mid[0] * ea[1] - mid[1] * ea[0]]; let hx = 0, hy = 0;
   for (let k = 0; k < 4; k += 1) { facePoint(f, -1 + (2 * (i + (k & 1))) / n, -1 + (2 * (j + (k >> 1))) / n, P); P[0] -= mid[0]; P[1] -= mid[1]; P[2] -= mid[2]; hx = Math.max(hx, Math.abs(dot(P, ea)) * RADIUS); hy = Math.max(hy, Math.abs(dot(P, eb)) * RADIUS); }
-  return { g, f, i, j, name: nameOf(g, f, i, j), ea, eb, hx: hx * 1.004, hy: hy * 1.004, square: nameOf(l, f, si, sj), l, si, sj, parent, kids: null, mid, wide: (2 / n) * RADIUS, low: parent?.low ?? -11000, high: parent?.high ?? 9000, slot: -1, risen: 0, seen: -1, off: [1e9, 1e9], skin: null, over: null, overName: '', ask: '', shown: -9, due: 0 };
+  let sag = (hx * hx + hy * hy) * 1.004 ** 2 / (2 * RADIUS), span = Math.sqrt(hx * hx + hy * hy) * 1.004 / RADIUS;
+  // (THE FEW LARGE ONES bulge out between their corners, a whole face by 800 km, and hang lower than a small one's rule says: told from their whole rim. Else a face was found out of the picture by one who stood on it, near its edge.)
+  if (g < 4) for (let q = 0; q <= 32; q += 1) for (let k = 0; k < 4; k += 1) { const u = q / 32, x = k === 0 ? 0 : k === 1 ? 1 : u, y = k === 2 ? 0 : k === 3 ? 1 : u; facePoint(f, -1 + (2 * (i + x)) / n, -1 + (2 * (j + y)) / n, P); const c = dot(P, mid); hx = Math.max(hx, Math.abs(dot(P, ea)) * RADIUS); hy = Math.max(hy, Math.abs(dot(P, eb)) * RADIUS); sag = Math.max(sag, (1 - c) * RADIUS * 1.004); span = Math.max(span, Math.acos(Math.min(1, c)) * 1.004); }
+  return { g, f, i, j, name: nameOf(g, f, i, j), ea, eb, hx: hx * 1.004, hy: hy * 1.004, sag, span, square: nameOf(l, f, si, sj), l, si, sj, parent, kids: null, mid, wide: (2 / n) * RADIUS, low: parent?.low ?? -11000, high: parent?.high ?? 9000, slot: -1, risen: 0, seen: -1, off: [1e9, 1e9], skin: null, over: null, overName: '', ask: '', shown: -9, due: 0 };
 }
 /** (Places go past 2^31 at no level here: 2^23 along a side.) */
 export const kidsOf = (n: Node): Node[] => (n.kids ??= [0, 1, 2, 3].map((k) => makeNode(n.g + 1, n.f, n.i * 2 + (k & 1), n.j * 2 + (k >> 1), n)));
@@ -96,7 +101,7 @@ export function edgesOf(eye: Eye, wider: number, out: Float64Array): void {
 }
 /** Whether any of a node may lie in the picture with these edges. */
 export function within(n: Node, eye: Eye, edges: Float64Array): boolean {
-  const { hx, hy, mid: m, ea: a, eb: b } = n, low = n.low * eye.tall - (hx * hx + hy * hy) / (2 * RADIUS), hz = (n.high * eye.tall - low) / 2, r = RADIUS + low + hz, x = m[0] * r - eye.at[0], y = m[1] * r - eye.at[1], z = m[2] * r - eye.at[2], reach = hx + hy + hz;
+  const { hx, hy, mid: m, ea: a, eb: b } = n, low = n.low * eye.tall - n.sag, hz = (n.high * eye.tall - low) / 2, r = RADIUS + low + hz, x = m[0] * r - eye.at[0], y = m[1] * r - eye.at[1], z = m[2] * r - eye.at[2], reach = hx + hy + hz;
   for (let k = 0; k < 12; k += 3) { const p = edges[k], q = edges[k + 1], s = edges[k + 2], d = -(x * p + y * q + z * s); if (d <= 0) continue; if (d > reach || d > hx * Math.abs(a[0] * p + a[1] * q + a[2] * s) + hy * Math.abs(b[0] * p + b[1] * q + b[2] * s) + hz * Math.abs(m[0] * p + m[1] * q + m[2] * s)) return false; }
   return true;
 }
@@ -110,10 +115,10 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
   const row = (node: Node, far: number, part: number, out = 0): Pick => { let p = rows[used]; if (p === undefined) { p = { node, far, part, out }; rows.push(p); } else { p.node = node; p.far = far; p.part = part; p.out = out; } used += 1; return p; };
   /** How near it comes, or -1 where it can't be seen; then `past` says how near it comes past the edge, or -1. */
   const nearest = (n: Node): number => {
-    const hx = n.hx, hy = n.hy, low = n.low * tall - (hx * hx + hy * hy) / (2 * RADIUS), hz = (n.high * tall - low) / 2, r = RADIUS + low + hz, m = n.mid, a = n.ea, b = n.eb, x = m[0] * r - ex, y = m[1] * r - ey, z = m[2] * r - ez, far2 = x * x + y * y + z * z, len = Math.sqrt(far2), size = len > n.wide ? len : n.wide, reach = hx + hy + Math.abs(hz) + 1; let out = 0; past = -1;
+    const hx = n.hx, hy = n.hy, low = n.low * tall - n.sag, hz = (n.high * tall - low) / 2, r = RADIUS + low + hz, m = n.mid, a = n.ea, b = n.eb, x = m[0] * r - ex, y = m[1] * r - ey, z = m[2] * r - ez, far2 = x * x + y * y + z * z, len = Math.sqrt(far2), size = len > n.wide ? len : n.wide, reach = hx + hy + Math.abs(hz) + 1; let out = 0; past = -1;
     for (let q = 0, k = 0; q < 4; q += 1, k += 3) { const p0 = WIDE[k], p1 = WIDE[k + 1], p2 = WIDE[k + 2], d = -(x * p0 + y * p1 + z * p2); if (d <= 0) continue; const lim = H.past[q] * size; if (d > lim + reach) return -1; const o = d - (hx * Math.abs(a[0] * p0 + a[1] * p1 + a[2] * p2) + hy * Math.abs(b[0] * p0 + b[1] * p1 + b[2] * p2) + hz * Math.abs(m[0] * p0 + m[1] * p1 + m[2] * p2)); if (o > 0) { if (o > lim) return -1; if (o > out) out = o; } }
     // (Behind the ball's edge? Only far off can it be.)
-    if (n.g > 1 && far2 > 4e10) { const over = Math.acos(Math.min(1, Math.max(-1, (m[0] * ex + m[1] * ey + m[2] * ez) / re))) - Math.sqrt(hx * hx + hy * hy) / RADIUS, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, n.high) * tall))); if (over > sees + top) return -1; }
+    if (n.g > 1 && far2 > 4e10) { const over = Math.acos(Math.min(1, Math.max(-1, (m[0] * ex + m[1] * ey + m[2] * ez) / re))) - n.span, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, n.high) * tall))); if (over > sees + top) return -1; }
     const u = Math.max(0, Math.abs(x * a[0] + y * a[1] + z * a[2]) - hx), v = Math.max(0, Math.abs(x * b[0] + y * b[1] + z * b[2]) - hy), w = Math.max(0, Math.abs(x * m[0] + y * m[1] + z * m[2]) - hz), far = Math.sqrt(u * u + v * v + w * w);
     if (out > 0) { past = far; aside = out / size; return -1; }
     return far;
@@ -149,7 +154,7 @@ const COLUMNS = 100, risen = new Float64Array(COLUMNS);
 export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
   shown.length = 0; const at = eye.at, R = eye.right, re = Math.sqrt(dot(at, at)), u0 = at[0] / re, u1 = at[1] / re, u2 = at[2] / re, up: Three = [u0, u1, u2], steep = dot(eye.ahead, up); if (!(Math.abs(dot(R, up)) < 1e-6 && Math.abs(steep) < 0.8)) { for (let k = 0; k < drawn.length; k += 1) shown.push(drawn[k]); return; }
   const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2], tall = eye.tall; risen.fill(-1e9);
-  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * RADIUS), hi = RADIUS + n.high * tall, lo = RADIUS + (n.low * tall - flat); let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
+  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = n.sag, hi = RADIUS + n.high * tall, lo = RADIUS + (n.low * tall - flat); let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
     for (let k = 0; k < 4; k += 1) { const a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy; let v0 = m[0] * hi + A[0] * a + B[0] * b - a0, v1 = m[1] * hi + A[1] * a + B[1] * b - a1, v2 = m[2] * hi + A[2] * a + B[2] * b - a2, z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; let q = z > 1e-3 ? z : 1e-3; const x = (v0 * r0 + v1 * r1 + v2 * r2) / q, y = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > top) top = y; if (k === 0) s0_ = x; else if (k === 1) s1_ = x; else if (k === 2) s2_ = x; else s3_ = x;
       v0 = m[0] * lo + A[0] * a + B[0] * b - a0; v1 = m[1] * lo + A[1] * a + B[1] * b - a1; v2 = m[2] * lo + A[2] * a + B[2] * b - a2; z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; q = z > 1e-3 ? z : 1e-3; const y2 = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (y2 < sure) sure = y2; }
     if (near <= Math.max(hx, hy) * 0.05) { shown.push(p); continue; }
