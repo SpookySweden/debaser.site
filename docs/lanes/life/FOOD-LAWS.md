@@ -213,6 +213,8 @@ Whoever raises a child (and either parent in the village) feels its want as thei
 | Who they are | a loyal one feels all of it; one who holds to nobody, half as much | loyalty counts as much here as in holding to what a table said |
 | When it isn't felt | while they or the child have food on them, or there is food for the child the usual way (a bush by the door, their own store) | the test their own hunger goes by |
 
+- **Feeding comes before their own lesser hunger.** A child's hunger weighs as their own would, as far as it is theirs, against eating the food themselves: the same weight and curve as their own eating.
+- **What is in their hand is the child's first.** While a child of theirs is hungry with nothing, they don't give it away, share it or get asked for it, as when they are hungry themselves.
 - **Then hard times are open to them** for the child: looking farther, moving, trading, asking, stealing, banding together, asking to live by a store. Guilt, grudges and refusals work as they did.
 - **Asking a neighbour for a child** is also asking somebody with nothing in their hands but a store. They give one measure of it, never the seed, and in the lean months by that much less readily as their store falls short of them.
 - **Whoever is asked** adds what a life is to them: up to 0.2 likelier, the weight a life has in letting somebody share a store. One to whom a life is nothing gives as they would to anybody.

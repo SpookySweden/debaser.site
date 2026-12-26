@@ -315,6 +315,7 @@ export class Village implements Stage {
       armourWork: () => 0,
       values: (npc) => this.social.valuesOf(npc),
       young: (npc) => this.population.youngOf(npc),
+      care: (npc, child) => this.careFor(npc, child),
       foodFor: (npc) => this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hard.choices.search.radius }, (s) => !this.takenFirst(npc, s)),
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
       larder: (npc, child) => this.farming.larder(npc, child),

@@ -12,7 +12,8 @@
  *   7. some still rob first, and the log says why;
  *   8. the seed kept back is such a promise too;
  *   9. at a shared table the word given to the others weighs, and so do their eyes;
- *  10. what a carer has in hand is their hungry child's before it is spare: they don't give or offer it about.
+ *  10. what a carer has in hand is their hungry child's before it is spare: they don't give or offer it about;
+ *  11. a child emptier than themselves is fed before they eat, as far as its hunger is theirs.
  *
  *   node Temp/check-life-child.cjs             (built first; `npm run checks -- --names check-life-child.cjs` does both)
  *   node Temp/check-life-child.cjs --plants    (each claim broken in turn must be caught)
@@ -34,6 +35,7 @@ const PLANTS = {
   'child-is-nothing': [1, 'village.js', 'return Math.min(1, Math.max(0, this.raising.bond', 'return 0 * Math.min(1, Math.max(0, this.raising.bond'],
   'hand-is-spare': [10, 'village.js', '&& !this.keptForChild(npc)', ''],
   'offers-it-about': [10, 'core/sim/Social.js', '|| this.kept?.(giver)', ''],
+  'eats-first': [11, 'core/sim/Brain.js', 'if (o.felt)', 'if (false)'],
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
@@ -463,6 +465,26 @@ claim(10, "what is in their hand is the hungry child's before it is spare", () =
   a.values.LOYALTY = -100;
   kid.parents = ['SOMEBODY'];
   assert.deepEqual(spare(0.4), [true, true], "another's child that is nothing to them: the food is spare, and that is a cause one can name");
+});
+
+claim(11, 'a child emptier than they are is fed before they eat', () => {
+  const one = street();
+  const { village, farm, a, kid } = one;
+  farm.start(a, [a]).grain = 200;
+  heart(a, 0.58);
+  heart(kid, 0.12);
+  village.needs.get(a).feasting = true; // (they were eating already)
+  const weighed = () => {
+    one.fresh();
+    const out = village.brain.options(a, village.brain.mind(a), village.clock.elapsed);
+    const of = (kind) => out.find((o) => o.kind === kind)?.score ?? 0;
+    return { eat: of('eat'), feed: of('feed') };
+  };
+  const own = weighed();
+  assert.ok(own.feed > own.eat * village.brain.data.commitBonus, `their own child's hunger is the sharper one, even while they are eating (${own.feed}, ${own.eat})`);
+  a.values.LOYALTY = -100;
+  const loose = weighed();
+  assert.ok(loose.feed < own.feed, 'and less so in one who holds to nobody');
 });
 
 console.log('check-life-child: all good');
