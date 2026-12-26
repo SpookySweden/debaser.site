@@ -157,12 +157,18 @@ export const NEARER = {
   calm: 0.5,
   /** ...and how much of the light the folds' own strength adds is taken back (the logarithm of it, for what fills the hollow): folds stand in an exponent, so sharper ones are brighter ones on the whole; they are to give shape and no more light. ONE number for the law (`Temp/nebula-near/folds.cjs mean`). */
   spent: 0,
-  /** LIGHT GOES THROUGH A WALL WHERE IT IS THIN (0: a wall is one skin with a hard outline: a cave): how much of all this there is. Its rim, the front so near (`rim`, times `LOOK.smoke`), throws its sun's light on toward you as thin gas does, warmer (`warmer`: so much less blue) for the dust it came through; frays (`frays`: its threads so much stronger there); its skin burns edge on as it does from afar (6); and light comes round its small bumps (`round`), so no face is cut up by black lines. */
+  /** LIGHT GOES THROUGH A WALL WHERE IT IS THIN, and what streams off it frays (`rims` 0: none of it; a wall is one skin with a hard outline, a cave): its rim, the front so near (`rim`, times `LOOK.smoke`), thins out to `lets` of its dust with no step at the front, its own threads stronger by `frays`, and throws its sun's light on toward you as thin gas does, warmer for what it came through (`warmer`: so much less blue). */
   rims: 0,
-  rim: 1.6,
-  warmer: 0.3,
+  rim: 4,
+  lets: 0.15,
   frays: 1.1,
+  warmer: 0.3,
+  /** ...its skin is so much of what it was (`skins`), as bright edge on as from afar, and light comes round its small bumps (`round`): no face cut up by black lines; and the gas streaming off it goes `far` times as far, gathered into threads (`strands`: how strongly; `dims`: the light that adds, taken back, by its logarithm). */
+  skins: 0.3,
   round: 0.35,
+  far: 1.6,
+  strands: 9,
+  dims: 3,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
   dust: 0.06,
   veils: 5,
@@ -492,6 +498,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     let dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
     // (How much this is a wall's thin rim: 1 at its front, 0 a little way in.)
     const thinRim = rims > 0 && cold > 0 && !ember ? rims * (1 - smooth(0, LOOK.smoke * NEARER.rim, f - age)) : 0;
+    // (And there its dust thins out to nothing, with no step at the front.)
+    if (thinRim > 0) { const left = 1 - thinRim; dusty *= NEARER.lets + (1 - NEARER.lets) * left * left; }
     if (outside > 0 && dusty > 0) dusty *= 1 - outside * (1 - LOOK.left) * (1 - Math.exp(-Math.max(0, f - age) / LOOK.swept));
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
@@ -516,14 +524,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const way = f / age;
         glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * near * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 0.14 + 0.86 * (1 - smooth(0.5, 1, way)) * (0.4 + 0.6 * pale));
       } else if (near > 0) {
-        const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
+        const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / (0.06 * (1 + rims * (NEARER.far - 1))))) | 0)];
         const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
         const share = (1 - cold) * ds;
         // (Eaten a moment ago it still stands off the skin, thick; then it spreads and fills the hollow, till it is blown away.)
         // (Inside, between them, lies what they came out of: thin, soft, everywhere.)
         const hollow = nears > 0 ? spread * expOf(LOOK.folds * (1 - NEARER.calm * inside) * (fine + 0.55 * finer) - NEARER.spent * inside) + (rim > 0 ? rim * (NEARER.least + (NEARER.between * Math.min(0.6, spread)) / 0.3) * expOf(NEARER.drifts * great) : 0) : spread * Math.exp(LOOK.folds * fine);
         // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
-        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5], LOOK.hollow * hollow * hollow * share * near];
+        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5] * (rims > 0 ? expOf(rims * (NEARER.strands * (fine + finer) - NEARER.dims)) : 1), LOOK.hollow * hollow * hollow * share * near];
         glows(skins, 0.32 + 0.1 * pale);
         glows(fills, 0.38 + LOOK.oxygen * pale);
         haze = LOOK.haze * hollow * (1 - cold);
@@ -535,7 +543,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     if (before >= 0 && before > age !== f > age) {
       const back = ds * (1 - (age - before) / (f - before));
       along = s;
-      const skin = LOOK.skin * (ember ? 0.3 : 1) * skinAt(v, air, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz) * (inside > 0 ? 1 - inside * (1 - smooth(0.02, NEARER.skin, s)) : 1);
+      const skin = LOOK.skin * (ember ? 0.3 : 1) * (1 - rims * (1 - NEARER.skins)) * skinAt(v, air, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz) * (inside > 0 ? 1 - inside * (1 - smooth(0.02, NEARER.skin, s)) : 1);
       // (Seen from the open side the skin is before the dust, from behind after it.)
       if (f > age) {
         glows(skin, 0.16);
@@ -549,7 +557,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const stops = ((thick * dusty + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     // How far the next step goes. (Long since eaten, the gas changes only as slowly as its folds do: the farther. Close by, where a dot is small: less far.)
     const stepped = ds;
-    ds = cold === 0 && age - f > 0.25 ? short * 1.6 : short;
+    // (Inside, evenly longer, and no thread of thin gas makes it shorter, below: threads are thinner than a step, and where one line's steps fell otherwise than its neighbour's they met other ones: the gas was cut up straight, like broken glass, 2026-12-26.)
+    ds = cold === 0 && (inside > 0 || age - f > 0.25) ? short * (inside > 0 ? 1 + 0.6 * smooth(0.1, 0.5, age - f) : 1.6) : short;
     if (s < 0.4) ds *= 0.4 + 1.5 * s;
     if (stops > 0) {
       let all = here[0];
@@ -607,7 +616,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;
-      ds = Math.max(short * 0.3, Math.min(ds, (0.35 * stepped) / stops));
+      if (cold > 0 || inside <= 0) ds = Math.max(short * 0.3, Math.min(ds, (0.35 * stepped) / stops));
     }
   }
   close();
