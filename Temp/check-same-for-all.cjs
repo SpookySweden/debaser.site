@@ -37,7 +37,7 @@ const PLANTS = {
   'a galaxy by its own time': ['depth:galaxy', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
   'worlds by their own time': ['depth:system', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
-  'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)', D, '    kept.late = true;', '    kept.late = false;'],
+  'a page that slept left behind': ['map:10:20', D, 'slept = follows(view)', 'slept = false && follows(view)', D, '    kept.late = true;', '    kept.late = false;'],
   'three pieces a picture for whoever has just come': ['share:60:come', D, '  const pace = Math.min(apart, kept.apart);', '  const pace = Math.min(apart, kept.apart);\n  if (kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms) bites = 3;'],
   'a whole field at once on the way back from a galaxy': ['share:60:back', D, 'slept || (!away && !kept.late && Math.abs(bucket - kept.shown.bucket) > 4)', 'away'],
   'opened as the web takes a step': [`map:10:${STEPS}`, 'cyclical/sim.ts', 'aim: null, lag: 0, apart: k };', 'aim: null, lag: 0 };'],
