@@ -11,7 +11,8 @@
  *   6. somebody with their own food on rations thinks of breaking the ration before robbing, and a new morning is a new promise;
  *   7. some still rob first, and the log says why;
  *   8. the seed kept back is such a promise too;
- *   9. at a shared table the word given to the others weighs, and so do their eyes.
+ *   9. at a shared table the word given to the others weighs, and so do their eyes;
+ *  10. what a carer has in hand is their hungry child's before it is spare: they don't give or offer it about.
  *
  *   node Temp/check-life-child.cjs             (built first; `npm run checks -- --names check-life-child.cjs` does both)
  *   node Temp/check-life-child.cjs --plants    (each claim broken in turn must be caught)
@@ -30,7 +31,9 @@ const FARM = 'core/sim/Farming.js';
 
 /** name: [claim, compiled file, from, to] */
 const PLANTS = {
-  'child-is-nothing': [1, 'village.js', 'care: (npc, child) => Math.min', 'care: (npc, child) => 0 * Math.min'],
+  'child-is-nothing': [1, 'village.js', 'return Math.min(1, Math.max(0, this.raising.bond', 'return 0 * Math.min(1, Math.max(0, this.raising.bond'],
+  'hand-is-spare': [10, 'village.js', '&& !this.keptForChild(npc)', ''],
+  'offers-it-about': [10, 'core/sim/Social.js', '|| this.kept?.(giver)', ''],
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
@@ -46,7 +49,7 @@ const PLANTS = {
   'no-second-thought': [6, HARD, 'const mine = h.rationed(npc, child ?? undefined);', 'const mine = null;'],
   'robs-anyway': [6, HARD, 'mine.score >= best.score', 'false'],
   'broke-for-ever': [6, FARM, 's.broke.clear();', ''],
-  'broke-nothing': [6, FARM, '&& !s.broke.has(npc)', ''],
+  'broke-nothing': [6, FARM, 'if (s.broke.has(npc))', 'if (false)'],
   'no-reason': [7, HARD, "best.own = guilt <= 0 ?", "best.unsaid = guilt <= 0 ?"],
   'seed-is-no-word': [8, FARM, 'return best && { s: best, seed: true };', 'return null;'],
   'seed-stays-shut': [8, FARM, '|| s.broke.has(npc)', ''],
@@ -421,6 +424,32 @@ claim(9, 'at a shared table the word given weighs, and so do their eyes', () => 
   const [alone, shared, watched] = [score(0, false), score(1, false), score(1, true)];
   assert.ok(alone > shared, `their own they open more readily (${alone}, ${shared})`);
   assert.ok(shared > watched, `and at a shared one not so readily under the others' eyes (${shared}, ${watched})`);
+});
+
+claim(10, "what is in their hand is the hungry child's before it is spare", () => {
+  const one = street({ values: { SHARING: 90 } });
+  const { village, a, b, kid } = one;
+  const spare = (child) => {
+    heart(kid, child);
+    empty(a);
+    a.pouch.add('bread');
+    return [village.brain.hooks.spareFood(a), !village.social.kept(a)];
+  };
+  assert.deepEqual(spare(1), [true, true], 'with the child full, what they carry is theirs to give');
+  assert.deepEqual(spare(0.4), [false, false], 'with the child hungry it is not');
+  // And nobody offered it gets it.
+  heart(b, 0.4);
+  empty(b);
+  b.place(a.x + 5, a.y);
+  const offer = village.social.data.trade.offer;
+  const usual = offer.chance;
+  offer.chance = 1e9;
+  village.social.offerFood([a], [b]);
+  offer.chance = usual;
+  assert.ok(a.pouch.hasFood && !b.pouch.hasFood, 'however generous they are');
+  a.values.LOYALTY = -100;
+  kid.parents = ['SOMEBODY'];
+  assert.deepEqual(spare(0.4), [true, true], "another's child that is nothing to them: the food is spare, and that is a cause one can name");
 });
 
 console.log('check-life-child: all good');

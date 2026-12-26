@@ -74,6 +74,7 @@ export interface HardTimesHooks {
   childInReach(npc: Npc, child: Npc): boolean;
   weighsChild(giver: Npc): number; // how much likelier one asked for a child says yes, by what a life is to them
   // ...asking somebody for food out of the store they keep (Farming.canGive, canSpare, handOut).
+  kept(npc: Npc, other?: Npc): boolean; // is the food on it wanted for a child of its own (not `other`)
   canGive(keeper: Npc, asker: Npc): boolean;
   canSpare(keeper: Npc, asker: Npc): number;
   handOut(keeper: Npc, asker: Npc): void;
@@ -301,7 +302,7 @@ export class HardTimes {
     // A band shares what it finds: one with food to spare gives one to the hungriest band-mate in hard times.
     for (const band of this.bands) {
       const hungry = band.filter((n) => this.felt(n).des > 0 && !n.asleep).sort((x, y) => this.felt(y).des - this.felt(x).des || x.life.value / x.life.max - y.life.value / y.life.max)[0];
-      const giver = hungry && band.find((n) => n !== hungry && n.pouch?.hasFood && !this.hooks.hungry(n) && !n.asleep);
+      const giver = hungry && band.find((n) => n !== hungry && n.pouch?.hasFood && !this.hooks.hungry(n) && !n.asleep && !this.hooks.kept(n, hungry));
       const item = giver?.pouch?.takeFood();
       if (!giver || !item) continue;
       hungry.pouch?.add(item.id);
@@ -353,7 +354,7 @@ export class HardTimes {
 
     // Those with food to spare who'd deal with it (awake, near enough, not someone who can't stand it), and whether it
     // traded with or asked them lately.
-    const withFood = others.filter((o) => can(o, 'answer') && !o.asleep && o.pouch?.hasFood && !h.hungry(o) && o.impressionOf(npc) > h.hateAt && !band.includes(o));
+    const withFood = others.filter((o) => can(o, 'answer') && !o.asleep && o.pouch?.hasFood && !h.hungry(o) && !h.kept(o, npc) && o.impressionOf(npc) > h.hateAt && !band.includes(o));
     const lately = (id: string, within: number) => (this.asked.get(npc)?.get(id) ?? -Infinity) > now - within;
 
     // TRADE FOR FOOD: a thing it carries (that isn't food) for one food.
@@ -484,7 +485,7 @@ export class HardTimes {
 
   // Would what `o` gave come out of its store? (With food in its hands and not hungry, it gives that.)
   private fromStore(o: Npc): boolean {
-    return !o.pouch?.hasFood || this.hooks.hungry(o);
+    return !o.pouch?.hasFood || this.hooks.hungry(o) || this.hooks.kept(o);
   }
 
   // Is its hard-times choice done (or has it failed)? null = carry on. `o` = the option it was chosen with (null after

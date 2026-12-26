@@ -323,7 +323,7 @@ export class Village implements Stage {
       toVisit: (npc) => this.mourning.toVisit(npc),
       shares: (npc, dead) => this.mourning.shares(npc, dead),
       visit: (npc, id) => this.mourning.visit(npc, id),
-      spareFood: (npc) => !!npc.pouch?.hasFood && !(this.needs.get(npc)?.hungry ?? false),
+      spareFood: (npc) => !!npc.pouch?.hasFood && !(this.needs.get(npc)?.hungry ?? false) && !this.keptForChild(npc),
       give: (npc, to, repaid) => {
         const item = npc.pouch?.takeFood();
         if (!item) return false;
@@ -377,6 +377,7 @@ export class Village implements Stage {
       return Math.min(1, Math.max(minds.firmness.min, base - this.upbringing.shock(npc) + tag));
     };
     this.social.talkative = (a, b) => 1 + Math.max(this.brain.alone(a), this.brain.alone(b));
+    this.social.kept = (npc) => this.keptForChild(npc);
     this.social.petty = (npc) => pettiness(this.social.valuesOf(npc), this.social.firmness(npc), this.brain.mood(npc));
     this.population.arrived = (npc) => this.social.newcomer(npc);
     this.upbringing = new Upbringing(minds.growing, this.clock, this, this.chat, {
@@ -425,11 +426,11 @@ export class Village implements Stage {
       },
       family: (a, b) => a.parents.includes(b.data.name) || b.parents.includes(a.data.name) || a.parents.some((p) => b.parents.includes(p)) || a.partner === b,
       young: (npc) => this.population.youngOf(npc),
-      // (How far a child's hunger is its carer's: how close they are, and whether the carer is one to hold to their own.)
-      care: (npc, child) => Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200)),
+      care: (npc, child) => this.careFor(npc, child),
       // (Food for it the usual way: on a bush by the door, or out of a store it may be fed from.)
       childInReach: (npc, child) => !!this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child) || !!this.farming.spares(npc),
       weighsChild: (giver) => (farmingData.join.life * Math.max(0, this.social.valuesOf(giver).LIFE)) / 100,
+      kept: (npc, other) => this.keptForChild(npc, other),
       canGive: (keeper, asker) => this.farming.canGive(keeper, asker),
       canSpare: (keeper, asker) => this.farming.canSpare(keeper, asker),
       handOut: (keeper, asker) => this.farming.handOut(keeper, asker),
@@ -657,6 +658,18 @@ export class Village implements Stage {
     const of = this.hardTimes.forChild(npc);
     if (of && isSmall(of.child) && of.want >= curve(this.hardTimes.data.desperation, this.sleep.data.wakeIfBelow)) return true;
     return this.npcs.some((child) => child.carer === npc && isSmall(child) && this.sleep.starving(child) && !child.pouch?.hasFood && (!!npc.pouch?.hasFood || !!this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hardtimes.choices.search.radius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child)));
+  }
+
+  // How far a child's hunger is its carer's, 0-1: how close they are, and whether the carer is one to hold to their own.
+  private careFor(npc: Npc, child: Npc): number {
+    return Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200));
+  }
+
+  // Is what it has in hand wanted for a child it raises, whose hunger is its own at all? Then it is no more spare than when it is hungry
+  // itself: not to give, share or be asked for. (`to` = who would have it: the child itself may.)
+  private keptForChild(npc: Npc, to?: Npc): boolean {
+    const { below, older } = (brainData as unknown as BrainData).actions.feed;
+    return this.population.youngOf(npc).some((c) => c !== to && !c.pouch?.hasFood && c.life.value < c.life.max * (isSmall(c) ? below : older) && this.careFor(npc, c) > 0);
   }
 
   private dutiesOf(who: Npc | typeof YOU): DutyNow[] {

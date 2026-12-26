@@ -29,7 +29,7 @@ const OFF = {
   ground: [[FARM, 'const worked = this.strips((p) => p.by === s && p.broken && this.handsOf(p, goers) > 0.5);', 'const worked = [];']],
   home: [[FARM, '|| this.homeAt(npc, s)', '']],
   calendar: [['village.js', ', (s, share) => this.farming.dateOver(s, share))', ')']],
-  child: [['village.js', 'care: (npc, child) => Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200)),', 'care: () => 0,'], [FARM, 'const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;', 'const kids = 0;']],
+  child: [['village.js', 'return Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200));', 'return 0;'], [FARM, 'const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;', 'const kids = 0;']],
   ration: [['core/sim/HardTimes.js', 'const mine = h.rationed(npc, child ?? undefined);', 'const mine = null;']],
   seed: [[FARM, 'return best && { s: best, seed: true };', 'return null;']],
   nofeed: [['core/sim/Brain.js', "case 'feed':\n                if (!npc.pouch?.hasFood) {", "case 'feed':\n                break;\n                if (!npc.pouch?.hasFood) {"]], // (no law: the proof that a goal never finished is seen)

@@ -13,7 +13,7 @@ const { fork } = require('node:child_process');
 
 /** [compiled file, from, to]: each of the two laws, behind a switch that is off until it is turned on mid-life. */
 const GATED = [
-  ['village.js', 'care: (npc, child) => Math.min(', 'care: (npc, child) => !globalThis.SIX ? 0 : Math.min('],
+  ['village.js', 'return Math.min(1, Math.max(0, this.raising.bond(', 'return !globalThis.SIX ? 0 : Math.min(1, Math.max(0, this.raising.bond('],
   ['core/sim/Farming.js', 'const kids = this.hooks.raised(npc)', 'const kids = !globalThis.SIX ? 0 : this.hooks.raised(npc)'],
   ['core/sim/HardTimes.js', 'const mine = h.rationed(npc, child ?? undefined);', 'const mine = globalThis.SIX ? h.rationed(npc, child ?? undefined) : null;'],
 ];

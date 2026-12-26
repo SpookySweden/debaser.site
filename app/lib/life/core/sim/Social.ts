@@ -149,6 +149,8 @@ export class Social extends Emitter {
   dealings: SocialDealings | null = null; // how your characters deal with the others (set by the HUD)
   // May these two fall in love (set by the HUD: Population.mayLove: both grown up, and not family)? null = anyone.
   mayLove: ((a: Npc, b: Npc) => boolean) | null = null;
+  // Is the food on them wanted for a child of theirs (the village's)? Then they don't offer it about.
+  kept: ((npc: Npc) => boolean) | null = null;
 
   constructor(
     private data: SocialData,
@@ -520,7 +522,7 @@ export class Social extends Emitter {
     const t = this.data.trade;
     if (!t.offer) return;
     for (const giver of givers) {
-      if (!giver.pouch?.hasFood || giver.life.value < giver.life.max * t.below) continue;
+      if (!giver.pouch?.hasFood || giver.life.value < giver.life.max * t.below || this.kept?.(giver)) continue;
       const keen = (this.valuesOf(giver).SHARING - t.offer.from) / 100;
       if (keen <= 0) continue;
       const hungry = takers

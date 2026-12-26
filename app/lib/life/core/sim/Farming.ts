@@ -461,7 +461,8 @@ export class Farming implements LandBrain {
   // On short rations: its heart is as full as it lets the store keep it.
   private holdsBack(npc: Npc, s: Store): boolean {
     const line = s.lines.get(npc);
-    return line !== undefined && line < 1 && heartOf(npc) >= line && !s.broke.has(npc);
+    if (s.broke.has(npc)) return false;
+    return line !== undefined && line < 1 && heartOf(npc) >= line;
   }
 
   // ---------- a ration is a promise to oneself, and so is the seed ----------
@@ -497,7 +498,7 @@ export class Farming implements LandBrain {
     const mine = this.promised(npc, child);
     if (!mine) return;
     mine.s.broke.add(npc);
-    this.causes?.event('broke-ration', npc.id, mine.seed ? 'THE SEED, SOONER THAN ANOTHER\'S BREAD' : 'THEIR RATION, SOONER THAN ANOTHER\'S BREAD', { target: child?.id, detail: { ...(child && { for: child.data.name }), store: mine.s.id, seed: mine.seed ? 1 : 0, heart: Math.round(heartOf(npc) * 100), grown: this.atTable(mine.s).filter((n) => n !== npc && can(n, 'witness')).length } });
+    this.causes?.event('broke-ration', npc.id, mine.seed ? 'THE SEED, SOONER THAN ANOTHER\'S BREAD' : 'THEIR RATION, SOONER THAN ANOTHER\'S BREAD', { target: child && child.id, detail: { ...(child && { for: child.data.name }), store: mine.s.id, seed: mine.seed ? 1 : 0, heart: Math.round(heartOf(npc) * 100), grown: this.atTable(mine.s).filter((n) => n !== npc && can(n, 'witness')).length } });
   }
 
   // ---------- asked for a child ----------
