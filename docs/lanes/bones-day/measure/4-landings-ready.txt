@@ -1,0 +1,6 @@
+the ball summed 105625 ms
+the ball summed 155292 ms
+town    temperate:8 | the old place now: 1891.9 m, SLOPE | 552 stretches within 30 km, 5 tried | lands 25.5 km from it at 3193 m, mark -8.8 (with view and light -8.8), 100 in 100 lit, bank 2 m over one, river 11.6 m wide, 47 km2 of rain, land beside it 533 m, skyline up the river 23.8 degrees at 726 m | 166 s
+tables  temperate:8 | the old place now: 1388.1 m, SLOPE | 548 stretches within 30 km, 2 tried | lands 17.6 km from it at 1492 m, mark -2.5 (with view and light -2.5), 100 in 100 lit, bank 1.6 m over one, river 127.9 m wide, 4584 km2 of rain, land beside it 566 m, skyline up the river 4.4 degrees at 5583 m | 151 s
+film    temperate:3 | the old place now: 787.7 m, SLOPE | 544 stretches within 30 km, 4 tried | lands 28.2 km from it at 1155 m, mark -5.0 (with view and light -3.9), 69 in 100 lit, bank 4.4 m over one, river 11.3 m wide, 43 km2 of rain, land beside it 375 m, skyline up the river 16.8 degrees at 461 m | 160 s
+written /home/user/debaser.site/Temp/bones-day/landings.json 454161 ms
