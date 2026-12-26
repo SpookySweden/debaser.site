@@ -11,7 +11,9 @@ module.exports = {
   /** Leaves drawn afresh have twice the matter again, and all at once at 1.6 times. */
   twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
-  hold: [['web-hold.ts', '(PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes', '0) * MB']],
+  none: [],
+  /** As it was: the leaves have what the others leave, and while the way to one galaxy is made that is nothing. */ tight: [['web-hold.ts', 'Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes)', '(HOLDS.most - 460 - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes']],
+  hold: [['web-hold.ts', 'Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes)', '1e12']],
   /** The leaves lie by the depth one is at, never earlier. */
   early: [['under-pane.ts', 'early: [0.15, 0.3]', 'early: [0, 0]']],
   /** No strand is looked for, no patch slides. */

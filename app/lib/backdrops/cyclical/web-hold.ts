@@ -5,12 +5,12 @@ import { sharesOf, THROW } from './web-throw';
  * the helper of the pictures (the leaves: each lies there and nowhere else), and the page (the pictures of the way to one galaxy). The leaves have what the others leave: what is farthest from what one looks at goes first, and of two alike what was longest not looked at;
  * and nothing is woven that would have to go at once. What has gone is woven again when one comes near it: the same leaf to the last digit.
  */
-export const HOLDS = { /** Megabytes, all together. */ most: 600, /** Of these the helper that weaves, at work: its runs' dots and what is kept for them (some 220), and its kernel (160 to 220, given back after each piece of work). */ weaver: 460, /** And while it makes the way to one galaxy, which has leaves of its own and wide pictures. */ toward: 170, /** A way of a patch that nobody has woven yet is taken to be so large. */ way: 55 };
+export const HOLDS = { /** Megabytes, all together. */ most: 600, /** Of these the helper that weaves, at work: its kernel (266 at the most, given back after each piece of work), and what is kept from one to the next (some 75). */ weaver: 340, /** And while it makes the way to one galaxy, which has leaves of its own and wide pictures. */ toward: 170, /** A way of a patch that nobody has woven yet is taken to be so large. */ way: 55, /** THE LEAVES ALWAYS HAVE SO MUCH, whoever else holds something: the two depths in the picture (199 at the dearest place) and the one that comes with the next roll or two (55). With less a few smooth beams stood on empty ground while one rolled in. */ least: 255 };
 /** What the page itself holds (bytes), told by `toward-pane.ts`; and whether that way is being made. */
 export const PAGE = { bytes: 0, makes: false };
 const MB = 1048576;
 /** So much the leaves may have (bytes). */
-const leavesMost = (): number => (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes;
+const leavesMost = (): number => Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes);
 
 /** A patch whose leaves are there, or are to be: by the box's three ways, how many bytes, and how many when all of it was last there or will be. */
 export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number] };

@@ -1,0 +1,3 @@
+/* How far a pair of beside.cjs is one cloth: node Temp/THE-SEAM/one.cjs <pictures> */
+'use strict';
+const { oneCloth } = require('./against.cjs'), { execFileSync } = require('node:child_process'); for (const f of process.argv.slice(2)) { const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e9 }), all = new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), w = 384, h = all.length / 768, a = new Uint32Array(w * h), b = new Uint32Array(w * h); for (let y = 0; y < h; y += 1) { a.set(all.subarray(y * 768, y * 768 + w), y * w); b.set(all.subarray(y * 768 + w, y * 768 + 768), y * w); } console.log(f.split('/').slice(-2).join('/'), oneCloth(a, b, w, h, { x: 192, y: 108 }).toFixed(3)); }
