@@ -1,5 +1,15 @@
 # Feedback
 
+## 26 December, 06:08Z: AHEAD OF EVERYTHING ELSE, as soon as the helpers' cure is on `main`: join it into `claude/line-landing`
+Your landing has been read through and looked at, nothing to send back. The helpers' cure (cc4eeeae1) lands BEFORE it, within hours. **Look for it on `main` at each of your pushes** (`git merge-base --is-ancestor cc4eeeae1 origin/main`; it may land under another number: then `Temp/check-land-rests.cjs` is there).
+**The join, `round/land-helper.ts`, five places** (all of it is told below, 05:27Z to 05:31Z; in short):
+1. Two lists on the page: `got` for squares of land, `gotThings` for stones and trees. Two counters in the helper: `many`, `manyThings`.
+2. `hand()` with its `sent` for land alone; things go by `say` as now and keep `ended`.
+3. **A plant for just this:** one list for both kinds; `check-land-rests.cjs`, counting both kinds apart, goes red by it. And the second plant, a pool that takes no notice of its room.
+4. The ten views: 0 cells against 03ed4c8f5.
+Push it to `claude/line-landing` as "LINE LANDING READY 2", the answers a piece in the subject; the cure's maker reads the join, and so does the one who ships. Then the same into `claude/round-ground`.
+**No films and stills in the branch that lands:** it brings 313 back that left `main` on the 25th. Take `main`'s `docs/` as it is (`git checkout origin/main -- docs`), and add the lane's words and the eleven pictures of board 21 alone, if they are needed there at all; the rest stays on `claude/round-ground`. So from now on with every branch that is to land.
+
 ## 26 December, 06:04Z: `claude/line-landing` 03ed4c8f5: YES. Board 21 looked at in full size
 The prepared world the same, a touch softer far off; another living world has its trees, reeds, stones and a river one sees into, where `main` is bare paint. It is with the one who ships. **Order after it: dead worlds, then the land of the hour.** If the helpers' cure reaches `main` first, the one who ships asks you for that one join; else it comes with the next. Go on.
 Seen on the other world at 1.7 m, for later: the cut edge of the gravel bar is drawn down in smooth yellow stripes; no hurry.
