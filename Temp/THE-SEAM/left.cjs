@@ -26,4 +26,20 @@ module.exports = {
   bend: [['toward-make.ts', 'bend = !had.to ? null :', 'bend = had.to !== undefined ? null :']],
   /** The galaxy pulls all it can at every width; and the way's own light and inks everywhere. */
   own: [['toward-make.ts', 'near: [8e6, 1.8e6]', 'near: [8e9, 1.8e9]']],
+  /** A web takes over from the other in one picture. */
+  cuts: [['toward-pane.ts', 'const most = steps * quick;', 'const most = quick < 0 ? 0 : 1;'], ['toward-pane.ts', 'its.next.much += its.moved / PANE.turns;', 'its.next.much = 1;']],
+  /** A picture that has cost much is laid in a hurry, whatever lies under it. */
+  hurry: [['under-pane.ts', 'env.still !== true && even &&', 'env.still !== true && (even || true) &&'], ['under-pane.ts', '  dear: 9,', '  dear: 0,']],
+  /** A web is drawn out as far as you like, as bright as ever. */
+  blocks: [['under-pane.ts', 'blocks: [2.4, 4]', 'blocks: [1e8, 1e9]'], ['toward-pane.ts', 'veils: { from: 7.6e6, by: 1.7 }', 'veils: { from: 7.6e6, by: 0 }']],
+  /** Nothing is kept for the way out. */
+  bare: [['under-pane.ts', 'keeps: { every: 1.8, most: 10 }', 'keeps: { every: 1.8, most: 0 }']],
+  /** A patch slides as quickly as it likes. */
+  leaps: [['under-pane.ts', '  slides: 0.08,', '  slides: 1e9,']],
+  /** A chain begun anew throws the old one away before it is woven. */
+  sooner: [['under-pane.ts', 'if (its.anew || (last !== undefined && !still &&', 'if (false && (last !== undefined && !still &&']],
+  /** The way's leaves aren't drawn into strands by the tide. */
+  tide: [['toward-make.ts', 'take(partsOf(room, sheet, many, true, laid));', 'void laid; take(partsOf(room, sheet, many, true));']],
+  /** The way's eye stands as near as the map's would if it had not spread. */
+  lens: [['toward-pane.ts', '(baseOf(w, h) * widthAt(f))', '(baseOf(w, h) + 0 * f)']],
 };
