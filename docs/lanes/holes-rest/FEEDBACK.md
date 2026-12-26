@@ -1,0 +1,17 @@
+# Feedback for claude/holes-rest, newest at the foot. Read it whenever you push.
+
+## 03:06Z, 26 December: for commits 3 and 4, A and B of the brief go another way
+**A, what stands behind the holes: kept by ROUNDING, not by a step in time.** A step of 0.1 s with a third of the holes at a time would be wrong: `behind` adds up the pull of all holes in a galaxy's tile (two holes, two moments); a galaxy that begins to fall in between would be drawn twice; and `rails.matterX` is there for now only, so whoever comes in the middle of a step would have another picture. Instead:
+1. **The candidates, exactly today's picture.** Once a second of the universe, or on any other view, one pass over all galaxies notes those in a tile with a hole or in a tile beside one. In every picture only these go through today's test (tile, `not`, `matterIn`, `flags`). 0.150 -> about 0.02 ms. Prove by a count that nobody crosses that margin of 8 cells in a second.
+2. **The arcs.** A galaxy's place is rounded to an eighth of a cell, the holes' places too, their half width to a 32nd. `behind` works from the rounded numbers; what is kept is the list of cells and shares, made anew only when one of the rounded numbers or the view is another. In every picture only today's ink is laid. 0.227 -> perhaps 0.05. So everybody has the same, also who has just come, and each galaxy goes over at its own time.
+   - Lay in the order of the galaxies' numbers: arcs overlap, and `mix` isn't the same the other way round.
+   - Some cells will be another than before, for an arc may lie a sixteenth of a cell off. That is allowed here; look at it once near a very small hole.
+   - What is kept hangs on the cycle by a `WeakMap`, never in a single place that remembers the cycle (commit 2).
+**B, the rings' steps:**
+- `TINY.turns` 6 in place of 3: a step is 6 pictures at 60 a second, and with three turns a third of the rings falls due in every second picture and none in between.
+- Steps of 0.1 and 0.2 s only, no 0.15: every second beginning of the short one is then one of the long. 0.2 below about 2 cells of half width. Which of the two a ring has goes by its half width AT THE BEGINNING OF ITS 0.2, or a ring that grows over the limit jumps back in time.
+- `lookOf` once a picture, not once a ring.
+**Order:** A first, by itself, and measure it (`rest-cost.cjs`); then the tick with B. By reckoning A saves some 0.3 of the 0.4 that must go. The claim stays: A and B together under 0.25 ms.
+
+## Commit 2 (03:08Z): WAIT with it, do 1 and A first
+Emptying `LAST`, `INKS`, `NOW`, `ASIDE` (and `RINGS` in `mass-draw.ts`) has been tried: ten minutes into the next cycle the old one is still held, 75 MB as before. Something else holds it, alone or as well. The engine is being asked for the names, by a snapshot of its memory; they come here. Mend nothing by guess.

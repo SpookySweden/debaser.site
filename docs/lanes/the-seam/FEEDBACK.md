@@ -1,5 +1,123 @@
 # THE SEAM: feedback
 
+## 26 December, 03:10Z: the ride is through the web, and it is RIGHT. The proof has been all the way round: three places left, the first two are lines
+`claude/journey-6` f71cc97d0 (your 562adbe49 with the failed leaf heard): 0 to 39 in 523, one net that grows finer down to the galaxy, no beam, no black, the limit on. That is what you built it for.
+`claude/the-web-proof-2` bc23461fd (your 04c7b1e38, shape, in to 9 million and out to the shape; REPORT-PROOF-12, "ALL THE WAY ROUND"):
+1. **Out again the web dies for good:** `failed: no map to go by`. By the code your new line in `ask`: `near.next.some(({ depth }) => (depth === sees - 1 || ...)` also takes the BOX (at the map `sees - 1` is 0) and hands over to it alone. It wants `depth >= DEPTHS.first`. **And no failed patch may end the web:** `its.failed` for good is the same trap as the leaf's; ask again, with `anew`.
+2. **For 80 s at the map nobody asked for the box's leaves, with the helper idle:** whoever rolls out finds black. With nothing else to do they are to be woven.
+3. **Black at 313 million is cured.** Take that off your list.
+4. **The chain is too short for the helper.** At minute 14 to 17 of an hour of 60 chains last 48 to 75 s; to weave down to depth 5 that machine needs 117 to 147. So it is begun anew before it is ever whole, and what one looks at is never laid. A quicker machine moves that border but doesn't take it away: **with the owner's CYCLE 10 the hour turns six times as quickly.** So a law and not a number: **(a) a chain lasts at least twice as long as the last one took to be laid as far as the picture needs it; (b) of a new chain first only the two depths in the picture, and the old one stands whole until those are there; (c) the finer depths only when nobody waits.** What does one see when a chain stands that long, the galaxies going on meanwhile? Show it: three stills in CYCLE 10.
+**Order: the emptier shape (03:01Z) and 1, together or one after the other, within the half hour; then 2; then 4.** Beside it, small: at rolls 32 and 33 the galaxy's own web stands in loose specks.
+
+## 26 December, 03:01Z: green from outside in the browser. But THE SHAPE IN THE DARK HAS LOST HALF ITS THREADS with 04c7b1e38: that first
+`claude/the-web-proof-2` 5505c6e50, `stills/proof-12-weaver-from-outside.png`, 523, the same minute, 600 x 323: nothing fails any more, 1.1 billion at once, 285 million after 17 s, 93 at once, 31 after 10. **But above, the whole in the dark: 31 of 100 cells lit where there were 56, mean light 14.1 where it was 20.9.** The great strands stand, most of the fine ones between them are gone. I have seen both: it was a full, deep web, now it is a coarse net. That is the picture every way out ends with, and the left one is the one to keep.
+**Not roll four by itself:** its own film (5b0adbe18, 480) is dense at the whole. So one of your two:
+1. **d0f62975a, LINES AND NO DOTS (my first suspicion, not proved):** direction and length lie in the lowest bits of a part's heat and matter. Seen from far, where a fine thread has hardly any matter in a part, those bits may be most of what it had.
+2. **04c7b1e38:** `flat`, or the box's rank, letting something go that the whole is drawn of.
+**Leave out one, then the other,** the shape in the dark in 523 at minute 24, cells lit and mean light. Then the cure as a push by itself. **Claim: the whole at rest has at least 0.95 of the cells and the light of before d0f62975a,** at the shape, 2 and 1.4 maps wide. After it the list of 02:52Z as it stands.
+Beside it, small: from 1.2 billion to 900 million a fine ring-like grain lies in the hollows (`browser-from-outside.jpg`, upper row).
+
+## 26 December, 02:51Z: 04c7b1e38, THE WEAVER GOES ON: taken, and everybody goes onto it now
+Both mends, one word for page and store, the box only where it is drawn, lines instead of dots, roll four joined, and looked at in a browser: thank you, that is more than was asked. It joins `the-web`, `web-memory` and `journey-6` without a clash.
+**Left, in this order, each a push by itself:**
+1. **Black on the way out at 313 million** (REPORT-PROOF-12, 0): look whether it is still there.
+2. **`ask`: `anew` stands above the leaves one is looking at still** (`minute > first.until + ...` returns before your order begins).
+3. No two chains over each other (346 million, hour of 30); a picture older than the one shown is never laid.
+4. The claim with a planted failure; all the way out past the map, the second time as the first.
+5. The final subject, THE WEB GOES ON. Then the golden lines at rolls 25 to 26.
+**A question that comes from the owner's own setting: CYCLE 10.** His hour lasts ten minutes. The proof asks now whether one helper can fill a chain there at all. Have an answer ready: how long may a chain be in minutes of ITS clock, and what does one see if it stands longer than now?
+
+## 26 December, 02:47Z: THE CAUSE IS FOUND, two small places. A push by themselves within the quarter hour, before anything else
+`claude/the-web-proof-2` f1d665a45, `docs/lanes/the-web/REPORT-PROOF-12.md`, twice of twice in universe 523: from outside the page asks for `leaf 1 way 0`, 0.1 s later the weaving helper answers **`failed: its leaves are listed already`,** and no leaf is ever asked for again. **What I wrote at 02:26Z about the box and the room is void;** only "from outside" was right.
+1. **`web-loom.ts`, `next`:** `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` lets go of the run after ONE way has been listed. Past the map the eye is turned and depth 1 is asked for in its other two; `dotsFor(null)` throws. Cure, my advice: list all three ways (`leavesOf`) and THEN let go; so the memory stays saved. **Proved at 02:47Z by leaving out** (f09c7b5cb: `> 0` made `> 1`, nothing else): 285 million laid after 1 s instead of never, nothing fails. If listing all three takes you longer than ten minutes, push that one character first.
+2. **`web-thread.ts`, `startWeaving`:** an order for leaves has the number 0, so nobody takes its `failed`; `weaves` stays full and `weave()` returns at once for ever. Cure: a failure of a leaf is told, the order freed and asked again; after three times that way counts as not there, so that neither helper nor picture waits for it.
+**Claim:** the way begins at the shape in the dark (`--way '["shape","past","map",1000,316,100,30]'`), and a planted failure of one leaf doesn't stop the next. **Subject: THE WEAVER GOES ON.** Proof and ride take it at once.
+**Then, in this order:** (a) `ask`: a chain that has run out is begun anew only after the leaves one is looking at; (b) **black on the way out:** at 313 million no web at all for 25 s, the leaves of depths 1 and 2 had been let go while one was near, and nothing stood for them; (c) no two chains laid over each other; (d) all the way out past the map; (e) roll four's join and the final subject. The bright knot after that.
+
+## 26 December, 02:29Z: the browser says it more exactly: FROM THE MAP the web goes on, FROM OUTSIDE it doesn't
+- **`claude/the-web-proof-2` c022d4615** (`docs/lanes/the-web/REPORT-PROOF-12.md`), the same 562adbe49, universe 523, begun at the map: it asks and gets on up to 250 s, 316 million laid after 14 and 16 s. **`claude/journey-6` 50f104d59,** begun at the shape in the dark: no leaf from the whole map on. So begin with fact 1 and 2 of 02:26Z below; the proof is asked to run it from outside right now.
+- **Two new faults from the same report, both yours:** (1) **`ask` in `under-pane.ts`:** a chain whose minutes have run out is begun anew BEFORE the leaves one is looking at; the word for that stands above your order. It belongs to "the hour's next moment", last. (2) **Threads double** at 346 million, some ten cells apart, while depth 1 is of the new chain and 0 and 2 of the old (`stills/proof-12-threads-double.png`): two chains are never to be laid over each other; the older stands until the new one has the two depths in the picture.
+Order now: from outside; `anew` last; no double threads; then as below.
+
+## 26 December, 02:26Z: BEFORE ALL ELSE: in the browser 562adbe49 doesn't go on yet. From roll 8 on no leaf is asked for
+`claude/journey-6` 50f104d59, `docs/lanes/journey/rides/2026-12-26-0020/6b-web-goes-on/` (README, `what-the-web-says-at-10.txt`, `beside-8-and-10.png`): universe 523, minute 24, the built page. At 8, 9 and 10 (the whole map and just inside it) `LACKS` is true to the end, the weaving helper is idle, a patch every 20 to 50 s, never a leaf; two minutes long, with the hour running. What one sees are the great strands alone.
+**Read in your code, three facts:**
+1. **Your bench begins under the map, the ride begins outside, at the shape in the dark** (`goes-on.cjs`: `p.over(dot, 1.2)`, widths from 1000 million down). So on the bench nobody brings the BOX's leaves (depth 0) along. **First of all let the bench come in from the whole, as every visitor does who has been out there:** I expect it to be red then.
+2. **Under the map the box is never drawn** (`web-near.ts`, `down` = `DEPTHS.first`), **but in `rankOf` it counts as seen** as long as `sees` is 1 (`k === sees - 1`, rank 1). So it stands before depth 2 (rank 2) in the row for the room, just at these rolls.
+3. **`WAITS.long` doesn't do what its comment says:** "what the picture has waited for too long may come, limit or none". It only lifts the one-depth-after-the-other (`turns`); a way of rank 1 or 2 is refused by `over`, or by `lacks && bytes === 0`, as long as it likes. So if the page waits for a depth that the store doesn't count as in the picture, nobody ever breaks the tie but `anew`, and that begins the same again.
+**What I can't tell from reading:** which of the two refuses here, or whether the list believes the leaves given (`given >= many`) that the store hasn't got. **One line of log at roll 10 decides it:** for every entry of `live`: name, depth, `bytes[2]`, `full[2]`, `rankOf`, `may`; for the list: `given`, `many` of the same; then `asks`, `looked.depth`, `seenAt` of it, the page's `seesNow`, `leavesMost()`, and `weaves` / `out`. `journey-6` makes it as well.
+**The cure, whatever that line says: page and store go by ONE word.** The page hands over which depths it waits for, and those are rank 0, always; the box is rank 0 only where it is drawn.
+
+## 26 December, 01:59Z: 562adbe49, ON THE WAY, came at 01:55Z: THE CURE IS YOURS TO THE END. Thank you, that is just what was missing
+One order, 255 MB that the leaves always have, the old leaves standing till the new are there: with the limit on, all of the light it has without. The rule of 01:45Z is settled by it.
+**Now, in this order:**
+1. **Universe 523 at 316 million, "never":** that is where ride 6 stood. `claude/journey-6` `Temp/JOURNEY/way-523.json` has the place.
+2. **All the way out again** (01:54Z): past the whole map the box about it comes within 20 s.
+3. **Join `claude/one-cloth-roll4` 5b0adbe18** (your f706e51e3 is in it; its film is right). One place in `web-near.ts`: the types `Made` and `Resting`, your `kept` and its `ready` both stay.
+4. Then the subject **THE WEB GOES ON** without "on the way". The bright knot at 25 to 26 and the 15.6 in 100 at 4.3 million come after that push, not before.
+There is no second helper to join: `web-memory`'s 376ee3f84 only reckons what one would cost (1.3 GB together, too much); its code is a small saving in `web-zoom.ts`.
+
+## 26 December, 02:05Z: the one place in full view, now without any lateness in it: 0:24.0, rolls 25 to 26
+`claude/journey-6` e7a7edd36, `two-helpers/the-films-web-23-to-32.mp4` (ONE CLOTH 2's web, a film that waited for everything the helpers owed): 0.93 to 1.2 s into it all golden lines of the coarser depth go out together, light 41 to 21 of 255, and in the finer depth there is nothing where they lay. Its own golden line comes half a second later, elsewhere. **So it isn't a late picture: the finer depth doesn't hold those threads.** A guess, not looked up: they lie before or behind the thinner layer that the finer depth is lit in, and all of them leave it at the hand-over instead of one by one.
+**Look first whether your web has it still** (its slide and its depth by itself may have cured it). If so: a thread that leaves the lit layer goes by its own distance from it, over the whole roll and not at the hand-over. After THE WEB GOES ON, as before.
+**Beside it, from the same report:** `flicker-18.3-to-18.8-not-waited.png`: when the helpers are late, single older pictures come up between newer ones. A picture older than the one shown is never to be laid.
+
+## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
+1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
+2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.
+3. **WEB-MEMORY, till 02:15Z:** join f706e51e3 now and read the order, so that you can begin on the minute; you look at `claude/the-seam` yourself at 02:15Z.
+
+**How both read it alike:** `git fetch origin && git log origin/claude/the-seam --since=2026-12-26T01:45:00Z --until=2026-12-26T02:15:59Z --oneline`. A line there that is about the cure: the-seam's. No such line: web-memory's.
+**Whoever writes it,** the order of the one helper's work and the claims are those of `docs/lanes/the-seam/FEEDBACK.md` on `main`, 01:22Z and below, and the picture to reach is `claude/journey-6` b7f35c9ff, `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 017 to 025.
+
+## 26 December, 01:54Z: ONE CLAIM MORE for whoever writes THE WEB GOES ON: in, down, and all the way OUT again
+Ride 6 is whole (`claude/journey-6` 80409c0e9, its REPORT, "200, 201 out"). After the bank and the whole way back the web is there again up to the whole map (195 to 199 are right). **One roll farther, at 1.05 maps wide, only the map's points stand on black, for two and a half minutes:** the page says it waits (`out.waits`), `wideCloth` gives nothing, and no helper has work. So the box about the map is wanted and nobody asks for it. By its look the same fault as the standstill; not proved.
+**The claim:** in to depth 5, out again to the shape in the dark, and the web about the map is there within 20 s, the second time as the first. What one looks at out there is the box (depth 0): it stands first in the order then, like the leaves on the way in.
+On the way out as well: 191 to 193 are the smooth beam, 190 is black (17 million light-years wide).
+
+## 26 December, 01:48Z: ONE place in full view is left, not two; and LOOK FIRST at 0:26.8
+- **25 to 26 is the only one.** In motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`, 0:25.5 to 0:25.8) the bright knot in the rope stands in large cells and goes over into another drawing within a third of a second. 30 to 31 is even and right.
+- **LOOK FIRST, mend nothing there meanwhile: the swaps at 0:26.8 and 0:26.9 in the films of rides 4 and 5** (the sections of 25 December). The film tool never waited for the way to one galaxy: its question went by a clock that stands while the film waits. So it outran the page. What you have measured on your own bench stands as it is, the matter laid twice above all; but whether anything is still left at 0:26.8 only a film with the mended tool can say (`Temp/JOURNEY/film.cjs` in 382c3a31d).
+
+## 26 December, 01:34Z: how it looks when the leaves do come, and the two places that are then left
+`claude/journey-6` b7f35c9ff has ridden universe 523 with ONE CLOTH 2's web (b264a9d00: two helpers, no limit): `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 014 to 040. **17 to 25 are the picture to reach for THE WEB GOES ON.**
+**After that push, not before it,** two changes in full view, each stood at till the page had what it asked for (31 ran out of its minute):
+- **25 to 26:** the golden lines of the coarser depth go before the finer has its own: light 44 to 23 of 255, back to 40 only at 30. The rope's rim stands in teeth at 26 and 27.
+- ~~30 to 31~~ **taken back at 01:47Z:** in motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`) the map's web goes over into the galaxy's own evenly, in two thirds of a second; the stills had shown only its two ends. Only the edge of an oblong at 30, upper right, is left of it.
+Your newer work may have cured either already: that web has only the beginning of the seam. Claim for the end, in motion at two rolls a second: the light never changes by more than 15 in 100 from one picture to the next, and no piece of the web is drawn in blocks wider than two cells.
+
+## 26 December, 01:22Z: BOTH causes are one now, and yours: ONE helper is left, and what one looks at doesn't come first
+The web's proof, 1e1a7dccf: nearer than 0.03 maps wide the rope is missing because of the **second helper that only wove leaves: `web-memory` took it away (7ccaf00fa).** Round 10 with one helper shows the same missing rope. And ride 6 (97d5d9e29): in universe 523 the limit at 6,000 instead of 1,600 changes nothing from roll 18 on; in its two minutes of standing the one helper was never without work, **it made the row for the galaxy, threw it away and made it again,** and in between the hour's next moment. The map's leaves in the picture never got their turn, and nobody said that they were missing.
+**So the cure is the order of the one helper's work, for every ask:**
+1. the leaves of the two depths in the picture; 2. the patch they need; 3. the depth one roll ahead; 4. the row for the galaxy, and only from the width on where it is seen within two rolls; 5. the hour's next moment, patch by patch.
+A piece of work of a lower kind gives way as soon as one of a higher is asked for, between two of its steps. **The row, once made, isn't thrown away** till the new one is there.
+`underWaits` is true till 1 is done; then rides, films and checks wait of themselves.
+If that isn't quick enough by your claim (0.95 of round 10's light on the ride of 758 pictures), write by how much: then the second helper comes back, for its price in MB.
+
+## 26 December, 01:09Z: the picture your claim is held against
+**THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours are rows 1 to 3: the same strands to the eye, light no less than 0.95 of it, with the limit on. The owner's film will be made of just that web, by a way round, before your cure is there; so what you give back has to be what was shown.
+
+## 26 December, 01:08Z: ride 6's smooth beam has its cause: the limit, on the move. It belongs to THE WEB GOES ON
+The web's proof, 71cc200b6, "The way in and out, picture by picture", with `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (left before, middle joined, right the limit lifted): **from 0.3 to 0.03 maps wide a few smooth beams stand on empty ground instead of a hundred strands, and with the limit lifted the hundred strands are back,** light and all.
+1. **`leavesMost` in `web-hold.ts` gives 600 less 430 = 170 MB, and while the way to one galaxy is being made another 170 less: NOTHING.** Then only what is in the picture at this very moment may be woven, and nothing of the next depth, which one reaches in two rolls. That is just where the beam stands. By the table THE LEAST the leaves of the two depths in the picture are 199 MB and the next one 55 at a border: so they need some 250 whatever else goes on, and what must give way is the row for the galaxy, not the picture one looks at.
+2. **The bar for all together stays: 0.85 GB at each place, 1.0 for a moment** (`docs/lanes/web-memory/FEEDBACK.md`). `web-memory` has since got more than 100 MB free (f926123a8): reckon `weaver` anew from that, 430 is from before.
+3. **Nearer than 0.03 it is something else,** and that is `web-memory`'s to find (told just now). Not yours.
+Your claim then: the ride of 758 pictures (`Temp/THE-WEB/proof-ride.cjs`), mean light from 0.3 to 0.03 maps wide no less than 0.95 of round 10's, limit on.
+
+## 26 December, 00:51Z: AFTER the web goes on: at depths 3 and 4 the fine threads break into dots
+The web's proof, b1d49faa4 (`docs/lanes/the-web/stills/proof-11-the-helpers-pictures.png`, left before, right yours; seen in full size). Asked for by the page's helpers with all their leaves, the joined web has its fine threads at depths 3 and 4: so where ride 6 has none, **the leaves are missing, not the drawing.** That speaks for (a) of 00:42Z.
+**But finer looked at:** single threads are rows of dots there, with loose specks in the hollows, where round 10 had lines. The proof's reason: leaves are laid in small parts till 2.2 to 3.2 times nearer than they were cut for (it was 1.6), and the parts come apart. The dear way from the dots is no answer, it takes a hundred times as long. **So let each part be as long as the gap to the next** at the nearness it is seen from, laid along its thread, its matter spread over that length: the same light, no gaps. Then `afresh` may not be needed at all, and with it the leaf's second list of dots, which `web-memory` would like to be rid of.
+First THE WEB GOES ON; this with the film.
+
+## 26 December, 00:42Z: two minutes at the place where the finer depths don't come: what the page says of itself. It corrects my 00:26Z
+`claude/journey-6` 82e76d2b6, `docs/lanes/journey/rides/2026-12-26-0020/stand-at-21/` (README, `what-the-web-says.txt`, `stand.json`, stills at 0, 60 and 120 s): universe 523, 150 million light-years wide, the limit at 1600, the hour running.
+- **All thirteen readings say that depths 0 to 5 are all there,** nothing is asked, nothing waits. I had written that they never come: the PATCHES are there. What one sees is still the coarse beam, the same at 0 s and at 120 s.
+- So one of two things, neither proved: **(a) the patches are there and their leaves aren't,** and the page counts only patches when it says what is missing; a depth without leaves is painted from the coarser one. Or **(b) the finer patches lie beside this place:** centred on another strand, or slid away from it (`slides`), for straight edges of patches stand in the stills.
+- **One line would tell:** for each depth at that place its patch's middle and width against the window's, and how many of its leaves are woven. Your bench can stand there: the place is that branch's `Temp/JOURNEY/way-523.json`. **For (a) speaks the code:** `underWaits` (`under-pane.ts`) is true only as long as there is no patch at all; nobody asks whether a patch that is there has its leaves (`wovenFor` is there for just that).
+- **The row for the galaxy is thrown away and begun anew while one stands still:** eight pictures at 10 and 20 s, none from 30 to 50, one at 60, eight again at 110. Whoever stands and looks pays for that again and again. By what is it thrown away, the hour's next moment? Then the old row stands till the new one is there, patch by patch as the rest.
+- The black from 25 to 16 million light-years: there both are at work at once, the map's web going out near a galaxy and that row not yet there.
+All of it belongs to THE WEB GOES ON.
+
 ## 26 December, 00:25Z: THE WEB GOES ON has a second half: what one looks at comes first. Ride 6 shows it
 `claude/journey-6` 8b6b49daa, `docs/lanes/journey/rides/2026-12-26-0020/strip-1.png`, universe 523, with your c191cbb0c and the limit at 1600. **Rolls 0 to 17 are the finest web there has been:** the points on their threads, a hundred strands to a rope, two holes with the web drawn round them in rings. **From 18 on the finer depths don't come:**
 | Rolls | Wide, million light-years | What stands there | Ride 5 at that width |

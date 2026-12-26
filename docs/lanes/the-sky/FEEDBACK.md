@@ -149,3 +149,65 @@ Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the a
 The small galaxy's blotches (e8b28c9c3): read, thank you; ride 5's way out showed them, and the next way out will show that they are gone.
 **One line in `owedStep` (`cyclical/dive.ts`),** as `docs/lanes/even-wheel/REPORT.md` on `main` says at its end, "For the sky's keeper: the door": with `EVEN_WHEEL.on` the rolls owed are carried out by the hand's own beat (`owedNow`) and no longer one in every eight steps. Off, all stays as it is. It comes with your next join of `main` (one clash, the import lines of `step-visit.ts`). Your door's check once with the wheel on as well: no roll lost, the web never still for over 0.2 s.
 **Order:** ARMS SWIFT as soon as it is READY; this line; the young one's light down to its sun; the small one's steep view.
+
+## 26 December, 00:38Z: ARMS SWIFT READY (273852466): join it now, by itself. The arms' files are yours again
+Tried dry against your e8b28c9c3: no clash. After it `main` with the even wheel (`step-visit.ts`, its import lines) and the one line in `owedStep`.
+1. **Subject THE SKY, SWIFT** for the push in which arms-swift is joined, its look and your nine claims held. It is the commit that is timed on a real small machine, so say in the report how: the address, which galaxy, from where to where.
+2. **Then time the young one again, farther out than 1,000 light-years:** 14.3 to 18.0 ms there, and 1.5 to 3 of that were the clouds. Since your smoke costs 0.6 where it cost 3.9 (bfbf7ad5a), how much is left to 14? If it is under, say so: nothing more is needed. If not, name the dearest part.
+3. Ride 6 (`claude/journey-6` 413c1be28, `strip-2.png`) has come through its spiral with your 3e5cebd17: no stone, the lanes torn and fine, light all the way down to 5 cells of 100, a jet out of its heart. Thank you.
+
+## 26 December, 00:49Z: ride 6 from the arms to the sun (rolls 70 to 93): light, but strewn like snow
+`strip-2.png` and `strip-3.png` on `claude/journey-6` 2a5f7d04c. 4 to 6 cells of 100 at every roll, never black: your law holds in a third galaxy. **What is wanting is something to steer by:** from 4,000 to 80 widths of the system off the suns lie nearly evenly over the whole window, and the band can hardly be told from the rest till one is at the sun (84 to 90: a breath of it). From within a disc the light isn't even: a band, brighter towards the heart, with torn dark clouds before it, and few suns above and below. So the same suns, no more of them, but thicker where the disc lies and thinner beside it, from 70 on. Ride 5's 77 to 87 are how it looks when it is right.
+This goes together with the young galaxy's light at its sun (00:08Z above): one law for both, after THE SKY, SWIFT.
+
+## 26 December, 01:00Z: THE SKY, SWIFT (f7758840c): that is the commit for the small machine
+Thank you: joined, off is `main`, and how to time it stands beside it (REPORT, 28). It has been named to the coordinator. **Until its numbers are there:** the young one farther out than 1,000 light-years with your cheap smoke in it, plain Node, as asked at 00:39Z; then the band to steer by (00:49Z), one law for the young one's sun as well.
+
+## 26 December, 01:42Z: ee6420b95 and e6be0c5af seen: a band to steer by, and through a small galaxy's crowd. Both right
+In the disc the suns now lie thicker along one side of the sky and one knows where the galaxy is; in the small one a warm crowd stands where there was a scatter on black, and one comes out as one went in. Ride 6b and the film take both.
+**Left, and it is the last on your list:**
+1. **The young galaxy farther out than 1,000 light-years:** its time in plain Node with the cheap smoke in it (asked 00:38Z, 2). Under 14 ms: one line. Over it: the dearest part by name.
+2. **How dark it is by a sun of a small or a young galaxy** (3 to 4 cells of 100). A small galaxy has few suns, so a poor sky there may simply be true: put no more suns in. But what is really there belongs in it: its own pink and blue clouds and its heart, seen from within at their true place and size, and the great galaxy beside it, if it has one. Say first whether they are drawn from there; if they are and it is dark all the same, it stays dark.
+**Then end; don't wait for the small machine's numbers.** They come as a piece of their own.
+
+## 26 December, 03:05Z: FOR THE NEXT HAND (`claude/the-sky-2`): what keeps the sky from landing, off (coordinator)
+The look is accepted, every step of it; the code has been read whole with nothing to send back. Five tests keep it out. **Branch `claude/the-sky-2`, from 8f7efb1fa with newest `main` joined;** `claude/the-sky` stays as it is.
+1. **First the five tests of the list below,** each by its cause: a claim that asks nothing any more is taken out or asked anew, never made wider. Points 4 and 5 are faults for the day the switches are on: mend them, small; for 5 look at those suns in motion before you decide.
+2. **The three browser benches** that asked for `playwright`: use `playwright-core` and Chrome, as `main`'s own tools do. The one who lands this has done so: `claude/sky-join` 60f65a50c. **From that branch (275bfa581), to look things up in and not to go on from** (one commit by content on `main` 1cbc17ce1): `sim.ts`, TORN beside ONE BLACK HOLE, three places (20369491f); the three benches; the two lines for `docs/STATE.md`.
+3. **The way out of a dead sun's cloud (`claude/glow-out-1225`, e82ecf916 or newer) lands BEFORE you, because everybody gets it.** It clashes with you in `nebula/kept.ts` and `nebula/live.ts`: both sides have rewritten `lay`, `crossOver`'s callers, `put`, `over` and `lone`. When it is on `main`, join it: `main`'s side is the law for a cloud with a dead sun, yours for clouds among arms; both on, a ride through each. Until it is there do points 1 and 2.
+4. Then off is `main` cell for cell, its cost by turns on one computer, the lanes' own checks, `npm run verify`. **Last subject: `THE SKY 2 READY`.** Nothing new is built here.
+
+### The list, as it was written by the one who lands it
+Read whole (81 files), nothing to send back in the code. With everything off it is `main` cell for cell and costs nothing
+(six rides by turns on one computer, 0 to 1.2 in 100; the hand-over's one in twenty 10.0 ms, main 10.7). Types, lint, build green.
+Joined on main 1cbc17ce1 by the shipper: one clash with ONE BLACK HOLE in `sim.ts`, both stay side by side.
+
+THESE TESTS WOULD STAND RED ON MAIN. All are about switches that are off; none is about today's picture.
+1. `check-omega-posts` claims 2 and 3 (new file): "no map". They ask for the posts' own map, which is THE GALAXY'S MAP's now
+   (`GALAXY_MAP.on`, its own check `check-omega-galaxy-map`). Take both claims and their plants out (rolling, onway, carried,
+   mirrored, heaped, crossed), or let the kit turn GALAXY_MAP on, if they then ask something the other check doesn't.
+2. `check-omega-true-worlds` claim 1 (new file), first half: it looks for the state just before the lane came in by the commit
+   that added `true-worlds.ts` and its first parent. Landed by content there is one commit with one parent, and the near ways
+   have moved on besides: 23 of 23 pictures other. The second half (near ways off, this on: 0 of 23 other) is right and stays.
+   The first half needs another before: this same tree with TRUE_WORLDS.on = false beside the file's calls taken out, or none.
+3. `check-omega-near-ways` claim 9 (green on main?): "0 dark clouds far off", so it judges nothing. `nebula/live.ts` no longer
+   lays a dark cloud that has given way altogether (`outOfTheWay(...) <= 0`, no guests), and the claim only counts what is laid.
+   Not laid at all is what the claim wants; but its planted fault must still be caught, so ask it where the seam is half way.
+4. `check-even-wheel` claim 1, part `way` (green on main): the near ways AND the even wheel on: the pace of one glide goes from
+   53 to 126 in 100 of its mean (80 to 125 allowed). A real fault for the day both are on. Suspect, from reading: `waysHold`
+   (`world-way.ts`) cuts the roll's pace while the view is late to the day side, picture by picture, and the even wheel's glide
+   takes that as its cap (`easeZoom`, `step-visit.ts`). Either it goes into the glide's own law, or it waits for the glide's end.
+   (Its claim 9, part `way`, is red only because the near ways are other than main's on purpose: green by itself once landed.)
+5. `check-omega-arms-suns` claim 2 (new file; it judged for the first time tonight, before it lacked its browser): "young 0 at
+   160: 22 of 35007 suns came, went or changed by more than a twentieth (most 0.075)". A few suns among the arms twinkle by
+   up to 7.5 in 100 from one picture to the next. Its other claims said nothing red, and all nine plants are caught.
+   Only seen with the arms on. Either the law is mended, or, if an eye sees none of it, the claim says so with its reason.
+MENDED BY THE SHIPPER: the three browser benches asked for `playwright`, which GitHub's computers don't have
+   (`Temp/posts2/suns-browser.cjs`, `Temp/arms/browser.cjs`, `Temp/arms-swift/browser.cjs`: playwright-core and Chrome now).
+THE ROUND, over main 1cbc17ce1 and the sky: 366 tests asked, 350 judged there, 343 green. Red are the five above, `check-record-alive`
+(red on main too, the same claim) and `check-stream-look` (a time: 64 streams 4.03 ms, fails at 3.5; being run by turns with
+main on one computer, with the sixteen GitHub doesn't judge by its list: the shipper's, you hear if it is yours).
+
+FOR WHOEVER GOES ON WITH TRUE WORLDS: `starfieldplus/inside.ts` (INSIDE A STORM) is being mended for everybody on
+claude/storm-entry (THINK CAUSES). The old branch claude/true-sizes-2 changes three places in it (how tall a storm stands, from
+what height it is seen from above); the sky itself doesn't touch the file. Take main's file once the mend has landed.
