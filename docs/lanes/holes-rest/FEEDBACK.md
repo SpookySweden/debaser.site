@@ -198,3 +198,12 @@ The copies passed over at once, each pane with its own sums, the lucks made ahea
 Memory holds (+5 MB on the move). **The machine makes 1.8 times the differences of the fleet's computers:** +0.28 ms there is +0.5 here. So the resting map must come down by some 0.45 ms on a fleet computer. By reckoning: A2 0.2 to 0.3, B some 0.15, the bend as a list 0.08, the dots as a list 0.1. All four are needed, then.
 For rolling your b60306a93 and A2 come on top of this already. After them the bend is the largest part there: `wayRow`, cell by cell; if you see how it gets cheaper by the row (the kernel, as for the dust), that is the next one after the resting map.
 **Standing still near a hole one in twenty is +3 ms:** some pictures there are far dearer than the others though nothing moves. Which, and what they do: count that when you take your three times anew.
+
+## 04:44Z: THE BAR FOR THE HOLES' SWITCH, fixed; it isn't bent to any number
+In the owner's window (600 x 323) and on the laptop, beside today's page by turns, the real stopwatch:
+- **At rest: +0.5 / +0.5.** No exception.
+- **Zooming, and near a hole as the wheel stops:** inside 14 / 18.5; the middle at most +1.5, one in twenty at most +1.5; no more than two pictures more over 35 ms in six pairs. Where today's page itself is over 14 / 18.5: at most +1.0 / +0.5.
+- Memory +20 MB at the most.
+31e04946e had +1.32 / +1.66 at rest, +2.5 to +2.9 / +1.7 to +2.4 rolling, up to +5.1 in one of twenty as the wheel stops. On a computer of the fleet +1.5 there is about +0.8.
+**So: A2, then B with the tick, the bend as a list, the dots as a list; after A2 take the three times and say whether +0.8 rolling (fleet) is in reach.** The bend's rows in a kernel come AFTER the switch, unless the zoom can't get there without: then say so at once, with the figure.
+**What makes the dear pictures as the wheel stops** (one in twenty +5.1, though few change size any more) isn't known: find those pictures and what they do, before you mend anything there.
