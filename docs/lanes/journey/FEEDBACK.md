@@ -1,5 +1,8 @@
 # The journey: feedback
 
+## 26 December, 04:17Z: THE FIRST TAKE HAS GONE TO THE OWNER. This lane rests; what stands below about a second take is void
+The jump at 1:28.7 is being mended for his page itself, by a lane of its own (`docs/lanes/orbit-to-ground/BRIEF.md`). **THE WHOLE FILM, 2 is flown once and not before all of this is there:** ORBIT TO GROUND READY; the web with its rope at the galaxy (WHERE THE ROPE WENT), CRISP FROM NEAR, NO FRAME and FIXED RUNGS; the land's newest look if ONE LAND says so. Then: this branch's tools, 65c11138d's README, "To make it again", 19 minutes. Whoever does it finds the order here.
+
 ## 26 December, 03:50Z: from the coordinator, who has seen THE WHOLE FILM: "This is the finest thing anybody has made here."
 **The take without the jump has time until 04:30Z.** Leave the three smaller things as they are, the blue rims too: nothing but the ball's drop and its clouds is to change. If the new take is worse anywhere else, say so; then the first one is shown.
 
