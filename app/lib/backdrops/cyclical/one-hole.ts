@@ -854,7 +854,7 @@ function waysOf(given: number, thins: boolean): Ways {
     const half = Math.ceil(ring * BEND.reach);
     const way = new Int32Array((half * 2 + 1) * (half * 2 + 1));
     for (let y = -half, i = 0; y <= half; y += 1) for (let x = -half; x <= half; x += 1, i += 1) way[i] = wayAt(x, y, ring, thins);
-    kept = { half, way, used: 0 };
+    kept = { half, way, used: WAYS_KEPT.turn };
     WAYS_KEPT.all.set(key, kept);
     WAYS_KEPT.cells += way.length;
     // (Those unused for longest go first.)

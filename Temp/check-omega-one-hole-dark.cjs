@@ -13,6 +13,7 @@
  *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
+ *   STORE: the kept ways of the bend, asked for in far more sizes than fit, never take more room than they may, and the pictures are those of a store without a limit, cell for cell;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
  */
@@ -36,9 +37,10 @@ const PLANTS = {
   'by the count of pictures': ['one-hole-map.ts', 'const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);', 'const own = tinies as unknown as { count?: Map<number, number> }; own.count ??= new Map(); const count = (own.count.get(body.id) ?? 0) + 1; own.count.set(body.id, count); const had = tinies.all.get(body.id); const f = had !== undefined && (count + body.id) % 3 !== 0 ? had.then.f : ask.f;', /EVERYBODY/],
   'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
+  'the newest goes first': ['one-hole.ts', 'kept = { half, way, used: WAYS_KEPT.turn };', 'kept = { half, way, used: 0 };', /STORE/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -396,6 +398,33 @@ claim('BOXES: the same picture', () => {
   let cells = 0;
   for (const [m, z, mass] of [[33, 0.36, false], [33, 3, false], [46, 0.34, true]]) besides(m, z, mass, (file, source) => (/one-hole\.ts$/.test(file) ? source.replace('if (boxes.length === 0) return;', 'if (boxes.length === 0) return;\n  boxes.splice(0, boxes.length, 0, w, 0, h);') : source), 3, (a, b) => { assert.equal(apart(a.px, b.px), 0, `${clock(m)}: ${apart(a.px, b.px)} cells differ`); cells += a.px.length; });
   return `${cells} cells alike`;
+});
+
+claim('STORE: the kept ways never take more room than they may', () => {
+  const [w, h] = [600, 323];
+  const [own, free] = [false, true].map((free) => engine((file, source) => {
+    if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
+    let text = plant !== undefined ? source.split(plant[1]).join(plant[2]) : source;
+    for (const [from, to] of [['const WAYS_KEPT = {', 'export const WAYS_KEPT = {'], ...(free ? [['most: 4_000_000', 'most: Infinity']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    return text;
+  }).lib('cyclical/one-hole.ts'));
+  const dots = random(5);
+  const sky = Uint32Array.from({ length: w * h }, () => (0xff000000 | (dots() * 0xffffff)) >>> 0);
+  let [most, sizes, asked] = [0, 0, 0];
+  // (In to a hole and out again, twice: sizes thrown out are asked for once more.)
+  for (let k = 0; k < 480; k += 1) {
+    const u = (k % 240 < 120 ? k % 120 : 119 - (k % 120)) / 119;
+    const [a, b] = [own, free].map((o) => { const px = sky.slice(); o.bendCells(px, w, h, 300, 160, 4 * 25 ** u, k % 2 === 0); return px; });
+    assert.equal(apart(a, b), 0, `picture ${k}: ${apart(a, b)} cells differ`);
+    const { all, cells } = own.WAYS_KEPT;
+    assert.equal([...all.values()].reduce((sum, one) => sum + one.way.length, 0), cells, 'the room is counted right');
+    most = Math.max(most, cells);
+    asked += 1;
+  }
+  sizes = free.WAYS_KEPT.all.size;
+  assert.ok(free.WAYS_KEPT.cells > 2 * own.WAYS_KEPT.most, `more is asked for than fits: ${free.WAYS_KEPT.cells}`);
+  assert.ok(most <= own.WAYS_KEPT.most, `${(most / 1e6).toFixed(1)} million kept, where ${own.WAYS_KEPT.most / 1e6} may be`);
+  return `${sizes} sizes in ${asked} pictures, ${(free.WAYS_KEPT.cells / 1e6).toFixed(1)} million cells of ways: at the most ${(most / 1e6).toFixed(1)} million kept, every picture the same`;
 });
 
 claim('BLOCK: the same date at every depth', () => {
