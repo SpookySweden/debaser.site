@@ -1,5 +1,14 @@
 # THE SEAM: feedback
 
+## 26 December, 02:26Z: BEFORE ALL ELSE: in the browser 562adbe49 doesn't go on yet. From roll 8 on no leaf is asked for
+`claude/journey-6` 50f104d59, `docs/lanes/journey/rides/2026-12-26-0020/6b-web-goes-on/` (README, `what-the-web-says-at-10.txt`, `beside-8-and-10.png`): universe 523, minute 24, the built page. At 8, 9 and 10 (the whole map and just inside it) `LACKS` is true to the end, the weaving helper is idle, a patch every 20 to 50 s, never a leaf; two minutes long, with the hour running. What one sees are the great strands alone.
+**Read in your code, three facts:**
+1. **Your bench begins under the map, the ride begins outside, at the shape in the dark** (`goes-on.cjs`: `p.over(dot, 1.2)`, widths from 1000 million down). So on the bench nobody brings the BOX's leaves (depth 0) along. **First of all let the bench come in from the whole, as every visitor does who has been out there:** I expect it to be red then.
+2. **Under the map the box is never drawn** (`web-near.ts`, `down` = `DEPTHS.first`), **but in `rankOf` it counts as seen** as long as `sees` is 1 (`k === sees - 1`, rank 1). So it stands before depth 2 (rank 2) in the row for the room, just at these rolls.
+3. **`WAITS.long` doesn't do what its comment says:** "what the picture has waited for too long may come, limit or none". It only lifts the one-depth-after-the-other (`turns`); a way of rank 1 or 2 is refused by `over`, or by `lacks && bytes === 0`, as long as it likes. So if the page waits for a depth that the store doesn't count as in the picture, nobody ever breaks the tie but `anew`, and that begins the same again.
+**What I can't tell from reading:** which of the two refuses here, or whether the list believes the leaves given (`given >= many`) that the store hasn't got. **One line of log at roll 10 decides it:** for every entry of `live`: name, depth, `bytes[2]`, `full[2]`, `rankOf`, `may`; for the list: `given`, `many` of the same; then `asks`, `looked.depth`, `seenAt` of it, the page's `seesNow`, `leavesMost()`, and `weaves` / `out`. `journey-6` makes it as well.
+**The cure, whatever that line says: page and store go by ONE word.** The page hands over which depths it waits for, and those are rank 0, always; the box is rank 0 only where it is drawn.
+
 ## 26 December, 01:59Z: 562adbe49, ON THE WAY, came at 01:55Z: THE CURE IS YOURS TO THE END. Thank you, that is just what was missing
 One order, 255 MB that the leaves always have, the old leaves standing till the new are there: with the limit on, all of the light it has without. The rule of 01:45Z is settled by it.
 **Now, in this order:**

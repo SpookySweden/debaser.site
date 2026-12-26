@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 02:26Z: 50f104d59: that is the finding of the hour. One more small thing, then wait for nothing
+You stopped at the right place. The seam has it with three facts from its code (its FEEDBACK, same time). **Two things from you, a quarter of an hour, no stills:**
+1. **At roll 10 one line of log from the page's side of the helpers** (`web-thread.ts`, where `shared` and `list.next` are called; uncommitted, in your tree): for every entry of `live`: name, depth, `bytes[2]`, `full[2]`, `rankOf`, `may`; for the list: `given`, `many` of the same; then `asks`, `looked.depth`, `seenAt` of it, the page's `seesNow`, `leavesMost()`, and `weaves` / `out`.
+2. **The same place once without having been outside:** begin at the whole MAP and roll to 10. If the leaves come then, it is the box's leaves, brought along from the whole, that take the room.
+Push both as text, subject **WHY NO LEAF.** Then end, or make the second half of the film ready (sun at 0.6, three rolls a second from the arms to the sun): it doesn't hang on the web.
+
 ## 26 December, 02:05Z: e7a7edd36: the second half of the film is right, and the tool is what the film needs. One place in the web you have missed
 **`trial-galaxy-to-river.mp4`, seen: 80 seconds without a leap,** the galaxy with its torn lanes, the ball, the snow range, the valley, the river in full light. That is the film's second half as it shall be. And the film tool that waits for what the helpers owe is right for the cure's web as well: keep it.
 Three wishes for the real take: the sun at some 0.6, as you have reckoned (half of the bank lies in shade now); from the arms to the sun (0:22 to 0:50) three rolls a second instead of two, for it is long and dark there; and the land's two mends that are still being written (clouds overhead, the bare ball). **Don't join `claude/land-for-all` 4655ae8ea or newer (02:22Z):** it holds `main`'s newest, and that meets yours in six files. 66e15cb8a joins without a clash; take the two mends as single commits when they are there, and if they aren't, the film goes without them, over a clear hour.
