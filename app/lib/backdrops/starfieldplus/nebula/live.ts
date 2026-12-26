@@ -101,10 +101,10 @@ const BEHIND = 0.8;
 const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it by where you are between the two), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge; but none of it outside its `RIM`). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
-export const EDGE = { from: 0.82, to: 1.14 };
+export const EDGE = { from: 0.82, to: 1.07 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
-export const ROUND_STAR = { from: 0.2, to: 0.48 };
+export const ROUND_STAR = { from: 0.18, to: 0.42 };
 export const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
