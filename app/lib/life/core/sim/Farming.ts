@@ -472,7 +472,7 @@ export class Farming implements LandBrain {
     const open = this.stocked(npc, child);
     if (open) return !child && this.holdsBack(npc, open) ? { s: open, seed: false } : null;
     let best: Store | null = null;
-    for (const s of this.stores) if (s.seed >= 1 && this.mayEat(npc, s) && (this.near(npc, s) || this.homeAt(npc, s)) && (!best || this.far(npc, s) < this.far(npc, best))) best = s;
+    for (const s of this.stores) if (s.seed >= 1 && this.mayEat(npc, s) && (this.homeAt(npc, s) || this.near(npc, s)) && (!best || this.far(npc, s) < this.far(npc, best))) best = s;
     return best && { s: best, seed: true };
   }
 

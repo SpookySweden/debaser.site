@@ -115,7 +115,7 @@ function one(asked, before, after, built, on) {
   const tried = events
     .filter((e) => ['theft', 'gave-food', 'refused-food', 'trade', 'refused-trade', 'broke-ration', 'shared-store', 'turned-away', 'took-in', 'left-alone', 'starving', 'ate-seed', 'leaving', 'set-out'].includes(e.type))
     .filter((e) => e.detail?.for === name || mine.has(named(e.actor)) || mine.has(named(e.target)))
-    .map((e) => `day ${e.day} ${e.time} ${e.type} by ${named(e.actor)}${e.target ? ` to ${named(e.target)}` : ''}${e.detail?.for ? ` for ${e.detail.for}` : ''}: ${e.reason}`)
+    .map((e) => `day ${e.day} ${e.time} ${e.type} by ${named(e.actor)}${e.target ? ` to ${named(e.target)}` : ''}${typeof e.detail?.for === 'string' ? ` for ${e.detail.for}` : ''}: ${e.reason}`)
     .slice(0, 40);
   const by = first ? v.everyone.find((n) => n === first) : null;
   const fate = gone

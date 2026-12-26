@@ -30,7 +30,7 @@ const FARM = 'core/sim/Farming.js';
 
 /** name: [claim, compiled file, from, to] */
 const PLANTS = {
-  'child-is-nothing': [1, 'village.js', 'care: (npc, child) => Math.min', 'care: () => 0 * Math.min'],
+  'child-is-nothing': [1, 'village.js', 'care: (npc, child) => Math.min', 'care: (npc, child) => 0 * Math.min'],
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
@@ -195,10 +195,10 @@ claim(1, "a child's hunger is its carer's hunger", () => {
   a.values.LIFE = 0;
   kid.parents = [a.data.name];
   // Not while there is food the usual way.
-  a.pouch.add('grain');
+  a.pouch.add('bread');
   assert.equal(felt(one), null, 'with food on them they just feed it');
   empty(a);
-  kid.pouch.add('grain');
+  kid.pouch.add('bread');
   assert.equal(felt(one), null);
   empty(kid);
   const spot = village.foodSpots[0];
@@ -300,6 +300,12 @@ claim(5, 'their children count, asking to live by a store', () => {
   one.fresh();
   const to = farm.joinFor(a, village.clock.elapsed);
   assert.ok(to && to.why.includes(`FOR ${kid.data.name}`), `they ask for the child's sake (${to?.why})`);
+  heart(kid, 1);
+  one.fresh();
+  const without = farm.joinFor(a, village.clock.elapsed);
+  assert.ok(to.score > without.score, `and more readily than for themselves (${to.score}, ${without.score})`);
+  heart(kid, 0.14);
+  one.fresh();
   const weigh = farm.weigh;
   const seen = [];
   farm.weigh = (...args) => {
@@ -317,7 +323,7 @@ claim(5, 'their children count, asking to live by a store', () => {
 });
 
 /** A alone with a store of their own on rations (they will eat from it under `line`), and B next door with food in hand, asleep. */
-const rationed = ({ values = { SHARING: 30 }, line = 0.3, heartOfA = 0.35, holds = { grain: 20 }, mates = 0 } = {}) => {
+const rationed = ({ values = { SHARING: 60 }, line = 0.3, heartOfA = 0.35, holds = { grain: 20 }, mates = 0 } = {}) => {
   const one = street({ grain: 0, values });
   const { village, farm, a, b, kid } = one;
   village.removeNpc(kid, true, 'left');
@@ -328,7 +334,7 @@ const rationed = ({ values = { SHARING: 30 }, line = 0.3, heartOfA = 0.35, holds
   Object.assign(farm.mind(a), { dread: 0.6, hope: 4, winter: 100, lean: 0 });
   heart(a, heartOfA);
   if (!mates) {
-    b.pouch.add('grain');
+    b.pouch.add('bread');
     b.asleep = true;
   }
   return { ...one, mine };
@@ -343,6 +349,10 @@ claim(6, 'breaking the ration comes to mind before robbing', () => {
   const own = open.find((o) => o.kind === 'ration');
   assert.ok(own, `it is one of the things they weigh (${open.map((o) => o.kind)})`);
   assert.ok(!open.some((o) => o.kind === 'steal'), 'and robbing is not thought of while it looks the better');
+  const ration = village.hardTimes.hooks.rationed;
+  village.hardTimes.hooks.rationed = () => null;
+  assert.ok(choices(one).some((o) => o.kind === 'steal'), 'though there is somebody to rob, and they would');
+  village.hardTimes.hooks.rationed = ration;
   assert.ok(village.hardTimes.run(a, { kind: 'ration' }, own, village.clock.elapsed));
   assert.equal(events.filter((e) => e.type === 'broke-ration').length, 1);
   assert.equal(farm.larder(a), mine, 'then it is open to them');
@@ -370,8 +380,9 @@ claim(7, 'some still rob first, and the log says why', () => {
 });
 
 claim(8, 'the seed kept back is such a promise too', () => {
-  const one = rationed({ holds: { seed: 40 }, heartOfA: 0.53 });
-  const { village, farm, a, mine, events } = one;
+  const one = rationed({ holds: { seed: 40 }, heartOfA: 0.3 });
+  const { village, farm, a, b, mine, events } = one;
+  empty(b);
   farm.mind(a).hope = 6;
   assert.ok(!farm.touchesSeed(a) && farm.larder(a) === null, 'they would not touch it yet');
   const own = choices(one).find((o) => o.kind === 'ration');
@@ -381,9 +392,9 @@ claim(8, 'the seed kept back is such a promise too', () => {
   assert.ok(farm.draw(a), 'and then they do');
   assert.ok(mine.seed < 40 && events.some((e) => e.type === 'ate-seed'));
   // And for a child: sooner than rob, they open it for them too.
-  const two = street({ grain: 500, values: { SHARING: 30 } });
-  const own = two.farm.start(two.a, [two.a]);
-  own.seed = 40;
+  const two = street({ grain: 500, values: { SHARING: 60 } });
+  const kept = two.farm.start(two.a, [two.a]);
+  kept.seed = 40;
   Object.assign(two.farm.mind(two.a), { hope: 6, dread: 0.3 });
   heart(two.kid, 0.3);
   assert.equal(two.farm.larder(two.a, two.kid), null, 'the seed is not touched for a baby this full');
@@ -391,19 +402,21 @@ claim(8, 'the seed kept back is such a promise too', () => {
   const seed = open.find((o) => o.kind === 'ration');
   assert.ok(seed && seed.for === two.kid && !open.some((o) => o.kind === 'steal'), `it comes to mind before the neighbour's store (${open.map((o) => o.kind)})`);
   two.village.hardTimes.run(two.a, { kind: 'ration' }, seed, two.village.clock.elapsed);
-  assert.equal(two.farm.larder(two.a, two.kid), own, 'and is open for the child');
+  assert.equal(two.farm.larder(two.a, two.kid), kept, 'and is open for the child');
 });
 
 claim(9, 'at a shared table the word given weighs, and so do their eyes', () => {
+  // (The ration's own worth, whatever else is to be had.)
   const score = (mates, awake, values = { SHARING: 30, LOYALTY: 80 }) => {
     const one = rationed({ values, mates, heartOfA: 0.3 });
-    const { b, mine, a, farm } = one;
+    const { b, mine, a, farm, village } = one;
     b.asleep = !awake;
     b.place(a.x + 5, a.y);
     // (The store as long for two as for one.)
     if (mates) mine.grain = 40;
     farm.mind(a).dread = 0.3;
-    return choices(one).find((o) => o.kind === 'ration')?.score ?? 0;
+    one.fresh();
+    return village.hardTimes.ration(a, village.hardTimes.desperation(a), '', null)?.score ?? 0;
   };
   const [alone, shared, watched] = [score(0, false), score(1, false), score(1, true)];
   assert.ok(alone > shared, `their own they open more readily (${alone}, ${shared})`);
