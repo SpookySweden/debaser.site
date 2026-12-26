@@ -535,15 +535,15 @@ function groundRaw(w: World, x: number, y: number, z: number, footprint: number,
   const by = torn ? YOUNG_BEND : LAND_BEND;
   let h = bent ? Math.pow(lin, by) : lin;
   let bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
-  if (small < 1) {
-    h *= small;
-    bend *= small;
-  }
   // WHAT ROCK CAN BEAR (`BEARS`): over some 5.5 km a range spreads under its own weight. (Young, torn worlds keep their own law.)
   if (BORNE.borne && bent && !torn && h > BEARS_FROM) {
     const over = 1 + (h - BEARS_FROM) / (BEARS - BEARS_FROM);
     h = BEARS_FROM + (h - BEARS_FROM) / over;
     bend /= over * over;
+  }
+  if (small < 1) {
+    h *= small;
+    bend *= small;
   }
   OUT[0] = h;
   if (withSlope) {
