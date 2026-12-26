@@ -165,6 +165,17 @@ A run goes by the same growths whatever the moment, each 1.22 times the last fro
   So my reading, not proved: after a chain is begun anew the page takes what it has for enough. What it lacks (the box at the whole; a picture of the depth one stands at) isn't in the order of asking, or `LACKS` doesn't see it. (In the first row my own typecheck ran beside it for some seconds; not in the others.) The bench can't see it: it waits till nothing is asked for.
 - **Memory:** second way in 681, 689 and 885 MB, the most on the way 1,073 (round 12: 1,053, 1,022, 1,065). The bar is 850 and 1,000. No helper failed.
 
+### The mixed rungs: two tries, 1.22 stays (feedback of 05:24Z)
+Asked for: two chains 6 s apart within 2 and 5 cells (the middle one, nine of ten), and no farther from the truth than 1.5 times the web about another middle.
+| Depth, minute | | 1.6 to 1.15 (14, 16 steps) | 1.45 to 1.15 (16, 18) | 1.22 (19, 20) | Another middle |
+|---|---|---|---|---|---|
+| 3, 14 | from the truth; two chains | 1.0, 2.0; 1.0, 2.4 | 0, 2.0; 0, 1.0 | 0, 1.0; 1.0, 2.4 | 1.0, 4.0 |
+| 3, 30 | | 0, 2.4; 0, 1.0 | 0, 1.4; 0, 2.0 | 0, 1.4; 0, 1.0 | 1.4, 5.4 |
+| 4, 14 | | 3.4, 9.0; **3.8, 9.7** | 2.8, 6.8; 1.4, 3.4 | 1.0, 2.8; **3.4, 9.0** | 2.4, 6.4 |
+| 4, 30 | | **8.5, 22.4;** 2.4, 6.2 | 2.8, 7.4; **7.2, 20.9** | 2.4, 5.4; **5.2, 13.2** | 2.0, 7.0 |
+
+Neither holds all of it (bold: over the bar), so 1.22 stays: nearest the truth everywhere. It doesn't hold two chains together at depth 4 either; nor does any that is as true. My reading: at that place and depth a leaf's threads hang on very little, and six seconds of growth are enough; the web of before was steady there only because it was far from itself. The glide has to do the rest.
+
 ## THE LAST CLOTH IS HELD (26 December; `tended` in `under-pane.ts`, by the feedback of 05:24Z)
 Past 36:00 no patch is made any more; those of the last chain stay, are drawn on and go with the map, till the cycle ends. Then all of it goes, helper and all. `stills/the-last-cloth.png`: universe 456, two notches in, 35:54, 36:06, 38:00, below 44:00, 47:00, 50:00.
 - **Claims** (`Temp/check-omega-last-cloth.cjs`): over 36:00 not a cell of the web is another; no patch is asked for after it, standing or rolling; it stands at 38:00, 44:00 and 50:00; in the next cycle it is gone; whoever comes only at 40:00 has none, as before. Three faults planted, each seen red: all let go at 36:00, asked for as ever, kept into the next cycle.
