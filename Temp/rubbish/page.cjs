@@ -7,6 +7,8 @@
  *                                                  it is, and how long the thread waited for a processor (by its own clock)
  *   node Temp/rubbish/page.cjs thrown [rounds=3]    quick code thrown away, by V8's own log: one visit from the opening of the page into a galaxy, to a sun and down to a world; in which pictures, how many pieces, why;
  *                                                  by turns as it is and with a buffer under two arrays given away before the sky's thread has done anything (claude/gas-air's giveOnce)
+ *   node Temp/rubbish/page.cjs helpers [rounds=3]   the ground's two helpers as a visitor has them: from when ground is wanted (they are started) to both ready and to the first piece back; at first, on a second way down after they
+ *                                                  were ended for want of asking, and on a page loaded again with their file in the browser's store; and the memory of helpers that stand and do nothing (Linux)
  * At GitHub, or on a worker of the lane in the copy it is given there (heavy-step --alone), never on SERVER: it changes the files it stands in (a handle into the sky's thread, one mark a picture) and puts them back at the end.
  */
 const { spawn, spawnSync } = require('node:child_process');
@@ -37,7 +39,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 
 /* ---- the page, and the way to each stage ---- */
-async function open(browser, first = () => {}) {
+async function open(browser, first = () => {}, hold = true) {
   const context = await browser.newContext({ viewport: { width: 2400, height: 1292 } });
   const by = Date.UTC(2026, 11, 5) + (CYCLE + SHARE) * LENGTH - Date.now();
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
@@ -57,7 +59,7 @@ async function open(browser, first = () => {}) {
       }
     };
   });
-  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  if (hold) await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('worker', (w) => w.evaluate(shift, by).then(() => w.evaluate(first)).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})));
@@ -175,6 +177,28 @@ async function thrown() {
       for (const r of [...rows].sort((a, b) => b.ms - a.ms).slice(0, 8)) console.log(`THROWN ${how} |   longest: ${said(r)}`);
     } catch (e) { console.log(`THROWN ${how}, round ${round + 1}: RED ${String(e.stack).slice(0, 500)}`); process.exitCode = 1; } finally { await browser.close().catch(() => {}); }
   }
+}
+
+/* ---- the ground's helpers ---- */
+async function helpers() {
+  const watch = () => { const Real = self.Worker; if (typeof Real !== 'function' || self.__help !== undefined) return; self.__help = []; self.__Real = Real; self.Worker = class extends Real { constructor(url, ...r) { const born = performance.now(); super(url, ...r); const me = (this.me = { url: String(url), born }); self.__help.push(me); this.addEventListener('message', (e) => { const at = performance.now(), k = e.data?.type; me.word ??= at; if (k === 'ready') me.ready ??= at; if (k === 'net') me.net ??= at; if (k === 'done') me.done ??= at; if (k === 'failed') me.failed = at; }); this.addEventListener('error', () => { me.failed = performance.now(); }); } postMessage(m, ...r) { const at = performance.now(), k = m?.type; if (k === 'init' && m.world !== undefined && m.net !== undefined) { me_(this).ground = true; me_(this).init ??= at; self.__init = m; } if (k === 'rivers') me_(this).rivers ??= at; if (k === 'job') { me_(this).job ??= at; me_(this).jobs = (me_(this).jobs ?? 0) + 1; } return super.postMessage(m, ...r); } terminate() { me_(this).ended = performance.now(); return super.terminate(); } }; function me_(w) { return w.me; } };
+  const private_ = () => { let sum = 0; for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) { try { if (!/--type=renderer/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'))) continue; const s = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'); for (const [, kb] of s.matchAll(/^Private_\w+:\s+(\d+) kB/gm)) sum += Number(kb) / 1024; } catch { /* gone */ } } return sum; };
+  const rows = [], say = (what, l) => { const pairs = []; for (const h of l) { const p = pairs.find((q) => Math.abs(q[0].born - h.born) < 60 && q.length < 2); if (p) p.push(h); else pairs.push([h]); } for (const p of pairs) { const from = Math.min(...p.map((h) => h.born)), of = (k, pick) => { const v = p.map((h) => h[k]).filter((x) => x !== undefined); return v.length ? pick(...v) - from : null; }, r = { what, word: of('word', Math.min), both: p.every((h) => h.ready !== undefined) ? of('ready', Math.max) : null, rivers: of('net', Math.min), first: of('done', Math.min), sent: of('job', Math.min), jobs: p.reduce((a, h) => a + (h.jobs ?? 0), 0), stood: of('ended', Math.max), failed: p.some((h) => h.failed !== undefined) }; rows.push(r); console.log(`HELPERS ${what}: first word ${show(r.word)}, both ready ${show(r.both)}, the river net back ${show(r.rivers)}, first piece sent ${show(r.sent)}, first piece back ${show(r.first)}; ${r.jobs} pieces${r.stood === null ? '' : `, ended after ${(r.stood / 1000).toFixed(1)} s`}${r.failed ? ', FAILED' : ''}`); } }, show = (v) => (v === null ? '-' : `${v.toFixed(0)} ms`);
+  for (let round = 0; round < Number(opt.rounds ?? 3); round += 1) {
+    const browser = await launch();
+    try {
+      const p = await open(browser, watch, false); let sky = p.sky;
+      for (const load of ['the page opened for the first time', 'the page loaded again']) {
+        if (load !== 'the page opened for the first time') { await p.page.reload({ waitUntil: 'load', timeout: 120_000 }); await p.page.waitForSelector('.backdrop-canvas', { timeout: 40_000 }); sky = null; for (let n = 0; n < 100 && sky === null; n += 1) { for (const w of p.page.workers()) if (await w.evaluate(() => globalThis.__h !== undefined).catch(() => false)) sky = w; await sleep(400); } if (sky === null) throw new Error('no sky after the reload'); }
+        const see = () => sky.evaluate(() => { const h = globalThis.__h, v = h.state.galaxy?.visit ?? null; return { rung: h.state.rung, on: v?.planet ?? null, arrive: v?.arrive ?? null }; }), until = async (good, tries = 80) => { for (let n = 0; n < tries; n += 1) { if (good(await see())) return true; await sleep(300); } return false; }, log = () => sky.evaluate(() => self.__help.filter((h) => h.ground));
+        await sleep(5000); await sky.evaluate((dot) => globalThis.__h.dive(dot), who.dot); if (!(await until((s) => s.rung === 'galaxy'))) throw new Error('no galaxy'); await sleep(2500);
+        let had = 0, turn = 0; for (const planet of [who.planet, 0, 1, 2, 3, 4, 5, who.planet]) { if (turn >= 3) break; if (turn > 0 && planet === who.planet && had === 0) continue; await sky.evaluate(([a, b]) => globalThis.__h.go(a, b), [who.sun, planet]).catch(() => {}); if (!(await until((s) => s.on === planet && s.arrive >= 1, 40))) continue; await sleep(800); for (let n = 0; n < 24; n += 1) { await p.page.mouse.wheel(0, -100); await sleep(160); } await sleep(2500);
+          await sky.evaluate(([a]) => globalThis.__h.go(a, -1), [who.sun]); await until((s) => s.on !== planet && s.arrive >= 1, 40); await sleep(6000); const all = await log(); if (all.length > had) { turn += 1; say(`round ${round + 1}, ${load}, start ${turn}`, all.slice(had)); had = all.length; } }
+        if (load === 'the page loaded again' && round === 0) { const n = 8, was = private_(), ok = await sky.evaluate(async (many) => { const url = self.__help.find((h) => h.ground)?.url, init = self.__init; if (url === undefined || init === undefined) return null; self.__idle = []; const t0 = performance.now(); for (let k = 0; k < many; k += 1) { const w = new self.__Real(url); self.__idle.push(w); await new Promise((go, no) => { w.onmessage = (e) => { if (e.data?.type === 'ready') go(); }; w.onerror = () => no(new Error('it broke')); w.postMessage(init); setTimeout(go, 20_000); }); } return { each: (performance.now() - t0) / many, url }; }, n); await sleep(4000); const is = private_(); await sky.evaluate(() => { for (const w of self.__idle ?? []) w.terminate(); }); await sleep(4000); const after = private_(); if (ok !== null) console.log(`HELPERS standing idle: ${n} more of them, each holding a world and its net, one after the other ready in ${ok.each.toFixed(0)} ms each: ${((is - was) / n).toFixed(1)} MB each (the page's own memory ${was.toFixed(0)} -> ${is.toFixed(0)}, and ${after.toFixed(0)} once they are ended); so two take ${((2 * (is - was)) / n).toFixed(0)} MB`); }
+      }
+    } catch (e) { console.log(`HELPERS round ${round + 1}: RED ${String(e.stack).slice(0, 400)}`); process.exitCode = 1; } finally { await browser.close(); }
+  }
+  for (const [word, pick] of [['the very first start', (r) => /first time, start 1/.test(r.what)], ['later starts on the same page', (r) => /start [23]/.test(r.what)], ['the first start on a page loaded again', (r) => /again, start 1/.test(r.what)]]) { const l = rows.filter(pick), v = (k) => l.map((r) => r[k]).filter((x) => x !== null); if (l.length) console.log(`HELPERS TOGETHER, ${word} (${l.length}): both ready ${mid(v('both')).toFixed(0)} ms in the middle, ${Math.max(...v('both')).toFixed(0)} at the most; first piece back ${mid(v('first')).toFixed(0)}, ${Math.max(...v('first')).toFixed(0)} at the most`); }
 }
 
 /* ---- what holds them ---- */
@@ -325,7 +349,7 @@ async function heap() {
 
 (async () => {
   for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
-  await (mode === 'heap' ? heap() : mode === 'why' ? why() : mode === 'thrown' ? thrown() : trace());
+  await (mode === 'heap' ? heap() : mode === 'why' ? why() : mode === 'thrown' ? thrown() : mode === 'helpers' ? helpers() : trace());
   site.kill();
   process.exit(process.exitCode ?? 0);
 })().catch((e) => { site.kill(); console.log('RED ' + e.stack); process.exit(1); });
