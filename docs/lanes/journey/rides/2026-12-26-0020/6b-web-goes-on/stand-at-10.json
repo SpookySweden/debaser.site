@@ -1,0 +1,548 @@
+[
+ {
+  "t": 0,
+  "minute": 24.26674666747931,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 17,
+    "got": 17,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 23102
+   },
+   {
+    "sent": 276,
+    "got": 275,
+    "owed": 1,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 92
+   }
+  ]
+ },
+ {
+  "t": 10,
+  "minute": 25.44900333252008,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 19,
+    "got": 19,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 18671
+   },
+   {
+    "sent": 347,
+    "got": 347,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 567
+   }
+  ]
+ },
+ {
+  "t": 20,
+  "minute": 25.61582500000077,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": true,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 20,
+    "got": 19,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 4656
+   },
+   {
+    "sent": 357,
+    "got": 357,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 515
+   }
+  ]
+ },
+ {
+  "t": 30,
+  "minute": 25.782773331706267,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 20,
+    "got": 20,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 7684
+   },
+   {
+    "sent": 367,
+    "got": 367,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 581
+   }
+  ]
+ },
+ {
+  "t": 40,
+  "minute": 25.949716666666063,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 20,
+    "got": 20,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 17700
+   },
+   {
+    "sent": 377,
+    "got": 377,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 598
+   }
+  ]
+ },
+ {
+  "t": 50,
+  "minute": 26.116651668293343,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": true,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 21,
+    "got": 20,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 3705
+   },
+   {
+    "sent": 387,
+    "got": 387,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 584
+   }
+  ]
+ },
+ {
+  "t": 60,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 21,
+    "got": 21,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 8512
+   },
+   {
+    "sent": 397,
+    "got": 397,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 692
+   }
+  ]
+ },
+ {
+  "t": 70,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 22,
+    "got": 22,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 49342
+   },
+   {
+    "sent": 470,
+    "got": 470,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 251
+   }
+  ]
+ },
+ {
+  "t": 80,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 22,
+    "got": 22,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 59356
+   },
+   {
+    "sent": 480,
+    "got": 480,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 265
+   }
+  ]
+ },
+ {
+  "t": 90,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": true,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 23,
+    "got": 22,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 5371
+   },
+   {
+    "sent": 490,
+    "got": 490,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 229
+   }
+  ]
+ },
+ {
+  "t": 100,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 24,
+    "got": 24,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 4460
+   },
+   {
+    "sent": 501,
+    "got": 500,
+    "owed": 1,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 4
+   }
+  ]
+ },
+ {
+  "t": 110,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 24,
+    "got": 24,
+    "owed": 0,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 14478
+   },
+   {
+    "sent": 511,
+    "got": 511,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 384
+   }
+  ]
+ },
+ {
+  "t": 120,
+  "minute": 26.266666666666424,
+  "wide": 1740.8,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": true,
+   "lacks": true,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": null,
+  "helpers": [
+   {
+    "sent": 25,
+    "got": 24,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 481
+   },
+   {
+    "sent": 521,
+    "got": 521,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 360
+   }
+  ]
+ }
+]

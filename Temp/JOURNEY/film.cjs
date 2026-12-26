@@ -140,7 +140,9 @@ const RESTS = [
       await page.mouse.wheel(0, -100);
       await sleep(40);
       const cap = !l.inside && !l.outside && l.z > 75 ? CAP.galaxy : CAP.plain;
-      await frames(4); await hold(cap); await frames(A_ROLL - 4);
+      // (From among its arms to its sun it is long and dark: three rolls a second there. FEEDBACK.md, 26 December, 02:05Z.)
+      const pace = next > 0 && next < RESTS.length && RESTS[next][0] === 'at its sun' ? 10 : A_ROLL;
+      await frames(4); await hold(cap); await frames(pace - 4);
       const now = await says();
       if (now.sent && !opened) { await hold(90, (it) => !it.opened); opened = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'CUT: the land has opened' }); }
       if (next < RESTS.length && RESTS[next][1](now)) {
@@ -155,6 +157,7 @@ const RESTS = [
     log(`${owing} pictures waited for the web's own, ${slowest} ms at the most`); told.owing = { pictures: owing, most: slowest, asked }; log(JSON.stringify(told.owing));
     if (process.argv.includes('--short')) throw new Error('as many rolls as asked');
     await rest('the bank', 4);
+    if (process.argv.includes('--in')) throw new Error('the way in alone, as asked');
     // OUT AGAIN, without a stop but at the galaxy whole and at the end.
     turn = told.turn = n;
     await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
