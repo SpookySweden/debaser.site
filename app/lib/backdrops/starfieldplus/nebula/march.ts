@@ -114,9 +114,9 @@ export const strengthOf = (lent: number): number => OWN - (OWN - 1) * lent;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
-const GRAIN = 0.2;
+export const GRAIN = 0.2;
 /** A slab is closed when this much dust is in it (magnitudes), so what is behind it is dimmed by it. */
-const CLOSE = 0.6;
+export const CLOSE = 0.6;
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -155,8 +155,13 @@ function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   const word = `${v.age}/${on.join()}/${v.lightings ?? 0}`;
   const known = airs.get(v);
   if (known !== undefined && known.word === word) return known.air;
+  const air = airInto(v, known?.air ?? new Float32Array(v.m ** 3 * AIR));
+  airs.set(v, { word, air });
+  return air;
+}
+/** ...laid out in a list that is there already (the kernel's own memory, `looking.ts`). */
+export function airInto(v: Volume, air: Float32Array): Float32Array {
   const { m, lit, torn, hard } = v;
-  const air = known?.air ?? new Float32Array(m ** 3 * AIR);
   for (let at = 0, from = 0; from < m ** 3; from += 1, at += AIR) {
     air[at] = lit[from * 2];
     air[at + 1] = lit[from * 2 + 1];
@@ -165,7 +170,6 @@ function airOf(v: Volume, on: readonly boolean[]): Float32Array {
     air[at + 4] = torn[from];
     air[at + 5] = hard[from * 3 + 2];
   }
-  airs.set(v, { word, air });
   return air;
 }
 /** The way the starlight goes at a place, into `way`: a unit way from the sun, and how much of one mind the suns are there (0: from every side alike). */
@@ -216,11 +220,15 @@ function airAt(air: Float32Array, n: number, x: number, y: number, z: number): v
 }
 /** The suns that ate a cloud's hollows, whether or not they burn now: where a wall stands is what they left, and does not move when one goes out. */
 const eaters = new WeakMap<Volume, Volume['lamps']>();
+export function eatersOf(v: Volume): Volume['lamps'] {
+  let mine = eaters.get(v);
+  if (mine === undefined) eaters.set(v, (mine = v.lamps.filter((l) => l.heat >= HOT)));
+  return mine;
+}
 /** The way a wall at a place was eaten, into `finger`: from its suns, the nearer and the stronger the more; less than a whole way where they ate it from two sides at once, and none in a cloud no sun has eaten. */
 const finger = new Float64Array(3);
 function fingerAt(v: Volume, x: number, y: number, z: number): void {
-  let mine = eaters.get(v);
-  if (mine === undefined) eaters.set(v, (mine = v.lamps.filter((l) => l.heat >= HOT)));
+  const mine = eatersOf(v);
   let [a, b, c] = [0, 0, 0];
   for (let k = 0; k < mine.length; k += 1) {
     const l = mine[k];
@@ -237,8 +245,8 @@ function fingerAt(v: Volume, x: number, y: number, z: number): void {
   finger[2] = c * by;
 }
 /** Two curves asked for at every step, kept in tables: how fast the stream off the skin thins, and how lumps stand out. */
-const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
-const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
+export const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
+export const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
 
 /**
  * Looks from (ox, oy, oz) along the unit way (dx, dy, dz), all in the block's own places; `on`: which of its lamps burn; `aside`:
