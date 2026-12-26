@@ -51,7 +51,7 @@ async function there(T, up = 4e5, which = {}) { if (process.env.TELL) { const t0
 
 const JOBS = {
   /* ---- OFF */
-  async off() { const said = /export const LAND_WITHOUT_WATER = \{ on: (true|false) as boolean \}/.exec(fs.readFileSync(path.join(LIB, 'land-without-water.ts'), 'utf8'))?.[1]; say(said === 'false', `OFF: the switch in the file is ${said}`);
+  async off() { const said = /export const LAND_WITHOUT_WATER = \{ on: (true|false) as boolean, [^}]*?\bdry: (true|false) as boolean \}/.exec(fs.readFileSync(path.join(LIB, 'land-without-water.ts'), 'utf8')); say(said?.[1] === 'false' && said[2] === 'false', `OFF: the switch in the file is ${said?.[1]}, the dry worlds' beside it ${said?.[2]}`);
     const main = path.join(TMP, 'main'), base = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: ROOT }).toString().trim(); fs.mkdirSync(main); execFileSync('sh', ['-c', `git archive ${base} app/lib | tar -x -C "${main}"`], { cwd: ROOT });
     const play = (name, root) => new Promise((ok, no) => { const c = spawn(process.execPath, [path.join(__dirname, 'fly-the-land/journeys.cjs'), name, root], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] }); let t = ''; c.stdout.on('data', (d) => { t += d; }); c.on('exit', (e) => (e === 0 ? ok(JSON.parse(t)) : no(new Error(name)))); });
     const names = ['system', 'ground'], got = await Promise.all(names.flatMap((n) => [play(n, ROOT), play(n, main)])), off = names.map((_, k) => got[k * 2].prints.filter((p, i) => p !== got[k * 2 + 1].prints[i]).length), many = got[0].prints.length + got[2].prints.length;

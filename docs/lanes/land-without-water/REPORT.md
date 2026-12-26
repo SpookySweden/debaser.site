@@ -7,7 +7,7 @@ The same two worlds and the same way as 4 and 4b (1998:s1p5, 1998:s48p0). The fi
 
 ### A1. The straight border
 **The cause was not `TORN` alone.** Lava was asked for at the sample itself; only what is told by a place (rays, frost) and by the slope at large was moved aside, so a flood's edge had nothing but the last three samples' tear. Now (`dead-square.ts`):
-- The place is moved by fifteen waves from 40 km down to 64 m, each 1.6 times smaller, by up to half a wave (the three widest less, or lava left the holes that hold it). Bare rock keeps to its wall: a third of a fourth of that, and no wave over 5.2 km; where it ends on a gentle slope it frays by the slope.
+- The place is moved by fifteen waves from 40 km down to 64 m, each 1.6 times smaller, by up to half a wave (the three widest less, or lava left the holes that hold it). Bare rock keeps to its wall: a fourth as far, and no wave over 5.2 km; where it ends on a gentle slope it frays by the slope.
 - **Lava goes by heights** (`lavaOf`): how far the ground lies over the lava's level, asked at large at the moved place, and what the ground itself has of low and high there added: it runs into the hollows and round the old rims.
 - **Young dust ends in streaks** (`streaked`): the edge of its bright blanket is moved toward the hole or away by waves round the turn, the same all along one line out of it.
 - Level 3 of the map is torn by the land too, so the border doesn't jump where the land takes over.
@@ -50,7 +50,21 @@ A dead world's squares give their bytes back the moment one has left (`letGo` in
 **The most it holds during the first fall is no lower:** 464 to 549 MB over the start in three runs before, 443 to 661 in four runs now, allowed 500. The change does nothing before one leaves, so that is the runs' own swing of 0.2 GB on a busy machine; but it means that **the bound is still not kept.** Taken apart in one run with 638: the imitated card some 210, the two finer helpers 85, the two makers 29, the squares nothing one could measure, some 160 in the page's process of which I can't say what they are. Clearing up by force at the foot frees 11 to 29. So it isn't the squares; what a real card holds nobody has measured.
 LETGO has a part more (the bytes are gone after leaving), its fault planted and seen.
 
+## B6. The dry worlds, with their lakes and shores (`LAND_WITHOUT_WATER.dry`, beside `on`; both off)
+`films/dry-film.mp4`, `stills/dry-ball.png`, `dry-400-km.png`, `dry-3-km.png`, `dry-shore.png`, all of 1998:s4p0. New file `terrain/round/dry-square.ts`.
+- **Water goes by height alone** and is laid last, so no torn border carries it up a slope. Its face is level (`Square.lakes`) and the ground runs out under it. Such a world isn't lifted.
+- **Ice, burnt rock, salt and green** are the site's own climate, drawn by `dryKind`. Salt has the ink of young dust; green has a third of the dust in it.
+- **The light is the line's own,** evening and all; what is far pales into the sky the site draws there.
+- **Close by** the ground is asked for nothing finer than 60 m: finer than that a living ground's ridges stood up as needles as high as houses. Low waves lie between. So near by these heights aren't `sample`'s to the last bit, on purpose.
+- **Which worlds:** 64 by `noSea`: 35 with a little sea (26 desert, 9 volcanic) and 29 of metal with air and no water. Not the 45 of your order; I think the rest are frozen ones that count only with climate by cause on, and haven't looked.
+- **Landing:** of 22 searches 7 by a lake, 15 at a wall, none in water, all with the sun at 12 to 25 degrees.
+- **Cost:** 73 ms a square with other work beside it, about twice a dead one: those with lakes go the plain way.
+
+**What isn't right there:** the ball's borders of ice and green go in steps (the climate is told in coarse cells: 2 to 4 of the film's pictures of the ball show it plainly) · **the film needs `PASTS.wet`:** `PASTS.dry` gives a past only to worlds without a drop, and `wet` changes other worlds too; without a past lakes and shores are there, but no old basins · the change from today's ball, with clouds, to this one is plain to see · the shore at one's feet is plain: no wet strip, no ripples · the film lands under a hill, not at a lake · one world alone was looked at in pictures, no volcanic and no metal one · its memory, its waits in real time and a real card aren't measured. **So it is a first state to look at, not one to switch on.**
+
 ## FOR WORLDS 2 (new)
+Let `PASTS.dry` give a past to every world for which `noSea` holds, not only where there is no water at all: then the dry worlds of B6 need no `PASTS.wet`.
+
 In `varies` (`past.ts`) the loop's `o += 1` comes before `a = o === 0 ? 0.21 : a * 0.52`, so 0.21 is never taken: the waves stand 0.31, 0.16, 0.084, 0.044 high and not 0.31, 0.21, 0.11, 0.057. The walls look right as they are; only the words and the sums don't agree.
 
 ## FOR THE LINE (new)
