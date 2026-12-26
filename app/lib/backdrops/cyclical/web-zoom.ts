@@ -38,9 +38,17 @@ export function newRoom(pages = 2048): Room {
   };
 }
 
-/** How it falls. `stick`: how strongly what meets is slowed to one speed; `steps`: from `first` (a share of the last growth) on. `soft`: where a finer run takes over the pull from a coarser one, in the coarser's squares. */
-export const FALL = { steps: 14, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.4, part: 0.1 };
-export const growths = (top: number): number[] => Array.from({ length: FALL.steps + 1 }, (_, s) => top * pow(FALL.first, 1 - s / FALL.steps));
+/** How it falls. `stick`: how strongly what meets is slowed to one speed; `first`, `rung`: the growths it goes by, each `rung` times the last, the same for every moment; `steps`: so many at the most by the end of its hour (minute 36). `soft`: where a finer run takes over the pull from a coarser one, in the coarser's squares. */
+export const FALL = { steps: 19, first: 0.0096, rung: 1.22, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.4, part: 0.1 };
+/**
+ * FIXED RUNGS: up to now by the same growths whatever the moment, and now as the last. (Counted back from now, fourteen of them, every new chain of patches began and stepped elsewhere and was another web: threads 3 to 15 cells of a picture 600 wide from where they
+ * stand with steps half as long, and at depth 4 a third of them only; by these 0 to 2. `Temp/THE-WEB/rungs.cjs`.)
+ */
+export const growths = (top: number): number[] => {
+  const all: number[] = [];
+  for (let g = FALL.first; g < top * 0.9999; g *= FALL.rung) all.push(g);
+  return [...all, top];
+};
 
 type Dim = readonly [number, number, number];
 /**

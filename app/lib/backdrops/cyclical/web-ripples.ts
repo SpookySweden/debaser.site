@@ -15,8 +15,8 @@ import { CYCLICAL_SEED, H, hash, power, W, type Cycle, type HolePlaces } from '.
 export const SIDE = 2;
 /** The middle of the box: the block's own middle. */
 export const MIDDLE = [W / 2, H / 2, 0] as const;
-/** From the block's ripples to the free ones. */
-export const SEAM = 0.07;
+/** From the block's ripples to the free ones, beyond its faces: the way of the shortest (`PARTS` has the others'). */
+export const SEAM = 0.13;
 
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
 export type Lattice = { name: 'A' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
@@ -133,10 +133,10 @@ export const ease = (t: number): number => {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);
 };
-/** How much of the block's own there is at a place: 1 in it, 0 from `SEAM` outside it on. */
-export function ownAt(x: number, y: number, z: number): number {
+/** How much of the block's own there is at a place: 1 in it, 0 from `over` outside it on. */
+export function ownAt(x: number, y: number, z: number, over = SEAM): number {
   const off = Math.max(Math.abs(x - MIDDLE[0]) - W / 2, Math.abs(y - MIDDLE[1]) - H / 2, Math.abs(z - MIDDLE[2]) - D / 2, 0);
-  return 1 - ease(off / SEAM);
+  return 1 - ease(off / over);
 }
 
 /** The potentials: for a growth of 1, in map widths² (their slope is the push). */
@@ -193,6 +193,18 @@ function blockWaves(cycle: Cycle & HolePlaces): { re: Float64Array; im: Float64A
  * fixed number of steps (conjugate gradients). `gap`: what is missing at each square, NaN where the waves are free. Hands the waves to add.
  */
 const AGREE = { rounds: 40, noise: 1e-6 };
+/**
+ * EACH WAVE GOES OVER INTO THE FREE ONES ON A WAY AS LONG AS IT IS ITSELF. Two webs that know nothing of one another, run into one another over a way much shorter than their waves, bend there as nothing else in the box does:
+ * a sheet of matter all round the block, A FRAME OF THREADS where the map ends, in every universe. (By reckoning: over 0.7 of a wave's length the joint bends no more than half as much as the wave itself.) `agree` alone can't help it:
+ * the short waves are ten thousand times weaker than the long, and after forty rounds they are as unlike the block's as any other web's. So it is asked for the longest alone, up to `long` radians a map width, which it does find;
+ * the others are parted at `at` (radians a map width, softly), and each part goes over within its own `over` (map widths beyond the block's faces, where the block is itself over again).
+ */
+const PARTS = { long: 26, at: [18, 36], over: [0.36, 0.26, SEAM] } as const; // (the last by itself: `laidOver`)
+/** How much of a wave is in part `j`. */
+const partOf = (j: number, k2: number): number => {
+  const under = (q: number): number => (q < 0 ? 0 : q >= PARTS.at.length ? 1 : Math.exp(-k2 / (PARTS.at[q] * PARTS.at[q])));
+  return under(j) - under(j - 1);
+};
 function agree(gap: Float64Array, dim: readonly [number, number, number], size: readonly [number, number, number], law: (k2: number) => number): [Float64Array, Float64Array] {
   const n = gap.length;
   const [nx, ny, nz] = dim;
@@ -268,7 +280,7 @@ function halved(re: Float64Array, im: Float64Array, dim: readonly [number, numbe
 }
 
 /** The block's own laid over the free ones on a lattice of the box; its level is brought to theirs (a potential's level means nothing). `own`: the block's, on its own grid. */
-function laidOver(free: Float64Array, own: Float64Array, dim: readonly [number, number, number], { dim: [nx, ny, nz], cell, from }: Lattice, none: boolean): Float32Array {
+function laidOver(free: Float64Array, own: Float64Array, dim: readonly [number, number, number], { dim: [nx, ny, nz], cell, from }: Lattice, none: boolean, over = SEAM): Float32Array {
   const by = dim[0] / W;
   const wrap = (v: number, m: number): number => ((v % m) + m) % m;
   /** The square of the block's grid at a place of the box. */
@@ -277,7 +289,7 @@ function laidOver(free: Float64Array, own: Float64Array, dim: readonly [number, 
   let [sum, all] = [0, 0];
   for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
     const [X, Y, Z] = [placeOf(0, x), placeOf(1, y), placeOf(2, z)];
-    const w = ownAt(X, Y, Z);
+    const w = ownAt(X, Y, Z, over);
     if (w <= 0 || w >= 1) continue;
     sum += w * (free[i] - own[inBlock(X, Y, Z)]);
     all += w;
@@ -285,7 +297,7 @@ function laidOver(free: Float64Array, own: Float64Array, dim: readonly [number, 
   const a = new Float32Array(nx * ny * nz);
   for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
     const [X, Y, Z] = [placeOf(0, x), placeOf(1, y), placeOf(2, z)];
-    const w = none ? 0 : ownAt(X, Y, Z);
+    const w = none ? 0 : ownAt(X, Y, Z, over);
     a[i] = w === 0 ? free[i] : w * (own[inBlock(X, Y, Z)] + sum / all) + (1 - w) * free[i];
   }
   return a;
@@ -342,30 +354,66 @@ export function beginRipples(cycle: Cycle & HolePlaces, free: boolean): Begun {
   fft3(lr, li, ...l3, false);
   if (!free) {
     const half = [l3[0] / 2, l3[1] / 2, l3[2] / 2] as const;
-    const have = halved(lr, li, l3, BOX_SIZE);
-    const gap = blockOn({ re: Float64Array.from(whole.re), im: whole.im, dim: c3 }, half, LONG.cell * 2, A.from, (k2) => Math.sqrt(heldBy(k2, LONG.cell)) * (k2 < (Math.PI / LONG.cell / 2) * (Math.PI / LONG.cell / 2) ? 1 : 0));
+    const longIn = (k2: number): number => Math.exp(-k2 / (PARTS.long * PARTS.long));
+    const [hr1, hi1] = into(lr, li, l3, l3, BOX_SIZE, longIn);
+    const have = halved(hr1, hi1, l3, BOX_SIZE);
+    const gap = blockOn({ re: Float64Array.from(whole.re), im: whole.im, dim: c3 }, half, LONG.cell * 2, A.from, (k2) => Math.sqrt(heldBy(k2, LONG.cell)) * longIn(k2));
     for (let i = 0; i < gap.length; i += 1) gap[i] -= have[i];
-    const [r, m] = agree(gap, half, BOX_SIZE, (k2) => strengthOf(Math.sqrt(k2)) * heldBy(k2, LONG.cell));
+    const [r, m] = agree(gap, half, BOX_SIZE, (k2) => strengthOf(Math.sqrt(k2)) * heldBy(k2, LONG.cell) * longIn(k2) * longIn(k2));
     const [pr, pi] = into(r, m, half, l3, BOX_SIZE, () => 1);
     for (let i = 0; i < lr.length; i += 1) {
       lr[i] += pr[i];
       li[i] += pi[i];
     }
   }
-  // These by themselves are the first cloth.
+  // These, each part gone over into the block's own, are the first cloth; and it holds the longest waves of the fine one (`endRipples`).
   const [fr, fi] = [Float64Array.from(lr), Float64Array.from(li)];
   fft3(fr, fi, ...l3, true);
-  const [br, bi] = into(whole.re, whole.im, c3, dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, HALF.cell)));
-  fft3(br, bi, ...dim, true);
-  const coarse: Ripples = { n, u, amp, at: [laidOver(fr, br, dim, HALF, free), c] };
+  let first: Float32Array;
+  if (free) first = Float32Array.from(fr);
+  else {
+    // (Two real fields at once as one complex one; the last part is what they leave.)
+    const pair = (re: Float64Array, im: Float64Array, from: readonly [number, number, number], to: readonly [number, number, number], size: readonly [number, number, number], held: (k2: number) => number): [Float64Array, Float64Array] => {
+      const [a, b] = into(re, im, from, to, size, (k2) => partOf(0, k2) * held(k2));
+      const [x, y] = into(re, im, from, to, size, (k2) => partOf(1, k2) * held(k2));
+      for (let i = 0; i < a.length; i += 1) {
+        a[i] -= y[i];
+        b[i] += x[i];
+      }
+      fft3(a, b, to[0], to[1], to[2], true);
+      return [a, b];
+    };
+    const held = (k2: number): number => Math.sqrt(heldBy(k2, HALF.cell));
+    const [br, bi] = into(whole.re, whole.im, c3, dim, BLOCK_SIZE, held);
+    // (Its real part alone is the block's: `ownWaves` deals waves that aren't one field's own.)
+    fft3(br, bi, ...dim, true);
+    bi.fill(0);
+    const [wr, wi] = [Float64Array.from(br), bi];
+    fft3(wr, wi, ...dim, false);
+    const [f, b] = [pair(lr, li, l3, l3, BOX_SIZE, () => 1), pair(wr, wi, dim, dim, BLOCK_SIZE, () => 1)];
+    for (let i = 0; i < fr.length; i += 1) fr[i] -= f[0][i] + f[1][i];
+    for (let i = 0; i < br.length; i += 1) br[i] -= b[0][i] + b[1][i];
+    first = laidOver(fr, br, dim, HALF, false);
+    for (const j of [0, 1] as const) {
+      const part = laidOver(f[j], b[j], dim, HALF, false, PARTS.over[j]);
+      for (let i = 0; i < first.length; i += 1) first[i] += part[i];
+    }
+  }
+  const coarse: Ripples = { n, u, amp, at: [first, c] };
   return { n, u, amp, free, dim, whole, own: hr, long: { re: lr, im: li }, c, seed, coarse };
 }
 /** The rest. */
-export function endRipples({ n, u, amp, free, dim, whole, own: hr, long: { re: lr, im: li }, c, seed }: Begun): Ripples {
+export function endRipples({ n, u, amp, free, dim, whole, own: hr, long: { re: lr, im: li }, c, seed, coarse }: Begun): Ripples {
   const [A, C] = LATTICES;
   const block = { amp, dim };
   const c3 = [C.dim[0], C.dim[1], C.dim[2]] as [number, number, number];
   const l3 = [LONG.dim[0], LONG.dim[1], LONG.dim[2]] as [number, number, number];
+  // (The longest as the first cloth has them, gone over into the block's.)
+  if (!free) {
+    lr.set(coarse.at[0]);
+    li.fill(0);
+    fft3(lr, li, ...l3, false);
+  }
   // The finer ones, which only A's own squares hold, over all of the box.
   const a3 = [A.dim[0], A.dim[1], A.dim[2]] as [number, number, number];
   const [ar, ai] = into(lr, li, l3, a3, BOX_SIZE, () => 1);
