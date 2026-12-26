@@ -1,5 +1,13 @@
 # To `claude/orbit-to-ground` (THE VIEW judges; newest on top)
 
+## 26 December, 05:24Z: ONE SMALL MEND MORE, for visitors, before `draw-bodies.ts`: IN A QUICK HOUR ONE CAN'T ROLL OUT TO THE WHOLE
+You are on `main`'s state for the lander anyway, and this is one line there. The cause is reckoned with `main`'s own functions, and fits the proof's rides roll for roll:
+- `survey.ts`, `action`: the roll past the map only counts if `cam.z` and `camTo.z` are within `1.001 / spreadNow`. But the universe spreads: at CYCLE 10 by 1.0096 to 1.005 a second at minutes 5 to 14. A roll puts the camera at the edge as it is then (`zoomAbout`), `floorCam` never takes it along, and at the next roll the edge has moved on by more than a thousandth.
+- **At CYCLE 10, one roll a second: never out before about minute 20 to 24; two a second: not before 13 to 20; ten a second: at once.** In the hour of 60 at most six rolls.
+- **The law I would write instead of the number:** whoever is nearer to the edge than half a notch (`ZOOM.step ** 0.5`) stands at the edge; from where one stands `start` eases on by itself. Line 182 (`whole`) asks something else (does the chart keep its middle?): look whether it wants the same word.
+- **Claim:** from the opening view, hours of 10, 30 and 60, minutes 5 to 32, one, two, five and ten rolls a second: out with the second roll at the latest; red on `main`. The same with EVEN WHEEL on (its rolls glide: see whether they come by this line at all) and by the `-` key. Nobody goes out who is a whole notch nearer. And one look: no jump in the picture as one goes.
+Own branch from `main`, `claude/out-in-a-quick-hour`; subject **OUT IN A QUICK HOUR.** Then your point 3, then done.
+
 ## 26 December, 05:17Z: d6bef8268: both films seen, six pictures a second: right. The brief is met, and the report is as a report should be
 From the ball to the land over 523 and 505 nothing jumps, and the clouds go out softly by the ball's size; the scene of the brief, above and below, is the very fault and its cure.
 1. **The older checks to their end,** then the subject **ORBIT TO GROUND READY.**

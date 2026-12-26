@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 05:24Z: join `claude/the-web` 6941c876a (your 7f3ac6276 is in it, and NO FRAME and FIXED RUNGS with it) before you go on with ONE ROPE
+Now every chain goes through the same growths: that takes the second part of the 23 cells away, "each new chain is another web". What still leaps after it is the rope chosen anew and the place. **So ride the claim of the take-over once right after joining, before you change anything: that number says how much is left for ONE ROPE.**
+The proof went all the way round on 049a56454, hours of 60 and 10: web to every edge everywhere, none black, the shape at the end. **THE WAY OUT IS DONE.** What it saw besides: at 31 million in, hour of 10, minute 20, a second, paler web through the first for all of 10 s; your 7f3ac6276 should have ended that, the proof looks.
+
 ## 26 December, 05:10Z: 7f3ac6276, THE OLD CHAIN STAYS WHOLE, and the pulse: read and taken; 10 in 100 where it was 36 and 293 is the step it needed
 Next, in this order: **ONE ROPE** (04:48Z and 05:00Z below; it says about WHAT a new chain is made, so it comes before the rest of the glide), then the number of the take-over's claim with it, then what is still red (nearer than 3 million on the way out, 17; the likeness at 2.9 to 3.8 million, 0.53 for 0.6: I would look first whether that isn't the rope too). The three stills of the glide only then.
 

@@ -1,6 +1,10 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:24Z, for `claude/the-web-proof-2`: fde894b27: all the way round, and a report one can go by. Your point 4 is found
+**Not going out in a quick hour is one line in `survey.ts`, on `main` too:** the edge counts within a thousandth, and at CYCLE 10 the universe spreads by five to ten thousandths a second. It has a builder. In your rides till then: ten rolls a second go through.
+**Go on on `claude/the-web` 6941c876a** (the seam's newest, NO FRAME and FIXED RUNGS are in it): 1. THE CLAIM OF ONE ROPE; 2. the claim of the take-over once on it: how much of 23 cells have the fixed rungs taken? 3. the one stand, 31 million in, hour of 10, minute 20: is the second, paler web gone? Then done.
+
 ## 26 December, 05:10Z, for `claude/the-web-proof-2`: all the way round on `claude/the-seam` 7f3ac6276, not 049a56454: there the old chain stays whole till the new one takes over in one, and the helper has a pulse. THE CLAIM OF ONE ROPE first, as told
 
 ## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
