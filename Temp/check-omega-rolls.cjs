@@ -294,7 +294,8 @@ for (const seed of ROADS) {
       if (spot.length === 0 || state.rung !== 'cosmos') continue;
       const k = spot[some(0, spot.length - 1)];
       Object.assign(env.pointer, { x: sx[k], y: sy[k] });
-      for (let m = 0; m < 60 && state.rung === 'cosmos'; m += 1) {
+      // (90 rolls, not 60, since EVEN WHEEL is on: on the slowest machine a galaxy takes some 120 pictures to be made, and with the glide the eye is there a few pictures later.)
+      for (let m = 0; m < 90 && state.rung === 'cosmos'; m += 1) {
         act('wheel-in');
         run(4);
       }
