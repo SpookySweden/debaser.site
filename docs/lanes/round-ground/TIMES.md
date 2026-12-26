@@ -166,5 +166,6 @@ All six views at 600 x 323, in turns with what each is held against. Bar: 14 ms 
 | 6482bfbd9, the near things' memory | none | a5f7a088b | the page's thread in a fast fall |
 | c9d6b6abc, `main` taken in | none | e617b321f | nothing should move |
 | ca6f14aa3, 360 layers | `LAYERS` in `round.ts` (400 before) | c9d6b6abc | turning, and turning fast: 4 and 12 in 100 more skins are made |
-| the push after ca6f14aa3, THE COUNTRY 18 | `COUNTRY_ON` in `round/country-switch.ts` | the same push with it false (that is ca6f14aa3 to the cell) | from 4 km, 160 m and the fall: there it was dear; on any living world but the prepared one, which has no calm ground in its files |
-| the push after the country, OVER THE CROWNS | `CROWNS` in `round/crown-switch.ts` | the same push with it false | 160 m, 17 m, standing, and turning toward the wood (270 degrees): it may draw 0.5 million faces |
+| ad49ce481, THE COUNTRY 18 | `COUNTRY_ON` in `round/country-switch.ts` | the same push with it false (that is ca6f14aa3 to the cell) | from 4 km, 160 m and the fall: there it was dear; on any living world but the prepared one, which has no calm ground in its files |
+| 35be58fbf, OVER THE CROWNS | `CROWNS` in `round/crown-switch.ts` | the same push with it false | 160 m, 17 m, standing, and turning toward the wood (270 degrees): it may draw 0.5 million faces |
+| the push after the crowns, LIT ROCK | `ROCK` in `grown/rock-switch.ts` | the same push with it false | on any living world but the prepared one: the fall (helpers have more to do for a square), and the page's thread; the card reads nothing more |

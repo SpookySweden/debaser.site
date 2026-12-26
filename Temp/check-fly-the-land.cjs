@@ -77,13 +77,13 @@ async function bench() {
 }
 /** A fall by the wheel, land not waited for by the check. `bare`: pictures with next to no land; `holes`: with a cell at the foot that nothing of the land covers. */
 async function wheel(T, rolls, until = 0) {
-  await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, seen = 0, low = null; const t = Date.now();
+  await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, lowest = Infinity, seen = 0, low = null; const t = Date.now();
   for (let roll = 0; roll < rolls || (until > 0 && !(low?.up < 3) && Date.now() - t < until); roll += 1) for (let k = 0; k < 4; k += 1) {
     low = await T.ask('steps', { n: 1, each: 3, act: k === 0 && roll < rolls ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, hole = 0;
     for (let i = 0; i < a.length; i += 3) { const other = a[i] !== s[i] || a[i + 1] !== s[i + 1] || a[i + 2] !== s[i + 2]; if (!other && i / 3 >= 240 * 100) hole += 1; if (other) same += 1; } /* (what the page itself put there is seen: no land over it) */
-    seen += 1; if (same < 240 * 135 * 0.2 && !(low.up > 1.5e6)) bare += 1; /* (From higher up the whole ball is in the picture, and its dark sea has the very colour of the small ball behind it.) */ if (roll > 6 && hole > 0) holes += 1;
+    seen += 1; if (same < 240 * 135 * 0.2 && !(low.up > 1.5e6)) bare += 1; /* (From higher up the whole ball is in the picture, and its dark sea has the very colour of the small ball behind it.) */ if (roll > 6 && hole > 0 && !(low.up > 1.5e6)) { holes += 1; lowest = Math.min(lowest, low.up); } /* (from higher up for the same reason: a fall that waits up there for its land was told as one with holes) */
   }
-  return { bare, holes, seen, low, kinds: await T.ask('kinds') };
+  return { bare, holes, lowest, seen, low, kinds: await T.ask('kinds') };
 }
 const ON = 'fly-the-land-on.ts', see = (o) => require('./fly-the-land/see.cjs').open({ w: 240, h: 135, ...o }), planted = (tag, from, to, file = ON) => ({ tree: 'bad', trees: { bad: spoiled(tag, file, from, to) } });
 async function fallOne(o = {}) { const T = await see(o); try { await T.ask('ready'); return { ...(await wheel(T, 27)), T }; } catch (e) { await T.close(); throw e; } }
@@ -115,7 +115,7 @@ async function first() {
 const other = async (o = {}) => { const T = await see(o); try { await T.ask('ready'); const w = await T.ask('visit', { kind: 'temperate', nth: 1 }), was = (await T.ask('say')).pictures; let r = null, laid = 0; await T.ask('watch'); void was; /* (Until its land lies there the small ball stands there, drawn by the page: rolled meanwhile, for the hand is not to wait.) */ for (let k = 0; k < 6; k += 1) await T.ask('steps', { n: 1, act: 'wheel-in', hold: 0.05 }); for (const t0 = Date.now(); laid < 5 && Date.now() - t0 < 120000;) { r = await T.ask('steps', { n: 1, hold: 0.05 }); laid += (await T.ask('kinds')).filter((q) => q === 'shown').length; } await T.ask('day'); await T.ask('steps', { n: 10 }); if (o.content) await T.ask('content', { most: o.content }); const f = await wheel(T, 26, 240000) /* (It ends as soon as it is down. By a clock of 70 s a busy machine's fall, slow and whole, was told as one that hangs.) */; return { ...f, w, grown: await T.ask('grown'), failed: r.failed }; } finally { await T.close(); } };
 async function any() {
   const one = other;
-  const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot; ${f.grown.grown} squares grown on the way, ${f.grown.afresh} helpers started afresh`);
+  const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot${f.holes ? ` (the lowest from ${f.lowest.toFixed(0)} m)` : ''}; ${f.grown.grown} squares grown on the way, ${f.grown.afresh} helpers started afresh`);
   if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 /** Left, let go, and come back to. */

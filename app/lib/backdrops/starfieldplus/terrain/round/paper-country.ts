@@ -10,7 +10,9 @@ import { COUNTRY_ON } from './country-switch';
 import { CROWN_SUN } from './crown-sun';
 import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
+import { LIT_ROCK } from '../grown/rock-switch';
 import { litBy } from '../ground-inks';
+import { bedOr, rockWords, rubbleOr } from './rock-words';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). (`country-switch.ts`: with the country off the line takes over where the map ends.) */
@@ -80,7 +82,7 @@ const WIDE = [1, 2, 2.4, 2, 1] as const;
 /**
  * A square's calm ground, four numbers a sample: how much wood stands there (0 to 255), whether that is needle wood, which ink the ground under it has, nothing. `lead(shares, from)`: the map's own way to name an ink (paper.ts `leadOf`).
  */
-export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike<number>, courses: ArrayLike<number>, lead: (shares: ArrayLike<number>, o: number) => number, fresh: number): Uint8Array {
+export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike<number>, courses: ArrayLike<number>, lead: (shares: ArrayLike<number>, o: number) => number, fresh: number, hard: ArrayLike<number> | null = null): Uint8Array {
   const N = SIDE * SIDE, out = new Uint8Array(N * 4), across = new Float32Array(N * MANY), one = new Float32Array(MANY), ground = new Uint8Array(N), beside = l < 4 ? 2 : l < 5 ? 1 : 0;
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) for (let d = -2; d <= 2; d += 1) { const from = (y * SIDE + Math.min(SIDE - 1, Math.max(0, x + d))) * MANY, to = (y * SIDE + x) * MANY, w = WIDE[d + 2]; for (let q = 0; q < FRESH; q += 1) across[to + q] += w * shares[from + q]; }
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
@@ -90,7 +92,7 @@ export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike
     let land = 0, wood = 0; for (let b = -beside; b <= beside; b += 1) for (let a = -beside; a <= beside; a += 1) { const from = (Math.min(SIDE - 1, Math.max(0, y + b)) * SIDE + Math.min(SIDE - 1, Math.max(0, x + a))) * MANY, w = (beside + 1 - Math.abs(a)) * (beside + 1 - Math.abs(b)); for (let q = 0; q < FRESH; q += 1) land += w * shares[from + q]; wood += w * (shares[from + BROAD] + shares[from + NEEDLE]); }
     out[k * 4] = land > 0 ? Math.round((255 * wood) / land) : 0;
     out[k * 4 + 1] = one[NEEDLE] > one[BROAD] ? 255 : 0; one[BROAD] = one[NEEDLE] = one[FRESH] = one[SEA] = 0; let rest = 0; for (let q = 0; q < FRESH; q += 1) rest += one[q]; if (rest === 0) one[5] = 1; // (Nothing but wood: its floor is meadow.)
-    ground[k] = paper[k] >= fresh ? paper[k] : lead(one, 0);
+    ground[k] = paper[k] >= fresh ? paper[k] : LIT_ROCK ? bedOr(rubbleOr(lead(one, 0), one), hard, k) : lead(one, 0);
   }
   // A RIVER AND ITS HEM GO TOGETHER: where a river is drawn and the record has wood beside it, the wood stands there whole, a sample and a half to each side; read broad it would be lost, for it is narrow.
   const step = (2 * RADIUS) / CORE / 4 ** l, least = 0.45 * RIVER * step, woody = (k: number): boolean => { let land = 0; for (let q = 0; q < FRESH; q += 1) land += shares[k * MANY + q]; return land > 0 && shares[k * MANY + BROAD] + shares[k * MANY + NEEDLE] > HEM * land; };
@@ -149,7 +151,7 @@ export const SHADE_OVER = `if (uAirs > 0.0) { float over = smoothstep(${(COUNTRY
 const countedWords = (): string => COUNTED.slice(1).reduce((s, [m, v], k) => `mix(${v.toFixed(1)}, ${s}, clamp((lg - ${Math.log2(m).toFixed(4)}) / ${Math.log2(COUNTED[k][0] / m).toFixed(4)}, 0.0, 1.0))`, COUNTED[0][1].toFixed(1));
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK' | 'GRASS', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
-uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs, uDays; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
+uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs, uDays; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */${LIT_ROCK ? `\n${rockWords} /* (LIT ROCK) */` : ''}
 float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
 /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
 vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)) * mix(${NOON[0].toFixed(2)}, ${NOON[1].toFixed(2)}, smoothstep(0.17, 0.55, high)), uDays); }
@@ -178,7 +180,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
     /* (Water wider than that: the line's own rivers know their banks.) */
 ${CROWNS_ON ? '    float broad = max(1.6 * metres, under_ ? 7.0 : 0.0);\n' : ''}    if (!wet && vSquare.z > 2 && ((mine > 0.0 && broadWater(vec3(vUV.xy, layer), stepIs, ${CROWNS_ON ? 'broad' : 'metres'})) || (mine < 1.0 && broadWater(vec3(vWas.xy, float(texelFetch(uPlaces, ivec2(int(vWas.z + 0.5), 1), 0).x)), 4.0 * stepIs, ${CROWNS_ON ? 'broad' : 'metres'})))) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } }
   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
-  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), K = ${countedWords()}, g2 = K * K * dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { float z = min(vSun.z, 0.5); /* (A sun over 30 degrees is counted as at 30, or no fold would be told at noon.) */ l = (1.0 - K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - z * z) / z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = 1.0, m = min(vSun.z, 0.64); l = mix((m - P * K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
+${LIT_ROCK ? `  if (ink == RUBBLE || ink == HARD || ink == ${numbers.ROCK}.0) { a = rockInk(uInks[${many} + ${numbers.ROCK}], metres, ink); ink = ${numbers.ROCK}.0; } /* (LIT ROCK) */\n` : ''}  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), K = ${countedWords()}, g2 = K * K * dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { float z = min(vSun.z, 0.5); /* (A sun over 30 degrees is counted as at 30, or no fold would be told at noon.) */ l = (1.0 - K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - z * z) / z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = 1.0, m = min(vSun.z, 0.64); l = mix((m - P * K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;
   /* The trees' own shadows (shade-words.ts), as hard as the great ones. */
   bool dark = told.g < 0.5; if (!dark && ${CROWNS_ON ? 'uCrownOn <= 0.0 && ' : ''}uShadeOn.w > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(${GREAT ? 'uGz' : 'uFz'}.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }

@@ -11,7 +11,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | c9d6b6abc | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
 | ca6f14aa3 | `LAYERS` 360: 40 pieces of land fewer on the card | 0 cells differ |
 | ad49ce481 | the country 18, on (section 19) | six better, four the same |
-| this one | the crowns, on (section 20) | three better, seven the same |
+| 35be58fbf | the crowns, on (section 20) | three better, seven the same |
+| this one | lit rock, on (section 21) | four better, six the same |
 
 ### ANY: why the fall to another world hung, and its cure
 `main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
@@ -43,11 +44,11 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 |---|---|
 | `main` | in |
 | `claude/choose-land` | **in** (6871cd558, the lane without the record's fifth step) |
-| `claude/land-record` | **in** (989818ace). Owed: rock on the lit side of the gorge |
+| `claude/land-record` | **in** (989818ace) |
 | `claude/dig` | **in** (87afffa7a) |
 | `claude/ball-and-map` | **in** (174205052) |
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
-| `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Waits, as all looks do, till the line is under 16 ms |
+| `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Now **in**, on: section 19 |
 | `claude/hand-on-the-land` | **in** (f144a7679) |
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
@@ -57,7 +58,34 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
-| `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+| `claude/over-the-crowns` | **in**, on (section 20) |
+| `claude/lit-rock` | **in**, on for every world but the prepared one (section 21) |
+| `claude/land-bones` | waits for its own day (`docs/lanes/bones-day`); before: (3bf23e224), switched off, and stays off |
+
+## 21. LIT ROCK joined (21684d8dc), behind its switch: `LIT_ROCK`, `grown/rock-switch.ts`
+**What isn't right, first:**
+- **The prepared world behind `?land=1` doesn't have it.** Its files were packed by the law before, and new squares beside old ones would break off at every edge of a file. So its helpers go on by the old law, and every other living world has lit rock: fly to one to see it. The file of shares says by which law it was packed (`SharesHead` `lit`): packed anew, that world has it by itself. It isn't packed anew here, for it goes once the world of the hour stands there (`docs/lanes/bones-day/FEEDBACK.md`). The board draws the prepared world by the new law; the page doesn't.
+- **160 m:** the near slope at the lower right has fewer trees than before, more meadow. **From 6 km** there is one piece of rock, from 16 km none. Very steep walls are rock all over.
+- The law costs a helper more a square (the lane's own count, on its machine). Not timed here.
+
+| View | against the push before (`boards/21-lit-rock/`: left before, right now) |
+|---|---|
+| 160 m | **better:** the hill at the left is a wall of pale rock in ribs, with green in the gullies; it was a wood with crumbs in it |
+| 17 m | **better:** the same wall over the trees, to the end of the valley |
+| 700 m, 3 km | **better:** rock in whole pieces that one finds again farther down |
+| the bank | same; its hill shows more rock |
+| the other five | same |
+
+**One thing of the lane's isn't taken: its sums for hanging wood** (`HANGS`). The line's promise 1.6 times what grows on walls, and what finds no wall lies on the valley's floor. The lane's are true, and with them the floor by the landing lost its woods: a bare hump at 160 m, an empty bank at 17 m. That was worse than the line, so the wood is dealt as it was and only the rock is new.
+
+**What was missing for the page, and is there now:**
+1. The far land's sums knew rubble on the bench only (`record.cjs`), not in the page's helpers (`record-made.ts`): page and bench would have grown two lands.
+2. The page's helpers tell the hard beds in the rock too (`record-made.ts` `hard`); without them a wall has no beds there.
+3. The bench took the rubble in whatever the switch said, so off wasn't off. Now it is.
+
+**Off, it is the push before:** all program texts letter for letter, and the land byte for byte (67 files of squares from level 0 to 7, dealt anew and held against the kept ones).
+**Checks with the rock on:** `check-lit-rock`: WALLS, WET, RUBBLE, SUMS, FLAT hold, each with its fault seen; PROMISE is left out, for the grown ground it reads isn't on this machine, and by the wood it would say 1.6 (above). `check-record-alive` SAME: the page's helpers make the bench's squares byte for byte, 60 of 60 on three worlds and 8 of 8 of level 8. `Temp/country/calm.cjs`: 10 of 10, beds and all. Lint, types, tokens and the build are green.
+**`check-fly-the-land` ANY was red once with the rock on:** 76 pictures of 336 "with a hole at the foot". Six falls more, three at a time, with every hole's height told: none lower than 1,560 km. Up there the page's own small ball has the land's very colours, so a cell counts as open that isn't; for "without land" the check left that height out already, for holes only the first seven rolls, and a fall that waits up there for its land goes on longer. It leaves the height out for both now and tells the lowest hole's. **The red run itself wasn't caught again,** so if a hole is told from lower down, believe it. LAND, LOST and NONE hold.
 
 ## 20. OVER THE CROWNS joined (ba952e96e), behind its switch: `CROWNS_ON`, `round/crown-switch.ts`
 **What isn't right, first:**
