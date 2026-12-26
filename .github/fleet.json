@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":45,"keep":"Temp/quick-look/out","name":"node Temp/quick-look/page.cjs main","command":"node Temp/quick-look/page.cjs main"},{"id":"job-1","os":"ubuntu-latest","minutes":45,"keep":"Temp/quick-look/out","name":"node Temp/quick-look/page.cjs mine","command":"node Temp/quick-look/page.cjs mine"}]
