@@ -491,7 +491,7 @@ const stageShare = (c: Cloud, now: Now): number => (!goesIn(c) || c.settled >= 1
 /**
  * THE FINEST PICTURE THAT HOLDS STANDS, whichever kind it is: a cloud's own from outside, where it is no more worn than one made ahead may be, seen from no other side, up already, and has more dots to a cell than that (`finer`: so much more). By the same measure of wear as all others (`kept.ts` `wornBy`); a little more is let pass once it stands, or two about as good would take turns; but never so much that the soft look is laid with it (`trust`). It takes over when it is up by itself, and not while it is still coming up out of another: all of those at once were the dearest pictures at rest.
  */
-const OWN_STANDS = { worn: 0.14, lasts: 0.2, facing: 0.95, finer: 1.15 } as const;
+const OWN_STANDS = { worn: 0.14, lasts: 0.2, facing: 0.95, finer: 1.15, /** (Before the cloud no quick one stands in its place, but where this is much the coarser of the two: a finished cloud gave way to a blob on the way out, 2026-12-26.) */ quick: 0.6 } as const;
 function ownStands(c: Cloud, s: Stage, now: Now): boolean {
   const { view: v, e, off } = c;
   if (v.shown === null || v.risen < 1 || off < LEAD) return false;
@@ -508,7 +508,7 @@ function ownStands(c: Cloud, s: Stage, now: Now): boolean {
   // (Dots to a cell where you are: the nearer than it was made, the wider they lie.)
   const its = ((t.w / t.wide) * off) / was;
   const other = ((f.w / f.wide) * off) / Math.max(0.1, Math.hypot(s.x, s.y, s.z));
-  return facing > OWN_STANDS.facing && its > other * OWN_STANDS.finer && wornBy(a.tiles, Math.hypot(e.x - a.x, e.y - a.y, e.z - a.z)) < (stood ? OWN_STANDS.lasts : OWN_STANDS.worn);
+  return facing > OWN_STANDS.facing && its > other * (s.quick && off > STAGES.before ? OWN_STANDS.quick : OWN_STANDS.finer) && wornBy(a.tiles, Math.hypot(e.x - a.x, e.y - a.y, e.z - a.z)) < (stood ? OWN_STANDS.lasts : OWN_STANDS.worn);
 }
 /**
  * One picture's worth of time for them. Which of them is to stand goes by the place alone: the nearest that holds, and another only when it is nearer by a good deal (`turns`), or two about as near would take turns. That it takes the other's place goes by the clock (`turned`: seconds), and so does how much of the cloud they show (`shows`):

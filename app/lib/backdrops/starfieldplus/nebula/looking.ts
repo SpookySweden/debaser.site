@@ -93,7 +93,7 @@ function told(v: Volume, on: readonly boolean[], long: number, how: Phase, aside
     Number(v.sky !== undefined), ...(v.sky ?? [0, 0, 0, 0, 0]), v.lamps.length, eatersOf(v).length, v.strong.length, Number(v.lent != null),
     L.steps, L.glow, L.skin, L.hollow, L.folds, L.oxygen, L.great, L.close, L.far, L.fingers, L.haze, L.threads, L.smoke, L.swept, L.left, L.thrown, L.faces, L.warm, L.shade, L.light,
     S.on, S.core, S.sooner, S.aside, S.much, S.heart, S.born, S.rim, S.thick, S.lumps, S.side, S.warm, S.blue, ...S.far, S.plain, S.sided,
-    ...Q.towers, ...Q.drawn, Q.close, Q.between, Q.least, Q.drifts, Q.sheets, Q.even, ...Q.wall, Q.relief, Q.turned, Q.sinks, Q.thins, Q.clears, Q.calm, Q.spent, Q.rims, Q.rim, Q.share, ...Q.behind, Q.lets, Q.frays, Q.warmer, Q.skins, Q.round, Q.far, Q.strands, Q.dims, Q.dust, Q.veils, Q.forward, Q.shine, Q.blue, Q.skin, Q.edge,
+    ...Q.towers, ...Q.drawn, Q.close, Q.between, Q.least, Q.drifts, Q.sheets, Q.even, ...Q.wall, Q.relief, Q.turned, Q.sinks, Q.lifts, Q.thins, Q.clears, Q.calm, Q.spent, Q.rims, Q.rim, Q.share, ...Q.behind, Q.lets, Q.frays, Q.warmer, Q.skins, Q.round, Q.far, Q.strands, Q.dims, Q.dust, Q.veils, Q.forward, Q.shine, Q.blue, Q.skin, Q.edge,
     NEAR, GRAIN, CLOSE, BALL_ROUND.from, BALL_ROUND.to, GAS_BY, FRONT_BY, LEAST_GAS, LEAST_TORN, CUBE,
   ];
 }

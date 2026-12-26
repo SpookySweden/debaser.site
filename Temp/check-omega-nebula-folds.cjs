@@ -1,6 +1,6 @@
 /*
  * INSIDE A STAR-BIRTH CLOUD: black space, walls of gas light goes through, no mist, never rock (docs/lanes/nebula-near/FEEDBACK.md, 26 December), each by the site's own code at the places it was found (`nebula-near/places.json`).
- *   node Temp/check-omega-nebula-folds.cjs [--plant lump|skin|cuts|eye|flat|boxes|waits|mist]     each plant must turn it red
+ *   node Temp/check-omega-nebula-folds.cjs [--plant lump|skin|cuts|eye|flat|smeared|waits|mist]     each plant must turn it red
  */
 const { ROOT, loader, inksOf } = require('./nebula-near/cloud.cjs'), P = require('./nebula-near/places.json');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
@@ -9,8 +9,8 @@ const M = 'starfieldplus/nebula/march.ts', H = 'starfieldplus/nebula/helper.ts',
   skin: [[M, '  rims: 1,', '  rims: 0,']],
   cuts: [[M, 'cold === 0 && (inside > 0 || age - f > 0.25) ? short * (inside > 0 ? 1 + 0.6 * smooth(0.1, 0.5, age - f) : 1.6)', 'cold === 0 && age - f > 0.25 ? short * 1.6'], [M, 'if (cold > 0 || inside <= 0) ds =', 'ds =']],
   eye: [[M, 'least: 0.34 };', 'least: 1 };']],
-  flat: [[M, '  relief: 6,', '  relief: 0,'], [M, '  turned: 12,', '  turned: 0,'], [M, '  thins: 3,', '  thins: 0,']],
-  boxes: [[H, 'smoothed(made, 2)', 'made']],
+  flat: [[M, '  relief: 9,', '  relief: 0,'], [M, '  turned: 24,', '  turned: 0,'], [M, '  lifts: 0.9,', '  lifts: 0,'], [M, '  thins: 3,', '  thins: 0,']],
+  smeared: [[H, 'SMOOTH = { on: false }', 'SMOOTH = { on: true }']],
   waits: [[H, ' || msg.gives === true)) {', ')) {']],
   mist: [[M, '  between: 0.085,', '  between: 0.85,'], [M, '  least: 0.008,', '  least: 0.08,']],
 };
@@ -60,7 +60,7 @@ const fifths = ({ light }) => { const l = [...light].sort((a, b) => a - b), n = 
   const p = patch('wall', 0, 60, 180, 180, 4), mean = p.light.reduce((a, b) => a + b, 0) / p.light.length, sway = Math.sqrt(p.light.reduce((s, q) => s + (q - mean) ** 2, 0) / p.light.length);
   lines.push({ ok: sway > 3.5 && mean < 20, say: `a wall of dust a hand's breadth away is dark and not flat: ${mean.toFixed(1)} of 255 on the whole (20 allowed), and it sways by ${sway.toFixed(1)} (3.5 wanted)` });
 }
-// 6. A quick picture has no boxes, and waits for no fine one.
+// 6. A quick picture is as crisp as it was looked at, and waits for no fine one.
 {
   const ground = inks.ground, s = P.pillar, c = s.eye, f = c.focal, said = [], order = [];
   const helper = HP.makeHelper((m) => { if (m.type === 'seen') { order.push(m.id); if (m.id === 2) said.push(m.tiles); } }, (() => { let t = 0; return () => (t += 5); })());
@@ -72,7 +72,8 @@ const fifths = ({ light }) => { const l = [...light].sort((a, b) => a - b), n = 
   lines.push({ ok: order[0] === 2 && order[1] === 1, say: `a quick picture of where the wheel will stop waits for no fine one: answered in the order ${order.join(', ')} (2, the quick one, was asked for last)` });
   let [leaps, all] = [0, 0];
   for (const { under, w, h } of said[0]) for (let j = 0; j < h; j += 1) for (let i = 0; i + 3 < w; i += 1) { const [a, b, d, e] = [0, 1, 2, 3].map((q) => under[j * w + i + q] & 255); if (Math.max(a, b, d, e) < 40) continue; all += 1; if (Math.abs(d - b) > 40 && Math.abs(d - b) > 0.62 * Math.abs(e - a)) leaps += 1; }
-  lines.push({ ok: all > 500 && leaps / all < 0.02, say: `and its dots run into each other: ${(100 * leaps / all).toFixed(1)}% of them leap from one to the next (2 allowed)` });
+  // (Round 6 had them run into each other, and 2 in 100 allowed to leap: frosted glass. Turned round on purpose, FEEDBACK of 26 December, 04:04Z.)
+  lines.push({ ok: all > 500 && leaps / all > 0.02, say: `and its dots are not smeared into each other: ${(100 * leaps / all).toFixed(1)}% of them leap from one to the next (2 wanted; smeared 0)` });
 }
 for (const { ok, say } of lines) console.log(`${ok ? 'ok  ' : 'FAIL'} ${say}`);
 const bad = lines.filter((q) => !q.ok).length;
