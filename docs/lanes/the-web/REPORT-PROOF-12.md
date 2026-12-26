@@ -28,6 +28,8 @@ Universe 523, the same ride as on the two pushes before, one page alone. `stills
 2. **Black on coming to 10 million in, hour of 10:** nothing after 4 s; depth 4 is there at 9 s, and the web with it. Hour of 60: web at once, but for two thirds of the window empty and dark blue.
 3. 323 and 106 million in are smooth beams for 12 s, hour of 60, as before.
 
+**Beside 049a56454:** the hour of 60: **better** (the way out laid at once instead of late at 28 and 106; the rest as good). The hour of 10: the way in as good but for the black seconds at 10 million, the way out better laid, **and all of the map worse, by 1.** So: **b98cf9455 may not be joined yet** where the owner's hour counts.
+
 **What is right:** no helper failed; web to every edge at every stand but the one of 2; **the whole way out laid within 10 s, most of it at once, in both hours, and the shape at once:** better than any push before it.
 **For what others build on: the hour of 60 yes; for the owner's page (10 minutes) not until 1 is mended.** 049a56454 has the better web there.
 
