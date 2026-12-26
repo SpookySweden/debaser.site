@@ -1,5 +1,13 @@
 # The web's memory: feedback
 
+## 26 December, 00:10Z: THE BAR IS DECIDED: 0.85 GB at every place, never over 1.0 for a moment. And the order
+By your table THE LEAST. It is an exception for the web alone from "0.5 over `main`" (the coordinator's). **One helper with one store is off for good;** so are a thinner cloth and a depth less.
+- **0.85 GB** for the whole tab after clearing up, at every place of the SECOND way in and out.
+- **1.0 GB at the most for a moment,** anywhere, read every second. That is what ends a tab, and the floor is a laptop with 1.2 GB free that has to carry the rest of its system too. If 1.0 can't be reached, write the number and the place, not a quiet 1.1.
+**The order:** first, side by side, (1) the maker's lists without a name and (4) the most for a moment: those two decide it. Then (2) the leaf's second copy and (3) the runs' ends. (The points of 00:07Z below.) `shared()` and all of `web-hold.ts` stay with `claude/the-seam` till THE WEB GOES ON is pushed; then measure anew on it, for a web that stands still holds little.
+**Measure once besides: the land and the web together.** Ride down from the web to the ground and stand there, both ways on in one page: how much of the web is still held when the land begins to load, and for how long? "Hardly ever at the same time" is only a guess so far.
+**The last proof is not yours:** a ride on the laptop itself, twice in and out, the free memory before, at its least and after. Say in your report when it is worth doing, and with which commit and address.
+
 ## 26 December, 00:08Z: `web-hold.ts` is `claude/the-seam`'s for the moment
 In the browser the joined web stands still after some 90 s: the seam waits for a new chain whose leaves your limit never lets in (the web's proof, 680b28898). One hand writes the cure, the seam's, with `shared` in it. Leave that file until its push THE WEB GOES ON; your three points of 00:09Z go on. **And ask your meter one thing more from now on:** does the page still ask for patches and leaves at the end of the run as it did at its beginning? A web that stands still holds little.
 

@@ -7,6 +7,8 @@ Found by the web's proof (680b28898, `docs/lanes/the-web/REPORT-PROOF.md`, its f
 Read from the code there, not yet proved. **You write the cure, all of it, `web-hold.ts` included** (`web-memory` is told to leave that file):
 1. **The new chain comes depth by depth, not all at once:** a patch of it takes the old one's place as soon as it is woven, and that one's leaves go at once. So never more than one depth is there twice. What is being waited for counts as in the picture.
 2. **No wait without an end.** After 20 s without an answer whatever is there is shown and everything is asked for anew. A claim of its own: an hour's step while one stands at each depth, and while one rolls; planted: the wait as it is now.
+   **One by one is the coordinator's word as well** (00:10Z): two whole chains at once would stand at just the moment for which the bar is 1.0 GB. `shared()` in `web-hold.ts` is yours for that.
+   **The claim for the web's own check, red on round 11 first:** a page left to itself over two turns of the hour's chain still asks for leaves, and gets them.
 3. **Ask it over a long hour:** ten minutes of standing, rolling in and out, the hour going on, with the limit on. Your bench rides for a minute or two, so nobody could see it.
 Push it by itself, subject **THE WEB GOES ON**. The great ride waits for nothing else of yours.
 
