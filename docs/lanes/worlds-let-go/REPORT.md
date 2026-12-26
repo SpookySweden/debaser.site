@@ -6,8 +6,9 @@
 - **`main` holds on to galaxies as well, apart from their ground.** The first galaxy one enters is held for good by `dive.ts` `foreseeOmega` (its `looked` remembers that first galaxy; it should ask `state.galaxy`), and a few small stores keep the last one. I left that alone: this branch empties their ground, whoever holds them. It is a one-line mend for another day.
 - **The feedback asks that an edited world never goes, the brief that its ground does.** I followed the brief: the edit and the world stay, the ground goes, and it comes back 0 cells apart.
 - **With FLY THE LAND's key nothing is let go.** Worlds are drawn from afar there by what is kept of them, and one of them isn't of its seed.
-- **Main's page ride broke off at the 9th world of its second round**: the page was no longer in a galaxy. Why, I don't know; its first round is whole. This branch's ride went to the end with no error. The two rode different galaxies, for they ran in different hours.
-- **The stopwatch is a rented machine**, in turns, six pairs; not a laptop.
+- **Main's page ride broke off at the 9th world of its second round**: the page was no longer in a galaxy. Why, I don't know; its first round is whole. This branch's ride went to the end with no error. The rides were in different galaxies, for they ran in different hours.
+- **The stopwatch is a rented machine**, in turns, six pairs; not a laptop, which the feedback asks for. It ran before the last change to the rule of a galaxy left, which adds next to nothing a step (not timed again).
+- **My first rule for a galaxy left was wrong**, and the fleet found it: two skies that move side by side threw away each other's ground (`check-starfieldplus-descent`, 7,771 cells). Mended, and the check has a claim for it, BESIDE.
 
 ## What one will notice
 The tab no longer grows with every world one looks at. The last worlds one was at (three, as most are) are kept as they are; the ground of those before is forgotten and made again while one flies back.
@@ -29,12 +30,14 @@ What a world weighs: its river net 6.6 MB, its tiles 3 to 8, its clouds 0.5, the
 |---|---|---|
 | `main`: the tab | +159 MB | +149 to +168 (8 worlds of it) |
 | `main`: held in its threads | +218 | +219 to +226 |
-| This branch: the tab | **+13 MB** | -4 to +23 |
-| This branch: held in its threads | +35 | +24 to +36 |
+| This branch, first ride: the tab | **+13 MB** | -4 to +23 |
+| This branch, first ride: held in its threads | +35 | +24 to +36 |
+| This branch as it is now: the tab | **-24** | -54 to -14 |
+| This branch as it is now: held in its threads | +27 | +27 to +32 |
 
-(The aim was 60 at most. The tab goes up and down by some 20 MB by itself. This page was built before step 5, which only touches a galaxy one has left.)
+(The aim was 60 at most. The tab goes up and down by tens of MB by itself, so what its threads hold is the steadier number. The first ride took under five minutes for 24 worlds, the last one six.)
 
-**Another galaxy** (the feedback's third point): true in effect, though not by the keep of thirty galaxies, which holds none of the ground. Every galaxy's sky I left was still held by something, on `main` too, with its worlds: +162 MB after three galaxies and ten worlds. Now the ground of the one left goes, a world a step, once one is in another.
+**Another galaxy** (the feedback's third point): true in effect, though not by the keep of thirty galaxies, which holds none of the ground. Every galaxy's sky I left was still held by something, on `main` too, with its worlds: +162 MB after three galaxies and ten worlds, here +87. A sky that has stood still for two seconds of another's steps counts as left, and its ground goes, a world a step.
 
 ## The mend
 One file of its own, `terrain/let-go.ts`, one call in `step.ts`, two short functions in `globe.ts` for edited worlds, two lines in `own-ink.ts`. No switch.
@@ -45,7 +48,7 @@ One file of its own, `terrain/let-go.ts`, one call in `step.ts`, two short funct
 - **An edited world** is put aside as it is, 1.2 MB, and only its ground goes. It has to be: made again from its edited body, up to 1,781 cells near its ground were others in the check's desert, and 15,751 in another test.
 
 ## The check
-`Temp/check-terrain-let-go.cjs`: nine claims, all green, each with a planted fault that turned it red. LIMIT is the one that is red on `main` as it is.
+`Temp/check-terrain-let-go.cjs`: ten claims, all green, each with a planted fault that turned it red. LIMIT is the one that is red on `main` as it is.
 
 | Claim | What it found | With its fault planted |
 |---|---|---|
@@ -58,6 +61,7 @@ One file of its own, `terrain/let-go.ts`, one call in `step.ts`, two short funct
 | QUIET | one a step, none in a flight or a fall | 5 of 5 in flights |
 | COLOURS: with room for none | all six learnt, each world made once | made 12 times over |
 | ANOTHER galaxy | the 3 worlds of the one left gone | all 3 still there |
+| BESIDE: two skies by turns, 400 steps | never without its ground | 300 without |
 
 ## Pictures, `main` beside this branch
 `Temp/worlds-let-go/same.cjs`: ten worlds, from orbit and near their ground, then back to the first three. 8,478 pictures.
@@ -79,4 +83,7 @@ One file of its own, `terrain/let-go.ts`, one call in `step.ts`, two short funct
 The middle is nowhere slower, one in twenty at most 0.5 ms more. The heights of the sun are those of six different worlds, not set by hand.
 
 ## Checks run
-PLACEHOLDER_RUNS
+On the fleet, on the last code: types, lint, tokens, the build (the four steps of `npm run verify`), the four parts of `check-omega-laws`, and the checks this can affect: 253 green, `check-structure` among them, one red.
+- **`check-record-alive` is red, and on `main` too**, in the same words (SAME, its level 8 empty), run side by side here. On the fleet its PAGE was over as well, twice: 1.055 ms one in a thousand, where 1 is allowed. That is a stopwatch on a shared computer; here it holds on both sides (0.51 and 0.61). It reads none of the files changed here.
+- `check-fly-the-land` is red on `main` too (QUIET, a file `paper-dead.js`): seen in this container, where it was run; the fleet did not run it.
+- The whole suite was not run, only what this can affect.
