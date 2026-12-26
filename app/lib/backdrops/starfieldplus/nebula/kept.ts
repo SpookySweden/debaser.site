@@ -627,6 +627,8 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
+/** What the way out by a dead sun brought to every cloud (2026-12-26); each off, and every picture is as it was, cell for cell (`check-omega-near-ways` 1). `ends`: the faintest dots go over with the rest, `crossOver`. `nets`: at rest the places are reckoned once for a few pictures, `Net`. */
+export const SWIFT = { ends: true, nets: true };
 export type Laid = { /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, and for how many they hold. */ net?: { readonly now: number; readonly holds: number; readonly turn: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
@@ -1068,7 +1070,7 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
     }
   }
   let kept_: Net | null = null;
-  if (how.net !== undefined) {
+  if (how.net !== undefined && SWIFT.nets) {
     const { now, holds, turn } = how.net;
     const last = nets.get(kept);
     const good = last !== undefined && last.w === w && last.h === h && last.full === (how.full === true) && last.tiles === tiles && now >= last.made && now - last.made < holds && ((now + turn) % holds !== 0 || now === last.made);
@@ -1287,7 +1289,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   if (t === 0) return;
   const page = ground & 0xffffff;
   // (In the last quarter ever less of it: or the faintest dots of the new one all came with the last picture, and those of the old one all went with the first. A hundredth of a whole cloud's light, 2026-12-25.)
-  const [comes, goes] = [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)];
+  const [comes, goes] = SWIFT.ends ? [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)] : [FAINT, FAINT];
   const [i0, i1, j0, j1] = box;
   for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
     const veils = (j & 3) << 2;
