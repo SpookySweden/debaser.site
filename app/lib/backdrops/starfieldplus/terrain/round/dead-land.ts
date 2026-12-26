@@ -84,7 +84,7 @@ export class DeadLand implements Source {
   /** The small sheet has been asked for. */
   private sheet = false;
   failed: string | null = null;
-  readonly told = { came: 0, ms: 0, want: 0, /** How often a helper was started afresh, for nothing came. */ afresh: 0 };
+  readonly told = { came: 0, ms: 0, want: 0, /** How often a helper was started afresh, for nothing came. */ afresh: 0, /** Asked where to come down, and not answered yet. */ falls: 0 };
   /** What the last asking named, as squares made here: none of these goes for want of room before it has been used (record-live.ts `needs`). */
   private asked_ = new Set<string>();
   needs(name: string): boolean { return this.asked_.has(name); }
@@ -117,7 +117,7 @@ export class DeadLand implements Source {
     if (this.lived - Math.max(this.since, ...this.heard) < this.patience) return false;
     this.since = this.lived; this.patience *= 2; this.news = true;
     let old = -1; this.threads.forEach((t, k) => { if (t !== null && (old < 0 || this.heard[k] < this.heard[old])) old = k; }); const t = old < 0 ? null : this.threads[old]; if (t === null) return false;
-    t.onmessage = null; t.onerror = null; t.terminate(); this.told.afresh += 1; this.begin(old); if (this.sheet && (this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]))?.small === undefined) this.sheetBy(old); this.send(); return true;
+    t.onmessage = null; t.onerror = null; t.terminate(); this.told.afresh += 1; this.told.falls = 0; this.begin(old); if (this.sheet && (this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]))?.small === undefined) this.sheetBy(old); this.send(); return true;
   }
   /** One is gone: what it had goes to the other. */
   private lose(k: number): void {
@@ -126,7 +126,7 @@ export class DeadLand implements Source {
   }
   private hear(m: FromDead, k: number): void {
     this.heard[k] = this.lived; this.patience = STILL; this.news = true; if ('small' in m) { const S = this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]); if (S !== undefined) S.small = m.small; return; }
-    if ('stand' in m) { const had = this.stand ?? null; if (had === null || (m.stand !== null && (m.stand.lit === true || had.lit !== true))) this.stand = m.stand; return; } // (No place in the light is given up for one in the dark.)
+    if ('stand' in m) { this.told.falls = Math.max(0, this.told.falls - 1); const had = this.stand ?? null; if (had === null || (m.stand !== null && (m.stand.lit === true || had.lit !== true))) this.stand = m.stand; return; } // (No place in the light is given up for one in the dark.)
     this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; m.square.wet = m.square.cover = NONE; this.held.set(m.name, m.square);
     // (The six coarsest are there: the small sheet, from what they are.)
     if (m.square.l === 0 && !this.sheet) this.sheetBy(k);
@@ -138,7 +138,7 @@ export class DeadLand implements Source {
   /** Once for each round, the first and whatever later one comes. Rounds after the second look about the place chosen already, if the day is still there. */
   fallsTo(asks: Falls | 'anew' | null): Stand | null {
     if (asks === 'anew') { this.asked = -1; this.stand = undefined; return null; }
-    if (asks !== null && asks.round > this.asked) { const had = this.stand; this.asked = asks.round; const { at, sun, later, wide } = asks; this.threads.find((t) => t !== null)?.postMessage({ fall: { at: asks.round > 1 && had && dot(had.at, sun) > 0.05 ? had.at : at, sun, later, wide } }); }
+    if (asks !== null && asks.round > this.asked) { const had = this.stand; this.asked = asks.round; this.told.falls += 1; const { at, sun, later, wide } = asks; this.threads.find((t) => t !== null)?.postMessage({ fall: { at: asks.round > 1 && had && dot(had.at, sun) > 0.05 ? had.at : at, sun, later, wide } }); }
     return this.stand ?? null;
   }
   /** The next names to whoever has fewest. */
