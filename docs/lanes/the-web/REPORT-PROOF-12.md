@@ -1,9 +1,21 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 02:47Z.
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
+**Still being measured.** What stands here was seen by 02:59Z.
 
-## FROM OUTSIDE: red, and the cause is found: the helper that weaves fails once, and nobody ever asks it again
+## THE WEAVER GOES ON, 04c7b1e38: FROM OUTSIDE IT IS GREEN
+Universe 523, hour of 60, minute 24, one page alone, the same way as below. Nothing fails, every leaf asked for is answered, and both places are cured in the code as well (a leaf that fails lets the next one go on).
+| | 562adbe49 | 04c7b1e38 |
+|---|---|---|
+| 1.1 billion | laid | laid at once |
+| 285 million | NEVER | laid after 17 s |
+| 93 million | not reached | laid at once |
+| 31 million | not reached | laid after 10 s |
+
+`stills/proof-12-weaver-from-outside.png`: left 562adbe49, right 04c7b1e38; above the shape in the dark, below 285 million.
+**One thing to look at: the shape in the dark has grown much emptier.** 31 in 100 cells lit where it was 56, mean light 14.1 where it was 20.9, in the same minute: the great strands stand, most of the fine ones between them are gone. Roll four came in with this push (`out-*.ts`, `web-near.ts`) and so did the word that a patch bent to the map has leaves one way only (`web-loom.ts`, `web-hold.ts`): which of the two it is, or whether it is meant so, I haven't taken apart yet.
+
+## FROM OUTSIDE on 562adbe49: red, and the cause is found: the helper that weaves fails once, and nobody ever asks it again
 Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","map",1000,316,100,30]'`, twice:
 | | From the shape in the dark | From the map (minute 14, alone) |
 |---|---|---|
