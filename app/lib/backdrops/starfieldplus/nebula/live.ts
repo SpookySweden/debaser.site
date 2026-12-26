@@ -658,7 +658,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   for (const s of new Set([...views, held.home, held.before].flatMap((v) => [v.shown?.a, v.shown?.b, v.old?.a, v.old?.b, ...v.ready]))) for (const t of [...(s?.tiles ?? []), ...(s?.later?.tiles ?? [])]) bytes += t.under.byteLength * 2;
   held.pictures += 1;
   // (The sky round you in one picture and the clouds' own in the others.)
-  const holds = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
+  const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
@@ -674,7 +674,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const stays = (by: number): number => (lent === 0 ? by : 1 - (1 - by) * (1 - lent));
     const outs = v === round ? 1 : stays(outOfTheWay(near));
     const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;
-    const how: Laid = { net: holds < 2 ? undefined : { now: held?.pictures ?? 0, holds, turn: v === round ? 0 : 1 + (views.indexOf(v) % (holds - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    const how: Laid = { net: lasting < 2 ? undefined : { now: held?.pictures ?? 0, holds: lasting, turn: v === round ? 0 : 1 + (views.indexOf(v) % (lasting - 1)) }, light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outs * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, floor: v === round ? 0 : FAINTEST * (1 - blackThere(near)), full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? HERE : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
