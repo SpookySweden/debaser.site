@@ -43,3 +43,18 @@ Tried: 1,440 pictures at 600 x 323, in and out past three holes, twice, the hole
 - **Claim:** the same cells as with the tables, at rest and in a zoom past three holes and back; nothing kept but the two lists. Red with the luck rounded to `Float32`.
 - It comes out dearer than a table only where the same size is asked for again and again (0.3 ms in the middle, near by at rest). If A leaves you time: the row's sums in the kernel, as the dust's are.
 **If you have commit 1 done, push it as it is; it isn't in vain.** Whichever is first goes to be timed tonight.
+
+### To commit 5 (03:26Z): cheaper still, all of it exact (the pictures' mark stays the same)
+Read in the code, not measured. Each by itself, in this order, with `ways-ride3.cjs`; one that brings little is left out again. Only after commit 5 as it stands is pushed, and after A.
+1. **A quarter of the divisions and roots.** `q`, `k`, the first `part` and what of `thins` goes by the distance depend on x² + y² alone. For each |y| ONE row over |x| from 0 to the edge, used for up to four half rows (above, below, left, right), and for the copies of the same hole at the map's edges. Whole numbers squared: the same to the last bit. Each cell's own stay the two floors, the luck, the wisp, and what stands right behind.
+2. **One hole alone needs no sums.** Where the boxes on the picture don't touch, the way needn't be added into `sums` and read again in `bendAll`: look it up in `sky` at once. And `sky` then needs only the rows it can fetch from (no farther than 1.05 times the reach from the hole), not the whole picture. `bendAll` may go by the circle too, not by the box.
+A kernel only after these.
+
+## 03:27Z: the zoom by its parts, and commit 6: a tiny ring is CARRIED while the view moves
+What the holes add to a picture while one rolls in to a hole and out (600 x 323, on beside off by turns, the profiler beside it; ms): tables 1.2 to 2.2 (gone with commit 5), the bend 0.9 to 1.7 (much of it the wisp and single cells: commit 5 and what is cheaper still), **the rings worked out 0.74 to 0.96 on every leg**, what stands behind 0.15 to 0.48, laid 0.12 to 0.22, where the holes stand 0.2; less what the old holes cost, 0.6 to 1.0.
+**The rings:** in a view that changes, every tiny ring is worked out anew in every picture, though its step is the same for six pictures: it hasn't turned, it is only larger and elsewhere. So:
+- Worked out as now at the beginning of its step. In between, if only the view has changed, its kept dots are carried: each stands as many times as far from the hole's middle as the hole's half width has grown, and goes with that middle; the disc as it is now.
+- As soon as the view stands still, that is in the first picture whose view is the very one of the picture before, it is worked out properly (as `lookOf` has it). So everybody at rest has the same; and two who are rolling never have the same view anyway.
+- Carried no farther than a tenth larger or smaller, and never over the limit of a tiny ring, else its strokes fall apart: then it is worked out.
+- **Claims:** at rest no cell is another than without carrying; while rolling no ring jumps by more than a cell when it is worked out again; the rings' own time while rolling under 0.3 ms. Red with the carrying kept on when the view stands still.
+**The order, all in all:** what you have of 1; 5; A and measure; the tick with B; 2 once its cause is proved; 6; then what is cheaper still in 5. Push each as soon as it is green. `HOLES REST READY` when all are in.
