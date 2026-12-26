@@ -9,7 +9,7 @@ import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
 import { giveOnce, isReady, makeReady, practise } from './ahead';
-import { drawGas, drawGasRing, type GasView } from './draw';
+import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { hereOf, letGo, orderGas, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
@@ -47,7 +47,7 @@ export function gasAhead(state: StarState): void {
   giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
-  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null) practise(one.look, state.clock);
+  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null) practise(one.look, state.clock, state.w, state.h);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
@@ -150,6 +150,8 @@ export function zoomLater(visit: { zoom: number; heard?: readonly number[] }, st
   const at = glideAt(visit, steps / 60, n < 0 ? null : { goal: -Math.log(heard[n] ?? zoom), in: n / 60 });
   return at === null ? null : Math.exp(-at);
 }
+/** A ring's edges, in its world's radii. */
+const RINGED = [1.45, 2.3] as const;
 function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
   const s = scratch, { n, mine, focal } = here;
   let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
@@ -196,10 +198,10 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
     }
   }
   const two = here.second;
-  return {
-    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), ...(later === undefined ? {} : { later, now: Math.round(state.clock * 60) }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, ground: here.ground, clock: here.clock, still: here.still,
+  return viewed({
+    cx, cy, r, height, focal, goes, later, now: later === undefined ? undefined : Math.round(state.clock * 60), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, ground: here.ground, clock: here.clock, still: here.still,
     sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
-    ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
-    ...(planet.ring ? { ring: [1.45, 2.3] as const, ringOf: s.which[n], sunWide: Math.min(0.05, Math.max(0.01, state.systems[s.system[n]].radius / planet.a)) } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),
-  };
+    two: two === undefined ? undefined : { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] },
+    ring: planet.ring ? RINGED : undefined, ringOf: planet.ring ? s.which[n] : undefined, sunWide: planet.ring ? Math.min(0.05, Math.max(0.01, state.systems[s.system[n]].radius / planet.a)) : undefined, moons: moons.length > 0 ? moons : undefined, dye,
+  });
 }
