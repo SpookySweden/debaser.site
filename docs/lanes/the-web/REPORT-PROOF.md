@@ -3,6 +3,22 @@ Branch `claude/the-web-proof`, from `claude/the-web` 5ed724c29 (round 11's three
 
 **The states beside one another:** *before* feefb8628 (round 10) · *cures* 455348d8b (round 10 with `web-memory` alone) · *seam* ba6152188 (with most of `web-memory`) · *cloth* b264a9d00 (one-cloth 2, with the beginning of the seam) · *joined* 5ed724c29.
 
+## In short: round 11 (5ed724c29; ef155e7b4 and 2a6126416 have the same site files)
+| Asked | Answer | Whose |
+|---|---|---|
+| Does it run in a browser? | **No: it stands still after some 90 s** | seam and memory's limit, waiting for each other |
+| 1. Same look at rest? | board: 10 of 13 views to the last cell, 3 a little larger | one-cloth, meant so |
+| ... what the helpers hand over? | cures: the same to the last cell. Seam: all 15 differ, fine threads break into dots | seam, `THROW.afresh` |
+| ... on the move? | **No: the great rope is gone on the way in** | memory: the limit, and one helper where two were |
+| 2. Memory | 0.81 to 0.82 GB the second way, no growth; 1.08 for a moment. **Not a proof** while it stands still | to be measured anew |
+| 3. `leaps` | red: a patch slides 36 cells in depth and is shown in 3 pictures | the slide; was there before |
+| `hangs` | red and worse: 64 of 72 | seam, `slides` 0.08; without it as before |
+| `full` | nothing missing; the claim goes by the light now | |
+| `toward`, `way` | green | cured by one-cloth's second session |
+| 4. The width, switches off | `main`'s, letter for letter | |
+
+**Not done:** the great way on a real graphics card or the live site; memory of a web that goes on; a ten minutes' ride of round 12 (THE WEB GOES ON), which hadn't come when this was written.
+
 ## FIRST: in a real browser the joined web stands still after some 90 seconds, and never goes on
 Seen in the page itself (built, mock data, `?journey=cloth`, an hour of 30 minutes, 600 x 323), in both runs of it so far. `stills/proof-11-the-page-stands-still.png`, by rows: the opening view, the whole, 1 billion; **100 million: the coarse picture blown up into blocks; 10 million: one flat brown;** before the galaxy; out again the same; **back at the whole: no web at all, only the map's dots.**
 - **What the helpers say** (`Temp/THE-WEB/proof-page.cjs`: the meter, with every word to and from them): none fails. The patch of depth 3 comes at 97 s, and after it the page asks for no leaf and no patch any more. In the long run the count stayed at 17 patches, 20 leaves and 133 pictures from the galaxy on, for eight minutes, all the second way in and out.
@@ -39,9 +55,8 @@ So the join didn't make it; the seam's branch had it already. **And the limit co
 ### The board (every cell, at the size it is made)
 | View | *before* and *joined* | Whose |
 |---|---|---|
-| `map`, `d1`, `d2`, `d3` | the same to the last cell | |
+| `map`, `d1` to `d5`, `dice3`, `knot4`, `knot5`, `ride5` | the same to the last cell, each state from empty stores | |
 | `1-4`, `2`, `shape` | 64, 62 and 29 in 100 cells differ | **one-cloth's alone:** *before*, *cures* and *seam* are the same to the last cell; *cloth* and *joined* are the same to the last cell. It is one number: `OUT.near` 0.93, now 0.91, the whole 2 in 100 larger, as its report says. With that number put back the joined line gives the picture of before, not a cell apart. To the eye: the same web, from a little nearer |
-| `d4`, `d5`, `dice3`, `knot4`, `knot5`, `ride5` | still running | |
 
 ### What the page's helpers hand over (the pictures the board doesn't see)
 The page's own helpers, asked for the same 48 patches and leaves and 15 pictures in each state (`Temp/THE-WEB/proof-same.cjs`, web-memory's `same.cjs` that keeps every picture; `proof-fields.cjs`):
@@ -72,9 +87,18 @@ One-cloth's ride (`way.cjs`, 758 pictures at 384 x 216, the page's code in node,
 
 **Cause, by lifting the limit alone** (`stills/proof-11-the-ride-with-the-limit-lifted.png`: before, joined, joined with the limit lifted):
 - **0.3 to 0.03 maps wide: it is the limit.** Without it the hundred strands are back, and the light: 24.7 before, 19.4 joined, 24.7 with the limit lifted; then 24.2, 18.3, 26.3. 140 MB for leaves aren't enough for what one passes on the way in.
-- **Nearer than 0.03 it is NOT the limit** (15.5, 11.4, 11.8): the rope one steers at stays away and other threads stand there. The memory's cures alone have it already, so it isn't the seam's; which of their other changes, I haven't found. For `claude/web-memory`.
+- **Nearer than 0.03 it is not the limit** (15.5, 11.4, 11.8) **but the second helper that was taken away.** Round 10 had one more that only wove leaves; the cures leave one helper for patches and leaves. Round 10 ridden without its second one shows at 0.015 maps wide the picture of the cures: the rope is gone in the same way (`stills/proof-11-one-helper-and-two.png`: round 10; round 10 with one helper; the cures; joined with the limit lifted). So the finest leaves come too late for a hand that rolls on. In this bench a patch takes 3.3 s and a leaf 0.6: how much of it a quick machine shows isn't known.
 
-SEAMRIDE
+**Through the seam to one galaxy and back** (`seam.cjs`, cycle 500, minute 24, galaxy 8813, two rolls a second, 870 pictures; `stills/proof-11-the-seam-ride-in-three-states.png`, before, cures, joined):
+
+| | *before* | *cures* | *joined* |
+|---|---|---|---|
+| The light changes most, in | 301 in 100 (4.8 million) | 65 | (its four greatest are all on the way out) |
+| out | 76 (9.0 million) | 79 | **2,810 (14.1 million), 551 and 427 (25 to 28 million)** |
+| Least lit on the way out, 60 to 12 million | 67 in 100 cells | 71 | **0.3: black, 14 to 19 million** |
+| Mean light, in, from 12 million on | 20.5 | 22.5 | **13.7** |
+
+**On this ride the cures are as good as before, or better; the joined line is worse than either:** in from 25 to 5 million one coarse web blown up into beams where the rope stood; out, black from 14 to 19 million, then the web at once. With the limit lifted the black on the way out is gone (never under 57 in 100 cells lit from 60 to 12 million), so that is the standstill's cause again. **What stays is the seam's own:** the light still changes by 215 in 100 at 3.5 million on the way in and by 194 at 3.3 on the way out.
 
 ## 2. The page's memory beside `main`'s: the joined line's numbers don't count yet
 Twice in and out, the web's part of the hour all the while (an hour of 30 minutes from minute 5), `Temp/WEB-MEMORY/meter.cjs`; MB of the tab's own process: as it stood / after clearing up. **From the first way in at 100 million on the web stood still (above): a page that makes nothing holds little.** To be measured anew on THE WEB GOES ON.
