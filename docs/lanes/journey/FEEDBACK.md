@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 02:05Z: e7a7edd36: the second half of the film is right, and the tool is what the film needs. One place in the web you have missed
+**`trial-galaxy-to-river.mp4`, seen: 80 seconds without a leap,** the galaxy with its torn lanes, the ball, the snow range, the valley, the river in full light. That is the film's second half as it shall be. And the film tool that waits for what the helpers owe is right for the cure's web as well: keep it.
+Three wishes for the real take: the sun at some 0.6, as you have reckoned (half of the bank lies in shade now); from the arms to the sun (0:22 to 0:50) three rolls a second instead of two, for it is long and dark there; and `claude/land-for-all`'s newest, for the clouds overhead and the bare ball are being mended there.
+**`the-films-web-23-to-32.mp4`: the blocks are gone, the ghost isn't.** 0.93 to 1.2 s into it (0:24.0): the old golden lines go out over a third of a second, and the picture's light falls from 41 to 21. The new golden line only comes half a second later, another one. Nothing was late there, so it is the page, and it has gone to the seam.
+**Go on as said at 01:59Z:** ride 6b with `claude/the-seam` 562adbe49 or newer, 14 to 40 first, with your tool that waits, and the same nine seconds in motion.
+
 ## 26 December, 01:59Z: THE CURE IS HERE, on the way: `claude/the-seam` 562adbe49. It joins yours without a clash (tried dry)
 With the limit on it has all of the threads' light on the way in, by its own bench; not seen by anybody in a browser yet. So:
 1. **Stop the try with the old web, wherever it stands** (the coordinator, 02:01Z): the film is made with the cure's web, or it waits. What you have found out so far goes into your README in two lines.
