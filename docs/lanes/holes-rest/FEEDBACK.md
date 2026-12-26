@@ -162,3 +162,22 @@ the rings worked out 0.34, the bend 0.12, the kept dots laid 0.17, the arcs laid
 2. **The bend at rest as a list:** the sums stand (5b), so which cells are another, and from where, stands as well. Keep these pairs (cell, source) with the sums; at rest read all sources first and then write: no copy of the whole picture, no walking through boxes of noughts.
 3. **The kept dots of a ring as a list for its view:** cell, ink and share, those behind the disc and those before it. Laid by one short loop each instead of being copied into `DOTS` and sorted out twice. With the tick's two steps that counts double.
 Each by itself, same picture, with its own number from `rest-cost.cjs`.
+
+### To A2, from the one who lands it (04:27Z)
+`drawMatter` is everybody's and runs today with the holes off. **Off, the new lines cost nothing for each galaxy:** ask once a picture whether there are `bents` at all, and not once a galaxy (the test inside `smudge === 0` on a constant that is null, or a loop of its own, whichever is the quicker: measure both). The number brings a time for it: the resting map with the holes OFF, main against yours, by turns on one computer, no more than its scatter. Off and in the new ending cell for cell as before.
+
+### HOW TIMES ARE TAKEN FROM NOW ON (04:28Z): the real stopwatch, the opening view, a page that has been open for a while
+`Temp/THE-VIEW/load.cjs` gives the engine a pretend stopwatch that goes on by a quarter of a millisecond each time it is ASKED. For pictures that is right (the same work in the same picture). For TIMES it is wrong: what the page makes ahead is held to its few ms by that watch, so with it the slow pictures come out dearer than they are, on both sides. All our timing benches had it, mine too.
+- **What stands:** the middles by turns, as differences. **What counts for nothing:** one in twenty, the longest, and how many over 35 ms, on either side.
+- **In a bench that times**, after `engine()`: `const S = own.lib('cyclical/sim.ts').CYCLICAL_CLOCK; S.perf = () => performance.now(); own.lib('starfieldplus/grand.ts').CARE.now = S.perf; own.lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.perf;` In checks that compare pictures leave it as it is.
+- **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
+- Main beside it by turns, on one computer, always.
+For you: `holes-times.cjs` that way before `READY TO LAND`. The time of `drawMatter` with the holes off as well.
+
+## 04:28Z: your `READY TO LAND`, 33552e9d3, crossed with A2 above. It does NOT land yet: A2 first
+Your notes are just as they should be, what isn't right first. And you found A2 yourself: the web's own loop could ask `isBehind`. **You may: `drawMatter` in `sim.ts` is yours for this**, for that one place and what it needs.
+1. A2, as written above (04:30Z), and costing nothing with the holes off.
+2. The three times anew with the real stopwatch, the opening view and 30 seconds of running (section above); the resting map with the holes off beside main; your memory table with 62:00 to 64:00 in it.
+3. Join the newest main.
+4. `HOLES: READY TO LAND` once more. Then the tick with B.
+`who-holds`, STORE, the same pictures and what is held needn't be done again where A2 doesn't touch them; say which you did.
