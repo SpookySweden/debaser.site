@@ -15,8 +15,8 @@ export const LAYS = { kernel: true, between: true, last: '', air: '' };
 const ROOM = 12 << 20;
 /** So many nets are kept: one for each depth of the two pictures there may be. */
 const NETS = 6;
-/** Dots so many cells wide, and rows may lie between others. */
-const WIDE = 2.5;
+/** Dots so many cells wide (for each row that is passed over), and rows may lie between others. (2.5 till pictures made ahead had finer dots, 2026-12-26: then none of them counted, and rolling in cost a quarter more.) */
+const WIDE = 1.2;
 const [RUN, BAND] = [16, 8];
 
 type Kernel = {

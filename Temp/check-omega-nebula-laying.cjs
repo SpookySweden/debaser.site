@@ -23,7 +23,7 @@ const PLANTS = {
   mixture: [LAYING, 'set([...p, ...q])', 'set([...q, ...p])'],
   oldmix: [LAYING, 'if (mine.air !== air) {', 'if (mine.air.n === 0) {'],
   place: [LAYING, 'if (oldest === null || (like.length < most &&', 'if (oldest === null || (like.length < 1 &&'],
-  between: [LAYING, "const WIDE = 2.5;", 'const WIDE = 0;'],
+  between: [LAYING, "const WIDE = 1.2;", 'const WIDE = 0;'],
 };
 if (process.argv.includes('--plants')) {
   // (Four at a time.)
