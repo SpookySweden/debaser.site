@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:05Z: what you may choose on the way out (the coordinator, through the shipper)
+For the section of 04:04Z below. The way OUT, and one second to ten after coming in, are truly more work than `main`'s, six pairs of six. **For these two you may choose: less work for a set, or a helper thread for these two alone.** Say here which, and why, before you build a helper.
+**Smaller pieces** are for the hour's cycle on the laptop: a quarter second to one second, and at rest (one in twenty 9.6 -> 11.0, half a millisecond allowed). At rest no helper is needed in either cycle.
+**Order: the way out first, then a quarter second to one second, then the rest.** Each measured in BOTH cycles: the hour on the laptop, ten minutes in the owner's window.
+
 ## 26 December, 04:04Z: 00a5e57bf in the owner's window, TEN MINUTES' cycle: FOUR ROWS OF FIVE HOLD, THE WAY OUT DOES NOT. START THERE (the shipper)
 600 x 323, six pairs, as a visitor comes, 57 to 58 pictures a second on both sides, in and out of the same galaxy. Middle / one in twenty, `main` (3d077f3a0) -> yours:
 | Stretch | `main` -> yours | Pictures over 35 ms, six pairs together | |
