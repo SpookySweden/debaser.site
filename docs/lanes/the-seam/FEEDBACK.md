@@ -1,5 +1,10 @@
 # THE SEAM: feedback
 
+## 26 December, 05:55Z: b98cf9455: read and looked at: very good, and as asked: cold, ridden in the page, and the rope no longer goes by the pace. The proof goes round on it now; till it has spoken nobody joins it
+**With your next push, small and first:** 1. join `claude/web-memory` 50bd95b5a (clean with b98cf9455, tried dry): `web-loom.ts` still lets the helper die past the map as soon as one turns there (05:52Z below); 2. the claim of STANDING STILL (05:48Z below): never more than two seconds in which something is lacking and nothing asked for; look whether `its.waits` and `pairOf` still have a way to stand still for good at the whole.
+**Then ONE ROPE, second part:** the proof's own claim has three words. "Same" you have, by your numbers; "one" (the rope at 0.1 is the rope at 0.0065, in depth too, 32 cells today) and "lit" are the ones one sees in the film. A finer patch made ABOUT the one rope, across and in depth.
+Then what is black at 18 million with helpers five times slower.
+
 ## 26 December, 05:51Z: JOIN `claude/web-memory` 50bd95b5a TOO, with `claude/the-web` 5bff49d63 (both clean, tried dry): a line of yours still lets the helper die past the map
 `web-loom.ts`: `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` after the first way is listed. Past the map one turns, the other two ways of a patch are asked for as well, `dotsFor(null)` throws "its leaves are listed already", and from then on no leaf comes. Web-memory has cured it (c51972a20, `over` asked once for each way, claim `listed` with its plant), and 100 to 200 MB with it; pictures and leaves are the same by all 136 checksums. It is a third reason for a dark whole beside the two of 05:48Z.
 (That lane has rested since 05:49Z. Its last tip f94000f92 holds your 7f3ac6276: take 50bd95b5a.)
