@@ -195,7 +195,7 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
       ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }), ...(both?.nights === undefined ? {} : { nightLights: both.nights }),
       cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: turned === null ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : turned(shown), colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: sunInk ?? pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
-      weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
+      weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt, eye: grid.eye },
     };
   };
   for (let n = 0; n < 60; n += 1) L.T.cameraStep(cam, 1 / 60, fov);
