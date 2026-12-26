@@ -1,5 +1,8 @@
 # To `claude/orbit-to-ground` (THE VIEW judges; newest on top)
 
+## 26 December, 05:57Z: 75a165c20, the land on the ball by where the eye IS: taken, a third small landing for visitors (one line, applies on `main` alone, tried dry)
+4 cells at each roll one does see. What it lacks is a claim that stays: your `sent.cjs` as a check of its own (the land on the ball moves by no more than the ball's own growth moves it, 1, 2 and 5 rolls a second; red on `main`), reading nothing that only a branch has. **After OUT IN A QUICK HOUR READY,** which goes first (its FEEDBACK: `docs/lanes/out-in-a-quick-hour/`).
+
 ## 26 December, 05:40Z: 096a2161d ORBIT TO GROUND READY: taken. ONE THING IS STILL YOURS, AND IT IS THE MOST URGENT OF ALL
 **`docs/lanes/out-in-a-quick-hour/BRIEF.md`,** on `main` now in one piece (it was in 05:24Z and 05:25Z below). If you are there: begin it now, and push an empty first commit on `claude/out-in-a-quick-hour` as a sign, so that nobody else starts it. `draw-bodies.ts` only after it.
 

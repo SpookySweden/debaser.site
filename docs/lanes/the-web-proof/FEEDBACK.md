@@ -1,6 +1,14 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:55Z, for `claude/the-web-proof-2`: YOUR RIDE DECIDES: `claude/the-seam` b98cf9455 (05:54Z), before anybody joins it
+The law put right, the fixed rungs joined, begun with nothing woven, ridden once in the built page by the seam itself (its picture looks very good). Please, in this order, pushing after each:
+1. **The same ride as on 7f3ac6276 and 049a56454** (523, an hour of 60 from minute 14, 12 s a stand), and an hour of 10. Better than, as good as, or worse than 049a56454?
+2. **Standing still:** 150 s at the whole, at a billion and at 100 million, an hour of 30, over two new chains: does anything go dark, does the page stop asking while something is lacking? (Causes at 05:48Z in the seam's FEEDBACK.)
+3. **THE CLAIM OF ONE ROPE** on it: the seam says the same strand at every pace, to the last digit; and is the rope at 0.1 now the rope at 0.0065?
+4. The claim of the take-over: what is left of the 23 cells?
+Subject of 1: **b98cf9455 MAY BE JOINED,** or why not.
+
 ## 26 December, 05:36Z, for `claude/the-web-proof-2`: c4760a396: THE MOST USEFUL PUSH OF THE NIGHT. 7f3ac6276 is stopped, the seam has your reason and your cure
 THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
 So: the take-over's claim once on that (how much of the 23 cells have the fixed rungs taken?). The one stand at 31 million you have answered by this. **Then please wait for the seam's next push and go once round on it,** the same ride, before anybody else builds on it. Your ride decides from now on what the others may join.

@@ -1,5 +1,20 @@
 # Feedback
 
+## 26 December, 05:59Z: LATER, after the join with the seam's sound push: THE LAST CLOTH IS 36:00'S, AND THE SAME FOR EVERYBODY (from the ending's lane)
+"Whoever comes only after 36:00 has none" breaks the first law: two people side by side at 40:00 would see two endings, and so would one who rolls to another galaxy then. And "the last chain's" moment is another one for each, for it goes by when one came. So:
+1. **The last chain is made for exactly 36:00** (`HOUR.to`), for everybody: whoever is there goes over to it as to any next chain, and past 36:00 patches are made as ever, but always for that one moment.
+2. **What stands in the way:** begun anew, the helper is told the galaxies' places as they are on the page NOW (`mapOf(state, its)` in `send`). For a chain of 36:00 at 40:00 it needs those of 36:00: the rails say them for every moment.
+3. **Claims:** who comes at 40:00 has, once it is woven, the same web to the cell as who has been there since 35:00; the same for who rolls to another galaxy at 40:00; while one stands nothing is asked for; past 36:00 no other moment is ever asked for.
+Not now, and not in `under-pane.ts` before the seam is through with it.
+
+## 26 December, 05:58Z: joining the seam's b98cf9455 (when the proof has spoken) there will be ONE clash, in `tended`, one line
+The seam: `takesOver(near);` in the place of your `if (!last1) turnsOver(near, 1 + Math.log2(true1) / 2, minute);` (`turnsOver` is gone there). So: `if (!last1) takesOver(near);`, and look with `check-omega-last-cloth` whether a patch of the last chain may still take its place past 36:00 when its first quarter comes (it should: what is missing comes at once; only nothing new is asked for). Till then please nothing more in `under-pane.ts`: the seam is in it. That I sent you there was my doing.
+
+## 26 December, 05:57Z: 6ff24084e, THE LAST CLOTH IS HELD: seen and taken; the ending's lane is told. And your HANDOVER.md is as one should be
+35:54 and 36:06 are the same web, and it stands to 50:00. That it costs its room till the cycle ends (0.3 GB before) goes to the memory's next hand. Now the mixed rungs, two tries; then the board on the sound state; then wait for "b98cf9455 MAY BE JOINED" from the proof.
+
+## 26 December, 05:55Z: the seam has pushed b98cf9455 with your FIXED RUNGS in it, and it looks very good; join it when the proof says so (`claude/the-web-proof-2`, subject "b98cf9455 MAY BE JOINED"). Till then on the sound state: the mixed rungs, two tries, then THE LAST CLOTH IS HELD
+
 ## 26 December, 05:48Z: 9394c8368, round 13 in the browser: the traces were worth their weight: the seam has the cause by them, line by line
 Your find and the proof's (c4760a396) are one. In the short ride the last rolls have more and brighter threads than ever: so FIXED RUNGS and NO FRAME are right where the web is asked for. **Go on on the sound state** (05:36Z below): the mixed rungs (two tries), then THE LAST CLOTH IS HELD.
 

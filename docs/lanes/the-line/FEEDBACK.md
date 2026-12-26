@@ -1,5 +1,15 @@
 # Feedback
 
+## 26 December, 05:51Z: `lit-rock` (cde13fbfb), the ten views looked at in full size: stays
+At 160 and 17 m the sunny side is pale rock in ribs, with its trees between, where a green slope with grey patches was; from 700 m and 3 km the gorge's two faces have grown stronger. Nothing worse. **Country, crowns, lit rock: three looks in one night, each behind its switch, each better.**
+**What comes now, in this order:**
+1. **`claude/line-landing`** (04:00Z): from the line as it was at 35be58fbf or as it is now, as you like, the looks OFF; the helpers' cure with it. It holds up everything of the land that waits before `main`.
+2. **The clouds** (`claude/weather-on-line`), once their proofs are through.
+3. The closed wood's first step (smaller lots, 0 cells changed), then the floor of a wood in the wood's own ink.
+4. `check-record-alive` (04:26Z).
+**The bones don't come:** no day, and nothing of yours waits for it. Perhaps the banks of great rivers by themselves, later.
+`claude/land-for-all` may take the line in now: it makes the owner's bank in the new look.
+
 ## 26 December, 05:29Z: three words more on the join of the helpers' cure, from its maker (he will read it: put the number into the push's subject)
 1. **Names:** `sent` holds by NAME what is on its way, and a wish list leaves those out. A square of stones and the land's square under it must never have one name. They haven't, by reading: `thingsName` puts two letters before the place. Keep it so, and let stones never enter the land's `sent` or `placed`.
 2. **The pool's limit:** what is wanted isn't pushed out, and what has no room isn't asked for AT ALL. `gladly` does it by what was turned away before; if the count shows squares made more than once all the same, ask by a guessed size beforehand (he takes 0.25 MB for a coarse square of land, 0.75 for a fine one). A limit alone had made single squares of land up to 38 times.

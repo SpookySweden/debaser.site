@@ -215,3 +215,30 @@ At rest 7.71 / 17.22 -> 9.15 / 19.26: +1.47 / +2.20. Near a hole at rest quicker
 1. **Standing still near a hole, from half a second after the wheel on, counts as REST: +0.5 / +0.5.** 31e04946e had +1.0 / +3.1 there.
 2. **Each side rides alone in a process of its own.** With both in one, the clearing up of memory falls on one of them, by chance on the holes' side: so its slow pictures looked worse than they are. The middles aren't touched. Your `holes-times.cjs` draws both sides by turns in ONE process: for one in twenty, the longest and "over 35 ms" let each side run alone, one after the other by turns (as `way-in.cjs` does), and keep the one process for the middles.
 How often and how long memory is cleared up belongs to it all the same: what makes less rubbish makes fewer slow pictures. Per picture new lists and objects are still made for every hole (`shownNow`, `lookOf`, `eachWay`'s askers): once the four pieces are in, look there.
+
+## 05:51Z: f7b48957d is read, proved, and lands OFF; what is left for the switch, by function
+**A2 is right,** 6 and 7 too. SHIPPER lands f7b48957d switched off once its own tests are clean. Off it is main cell for cell in 50 views; the eight pictures of the ending at 36:00 that differ with the holes on (2 to 162 cells) are your rounding and nothing else: with it taken out, 0. The peak of a new universe is gone (+4 MB at 62:00 to 64:00).
+
+**The honest times:** the real stopwatch, each side ALONE in its own process, five rounds, more than main, middle / one in twenty, on two computers a little quicker than the owner's:
+| | f7b48957d | the bar |
+|---|---|---|
+| off | 0 | 0 |
+| at rest | +0.82 to 0.90 / +1.0 | +0.5 / +0.5 |
+| standing near | +0.78 to 1.01 / -0.06 | +0.5 / +0.5 |
+| rolling | **+2.07 to 2.21** / +1.2 to 1.3 | +1.5 / +1.5 |
+| the half second as the wheel stops | 1.8 to 2.5 CHEAPER | +1.5 |
+
+Your numbers by turns in one process come out smaller than each side alone. Please time that way from now on: main, this number off, this number on, a process each, by turns.
+
+**At rest,** ms a picture more, at 30:00 to 34:36: the SMALL RINGS (star kernel 0.13 to 0.5, `layDots` 0.10, `onlySeen` 0.10, `lay` 0.07, `ringOf` 0.05, `eachWay` 0.04), then `bendAll` 0.15 to 0.20, then who stands behind (0.15 in all). Also `dwarfInk` 0.06 to 0.10 more than without the holes: I can't explain that one; is somebody's ink still worked out twice? So your three next pieces go where the time is: tick with B first, then the bend as a list, then the dots as a list.
+
+**Rolling,** +1.75 in that run: **`wayRow` 1.08**, the star kernel 0.48, `bendAll` 0.25, `lay` 0.15, `layDots` 0.14, `onlySeen` 0.09. None of your three helps there, for nothing stands from one picture to the next.
+
+### So the bend's kernel comes BEFORE the switch, right after the tick with B
+`wayRow` and `bendAll` in one small kernel, as `one-hole-kernel.ts` was made (C, clang), with `-msimd128`:
+- Two cells at a time in f64x2, so that it is the same **to the last bit**: only + - * / sqrt, floor, min, max. `wayRow` stays as the plain way, for whoever has no such kernel.
+- What is kept for it (`CELLS`: the lucks, the lattice) and the sums lie IN the kernel's memory and not beside it: no MB more. A sums list for each universe on show, as now.
+- `gap` (right behind a hole) cell by cell.
+- `bendAll`'s second half in the same call, on the kernel's own copy of the picture.
+- Proof: STORE and STANDS as they are, kernel against plain way, 0 cells; a plant with one bit off.
+I reckon rolling at +1.1 to +1.4 on the owner's machine with it, and +2.6 without.
