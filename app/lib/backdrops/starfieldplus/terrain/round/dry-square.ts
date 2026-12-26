@@ -12,7 +12,7 @@ import { FIELDS, METRES, MAPPED, UNTORN, aside, atLarge, tornKinds, type DeadLie
 import { LAND } from './finer';
 import { DEAD, dryKind, type Dry } from './paper-dead';
 import { DEPTHS } from './paper';
-import { CORE, EDGE, SIDE, facePoint, type Square, type Three } from './squares';
+import { CORE, EDGE, RADIUS, SIDE, facePoint, type Square, type Three } from './squares';
 
 const N = SIDE * SIDE;
 /** Places reckoned along a side: every second sample, one before the first and two after the last. */
@@ -20,11 +20,20 @@ const M = SIDE / 2 + 3;
 /** What the climate says lies there, in `Dry`'s words, and salt. */
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE]), BURNT: ReadonlySet<number> = new Set([BIOME.BASALT, BIOME.LAVA, BIOME.ASH]);
 const GREEN: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]), SALT: ReadonlySet<number> = new Set([BIOME.SALT]);
+/** `sample` is asked for nothing finer than this (metres): under it a living ground's ridges stand up in needles as high as houses, which the site's own tiles never come near enough to show. */
+const SMOOTH = 60;
+/** What lies between is waves of these lengths (metres), each so much of its length high: enough that a shore on level ground isn't a ruled line. */
+const RUFFLES = [90, 40, 18, 8] as const, RUFFLED = 0.012;
 const clamp = (v: number): number => (v < 0 ? 0 : v >= SIDE ? SIDE - 1 : v);
 
 export function dryLieOf(w: World, l: number, f: number, i: number, j: number): DeadLie {
   const side = 2 / 4 ** l, step = side / CORE, a0 = -1 + i * side - EDGE * step, b0 = -1 + j * side - EDGE * step, P: Three = [0, 0, 0], node = new Float64Array(M * M), lean = new Float64Array(M * M), h = new Float64Array(N), own = new Float64Array(N);
-  for (let r = 0, k = 0; r < M; r += 1) for (let c = 0; c < M; c += 1, k += 1) { facePoint(f, a0 + (c * 2 - 2) * step, b0 + (r * 2 - 2) * step, P); node[k] = sample(w, P[0], P[1], P[2], step, true); lean[k] = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]); }
+  const fine = Math.max(step, SMOOTH / RADIUS), waves = RUFFLES.filter((v) => v >= 6 * step * RADIUS);
+  for (let r = 0, k = 0; r < M; r += 1) for (let c = 0; c < M; c += 1, k += 1) {
+    facePoint(f, a0 + (c * 2 - 2) * step, b0 + (r * 2 - 2) * step, P); let z = sample(w, P[0], P[1], P[2], fine, true); lean[k] = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]);
+    for (const v of waves) { const q = RADIUS / v / 0.6; z += ((RUFFLED * v) / METRES) * snoise(w.hillNoise, P[0] * q + 3.3, P[1] * q - v, P[2] * q + 7.1); }
+    node[k] = z;
+  }
   // (Along x on the rows that were reckoned, then along y.)
   const row = new Float64Array(M * SIDE), between = (a: number, b: number, c: number, d: number): number => (9 * (b + c) - a - d) / 16;
   for (let r = 0; r < M; r += 1) for (let x = 0; x < SIDE; x += 1) { const c = r * M + (x >> 1) + 1; row[r * SIDE + x] = x & 1 ? between(node[c - 1], node[c], node[c + 1], node[c + 2]) : node[c]; }

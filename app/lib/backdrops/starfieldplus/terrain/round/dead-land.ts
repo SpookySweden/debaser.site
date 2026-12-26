@@ -42,8 +42,9 @@ export class DeadHand {
     if ('faces' in m) { const small = smallSheet(m.faces.map(({ h, paper }): Face => { const shares = new Uint8Array(paper.length * SHARES); for (let k = 0; k < paper.length; k += 1) shares[k * SHARES + shareOf(paper[k])] = 255; return { shares, h }; })); this.say({ small }, [small.buffer as ArrayBuffer]); return; }
     const w = this.world; if (w === null) return;
     if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide, m.fall.later) }, []); return; }
+    // (One with air and not a drop has a dead one's past, and `dead-fast.ts` knows it: only its look is other.)
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
-    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), dry = isDryGround(w), lie = dry ? dryLieOf(w, l, f, i, j) : l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), S = squareOf(l, f, i, j, lie, bareOf(w, l, f, i, j), liftOf(w)); if (dry && w.hasSea) layWater(S, lie.h, lie.kinds);
+    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), dry = isDryGround(w) && w.past?.dead !== true, lie = dry ? dryLieOf(w, l, f, i, j) : l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), S = squareOf(l, f, i, j, lie, bareOf(w, l, f, i, j), liftOf(w)); if (dry && w.hasSea) layWater(S, lie.h, lie.kinds);
     S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
     this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   }
