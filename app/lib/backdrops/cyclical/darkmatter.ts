@@ -8,7 +8,7 @@ import { SEEING } from '../seeing/layers';
 import { spreadAt } from './cosmology';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
-import { inked, slideAll, standing, waysOf, type Ways } from './slide';
+import { inked, slideAll, standing, waysIn, type Ways } from './slide';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -90,7 +90,7 @@ type Field = { bucket: number; ridge: Float32Array; gx: Float32Array; gy: Float3
  * so two people see one field, whenever they came and however many pictures a second they draw. `ahead`: those made for the moments to come (two at the most),
  * `spare`: what the next is made in; `back`: somebody has just come, and the one before this moment's is still to be made; `came`: when; `making`: the one being made, a stage a picture; `alone`: the cycle's goo by itself, `dots` where it is at a field's moment.
  */
-type Fields = { at: number; steps: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; came: number; making: Generator<void, void> | null; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
+type Fields = { at: number; steps: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; came: number; /** How far apart its last two pictures were (ms). */ apart: number; making: Generator<void, void> | null; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
 const FIELDS = new WeakMap<object, Fields>();
 const SIZE = FW * FH;
 /** A field softened 1-2-1 each way `passes` times, `far` squares apart (it goes round, both ways). */
@@ -133,14 +133,28 @@ function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): G
 }
 
 /**
- * Said by `fieldOf` for the picture being drawn: whether the page slept until it; how many bites of the work ahead it has: two or more where few pictures are left till that is due
- * (30 a second, in the shortest cycle; a slow machine), three in the first second of whoever has just come, so many times more the longer his pictures are apart; and how long `GLIDES` is of the cycle.
+ * Said by `fieldOf` for the picture being drawn: whether the page slept until it; how many bites of the work ahead it has; and how long `GLIDES` is of the cycle. One bite a picture (NO HITCH), for
+ * whoever has just come too: three of them made 6 to 14 pictures of 35 to 80 ms in his first two seconds. More only where pictures are few (over `SLOW` ms apart, twice running: one that was late
+ * is not made up for by the next): one a sixtieth of a second, for whoever has just come and where that work is soon due.
  */
 let slept = false;
 let bites = 1;
 let glides = 0;
 const FEW = 30;
-const COMES = { bites: 3, most: 8, ms: 1000 };
+const COMES = { most: 8, ms: 2000 };
+const SLOW = 20;
+/**
+ * Whether the set before this moment's is still worth making for whoever has just come (ms): it is done and gone over to in about `takes`, and the next moment's needs `next` after it. With less left he sees this
+ * moment's alone until all have gone over to it, or the next one's is there: either is sooner.
+ */
+const BEFORE = { takes: 1200, next: 2000 };
+/** How much of this moment has to be left for its own field and set to be worth making where they are not there (somebody came just before it began), ms: else the next one's at once. */
+const OWN = 1000;
+function worthIt(f: number): boolean {
+  const lasts = GLIDES / glides;
+  const left = ((bucketAt(f) + 1) / MOMENTS - f) * lasts;
+  return bucketAt(f) > firstBucket() && left > BEFORE.next && left - (1 / MOMENTS - TURN) * lasts > BEFORE.takes;
+}
 /** Everybody's own time, slow enough that each field and set is ready for its moment (the shortest cycle's is 1.5 seconds): what a page that slept missed can be made up. */
 const follows = (view: Partial<DarkView>): boolean => view.shared === true && (view.lasts ?? 0) >= 1400 * MOMENTS;
 /**
@@ -166,18 +180,19 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   let kept = FIELDS.get(cycle);
   if (kept === undefined) {
     const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
-    FIELDS.set(cycle, (kept = { at: NaN, steps: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, came: -1, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
+    FIELDS.set(cycle, (kept = { at: NaN, steps: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, came: -1, apart: 0, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
   }
   [slept, bites, glides] = [false, 1, follows(view) ? GLIDES / (view.lasts ?? 1) : 0];
   if (kept.at === f) return kept.shown;
   const apart = (f - kept.at) * (view.lasts ?? 0);
   slept = follows(view) && (f - kept.at) * MOMENTS > 0.5 && (view.steps ?? Infinity) - kept.steps <= 6;
   const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;
-  if (follows(view)) {
-    if (kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms) bites = Math.max(1, Math.min(COMES.most, Math.round((COMES.bites * apart * 60) / 1000)));
-    else if ((bucket + 1) / MOMENTS - f < FEW * (f - kept.at)) bites = Math.max(2, Math.min(COMES.most, Math.round((apart * 90) / 1000)));
+  const pace = Math.min(apart, kept.apart);
+  if (follows(view) && !away && pace > SLOW) {
+    const [due, came] = [((bucket + 1) / MOMENTS - f) * (view.lasts ?? 0) < FEW * pace, kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms];
+    if (due || came) bites = Math.max(due ? 2 : 1, Math.min(COMES.most, Math.round((pace * 60) / 1000)));
   }
-  Object.assign(kept, { at: f, steps: view.steps ?? NaN });
+  Object.assign(kept, { at: f, steps: view.steps ?? NaN, apart });
   const whole = (n: number): Field => {
     const field = kept.spare.pop() ?? newField();
     for (const all = fieldThen(kept, field, n, cycle); !piece(all); );
@@ -190,7 +205,7 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   };
   // A first look, or a jump along the cycle (SANDBOX's strip): all of it now.
   if (kept.shown.bucket < 0 || away || Math.abs(bucket - kept.shown.bucket) > 4) {
-    const comes = (kept.shown.bucket < 0 || away) && follows(view) && bucket > firstBucket();
+    const comes = (kept.shown.bucket < 0 || away) && follows(view);
     const have = [kept.shown.was, kept.shown, ...kept.ahead.splice(0)].filter((one) => one !== null);
     drop();
     kept.shown.was = null;
@@ -198,7 +213,7 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
     kept.shown = have.find((one) => one.bucket === bucket) ?? whole(bucket);
     Object.assign(kept.shown, { was: null, since: -1, glide: -1 });
     for (const one of have) if (one !== kept.shown) kept.spare.push(one);
-    if (comes) Object.assign(kept, { came: f, back: turned(bucket / MOMENTS, f) < 256 });
+    if (comes) Object.assign(kept, { came: f, back: worthIt(f) });
     return kept.shown;
   }
   // (Time run back: what was made for later is of no use.)
@@ -229,7 +244,8 @@ function workOnField(cycle: Cycle, f: number): void {
   }
   if (kept.making === null) {
     const last = kept.ahead.at(-1)?.bucket ?? kept.shown.bucket;
-    const target = kept.back ? bucket - 1 : kept.shown.bucket > bucket ? bucket : Math.max(last + 1, bucket + 1);
+    const own = glides > 0 && last === bucket - 1 && ((bucket + 1) / MOMENTS - f) * (GLIDES / glides) > OWN;
+    const target = kept.back ? bucket - 1 : own || kept.shown.bucket > bucket ? bucket : Math.max(last + 1, bucket + 1);
     if (!kept.back) if (kept.ahead.length >= 2 || target > bucketAt(1) || (target <= bucket && kept.ahead.length > 0)) return;
     kept.target = kept.spare.pop() ?? newField();
     kept.target.bucket = target;
@@ -570,7 +586,7 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   // (The threads to come are worked on before any show, so that no picture has to wait for them. A picture works on them or on the field, not on both.)
   for (let n = 0; n < bites; n += 1) {
     const busy = readyThreads(own.threads, view, cycle, field, rails.f, gentleFrom(cycle.n) ? FINER : 1, n > 0);
-    if (!busy || rails.f * MOMENTS - field.bucket > 0.5) workOnField(cycle, rails.f);
+    if (!busy || (glides <= 0 && rails.f * MOMENTS - field.bucket > 0.5)) workOnField(cycle, rails.f);
   }
   if (Math.max(light, ringed) <= LEAST) return;
   const inks = inksOf(palette, ground, HOW.light);
@@ -1048,11 +1064,10 @@ function twinOf(X: number, Y: number, dye: number, t: Twins): number {
   }
   return best;
 }
-/** One bite: twins for the newer cells from `i` on, `spent` of the bite gone already; the cell it got to, and in `bitten` how much is gone. */
-let bitten = 0;
-function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
+/** One bite: twins for the newer cells from `i` on; the cell it got to. */
+function twinsFrom(t: Twins, i: number, bite: number): number {
   const { now, pair, taken } = t;
-  for (; i < now.n && spent < bite; i += 1) {
+  for (let spent = 0; i < now.n && spent < bite; i += 1) {
     if (pair[i] >= 0) continue;
     const best = twinOf(now.x[i], now.y[i], (now.ink[i] / TONES) | 0, t);
     spent += looked;
@@ -1061,7 +1076,6 @@ function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
     taken[best] = 1;
     t.left -= 1;
   }
-  bitten = spent;
   return i;
 }
 
@@ -1083,20 +1097,21 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1):
     wx[j] = (was.x[j] + 0.5) * rx - 0.5;
     wy[j] = (was.y[j] + 0.5) * ry - 0.5;
   }
+  yield;
   const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
   const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each)) / finer;
-  let spent = was.n;
   for (const G of [6, 18, 54]) {
-    // (Putting them in squares is as much work as looking at so many.)
+    // (Putting them in squares is a piece by itself.)
+    if (G > 6) yield;
     twinSquares(t, G);
-    spent += was.n;
-    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;
-    spent = bitten;
+    yield;
+    for (let i = twinsFrom(t, 0, bite); i < now.n; i = twinsFrom(t, i, bite)) yield;
     if (t.left * 50 < now.n) break;
   }
   now.pair = t.pair;
   now.taken = t.taken;
-  now.ways = waysOf(now, was);
+  yield;
+  now.ways = yield* waysIn(now, was);
 }
 
 /**
@@ -1237,6 +1252,8 @@ function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: 
   out.seenAs = '';
   out.bucket = field.bucket;
   const { on } = own;
+  // (Its room is a piece by itself: some millions of numbers.)
+  yield;
   const longer = grownBy(1);
   const shift = HOW.most * longer * WIDE.shift;
   const cols = Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2)));

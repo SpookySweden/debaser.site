@@ -1,8 +1,8 @@
 /**
  * SAME FOR ALL (docs/lanes/same-for-all/BRIEF.md): two people at one moment see one map. The engine as the page's worker runs it, its clocks in hand
  * (`Temp/same-for-all/bench.cjs`), 300 x 162, DETAIL HIGH, NATURAL.
- *   map     the resting map at six moments, in a cycle of ten minutes and one of sixty: one who came 1.2 seconds ago, one who came a while ago and drew 30 pictures a
- *           second (another machine, other dice), and one whose page slept till 1.2 seconds ago: not one cell differs.
+ *   map     the resting map at six moments, in a cycle of ten minutes and one of sixty: one who came 2 seconds ago, one who came a while ago and drew 30 pictures a
+ *           second (another machine, other dice), and one whose page slept till 2 seconds ago: not one cell differs.
  *   view    whoever has not moved the map sees all of it, as wide as it is now; a view rolled in and dragged stays where it was put; rolled out again and let go (ESC), it is everybody's.
  *   slow    one picture a second for eleven minutes, then a machine's usual pace: twelve seconds later, 600 x 323, not one cell differs.
  *   back    dived into a galaxy and home again: not one cell but the ticks round the galaxy you have been in, which are yours alone.
@@ -21,9 +21,11 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const arg = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : null);
 const D = 'cyclical/darkmatter.ts';
-/** A second and a little: the time one has to come to where everybody is. */
-const SOON = 1.2;
+/** The time one has to come to where everybody is. (1.2 until the work of it was no longer heaped, SAME FOR ALL 2: a piece a picture, it is there after 0.5 to 1.5 seconds, 1.95 at the worst at 30 pictures a second.) */
+const SOON = 2;
 const MOMENTS = [4, 10, 20, 32.1, 44, 57];
+/** Two seconds after the web took a step apart (at 19.95): who opened his page in that very step kept the zoom of before it for good. */
+const STEPS = 20.15;
 const PLANTS = {
   'a time counted from the opening': ['map:10:32.1', D, "    const t = clock / SPARK.life + j * 0.6180339;", "    const t = (clock - ((globalThis as any).OPENED ??= clock)) / SPARK.life + j * 0.6180339;"],
   'a set in its place when it is made': ['map:10:32.1', D, 'if (waits && f >= due &&', 'if (waits &&'],
@@ -31,11 +33,13 @@ const PLANTS = {
   'the far specks from when their field was ready': ['map:10:20', D, 'field.was.bucket < field.bucket ? shownTurn(field, field.since, f) : 256;', 'field.was.bucket < field.bucket ? turned(Math.max(field.ready + 0.003, field.since), f) : 256;'],
   'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = bucket * BUCKET;', 'const t = now;'],
   'the threads behind after a galaxy': ['back', D, '  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;', '  const away = slept;'],
-  'a slow page a moment behind for good': ['slow', D, 'own.next.bucket < field.bucket && !own.missed', 'own.next.bucket < field.bucket && false', D, 'bites = Math.max(2, Math.min(COMES.most, Math.round((apart * 90) / 1000)));', 'bites = 2;'],
+  'a slow page a moment behind for good': ['slow', D, 'own.next.bucket < field.bucket && !own.missed', 'own.next.bucket < field.bucket && false', D, 'if (due || came) bites = Math.max(due ? 2 : 1, Math.min(COMES.most, Math.round((pace * 60) / 1000)));', 'bites = 2;'],
   'a galaxy by its own time': ['depth:galaxy', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
   'worlds by their own time': ['depth:system', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
   'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)'],
+  'three pieces a picture for whoever has just come': ['share:60:come', D, '  const pace = Math.min(apart, kept.apart);', '  const pace = Math.min(apart, kept.apart);\n  if (kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms) bites = 3;'],
+  'opened as the web takes a step': [`map:10:${STEPS}`, 'cyclical/sim.ts', 'aim: null, lag: 0, apart: k };', 'aim: null, lag: 0 };'],
   'a moved view taken home': ['view', 'cyclical/sim.ts', 'was === k || to.z !== 1 / was', 'was === k'],
 };
 /** Cells (of 300 x 162, at 20:00) that a page without the list has otherwise. */
@@ -45,7 +49,7 @@ const DEPTHS = { galaxy: 0, system: 60, ground: 2000 };
 /** Pieces a picture, by how many pictures a second there are: a piece a sixtieth of a second. */
 const SHARE = { 60: 1, 30: 2 };
 const SHARES = [10, 60].flatMap((minutes) => ['come', 'back'].map((way) => `share:${minutes}:${way}`));
-const PARTS = [...SHARES, ...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list', ...Object.keys(DEPTHS).map((place) => `depth:${place}`)];
+const PARTS = [...SHARES, ...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), `map:10:${STEPS}`, 'view', 'slow', 'back', 'list', ...Object.keys(DEPTHS).map((place) => `depth:${place}`)];
 const [only, plant] = [arg('--only'), arg('--plant')];
 
 if (only === null) {
@@ -113,7 +117,7 @@ if (only === null) {
     const [minutes, at] = [Number(a), Number(b)];
     const long = { before: minutes === 60 ? 30 : 12, fps: 30, seed: 9, tick: 0.1, ...listed };
     const one = see(minutes, at, { before: SOON, ...listed });
-    for (const [name, how] of [['came a while ago, 30 pictures a second', long], ['slept till a second ago', { before: minutes === 60 ? 24 : 9, hidden: [minutes === 60 ? 22 : 7, SOON], ...listed }]]) {
+    for (const [name, how] of [['came a while ago, 30 pictures a second', long], ['slept till two seconds ago', { before: minutes === 60 ? 24 : 9, hidden: [minutes === 60 ? 22 : 7, SOON], ...listed }]]) {
       const other = see(minutes, at, how);
       const d = B.differ(one.px, other.px, w, h);
       assert.equal(d.cells, 0, `${at}:00 of ${minutes} minutes, ${name}: ${d.cells} of ${d.lit} lit cells differ from one who came ${SOON} s ago`);

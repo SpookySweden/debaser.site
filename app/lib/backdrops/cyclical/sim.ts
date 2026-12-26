@@ -382,7 +382,7 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
-  /** SAME FOR ALL (`RESTS`): how far apart the galaxies were drawn at the last step (`spreadOf`); unset before the first, -1 for a root whose camera another hand sets (WHOLE's). */
+  /** SAME FOR ALL (`RESTS`): how far apart the galaxies were drawn at the last step (`spreadOf`); as it was opened before the first, -1 for a root whose camera another hand sets (WHOLE's). */
   apart?: number;
   /** WHOLE's own (`survey.ts`), while it draws: its picture is laid again beside itself, to the window's edges. */
   round?: Round;
@@ -390,7 +390,7 @@ export type Root = {
 
 /** `k`: the spread as it opens (`openCam`). (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is; it sets its own camera.) */
 export function newRoot(k = 1): Root {
-  return { sandbox: CALM, cam: openCam(k), camTo: openCam(k), drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
+  return { sandbox: CALM, cam: openCam(k), camTo: openCam(k), drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0, apart: k };
 }
 
 /**
