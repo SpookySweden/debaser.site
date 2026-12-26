@@ -20,7 +20,7 @@ const DARK = 'cyclical/darkmatter.ts';
 const DIVE = 'cyclical/dive.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  whole: [DARK, '    for (let i = twinsFrom(t, 0, bite * FIRST); i < now.n; i = twinsFrom(t, i, bite)) yield;', '    twinsFrom(t, 0, Infinity);', '1'],
+  whole: [DARK, '    for (let i = twinsFrom(t, 0, bite); i < now.n; i = twinsFrom(t, i, bite)) yield COSTS.piece;', '    twinsFrom(t, 0, Infinity);', '1'],
   near: [DARK, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '1'],
   early: [DARK, 'if (waits && f >= due &&', 'if (waits &&', '1'],
   lump: ['cyclical/grains.ts', 'const AT_A_TIME = 300;', 'const AT_A_TIME = 300_000;', '2'],

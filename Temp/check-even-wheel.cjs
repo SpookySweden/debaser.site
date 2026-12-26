@@ -42,10 +42,11 @@ const PLANTS = {
 const PLANT = opt('--plant');
 let put = 0;
 /** An engine at a stage, the law on (or off), this run's fault in it. */
-function at(stage, { on = true, root = K.ROOT } = {}) {
-  const ways = stage === 'way', plants = PLANT === null || root !== K.ROOT ? [] : [PLANTS[PLANT].slice(0, 3)];
-  const me = K.place(root, stage, { ways, plants, before: (L) => { if (root === K.ROOT) { if (on !== null) L(LAW).EVEN_WHEEL.on = on; } } });
-  put += plants.length;
+function at(stage, { on = true, root = K.ROOT, alone = false } = {}) {
+  // (`alone`: SAME FOR ALL changes the resting map on purpose, so beside `main` it is left out on both sides, where they have it; and so are the web's threads, which have no switch, as in `check-omega-one-hole`.)
+  const ways = stage === 'way', planted = PLANT === null || root !== K.ROOT ? [] : [PLANTS[PLANT].slice(0, 3)], plants = alone ? [...planted, ['cyclical/darkmatter.ts', "DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;']] : planted;
+  const me = K.place(root, stage, { ways, plants, before: (L) => { if (alone) { try { L('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false; } catch { /* (a tree of before it has none) */ } const [{ RESTS }, { STAYS }] = [L('cyclical/sim.ts'), L('cyclical/light-way.ts')]; if (RESTS !== undefined) RESTS.on = false; if (STAYS !== undefined) STAYS.on = false; } if (root === K.ROOT) { if (on !== null) L(LAW).EVEN_WHEEL.on = on; } } });
+  put += planted.length;
   return me;
 }
 const even = (n, a) => Array.from({ length: n }, (_, k) => k / a);
@@ -228,7 +229,7 @@ const test = {
     say(`ok 8  ${stage}: a glide's end is told ${told.in.toFixed(2)} s ahead; five rolls owed go on at the hand's pace, ${Math.min(...on).toFixed(2)} to ${Math.max(...on).toFixed(2)} a second`);
   },
   9(stage) {
-    const film = (root) => { const me = at(stage, { on: null, root }), list = []; for (const way of ['in', 'out']) K.ride(me, K.HANDS.uneven().slice(0, 7), `wheel-${way}`, { rest: 0.5, each: () => list.push(createHash('sha1').update(new Uint8Array(me.px.buffer)).digest('hex')) }); return list; };
+    const film = (root) => { const me = at(stage, { on: null, root, alone: true }), list = []; for (const way of ['in', 'out']) K.ride(me, K.HANDS.uneven().slice(0, 7), `wheel-${way}`, { rest: 0.5, each: () => list.push(createHash('sha1').update(new Uint8Array(me.px.buffer)).digest('hex')) }); return list; };
     const base = opt('--base', 'origin/main'), [was, now] = [film(base), film(K.ROOT)];
     assert.ok(new Set(now).size > 40, '9 (there is something to compare)');
     assert.equal(now.findIndex((q, k) => q !== was[k]), -1, `9 ${stage}: off, a picture is another than ${base}'s`);

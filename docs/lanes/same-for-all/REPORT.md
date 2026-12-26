@@ -1,6 +1,47 @@
 # SAME FOR ALL: report
 
-## The third session (26 December): the pieces cut to the time there is
+## The third session (26 December): the pieces cut to the time there is, and a set for two thirds of its price
+
+At rest in the hour's cycle a picture is as quick as `main`'s in the middle and quicker in one of twenty; whoever has just come has no longer pictures than on `main`. Two people still see one map, 0 cells apart.
+
+### What isn't right
+1. **At rest in the ten minutes' cycle the middle picture is on the very line:** +0.45 ms by the six pairs (0.1 to 0.9), 0.5 allowed; the two sides' middles by themselves are 7.39 and 7.94. Why: a set is due every 1.5 seconds and is some 73 ms, so each of 90 pictures has 0.8 of it; on `main` it stands in
+   less than half of them, so its middle picture has none. One in twenty is 5 ms quicker for it, the mean 0.35 ms less than `main`'s (three runs of three), and pictures over 16.7 ms are 8 and 12 of 900 for `main`'s 42 and 53. Laid in every second or third picture instead, reckoned on recorded pictures, the middle gains
+   0.2 at the most and there are more slow ones: so it lies evenly.
+2. **Just come in the hour's cycle, one in twenty is 2 ms slower than on `main`** (14.3 -> 16.4; before 20.2): `main` makes nothing of the threads then.
+3. **A newcomer has everybody's map within 2.5 seconds** (was 2): `SOON` in the check.
+4. **On the way out at ten minutes** some 300 ms are laid that `main` lays 240 of (before 510 to 570): this moment's field and set, and the next one's. Pictures over 35 ms here: 2 in six pairs, `main` none. The owner's window has to say it.
+5. Not looked at: the laptop, the owner's window, memory in a browser, `npm run verify`.
+
+### The figures
+Six pairs by turns, nothing beside them (`Temp/shipper/same-time.cjs`, 600 x 323), `main` b886398f3 -> this; the middle of six:
+
+| Stretch | Middle (ms) | One in twenty (ms) | Over 35 ms, six pairs | The longest (ms) |
+|---|---|---|---|---|
+| hour's cycle, AT REST | 6.85 -> 6.97 | 10.4 -> 9.8 | 0 -> 1 | 33.4 -> 33.4 |
+| hour's cycle, JUST COME | 11.0 -> 11.6 | 14.3 -> 16.4 | 0 -> 1 | 32.1 -> 32.7 |
+| hour's cycle, OUT | 7.5 -> 7.7 | 13.9 -> 13.1 | 1 -> 0 | 29.5 -> 29.7 |
+| ten minutes', AT REST | 7.39 -> 7.94 | 16.9 -> 11.8 | 6 -> 4 | 38.7 -> 34.8 |
+| ten minutes', JUST COME | 11.7 -> 12.6 | 20.5 -> 19.4 | 10 -> 4 | 48.9 -> 34.5 |
+| ten minutes', OUT | 8.1 -> 8.4 | 15.5 -> 14.5 | 0 -> 2 | 27.7 -> 30.9 |
+
+(Twelve pairs before these are thrown away: a check that had been stopped still ran beside them.)
+
+### What was done
+1. **The pieces are cut to the time there is** (`PACE`, `budgetOf` in `darkmatter.ts`). A set is made in some 590 pieces of about 0.2 ms in place of 45 of up to 10. Each says what it cost, counted and never timed, and a picture does what is left over the pictures left. What somebody lacks, who has just come or
+   comes home, has a time of its own, two seconds; in a page's first tenth of a second nothing is laid, for all its code runs for the first time then.
+2. **A set costs two thirds** (at ten minutes 118 -> 73 ms, in the hour's cycle 119 -> 91: the pictures between cool it). The same fields, sets, twins and ways to the last number, held by their prints after every step. The laying has its numbers to itself, where they were the file's; only the cells that are lit are put
+   in order, not all 1.7 million gone through; more than half of the twins lie on the very cell and are found by one walk; the lists for the search are kept, not thrown away for each set (the browser had cleared its memory for 10 ms in the middle of a picture).
+3. **Home from a galaxy** nothing is finished any more that was begun for a moment gone by.
+4. **Mending and order in one push, not two as asked:** rest and coming are one rule and stand in the same lines.
+
+A helper thread was not built: the shipper's word of 04:04Z is that the rest needs none, and the way out had "less work for a set" to choose, which this is.
+
+### The proof
+`Temp/check-same-for-all.cjs`: all parts hold and every planted fault is caught. New in it: `pace` (with N pictures left none does more than its N-th part of what is left, but in the last quarter), seen red first on 00a5e57bf in both cycles: 22 thousandths of a set in one picture, 0.5 its part. `share` counts work now,
+not pieces. Three old faults were aimed anew (sets are ready just before their moment now, for everybody alike).
+Older checks changed: `even-wheel` 9 leaves SAME FOR ALL and the threads out on both sides, as `one-hole` does (all five green beside `main`); `thread-field`'s planted fault lets field and threads go on together (0.092, of 0.04 allowed; 0.017 without); `no-hitch`'s planted line is the new one. bd88908ce is in.
+Green here: no-hitch, spread, thread-field, darkmatter, true-moons, near-ways, drawing-out-look, map-grows, cyclical, hearth, hearth-ways, glow, galaxy-map, clay, black-ending, opening-inside, opening-motion. `slide` 4 is red in my container only, as before (another compiler).
 
 ### First, what one set costs (00a5e57bf, before any mend)
 At rest at 32:00, 600 x 323, by `Temp/same-for-all/set-cost.cjs`, twice each, nothing beside it:

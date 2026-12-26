@@ -14,15 +14,16 @@ export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y
  * was a tick of the whole web each time a set took over (at 44:43 of one hour 6,300 of 15,400 lit cells in one picture).
  */
 export const inked = (i: number, part: number): boolean => Math.imul(i + 1, 0x9e3779b1) >>> 24 < part;
-/** Only for two sets on one grid (nearly always): there every place on the way is a whole 256th. A piece at a time (`AT_ONCE` specks): in one, for a wide window, it was 15 ms of a picture. */
-const AT_ONCE = 60_000;
-export function* waysIn(now: Set, was: Set): Generator<void, Ways | null> {
+/** Only for two sets on one grid (nearly always): there every place on the way is a whole 256th. A piece at a time (`AT_ONCE` specks): in one, for a wide window, it was 15 ms of a picture. Says what each cost (`COSTS` in `darkmatter.ts`). */
+const AT_ONCE = 6000;
+const COST = 200;
+export function* waysIn(now: Set, was: Set): Generator<number, Ways | null> {
   if (was.wide !== now.wide || was.tall !== now.tall || now.pair === null || now.taken === null) return null;
   const { n, wide, tall, pair, taken } = now;
   const [x, dx, y, dy, late] = [0, 1, 2, 3, 4].map(() => new Int16Array(n));
   const had = now.ink.slice(0, n);
   for (let i = 0; i < n; i += 1) {
-    if (i > 0 && i % AT_ONCE === 0) yield;
+    if (i > 0 && i % AT_ONCE === 0) yield COST;
     const j = pair[i];
     if (j < 0) {
       x[i] = now.x[i];
@@ -39,9 +40,10 @@ export function* waysIn(now: Set, was: Set): Generator<void, Ways | null> {
     dx[i] = across > wide / 2 ? across - wide : across < -wide / 2 ? across + wide : across;
     dy[i] = down > tall / 2 ? down - tall : down < -tall / 2 ? down + tall : down;
   }
-  yield;
+  yield COST;
   let many = 0;
   for (let j = 0; j < was.n; j += 1) many += 1 - taken[j];
+  yield COST;
   const gone = new Int32Array(many);
   for (let j = 0, k = 0; j < was.n; j += 1) if (taken[j] === 0) gone[k++] = j;
   return { x, dx, y, dy, late, gone, had };

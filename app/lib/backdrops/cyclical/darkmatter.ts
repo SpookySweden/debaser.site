@@ -2,7 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
 import { patchIndexOf, placesOf as seatsOf } from './places';
-import { advance, FALL as FALLS, gentleFrom, H, LAG, matterAt, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
+import { advance, FALL as FALLS, H, LAG, matterAt, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { dustShown, risenAt } from './rim-look';
 import { SEEING } from '../seeing/layers';
 import { spreadAt } from './cosmology';
@@ -90,7 +90,7 @@ type Field = { bucket: number; ridge: Float32Array; gx: Float32Array; gy: Float3
  * so two people see one field, whenever they came and however many pictures a second they draw. `ahead`: those made for the moments to come (two at the most),
  * `spare`: what the next is made in; `back`: somebody has just come, and the one before this moment's is still to be made; `came`: when; `making`: the one being made, a stage a picture; `alone`: the cycle's goo by itself, `dots` where it is at a field's moment.
  */
-type Fields = { at: number; steps: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; /** Home from a galaxy: this moment's is being made, and what stood there stands till then. */ late: boolean; came: number; /** How far apart its last two pictures were (ms). */ apart: number; making: Generator<void, void> | null; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
+type Fields = { at: number; steps: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; /** Home from a galaxy: this moment's is being made, and what stood there stands till then. */ late: boolean; came: number; /** How far apart its last two pictures were, and the two before them (ms). */ apart: number; before: number; making: Generator<number, void> | null; /** What of the one being made is done, and what the last one took (`piece`). */ done: number; takes: number; /** By when what is lacking is to be there (-1: nothing is). */ by: number; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
 const FIELDS = new WeakMap<object, Fields>();
 const SIZE = FW * FH;
 /** A field softened 1-2-1 each way `passes` times, `far` squares apart (it goes round, both ways). */
@@ -98,7 +98,9 @@ function soften(a: Float32Array, tmp: Float32Array, passes: number, far = 1): vo
   for (let pass = 0; pass < passes; pass += 1) {
     for (let y = 0; y < FH; y += 1) {
       const r = y * FW;
-      for (let x = 0; x < FW; x += 1) tmp[r + x] = (a[r + ((x - far) & (FW - 1))] + 2 * a[r + x] + a[r + ((x + far) & (FW - 1))]) / 4;
+      for (let x = 0; x < far; x += 1) tmp[r + x] = (a[r + ((x - far) & (FW - 1))] + 2 * a[r + x] + a[r + x + far]) / 4;
+      for (let i = r + far, end = r + FW - far; i < end; i += 1) tmp[i] = (a[i - far] + 2 * a[i] + a[i + far]) / 4;
+      for (let x = FW - far; x < FW; x += 1) tmp[r + x] = (a[r + x - far] + 2 * a[r + x] + a[r + ((x + far) & (FW - 1))]) / 4;
     }
     for (let y = 0; y < FH; y += 1) {
       const u = ((y - far) & (FH - 1)) * FW;
@@ -116,38 +118,49 @@ const newField = (): Field => {
 
 /** How many moments a cycle's field has, and into how many slices the goo's places at one of them are cut. */
 const MOMENTS = 400;
-const SLICES = 8;
+const SLICES = 32;
 const bucketAt = (f: number): number => Math.floor(Math.min(f, STILL_FROM) * MOMENTS);
 /** The first there is: from the moment the dust shows (`OPENING.dust`) the web's effects are drawn at all. */
 const firstBucket = (): number => bucketAt(OPENING.dust);
 /** The field at a moment of its own (`bucket`), a slice at a time. */
-function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): Generator<void, void> {
+function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): Generator<number, void> {
   const { alone, dots, work } = kept;
   for (let part = 0; part < SLICES; part += 1) {
     // (`advance` moves a share of the dots only where the time has moved on: so each share is told that it has.)
     Object.assign(dots, { f: 0, t: -1 });
     advance(alone, dots, bucket / MOMENTS, { part, parts: SLICES });
-    yield;
+    yield COSTS.slice;
   }
   yield* makeField(field, bucket, cycle, dots, work);
 }
 
 /**
- * Said by `fieldOf` for the picture being drawn: whether the page slept until it; how many bites of the work ahead it has; and how long `GLIDES` is of the cycle. One bite a picture (NO HITCH), for
- * whoever has just come too: three of them made 6 to 14 pictures of 35 to 80 ms in his first two seconds. More only where pictures are few (over `SLOW` ms apart, twice running: one that was late
- * is not made up for by the next): one a sixtieth of a second, for whoever has just come and where that work is soon due.
+ * Said by `fieldOf` for the picture being drawn: whether the page slept until it; and how long `GLIDES` is of the cycle.
  */
 let slept = false;
-let bites = 1;
 let glides = 0;
-const FEW = 30;
-const COMES = { most: 8, ms: 2000 };
-const SLOW = 20;
+/**
+ * How much of the work ahead a picture does (`budgetOf`): THE PIECES ARE CUT TO THE TIME THERE IS. Everybody's set is due at its own moment, nine seconds on in an hour's cycle, 1.5 in one of ten minutes, and
+ * all of it is some 80 ms: laid as fast as it went it stood in 45 pictures in a row, and one in twenty was slow by it. So a picture does its part of what is left till shortly before that moment (`early`, of the time
+ * between two), and never more than a `most`-th of a set a sixtieth of a second. What somebody lacks
+ * already, who has just come or comes home, he has within `lacks` (ms) of when he began to; and in the first `settles` of a page nothing is done. Where pictures are few (over `slow` ms
+ * apart, twice running: one that was late is not made up for by the next) that is for each sixtieth, `few` at the most.
+ */
+const PACE = { early: 0.04, most: 45, lacks: 1900, settles: 100, slow: 20, few: 8, sandbox: 24 };
+/**
+ * What the kinds of work cost, in thousandths of a millisecond on the computer they were measured on: a slice of the goo's places, a grain counted, a square of the field gone over, a cell of the grid wiped, a speck
+ * laid or put, an older speck looked at for a twin, a square of them counted up; how much of it is one piece, and the least one counts for. Counted, never timed: so the same picture is the same on every machine.
+ */
+const COSTS = { slice: 195, grain: 0.03, square: 0.0065, cell: 0.0027, laid: 0.17, put: 0.0095, look: 0.0104, sum: 0.001, piece: 200, least: 20 };
+/** How much of that a field and a set take, where none has been made yet: a set by the cells of its grid. */
+const TAKES = { field: 12_600, cell: 0.036 };
+/** What this picture may still do of it (under 0: more was done than it had, and the next has so much less). */
+let purse = 0;
 /**
  * Whether the set before this moment's is still worth making for whoever has just come (ms): it is done and gone over to in about `takes`, and the next moment's needs `next` after it. With less left he sees this
  * moment's alone until all have gone over to it, or the next one's is there: either is sooner.
  */
-const BEFORE = { takes: 1200, next: 2000 };
+const BEFORE = { takes: 2000, next: 2600 };
 /** How much of this moment has to be left for its own field and set to be worth making where they are not there (somebody came just before it began), ms: else the next one's at once. */
 const OWN = 1000;
 function worthIt(f: number): boolean {
@@ -181,22 +194,18 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   let kept = FIELDS.get(cycle);
   if (kept === undefined) {
     const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
-    FIELDS.set(cycle, (kept = { at: NaN, steps: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, late: false, came: -1, apart: 0, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
+    FIELDS.set(cycle, (kept = { at: NaN, steps: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, late: false, came: -1, apart: 0, before: 0, making: null, done: 0, takes: TAKES.field, by: -1, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
   }
-  [slept, bites, glides] = [false, 1, follows(view) ? GLIDES / (view.lasts ?? 1) : 0];
+  [slept, glides] = [false, follows(view) ? GLIDES / (view.lasts ?? 1) : 0];
   if (kept.at === f) return kept.shown;
   const apart = (f - kept.at) * (view.lasts ?? 0);
   slept = follows(view) && (f - kept.at) * MOMENTS > 0.5 && (view.steps ?? Infinity) - kept.steps <= 6;
   const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;
-  const pace = Math.min(apart, kept.apart);
-  if (follows(view) && !away && pace > SLOW) {
-    const [due, came] = [((bucket + 1) / MOMENTS - f) * (view.lasts ?? 0) < FEW * pace, kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms];
-    if (due || came) bites = Math.max(due ? 2 : 1, Math.min(COMES.most, Math.round((pace * 60) / 1000)));
-  }
-  Object.assign(kept, { at: f, steps: view.steps ?? NaN, apart });
+  // (Back from a galaxy, or shown again: that was no slow picture.)
+  Object.assign(kept, { at: f, steps: view.steps ?? NaN, apart: away ? 0 : apart, before: kept.apart });
   const whole = (n: number): Field => {
     const field = kept.spare.pop() ?? newField();
-    for (const all = fieldThen(kept, field, n, cycle); !piece(all); );
+    allOf(fieldThen(kept, field, n, cycle));
     return Object.assign(field, { was: null, since: -1, ready: -1, glide: -1 });
   };
   const drop = (): void => {
@@ -247,6 +256,11 @@ function workOnField(cycle: Cycle, f: number): void {
     }
     kept.back = false;
   }
+  // (Another moment has begun meanwhile: what stands goes over to that one's.)
+  if (kept.late && kept.target !== null && kept.target.bucket !== bucket) {
+    kept.spare.push(kept.target);
+    Object.assign(kept, { target: null, making: null });
+  }
   if (kept.making === null) {
     const last = kept.ahead.at(-1)?.bucket ?? kept.shown.bucket;
     const own = glides > 0 && last === bucket - 1 && ((bucket + 1) / MOMENTS - f) * (GLIDES / glides) > OWN;
@@ -255,8 +269,10 @@ function workOnField(cycle: Cycle, f: number): void {
     kept.target = kept.spare.pop() ?? newField();
     kept.target.bucket = target;
     kept.making = fieldThen(kept, kept.target, target, cycle);
+    kept.done = 0;
   }
-  if (!piece(kept.making) || kept.target === null) return;
+  if (!piece(kept.making, kept) || kept.target === null) return;
+  kept.takes = kept.done;
   Object.assign(kept.target, { was: null, ready: f, glide: -1 });
   if (kept.shown.was !== null && (kept.back || kept.late)) kept.spare.push(kept.shown.was);
   if (kept.late) {
@@ -276,7 +292,7 @@ const fieldNext = (cycle: Cycle, bucket: number): Field | null => FIELDS.get(cyc
 /** How much of the goo is outside the holes: from one moment's to the next as the rest goes over. */
 const outsideAt = (field: Field, f: number): number => (field.was === null ? field.outside : field.was.outside + ((field.outside - field.was.outside) * shownTurn(field, field.since, f)) / 256);
 
-function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState, work: Float32Array[]): Generator<void, void> {
+function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState, work: Float32Array[]): Generator<number, void> {
   const [one1, one2, one3, tmp] = work;
   const n = cycle.goo.n;
   const { ridge, gx, gy, c2, s2 } = field;
@@ -289,18 +305,24 @@ function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState
     const there = dustShown(cycle, i, rails.t);
     out += there;
     ridge[Math.min(FH - 1, (rails.gooY[i] * FH) / H | 0) * FW + Math.min(FW - 1, (rails.gooX[i] * FW) / W | 0)] += there;
+    if ((i + 1) % AT_ONCE === 0) yield AT_ONCE * COSTS.grain;
   }
-  yield;
-  soften(ridge, tmp, 2);
+  yield (n % AT_ONCE) * COSTS.grain;
+  // (Softened a pass at a time: in one it is the same.)
+  const pass = SIZE * COSTS.square;
+  for (let k = 0; k < 2; k += 1) {
+    soften(ridge, tmp, 1);
+    yield pass;
+  }
   const even = n / SIZE;
   for (let i = 0; i < SIZE; i += 1) ridge[i] = Math.log(0.25 + ridge[i] / even);
-  yield;
+  yield pass;
   one1.set(ridge);
-  soften(one1, tmp, 2, 2);
-  yield;
-  soften(one1, tmp, 2, 5);
+  for (const far of [2, 2, 5, 5]) {
+    soften(one1, tmp, 1, far);
+    yield pass;
+  }
   for (let i = 0; i < SIZE; i += 1) ridge[i] -= 0.75 * one1[i];
-  yield;
   for (let y = 0; y < FH; y += 1) {
     const u = ((y - 1) & (FH - 1)) * FW;
     const r = y * FW;
@@ -315,12 +337,11 @@ function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState
       one3[r + x] = sx * sx + sy * sy;
     }
   }
-  yield;
-  soften(one1, tmp, 3);
-  yield;
-  soften(one2, tmp, 3);
-  yield;
-  soften(one3, tmp, 3);
+  yield 2 * pass;
+  for (const one of [one1, one2, one3]) for (let k = 0; k < 3; k += 1) {
+    soften(one, tmp, 1);
+    yield pass;
+  }
   for (let i = 0; i < SIZE; i += 1) {
     c2[i] = one1[i] / (one3[i] + 1e-4);
     s2[i] = one2[i] / (one3[i] + 1e-4);
@@ -530,12 +551,25 @@ export type DarkView = { readonly seen?: number; readonly tick?: number; /** How
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
-/** What the last frame drew, for the pictures and the checks (`grid`: the width of the grid the threads shown were laid on; `keeps`: the one they keep now; `pieces`: of the fields and sets made, since a check last set it to 0). */
-export const DREW = { slid: 0, specks: 0, sparks: 0, vaults: 0, grid: 0, keeps: 0, pieces: 0 };
-/** One piece of a field or a set made; whether that was the last of it. */
-function piece(making: Generator<void, void>): boolean {
+/** What the last frame drew, for the pictures and the checks (`grid`: the width of the grid the threads shown were laid on; `keeps`: the one they keep now; `pieces`, `work`: of the fields and sets made, and what they cost (`COSTS`), since a check last set them to 0; `set`: what a field and a set cost together). */
+export const DREW = { slid: 0, specks: 0, sparks: 0, vaults: 0, grid: 0, keeps: 0, pieces: 0, work: 0, set: 0 };
+/** One piece of a field or a set made, if this picture may still (`purse`); whether that was the last of it. */
+function piece(making: Generator<number, void>, by: { done: number }): boolean {
+  if (purse <= 0) return false;
+  const { done, value } = making.next();
+  const cost = Math.max(COSTS.least, value ?? 0);
   DREW.pieces += 1;
-  return making.next().done === true;
+  DREW.work += cost;
+  by.done += cost;
+  purse -= cost;
+  return done === true;
+}
+/** All of it now. */
+function allOf(making: Generator<number, void>): void {
+  for (const cost of making) {
+    DREW.pieces += 1;
+    DREW.work += cost;
+  }
 }
 
 /** The vaults in view this frame: the screen place of each, its ring, its number. */
@@ -600,9 +634,14 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   Object.assign(own, { light, ringed });
   // (The threads to come are worked on before any show, so that no picture has to wait for them. A picture works on them or on the field, not on both.)
   // (And none for a step drawn again, or its two pictures were not one: 10 cells, in a window just resized.)
-  for (let n = 0; n < bites && !again; n += 1) {
-    const busy = readyThreads(own.threads, view, cycle, field, rails.f, gentleFrom(cycle.n) ? FINER : 1, n > 0);
-    if (!busy || (glides <= 0 && rails.f * MOMENTS - field.bucket > 0.5)) workOnField(cycle, rails.f);
+  if (!again) {
+    purse = Math.min(0, own.threads.purse) + budgetOf(cycle, own.threads, view, field, rails.f);
+    for (let [n, had] = [0, NaN]; n === 0 || (purse > 0 && purse !== had); n += 1) {
+      had = purse;
+      const busy = readyThreads(own.threads, view, cycle, field, rails.f, n > 0);
+      if (!busy || (glides <= 0 && rails.f * MOMENTS - field.bucket > 0.5)) workOnField(cycle, rails.f);
+    }
+    own.threads.purse = purse;
   }
   if (Math.max(light, ringed) <= LEAST) return;
   const inks = inksOf(palette, ground, HOW.light);
@@ -631,6 +670,42 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   if (!still && light > 0.02) sparks(own.sparks, pixels, w, h, view, cycle, rails, field, inks, ground, clock, sparkInk);
 }
 
+/** What this picture may do of the fields and threads to come (`PACE`), as `COSTS` count. */
+function budgetOf(cycle: Cycle, own: Threads, view: DarkView, field: Field, f: number): number {
+  const kept = FIELDS.get(cycle);
+  if (kept === undefined) return 0;
+  const bucket = bucketAt(f);
+  const [wide, tall] = gridFor(view, f, field.bucket);
+  const set = wide * tall * own.takes;
+  const all = (DREW.set = kept.takes + set);
+  const most = all / PACE.most;
+  // (SANDBOX's clock, or one too fast for a set to be ready in its time: as quickly as it always went there, a field and a set beside each other.)
+  if (glides <= 0) return all / PACE.sandbox;
+  const lasts = GLIDES / glides;
+  // (The first picture has none before it.)
+  const apart = Math.min(kept.apart, kept.before) || 1000 / 60;
+  const many = apart > PACE.slow ? Math.min(PACE.few, Math.round((apart * 60) / 1000)) : 1;
+  const hidden = wideAt(view.z) <= 0;
+  // (One that waits for this very moment takes its place in this picture.)
+  const behind = !hidden && !(own.ready >= 0 && own.next.bucket === field.bucket) && (own.afresh || own.shown.bucket !== field.bucket || own.shown.wide !== wide || own.shown.tall !== tall);
+  const back = kept.back || (!hidden && own.back);
+  // (All of the page's code runs for the first time then: those are the longest pictures there are, without this.)
+  if (kept.came >= 0 && (f - kept.came) * lasts < PACE.settles) return 0;
+  const [ofField, ofSet] = [kept.making === null ? 0 : kept.done, own.making === null ? 0 : own.done];
+  // What he lacks: this moment's own, and the one before it, which it is still going over from.
+  const lack = (kept.back || kept.late ? kept.takes : 0) + (behind || back || (kept.late && !hidden) ? set : 0) + ((kept.late || own.afresh) && !hidden && worthIt(f) ? all : 0);
+  if (lack === 0) kept.by = -1;
+  else if (kept.by < 0) kept.by = f + PACE.lacks / lasts;
+  // What is to be done by the next moment: that, its set, and the field of the one after it.
+  const last = bucketAt(1);
+  const next = Math.max(0, Math.min(2, last - bucket) - kept.ahead.length) * kept.takes + (!hidden && bucket < last && !(own.ready >= 0 && own.next.bucket > bucket) ? set : 0);
+  // (One that takes more than the last did still goes on.)
+  const least = kept.making !== null || own.making !== null ? 0.02 * all : 0;
+  const till = (moment: number): number => Math.max(1, ((moment - f) * lasts) / Math.max(1, apart));
+  const now = lack === 0 ? 0 : Math.max(least, lack - ofField - ofSet) / till(kept.by);
+  return Math.min(many * most, Math.max(now, Math.max(least, lack + next - ofField - ofSet) / till((bucket + 1 - PACE.early) / MOMENTS)));
+}
+
 /** The web's threads as they will lie at `f` (the field's own `ridge`), a slice at a time. */
 function* threadsThen(cycle: Cycle & HolePlaces, f: number): Generator<void, Float32Array> {
   const then = newState(cycle);
@@ -640,7 +715,8 @@ function* threadsThen(cycle: Cycle & HolePlaces, f: number): Generator<void, Flo
     yield;
   }
   const field = newField();
-  yield* makeField(field, 0, cycle, then, [0, 1, 2, 3].map(() => new Float32Array(SIZE)));
+  // (What a piece cost is of no use here: the soup goes by the watch.)
+  for (const all = makeField(field, 0, cycle, then, [0, 1, 2, 3].map(() => new Float32Array(SIZE))); all.next().done !== true; ) yield;
   return field.ridge;
 }
 
@@ -987,7 +1063,7 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
  * At the widest view the galaxies, a cell each, hide most of the far light, so there the threads have more of their own: the
  * light bent right along them, close and drawn out. It lies on the thread that bends it, so it goes with the web: it is made
  * once each of the field's moments (a piece of it a frame), over the whole universe at its widest size, and drawn by looking up.
- * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
+ * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: what is on each cell while a set is laid (its ink, one on, and its luck; 0: nothing); `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
 /** `wide` by `tall`: the grid it was laid on (GL6c: drawn on it, whatever the grid the next is laid on). */
 /** `heirs`: for a set on another grid than the one before it, which of its own each of the older ones is (-1: none), so that the older ones' order goes over to its own a speck at a time (`drawTween`). */
@@ -998,49 +1074,99 @@ type Laid = { ways: Ways | null; heirs: Int32Array | null; stands: Ways | null; 
  * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'; `afresh`: `shown` itself is being laid, out of sight.
  * `source`: the field the one being made is laid from, and the moment that was for: made into another's meanwhile (time jumped), what was laid from it is thrown away.
  */
-type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; missed: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
+type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; missed: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<number, void> | null; on: Uint16Array; /** A bit for each cell of `on` that has one; and whether both are empty. */ lit: Int32Array; clean: boolean; /** `Fields`' `done`; what a set takes for each cell of its grid; what the last picture left in the purse. */ done: number; takes: number; purse: number; room: Room } & Glide;
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
 const newLaid = (): Laid => ({ ways: null, heirs: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, missed: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, missed: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Uint16Array(0), lit: new Int32Array(0), clean: true, done: 0, takes: TAKES.cell, purse: 0, room: newRoom() });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
+/** NO HITCH: so many specks (or grains) are gone through in a piece. */
+const AT_ONCE = 12_000;
+const SQUARES = 150_000;
 /**
- * NO HITCH: what a picture gives to finding the twins (`pairLaid`), in older cells looked at: so many for each there is (about 2 ms at 384 x 216), between two
- * bounds. Counted, not timed, so that the same picture is the same on every machine.
+ * The lists the twins are found with, one lot for a universe's threads, set after set: made anew each time they had the browser clear its memory in the middle of a picture, 10 ms.
+ * The older cells still free by square and dye: `at`, which each is in; `start`, where each square begins in `order`; `ox`, `oy`, the places of those in `order` on the newer's grid (far off, `GONE`, once one is taken);
+ * `slot`, where in `order` each is. `same`: which older cell of its dye is on the very cell of each newer one (-1: none), as with more than half of them.
  */
-export const TWINS = { each: 6, least: 330_000, most: 700_000 };
-/** The twins being found: the two sets, the older's places on the newer's grid, the older by square and dye (`start`, `order`). */
-type Twins = { now: Laid; was: Laid; wide: number; tall: number; pair: Int32Array; taken: Uint8Array; wx: Float64Array; wy: Float64Array; G: number; gw: number; gh: number; start: Int32Array; order: Int32Array; left: number };
-
-/** The older cells still free, put in squares of `G`, by dye. */
-function* twinSquares(t: Twins, G: number): Generator<void, void> {
-  const { was, taken, wx, wy, wide, tall } = t;
-  const dyes = FAR_DYES.length;
-  const gw = Math.ceil(wide / G);
-  const gh = Math.ceil(tall / G);
-  const start = new Int32Array(gw * gh * dyes + 1);
-  const at = new Int32Array(was.n);
-  for (let j = 0; j < was.n; j += 1) {
-    if (taken[j] !== 0) continue;
-    const square = Math.max(0, Math.min(gh - 1, Math.floor(wy[j] / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(wx[j] / G)));
-    at[j] = square * dyes + ((was.ink[j] / TONES) | 0);
-    start[at[j] + 1] += 1;
+type Room = { start: Int32Array; at: Int32Array; order: Int32Array; ox: Float64Array; oy: Float64Array; slot: Int32Array; same: Int32Array };
+const newRoom = (): Room => ({ start: new Int32Array(0), at: new Int32Array(0), order: new Int32Array(0), ox: new Float64Array(0), oy: new Float64Array(0), slot: new Int32Array(0), same: new Int32Array(0) });
+/** Room for the `older` and the `newer` (a tenth more than is asked for, or each set a little larger would want its own). */
+function makeRoom(room: Room, older: number, newer: number): void {
+  if (room.at.length < older) {
+    const n = Math.ceil(older * 1.1);
+    Object.assign(room, { at: new Int32Array(n), order: new Int32Array(n), slot: new Int32Array(n), ox: new Float64Array(n), oy: new Float64Array(n) });
   }
-  yield;
-  for (let c = 1; c < start.length; c += 1) start[c] += start[c - 1];
-  const fill = start.slice(0, start.length - 1);
-  const order = new Int32Array(start[start.length - 1]);
-  for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[at[j]]++] = j;
-  Object.assign(t, { G, gw, gh, start, order });
+  if (room.same.length < newer) room.same = new Int32Array(Math.ceil(newer * 1.1));
+}
+/** The twins being found: the two sets, how much wider and taller the newer's grid is, the squares they are looked for in, and the lists. */
+type Twins = Room & { now: Laid; was: Laid; wide: number; tall: number; rx: number; ry: number; pair: Int32Array; taken: Uint8Array; G: number; gw: number; gh: number; left: number };
+
+/** Which square and dye each of the older cells still free from `j` to `end` is in, and how many are in each. */
+function counted({ was, taken, rx, ry, G, gw, gh, at, start }: Twins, j: number, end: number): void {
+  const dyes = FAR_DYES.length;
+  const { x, y, ink } = was;
+  for (; j < end; j += 1) {
+    if (taken[j] !== 0) continue;
+    const across = Math.floor(((x[j] + 0.5) * rx - 0.5) / G);
+    const down = Math.floor(((y[j] + 0.5) * ry - 0.5) / G);
+    const c = (Math.max(0, Math.min(gh - 1, down)) * gw + Math.max(0, Math.min(gw - 1, across))) * dyes + ((ink[j] / TONES) | 0);
+    at[j] = c;
+    start[c] += 1;
+  }
+}
+/** Where each square ends, from how many are in each. */
+function summed(start: Int32Array, c: number, end: number): void {
+  for (let sum = c === 0 ? 0 : start[c - 1]; c < end; c += 1) start[c] = sum += start[c];
+}
+/** Those cells put in their squares' order, from the last to the first: so each square's end comes down to where it begins, and in a square they stay in their own order. */
+function putIn({ was, taken, rx, ry, at, start, order, ox, oy, slot }: Twins, from: number, end: number): void {
+  const { x, y } = was;
+  for (let j = end - 1; j >= from; j -= 1) {
+    if (taken[j] !== 0) continue;
+    const q = (start[at[j]] -= 1);
+    order[q] = j;
+    slot[j] = q;
+    ox[q] = (x[j] + 0.5) * rx - 0.5;
+    oy[q] = (y[j] + 0.5) * ry - 0.5;
+  }
+}
+/** The older cells still free, put in squares of `G`, by dye. */
+function* twinSquares(t: Twins, G: number): Generator<number, void> {
+  const { n } = t.was;
+  const [gw, gh] = [Math.ceil(t.wide / G), Math.ceil(t.tall / G)];
+  const squares = gw * gh * FAR_DYES.length;
+  if (t.start.length < squares + 1) t.start = new Int32Array(squares + 1);
+  else t.start.fill(0, 0, squares + 1);
+  Object.assign(t, { G, gw, gh });
+  yield squares * COSTS.sum * 0.3;
+  // (The loops are functions of their own: in here, with a `yield` in them, they took twice as long.)
+  for (let j = 0; j < n; j += AT_ONCE) {
+    counted(t, j, Math.min(n, j + AT_ONCE));
+    yield AT_ONCE * COSTS.put;
+  }
+  for (let c = 0; c <= squares; c += SQUARES) {
+    summed(t.start, c, Math.min(squares + 1, c + SQUARES));
+    yield SQUARES * COSTS.sum;
+  }
+  for (let j = n; j > 0; j -= AT_ONCE) {
+    putIn(t, Math.max(0, j - AT_ONCE), j);
+    yield AT_ONCE * COSTS.put;
+  }
 }
 
+/** The nine squares in the order they are looked at: which each is row by row, how far down, how far across. */
+const TURNS = [4, 0, 1, 2, 3, 5, 6, 7, 8];
+const DOWNS = TURNS.map((turn) => ((turn / 3) | 0) - 1);
+const ACROSS = TURNS.map((turn) => (turn % 3) - 1);
 /** How many older cells the last `twinOf` looked at. */
 let looked = 0;
-/** The nearest free older cell to the newer cell (`X`, `Y`) in its own square and the eight round it, of its dye; -1: none. */
+const GONE = 1e9;
+/** The nearest free older cell to the newer cell (`X`, `Y`) in its own square and the eight round it, of its dye, as its place in `order`; -1: none. */
 function twinOf(X: number, Y: number, dye: number, t: Twins): number {
-  const { wide, tall, taken, wx, wy, G, gw, gh, start, order } = t;
+  const { wide, tall, ox, oy, G, gw, gh, start } = t;
+  const dyes = FAR_DYES.length;
   const gx = Math.min(gw - 1, Math.floor(X / G));
   const gy = Math.min(gh - 1, Math.floor(Y / G));
   // (The nearest there could be in the squares to each side.)
@@ -1048,50 +1174,77 @@ function twinOf(X: number, Y: number, dye: number, t: Twins): number {
   const toRight = Math.max(0, Math.min((gx + 1) * G, wide - 0.5) - X);
   const toTop = Y - gy * G;
   const toFoot = Math.max(0, Math.min((gy + 1) * G, tall - 0.5) - Y);
+  // (Only at the web's edge does anything lie round the other side.)
+  const edge = gx === 0 || gy === 0 || gx >= gw - 1 || gy >= gh - 1 || wide <= 4 * G || tall <= 4 * G;
+  const own = (gy * gw + gx) * dyes + dye;
   let best = -1;
   let rank = -1;
   let near = G * G + 1;
   looked = 9;
   // (Its own square first; of two as near, the one that comes first reading the nine row by row: `turn`.)
   for (let n = 0; n < 9; n += 1) {
-    const turn = n === 0 ? 4 : n <= 4 ? n - 1 : n;
-    const oy = ((turn / 3) | 0) - 1;
-    const ox = (turn % 3) - 1;
-    const ex = ox < 0 ? toLeft : ox > 0 ? toRight : 0;
-    const ey = oy < 0 ? toTop : oy > 0 ? toFoot : 0;
+    const turn = TURNS[n];
+    const down = DOWNS[n];
+    const across = ACROSS[n];
+    const ex = across < 0 ? toLeft : across > 0 ? toRight : 0;
+    const ey = down < 0 ? toTop : down > 0 ? toFoot : 0;
     if (ex * ex + ey * ey > near) continue;
-    const c = (((gy + oy + gh) % gh) * gw + ((gx + ox + gw) % gw)) * FAR_DYES.length + dye;
+    const c = edge ? (((gy + down + gh) % gh) * gw + ((gx + across + gw) % gw)) * dyes + dye : own + (down * gw + across) * dyes;
     const end = start[c + 1];
-    looked += end - start[c];
-    for (let q = start[c]; q < end; q += 1) {
-      const j = order[q];
-      if (taken[j] === 1) continue;
-      let dx = X - wx[j];
-      let dy = Y - wy[j];
-      if (dx > wide / 2) dx -= wide;
-      else if (dx < -wide / 2) dx += wide;
-      if (dy > tall / 2) dy -= tall;
-      else if (dy < -tall / 2) dy += tall;
+    let q = start[c];
+    looked += end - q;
+    for (; q < end; q += 1) {
+      let dx = X - ox[q];
+      let dy = Y - oy[q];
+      if (edge && ox[q] !== GONE) {
+        if (dx > wide / 2) dx -= wide;
+        else if (dx < -wide / 2) dx += wide;
+        if (dy > tall / 2) dy -= tall;
+        else if (dy < -tall / 2) dy += tall;
+      }
       const d = dx * dx + dy * dy;
       if (d < near || (d === near && turn < rank)) {
         near = d;
-        best = j;
+        best = q;
         rank = turn;
       }
     }
   }
   return best;
 }
+/** `same` for the newer cells from `i` to `end`: both sets lie row by row, so one walk along the two finds them all; which older cell it got to. Only for two on one grid. */
+function onOneCell({ now, was, wide, same }: Twins, i: number, end: number, j: number): number {
+  const { x, y, ink } = now;
+  const { n, x: wasX, y: wasY, ink: wasInk } = was;
+  for (; i < end; i += 1) {
+    const cell = y[i] * wide + x[i];
+    while (j < n && wasY[j] * wide + wasX[j] < cell) j += 1;
+    if (j === n) return j;
+    if (wasX[j] === x[i] && wasY[j] === y[i] && ((wasInk[j] / TONES) | 0) === ((ink[i] / TONES) | 0)) same[i] = j;
+  }
+  return j;
+}
 /** One bite: twins for the newer cells from `i` on; the cell it got to. */
 function twinsFrom(t: Twins, i: number, bite: number): number {
-  const { now, pair, taken } = t;
+  const { now, pair, taken, order, ox, same, slot } = t;
   for (let spent = 0; i < now.n && spent < bite; i += 1) {
     if (pair[i] >= 0) continue;
+    // (None can be nearer than that.)
+    const here = same[i];
+    if (here >= 0 && taken[here] === 0) {
+      pair[i] = here;
+      taken[here] = 1;
+      ox[slot[here]] = GONE;
+      t.left -= 1;
+      spent += 1;
+      continue;
+    }
     const best = twinOf(now.x[i], now.y[i], (now.ink[i] / TONES) | 0, t);
     spent += looked;
     if (best < 0) continue;
-    pair[i] = best;
-    taken[best] = 1;
+    pair[i] = order[best];
+    taken[order[best]] = 1;
+    ox[best] = GONE;
     t.left -= 1;
   }
   return i;
@@ -1103,7 +1256,7 @@ function twinsFrom(t: Twins, i: number, bite: number): number {
  * A bite at a time (NO HITCH: it was 70 ms in one picture, and more after a while away). The older are kept by square AND dye, the square the speck is in
  * is looked at first, and a square all of which is farther than the nearest yet is left out: the same twins, for a fifth of the looking.
  */
-function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1): Generator<void, void> {
+function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, room = newRoom()): Generator<number, void> {
   now.pair = null;
   now.taken = null;
   now.ways = null;
@@ -1111,25 +1264,24 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1):
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
   // (GL6c: the one before may be on another grid: read on this one.)
   const [rx, ry] = [wide / was.wide, tall / was.tall];
-  const [wx, wy] = [new Float64Array(was.n), new Float64Array(was.n)];
-  for (let j = 0; j < was.n; j += 1) {
-    wx[j] = (was.x[j] + 0.5) * rx - 0.5;
-    wy[j] = (was.y[j] + 0.5) * ry - 0.5;
+  makeRoom(room, was.n, now.n);
+  room.same.fill(-1, 0, now.n);
+  const t: Twins = { ...room, now, was, wide, tall, rx, ry, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), G: 0, gw: 0, gh: 0, left: now.n };
+  if (was.wide === wide && was.tall === tall) for (let i = 0, j = 0; i < now.n; i += AT_ONCE) {
+    j = onOneCell(t, i, Math.min(now.n, i + AT_ONCE), j);
+    yield AT_ONCE * COSTS.put;
   }
-  yield;
-  const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
-  const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each)) / finer;
+  const bite = COSTS.piece / COSTS.look;
   for (const G of [6, 18, 54]) {
-    // (Putting them in squares is two pieces by itself.)
-    yield;
     yield* twinSquares(t, G);
-    yield;
-    for (let i = twinsFrom(t, 0, bite * FIRST); i < now.n; i = twinsFrom(t, i, bite)) yield;
+    room.start = t.start;
+    yield AT_ONCE * COSTS.put;
+    for (let i = twinsFrom(t, 0, bite); i < now.n; i = twinsFrom(t, i, bite)) yield COSTS.piece;
+    yield COSTS.piece;
     if (t.left * 50 < now.n) break;
   }
   now.pair = t.pair;
   now.taken = t.taken;
-  yield;
   now.ways = yield* waysIn(now, was);
   if (now.ways !== null) return;
   now.heirs = new Int32Array(was.n).fill(-1);
@@ -1257,25 +1409,25 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   DREW.slid = n;
 }
 
-/** Where the map gathers gently half as many specks again lie in the threads: they are laid in so much smaller bites, and no picture has more of it to do than it had. */
-const FINER = 2;
-/** The first bite of each kind of work is this much of the others: whoever has just come has the browser read that code for the first time, and it took three times as long. */
-const FIRST = 0.3;
-
 /** The rows of the web's threads on this grid. */
 const rowsOf = (most: number): number => Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2))) >> 1;
 
-/** NO HITCH: the next set laid and its twins in the one before it found, a bite a picture. `finer`: how much smaller its bites are (THE MAP GATHERS GENTLY: `FINER`). */
-function* nextThreads(own: Threads, out: Laid, was: Laid, field: Field, wide: number, tall: number, finer = 1): Generator<void, void> {
-  yield* layThreads(own, out, field, wide, tall, finer);
-  yield* pairLaid(out, was, wide, tall, finer);
+/** NO HITCH: the next set laid and its twins in the one before it found, in small pieces. */
+function* nextThreads(own: Threads, out: Laid, was: Laid, field: Field, wide: number, tall: number): Generator<number, void> {
+  yield* layThreads(own, out, field, wide, tall);
+  yield* pairLaid(out, was, wide, tall, own.room);
 }
 
-function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: number, finer = 1): Generator<void, void> {
+function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: number): Generator<number, void> {
   const most = wide * tall;
   if (out.x.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), cell: new Int32Array(0) });
-  if (own.on.length !== most) own.on = new Int32Array(most);
-  else own.on.fill(0);
+  if (own.on.length !== most) Object.assign(own, { on: new Uint16Array(most), lit: new Int32Array((most + 31) >>> 5) });
+  // (Each set wipes what it wrote: only one that was given up leaves something.)
+  else if (!own.clean) {
+    own.on.fill(0);
+    own.lit.fill(0);
+  }
+  own.clean = false;
   out.n = 0;
   out.wide = wide;
   out.tall = tall;
@@ -1286,48 +1438,79 @@ function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: 
   out.stands = null;
   out.seenAs = '';
   out.bucket = field.bucket;
-  const { on } = own;
+  const { on, lit } = own;
   // (Its room is a piece by itself: some millions of numbers.)
-  yield;
+  yield most * COSTS.cell * 0.2;
   const longer = grownBy(1);
   const shift = HOW.most * longer * WIDE.shift;
   const cols = Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2)));
   const rows = rowsOf(most);
   const [px, py] = [wide / cols, tall / rows];
+  const { ridge, gx, gy, c2, s2 } = field;
   const lay = (x: number, y: number, ink: number, luck: number): void => {
-    const cx = fold(Math.floor(x), wide);
-    const cy = fold(Math.floor(y), tall);
+    let cx = Math.floor(x);
+    let cy = Math.floor(y);
+    if (cx < 0 || cx >= wide) cx = fold(cx, wide);
+    if (cy < 0 || cy >= tall) cy = fold(cy, tall);
     const cell = cy * wide + cx;
-    let k = on[cell] - 1;
-    if (k < 0) {
-      k = out.n;
-      out.n += 1;
-      on[cell] = out.n;
-      out.x[k] = cx;
-      out.y[k] = cy;
-    } else if (out.ink[k] % TONES >= ink % TONES) return;
-    out.ink[k] = ink;
-    out.luck[k] = luck;
+    const had = on[cell];
+    if (had === 0) lit[cell >>> 5] |= 1 << (cell & 31);
+    else if (((had & 255) - 1) % TONES >= ink % TONES) return;
+    on[cell] = (luck << 8) | (ink + 1);
   };
-  const each = Math.ceil(rows / (6 * finer));
+  // (What `gather` and `slopeAt` say, written out: only as much of it as is asked for, and in numbers of its own. Kept in the file's, each was a small thing thrown away, some millions a set. The same sums in the same order.)
   for (let r = 0; r < rows; r += 1) {
-    if (r === Math.ceil(each * FIRST) || (r > 0 && r % each === 0)) yield;
+    if (r > 0) yield cols * COSTS.laid;
     for (let c = 0; c < cols; c += 1) {
       const seed = dealt(c, r, 11);
-      const luck = dealt(seed, 11, 7);
       const x = (c + (seed & 1023) / 1024) * px;
       const y = (r + ((seed >>> 10) & 1023) / 1024) * py;
-      gather(x, y, (x / wide) * W, (y / tall) * H, field, shift);
-      const shown = Math.min(1, (-0.25 + 1.75 * pull - ((luck >>> 16) & 255) / 256) * 8);
+      const fx = (((x / wide) * W) / W) * FW - 0.5;
+      const fy = (((y / tall) * H) / H) * FH - 0.5;
+      const ix = Math.floor(fx);
+      const iy = Math.floor(fy);
+      const tx = fx - ix;
+      const ty = fy - iy;
+      const xa = ix & (FW - 1);
+      const xb = (ix + 1) & (FW - 1);
+      const ya = (iy & (FH - 1)) * FW;
+      const yb = ((iy + 1) & (FH - 1)) * FW;
+      const wa = (1 - tx) * (1 - ty);
+      const wb = tx * (1 - ty);
+      const wc = (1 - tx) * ty;
+      const wd = tx * ty;
+      const thick = ridge[ya + xa] * wa + ridge[ya + xb] * wb + ridge[yb + xa] * wc + ridge[yb + xb] * wd;
+      const pulled = ease((thick - BENDS.from) / (BENDS.full - BENDS.from));
+      const luck = dealt(seed, 11, 7);
+      const shown = Math.min(1, (-0.25 + 1.75 * pulled - ((luck >>> 16) & 255) / 256) * 8);
       if (shown <= 0.12) continue;
+      const slX = gx[ya + xa] * wa + gx[ya + xb] * wb + gx[yb + xa] * wc + gx[yb + xb] * wd;
+      const slY = gy[ya + xa] * wa + gy[ya + xb] * wb + gy[yb + xa] * wc + gy[yb + xb] * wd;
+      const co = c2[ya + xa] * wa + c2[ya + xb] * wb + c2[yb + xa] * wc + c2[yb + xb] * wd;
+      const si = s2[ya + xa] * wa + s2[ya + xb] * wb + s2[yb + xa] * wc + s2[yb + xb] * wd;
+      const certain = Math.sqrt(co * co + si * si);
+      const cosine = certain > 1e-6 ? co / certain : 1;
+      const dy = Math.sqrt(Math.max(0, (1 + cosine) / 2));
+      const dx = si < 0 ? Math.sqrt(Math.max(0, (1 - cosine) / 2)) : -Math.sqrt(Math.max(0, (1 - cosine) / 2));
+      const steep = Math.sqrt(slX * slX + slY * slY);
+      let sx = x;
+      let sy = y;
+      if (steep > 1e-4) {
+        const size = (shift * (1 - Math.exp((-steep * HOW.shift) / HOW.most))) / steep;
+        sx += slX * size;
+        sy += slY * size;
+      }
+      const long = certain * pulled;
       const u = (luck & 1023) / 1024;
-      const step = Math.min(TONES - 1, Math.floor((0.2 + 0.3 * u * u + pull * (0.275 + 0.275 * u + WIDE.tone)) * shown * TONES));
+      const step = Math.min(TONES - 1, Math.floor((0.2 + 0.3 * u * u + pulled * (0.275 + 0.275 * u + WIDE.tone)) * shown * TONES));
       const base = LAID_DYES[(luck >>> 10) & 7] * TONES;
-      const arc = Math.min(40, Math.floor(1 + HOW.arc * longer * WIDE.arc * wayLong * wayLong * (0.35 + ((luck >>> 20) & 255) / 300)));
-      const [sx, sy, dx, dy] = [bentX, bentY, wayX, wayY];
+      const arc = Math.min(40, Math.floor(1 + HOW.arc * longer * WIDE.arc * long * long * (0.35 + ((luck >>> 20) & 255) / 300)));
       lay(sx, sy, base + step, seed >>> 24);
       for (let side = -1; side <= 1; side += 2) {
-        let [ax, ay, ux, uy] = [sx, sy, dx * side, dy * side];
+        let ax = sx;
+        let ay = sy;
+        let ux = dx * side;
+        let uy = dy * side;
         const steps = side < 0 ? (arc - 1) >> 1 : arc >> 1;
         for (let q = 1; q <= steps; q += 1) {
           ax += ux;
@@ -1335,29 +1518,62 @@ function* layThreads(own: Threads, out: Laid, field: Field, wide: number, tall: 
           // From its middle out: bright, then less.
           const far = q / (steps + 1);
           lay(ax, ay, base + Math.max(0, step - (far < 0.6 ? 0 : 1)), seed >>> 24);
-          // (The field's squares are three cells here: the way along it is asked every third one.)
-          if (q % 3 !== 0) continue;
-          slopeAt(field, (ax / wide) * W, (ay / tall) * H);
-          const turn = alongX * ux + alongY * uy < 0 ? -1 : 1;
-          ux = alongX * turn;
-          uy = alongY * turn;
+          // (The field's squares are three cells here: the way along it is asked every third one. After the last there is nobody to ask it.)
+          if (q % 3 !== 0 || q === steps) continue;
+          const gX = (((ax / wide) * W) / W) * FW - 0.5;
+          const gY = (((ay / tall) * H) / H) * FH - 0.5;
+          const jx = Math.floor(gX);
+          const jy = Math.floor(gY);
+          const vx = gX - jx;
+          const vy = gY - jy;
+          const left = jx & (FW - 1);
+          const right = (jx + 1) & (FW - 1);
+          const top = (jy & (FH - 1)) * FW;
+          const foot = ((jy + 1) & (FH - 1)) * FW;
+          const ga = (1 - vx) * (1 - vy);
+          const gb = vx * (1 - vy);
+          const gc = (1 - vx) * vy;
+          const gd = vx * vy;
+          const cc = c2[top + left] * ga + c2[top + right] * gb + c2[foot + left] * gc + c2[foot + right] * gd;
+          const ss = s2[top + left] * ga + s2[top + right] * gb + s2[foot + left] * gc + s2[foot + right] * gd;
+          const known = Math.sqrt(cc * cc + ss * ss);
+          const cs = known > 1e-6 ? cc / known : 1;
+          const wy = Math.sqrt(Math.max(0, (1 + cs) / 2));
+          const wx = ss < 0 ? Math.sqrt(Math.max(0, (1 - cs) / 2)) : -Math.sqrt(Math.max(0, (1 - cs) / 2));
+          const turn = wx * ux + wy * uy < 0 ? -1 : 1;
+          ux = wx * turn;
+          uy = wy * turn;
         }
       }
     }
   }
-  yield;
-  // Put in the screen's own order, row by row: quicker drawn.
-  const [inks, lucks] = [out.ink.slice(0, out.n), out.luck.slice(0, out.n)];
-  for (let cell = 0, k = 0; cell < most; cell += 1) {
-    if (on[cell] === 0) continue;
-    const was = on[cell] - 1;
-    out.x[k] = cell % wide;
-    out.y[k] = (cell / wide) | 0;
-    out.ink[k] = inks[was];
-    out.luck[k] = lucks[was];
-    k += 1;
+  yield cols * COSTS.laid;
+  // Put in the screen's own order, row by row: quicker drawn. (Only the cells there are, by their bits in `lit`; and each is wiped as it is read, for the next set.)
+  const { x: outX, y: outY, ink: outInk, luck: outLuck } = out;
+  let n = 0;
+  for (let word = 0, till = AT_ONCE; word < lit.length; word += 1) {
+    let bits = lit[word];
+    if (bits === 0) continue;
+    lit[word] = 0;
+    for (; bits !== 0; bits &= bits - 1) {
+      const cell = word * 32 + 31 - Math.clz32(bits & -bits);
+      const had = on[cell];
+      on[cell] = 0;
+      const row = (cell / wide) | 0;
+      outX[n] = cell - row * wide;
+      outY[n] = row;
+      outInk[n] = (had & 255) - 1;
+      outLuck[n] = had >>> 8;
+      n += 1;
+    }
+    if (n > till) {
+      yield AT_ONCE * COSTS.put;
+      till += AT_ONCE;
+    }
   }
-  yield;
+  out.n = n;
+  own.clean = true;
+  yield AT_ONCE * COSTS.put;
 }
 
 /**
@@ -1395,19 +1611,25 @@ function gridFor(view: DarkView, f: number, bucket: number): [number, number] {
  * The threads kept ready: the set of this moment on the screen, sliding in from the one before since the moment it is for, and the next one made meanwhile.
  * Says whether it had work to do. (A set and its twins hang on the two moments alone: whoever has the set of this one sees what everybody sees.)
  */
-function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, f: number, finer: number, more: boolean): boolean {
+function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, f: number, more: boolean): boolean {
   // (Come back from a galaxy the view is still too near for them: this moment's set is laid meanwhile, before any of it shows.)
   const kept = FIELDS.get(cycle);
   const [hidden, came, comes] = [wideAt(view.z) <= 0, kept?.came ?? -1, kept?.back === true || field.was?.bucket === field.bucket - 1];
   if (hidden && !(glides > 0 && came >= 0 && f - came < 8 * glides)) return false;
   const [wide, tall] = gridFor(view, f, field.bucket);
   const first = own.shown.bucket < 0;
+  // (Home from a galaxy the field comes first: what was being made of the old one is for a moment gone by.)
+  if (kept?.late === true && !first) {
+    own.next.bucket = -1;
+    Object.assign(own, { making: null, ready: -1, back: false, afresh: false });
+    return false;
+  }
   if (!more && own.at === f && own.shown.wide === wide && own.shown.tall === tall) return false;
   own.at = f;
   const now = field.bucket / MOMENTS;
   if ((first && !hidden && !own.afresh) || (slept && !more && own.shown.bucket !== field.bucket)) {
     // At once the first time, and for a page that slept: it stands, till the one before it is there too.
-    for (const all = layThreads(own, own.shown, field, wide, tall); !piece(all); );
+    allOf(layThreads(own, own.shown, field, wide, tall));
     Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: comes, afresh: false });
     own.next.bucket = own.was.bucket = -1;
     return true;
@@ -1415,13 +1637,13 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   // (Another than this moment's and not the one before it stands there, or none: this moment's is laid beside it, a bite a picture, and what stands goes over to it speck by speck; twins they have none.)
   if (glides > 0 && !own.afresh && own.shown.bucket !== field.bucket && own.shown.bucket !== field.bucket - 1) {
     own.next.bucket = -1;
-    Object.assign(own, { ready: -1, back: false, missed: false, afresh: true, source: { field, bucket: field.bucket }, making: layThreads(own, own.next, field, wide, tall, finer) });
+    Object.assign(own, { ready: -1, back: false, missed: false, afresh: true, source: { field, bucket: field.bucket }, making: layThreads(own, own.next, field, wide, tall), done: 0 });
   }
   if (own.afresh) {
     if (own.making === null || own.source?.field.bucket !== own.source?.bucket) {
       own.next.bucket = -1;
       Object.assign(own, { afresh: false, making: null });
-    } else if (piece(own.making)) {
+    } else if (piece(own.making, own)) {
       [own.was, own.shown, own.next] = [own.shown, own.next, own.was];
       own.next.bucket = -1;
       Object.assign(own, { afresh: false, making: null, from: -1, over: TURN, as: 0, glide: f, back: comes && worthIt(f) });
@@ -1438,12 +1660,13 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
       const from = field.was;
       own.making = (function* () {
         // (In `next`'s room: what `shown` came from may still be going.)
-        yield* layThreads(own, own.next, from, ...gridFor(view, f, from.bucket), finer);
-        yield* pairLaid(own.shown, own.next, wide, tall, finer);
+        yield* layThreads(own, own.next, from, ...gridFor(view, f, from.bucket));
+        yield* pairLaid(own.shown, own.next, wide, tall, own.room);
       })();
+      own.done = 0;
     }
     if (own.back && own.making !== null) {
-      if (piece(own.making)) {
+      if (piece(own.making, own)) {
         [own.was, own.next] = [own.next, own.was];
         own.next.bucket = -1;
         Object.assign(own, { making: null, back: false, from: now, as: 256, glide: f });
@@ -1479,12 +1702,12 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     const from = behind ? field : fieldNext(cycle, field.bucket);
     // (What is slid from is on the screen till then, and `next` has the room of the one before it.)
     if (from !== null) {
-      own.making = nextThreads(own, own.next, own.shown, from, ...gridFor(view, f, from.bucket), finer);
-      Object.assign(own, { ready: -1, source: { field: from, bucket: from.bucket } });
+      own.making = nextThreads(own, own.next, own.shown, from, ...gridFor(view, f, from.bucket));
+      Object.assign(own, { ready: -1, done: 0, source: { field: from, bucket: from.bucket } });
     }
   }
   if (own.making === null) return false;
-  if (piece(own.making)) Object.assign(own, { making: null, ready: f });
+  if (piece(own.making, own)) Object.assign(own, { making: null, ready: f, takes: own.done / (own.next.wide * own.next.tall) });
   return true;
 }
 

@@ -90,9 +90,9 @@ fs.rmSync(PLANT, { recursive: true, force: true });
 fs.cpSync(OUT, PLANT, { recursive: true });
 const file = path.join(PLANT, 'backdrops', 'cyclical', 'darkmatter.js');
 const text = fs.readFileSync(file, 'utf8');
-// (Since SAME FOR ALL, 2026-12-25, each field is made in a buffer of its own and is not touched while it is read, so there is no copy to leave out: the plant lays from the one still being made, and takes away the guard that throws
-// away what was laid from a field that has become another's.)
-const FAULTS = [['behind ? field : fieldNext(cycle, field.bucket)', 'FIELDS.get(cycle)?.target ?? (behind ? field : fieldNext(cycle, field.bucket))'], ['own.source.field.bucket !== own.source.bucket', 'false']];
+// (Since SAME FOR ALL, 2026-12-25, each field is made in a buffer of its own and is not touched while it is read, so there is no copy to leave out: the plant
+// takes away the guard that throws away what was laid from a field whose buffer has become another's, and, since a field rests while threads are laid (SAME FOR ALL 3), lets both go on together.)
+const FAULTS = [['own.source.field.bucket !== own.source.bucket', 'false'], ['if (!busy ||', 'if (true ||']];
 for (const [from] of FAULTS) assert.equal(text.split(from).length, 2, `the plant has something to break: ${from}`);
 fs.writeFileSync(file, FAULTS.reduce((all, [from, to]) => all.replace(from, () => to), text));
 // (a fresh process: the engine keeps state)

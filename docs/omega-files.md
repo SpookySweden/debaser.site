@@ -353,8 +353,9 @@ What rests reads the universe's own time, never how long a page has been open or
 | `cyclical/sim.ts` `RESTS`, `restCam` | the map at rest is the whole web as wide as it is NOW; a view moved by hand keeps its place (`on` false: a page keeps the zoom it opened with) |
 | `cyclical/darkmatter.ts` `Fields`, `fieldOf`, `workOnField` | the web's field, 400 a cycle: each worked out for a moment of its own, ahead of it, and in its place at that moment |
 | `Threads`, `readyThreads`, `gridFor` | the light along the threads: the set of a moment hangs on that moment and the one before it, nothing else |
-| `Glide`, `shownTurn`, `worthIt` | whoever has just come or slept: this moment's set at once, the one before it a piece a picture where that is still worth it, and a quarter of a second's glide to where everybody is: within 2 seconds |
-| `Fields.late`, `Threads.afresh` | home from a galaxy: what one left stands until this moment's field and set are made, a piece a picture, and goes over to them speck by speck |
+| `Glide`, `shownTurn`, `worthIt` | whoever has just come or slept: this moment's set at once, the one before it in small pieces where that is still worth it, and a quarter of a second's glide to where everybody is: within 2.5 seconds |
+| `PACE`, `COSTS`, `budgetOf` | how much of the next field and set a picture makes: what is left over the pictures there are till its moment, in pieces that say what they cost (counted, never timed). A new piece of work there `yield`s its cost |
+| `Fields.late`, `Threads.afresh` | home from a galaxy: what one left stands until this moment's field and set are made, within two seconds, and goes over to them speck by speck |
 | `piece`, `DREW.pieces` | every piece of that work goes through here and is counted: one a sixtieth of a second, never more (`share` in the check) |
 | `makeSpark`, `leadSpark` | a spark is of the moment it set out |
 | `cyclical/hole-look.ts` `holeLookOf` | whether a hole feeds: this very moment; how its ring looks: as its fifth of a window began (`at`) |

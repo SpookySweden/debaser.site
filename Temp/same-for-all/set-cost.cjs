@@ -8,9 +8,12 @@ const kit = require('../no-hitch/kit.cjs');
 const [root, name, minutes = '60', sets = '3'] = process.argv.slice(2);
 const D = 'cyclical/darkmatter.ts';
 const G = (globalThis.SETCOST = { kind: 'threads', list: [], picture: 0 });
+// (Before SAME FOR ALL 3 and since: where a piece is made.)
+const text = require('node:fs').readFileSync(path.join(path.resolve(root), 'app/lib/backdrops', D), 'utf8');
 const plants = [
-  [D, 'if (!piece(kept.making)', "if (!piece(((globalThis as any).SETCOST.kind = 'field', kept.making))"],
-  [D, '  return making.next().done === true;', "  const S = (globalThis as any).SETCOST, t0 = performance.now(), done = making.next().done === true;\n  S.list.push({ kind: S.kind, ms: performance.now() - t0, picture: S.picture, done });\n  S.kind = 'threads';\n  return done;"],
+  [D, text.includes('if (!piece(kept.making, kept)') ? 'if (!piece(kept.making' : 'if (!piece(kept.making)', text.includes('if (!piece(kept.making, kept)') ? "if (!piece(((globalThis as any).SETCOST.kind = 'field', kept.making)" : "if (!piece(((globalThis as any).SETCOST.kind = 'field', kept.making))"],
+  text.includes('const { done, value } = making.next();') ? [D, '  const { done, value } = making.next();', "  const S = (globalThis as any).SETCOST, t0 = performance.now(), { done, value } = making.next();\n  S.list.push({ kind: S.kind, ms: performance.now() - t0, picture: S.picture, done: done === true });\n  S.kind = 'threads';"]
+    : [D, '  return making.next().done === true;', "  const S = (globalThis as any).SETCOST, t0 = performance.now(), done = making.next().done === true;\n  S.list.push({ kind: S.kind, ms: performance.now() - t0, picture: S.picture, done });\n  S.kind = 'threads';\n  return done;"],
 ];
 const at = 32;
 const me = kit.side(path.resolve(root), { meet: true, f: at / 60, w: 600, h: 323, plants });
