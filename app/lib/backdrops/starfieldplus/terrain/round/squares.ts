@@ -175,18 +175,27 @@ export const placeIn = (n: Node): { step: number; x: number; y: number } => { co
 const UNDER = 0.35;
 export const FLOATS = CORNERS * CORNERS * 8;
 /**
+ * (LAND WITHOUT WATER) A CORNER AMONG BLOCKS. A step of the mesh is two samples or four; a block's edge is one. With the one sample a corner lies on, an edge that ran aslant was hit here and missed there, and stood as a comb of even teeth, a step apart.
+ * So a corner has half of the highest within half a step of it and half of the mean over a step to each side: the edge runs on, and the block keeps its height. Told by samples within a square's own rim, so two squares say the same.
+ */
+export function overBlocks(h: ArrayLike<number>, k: number, step: number): number {
+  let most = -1e9, sum = 0; const half = step / 2;
+  for (let b = 1 - step; b < step; b += 1) { const v = step - (b < 0 ? -b : b); for (let a = 1 - step; a < step; a += 1) { const z = h[k + b * SIDE + a]; sum += v * (step - (a < 0 ? -a : a)) * z; if (z > most && a <= half && -a <= half && b <= half && -b <= half) most = z; } }
+  return (most + sum / (step * step * step * step)) / 2;
+}
+/**
  * A node's corners, eight numbers each: where it lies on the ball from the node's middle there (metres; worked out in doubles), its height; its height on the parent's mesh, how far it hangs down (skirt), and two to spare.
  * Heights are told from the node's own middle one, `base`. Returns that.
  */
 export function cornersOf(n: Node, S: Square, parent: Square | null, out: Float32Array): number {
   const { step, x: x0, y: y0 } = placeIn(n), k = 2 / 2 ** n.g, a0 = -1 + n.i * k, b0 = -1 + n.j * k, P: Three = [0, 0, 0];
-  const at = (s: Square, x: number, y: number): number => s.h[(y + EDGE) * SIDE + x + EDGE], base = at(S, x0 + 8 * step, y0 + 8 * step);
+  const at = (s: Square, x: number, y: number, wide = step): number => (s.bare !== undefined && s.l > 8 ? overBlocks(s.h, (y + EDGE) * SIDE + x + EDGE, wide) : s.h[(y + EDGE) * SIDE + x + EDGE]), base = at(S, x0 + 8 * step, y0 + 8 * step);
   let low = 1e9, high = -1e9;
   // The parent's mesh: every second corner of this one is one of its own; between them it is straight, over the same cross line as its two faces have.
   const pp = n.parent === null ? null : placeIn(n.parent), px = (n.i & 1) * 8, py = (n.j & 1) * 8;
   const above = (c: number, r: number): number => {
     if (parent === null || pp === null) return at(S, x0 + c * step, y0 + r * step);
-    const get = (u: number, v: number): number => at(parent, pp.x + u * pp.step, pp.y + v * pp.step), u = px + c / 2, v = py + r / 2, i = Math.floor(u), j = Math.floor(v), du = u - i, dv = v - j;
+    const get = (u: number, v: number): number => at(parent, pp.x + u * pp.step, pp.y + v * pp.step, pp.step), u = px + c / 2, v = py + r / 2, i = Math.floor(u), j = Math.floor(v), du = u - i, dv = v - j;
     if (du === 0 && dv === 0) return get(i, j);
     if (dv === 0) return (get(i, j) + get(i + 1, j)) / 2;
     if (du === 0) return (get(i, j) + get(i, j + 1)) / 2;
