@@ -14,14 +14,16 @@ import { DEEP } from './way';
 
 /** Where a thread is started from (`ring-boot.ts` fills it in; a check or a film puts its own there). */
 export const ringThread: { start: (() => Worker) | null } = { start: null };
-/** What the last picture had of it (for the checks, and for whoever shares the page's time with it): columns made on the page; how old the ring shown is, in steps; rings come in all. */
-export const RING = { columns: 0, made: 0, turns: 0, late: 0, lag: 0, fine: 1 };
+/** (`lag` and `fine` begin as fractions: begun as whole numbers, the drawer's quick code was thrown away in every picture from the first ring on, a dozen running.)
+ * What the last picture had of it (for the checks, and for whoever shares the page's time with it): columns made on the page; how old the ring shown is, in steps; rings come in all. */
+export const RING = { columns: 0.5, made: 0, turns: 0, late: 0.5, lag: 0.5, fine: 0.5 };
 
 /** What is in view: the net's columns (at the picture's own fineness, counted from north) and tangents. `now`: the clock, in steps of a sixtieth; `later`: how high the camera will be so many steps on. */
 export type InView = { from: number; to: number; highest: number; lowest: number; now?: number; later?: (steps: number) => number; still: boolean };
 
 const NO_CELLS: Stretch = stretchIn(new ArrayBuffer(0), 0);
-const NO_RING: Ring = { of: null, focal: 1, round: 64, height: 0, x: 0, y: 0, c0: 0, cols: 0, cut: 0, r0: 0, r1: 0, a: NO_CELLS, b: NO_CELLS };
+// (No whole numbers where a ring has none: with them it was another kind of thing to the browser, and the first ring there was threw the drawer's quick code away.)
+const NO_RING: Ring = { of: null, focal: 1.5, round: 64, height: 0.5, x: 0.5, y: 0.5, c0: 0, cols: 0, cut: 0, r0: 0, r1: 0, a: NO_CELLS, b: NO_CELLS };
 /** A ring that is asked for, or here: for which moment, how fine, from which light. */
 type Job = { ring: Ring; at: number; fine: number; light: NearSight; asked: number; depth: number; rooms: ArrayBuffer[]; ids: [number, number]; left: number; ms: number };
 let shown: Job | null = null;
@@ -50,10 +52,11 @@ function going(s: NearSight, v: InView, now: number): void {
 const nearest = (height: number): number => Math.max(0.42 * DEEP, height - 0.5 * DEEP);
 const goneBy = (s: NearSight, height: number, x: number, y: number, h2: number, x2: number, y2: number): number =>
   (s.focal * (Math.abs(height - h2) + Math.hypot((x - x2) / s.perEast, (y - y2) / s.perNorth))) / nearest(Math.min(height, h2));
-/** How far the ring shown has to be bent for a place: cells, for the nearest clouds; and how far off those are. */
-export function bentBy(height: number, x: number, y: number, perEast: number, perNorth: number): [number, number] {
+/** How far the ring shown has to be bent for a place: cells, for the nearest clouds; and how far off those are. (Said here, not handed back in a list: a new one each time was now of one kind to the browser, now of another.) */
+export const BENT_BY = new Float64Array(2);
+export function bentBy(height: number, x: number, y: number, perEast: number, perNorth: number): void {
   const it = ringShown(), least = nearest(Math.min(height, it.height));
-  return [(it.focal * (Math.abs(height - it.height) + Math.hypot((x - it.x) / perEast, (y - it.y) / perNorth))) / least, least];
+  BENT_BY[0] = (it.focal * (Math.abs(height - it.height) + Math.hypot((x - it.x) / perEast, (y - it.y) / perNorth))) / least; BENT_BY[1] = least;
 }
 /** A ring for the view `steps` on, `fine` of the picture's own fineness. */
 function planned(s: NearSight, v: InView, now: number, steps: number, fine: number): Job {
@@ -65,7 +68,8 @@ function planned(s: NearSight, v: InView, now: number, steps: number, fine: numb
   if (c1 - c0 + 1 > round) { c0 = Math.floor(v.from * per); c1 = c0 + round - 1; }
   const lowest = Math.min(v.lowest, v.lowest + w.dl * on), highest = Math.max(lowest + 0.05, Math.min(Math.max(v.highest, v.highest + w.dh * on), tallest(height) + 0.02));
   const r0 = Math.max(0, topRow(focal, highest) - Math.round(room)), r1 = endRow(focal, lowest - room / focal), cols = c1 - c0 + 1;
-  return { ring: { of: s.skin, focal, round, height, x, y, c0, cols, cut: cols >> 1, r0, r1: Math.max(r1, r0 + 1), a: NO_CELLS, b: NO_CELLS }, at: now + steps, fine, light: s.comes === undefined || s.comes >= 1 ? s : { ...s, comes: Math.min(1, s.comes + steps * (s.comesIn ?? 0)) }, asked: now, depth: 0, rooms: [], ids: [0, 0], left: 2, ms: 0 };
+  // (Whole numbers said as such: a ring where one of them was kept as a fraction was another kind of thing to the browser.)
+  return { ring: { of: s.skin, focal, round: round | 0, height, x, y, c0: c0 | 0, cols: cols | 0, cut: cols >> 1, r0: r0 | 0, r1: Math.max(r1, r0 + 1) | 0, a: NO_CELLS, b: NO_CELLS }, at: now + steps, fine, light: s.comes === undefined || s.comes >= 1 ? s : { ...s, comes: Math.min(1, s.comes + steps * (s.comesIn ?? 0)) }, asked: now, depth: 0, rooms: [], ids: [0, 0], left: 2, ms: 0 };
 }
 const sightOf = (job: Job): NearSight => ({ ...job.light, focal: job.ring.focal, sees: job.light.focal, height: job.ring.height, x: job.ring.x, y: job.ring.y });
 /** Whether what is in view then is wanted anew: another place, other light, or finer. */
@@ -124,6 +128,8 @@ function fitting(bytes: number): ArrayBuffer | null {
 
 /* ------------------------------------------------------------------ THE HELPERS */
 
+/** `one`: only one of the two threads makes rings now, both halves (`live.ts`: the air is growing on a third, and with all of them at work beside it the page's own thread is held up). `rough`: each ring half as fine, as in haste (`ahead.ts`). */
+export const LEAN = { one: false, rough: false };
 type Helper = { worker: Worker; world: number; /** Whether it has the curls and the streets, the same for every world. */ knows: boolean };
 let team: Helper[] = [], fetching = false, failed = 0, idle: ReturnType<typeof setTimeout> | null = null;
 const IDLE_MS = 60_000;
@@ -213,11 +219,13 @@ function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean
   const costs = (job.ring.cols * (job.ring.r1 - job.ring.r0) * COSTS.cell) / 2e6, may = hurry ? 1 : by > 3 ? (picture * 1000 * KEEPS_UP) / 60 : 90;
   // (Two at once, or more than two on their way, only while each picture needs its own.)
   if (by <= 3 && !hurry && jobs.length >= 2) return false;
-  if (costs > may) job = planned(s, v, now, lag, Math.max(0.5, Math.floor(Math.sqrt(may / costs) * 8) / 8));
+  if (LEAN.rough) job = planned(s, v, now, lag, 0.5);
+  else if (costs > may) job = planned(s, v, now, lag, Math.max(0.5, Math.floor(Math.sqrt(may / costs) * 8) / 8));
   if (!wanted(job, last, s)) return false;
   const { ring } = job, { skin, ...sight } = sightOf(job), rows = ring.r1 - ring.r0;
   job.depth = depth;
-  for (const [n, helper] of two.entries()) {
+  for (const [n, its] of two.entries()) {
+    const helper = LEAN.one ? two[0] : its;
     if (helper.world !== worldOf(skin)) tell(helper, skin);
     const wide = n === 0 ? ring.cut : ring.cols - ring.cut, room = fitting(wide * rows * STRETCH_BYTES);
     job.ids[n] = id += 1;
@@ -228,11 +236,12 @@ function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean
   return true;
 }
 function came(n: number, made: RingMade): void {
-  const job = jobs.find((one) => one.ids[n] === made.id);
+  // (Which half it is its number says: one thread may have made both.)
+  const job = jobs.find((one) => one.ids.includes(made.id));
   if (job === undefined) return;
-  const { ring } = job, cells = (n === 0 ? ring.cut : ring.cols - ring.cut) * (ring.r1 - ring.r0);
+  const { ring } = job, half = job.ids[0] === made.id ? 0 : 1, cells = (half === 0 ? ring.cut : ring.cols - ring.cut) * (ring.r1 - ring.r0);
   if (made.room === null) { jobs = jobs.filter((one) => one !== job); team[n].world = 0; last = null; return; }
-  if (n === 0) ring.a = stretchIn(made.room, cells); else ring.b = stretchIn(made.room, cells);
+  if (half === 0) ring.a = stretchIn(made.room, cells); else ring.b = stretchIn(made.room, cells);
   job.rooms.push(made.room); job.ms = Math.max(job.ms, made.ms); job.left -= 1;
   if (job.left > 0) return;
   jobs = jobs.filter((one) => one !== job);

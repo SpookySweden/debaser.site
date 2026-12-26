@@ -6,7 +6,7 @@
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
 import { FAR, GOES, NONE, type Ring, SURE, TONES, followAll, less, lookAll, ringRound, rowOf, toldTo } from './near';
-import { RING, bentBy, ringShown, tallest, tendRing } from './rings';
+import { BENT_BY, RING, bentBy, ringShown, tallest, tendRing } from './rings';
 import { tendRows } from './rows';
 import { LEVELS, WINDOW, type Skin, calm, ready } from './skin';
 import { type Room, levelsTo, roomFor, roomPiece } from './tops';
@@ -52,8 +52,8 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (v: number): number => { const c = clamp01(v); return c * c * (3 - 2 * c); };
 /** How many cells apart the net's points are. */
 export const NET = 4;
-/** What the last picture did, for the checks. */
-export const DONE = { nodes: 0, looks: 0, rows: 0, fine: 0 };
+/** What the last picture did, for the checks. (Fractions to begin with: `RING` in `rings.ts` says why.) */
+export const DONE = { nodes: 0.5, looks: 0.5, rows: 0.5, fine: 0.5 };
 
 /** Under this height over the middle top one is among the first clouds, at the middle top wholly (in radii). */
 const AMONG = 0.32 * DEEP;
@@ -352,7 +352,8 @@ let BENT = false, CO0 = new Float32Array(0), UP0 = new Float32Array(0);
  * lines' own columns and tangents are in `CO` and `UP`; the answers take their place.
  */
 function findAll(it: ReturnType<typeof ringShown>, many: number, round: number, x: number, y: number, perEast: number, perNorth: number, height: number, east: number, north: number, clears: number, struck: boolean): void {
-  const f = FA, [bent, least] = bentBy(height, x, y, perEast, perNorth);
+  bentBy(height, x, y, perEast, perNorth);
+  const f = FA, bent = BENT_BY[0], least = BENT_BY[1];
   if (bent > 2) followAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f, bent, least);
   else lookAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f);
   // (The lightning wants to know where each line went, before the answers take its place.)
