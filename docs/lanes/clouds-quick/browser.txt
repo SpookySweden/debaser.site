@@ -1,0 +1,40 @@
+main: made ready: the folds 1051 ms, the kernel 0.0 ms (null), from the first word 1086 ms
+main: outside, 77 dots: the first ever 247 ms, the later ones 194 125 120 126 114 104 125 112 108
+main: outside, 240 dots: the first ever 412 ms, the later ones 302 282 310 356 317 218 353 294 266
+main: the sky, 54 tiles of 60: the first ever 1370 ms, the later ones 981 1616 1022 1337 1802 793 1206 1742 871
+main: the page meanwhile: {"pictures":1880,"middle":16.665000000000873,"over25":0,"over40":0,"most":16.67000000000189}
+main: MB ready, no cloud yet  all 3.0, the helper 2.0, the page 0.8, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after one cloud      all 26.7, the helper 25.6, the page 0.9, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after one, at rest   all 26.3, the helper 25.2, the page 0.9, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after ten clouds     all 107.6, the helper 106.3, the page 1.1, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after ten, at rest   all 107.6, the helper 106.3, the page 1.1, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+new: made ready: the folds 1091 ms, the kernel 3.8 ms (true), from the first word 1130 ms
+new: outside, 77 dots: the first ever 190 ms, the later ones 148 87 89 95 87 80 88 84 79
+new: outside, 240 dots: the first ever 174 ms, the later ones 123 122 132 156 125 85 159 117 99
+new: the sky, 54 tiles of 60: the first ever 536 ms, the later ones 434 554 396 554 629 302 499 599 317
+new: the page meanwhile: {"pictures":1279,"middle":16.665000000000873,"over25":0,"over40":0,"most":16.67000000000189}
+new: MB ready, no cloud yet  all 5.2, the helper 2.1, the page 0.9, the kernel's own 2.0 (Chrome's count leaves it out: added to all)
+new: MB after one cloud      all 32.9, the helper 22.6, the page 1.0, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after one, at rest   all 32.9, the helper 22.6, the page 1.0, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after ten clouds     all 95.6, the helper 85.1, the page 1.2, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after ten, at rest   all 95.6, the helper 85.1, the page 1.2, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: made ready: the folds 1101 ms, the kernel 5.9 ms (true), from the first word 1144 ms
+new: outside, 77 dots: the first ever 211 ms, the later ones 173 114 88
+new: outside, 240 dots: the first ever 183 ms, the later ones 126 129 131
+new: the sky, 54 tiles of 60: the first ever 552 ms, the later ones 433 570 409
+new: the page meanwhile: {"pictures":803,"middle":16.664999999999964,"over25":0,"over40":0,"most":16.670000000000073}
+new: MB ready, no cloud yet  all 5.2, the helper 2.1, the page 0.5, the kernel's own 2.0 (Chrome's count leaves it out: added to all)
+new: MB after one cloud      all 32.8, the helper 22.6, the page 1.0, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after one, at rest   all 32.9, the helper 22.6, the page 1.0, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after ten clouds     all 60.0, the helper 49.6, the page 1.1, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+new: MB after ten, at rest   all 60.0, the helper 49.6, the page 1.1, the kernel's own 9.1 (Chrome's count leaves it out: added to all)
+main: made ready: the folds 1166 ms, the kernel 0.0 ms (null), from the first word 1204 ms
+main: outside, 77 dots: the first ever 245 ms, the later ones 209 166 115
+main: outside, 240 dots: the first ever 501 ms, the later ones 309 290 309
+main: the sky, 54 tiles of 60: the first ever 1388 ms, the later ones 1001 1667 1011
+main: the page meanwhile: {"pictures":1070,"middle":16.665000000000873,"over25":0,"over40":0,"most":16.67000000000189}
+main: MB ready, no cloud yet  all 3.0, the helper 2.0, the page 0.8, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after one cloud      all 26.6, the helper 25.5, the page 0.9, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after one, at rest   all 26.3, the helper 25.2, the page 0.9, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after ten clouds     all 61.4, the helper 60.2, the page 1.0, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
+main: MB after ten, at rest   all 61.3, the helper 60.1, the page 1.0, the kernel's own 0.0 (Chrome's count leaves it out: added to all)
