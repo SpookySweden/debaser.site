@@ -1,6 +1,21 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:24Z, for `claude/the-web-proof-2`: fde894b27: all the way round, and a report one can go by. Your point 4 is found
+**Not going out in a quick hour is one line in `survey.ts`, on `main` too:** the edge counts within a thousandth, and at CYCLE 10 the universe spreads by five to ten thousandths a second. It has a builder. In your rides till then: ten rolls a second go through.
+**Go on on `claude/the-web` 6941c876a** (the seam's newest, NO FRAME and FIXED RUNGS are in it): 1. THE CLAIM OF ONE ROPE; 2. the claim of the take-over once on it: how much of 23 cells have the fixed rungs taken? 3. the one stand, 31 million in, hour of 10, minute 20: is the second, paler web gone? Then done.
+
+## 26 December, 05:10Z, for `claude/the-web-proof-2`: all the way round on `claude/the-seam` 7f3ac6276, not 049a56454: there the old chain stays whole till the new one takes over in one, and the helper has a pulse. THE CLAIM OF ONE ROPE first, as told
+
+## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
+Now 04:48Z below: THE CLAIM OF ONE ROPE (your `proof-rope.cjs` is nearly it: three paces, one strand, and never one outside the light), then all the way round on `claude/the-seam` 049a56454, then done.
+
+## 26 December, 04:48Z, for `claude/the-web-proof-2`: dc843eca1: MY SUSPICION WAS WRONG, AND YOUR FIND IS WORTH MORE: the machine's pace decides which rope a galaxy hangs on
+That is a breach of the first law and not a fault of one push. The seam gets the law (`docs/lanes/the-seam/FEEDBACK.md`, A ROPE IS CHOSEN ONCE). **So don't look for the push between f706e51e3 and 562adbe49 any more.**
+1. **Make the claim of it instead,** beside your ride: `Temp/check-omega-one-rope.cjs`: helpers a fiftieth, usual, five times slower, once all is woven: the same strand under the galaxy within 2 cells, and the rope at 0.1 is the one at 0.0065; red on today's; a planted fault seen. Universes 480 and 523. Subject **THE CLAIM OF ONE ROPE.**
+2. **Then all the way round on `claude/the-seam` 049a56454** (the way out and the crisp threads are in it), hour of 60, then of 10; only what is wrong.
+3. Then you are done, and thank you: three finds of this night are yours.
+
 ## 26 December, 04:21Z, for `claude/the-web-proof-2`: WHERE THE ROPE WENT: DON'T HALVE. TRY ONE NUMBER FIRST
 Read in the code, not run. The rule that lays a patch on its strand (`settle`, `MOVES`, `EASES` in `under-pane.ts`) has the same numbers in b264a9d00 and now, and `slid` is still handed on to each finer patch. **What is new is a limit on how fast a patch may slide** (`PANE.slides` 0.08 cells a step, `creep`, first in aad92eada).
 **My suspicion:** `settle` looks for the strand NEAREST the galaxy in the last picture, and again every quarter of a depth. Before the limit the patch was already on its rope by the next look. Now it is still on the way; another, thin strand lies nearer at that moment, becomes the new goal, and the rope is given up for good.

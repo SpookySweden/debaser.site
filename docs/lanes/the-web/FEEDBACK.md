@@ -1,5 +1,12 @@
 # Feedback
 
+## 26 December, 05:24Z: 5bff49d63 FIXED RUNGS and 6941c876a: taken, and the table is what one needs to decide by
+1. **1.22 stays for now,** it is nearly true at every depth. **Then your mixed ones (1.8 at first to 1.15 at last): try them now, one line.** What is seen at a take-over is how far two chains lie apart, so they are worth it if at depths 3 AND 4, minutes 14 and 30: two chains six seconds apart lie within 2 cells in the middle and 5 at nine of ten, and the web is no farther from its half-steps than one and a half times "the web about another middle". By your table the mixed ones miss that second word at depth 4, minute 30 (5.8 for 2.4): perhaps 1.6 to 1.15. **Two tries, no more;** else 1.22 stays and the glide does the rest.
+2. **The board once on 6941c876a and what comes of 1:** I look first at `knot5`, `d5`, `map`, `shape`.
+3. **Then the cloth of 36:00:** `HOUR.to` lets all of the web go at 36:00, while the ending still wants it to its last picture: it holds the last chain (no new ones) until the cycle ends. Subject THE LAST CLOTH IS HELD.
+
+## 26 December, 05:10Z: after FIXED RUNGS join `claude/the-seam` 7f3ac6276 (clean with your 32d0b5384, tried dry), not 049a56454. How do the rungs stand? If the wider ones cost another hour, take the narrow ones first and push: the glide waits for them
+
 ## 26 December, 04:34Z: your find is mended: `claude/the-seam` 049a56454, CRISP FROM NEAR (`knot5` and `d5` beside round 11, seen). It is clean with your 8b587f065: after FIXED RUNGS join that one, not 4277839c6; then the whole board once
 
 ## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
