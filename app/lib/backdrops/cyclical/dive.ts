@@ -528,6 +528,8 @@ function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState, model: Ga
  * (One and no more: with two or four so early every later picture inside a galaxy cost up to a millisecond and a half more, and the way in was no smoother: 2026-12-26.)
  */
 const FIRST_DRAWN = 1;
+/** Asked for so many rolls sooner than any other. */
+const FIRST_SOONER = 4;
 /** (With the warm-up switched off there's nothing to wait for.) */
 const firstToCome = (): boolean => WARM.drawn < Math.min(FIRST_DRAWN, WARM.most);
 /** Its pieces are the longer ones: each counts for so many of a picture's least (`WAITED_LEAST`, `WANTED_LEAST`). */
@@ -1267,8 +1269,8 @@ function standWanted(state: OmegaState, env: EngineEnv): number {
   const { aim, cam } = cosmos.root;
   const { matterIn } = cosmos.rails;
   if (env.still === true || panesShown(cosmos) !== 1 || scaleAt(cosmos.rails.f) < 1) return -1;
-  // (The page's first is asked for two rolls sooner: it takes so much longer, `firstReady`.)
-  const made = firstToCome() ? STAND.made / ZOOM.step ** 2 : STAND.made;
+  // (The page's first is asked for so many rolls sooner: it takes so much longer, `firstReady`, and is to be there when it is first seen, on a slow machine too.)
+  const made = firstToCome() ? STAND.made / ZOOM.step ** FIRST_SOONER : STAND.made;
   const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > made;
   // (Riding a meeting, the two are seen in it, however near one goes by, till you roll in.)
   if (MEET.on && riding(cosmos) !== null && cam.z < STAND_MET.from) return -1;
