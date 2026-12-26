@@ -280,6 +280,21 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       if (free[up] === 1) h[up] = line[k];
     }
   }
+  if (ARRIVES.leans) {
+    /** How high the ground must stand, for some river's sake: its line, less what a slope holds from there to here. */
+    const under = new Float32Array(cells).fill(-1e9);
+    for (let k = 0; k < cells; k += 1) if (river[k] === 1 || river[k] === 2) under[k] = line[k];
+    const from = (k: number, d: number): void => {
+      const v = under[k + step[d]] - steep * holds[k] * far[d];
+      if (v > under[k]) under[k] = v;
+    };
+    // (There and back, twice: what is beside, then what is beside that.)
+    for (let turn = 0; turn < 2; turn += 1) {
+      for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) for (let d = 0; d < 8; d += 1) if (step[d] < 0) from(y * n + x, d);
+      for (let y = n - 2; y > 0; y -= 1) for (let x = n - 2; x > 0; x -= 1) for (let d = 0; d < 8; d += 1) if (step[d] > 0) from(y * n + x, d);
+    }
+    for (let k = 0; k < cells; k += 1) if (free[k] === 1 && river[k] === 0 && h[k] < under[k]) h[k] = under[k];
+  }
   // (What a bank stood up under stands no lower than it.)
   for (let q = cells - 1; q >= 0; q -= 1) {
     const k = run[q];
