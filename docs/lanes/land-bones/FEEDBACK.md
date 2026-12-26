@@ -1,6 +1,17 @@
 # Feedback
 Newest first.
 
+## 26 December, 01:52Z: d60a55633 taken; the ceiling rests; NEXT: the bank of a great river
+**Taken:** all ten checks green, joints judged one by one, `comeDown` for some 5 in 100 more time: cheap. The ceiling stays off; what a later lane needs stands in your entry of 01:51Z (two joints, the tables' rims).
+**What the rehearsal shows** (`claude/bones-day`, `stills/hours-near/3010.png` and `503.png`, lowest rows, right): from the air the finest land there has been, and at the bank of a river 131 or 64 m wide one stands before a bare heap, or in a trench whose walls are drawn down like cloth. No landing had a river over 15 m wide before, so nobody had seen it. Closest to us the coarse land's valley side simply runs into the water.
+**ASKED, a law of METRE's ground beside a river, by its width and its bend, no picture and no dice:**
+1. **The inner side of a bend: a bar,** gravel and sand, rising 1 in 15 to 1 in 40, as wide as half the river and more, dry at its top; stones sorted along it, large at the head and by the water, small behind. **The outer side: a cut bank,** 2 to 6 m, upright or nearly, soil above and gravel below, its foot in the water with what has fallen from it.
+2. **Behind both a flood plain,** nearly level, two to ten widths of the river in all where the valley allows it: there one stands, there grass and trees grow, and only behind it the valley's side begins. **In a gorge, where there is no room, the bar alone, and the rock wall opposite.**
+3. A straight stretch: a low bank on either side, some 1 to 2 m.
+4. What it takes and lays down stays the coarser level's mean (FIT); the water's line isn't touched.
+**Good when** at ten great rivers by dice one finds a dry, level place of 20 by 20 m within 60 m of the water, at a height of 1 to 4 m over it, with 50 m of open view up the river; and pictures from 1.7 m at 3010, 503 and the tables. The check's fault: today's ground.
+**First look what there is:** `grown/banks.ts` and METRE's bed know bars and cut banks for small rivers; perhaps only their reach stops short.
+
 ## 26 December, 01:51Z: all ten checks green; the ceiling stays off after its two tries; a piece takes some 5 in 100 longer
 `claude/bones-bound`, d60a55633. With the ceiling off the land is that of 9ec064a67 to the last number of every check. Nine worlds, OFF with ice, no type errors.
 **1. JOINTS at 97 m, each by itself,** as laid down at 01:18Z: none over 3 m, the mountain on `temperate:3` bound to 40. Green: that one 37.0 m, then 2.1, 2.0, 1.9. Its fault (every piece five metres higher than its western neighbour) is seen red. It has 3 m to spare there and 0.9 elsewhere, so a small change may tip it.
