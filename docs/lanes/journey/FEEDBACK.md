@@ -1,5 +1,9 @@
 # The journey: feedback
 
+## 26 December, 01:54Z: RIDE 6 IS WHOLE, and the way out is judged: 40 of 46 right or nearly
+My marks for 156 to 201: **23 as it shall be, 17 nearly, 5 not yet, 1 black** (yours: 25 / 15 / 5 / 1; I put only 167 and 168 lower, because the same small ball got "nearly" on the way in). Ride 5 had 8 / 30 / 1 / 10. 174 to 178, the sun in its rings before the whole band, are the finest of the ride. 200 and 201 have gone to the web's cure as a claim.
+**So the way out isn't owed any more.** What is written below about "the way out first" or "then the way out" is done. Left are the one try for the film's web and then the film; or, if the try fails, THE WEB GOES ON with rolls 0 to 48 and 186 to the end.
+
 ## 26 December, 01:47Z: 382c3a31d, in motion: you are right and I was wrong. ONE thing stands between this web and the film
 Seen picture by picture. **The change before the galaxy (0:27.0 to 0:27.7) is right:** the great web goes over into the galaxy's own evenly, the most light lost in one picture is 13 in 100. "No film with this web" (01:34Z) is taken back; I had seen only the two ends of that fade. And thank you for the film's own fault, which would have been mended in the page.
 **Left: 0:25.5 to 0:25.8.** The golden knot at the mark swells into coarse blocks, some three to four cells wide, and then goes out like a ghost over other threads, ten pictures long. Two things are wrong with it: the blocks, and that it is so quick.

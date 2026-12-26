@@ -8,6 +8,11 @@
 **How both read it alike:** `git fetch origin && git log origin/claude/the-seam --since=2026-12-26T01:45:00Z --until=2026-12-26T02:15:59Z --oneline`. A line there that is about the cure: the-seam's. No such line: web-memory's.
 **Whoever writes it,** the order of the one helper's work and the claims are those of `docs/lanes/the-seam/FEEDBACK.md` on `main`, 01:22Z and below, and the picture to reach is `claude/journey-6` b7f35c9ff, `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 017 to 025.
 
+## 26 December, 01:54Z: ONE CLAIM MORE for whoever writes THE WEB GOES ON: in, down, and all the way OUT again
+Ride 6 is whole (`claude/journey-6` 80409c0e9, its REPORT, "200, 201 out"). After the bank and the whole way back the web is there again up to the whole map (195 to 199 are right). **One roll farther, at 1.05 maps wide, only the map's points stand on black, for two and a half minutes:** the page says it waits (`out.waits`), `wideCloth` gives nothing, and no helper has work. So the box about the map is wanted and nobody asks for it. By its look the same fault as the standstill; not proved.
+**The claim:** in to depth 5, out again to the shape in the dark, and the web about the map is there within 20 s, the second time as the first. What one looks at out there is the box (depth 0): it stands first in the order then, like the leaves on the way in.
+On the way out as well: 191 to 193 are the smooth beam, 190 is black (17 million light-years wide).
+
 ## 26 December, 01:48Z: ONE place in full view is left, not two; and LOOK FIRST at 0:26.8
 - **25 to 26 is the only one.** In motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`, 0:25.5 to 0:25.8) the bright knot in the rope stands in large cells and goes over into another drawing within a third of a second. 30 to 31 is even and right.
 - **LOOK FIRST, mend nothing there meanwhile: the swaps at 0:26.8 and 0:26.9 in the films of rides 4 and 5** (the sections of 25 December). The film tool never waited for the way to one galaxy: its question went by a clock that stands while the film waits. So it outran the page. What you have measured on your own bench stands as it is, the matter laid twice above all; but whether anything is still left at 0:26.8 only a film with the mended tool can say (`Temp/JOURNEY/film.cjs` in 382c3a31d).
