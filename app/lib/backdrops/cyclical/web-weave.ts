@@ -587,6 +587,8 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is
     along(rests, 4);
     room.back(before);
   }
+  // (Before more room is taken: the kernel may grow for that, and what is lent there is lost with it.)
+  const kept = keptOf({ at: rests, wide });
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);
@@ -595,7 +597,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is
   new Uint8Array(room.memory.buffer, balls, all * 32).fill(0);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
-  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: keptOf({ at: rests, wide }), count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars };
+  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars };
   room.back(start);
   return made;
 }

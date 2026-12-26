@@ -192,8 +192,8 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
   // (So near that its parts lie farther apart than the cells. And the brightest galaxies are seen from farthest: five doublings of them come between the two depths.)
   // (In a picture of fewer cells every part is laid softly, for in a hollow they lie farther apart still.)
   const soft = view.fine === 0 ? 1 : Math.min(3, Math.floor(((zoom * w) / PARTS.cells) * 0.62));
-  // (Seen from nearer than it was cut for each part is laid along its thread as far as to the next, by degrees; in a picture of fewer cells always.)
-  const long = view.fine === 0 ? 1 : Math.max(0, Math.min(1, ((zoom * w) / PARTS.cells - THROW.long.from) / (THROW.long.to - THROW.long.from)));
+  // (Seen from nearer than it was cut for each part is laid along its thread as far as to the next, by degrees; in a picture of fewer cells always. But never the whole box, whose fine threads are a cell wide and no more: spread over two they would lose their light, and half of them be gone from the shape in the dark.)
+  const long = P === SIDE ? 0 : view.fine === 0 ? 1 : Math.max(0, Math.min(1, ((zoom * w) / PARTS.cells - THROW.long.from) / (THROW.long.to - THROW.long.from)));
   // (In a picture of fewer cells each would light a whole patch: there all are fainter.)
   const thin = (view.shine ?? 1) * Math.min(1, (w / (1.12 * 384)) * (w / (1.12 * 384)));
   const [low, high] = THROW.comes;
