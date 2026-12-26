@@ -43,7 +43,7 @@ Over 34 degrees of sun the land near by went on growing lighter and yellower tha
 
 ## B5. A square's 37 ms: tried once, left
 `past.ts` came to `main` byte for byte as this branch has it, so nothing had to be joined. In a copy `basin` and `scarp` took one word more, left out by everybody else: who tells them how a wall varies along its way (`varies`, `spurs`, `slid`). `dead-fast.ts` asked those three at every fourth sample where their waves are wide enough, laid them between by a cubic, eight samples at a time and only where a wall stands. It held against `sample` (0.017 of a sample at the most). **It saves 7 in 100, some 3 ms of 37, not 6: so it isn't in,** and `past.ts` needs no new word. The change is described here should somebody want it; nothing of it is kept.
-**What my torn borders cost:** measured in pairs in one process, old and new in turns, a square takes 10 in 100 longer than in the first session, some 4 ms: the lava's edge, asked at large twice, is most of it, and only in squares where a border lies.
+**What my torn borders cost:** measured in pairs in one process, old and new in turns, a square takes 10 in 100 longer than in the first session, some 4 ms: the lava's edge, asked at large twice, is most of it, and only in squares where a border lies. On the page's own helpers, quiet (`cost.cjs`, 1998:s1p2): **32 ms a square with one helper, 41 with two,** the ball after 2.5 and 2.2 s, a whole view of 224 squares after 7.4 and 4.8. (The first session had 37 and 45 on its machine; the two aren't to be held against each other, the pairs are.)
 
 ## B8. Memory: let go when one leaves, yes; a lower peak, no
 A dead world's squares give their bytes back the moment one has left (`letGo` in `dead-land.ts`), not when the browser next clears up. Rubbish in the page's thread after leaving: 78, 47, 47 MB before, 14 to 20 now (the only one of these numbers that stands clear of the swing). The page's process after leaving: 357 to 378 before, 316 to 352 now.
@@ -66,6 +66,12 @@ LETGO has a part more (the bytes are gone after leaving), its fault planted and 
 Let `PASTS.dry` give a past to every world for which `noSea` holds, not only where there is no water at all: then the dry worlds of B6 need no `PASTS.wet`.
 
 In `varies` (`past.ts`) the loop's `o += 1` comes before `a = o === 0 ? 0.21 : a * 0.52`, so 0.21 is never taken: the waves stand 0.31, 0.16, 0.084, 0.044 high and not 0.31, 0.21, 0.11, 0.057. The walls look right as they are; only the words and the sums don't agree.
+
+## Proved on the last state
+`node Temp/check-land-without-water.cjs --plants`: OFF, LETGO, DOOR, SAME, HEIGHT, RIMS, HUE, SUN, LIGHT, SMALL, STONES, TORN, COMB, GUARD, DRY hold, and every planted fault is seen. New are LIGHT, TORN, COMB, DRY and LETGO's bytes. In the one run of everything together four lines were red: two were planted texts the join had moved, one the check's own reading of the switch, one (`its helpers dead`) ran out of time on a full machine; mended, each was run again and holds. OFF: 336 pictures of two journeys are the same as those of the commit where this branch left `main` (4219ae1cd), to the last cell. SUN asks for the new law (never lighter than at noon on level ground). `guard.cjs` whole: 279 of 279 dead worlds go the quick way, on the last state. `check-world-pasts` and `check-hills-nets` hold. `npm run verify` passes (lint, colours, types, build).
+
+**Not joined with `main`:** sixteen files of other lanes clash (`climate.ts`, `globe.ts`, `round.ts`, `record-live.ts` and more), for this branch carries `claude/worlds-2` and `claude/land-for-all` as they were before they went in. `past.ts`, `planet.ts`, `paper-dead.ts` and `paper-dead-card.ts` are the same there to the byte. Which side stays in the others is the line's keeper's to say.
+**Not measured:** a real card, still. Please time.
 
 ## FOR THE LINE (new)
 `tearLight(l, ...)` in `paper.ts` gives `l` back untouched where `uLined` is over 0; the country's joiner sets the same call beside its own `l`. Claim LIGHT draws the look on a card with water: 0 of 192,000 cells differ. **Asked again after that join.** Green worlds have the same hard end of the day at 0.01, hidden more by their softer shade. `squares.ts` `cornersOf` asks `overBlocks` only where a square has `bare`.
