@@ -266,6 +266,21 @@ Your claims AT REST and BY TURNS go by the count: change them to the law. The ow
 ## 00:37Z, 26 December: the other ways of seeing, from a second reader's look at 386bbb633 with both switches on
 Other universes (457, 461, 470), whole and at rest, two and four panes, and `omega-laws` were looked at there and are right. Two finds.
 
+### FIRST OF ALL (01:13Z, 26 December): join `claude/ending-on-holes`, before you write 7, 8 or 9
+Another hand has made the ending cheaper meanwhile, on the same ground: `claude/ending-on-holes`, 769307f6e. It holds your 99c375bee and is simply further on, so your branch only moves forward to it, without a clash (`git merge --ff-only`; if you have pushed since, an ordinary merge).
+**What it changes:** the band before the edge has a file of its own, `mass-band.ts` (some 300 lines out of `mass-draw.ts`), and the rings' helper works it out beforehand. By its own count 2 to 2.5 ms less at 47:48, 49:00 and 50:12.
+**The picture is the same,** counted by me without helpers: seven moments (42:15, 44:00, 46:00, 47:00, 47:48, 49:00, 50:12), resting and whole, 600 x 323, in four universes, two with the dark from the left (456, 457) and two from the right (458, 459): 56 pictures, not one cell apart from yours. With both switches off another ten, the same. With the helpers running I have not compared: its own checks (`check-omega-ending-rings.cjs`, `check-omega-drawing-out-look.cjs`) do, so run them once after the join.
+**From then on `mass-draw.ts`, `mass-band.ts` and the helpers are yours alone.** WEIGHT's own chart (7) needs the edge's line but not the band; the band's inks for HEAT and GASES (8) now belong into `mass-band.ts`, and the helper must not keep inks of another view.
+For your point 3, the dark from the right: universes 458, 459, 460, 462, 463 have it there; 456, 457, 461, 464 to 467 have it on the left.
+
+**Its maker's rules for the new files** (nobody else writes in them any more):
+1. `mass-band.ts` has three steps: `gatherBand` (who stands in it), `planBand` (how each looks, but for its own ink), `layBand` (lays it). The page and the rings' helper use the same lines, so a change of its look goes into `planBand` or `layBand`, and both have it. Your `straysOf` is in there.
+2. A file the helper loads must never lead to one that starts a worker: `mass-band.ts` may not import `mass-draw.ts`.
+3. **`planBand` runs ahead of the picture, in the helper: it may use only what follows from the cycle and the moment.** What only the page knows (the pointer, the palette, a way of seeing such as WEIGHT or HEAT) belongs into `layBand`, or into the helper's key (`ringsAhead` in `mass-draw.ts`). For 8 that means: inks in `layBand`. For 7: in WEIGHT don't ask the helpers at all.
+4. The page makes the band itself where the helper's is beside the moment by over a tenth of a step, or where a galaxy in it is drawn off its own place.
+After any change there: `node Temp/check-omega-ending-rings.cjs` (with `--plants bandwhen,bandaside,anylook`), `node Temp/ending/same.cjs <folder with the other app/lib> --part 0..3` where the picture is meant to stay, `node Temp/ending/split.cjs --threads` for the times and `--cold` as a visitor meets it.
+**A weak place, not explained yet:** cold, for some 30 pictures until both helpers have answered, a picture takes 26 to 29 ms at GitHub, one in twenty 53 to 70. That is somebody opening the page in the middle of the ending. The cause is being measured by the same hand and comes here; nothing for you to do till then.
+
 ### 7 of the ending, a MUST, before `ENDING READY`: WEIGHT is wrong in it
 WEIGHT is a map of what weighs, not of light. Today a hole is the top of its scale, a pale disc. In the new ending a hole is black with coloured rings, as if it weighed nothing: `massPane` in `sim.ts` draws the whole picture of LIGHT and then only puts it on the scale (`weighLight`), and black has no light. The same would be true of the great dark itself, the heaviest thing there is.
 **So in WEIGHT the ending draws its own chart and none of the light:** no rings, no bent light, no gold and no red (they weigh next to nothing), no `weighLight` over it.
