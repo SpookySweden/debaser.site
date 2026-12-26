@@ -1,5 +1,5 @@
 /**
- * LAND FOR EVERYBODY, the hand (`./land-for-all-watch.ts` sends for it once one goes to the world of the hour): the land made ahead for a world that is in this universe by itself, laid over today's while one goes there. The parts are FLY THE
+ * LAND FOR EVERYBODY, the hand (`./land-for-all-watch.ts` sends for it once one is in the galaxy of the hour's world): the land made ahead for a world that is in this universe by itself, laid over today's while one goes there. The parts are FLY THE
  * LAND's (`./fly-the-land-on.ts`: its files, its light, its ball, its patches). What is other here:
  *  - NOTHING IS PUT ANYWHERE. The world is the body that is there, at its hour, turning, going round its own sun; the land lies in the body's own frame; the page never jumps.
  *  - TODAY'S GROUND STANDS UNTIL THE NEW ONE CAN, and wherever it can't. `share` says how much of the new one is over it (0 to 1). It goes up only from 100 km and higher, so never under somebody's feet; where the new one can no more, it goes
@@ -18,13 +18,14 @@ import { SHOWN } from './starfieldplus/terrain/land-at';
 import { layClouds } from './land-for-all-clouds';
 import { liesAt } from './land-for-all-door';
 import type { World } from './starfieldplus/terrain/planet';
-import type { GlobeView } from './starfieldplus/terrain/globe';
+import { terrainWorld, type GlobeView } from './starfieldplus/terrain/globe';
 import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terrain/grown/record-file';
 import { AFAR, SAMPLES, cellsOf, drawAfar, type From } from './starfieldplus/terrain/round/afar';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look } from './starfieldplus/terrain/round/round';
 import { CORE, RADIUS, dot, type Eye, type Three } from './starfieldplus/terrain/round/squares';
+import { drawnBy, scratch } from './starfieldplus/draw-lists';
 import { bodiesOf } from './starfieldplus/layers';
 import type { StarState, TerrainView } from './starfieldplus/state';
 import { pixel, type Palette } from './engine';
@@ -32,6 +33,8 @@ import { pixel, type Palette } from './engine';
 export type AllHand = LandHand & {
   /** The first four files as they came. */
   take: (first: Record<string, ArrayBuffer>) => void;
+  /** ...of which only its small sheet is put on, while one is no nearer than its galaxy: no thread, no card. */
+  dress: (first: Record<string, ArrayBuffer>) => void;
   /** Everything but the small sheet let go: threads, squares, all that lies on the card. */
   drop: () => void;
   /** False: the card or a helper is gone, or the pictures were too slow on this visit: nothing is to be taken. */
@@ -42,6 +45,8 @@ export type AllHand = LandHand & {
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
+/** No clouds overhead while one is above them: they come in from 12 km down and are whole at 8. (Today's come in from 140, for its ground is seen from no lower than 19.) */
+const OVERHEAD = { from: 12_000 / RADIUS, fade: 4000 / RADIUS };
 /** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
 const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** How often the pictures were too slow in this session, over all worlds. */
@@ -53,6 +58,11 @@ export function fits(one: HourWorld, place: Place, world: World, galaxy: StarSta
   const sys = bodiesOf(galaxy.systems)[one.system], body = sys?.bodies.find((b) => b.planet === one.planet && b.moon === -1), its = place.world.body;
   const like = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
   return body !== undefined && body.kind === its.kind && like(body.radius, its.radius) && like(body.air, its.air) && like(body.starDistance, its.starDistance) && like(sys.suns[0].heat, place.world.sun.heat);
+}
+/** How many cells wide to a side its disc was in the last picture of its galaxy (0: it wasn't drawn). */
+function wideNow(galaxy: StarState, one: HourWorld): number {
+  if (drawnBy.is === galaxy) for (const n of scratch.order) if (scratch.kind[n] === 1 && scratch.system[n] === one.system && (scratch.which[n] - 1) % 16 === one.planet) return scratch.rad[n];
+  return 0;
 }
 /** `v` turned about the unit way `a`. */
 const turnedBy = (v: ArrayLike<number>, a: Three, w: number): Three => {
@@ -83,13 +93,19 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   };
   /** Nothing more of it, from this very picture on. `forGood`: of no other world either. */
   const stop = (because: string, forGood = true): void => { SEEN.failed = because; dead = true; share = 0; drop(); refuse(because, forGood); };
+  /** Its small sheet alone, and where its land was made: all that its ball is drawn with until the card is ready. */
+  const worn = async (first: Record<string, ArrayBuffer>, late: () => boolean): Promise<Awaited<ReturnType<typeof opened>> | null> => {
+    const [small, ball] = await Promise.all([opened(first['small.bin']), opened(first['ball.bin'])]); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
+    if (late()) return null; if (sheet === null) sheet = new Uint16Array(small.body); place = (JSON.parse(ball.head) as { place: Place }).place; return ball;
+  };
+  const failed = (e: unknown): void => { drop(); refuse(e instanceof Error ? e.message : String(e)); };
+  const dress = (first: Record<string, ArrayBuffer>): void => { const its = turn, late = (): boolean => its !== turn || dead; worn(first, late).catch((e: unknown) => { if (!late()) failed(e); }); };
   const take = (first: Record<string, ArrayBuffer>): void => {
     const its = (turn += 1), late = (): boolean => its !== turn; files = new Files(); const own = files;
     const load = async (): Promise<void> => {
-      const small = await opened(first['small.bin']); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
-      const [ball, inks, shares] = await Promise.all([opened(first['ball.bin']), opened(first['paper.bin']), opened(first['shares.bin'])]); boot = await bootUp(); if (late()) return;
+      const ball = await worn(first, late); if (ball === null) return;
+      const [inks, shares] = await Promise.all([opened(first['paper.bin']), opened(first['shares.bin'])]); boot = await bootUp(); if (late()) return;
       const told = JSON.parse(ball.head) as { place: Place; heads: Head[]; more?: string[]; things?: string; map?: string; stands?: string }, paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body), withMap = (name: string): boolean => name[0] >= '2' && told.map !== undefined && one.files[told.map] !== undefined;
-      sheet = new Uint16Array(small.body); place = told.place;
       own.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; });
       // (Squares of level 2 and finer have their inks in a file of the way down: they come with it, or a plain one would stand among the map's.)
       own.add(told.heads, ball, (n) => !withMap(n));
@@ -113,7 +129,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       };
       loaded = true;
     };
-    loaded = false; load().catch((e: unknown) => { if (!late()) { drop(); refuse(e instanceof Error ? e.message : String(e)); } });
+    loaded = false; load().catch((e: unknown) => { if (!late()) failed(e); });
   };
   let loaded = false;
 
@@ -190,7 +206,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   /* ---- The pace: pictures too slow, for three seconds. */
   let paces: [at: number, ms: number][] = [], shownAt = 0;
   const pace = (): void => {
-    const now = performance.now(), ms = now - shownAt; shownAt = now; if (share < 1 || ms > 1000) { paces = []; return; }
+    const now = performance.now(), ms = now - shownAt; shownAt = now; if (share < 1 || !ready || ms > 1000) { paces = []; return; }
     paces.push([now, ms]); while (paces.length > 0 && now - paces[0][0] > RULES.slowFor) paces.shift();
     if (paces.length < 4 || now - paces[0][0] < RULES.slowFor * 0.9) return;
     const s = paces.map(([, v]) => v).sort((a, b) => a - b); if (s[s.length >> 1] <= RULES.slow) return;
@@ -198,7 +214,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   };
 
   const hand: AllHand = {
-    take, drop,
+    take, drop, dress,
     get holds() { return files !== null; },
     get wants() { return !dead && !tired; },
     small(world, view) {
@@ -207,6 +223,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       return view.r >= AFAR.point;
     },
     bare(world) { return !dead && !!world && world === mine && share >= 1; },
+    deck(world) { return !dead && world === mine && share >= 1 ? OVERHEAD : null; },
     ink(world) {
       const its = world ? stands.get(world) : undefined; if (dead || sheet === null || !world || world !== mine || share < 1 || its === undefined) return null;
       if (its.point !== null) return its.point; const { stood } = its;
@@ -225,12 +242,16 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       if (dead) return given;
       files?.tidy(); // (files nobody reads any more are closed, helpers nobody wants anything of end)
       if (mine !== null && place !== null && fitted !== mine) { if (galaxy === null || !fits(one, place, mine, galaxy)) { stop('another body', false); return given; } fitted = mine; }
+      // (Its World is the page's own, made by the page's own hand a little each step; only sooner than a wide ball would ask for it. Never in the place of another that is being made.)
+      if (mine === null && galaxy !== null && sheet !== null && !tired && (galaxy.terrain.making === undefined || galaxy.terrain.making.key === `${one.system}:${one.planet}:-1`)) terrainWorld(galaxy.terrain, galaxy.systems, one.system, one.planet);
       if (mine !== null && grow !== null) grow(mine);
       if (!followed && tired && slowVisits < RULES.visits) tired = false; // (a new visit)
       if (files?.failed || round?.helpers?.failed === true) { tired = true; slowVisits = RULES.visits; SEEN.failed = 'a helper ended'; }
       // How much of it is over today's.
       const falls = t === null ? 0 : (t.c.lhAim - t.c.lh) * (1 - Math.exp(-(COMES * 2) / 0.35)), high = t === null || (up >= RULES.from && up * Math.exp(Math.min(0, falls)) >= RULES.from);
       const lies = ready || (came && sheet !== null && (t === null || up > STANDS_IN)), can = !tired && lies;
+      // STILL A POINT: nothing of it has been seen, so nothing need be exchanged. It is the new one from now on. (Who has seen today's ball gets the new one by the patch.)
+      if (galaxy !== null && mine !== null && fitted === mine && sheet !== null && !tired && t === null && share < 1 && wideNow(galaxy, one) < AFAR.point) { share = 1; came = true; }
       if (drawn && galaxy !== null) { if (can && high) rises = true; if (!can) rises = false; if (rises) share = Math.min(1, share + gone / COMES); else if (!can) share = Math.max(0, share - gone / COMES); if (share >= 1) came = true; }
       drawn = false; SEEN.come = share; if (tired && share <= 0 && files !== null) drop();
       if (t !== null && t !== over_) { over_ = t; floor = t.c.floor; aimed = NaN; }

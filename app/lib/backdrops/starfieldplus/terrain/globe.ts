@@ -2556,7 +2556,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
-  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const own = LAND.hand?.deck?.(w) ?? null; // (LAND FOR EVERYBODY: over the new land it comes in lower down)
+  const over = viaCam && v.weather !== null && skyIn > 0 ? ((own?.from ?? DECK) - (D - 1)) / (own?.fade ?? DECK_FADE) : 0;
   const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
   const deck = deckIn > 0 ? v.weather : null;
   if (deck !== null) {

@@ -25,6 +25,8 @@ export type Cut = {
   rows: Float32Array; reach: Float32Array; whose: Uint32Array;
   /** Six numbers a tile, the lowest and the highest corner of all its things can cover; its first thing (and one more at the end); its widest stone; the part it is of; and each part's first tile (and one more at the end). */
   box: Float32Array; from: Uint32Array; big: Float32Array; part: Uint32Array; first: Uint32Array;
+  /** A POOL (THINGS ANYWHERE): its rows lie on the card alone, and `rows` and `whose` are empty. The list asks for no more than where a stone lies and how wide it is: four numbers each, for each tile of stones out of which row of them, and from where in it. */
+  few?: (Float32Array | null)[]; fewAt?: Uint32Array;
 };
 
 const fract = (v: number): number => v - Math.floor(v);
@@ -126,7 +128,7 @@ export class CallUp {
 
   /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
   list(s: Sight, rung: Rung, lots: readonly Lot[], lotsN: number, light: boolean): number {
-    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, pebbles, planes: P } = s, { middle: m, su, sv, to, wide, deep } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
+    const { box, reach: R, rows: F, from, big, first, few, fewAt } = this.cut, { ex, ey, ez, px, fine, pebbles, planes: P } = s, { middle: m, su, sv, to, wide, deep } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
     const p0 = P[0], p1 = P[1], p2 = P[2], p3 = P[3], p4 = P[4], p5 = P[5], p6 = P[6], p7 = P[7], p8 = P[8], p9 = P[9], p10 = P[10], p11 = P[11]; let looked = 0; this.runs = 0; this.count.fill(0);
     for (let q = 0; q < lotsN; q += 1) {
       const l = lots[q], w = l.part.what, thin = l.part.thin === 1; let slot = -1, balls = -1, least = 0;
@@ -161,9 +163,9 @@ export class CallUp {
         if (light) { this.run(a, lo - a, balls * STEPS + step); continue; }
         // A tile with stones large enough for their full shape: each goes where it belongs, its neighbours with it as long as they are alike.
         if (this.loose[t] === 1) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); this.run(a, lo - a, balls * STEPS + step); continue; }
-        let was = 0, since = a;
+        const G = few === undefined ? F : (few[t] as Float32Array), wide8 = few === undefined ? 8 : 4, skip = few === undefined ? 0 : (fewAt as Uint32Array)[t] - a * 4; let was = 0, since = a;
         for (let i = a; i <= lo; i += 1) {
-          let is = 0; if (i < lo) { const r = i * 8, u = F[r] - ex, v = F[r + 1] - ey, z = F[r + 2] - ez, d = Math.sqrt(u * u + v * v + z * z), cells = (Math.abs(F[r + 3]) * px) / (d > 0.3 ? d : 0.3); is = cells < ball * 0.999 ? 1 : cells > ball * 1.001 ? 2 : 3; }
+          let is = 0; if (i < lo) { const r = i * wide8 + skip, u = G[r] - ex, v = G[r + 1] - ey, z = G[r + 2] - ez, d = Math.sqrt(u * u + v * v + z * z), cells = (Math.abs(G[r + 3]) * px) / (d > 0.3 ? d : 0.3); is = cells < ball * 0.999 ? 1 : cells > ball * 1.001 ? 2 : 3; }
           if (is === was) continue; if (was & 1 && slot >= 0) this.run(since, i - since, slot * STEPS + step); if (was & 2) this.run(since, i - since, balls * STEPS + step); was = is; since = i;
         }
       }
@@ -212,12 +214,13 @@ export class CallUp {
   end(gl: WebGL2RenderingContext): void { if (this.card !== null && this.card.gl === gl) { gl.deleteTexture(this.card.rows); gl.deleteBuffer(this.card.list); } this.card = null; }
   /** All rows to the card, and the buffer the lists will lie in. */
   begin(gl: WebGL2RenderingContext): WebGLBuffer {
-    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); if (this.cut.tiles > 1 || this.parts.length > 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows); // (THINGS ANYWHERE: an empty pool needn't be sent.)
+    if (this.card !== null && this.card.gl === gl) return this.card.list; /* (A pool may have begun it with its first rows.) */
+    const { rows, things, few } = this.cut, tall = few === undefined ? rows.length / (ACROSS * 4) : Math.ceil((things * 2) / ACROSS), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); if (few === undefined) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows); // (THINGS ANYWHERE: a pool's come one by one, `rowsLaid`.)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); this.changed.length = 0; this.card = { gl, rows: t, list }; return list;
   }
   get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
-  /** THINGS ANYWHERE: rows laid into the cut from the `a`th thing on, `n` of them, onto the card, in whole stretches. */
-  rowsLaid(gl: WebGL2RenderingContext, a: number, n: number): void { const c = this.card; if (c === null || c.gl !== gl) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); for (let t = a * 2, e = (a + n) * 2; t < e;) { const x = t % ACROSS, w = Math.min(ACROSS - x, e - t), h = x === 0 && w === ACROSS ? Math.floor((e - t) / ACROSS) : 1; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (t - x) / ACROSS, w, h, gl.RGBA, gl.FLOAT, this.cut.rows, t * 4); t += w * h; } gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
+  /** THINGS ANYWHERE: `n` rows, from the `o`th number of `rows` on, onto the card as the `a`th thing and those after it, in whole stretches. */
+  rowsLaid(gl: WebGL2RenderingContext, a: number, n: number, rows: Float32Array, o: number): void { const c = this.card; if (c === null || c.gl !== gl) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); for (let t = a * 2, e = (a + n) * 2; t < e;) { const x = t % ACROSS, w = Math.min(ACROSS - x, e - t), h = x === 0 && w === ACROSS ? Math.floor((e - t) / ACROSS) : 1; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (t - x) / ACROSS, w, h, gl.RGBA, gl.FLOAT, rows, o + (t - a * 2) * 4); t += w * h; } gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
   send(gl: WebGL2RenderingContext, ids = true): void {
     const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;
@@ -230,7 +233,7 @@ export class CallUp {
    * Only the tiles it lies in are sorted again and sent again. How many things were changed.
    */
   change(x: number, y: number, r: number, f: (rows: Float32Array, o: number, whose: number, what: Part['what']) => boolean): number {
-    const { rows, box, from, whose, part, tiles } = this.cut; let all = 0;
+    const { rows, box, from, whose, part, tiles, few } = this.cut; let all = 0; if (few !== undefined) return 0; /* (A pool's rows aren't here: with the lane that lets a hand dig there.) */
     for (let t = 0; t < tiles; t += 1) {
       const b = t * 6; if (box[b] > x + r || box[b + 3] < x - r || box[b + 1] > y + r || box[b + 4] < y - r) continue; const p = this.parts[part[t]]; let did = 0;
       for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (Math.hypot(rows[o] - x, rows[o + 1] - y) >= r || !f(rows, o, whose[k], p.what)) continue; did += 1; const z = rows[o + 2]; if (z > -1e8) { p.lo = Math.min(p.lo, z); p.hi = Math.max(p.hi, z); if (p.what === 'stone') p.most = Math.max(p.most ?? 0, Math.abs(rows[o + 3])); } } // (Its part goes as high and as low as it must, no more: by how near a part is its things have their shapes.)

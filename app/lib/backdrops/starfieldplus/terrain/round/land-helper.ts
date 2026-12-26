@@ -10,13 +10,13 @@ import { finerOf } from './finer';
 import { Kept } from './kept';
 import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square, type Three } from './squares';
 import type { Source } from './round';
-import { drawnLand, makeThings, middleOf, type Drawn, type Grown, type Things1 } from './things-made';
+import { drawnLand, makeThings, middleOf, type Drawn, type Things1, Trees } from './things-made';
 import { cutTiles } from './call-up';
 
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
 /** So many bytes a helper keeps of the grown squares it was given, and of the finer ones it made; so many of finished ones wait on the page for their turn on the card (`kept.ts`). (With 30 for the given ones land came late to whoever turned; 45 is enough: TURNING in Temp/check-choose-land.cjs.) */
-const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6;
+const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6, /** ...and of trees already grown. */ GROWN_TREES = 14e6;
 /** So many squares that were given and not read yet stay at the most: whoever has turned away since doesn't want them any more. */
 const UNREAD = 24;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
@@ -50,29 +50,32 @@ function rootsOf(name: string): string[] {
   if (node && a > 0) { const g = a - 1, up = g === 0 ? 0 : (g - 1) >> 1, q = 2 ** (g - 2 * up), r = rootOf(up, f, Math.floor(Math.floor(i / 2) / q), Math.floor(Math.floor(j / 2) / q)); if (r !== roots[0]) roots.push(r); }
   return roots;
 }
+/** ...and the one under what stands there (`thingsName`: two letters before the place). */
+const rootOfThings = (name: string): string => { const [l, f, i, j] = placeOf(name.slice(2)); return rootOf(l, f, i, j); };
 const NOTHING = new Float32Array(0), NONE = new Uint8Array(0);
 
 /** The helper's own side, without its thread: `take` what is said to it, `goOn` makes one piece (false: nothing is left). */
 export class LandHand {
   private want: string[] = [];
-  /** The grown squares that what is wanted comes out of; and those given and not read yet: they stay. */
+  /** The grown squares that what is wanted comes out of, of the land and of what stands on it; and those given and not read yet: they stay. */
   private under = new Set<string>();
+  private underThings = new Set<string>();
   private readonly unread = new Set<string>();
   private readonly grown: Kept;
   private readonly made: Kept;
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
-  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => { this.lands.delete(name); this.say({ name: '', lacks: name }, []); }, (name) => this.under.has(name) || this.unread.has(name)); }
+  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => { this.lands.delete(name); this.say({ name: '', lacks: name }, []); }, (name) => this.under.has(name) || this.underThings.has(name) || this.unread.has(name)); }
   /* ---- THINGS ANYWHERE: a slice of a job between two pieces of land. */
   private things: ThingsAsked | null = null;
   private doing: { name: string; steps: Generator<undefined, Things1> } | null = null;
   private lands = new Map<string, { of: Square; land: Drawn; middle: Three }>();
-  private trees = new Map<number, Grown>();
+  private trees = new Trees(GROWN_TREES);
   /** The last that were finished, and how many ever. */
   private ended: string[] = [];
   private many = 0;
   /** Milliseconds spent on what is being made. */
   private took = 0;
-  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; /* (What is begun is finished, though others are wanted more by now: dropped half done it would be begun again and again.) */ if (was === null || was.at.some((v, c) => v !== m.at[c])) { this.doing = null; this.took = 0; this.ended.length = 0; /* (What was made for the last frame is no use in this one, on its way or not.) */ } const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
+  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; this.underThings = new Set((this.doing === null ? m.want : [this.doing.name, ...m.want]).map(rootOfThings)); /* (What is begun is finished, though others are wanted more by now: dropped half done it would be begun again and again.) */ if (was === null || was.at.some((v, c) => v !== m.at[c])) { this.doing = null; this.took = 0; this.ended.length = 0; /* (What was made for the last frame is no use in this one, on its way or not.) */ } const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
   /** So many milliseconds of what stands there. False: nothing is left. A job that fails gives none: the ground stays bare there. */
   private stand(most: number): boolean {
     const T = this.things; if (T === null) return false; const till = performance.now() + most;

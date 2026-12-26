@@ -1,6 +1,38 @@
 # THE LINE: report
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
+## The door is open again (FEEDBACK 26 December, 00:30Z): what went in since
+**What isn't right, first:** ANY's fall is still slow on a busy machine, only no longer for ever; nothing below has a time yet (`docs/lanes/round-ground/TIMES.md`, "Owed to the laptop").
+| Push | | Ten views |
+|---|---|---|
+| a5f7a088b | `the-line-next`: a skin drawn straight into its layer, `main`'s memory limits (section 17) | 0 cells differ |
+| 6482bfbd9 | `the-line-light`: the near things' memory (section 18) | 0 cells differ |
+| e617b321f | the fall that sometimes hung (below) | no word of a program changed |
+| the next | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
+
+### ANY: why the fall to another world hung, and its cure
+`main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
+- **Now a helper at work says so once a second** (`record-helper.ts` `BEATS`), and only true silence counts, for 15 s: one step of its work can't be broken off to speak, and the longest takes over a second with nothing beside it.
+- **Do the two ever wait for each other?** `Temp/record-alive/silence.cjs`: both in one process, their messages in an order thrown by dice. Two throws, some 60 squares each: never.
+- ANY's own limit was a clock of 70 s, which told a slow, whole fall as one that hangs. It has 240 s now and ends as soon as it is down; it also says how many helpers were started afresh.
+
+| ANY | before | now |
+|---|---|---|
+| with a load of 12 on 4 cores | 1 of 3 landed; the others stood at 224 km and 5.4 km | landed (2.2 m, whole, no hole) |
+| on two shared cores, the same load beside it | after 105 s 224 km up | landed (2.8 m, whole, no hole); after 105 s 140 m up |
+
+**Not right yet:** in both of these runs one helper was still started afresh, once: under such a load even 15 s of silence happen. It costs some seconds and no land.
+
+**Checks:** types, lint; `check-fly-the-land` ANY, GATE; `check-record-alive` LOST, REST, ROOM, PAGE, OFF, DIES, STILL (a real one that hangs is still replaced: 12 of 12 squares, 0 other than the bench's), with a new fault for it, seen red.
+
+### The memory at the bank, measured as the 1,261 were (universe 501, 240 x 130, over the page without the land)
+| MB | ball | 3 km | the bank | half a minute there |
+|---|---|---|---|---|
+| told 25 December, 23:20Z | 328 | 769 | 1,261 | |
+| the line, 6482bfbd9 | 361 / 333 | 725 / 656 | **1,057 / 1,035** | **924 / 922** |
+
+Two rides. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
+
 ## Where each branch stands
 | Branch | |
 |---|---|
@@ -15,12 +47,55 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
-| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready; 360 layers next |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready on `claude/the-line-next` (section 17); 360 layers after it; the near things' memory on `claude/the-line-light` (section 18) |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 18. NEXT BUT ONE, waiting outside on `claude/the-line-light`: the near things' memory (FEEDBACK 23:20Z)
+**What the near things hold at the bank, counted and not guessed** (`Temp/things-anywhere/weigh.cjs`: every row of numbers that can be reached, each once; 1.88 million things, 722 squares, all at rest):
+| MB | before | now | |
+|---|---|---|---|
+| the page: the pool's lists | 78.4 | **15.6** | the rows lie on the card alone |
+| the page: what each square leaves behind | 7.8 | **0** | lists nobody reads any more |
+| the page: the water's pool | 13.9 | **6.9** | room for 16,384 rows; the bank takes 4,530 |
+| the page: patches of the roof's sheet, and the sheet | 37.9 | 37.9 | |
+| the page: the rest | 5.7 | 5.7 | |
+| each helper: trees grown before | 40 and 44 | **14 and 14** | a limit in bytes, no longer 900 trees |
+| each helper: land it was given, land it made | 87.5 | 87.5 | main's own limits |
+| **in all, page and both helpers** | **403** | **269** | **134 less** |
+
+On the card some 7 less (the water's pool twice). **The aim was 1,000 MB from 1,261: this is about half the way, reckoned and not measured on a real card.** Please measure it as the 1,261 were.
+**Kept:** five views with things made on the spot (the bank, toward the wood, to the meadow, from 17 m, down at the stones): 0 cells differ, not by one step.
+**How:**
+- A pool's rows go straight from the square onto the card. The list needs only where a stone lies and how wide it is, to choose its shape: four numbers for each of 331,000 stones (`Cut.few`), 5 MB for 61.
+- **If the card is lost, its things are gone with it** and are asked for anew; before they were sent again at once. They come as after a landing, nearest first.
+- A helper forgets the drawn land of a square together with the square, so nothing is held past the limit that way.
+**What is left, by size:** on the card the skins 125 and the shades' nets 94, the things' own rows 61, the corners' store 47; in the page the roof's patches 21. The rows get smaller when the crowns stand for what is past 110 m (961,000 of the 1.88 million are leaves and wood of far trees: class A and B, their own share is 812,000).
+
+**The page's thread:** as before (six falls from 4 km in ten seconds, in turns: over a millisecond in 80, 89, 78 pictures of 600 now, in 70, 81, 76 before). The bench tells it with a card for the rows now; before it sent none and told too little.
+**Checks:** all ten views 0 cells differ; types, lint; `check-things-anywhere` all ten and all planted faults; `check-call-up`, `check-fly-the-land` (all, LOST and AWAY among them), `check-land-kept`, `check-choose-land` SPARE, FAST, LENT: all hold.
+**Not done of FEEDBACK 23:20Z:** leaves and trees past 110 m let go (needs the crowns); reeds in snow (`grows` asks wetness alone): a law of the land, so best with the lane that has `things-made.ts`.
+
+## 17. NEXT, waiting outside on `claude/the-line-next`: a skin drawn straight into its layer; and `main` with the land's memory limits
+**Not in the line yet:** the door takes nothing in whose price isn't known until the laptop's first row is there (FEEDBACK 22:25Z). **Please time it in turns with the line (e490198eb), all six views.** It is a push that goes in as it stands.
+**Kept:** all ten views, 0 cells differ, not by one step of 255. **What it saves, counted:**
+| For each skin that is made | before | now |
+|---|---|---|
+| copies from a sheet into a layer | 10, and 1 more for its cuts | **0** |
+| sheets cleared and drawn for cuts nobody reads (every level from 5 up) | 1 | **0** |
+| draws | 3 | 3 |
+
+The packed sheet is read for all three sizes, and rounded in between as the card rounds (`roundEven`), so the skin is the same byte for byte in software.
+**`main` taken in,** with the land's memory limited in bytes (`round/kept.ts`) and its stores laid out in orbit. Two things joined by hand:
+- **What stands there keeps its grown square:** a helper lets nothing go that the land in hand needs; here that holds for the things in hand too (`underThings` in `land-helper.ts`). Else a helper would throw out the square its trees grow on.
+- **The stores are laid out by a drawn cell,** for nothing is copied into them any more; FIRST counts it so, and still catches the fault planted for it.
+
+**Checks:** `npm run verify`; `check-choose-land` 16 of 16; `check-land-kept`, `check-things-anywhere`, `check-call-up`: all hold; `check-fly-the-land`: all hold, AWAY, CLOSED and ANY too; `check-hand-lake` all but RIVER, red by one place as before (NOBODY has its new measure). `check-record-alive`: all hold but WASTE, which judged nothing: a file of another bench isn't here.
+**A thing to know:** a helper that makes things holds the drawn land of up to 40 grown squares besides (`lands`), outside the new limit. Not measured.
+**After it: `LAYERS` 360.** One number in `round.ts`. Counted: 4 in 100 more skins made while turning, 12 while turning fast, for some 50 MB.
 
 ## 16. The first cure mended: whole where it always was; and check-call-up holds again
 **Please time this push instead of 967d9326f,** turning and the fall, against 18.9 and 13.8: it asks for as many squares, only the look between them is set better. For the one who guards the views: `boards/15-turning/` is drawn anew (before left, now right).
@@ -31,13 +106,15 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | cells changed against before, in 100: ball / map / 15 km / 3 km | | 0.39 / 0.18 / 3.99 / 4.81 | **0 / 0.01 / 2.53 / 2.96** |
 | ... 700 m / 160 m / 17 m / bank / river | | 6.37 / 5.22 / 4.23 / 3.64 / 0.63 | **4.04 / 3.34 / 3.24 / 2.82 / 0.37** |
 | dig HEAP, cells left wrong | 0 | 20, red | **0** |
-| dig FALL, right in the sixth picture (99 asked) | 99.3 | 98.8, red | **99.1** |
+| dig FALL, three runs each: right in the first picture / in the sixth (99 asked) | 98.8 / 99.3 | 98.1 / 98.6 to 99.1 | 98.0 / 98.8 to 99.1, **red two times in three** |
 | places between corners over half a cell off (4 allowed) | 4.5 | 4.8 | **4.4** |
 | skins made in 5 s of turning | 432 | 329 | 329 |
 
 **The ten views:** looked at in full size against the line before the cure: ball and map the same to the cell, the other eight the same pictures. None worse.
 **Taken in:** the second keeper's `check-call-up` (951cda571): BESIDE, DIG, PEBBLES and SHADOWS are held against today's own drawer and no longer against one from before the shadows. (FEEDBACK 16:54Z, point 2.)
-**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
+**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP holds, FALL doesn't (below).
+**Corrected 21:40Z: FALL is NOT mended,** though this push's subject says the dig holds: that came of one lucky run. Of 10,108 cells that change some 80 more are wrong in the first picture than before the cure, and it isn't the machine: the number is the same in all three runs. My reading, not proved: just past each step the ground is a level coarser than before, and a fresh stroke is told there on the coarser skin. All is right 25 to 30 pictures on (3 cells). It is the price of the cure, and the limit stays where it is.
+**ANY** (`check-fly-the-land`, a world nobody prepared) is unsteady under load: three at once on one machine, and up to 23 of 272 pictures lacked land or it had a hole at the foot; alone it holds. For `land-for-all`: a slow machine will look like that.
 **Red, and whose:** PLACES as above, less than before the cure. Over the fresh land the dig's FIVE, AWAY, HELP, BACK and FILL are red with and without the cure (BACK and FILL run on 445adec1a too, over the same land: the same numbers). `check-hand-lake` NOBODY, for it holds the programs' text against e75454e3e, and the cure changes two lines of it: it gets this push as its new measure with the next.
 
 ### Point 3, counted: a list of its own is worth it for the cuts, not for the rivers

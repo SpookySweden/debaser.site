@@ -104,7 +104,7 @@ export class Shade {
         for (let t = first[k]; t < first[k + 1]; t += 1) {
           const o = t * 6, hx = (box[o + 3] - box[o]) / 2, hy = (box[o + 4] - box[o + 1]) / 2, hz = (box[o + 5] - box[o + 2]) / 2; if (hx < 0) continue; const x = box[o] + hx - m[0], y = box[o + 1] + hy - m[1], z = box[o + 2] + hz - m[2], more = wide + 0.5;
           if (Math.abs(x * su[0] + y * su[1]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) || Math.abs(x * sv[0] + y * sv[1] + z * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * sv[2] || Math.abs(x * to[0] + y * to[1] + z * to[2]) > deep + hx + hy + hz) continue;
-          const a = from[t], e = from[t + 1]; if (n + e - a > this.ids.length) { const w = new Uint32Array(this.ids.length * 2); w.set(this.ids); this.ids = w; } for (let i = a; i < e && (what === 'stone' ? Math.abs(cut.rows[i * 8 + 3]) > 0.5 : reach[i] > least); i += 1) if (cut.rows[i * 8 + 2] > GONE / 2) this.ids[n++] = i + this.call.tagOf(t, i - a);
+          const a = from[t], e = from[t + 1]; if (n + e - a > this.ids.length) { const w = new Uint32Array(this.ids.length * 2); w.set(this.ids); this.ids = w; } for (let i = a; i < e && (what !== 'stone' ? reach[i] > least : cut.few === undefined ? Math.abs(cut.rows[i * 8 + 3]) > 0.5 : Math.abs((cut.few[t] as Float32Array)[(cut.fewAt as Uint32Array)[t] + (i - a) * 4 + 3]) > 0.5); i += 1) if (cut.few !== undefined || cut.rows[i * 8 + 2] > GONE / 2) this.ids[n++] = i + this.call.tagOf(t, i - a);
         }
       }
       many[slot] = n - start[slot];

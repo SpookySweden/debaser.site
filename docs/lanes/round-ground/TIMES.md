@@ -157,3 +157,11 @@ One deck, its floor at 1,500 m and its tops at 3,500, over half of the sky, draw
 
 ## How a row is made
 `Temp/swift-ground/` on `claude/think-swift-ground`: `line-land.cjs`, run on GitHub's computers over the line's newest push (8 minutes), makes one file with its code, all land and all things; `line.cjs` puts the table's script into it; `run.cjs line 260` times it at home. Two traps, both walked into today: a package made for one direction leaves out what stands behind one, and then everything looks too cheap; and a middle jumps by whole lumps of 7 ms while something else draws.
+
+## OWED TO THE LAPTOP (FEEDBACK of the line, 26 December 00:30Z)
+All six views at 600 x 323, in turns with what each is held against. Bar: 14 ms in the middle, 18.5 for one in twenty. **Nothing here goes to visitors before its row is there;** what is over the bar is switched off, not dug out.
+| Push | Switch | Hold it against | What to look at |
+|---|---|---|---|
+| a5f7a088b, a skin drawn straight into its layer | none | 9c4a021a0 | turning, the fall |
+| 6482bfbd9, the near things' memory | none | a5f7a088b | the page's thread in a fast fall |
+| the push after e617b321f, `main` taken in | none | e617b321f | nothing should move |
