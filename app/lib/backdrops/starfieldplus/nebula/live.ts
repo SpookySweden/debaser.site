@@ -369,6 +369,8 @@ function between(from: Shot, to: Shot, at: Camera): number {
   const long = x * x + y * y + z * z;
   return long <= 0 ? 1 : Math.max(0, Math.min(1, ((at.x - from.x) * x + (at.y - from.y) * y + (at.z - from.z) * z) / long));
 }
+/** Whether you go anywhere, however slowly (a roll's last bit is no roll any more, `rolling`): so many hundredths of the cloud your star is in a second. */
+const goes = (now: Now): boolean => held !== null && (rolling(now) || Math.hypot(held.speed.x, held.speed.y, held.speed.z) > 0.01 * (held.before.members[0]?.stood.size ?? Infinity));
 /** BETWEEN A DEAD SUN'S OWN SKY (or the one from where you rested by it) AND THE ONE BEFORE IT: how much of the newer there is, by where you are between the two places, coming and going alike (null: no such going over). So the glow is as bright as it is from there: brightest a little before the star, and calmer at it, where one looks through half the gas and not through all of it. */
 function starLeft(v: View, now: Now): number | null {
   const before = held?.before.shown?.a;
@@ -422,8 +424,8 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): 
   v.out = out;
   const by = v.old === null ? null : starLeft(v, now);
   // (Gone back all the way to the older of the two: that is what is up.)
-  if (by !== null && by <= 0 && rolling(now) && v.swapped <= dt / SWAP) Object.assign(v, { shown: v.old, old: null, swapped: 1 });
-  if (v.old !== null && (v.swapped = by === null ? Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))) : rolling(now) ? Math.max(v.swapped - dt / SWAP, Math.min(by, v.swapped + dt / SWAP)) : Math.min(1, v.swapped + dt / CREEPS)) >= 1) {
+  if (by !== null && by <= 0 && goes(now) && v.swapped <= dt / SWAP) Object.assign(v, { shown: v.old, old: null, swapped: 1 });
+  if (v.old !== null && (v.swapped = by === null ? Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))) : goes(now) ? Math.max(v.swapped - dt / SWAP, Math.min(by, v.swapped + dt / SWAP)) : Math.min(1, v.swapped + dt / CREEPS)) >= 1) {
     v.old = null;
     const { waits } = v;
     v.waits = null;
@@ -936,7 +938,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
     const { size } = before.members[0].stood;
     const byStar = up !== here && held.goal !== null && Math.hypot(up.x - held.goal.x, up.y - held.goal.y, up.z - held.goal.z) < 0.6 * BEFORE_STAR * size;
     const other = up === here ? there : byStar ? here : null;
-    if (other !== null && rolling(now) && round.old === null && round.swapped >= 1 && between(up, other, now.camera) > 0.02) return newer(round, other);
+    if (other !== null && goes(now) && round.old === null && round.swapped >= 1 && between(up, other, now.camera) > 0.02) return newer(round, other);
     // (Which of them is the nearer has no say then: at rest it had them take turns.)
     if ((up === here && there !== null) || byStar) return void saveHome(round, has, now);
   }
