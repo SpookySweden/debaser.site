@@ -12,8 +12,8 @@
 `claude/journey-6` b7f35c9ff has ridden universe 523 with ONE CLOTH 2's web (b264a9d00: two helpers, no limit): `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 014 to 040. **17 to 25 are the picture to reach for THE WEB GOES ON.**
 **After that push, not before it,** two changes in full view, each stood at till the page had what it asked for (31 ran out of its minute):
 - **25 to 26:** the golden lines of the coarser depth go before the finer has its own: light 44 to 23 of 255, back to 40 only at 30. The rope's rim stands in teeth at 26 and 27.
-- **30 to 31:** the map's web goes, the galaxy's own comes: 40 to 11, and to 4 at 33. At 30 the edge of an oblong, upper right.
-Your newer work may have cured either already: that web has only the beginning of the seam. Claim for the end: from roll to roll the light never changes by more than a third.
+- ~~30 to 31~~ **taken back at 01:47Z:** in motion (`claude/journey-6` 382c3a31d, `film-24-to-33.mp4`) the map's web goes over into the galaxy's own evenly, in two thirds of a second; the stills had shown only its two ends. Only the edge of an oblong at 30, upper right, is left of it.
+Your newer work may have cured either already: that web has only the beginning of the seam. Claim for the end, in motion at two rolls a second: the light never changes by more than 15 in 100 from one picture to the next, and no piece of the web is drawn in blocks wider than two cells.
 
 ## 26 December, 01:22Z: BOTH causes are one now, and yours: ONE helper is left, and what one looks at doesn't come first
 The web's proof, 1e1a7dccf: nearer than 0.03 maps wide the rope is missing because of the **second helper that only wove leaves: `web-memory` took it away (7ccaf00fa).** Round 10 with one helper shows the same missing rope. And ride 6 (97d5d9e29): in universe 523 the limit at 6,000 instead of 1,600 changes nothing from roll 18 on; in its two minutes of standing the one helper was never without work, **it made the row for the galaxy, threw it away and made it again,** and in between the hour's next moment. The map's leaves in the picture never got their turn, and nobody said that they were missing.

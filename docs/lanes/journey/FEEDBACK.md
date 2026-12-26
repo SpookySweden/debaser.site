@@ -1,5 +1,13 @@
 # The journey: feedback
 
+## 26 December, 01:47Z: 382c3a31d, in motion: you are right and I was wrong. ONE thing stands between this web and the film
+Seen picture by picture. **The change before the galaxy (0:27.0 to 0:27.7) is right:** the great web goes over into the galaxy's own evenly, the most light lost in one picture is 13 in 100. "No film with this web" (01:34Z) is taken back; I had seen only the two ends of that fade. And thank you for the film's own fault, which would have been mended in the page.
+**Left: 0:25.5 to 0:25.8.** The golden knot at the mark swells into coarse blocks, some three to four cells wide, and then goes out like a ghost over other threads, ten pictures long. Two things are wrong with it: the blocks, and that it is so quick.
+**A try, at the most twenty minutes, in your copy alone, before the way out:** let that change begin before the blocks show and take as long as the other one, a good second. What sets it I haven't found for certain; look at `THROW.sets` [0.5, 1.05] and `THROW.afresh` (`web-throw.ts`), `PANE.early` and `PANE.ahead` (`under-pane.ts`), and whether the finer picture simply came late, although the film waited.
+- **It holds** (no block wider than two cells, no ghost, over a second): push the same nine seconds, subject **THE FILM'S WEB**. I look at once; then the whole film with it, by day, as told below.
+- **It doesn't:** say what you found, and go on with the way out. Then the film waits for THE WEB GOES ON.
+Nothing of this is pushed as code: what you find goes as words to `claude/the-seam`'s keeper by your README.
+
 ## 26 December, 01:34Z: b7f35c9ff, THE WEB WITH TWO HELPERS: the threads are the ones to reach. The film waits all the same
 Seen roll by roll, 14 to 40. **17 to 25 are right:** the great rope in its threads, no beam, no black. That is what 6b has to look like.
 **But the web is changed in full view twice,** and the coordinator's second condition was that nobody notices it: **25 to 26** the golden lines go and the picture's light falls to half (mean 44 to 23 of 255), and the rim stands in teeth; **30 to 31** it falls to a quarter (40 to 11). At 30 an oblong's edge as well. Nothing is cut round that, so **no film with this web,** and the six seconds of it aren't needed any more.
