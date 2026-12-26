@@ -20,7 +20,7 @@ By the end of the first week they were hungry. Sable asked Nessa for food, was t
 **Petra took food thirty-four times that month**, six of them for Liesl and eleven for Fenn. It didn't trouble Petra at all. Fenn, at ten, was taking too, seventeen times. Orin,
 Nessa and Oswin each came to hate somebody over what had been taken.
 
-Oswin took almost nothing. When Oswin's heart was down to a quarter, Oswin opened the seed.
+Oswin took almost nothing. When Oswin's heart was down to a quarter, Oswin opened the seed of the store the family shared, asking nobody.
 
 On the morning of the 30th Orin put Nessa out of their store. At noon Oswin, who had twice come to hate Petra, agreed to share whatever they found with Petra, for Liesl. Then Oswin
 opened the seed for Liesl and fed them three times.
@@ -47,7 +47,7 @@ Village 17 is where a baby starved last time beside a neighbour's 700 measures. 
 happens to that baby when the new laws start three days before it died is further down.)
 
 Gale and Pell had two children, Kestrel, twelve, and Tamsin, not yet one. From late March there was little in their store but seed. Pell took food from the neighbours nineteen times,
-eleven of them for Kestrel. Early on 10 April Gale opened the seed for Kestrel, and eight minutes later Pell did too.
+eleven of them for Kestrel. Early on 10 April Gale opened the seed of the store they shared, for Kestrel and without asking Pell; eight minutes later Pell did the same.
 
 On 13 April Gale starved. The next day Tamsin and then Pell. By the morning of the 15th Kestrel was the only one left of the eight.
 
