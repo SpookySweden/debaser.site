@@ -10,15 +10,15 @@ For whoever keeps `claude/round-ground` next, or this one after a break. What is
   3. `LAYERS` 360, one number in `round.ts`: some 50 MB less for 4 in 100 more skins made while turning.
   4. The country, from `claude/the-line-waiting`, when its price is right.
   How: `git push origin claude/the-line-next:claude/round-ground`; if the line has moved, merge first.
-- **The door** (FEEDBACK 18:04Z): one joining a push, "please time" in its subject; the next only when the last one's two numbers are on `main` (`docs/lanes/round-ground/TIMES.md`, FEEDBACK). Over 0.3 ms dearer in turning, or another view over 16: out again, or switched off.
-- **Order (FEEDBACK 19:15Z, 19:35Z, 19:58Z):** turning's cures one by one: `LAYERS` 360 next, then rivers and cuts in a list of their own, drawing into the layer; the edge one turns to saves nothing (REPORT 15). The country waits outside until it is under 1.5 ms in the fall and from 160 m (it is 3.4 and 4.7; its lane has the list), the crowns and `lit-rock` with it. `weather-way` once under 3 ms. The great shadow stays off.
-- **`claude/the-line-waiting`:** 1 and 2 with the country 18 (7c1227b06) and the bones (off) over them. Ten views at 23:20Z: six better than the line, four the same. Choosing: 16 of 16. Over the last merge (the lighter things) run: types, all programs, five claims of `check-things-anywhere`; not its ten views.
+- **The door** (FEEDBACK 18:04Z, 22:25Z): one joining a push, "please time" in its subject; the next only when the last one's times are on `main`. The bar is the laptop's: 14 ms in the middle, 18.5 for one in twenty, at 600 x 323, in all six views. All older milliseconds are no bars.
+- **Of turning's five points (FEEDBACK 19:15Z):** 1 in the line; 2 (`LAYERS`) as above; 3 isn't worth it for the rivers (four squares in five have water), for the cuts 9 MB (REPORT 16); 4 saves nothing (REPORT 15); 5 is `the-line-next`. After the country come `over-the-crowns` and `lit-rock`, which stand on it; `weather-way` once the laptop has timed it; the great shadow last.
+- **`claude/the-line-waiting`:** 1 and 2 with the country 18 (7c1227b06) and the bones (off) over them. Ten views: the same to the cell as the board of 21:20Z, six better than the line, four the same. Choosing: 16 of 16. `check-things-anywhere` as on the line but for LOST (below).
 
 ## TWO KEEPERS AT ONCE (25 December, 20:00Z)
 A second session was started as keeper from 18:27Z on, told that the first had ended. It hadn't: 967d9326f is its push. So for an hour both did the same (the country 17's views, turning's first cure). **The first one keeps the line; the second pushes nothing there** and hands over on side branches:
 - The second session has ended (20:30Z); nothing of it runs any more.
 - `claude/the-line-nearer`: withdrawn; its better number is in the line.
-- `claude/the-line-call-up`: in the line (550d468d0), and the dig's HEAP and FALL hold again.
+- `claude/the-line-call-up`: in the line (550d468d0); the dig's HEAP holds again, FALL is red by a hair (REPORT 16).
 - `claude/the-line-crowns`: over-the-crowns joined onto this branch at 14d0e5a1b behind `CROWNS_ON`, off; what is open stands in `docs/lanes/over-the-crowns/JOINED.md`. It waits with the country.
 - `TURNING.md` here: what turning makes the sun's near square do, counted, and a cure that made it worse. Its points 2 to 6 are neither built nor timed.
 - `claude/lit-rock` goes onto this branch by its own patch (`docs/lanes/lit-rock/for-country.patch`, `git apply --3way`) with ONE clash: in `paper-country.ts` keep `uDays` in the line of uniforms and put `${rockWords} /* (LIT ROCK) */` on the line after it. Types and lint green so; not drawn, and it has no switch of its own yet.
