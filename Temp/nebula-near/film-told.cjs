@@ -30,8 +30,8 @@ function page(today) {
   fs.writeFileSync(file(today ? 'today.v8' : 'page.v8'), v8.serialize({ rows, making: p.it.making, inks: p.inks, ground: p.env.ground }));
 }
 function truth(part, parts) {
-  const { rows, making, inks, ground } = v8.deserialize(fs.readFileSync(file('page.v8'))), L = loader(ROOT), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), H = of('helper'), K = of('kept'), A = of('air'), M = of('march'), out = [];
-  let tile = null;
+  const { rows, making, inks, ground } = v8.deserialize(fs.readFileSync(file('page.v8'))), L = loader(ROOT), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), H = of('helper'), K = of('kept'), A = of('air'), M = of('march'), out = [], V = of('volume'), vol = V.finish(of('makers').makeNebula({ ...making, side: 96 }));
+  let [tile, was, bright] = [null, '', null];
   const helper = H.makeHelper((m) => { if (m.type === 'seen') [tile] = m.tiles; }, () => 0);
   for (let n = 0; n < rows.length; n += 1) {
     if (n % nth !== 0 || (n / nth) % parts !== part) continue;
@@ -39,7 +39,9 @@ function truth(part, parts) {
     helper.take({ type: 'look', id: 1, parts: [{ block: { name: 'true', side: 96, making }, age, on, x: c.x, y: c.y, z: c.z }], frames: [{ nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: 0, left: -ww / 2, low: -hh / 2, wide: ww, high: hh, w: qw, h: qh }], inks, long: 1, law: { near: true, inside: true, dark: false, cell: 1 / f } });
     const sheet = new Int32Array(qw * qh), stack = new Int32Array(qw * qh), off = Math.hypot(c.x, c.y, c.z);
     for (let j = 0; j < qh; j += 1) for (let i = 0; i < qw; i += 1) { const at = (qh - 1 - j) * qw + i; stack[j * qw + i] = tile.under[at] | ((tile.over[at] >>> 24) << 24); }
-    A.layAir(sheet, stack, qw, qh, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), inks.expose, false), ground: ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 250, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
+    const word = `${age} ${on.join()}`;
+    if (word !== was) { V.finish(V.lightVolume(vol, age, (k) => on[k])); bright = M.brightRound(vol, on); was = word; }
+    A.layAir(sheet, stack, qw, qh, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), inks.expose, false, M.eyeSets(bright, c.x, c.y, c.z)), ground: ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 250, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
     out.push([n, Uint32Array.from(sheet, (q) => ((q & 0xffffff) === 0 ? ground : q & 0xffffff) >>> 0)]);
   }
   fs.writeFileSync(file(`truth-${part}.v8`), v8.serialize(out));
