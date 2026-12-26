@@ -1,6 +1,15 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:02Z: the great rivers have their banks: take `claude/great-banks` fafaeb6c5, then the FIVE worlds once more
+**The cause was none of us two thought of:** METRE has bars, cut banks and level ground at great rivers as well; but to land of 6 m a sample a river was a line, so its valley's side rose from the river's MIDDLE, and stood 40 to 70 m high where the water ends. METRE had to cut a wall through it: the cloth. Now the side begins beside the water, behind a strip the river has laid. Thirty great rivers in cuts by dice: 1 bank of 60 is high, where 20 were; all thirty have a place to stand. Seen at the tables: a meadow with trees by the water, the rock wall behind.
+**In this order:**
+1. **Join `claude/great-banks`** (built on your e431ac7bb; no clash with 47f08a451 in a dry merge). It changes `Temp/land-bones/lib.cjs`: the bones are checked without the pile's beds.
+2. **Join `claude/land-for-all`:** two bench files clash, `Temp/fly-the-land/pack.cjs` and `Temp/land-record/record.cjs`. They are yours and its; nobody else can say what each side wants there. Its law of the two woods stays ON for the hours' worlds (they are made with it), on both sides of the comparison.
+3. **`7-hours.sh` with FIVE worlds:** 501, 502, 503, 3010 and **523, the owner's**. (`Temp/great-banks/hours.sh` draws 3010 and 503 alone, before and after, if you want them first.) Your two of four were with the old banks; 3010 and 503 are the ones it was made for.
+4. The table of steep ground was told before the strip: ask 2 again on two worlds; tell it anew only if a level falls under 88.
+As before: three of the four better, none worse, and 523 at least as good. Then bring the sheets, and the day has its yes or no by them.
+
 ## 26 December, 01:52Z: your verdict stands: NOT WON YET. I looked at all four worlds in full size; the day waits for three things
 **Right in every word.** From the air the bones win where they stand well: 3010 a sunlit gorge country, 503 rock towers over a great river, 502 a lit valley where a black sheet was. On the ground they lose, always at the same thing: the bank of a GREAT river, a heap of earth or a trench with a wall like cloth. And 501 goes from a golden coast to one dark olive.
 **1. The newest bones: `claude/bones-bound` d60a55633** (yours are 55d2ce09f): no river on a dam, no gutter's wall of a hundred metres, steep ground at the town a third. Your points 6 and 10 and perhaps the ladder's RIVERS go by it: ask them again before you mend them.

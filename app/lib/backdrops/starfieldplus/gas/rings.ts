@@ -4,7 +4,8 @@
  * picture does another's. Where there is no helper the page makes them, half as fine both ways; under reduced motion each picture has its own, at once.
  */
 import { type NearSight, type Ring, type Stretch, STRETCH_BYTES, begin, column, endRow, ringRound, stretch, stretchIn, topRow } from './near';
-import type { RingAsked, RingMade } from './ring-hand';
+import type { AirCopy } from './hand';
+import type { RingAsked, RingMade, RingWorld } from './ring-hand';
 import type { RowsAsked, RowsMade } from './rows-hand';
 import type { Skin } from './skin';
 import { streets } from './streets';
@@ -123,7 +124,7 @@ function fitting(bytes: number): ArrayBuffer | null {
 
 /* ------------------------------------------------------------------ THE HELPERS */
 
-type Helper = { worker: Worker; world: number };
+type Helper = { worker: Worker; world: number; /** Whether it has the curls and the streets, the same for every world. */ knows: boolean };
 let team: Helper[] = [], fetching = false, failed = 0, idle: ReturnType<typeof setTimeout> | null = null;
 const IDLE_MS = 60_000;
 /** How far ahead rings are asked for at most (steps: a little farther than the wheel is known, `HEARD`), and how much of a picture's time a ring may take of each thread. */
@@ -147,7 +148,7 @@ function helpers(): Helper[] | null {
       const worker = ringThread.start(), n = team.length;
       worker.onmessage = (e: MessageEvent<RingMade | RowsMade>) => ('levels' in e.data ? rowsTo?.(e.data) : came(n, e.data));
       worker.onerror = (e: ErrorEvent) => { e.preventDefault?.(); lost(); };
-      team.push({ worker, world: 0 });
+      team.push({ worker, world: 0, knows: false });
     }
   } catch { lost(); return null; }
   return team;
@@ -166,12 +167,23 @@ function rest(): void {
   idle = setTimeout(endRings, IDLE_MS);
   (idle as { unref?: () => void }).unref?.();
 }
-/** On the way down, well over them: the threads are started and told the world, one a picture (it is some megabytes). */
-export function wakeRings(skin: Skin): void {
+/** A world's air for each thread, as the thread that grew it made them (`hand.ts`): handed on whole, for nothing. Gone, or for a thread begun anew, they are copied here. */
+export const copiesOf = new WeakMap<Skin, AirCopy[]>();
+/** The threads are started and told the world, one a picture (it is some megabytes): at the latest on the way down, well over its clouds. Whether both knew it already. */
+export function tellRings(skin: Skin): boolean {
   const two = helpers();
-  if (two === null) return;
+  if (two === null) return false;
   const one = two.find((helper) => helper.world !== worldOf(skin));
-  if (one !== undefined) { tell(one, skin); rest(); }
+  if (one === undefined) return true;
+  tell(one, skin); rest();
+  return false;
+}
+/** Whether there will never be any. */
+export const noRings = (): boolean => failed >= 2 || (ringThread.start === null && typeof Worker === 'undefined');
+/** Nobody looks at this world any more: no ring of it is kept, shown or waited for. */
+export function leaveRings(skin: Skin): void {
+  if (WENT.of !== skin) return;
+  forget(); shown = null; last = null; own = null; WENT.of = null;
 }
 let rowsTo: ((made: RowsMade | null) => void) | null = null;
 /** Asks the second thread for rows of the page's windows (`rows.ts`; one asking at a time), `begins`: from none. `to` gets them, or null when the threads end. False: it can't be asked, it doesn't know this world (yet). */
@@ -185,7 +197,9 @@ export function askRows(skin: Skin, said: Omit<RowsAsked, 'world'>, begins: bool
 }
 function tell(helper: Helper, skin: Skin): void {
   helper.world = worldOf(skin);
-  helper.worker.postMessage({ world: helper.world, air: skin.air, curls: skin.curls, whole: skin.levels[0].cells, streets: streets() });
+  const copy = copiesOf.get(skin)?.pop(), said: RingWorld = { world: helper.world, air: copy === undefined ? skin.air : { ...skin.air, cells: copy.cells }, whole: copy?.whole ?? skin.levels[0].cells, ...(helper.knows ? {} : { curls: skin.curls, streets: streets() }) };
+  helper.knows = true;
+  helper.worker.postMessage(said, copy === undefined ? [] : [copy.cells.buffer as ArrayBuffer, copy.whole.buffer as ArrayBuffer]);
 }
 function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean): boolean {
   const depth = jobs.length, picture = WENT.steps, soon = Math.max(1, Math.round(LAG[Math.min(1, depth)] / picture)) * picture;

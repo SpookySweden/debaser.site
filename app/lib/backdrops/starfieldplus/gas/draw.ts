@@ -38,6 +38,12 @@ export type GasView = {
   still?: boolean;
 };
 
+/** A view with every field there, in one order, whatever it has none of said so: the browser makes the drawer's quick code for one shape of it, and threw that away each time a ring, a moon or the wheel's way came or went. */
+export const viewed = (v: GasView): GasView => ({
+  cx: v.cx, cy: v.cy, r: v.r, height: v.height, focal: v.focal, goes: v.goes, now: v.now, later: v.later, lx: v.lx, ly: v.ly, lz: v.lz, frame: v.frame, sun: v.sun, black: v.black, clock: v.clock, ground: v.ground,
+  two: v.two, ring: v.ring, ringOf: v.ringOf, sunWide: v.sunWide, moons: v.moons, dye: v.dye, still: v.still,
+});
+
 const TAU = Math.PI * 2;
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16));
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -149,6 +155,13 @@ function topsAt(high: Uint8Array, stands: Uint8Array, tile: number, x: number, y
 /** The net: at each point the light that comes along the line (red, green, blue), how much of what is behind is hidden, and where the clouds' own marks are read: the map's square, how fine, how strongly. */
 let R = new Float32Array(0), G = new Float32Array(0), B = new Float32Array(0), A = new Float32Array(0), X = new Float32Array(0), Y = new Float32Array(0), L = new Float32Array(0), M = new Float32Array(0), T = new Float32Array(0), E = new Float32Array(0), Q = new Float32Array(0);
 
+/** The net's lists, for so many points. (For the most there can be, once: made anew at every size a growing ball came to, they were some twenty lists a picture to make and to clear away.) */
+function netOf(many: number): void {
+  const list = () => new Float32Array(many), marks = () => new Uint8Array(many);
+  R = list(); G = list(); B = list(); A = list(); X = list(); Y = list(); L = list(); M = list(); T = list(); E = list(); Q = list();
+  CO = list(); UP = list(); HS = list(); FA = list(); EA = list(); NO = list(); NC = list(); NR = list(); CO0 = list(); UP0 = list(); FR = list(); FG = list(); FB = list();
+  HID = marks(); OPEN = marks(); ROWS = marks();
+}
 /** Draws the world over what is there. */
 export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, look: GasLook, skin: Skin, rows = 400): void {
   const { air } = skin;
@@ -168,12 +181,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   const moves = v.still !== true && v.goes !== undefined && Math.abs(v.goes - height) > 0.03 * (Math.abs(height) + DEEP);
   const step = Math.max(1, Math.min(v.r < 130 ? NET / 2 : moves ? NET + 2 : NET, Math.floor(v.r / 10)));
   const cols = Math.floor((x1 - x0) / step) + 2, lines = Math.floor((y1 - y0) / step) + 2;
-  if (R.length < cols * lines) {
-    [R, G, B, A, X] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
-    [Y, L, M, T, E, Q] = [0, 0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
-    [CO, UP, HS, FA] = [0, 0, 0, 0].map(() => new Float32Array(cols * lines));
-    [HID, OPEN, ROWS] = [0, 0, 0].map(() => new Uint8Array(cols * lines)); EA = new Float32Array(cols * lines); NO = new Float32Array(cols * lines); NC = new Float32Array(cols * lines); NR = new Float32Array(cols * lines);
-  }
+  if (R.length < cols * lines) netOf(Math.max(cols * lines, netMost(w, h)));
   // Under the camera.
   const perRad = air.w / TAU;
   const lat0 = Math.asin(eye[1] / away), lon0 = Math.atan2(eye[0], eye[2]);
@@ -356,14 +364,12 @@ function findAll(it: ReturnType<typeof ringShown>, many: number, round: number, 
   }
   BENT = bent > 2;
   if (BENT) {
-    if (CO0.length < many) [CO0, UP0] = [new Float32Array(CO.length), new Float32Array(CO.length)];
     for (let g = 0; g < many; g += 1) { CO0[g] = CO[g] * (it.round / round); UP0[g] = rowOf(it.focal, UP[g]); }
   }
   CO.set(NC.subarray(0, many)); UP.set(NR.subarray(0, many));
 }
 let FR = new Float32Array(0), FG = new Float32Array(0), FB = new Float32Array(0);
 function X2(g: number, r: number, gg: number, b: number): void {
-  if (FR.length < R.length) [FR, FG, FB] = [new Float32Array(R.length), new Float32Array(R.length), new Float32Array(R.length)];
   FR[g] = r; FG[g] = gg; FB[g] = b;
 }
 /** The lightning there is now: each place strikes for a moment, then another. `far`: seen from above, by night. */
@@ -448,6 +454,7 @@ const ROOT = new Float32Array(1026);
 for (let n = 0; n < 1026; n += 1) ROOT[n] = Math.sqrt(n / 1024) * TONES;
 /** How light each step is, 0 to 255. */
 const TONE = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
+const SKY_TABLES = { root: ROOT, tone: TONE, bayer: BAYER, airy: AIRY };
 /** The stretch of the map a block shows: least and most square across, least and most down. */
 const SPAN = new Float64Array(4);
 /** Whether a level's window has room for it. */
@@ -741,6 +748,10 @@ function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
     }
   }
 }
+/** The most points its net can have in a picture so wide and high (`drawGas`: two cells apart for a ball under 130 across its radius, else four): a kernel is laid out for all of them at once, or it was laid out anew at every size the ball grew to. */
+const netMost = (w: number, h: number): number => Math.max((Math.ceil(w / NET) + 3) * (Math.ceil(h / NET) + 3), (Math.min(150, Math.ceil(w / 2)) + 3) * (Math.min(150, Math.ceil(h / 2)) + 3));
+/** A world's kernel laid out before it is first drawn. */
+export function roomAhead(skin: Skin, w: number, h: number): void { if (R.length < netMost(w, h)) netOf(netMost(w, h)); roomFor(skin, w * h, netMost(w, h), SKY_TABLES); }
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
   const { black, dye } = v;
   const kr = black & 255, kg = (black >>> 8) & 255, kb = (black >>> 16) & 255;
@@ -757,8 +768,8 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
   Object.assign(PICTURE, { w, inv, step, round: now.round, tall: now.r1 - now.r0, loose, black, ground: v.ground === undefined || v.ground === 0 ? black : v.ground, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, quick, carve, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
   // (What is far tops alone is but listed here, and painted all at one go: `tops.ts`.)
-  const nodes = cols * (Math.floor((y1 - y0) / step) + 2), room = quick ? roomFor(skin, pixels.length, nodes) : null, list = room === null ? NO_BLOCKS : room.list;
-  let tops = 0;
+  const nodes = cols * (Math.floor((y1 - y0) / step) + 2), most = netMost(w, Math.floor(pixels.length / w)), room = quick ? roomFor(skin, pixels.length, nodes <= most ? most : nodes, SKY_TABLES) : null, list = room === null ? NO_BLOCKS : room.list;
+  let tops = 0, skies = 0;
   // (Downward block by block, not across: the rings of near clouds lie in memory column by column.)
   for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
     for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
@@ -769,27 +780,32 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       if (quick && !lightning && near > 0 && allNear(FA, g, g1, g2, g3, sure) && (BENT && apart(g, g1, g2, g3) ? edgeBlock : quickBlock)(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3)) continue;
       const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004;
       const beside = near > 0 && (FA[g] > 0 || FA[g1] > 0 || FA[g2] > 0 || FA[g3] > 0);
-      if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); continue; }
+      if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { if (room === null) skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); else { room.sky[skies] = g; skies += 1; } continue; }
       if (room !== null && !beside && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1) { list[tops] = g; tops += 1; continue; }
       if (any) levelsOf(skin, g, g1, g2, g3);
       if (quick && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && !(beside && lightning)) topsBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, beside);
       else anyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, any, m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0, lightning);
     }
   }
-  // (For a small ball the picture isn't worth carrying in and out.)
-  if (tops < 100) for (let n = 0; n < tops; n += 1) { const g = list[n], j = Math.floor(g / cols), bx = x0 + (g - j * cols) * step, by = y0 + j * step; levelsOf(skin, g, g + 1, g + cols, g + cols + 1); topsBlock(pixels, bx, by, Math.min(x1, bx + step - 1), Math.min(y1, by + step - 1), g, g + 1, g + cols, g + cols + 1, false); }
-  else if (room !== null) laid(pixels, room, skin, ink, nodes, tops, [w, step, inv, x0, x1, y0, y1, cols, black, hr, hg, hb, mapW, mapH, carve, finest, v.height, LINE.x0, LINE.y0, LINE.narrow, DEEP, V[2], ring === undefined ? 0 : 1, ring?.[0] ?? 0, ring?.[1] ?? 0, blur, dark0, dark1, TONES], v.ringOf ?? 0);
+  if (room === null) return;
+  // (For a few blocks the picture isn't worth carrying in and out.)
+  const corner = (g: number): [number, number, number, number] => { const j = Math.floor(g / cols), bx = x0 + (g - j * cols) * step, by = y0 + j * step; return [bx, by, Math.min(x1, bx + step - 1), Math.min(y1, by + step - 1)]; };
+  if (tops < 100) { for (let n = 0; n < tops; n += 1) { const g = list[n]; levelsOf(skin, g, g + 1, g + cols, g + cols + 1); topsBlock(pixels, ...corner(g), g, g + 1, g + cols, g + cols + 1, false); } tops = 0; }
+  if (skies < 100 && tops === 0) { for (let n = 0; n < skies; n += 1) { const g = room.sky[n]; skyBlock(pixels, ...corner(g), g, g + 1, g + cols, g + cols + 1); } return; }
+  laid(pixels, room, skin, ink, nodes, tops, skies, [w, step, inv, x0, x1, y0, y1, cols, black, hr, hg, hb, mapW, mapH, carve, finest, v.height, LINE.x0, LINE.y0, LINE.narrow, DEEP, V[2], ring === undefined ? 0 : 1, ring?.[0] ?? 0, ring?.[1] ?? 0, blur, dark0, dark1, TONES], v.ringOf ?? 0);
 }
 const NO_BLOCKS = new Int32Array(0);
 /** The listed blocks painted by the kernel: all it reads laid into its memory (`asks`: in the order of `tops.c`), the picture carried in and out. */
-function laid(pixels: Uint32Array, room: Room, skin: Skin, ink: Float32Array, nodes: number, tops: number, asks: readonly number[], which: number): void {
+function laid(pixels: Uint32Array, room: Room, skin: Skin, ink: Float32Array, nodes: number, tops: number, skies: number, asks: readonly number[], which: number): void {
   room.asks.set(asks);
-  for (const [n, of] of [X, Y, L, T, Q, FR, FG, FB].entries()) room.nets.set(of.subarray(0, nodes), n * room.nodes);
+  const lay = (n: number, of: Float32Array): void => room.nets.set(of.subarray(0, nodes), n * room.nodes);
+  if (tops > 0) { lay(0, X); lay(1, Y); lay(2, L); lay(3, T); lay(4, Q); lay(5, FR); lay(6, FG); lay(7, FB); }
+  if (skies > 0) { lay(8, R); lay(9, G); lay(10, B); lay(11, A); }
   if (room.ink !== ink) { room.ink = ink; for (let n = 0; n < 1024; n += 1) for (let c = 0; c < 3; c += 1) room.inks[n * 4 + c] = ink[n * 3 + c]; }
   if (room.ring !== which && which === ringletsOf) { room.ring = which; room.ringlets.set(ringlet); room.sums.set(ringSum); }
-  levelsTo(room, skin, Math.ceil(PICTURE.finest) + 1);
   room.px.set(pixels);
-  room.k.tops(tops);
+  if (tops > 0) { levelsTo(room, skin, Math.ceil(PICTURE.finest) + 1); room.k.tops(tops); }
+  if (skies > 0) room.k.skies(skies, PICTURE.black, PICTURE.ground);
   pixels.set(pixels.length === room.px.length ? room.px : room.px.subarray(0, pixels.length));
 }
 const allNear = (far: Float32Array, g: number, g1: number, g2: number, g3: number, sure: number): boolean => far[g] > 0 && far[g1] > 0 && far[g2] > 0 && far[g3] > 0 && far[g] < sure && far[g1] < sure && far[g2] < sure && far[g3] < sure;
