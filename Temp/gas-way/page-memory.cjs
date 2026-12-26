@@ -10,6 +10,13 @@ function processes(root) {
   const inside = new Set([root]); for (let k = 0; k < 6; k += 1) for (const p of all) if (inside.has(p.of)) inside.add(p.id);
   const out = { all: 0, renderer: 0 }; for (const p of all) if (inside.has(p.id)) { const kind = /--type=([\w-]+)/.exec(p.line)?.[1] ?? 'browser'; if (kind === 'zygote') continue; out[kind] = (out[kind] ?? 0) + p.own; out.all += p.own; } return out;
 }
+/** (`--kinds`: what the tab's own memory is made of, by the kind and size of its stretches.) */
+const KINDS = args.includes('--kinds'); if (KINDS) args.splice(args.indexOf('--kinds'), 1);
+function kinds(root) {
+  const parent = (n) => { try { const t = fs.readFileSync(`/proc/${n}/stat`, 'utf8'); return +t.slice(t.lastIndexOf(')') + 2).split(' ')[1]; } catch { return 0; } }, ours = (n) => { for (let up = +n; up > 1; up = parent(up)) if (up === root) return true; return false; };
+  const tabs = fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)).filter((n) => { try { return fs.readFileSync(`/proc/${n}/cmdline`, 'utf8').includes('--type=renderer') && ours(n); } catch { return false; } });
+  for (const n of tabs) { const by = new Map(); let key = ''; try { for (const l of fs.readFileSync(`/proc/${n}/smaps`, 'utf8').split('\n')) { const h = /^([0-9a-f]+)-([0-9a-f]+) (\S+) \S+ \S+ \S+\s*(.*)$/.exec(l); if (h) { const size = (parseInt(h[2], 16) - parseInt(h[1], 16)) / 1048576; key = `${h[3]} ${h[4] || 'none'} of ${size >= 8 ? `${Math.round(size)} MB` : size >= 1 ? '1 to 8 MB' : 'under 1 MB'}`; } const m = /^Private_Dirty:\s+(\d+)/.exec(l); if (m) by.set(key, (by.get(key) ?? 0) + +m[1] / 1024); } } catch { continue; } const all = [...by].sort((x, y) => y[1] - x[1]); console.log(`      tab ${n}: ${all.reduce((t, x) => t + x[1], 0).toFixed(0)} MB: ${all.slice(0, 14).map(([k, v]) => `${k}: ${v.toFixed(0)}`).join(' | ')}`); }
+}
 (async () => {
   const it = await open(folder, { wide: 1200, tall: 646, server: true, minute: MINUTE }), { page, sky } = it, cdp = await page.context().newCDPSession(page), workers = new Map(), waits = new Map(); let id = 1;
   // (The threads, and theirs: by the browser's own door.)
@@ -23,6 +30,7 @@ function processes(root) {
     const before = processes(it.root); await one('page', (m) => cdp.send(m)); for (const [s, w] of [...workers]) await one(w.up === null ? 'thread' : 'its helper', (m) => ask(s, m)); await nap(2500);
     const p = processes(it.root), w = await where(it);
     console.log(`${name.padEnd(30)} ${String(Math.round((Date.now() - t0) / 1000)).padStart(4)} s  all ${mb(p.all).padStart(5)} MB (${mb(before.all)} before clearing up)  the tab ${mb(p.renderer).padStart(5)}  threads ${workers.size}  in them: script ${mb(heaps.reduce((s, h) => s + h[1], 0))}, rows ${mb(heaps.reduce((s, h) => s + h[2], 0))}   zoom ${w.zoom?.toFixed(4)} under ${w.under?.toFixed(5)} planet ${w.planet}`);
+    if (KINDS) kinds(it.root);
     console.log(`      ${heaps.map(([n, a, b]) => `${n} ${mb(a)}+${mb(b)}`).join(', ')}`);
   };
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); console.log(folder); const at = await toGas(it);
