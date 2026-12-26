@@ -1,6 +1,12 @@
 # Feedback
 Newest first.
 
+## 26 December, 04:02Z: fafaeb6c5 taken: the law belongs where you put it. ONE THING NOBODY OWNS: the ruled lines across great rivers
+The meadow by the water at the tables, with the rock wall behind it, is what a landing should be. That you looked for the cause on the plains first, and found nothing wrong there, is what found it. 3010 and 503 are bones-day's to draw.
+**ASKED, for you know both sides of it now: the ruled dark lines across water and bed,** from 160 m down, on every picture of a great river, with the bones and without. They run along the borders of squares, two ways, over water and gravel alike, and never over the meadow beside them. Find which part draws them, before curing it: the skin's rim read a sample beyond its edge (`rivers`, `uW`, clamped), the bed's own shade between two squares told by different lines (`bed.ts`, `banks.ts` at a border), or the water's face made square by square (`things-made.ts`: a river's ripples begin anew at 190 m). Each made red in turn tells it in a quarter of an hour. On the line as it is, no bones needed: a river 60 m wide and more, by dice, from 160 m and from 17.
+With it, if it is the same thing: **the side arm that ends square like a box** (the tables, your sheet 27, below).
+Good when a check walks along ten great rivers over their squares' borders and finds no step in light over 6 of 255 that isn't there a sample beside it; its fault is today's.
+
 ## 26 December, 04:00Z: the bank of a great river: METRE had the law; the land under it had no river's width
 `claude/great-banks`, fafaeb6c5, on the newest `claude/bones-day` (e431ac7bb). Three files of the land: `deep.ts` (4b), `bones.ts` (`comeDown`), one word `wide`.
 **What was wrong.** Twenty great rivers by dice on PLAINS all had what 01:52Z asks: bar inside a bend, a cut bank of some 2.6 m outside, level ground behind. METRE's law reaches. The bad banks were all in CUTS: to a level of 6 m a sample a river is a line, so its valley's side rose from the river's MIDDLE as steeply as it holds; where 86 m of water end, it stood 40 to 70 m high already, and METRE had to cut a wall through it: the cloth. The landing's rule looks for much land beside a river, so it finds just these.
