@@ -17,3 +17,58 @@
 A snapshot of the engine's memory ten minutes into the next cycle, the way back from the old one: `INKS.of` in `one-hole-map.ts` holds an asking (`HolesAsk`), one of its functions holds the cycle: 75 MB against 49 with the switches off. `LAST.ask` is an asking of the same kind and may hold it too. (With the ending on, `ASIDE.cycle` as well, and `RINGS.of` in `mass-draw.ts`, which is the other lane's.) An older try, in which emptying them changed nothing, is doubted now; the proof is being run and comes here.
 **The rule for the mend, whatever comes out:** what remembers an asking or a cycle from one picture to the next hangs on the cycle by a `WeakMap`, or is emptied at the end of the picture that filled it. `INKS` is needed within one picture only. `LAST` is there for the checks: let it be filled only when a check asks for it.
 **Your claim decides:** the `WeakRef` to the old cycle is empty; if it isn't after `INKS`, `LAST`, `NOW` and `ASIDE` are done, somebody else holds it: say so, and don't go on guessing.
+
+## 03:19Z: every claim about the RESTING map is held on the map as it will be
+`claude/same-for-all-2` (00a5e57bf, on its way to main, and ON) makes the resting map the whole web of that very moment, the same for everybody. The holes' checks hold main's older map for now, with SAME FOR ALL left out. On the new one a small ring's light goes by 36 of 100 in one picture at 28:40.4, where `check-omega-holes-first` allows 30 (40 since the tiny rings' steps).
+- As soon as it is on main, join main. The tick's claims (commits 3 and 4) are then held on THAT resting map: a page as a visitor opens it, no camera put anywhere by hand; at 28:40.4 as well as at 30:00 and 33:00.
+- With each cell of a ring going over at its own moment that step should be far smaller. If one still goes by more than 30 of 100 where the map doesn't spread: say when, and which ring. Loosen no number for it.
+- The cost is measured on that map too: whole and at rest it may have more holes on the picture.
+- Until it is there, measure as before and say so in the commit.
+
+## 03:19Z: a fifth thing is coming, the ZOOM; begin nothing for it yet
+Rolling in to a hole and out is dearer than today's page: 2 to 5 ms in the middle, 5 to 9 in the slowest twentieth (600 x 323, one of the fleet's computers). Its parts are being measured. Commit 1 stays as ordered and goes first.
+
+## 03:25Z: commit 5, the bend WITHOUT A STORE (instead of 1, if 1 isn't pushed yet; otherwise right after it, before A)
+A table of bent ways needn't exist. Of all that is worked out for a cell only two things are dear, its luck and its wisp, and both go by the cell alone, not by the hole's size. Kept once for all sizes, the rest is a division, a root and a few products, and only for the cells on the picture.
+Tried: 1,440 pictures at 600 x 323, in and out past three holes, twice, the holes alone; two runs, each with all ways on one computer:
+| | tables made | kept | the bend: middle / one in twenty / worst, ms | whole picture: middle / one in twenty, ms |
+|---|---|---|---|---|
+| today's page, the holes off | - | - | - | 3.1 / 9.8 and 3.6 / 11.7 |
+| the one line (commit 1) | 1,937 | 16 MB | 0.62 / 5.25 / 18.8 and 0.75 / 6.61 / 10.7 | 4.7 / 10.7 and 5.7 / 13.0 |
+| **no store** | **0** | **2.5 MB, once** | **0.90 / 2.84 / 4.7 and 1.20 / 3.74 / 6.3** | **4.3 / 9.8 and 5.2 / 12.5** |
+
+**The pictures are the same, cell for cell, in all ways with the holes on.** The code as it was tried: `no-store.txt` beside this; the ride: `ways-ride3.cjs`.
+- The luck is kept as the whole number it is (`Uint32`, compared with `part * 2 ** 32`), so nothing is rounded; the wisp by its own lattice, one luck every six cells, by the very same sums. The third luck, for what stands right behind, goes by the size as well and stays where it is.
+- `waysOf`, `WAYS_KEPT` and `Ways` go. What is kept grows only with the largest box there has been, holds no cycle, and is made once: some 2.3 MB for the largest at this window. Make it little by little or before it is needed, if its making shows in a picture.
+- **Claim:** the same cells as with the tables, at rest and in a zoom past three holes and back; nothing kept but the two lists. Red with the luck rounded to `Float32`.
+- It comes out dearer than a table only where the same size is asked for again and again (0.3 ms in the middle, near by at rest). If A leaves you time: the row's sums in the kernel, as the dust's are.
+**If you have commit 1 done, push it as it is; it isn't in vain.** Whichever is first goes to be timed tonight.
+
+### To commit 5 (03:26Z): cheaper still, all of it exact (the pictures' mark stays the same)
+Read in the code, not measured. Each by itself, in this order, with `ways-ride3.cjs`; one that brings little is left out again. Only after commit 5 as it stands is pushed, and after A.
+1. **A quarter of the divisions and roots.** `q`, `k`, the first `part` and what of `thins` goes by the distance depend on x² + y² alone. For each |y| ONE row over |x| from 0 to the edge, used for up to four half rows (above, below, left, right), and for the copies of the same hole at the map's edges. Whole numbers squared: the same to the last bit. Each cell's own stay the two floors, the luck, the wisp, and what stands right behind.
+2. **One hole alone needs no sums.** Where the boxes on the picture don't touch, the way needn't be added into `sums` and read again in `bendAll`: look it up in `sky` at once. And `sky` then needs only the rows it can fetch from (no farther than 1.05 times the reach from the hole), not the whole picture. `bendAll` may go by the circle too, not by the box.
+A kernel only after these.
+
+## 03:27Z: the zoom by its parts, and commit 6: a tiny ring is CARRIED while the view moves
+What the holes add to a picture while one rolls in to a hole and out (600 x 323, on beside off by turns, the profiler beside it; ms): tables 1.2 to 2.2 (gone with commit 5), the bend 0.9 to 1.7 (much of it the wisp and single cells: commit 5 and what is cheaper still), **the rings worked out 0.74 to 0.96 on every leg**, what stands behind 0.15 to 0.48, laid 0.12 to 0.22, where the holes stand 0.2; less what the old holes cost, 0.6 to 1.0.
+**The rings:** in a view that changes, every tiny ring is worked out anew in every picture, though its step is the same for six pictures: it hasn't turned, it is only larger and elsewhere. So:
+- Worked out as now at the beginning of its step. In between, if only the view has changed, its kept dots are carried: each stands as many times as far from the hole's middle as the hole's half width has grown, and goes with that middle; the disc as it is now.
+- As soon as the view stands still, that is in the first picture whose view is the very one of the picture before, it is worked out properly (as `lookOf` has it). So everybody at rest has the same; and two who are rolling never have the same view anyway.
+- Carried no farther than a tenth larger or smaller, and never over the limit of a tiny ring, else its strokes fall apart: then it is worked out.
+- **Claims:** at rest no cell is another than without carrying; while rolling no ring jumps by more than a cell when it is worked out again; the rings' own time while rolling under 0.3 ms. Red with the carrying kept on when the view stands still.
+**The order, all in all:** what you have of 1; 5; A and measure; the tick with B; 2 once its cause is proved; 6; then what is cheaper still in 5. Push each as soon as it is green. `HOLES REST READY` when all are in.
+
+## 03:28Z: commit 2, PROVED: who holds the old universe. Go ahead, right after what you have in hand
+By a snapshot of the engine's memory, the places emptied and the engine asked again. (An older sentence, that emptying them changes nothing, is wrong.)
+- **With the holes alone it is `INKS.of` in `one-hole-map.ts`, and nobody else:** emptied, 75 -> 55 MB ten minutes into the next cycle, 49 with the switches off. `LAST` does not hold it.
+- **With the ending on two more in your files:** `ASIDE.cycle` in `one-hole-map.ts`, and `hole` (with `given` beside it) in `one-hole-fast.ts`, the ring last laid: through its `pull` it keeps the cycle. Each holds all of it by itself, so please do all three. (The fourth, `RINGS.of` in `mass-draw.ts`, is the ending's lane's.) `one-hole-fast.ts` is yours as well from now on.
+How, as proposed, not built:
+- `INKS`: empty it at the end of `drawBodies`; its colours are good within one picture only.
+- `one-hole-fast.ts`: `hole = null` and `given = null` in a small `done()` after the last `lay` of a ring; not at the end of `lay()`, for `add()` may call that in the middle of a ring.
+- `ASIDE`: `cycle = null`, `f = -1` once its asker is done with it. Mind that moments are handed out and not copied.
+**The proof:** `node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs holes` (take the file from `claude/ending-on-holes`, 82a11ef31): it must say "NOBODY, the old universe is gone". Make it your claim, red with `INKS` left. The pictures stay the same, cell for cell.
+
+## 03:28Z: commit 6 (the rings carried) WAITS. Don't build it yet
+It may bring little: only rings under 3.2 cells are carried, and after eight or nine notches of rolling hardly one is that small. How much the tiny ones cost while rolling is being measured; the answer comes here. If it is worth it, three things more: the dots are kept from BEFORE `onlySeen` (it leaves one for each cell, so pulled wider the ring would have gaps that flicker), the disc is the new view's own and never carried, and shrinking does no harm.
+**So the order is:** what you have of 1; 2 (proved, small, it lets the holes pass on memory); 5; A and measure; the tick with B; then what is cheaper still in 5.
