@@ -15,7 +15,7 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
   // (A tree of before the near ways has no switch.)
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
   // (`same` false: without SAME FOR ALL, as every picture was before it.)
-  if (!same) { K.at('starfieldplus/same-for-all').SAME_FOR_ALL.on = false; S.RESTS.on = false; }
+  if (!same) { try { K.at('starfieldplus/same-for-all').SAME_FOR_ALL.on = false; } catch { /* (a tree of before it has none) */ } if (S.RESTS !== undefined) S.RESTS.on = false; }
   // (And TRUE WORLDS over them: `worlds`.)
   let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');

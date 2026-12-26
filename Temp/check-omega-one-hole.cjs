@@ -136,6 +136,14 @@ const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8'
 
 /** (What SAME FOR ALL changed on the map, 2026-12-26, is not this law's: `check-same-for-all.cjs`. The dark matter's light left out on both sides; here the map's size and a feeding ring's colour as they were.) */
 const bare = (file, source) => (file.replace(/\\/g, '/').endsWith('cyclical/darkmatter.ts') ? source.replace(/\r\n/g, '\n').replace("DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;') : source);
+/** An engine without what SAME FOR ALL changed on the map; main's own too, once it is there (before, it has no such switch). */
+const asItWas = (e) => {
+  try { e.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false; } catch { /* (a main from before it) */ }
+  const [{ RESTS }, { STAYS }] = [e.lib('cyclical/sim.ts'), e.lib('cyclical/light-way.ts')];
+  if (RESTS !== undefined) RESTS.on = false;
+  if (STAYS !== undefined) Object.assign(STAYS, { right: 0, least: 0 }); // (A name at once, as then.)
+  return e;
+};
 if (PART >= 1 && PART <= 4) {
   const mass = PART > 2;
   const ref = mass ? 'origin/claude/drawing-out' : 'origin/main';
@@ -157,11 +165,10 @@ if (PART >= 1 && PART <= 4) {
     const law = old.lib('cyclical/drawing-in.ts');
     law.DRAWN.from = 0;
     if (law.MASS !== undefined) law.MASS.on = mass;
+    asItWas(old);
     old.GROUND = old.lib('theme.ts').themeGround('signal', true);
     const now = site(undefined, mass, (file, source) => bare(file, planted(file, source)));
-    now.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false;
-    now.lib('cyclical/sim.ts').RESTS.on = false;
-    Object.assign(now.lib('cyclical/light-way.ts').STAYS, { right: 0, least: 0 }); // (A name at once, as then.)
+    asItWas(now);
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };

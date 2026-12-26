@@ -116,6 +116,14 @@ function sky(e, n, m, { w = 588, h = 330, whole = true, frames = 2 } = {}) {
   return { state, env, values, px, go };
 }
 
+/** An engine without what SAME FOR ALL changed on the map; main's own too, once it is there (before, it has no such switch). */
+const asItWas = (e) => {
+  try { e.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false; } catch { /* (a main from before it) */ }
+  const [{ RESTS }, { STAYS }] = [e.lib('cyclical/sim.ts'), e.lib('cyclical/light-way.ts')];
+  if (RESTS !== undefined) RESTS.on = false;
+  if (STAYS !== undefined) Object.assign(STAYS, { right: 0, least: 0 }); // (A name at once, as then.)
+  return e;
+};
 const PART = Number(process.env.LOOK_PART);
 if (PART > 0) {
   // (What SAME FOR ALL changed on the map, 2026-12-26, is not this law's: `check-same-for-all.cjs`. The dark matter's light left out on every side; on this one the map's size, a feeding ring's colour and when a name comes as they were.)
@@ -134,12 +142,9 @@ if (PART > 0) {
       const name = path.relative(REPO, file).replace(/\\/g, '/');
       return bare(file, changed.has(name) ? git('show', `${base}:${name}`) : source);
     });
+    asItWas(old);
     const [off, on] = [false, true].map((mass) => {
-      const e = site(mass, (file, source) => bare(file, planted(file, source)));
-      e.lib('starfieldplus/same-for-all.ts').SAME_FOR_ALL.on = false;
-      e.lib('cyclical/sim.ts').RESTS.on = false;
-      Object.assign(e.lib('cyclical/light-way.ts').STAYS, { right: 0, least: 0 });
-      return e;
+      return asItWas(site(mass, (file, source) => bare(file, planted(file, source))));
     });
     const n = 456 + ((PART - 1) % 3);
     const same = (a, b, what) => {

@@ -175,13 +175,14 @@ const changed = (a, b) => {
 
 claim('1. DARK: gear off, and gear on with MOONS off, are cell for cell origin/main\'s sky (a world with moons, a giant, a sun)', () => {
   // (Main's sky as it was before SAME FOR ALL: with that on a sun's face and the twinkle are at another moment. For the other claims it is on, as shipped.)
-  WM.SAME.SAME_FOR_ALL.on = false;
+  const main = (() => { try { return WB.SAME.SAME_FOR_ALL; } catch { return { on: false }; } })(), was = main.on; // (Main's own has it too, once it is there.)
+  WM.SAME.SAME_FOR_ALL.on = main.on = false;
   try { for (const gear of [false, true]) {
     for (const [name, at] of [['world', SMALL], ['giant', GIANT], ['sun', [SMALL[0], -1]]]) {
       const n = changed(scene(WB, gear, false, at).pixels, scene(WM, gear, false, at).pixels);
       assert.equal(n, 0, `gear ${gear ? 'on' : 'off'}, ${name}: ${n} cells differ`);
     }
-  } } finally { WM.SAME.SAME_FOR_ALL.on = true; }
+  } } finally { WM.SAME.SAME_FOR_ALL.on = true; main.on = was; }
 });
 claim('2. the switch is real: with the gear on, MOONS on changes the sky', () => {
   const n = changed(scene(WM, true, false, SMALL).pixels, scene(WM, true, true, SMALL).pixels);
