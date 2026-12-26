@@ -15,7 +15,7 @@ function told(a, none, w, h) {
 }
 /** Straight down over the bank, as high as said. */
 const down = (C, q, up) => C.eyeAt(q.at, q.height, up, q.yaw, -89.99 * (Math.PI / 180), 74, 600, 323);
-const open = async (plants = []) => { const q = W.river(), S = await stage({ look: hour(q.at, { yaw: q.yaw, az: 330, high: 38 }).look, plants: [...ROWS, ...plants] }); await S.page.addScriptTag({ content: waysText() }); return S; };
+const open = async (plants = []) => { const q = W.river(), S = await stage({ look: hour(q.at, { yaw: q.yaw, az: 330, high: 38 }).look, plants: [...ROWS, ['round.ts', 'far * eye.cell >= COUNTRY.to', 'far * eye.cell >= 1e9'], ...plants] }); /* (The country's nodes are another drawing: this bench lays two ways of the line's own beside each other.) */ await S.page.addScriptTag({ content: waysText() }); return S; };
 module.exports = { by, apart, told, down, open };
 if (require.main === module) (async () => { const { png } = require('../world-ladder/lib.cjs'), C = W.code(), q = W.river(), S = await open(), n = (v) => v.toFixed(2), o_ = process.argv.indexOf('--only'), only = o_ < 0 ? null : process.argv[o_ + 1].split(',');
   for (const [name, eye] of [...[17, 60, 120].map((up) => [`${up} m, straight down`, down(C, q, up)]), ...[1.7, 17, 60, 120, 140, 160, 400].map((up) => [`${up} m, along the way`, F.eyeAt(C, q, up)])].filter(([k]) => only === null || only.some((o) => k.startsWith(`${o} m, `) || k.replace(' m, straight down', 'd') === o))) { const [was, now, none] = await by(S, eye, ['as it was', 'as it is now', 'without the grain']);

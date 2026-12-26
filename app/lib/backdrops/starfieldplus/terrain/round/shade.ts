@@ -7,6 +7,7 @@
  * A square is made anew where the sun has gone on or the eye has left its middle, a part of it each picture, and shown when it is whole; then it glides from the last one to it. Who digs or fells has it whole in the very next picture.
  */
 import { GONE, LEAVES, SLOTS, WOOD, type CallUp } from './call-up';
+import { COUNTRY_ON } from './country-switch';
 import { Far, frameOf } from './far';
 import { FarFirst } from './far-first';
 import { GREAT } from './great-switch';
@@ -118,7 +119,7 @@ export class Shade {
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, light: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; if (this.axes !== null) { for (let k = 0; k < 3; k += 1) for (let v = 0; v < 3; v += 1) this.F[k][v] = this.axes[k][v]; this.eye = [E[0], E[1], E[2]]; } else this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
     this.strength = this.on ? strengthAt(up) : 0; if (!this.on) return; if (up > HIGHEST) { this.first?.early(this.eye[0], this.eye[1]); return; } if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
-    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick();
+    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, COUNTRY_ON ? 1 : eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick();
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
     const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > 0.9999998; };

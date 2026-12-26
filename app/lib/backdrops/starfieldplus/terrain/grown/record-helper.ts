@@ -81,7 +81,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   const drop = (): void => { if (growing !== null) say({ mine: growing.name, on: false }); growing = null; };
   const letGo = (b: Begun): void => { open.delete(b.name); for (const n of b.holds) read.set(n, turn); say({ mine: b.name, on: false }); };
 
-  const send = (b: Begun, S: Square): void => post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms, grown }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses, S.cut, S.up, ...Object.values(S.layers ?? {}).filter((v) => ArrayBuffer.isView(v))].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
+  const send = (b: Begun, S: Square): void => post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms, grown }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses, S.calm, S.cut, S.up, ...Object.values(S.layers ?? {}).filter((v) => ArrayBuffer.isView(v))].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   /** One stretch of work; false: there is nothing to do until somebody speaks. */
   const work = (): boolean => {
     if (land === null || made === null) return false;

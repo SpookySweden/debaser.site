@@ -165,4 +165,5 @@ All six views at 600 x 323, in turns with what each is held against. Bar: 14 ms 
 | a5f7a088b, a skin drawn straight into its layer | none | 9c4a021a0 | turning, the fall |
 | 6482bfbd9, the near things' memory | none | a5f7a088b | the page's thread in a fast fall |
 | c9d6b6abc, `main` taken in | none | e617b321f | nothing should move |
-| the push after c9d6b6abc, 360 layers | `LAYERS` in `round.ts` (400 before) | c9d6b6abc | turning, and turning fast: 4 and 12 in 100 more skins are made |
+| ca6f14aa3, 360 layers | `LAYERS` in `round.ts` (400 before) | c9d6b6abc | turning, and turning fast: 4 and 12 in 100 more skins are made |
+| the push after ca6f14aa3, THE COUNTRY 18 | `COUNTRY_ON` in `round/country-switch.ts` | the same push with it false (that is ca6f14aa3 to the cell) | from 4 km, 160 m and the fall: there it was dear; on any living world but the prepared one, which has no calm ground in its files |

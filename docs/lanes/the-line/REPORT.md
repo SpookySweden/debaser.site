@@ -9,7 +9,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | 6482bfbd9 | `the-line-light`: the near things' memory (section 18) | 0 cells differ |
 | e617b321f | the fall that sometimes hung (below) | no word of a program changed |
 | c9d6b6abc | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
-| the next | `LAYERS` 360: 40 pieces of land fewer on the card | 0 cells differ |
+| ca6f14aa3 | `LAYERS` 360: 40 pieces of land fewer on the card | 0 cells differ |
+| this one | the country 18, on (section 19) | six better, four the same |
 
 ### ANY: why the fall to another world hung, and its cure
 `main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
@@ -56,6 +57,43 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 19. THE COUNTRY 18 joined (7c1227b06), behind one switch: `COUNTRY_ON`, `round/country-switch.ts`
+**What isn't right, first:**
+- **15 km** is still restless at the right: wood and meadow in short level streaks. **3 km:** crumbs of wood and pale meadow at the lower left. **700 m:** the near woods are speckled (that is what the crowns are for). **160 m:** where the line's own drawing ends the river goes from grey to plain bright blue at a place one can point to, more abruptly than before.
+- **The prepared world behind `?land=1` carries no calm ground in its packed files.** There a square keeps the line's own look where the map ends; the country is seen on every other living world, whose land is grown. For the prepared one its files want packing anew (`Temp/record-alive/pack.cjs`), and that is a step for visitors.
+- **The page's own sky isn't the country's yet** (`SKY`, `skyShare`, `skyMuch` in `paper-country.ts`): only the bench paints it.
+- No time is known (`docs/lanes/round-ground/TIMES.md`).
+
+| View | against ca6f14aa3 |
+|---|---|
+| ball, map | same (0.2 and 4 cells in 100 differ, single ones along borders) |
+| coast | **better:** a pale shore, rivers that stand clear; the snow falls into more pieces |
+| 15 km | **better:** each stream in a valley with a light side and a dark one; a range behind |
+| 3 km | **better:** the gorge has a wall in deep blue and one with rock, found at once |
+| 700 m | **better:** two walls, calm floor, two clean rivers |
+| 160 m | **better:** the left wall is a wall of rock, the far valley in planes; the river as said |
+| 17 m | **better:** rock and wood on the hill, a light rim of sky |
+| bank, river | same; the hill behind the bank has its rock |
+
+**Off, it is the push before, cell for cell.** The lane's switch left the height law, the choosing of land, the shaders' words and the far nets changed. All of that asks the switch now:
+- all 40 program texts letter for letter (`Temp/country/off.cjs <the tree before>`; on: 22 of 44 differ); **ten views: 0 cells differ, not by one step**;
+- how tall land stands: with the switch off one height for a picture (`tallAt`, `Eye.tall`), as it was; with it on by how far off a place lies (`standAt`). One place asks: `squares.ts`, `tallFor`, `drawnHigh`, `drawnIn`.
+
+**The bones stay out.** They lay in the lane's branch, off; they have a day of their own (`docs/lanes/bones-day`) and a push has one switch. So this is no merge of `claude/the-line-waiting` but its country alone, and `claude/land-bones` merges later as if nothing had been.
+
+**What it broke, and what was mended:**
+1. **LOST wasn't the country.** The claim lit one of its two sides only: since the great shadow rests, bare land has no hills' shade, and the other side was given it. With the country off the same claim was 4,092 cells off, on 4,329; both lit alike **0**. The claim is mended (`Temp/things-anywhere/claims.cjs`), its limit stands, its fault is still seen.
+2. **A raised rock and its lake.** Not only missing: every square a rock touched came out as one dark blue sheet, for the lakes' maps lay in the country's own place on the card; and from 160 m the lake's face was torn into spikes, for it was still lifted by the old height law. Now the rock stands in the country's rock with its three lights, the lake has its pale rim, and the dry bed is gravel (`boards/19-country/rock-and-lake-700.png`). **Not right yet:** from 400 m under a low sun each block has a thin dark edge, like paving. Not looked at: a rock while it rises, reed, the stream over the sill, several lakes.
+3. **The page made no calm ground at all,** nobody had said so: only the bench did. The helpers that grow land tell it now (`grown/record-made.ts`), byte for byte the bench's (8 of 8 squares, levels 2 to 8: `Temp/country/calm.cjs`).
+
+**Checks, with the country on:** types, lint; `check-choose-land` 15 of 15; `check-call-up` all; `check-things-anywhere` all but THREAD (a clock, read with other jobs beside it); `check-fly-the-land` BENCH 0.00 at five heights (page and bench draw the same), LAND, LOST, NONE, ANY (220 pictures, 0 helpers started afresh); `check-country` on two worlds.
+**Red, and whose:**
+- `check-country` SHADOW at the fall's place: 38.7 in 1,000, 30 allowed. The same number on the lane's own tree.
+- `check-hand-lake` FITS: -10.86 in 100. The same number on the push before: it hangs on where the board pins the landing (the lane's landing, some 14 m on, holds). NOBODY holds the programs against a commit older than the country.
+- `check-fly-the-land` QUIET counted a small file `main` loads without the key; the check is mended. FIRST reads a clock and was run beside other work: to be read again.
+
+**On the card:** 14 pictures in the country's program, with a lake 15; 16 is all a card is bound to have.
 
 ## 18. NEXT BUT ONE, waiting outside on `claude/the-line-light`: the near things' memory (FEEDBACK 23:20Z)
 **What the near things hold at the bank, counted and not guessed** (`Temp/things-anywhere/weigh.cjs`: every row of numbers that can be reached, each once; 1.88 million things, 722 squares, all at rest):
