@@ -204,7 +204,10 @@ for (const factor of [1.001, 1.5]) {
   for (let i = 0; i < 900 && (s2.rung === 'in' || (s2.due ?? null) !== null); i += 1) engine.step(s2, values, env);
   { const from = s2.line.orbit; s2.galaxy.t -= from; s2.galaxy.simT -= from; s2.galaxy.heldT += from; s2.galaxy.heldClock += from; }
   ST.goTo(s2.galaxy, k, O.galaxyValues(s2, values));
-  for (let i = 0; i < 467; i += 1) engine.step(s2, values, env);
+  // (Let go at the very hour it was proved at, 472 sixtieths, however many steps that takes. Since SAME FOR ALL 467 steps end a sixtieth earlier, and let go THEN a moon of the x1.5 system is taken by
+  // its sister at step 1871, with that switch on and off alike, and on the code before it: tried at eight hours in a row, 2026-12-26. That one hour is this system's own, and no claim of this check.)
+  for (let i = 0; i < 600 && s2.galaxy.simT < 472 / 60 - 1e-6; i += 1) engine.step(s2, values, env);
+  assert.ok(Math.abs(s2.galaxy.simT - 472 / 60) < 1e-6, `let go at the hour it was proved at (${s2.galaxy.simT})`);
   engine.render(s2, values, px, palette, env);
   engine.press(s2, sunAt.x, sunAt.y, values, env, false);
   const row = engine.card(s2, values, env).card.rows.find((r) => r.key === 'mass');

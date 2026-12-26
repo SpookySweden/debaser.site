@@ -382,6 +382,7 @@ S.AUTO.on = false;
   assert.ok(cycleKnob.min === C.CYCLE_MINUTES.least && cycleKnob.max === C.CYCLE_MINUTES.most, 'CYCLE runs over the clock\'s own range');
   assert.equal(values.detail, 'auto', 'DETAIL comes as AUTO (D5, 2026-12-18: it steps down on a slow machine; HIGH from ONE LOOK until then)');
 
+  const SAME = require(path.join(OUT, 'starfieldplus/same-for-all.js')).SAME_FOR_ALL;
   const PHASE_MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88 };
   const shots = {};
   // UV1b (2026-12-19): a dwarf galaxy sparkles or sits dim in inks of its own (cyclical/dwarfs.ts; check-dwarfs.cjs holds how). Each moment
@@ -530,8 +531,10 @@ S.AUTO.on = false;
   // (Friction once more, the same day: HOME's several dots live one life.)
   // THE MAP GATHERS GENTLY (2026-12-24, `rails.ts` GENTLE): these are the pins of the map as it was till GENTLE.from, drawn with it off whichever this hour is of; GENTLY's are
   // the same six moments on the map that gathers gently, first pinned that day (looked at as stills: docs/lanes/gentle-map/stills).
+  // (Without SAME FOR ALL, 2026-12-26: a feeding hole's ring has its colour of its fifth of a window's beginning since then, a few cells at 0.7; off, every pin is the old one.)
   const drawnBy = (on) => {
     const was = { ...R.GENTLE };
+    SAME.on = false;
     Object.assign(R.GENTLE, { on, from: 0 });
     const [met, alone, bare] = [{}, {}, {}];
     for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
@@ -544,6 +547,7 @@ S.AUTO.on = false;
       PM.MEET.on = true;
     }
     Object.assign(R.GENTLE, was);
+    SAME.on = true;
     return [met, alone, bare];
   };
   {

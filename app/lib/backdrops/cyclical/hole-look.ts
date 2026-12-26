@@ -1,3 +1,4 @@
+import { SAME_FOR_ALL } from '../starfieldplus/same-for-all';
 import { mix } from '../engine';
 import { STILL_FROM } from './cycle';
 import { BY_HOLE } from './drawing-in';
@@ -86,7 +87,7 @@ export function holeLookOf(cycle: Cycle, k: number, now: number, f: number): Hol
   if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return QUIET_LOOK;
   // SAME FOR ALL: as its bucket began, not as whoever looks came in the middle of it.
   const bucket = Math.floor(now / BUCKET);
-  const t = bucket * BUCKET;
+  const t = SAME_FOR_ALL.on ? bucket * BUCKET : now;
   const list = cycle.feeds[k];
   const upTo = lowerBound(list, t);
   const from = lowerBound(list, t - WINDOW);

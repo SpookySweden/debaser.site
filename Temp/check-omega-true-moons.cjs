@@ -107,7 +107,7 @@ const world = (load, dir) => {
   const at = (f) => load(path.join(dir, f));
   // (What is round a great hole by the plain way in both skies: its kernel draws a cell here and there otherwise, `check-omega-around.cjs`, and one of the two may not have it.)
   if (fs.existsSync(path.join(dir, 'around-quick.ts'))) at('around-quick.ts').ROUNDS.kernel = false;
-  return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts'), LAY: at('layers.ts') };
+  return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts'), LAY: at('layers.ts'), get SAME() { return at('same-for-all.ts'); } };
 };
 const WM = world(mine, APP);
 // (TRUE BODIES, 2026-12-19: the true width is ON as the code loads, and what these checks call 'as shipped' is it OFF: every scene turns it on itself.)
@@ -174,12 +174,14 @@ const changed = (a, b) => {
 };
 
 claim('1. DARK: gear off, and gear on with MOONS off, are cell for cell origin/main\'s sky (a world with moons, a giant, a sun)', () => {
-  for (const gear of [false, true]) {
+  // (Main's sky as it was before SAME FOR ALL: with that on a sun's face and the twinkle are at another moment. For the other claims it is on, as shipped.)
+  WM.SAME.SAME_FOR_ALL.on = false;
+  try { for (const gear of [false, true]) {
     for (const [name, at] of [['world', SMALL], ['giant', GIANT], ['sun', [SMALL[0], -1]]]) {
       const n = changed(scene(WB, gear, false, at).pixels, scene(WM, gear, false, at).pixels);
       assert.equal(n, 0, `gear ${gear ? 'on' : 'off'}, ${name}: ${n} cells differ`);
     }
-  }
+  } } finally { WM.SAME.SAME_FOR_ALL.on = true; }
 });
 claim('2. the switch is real: with the gear on, MOONS on changes the sky', () => {
   const n = changed(scene(WM, true, false, SMALL).pixels, scene(WM, true, true, SMALL).pixels);

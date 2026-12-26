@@ -3,7 +3,7 @@
  * phases and doesnt feel fluid or real"; "the line that was jumping ... was going horizontally and jumping up"; "Fix it, no band
  * (Recommended)"). The cause: the threads are laid over about twelve frames from the goo's field, and the next field is rebuilt
  * from its next moment into the very buffer being read, so the laying met a half-built field and drew a thick band of it, which
- * stepped with each laying. Held here: the laid threads read a whole field (their own copy, taken when the laying starts).
+ * stepped with each laying. Held here: the laid threads read a whole field (each field made in a buffer of its own; until 2026-12-25 a copy).
  *
  * Run at Luke's own view (cycle 1169, the widest, 480 x 270, at the pace of his SMART setting, 61 times the cycle's own, from
  * 39.4 billion years): in no frame do 20 rows hold more of the lit cells than they do in the middle one of the run (the band: 0.08 to 0.11 more; the copy: 0.016, on the map as it
@@ -90,9 +90,11 @@ fs.rmSync(PLANT, { recursive: true, force: true });
 fs.cpSync(OUT, PLANT, { recursive: true });
 const file = path.join(PLANT, 'backdrops', 'cyclical', 'darkmatter.js');
 const text = fs.readFileSync(file, 'utf8');
-const from = 'nextThreads(own.next, own.shown, own.snap, wide, tall, finer)';
-assert.ok(text.includes(from), 'the plant has something to break');
-fs.writeFileSync(file, text.replace(from, 'nextThreads(own.next, own.shown, field, wide, tall, finer)'));
+// (Since SAME FOR ALL, 2026-12-25, each field is made in a buffer of its own and is not touched while it is read, so there is no copy to leave out: the plant lays from the one still being made, and takes away the guard that throws
+// away what was laid from a field that has become another's.)
+const FAULTS = [['behind ? field : fieldNext(cycle, field.bucket)', 'FIELDS.get(cycle)?.target ?? (behind ? field : fieldNext(cycle, field.bucket))'], ['own.source.field.bucket !== own.source.bucket', 'false']];
+for (const [from] of FAULTS) assert.equal(text.split(from).length, 2, `the plant has something to break: ${from}`);
+fs.writeFileSync(file, FAULTS.reduce((all, [from, to]) => all.replace(from, () => to), text));
 // (a fresh process: the engine keeps state)
 const { execFileSync } = require('node:child_process');
 const planted = Number(execFileSync(process.execPath, [__filename, '--plant', PLANT], { encoding: 'utf8' }).trim().split('\n').pop());

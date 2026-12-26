@@ -40,6 +40,9 @@ const GRAINS = (old) => (old ? ['cyclical/sim.ts', ' cells: 60_000,', ' cells: 1
 /** (Nor the one sum of a galaxy's light and each giant's and dwarf's own shape, 2026-12-25, `check-omega-one-light.cjs`: off here.) */
 // (SAME FOR ALL off, as it was drawn then: the twinkle began with each visit.)
 const SAME = ['starfieldplus/same-for-all.ts', 'on: true as boolean', 'on: false as boolean'];
+/** (Nor what SAME FOR ALL changed on the map, 2026-12-25, `check-same-for-all.cjs`: the dark matter left out on both sides, and here the map's zoom as it was.) */
+const DARK_OUT = ['cyclical/darkmatter.ts', "DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;'];
+const RESTS = ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'];
 const ONE_LIGHT = ['cyclical/one-light.ts', '  on: true as boolean,', '  on: false as boolean,'];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 const steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
@@ -65,7 +68,7 @@ const test = {
       for (let k = 0; k < 60; k += 1) { S.step(st, v, me.env); if (k % 12 === 0) { S.render(st, v, px, me.palette, me.env); g.push(hash(px)); } }
       return g;
     };
-    const [a, b] = [film(base, [UNBORN(true), GRAINS(true)]), film(ROOT, [...plants, UNBORN(false), GRAINS(false), ONE_LIGHT, SAME])]; performance.now = own;
+    const [a, b] = [film(base, [UNBORN(true), GRAINS(true), DARK_OUT]), film(ROOT, [...plants, UNBORN(false), GRAINS(false), ONE_LIGHT, SAME, DARK_OUT, RESTS])]; performance.now = own;
     assert.equal(a.length, b.length);
     const n = a.findIndex((x, k) => x !== b[k]);
     assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`);
