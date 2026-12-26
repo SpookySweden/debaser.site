@@ -464,7 +464,20 @@ function askAside(w: World, x: number, y: number, z: number, footprint: number):
   return h;
 }
 
+/** Whether the broad height is being asked just now (`massifAt`): that one is the land's as it was. */
+const BROADLY = new Uint8Array(1);
+/** NO LAND HIGHER THAN ROCK CAN BEAR (`CEILING`): how much of its height the massif at a place keeps, 0 to 1. Asked of the place alone. (What a reading of the ground has found so far is overwritten.) */
+export function massifAt(w: World, x: number, y: number, z: number): number {
+  if (!CEILING.on || BROADLY[0] === 1) return 1;
+  BROADLY[0] = 1;
+  const h = askAside(w, x, y, z, CEILING.broad);
+  BROADLY[0] = 0;
+  const over = h - CEILING.from;
+  return over <= 0 ? 1 : (CEILING.from + over / (1 + over / (CEILING.most - CEILING.from))) / h;
+}
+
 function groundRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope: boolean): number {
+  const small = massifAt(w, x, y, z);
   if (w.dry !== undefined && !isBareUpland(w, x, y, z, footprint)) {
     // (THE DRIED SEA, grown/dry.ts: here the ground is a SALT world's own shape and nothing under it.)
     OUT[0] = saltAt(w, 0, x, y, z, footprint, true);
@@ -521,10 +534,9 @@ function groundRaw(w: World, x: number, y: number, z: number, footprint: number,
   const by = torn ? YOUNG_BEND : LAND_BEND;
   let h = bent ? Math.pow(lin, by) : lin;
   let bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
-  if (CEILING.on && h > CEILING.from) {
-    const less = 1 / (1 + (h - CEILING.from) / (CEILING.most - CEILING.from));
-    h = CEILING.from + (h - CEILING.from) * less;
-    bend *= less * less;
+  if (small < 1) {
+    h *= small;
+    bend *= small;
   }
   OUT[0] = h;
   if (withSlope) {
