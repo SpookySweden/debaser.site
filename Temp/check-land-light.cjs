@@ -1,6 +1,6 @@
 /* THE LIGHT AT EVERY HOUR (docs/lanes/land-for-all/BRIEF.md): the new land under a sun that goes round, over the prepared landing's own files, in the bench's page (an imitated card).
  * @serial (whole pages with an imitated card, two trees of the site: nothing beside it)
- *   node Temp/check-land-light.cjs [--plants] [--only DAY,LOOK,NIGHT,DAWN,EVENING,SIDES,MOONS,COMES,RUNS,PACE,WORDS] [--from 0.5 --to 1]      each part about a minute, each alone in a process of its own; one after another
+ *   node Temp/check-land-light.cjs [--plants] [--only DAY,LOOK,NIGHT,DAWN,EVENING,SIDES,MOONS,EDGE,COMES,RUNS,PACE,WORDS] [--from 0.5 --to 1]      each part about a minute, each alone in a process of its own; one after another
  *   DAY     the sun at 32 degrees, heat 0.4: every cell where the sun stands over 6 degrees is the cell it was before this work, at five heights (one look handed to both)
  *   LOOK    ...and the numbers of that look are the numbers it had, from 21 degrees up, by five heats
  *   NIGHT   never black, never lighter than dusk; river, wood and meadow apart; with a moon, without, and by the sun at -4 to -60 degrees
@@ -8,6 +8,7 @@
  *   EVENING the brightest lit ground keeps three quarters of its day's light down to a sun of 4 degrees; the shade is blue beside it; from 0 to 12 degrees under it falls evenly
  *   SIDES   in a hill's shade the sky's light comes by a third from where the sun glows, so grass and stones have a lighter and a darker face; none of it by day and by night
  *   MOONS   what hangs in the night's sky lies in the river where a mirror has it
+ *   EDGE    no bright line on the sea's far edge, at no hour
  *   COMES   no black shade flashes over the ground while finer land comes in close under one
  *   RUNS    a whole day at 160 m, eleven times as fast a picture as at 60 a second (0.12 degrees of sun each): no shade that is shown more than 4 degrees behind (and 3 is told); `--from`, `--to`: a piece of it
  *   PACE    no picture longer than 200 ms by this work, with the card's own time counted; told: the thread's ms a picture
@@ -79,6 +80,12 @@ const B = require('./land-for-all/light/bench.cjs'), was = lookWas(); let most =
       let n = 0, sx = 0, sy = 0, most = 0; for (let k = 0; k < a.length; k += 3) most = Math.max(most, a[k + 1] - b[k + 1]); for (let k = 0; k < a.length; k += 3) { const d = a[k + 1] - b[k + 1]; if (d > most * 0.5 && d > 4) { n += d; sx += d * ((k / 3) % 600); sy += d * Math.floor(k / 1800); } } return { x: sx / n, y: sy / n, most, wrong: S.wrong }; };
     const g = await run([]), off = (q) => Math.hypot(q.x - AIM[0], (q.y - AIM[1]) * 0.5); claim(g.most > 20 && off(g) < 12, `MOONS: a moon ${(Math.asin(-z) / B.D).toFixed(0)} degrees over the river lies in it ${off(g).toFixed(1)} cells from where a mirror has it (up and down counted half, for waves draw it out), ${g.most} steps of 255 lighter than the water beside`); if (PLANTS) { const p = await run([['round/light-words.ts', 'b = rz - z,', 'b = rz - z - 0.25,']]); planted(!(p.most > 20 && off(p) < 12), `a moon a hand higher in the water than in the sky: ${Number.isFinite(p.x) ? off(p).toFixed(1) : 'none seen'}`); }
   },
+  /** (Two minutes and a half on the page's own thread, over the hour 501; it wants the baked hours too.) */
+  async EDGE() {
+    const HOURS = process.env.LAND_HOURS ?? '/home/user/lfa-shared/hours'; if (!fs.existsSync(HOURS)) { console.log('  told    EDGE: not asked: no hours made here (Temp/land-for-all/hour.cjs, then LAND_HOURS)'); return; }
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'land-for-all/light/page-edge.cjs'), '--hours', HOURS], { encoding: 'utf8' }), l = r.stdout.trim().split('\n').at(-1); if (r.status !== 0 || !l.startsWith('{"now"')) throw new Error(r.stderr.slice(-400)); const g = JSON.parse(l);
+    claim(g.now <= 8 && g.cells > 0, `EDGE: what the card leaves open on the sea's far edge, from 160 m and 4 km at six heights of the sun, lighter than both what lies over and under it by ${g.now} of 255 at the most (${g.cells} cells in ${g.pictures} pictures)`); if (PLANTS) planted(g.was > 8, `the day's low ink there, as it was: ${g.was}`);
+  },
   /** (On the page's own thread, by its own wheel, over the hour 3010 with the sun some 25 degrees up: that is where it was seen. Five minutes a fall, and it wants the baked hours: LAND_HOURS.) */
   async COMES() {
     const HOURS = process.env.LAND_HOURS ?? '/home/user/lfa-shared/hours'; if (!fs.existsSync(HOURS)) { console.log('  told    COMES: not asked: no hours made here (Temp/land-for-all/hour.cjs, then LAND_HOURS)'); return; }
@@ -106,4 +113,4 @@ const B = require('./land-for-all/light/bench.cjs'), was = lookWas(); let most =
   },
 };
 if (arg('--part')) PARTS[arg('--part')]().then(() => process.exit(reds === 0 ? 0 : 1), (e) => { console.error(e); process.exit(2); });
-else { const t = Date.now(); let bad = 0; for (const p of ['DAY', 'LOOK', 'NIGHT', 'DAWN', 'EVENING', 'SIDES', 'MOONS', 'COMES', 'RUNS', 'PACE', 'WORDS'].filter((n) => ONLY === null || ONLY.includes(n))) { const pass = ['--from', '--to'].flatMap((n) => (arg(n) ? [n, arg(n)] : [])), r = spawnSync(process.execPath, [__filename, '--part', p, ...(PLANTS ? ['--plants'] : []), ...pass], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); process.stdout.write(r.stdout); if (r.status !== 0) { bad += 1; if (r.status !== 1) console.log(`  RED    ${p} ended: ${r.stderr.slice(-300)}`); } } console.log(`${bad === 0 ? 'HOLDS' : `${bad} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(bad === 0 ? 0 : 1); }
+else { const t = Date.now(); let bad = 0; for (const p of ['DAY', 'LOOK', 'NIGHT', 'DAWN', 'EVENING', 'SIDES', 'MOONS', 'EDGE', 'COMES', 'RUNS', 'PACE', 'WORDS'].filter((n) => ONLY === null || ONLY.includes(n))) { const pass = ['--from', '--to'].flatMap((n) => (arg(n) ? [n, arg(n)] : [])), r = spawnSync(process.execPath, [__filename, '--part', p, ...(PLANTS ? ['--plants'] : []), ...pass], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); process.stdout.write(r.stdout); if (r.status !== 0) { bad += 1; if (r.status !== 1) console.log(`  RED    ${p} ended: ${r.stderr.slice(-300)}`); } } console.log(`${bad === 0 ? 'HOLDS' : `${bad} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(bad === 0 ? 0 : 1); }
