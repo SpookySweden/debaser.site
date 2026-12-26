@@ -13,27 +13,38 @@ const MB = 1048576;
 const leavesMost = (): number => Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes);
 
 /** A patch whose leaves are there, or are to be: by the box's three ways, how many bytes, and how many when all of it was last there or will be. */
-export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number] };
-export const holding = (name: number, depth: number): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0] });
+export type Holding = { /** Of each way so many bytes are its first quarter, every fourth leaf: a whole picture already; 0 till all of that is there. */ first: [number, number, number]; name: number; depth: number; bytes: [number, number, number]; full: [number, number, number]; /** Which ways it has leaves at all. Bent to the map's galaxies (`flat`) it has those square to the eye there and no others (`web-loom.ts`); and one whose leaves can't be woven counts as having none. */ ways: [boolean, boolean, boolean] };
+export const holding = (name: number, depth: number, flat = false): Holding => ({ first: [0, 0, 0], name, depth, bytes: [0, 0, 0], full: [0, 0, 0], ways: [!flat, !flat, true] });
 /** What one looks at: how deep, which way, and by which patches. */
 export type Looks = { sees: number; depth: number; ahead: readonly number[]; names: readonly (number | undefined)[] };
+/** ONE WORD FOR BOTH SIDES: which depths the page waits for (`under-pane.ts`). They are in the picture, whatever is reckoned here from how deep it is: by two words each waited for what the other didn't let in. */
+export const WANTS: { depths: readonly number[] } = { depths: [] };
 /** How far a way of a patch is from being seen: 0, it is in the picture. */
-function rankOf({ name, depth: k }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+function rankOf({ name, depth: k, ways }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+  if (!ways[way]) return 30;
   // (A leaf nearly edge on has no share in a picture.)
   if (sharesOf(ahead, undefined, depth)[way] < THROW.least) return 20 + Math.abs(k - depth);
-  const seen = k === sees || k === sees - 1 || (sees < 1 && k === 1);
-  if (seen) return names.includes(name) ? 0 : 1;
+  if (names.includes(name) || WANTS.depths.includes(k)) return 0;
+  // (The whole box is in a picture only where that says so: under the map it is never drawn.)
+  if (k === sees || (k === sees - 1 && k > 0) || (sees < 1 && k === 1)) return 1;
   return k === sees + 1 ? 2 : k === 0 && depth < 1.6 ? 3 : 4 + Math.abs(k - depth);
 }
 /** All of a patch's leaves of a way are there. */
 const wholeOf = ({ bytes, full }: Holding, way: number): boolean => full[way] > 0 && bytes[way] >= full[way] * 0.999;
+/**
+ * WHOEVER STANDS ANYWHERE HAS THE NEXT TWO WIDER DEPTHS STANDING WHOLE, and at the map the box about it: of each its first quarter, which makes a picture to every edge (some 11 to 25 MB). It is there before anything finer comes, and never goes while one is there:
+ * rolling out nobody could weave it in time, and one stood before black.
+ */
+const widerOf = (k: number, sees: number): boolean => (k > 0 ? k === sees - 2 || k === sees - 3 : sees <= 2);
+/** And no more than so much is reckoned for one that isn't there yet. */
+const QUARTER = 25;
 /** Nobody waits without an end (`under-pane.ts`): what the picture has waited for too long may come, limit or none. */
 export const WAITS = { long: false };
 /**
  * Which ways of which patches may be there, the nearest first until the limit is reached, and which have to go for it. WHAT ONE LOOKS AT COMES FIRST: the patches of the picture always may; nothing farther ahead while any of those isn't whole. ONE DEPTH AFTER THE OTHER: where a patch takes an older one's place,
  * that one's leaves stand for it till its own are all there, and then go at once; and no other depth begins with that meanwhile. So no more than one depth is ever there twice.
  */
-export function shared(all: readonly Holding[], looks: Looks): { may: (name: number, way: number) => boolean; goes: { name: number; way: number }[] } {
+export function shared(all: readonly Holding[], looks: Looks): { may: (name: number, way: number, /** One of its first quarter. */ first?: boolean) => boolean; goes: { name: number; way: number; /** But for its first quarter. */ but?: boolean }[] } {
   const older = (it: Holding, way: number): Holding[] => all.filter((o) => o.depth === it.depth && o.name < it.name && o.bytes[way] > 0);
   const fits = new Set<string>();
   const stands = new Set<string>();
@@ -59,6 +70,16 @@ export function shared(all: readonly Holding[], looks: Looks): { may: (name: num
   }
   const most = leavesMost();
   let sum = 0;
+  // (And the wider ones: the newest's first quarter, and till that is there an older one's.)
+  const quarters = new Set<string>();
+  for (const { it, way, rank } of list) {
+    if (rank === 0 || rank >= 20 || !widerOf(it.depth, looks.sees) || all.some((o) => o.depth === it.depth && o.name > it.name)) continue;
+    const [last, ...rest] = older(it, way).filter((o) => o.first[way] > 0).reverse();
+    quarters.add(`${it.name} ${way}`);
+    if (last !== undefined && it.first[way] === 0) quarters.add(`${last.name} ${way}`);
+    for (const o of it.first[way] > 0 && last !== undefined ? [last, ...rest] : rest) past.add(`${o.name} ${way}`);
+    sum += it.first[way] > 0 ? it.first[way] : QUARTER * MB;
+  }
   let over = false;
   for (const { it, way, rank } of list) {
     const its = `${it.name} ${way}`;
@@ -74,12 +95,15 @@ export function shared(all: readonly Holding[], looks: Looks): { may: (name: num
     fits.add(its);
   }
   let there = all.reduce((s, { bytes }) => s + bytes[0] + bytes[1] + bytes[2], 0);
-  const goes: { name: number; way: number }[] = [];
+  const goes: { name: number; way: number; but?: boolean }[] = [];
   for (const { it, way } of list.reverse()) {
     const its = `${it.name} ${way}`;
     if (it.bytes[way] === 0 || fits.has(its) || (there <= most && !past.has(its))) continue;
-    there -= it.bytes[way];
-    goes.push({ name: it.name, way });
+    const but = quarters.has(its) && it.first[way] > 0;
+    if (but && it.bytes[way] <= it.first[way]) continue;
+    if (quarters.has(its) && !but) continue;
+    there -= it.bytes[way] - (but ? it.first[way] : 0);
+    goes.push({ name: it.name, way, but });
   }
-  return { may: (name, way) => fits.has(`${name} ${way}`), goes };
+  return { may: (name, way, first = false) => fits.has(`${name} ${way}`) || (first && !lacks && quarters.has(`${name} ${way}`)), goes };
 }
