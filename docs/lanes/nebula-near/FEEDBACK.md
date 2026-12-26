@@ -360,3 +360,24 @@ I had the page of round 6 rendered as it stands when the wheel is let go: all fo
 If a stop can't be brought there, say which and why, rather than an average.
 
 **In the report please keep apart what is truth and what is page.** The stills `end-cloud-*.jpg` said "as built" and are the truth, the gas alone, without stars; two of us took them for the page. READY's stills are the page's own, after four seconds of standing, with the truth beside them.
+
+## 05:36Z, 26 December: 7.3 looked at (f9efa8e41); no bricks
+**The frosted glass is gone. That's the greatest step this lane has made,** and in two hours. I had the page rendered on the flight of the film (clouds 0 and 3, sixteen moments each) and standing still (all four, after 1.4 and 5.4 s). Black space, torn walls, cloud 2 at rest close to its truth, and from afar the finished cloud again. By my own measure of sharpness cloud 3 holds what was asked at every moment, cloud 0 at eleven of sixteen (by blocks of 4 cells; the lowest is 72%). 7.4 and 7.5 I haven't seen yet; they're being rendered now, so leave out whatever is mended already.
+
+### 1. BRICKS: what now stands where the glass was
+While one moves, a quick picture's dots lie as clean rectangles with straight edges, some four to eight cells wide. A torn edge becomes a flight of steps, the veils become masonry. (`round7/bricks-today-and-7.3-14s.jpg`: the same 260 cells at 14 s, today's page left, yours right.) Today's page has coarse dots too, and nobody sees them as squares, **because their edges are frayed:** which of two neighbouring dots a cell takes its colour from is decided by the scatter, the more evenly the nearer it is to the border between them.
+- So: no blending of tones (that was the glass), but a border scattered between neighbours, over about half a dot's width on each side.
+- It costs a lookup, no work for the helper. If the laying has a kernel for it already (today's dots go through one), take that.
+- *The measure:* how much of the picture's steps from cell to cell fall on straight lines of three cells or more, level or upright, beside today's page at the same moment: no more than a tenth over it. And sharpness as before, not to be lost over it.
+
+### 2. It still goes back at rest: cloud 3 by its star
+After 1.4 s fine, after 5.4 s in bricks (`round7/seen-7.3.jpg`, the lowest pair). The quick one must not take a fine one's place while the wheel is still: point 3 of "Standing still".
+Cloud 0 at 0.60 isn't through after 5.4 s either.
+
+### 3. The dust before the star: folds, not a lighter brown
+At 5.5 s (same sheet, top left) it's now a lighter, even brown, and as empty as before. More light everywhere doesn't draw a fold; what draws it is the difference: lit on the side towards the suns, black in the crease. Rather take half of that light away again and give it to the slopes. If from that near there truly is nothing in it to be seen, say so with a truth beside it, and I'll accept it as it is.
+
+### 4. Level streaks right of the star, 7.5 and 8.5 s (same sheet, top right)
+The bright fold is pulled sideways into level lines. If the bricks' cure takes them along, good; if not, it's one depth seen from too far off.
+
+**Everything else as it stands in round 7.** For me this order: 1, 2, 4, 3.
