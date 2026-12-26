@@ -1,7 +1,25 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 03:20Z.
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:30Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
+**Still being measured.** What stands here was seen by 03:35Z.
+
+## THE TAKE-OVER at CYCLE 10: it doesn't go over, it leaps, and twice each time
+04c7b1e38, universe 523, hour of 10 minutes, one page alone, left standing 100 s, a still a second (`proof-over.cjs`, `proof-jump.py`; cells of 600 x 323).
+### 292 million, minute 8.6 to 18.6 (`stills/proof-12-the-take-over.png`: 72, 74, 87 and 89 s)
+| When | What takes over | The web, from one second to the next | Light |
+|---|---|---|---|
+| between | nothing | goes evenly, 1 cell a second (2 to 3 till minute 9.5) | 1 in 100 |
+| 15 s | | 6 cells up | 1 |
+| 29 to 31 s | depth 2 woven over depth 1, the same chain | 7, then 10 cells up; 76 in 100 of the tiles show another web | 11, then 7 |
+| **72 to 74 s** | **the patch of depth 2 of the new chain comes, not woven yet** | **leaps by 45 cells up and 11 across, all at once** | 0 |
+| **87 to 89 s** | **its leaves are there** | **leaps again, some 36 cells to the right by the eye** (the reckoning fits badly: 54 across, 0.11), 95 in 100 of the tiles another web | 5 |
+
+**The light tells nothing of it:** where the whole web leaps, it stays as it is. So a claim for this has to go by the place.
+**Two leaps, not one:** at the first, by what is there at that moment, the old web is still the only one woven and is shown at the place of the new patch (`web-thread.ts`, `ask`: the older one's leaves stand in for the patch, set off by the two middles alone); at the second the new one comes at its own. In between and after, the holes and galaxies haven't moved: the web slips from under them.
+### 91 million, minute 8.4 to 18.3
+In the middle 1 cell a second. Leaps: 7 to 11 cells at 10, 12, 22 and 24 s (there and back), **49 cells at 51 to 53 s** as depth 3 comes. At 94 and 95 s the light changes by 61 and 60 in 100, one after the other, and nine tiles in ten show another web, as depths 2 and 3 of the new chain are woven.
+### 31 million, minute 8.6 to 18.6, rolled straight in from the map: there is nothing to take over
+`stills/proof-12-31-million-100-s.png` (after 4, 48 and 100 s): **one smooth beam, the picture of depth 1, all the 100 s long,** ever farther drawn out, in blocks at the end. 15 pictures were asked for in that time, 141 at 292 million. Depth 4 had its leaves at 74 s, but the depth between never: the chain of 5.9 ran out at minute 10.4, before it was whole, and the next hadn't got there by 18.6. At the same width the ride at 12 s a stand (above) had its rope, for there the depths had been woven on the way.
 
 ## CYCLE 10, the owner's own hour: the web holds, always one chain behind
 04c7b1e38, universe 523, hour of 10 minutes, begun at the map at minute 5, DETAIL HIGH, 600 x 323, one page alone, 12 s at each stand. `stills/proof-12-hour-of-10.png`, row by row: 891, 292, 96 million in; 31, 10 in, 31 out; 120, 292 million, 1.1 billion out.
