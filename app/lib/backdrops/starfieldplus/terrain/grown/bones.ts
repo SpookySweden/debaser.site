@@ -39,7 +39,8 @@ export function waterBy(rain: number, warmth: number): number {
 }
 /** How dry a land is by it, 0 to 1; and how far it is soaked, so that its slopes are soil. */
 export const dryBy = (rain: number, warmth: number): number => smooth(0.46, 0.38, waterBy(rain, warmth));
-export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth));
+/** (Where the year is frozen there is no soil to soak: the heights of a mountain are rock, however little warmth there is to drink the snow.) */
+export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth)) * smooth(-7, 2, warmth);
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
 export function sinks(cut: number, cell: number, dry = 0): number {
   if (cut <= 0) return 0;
@@ -235,6 +236,77 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     }
   }
 }
+/**
+ * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to the higher of them (to the lower, and too many no longer lay as high as they were told), and to no more over any ground beside it than a slope holds, as far as what it runs into lets it: it never climbs.
+ * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, the ground leans up to it as steeply as it holds: one bank alone, and the wall stood a sample farther out.
+ */
+export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean, far: ArrayLike<number>, steep: number, holds: Float32Array): void {
+  const cells = n * n;
+  const step = Int32Array.from(DX, (x, d) => x + DY[d] * n);
+  for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    if (river[k] !== 1 && river[k] !== 2) continue;
+    const x = k % n;
+    if (x < 1 || x > n - 2 || k < n || k >= cells - n) continue;
+    const t = to[k];
+    let bank = 1e9;
+    for (const d of [1, n, n + 1, n - 1]) {
+      const a = k + d;
+      const b = k - d;
+      // (Two that face each other across it; what is water itself is no bank.)
+      if (river[a] !== 0 || river[b] !== 0 || a === t || b === t) continue;
+      const v = Math.max(h[a], h[b]);
+      if (v < bank) bank = v;
+    }
+    if (ARRIVES.edge > 0) for (let d = 0; d < 8; d += 1) {
+      const b = k + step[d];
+      if (river[b] !== 0 || free[b] !== 1 || b === t) continue;
+      const v = h[b] + ARRIVES.edge * steep * holds[b] * far[d];
+      if (v < bank) bank = v;
+    }
+    const least = t < 0 || (river[k] === 2 && kept(k)) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
+    const now = Math.max(least, Math.min(line[k], bank));
+    if (now < line[k]) {
+      h[k] = Math.max(now, h[k] - (line[k] - now), t < 0 ? now : h[t]);
+      line[k] = now;
+    }
+    if (bank >= line[k]) continue;
+    // (The higher of two that face each other: then the water lies along a slope, no more on a dam.)
+    for (const d of [1, n, n + 1, n - 1]) {
+      const a = k + d;
+      const b = k - d;
+      if (river[a] !== 0 || river[b] !== 0 || a === t || b === t || h[a] >= line[k] || h[b] >= line[k]) continue;
+      const up = free[b] !== 1 || (free[a] === 1 && h[a] >= h[b]) ? a : b;
+      if (free[up] === 1) h[up] = line[k];
+    }
+  }
+  if (ARRIVES.leans) {
+    /** How high the ground must stand, for some river's sake: its line, less what a slope holds from there to here. */
+    const under = new Float32Array(cells).fill(-1e9);
+    for (let k = 0; k < cells; k += 1) if (river[k] === 1 || river[k] === 2) under[k] = line[k];
+    const from = (k: number, d: number): void => {
+      // (Through ground alone: water has no slope of its own to lose height by.)
+      if (free[k] !== 1 || river[k] !== 0 || !(holds[k] > 0)) return;
+      const v = under[k + step[d]] - steep * holds[k] * far[d];
+      if (v > under[k]) under[k] = v;
+    };
+    // (There and back, twice: what is beside, then what is beside that.)
+    for (let turn = 0; turn < 2; turn += 1) {
+      for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) for (let d = 0; d < 8; d += 1) if (step[d] < 0) from(y * n + x, d);
+      for (let y = n - 2; y > 0; y -= 1) for (let x = n - 2; x > 0; x -= 1) for (let d = 0; d < 8; d += 1) if (step[d] > 0) from(y * n + x, d);
+    }
+    for (let k = 0; k < cells; k += 1) if (free[k] === 1 && river[k] === 0 && h[k] < under[k]) h[k] = under[k];
+  }
+  // (What a bank stood up under stands no lower than it.)
+  for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    const t = to[k];
+    if (t < 0 || h[k] >= h[t] || (free[k] !== 1 && river[k] !== 1 && river[k] !== 2)) continue;
+    h[k] = h[t];
+    if (river[k] !== 0 && river[t] === 0 && line[k] < h[t]) line[k] = h[t];
+    else if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
+  }
+}
 /** What the cuts take, given back on COUNTRY: no ground can stand higher over the lowest beside it than its rock holds; what is then still not given back lifts the rivers too: they lie the less deep the closer they run. */
 function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, says: Float32Array, stands: number | Float32Array, step: Int32Array): void {
   for (let turn = 0; turn < TURNS; turn += 1) {
@@ -243,9 +315,14 @@ function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Arra
       const k = y * n + x;
       if (free[k] !== 1 || river[k] !== 0) continue;
       let low = h[k];
-      for (let d = 0; d < 8; d += 1) if (h[k + step[d]] < low) low = h[k + step[d]];
-      const most = typeof stands === 'number' ? stands : stands[k];
-      if (h[k] > low + most) h[k] = low + most;
+      let brink = -1e9;
+      for (let d = 0; d < 8; d += 1) {
+        const q = k + step[d];
+        if (h[q] < low) low = h[q];
+        if (ARRIVES.brinks && river[q] !== 0 && line[q] > brink) brink = line[q];
+      }
+      const most = Math.max(brink, low + (typeof stands === 'number' ? stands : stands[k]));
+      if (h[k] > most) h[k] = most;
     }
     evenOut(n, h, says, river, free, 2, line);
   }
