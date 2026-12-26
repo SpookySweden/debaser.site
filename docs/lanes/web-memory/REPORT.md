@@ -1,14 +1,18 @@
 # WEB MEMORY: report
 
-Branch `claude/web-memory`, with `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) joined.
+Branch `claude/web-memory`, with `claude/the-seam` 7f3ac6276 joined. The checksums were taken on 4277839c6, one join earlier.
 
 ## READ THIS FIRST: past the map the helper died, and no leaf came any more
 **A fault of my own, in every state since 9b5c918c8 and in the seam's 562adbe49 too.** Once a patch's leaves had been listed for one way, what the other two need was thrown away: "under the map nobody asks for them". Past the whole map one turns, and somebody does. The helper then says "its leaves are listed already", the page never hears back about that leaf, and **nothing is ever woven again** till the web is made anew: a second cause of a web that stands still.
-Cured in `web-loom.ts` (one line gone, `over` is asked once for each way), with a claim in `check-omega-web-memory.cjs` (`listed`: planted, 1 way of 3). **For the seam: that one line has to go in your tree too.**
+Cured in `web-loom.ts` (one line gone, `over` is asked once for each way), with a claim in `check-omega-web-memory.cjs` (`listed`: planted, 1 way of 3). **For the seam: 7f3ac6276 still has it (`web-loom.ts`, line 57); it has to go there too.** Joining this branch does that.
 **It hid something:** with the helper alive `check-omega-cloth` `points` is RED: on the way in, 1.55 to 1.25 maps wide, four in five of the shining galaxies sit within 3.0 to 4.0 cells of their strands (bar 2.5; out 1.0 to 2.8). It is the same on 562adbe49 with only that line mended, to the digit; round 10 holds it (2.0). So it came between round 10 and 562adbe49; from which join I have not found out.
 
+## AND THIS, FOR THE SEAM: on 7f3ac6276 there is no web at the whole at all
+One stands at the shape in the dark for a minute, twice, in a real browser, an hour of 30: **black the whole minute; the second time only galaxies.** The seam's push alone, without this lane, shows just the same (`stills/whole-dark-7f3ac6276-seam-alone.png`, `-joined.png`). On 4277839c6 the web was there and went out for 20 to 30 s at each new chain. `node Temp/WEB-MEMORY/stand.cjs` rides it in three minutes. My guess, not proved: the new chain waits whole beside the old one and nothing ever stands for the box meanwhile.
+**The two chains side by side cost, at CYCLE 10:** the most 1.11 GB by the second and 1.13 by the guard (29 of 387 seconds over 1.0), at 10 million light-years on the way in. Before it was 1.12 and 1.14. So no dearer; but a web that isn't there holds little, so at the whole these numbers say nothing.
+
 ## What isn't right yet
-Measured on `claude/the-seam` 4277839c6 with this lane joined, begun at the opening view and the shape in the dark.
+Measured on `claude/the-seam` 4277839c6 with this lane joined (7f3ac6276 is joined now, measured at CYCLE 10 only), begun at the opening view and the shape in the dark.
 1. **The bar is missed.** It asks 0.85 GB at every place of the second way and never more than 1.0. An hour of 30: **0.91 to 1.01 GB on the second way, 1.07 the most by the second (1.10 by the meter's guard); the first way 1.13 (1.15).** CYCLE 10, where the web is only there for the first way: up to 1.12 at the galaxy, 1.12 the most (1.14).
 2. **What it is over by is leaves.** The drawing helper's store is 271 MB at the dearest place; before round 11, with 140 MB for leaves, it was 66 to 198, and the bar held but for 70 MB at one place. The picture needs those leaves (255, and the two wider depths' quarters).
 3. **Whoever stands at the whole sees the web go out for 20 to 30 s** when the hour's next chain comes. **It is on the seam's tip without this lane as well** (`stills/whole-goes-dark-seam-alone.png`, `-joined.png`: a picture every 5 s, hour of 30, real browser on a slow machine; `Temp/WEB-MEMORY/stand.cjs`). Its bench, with quick helpers, doesn't show it. For the seam.
@@ -19,26 +23,26 @@ Measured on `claude/the-seam` 4277839c6 with this lane joined, begun at the open
 ## What the tab holds
 MB after clearing up; in brackets the most on the way there. One tab, 600 x 323, a clock that runs, `?journey=cloth`. At cycle 10 the web is only there for the first round's five minutes.
 
-| Place | Before (cycle 10) | The cures before round 11 (hour of 60) | **Now, hour of 30** | Now, CYCLE 10 |
-|---|---|---|---|---|
-| the opening view | 4947 (4930) | 710 (921) | 682 (766) | 740 (785) |
-| 1 in: the whole | 6832 (6823) | 516 (888) | 801 (825) | 793 (876) |
-| 1 in: 1 billion | 6785 (7896) | 528 (748) | 810 (871) | 768 (861) |
-| 1 in: 100 million | 7935 (8085) | 701 (746) | 862 (927) | 795 (842) |
-| 1 in: 10 million | 7621 (8570) | 543 (746) | 977 (1042) | 885 (1074) |
-| 1 in: the galaxy | 8437 (9175) | 679 (819) | 970 (1090) | 1116 (1139) |
-| 1 out: 10 million | 8327 (8788) | 655 (784) | 1041 (1154) | 231 (1138) |
-| 1 out: 100 million | 8335 (8385) | 718 (787) | 875 (1048) | 230 (270) |
-| 1 out: 1 billion | 8347 (8402) | 873 (872) | 941 (973) | 220 (253) |
-| 1 out: the whole | 8328 (8385) | 777 (877) | 828 (928) | 204 (238) |
-| 2 in: 1 billion | 8306 (8333) | 593 (1021) | 906 (1033) | 201 (206) |
-| 2 in: 100 million | 8298 (8319) | 772 (868) | 923 (1012) | 207 (211) |
-| 2 in: 10 million | 8302 (8328) | 814 (1016) | 1011 (1038) | 241 (268) |
-| 2 in: the galaxy | 8324 (8381) | 867 (948) | 1005 (1099) | 253 (291) |
-| 2 out: 10 million | 8311 (8321) | 920 (910) | 1002 (1073) | 244 (257) |
-| 2 out: 100 million | 8322 (8330) | 887 (974) | 963 (1056) | 468 (519) |
-| 2 out: 1 billion | 216 (8331) | 854 (962) | 962 (1023) | 672 (1031) |
-| 2 out: the whole | 217 (223) | 500 (874) | 959 (1037) | 811 (902) |
+| Place | Before (cycle 10) | The cures before round 11 (hour of 60) | **4277839c6, hour of 30** | 4277839c6, CYCLE 10 | 7f3ac6276, CYCLE 10 |
+|---|---|---|---|---|---|
+| the opening view | 4947 (4930) | 710 (921) | 682 (766) | 740 (785) | 683 (832) |
+| 1 in: the whole | 6832 (6823) | 516 (888) | 801 (825) | 793 (876) | 569 (809) |
+| 1 in: 1 billion | 6785 (7896) | 528 (748) | 810 (871) | 768 (861) | 564 (581) |
+| 1 in: 100 million | 7935 (8085) | 701 (746) | 862 (927) | 795 (842) | 782 (856) |
+| 1 in: 10 million | 7621 (8570) | 543 (746) | 977 (1042) | 885 (1074) | 916 (1128) |
+| 1 in: the galaxy | 8437 (9175) | 679 (819) | 970 (1090) | 1116 (1139) | 695 (1058) |
+| 1 out: 10 million | 8327 (8788) | 655 (784) | 1041 (1154) | 231 (1138) | 688 (704) |
+| 1 out: 100 million | 8335 (8385) | 718 (787) | 875 (1048) | 230 (270) | 595 (928) |
+| 1 out: 1 billion | 8347 (8402) | 873 (872) | 941 (973) | 220 (253) | 240 (606) |
+| 1 out: the whole | 8328 (8385) | 777 (877) | 828 (928) | 204 (238) | 206 (297) |
+| 2 in: 1 billion | 8306 (8333) | 593 (1021) | 906 (1033) | 201 (206) | - |
+| 2 in: 100 million | 8298 (8319) | 772 (868) | 923 (1012) | 207 (211) | - |
+| 2 in: 10 million | 8302 (8328) | 814 (1016) | 1011 (1038) | 241 (268) | - |
+| 2 in: the galaxy | 8324 (8381) | 867 (948) | 1005 (1099) | 253 (291) | - |
+| 2 out: 10 million | 8311 (8321) | 920 (910) | 1002 (1073) | 244 (257) | - |
+| 2 out: 100 million | 8322 (8330) | 887 (974) | 963 (1056) | 468 (519) | - |
+| 2 out: 1 billion | 216 (8331) | 854 (962) | 962 (1023) | 672 (1031) | - |
+| 2 out: the whole | 217 (223) | 500 (874) | 959 (1037) | 811 (902) | - |
 
 Once the web has left the sky, all of it goes at once: 0.2 GB, as `main`'s page; it was 8.3 for the rest of the cycle.
 
