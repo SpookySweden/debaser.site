@@ -15,8 +15,9 @@
 
 Five checks hold pictures of an old commit along a rolled way (`hearth`, `hearth-ways`, `galaxy-map` 1, `glow` 1, `near-ways` 1). They prove that another switch, off, changes nothing: their ways are rolled with the wheel off on both sides now. No picture was taken anew, and their planted faults are all still caught.
 
-**Found on the way, older than the wheel, left alone:** a key that flies (`next`, `follow`), pressed while the view is still turning to a marked star, turns it by up to 4.8 degrees in its first picture instead of 2.4 (3.9 with the wheel even). One picture long. `mark-live.ts`, `live.back`; shown by `node Temp/even-wheel/why.cjs mark off turn`.
+`check-cyclical-dive`, which runs at home only, compares OMEGA with the bare galaxy engine and with its thread: both are told of the wheel now, as OMEGA and the page tell it. The + key pressed ten times a second dives a tenth of a second later. A picture takes as long as before (one computer, on and off: 11.3 / 11.1 / 9.6 ms). `Temp/even-wheel/both.cjs` runs any check with the wheel on or off.
 
+**Found on the way, older than the wheel, left alone:** a key that flies (`next`, `follow`), pressed while the view is still turning to a marked star, turns it by up to 4.8 degrees in its first picture instead of 2.4 (3.9 with the wheel even). One picture long. `mark-live.ts`, `live.back`; shown by `node Temp/even-wheel/why.cjs mark off turn`.
 
 ## Not right, the worst first
 1. **The stop is firm for a slow hand.** At two rolls a second the brief asks for an even pace up to the next roll (0.5 s) and for rest 0.6 s after the last one. That leaves an eighth of a second to come to rest. It is soft in itself (no jerk in the curve), but short. A quicker hand gets up to 0.35 s. If the owner finds the end too firm, `LAW.over` is the number: 0.7 gives a slow hand twice as long an end, and the bar of 0.6 s goes.
