@@ -129,7 +129,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   /** A picture by the card over `behind`; null: none (it isn't through with its own programs yet, or it is gone and all of this with it). */
   const byCard = (behind: ImageData, it: Eye, its: Round): { picture: OffscreenCanvas; gl: WebGL2RenderingContext } | null => {
     let gl: WebGL2RenderingContext | null = null, failed = false;
-    const picture = lastHand(behind, (on) => { gl = on; try { its.prepare(on, it, gone); files?.asked(); its.draw(on, it); } catch { failed = true; } }, null);
+    const picture = lastHand(behind, (on) => { gl = on; try { its.prepare(on, it, gone); its.draw(on, it); } catch { failed = true; } }, null);
     if (picture === null && !CARE.waits) stop('no card'); else if (failed) stop('the card would not draw'); else if (picture !== null && CARE.lost()) stop('the card was lost');
     return dead || picture === null || gl === null ? null : { picture, gl };
   };
@@ -182,7 +182,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       held = placeOf(c);
     }
     const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
-    asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsFor(asked < aimed ? under : null);
+    asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsAt(asked < aimed && (files?.finest(under) ?? 8) < 8 ? under : null);
     c.idle = Math.min(c.idle, 1);
     if (up < FOOT && c.held === null && !lands) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
   };
