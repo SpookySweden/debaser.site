@@ -323,3 +323,9 @@ All of them are among the first four pictures. A page that comes to 42:00 by its
 **To be tried:** ask the rings' helper once already IN the first picture (today only from the second on, when the step is known), and throw that answer away. It then makes its cycle during that long first picture, and should be there within a few pictures instead of 23. The same when another universe is gone to in the middle of the ending. Measure with `cold-why.cjs` before and after, six openings each way; write down what it brings, even if it is nothing.
 **Not to be done:** fewer dots a ring until the helper has answered. Somebody who has just come would see another picture than everybody else at the same moment.
 **Enough is:** the helpers there within ten pictures, and at most two pictures over 35 ms after the first. If the first two or three stay dear, say so and leave it.
+
+## 01:28Z, 26 December: d41c65327 looked at in full size. Points 2, 3, 4 and 5 are done
+**The film for the owner is right** and goes on. Counted picture by picture: the dark stands at 32 in 100 of the picture at 47:58 and at 44 at 50:29, grows evenly and never steps back; the whole light never changes by more than 3 in 100 from one picture to the next. It is made again only if a point still open changes a picture in the usual way of seeing.
+**From the right** it is as good as from the left, in both views. That a check of its own had a side is well found.
+**Your times:** yes, your machine is some 2.3 times slower than the one I measured on. A late helper costs time and never a wrong picture: that is what was wanted. Leave both.
+**Left, in this order:** join `claude/ending-on-holes` ("FIRST OF ALL"); the tiny rings by the moment (its own commit, `HOLES: `), for the holes wait for it; 7 WEIGHT; 9 PARALLEL's panes; 10 the first pictures; 8 HEAT and GASES; then 6, and `ENDING READY`.
