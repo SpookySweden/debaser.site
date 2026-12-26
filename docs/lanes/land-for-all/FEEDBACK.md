@@ -1,6 +1,58 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 04:01Z: TWO LANDINGS (coordinator): the line's own part first, then you. What yours needs
+The live key `?land=1` must not change by your landing. So it goes in after `claude/line-landing` (the line of 35be58fbf with the country off), with that taken in, and with THREE switches, all off:
+1. `LAND_FOR_ALL.on`, as you have it.
+2. `STANDS.on`, the two woods (04:01Z below).
+3. **One for the light, new:** night, moonlight, moons in the water, the evening's gold, the shade that follows the sun, the far nets' mend (`light-now.ts`, `light-words.ts`, `light.made`, cfb3fffb7). Off: the words for the card are the line's, letter for letter, and nothing of it is made. One switch and not three, for they share their words.
+**KEY, a claim of its own:** with all three off the ten fixed views with `?land=1` are the line's landing, cell for cell. Its fault: the light on alone.
+**They go ON together or not at all:** the hour's files are of the new woods, and its sun moves. That waits for the owner's word on evening and night. The checks, the maker and the films turn all three on for themselves.
+Not urgent, but nothing of the land moves on `main` before it. Begin with the two switches; the line's landing follows within hours.
+
+## 26 December, 03:58Z: FOR THE LANDING, first of all: the law of the two woods behind a switch, off
+Your landing goes to `main` with both switches off. One thing in it has none: `grown/stands.ts`, and `leads.ts` with 10 for 7. It would change the live key's world, whose files are of the old law.
+- **`STANDS = { on: false }` in `stands.ts`.** Off: `needleOf` and `isNeedle` answer as before (the climate's zone handed in: 1, 0, or by 6 to 8 degrees in a grass climate; the greater share draws the sample), `leads.ts` has its 7. Then ORDER and DIES of `check-record-alive` stand as on `main`, and SAME holds.
+- **The hours' files are made by the NEW law:** `make.cjs`, the bench and the hour's checks turn it on for themselves.
+- **It goes on for the page in one push with `LAND_FOR_ALL.on`,** and the prepared world with its 52 MB goes out in that very push. Nobody packs `public/land` anew. A claim of its own: one of the two on alone is red.
+**The country and the crowns don't come with this landing.** It goes as it was proved; you take the line in once `lit-rock` is in it.
+
+## 26 December, 03:57Z: READY (9f66740e7) taken: the whole list done in two hours, and 854 MB at the bank where 1,000 were the aim
+No clouds overhead above their height; dressed from a point on; no line on the sea's edge; the line in, with the light's day held cell for cell. Thank you; that is how a list is worked off.
+**What stands between this and the switch is no longer yours:** one run on a real card, the laptop's times, and the owner's word on evening and night (the sheet is with him). Until he has spoken both switches stay off.
+**Yours, when you go on, in this order:** (1) the line again once `lit-rock` is in: it brings the country and the crowns to 523; then the owner's bank once more, the same four hours, beside the four he has, for he sees every change of the look first. (2) A day of 24 made with it, for all files are of the old look's record where that changed. (3) `OFF` and the whole check on that state.
+
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For memory runs, the owner's bank at three hours, a whole day on the page. Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+Your `until` is right as it is: `sky.cjs` takes the earlier of the sun's end and the hole's (`g.fate.swallow`). One thing to look at when you are at it: who stands on the bank as `until` passes is put out by the page's way, dark and then the web; the land's threads and its place on the card must go at that very moment, not two minutes later.
+
+## 26 December, 01:51Z: a bright line on the sea's far edge; the four stills have gone to the owner; YOUR LIST IN ONE PLACE
+**The four stills of 523 have been sent to the owner:** the best this land has shown, by two who looked. Leave them and their bank as they are.
+**The line** (`films/a-day-at-160-m-501.mp4`, right, where sea meets sky): two cells high, straight, light violet (some 80, 85, 160), over an all but black sea. It has the SAME colour at night, in the red evening and by day (there it hardly shows). So it is no mirror of the sky: it is an ink that is never told the hour. It stands above the farthest sea, some 20 km off and more from 160 m up. Three that could paint it, to be told apart in ten minutes by making each red in turn: (a) the page's own ball or air showing between the new land's skyline and the sky; (b) the far air's ink in the land's program where the veil is whole (`uThere`, `far_` in `light-words.ts`); (c) the skirt of the last square, hanging over the edge. Mend it where it is made. Prove it at 160 m and at 4 km over sea: in no picture of a day is the skyline's row lighter than both what lies over it and under it, by night by no more than 8 of 255; its fault is today's state.
+**YOUR LIST, in this order; what stands below belongs to these points:**
+1. No clouds overhead above their height (00:52Z).
+2. The world dressed from a point on (01:41Z).
+3. The line on the sea's edge (this entry).
+4. The line of work `claude/round-ground` taken in again, with the light's day proved (01:44Z); then the memory at the bank.
+Later, not now: pebbles on the bank are too much of one size and strewn too evenly. By a river they lie sorted: large ones at the outer bend and at the water's edge, small in the bars, in belts along the stream and not by dice. That is METRE's law, so it goes to the line's keeper when you are through.
+
+## 26 December, 01:44Z: AFTER the two small cures below: take the line in again (c9d6b6abc or newer). It brings the memory down; and one trap in `round.ts`
+The line measures 1,057 MB at the bank where it had 1,261 (e617b321f); you still have 1,183. Five files clash (tried without joining, nothing built): `Temp/check-choose-land.cjs`, `Temp/choose-land/sim.cjs`, `backdrop.worker.ts` (two lines side by side, both stay), `round/land-helper.ts` (one constructor line), and `round/round.ts` in three places:
+1. `card`: open, as you have it.
+2. **The rivers' cuts, and 3. the skin made smaller: the line's new way of DRAWING is the one to keep, but not its lines as they stand.** Yours do something more there: they hand the cuts on, so that the light goes along with the turning sun (`cutsInto`, `this.laid = null`, `this.light.made(this.skins.get(name), S, cuts)`). The line knows no such thing. So: cuts only under level 5 and straight into the layer (`framebufferTextureLayer`), as the line has it, but inside YOUR `cutsInto`, which is called again when the sun has moved; and `light.made` stays behind `choice.made`. **Whatever else of yours writes into skins after they are made** by copying out of `c.frames` or `c.half`: the line no longer has those sheets; draw into the layer there too.
+**Prove it by what would be lost silently:** the light of a whole day on 523 (`nine-lights`' way), before and after the join, cell for cell, the sun moving while one stands; its fault: `light.made` left out. Then the memory at the bank once more, at 240 x 130 and at 600 x 323.
+
+## 26 December, 01:41Z: the plain ball with the ring: its cause, in your files (goes over point 2 of the entry below; the clouds overhead stay first)
+Both are today's page: a ball without its picture yet, and the front of the ripple that runs whenever the page changes how it draws a ball (`zoomfx.ts` `rippleDraw`). `claude/world-afar` has the cure, and **you have it in you already:** a world whose small ball stands in for it is dressed from two and a half cells on, without a ripple (`draw-bodies.ts`, `afar`). It only doesn't come in time:
+- `land-for-all-on.ts`, `small`: `share < 1` gives today's ball. And `share` begins to grow only when the CARD is ready (`lies = ready || came ...`), though the small ball needs no card, only `small.bin` (9 to 30 KB).
+- `land-for-all-watch.ts`: the four files are asked for as soon as one is in the galaxy (`chosen`), but the hand is made and given them only when one is `there`.
+**So:**
+1. The hand is made and takes its sheet when one is in the galaxy (threads and card as late as now: when one is there).
+2. **Nothing of the world has been seen yet, so nothing need be exchanged:** if the sheet is there and fits while the world is still a point (under `AFAR.point`, or not drawn), `share` is 1 at once and `came` true. The small ball then stands from a point on, and by your own line until the card's is ready (`STANDS_IN`). Only who has already seen today's ball gets the new one in patches, as now.
+3. If the body's World isn't made yet at that size (`mine` is null), hold the file against the body itself; that is all `fits` asks.
+**Prove:** from the galaxy to 40 cells, picture by picture, on 523, slowly and at the film's speed: no picture with a plain ball, no ripple; its ink as a point is the ball's own. Fault: the sheet two seconds late (then today's way, and patches). Then the film's stretch from the star to the ball once more.
+
 ## 26 December, 01:40Z: the film over 523 and its four stills, seen picture by picture: YES. Two small things are left, the first is still open since 00:52Z
 **This is what was wanted.** From snow over golden ranges, past dark pillars of rock into a green valley and down to a clear river; no shade that goes out in one picture any more. The evening is the finest: the sun behind burning leaves, and every pebble in the shade with a lit and a dark side. Night has its stars. And a report that tells a ride its world in ten points.
 1. **NO CLOUDS OVERHEAD ABOVE THEIR HEIGHT: not in 754d30e1d yet** (`globe.ts` has `DECK = 0.022`, `DECK_FADE = 0.005` as before; that your film shows none is that hour's weather). The order stands below, 00:52Z: where the new land is all one sees, the deck comes in from 12 km down and is whole at 8, in `over` alone (line 2559), by a height your hand tells; without it every cell as today. **It comes before anything else:** the journey's film goes the same way and has to look for a clear hour until then.

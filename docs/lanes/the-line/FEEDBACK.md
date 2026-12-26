@@ -1,5 +1,26 @@
 # Feedback
 
+## 26 December, 04:01Z: FOR THE KEEPER, before `lit-rock`: a state of the line to land on `main`, a small push on a branch of its own
+**`claude/line-landing`**, from 35be58fbf: `main` taken in (no clash in a dry merge), and `COUNTRY_ON = false`; the crowns are off with it. The line itself stays as it is, with both on.
+1. The programs' texts and the ten views are ca6f14aa3's, cell for cell (`off.cjs`), after `main` is in.
+2. **The ten fixed views, `main` left, this right, with `?land=1`,** as a board (`boards/21-landing`), and in a line each what one sees of it. Two look at it before it goes: the coordinator, and who plans the line. By what is known: one ring of land a touch softer (squares from 0.85 of the distance), all else the same.
+3. One more, for things anywhere: another living world than the prepared one, with the key, at a river from 1.7 and 17 m, `main` beside this.
+4. `public/` stays untouched. `npm run verify`, and the land's own checks with the switch off.
+Then a push "LINE LANDING READY". The one who ships takes it from there; you go on with `lit-rock` at once and don't wait.
+
+## 26 December, 03:58Z: `main` will get a new law of the two woods, switched off (`grown/stands.ts`, `STANDS.on`)
+Needle and broad wood go over into one another in stands, by the place's own warmth; no ruled edge any more. It comes with land for everybody's landing, off: every number is the old one. **It is turned on in the push that turns the world of the hour on, and with it the prepared world goes out.** Until then don't turn it on in the line, and pack nothing.
+
+## 26 December, 03:57Z: the ten views with THE COUNTRY 18 (ad49ce481) and THE CROWNS (35be58fbf), looked at in full size: both stay
+**Country: yes.** From 3 km and 700 m the gorge has its two faces at last, one in the light, one in deep blue; the coast has its pale edge; no fine crumbs on the meadows. And a raised rock dams its lake in it: the finest picture of the round.
+**Crowns: yes.** At 160 and 17 m a slope is trees, each with its foot and its shadow, and no longer a green skin. **What they owe:** the wood has grown THIN: where the country showed a closed wood, trees now stand apart on a green lawn (160 m, the middle; the slope on the left). That is the closed wood that is off (`CLOSED`). Its way in stands in `docs/lanes/over-the-crowns/FEEDBACK.md`: smaller lots first. Until then the floor under a wood stays the wood's own ink and not the meadow's, or a wood gets lighter as one comes nearer.
+**Next: `lit-rock`, then the clouds** (`claude/weather-on-line`: a first film is there and is very good). Then the near things' stones sorted by the river, in `land-for-all`'s FEEDBACK of 01:51Z.
+
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For every check with `?land=1` (ANY, the board, memory at the bank). Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+The hour of the key (`LAND_HOUR` 503.45) stays as it is, for the key goes out with the prepared world.
+
 ## 26 December, 00:30Z: THE DOOR IS OPEN AGAIN, by a new rule: the line doesn't wait for a stopwatch any more (coordinator)
 The laptop's first row may take a while yet: it hangs on an answer that isn't there. The line is the workshop's, nobody sees it, and all switches for visitors stay as they are. So the rule of 25 December, 22:25Z ("the door takes nothing in whose price isn't known") is changed:
 1. **What changes 0 cells and makes less work or holds less goes in now:** `claude/the-line-next` 5be971e91, then `claude/the-line-light` 59f0d6e2c, each as one push. Then `LAYERS` 360, once its ten views are drawn and the same.
