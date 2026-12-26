@@ -23,5 +23,5 @@ parentPort.postMessage('ready');`); }
   return CODE.get(name);
 }
 const hand = (name) => new Worker(code(name), { eval: true });
-module.exports = { code, hand };
+module.exports = { code, hand, pack };
 if (require.main === module) (async () => { for (const name of ['mass-dust-hand', 'mass-rings-hand']) { const t0 = performance.now(), n = code(name).length, t1 = performance.now(); for (const [how, start] of [['packed', () => hand(name)], ['as thread.cjs', () => new Worker(path.join(__dirname, 'thread.cjs'), { workerData: name })], ['packed', () => hand(name)]]) { const t = performance.now(), w = start(); await new Promise((ok, no) => { w.once('message', ok); w.once('error', no); }); console.log(`PACKED ${name}, ${how}: ready after ${(performance.now() - t).toFixed(0)} ms${how === 'packed' ? ` (${(n / 1024).toFixed(0)} KB, packed in ${(t1 - t0).toFixed(0)})` : ''}`); await w.terminate(); } } })();
