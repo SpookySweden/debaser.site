@@ -44,6 +44,10 @@
 20. **As a point (under 2.5 cells) a world has no night side:** arriving over its night a grey dot turns into a dark ball.
 21. **The line's newer COUNTRY (ad49ce481) isn't joined:** it changes the look with which these pictures were judged. A step of its own.
 
+22. **Whoever comes before that world's sun is born** (0.05 and 0.2 of the hour tried over 501, whose sun begins at 0.30) got no new land in 60 s; at 0.33 it came in 11. The page seems to make no ground at all for an unlit world, and there is no mark then: it fits, but nobody proved it.
+23. **NO LEAP is red on GitHub's computers in one case:** rolled in while the page still swings round. No turn there is over 0.12 degrees once one is over the land, but the claim also wants the bank reached. Here it holds (1.75 m, 0.99 degrees at the most). It seems to hang on whether the land is ready before one is under 100 km; not looked into further.
+24. **By night, where a cloud stands on the sea's horizon,** a faint darker strip two cells high is left.
+
 ## Faults found by looking, and mended
 - **A landing 3,490 m over its own ground** (502): two choices of one universe had shared a folder.
 - **Two woods parted by a ruler** (3010): see 4.
@@ -120,5 +124,6 @@ Run https://github.com/SpookySweden/debaser.site/actions/runs/51854858559: its f
 Colour of sun, sky and air 0.085; the skins' shade 5.6 with the card, 21 at the most, of it the thread 0.12 to 0.35; its program's first use once 80 to 207. By day, with the sun over 21 degrees, no cell and no number is other than before.
 
 ## The last proof
-On clean computers at `66e15cb8a`, ten of ten: types, lint, build, tokens, the whole light check, the hours' check, SAME (0 of 1,008), QUIET, and OFF, FAR, WHO, FITS, FEET, LOST, DOOR, LEFT (https://github.com/SpookySweden/debaser.site/actions/runs/51878441568). Before it, at `9d57074ae`, every check this can touch: 22,235 claims. Red there and not mended here: PACE (10 above), `check-things-anywhere` and `check-record-alive` (the line's bench files, the old `public/land`). SPREAD was ours and is mended.
+On clean computers at `b66b58865` (since then test scripts and words alone), eleven of twelve: types, lint, build, tokens; SAME (0 of 1,008 pictures) and QUIET; OFF, FAR, WHO, FITS, FEET, LOST, DOOR, LEFT, LANDS, DRESSED, EARLY; the whole light check; the hours', the nets', the stores' and the choosing's checks. Red: NO LEAP's one case (23 above). Before the last joins, at `9d57074ae`, every check this can touch: 22,235 claims; red there and not mended here: PACE (10), `check-things-anywhere` and `check-record-alive` (the line's bench files, the old `public/land`).
+**The line's join loses no light:** a day over 523, the sun moving while one stands, before against after: 0 cells at 4 km, 14 by 1 of 255 at 160 m, where the same drawer run twice differs by 25; with `light.made` left out 149,730 cells.
 **Step 2, any living world grown on the page, is not begun.**
