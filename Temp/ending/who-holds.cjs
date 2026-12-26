@@ -4,6 +4,8 @@
  *   node --expose-gc --max-old-space-size=6000 Temp/ending/who-holds.cjs <off|holes|one> [at=64] [empty=INKS,LAST,NOW,ASIDE,RINGS]      (empty: those places are emptied just before)
  */
 'use strict';
+// (The word --opening, or OPENING=1: the view the page opens with. Without it these skies show WHOLE, the entire universe at once.)
+if (process.argv.includes('--opening')) process.env.OPENING = '1';
 const v8 = require('node:v8'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { engine, random } = require('../THE-VIEW/load.cjs'), [kind, ...rest] = process.argv.slice(2), at = Number(rest.find((a) => a.startsWith('at='))?.slice(3) ?? 64);
 globalThis.letGo = {}; const G = '(globalThis as any).letGo', empty = (rest.find((a) => a.startsWith('empty='))?.slice(6) ?? '').split(',').filter(Boolean);
 const more = (file, t) => (/one-hole-map\.ts$/.test(file) ? `${t}\n${G}.LAST = () => { LAST.ask = null; LAST.shown = []; };\n${G}.INKS = () => { INKS.of = null; INKS.is.clear(); };\n${G}.NOW = () => { NOW.cycle = null; NOW.f = -1; };\n${G}.ASIDE = () => { ASIDE.cycle = null; ASIDE.f = -1; };\n` : /mass-draw\.ts$/.test(file) && /const RINGS = \{ of: null/.test(t) ? `${t}\n${G}.RINGS = () => { RINGS.of = null; };\n` : t);

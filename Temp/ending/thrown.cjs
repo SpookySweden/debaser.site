@@ -6,6 +6,8 @@
  * the same with `give`: that brought about before the engine is there.
  */
 'use strict';
+// (The word --opening, or OPENING=1: the view the page opens with. Without it these skies show WHOLE, the entire universe at once.)
+if (process.argv.includes('--opening')) process.env.OPENING = '1';
 const { spawnSync } = require('node:child_process'), { Worker } = require('node:worker_threads'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`${n}=`))?.slice(n.length + 1) ?? d;
 if (arg('case', '') === '') {

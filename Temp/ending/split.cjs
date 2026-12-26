@@ -7,6 +7,8 @@
  *   node Temp/ending/split.cjs --lines [--moment 46] [--side out|one]    a profile: each part with all it calls, and by itself; the dearest lines, with their text
  */
 'use strict';
+// (The word --opening, or OPENING=1: the view the page opens with. Without it these skies show WHOLE, the entire universe at once.)
+if (process.argv.includes('--opening')) process.env.OPENING = '1';
 const path = require('node:path'), { Session } = require('node:inspector/promises'), { engine, random } = require('../THE-VIEW/load.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const [w, h] = opt('size', '600x323').split('x').map(Number), N = Number(opt('pictures', 60)), cpu = require('node:os').cpus()[0].model.trim(), sources = new Map(), ts = require('typescript');
 /** Helpers whose code is loaded and that have done nothing yet, for a cold start: a browser gets finished code, and here each would first translate all of it (seconds). */

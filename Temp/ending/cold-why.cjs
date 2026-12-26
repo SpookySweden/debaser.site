@@ -4,6 +4,8 @@
  * live, one (one hole, no helpers), both. `cold`: somebody opens the page there. `again`: the same process goes on to another universe: code warm, every table new. `into`: the page has run for twenty seconds before the ending begins (`WIDTH.turn`) and comes to it by itself: the 60 pictures from just before that on, and the 60 a second later; `map`: the map before it.
  */
 'use strict';
+// (The word --opening, or OPENING=1: the view the page opens with. Without it these skies show WHOLE, the entire universe at once.)
+if (process.argv.includes('--opening')) process.env.OPENING = '1';
 const { Session } = require('node:inspector/promises'), { spawnSync } = require('node:child_process'), { Worker } = require('node:worker_threads'), path = require('node:path'), { engine, random } = require('../THE-VIEW/load.cjs');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, [w, h] = [600, 323], us = () => Number(process.hrtime.bigint() / 1000n), wait = (ms) => new Promise((r) => setTimeout(r, ms)), at = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
 if (!process.argv.includes('--case')) { console.log(`WHY ${require('node:os').cpus()[0].model.trim()}, ${w} x ${h}`); for (const m of opt('moments', '43,46').split(',')) for (const kind of ['live', 'one', 'both']) for (const how of ['cold', ...(m === opt('moments', '43,46').split(',')[0] ? ['into'] : [])]) { const r = spawnSync(process.execPath, [__filename, '--case', kind, '--how', how, '--moment', m], { encoding: 'utf8', maxBuffer: 1 << 26 }); console.log(r.status === 0 ? r.stdout.trim() : `WHY ${kind} ${how} ${m} FAILED ${r.stderr.slice(-500)}`); } process.exit(0); }
