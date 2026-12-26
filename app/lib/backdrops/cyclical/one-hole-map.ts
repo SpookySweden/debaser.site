@@ -5,7 +5,7 @@ import { BY_HOLE, fallen, MASS, massDate, massSide } from './drawing-in';
 import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
-import { add, begin, lay } from './one-hole-fast';
+import { add, begin, done, lay } from './one-hole-fast';
 import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
@@ -107,6 +107,8 @@ export function bodyAt(cycle: Cycle & HolePlaces, body: Body, f: number, flat: b
     mass += m;
     grown += m * (grownOf === null ? now.share[k] : grownOf(k));
   }
+  // (Nobody has it but this one: it is let go, or it would keep its universe in the next one.)
+  if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });
   return { x: x / mass, y: y / mass, mass, grown: grown / mass };
 }
 /** How far off a body stood at the turn, along the fall: what the edge's dates go by. */
@@ -526,6 +528,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
     }
     if (fast) lay();
   }
+  done();
   // (A hole that comes or goes is less than a cell for a while: its ring, which by then lies on one cell, comes and goes with it.)
   const fades = flat === null ? soft(hole.r / LEAST_RING) : 1;
   if (fades < 1) for (let k = before; k < DOTS.n; k += 1) DOTS.light[k] *= fades;
@@ -540,11 +543,16 @@ function beamsReach({ x, y, r, plane: p }: Hole, w: number, h: number): boolean 
   const up = r * (Math.abs(p.az * p.bx - p.ax * p.bz) * far + (Math.abs(p.ay) + Math.abs(p.by)) * wide) + 1;
   return x + across >= 0 && x - across <= w && y + up >= 0 && y - up <= h;
 }
-/** A galaxy's three inks (heart, disc, arms) in the picture `ask` is of: worked out once for all the copies of its hole. */
+/** A galaxy's three inks (heart, disc, arms) in the picture `ask` is of: worked out once for all the copies of its hole. Good for that picture only, and emptied at its end (`drawBodies`): what asks holds its whole universe. */
 const INKS = { of: null as HolesAsk | null, is: new Map<number, [number, number, number]>() };
 function inksOf(ask: HolesAsk): void {
-  if (INKS.of === ask) return;
+  // (Left open, they are asked of nobody here.)
+  if (INKS.of === ask || LATER.on) return;
   INKS.of = ask;
+  INKS.is.clear();
+}
+function inksDone(): void {
+  INKS.of = null;
   INKS.is.clear();
 }
 /** The dots that a helper laid into `DOTS` with their inks left open (`LATER`) get them: the galaxy's own in this picture. */
@@ -731,6 +739,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
     keepTiny(cycle, one);
     layAll(pixels, ask, one);
   }
+  inksDone();
 }
 /**
  * A TINY RING (under `TINY.under` cells of half width: nearly all of them on the resting map) turns by a sixth of a cell from one picture to the next. So it is worked out anew only every `TINY.step` seconds, and laid as it was in between, a dot for each cell

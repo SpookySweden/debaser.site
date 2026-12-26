@@ -112,3 +112,8 @@ export function lay(): void {
     putDot(SPOT.x, SPOT.y, k.z[q], k.heat[q] > 0 ? heated(ink, k.heat[q], pressed) : ink, Math.min(1, light), given.id);
   }
 }
+/** A ring is laid, all of it: it is let go (through what pulls at it, it would keep its whole universe). */
+export function done(): void {
+  hole = null;
+  given = null;
+}

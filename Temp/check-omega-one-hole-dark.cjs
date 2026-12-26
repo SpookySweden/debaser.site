@@ -14,6 +14,7 @@
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   STORE: the kept ways of the bend, asked for in far more sizes than fit, never take more room than they may, and the pictures are those of a store without a limit, cell for cell;
+ *   LET GO: thirty seconds into the next cycle nothing holds the old one any more, with today's ending and with the new one;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
  */
@@ -38,9 +39,12 @@ const PLANTS = {
   'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'the newest goes first': ['one-hole.ts', 'kept = { half, way, used: WAYS_KEPT.turn };', 'kept = { half, way, used: 0 };', /STORE/],
+  'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
+  'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
+  'the moment aside is kept': ['one-hole-map.ts', 'if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });', '', /LET GO 1/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'LET GO 0', 'LET GO 1', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -426,6 +430,39 @@ claim('STORE: the kept ways never take more room than they may', () => {
   assert.ok(most <= own.WAYS_KEPT.most, `${(most / 1e6).toFixed(1)} million kept, where ${own.WAYS_KEPT.most / 1e6} may be`);
   return `${sizes} sizes in ${asked} pictures, ${(free.WAYS_KEPT.cells / 1e6).toFixed(1)} million cells of ways: at the most ${(most / 1e6).toFixed(1)} million kept, every picture the same`;
 });
+
+/** The cycle on show gets a weak hand on it at 28:00; from there into the next one, a few pictures a minute; then the engine clears up. (`WeakRef` from `globalThis`: the library the checks compile with doesn't know it.) */
+async function letsGo(mass) {
+  require('node:v8').setFlagsFromString('--expose-gc');
+  const clear = require('node:vm').runInNewContext('gc');
+  const own = engine((file, source) => {
+    const name = file.replace(/\\/g, '/');
+    let text = plant !== undefined && name.endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source;
+    // (The ending's own hand on it is another lane's: emptied here.)
+    if (name.endsWith('cyclical/mass-draw.ts')) { assert.ok(text.includes('\nconst RINGS = {'), 'RINGS has moved'); text = text.replace('\nconst RINGS = {', '\nexport const RINGS = {'); }
+    return text;
+  });
+  own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+  own.lib('cyclical/drawing-in.ts').MASS.on = mass;
+  own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+  const [w, h] = [320, 180];
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+  const values = own.values({ minutes: 10 });
+  const px = new Uint32Array(w * h);
+  own.clock.now = own.moment(N, 28 / 60, 10);
+  const state = own.V.surveyEngine.init(env, values);
+  const go = (at) => { own.clock.now = own.moment(N, at / 60, 10); own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); };
+  const weak = (() => new globalThis.WeakRef(state.cosmos.cycle))();
+  let [pictures, rings] = [0, 0];
+  for (let m = 28; m < 63; m += 0.25) { go(m); pictures += 1; if (m < 50) rings += own.lib('cyclical/one-hole-map.ts').LAST.shown.length; if (m % 5 === 0) await new Promise((done) => setImmediate(done)); }
+  own.lib('cyclical/mass-draw.ts').RINGS.of = null;
+  assert.equal(state.cosmos.cycle.n, N + 1, 'the next cycle is on');
+  assert.ok(rings > 500, `${rings} holes were drawn on the way`);
+  for (let k = 0; k < 4; k += 1) { await new Promise((done) => setTimeout(done, 5)); clear(); }
+  assert.ok(weak.deref() === undefined, 'the old cycle is still held');
+  return `${pictures} pictures from 28:00 to 3:00 of the next, ${rings} holes: nobody holds the old cycle`;
+}
+for (const part of [0, 1]) if (process.env.DARK_CHILD === `LET GO ${part}`) letsGo(part === 1).then((said) => console.log(`  ok   LET GO ${part}: ${said}`), (error) => { console.log(`  FAIL LET GO ${part}: ${String(error.message).split('\n')[0]}`); process.exitCode = 1; });
 
 claim('BLOCK: the same date at every depth', () => {
   const coast = { x: new Float32Array(0), y: new Float32Array(0), heaviest: -1, spacing: 0.1, side: 1 };
