@@ -42,8 +42,6 @@ let orders: object | null = null;
 const marks = new WeakMap<StarState, object>();
 /** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
 const BUSY = 0.25;
-/** And by here in it whatever isn't practised yet gives way to the world's own air. */
-const DONE_BY = 0.88;
 /** Till here in it all but the nearest waits for the air to be grown; on a slower machine it goes on beside it from here. */
 const WAITS_TILL = 0.72;
 /** (It is practised in a dyed look, as every world's is that is seen: in its undyed numbers, whole ones, the drawer was made ready for another kind of list.) */
@@ -57,7 +55,8 @@ function firstOf(systems: readonly StarSystem[], k: number): Known | null {
  * From how many cells across its radius on the ball as it always was is large in the picture, and when it last was: then nothing is practised, for what the eye sees comes first. (Rolled to from its own sun
  * it stands large till the air is there: so all of it is practised before, on the way to that sun or resting there.)
  */
-export const PRACTISES = { waits: true, large: 60 };
+/** (`doneBy`: from there in the flight to a gas world whatever isn't practised yet gives way to the world's own air.) */
+export const PRACTISES = { waits: true, large: 60, doneBy: 0.88 };
 let largeAt = -Infinity;
 /**
  * And while one ROLLS over that ball where it is dearest to draw (from `DEAR` cells across its radius to SKYLINE) the growing rests, for so many steps in all at one world: beside it the very same ball took the page a
@@ -96,7 +95,7 @@ export function gasAhead(state: StarState): void {
   const here = one === null ? null : hereOf(one.key);
   LEAN.one = growing();
   holdGas(restNow(state, one));
-  if (may && (arrive < DONE_BY || one === null) && (here !== null || !growing() || nearestLeft() || ballLeft() || (one !== null && arrive > WAITS_TILL)) && practise(ownLook(near.look, INK), state.clock, state.w, state.h, here === null)) return;
+  if (may && (arrive < PRACTISES.doneBy || one === null) && (here !== null || !growing() || nearestLeft() || ballLeft() || (one !== null && arrive > WAITS_TILL)) && practise(ownLook(near.look, INK), state.clock, state.w, state.h, here === null)) return;
   makeReady(here, one !== null, state.w, state.h);
 }
 

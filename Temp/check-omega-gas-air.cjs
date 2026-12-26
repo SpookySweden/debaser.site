@@ -14,13 +14,19 @@
  * Run: npm run checks -- --only check-omega-gas-air     Plants: node Temp/check-omega-gas-air.cjs --plants
  */
 'use strict';
-setTimeout(() => process.exit(3), 170_000).unref();
+setTimeout(() => process.exit(3), 280_000).unref();
 const path = require('node:path'), { spawn } = require('node:child_process');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, ROOT = path.resolve(take('--root', path.join(__dirname, '..'))), only = take('--only', null), PLANT = process.env.AIR_PLANT ?? '';
 const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out', 10: 'no-rest' }, MANY = Object.keys(PLANTS).length;
 if (only === null) {
-  const plants = args.includes('--plants'); let bad = 0, left = MANY;
-  for (const n of Object.keys(PLANTS)) { const p = spawn(process.execPath, [__filename, '--only', n, '--root', ROOT], { env: { ...process.env, AIR_PLANT: plants ? PLANTS[n] : '' } }); let said = ''; p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d)); p.on('close', (code) => { const ok = plants ? code === 1 && said.includes(`FAIL ${n}`) : code === 0; if (!ok) bad += 1; console.log(plants ? `${ok ? 'seen red' : 'NOT SEEN'}: ${PLANTS[n]}: ${said.trim().split('\n')[0]}` : said.trim()); if (--left === 0) { console.log(bad ? `${bad} of ${MANY} ${plants ? 'plants not seen' : 'claims red'}` : `ok: all ${MANY} ${plants ? 'plants seen red' : 'claims'}`); process.exit(bad ? 1 : 0); } }); }
+  // (Each claim in a process of its own, four at a time.)
+  const plants = args.includes('--plants'), list = Object.keys(PLANTS); let bad = 0, left = MANY;
+  const go = () => {
+    const n = list.shift(); if (n === undefined) return;
+    const p = spawn(process.execPath, [__filename, '--only', n, '--root', ROOT], { env: { ...process.env, AIR_PLANT: plants ? PLANTS[n] : '' } }); let said = ''; p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d));
+    p.on('close', (code) => { const ok = plants ? code === 1 && said.includes(`FAIL ${n}`) : code === 0; if (!ok) bad += 1; console.log(plants ? `${ok ? 'seen red' : 'NOT SEEN'}: ${PLANTS[n]}: ${said.trim().split('\n')[0]}` : said.trim()); left -= 1; if (left === 0) { console.log(bad ? `${bad} of ${MANY} ${plants ? 'plants not seen' : 'claims red'}` : `ok: all ${MANY} ${plants ? 'plants seen red' : 'claims'}`); process.exit(bad ? 1 : 0); } go(); });
+  };
+  for (let n = 0; n < 4; n += 1) go();
   return;
 }
 const P = require(path.join(ROOT, 'Temp/gas-way/page.cjs')), { kit, world, ST, engine, WAY, HELP, LIVE } = P, of = (f) => kit.of('starfieldplus', 'gas', f), SEE = kit.of('seeing', 'looking.ts');
@@ -38,9 +44,9 @@ wrap(SKIN, 'tend', null, (rows) => { if (!aside && rows > 0) add('rows made on t
 const rooms = new Set(); if (!TOPS.LAID) wrap(TOPS, 'roomFor', null, (room) => { if (room !== null && !rooms.has(room)) { rooms.add(room); add('a kernel laid out'); } });
 wrap(DRAW, 'drawGas', (a) => { if (a[1] !== W) add('a picture practised'); else if (a[3].r > 30) add('own', 1e-6); });
 // (The world followed, by its own number: a neighbour's ball may stand large in the picture too.)
-const [k, p] = [7, 3]; wrap(CLOSE, 'bandedDisc', (a) => { if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
+const [k, p] = [7, 3]; const SHEET = 150; wrap(CLOSE, 'bandedDisc', (a) => { if (a[1] === SHEET) return add('a picture practised'); if (a[5] > 30) { add('old', 1e-6); if (process.env.SAY) console.log(a[14], a[5].toFixed(0)); } if (a[5] > 30 && a[14] === k * 16 + p + 1) { add('its', 1e-6); did.wide = a[5]; } });
 // (Close in, today's ball is its cloud tops: the followed world's alone have a way down.)
-wrap(kit.of('starfieldplus', 'giants.ts'), 'cloudTops', (a) => { if (a[6] > 0) { did.tops = 1; did.wide = Math.max(did.wide ?? 0, a[5]); } });
+wrap(kit.of('starfieldplus', 'giants.ts'), 'cloudTops', (a) => { if (a[1] === SHEET) add('a picture practised'); else if (a[6] > 0) { did.tops = 1; did.wide = Math.max(did.wide ?? 0, a[5]); } });
 const heavy = () => { const { own, old, its, wide, tops, ...rest } = did; void old; void wide; void tops; if (own && its) rest['the ball both ways'] = 1; return rest; };
 
 /* ---- The thread that grows, by the sky's clock: its first world to practise on a second after it was started, an air 6.6 seconds after it was asked (the laptop's). One is really grown; for the others that one stands in. */
@@ -102,7 +108,8 @@ if (only === '5') {
 if (only === '6' || only === '7' || only === '8' || only === '9') {
   // From its own sun by the wheel, in and in: the air comes over a ball large in the picture, one hanging just over its clouds.
   let laid = 0, asked = 0, rest = Infinity;
-  if (PLANT === 'both') LIVE.PRACTISES.waits = false;
+  // (Asked for only with the air, as it was, and not giving way.)
+  if (PLANT === 'both') { LIVE.PRACTISES.waits = false; LIVE.PRACTISES.doneBy = 9; HELP.orderPractice = () => {}; }
   if (PLANT === 'anew' && TOPS.SPARE) Object.defineProperty(TOPS.SPARE, 'room', { get: () => null, set() {} });
   if (PLANT === 'sky-out') { const air = kit.of('starfieldplus', 'air.ts'); wrap(TOPS, 'roomPiece', null, (laidAll) => { if (laidAll && practice() === null) air.airSky = () => {}; }); }
   if (PLANT === 'at-once' && LIVE.RISES) { LIVE.RISES.from = -9; LIVE.RISES.in = 0.001; }
