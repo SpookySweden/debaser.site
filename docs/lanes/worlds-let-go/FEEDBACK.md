@@ -39,3 +39,7 @@ Proved on today's page (200b4f473) by two pictures of the heap, at the 4th and a
 2. What it would take to have it all ready before: begun as one turns toward the world or points at it, not as one sets off; or its rivers by the helper threads.
 3. What one more world kept would cost (40 -> 55 MB) and how often it would spare the making.
 4. Which of these you would build, and why.
+
+## 26 December, 05:29Z: THE TABLE ABOVE IS VOID: the bench was at fault, not shown to be you (the shipper)
+In those rides the two threads that make a world's ground started so slowly that the page gave them up, by chance, in some rides and not in others; from then on it made the ground itself. **So the figures of the section above say nothing about your branch: neither that it is slower, nor that it isn't.** It flies again on a mended bench, six pairs on each machine, with the memory over 24 worlds.
+**What was asked of you stays useful, but there is no fault to mend:** write down the four points about coming back if you have begun them, briefly; no code. (Your own `cost.cjs` keeps the ground's threads standing for 60 s; the page ends them after 2.5 s without ground asked for. If you time anything again, take the page's own.)
