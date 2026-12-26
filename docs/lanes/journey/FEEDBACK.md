@@ -1,5 +1,34 @@
 # The journey: feedback
 
+## 26 December, 01:00Z: ride 6 judged, the way in (rolls 0 to 153): from the galaxy to the grass not one roll is wrong
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 5: 147 | 58 (39 of 100) | 76 (52) | 13 (9) | 0 |
+| **Ride 6: 154** | **50 (33)** | **89 (58)** | **12 (8)** | **3 (2)** |
+
+**All fifteen that are not yet right or black lie in the web, 20 to 34.** From roll 35, the galaxy, to 153, the river in the evening light, there is none, and not one CUT from the whole to the bank: for the first time.
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1 to 17 | as it shall be | the finest web there has been: points on their threads, two holes with the web round them in rings |
+| 18 to 19 | nearly | the finer strands begin to be missing |
+| 20 to 28 | not yet | the coarse web blown up into one smooth beam |
+| 29 to 31 | black | no web at all, the galaxy a point |
+| 32 to 34 | not yet | the galaxy web late, broken into specks |
+| 35 to 45 | nearly | the galaxy with its stream; dark, but one knows where to go |
+| 46 to 49 | as it shall be | the galaxy whole, a jet out of its heart |
+| 50 to 66 | nearly | its arms: torn lanes, no stone; the glow is still airbrushed |
+| 67 to 93 | nearly | light at every roll, but strewn like snow, hardly a band to steer by |
+| 94 to 100 | as it shall be | the sun in its own rings of dust, along the edge of its disc |
+| 101 to 124 | nearly | a world to steer by; its clouds go out as the finer ball comes in |
+| 125 | as it shall be | the ball, its islands |
+| 126 to 127 | nearly | by night: the ride waited, not the page |
+| 128 to 132 | as it shall be | coasts, rivers, snow |
+| 133 to 137 | nearly | the land as it shall be; clouds overhead in coarse dots, at 75 km |
+| 138 to 153 | as it shall be | golden ribs, the gorge, the river, the bank in the evening |
+
+**Next:** the way out. Then the web's half once more with THE WEB GOES ON (rolls 0 to 48, a folder of its own; it is counted as ride 6b). Then the film, by day, with `?wheel=1` and the clock behind the wheel. **Keep the light of 149 to 153 for the film's end if the day allows it:** the evening on the river is the finest last picture there could be.
+
 ## 26 December, 00:49Z: ride 6 down to the clouds (2a5f7d04c): no CUT, no ball that turns its face. The way works
 Seen in full size, 40 to 133: the jet out of the galaxy's heart, the sun in its own rings of dust, along the disc's edge to a blue marble, its islands, the snow mountain from 75 km. **For the first time from the arms to the ground in one, without a cut.** Go on to the bank and out again.
 1. **The ball at 120 to 127 stands at another hour in each still, twice by night:** its day of 18.6 s runs on while your ride waits for the page. No fault of the page, but a still then says little about the one before. From here on, if it can be done without beginning anew: the shared clock stands while you wait, as it does in the web.
