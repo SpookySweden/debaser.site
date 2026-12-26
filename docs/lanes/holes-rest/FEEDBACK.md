@@ -128,3 +128,7 @@ Two things to look at, neither holds up `READY TO LAND`; do them after it, and s
 1. `SUMS` is one for the whole page. In PARALLEL's panes, and where the map and a galaxy's own hole (`bendCells`, `one-heart.ts`) are drawn in one picture, each finds the other's holes there and works everything out anew: right, but as dear as without it. Count it once, or say that it can't happen. (If it can: one `SUMS` for each asker.)
 2. The first bend makes the room for `CELLS` (2.5 MB and the lattice) in that very picture, and a big hole's first rows ask for their lucks. If the first picture with a hole is a dear one: some rows a picture ahead of time.
 **For the one number, in your notes:** three times beside today's page (at rest, near at rest, rolling), `who-holds.cjs holes` saying NOBODY, and what is held at rest and after some minutes of rolling, on beside off.
+
+### 31e04946e, ridden (04:11Z; 600 x 323, one computer, beside today's page)
+Rolling +1.2 to +1.4 ms in the middle, +0.9 to +1.2 in one of twenty; near a hole as the wheel stops +0.8 / +3.0 to +3.2 (before 5b +4.1 / +8.9); standing still there +0.55 / +1.5 to +1.9; the whole map at rest +0.72 / +0.65. **Memory on the move +4.8 MB** (with the store +16). So the holes pass on memory, with room; only time is left, and that is A first.
+The slow picture of 38 ms in the very first roll in is not yours: today's web makes its finer threads there, with the holes off as well.

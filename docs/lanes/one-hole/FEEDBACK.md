@@ -479,3 +479,11 @@ Still open from the last reading: the haze by the universe's moment (1), and wha
 - Your checks and mine: green, 10 plants red in `ending-ways`.
 
 **What is left of it shows one step in: 11, THE THREADS.** Because everything else now stands still, one sees nothing but them going: at 36:00 a woven web, at 36:51 loose grains in its place. So 11 is next, and it is a MUST now, before the haze by the moment and 14. The rule and the law stand above (11, with "a law on PLACES"); `dropThreads` (c8b568287) then waits until the last picture that reads the live fabric: near by to the end of the web's light, in the wide views when the dust has come.
+
+### To 12, a correction (04:00Z): the table over two endings is WITHDRAWN
+It was flown in the view of the whole universe, not in the one the page opens with. In the opening view a second ending adds a good 60 MB more (769307f6e: 225 MB at 112:00, 245 at 130:00), nearly all of it tables of bent ways, some forty new large ones each time. They go altogether with the other lane's bend without a store. So nothing changes in what you have to do. But:
+- **The bar isn't met until it is measured in the OPENING VIEW**, as a page shows it, no `action('survey')` before it: memory over two endings, and the times round 36:00. If a bench of yours calls that action, fly both views.
+- The names of who holds the old universe stand, and so does the practising: its figures are being flown again in the opening view.
+
+### 36:00 in the WHOLE view (04:11Z): right as well
+My word above that I had looked at "whole" was wrong: those stills were the opening view again. Now truly drawn with `action('survey')` (456 and 458, c8b568287): in the first picture after 36:00 3.3 to 3.4 of 100 cells are another, 2.1 to 2.3 in those after it; nothing jumps, what the map shows of itself round its borders goes over cell by cell.
