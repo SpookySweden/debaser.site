@@ -1,5 +1,9 @@
 # WHAT THE LINE COSTS: six numbers after each round, always the same
-UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: the land got ready, the shadows made, near things, water. The bar: 16 ms at most, with everything in. **A row is added at the foot of the first table after each round; views and paths never change.**
+
+**THE MEASURING PLACE, CORRECTED (25 December, 22:40Z).** Every figure on this page up to here comes from the UHD 630 in SERVER. That was against the standing rule: speed tests never run on SERVER (`docs/sessions.md`). No more rows are added from there. They stay as what they are, round against round on that one machine, and are never set beside a figure from another.
+From now on: **the laptop**, which is also the floor. The bar there, at 600 x 323: 14 ms in the middle, 18.5 for one picture in twenty. The first row from it is `main` and the line in turns; what is joined, and in which order, goes by that table. There is none yet: the laptop's lane opens no page with its card so far.
+
+UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: the land got ready, the shadows made, near things, water. The bar was: 16 ms at most, with everything in (on that chip). **A row is added at the foot of the first table after each round; views and paths never change.**
 
 **What each number is:** first what a picture takes **with the chip to itself** (a mean, freed of other programs by a ruler timed in the same seconds; uncertain by 0.1 to 0.2). In brackets as it was measured: middle / one in twenty over. The brackets hold whatever else was drawing at the time (the desktop, a film), so compare the first number from row to row, not the brackets.
 
@@ -42,6 +46,22 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 ## The six
 All at the river landing of `temperate:3`, sun 32 degrees high. The eye 1.7 m up looks 5 degrees down, up the river.
 **Standing:** still, 14 s. **Walking:** 1.4 m a second, 14 s. **Turning:** once round in 14 s. **Falling:** twice from 4 km to the ground, 13 s each. **From 160 m** and **from 4 km:** swaying by 5 degrees. Standing comes first and the land was still arriving when it began, so its thread is dearer than it need be.
+
+## Where turning's time goes (e44bbe57c, 19:16Z)
+Each part of the picture on a clock of its own, ms by itself:
+
+| | all | ground made | shadows made | small things | the land | water | the rest |
+|---|---|---|---|---|---|---|---|
+| turning, first lap | 18.6 | 2.2 | 0.6 | 6.8 | 7.8 | 0.4 | 0.8 |
+| turning, second to fourth lap | 18.6 to 19.2 | 1.5 to 2.4 | 0.5 to 0.8 | 7.0 to 7.2 | 7.7 to 8.0 | 0.4 | 0.8 |
+| standing still, mean of 24 directions | 15.6 | 0 | 0 | 6.8 | 7.5 | 0.4 | 0.8 |
+| standing, up the river | 12.9 | 0 | 0 | 4.6 | 7.2 | 0.4 | 0.8 |
+
+- **Of the 5.9 ms over standing, 3.0 are making and 2.7 are dearer directions.**
+- **The ground is made again on every lap:** turning needs up to 377 pieces at once and there is room for 400, so what lies behind one is given away.
+- **The dearest directions:** the wood at 105 to 120 degrees (small things 9.4 ms, 232,000 faces of leaves), and the land itself at 270 to 285 (10 ms).
+- More room for pieces would cost memory, of which there is too little already (`docs/lanes/fly-the-land/FEEDBACK.md`). Lighter pieces would serve both.
+Page: `Temp/swift-ground/turning.cjs` on `claude/think-swift-ground`.
 
 ## What the seventh row says (e44bbe57c)
 **Five of six are under 16, with the calm meadow on; only turning isn't.** A fall takes 13.8 ms where it took 29.5, and 8 of its 1,555 pictures come late where 159 of 796 did. The great shadow is off.
@@ -137,3 +157,11 @@ One deck, its floor at 1,500 m and its tops at 3,500, over half of the sky, draw
 
 ## How a row is made
 `Temp/swift-ground/` on `claude/think-swift-ground`: `line-land.cjs`, run on GitHub's computers over the line's newest push (8 minutes), makes one file with its code, all land and all things; `line.cjs` puts the table's script into it; `run.cjs line 260` times it at home. Two traps, both walked into today: a package made for one direction leaves out what stands behind one, and then everything looks too cheap; and a middle jumps by whole lumps of 7 ms while something else draws.
+
+## OWED TO THE LAPTOP (FEEDBACK of the line, 26 December 00:30Z)
+All six views at 600 x 323, in turns with what each is held against. Bar: 14 ms in the middle, 18.5 for one in twenty. **Nothing here goes to visitors before its row is there;** what is over the bar is switched off, not dug out.
+| Push | Switch | Hold it against | What to look at |
+|---|---|---|---|
+| a5f7a088b, a skin drawn straight into its layer | none | 9c4a021a0 | turning, the fall |
+| 6482bfbd9, the near things' memory | none | a5f7a088b | the page's thread in a fast fall |
+| the push after e617b321f, `main` taken in | none | e617b321f | nothing should move |

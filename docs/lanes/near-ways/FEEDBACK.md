@@ -72,3 +72,21 @@ Proof for all: the same rides, `bash Temp/NEAR-WAYS/lane-page.sh <out folder> <y
 5. **An old galaxy's heart seen from beside a world is a smooth olive glow over a third of the sky** (the slow old ride, rolls 60 to 69): it reads as the mist it is not, and it turns green toward its middle. Less of it as even light, falling off sooner; more of it as suns.
 6. **The disc seen flat from the side is a smooth pale plate** with no lanes and no grain, at the roll before one is in it and the roll after one is out (middle, out 28; young, in 42 and out 33). The grains should come before it is so large.
 7. Then the cost of the young one.
+
+## 25 December, 18:42Z: the dark between the arms and the first sun is settled; one rule of yours goes out
+`claude/the-sky` f6c667124 has ridden the newest of all three cures on the built page (its REPORT.md, "The darkest stretch, settled"; `rides/13-the-dark-stretch/`). **It was dark because one looks away:** the low path looks 70 degrees down at a sun under the disc, and the galaxy lies over the picture's upper edge.
+**The arms hand over to you, evenly, from 2,500 to 125 light-years from the sun, half and half at 500; nearer than 125 the near sky is yours alone.** Your band, heart and grains stay as they are.
+**Take OUT, not just off, for a galaxy with arms:** your own rule for where the sky begins: `SEAM` and `seamAt` in `sky-band.ts`, the part `seam` in `near-ways.ts`; in `draw-last.ts` `stepSkyBand`: `want` is then `(1 - f.hearth) * (1 - f.wave)`. **It stays for a giant galaxy,** which has no arms. `bandNow.seam` itself stays: `nebula/live.ts`, `draw-systems.ts`, `drawPassing` and `cyclical/road.ts` ask it. Your claims 11 and 15 were measured without arms: ask them with `ARMS.on` too.
+**When:** once `claude/the-sky` has the arms' side of it in (it will say so); do your own work meanwhile. Build nothing new for that stretch.
+Three small things of yours that ride still shows (its report, 1): the band ends to the right in a ragged upright edge; the disc of dust from inside lies as red grain over half the picture; claim 6 is red, 14 of 255 where 12 are allowed.
+
+## 25 December, 20:22Z: your check is unsteady and has held up two landings; the mend belongs in the check
+`check-omega-near-ways`, claim 9, is red about once in fifteen runs, only on a busy machine, on `main`'s own code too ("196 of 1922 cells under a cloud's dust have a faint light of their own": 10.2 where 10 in 100 are allowed).
+**The cause, read by those who build the clouds:** `draw-gas.ts` gives the clouds the real clock (`performance.now`). By it a cloud comes up in 1.9 s and one picture gives way to the next in 0.85. The claim looks after `inGulf(T, 60)`, 150 PICTURES, made as fast as the machine makes them: at 10 ms each that is 1.5 s, and the clouds are only half up.
+**The mend, in the check and not in the site:** let the page's `performance.now` go by the told time in `Temp/near-ways/kit.cjs`, 16.7 ms a step (it has `fixed` for claim 1 already; `Temp/NEBULAE/stopwatch.cjs` on `main` does the same). **Not a wider bound.** Look whether other claims that ride past clouds swing by the same thing, and give them the same clock.
+Prove it: every claim once by the told time; its planted faults once; claim 9 ten times beside other heavy work, the same number each time. A commit of its own, only files under `Temp/`, subject **NEAR WAYS: THE CHECK BY THE TOLD CLOCK**. It is wanted before the next piece of the clouds lands, so before your other points.
+
+## 25 December, 20:41Z: ride 4: the band is right now; one thing behind the world is not
+Rolls 77 to 87 (`strip-2.png`, `strip-3.png` of `docs/lanes/journey/rides/2026-12-25-2004` on `claude/journey-4`): one calm band with torn dark clouds and one sun before it. As it shall be: don't touch it. The upright edge and the plume are gone. The world as a point of light one can steer by is right too.
+**Left: rolls 88 to 116, behind the world: large grey clouds without an edge or a fold,** the same blur over the whole sky, like camouflage, and it stands there for 28 rolls. A cloud in the near sky is either black before the band's grains, with a torn edge, or it isn't there. Find out whose picture it is (yours, or a cloud's own from close by) and say so if it isn't yours.
+The check by the told clock (20:23Z) still comes first.

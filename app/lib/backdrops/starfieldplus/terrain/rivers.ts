@@ -32,6 +32,7 @@
  *
  * One thread, no allocation per lookup (module scratch only); the world and the net's inputs are never written.
  */
+import { isFrozen, isRained } from './by-cause';
 import { CLIMATE, climateAt } from './biome';
 import { waterNet } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
@@ -72,7 +73,6 @@ export const MEANDER_OCTAVES = 11;
 export const MEANDER_FINE = 4;
 export const MEANDER_FRAY = 0.18;
 
-const KINDS_WITH_RIVERS = ['temperate', 'ocean', 'ice', 'desert', 'eye'];
 
 export type RiverNet = {
   world: World;
@@ -100,6 +100,8 @@ export type RiverNet = {
   flow: Float64Array;
   /** 1 on a lake cell (its level is `filled`). */
   lake: Uint8Array;
+  /** CLIMATE FIRST (`w.first`; else empty): on a lake cell, how many cells its whole lake has. */
+  wide: Uint16Array;
   /** Where along a cell's segment toward its way down the land ends (below 1 where that cell is the sea's). */
   tEnd: Float32Array;
   /** The flood's order (cells, first to last) and its queue. */
@@ -188,7 +190,7 @@ export function* riverSteps(w: World): Generator<undefined, RiverNet> {
   }
   const mean = total / cells;
   for (let c = 0; c < cells; c += 1) area[c] /= mean;
-  const active = KINDS_WITH_RIVERS.includes(w.kind);
+  const active = (isRained(w) && w.hasSea) || isFrozen(w) || w.kind === 'eye';
   return {
     world: w,
     n,
@@ -207,6 +209,7 @@ export function* riverSteps(w: World): Generator<undefined, RiverNet> {
     down: new Int32Array(cells).fill(-2),
     flow: new Float64Array(cells),
     lake: new Uint8Array(cells),
+    wide: new Uint16Array(w.first === undefined ? 0 : cells),
     tEnd: new Float32Array(cells).fill(1),
     order: new Int32Array(cells),
     orderN: 0,
@@ -309,7 +312,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       if ((net.cursor & 127) === 0 && now() >= stop) return false;
     }
     const mean = net.land > 0 ? net.wetSum / net.land : 0;
-    const scale = Math.min(WET_MOST, Math.max(w.kind === 'ice' ? WET_ICE : w.kind === 'eye' ? WET_EYE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
+    const scale = Math.min(WET_MOST, Math.max(isFrozen(w) ? WET_ICE : w.kind === 'eye' ? WET_EYE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
     for (let c = 0; c < cells; c += 1) net.rain[c] *= scale;
     seed(net);
     net.phase = 1;
@@ -354,6 +357,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       count += 1;
       if ((count & 1023) === 0 && now() >= stop) return false;
     }
+    if (w.first !== undefined) paidLakes(net);
     let most = 0;
     for (let c = 0; c < cells; c += 1) if (net.height[c] >= 0 && net.flow[c] > most) most = net.flow[c];
     net.maxFlow = most;
@@ -362,6 +366,65 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
     net.baked = true;
   }
   return net.baked;
+}
+
+/** How much water a cell of open lake loses to the air (cells of full rain, as `rainOf`): so much at nought degrees, twice that for every so many warmer; under ice next to nothing. (Held against ALL the rain round it, of which a third or so runs off, the rest the ground keeps: on the Earth some 1.2 m a year off a lake at 15 degrees, where some 0.7 fall and 0.25 run off. The numbers are from memory, not looked up.) */
+const DRIES = 0.86;
+const DRIES_TWICE = 14;
+/**
+ * CLIMATE FIRST: A LAKE HOLDS WHAT ITS RAIN PAYS FOR. The flood fills every hollow to its brim, as if it rained for ever: so a desert stood full of water. Here what a lake is given (all the rain that runs to it) is
+ * held against what its face loses to the air. One that is given more runs over, as before. One that isn't sinks until its face is small enough to be paid for, dry ground round it; it has no way out then, so the river
+ * below it loses that water, and the lakes further down are asked with what is left. (On the Earth the same: Tchad, Eyre, the Great Salt Lake.)
+ */
+function paidLakes(net: RiverNet): void {
+  const { lake, wide, filled, height, flow, down, nbr } = net;
+  const seen = new Uint8Array(net.cells);
+  const lakes: { cells: number[]; out: number }[] = [];
+  for (let s = 0; s < net.cells; s += 1) {
+    if (lake[s] === 0 || seen[s] === 1) continue;
+    const mine = [s];
+    seen[s] = 1;
+    for (let q = 0; q < mine.length; q += 1) {
+      for (let d = 0; d < 8; d += 1) {
+        const to = nbr[mine[q] * 8 + d];
+        if (to < 0 || lake[to] === 0 || seen[to] === 1 || filled[to] !== filled[s]) continue;
+        seen[to] = 1;
+        mine.push(to);
+      }
+    }
+    // (Where it runs over: of all its cells the one most water goes through.)
+    let out = s;
+    for (const c of mine) if (flow[c] > flow[out]) out = c;
+    lakes.push({ cells: mine, out });
+  }
+  // (From the highest down: what one above keeps doesn't reach the next.)
+  lakes.sort((a, b) => filled[b.out] - filled[a.out] || a.out - b.out);
+  for (const { cells, out } of lakes) {
+    cells.sort((a, b) => height[a] - height[b] || a - b);
+    const low = cells[0] * 3;
+    climateAt(net.world, net.P[low], net.P[low + 1], net.P[low + 2], filled[cells[0]]);
+    const loses = DRIES * Math.max(0.02, CLIMATE[0] < 0 ? 0.3 : 2 ** (Math.min(45, CLIMATE[0]) / DRIES_TWICE));
+    const given = flow[out];
+    let face = 0;
+    let holds = 0;
+    while (holds < cells.length && (face + net.area[cells[holds]]) * loses <= given) {
+      face += net.area[cells[holds]];
+      holds += 1;
+    }
+    if (holds < cells.length) {
+      const level = height[cells[holds]];
+      for (let k = 0; k < cells.length; k += 1) {
+        if (k < holds) filled[cells[k]] = level;
+        else {
+          lake[cells[k]] = 0;
+          filled[cells[k]] = height[cells[k]];
+        }
+      }
+      // (Nothing leaves it.)
+      for (let c = down[out], n = 0; c >= 0 && n < net.cells; c = down[c], n += 1) flow[c] = Math.max(net.rain[c], flow[c] - given);
+    }
+    for (let k = 0; k < holds; k += 1) wide[cells[k]] = holds;
+  }
 }
 
 /** The roots: every cell under sea level (the sea, or a dry world's basins); with none, the lowest 1%. */
@@ -464,10 +527,12 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   const w10 = au * (1 - av);
   const w01 = (1 - au) * av;
   const w11 = au * av;
-  const l00 = net.lake[c0];
-  const l10 = dirX >= 0 ? net.lake[dirX] : l00;
-  const l01 = dirY >= 0 ? net.lake[dirY] : l00;
-  const l11 = dirXY >= 0 ? net.lake[dirXY] : l00;
+  // (CLIMATE FIRST: a lake too small to be more than a crumb from here isn't told, as a channel under a footprint wide isn't.)
+  const least = net.wide.length > 0 ? LAKE_SEEN * (fp / step) * (fp / step) : 0;
+  const l00 = lakeOf(net, c0, least);
+  const l10 = dirX >= 0 ? lakeOf(net, dirX, least) : l00;
+  const l01 = dirY >= 0 ? lakeOf(net, dirY, least) : l00;
+  const l11 = dirXY >= 0 ? lakeOf(net, dirXY, least) : l00;
   const mask = l00 * w00 + l10 * w10 + l01 * w01 + l11 * w11;
   if (mask > 0) {
     let wobble = 0.12 * snoise(net.noise, x * 9 + 3.3, y * 9 - 1.9, z * 9 + 6.1);
@@ -509,7 +574,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   const half = RIVER_SHOW * 0.5;
   // How far in the thin lines are: 1 under half of LINE_FP, 0 from LINE_FP.
   const low = 1 - smooth(LINE_FP * 0.5, LINE_FP, fp);
-  const least = low > 0 ? LINE_HALF : half;
+  const faint = low > 0 ? LINE_HALF : half;
   let river = 0;
   let carve = 0;
   let bestScore = 0;
@@ -521,7 +586,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     const d = net.down[s];
     if (d < 0) continue;
     const fd = net.flow[d];
-    if (fd < least || net.height[s] < 0) continue;
+    if (fd < faint || net.height[s] < 0) continue;
     const ax = net.P[s * 3];
     const ay = net.P[s * 3 + 1];
     const az = net.P[s * 3 + 2];
@@ -538,7 +603,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     const dist = Math.sqrt(rx * rx + ry * ry + rz * rz);
     const fc = net.flow[s];
     const f = fc + (fd - fc) * t * t;
-    if (f < least) continue;
+    if (f < faint) continue;
     const width = RIVER_WIDTH * Math.sqrt(f);
     const hw = width * 0.5;
     const head = smooth(half, RIVER_SHOW, f);
@@ -577,6 +642,10 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   out.river = river * dry;
   out.carve = carve * dry;
 }
+
+/** From how many footprints of face on a lake shows. */
+const LAKE_SEEN = 14;
+const lakeOf = (net: RiverNet, c: number, least: number): number => (net.lake[c] === 1 && (least === 0 || net.wide[c] >= least) ? 1 : 0);
 
 /** The neighbour of cell `c` in direction (dx, dy) (each -1, 0 or 1; not both 0): the table's index, -1 if none. */
 export function nbrOf(net: RiverNet, c: number, dx: number, dy: number): number {

@@ -23,21 +23,25 @@ export const NEAR_REACH = 18, MIDDLE_REACH = 420;
 /** Which leaves the middle reach takes, as a share: one in twenty, 37 cm long. */
 export const FEW = 0.05;
 const SIZE = [2048, 2048] as const, DEEP = [170, 900] as const;
+/** From so many times the smallest near square on the land is left out of it (some 14 metres up). */
+const STILL = 2.1;
+const RUNS = [0.2, 0.5] as const, cosOf = (d: number): number => Math.cos((d * Math.PI) / 180);
 /** The sun's half width as a slope: half a degree across. */
 export const DISC = 0.00465;
 const wayOf = (to: Three): Pick<Way, 'su' | 'sv' | 'to'> => { const h = Math.hypot(to[0], to[1]) || 1e-6; return { to: [...to], su: [-to[1] / h, to[0] / h, 0], sv: [(-to[0] * to[2]) / h, (-to[1] * to[2]) / h, h] }; };
 
 /** One reach: two layers shown and one that is being made. */
 class Reach {
-  now: { way: Way; layer: number } | null = null; was: { way: Way; layer: number } | null = null; glide = 1; private took = 1; private since = 0;
-  job: { way: Way; layer: number; left: Uint32Array; at: Uint32Array; begun: boolean; /** The land is still to be drawn into it. */ land: boolean } | null = null;
+  now: { way: Way; layer: number; /** The land is in it too. */ land: boolean } | null = null; was: { way: Way; layer: number } | null = null; glide = 1; private took = 1; private since = 0;
+  job: { way: Way; layer: number; left: Uint32Array; at: Uint32Array; begun: boolean; /** The land is still to be drawn into it. */ land: boolean; holds: boolean } | null = null;
   list: WebGLBuffer | null = null;
   constructor(readonly size: number) {}
   lost(): void { this.now = this.was = null; this.job = null; this.glide = 1; this.list = null; }
-  begin(way: Way, call: Pick<CallUp, 'start' | 'many'>, land = false): void { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false, land }; }
+  begin(way: Way, call: Pick<CallUp, 'start' | 'many'>, land = false): void { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false, land, holds: land }; }
   /** What was being made is whole. `at once`: nothing of the last is shown any more. */
-  done(once: boolean): void { const j = this.job; if (j === null) return; this.was = this.now; this.now = { way: j.way, layer: j.layer }; this.glide = once || this.was === null ? 1 : 0; this.took = Math.max(2, Math.min(40, this.since)); this.since = 0; this.job = null; }
-  tick(): void { this.since += 1; if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took); }
+  done(once: boolean): void { const j = this.job; if (j === null) return; this.was = this.now; this.now = { way: j.way, layer: j.layer, land: j.holds }; this.glide = once || this.was === null ? 1 : 0; this.took = Math.max(2, Math.min(40, this.since)); this.since = 0; this.job = null; }
+  /** (Where pictures are few it is over in half a second all the same, or the sun would be far on by then.) */
+  tick(dt: number): void { this.since += 1; if (this.glide < 1) this.glide = Math.min(1, this.glide + Math.max(1 / this.took, dt / 0.6)); }
 }
 
 export type ShadeCard = { gl: WebGL2RenderingContext; shade: WebGLTexture[]; frame: WebGLFramebuffer; compare: WebGLSampler; raw: WebGLSampler };
@@ -72,7 +76,13 @@ export class Shade {
   /** Somebody dug, heaped or felled there. */
   /** The land close by lies still again. */
   landed(): void { this.stale = true; }
+  /** Land is on its way up or down somewhere (`round.ts` says so): the nets were told with other ground than what is drawn. */
+  moves = false;
+  /** ...and so close by: then the near square is told without the land, or its coarser, higher ground throws a shade over the finer that comes in under it. */
+  risesHere = false;
   private stale = false;
+  /** WHILE THE SUN RUNS a square is good until it has gone on by so much (degrees: near, middle), for each glides from the last to the new all that while; as soon as it stands each is made as exact as ever. */
+  private readonly ran: Three = [0, 0, 1]; private nearLast = false;
   /** Where, all of it together. */
   private where: [number, number, number, number] | null = null;
   /** `what`: the ground dug (`hand.ts`), a tree falling, or something that changed for good. */
@@ -94,7 +104,7 @@ export class Shade {
         for (let t = first[k]; t < first[k + 1]; t += 1) {
           const o = t * 6, hx = (box[o + 3] - box[o]) / 2, hy = (box[o + 4] - box[o + 1]) / 2, hz = (box[o + 5] - box[o + 2]) / 2; if (hx < 0) continue; const x = box[o] + hx - m[0], y = box[o + 1] + hy - m[1], z = box[o + 2] + hz - m[2], more = wide + 0.5;
           if (Math.abs(x * su[0] + y * su[1]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) || Math.abs(x * sv[0] + y * sv[1] + z * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * sv[2] || Math.abs(x * to[0] + y * to[1] + z * to[2]) > deep + hx + hy + hz) continue;
-          const a = from[t], e = from[t + 1]; if (n + e - a > this.ids.length) { const w = new Uint32Array(this.ids.length * 2); w.set(this.ids); this.ids = w; } for (let i = a; i < e && (what === 'stone' ? Math.abs(cut.rows[i * 8 + 3]) > 0.5 : reach[i] > least); i += 1) if (cut.rows[i * 8 + 2] > GONE / 2) this.ids[n++] = i + this.call.tagOf(t, i - a);
+          const a = from[t], e = from[t + 1]; if (n + e - a > this.ids.length) { const w = new Uint32Array(this.ids.length * 2); w.set(this.ids); this.ids = w; } for (let i = a; i < e && (what !== 'stone' ? reach[i] > least : cut.few === undefined ? Math.abs(cut.rows[i * 8 + 3]) > 0.5 : Math.abs((cut.few[t] as Float32Array)[(cut.fewAt as Uint32Array)[t] + (i - a) * 4 + 3]) > 0.5); i += 1) if (cut.few !== undefined || cut.rows[i * 8 + 2] > GONE / 2) this.ids[n++] = i + this.call.tagOf(t, i - a);
         }
       }
       many[slot] = n - start[slot];
@@ -117,16 +127,21 @@ export class Shade {
   /** One picture's share. `E`: the eye in the frame, over the sea as near.ts has it; `ahead`: where it looks; `floor`: the ground's height under it; `list`: makes the list of all that throws into the near square (`call`). */
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, light: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; if (this.axes !== null) { for (let k = 0; k < 3; k += 1) for (let v = 0; v < 3; v += 1) this.F[k][v] = this.axes[k][v]; this.eye = [E[0], E[1], E[2]]; } else this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
-    this.strength = this.on ? strengthAt(up) : 0; if (!this.on) return; if (up > HIGHEST) { this.first?.early(this.eye[0], this.eye[1]); return; } if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
-    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick();
+    this.strength = this.on ? strengthAt(up) : 0; if (!this.on) return; if (up > HIGHEST) { this.first?.early(this.eye[0], this.eye[1]); return; } if (sun[2] < -0.08) { this.roof.prepare(gl); return; } /* (Told again from some four degrees before sunrise on: begun with the sun, the first shades of a day were those of the evening before.) */
+    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.dt = this.far.dt; this.first.moves = this.moves; this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick(this.far.dt);
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
-    const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > 0.9999998; };
+    const runs = dot(this.ran, sun) < 0.9999999999, may_ = runs ? [cosOf(RUNS[0]), cosOf(RUNS[1])] : [0.9999998, 0.9999998]; for (let k = 0; k < 3; k += 1) this.ran[k] = sun[k];
+    const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > may_[r === this.near ? 0 : 1]; };
+    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90));
+    // (Where the sun goes on so far in a picture that the near square is due in each, the two take turns: else the middle one never came to its own.)
+    const gives = runs && this.nearLast && !this.stale && this.near.now !== null && this.middle.now !== null && (this.middle.job !== null || !stands(this.middle, reach, about, reach * 0.12));
     if (this.changed) this.mend(c, floor, list, draw, cast);
-    const once = this.near.now === null && now; let left = once ? 1e9 : this.most; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
-    if (this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
-    if (this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; }
-    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90)), all = this.middle.now === null && now; if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
+    const once = this.near.now === null && now; let left = once ? 1e9 : this.most * (runs ? Math.min(2.5, Math.max(1, this.far.dt / 0.04)) : 1) /* (while it runs, more where pictures are few) */; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
+    const lies = cast !== null && !this.risesHere && step < STILL; if (!lies && this.near.now?.land === true) { const w = nearWay(), n = list(w); this.near.job = null; this.near.begin(w, this.call); this.keep(gl, this.near, this.call.ids, n); this.go(c, this.near, 0, draw, 1e9); this.near.done(true); told.near = true; left -= told.faces; } else if (!lies && this.near.job?.holds === true) this.near.job = null;
+    if (!gives && this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, lies); this.keep(gl, this.near, this.call.ids, n); }
+    if (!gives && this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; } this.nearLast = told.near;
+    const all = this.middle.now === null && now; if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
     if (this.middle.job !== null && (all || left > 2000)) { if (this.go(c, this.middle, 1, draw, all ? 1e9 : left)) this.middle.done(all); told.middle = true; }
   }
   /** WHAT WAS DUG OR FELLED is gone from both squares in this very picture: the piece of them it can have thrown into is wiped and told anew, no more. What was being made meanwhile is begun again. */
@@ -135,7 +150,7 @@ export class Shade {
     [this.near, this.middle].forEach((r, which) => {
       r.job = null; const g = r.now; if (g === null) return; r.glide = 1; const { way } = g, M = way.middle, span = (a: Three): [number, number] => { let lo = 1e9, hi = -1e9; for (let k = 0; k < 8; k += 1) { const v = ((k & 1 ? x1 : x0) - M[0]) * a[0] + ((k & 2 ? y1 : y0) - M[1]) * a[1] + ((k & 4 ? tall : low) - M[2]) * a[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return [Math.max(-way.wide, lo), Math.min(way.wide, hi)]; };
       const [u0, u1] = span(way.su), [v0, v1] = span(way.sv); if (u1 <= u0 || v1 <= v0) return; const u = (u0 + u1) / 2, v = (v0 + v1) / 2, part: Way = { ...way, middle: [0, 1, 2].map((k) => M[k] + way.su[k] * u + way.sv[k] * v) as Three, wide: Math.max(u1 - u0, v1 - v0) / 2 + 1 }, at = (w: number): number => ((w / way.wide) * 0.5 + 0.5) * r.size;
-      if (which === 0) { const n = list(part); this.keep(gl, r, this.call.ids, n); r.begin(way, this.call, cast !== null && way.wide < NEAR_REACH * 5); } else { this.round(part); r.begin(way, this.wide); this.keep(gl, r, this.ids, this.wide.n); }
+      if (which === 0) { const n = list(part); this.keep(gl, r, this.call.ids, n); r.begin(way, this.call, cast !== null && g.land); } else { this.round(part); r.begin(way, this.wide); this.keep(gl, r, this.ids, this.wide.n); }
       const j = r.job as Reach['job']; if (j === null) return; (j as { layer: number }).layer = g.layer; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(at(u0)), Math.floor(at(v0)), Math.ceil(at(u1)) - Math.floor(at(u0)), Math.ceil(at(v1)) - Math.floor(at(v0))); this.go(c, r, which as 0 | 1, draw, 1e9, cast); gl.disable(gl.SCISSOR_TEST); r.job = null;
     });
   }
@@ -151,7 +166,7 @@ export class Shade {
     gl.uniform4fv(at.uSq, V); gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]); gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]); gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]); gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
     if (this.first === null) this.far.put(gl, at, land ? null : (v) => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])], this.disc, 12);
     else {
-      const flat = Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1])), tan = this.sun[2] / flat; if (first !== null) { gl.uniform4fv(at.uFarNets, first.nets); gl.uniform4f(at.uFarHow, 0, 0, first.glide, this.disc * (1 + tan * tan)); gl.uniform3f(at.uFarSun, this.sun[0] / flat, this.sun[1] / flat, tan); } else gl.uniform4f(at.uFarHow, 0, 0, 1, 0);
+      const flat = Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1])), tan = this.sun[2] / flat; if (first !== null) { gl.uniform4fv(at.uFarNets, first.nets); gl.uniform4f(at.uFarHow, first.base - this.base, first.loose, first.glide, this.disc * (1 + tan * tan)); gl.uniform3f(at.uFarSun, this.sun[0] / flat, this.sun[1] / flat, tan); } else gl.uniform4f(at.uFarHow, 0, 0, 1, 0);
       gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D_ARRAY, first?.texture ?? null);
     }
     [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); }); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.roof.texture); gl.activeTexture(gl.TEXTURE0);

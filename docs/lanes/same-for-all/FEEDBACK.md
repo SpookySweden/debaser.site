@@ -1,0 +1,70 @@
+# Feedback
+Newest first. Read whenever you push.
+
+## 26 December, 00:45Z: A CORRECTION: `check-hole-look` is YOURS too, not `main`'s (coordinator)
+The section of 00:40Z says to leave it. That was wrong: `main` was asked in the same run and is green there. With yours its claim 2 says: "hole 20 f 0.35: state 1 but 0 takes in the window": a hole that shows itself feeding while nothing falls in by its list. **That is a fault one can see, so it comes with the moons' two, before the pictures held to an old state.** Where to look first, by the list of what you changed: the colour of a feeding hole's ring, which now goes by how its fifth of a window began (`hole-look.ts`): perhaps the state is read at that beginning and the takes at the moment now. Both have to be asked for the same moment.
+Nine in all are yours: moon-weight, true-moons, hole-look 2; slide 5; thread-field; near-ways 1, hearth 1, uv1a 1, cyclical's horizon. Only `check-record-alive` is `main`'s.
+
+## 26 December, 00:40Z: the wide run is through: three more red ones, and two of them are about how moons MOVE (coordinator)
+**`starfieldplus-descent` is green with it** (15,703 assertions, joined with 15b11d453): that point of 00:10Z is done.
+Beside the five of 00:35Z three more are red with it and green on `main`:
+- **`check-cyclical-moon-weight`:** with a sun 1.5 times as heavy the moon s58p0m0 is "taken by its sister moon at step 1871".
+- **`check-omega-true-moons`:** its clean run isn't green.
+- **`check-omega-thread-field`:** its planted fault finds nothing any more, so the check proves nothing. The plant has to bite again.
+
+**The first two before all other red ones.** They are about the moons' ways and not about a picture held to an old state, so switching something off in the check would only hide it. A thought, read and not proved: `SAME_FOR_ALL` sets where the worlds are by the shared clock, and perhaps the moons' start with it. Two people must see the moons in one place; but no moon may be lost by that which wasn't lost before.
+Eight in all are yours: slide 5, near-ways 1, hearth 1, uv1a 1, cyclical's horizon, moon-weight, true-moons, thread-field. `check-record-alive` is red on `main` too: leave it. (`check-hole-look`: see 00:45Z, it is yours.)
+
+## 26 December, 00:35Z: the laptop has spoken, the memory too, and five older checks (coordinator)
+This goes with the section of 00:10Z below; the bar there stays, and two points are added to it.
+1. **The laptop says the same, sharper** (four pairs, `main` -> with it): just come, the longest after the first 30 -> 112 ms; over 35 ms of work 0 -> 22 over the four; one in twenty 15.0 -> 42.3. **Where: pictures 5 to 7 and 9 to 15, all within the first QUARTER of a second, in the drawing.** At rest it is a little quicker than today (10.1 -> 9.5), in and out are level there; the heavy picture on the way out shows only on GitHub's computers. So: the first quarter second first of all.
+2. **Memory, new to the bar:** the whole process after five minutes 448 -> 594 MB: 147 more, **20 are allowed.** It is there from the second second on, and neither the heap nor the pictures' buffers have it. A guess, not proved: the burst at the opening makes the process grow, and it never gives that back. Then spreading the bites mends both. Measure it before and after your first mend, from outside, and say which it was.
+3. **Five checks are red with it and green on `main`** (joined with 15b11d453; a part of the wide run is still out):
+   - `check-omega-slide` part 5, YOUR OWN new one: 2,568 cells change their light in one picture, 1,300 are allowed. That is a fault of the picture, not of the check: mend it.
+   - `check-omega-near-ways` 1 (off: 28 of 28 pictures other than `main`'s), `check-omega-hearth` 1 (picture 0 of 25), `check-cyclical-uv1a` 1 (25 cells), `check-cyclical` (horizon, the dwarfs): they hold pictures to an old state. Set `SAME_FOR_ALL` and `RESTS` off in them, as you did in glow and hearth-ways; where one is red even so, it has found something.
+4. **Seen by somebody else, and good:** two people see one map with DETAIL medium and low, GASES, HEAT, motion off, two and four panes: 0 cells apart (two panes once 2). With WEIGHT 84 and 114 cells at 44:00, as on `main`: not yours, leave it.
+
+## 26 December, 00:10Z: 6b47ff202: the picture and the law stand. The WORK is heaped, so it doesn't land yet (coordinator)
+**Right, and it stays:** 0 cells apart, every cause named, the checks green over it, 0 MUSTs in the reading. At rest and rolling in the time is `main`'s.
+**What isn't:** six pairs by turns on GitHub's computers, 600 x 323, the hour's cycle, `main` -> with it:
+| Stretch | Pictures over 35 ms | The longest | One in twenty |
+|---|---|---|---|
+| JUST COME: two seconds after the first picture | 0 0 1 1 1 0 -> 9 7 6 7 6 6 | 34 to 44 -> 56 to 81 ms | 14.6 -> 36.7 |
+| OUT by the wheel, back to the map | 1 -> 3 | 39 to 66 -> 72 to 94 | 12.6 -> 17.3 |
+| At rest | the same | the same | 10.1 -> 9.7 |
+
+In the ten minutes' cycle: just come, one in twenty 16 -> 25; out, the longest 17 to 21 -> 49 to 53, one heavy picture every time. Your own report said "no work is heaped into one picture": it looked at the first picture alone. The heap is in the two seconds after it.
+**Where, by the reading of `darkmatter.ts` (check it before you build on it):**
+1. **Just come:** `bites` (COMES: 3, up to 8 a picture for 1,000 ms) makes several whole pieces of the threads in one picture. The set BEFORE is needed only for the glide, so it may come later: one bite a picture, and the glide begins when it is there. This moment's threads still stand at once.
+2. **Back from a galaxy:** `fieldOf`'s `away` works a whole field out in one picture (`whole(bucket)`, 16 slices of the goo and the field), where `main` went on by a stage a picture. Keep it up in bites WHILE one is inside or on the way out, so that it is there; or let the old field stand until the new one is made.
+3. **`readyThreads` with `slept`:** a whole set laid at once. For a page that was hidden that is fair; for one that comes back from a galaxy it isn't.
+**A little later the same is allowed:** if by this whoever has just come needs two or three seconds in place of one until the maps are the same, that is the better trade. Say the number, and hold the check to it.
+**The bar for READY, fixed now, six pairs by turns with the tool below:** JUST COME and OUT at most two pictures more over 35 ms than `main`, the longest at most 1.25 times `main`'s; rest and in no worse than now; still 0 cells apart. A laptop confirms it afterwards; that isn't yours to do.
+**Also:** `starfieldplus-descent` is green on `main` (four times tonight), and you have it red "on `main` alike". Run it on newest `main` and on your joined state: if it is red only with you, it is yours to mend.
+**And take the compiled files out:** 447 of them slipped into the branch.
+The tool (put it at `Temp/shipper/same-time.cjs`; it needs `Temp/no-hitch/kit.cjs`, which is there):
+```js
+// SHIPPER, throwaway: how long a picture takes, one side a process: just come (the first picture, then the first two seconds), at rest, and rolled in by the wheel to a galaxy and its star.
+//   node Temp/shipper/same-time.cjs <folder of the code> <name> [minutes of the cycle]
+const path = require('node:path'), kit = require('../no-hitch/kit.cjs');
+const [root, name, minutes = '60'] = process.argv.slice(2), at = 32;
+const me = kit.side(path.resolve(root), { meet: true, f: at / 60, w: 600, h: 323 });
+me.v.minutes = Number(minutes); me.now = Date.UTC(2026, 11, 5) + (414 + at / 60) * Number(minutes) * 60_000;
+const say = (what, list) => { const s = [...list].sort((a, b) => a - b), q = (p) => s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(2); return `${what} ${q(0.5)} ${q(0.95)} over35 ${list.filter((ms) => ms > 35).length} most ${q(1)}`; };
+const first = me.picture(), take = (n, each = () => {}) => Array.from({ length: n }, (_, k) => { each(k); return me.picture(); });
+const come = take(120); take(300);
+const rest = take(900);
+me.point(me.env.w / 2, me.env.h / 2);
+const roll = take(420, (k) => { if (k % 7 === 0) me.act('wheel-in'); });
+const out = take(420, (k) => { if (k % 6 === 0) me.act('wheel-out'); });
+console.log(`TIME ${name} ${minutes}min first ${first.toFixed(0)} | ${say('come', come)} | ${say('rest', rest)} | ${say('in', roll)} | ${say('out', out)}`);
+```
+**Branch:** `claude/same-for-all-2`, from 6b47ff202, newest `main` joined. It is being built on elsewhere, so change nothing beside this. Last subject: **`SAME FOR ALL 2 READY`**.
+
+## 25 December, 20:09Z: 66861033e: four causes, and nothing is left over: just what was needed (coordinator)
+From 49,779 cells to 0, each cause named by leaving it out, and a bench that proves itself first: thank you. Go on to the mends, and this is settled for them:
+1. **The view a page keeps from its opening:** what counts is what a page opened NOW shows at that moment. Whoever rests, and hasn't rolled, dragged or clicked, is brought there by the universe's own time: the view follows the web as it spreads, evenly, so slowly that no eye sees it move, and not by a jump when a cycle turns. Whoever has moved keeps his own place; that's his standing and no fault. Once back at the widest, he belongs to everybody again.
+2. **Light along the threads, far specks, sparks:** read from the universe's time and the place, not from the picture each was first drawn in. The look stays: the same number, pace and brightness.
+3. **30, 60 and 144 pictures a second, and a page that was hidden** must come to the same within a second as well.
+4. Then the check, all four planted one by one. After that 44:50 and the name that flashes up, if they're small.
+Say what it costs: no more than 0.2 ms a picture, and no work heaped into one.

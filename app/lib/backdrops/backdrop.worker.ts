@@ -3,7 +3,11 @@ import { omegaDoor } from './cyclical/block-door';
 import { CYCLE_EPOCH } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
-import { LAND, LAND_HOUR, sendForLand, type LandKey } from './fly-the-land';
+import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
+import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
+import { sendForLand } from './fly-the-land-send';
+import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
+import { watchForLand } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -27,7 +31,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true }
   | {
       type: 'step';
       steps: number;
@@ -40,9 +44,11 @@ export type ToBackdropThread =
       meters: boolean;
       /** STARFIELDPLUS's MUSIC: the page's reading of the sound graph (a thread has no page to read it from); kept until the next. */
       loud?: number | null;
+      /** EVEN WHEEL, only with its key: the picture's own time (`requestAnimationFrame`'s). */
+      time?: number;
     }
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
-  | { type: 'action'; name: string; shot?: Shot }
+  | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
   | { type: 'press'; x: number; y: number; move?: boolean }
   /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
   | { type: 'probe'; x: number; y: number; id: number };
@@ -125,6 +131,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   const message = event.data;
   try {
     if (message.type === 'init') {
+      if (message.wheel === true) EVEN_WHEEL.on = true;
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
@@ -155,6 +162,9 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
+      else LAND_WATCH.now?.end();
       return;
     }
     if (engine === null || state === null) {
@@ -170,6 +180,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (LAND_WATCH.now !== null && engine === ENGINES.cyclical) LAND_WATCH.now.step(state);
+      if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
@@ -180,6 +192,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
+      if (message.at !== undefined) rollMoment(message.at);
       try {
         engine.action?.(state, message.name, values, env);
       } finally {

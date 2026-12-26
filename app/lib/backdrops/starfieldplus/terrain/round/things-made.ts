@@ -162,6 +162,15 @@ type Way = { lead: number; flat: number; up: number; stems: number };
 const KINDS: readonly Way[] = [{ lead: 0.545, flat: 0.72, up: 0.10, stems: 1 }, { lead: 0.47, flat: 0.95, up: 0.06, stems: 5 }, { lead: 0.64, flat: 0.30, up: 0.20, stems: 1 }, { lead: 0.5, flat: 0.8, up: 0.05, stems: 3 }];
 const AIR = 36, shadow = new Float32Array(AIR * AIR * AIR);
 export type Grown = { wood: Float32Array; leaves: Float32Array };
+/** TREES GROWN BEFORE, for of one tree there are several lists (`SHARES`): so many bytes of them, the one longest unasked for goes first and is grown again if it must be. */
+export class Trees {
+  private readonly all = new Map<number, Grown>(); bytes = 0;
+  constructor(readonly most: number) {}
+  get size(): number { return this.all.size; }
+  has(own: number): boolean { return this.all.has(own); }
+  get(own: number): Grown | undefined { const g = this.all.get(own); if (g !== undefined) { this.all.delete(own); this.all.set(own, g); } return g; }
+  set(own: number, g: Grown): void { this.all.set(own, g); this.bytes += g.wood.byteLength + g.leaves.byteLength; for (const [k, o] of this.all) { if (this.bytes <= this.most || k === own) break; this.all.delete(k); this.bytes -= o.wood.byteLength + o.leaves.byteLength; } }
+}
 /** `near`: the crowns round about it (x, y from its foot, high, wide), which take light from it on their side. Gives branches (from x, y, z, how thick, to x, y, z, how thick) and leaves (x, y, z, way out, light, own number). */
 export function grow(t: Tree, near: readonly (readonly [number, number, number, number])[]): Grown {
   const K = KINDS[t.kind], { no } = t, years = Math.min(19, t.years), bush = t.high < 3.4 && t.kind !== 2, step = clamp(t.high / 17, 0.13, 0.42), cell = Math.max(0.3, t.high / 24), mid = AIR / 2; shadow.fill(0);
@@ -345,7 +354,7 @@ function carry(R: Rows, what: Part['what'], from: Three, to: Three): void {
 }
 const TWIG = [0.12, 0.06, 0.03, 0.015, 0.0075];
 /** `land`: the square of level 8 it lies in, in a frame of its own middle `from`; `at`: whose frame the rows are wanted in; `base`: the height the sheet is told from. `kept`: trees grown before (of one square there are two lists, for near by and for far off). */
-export function* makeThings(name: string, land: Drawn, from: Three, at: Three, base: number, fine: Drawn['fine'], kept: Map<number, Grown>): Generator<undefined, Things1> {
+export function* makeThings(name: string, land: Drawn, from: Three, at: Three, base: number, fine: Drawn['fine'], kept: { has(own: number): boolean; get(own: number): Grown | undefined; set(own: number, g: Grown): unknown }): Generator<undefined, Things1> {
   const c = name[1] as Class, [l, , i, j] = name.slice(2).split('/').map(Number), side = (CORE * UNIT) / 4 ** (l - 8), B: Box = { x0: i * side, y0: j * side, x1: (i + 1) * side, y1: (j + 1) * side }, parts: Part[] = [], rows: Float32Array[] = []; let all = 0; land.fine = c === 'F' || c === 'I' ? fine : null;
   /** Rows into lots of so many metres, so that only the nearest need their full shape. */
   const put = (what: Part['what'], R: Rows, cell: number, more: Partial<Part> = {}): void => {
@@ -353,7 +362,7 @@ export function* makeThings(name: string, land: Drawn, from: Three, at: Three, b
     for (const g of lots.values()) { const a = new Float32Array(g.length * 8); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, lo = 1e9, hi = -1e9; g.forEach((o, k) => { a.set(R.a.subarray(o, o + 8), k * 8); const x = R.a[o], y = R.a[o + 1], z = R.a[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < lo) lo = z; if (z > hi) hi = z; }); parts.push({ what, x: x0, y: y0, size: Math.max(x1 - x0, y1 - y0, 0.1), from: all, n: g.length, lo: lo - 0.5, hi: hi + (what === 'tuft' ? 2 : 1), ...more, ...(what === 'wood' ? { thick: TWIG.map((r) => { let n = 0; for (let k = 3; k < a.length; k += 8) if (Math.abs(a[k]) > r) n += 1; return n; }) } : {}) }); rows.push(a); all += a.length; }
   };
   const pile = function* (k: number, cell: number): Generator<undefined, void> { const R = new Rows(); yield* stones(land, k, B, R); put('stone', R, cell, { most: SIZES[k] * 1.4 }); }, grass = function* (r: number): Generator<undefined, void> { const R = new Rows(); yield* tufts(land, r, B, R); put('tuft', R, 4 * 2 ** r, { rank: r }); };
-  const wood = function* (thin: boolean, share: readonly [number, number, number, number] | null = null): Generator<undefined, void> { const W = new Rows(), F = new Rows(); for (const t of land.trees) { land.into(t.x, t.y); if (!inside(B, TO[0], TO[1])) continue; const own = t.own ?? t.no; let g = kept.get(own); if (g === undefined) { g = grow(t, crowns(land.trees, t)); kept.set(own, g); if (kept.size > 900) kept.delete(kept.keys().next().value as number); } treeRows(land, t, g, thin, W, F, share); yield; } put('wood', W, 0, { thin: thin ? 1 : 0 }); put('leaf', F, 0, { thin: thin ? 1 : 0 }); };
+  const wood = function* (thin: boolean, share: readonly [number, number, number, number] | null = null): Generator<undefined, void> { const W = new Rows(), F = new Rows(); for (const t of land.trees) { land.into(t.x, t.y); if (!inside(B, TO[0], TO[1])) continue; const own = t.own ?? t.no; let g = kept.get(own); if (g === undefined) { g = grow(t, crowns(land.trees, t)); kept.set(own, g); } treeRows(land, t, g, thin, W, F, share); yield; } put('wood', W, 0, { thin: thin ? 1 : 0 }); put('leaf', F, 0, { thin: thin ? 1 : 0 }); };
   if (c === 'W') { // (Its corners into the other frame, and how far their true edge lies with them.)
     const F = land.streams(B); yield; const R = new Rows(), { body } = F; R.a = new Float32Array((body.length / 10) * 16); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { R.a[o] = body[k]; R.a[o + 1] = body[k + 1]; R.a[o + 8] = body[k] + body[k + 8]; R.a[o + 9] = body[k + 1] + body[k + 9]; } R.n = R.a.length; carry(R, 'tuft', from, at); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { body[k] = R.a[o]; body[k + 1] = R.a[o + 1]; body[k + 8] = R.a[o + 8] - R.a[o]; body[k + 9] = R.a[o + 9] - R.a[o + 1]; }
     for (const p of F.parts) { p[2] = p[3] = 1e9; p[5] = p[6] = -1e9; for (let k = p[0] * 70, e = (p[0] + p[1] + 1) * 70; k < e; k += 10) { p[2] = Math.min(p[2], body[k]); p[3] = Math.min(p[3], body[k + 1]); p[5] = Math.max(p[5], body[k]); p[6] = Math.max(p[6], body[k + 1]); } } return { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null, water: F };

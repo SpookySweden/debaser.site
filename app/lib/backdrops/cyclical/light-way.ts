@@ -1,10 +1,13 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
-import { measuresAt, spreadAt } from './cosmology';
+import { measuresAt } from './cosmology';
 import { heightOf, LIFT, liftsOf, zoomOf } from './lift';
 import { EDGE, edged, MARK_INK } from './map-marks';
 import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
+import { massAt } from './drawing-in';
+import { mapSpread } from './drawing-out';
+import { wayOn } from './sheet';
 import { lyWords } from './readout';
 import { holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
 import { distanceShare } from './width-words';
@@ -43,7 +46,7 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** Where it points (`ux`, `uy`: a unit step), the line's outer end, its words and where they start, and how many cells a letter's cell is. */
 export type LightWay = { dot: number; x: number; y: number; ux: number; uy: number; size: number; words: { text: string; x: number; y: number }[] };
 
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
+const nearOn = wayOn;
 const meet = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 const within = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
@@ -59,7 +62,7 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
   const { place } = placesOf(cycle);
   const { lift } = liftsOf(cycle);
   const height = heightOf(cam.z, cam.lift ?? 0);
-  const s = Math.max(env.w / W, env.h / H) * spreadAt(f);
+  const s = Math.max(env.w / W, env.h / H) * mapSpread(cycle.n, f);
   // (Before the first of them lights, one thread in view settles it: the rest need no looking at.)
   const dark = f < firstLight(cycle);
   let best = -1;
@@ -119,8 +122,8 @@ const PLACES = [0, 0.5, -0.5, 1, -1].flatMap((on) => [[1, on], [-1, on]]);
 /** Which of them they stood at last. */
 const STOOD = new WeakMap<CyclicalState, (typeof PLACES)[number]>();
 
-/** The line and its words now, or null. `cell`: how many screen pixels a cell is. */
-export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): LightWay | null {
+/** The line and its words now, or null. `cell`: how many screen pixels a cell is. `given`: pointing at this and saying that, in place of the nearest light (`../land-for-all-mark.ts`). */
+export function lightWay(state: CyclicalState, env: EngineEnv, cell: number, given: { dot: number; dx: number; dy: number; says: string[] } | null = null): LightWay | null {
   const { w, h } = env;
   const open = between(env);
   const cells = (px: number): number => Math.ceil(px / cell);
@@ -135,15 +138,15 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const label = sandbox ? { x0: 0, y0: 0, x1: cells(CLEAR.wide), y1: room.y0 } : { x0: 0, y0: room.y1, x1: cells(CLEAR.wide), y1: h };
   // (Under SANDBOX's strip nothing is seen.)
   if (sandbox) open.y1 = room.y1;
-  const to = wayTo(state, env, open, room, label);
+  const to = given === null ? wayTo(state, env, open, room, label) : { ...given, lit: true };
   if (to === null) return null;
   const far = Math.hypot(to.dx, to.dy) || 1;
   const [ux, uy] = [to.dx / far, to.dy / far];
   const f = state.rails.f;
   const q = state.cycle.matter;
-  const says = [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
+  const says = given !== null ? [...given.says] : [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
   // (Measured as the hover's distances are; nothing where there is nothing to measure against.)
-  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
+  if (given === null && measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
 
   const gap = cells(WORDS.gap);
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;
@@ -229,8 +232,9 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 }
 
 /** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
-export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
-  const way = lightWay(state, env, cell);
+export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number, way: LightWay | null = lightWay(state, env, cell)): void {
+  // (While the map is drawn out into the dark the lit ones pass through the picture by themselves: a name came up for three pictures and was gone.)
+  if (massAt(state.cycle.n, state.rails.f)) return;
   if (way === null) return;
   const { w, h } = env;
   const ink = dye(palette, 'moon-ink');

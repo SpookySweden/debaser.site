@@ -28,17 +28,23 @@ export type ToRecord =
   /** The squares wanted now, the first the most. The newest list is the one that counts. `got`: the number of the last square that has come from each helper, for a list may name one that is still on its way: it isn't made again. */
   | { type: 'record-want'; names: string[]; got: number[] }
   /** The other one is gone. */
-  | { type: 'record-alone' };
+  | { type: 'record-alone' }
+  /** The other one was started afresh: this is the new line to it. What the one before had in hand or had sent is nobody's now. */
+  | { type: 'record-mate'; mate: Mate };
 export type FromRecord =
   /** The whole world's coarse land stands. */
   | { type: 'record-ready'; ms: number }
   | { type: 'record-square'; name: string; /** Its number among those this helper has sent, from 1. */ no: number; square: Square; ms: number; /** Pieces of land it has begun to grow so far, and the milliseconds of those it ended. */ grown: [pieces: number, ms: number] }
+  /** It is at work, and nothing has been sent for a while (`BEATS`). */
+  | { type: 'record-lives' }
   | { type: 'record-failed'; why: string };
 /** `mine`: taken in hand, or let go again. */
 type Between = { mine: string | number; on: boolean } | { piece: Piece | Deep | Metre } | { told: string; no: number; shares: Uint8Array; land: Handed } | /** The ball from above: a face, and a square's shares. */ { face: number; told: FaceAbove; courses: Float32Array } | { top: string; /** Its number if it went to the page as a square, else 0. */ no: number; shares: Uint8Array };
 
 /** So long it works between two messages (milliseconds), but for a step begun: dealing a square out is one, some 35. */
 const SLICE = 6;
+/** While it works it says so once in so long (milliseconds): the page takes whoever is silent for one that hangs (`record-live.ts` stir), and the first square of a world, or one far down on a busy machine, takes longer than that. One with nothing to do, or that waits for the other, says nothing. */
+const BEATS = 1000;
 /** Squares begun at once: while one waits for a piece the other helper has in hand, the next goes on. */
 const OPEN = 3;
 /** Pieces of land kept, 0.4 MB each; the longest unread go first, and none a square in hand still reads. */
@@ -56,7 +62,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   let goals: string[] = [], growing: { name: number; steps: Generator<undefined, unknown>; ms: number } | null = null;
   const open = new Map<string, Begun>(), theirs = new Set<string | number>(), read = new Map<number, number>(), sent = new Map<string, [hand: number, no: number]>();
   const grown: [number, number] = [0, 0];
-  let turn = 0, no = 0;
+  let turn = 0, no = 0, said = now();
 
   const has = (n: number): boolean => land !== null && (n <= FACE_FROM ? made?.hasFace(faceOfName(n)) === true : levelOf(n) === NEAREST ? made?.metres.has(n) === true : levelOf(n) > FINEST ? land.deep?.has(n) === true : land.kept.has(n));
   /** What a piece is grown from, or a face of the ball told from. */
@@ -128,7 +134,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   };
   const go = (): void => {
     if (going || dead) return; going = true;
-    later(() => { going = false; if (dead) return; let more = false; try { more = work(); } catch (e) { dead = true; open.clear(); mate?.close(); post({ type: 'record-failed', why: e instanceof Error ? e.message : String(e) }, []); } if (more) go(); });
+    later(() => { going = false; if (dead) return; let more = false; try { more = work(); } catch (e) { dead = true; open.clear(); mate?.close(); post({ type: 'record-failed', why: e instanceof Error ? e.message : String(e) }, []); } if (more) { if (now() - said > BEATS) { said = now(); post({ type: 'record-lives' }, []); } go(); } });
   };
   const hear = (m: Between): void => {
     if (land === null || made === null) return;
@@ -152,6 +158,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand;
       if (mate !== null) mate.onmessage = (e) => hear(e.data);
     } else if (m.type === 'record-alone') { mate = null; theirs.clear(); }
+    else if (m.type === 'record-mate') { mate?.close(); mate = m.mate; mate.onmessage = (e) => hear(e.data); theirs.clear(); for (const [n, [whose]] of sent) if (whose !== hand) sent.delete(n); for (const n of open.keys()) say({ mine: n, on: true }); if (growing !== null) say({ mine: growing.name, on: true }); }
     else { for (const [n, [whose, k]] of sent) if (k <= m.got[whose]) sent.delete(n); goals = inTurn(m.names.filter((n) => !sent.has(n))); const wanted = new Set(goals); for (const b of [...open.values()]) if (!wanted.has(b.name)) letGo(b); }
     go();
   };

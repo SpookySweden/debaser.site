@@ -5,7 +5,7 @@
  * It is the tiles' own reading (`tiles.ts` `readPlace`, which bakes every sample the same way): so what is said here is what is drawn there. Whoever needs the land at a place, and not a whole tile of it, asks here and nowhere
  * else: NEW GROUND's `ROCK.bedAt` is `inkOfBed`, its kinds and its water are `LAND`'s. Nothing is grown by asking: the finest land that is in answers.
  */
-import { BIOME, isSea, type Biome } from './biome';
+import { BIOME, isSea, isSeaIce, type Biome } from './biome';
 import { LAID, nearIsle, onIsle } from './grown/reefs';
 import { OUT, sample, type World } from './planet';
 import type { RiverNet } from './rivers';
@@ -35,12 +35,19 @@ export type Land = {
 };
 export const LAND: Land = { h: 0, slope: new Float64Array(3), steep: 0, kind: BIOME.DEEP, water: 0, deep: 0, wide: 0, frozen: false, river: 9, ice: 0, tongue: 9, grown: false };
 
+/** LAND FOR EVERYBODY: while a world's new land is the one that is shown, it answers here in the old one's place (`../../land-for-all-door.ts`), into the `Land` it is given; false: that place or world isn't its. Null: today's ground is what is shown. */
+export const SHOWN: { land: ((w: World, x: number, y: number, z: number, wide: number, to: Land) => boolean) | null } = { land: null };
+const THERE: Land = { ...LAND, slope: new Float64Array(3) };
+/** Whether the shown land has something to say of a place. */
+export const shownAt = (w: World, x: number, y: number, z: number, wide: number): boolean => SHOWN.land !== null && SHOWN.land(w, x, y, z, wide, THERE);
+
 /** A lake is so deep this far in from its shore (`UNDER` 16, 0.5 and more in its middle), and a river so deep for each radian of its width: nobody carves either, but the picture's shallows go by it. */
 const LAKE_FALLS = 0.12;
 const RIVER_FALLS = 9;
 
 /** The land at a unit point, looked at with samples `wide` radians apart, into `LAND` (or `to`). `net`: today's rivers, for a world whose land is not grown. */
 export function landAt(w: World, x: number, y: number, z: number, wide: number, net: RiverNet | null = null, to: Land = LAND): Land {
+  if (SHOWN.land !== null && SHOWN.land(w, x, y, z, wide, to)) return to;
   RIVER_THERE.lake = RIVER_THERE.river = RIVER_THERE.width = 0;
   const t = readPlace(w, x, y, z, wide, net);
   const kind = t.biome[0] as Biome;
@@ -54,7 +61,7 @@ export function landAt(w: World, x: number, y: number, z: number, wide: number, 
   to.ice = to.grown ? UNDER[7] : 0;
   to.tongue = to.grown && UNDER[10] > 0 ? UNDER[11] : 9;
   to.river = to.grown ? UNDER[4] : 9;
-  to.frozen = kind === BIOME.SEA_ICE;
+  to.frozen = isSeaIce(kind);
   to.water = WATER.none;
   to.deep = 0;
   to.wide = 0;
@@ -92,6 +99,10 @@ export function landAt(w: World, x: number, y: number, z: number, wide: number, 
 
 /** The height alone (no kind, no water): much cheaper, for whoever goes over many places. Its slope is left in `OUT`, where `sample` leaves it. */
 export function heightOf(w: World, x: number, y: number, z: number, wide: number, slope: boolean): number {
+  if (shownAt(w, x, y, z, wide)) {
+    if (slope) for (let n = 0; n < 3; n += 1) OUT[n + 1] = THERE.slope[n];
+    return (OUT[0] = THERE.h);
+  }
   if (landUnder.read === null || !landUnder.read(w, x, y, z, wide)) return sample(w, x, y, z, wide, slope);
   // (A string's island keeps its own shape: tiles.ts `placeIn`.)
   if (w.reefs !== undefined && nearIsle(w.reefs, x, y, z)) {

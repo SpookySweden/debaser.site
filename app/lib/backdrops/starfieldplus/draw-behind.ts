@@ -4,9 +4,10 @@ import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
+import { drawOne, drawnHere, planeSeen } from './one-heart';
 import { drawJets } from './jets';
 import {
-  CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
+  CARE, DISC_PLANE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
@@ -22,6 +23,7 @@ import { DWARF } from './powers';
 import { heatSeen, sunHere } from './sun-now';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
+import { gasCovers } from './gas/live';
 import type { OpenFrame } from './draw-open';
 import { darkOf, heartGear, shownAt } from './hole-far';
 import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
@@ -408,7 +410,11 @@ export function* drawBehind(f: OpenFrame) {
     // their places as it draws away, and are worked out once.)
     setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own * (hole.giant === true ? heartGear(hole) : 1), 1));
     drawAround(pixels, w, h, look, true, ink);
-    drawGrand(pixels, w, h, look, ink);
+    // ONE BLACK HOLE: as everywhere, until one is so near that only its light's true ways will do (`one-heart.ts`).
+    const tangent = Math.tan(Math.min(1.5, grand.edge));
+    const here = drawnHere(tangent, grand.front);
+    if (here < 1) drawGrand(pixels, w, h, here > 0 ? { ...look, part: part * (1 - here) } : look, ink);
+    if (here > 0) drawOne(pixels, w, h, { x: grand.hx, y: grand.hy, r: gcam.focal * tangent, plane: planeSeen(gcam, DISC_PLANE.p, DISC_PLANE.q), id: Math.round(hole.x * 97 + hole.z * 31), clock: look.clock, colour, white, black: f.black, part: part * here }, ink);
     drawAround(pixels, w, h, look, false, ink);
     if (hole !== mainHole && mainHole !== null) {
       const { on } = grand;
@@ -419,7 +425,8 @@ export function* drawBehind(f: OpenFrame) {
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
   if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
-  const shut = farSkyShut(state);
+  // (Nor under the tops of a gas world: `gas/live.ts`.)
+  const shut = farSkyShut(state) || gasCovers(state);
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));

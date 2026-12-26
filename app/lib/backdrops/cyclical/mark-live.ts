@@ -1,3 +1,4 @@
+import { EVEN_WHEEL, glide } from '../even-wheel';
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { fallOf, glareCross, glareOf, newGlareCells, sunTiers } from '../starfieldplus/beacons';
@@ -19,6 +20,7 @@ import { type EditLive, pickAt } from './edit-live';
 import { edged } from './map-marks';
 import { FACE, LETTER, wordWidth } from './map-words';
 import { leftAt, markOf, MARKGO, planLeg, rollT, stepT, type Leg } from './mark-go';
+import { postSunAt } from './post-map';
 import { letTurnGo, stopFlight } from './road';
 import { TO_HEART } from './structure';
 import { kelvinOf } from './variety';
@@ -387,7 +389,9 @@ function stepGo(galaxy: StarState, go: Go, star: number): number {
   if (go.t <= 0 && go.home !== null && go.home.arrive < 1) return 0;
   // (Slowing as it comes to where the rolls end, never a dead stop.)
   const gap = go.goal - go.t;
-  const want = stepT(go.leg, go.t, Math.abs(gap) < 0.004 ? go.goal : go.t + gap * MARK_LIVE.ease);
+  // (EVEN WHEEL: by the one law; the way's own caps stand, and what they hold back is made up.)
+  const by = EVEN_WHEEL.on ? glide(go, 'leg', go.t, go.goal) : null;
+  const want = stepT(go.leg, go.t, by ?? (Math.abs(gap) < 0.004 ? go.goal : go.t + gap * MARK_LIVE.ease));
   if (want === go.t) return want;
   const a = poseOn(galaxy, go, go.t, poseA);
   poseOn(galaxy, go, want, poseB);
@@ -726,7 +730,10 @@ function marks({ visit }: StarState, [k, planet]: Hit): boolean {
 export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
   PRESSED.delete(state);
   if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
-  const hit = bodyUnder(galaxy, x, y);
+  // (THE GALAXY'S MAP: a great sun's rings on the map are that sun, where no star is under the hand itself: the hover names that one.)
+  const under = bodyUnder(galaxy, x, y);
+  const ringed = under === null ? postSunAt(galaxy, x, y) : -1;
+  const hit: Hit | null = ringed >= 0 ? [ringed, -1] : under;
   PRESSED.set(state, { x, y, hit });
   const told = (globalThis as Record<string, unknown>).__debaserMarkSeen;
   if (typeof told === 'object' && told !== null) Object.assign(told, { clicked: { star: hit?.[0] ?? -1, planet: hit?.[1] ?? -1 } }); // (The drive's window: `tellDrive`.)
@@ -758,6 +765,10 @@ function click(state: Omega & object, galaxy: StarState, live: Live | undefined,
     if (planet !== visit.planet) goTo(galaxy, k, values, planet);
     return true;
   }
+  return markIt(state, galaxy, live, k, values);
+}
+/** Star `k` marked: the wheel goes to it. */
+function markIt(state: Omega & object, galaxy: StarState, live: Live | undefined, k: number, values: Values): boolean {
   if (live !== undefined && live.star === k && live.go?.arrived !== true) return true;
   if (live !== undefined) letGo(live, values);
   const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, pressed: false, held: null, drift: null };
@@ -766,6 +777,12 @@ function click(state: Omega & object, galaxy: StarState, live: Live | undefined,
   if (MARK_LIVE.quiet && state.edit) [state.edit, state.editShut] = [null, true];
   LIVE.set(state, mark);
   return true;
+}
+/** THE GALAXY'S MAP: a great sun's name clicked on a galaxy's map: as a click on that sun. */
+export function markStar(state: Omega & object, galaxy: StarState, k: number, values: Values): void {
+  if (!MARK_LIVE.on || galaxy.systems[k] === undefined || gone(galaxy.sb, k)) return;
+  const live = LIVE.get(state);
+  markIt(state, galaxy, live?.galaxy === galaxy ? live : undefined, k, values);
 }
 
 /** After the galaxy's step: the leg goes on, and the camera is put where it goes. */

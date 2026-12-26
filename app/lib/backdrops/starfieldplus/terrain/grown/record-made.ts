@@ -27,6 +27,7 @@ import type { Land } from './pieces';
 import { SKY, skyAt } from './rough';
 import { GRID, faceAbove, handOver, letGo, sharesAbove, type FaceAbove } from './record-above';
 import { coursesBy } from './record-file';
+import { isNeedle, needleOf } from './stands';
 import { ALL_OUTRIGHT, K, KINDS, LAND_KINDS as Q, MANY, REACH, WHOLE, WIDE, deal, leader, leadsOfParts, living, mixed, overlapped, toldNothing } from './shares';
 
 /** Warmth, rain and COUNTRY's slope are asked every eighth sample, so many a side. */
@@ -291,7 +292,7 @@ export class RecordMade {
         if (grassy) { const straw = left * strawOf(rain[k], heat); out[q + K.STRAW] += straw; left -= straw; }
         if (who in FOR) { out[q + FOR[who]] += left; continue; }
         const river = Math.min(0.9, plain[k]), flats = Math.max(river, o.flat[k] < 1 ? 1 - smooth(0.55, 1.05, o.flat[k]) : 0), marsh = left * 0.03 * river; out[q + K.MARSH] += marsh; left -= marsh;
-        const s = (who === 'GRASS' ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * hollow * (1 - smooth(0.02, 0.1, g)) + n[k], hangs = hangsWithin(l, g, o.cut[k]), wood = left * Math.max(smooth(-o.soft, o.soft, s) * (1 - flats), hangs), /* (what is too steep to graze is wood in a grass climate as well) */ needle = who === 'NEEDLE' ? 1 : who === 'BROAD' ? 0 : 1 - smooth(6, 8, heat); out[q + K.NEEDLE] += wood * needle; out[q + K.BROAD] += wood * (1 - needle); out[q + K.MEADOW] += left - wood;
+        const s = (who === 'GRASS' ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * hollow * (1 - smooth(0.02, 0.1, g)) + n[k], hangs = hangsWithin(l, g, o.cut[k]), wood = left * Math.max(smooth(-o.soft, o.soft, s) * (1 - flats), hangs), /* (what is too steep to graze is wood in a grass climate as well) */ needle = needleOf(heat, n[k]); out[q + K.NEEDLE] += wood * needle; out[q + K.BROAD] += wood * (1 - needle); out[q + K.MEADOW] += left - wood;
       }
       if (y % ROWS === ROWS - 1) yield;
     }
@@ -320,8 +321,8 @@ export class RecordMade {
     for (let y = 0; y < SIDE; y += 1) {
       for (let x = 0; x < SIDE; x += 1) {
         const k = y * SIDE + x, o = k * MANY, a = (y - EDGE + HALO) * RAST + x - EDGE + HALO, q = leader(u, o); h[k] = H[a]; kind[k] = AS[q]; if (q >= K.FRESH) continue;
-        const wood = u[o + K.BROAD] + u[o + K.NEEDLE]; if ((q === K.BROAD || q === K.NEEDLE) && u[o + K.STRAW] > u[o + K.MEADOW]) kind[k] = AS[K.STRAW]; cover[k] = Math.round((127 * wood) / WHOLE) + (wood > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0);
-        const X = x - EDGE, Y = y - EDGE, gx = (H[a + 1] - H[a - 1]) / two, gy = (H[a + RAST] - H[a - RAST]) / two, faces = gx * (pole[0] + pole[2] * X + pole[4] * Y) + gy * (pole[1] + pole[3] * X + pole[5] * Y), fl = big.ground[a];
+        const wood = u[o + K.BROAD] + u[o + K.NEEDLE]; if ((q === K.BROAD || q === K.NEEDLE) && u[o + K.STRAW] > u[o + K.MEADOW]) kind[k] = AS[K.STRAW]; const X = x - EDGE, Y = y - EDGE; facePoint(f, -1 + ((i + X / CORE) * 2) / 4 ** l, -1 + ((j + Y / CORE) * 2) / 4 ** l, T); cover[k] = Math.round((127 * wood) / WHOLE) + (isNeedle(this.land.w.hillNoise, T[0], T[1], T[2], p.step, u[o + K.NEEDLE], u[o + K.BROAD]) ? 128 : 0);
+        const gx = (H[a + 1] - H[a - 1]) / two, gy = (H[a + RAST] - H[a - RAST]) / two, faces = gx * (pole[0] + pole[2] * X + pole[4] * Y) + gy * (pole[1] + pole[3] * X + pole[5] * Y), fl = big.ground[a];
         wet[k] = Math.round(255 * wetnessOf(l, big.water[a], Math.sqrt(gx * gx + gy * gy), faces, Math.min(1, Math.abs(facePoint(f, -1 + ((i + X / CORE) * 2) / 4 ** l, -1 + ((j + Y / CORE) * 2) / 4 ** l, T)[1]) * 2.2), fl === G.FLOOR || fl === G.BED, big.up[a], c.rain[(Y + REACH) * WIDE + X + REACH]));
       }
       if (y % (2 * ROWS) === 2 * ROWS - 1) yield;
@@ -342,7 +343,7 @@ export class RecordMade {
     const { name, u: s0, v: t0 } = this.under(7, x, y, z), u = this.woods.get(name); if (u === undefined) throw new Error(`nobody told the wood of ${name}`);
     const X = s0 * CORE + EDGE, Y = t0 * CORE + EDGE, c = X | 0, r = Y | 0, s = X - c, q = Y - r, k = r * SIDE + c; let broad = 0, needle = 0;
     for (let n = 0; n < 4; n += 1) { const o = (k + (n & 1) + (n >> 1) * SIDE) * MANY, w = ((n & 1) === 1 ? s : 1 - s) * (n > 1 ? q : 1 - q); broad += u[o + K.BROAD] * w; needle += u[o + K.NEEDLE] * w; }
-    const all = Math.min(1, (broad + needle) / WHOLE); return all > 0.001 && needle > broad ? 1 + all : all;
+    const all = Math.min(1, (broad + needle) / WHOLE); return all > 0.001 && isNeedle(this.land.w.hillNoise, x, y, z, ((2 / 4 ** 7) * R) / CORE, needle, broad) ? 1 + all : all;
   }
   /** METRE by the record. What its own pieces say is where; how much, level 7 has said. */
   private *nearest(name: string): Steps<Square> {
@@ -374,7 +375,7 @@ export class RecordMade {
     const kind = new Uint8Array(N), wet = new Uint8Array(N), cover = new Uint8Array(N);
     for (let k = 0; k < N; k += 1) {
       const o = k * MANY; wet[k] = Math.round(255 * Math.min(1, moist[k])); kind[k] = LAND[LIES[ground[k]] ?? 'SOIL']; if (u[o + K.FRESH] > 0 || u[o + K.SEA] > 0) continue;
-      const q = leader(u, o), wood = u[o + K.BROAD] + u[o + K.NEEDLE]; cover[k] = Math.round((127 * wood) / WHOLE) + (wood > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0); if (serves(ground[k], q)) continue;
+      const q = leader(u, o), wood = u[o + K.BROAD] + u[o + K.NEEDLE]; if (wood > 0) { const X = (k % SIDE) - EDGE, Y = Math.floor(k / SIDE) - EDGE; facePoint(f, -1 + ((i + X / CORE) * 2) / 4 ** l, -1 + ((j + Y / CORE) * 2) / 4 ** l, P); cover[k] = Math.round((127 * wood) / WHOLE) + (isNeedle(hillNoise, P[0], P[1], P[2], step, u[o + K.NEEDLE], u[o + K.BROAD]) ? 128 : 0); } if (serves(ground[k], q)) continue;
       kind[k] = AS[q]; LAYER.soil = lay.soil[k]; LAYER.sand = lay.sand[k]; LAYER.gravel = lay.gravel[k]; LAYER.wet = lay.wet[k]; layersFor(q); lay.soil[k] = LAYER.soil; lay.sand[k] = LAYER.sand; lay.gravel[k] = LAYER.gravel; lay.wet[k] = LAYER.wet; wet[k] = Math.round(255 * Math.min(1, LAYER.wet));
     }
     const lines: number[] = [], A = m.lines, mt = metric(a0 + side / 2, b0 + side / 2), layers: Layers = { ...lay, knots: Float64Array.from(A), along: mt.along, skew: mt.skew, over: mt.over, x0: PIECE, y0: PIECE, per: 1 }, h = new Float32Array(N), cut = new Float32Array(N), over = new Float32Array(N);

@@ -25,7 +25,7 @@ const printRain = (p) => sha(p.h, p.area, p.up, p.rec, p.line, p.great, p.broad,
 const KINDS = ['ice', 'temperate']; const FLOWS = require('./ice/flows.cjs');
 
 const PLANTS = [
-  { red: 'OFF', what: 'the law speaks whatever its switch says', at: [['grown/frost.ts', "GROWN.ice && (w.kind === 'ice'", "(w.kind === 'ice'"]] },
+  { red: 'OFF', what: 'the law speaks whatever its switch says', at: [['grown/frost.ts', "GROWN.ice && (w.first === undefined", "(w.first === undefined"]] },
   { red: 'SAME', what: 'a book that hangs on what was grown before', at: [['grown/ice.ts', '    bal[i] = budget(t, snow, sky);', '    bal[i] = budget(t, snow, sky) + kept.size * 1e-4;']] },
   { red: 'SAME', what: 'a power in the law', at: [['grown/ice.ts', 'const r = Math.sqrt(Math.sqrt(q / UNIT));\n  const e', 'const r = Math.pow(q / UNIT, 0.25);\n  const e']], text: true },
   { red: 'BEFORE', what: 'the iced ground handed down', at: [['grown/ice.ts', '  if (wets) p.level = waters;', '  if (wets) p.level = waters;\n  p.h = made.top;']] },
