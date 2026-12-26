@@ -1,5 +1,10 @@
 # Feedback
 
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For every check with `?land=1` (ANY, the board, memory at the bank). Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+The hour of the key (`LAND_HOUR` 503.45) stays as it is, for the key goes out with the prepared world.
+
 ## 26 December, 00:30Z: THE DOOR IS OPEN AGAIN, by a new rule: the line doesn't wait for a stopwatch any more (coordinator)
 The laptop's first row may take a while yet: it hangs on an answer that isn't there. The line is the workshop's, nobody sees it, and all switches for visitors stay as they are. So the rule of 25 December, 22:25Z ("the door takes nothing in whose price isn't known") is changed:
 1. **What changes 0 cells and makes less work or holds less goes in now:** `claude/the-line-next` 5be971e91, then `claude/the-line-light` 59f0d6e2c, each as one push. Then `LAYERS` 360, once its ten views are drawn and the same.
