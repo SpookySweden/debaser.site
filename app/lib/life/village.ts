@@ -220,7 +220,7 @@ export class Village implements Stage {
       },
       alone: (npc) => this.brain.alone(npc),
       spoke: (npc) => this.brain.spoke(npc),
-      raised: (npc) => this.population.youngOf(npc),
+      raised: (npc) => this.population.youngOf(npc).filter((c) => c.carer === npc),
       forChild: (npc) => this.hardTimes.forChild(npc),
       setOut: (goers, ev) => {
         if (!this.settlements.goToPeople(goers, ev)) this.outOfHere(goers, ev);
@@ -377,7 +377,7 @@ export class Village implements Stage {
       return Math.min(1, Math.max(minds.firmness.min, base - this.upbringing.shock(npc) + tag));
     };
     this.social.talkative = (a, b) => 1 + Math.max(this.brain.alone(a), this.brain.alone(b));
-    this.social.kept = (npc) => this.keptForChild(npc);
+    this.social.kept = (npc, other) => this.keptForChild(npc, other);
     this.social.petty = (npc) => pettiness(this.social.valuesOf(npc), this.social.firmness(npc), this.brain.mood(npc));
     this.population.arrived = (npc) => this.social.newcomer(npc);
     this.upbringing = new Upbringing(minds.growing, this.clock, this, this.chat, {
@@ -435,7 +435,7 @@ export class Village implements Stage {
       canSpare: (keeper, asker) => this.farming.canSpare(keeper, asker),
       handOut: (keeper, asker) => this.farming.handOut(keeper, asker),
       rationed: (npc, child) => this.farming.rationed(npc, child),
-      breakRation: (npc, child) => this.farming.breakRation(npc, child),
+      breakRation: (npc, child, sooner) => this.farming.breakRation(npc, child, sooner),
       countedIn: (npc) => this.mourning.countedIn(npc).map((d) => d.name),
       stash: (npc) => {
         const s = this.farming.storeToRob(npc, hard.choices.steal.radius);
@@ -647,7 +647,7 @@ export class Village implements Stage {
         return npc.asleep;
       },
       harvestable: (spot) => this.hasFood(spot),
-      starving: () => this.causes.blame(npc, 'starved', this.causes.event('starving', npc.id, 'STARVING', { detail: { heart: npc.life.value, of: npc.life.max } })),
+      starving: () => this.causes.blame(npc, 'starved', this.causes.event('starving', npc.id, 'STARVING', { detail: { heart: npc.life.value, of: npc.life.max, ...this.raisedBy(npc) } })),
     }, firstDrainMs));
   }
 
@@ -655,14 +655,23 @@ export class Village implements Stage {
   // night for sleeping, whoever it is. And with no food to give, it is up as it would be for its own hunger, which wakes it food or none,
   // when the child's is as much its own as that (HardTimes.forChild).
   private cries(npc: Npc): boolean {
-    const of = this.hardTimes.forChild(npc);
-    if (of && isSmall(of.child) && of.want >= curve(this.hardTimes.data.desperation, this.sleep.data.wakeIfBelow)) return true;
+    const wakes = curve(this.hardTimes.data.desperation, this.sleep.data.wakeIfBelow);
+    if (this.population.youngOf(npc).some((c) => isSmall(c) && this.hardTimes.wantFor(npc, c) >= wakes)) return true;
     return this.npcs.some((child) => child.carer === npc && isSmall(child) && this.sleep.starving(child) && !child.pouch?.hasFood && (!!npc.pouch?.hasFood || !!this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hardtimes.choices.search.radius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child)));
   }
 
   // How far a child's hunger is its carer's, 0-1: how close they are, and whether the carer is one to hold to their own.
   private careFor(npc: Npc, child: Npc): number {
     return Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200));
+  }
+
+  // Who raises a child that has begun to starve, and, where its hunger is not wholly theirs, why not.
+  private raisedBy(child: Npc): { by: string; felt: number; short?: string } | null {
+    const by = child.carer;
+    if (!by) return null;
+    const felt = this.careFor(by, child);
+    const why = felt >= 1 ? null : this.social.valuesOf(by).LOYALTY < 0 ? 'THEY HOLD LOOSELY TO THEIR OWN' : 'NOT THEIR OWN CHILD';
+    return { by: by.data.name, felt: Math.round(felt * 100), ...(why && { short: why }) };
   }
 
   // Is what it has in hand wanted for a child it raises, whose hunger is its own at all? Then it is no more spare than when it is hungry

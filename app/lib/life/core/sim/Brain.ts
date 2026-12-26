@@ -112,6 +112,7 @@ export interface Option {
   stash?: boolean;
   for?: Npc; // (hard times) the child whose hunger it goes by
   own?: string; // (STEAL) why it would sooner do this than open its own rationed store
+  sooner?: boolean; // (BREAK MY RATION) there was somebody to take from, and this looked the better
   idea?: DreamIdea; // (a user's dream: Dreams.ts)
   field?: FieldWork; // (WORK THE LAND) what there is to do, and where
   store?: Store; // (ASK TO SHARE A STORE) which

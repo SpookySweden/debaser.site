@@ -153,7 +153,7 @@ function one(seed, years, built) {
     if (e.type === 'gave-food' && child) fire('a child: asked for them, and given');
     if (e.type === 'refused-food' && child) fire('a child: asked for them, and refused');
     if (e.type === 'trade' && child) fire('a child: traded for them');
-    if (e.type === 'broke-ration') fire(`own food: ${d.seed ? 'the seed' : 'a ration'} opened sooner than rob${child ? ', for a child' : ''}`);
+    if (e.type === 'broke-ration') fire(`own food: ${d.seed ? 'the seed' : 'a ration'} opened ${d.sooner ? 'sooner than rob' : 'with nobody to take from'}${child ? ', for a child' : ''}`);
   };
   // (Asked as the village asks it, of its own food: why it was not eating out of its store when it took somebody else's.)
   const shut = (n) => {
@@ -274,7 +274,7 @@ function table({ off, years, luck, villages }) {
   say('starved for each year lived', (sum((v) => v.stats.starved) / sum((v) => v.lived)).toFixed(2));
   say('thefts', sum((v) => v.thefts));
   say('starved under five / under thirteen', [5, 13].map((y) => sum((v) => v.starved.filter((x) => x.years < y).length)).join(' / '));
-  say('opened their own, sooner than rob', sum((v) => v.events['broke-ration']));
+  say('opened their own (rations and seed)', sum((v) => v.events['broke-ration']));
   say('thefts by somebody with food of their own', sum((v) => v.own));
   say('thefts for a child', sum((v) => v.forChild));
   const shut = {};

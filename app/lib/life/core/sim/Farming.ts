@@ -449,13 +449,18 @@ export class Farming implements LandBrain {
   /** Where it would go for food out of a store now, for itself (or for a `child`, by how empty the child's heart is). */
   larder(npc: Npc, child?: Npc): Store | null {
     const s = this.stocked(npc, child);
-    return s && (this.leaves(npc, s) || (!child && this.holdsBack(npc, s))) ? null : s;
+    return s && (this.spared(npc, s) || (!child && this.holdsBack(npc, s))) ? null : s;
   }
 
   /** The wild food it goes to, further off than usual, sooner than open a store it could eat from (null = it isn't sparing one). */
   spares(npc: Npc): Spot | null {
     const s = this.stocked(npc);
-    return s && (this.leaves(npc, s) || this.holdsBack(npc, s)) ? this.hooks.wild(npc) : null;
+    return s && (this.spared(npc, s) || this.holdsBack(npc, s)) ? this.hooks.wild(npc) : null;
+  }
+
+  // Is it sparing the store while the bushes bear? Not once it has made up its mind to open it.
+  private spared(npc: Npc, s: Store): boolean {
+    return !s.broke.has(npc) && this.leaves(npc, s);
   }
 
   // On short rations: its heart is as full as it lets the store keep it.
@@ -473,7 +478,7 @@ export class Farming implements LandBrain {
     const open = this.stocked(npc, child);
     if (open) return !child && this.holdsBack(npc, open) ? { s: open, seed: false } : null;
     let best: Store | null = null;
-    for (const s of this.stores) if (s.seed >= 1 && this.mayEat(npc, s) && (this.homeAt(npc, s) || this.near(npc, s)) && (!best || this.far(npc, s) < this.far(npc, best))) best = s;
+    for (const s of this.stores) if (s.seed >= 1 && (this.mayEat(npc, s) || (!!child && this.mayEat(child, s))) && (this.homeAt(npc, s) || this.near(npc, s)) && (!best || this.far(npc, s) < this.far(npc, best))) best = s;
     return best && { s: best, seed: true };
   }
 
@@ -494,11 +499,12 @@ export class Farming implements LandBrain {
   }
 
   /** It breaks its word until the morning, and goes to its store as anybody would (Needs). Whoever sees it eat takes it as they would. */
-  breakRation(npc: Npc, child?: Npc): void {
+  breakRation(npc: Npc, child?: Npc, sooner = false): void {
     const mine = this.promised(npc, child);
     if (!mine) return;
     mine.s.broke.add(npc);
-    this.causes?.event('broke-ration', npc.id, mine.seed ? 'THE SEED, SOONER THAN ANOTHER\'S BREAD' : 'THEIR RATION, SOONER THAN ANOTHER\'S BREAD', { target: child && child.id, detail: { ...(child && { for: child.data.name }), store: mine.s.id, seed: mine.seed ? 1 : 0, heart: Math.round(heartOf(npc) * 100), grown: this.atTable(mine.s).filter((n) => n !== npc && can(n, 'witness')).length } });
+    const why = `${mine.seed ? 'THE SEED' : 'THEIR RATION'}, ${sooner ? 'SOONER THAN ANOTHER\'S BREAD' : 'WITH NOBODY TO TAKE FROM'}`;
+    this.causes?.event('broke-ration', npc.id, why, { target: child && child.id, detail: { ...(child && { for: child.data.name }), sooner: sooner ? 1 : 0, store: mine.s.id, seed: mine.seed ? 1 : 0, heart: Math.round(heartOf(npc) * 100), grown: this.atTable(mine.s).filter((n) => n !== npc && can(n, 'witness')).length } });
   }
 
   // ---------- asked for a child ----------
@@ -515,13 +521,12 @@ export class Farming implements LandBrain {
     return clamp01(this.daysLeft(s) / Math.max(1, this.ahead(keeper)));
   }
 
-  /** `keeper` takes one measure out of it into its own hands, to give. */
-  handOut(keeper: Npc, asker: Npc): void {
-    const s = this.givingStore(keeper, asker);
-    const item = s && keeper.pouch && !keeper.pouch.full ? this.out(keeper, s) : null;
-    if (!item) return;
-    keeper.pouch!.add(item.id);
-    this.book.eaten++;
+  /** `keeper` takes one measure out of it for `asker`: the store's, not what is in the keeper's hands. Null = none. */
+  handOut(keeper: Npc, asker: Npc): ItemDef | null {
+    const store = this.givingStore(keeper, asker);
+    const item = store ? this.out(keeper, store) : null;
+    if (item) this.book.eaten++;
+    return item;
   }
 
   private givingStore(keeper: Npc, asker: Npc): Store | null {

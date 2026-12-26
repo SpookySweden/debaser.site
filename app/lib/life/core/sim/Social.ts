@@ -150,7 +150,7 @@ export class Social extends Emitter {
   // May these two fall in love (set by the HUD: Population.mayLove: both grown up, and not family)? null = anyone.
   mayLove: ((a: Npc, b: Npc) => boolean) | null = null;
   // Is the food on them wanted for a child of theirs (the village's)? Then they don't offer it about.
-  kept: ((npc: Npc) => boolean) | null = null;
+  kept: ((npc: Npc, other?: Npc) => boolean) | null = null;
 
   constructor(
     private data: SocialData,
@@ -330,7 +330,7 @@ export class Social extends Emitter {
     const t = d.trade;
     for (const asker of askable) {
       if (asker.pouch?.hasFood || asker.life.value >= asker.life.max * t.below) continue;
-      const withFood = everyone.filter((o) => o !== asker && can(o, 'answer') && o.pouch?.hasFood && this.willAsk(asker, o) > 0);
+      const withFood = everyone.filter((o) => o !== asker && can(o, 'answer') && o.pouch?.hasFood && !this.kept?.(o, asker) && this.willAsk(asker, o) > 0);
       const near = withFood.filter((o) => dist(asker, o) <= t.radius).sort((x, y) => this.willAsk(asker, y) - this.willAsk(asker, x))[0];
       if (near) {
         if ((this.askedAt.get(asker) ?? -Infinity) + t.cooldownMs > this.clock.elapsed) continue;
@@ -544,8 +544,8 @@ export class Social extends Emitter {
   // `asker` asks `giver` for food, and it gives some with `usual` chance (one of your characters by how you told it
   // to deal with them: Dealings). (Hard times' NEGOTIATE asks this way too, its band behind it: HardTimes.ts.) True =
   // it got some.
-  // (`fetch` puts food from its store in the giver's hands, if it says yes with none there; `child` = who it is asked for.)
-  askFor(asker: Npc, giver: Npc, usual: number, fetch?: () => void, child?: Npc): boolean {
+  // (`fetch` takes the food out of the giver's store, if it says yes; `child` = who it is asked for.)
+  askFor(asker: Npc, giver: Npc, usual: number, fetch?: () => ItemDef | null, child?: Npc): boolean {
     this.say(asker, this.data.lines.ask, giver.data.name);
     // (One still bound to its dead asks for them too.)
     for (const d of this.mourning?.countedIn(asker) ?? []) this.causes?.event('counted-in', asker.id, `ASKED FOR ${d.name} TOO`, { target: giver.id, detail: { dead: d.name, days: this.mourning!.daysDead(d) } });
@@ -558,10 +558,8 @@ export class Social extends Emitter {
       return false;
     }
     const chance = this.shareChance(giver, asker, this.bySharing(giver, usual));
-    if ((giver.pouch?.hasFood || fetch) && worldRandom() < chance) {
-      if (!giver.pouch?.hasFood) fetch?.();
-      return this.handOver(giver, asker, child);
-    }
+    // (`fetch` = it comes out of their store: what is in their hands stays there.)
+    if ((giver.pouch?.hasFood || fetch) && worldRandom() < chance) return this.handOver(giver, asker, child, fetch?.());
     this.refuseFood(giver, asker, child);
     return false;
   }
@@ -571,10 +569,10 @@ export class Social extends Emitter {
   question: ((giver: Npc, asker: Npc) => boolean | 'waiting' | undefined) | null = null;
 
   // `giver` hands `asker` one food from its pouch (false: it has none).
-  handOver(giver: Npc, asker: Npc, child?: Npc): boolean {
+  handOver(giver: Npc, asker: Npc, child?: Npc, fromStore?: ItemDef | null): boolean {
     const t = this.data.trade;
-    if (!giver.pouch?.hasFood) return false;
-    const item = giver.pouch.takeFood() as ItemDef;
+    const item = fromStore ?? (giver.pouch?.hasFood ? giver.pouch.takeFood() : null);
+    if (!item) return false;
     asker.pouch?.add(item.id); // eaten from the pouch as soon as it's free
     this.say(giver, this.data.lines.give, asker.data.name, item.name.toLowerCase());
     const ev = this.gaveFood(giver, asker, item, 'GAVE FOOD', child);

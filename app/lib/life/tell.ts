@@ -321,7 +321,7 @@ export class Teller {
       const small = nice(String(e.detail?.for ?? ''));
       if (small) this.add('for-child', to, small, `${this.aged(other)} asked ${this.aged(npc)} for food for ${small}, and ${who} gave them ${item === 'apple' ? 'an apple' : item}.`);
     } else if (e.type === 'broke-ration' && npc) {
-      this.add('broke', who, '', `${this.aged(npc)} ${e.detail?.seed ? 'opened the seed that had been kept back' : 'broke their own ration'}, with a heart ${this.heart(npc)} full, sooner than take another's.`);
+      this.add('broke', who, '', `${this.aged(npc)} ${e.detail?.seed ? 'opened the seed that had been kept back' : 'broke their own ration'}, with a heart ${this.heart(npc)} full${e.detail?.sooner ? ", sooner than take another's" : ''}.`);
     }
     else if (e.type === 'refused-food' && npc && other) {
       this.plates.push({ day, to, by: who, fed: false });
@@ -722,7 +722,7 @@ export function errand({ goal, reason }: { goal: string; reason: string }): stri
       return `Went to ask ${name(/, ([A-Z]+) MIGHT SHARE/)} for food${small ? ` for ${nice(small)}` : ''}: ${pct}% desperate.`;
     }
     case 'ration':
-      return /ONLY THE SEED/.test(reason) ? 'Went to open the seed kept back, sooner than rob.' : 'Broke their own ration, sooner than rob.';
+      return `${/ONLY THE SEED/.test(reason) ? 'Went to open the seed kept back' : 'Broke their own ration'}${/SOONER THAN TAKE/.test(reason) ? ', sooner than rob' : ''}.`;
     case 'search':
       return `Walked further than usual for food: ${pct}% desperate.`;
     case 'steal':

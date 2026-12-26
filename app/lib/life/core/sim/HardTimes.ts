@@ -77,10 +77,10 @@ export interface HardTimesHooks {
   kept(npc: Npc, other?: Npc): boolean; // is the food on it wanted for a child of its own (not `other`)
   canGive(keeper: Npc, asker: Npc): boolean;
   canSpare(keeper: Npc, asker: Npc): number;
-  handOut(keeper: Npc, asker: Npc): void;
+  handOut(keeper: Npc, asker: Npc): ItemDef | null;
   // Its own food, kept from it by its ration (Farming.rationed, breakRation).
   rationed(npc: Npc, child?: Npc): { x: number; y: number; seed: boolean; short: number; ready: number; keeps: number; mates: Npc[] } | null;
-  breakRation(npc: Npc, child?: Npc): void;
+  breakRation(npc: Npc, child?: Npc, sooner?: boolean): void;
   countedIn(npc: Npc): string[]; // the dead it still counts as its own (Mourning.ts), by name
   // Your stash and your main character.
   // (`npc` = whose eyes: in a village, the nearest store that isn't its own, and `of`, the keeper it would be robbing.)
@@ -92,8 +92,8 @@ export interface HardTimesHooks {
   wouldYouGive(npc: Npc): number; // how likely your character gives it food (Dealings: 1 yes, 0 no, else asking you)
   askYou(npc: Npc): void; // it asks your character for food (Social.askPlayer: your character asks you)
   // What happens between them (Social.ts): memories, the Social log, acts judged by onlookers.
-  // asks for food, agreed with that chance (Social.askFor); `fetch` puts some in the giver's hands first; `child` = who it is for
-  plead(asker: Npc, giver: Npc, chance: number, fetch?: () => void, child?: Npc): boolean;
+  // asks for food, agreed with that chance (Social.askFor); `fetch` takes it out of the giver's store; `child` = who it is for
+  plead(asker: Npc, giver: Npc, chance: number, fetch?: () => ItemDef | null, child?: Npc): boolean;
   traded(asker: Npc, giver: Npc, thing: ItemDef, food: ItemDef, child?: Npc): void;
   refusedTrade(asker: Npc, giver: Npc, thing: ItemDef, child?: Npc): void;
   stole(thief: Npc, victim: Npc | null, item: ItemDef, at: { x: number; y: number }, why?: { child?: Npc; own?: string }): Npc[];
@@ -197,12 +197,18 @@ export class HardTimes {
     if (known && known.at === now) return known.of;
     let of: { child: Npc; want: number } | null = null;
     for (const child of this.hooks.young(npc)) {
-      if (child.pouch?.hasFood) continue;
-      const want = curve(this.data.desperation, child.life.value / Math.max(1, child.life.max)) * this.hooks.care(npc, child);
-      if (want > (of?.want ?? 0) && !this.hooks.childInReach(npc, child)) of = { child, want };
+      const want = this.wantFor(npc, child);
+      if (want > (of?.want ?? 0)) of = { child, want };
     }
     this.theirs.set(npc, { at: now, of });
     return of;
+  }
+
+  // ...and how much of one child's want it feels, 0-1.
+  wantFor(npc: Npc, child: Npc): number {
+    if (npc.pouch?.hasFood || child.pouch?.hasFood) return 0;
+    const want = curve(this.data.desperation, child.life.value / Math.max(1, child.life.max)) * this.hooks.care(npc, child);
+    return want > 0 && !this.hooks.childInReach(npc, child) ? want : 0;
   }
 
   // What it goes by: its own desperation, or that of a child it raises, whichever is more (`child` = whose it is).
@@ -426,10 +432,11 @@ export class HardTimes {
       const mine = this.ration(npc, des, hard, child);
       if (mine) {
         if (mine.score > 0 && (!best || mine.score >= best.score)) {
+          if (best && best.score > 0) [mine.sooner, mine.why] = [true, `${mine.why}, SOONER THAN TAKE`];
           out.push(mine);
           best = null;
         } else if (best && best.score > 0) {
-          best.own = guilt <= 0 ? 'TAKING DOES NOT TROUBLE THEM' : mine.seen ? 'THE OTHERS WOULD SEE THEM AT IT' : 'THEIR OWN HAS TO LAST';
+          best.own = guilt <= 0 ? 'TAKING DOES NOT TROUBLE THEM' : mine.seen ? 'THE OTHERS WOULD SEE THEM AT IT' : mine.cost > guilt ? 'THEIR OWN HAS TO LAST' : 'ANOTHER\'S WAS NEARER TO HAND';
           best.why += `, SOONER THAN OPEN MY OWN: ${best.own}`;
         }
       }
@@ -462,7 +469,7 @@ export class HardTimes {
   // A RATION IS A PROMISE TO ONESELF. What opening its own store is worth: it is sure to get food, and it costs what the promise is to it
   // (how short the store would fall, times how far it was ready to go hungry, or, at a shared table, how far it holds to what was said),
   // the less the more desperate it is, as guilt is. The others at the table who would see it count against it as those who see a theft do.
-  private ration(npc: Npc, des: number, hard: string, child: Npc | null): (Option & { seen: number }) | null {
+  private ration(npc: Npc, des: number, hard: string, child: Npc | null): (Option & { seen: number; cost: number }) | null {
     const h = this.hooks;
     const mine = h.rationed(npc, child ?? undefined);
     if (!mine) return null;
@@ -471,7 +478,7 @@ export class HardTimes {
     const seen = mine.mates.length ? h.watchers(c.steal.act, mine, [npc]).filter((n) => mine.mates.includes(n)).length : 0;
     const d = Math.min(c.steal.radius, hypot(mine.x - npc.x, mine.y - npc.y));
     const s = hardScore(c.steal.weight, [des, clamp01(1 - c.steal.perWatcher * seen), 1 - d / c.steal.radius / 2], cost, des);
-    return { kind: 'ration', score: s, seen, why: `${hard}, ${mine.seed ? 'MY OWN STORE HAS ONLY THE SEED' : 'MY OWN STORE IS ON RATIONS'}${seen ? ` (${seen} AT THE TABLE WOULD SEE)` : ''}, THE PROMISE ${cost.toFixed(2)}` };
+    return { kind: 'ration', score: s, seen, cost, why: `${hard}, ${mine.seed ? 'MY OWN STORE HAS ONLY THE SEED' : 'MY OWN STORE IS ON RATIONS'}${seen ? ` (${seen} AT THE TABLE WOULD SEE)` : ''}, THE PROMISE ${cost.toFixed(2)}` };
   }
 
   // The chance `giver` shares with `asker`, as far as the asker can tell: what it thinks of them, who stands behind them, what was paid
@@ -519,7 +526,7 @@ export class HardTimes {
     const h = this.hooks;
     if (kind === 'ration') {
       const seed = h.rationed(npc, o.for)?.seed;
-      h.breakRation(npc, o.for);
+      h.breakRation(npc, o.for, o.sooner);
       this.line(npc, 'ration');
       this.note(seed ? this.data.text.brokeSeed : this.data.text.broke, { name: npc.data.name }, [npc.data.name]);
       this.stats.done.ration++;
