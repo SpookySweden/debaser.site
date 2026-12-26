@@ -334,6 +334,7 @@ The galaxy on its way in is drawn after the sky is bent round the holes (`drawHe
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
+| `../even-wheel.ts` | EVEN WHEEL (`EVEN_WHEEL.on`: its one switch, off; `?wheel=1` for one tab): how the eye goes after the wheel, one law for the web, the suns, the worlds and the ground. Where a roll goes stays each stage's own. Ask it `glideEnds`, `glideAt`; its proof `Temp/check-even-wheel.cjs` | |
 | `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
@@ -360,6 +361,11 @@ DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KIN
 
 | File | What it does | Whose next work is here |
 |---|---|---|
+| `terrain/past.ts` | WORLD PASTS (`PASTS.on`, off; `PASTS.wet` beside it, for worlds with water whose crust stands still): what a world went through as one list, oldest first (`pastOf`: hits, floods of lava, a mountain, a gorge, trenches, scarps), and the ground with all of it laid on in that order (`pastAt`, asked by `planet.ts` `sampleBefore`); rays, frost and blown sand (`rayAt`, `frostAt`, `sandAt`) | proof: `Temp/check-world-pasts.cjs`; stills, films and numbers: `Temp/world-pasts/` |
+| `terrain/climate-first.ts`, `terrain/by-cause.ts` | CLIMATE FIRST (`CLIMATE_FIRST`, six parts, all off): a world's sea, warmth, ice and fire by cause and its name read off at the end; what asks for a cause and no longer for the name | proof: `Temp/check-climate-first.cjs`; the clouds' lean and belts: `windRows` in `globe.ts`, `riseRows` in `../climate.ts`; what a lake keeps: `paidLakes` in `rivers.ts` |
+| `terrain/sea-ice.ts` | what one sees of a frozen sea from orbit (`CLIMATE_FIRST.ice`): long cracks, ridges, old and dusty ice, each by its cause | |
+| `terrain/kept.ts` | the worlds no new law may change, by the body's own name: one list for every lane | |
+| `terrain/round/paper-dead.ts`, `paper-dead-card.ts` | the six inks of a world without water, which lies where, the three lights; the same as a table for the card (`paper.ts`' look stays as it is) | |
 | `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
 | `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
 | `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |

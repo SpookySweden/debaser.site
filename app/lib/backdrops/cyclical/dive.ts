@@ -46,6 +46,7 @@ import { GALAXY_MAP, POSTS } from '../starfieldplus/posts';
 import { foldsAhead, foldsMade } from '../starfieldplus/posts-haze';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
+import { EVEN_WHEEL, owedNow, wheelHeard, wheelStep } from '../even-wheel';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -208,7 +209,7 @@ export type OmegaState = {
   /** (`dot`: this one it is, and near enough; it is only waited for till it is made: `madeFor`.) */
   due?: { aimed: boolean; dot?: number; /** THE DOOR: rolls in made while it is waited for. */ rolls?: number } | null;
   /** THE DOOR (`DOOR`): the rolls made before the galaxy was there, still to be carried out, and the steps since the last. */
-  owed?: { rolls: number; steps: number } | null;
+  owed?: { rolls: number; steps: number; next?: number } | null;
   /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
   hint?: { dot: number; x: number; y: number; at: number } | null;
   stand?: Stand | null;
@@ -411,6 +412,12 @@ function creepOn(cosmos: CyclicalState, dot: number, env: EngineEnv): void {
   const { root } = cosmos;
   const left = 1 - Math.log(Math.max(1, root.cam.z / ZOOM.most)) / Math.log(DOOR.far);
   const at = dotAt(cosmos, dot, env);
+  // (EVEN WHEEL: there it goes by a glide planned to where it is sent, and sent a hair on at every step it hardly set off: it is moved here, and sent nowhere.)
+  if (EVEN_WHEEL.on) {
+    root.cam = camForDot(cosmos, dot, root.cam.z * Math.exp((DOOR.on * Math.max(0, left)) / 60), at.x, at.y, env);
+    root.camTo = { ...root.cam };
+    return;
+  }
   // (The camera goes `WEB_EASE` of the way to where it is sent in a step: so it is sent that much farther.)
   root.camTo = camForDot(cosmos, dot, root.cam.z * Math.exp((DOOR.on * Math.max(0, left)) / 60 / WEB_EASE), at.x, at.y, env);
 }
@@ -418,6 +425,12 @@ function creepOn(cosmos: CyclicalState, dot: number, env: EngineEnv): void {
 function owedStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const owed = state.owed ?? null;
   if (owed === null || state.rung !== 'galaxy') return;
+  // (EVEN WHEEL: at the hand's own beat.)
+  if (EVEN_WHEEL.on) {
+    while (owedNow(owed)) actOmega(state, 'wheel-in', values, env);
+    if (owed.rolls === 0) state.owed = null;
+    return;
+  }
   owed.steps += 1;
   if (owed.steps % DOOR.each !== 0) return;
   actOmega(state, 'wheel-in', values, env);
@@ -1540,6 +1553,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
 }
 
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
+  if (EVEN_WHEEL.on) wheelStep();
   if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
   // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
   if (state.rung !== 'galaxy') state.workFrom = -1;
@@ -2023,6 +2037,7 @@ function letHeldGo(state: OmegaState): void {
 let stillRoll = 0;
 
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.

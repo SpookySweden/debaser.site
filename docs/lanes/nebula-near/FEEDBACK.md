@@ -197,3 +197,54 @@ If one of 4 to 6 turns out to be on today's page as well, say so and leave it.
 ## 22:48Z, 25 December: two things for round 5, one of them good news
 - **THE OWNER'S LAPTOP HAS SPOKEN on 625a470be** (480 x 258, six pairs beside its own `main`, middle / one in twenty): way in 11.1 / 16.8 to 11.6 / 17.0, at rest 10.4 / 15.2 to **10.0 / 14.1**, way out 10.9 / 16.2 to 11.4 / 17.4. In the bar everywhere, and at rest quicker than today's page. His window follows. So your way of laying carries; keep it.
 - **A lead for point 5, the pale specks.** The picture they are in (galaxy 1, cloud 1654020008, roll 26, 0.60 off) was taken at the one stop of all I drew where NOTHING stood: no sky round you, and no picture kept in depths either (`sky false`, `stages .. of 0.00`). What is seen there is the soft look alone, and it is an even violet glow with specks where the truth has folds. So two questions: why does nothing hold there, and does the soft look make the specks by itself? In galaxy 2 they are fainter, and there a picture does stand, so it may not be the whole answer.
+
+## 23:08Z, 25 December: the owner's window has spoken on 625a470be: quick on the whole, but it STUTTERS ON THE WAY OUT at 0.43
+Four pairs at 600 x 323 beside its own `main`, a true stopwatch, the helper on a real thread. Middle / one in twenty, today to new:
+
+| | Way in | At rest | Way out |
+|---|---|---|---|
+| a click every 30 pictures | 10.9 / 17.4 to **10.5 / 15.1** | 9.9 / 14.5 to **9.1 / 12.2** | 10.7 / 15.8 to 11.1 / 16.4 |
+| a click every 14 | 11.0 / 18.1 to 11.5 / 17.3 | 8.8 / 13.3 to 8.3 / 13.2 | 5.5 / 8.7 to 5.6 / 8.6 |
+
+At rest it is under today's page in every pair for one in twenty: not on the line, as it was at GitHub. **But over 35 ms today's page has none and yours has eight (two are allowed), and that is the page's own work, not waiting.** So "in the bar everywhere", a section above, was said too early.
+- **Rolling out at 0.43 of the cloud's size: six pictures in a row of 53.7, 42.8, 46.9, 37.0, 40.8 and 40.8 ms,** of which the clouds took 31 to 46. A quarter of a second that stutters. In the other slow pair one at 0.41: 37.5, the clouds 29.3. On the laptop the slowest was at 0.40: 52.1, the clouds 38.3, and two pictures later 43.5.
+- One more at rest, in a quick ride: 46.8, the clouds 40.3.
+- It does not come in every ride. *Guess (of the one who timed it):* 0.40 to 0.43 is where the sky round you and the kept depths change places: both laid in full, or something made on the page that the helper should bring.
+
+**This is point 7 of round 5, after the corner (3) and before the eye (4):** find it with `parts=1` rolling out from 0.38 past 0.45, picture by picture and not by the middle of a ride, and hold the slowest picture there at today's page's, by the same ride. Rides differ, so take eight or more, and look at each one's slowest. The film for the owner waits for it too: it goes out just there.
+
+## 00:24Z, 26 December: the verdict on 04f7eb78a (round 5) and its two films, and ROUND 6
+**What is won:** from afar the cloud is itself again. The dark red heart is back, edges are gas and no longer flakes, and on your own numbers you are nearer the truth than round 4 on nearly every stop of cloud 0 and 1. The inside of the first cloud, from 13 s on (a blue light under a dark lump, red arches round it), is the finest inside there has been.
+
+**The films don't go to the owner yet.** Times are read off the films from their start; pictures in `round6/`. The one who runs all this saw four things, and I add one. For each: is it the cloud's truth or a fault?
+
+### 1. The haze: TRUE BY OUR LAW, AND THE LAW IS WRONG. My doing, not yours
+`galaxy-3-haze.jpg`: grey-blue haze over everything from about 7 s to 17 s, softer than today's page. Your truth has it too, because the truth is worked out by the same law. I asked for that law ("no haze on every side" as a fault at 03:09Z on the 25th, and later "don't change the haze"). **I take both back. The owner does not want these insides misty.**
+
+What it should be: black space between lit walls, with depth in it. Thin gas is seen only close to a sun that lights it, and falls off quickly from there; elsewhere one looks THROUGH it at the walls behind.
+- It sits in `march.ts`, in what `inside` adds between the threads: `NEARER.between` 0.85, `least` 0.08, `dust`, and `calm`, which also smooths the folds away inside.
+- **Before anything is built on it: truths only,** on all four clouds at 0.6, 0.5, 0.45 and by the star, with today's page beside them: as it is, a third of the thin gas, a tenth, none; and the folds not calmed. No page, no speed. **Push that sheet and say so (NEBULA HAZE); I choose from it and answer at once.** Meanwhile go on with 2 and 3, which don't hang on it.
+- A number to hold it by afterwards: inside, the darkest fifth of the picture no lighter than on today's page from the same place, and the walls' edges no fewer than now.
+
+### 2. Between two stops the cloud goes out into fog: A FAULT, and the worst in motion
+`first-cloud-6.5-to-14s.jpg`: at 6.5 s and again from 11.5 to 12.5 s nothing is left but an even violet glow, before the next picture comes; the second film has it at about 8 s, all blue. It is the soft look alone, for up to a second. A visitor sees: cloud, fog, another cloud.
+The walls must never go: while one picture gives way to the next, one of the two, or both, stand with their walls, and the soft look fills only the places where neither has anything. Hold it by a number: in every picture of the film the fine edges are at least half of those of the poorer of the two stops round it.
+
+### 3. The drawn-out fold and the field of black dots: A FAULT
+At 11 s, right of the light, as the view turns at rest: a blue fold pulled long, and a black hole with a ragged rim of dots. As the coordinator read it: a picture kept in depths, carried too far. It grows from about 9.5 s on, so there is time to have the next one made. And where there is nothing behind, the soft look goes in the hole, never black. (`steady` by the tile belongs here too, if you haven't it yet.)
+
+### 4. The flat brown before the star, 3 to 6 s, and on the way out at 17.5 s: THE DARK IS TRUE, THE FLATNESS IS A FAULT
+The truth has the same dark half at 1.0 to 0.8: this star stands behind a thick lump of dust, and one flies through it. That stays. But a wall of dust a hand's breadth away is not an even brown:
+- it has folds of its own, faintly lit from the side where the suns are, and thin places in which stars stand, reddened;
+- the star one flies to gets redder and dimmer as the lump comes before it, and clears as one comes out. So one knows one is IN something, and does not think the cloud is lost;
+- on the way out the red threads on the dim side are missing on the page and are there in the truth (1.33: fine edges 2.1 of 8.2 in 100).
+Don't choose another star or another cloud for the film to get round it: the owner would meet it by himself.
+
+### The order
+1's sheet first (truths only), then 2, then 3, then 1 built in, then 4. The stutter at 0.43 on the way out stays on the list (23:08Z) if it isn't gone; say in the report what you did for it.
+
+### READY means
+- The first film anew, the same flight, cured of 1, 2, 3 and 4: that one may go to the owner alone. The one in galaxy 3 is made as well, for me: the law is the same for all clouds, so nothing goes live before it is right there too.
+- For each film a line of numbers for EVERY picture: fine edges, the darkest fifth, how much changed from the picture before. Look at its worst five pictures yourself before you say READY.
+- **Films and large sheets are not for the repository's history.** Two films of 16 and 21 MB are in your branch now. Hand the next ones over as files of the run (`--keep`), and tell me when you report: this branch comes to `main` as one commit without them.
+- Your report's head is still that of round 4. Put round 5 and 6 at the top.

@@ -6,6 +6,7 @@
  *   4 a galaxy's making has not one piece more for the arms: the block their clouds are cut from is made in the web, before the warm-up, a little a picture
  *     ...by a helper thread, asked for in the first picture of the web and ended as it has answered, whatever the page's own pictures cost; with none, or one that fails, by the page itself
  *   5 the arms never go on without the near ways: told `?arms=1` as the page tells it, both are on, told `?arms=0`, neither; and as it is shipped all of it is off
+ *   6 2 and 3 once more with the even wheel on (`EVEN_WHEEL`), whose own beat carries out the rolls owed
  * Its times on the built page: Temp/the-sky/door-stands.cjs.
  * Run: node Temp/check-omega-door.cjs [--only 2]        node Temp/check-omega-door.cjs --plants (each planted fault must be caught)
  */
@@ -25,11 +26,14 @@ const PLANTS = {
   gives: ['starfieldplus/folds-helper.ts', "    if (!use) state = 'no use';\n", '', '4'],
   alone: ['starfieldplus/way-in.ts', 'POSTS.on = NEAR_WAYS.on = on;', 'POSTS.on = on;', '5'],
   shipped: ['starfieldplus/way-in.ts', 'WAY_IN = { on: false as boolean }', 'WAY_IN = { on: true as boolean }', '5'],
+  beat: [DIVE, "while (owedNow(owed)) actOmega(state, 'wheel-in', values, env);", 'while (owedNow(owed));', '6'],
   late: [DIVE, ' && !foldsOn(from + room)) warmUp(', ') warmUp(', '4'],
 };
 const planted = () => { const p = opt('--plant'); if (p === null) return []; const list = [PLANTS[p].slice(0, 3)]; if (p === 'folds') list.push([LIVE, 'export function* hearthSteps(', "import { readyFolds as foldsHere } from './posts-haze';\nimport { POSTS } from './posts';\nexport function* hearthSteps("]); return list; };
 const hash = (px) => createHash('sha1').update(new Uint8Array(px.buffer, px.byteOffset, px.byteLength)).digest('hex').slice(0, 12);
 /** The map at rest with a galaxy (a spiral) as near as the web goes, not made, the pointer on it. `slow`: what our clock goes on by at each reading (ms). */
+/** Claim 6 has every ride with the even wheel. */
+let wheel = false;
 function before(root, on, { slow = 2, made = false } = {}) {
   const me = side(root, { plants: root === ROOT ? planted() : [] });
   let tick = 0, seed = 5;
@@ -37,6 +41,7 @@ function before(root, on, { slow = 2, made = false } = {}) {
   me.S.CYCLICAL_CLOCK.perf = () => (tick += slow); performance.now = () => (tick += 0.001);
   // (Code from before the arms has neither.)
   if (root === ROOT) { me.L('starfieldplus/posts.ts').POSTS.on = on; me.L('starfieldplus/arms.ts').ARMS.on = on; }
+  if (wheel) me.L('even-wheel.ts').EVEN_WHEEL.on = true;
   for (let k = 0; k < 6; k += 1) me.picture();
   const { w, h } = me.env, G = me.L('cyclical/galaxies.ts'), c = me.cosmos;
   // (A spiral, for the arms are a spiral's.)
@@ -113,6 +118,7 @@ const test = {
     helped(false); helped(true);
     console.log(`ok 4  ${pieces[0]} pieces, ${pieces[1]} with the arms; the block asked of its helper in the web's first picture, the thread ended; with none there after ${n} pictures of the web at rest`);
   },
+  6() { wheel = true; try { test[2](); test[3](); } catch (e) { throw new assert.AssertionError({ message: `6 with the even wheel: ${e.message}` }); } finally { wheel = false; } console.log('ok 6  both hold with the even wheel on'); },
   5() {
     const me = side(ROOT, { plants: planted() }), A = me.L('starfieldplus/arms.ts'), on = () => [A.ARMS.on, me.L('starfieldplus/posts.ts').POSTS.on, me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on];
     assert.deepEqual(on(), [false, false, false], '5 as it is shipped all of it is off');

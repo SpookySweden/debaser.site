@@ -6,6 +6,7 @@ import { TORN } from './torn';
 import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held } from './torn-live';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
+import { EVEN_WHEEL, glide, glideEnds, glideSeen } from '../even-wheel';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, patchIndexOf, placesOf, seatHeart } from './places';
@@ -2636,13 +2637,16 @@ function easeCam(root: Root): void {
   const lt = Math.log(t.z);
   const dx = nearOn(t.x - c.x, W);
   const dy = nearOn(t.y - c.y, H);
-  if (Math.abs(lt - lz) < 1e-3 && Math.abs(dx) < 1e-5 && Math.abs(dy) < 1e-5) {
+  if (Math.abs(lt - lz) < 1e-3 && Math.abs(dx) < 1e-5 && Math.abs(dy) < 1e-5 && glideEnds(root) === null) {
     root.cam = { ...t };
     return;
   }
   // (In OMEGA, `ease` set, no faster than a galaxy at its far end: the hand-over keeps its pace.)
   const most = root.ease === undefined ? Infinity : ROLL_PACE;
-  const z = Math.exp(lz + Math.max(-most, Math.min(most, (lt - lz) * ease)));
+  // (EVEN WHEEL: what the wheel sent it to it goes to by the one law; a click's flight, and any move that is no zoom, as ever.)
+  const by = !EVEN_WHEEL.on || root.ease === undefined || goOf(root).gliding || goOf(root).inward ? null : glide(root, 'near', lz, lt, most * 60);
+  const z = Math.exp(by ?? lz + Math.max(-most, Math.min(most, (lt - lz) * ease)));
+  if (EVEN_WHEEL.on && by === null) glideSeen(root, 'near', lz, Math.log(z), lt);
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
   const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
