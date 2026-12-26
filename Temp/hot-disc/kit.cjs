@@ -16,6 +16,8 @@ const plant = (text, from, to) => { if (text.split(from).length !== 2) throw new
 function load(grandText) {
   // (An older `grand.ts` has no dark lanes: the files round it still ask for their ink.)
   if (grandText && !grandText.includes('export const LANE_INK')) grandText += '\nexport const LANE_INK = { is: 0 };\n';
+  // (Nor its matter in pieces, which the page's warm-up asks for: worked out at once, as it was.)
+  if (grandText && !grandText.includes('export function* matterSteps')) grandText += '\nexport function* matterSteps() {}\n';
   const lib = path.join(ROOT, 'app', 'lib');
   const grandFile = path.join(lib, 'backdrops', 'starfieldplus', 'grand.ts');
   const clock = { t: 1000, dice: 7, real: false };

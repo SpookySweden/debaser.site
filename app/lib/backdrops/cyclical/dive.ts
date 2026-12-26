@@ -28,7 +28,7 @@ import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, IGNITE_AT, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type Fate, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
-import { enterGalaxy, FIRST, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, MADE, makeAhead, modelGalaxy, rememberGalaxy, specOf, specOfDot, sunOf, workAhead, type Galaxy } from './galaxies';
+import { enterGalaxy, FIRST, galaxyMade, galaxySeed, HOME_SEED, isAsked, leaveGalaxy, MADE, makeAhead, modelGalaxy, rememberGalaxy, specOf, specOfDot, sunOf, workAhead, type Galaxy } from './galaxies';
 import { NEBULAE } from '../starfieldplus/nebula/live';
 import { joinNebulae } from './nebula-hookup';
 import { HOME } from './home-switch';
@@ -368,7 +368,11 @@ const PAGE_STEPS = 3;
 function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number, least = 1): void {
   if (PICTURE.late) return;
   const from = CYCLICAL_CLOCK.perf();
-  if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf, least)) warmUp(values, env, state.cosmos);
+  if (bare !== null && !isAsked()) {
+    const most = Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own));
+    do bareStep(env, state.cosmos);
+    while (bare !== null && CYCLICAL_CLOCK.perf() - from < most);
+  } else if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf, least)) warmUp(values, env, state.cosmos);
   BESIDE.took += CYCLICAL_CLOCK.perf() - from;
 }
 /** Dot `dot`'s galaxy asked for ahead: its seed. */
@@ -417,13 +421,9 @@ export const WARM = { most: 8, drawn: 0 };
 const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
 
 /**
- * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
- * of a dive. So a few small pictures of a galaxy (`modelGalaxy`; a throwaway sky, as a dive lands in it: no finds, nothing kept) are drawn where nobody
- * sees them while the pointer is on the web, a piece a turn: what is made once for the page (the sky's band), a
- * system's weather, a step, a picture.
+ * What of the warm-up (`warming`, below) asks for no galaxy: it goes first, in the pictures after the page has opened in which none is wanted yet, so that whoever rolls straight in waits for so much less.
  */
-function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState, model: Galaxy | Built | null = null): Generator<void, void, void> {
-  const small = smallOf(env);
+function* bareSteps(env: EngineEnv, cosmos: CyclicalState): Generator<void, void, void> {
   // (NO HITCH: which galaxies are near the pointer, asked at every step from the zoom where they have their own depth: the first few times it took 10 ms.)
   const { root } = cosmos;
   for (let k = 0; k < 6; k += 1) {
@@ -434,10 +434,40 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState, model: 
   yield* bandSteps();
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
   yield* matterSteps();
+}
+let bare: Generator<void, void, void> | 'to come' | null = 'to come';
+function bareStep(env: EngineEnv, cosmos: CyclicalState): void {
+  if (bare === 'to come') bare = bareSteps(env, cosmos);
+  if (bare !== null && bare.next().done === true) bare = null;
+}
+/**
+ * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
+ * of a dive. So a few small pictures of a galaxy (`modelGalaxy`; a throwaway sky, as a dive lands in it: no finds, nothing kept) are drawn where nobody
+ * sees them while the pointer is on the web, a piece a turn: what is made once for the page (the sky's band), a
+ * system's weather, a step, a picture.
+ */
+function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState, model: Galaxy | Built | null = null): Generator<void, void, void> {
+  const small = smallOf(env);
+  while (bare !== null) {
+    bareStep(env, cosmos);
+    yield;
+  }
   yield;
   const home = model ?? modelGalaxy();
   const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
   const sky = newStars(small.w, small.h, { ...world, atlas: null });
+  yield;
+  goTo(sky, 0, values);
+  if (sky.visit !== null) sky.visit.arrive = 1;
+  const pixels = new Uint32Array(small.w * small.h);
+  yield* waySteps(sky.stars, FARSKY.stars);
+  yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
+  if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
+  setArms([0, 2, 4]);
+  yield;
+  // (One small picture as soon as there is a sky to draw: the page's first galaxy waits for this one, `firstReady`. Its weather, and all else, after it.)
+  yield* renderSteps(sky, values, pixels, {}, small);
+  WARM.drawn += 1;
   yield;
   starfieldplusEngine.step(sky, values, small);
   yield;
@@ -460,14 +490,6 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState, model: 
     yield;
   }
   sky.weather.held = true;
-  goTo(sky, 0, values);
-  if (sky.visit !== null) sky.visit.arrive = 1;
-  const pixels = new Uint32Array(small.w * small.h);
-  yield* waySteps(sky.stars, FARSKY.stars);
-  yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
-  if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
-  setArms([0, 2, 4]);
-  yield;
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
   for (let k = 0; k < 2; k += 1) {
     const { cam } = cosmos.root;

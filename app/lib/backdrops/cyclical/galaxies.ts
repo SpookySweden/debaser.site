@@ -200,6 +200,9 @@ export function makeAhead(seed: number): boolean {
   return true;
 }
 
+/** Whether a galaxy is being made ahead. */
+export const isAsked = (): boolean => ahead !== null;
+
 /** How long (ms) a picture's least may take. */
 const LEAST_MS = 8;
 /**

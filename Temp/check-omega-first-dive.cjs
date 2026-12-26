@@ -38,12 +38,16 @@ if (process.argv.includes('--plants')) {
 }
 const planted = opt('plant') === null ? [] : [PLANTS[opt('plant')].slice(0, 3)];
 const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5', '6'];
+// (Some of the engine's work goes by how long a picture took: a clock of the check's own, or two rides alike would differ by the machine's mood.)
+let asked = 0;
+performance.now = () => (asked += 0.01);
 let [claims, bad] = [0, 0];
 const ok = (good, words) => { claims += 1; if (!good) { bad += 1; console.log(`  RED  ${words}`); } else if (process.argv.includes('--say')) console.log(`  ok   ${words}`); };
 const hash = (px) => { let s = 0; for (let i = 0; i < px.length; i += 1) s = (Math.imul(s, 31) + px[i]) | 0; return s; };
 
 /** A page just opened, its view as near as the web goes on a galaxy not made yet; the hour stands, and the clock goes on by `tick` ms each time it is asked. */
 function page({ tick = 0.02, warm = false, waited = false } = {}) {
+  asked = 0;
   const me = side(ROOT, { plants: planted });
   const [D, G, F] = [me.O, me.L('cyclical/galaxies.ts'), me.L('starfieldplus/sim.ts')];
   let at = 0;
