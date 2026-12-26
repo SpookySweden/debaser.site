@@ -23,6 +23,8 @@ Branch `claude/gas-air`, from `main` at a2120e7da. The switch, `GAS_WAY.on` in `
 | **Zoom 0.26 to 0.22, before any air** (point 3) | 64 to 76 | The STRIPED ball: from 200 cells across its radius up it is drawn a run at a time, code the browser had never met. Today's page has the same picture, 52 to 69 | Practised with the rest: 34. On a flown visit that ball isn't drawn any more |
 | The flight's first second | 40 to 68 | The new system's weather, its ground's own practice, the galaxy's band: today's, the same on both sides | As it was |
 
+The six pairs are from push 9; after it only the going over (by the wheel alone) was changed. Two pairs more on the last code: over 35 ms 4 of 2,111, today 7 of 2,110; after arriving none (worst 33), today one in each flight (51 and 52).
+
 ## Six pairs, off beside on by turns (HOME 7 3, 600 x 323; ms: middle / one in twenty / worst)
 | | Today, six flights | The way now, six flights | The way on `main`, two flights |
 |---|---|---|---|
@@ -41,7 +43,7 @@ Branch `claude/gas-air`, from `main` at a2120e7da. The switch, `GAS_WAY.on` in `
 4. **The air grows in 3.6 s, was 5.1** (this machine, one thread), the same to the last bit; and the helper no longer stands still between its pieces, a second in all.
 5. One shape of view; the drawer's lists made once.
 6. The sky's blocks in the small kernel, in double numbers. (`Temp/gas-way/tops.c`; clang 18 gave `main`'s kernel byte for byte before I changed it.)
-7. The claims. 8. The striped ball. 9. The six pairs.
+7. The claims. 8. The striped ball. 9. The six pairs. 10. The going over, evenly. 11. A name the checks' older library doesn't know, taken out.
 
 ## The look
 - With the air there it is `main`'s way **cell for cell, at rest and rolling**: `Temp/gas-way/same.cjs` against `main`, the green one (7 moments, the painting alone) and a ringed one (8 moments, with the threads' stand-in), zoom 0.8 to 0.0056.
@@ -51,7 +53,8 @@ Branch `claude/gas-air`, from `main` at a2120e7da. The switch, `GAS_WAY.on` in `
 - `Temp/check-omega-gas-air.cjs`, five claims: no picture does more than one piece from setting off until ten seconds after arriving; the air stands within a second of arriving; let go, never two; ordered in the next picture by the wheel; nothing left behind. Counted, not timed. **Red on `main` as it was:** 6.3 pieces in one picture, the old ball there until 8.4 s after arriving. All five planted faults seen red.
 - `Temp/check-omega-gas-way.cjs`: claims 1 (off is off, against `origin/main`), 2, 3, 5, 6 and 12 green. The other seven (4, 7 to 11, 13: the sum of the grown air, the film's ride) green as well.
 - **The built page itself, switch on, by a real mouse** (`Temp/gas-way/page-drive.cjs`, `built.cjs`): all of it green, no error, 57 pictures a second on the way down. So the threads and the practice world work as the site bundles them.
-- `VERIFY`
+- `npm run verify` passes in a fresh clone of 8c217b9d, the last code (after `next typegen`, as `verify:clean` does it). Since then only words.
+- Neighbours' checks, on this code: gas giants, gas flow, gas light, no hitch, the purse, home's arrival, inside a storm, the rolls, the hearth, the worlds' clock: green. (The even wheel's own check ran into my time limit of 100 s beside others, with nothing red till then: not run to its end.)
 - Not run: `checks:changed` and the whole suite (this branch touches one shared file, `sim.ts`, with two lines); the fleet wasn't used.
 - Two of the tools mended: `page-open.cjs` tries another galaxy when the first is gone by that minute, and `page-memory.cjs` takes `--minute`. (An hour whose cosmos is over by minute 38 made both stop.)
 
