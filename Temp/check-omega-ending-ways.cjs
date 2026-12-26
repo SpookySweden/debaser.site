@@ -7,6 +7,7 @@
  *   PASSES: in WEIGHT nothing comes or goes at once, at the turn (36:00), nor as the last of it goes (to POINT B);
  *   READY: what is practised before the turn leaves nothing behind: from 34:47 to 36:00 every picture is the one without it, cell for cell, and the helpers are asked before 36:00;
  *   TURN: at 36:00 the picture goes on: from the last before it to the first after it hardly more changes than anywhere, resting, whole and near; with the old haze still there, and gone by 36:42;
+ *   THREADS: one step in, the web's threads go on at 36:00 as they were, and one of them followed from 42:00 to 47:12 never breaks; in the opening and the whole view every picture is as without them, cell for cell;
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -22,10 +23,13 @@ const PLANTS = {
   'the practice stays': ['sim.ts', '    state.rails = rails;\n    MASS_K.is = k;', '    MASS_K.is = k;', 'READY'],
   'the new dust at once': ['mass-draw.ts', 'turns[row + x] >= come ? old : fresh', 'fresh', 'TURN'],
   'its neighbours at once': ['mass-draw.ts', '  if (comes !== undefined) goesRound(pixels, w, h, view, comes);\n', '', 'TURN'],
+  'loose grains near by': ['mass-weave.ts', '(WEAVE.on ? soft(', '(WEAVE.on && false ? soft(', 'THREADS'],
+  'threads in every view': ['mass-weave.ts', 'from: 1.5, whole: 2.6', 'from: 0.5, whole: 2.6', 'THREADS'],
+  'read a step aside': ['mass-weave.ts', 'colD[a] = colK[a] * s;', 'colD[a] = 1;', 'THREADS'],
   'all gone at once': ['mass-weigh.ts', '/ 16 < gone) pixels[i] = 0;', '/ 16 < gone - 9) pixels[i] = 0;', 'PASSES'],
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN'];
+const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN', 'THREADS'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -305,3 +309,98 @@ claim('TURN: the picture goes on at 36:00', () => {
   return `cells in 100 that change clearly from the last picture before to the first after: ${said.join(', ')}`;
 });
 
+
+claim('THREADS: near by the web keeps them', () => {
+  const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+  // (The wide views: beside an engine that knows of no threads.)
+  let same = 0;
+  for (const whole of [false, true]) for (const m of [36.3, 44, 47.8]) {
+    const none = (name, source) => (name.endsWith('cyclical/mass-weave.ts') ? source.replace('  on: true,', '  on: false,') : source);
+    const [it, other] = [sky(made(), 456, m, { whole }), sky(made(none), 456, m, { whole })];
+    for (let k = 1; k <= 4; k += 1) {
+      const [a, b] = [it.go(m + k / 600), other.go(m + k / 600)];
+      let apart = 0;
+      for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) apart += 1;
+      assert.equal(apart, 0, `${whole ? 'whole' : 'resting'} at ${clock(m)}: ${apart} cells are others than without threads`);
+      same += 1;
+    }
+  }
+  const near = (e, m, x, y) => {
+    const it = sky(e, 456, m, { w: 440, h: 246 });
+    const { root } = it.state.cosmos;
+    root.cam = { x, y, z: 1, lift: 0 };
+    root.camTo = { ...root.cam };
+    root.roamed = true;
+    return it;
+  };
+  // (At 36:00.)
+  // (With nothing bent: a great hole moves the light of a thread behind it.)
+  const straight = (name, source) => { if (!name.endsWith('cyclical/one-hole-map.ts')) return source; assert.ok(source.includes('if (l.r >= 1) eachWay(')); return source.replace('if (l.r >= 1) eachWay(', 'if (l.r >= 1e9) eachWay('); };
+  const e = made(straight);
+  const it = near(e, 35.94, 0.5, 0.17);
+  const { ground } = it.env;
+  let [was, at] = [null, 0];
+  for (let k = 0; k < 40; k += 1) {
+    const m = 35.95 + (k + 0.5) / 600;
+    const px = it.go(m).slice();
+    if (was !== null && m > 36 && m < 36 + 1 / 600) for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && Math.abs(luma(px[i] || ground) - luma(was[i] || ground)) > 30) at += 1;
+    was = px;
+  }
+  assert.ok(at < was.length * 0.012, `${at} of ${was.length} cells change clearly at 36:00`);
+  // (Points along one thread, and where the law has them later: worked out here, forward.)
+  const D = e.lib('cyclical/drawing-in.ts');
+  const X = e.lib('cyclical/mass-holes.ts');
+  const M = e.lib('cyclical/one-hole-map.ts');
+  const side = D.massSide(it.state.cosmos.cycle);
+  const view = () => M.LAST.ask.s;
+  const thread = (p) => { const [r, g, b] = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255]; return p !== 0 && p !== ground && luma(p) > 14 && luma(p) < 75 && (b > r || r > 1.6 * g); };
+  const where = (sky2, m, x, y) => {
+    const s = view();
+    const { root } = sky2.state.cosmos;
+    const low = { s, ox: root.cam.x * s - 220, oy: root.cam.y * s - 123 };
+    const now = X.nowOf(sky2.state.cosmos.cycle, m / 60, 440, low);
+    const far = D.massFar(side, x);
+    const r = D.fallen(far, now.t);
+    const a = r * s + now.at;
+    return { x: side === 1 ? a : 440 - a, y: (((y - 0.25) * r) / far) * s + now.down, v: X.through(now, r) };
+  };
+  const last = it.go(36.02);
+  const points = [];
+  const s0 = view();
+  for (let x = 0.45; x < 0.6; x += 0.004) {
+    const col = Math.floor((x - 0.5) * s0 + 220);
+    const rows = [];
+    for (let y = 40; y < 200; y += 1) if (thread(last[y * 440 + col])) rows.push(y);
+    if (rows.length < 3) continue;
+    // (The thickest place of that column.)
+    const best = rows.reduce((top, y) => { const n = rows.filter((q) => Math.abs(q - y) < 5).length; return n > top[0] ? [n, y] : top; }, [0, 0]);
+    if (best[0] >= 4) points.push([x, (best[1] + 0.5 - 123) / s0 + 0.17]);
+  }
+  assert.ok(points.length >= 15, `only ${points.length} points of a thread`);
+  let [asked, there] = [0, 0];
+  for (const m of [42, 43, 44, 45, 46, 47, 47.2]) {
+    // (The camera goes along with its middle.)
+    const probe = near(e, m, 0.5, 0.2);
+    const [px0, py0] = points[points.length >> 1];
+    const first = where(probe, m, px0, py0);
+    const { root } = probe.state.cosmos;
+    root.cam = { x: root.cam.x + (first.x - 220) / view(), y: root.cam.y + (first.y - 123) / view(), z: 1, lift: 0 };
+    root.camTo = { ...root.cam };
+    let px = null;
+    for (let k = 1; k <= 50; k += 1) px = probe.go(m + k / 1200);
+    let [mine, all] = [0, 0];
+    for (const [x, y] of points) {
+      const p = where(probe, m + 50 / 1200, x, y);
+      if (!(p.x > 6 && p.x < 434 && p.y > 6 && p.y < 240) || p.v > 0.1) continue;
+      all += 1;
+      let lit = false;
+      for (let b = -4; b <= 4 && !lit; b += 1) for (let a = -2; a <= 2 && !lit; a += 1) lit = thread(px[Math.floor(p.y + b) * 440 + Math.floor(p.x + a)]);
+      if (lit) mine += 1;
+    }
+    assert.ok(all < 4 || mine >= all * 0.85, `at ${clock(m)} the thread is there at ${mine} of ${all} points`);
+    asked += all;
+    there += mine;
+  }
+  assert.ok(asked > 40, `only ${asked} points were on a picture`);
+  return `${same} wide pictures as without; ${((100 * at) / was.length).toFixed(2)} in 100 cells change clearly at 36:00; a thread followed from 42:00 to 47:12 is there at ${there} of ${asked} points`;
+});

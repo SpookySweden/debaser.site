@@ -12,6 +12,7 @@ import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from '.
 import { tiltOfHole } from './hole-look';
 import { SEEING } from '../seeing/layers';
 import { HEATED, ONE_HOLE } from './one-hole';
+import { dropFabric, looseLeft, readWeave, weaveOn, weaving, type Make } from './mass-weave';
 import { forgetHole } from './one-hole-fast';
 import { heatsOf } from './ring-inks';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
@@ -60,6 +61,8 @@ export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: num
   helped?: { made: CycleOptions; cells: number; apart: number };
   /** In the first moments (`COMES`): how far the new dust has come (0 to 1), when a cell's turn is (0 to 1), and the live map's own haze laid round what is lit. */
   comes?: { come: number; turn: (x: number, y: number) => number; haze: (into: Uint32Array) => void };
+  /** Near by: how much of the dust is the map's own threads (`mass-weave.ts`), how they are made, and when a cell's turn is. */
+  weave?: { share: number; make: Make; turn: (x: number, y: number) => number };
   /** Before the turn, for nobody to see. `ask`: only the helpers are asked for the first pictures after it. `galaxies`, `holes`: these are practised, so that the code is warm by then (the dust needs none: a kernel makes it). */
   soon?: 'ask' | 'galaxies' | 'holes' };
 
@@ -245,8 +248,9 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   // The dust, under everything.
   if (practises && noDust.length !== w * h) noDust = new Uint32Array(w * h);
   const dust = practises ? noDust : dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
-  const { comes } = ask;
-  if (comes !== undefined) pixels.fill(0);
+  const { comes, weave } = ask;
+  const under = comes !== undefined || weave !== undefined;
+  if (under) pixels.fill(0);
   else if (side === 1) pixels.set(dust);
   else for (let y = 0; y < h; y += 1) for (let x = 0, i = y * w, j = i + w - 1; x < w; x += 1) pixels[j - x] = dust[i + x];
   before?.();
@@ -284,7 +288,11 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
       haze(hazes);
       onlyHaze(hazes, pixels, w * h);
     }
-    shareOut(pixels, w, h, side, hazes, dust, come, turn);
+    if (weave === undefined) shareOut(pixels, w, h, side, hazes, dust, come, turn);
+  }
+  if (weave !== undefined) {
+    const there = weaveOn(cycle, weave.make, view.s, view.ox, view.oy, w, h);
+    layWoven(pixels, w, h, side, there || !weaving() ? readWeave(cycle, rails, now, w, h, inks.deep) : null, dust, comes === undefined ? null : hazes, comes?.come ?? 1, weave.share, looseLeft(f, weave.share), weave.turn);
   }
   drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones, rings);
   if (comes !== undefined) goesRound(pixels, w, h, view, comes);
@@ -302,16 +310,36 @@ let noDust = new Uint32Array(0);
 function onlyHaze(haze: Uint32Array, pixels: Uint32Array, n: number): void {
   for (let i = 0; i < n; i += 1) if (pixels[i] !== 0) haze[i] = 0;
 }
+let matter = new Uint8Array(0);
+/** The threads into every empty cell that keeps clear of what is lit (a cell beside it stays dark, as on the live map), `share` of them, cell by cell; and in the others the loose dust, `loose` of it (or, until its turn, the old haze). */
+function layWoven(pixels: Uint32Array, w: number, h: number, side: 1 | -1, woven: Uint32Array | null, dust: Uint32Array, haze: Uint32Array | null, come: number, share: number, loose: number, turn: (x: number, y: number) => number): void {
+  turnsOf(w, h, turn);
+  if (matter.length !== w * h) matter = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i += 1) matter[i] = pixels[i] === 0 ? 0 : 1;
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const i = row + x;
+      if (matter[i] === 1) continue;
+      const at = turns[i];
+      const thread = woven === null ? 0 : woven[i];
+      if (thread !== 0 && at < share && !((x > 0 && matter[i - 1] === 1) || (x < w - 1 && matter[i + 1] === 1) || (y > 0 && matter[i - w] === 1) || (y < h - 1 && matter[i + w] === 1))) pixels[i] = thread;
+      else if (at >= 1 - loose) pixels[i] = haze !== null && at >= come ? haze[i] : dust[row + (side === 1 ? x : w - 1 - x)];
+    }
+  }
+}
 /** Every empty cell has the old haze until its turn, and from then on the new dust. */
 let turns = new Float32Array(0);
 let turnsFor = '';
+/** When each cell's turn is never changes: once for a window. */
+function turnsOf(w: number, h: number, turn: (x: number, y: number) => number): void {
+  if (turnsFor === `${w} ${h}`) return;
+  turnsFor = `${w} ${h}`;
+  turns = new Float32Array(w * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) turns[y * w + x] = turn(x, y);
+}
 function shareOut(pixels: Uint32Array, w: number, h: number, side: 1 | -1, haze: Uint32Array, dust: Uint32Array, come: number, turn: (x: number, y: number) => number): void {
-  // (When each cell's turn is never changes: once for a window.)
-  if (turnsFor !== `${w} ${h}`) {
-    turnsFor = `${w} ${h}`;
-    turns = new Float32Array(w * h);
-    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) turns[y * w + x] = turn(x, y);
-  }
+  turnsOf(w, h, turn);
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
@@ -357,6 +385,7 @@ export function letGoOfOld(): void {
   Object.assign(RINGS, { of: null, f: -1, steps: [], key: '', shown: -1, asked: -1, woken: null });
   Object.assign(HAZE, { of: null, key: '', left: 0 });
   forgetHole();
+  dropFabric();
 }
 
 /** The rings of the picture before, by its moment and its look: from what the next one's is told; and the moment they were of (`shown`). */

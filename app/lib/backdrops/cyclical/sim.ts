@@ -21,6 +21,7 @@ import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } fr
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, drawMass, fetchHelpers, GREAT, letGoOfOld, greatDisc, type MassAsk } from './mass-draw';
+import { dropFabric, weaveAt, weaveOn, weaving } from './mass-weave';
 import { weighMass } from './mass-weigh';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
@@ -2325,7 +2326,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
     holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h, MASS_K.is), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
     helped: { made: { detail: state.detail, share: state.share, spread: state.spread }, cells: low.s / MASS_K.is, apart: MASS_K.is },
-    own: shaped, comes: soon === undefined ? hazeBefore(state, env, view, main) : undefined, soon,
+    own: shaped, comes: soon === undefined ? hazeBefore(state, env, view, main) : undefined, soon, weave: soon === undefined ? weaveOf(state, view, low, env, main) : undefined,
   };
   // (WEIGHT is a chart of its own: what weighs, and none of the light.)
   const weighs = SEEING.layer === 'weight';
@@ -2336,6 +2337,8 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   if (soon !== undefined) return;
   if (PRACTICE.of !== null) Object.assign(PRACTICE, { of: null, raw: null, seen: null });
   if (ask.comes === undefined && !weighs) dropThreads(cycle);
+  // (Its threads are laid: the twin they were drawn of goes.)
+  if (TWIN.of !== null && !weaving()) Object.assign(TWIN, { of: null, cycle: null, rails: null });
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;
@@ -2366,6 +2369,10 @@ function massSoon(state: CyclicalState, palette: Palette, env: EngineEnv, pulse:
   if (unseen.length !== w * h) unseen = new Uint32Array(w * h);
   SHEET.flat = true;
   try {
+    // (Its threads, near by: a window of them a picture.)
+    const low = lowView(w, h, viewAt(w, h, cam, view.k));
+    const weave = weaveOf(state, view, low, env, true);
+    if (weave !== undefined) weaveOn(state.cycle, weave.make, low.s, low.ox, low.oy, w, h);
     // (WHOLE has another window after the turn than before it: there only the helper is woken.)
     massPane(state, unseen, palette, env, pulse, viewAt(w, h, cam, view.k), true, 'ask');
     if (left > READY.last && state.tick % READY.each === 0) {
@@ -2386,6 +2393,35 @@ function massSoon(state: CyclicalState, palette: Palette, env: EngineEnv, pulse:
     state.rails = rails;
     MASS_K.is = k;
   }
+}
+/**
+ * THE DRAWING OUT near by has the map's own threads (`mass-weave.ts`): how much, and how a window of them is made: by the living map's own drawing, of everything as it stood at the turn. It is drawn of a twin of this universe, so that what the living map
+ * keeps for itself is not touched, and all that is made for it goes with the twin.
+ */
+const TWIN = { of: null as Cycle | null, cycle: null as (Cycle & HolePlaces) | null, rails: null as RailState | null };
+function weaveOf(state: CyclicalState, view: View, low: View, env: EngineEnv, main: boolean): MassAsk['weave'] {
+  const share = main && DARK.look !== 'goo' && SEEING.layer !== 'weight' ? weaveAt((low.s * W) / env.w) : 0;
+  if (!(share > 0)) {
+    if (TWIN.of !== null) Object.assign(TWIN, { of: null, cycle: null, rails: null });
+    dropFabric();
+    return undefined;
+  }
+  const { cycle } = state;
+  const palette = state.palette as Palette;
+  const rails = (): RailState => {
+    if (TWIN.of !== cycle || TWIN.rails === null) Object.assign(TWIN, { of: cycle, cycle: Object.create(cycle) as Cycle & HolePlaces, rails: stateAt(cycle, WIDTH.turn) });
+    return TWIN.rails as RailState;
+  };
+  return {
+    share, turn: turnOf,
+    make: {
+      key: `${SEEING.layer} ${state.ground} ${dye(palette, 'royal-blue')} ${dye(palette, 'orchid')} ${state.detail}`, rails,
+      lay: (into, w, h, ox, oy) => {
+        const at = rails();
+        goingRound(() => drawUnseen(into, w, h, { s: low.s, ws: low.ws, hs: low.hs, ox, oy, cx: (ox + w / 2) / low.s, cy: (oy + h / 2) / low.s, z: low.z, k: low.k, seen: view.z, tick: 1, rough: state.detail !== 'high' }, TWIN.cycle as Cycle & HolePlaces, at, palette, state.ground, 0, true, () => 0));
+      },
+    },
+  };
 }
 /** In the first moments of the drawing out: the live map's haze as it lay before, by the rails as they are and going round, for the new dust to come over (`drawMass`). */
 function hazeBefore(state: CyclicalState, env: EngineEnv, view: View, main: boolean): MassAsk['comes'] {
