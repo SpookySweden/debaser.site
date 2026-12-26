@@ -670,7 +670,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
   // (In a cloud lit by a dead sun both skies are up over many turns of the wheel, and two whole ones in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of the big rows is gone over, and the next is its double, 2026-12-26.)
   // (They begin with the turn of the wheel, where the two skies will share the dots in it, or while all moves so fast that nobody sees it; and once four rows high they stay so till they go fine: where the sharing begins or ends the camera may stand next to still, and there the change was seen by itself.)
-  held.tall = big && (held.tall || (begins && [...clouds.values()].some((c) => litNow(c) && c.off > EDGE.from - 0.06 && c.off < ROUND)) || (share < 1 && swing + slide > HIDES));
+  held.tall = big && (held.tall || (begins && ((share > 0 && share < 0.97) || (share >= 0.97 && !held.nears && round.members.some((c) => litNow(c) && c.off > EDGE.from - 0.06)))) || (share > 0 && share < 1 && swing + slide > HIDES));
   const halves = held.tall && how.gone !== true;
   if (halves) rows = [[0, 4]];
   /** One picture laid whole over what is on a sheet. */
