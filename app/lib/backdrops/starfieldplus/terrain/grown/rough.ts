@@ -8,7 +8,7 @@
 import { smooth } from './grid';
 import { CLIMATE, climateAt } from '../biome';
 import { snoise } from '../noise';
-import { sampleBare, type World } from '../planet';
+import { massifAt, sampleBare, type World } from '../planet';
 import { floorShare } from './seas';
 
 /** Rounded to a millionth, or so. */
@@ -61,7 +61,7 @@ export const DRY = 1e-4;
 export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number, range: number, fall: number, before: () => number): number {
   ON_FLOOR[0] = 0;
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range), SUNK * range);
+  const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range), SUNK * range) * massifAt(w, x, y, z);
   // (A range's own ridges and peaks, as fine as we can show them: what the coarser land had of them is in `g`. Less of it toward the water: a hollow of today's beside a river's bed would lead it aside.)
   if (near >= COAST[l] && !shore) return range <= 0 ? hills : Math.max(DRY, g + hills + range * smooth(0, RIBS_FROM, up) * (ownHeight(w, x, y, z, s) - before())) - g;
   const own = ownHeight(w, x, y, z, s);
