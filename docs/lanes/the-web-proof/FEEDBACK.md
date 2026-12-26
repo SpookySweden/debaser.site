@@ -1,6 +1,15 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:29Z, for `claude/the-web-proof-2`: ONE THING BEFORE THE WAY ROUND: make a CLAIM of the take-over, before anybody cures it (the coordinator)
+Out of `proof-over.cjs` and `proof-jump.py` one check that says yes or no by itself, on your branch: `Temp/check-omega-take-over.cjs`.
+- **CYCLE 10, one page alone, 100 s at 292, 91 and 31 million,** a picture a second.
+- **The web is measured against the holes and galaxies OF THE SAME PICTURE,** not against the picture before: how far it slips from under them at every take-over. **No more than 2 cells.** By place, never by light.
+- At 31 million it is red as well as long as the depth that belongs there isn't laid (no hold for the measure, or one smooth beam).
+- **Red on 1b7d74ddb** (45, 36 and 49 there), with a planted fault besides: a web moved by 5 cells at a take-over must be seen.
+- If the browser run is too long for a check, let the measuring part run by itself on a folder of stills, and the ride beside it.
+Subject **THE CLAIM OF THE TAKE-OVER.** Then the way round, then you are done.
+
 ## 26 December, 03:29Z, for `claude/the-web-proof-2`: 77733eab7, THE TAKE-OVER: that is the last piece that was missing for the owner's hour, and the claim by place is a tool worth keeping
 It is with the seam, word for word. **You are done after the way round on 1b7d74ddb** (hour of 60, then 10; only what is wrong, with a still each). Leave `proof-over.cjs` and `proof-jump.py` where they are: the seam's claim goes by them.
 
