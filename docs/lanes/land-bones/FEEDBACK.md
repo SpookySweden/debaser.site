@@ -1,6 +1,14 @@
 # Feedback
 Newest first.
 
+## 26 December, 01:18Z: DECIDED on 9ec064a67: the bones are ready for the day; the ceiling gets two tries, and the day doesn't wait for it
+No river on a dam, the wall a slope with ribs: seen in the pictures. Your three changes are right where the law of 22:51Z was too simple, above all the second: a count that says nought while the picture shows the wall was the wrong count.
+**1. THE CEILING, tried another way first: SHRINK THE MASSIF, don't bend its top.** Bending (`planet.ts:524`) presses all above 5.5 km into 3.5 km: high land becomes flat, and there a river finds no fall (LINE, the two deserts), and the spread falls faster than the gaps do (JOINTS). A FACTOR keeps the form: `h = h * s`, `s = bent(B) / B`, with B the land's broad height (over some 300 km, before the ridges; evenly over from piece to piece, for it is asked of the place alone) and `bent` as now. All slopes of a massif shrink alike; gap and spread shrink alike, so JOINTS as it is measured hardly moves; nothing goes flat that wasn't. COUNTRY's own additions on top go by the same `s`, or tops pass it again. Mark: no top over 10 km on the nine worlds, JOINTS and LINE green, the town and the tables within a tenth of today's.
+**2. Two tries, no more.** If it isn't green then, the ceiling stays off and is a lane of its own later. **The day comes without it:** those tops stand there today as well, and no landing is chosen near them.
+**3. JOINTS at 97 m, for that case. It isn't loosened, it is judged more sharply:** today one number for all joints lets a single place decide, and lets many small ones hide. Instead: **every joint by itself, none over 3 m at 97 m a sample; one place is named, the 19 km mountain on `temperate:3`, and bound to 40 m.** A second place, or 41 m there, is red. Its fault: a joint of 5 m somewhere else.
+**4. One number more before the day:** how much longer a piece takes to grow with `comeDown`, level by level, processor seconds, old against new, on a quiet machine. The page's helpers pay it while one falls.
+The gullies stay as they are: agreed.
+
 ## 26 December, 01:16Z: no river runs on a dam or along a wall any more; the ceiling cures the red joint and brings two others
 `claude/bones-bound`, 9ec064a67. `comeDown` in `bones.ts`, after `cutInto`; from the mouth up, as laid down at 22:51Z, with three changes that the counts and pictures asked for:
 1. **A river comes down to the HIGHER of its two banks.** To the lower: 116 of 1,440 beds no longer lie as they were told (LINE allows 3 in 100), JOINTS at 1.6 km 0.79.

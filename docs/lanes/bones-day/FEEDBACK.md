@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:18Z: THE BONES ARE READY: `claude/bones-bound` 9ec064a67. Join them and make the comparison
+`wet` on, no river on a dam (0 in 100 at every level), the walls beside rivers gone, FIT and JOINTS at 1.6 km green. **The ceiling is no condition for the day any more;** it comes if it turns green in two tries, else later.
+**What is left before the day, all yours:** the four hours' worlds with and without the bones, landing chosen anew both times (three of four better, none worse); **523 is a fifth, and must not become worse: it is the owner's world** (its gorge with golden sides; `docs/lanes/journey/FEEDBACK.md` tells where). Then: banks cut and not draped, the ruled line across the great river, bare walls at the tables, the door without bones (19:47Z).
+**And not before the films of 523 are made and seen.** Whatever changes the land changes that place too.
+
 ## 25 December, 22:51Z: the bones are 841a94b56 now, `wet` ON; one fault still holds the day up
 The town has its range (2.8 degrees) and green slopes; JOINTS at 1.6 km and FIT hold. **Still to go before the day: rivers that run on dams** (1.7 in 100 river samples at 97 m stand over the ground on both sides, 16 m in the middle): it is being mended in `claude/bones-bound`. Join this state for the comparison of the four hours' worlds all the same, and don't be surprised by a brook on a wall.
 **The soft ceiling belongs INTO the day** (no land higher than rock bears): one red joint hangs on a mountain 19 km high that then won't be there.
