@@ -281,3 +281,18 @@ The rings keep their orange, and the ending's dust its blue, where all else has 
 - **GASES:** three gases for three heats: sulphur's red for the cool, hydrogen's gold, oxygen's teal for the hottest, passing over from one to the next. The ending's dust in the dyes `darkmatter.ts` gives the map's dust in this view (`GAS_DYES`), in HEAT likewise (`HEAT_DYES`).
 That is another table of 65 inks for each view and no more work for a picture. What is kept from picture to picture (the tiny rings, the inks) must be made anew when the view changes. If it turns out dear after all, say so and leave it.
 **The rings' half of 8 is a matter of the holes on today's map as well:** push it as a commit of its own, title beginning `HOLES: `, apart from the ending's dust and band. NATURAL and off stay as they are, cell for cell.
+
+### 9 of the ending, a MUST (00:42Z, 26 December): PARALLEL's other panes
+`renderCyclical` in `sim.ts` sets `SHEET.flat` once, by the first pane, and every pane is drawn with it. PARALLEL's panes stand at different moments of the cycle, so while the first is in the new ending the others are drawn as if they didn't go round either (and the other way about).
+**Seen**, at 386bbb633 with both switches on, four panes, 480 x 270, each pane 32,400 cells, the picture as it is against the same with the sheet set for each pane:
+| The first pane at | The second shows | Cells apart in the second |
+|---|---|---|
+| 42:12 | 57:12 | 429 |
+| 43:00 | 58:00 | 1,259 |
+| 44:12 | 59:12 | **4,603** |
+| 44:36 | 59:36 | 1,096 |
+| 48:36 | 3:36 of the next | 391 |
+
+That is the small universe of the crunch and the opening, which is seen many times over: its neighbours are missing. At other moments nothing shows, because PARALLEL looks from the resting camera: two panes at 47:00 and 30:00 are the same to the last cell, so that pair proves nothing.
+**The mend:** in the loop over the panes, before the pane's view is asked for (`viewAt` reads the sheet too): `SHEET.flat = pane.rails.flat === true;`, and after the loop back to the first one's. With `MASS.on` off nothing changes.
+**Its claim:** four panes with the first at 42:12, 43:00, 44:12 and 48:36: every pane is the same as that pane with the sheet set for it before anything of it is asked, 0 cells apart. Break it by today's line: it must fail at 44:12.
