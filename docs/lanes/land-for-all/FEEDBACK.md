@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:44Z: AFTER the two small cures below: take the line in again (c9d6b6abc or newer). It brings the memory down; and one trap in `round.ts`
+The line measures 1,057 MB at the bank where it had 1,261 (e617b321f); you still have 1,183. Five files clash (tried without joining, nothing built): `Temp/check-choose-land.cjs`, `Temp/choose-land/sim.cjs`, `backdrop.worker.ts` (two lines side by side, both stay), `round/land-helper.ts` (one constructor line), and `round/round.ts` in three places:
+1. `card`: open, as you have it.
+2. **The rivers' cuts, and 3. the skin made smaller: the line's new way of DRAWING is the one to keep, but not its lines as they stand.** Yours do something more there: they hand the cuts on, so that the light goes along with the turning sun (`cutsInto`, `this.laid = null`, `this.light.made(this.skins.get(name), S, cuts)`). The line knows no such thing. So: cuts only under level 5 and straight into the layer (`framebufferTextureLayer`), as the line has it, but inside YOUR `cutsInto`, which is called again when the sun has moved; and `light.made` stays behind `choice.made`. **Whatever else of yours writes into skins after they are made** by copying out of `c.frames` or `c.half`: the line no longer has those sheets; draw into the layer there too.
+**Prove it by what would be lost silently:** the light of a whole day on 523 (`nine-lights`' way), before and after the join, cell for cell, the sun moving while one stands; its fault: `light.made` left out. Then the memory at the bank once more, at 240 x 130 and at 600 x 323.
+
 ## 26 December, 01:41Z: the plain ball with the ring: its cause, in your files (goes over point 2 of the entry below; the clouds overhead stay first)
 Both are today's page: a ball without its picture yet, and the front of the ripple that runs whenever the page changes how it draws a ball (`zoomfx.ts` `rippleDraw`). `claude/world-afar` has the cure, and **you have it in you already:** a world whose small ball stands in for it is dressed from two and a half cells on, without a ripple (`draw-bodies.ts`, `afar`). It only doesn't come in time:
 - `land-for-all-on.ts`, `small`: `share < 1` gives today's ball. And `share` begins to grow only when the CARD is ready (`lies = ready || came ...`), though the small ball needs no card, only `small.bin` (9 to 30 KB).
