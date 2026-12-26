@@ -33,7 +33,7 @@ where each number comes from, are in `FOOD-LAWS.md`.
 
 ## Changed after a first count, and why
 None of these is a number. Each was found by following somebody who starved, or by a fresh reviewer.
-- **Feeding lost to the carer's own mild hunger**, and, below half a heart, hunger overrode the choice, so the carer ate what they had taken for the child. A child emptier than its carer is now fed first.
+- **Feeding lost to the carer's own mild hunger**, and, below half a heart, hunger overrode the choice, so the carer ate what they had taken for the child. A child emptier than its carer is now fed first, except as below.
 - **Both very low, it was a coin toss**, so an emptier carer gave food away and then took it back out of the child's hand. The child's hunger now counts only where it is the sharper, and nobody takes from their own hungrier child.
 - **Carers gave bread to neighbours while their own child starved.** Food in hand is now the child's, and can't be asked away or left at a grave.
 - **An opened seed or ration was still spared while bushes bore**; a carer with only seed robbed before opening it for the child; "sooner than another's" was said with nobody to take from.
@@ -48,6 +48,8 @@ None of these is a number. Each was found by following somebody who starved, or 
   FOUR's 136 is far outside its spread (380 to 418).
 
 ## Found, not mended
+- **"Child first" doesn't always hold.** A carer who already has a food errand of their own under way finishes it, and once feeding is given up (after 30 minutes) they eat. Village 88, 30 March: Oswin (12%) sets out to
+  feed Fenn (8%), eats at 19:37 with nothing given to Fenn, and at 22:36 Fenn takes berries from Oswin. Found by the last review; mending it means counting everything again, so it was left and said.
 - Somebody turned down by a band asks again at once, over and over (164 times in the count). Older than this round.
 - A starving grown-up still takes out of their own child's hand when the child is the better fed. Older than this round.
 - The ration half of law 2 did nothing in this count: what people held back was always the seed.

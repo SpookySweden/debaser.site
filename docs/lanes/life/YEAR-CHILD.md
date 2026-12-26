@@ -1,7 +1,7 @@
 # A child's hunger: Longroad's year again
 
 Village 88 once more: the same seven people, the same ground, the same first morning, the same gifts. What's new: whoever raises a child now feels its hunger as their own.
-When the child is emptier than they are, they feed it before they eat. They'll ask, trade or take for it before they're starving themselves. And somebody whose own food is
+When the child is emptier than they are, they mean to feed it before they eat (it doesn't always work: see the odd things). They'll ask, trade or take for it before they're starving themselves. And somebody whose own food is
 held back, on rations or as next year's seed, thinks of opening it before they rob a neighbour.
 
 Everything here was read off what the village did. **It went much worse for Longroad than last time**: fifteen starved in the year, where it was two.
@@ -43,7 +43,7 @@ that baby when the new laws start three days before it died is further down.)
 
 Gale and Pell had two children, Kestrel, twelve, and Tamsin, not yet one. By April their own store held little but seed. Pell took bread from the neighbours twenty times, six of
 them for Tamsin and eight for Kestrel. On 10 April Pell opened the seed for Kestrel, and seven minutes later Gale did too, without asking. On the 13th, in the middle of the
-night, both opened it for Tamsin. On the evening of the 15th Pell, down to a fifth of a heart, was still giving Tamsin bread.
+night, both opened it for Tamsin. On the evening of the 15th Pell, down to a fifth of a heart, was still giving Tamsin berries.
 
 Between the 14th and the 17th, seven of the eight starved. Kestrel was the last to go. Gale was left alone.
 
@@ -74,6 +74,8 @@ In the twenty villages over three years:
 
 # Odd things, left alone
 
+- **It doesn't always work.** In Longroad, on the evening of 30 March, Oswin, at an eighth of a heart, set out to feed Fenn and was given berries, and half an hour later ate, with nothing given to Fenn. Later that night
+  Oswin set out again, and Fenn, at almost nothing, took berries from Oswin before being given any.
 - **It was never really the rations. It's the seed.** Last time people with food of their own stole 2,261 times, and all but one of those times what they had was seed corn they
   would not yet touch. This time nobody broke a ration to save themselves a theft. It was always the seed.
 - **Most still rob before they open their own.** They did so 1,249 times, and opened the seed first about 100 times. Mostly because their own had to last: what they had promised
