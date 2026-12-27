@@ -55,7 +55,9 @@ export function learnInks(state: StarState, k: number, first: number, resting: b
     for (let c = 0; c < 3; c += 1) mine.at[c] += (mine.to[c] - mine.at[c]) * (still ? 1 : AFTER);
     mine.ink = pixel(Math.round(mine.at[0]), Math.round(mine.at[1]), Math.round(mine.at[2]));
   }
-  const p = first >= 0 && wants(first) ? first : resting ? [...planets.keys()].find(wants) ?? -1 : -1;
+  // (WORLDS LET GO: nor any other while the one followed is being made again: one is made at a time.)
+  const p = first >= 0 && wants(first) ? first : resting && !(first >= 0 && state.terrain.gone?.has(`${k}:${first}:-1`)) ? [...planets.keys()].find(wants) ?? -1 : -1;
+  state.terrain.learns = p < 0 ? undefined : `${k}:${p}:-1`;
   if (p < 0) return;
   let known = all.get(k * 16 + p);
   if (known === undefined || known.look !== LOOK.version) all.set(k * 16 + p, (known = { look: LOOK.version, ink: known?.ink ?? 0, at: [0, 0, 0], to: [0, 0, 0], again: 0, part: 0, looks: 0, sum: [0, 0, 0, 0], none: false }));
