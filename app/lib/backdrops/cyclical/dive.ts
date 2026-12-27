@@ -2194,8 +2194,8 @@ const HAND_RESTS = 30;
 const farUnder = (galaxy: StarState, picture: Uint32Array, x: number, y: number, env: EngineEnv): number | null =>
   picture.length !== env.w * env.h || bodyUnder(galaxy, x, y) !== null ? null : (behindUnder(picture, env.w, env.h, galaxyCameraOf(galaxy), x, y, (gx, gy, gz) => farShown(galaxy, gx, gy, gz), farLaid.black)?.off ?? null);
 function handOnSky(galaxy: StarState, pixels: Uint32Array, env: EngineEnv): void {
-  // (Held down it turns the view, or takes hold: no hand at rest.)
-  const [x, y] = env.pointer === null || env.pointer.down ? [-1, -1] : [env.pointer.x, env.pointer.y];
+  // (Held down it turns the view, or takes hold; and on a flight the whole sky goes by: no hand at rest.)
+  const [x, y] = env.pointer === null || env.pointer.down || (galaxy.visit !== null && galaxy.visit.arrive < 1) ? [-1, -1] : [env.pointer.x, env.pointer.y];
   let hand = HAND.get(galaxy);
   if (hand === undefined || Math.hypot(hand.x - x, hand.y - y) > 0.01) HAND.set(galaxy, (hand = { x, y, pictures: 0, off: null, drawn: pixels }));
   hand.drawn = pixels;
@@ -3055,7 +3055,8 @@ export const omegaEngine: Engine<OmegaState> = {
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
     if (state.rung !== 'galaxy' || state.galaxy === null) return null;
-    const words = lightWords(state, state.galaxy, x, y, values, env) ?? probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);
+    // (A sun or a world that has come under the hand since is what lies there now.)
+    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);
     return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
   },
   meters: (state, values, env): Reading[] => {

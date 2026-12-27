@@ -38,6 +38,7 @@ const PLANTS = [
   ["the map's share asked at each part's own moment", 'cyclical/nightmap.ts', 'shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)', 'shareAlight(lives, f)'],
   ["the corner's line with the switch off", 'cyclical/dive.ts', 'if (LOOK_BACK.on && galaxy !== null && scaleOf', 'if (galaxy !== null && scaleOf'],
   ['whatever goes by under the hand', 'cyclical/dive.ts', '? hand.off : farUnder(galaxy, hand.drawn, x, y, env)', '? farUnder(galaxy, hand.drawn, x, y, env) : farUnder(galaxy, hand.drawn, x, y, env)'],
+  ['a far galaxy over the name of a sun', 'cyclical/dive.ts', 'const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);', 'const words = lightWords(state, state.galaxy, x, y, values, env) ?? probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);'],
   ['the switch not asked', 'cyclical/dive.ts', 'if (LOOK_BACK.on) farSky.near', 'if (true) farSky.near'],
 ];
 if (process.argv.includes('--plants')) {
@@ -266,11 +267,16 @@ claim('switched off, the sky is asked for as before; on, one pointed at says its
     env.pointer = null; const said = engine.probe(state, x, y, v, env); if (!/SEEN AS/.test(said ?? '')) continue;
     env.pointer = { x, y, down: false }; picture(); const first = engine.probe(state, x, y, v, env); if (!/SEEN AS/.test(first ?? '')) continue;
     for (let k = 0; k < 90; k += 1) picture();
+    const under = L('starfieldplus/hands-picks.ts'), real = under.bodyUnder;
+    if (real(state.galaxy, x, y) !== null) continue; // (a sun has come by itself: another)
     const later = engine.probe(state, x, y, v, env);
+    under.bodyUnder = () => [0, -1];
+    const sun = engine.probe(state, x, y, v, env);
+    under.bodyUnder = real;
     env.pointer = { x: x + 3, y, down: false }; for (let k = 0; k < 40; k += 1) picture();
-    kept = { first, later, moved: engine.probe(state, x + 3, y, v, env) };
+    kept = { first, later, sun, moved: engine.probe(state, x + 3, y, v, env) };
   }
-  assert.ok(kept !== null && kept.later === kept.first && kept.moved !== kept.first, `a second and a half on it says the same, moved it does not: ${JSON.stringify(kept)}`);
+  assert.ok(kept !== null && kept.later === kept.first && kept.moved !== kept.first && / · SUN · /.test(kept.sun), `a second and a half on it says the same, moved it does not, and a sun come under the hand says its name: ${JSON.stringify(kept)}`);
   env.pointer = null; env.still = true; picture();
   assert.match(corner() ?? '', /^THE OLDEST LIGHT HERE SET OFF 1[0-3](\.\d)? BILLION YEARS AGO$/, 'the corner says how old the oldest is');
   KEY.LOOK_BACK.on = false;
