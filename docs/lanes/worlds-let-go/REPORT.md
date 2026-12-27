@@ -1,5 +1,22 @@
 # Worlds let go: the report
 
+## The landing (27 December 2026, on main 509f2164a; what stands below is the lane's own report of the 26th)
+**What isn't right:**
+- **The whole tab after 24 worlds is +118 MB, the brief wanted 60 at most.** Accepted by the coordinator (27 December): the tab swings by some 100 MB on both sides, what its threads hold is the steadier measure, and at the end of the second round the tab stands at +18.
+- **Flying back to a world let go is a little dearer:** one picture in twenty 17.2 ms for 16.3 (0.5 more is allowed), the time over 25 ms there 14.8 ms a ride for 9.0. By the timing rule chance gives as much 27 times in 100; likely some of it is real, for its ground is made again on that flight. No picture there over 35 ms.
+- **Not timed on the laptop.** The 40 MB don't count main's new `tear` rows of icy ground: at most some 1 MB a world, by arithmetic.
+- The pictures of the ride back end before the ball is reached: that moment rests on the check (SOON, SAME) and on `same.cjs`.
+
+| The same galaxy, 24 worlds twice in the real page, over the page that has seen one | `main` | this |
+|---|---|---|
+| Held in its threads: after 24 / after the second round | +219 / +244 MB | **+24 / +24** |
+| The tab: after 24 / after the second round | +235 / +183 MB | +118 / +18 |
+
+**Times:** 12 pairs by turns on six of GitHub's computers, helpers alive in every ride. A whole ride: middle 8.9 / 8.9 ms, one in twenty 19.5 / 19.5, pictures over 35 ms 25.6 / 22.3. NOT A MISS. The stopwatch (`cost.cjs`) was mended first: main's helpers came too late, which had made the rides of the 26th void.
+**Pictures:** ten worlds 0 cells apart from main; back to the first three 394 of 8,478 differ, at most 2,925 cells of 57,600, while the ground comes in again: to the number what the lane had.
+**One mend:** the fresh read found that a world edited into a gas giant after its ground had gone was waited for for good; claim 11 (GROUNDLESS) with its plant.
+**Checks:** 257 of 258 green on the join, before that mend; `check-record-alive` is red on main too (SAME, level 8). Here its PAGE was over as well, 1.002 ms one in a thousand where 1 is allowed: a stopwatch, and it reads none of the files changed. After the mend a short run: types, lint, tokens, build, this check with its plants and five others.
+
 ## What isn't right, first
 - **Coming back shows its fine ground a moment later than `main`, which still had it.** It is what a first visit shows: some of the pictures on the way in and in the first second in orbit differ, by at most 5% of the cells (numbers below).
 - **Out on the web the last galaxy's worlds stay**, up to the 40 MB, till one goes into another galaxy: nothing of the ground runs there to let them go.
