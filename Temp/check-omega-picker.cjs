@@ -127,14 +127,14 @@ const test = {
   },
   air() {
     const me = open({ picker: { lines: true }, plants, w: 384, h: 216 }), F = me.L('starfieldplus/flights.ts'), T = me.L('starfieldplus/step-ground.ts'), g = me.g; let k = -1, p = -1;
-    for (let n = 0; n < g.systems.length && k < 0; n += 1) g.systems[n].planets.forEach((_, q) => { if (k >= 0) return; F.goTo(g, n, me.values(), q); g.visit.arrive = 1; if (T.terrainCanFollow(g, g.visit)) [k, p] = [n, q]; });
+    for (let n = 0; n < g.systems.length && k < 0; n += 1) g.systems[n].planets.forEach((_, q) => { if (k >= 0) return; F.goTo(g, n, me.values(), q); g.visit.arrive = 1; me.rest(2); if (T.terrainCanFollow(g, g.visit) && Number.isFinite(g.pickX[q])) [k, p] = [n, q]; });
     me.world(k, p); for (let n = 0; n < 4000 && !(T.nearGround(g) === 0); n += 1) { if (n % 12 === 0) me.act('wheel-in'); me.step(); me.draw(); }
     assert.equal(T.nearGround(g), 0, 'air: come down under it'); me.rest(30);
     const { on, off } = require('./picker/orbits-off.cjs')(me); let n = 0; for (let i = 0; i < on.length; i += 1) if (on[i] !== off[i]) n += 1;
     assert.equal(n, 0, `air: ${n} cells of orbit under the air`); say('ok air    under the air no cell of any orbit');
   },
   off() {
-    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); return seen; };
+    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); if (![0, 1, 2, 3].some((q) => Number.isFinite(me.g.pickX[q]))) throw new Error('no world in the picture'); return seen; };
     const now = ride(ROOT, plants), was = ride(BASE, []); let n = 0; now.forEach((a, i) => a.forEach((x, j) => { if (x !== was[i][j]) n += 1; }));
     assert.equal(n, 0, `off: ${n} cells differ from ${BASE}`); say(`ok off    ${now.length} pictures between a sun and its worlds are ${BASE}'s, cell for cell`);
   },

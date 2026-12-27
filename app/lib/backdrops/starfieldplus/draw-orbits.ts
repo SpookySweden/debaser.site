@@ -130,7 +130,7 @@ function layerLine(pixels: Uint32Array, camera: Camera, w: number, h: number, ra
   ringReach(RING, camera, REACH);
   ringAnew(REACH.near, REACH.far, rail.a * scale, w * h);
   [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, 0, 0];
-  orbitDots(RING, SIGHT, FINE, (sx, sy, away, angle, come) => {
+  orbitDots(RING, SIGHT, PICKER.solid ? UNBROKEN : FINE, (sx, sy, away, angle, come) => {
     const i = Math.floor(sy) * w + Math.floor(sx);
     const lit = (readable ? ringLight(light, angle, away) : light) * come;
     const wakes = readable && wakeShare > 0, ink = wakes ? mix(colour, onRing.ink, wakeShare) : colour;
