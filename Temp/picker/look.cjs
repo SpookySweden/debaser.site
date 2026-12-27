@@ -6,7 +6,7 @@
 const fs = require('node:fs'), { spawn } = require('node:child_process'), sharp = require('sharp');
 const { open, find } = require('./kit.cjs'), W = 600, H = 323, out = process.argv[2], at = process.argv.indexOf('--part');
 const WAYS = [['today', 'AS IT IS TODAY', {}], ['fine', 'FINE DOTS, ONE UNBROKEN LINE', { lines: true }], ['solid', 'EVERY LINE UNBROKEN', { lines: true, solid: true }]];
-const SYSTEMS = [['few', 'FOUR WORLDS', [4, 4], (q) => q.moons.length > 0 && !q.ring], ['many', 'SIX WORLDS OR MORE', [6, 12], (q) => q.moons.length > 0], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
+const SYSTEMS = [['few', 'FOUR WORLDS', [4, 4], (q) => q.moons.length > 0 && !q.ring], ['many', 'FIVE WORLDS OR MORE', [5, 12], (q) => q.moons.length > 0], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
 const STAGES = ['family', 'closer', 'moons', 'beside'], SAID = { family: 'THE WHOLE FAMILY', closer: 'CLOSER TO ITS SUN', moons: 'A WORLD WITH ITS MOONS', beside: 'BESIDE IT' };
 function part(way, system) {
   const me = open({ picker: WAYS.find((x) => x[0] === way)[2] }), [, , worlds, good, nth = 0] = SYSTEMS.find((x) => x[0] === system), { k, p } = find(me, worlds, good, nth);
