@@ -19,6 +19,8 @@ export const WEB = { on: 'journey-on', off: 'journey-off', look: 'journey-look',
 
 /** The part of the hour it is there for, in minutes. */
 export const HOUR = { from: 4.8, to: 36 };
+/** Said while the web is still being made and one has rolled on already: the map gives a little and holds, and this is why. */
+export const GATHERS = 'GATHERING THE WEB';
 /** Said once, at the shape. */
 export const SAID = ['A MODEL. NOBODY CAN STAND HERE'] as const;
 

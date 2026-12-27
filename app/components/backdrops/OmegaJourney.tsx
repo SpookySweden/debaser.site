@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
-import { acrossWords, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
+import { acrossWords, GATHERS, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
@@ -21,8 +21,9 @@ const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
 let outOnce = false;
 const askedOut = () => (outOnce ||= outAsked(window.location.search));
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** How often the switch is said again until the sky answers, and how long the line stands. */
+/** How often the switch is said again until the sky answers, how long one waits for the web before that is said, and how long the line stands. */
 const AGAIN_MS = 700;
+const WAITS_MS = 350;
 const LINE_MS = 6000;
 
 export default function OmegaJourney() {
@@ -114,7 +115,18 @@ function OneMoreRoll() {
     const timer = window.setTimeout(() => setLine((n) => n + 1), LINE_MS);
     return () => window.clearTimeout(timer);
   }, [atShape, line]);
-  const words = atShape && line < SAID.length ? SAID[line] : '';
+  // (Only to who has waited a moment: words that come and go in a blink say nothing.)
+  const waits = says?.view === 'wait';
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = window.setTimeout(() => setLong(true), WAITS_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setLong(false);
+    };
+  }, [waits]);
+  const words = waits && long ? GATHERS : atShape && line < SAID.length ? SAID[line] : '';
   // (Where one is, for a page that is looked at by a machine: it says nothing to anybody.)
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view ?? 'map'} data-sandbox-keep="" aria-live="polite">
@@ -204,7 +216,7 @@ function Journey() {
     const timer = window.setTimeout(() => setLine((n) => n + 1), LINE_MS);
     return () => window.clearTimeout(timer);
   }, [atShape, line]);
-  const words = atShape && line < SAID.length ? SAID[line] : says?.view === 'wait' ? 'GATHERING THE WEB' : says?.view === 'room' ? acrossWords(says.across) : '';
+  const words = atShape && line < SAID.length ? SAID[line] : says?.view === 'wait' ? GATHERS : says?.view === 'room' ? acrossWords(says.across) : '';
   if (words === '') return null;
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view} data-sandbox-keep="" aria-live="polite">

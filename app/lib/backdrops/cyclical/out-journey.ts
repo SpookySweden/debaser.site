@@ -1,4 +1,5 @@
 import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
+import { EVEN_WHEEL, glide, glideSeen, wheelHeard } from '../even-wheel';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
@@ -149,13 +150,22 @@ function step(state: OmegaState, values: Values, page: EngineEnv): void {
     const gives = Math.log(OUT.gives);
     const goal = ready ? Math.min(far, out.to) : Math.min(Math.max(k, gives), gives * (1 - Math.exp(-out.to / gives / 2)));
     out.waits = !ready;
-    // (It sets off softly and comes to rest softly, and never goes past: so notch after notch is one even way.)
-    const left = goal - k;
     const { soft, most } = ROLLS;
-    const goes = Math.max(-most, Math.min(most, out.goes + soft * soft * left - 2 * soft * out.goes));
-    const there = still || (Math.abs(left) < 2e-4 && Math.abs(goes) < 2e-4);
-    out.goes = there ? 0 : goes;
-    k = there ? goal : Math.max(0, Math.min(far, k + goes));
+    // (EVEN WHEEL: many rolls are one glide, as everywhere in OMEGA. It counts how NEAR one is, so the way out has the sign turned. Null: no roll sent it there.)
+    const by = EVEN_WHEEL.on && !still ? glide(out, 'near', -k, -goal, most * 60) : null;
+    if (by !== null) {
+      out.goes = -by - k;
+      k = Math.max(0, Math.min(far, -by));
+    } else {
+      // (It sets off softly and comes to rest softly, and never goes past.)
+      const was = k;
+      const left = goal - k;
+      const goes = Math.max(-most, Math.min(most, out.goes + soft * soft * left - 2 * soft * out.goes));
+      const there = still || (Math.abs(left) < 2e-4 && Math.abs(goes) < 2e-4);
+      out.goes = there ? 0 : goes;
+      k = there ? goal : Math.max(0, Math.min(far, k + goes));
+      if (EVEN_WHEEL.on) glideSeen(out, 'near', -was, -k, -goal);
+    }
     if (k <= 2e-4 && out.to <= 0) return atHome(out);
   }
   if (k < out.pose.k) out.pose = rolledIn(out.pose, k);
@@ -314,6 +324,7 @@ function action(state: OmegaState, name: string, values: Values, page: EngineEnv
   const minute = minuteOf(state);
   if (!away(out)) {
     if (OUTWARD.has(name) && charted(state) && inHour(minute) && minute < HOMEWARD && out.web?.failed !== true) {
+      if (EVEN_WHEEL.on) wheelHeard(name);
       Object.assign(out, { to: ROLLS.notch, went: true, rests: 0, held: false, spin: null, home: null, bars: { left: env.solids, now: null, steps: 0 } });
       if (still) step(state, values, env);
       return tell();
@@ -323,6 +334,8 @@ function action(state: OmegaState, name: string, values: Values, page: EngineEnv
   }
   const far = farOf(out.chart.per, env.w, env.h);
   const [what, a = 0, b = 0] = name.split(' ').map((v, i) => (i === 0 ? v : Number(v))) as [string, number?, number?];
+  // (The hand's beat, for the rolls that never reach OMEGA's own ear.)
+  if (EVEN_WHEEL.on && (OUTWARD.has(what) || INWARD.has(what) || what === 'wide')) wheelHeard(what);
   if (OUTWARD.has(what)) {
     if (out.home !== null && minute < HOMEWARD) Object.assign(out, { home: null, to: out.pose.k });
     out.to = Math.min(far, out.to + ROLLS.notch);
