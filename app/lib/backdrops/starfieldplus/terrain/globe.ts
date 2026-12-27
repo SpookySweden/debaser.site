@@ -2406,7 +2406,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const edgeOn = thick > 0 && air.height > 0 && r >= EDGE_LEAST;
   // (ONE LIGHT: how wide its air is, in radii, and how far out it is drawn.)
   const airWide = one > 0 && edgeOn ? Math.max(air.height, viaCam ? (airLeast(focal / D) * D) / focal : airLeast(r) / r) : air.height;
-  const airEnds = one > 0 && edgeOn ? airTables(air, second === undefined ? Lz : Math.max(Lz, second.z / (Math.hypot(second.x, second.y, second.z) || 1))) : 0;
+  const airEnds = one > 0 && edgeOn ? airTables(air, second === undefined ? Lz : Math.max(Lz, (second.z / (Math.hypot(second.x, second.y, second.z) || 1)) * Math.min(1, second.lit2 / Math.max(1e-6, second.lit1)))) : 0;
   const airTop = one > 0 && edgeOn ? (one < 1 ? Math.max(air.height, airWide * airEnds) : airWide * airEnds) : air.height;
   const reach = edgeOn || (thick > 0 && air.height * r >= 0.75) ? 1 + Math.max(airTop, edgeOn ? EDGE / r : 0) : 1;
   const hazeK = 0.05 + 0.1 * thick;
@@ -2846,7 +2846,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           if (b * b < clearOf * (dx * dx + dy * dy + dz * dz)) {
             sBiome[s] = OFF;
             sHit[s] = 1;
-            if (airy) sTv[s] = -1;
+            sTv[s] = -1; // (Not known, whether or not this light is on: a set kept at rest may be drawn once it is.)
             continue;
           }
         }
@@ -2888,7 +2888,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               sLight[s] = LIT.light;
             }
             sHit[s] = RAY[7] >= airTop && (one >= 1 || RAY[7] * focal >= EDGE * RAY[6]) ? 1 : 0;
-          } else sHit[s] = thick === 0 || (RAY[7] >= airTop && (!edgeOn || RAY[7] * focal >= EDGE * RAY[6])) ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
+          } else {
+            sTv[s] = -1;
+            sHit[s] = thick === 0 || (RAY[7] >= airTop && (!edgeOn || RAY[7] * focal >= EDGE * RAY[6])) ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
+          }
           continue;
         }
         if (lift !== null) {

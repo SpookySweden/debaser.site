@@ -165,6 +165,12 @@ river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper th
 **With five more (LANDS TOGETHER 2, 2026-12-24, off):** seas that shrink, beds and cuts, ice, deltas, reefs. The order of causes and who asks whom: `docs/lanes/lands-together-2/CAUSES.md`, one table, each line with a claim in `Temp/check-lands-together-2.cjs`.
 **Whoever wants to know the land at a place asks `terrain/land-at.ts`** (`landAt`: height, slope, kind, water, ice, river; `heightOf`: the height alone; `rockAt`, `inkOfBed`: the bed of its rock) and nothing under it. It is the tiles' own reading (`readPlace` in `tiles.ts`), so it says what is drawn.
 
+## One light on the ball (ONE LIGHT, 2026-12-27, off: `ONE_LIGHT.on` in `starfieldplus/terrain/one-light.ts`)
+
+A rocky world seen from space is lit in four flat steps that cross land, sea and cloud alike, and its air is dotted steps outside the edge; from 0.75 to 0.18 radii up it gives way to the ground's own light. The law, its
+inks and its tables are in `one-light.ts`; `globe.ts` draws with it (`one`: how much of it a picture has) and `two.ts` asks it for two suns. **The drawer reads its dots and its clouds' inks from those tables with the switch
+off too.** Proof: `Temp/check-terrain-one-light.cjs` (`--plants`); pictures, film and times: `Temp/world-light/`; the report: `docs/lanes/one-light/REPORT.md`. (`Temp/ONE-LIGHT` is an older piece's, about galaxies.)
+
 ## Into a gas world (2026-12-25)
 
 One switch, off: `GAS_WAY.on` in `starfieldplus/gas/way.ts` (off: today's striped disc, cloud tops and stop, cell for cell). On, a gas world has one drawer from the ball seen whole to where no light is left. The facts it

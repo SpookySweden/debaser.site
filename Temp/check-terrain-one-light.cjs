@@ -66,9 +66,9 @@ function leapOf(L, how, on) {
     if (last !== null) { let d = 0; for (let i = 0; i < px.length; i += 1) for (const k of [0, 8, 16]) d += Math.abs(((px[i] >>> k) & 255) - ((last[i] >>> k) & 255)); moved.push(d / px.length); }
     last = px.slice();
   });
-  let most = 0, where = 0;
-  for (let n = 8; n < moved.length - 8; n += 1) { const round = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => moved[n + k]).sort((a, b) => a - b); const leap = moved[n] / (0.5 * (round[3] + round[4]) + 0.2); if (leap > most) [most, where] = [leap, n]; }
-  return { most, where };
+  let most = 0, where = 0; const each = [];
+  for (let n = 8; n < moved.length - 8; n += 1) { const round = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => moved[n + k]).sort((a, b) => a - b); const leap = moved[n] / (0.5 * (round[3] + round[4]) + 0.2); each[n] = leap; if (leap > most) [most, where] = [leap, n]; }
+  return { most, where, each };
 }
 /** In a hundred cells, how many may be others at either end of it, and by how much of 255 a cell must differ to be another. */
 const ENDS = 0.6;
@@ -85,7 +85,8 @@ function endsOf(L, only = null) {
   }
   M.oneShare = share; L.FIN.READ.on = false; return out;
 }
-const leaps = (most, was) => most > LEAP && most > was * 1.1;
+/** Whether any picture leaps, that does not leap the same with the switch off. */
+const leaps = (one, was) => one.each.some((leap, n) => leap > LEAP && leap > was.each[n] * 1.1);
 const pin = arg('--pin');
 if (pin !== null) { console.log(`PINS ${JSON.stringify(sums(load({ rev: pin }), false))}`); process.exit(0); }
 const others = (now) => Object.keys(now).filter((name) => now[name] !== PINS[name]);
@@ -106,8 +107,10 @@ if (process.argv.includes('--plants')) {
   }
   for (const [name, how, plants] of [
     ['the light changed all at once on the way down', 'one sun', [['one-light.ts', '  return t * t * t * (t * (t * 6 - 15) + 10);', '  return t < 0.5 ? 0 : 1;']]],
+    ['...and under two suns', 'two suns', [['one-light.ts', '  return t * t * t * (t * (t * 6 - 15) + 10);', '  return t < 0.5 ? 0 : 1;']]],
+    ['...and on the readable ground', 'readable', [['one-light.ts', '  return t * t * t * (t * (t * 6 - 15) + 10);', '  return t < 0.5 ? 0 : 1;']]],
   ]) {
-    const L = load({ plants }); const { most, where } = leapOf(L, how, true); const red = leaps(most, leapOf(L, how, false).most);
+    const L = load({ plants }); const one = leapOf(L, how, true); const { most, where } = one; const red = leaps(one, leapOf(L, how, false));
     if (!red) missed += 1;
     console.log(`${red ? 'seen red' : 'NOT SEEN'}: ${name} (a leap of ${most.toFixed(2)} at picture ${where})`);
   }
@@ -128,6 +131,6 @@ const low = others(sums(L, true, (name) => name.includes(' low ')));
 if (low.length > 0) { console.log(`FAIL LOW: with the switch on ${low.length} pictures near the ground are others: ${low.join('; ')}`); process.exit(1); }
 const ends = endsOf(L); const said = Object.entries(ends).map(([how, [none, all]]) => `${how} ${none.toFixed(2)}, ${all.toFixed(2)}`).join('; ');
 if (Object.values(ends).some(([none, all]) => none > ENDS || all > ENDS)) { console.log(`FAIL ENDS: in a hundred cells, a breath of it and all but a breath: ${said} (at most ${ENDS})`); process.exit(1); }
-const ways = ['one sun', 'two suns', 'readable'].map((how) => { const [one, was] = [leapOf(L, how, true), leapOf(L, how, false)]; return { how, ...one, was: was.most, red: leaps(one.most, was.most) }; });
+const ways = ['one sun', 'two suns', 'readable'].map((how) => { const [one, was] = [leapOf(L, how, true), leapOf(L, how, false)]; return { how, ...one, was: was.most, red: leaps(one, was) }; });
 if (ways.some((w) => w.red)) { console.log(`FAIL WAY: ${ways.map((w) => `${w.how}: picture ${w.where} leaps by ${w.most.toFixed(2)}, off ${w.was.toFixed(2)}`).join('; ')} (at most ${LEAP})`); process.exit(1); }
 console.log(`ok: OFF all ${Object.keys(PINS).length} pictures are the ones there were; LOW near the ground nothing of it is left; ENDS in a hundred cells ${said}; WAY the greatest leaps ${ways.map((w) => `${w.how} ${w.most.toFixed(2)} (off ${w.was.toFixed(2)})`).join(', ')}`);
