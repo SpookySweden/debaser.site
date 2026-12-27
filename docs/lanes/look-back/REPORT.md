@@ -40,5 +40,6 @@
 | The page as it is served | `page.cjs`: a real build, a real mouse | the key opens it; pointed at, the words come and stay; larger in SHOW; without the key nothing |
 | The time a picture | `cost.cjs`: main, off, on by turns in one process, on GitHub's computers | on 0.03 to 0.14 ms less than off (a loop over 3,400 dice is gone); off as main within 0.07 |
 | The rest | types, lint, tokens, build, the changed checks | green but for what is red on main in the same words: `record-alive`; and of those run at home only: `omega-gentle-from`, `owed-renders`, `world-afar` |
+| Together with ONE LIGHT, which came to main meanwhile | types, lint, tokens, build, the comparison with main again (its STARFIELDPLUS scenes left out), and the 13 checks nearest to this | green; the whole list of changed checks ran just before that merge |
 
 Other benches in `Temp/look-back/`: `still.cjs`, `film.cjs`, `views.cjs` (pictures); `count.cjs`, `inks.cjs`, `births.cjs` (sums).
