@@ -28,6 +28,14 @@ A world seen from space is lit by one light, behind a switch that is **off**: `O
 
 Ten faults planted, all to be seen red. Read twice by a fresh reviewer: no must-fix; its eight points are in.
 
+**The checks this can touch** (257, on GitHub's computers, on the last drawer code): all green but what is red on `main` too:
+| Red | Here | On `main` |
+|---|---|---|
+| `check-record-alive` (SAME: its level 8; now and then PAGE, a time) | [run](https://github.com/SpookySweden/debaser.site/actions/runs/52074119622) | [the same squares and counts](https://github.com/SpookySweden/debaser.site/actions/runs/52073952045), [again](https://github.com/SpookySweden/debaser.site/actions/runs/52076277395) |
+| `check-land-in-the-picture` (kept at home; run alone) | [run](https://github.com/SpookySweden/debaser.site/actions/runs/52075682154) | [in the same words](https://github.com/SpookySweden/debaser.site/actions/runs/52076144077) |
+
+Kept at home, run alone and green: `check-starfieldplus-grand`, `check-cyclical-dive`. Two older checks (`check-terrain-broken-cloud`, `check-terrain-pale-ice`) plant their faults on lines that were rewritten here; they hook the new ones. The other nine kept at home were not run: they are red on `main` already, or need a build, the live site or the prepared land.
+
 ## What it costs
 The middle picture at 600 x 323 with the ball seen whole, in turns with `main` on one of GitHub's computers (`Temp/world-light/cost.cjs`):
 
