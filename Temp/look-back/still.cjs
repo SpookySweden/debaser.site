@@ -5,7 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp');
 const K = require('./kit.cjs'), opt = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
 const ALONE = process.argv.includes('--alone'), [, , dir, list] = process.argv, S = 2, HEAD = 40, how = { stage: opt('--stage', 'world'), out: Number(opt('--out', 0)), turn: opt('--turn', '').split(',').filter(Boolean) };
-const name = `${ALONE ? 'alone-' : ''}${how.stage}-${how.out}${how.turn.map((t) => t[0]).join('')}`;
+const name = `${ALONE ? 'alone-' : ''}${opt('--name', `${how.stage}-${how.out}`)}`;
 const big = (px) => sharp(Buffer.from(px.buffer.slice(0)), { raw: { width: K.W, height: K.H, channels: 4 } }).removeAlpha().resize(K.W * S, K.H * S, { kernel: 'nearest' }).png().toBuffer();
 const head = (t) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${K.W * S}" height="${HEAD}"><rect width="100%" height="100%" fill="#15171a"/><text x="14" y="29" font-family="DejaVu Sans" font-weight="bold" font-size="25" fill="#f0f0e6">${t}</text></svg>`)).png().toBuffer();
 (async () => {

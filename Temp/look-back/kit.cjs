@@ -10,15 +10,19 @@ const E = require('../even-wheel/kit.cjs');
 const [W, H] = [600, 323];
 const HOUR = 414 * 600_000; // (`../no-hitch/kit.cjs`: the cycle it plays in, of ten minutes each)
 function stand(on, { stage = 'world', out = 0, turn = [], w = W, h = H, root = E.ROOT, plants = [] } = {}) {
-  const told = {}; let keys = null;
+  const told = {};
   const me = E.place(root, stage, { w, h, plants, before: (L) => {
     const N = L('starfieldplus/nightsky.ts'), real = N.drawSmall;
     N.drawSmall = (...a) => { const alone = (told.alone ??= new Uint32Array(w * h)); alone.fill(0xff000000 >>> 0); const bare = new Uint32Array(w * h); real(bare, ...a.slice(1)); for (let i = 0; i < bare.length; i += 1) if (bare[i] !== 0) alone[i] = bare[i]; return (told.specks = real(...a)); };
-    if (on !== null) (keys = L('look-back-key.ts').LOOK_BACK).on = on;
+    // (The page's own colours, put in before the first picture is drawn: what sees keeps the inks of the palette it first met, so later is too late.)
+    const sky = L('cyclical/survey.ts').surveyEngine, draw = sky.render, X = L('engine.ts'), css = fs.readFileSync(path.join(E.ROOT, 'app/theme/tokens.css'), 'utf8');
+    let own = false;
+    sky.render = (s, v, px, palette, env) => {
+      if (!own) { for (const n of X.DYES) palette[n] = X.pixelFromHex(new RegExp(`--dye-${n}:\\s*(#[0-9a-fA-F]{6})`).exec(css)[1]); env.ground = X.pixel(3, 7, 5); own = true; }
+      return draw(s, v, px, palette, env);
+    };
+    if (on !== null) L('look-back-key.ts').LOOK_BACK.on = on;
   } });
-  const css = fs.readFileSync(path.join(E.ROOT, 'app/theme/tokens.css'), 'utf8');
-  for (const n of me.E.DYES) me.palette[n] = me.E.pixelFromHex(new RegExp(`--dye-${n}:\\s*(#[0-9a-fA-F]{6})`).exec(css)[1]);
-  me.env.ground = me.E.pixel(3, 7, 5);
   me.point(null);
   for (let k = 0; k < out; k += 1) { me.act('wheel-out'); E.rest(me, 12); }
   for (const way of turn) { me.act(way); E.rest(me, 6); }
