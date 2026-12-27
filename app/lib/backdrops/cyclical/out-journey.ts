@@ -1,5 +1,5 @@
 import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
-import { EVEN_WHEEL, glide, glideSeen, wheelHeard } from '../even-wheel';
+import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-wheel';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
@@ -112,6 +112,8 @@ function step(state: OmegaState, values: Values, page: EngineEnv): void {
   const env = fitted(out, page, 1);
   const still = env.still === true;
   const past = away(out);
+  // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`. Out here the rolls go by that clock.)
+  if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
   const minute = minuteOf(state);
   const chart = charted(state);
@@ -324,7 +326,11 @@ function action(state: OmegaState, name: string, values: Values, page: EngineEnv
   const minute = minuteOf(state);
   if (!away(out)) {
     if (OUTWARD.has(name) && charted(state) && inHour(minute) && minute < HOMEWARD && out.web?.failed !== true) {
-      if (EVEN_WHEEL.on) wheelHeard(name);
+      if (EVEN_WHEEL.on) {
+        // (What was rolled before this one is none of its business.)
+        wheelStep();
+        wheelHeard(name);
+      }
       Object.assign(out, { to: ROLLS.notch, went: true, rests: 0, held: false, spin: null, home: null, bars: { left: env.solids, now: null, steps: 0 } });
       if (still) step(state, values, env);
       return tell();
