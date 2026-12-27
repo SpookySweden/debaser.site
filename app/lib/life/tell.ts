@@ -12,7 +12,7 @@ import { VALUE_NAMES, valueWord, type ValuesData } from './core/sim/Values';
 import type { Npc } from './core/world/Npc';
 import { DAY_STEPS, Village } from './village';
 
-type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor' | 'sowed' | 'harvest' | 'seed' | 'store' | 'empty' | 'kept' | 'rations' | 'more' | 'winter' | 'parted' | 'sent-on' | 'set-out' | 'stays-on' | 'lesson';
+type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor' | 'sowed' | 'harvest' | 'seed' | 'store' | 'empty' | 'kept' | 'rations' | 'more' | 'winter' | 'parted' | 'sent-on' | 'set-out' | 'stays-on' | 'lesson' | 'for-child' | 'broke';
 type Moment = { day: number; time: string; kind: Kind; who: string; to: string; text: string; odd?: boolean }; // odd = told before others of its kind
 type Errand = { day: number; time: string; goal: string; reason: string };
 
@@ -45,6 +45,8 @@ const MATTERS: Record<Kind, { weight: number; most: number }> = {
   hate: { weight: 7, most: 4 },
   share: { weight: 6, most: 3 },
   refused: { weight: 5, most: 3 },
+  'for-child': { weight: 9, most: 4 },
+  broke: { weight: 6, most: 2 },
   insult: { weight: 5, most: 2 },
   repay: { weight: 4, most: 2 },
   band: { weight: 4, most: 2 },
@@ -313,9 +315,17 @@ export class Teller {
       const mine = this.errands.get(who) ?? [];
       mine.push({ day, time, goal: e.goal, reason: e.reason });
       this.errands.set(who, mine);
-    } else if (e.type === 'gave-food' && npc && other) this.gave(npc, other, String(e.detail?.item ?? 'food').toLowerCase());
+    } else if (e.type === 'gave-food' && npc && other) {
+      const item = String(e.detail?.item ?? 'food').toLowerCase();
+      this.gave(npc, other, item);
+      const small = nice(String(e.detail?.for ?? ''));
+      if (small) this.add('for-child', to, small, `${this.aged(other)} asked ${this.aged(npc)} for food for ${small}, and ${who} gave them ${item === 'apple' ? 'an apple' : item}.`);
+    } else if (e.type === 'broke-ration' && npc) {
+      this.add('broke', who, '', `${this.aged(npc)} ${e.detail?.seed ? 'opened the seed that had been kept back' : 'broke their own ration'}, with a heart ${this.heart(npc)} full${e.detail?.sooner ? ", sooner than take another's" : ''}.`);
+    }
     else if (e.type === 'refused-food' && npc && other) {
       this.plates.push({ day, to, by: who, fed: false });
+      const small = nice(String(e.detail?.for ?? ''));
       // (Said already how it was asked: the answer goes with it.)
       const q = this.asking;
       if (q?.by === e.target && q?.of === e.actor && q?.day === day && q?.time === time) {
@@ -325,7 +335,7 @@ export class Teller {
         return;
       }
       const spare = this.because(npc, other, -1, 2);
-      this.add('refused', who, to, `${this.aged(other)} asked ${this.aged(npc)} for food, with a heart ${this.heart(other)} full, and ${who} said no.${spare ? ` What ${who} held against ${to}: ${spare}.` : ` ${who}'s own heart was ${this.heart(npc)} full.`}`);
+      this.add(small ? 'for-child' : 'refused', who, to, `${this.aged(other)} asked ${this.aged(npc)} for food${small ? ` for ${small}` : ''}, with a heart ${this.heart(other)} full, and ${who} said no.${spare ? ` What ${who} held against ${to}: ${spare}.` : ` ${who}'s own heart was ${this.heart(npc)} full.`}`);
     } else if (e.type === 'insult' && npc && other) {
       this.add('insult', who, to, `${this.aged(npc)} insulted ${this.aged(other)} to their face.${this.grudge(npc, other)}`);
     } else if (e.type === 'gone') this.gone(who, e);
@@ -524,7 +534,9 @@ export class Teller {
       const guilt = /GUILT ([\d.]+)/.exec(goal?.reason ?? '')?.[1];
       const need = /DESPERATE (\d+)%/.exec(goal?.reason ?? '')?.[1];
       const asleep = / IS ASLEEP/.test(goal?.reason ?? '');
-      const why = `${need ? ` ${x} was ${need}% desperate` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}`;
+      const small = nice(/ FOR ([A-Z]+(?: \d+)?),/.exec(goal?.reason ?? '')?.[1] ?? '');
+      const own = /SOONER THAN OPEN MY OWN: ([A-Z ]+)/.exec(goal?.reason ?? '')?.[1];
+      const why = `${need ? ` ${x} was ${need}% desperate${small ? ` for ${small}` : ''}` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}${own ? ` ${x} had food of their own, and robbed sooner than open it: ${own.toLowerCase()}.` : ''}`;
       this.beforeHate(y, x);
       this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${store ? `${y}'s store` : this.aged(b)}${store ? '' : b.parents.includes(a.data.name) ? ', their own child' : b.carer === a ? `, whom ${x} was raising` : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, !store && (b.carer === a || b.parents.includes(a.data.name)));
     }
@@ -705,6 +717,12 @@ export function errand({ goal, reason }: { goal: string; reason: string }): stri
     }
     case 'join':
       return `Went to ask ${name(/, ([A-Z]+) HAS ONE/)} to let them live by their store.`;
+    case 'plead': {
+      const small = / FOR ([A-Z]+(?: \d+)?),/.exec(reason)?.[1];
+      return `Went to ask ${name(/, ([A-Z]+) MIGHT SHARE/)} for food${small ? ` for ${nice(small)}` : ''}: ${pct}% desperate.`;
+    }
+    case 'ration':
+      return `${/ONLY THE SEED/.test(reason) ? 'Went to open the seed kept back' : 'Broke their own ration'}${/SOONER THAN TAKE/.test(reason) ? ', sooner than rob' : ''}.`;
     case 'search':
       return `Walked further than usual for food: ${pct}% desperate.`;
     case 'steal':
