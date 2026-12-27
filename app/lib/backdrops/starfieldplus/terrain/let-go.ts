@@ -75,7 +75,8 @@ function letGo(ts: TerrainState, key: string, w: World): void {
  */
 function madeAgain(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, clock: number): boolean {
   const w = terrainWorld(ts, systems, system, planet);
-  if (w === null) return false;
+  // (Known and none: EDIT has made it a world without ground meanwhile, so nothing comes. Not known yet: it is being made.)
+  if (w === null) return ts.worlds.has(`${system}:${planet}:-1`);
   const wt = ts.seen.get(w.key)?.tiles ?? ts.made?.get(w.key);
   if (wt === undefined || wt.rivers.baked) return true;
   bakeSome(wt, clock, BAKE_MS, () => performance.now(), ts.frame);

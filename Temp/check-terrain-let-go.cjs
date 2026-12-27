@@ -12,6 +12,7 @@
  * 8. COLOURS: with room for none, every world of a system still gets its colour from afar, and none is made over and over for it.
  * 9. ANOTHER: in another galaxy, the ground of the one left goes, whoever still holds its sky.
  * 10. BESIDE: two skies that move side by side leave each other's ground alone.
+ * 11. GROUNDLESS: a world whose ground went, and that EDIT then made a gas giant, isn't waited for for good.
  */
 'use strict';
 const { spawn } = require('node:child_process');
@@ -31,6 +32,7 @@ const PLANTS = {
   beside: ['a sky is left as soon as another moves', [[LET, 'const STILL = 120;', 'const STILL = 0;']]],
   colours: ['the one whose colour is learnt may go', [[LET, ' && k !== ts.learns', '']]],
 };
+PLANTS.groundless = ['a world without ground is waited for', [[LET, 'if (w === null) return ts.worlds.has(`${system}:${planet}:-1`);', 'if (w === null) return false;']]];
 const keyOf = ([k, q]) => `${k}:${q}:-1`;
 const total = (h) => h.tiles + h.rivers + h.clouds + h.inks + h.waiting;
 
@@ -156,6 +158,15 @@ const RUNS = {
     let bare = 0;
     for (let i = 0; i < 400; i += 1) { keepWorlds(other, p.g.systems, null, true, 0); p.step(); if (i % 4 === 0) p.draw(); if (!ts.worlds.has(keyOf(one)) || ts.seen.size === 0) bare += 1; }
     return [ts.seen.size === 1 && bare === 0, `400 steps of two skies by turns: ${bare} with the world of the one gone`];
+  },
+  async groundless(o) {
+    const p = await K.open(room(o)), list = K.worldsOf(p, 3), [a] = list, key = keyOf(a), ts = p.g.terrain;
+    for (const one of list) K.visit(p, one, { look: 30, low: 0 });
+    const went = ts.gone?.has(key) === true && !ts.worlds.has(key);
+    const body = ts.bodies[a[0]].bodies.find((b) => b.planet === a[1] && b.moon === -1);
+    body.kind = 'gas';
+    K.visit(p, a, { look: 60, low: 0 });
+    return [went && ts.worlds.get(key) === null && !ts.gone.has(key), `its ground ${went ? 'went' : 'NEVER WENT'}; as a gas giant it ${ts.worlds.get(key) === null ? 'has none' : 'HAS GROUND'} and is ${ts.gone?.has(key) ? 'STILL WAITED FOR' : 'waited for no more'}`];
   },
   async colours(o) {
     const p = await K.open(room(ways(o))), systems = new Map(), ts = p.g.terrain, makes = new Map();
