@@ -46,17 +46,12 @@ const over = (l: number, edge: number): number => {
   return t <= 0 ? 0 : t >= 1 ? 1 : t;
 };
 /** The tone (0.5 night, 1.5, 2.5, 3.5 full day: the middle of each) of ground lit by a sun `l` high over it. */
-export const stepTone = (l: number): number => 0.5 + over(l, TURNED) + over(l, LATE) + over(l, DAY);
+const stepTone = (l: number): number => 0.5 + over(l, TURNED) + over(l, LATE) + over(l, DAY);
 /** ...level ground's: never the night's own, which `globe.ts` lays along its own line. */
-export const levelStep = (mu: number): number => Math.max(1.5, stepTone(mu));
-/** ...and a step lighter by full day for a slope that leans far to the sun (`globe.ts` has it written out). */
+const levelStep = (mu: number): number => Math.max(1.5, stepTone(mu));
+/** ...and a step lighter by full day for a slope that leans far to the sun (`globe.ts` has both written out). */
 const slopeBright = (mu: number, lean: number, step: number): number => step + over(lean, BRIGHT) * over(mu, DAY);
 
-/** ...a slope's, `lit` how squarely it faces the sun that stands `mu` high over level ground. */
-export const slopeStep = (mu: number, lit: number): number => {
-  const lean = (lit - mu) * LEANS;
-  return slopeBright(mu, lean, stepTone(mu + Math.min(REACH, lean)));
-};
 /**
  * The same looked up, for the drawer's rows, by the sun's height in `STEP_FINE`ths from -1 (`((l + 1) * STEP_FINE) | 0`): the tone (`STEP_BY`), level ground's (`LEVEL_BY`), and which stretch of the day it is
  * (`REACH_BY`: even in the middle of a step, odd over an edge; 0 for all the night and its line). Four samples in one even stretch: no dots between them. They lie on the great edges only: round
@@ -74,6 +69,15 @@ export const REACH_BY = Uint8Array.from({ length: STEPS_LONG }, (_, n) => {
 });
 /** How far a slope leans the light, for what looks it up. */
 export const SLOPES = { reach: REACH, leans: LEANS, bright: BRIGHT - SOFT, from: DAY - SOFT, per: 1 / (2 * SOFT) } as const;
+
+/** ...and both as functions, looked up (each of two suns asks for its own). */
+export const levelAt = (mu: number): number => LEVEL_BY[(((mu < 1 ? mu : 1) + 1) * STEP_FINE) | 0];
+export const slopeAt = (mu: number, lit: number): number => {
+  const lean = (lit - mu) * LEANS;
+  const l = mu + (lean < REACH ? lean : REACH);
+  const step = l <= -1 ? 0.5 : STEP_BY[((l < 1 ? l + 1 : 2) * STEP_FINE) | 0];
+  return lean > SLOPES.bright && mu > SLOPES.from ? slopeBright(mu, lean, step) : step;
+};
 
 /** Two suns' steps together. */
 export const twoSteps = (a: number, b: number): number => Math.max(a, b) + Math.max(0, Math.min(a, b) - 2.5);
@@ -153,7 +157,7 @@ export function cloudFrame(cloud: number, thin: number, storm: number, dark: num
   CLOUD_DAY[CLOUD_DEEP + 2] = one > 0 ? mix(dark, CLOUD_ONE[5], one) : dark;
 }
 /** The step of a cloud over ground with the sun `mu` high: `dot` the cell's own (ONE_DOTS), `night` whether this cell is over the line into night. */
-export const cloudStep = (mu: number, dot: number, night: boolean): number => (night ? 0 : (levelStep(mu) + dot) | 0);
+export const cloudStep = (mu: number, dot: number, night: boolean): number => (night ? 0 : (levelAt(mu) + dot) | 0);
 
 /** THE AIR OUTSIDE THE EDGE: to so many of its widths, falling so fast; how many cells wide it is at the least; how far round into the night it is lit. */
 const AIR_REACH = 1.6;

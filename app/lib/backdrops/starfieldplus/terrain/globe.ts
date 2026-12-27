@@ -2791,7 +2791,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const openSky = rayOn && skyIn > 0 && !rimCan;
   // (From outside the air: a ray this far or farther out, at its nearest, shows no ground, no rim and no lit edge.)
   // (ONE LIGHT, speed: whole blocks of its air read between their samples: how high in the air each ray passes, in its widths, and how high the sun stands there; under 0: not known, or, while there is not yet all of this light, some of the old rim lies there.)
-  const airy = one > 0 && edgeOn && viaCam && skyIn <= 0 && !two;
+  const airy = one > 0 && edgeOn && viaCam && skyIn <= 0;
   const clearAt = 1 + Math.max(thick > 0 ? airTop + (airy ? (SN * 1.5 * D) / focal : 0) : 0, ((Math.max(SN * 1.5, EDGE) + 0.01) * D) / focal);
   const clearOf = D * D - clearAt * clearAt;
   const spaced = viaCam && !rayOn && skyIn <= 0 && deck === null && clearOf > 0;
@@ -2882,7 +2882,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             }
           } else if (airy) {
             sTv[s] = RAY[6] > 0 && (one >= 1 || (RAY[7] >= air.height && RAY[7] * focal >= EDGE * RAY[6])) ? RAY[7] / airWide : -1;
-            sMu[s] = RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+            sMu[s] = two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+            if (two) {
+              sLevel[s] = LIT.level;
+              sLight[s] = LIT.light;
+            }
             sHit[s] = RAY[7] >= airTop && (one >= 1 || RAY[7] * focal >= EDGE * RAY[6]) ? 1 : 0;
           } else sHit[s] = thick === 0 || (RAY[7] >= airTop && (!edgeOn || RAY[7] * focal >= EDGE * RAY[6])) ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
           continue;
@@ -3246,7 +3250,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           let step: number;
           if (two) step = slopeTwo(nx * up, ny * up, nz * up);
           else {
-            // (one-light.ts `slopeStep`, looked up.)
+            // (one-light.ts `slopeAt`, written out: a call here put others out of the engine's reach.)
             const lean = (lit - mu) * LEANS_BY;
             const l = mu + (lean < LEAN_MOST ? lean : LEAN_MOST);
             step = l <= -1 ? 0.5 : STEPS_AT[((l < 1 ? l + 1 : 2) * FINE) | 0];
@@ -4047,6 +4051,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h00 = sTv[s00], h10 = sTv[s10], h01 = sTv[s01], h11 = sTv[s11];
     if (h00 >= airEnds && h10 >= airEnds && h01 >= airEnds && h11 >= airEnds) return;
     const m00 = sMu[s00], m10 = sMu[s10], m01 = sMu[s01], m11 = sMu[s11];
+    // (Under two suns in the light of both, the block's middle's: each ink turned into it once.)
+    const side = two ? (sLevel[s00] + sLevel[s10] + sLevel[s01] + sLevel[s11]) * 0.25 : 0;
+    const light = two ? (sLight[s00] + sLight[s10] + sLight[s01] + sLight[s11]) * 0.25 : 1;
+    let ink0 = 0;
+    let out0 = 0;
+    let ink1 = 0;
+    let out1 = 0;
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - ys) / SN;
       let h = h00 + (h01 - h00) * fv;
@@ -4057,8 +4068,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       let i = y * width + xs;
       for (let x = xs; x <= xe; x += 1, i += 1, h += dh, mu += dm) {
         if (pixels[i] !== 0) continue;
-        const ink = airInk(h, mu, BAYER4[(x & 3) + by]);
+        let ink = airInk(h, mu, BAYER4[(x & 3) + by]);
         if (ink === 0) continue;
+        if (two) {
+          if (ink === ink0) ink = out0;
+          else if (ink === ink1) ink = out1;
+          else {
+            ink1 = ink0;
+            out1 = out0;
+            ink0 = ink;
+            out0 = ink = inTwo(ink, side, light);
+          }
+        }
         const c = one >= 1 ? ink : blend(black, ink, one);
         // (While hardly any of it is there yet the sky stays empty: black air would hide what lies behind.)
         if (one >= 1 || (c & 0xf0f0f0) !== 0) pixels[i] = c;

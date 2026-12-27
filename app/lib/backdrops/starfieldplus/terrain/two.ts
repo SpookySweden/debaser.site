@@ -7,7 +7,7 @@
  * (`side`, `level`, `light` a sample, then `TWO_INK` a cell), off the ground's own samples, so it lies as still on the land as the land does.
  */
 import { pixel } from '../../engine';
-import { levelStep, slopeStep, twoSteps } from './one-light';
+import { levelAt, slopeAt, twoSteps } from './one-light';
 import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_FROM, NIGHT_TO, RELIEF_SHADE, TELL, TELL_SNOW } from './globe';
 
 /** One of the other suns where it stands on the screen and the way to it (as SecondSun's), its own colour, and how bright its light is (`litShare`, and as much of it as has come: `shows`). */
@@ -202,9 +202,9 @@ export function bothLit(nx: number, ny: number, nz: number, cold: boolean, day: 
   return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
 }
 /** ONE LIGHT (one-light.ts): the step level ground has at the place `levelLit` was asked about, by both suns; and a slope's (its normal n, in the planet's frame). */
-export const levelTwo = (): number => twoSteps(levelStep(HERE.u1), levelStep(HERE.u2));
+export const levelTwo = (): number => twoSteps(levelAt(HERE.u1), levelAt(HERE.u2));
 export const slopeTwo = (nx: number, ny: number, nz: number): number =>
-  twoSteps(slopeStep(HERE.u1, HERE.u1 + nx * ax + ny * ay + nz * az - HERE.m1), slopeStep(HERE.u2, HERE.u2 + nx * bx + ny * by + nz * bz - HERE.m2));
+  twoSteps(slopeAt(HERE.u1, HERE.u1 + nx * ax + ny * ay + nz * az - HERE.m1), slopeAt(HERE.u2, HERE.u2 + nx * bx + ny * by + nz * bz - HERE.m2));
 /** `bothLit` of level ground there (q, its way in the planet's frame), leaving LIT as it is. */
 export function levelTone(qx: number, qy: number, qz: number, cold: boolean, day: number): number {
   const side = LIT.side;
