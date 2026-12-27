@@ -28,7 +28,7 @@ function* those(me, worlds, good) {
     // (One that shines now, in its long quiet life.)
     if (!sunOn(g, k, count) || g.sb.how[k] !== 0 || (sun !== null && (sun.state !== 'shining' || sun.size > 1.5))) continue;
     if (planets.length < worlds[0] || planets.length > worlds[1] || planets.some((q) => q.gone || q.lost)) continue;
-    const p = planets.findIndex((q, n) => n > 0 && n < planets.length - 1 && good(q));
+    const p = planets.findIndex((q, n) => n > 0 && n < planets.length - 1 && good(q, g.systems[k]));
     if (p >= 0) yield { k, p };
   }
 }

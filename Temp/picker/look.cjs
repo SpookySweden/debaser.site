@@ -6,7 +6,7 @@
 const fs = require('node:fs'), { spawn } = require('node:child_process'), sharp = require('sharp');
 const { open, find } = require('./kit.cjs'), W = 600, H = 323, out = process.argv[2], at = process.argv.indexOf('--part');
 const WAYS = [['today', 'AS IT IS TODAY', {}], ['fine', 'FINE DOTS, ONE UNBROKEN LINE', { lines: true }], ['solid', 'EVERY LINE UNBROKEN', { lines: true, solid: true }]];
-const SYSTEMS = [['few', 'FOUR WORLDS', [4, 4], (q) => q.moons.length > 0 && !q.ring], ['many', 'FIVE WORLDS OR MORE', [5, 12], (q) => q.moons.length > 0], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
+const SYSTEMS = [['few', 'A HOT SUN', [3, 5], (q, s) => q.moons.length > 0 && !q.ring && s.heat > 0.6], ['many', 'A LARGE FAMILY', [5, 12], (q) => q.moons.length > 0 && !q.ring], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
 const STAGES = ['family', 'closer', 'moons', 'beside'], SAID = { family: 'THE WHOLE FAMILY', closer: 'CLOSER TO ITS SUN', moons: 'A WORLD WITH ITS MOONS', beside: 'BESIDE IT' };
 function part(way, system) {
   const me = open({ picker: WAYS.find((x) => x[0] === way)[2] }), [, , worlds, good, nth = 0] = SYSTEMS.find((x) => x[0] === system), { k, p } = find(me, worlds, good, nth);
@@ -15,7 +15,7 @@ function part(way, system) {
   me.near(0.3); keep('closer');
   me.world(k, p); keep('beside');
   const planet = me.g.systems[k].planets[p];
-  console.log(way, system, JSON.stringify({ k, p, worlds: me.g.systems[k].planets.length, moons: planet.moons.length, radius: planet.radius, most: me.most() }));
+  console.log(way, system, JSON.stringify({ k, p, worlds: me.g.systems[k].planets.length, heat: me.g.systems[k].heat, moons: planet.moons.length, radius: planet.radius, most: me.most() }));
   me.near(me.most() * 0.95, 90); keep('moons');
 }
 const picture = (file, by) => { const b = fs.readFileSync(file), px = new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), o = Buffer.alloc(W * by * H * by * 3); for (let y = 0; y < H * by; y += 1) for (let x = 0; x < W * by; x += 1) { const q = px[Math.floor(y / by) * W + Math.floor(x / by)] || 0xff050703, i = (y * W * by + x) * 3; o[i] = q & 255; o[i + 1] = (q >>> 8) & 255; o[i + 2] = (q >>> 16) & 255; } return { input: o, raw: { width: W * by, height: H * by, channels: 3 } }; };
