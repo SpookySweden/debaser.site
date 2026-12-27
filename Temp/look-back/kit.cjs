@@ -25,8 +25,8 @@ function stand(on, { stage = 'world', out = 0, turn = [], w = W, h = H, root = E
   E.rest(me, 60);
   const epoch = me.L('cyclical/cycle.ts').CYCLE_EPOCH;
   Object.defineProperty(me, 'specks', { get: () => told.specks });
-  me.minute = (m) => me.set(epoch + HOUR + (m / 60) * 600_000);
-  me.at = (m, n = 40) => { me.minute(m - n / 3600 * 6 / 60); E.rest(me, n); me.minute(m); me.picture(); return me; };
+  me.minute = (m) => { me.now = epoch + HOUR + (m / 60) * 600_000; };
+  me.at = (m, n = 40) => { me.minute(m - n / 600); E.rest(me, n); me.minute(m); me.picture(); return me; };
   return me;
 }
 module.exports = { stand, rest: E.rest, W, H, ROOT: E.ROOT };
