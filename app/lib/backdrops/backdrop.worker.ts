@@ -1,7 +1,7 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
-import { omegaDoor } from './cyclical/block-door';
 import { CYCLE_EPOCH } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
+import { webDoor } from './cyclical/web-door';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
@@ -75,7 +75,7 @@ if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).Work
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: omegaDoor as Engine<unknown>,
+  cyclical: webDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;

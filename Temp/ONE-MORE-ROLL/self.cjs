@@ -1,0 +1,9 @@
+/* THE LEAST THAT CAN BE HAD: how far the map's galaxies are from the MAP'S OWN threads (its dust, as thick as the web's lit cells), in the same cells. What stands in the map's hollows stands in any web's.
+   node Temp/ONE-MORE-ROLL/self.cjs [--n 480] [--minutes 10,20,27,35] [--lit 0.12] */
+'use strict';
+const L = require('./law.cjs'), { K, W, H, opt } = L, R = K.lib('cyclical/rails.ts'), cycle = R.makeCycle(0, L.n), share = Number(opt('lit', 0.12)), V = L.view, says = (l) => { l.sort((a, b) => a - b); return `${l[l.length >> 1].toFixed(1)} ${l[Math.floor(l.length * 0.9)].toFixed(1)}`; };
+const spread = (x, y) => { const a = new Float32Array(W * H); for (let i = 0; i < x.length; i += 1) { const u = x[i] * W - 0.5, v = y[i] * W - 0.5, p = Math.floor(u), q = Math.floor(v); for (let k = 0; k < 4; k += 1) a[(((q + (k >> 1)) % H + H) % H) * W + (((p + (k & 1)) % W + W) % W)] += (k & 1 ? u - p : 1 - u + p) * (k >> 1 ? v - q : 1 - v + q); } for (let pass = 0; pass < 2; pass += 1) { const b = a.slice(); for (let y1 = 0; y1 < H; y1 += 1) for (let x1 = 0; x1 < W; x1 += 1) { let s = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) s += b[((y1 + j + H) % H) * W + ((x1 + i + W) % W)] * (2 - Math.abs(i)) * (2 - Math.abs(j)); a[y1 * W + x1] = s / 16; } } return a; };
+for (const m of opt('minutes', '10,20,27,35').split(',').map(Number)) {
+  const s = R.stateAt(cycle, m / 60), gx = [], gy = []; for (let i = 0; i < cycle.goo.n; i += 1) if (!s.gooIn[i]) { gx.push(s.gooX[i]); gy.push(s.gooY[i]); } const a = spread(gx, gy), t = L.cut(a, share), d = L.far(a.map((v) => (v >= t && v > 0 ? 1 : 0))), list = []; for (let i = 0; i < cycle.matter.n; i += 1) if (s.matterIn[i] !== 1) list.push([s.matterX[i] * W, s.matterY[i] * W]); const r = V.random(5);
+  console.log(`${m}: from the map's own dust (${gx.length} grains): ${says(list.map((p) => d(...p)))}   by dice ${says(list.map(() => d(r() * W, r() * H)))}`);
+}

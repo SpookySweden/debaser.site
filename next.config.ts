@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
     DEBASER_HOST: process.env.DEBASER_HOST ?? (process.env.VERCEL ? "vercel" : "local"),
   },
 
+  /** THE WEB IN DEPTH is to be the same web in every browser: why one file is built with a step of its own is said in the step. */
+  turbopack: {
+    rules: { "block-fields.ts": { loaders: ["./scripts/web-kernel/same-power.cjs"], as: "*.js" } },
+  },
+
   /**
    * Hand-drawn artwork lives in the project `assets/` folder (never in
    * `public/`) and is streamed by `app/assets/[...path]/route.ts`. The route
