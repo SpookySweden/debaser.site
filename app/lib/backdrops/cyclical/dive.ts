@@ -21,6 +21,7 @@ import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHea
 import { matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
+import { farLaid, farShown } from '../starfieldplus/draw-behind';
 import { FARSKY, practiseSky } from '../starfieldplus/starsky';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
@@ -2185,7 +2186,7 @@ const DRAWN_ON = new WeakMap<StarState, Uint32Array>();
 function lightWords(state: OmegaState, galaxy: StarState, x: number, y: number, values: Values, env: EngineEnv): string | null {
   const picture = LOOK_BACK.on ? DRAWN_ON.get(galaxy) : undefined;
   if (picture === undefined || picture.length !== env.w * env.h) return null;
-  const far = behindUnder(picture, env.w, env.h, galaxyCameraOf(galaxy), x, y, env.ground ?? 0);
+  const far = behindUnder(picture, env.w, env.h, galaxyCameraOf(galaxy), x, y, (gx, gy, gz) => farShown(galaxy, gx, gy, gz), farLaid.black);
   return far === null ? null : seenAsWords(shareNow(state.cosmos, values), far.then);
 }
 

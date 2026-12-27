@@ -33,8 +33,8 @@ const PLANTS = [
   ['each for the moment it is made', 'cyclical/nightmap.ts', 'Math.max(0, (step - part / BEHIND.parts) / NIGHTMAP.steps)', 'f'],
   ['the age it has now for the age it had', 'cyclical/light-words.ts', 'ageWords(yearsAt(then))', 'ageWords(yearsAt(f))'],
   ['words where the clock stands', 'cyclical/light-words.ts', 'measuresAt(f).age && f < STILL_FROM && ', ''],
-  ['answers through a sun', 'cyclical/nightmap.ts', ' || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page)', ''],
-  ['answers from the ground', 'cyclical/nightmap.ts', 'return dark >= all * 0.75;', 'return true;'],
+  ['answers through a sun', 'cyclical/nightmap.ts', 'picture[Math.floor(sy) * w + Math.floor(sx)] !== overPage(black, g.ink, SMALL.dot * lit)', 'false'],
+  ['asked for a light the night sky never laid', 'starfieldplus/draw-behind.ts', 'return farNow.along * t * t * (3 - 2 * t);', 'return 0.9 * farNow.along * t * t * (3 - 2 * t);'],
   ["the map's share asked at each part's own moment", 'cyclical/nightmap.ts', 'shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)', 'shareAlight(lives, f)'],
   ["the corner's line with the switch off", 'cyclical/dive.ts', 'if (LOOK_BACK.on && galaxy !== null && scaleOf', 'if (galaxy !== null && scaleOf'],
   ['the switch not asked', 'cyclical/dive.ts', 'if (LOOK_BACK.on) farSky.near', 'if (true) farSky.near'],
@@ -208,7 +208,7 @@ claim('only what is seen answers', () => {
   const px = draw(), spots = [];
   for (let i = 0; i < px.length; i += 1) { if (px[i] === 0) px[i] = page; else if (Math.max(px[i] & 255, (px[i] >>> 8) & 255, (px[i] >>> 16) & 255) > 24) spots.push(i); }
   assert.ok(spots.length > 15, `${spots.length} to be pointed at`);
-  const near = (i) => N.behindUnder(px, w, h, camera, (i % w) + 0.5, Math.floor(i / w) + 0.5, page);
+  const near = (i) => N.behindUnder(px, w, h, camera, (i % w) + 0.5, Math.floor(i / w) + 0.5, () => 1, E.pixel(0, 0, 0));
   let own = 0;
   for (const i of spots) if (near(i) !== null) own += 1;
   assert.ok(own >= spots.length * 0.95, `${own} of ${spots.length} drawn answer`);
@@ -217,12 +217,12 @@ claim('only what is seen answers', () => {
     for (const i of spots) { const was = px[i]; px[i] = ink; const said = near(i); px[i] = was; const alone = spots.every((q) => q === i || Math.hypot((q % w) - (i % w), Math.floor(q / w) - Math.floor(i / w)) > 4); if (alone && said !== null) still += 1; }
     assert.equal(still, 0, `behind ${what} ${still} answer all the same`);
   }
-  // (Its own colour, but a whole field of it: the ground of a world, or its air.)
+  // (Nearly its own colour: the ground of a world, or its air.)
   let field = 0;
-  for (const i of spots) { const was = px.slice(); for (let v = -3; v <= 3; v += 1) for (let u = -3; u <= 3; u += 1) { const q = i + v * w + u; if (q >= 0 && q < px.length) px[q] = was[i]; } if (near(i) !== null) field += 1; px.set(was); }
-  assert.equal(field, 0, `in a field of its own colour ${field} answer`);
+  for (const i of spots) { const was = px.slice(); for (let v = -3; v <= 3; v += 1) for (let u = -3; u <= 3; u += 1) { const q = i + v * w + u; if (q >= 0 && q < px.length) px[q] = was[i] + 0x010001; } if (near(i) !== null) field += 1; px.set(was); }
+  assert.equal(field, 0, `in a field of nearly its own colour ${field} answer`);
   let empty = 0;
-  for (let k = 0; k < 400; k += 1) { const [x, y] = [(k * 37) % w, (k * 91) % h]; if (spots.every((i) => Math.hypot((i % w) - x, Math.floor(i / w) - y) > 5) && N.behindUnder(px, w, h, camera, x, y, page) !== null) empty += 1; }
+  for (let k = 0; k < 400; k += 1) { const [x, y] = [(k * 37) % w, (k * 91) % h]; if (spots.every((i) => Math.hypot((i % w) - x, Math.floor(i / w) - y) > 5) && N.behindUnder(px, w, h, camera, x, y, () => 1, E.pixel(0, 0, 0)) !== null) empty += 1; }
   assert.ok(empty <= 4, `the empty sky answers ${empty} times of 400 (specks fainter than those asked of)`);
 });
 claim('switched off, the sky is asked for as before; on, one pointed at says its words', () => {

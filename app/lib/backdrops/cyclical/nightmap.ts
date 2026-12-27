@@ -4,6 +4,7 @@ import { stretchedInk, SEEING } from '../seeing/looking';
 import { WIDTH } from './cosmology';
 import { BEHIND, behindOf, redOf, thenOf, type Behind } from './looking-back';
 import { SMALL } from '../starfieldplus/nightsky';
+import { overPage } from '../starfieldplus/on-page';
 import type { Camera } from '../starfieldplus/universe';
 import { WEBSKY, type SkyGalaxy } from './websky';
 
@@ -135,10 +136,10 @@ function behindAt(deal: readonly Behind[], part: number, cycle: Ripples & Pick<C
 /** How far from a far galaxy the pointer may be, in cells, to be pointing at it. */
 const POINTED = 2.5;
 /**
- * LOOK BACK, THE WORDS: which of the specks behind the map the pointer (`x`, `y`) is at in the picture just drawn, seen by `camera`, as `withBehind` last had them; the nearest of them that is truly to be SEEN there: its own faint light
- * is in its cell, not a sun's, a cloud's, a world's or the day's (`page`: the empty sky's own ink). Null: none, or none whose galaxy shone when that light set off.
+ * LOOK BACK, THE WORDS: which of the specks behind the map the pointer (`x`, `y`) is at in the picture just drawn, seen by `camera`, as `withBehind` last had them; the nearest of them that is truly to be SEEN there: its cell holds
+ * the very light the night sky laid in it (`nightsky.ts` `drawSmall`'s own sum; `shown`: how much of a thing in that direction it lays, over `black`), and no sun, cloud, world or day since. Null: none, or none whose galaxy shone when that light set off.
  */
-export function behindUnder(picture: Uint32Array, w: number, h: number, camera: Camera, x: number, y: number, page = 0): { then: number; off: number } | null {
+export function behindUnder(picture: Uint32Array, w: number, h: number, camera: Camera, x: number, y: number, shown: (x: number, y: number, z: number) => number, black: number): { then: number; off: number } | null {
   let best: BehindNow | null = null;
   let nearest = POINTED;
   for (const list of behindKept.parts) for (const g of list) {
@@ -146,32 +147,13 @@ export function behindUnder(picture: Uint32Array, w: number, h: number, camera: 
     if (!g.shone || depth < 0.2) continue;
     const sx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * camera.focal;
     const sy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * camera.focal;
-    const gap = Math.hypot(sx - x, sy - y);
-    if (gap >= nearest || sx < 0 || sy < 0 || sx >= w || sy >= h || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page) || !standsAlone(picture, w, h, Math.floor(sx), Math.floor(sy))) continue;
+    const gap = Math.hypot(Math.floor(sx) + 0.5 - x, Math.floor(sy) + 0.5 - y);
+    if (gap >= nearest || sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+    const lit = g.lit * shown(g.x, g.y, g.z);
+    if (lit <= 0.02 || picture[Math.floor(sy) * w + Math.floor(sx)] !== overPage(black, g.ink, SMALL.dot * lit)) continue;
     [best, nearest] = [g, gap];
   }
   return best === null ? null : { then: best.then, off: best.of.off };
-}
-/** Whether a cell holds the light of a speck of this ink: that ink, only fainter (`nightsky.ts` `SMALL.dot` at most), and not the empty sky's. */
-function isItsLight(cell: number, ink: number, page: number): boolean {
-  const of = (c: number, n: number): number => (c >>> (n * 8)) & 255;
-  const top = of(ink, 0) >= of(ink, 1) && of(ink, 0) >= of(ink, 2) ? 0 : of(ink, 1) >= of(ink, 2) ? 1 : 2;
-  const part = of(cell, top) / Math.max(1, of(ink, top));
-  if (of(cell, top) < of(page, top) + 6 || part > SMALL.dot + 0.03) return false;
-  for (let n = 0; n < 3; n += 1) if (Math.abs(of(cell, n) - Math.max(of(page, n), part * of(ink, n))) > 4) return false;
-  return true;
-}
-/** Whether a cell is a point of light in the dark: three in four of the cells about it have less than half of its light. (The day's air and a world's ground are not like that, whatever their colour.) */
-function standsAlone(picture: Uint32Array, w: number, h: number, x: number, y: number): boolean {
-  const lightOf = (c: number): number => Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
-  const own = lightOf(picture[y * w + x]);
-  let [dark, all] = [0, 0];
-  for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v += 1) for (let u = Math.max(0, x - 2); u <= Math.min(w - 1, x + 2); u += 1) {
-    if (u === x && v === y) continue;
-    all += 1;
-    if (lightOf(picture[v * w + u]) * 2 < own) dark += 1;
-  }
-  return dark >= all * 0.75;
 }
 /** When the oldest light of them all set off, of those alight as `withBehind` last had them (a share of the cycle; null: none is). */
 export function oldestLight(): number | null {
