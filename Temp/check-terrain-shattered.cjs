@@ -474,7 +474,9 @@ const warm = (c) => (c & 255) > 150 && (c & 255) > ((c >>> 16) & 255) * 1.8 && (
 if (ask('NIGHT')) {
   let least = Infinity;
   let other = 0;
-  for (const m of mine) { let n = 0; for (const c of disc(m, true)) if (warm(c)) n += 1; else if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 130) other += 1; least = Math.min(least, n); }
+  // (On the ball: outside its edge its air is lit from behind, by ONE LIGHT (terrain/one-light.ts) brightly.)
+  const onBall = (i) => (i % 200 - 99.5) ** 2 + (Math.floor(i / 200) - 99.5) ** 2 < 91 ** 2;
+  for (const m of mine) { let n = 0; for (const [i, c] of disc(m, true).entries()) if (!onBall(i)) continue; else if (warm(c)) n += 1; else if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 130) other += 1; least = Math.min(least, n); }
   claim('NIGHT', least >= 60 && other < 40, `${least} cells or more glow lava's own orange on the dark side of every one, from orbit, and ${other} on all of them glow any other colour`);
 }
 if (ask('WHOLE1')) {
