@@ -143,6 +143,7 @@ claim('WHICH', wrong === 0 && eyes.length === 6 && twice === 0, `${eyes.length} 
 if (ask('OTHERS')) {
   const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-eye-others.json'), 'utf8'));
   // (Main's own frames, from before TERRAIN READABLE: held with its switch off, which is that ground to the bit. The look since is check-terrain-readable's.)
+  // (Renewed 2026-12-27 for ONE LIGHT, terrain/one-light.ts, which lights seven of them from space; with it off they were the old prints to the bit: Temp/world-light/pinned.cjs, which renews them.)
   const { READ } = load(path.join(SF, 'terrain', 'finish.ts'));
   READ.on = false;
   // (And the new evening sky: with it off those frames are main's to the bit, which `check-terrain-evening-off` holds too. How it looks on is `check-terrain-sun-air`'s.)

@@ -3,6 +3,8 @@
 //   READY   under broken cloud no cell of ground is given a tone its block has not made ready (2 to 10 in 100 were: a colour left over from another patch of ground). Switches off and on
 //   OTHERS  where there is no frozen sea a world is the same with PALE.ice on, cell for cell
 //   DOTS    with it on, the frozen sea has no dots
+//   ONE     nor by ONE LIGHT (terrain/one-light.ts), whose steps have a checker along their edges everywhere else: not on this ice
+// (All but ONE are asked with ONE LIGHT off: they are about how this ice is toned by itself, which that light goes over.)
 //   STEP    between its light and its shade lies one ink half way, and it never goes from one to the other without it
 //   TORN    the borders between its tones wander: longer than they were untorn
 //   CHEAP   from afar a sample of the frozen sea hardly asks the noise any more, once the ground has been looked at; the picture is as it would be with every patch asked for
@@ -16,7 +18,7 @@ const G = 'globe.ts';
 const PLANTS = [
   { n: 1, red: 'READY', what: 'flat ground dotted again under broken cloud', from: 'const tv = t + UP_AT[own + (x & 3) + by];', to: 'const tv = t + bayer;' },
   { n: 2, red: 'OTHERS', what: 'the shade asked for beside the place on land and water too', from: 'if (ICE_TEAR !== null && isSeaIce(biome)) tv =', to: 'if (ICE_TEAR !== null) tv =' },
-  { n: 3, red: 'DOTS', what: 'the frozen sea dithered as water is', from: '(SEA_OF[b00] === 1 && (ICE_TEAR === null || !isSeaIce(b00)))', to: 'SEA_OF[b00] === 1' },
+  { n: 3, red: 'DOTS', what: 'the frozen sea dithered as water is', from: '(SEA_OF[b00] === 1 && (ICE_TEAR === null || !isSeaIce(b00)))', to: 'SEA_OF[b00] === 1', more: [['const own = ICE_TEAR !== null && isSeaIce(b00) ? STILL_AT : ', 'const own = ']] },
   { n: 4, red: 'STEP', what: 'no ink between', from: 'pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);', to: 'pal[k + 2] = pal[k + 1];' },
   { n: 5, red: 'TORN', what: 'the borders not torn', from: 'const ICE_TORN = 0.72;', to: 'const ICE_TORN = 0;' },
   { n: 6, red: 'GROUND', what: 'the patches tied to the picture', from: 'iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp, t)', to: '(faceOf(hx, hy, hz), iceTorn(tv, ICE_TEAR, FA[0], FA[1], FA[2], hx, hy, hz, fp, t))' },
@@ -25,6 +27,7 @@ const PLANTS = [
   { n: 10, red: 'CHEAP', what: 'the finer patches never asked for', from: 'if (off > left || off < -left) break;', to: 'break;' },
   { n: 11, red: 'CLOSE', what: 'no tile keeps the finer patches', from: 'if (ICE_MANY[tile.level] > 0) {', to: 'if (ICE_MANY[tile.level] > 99) {' },
   { n: 12, red: 'CLOSE', what: 'what a tile keeps read at the wrong place on it', from: 'iceHeld(t, tile, net, i + 1, j) * fu) * (1 - fv)', to: 'iceHeld(t, tile, net, ICE_CELLS - i, j) * fu) * (1 - fv)' },
+  { n: 13, red: 'ONE', what: "the light's checker on this ice too", from: 'ICE_TEAR !== null && b < BIOMES && isSeaIce(b) ? STILL : ', to: '' , more: [['const own = ICE_TEAR !== null && isSeaIce(b00) ? STILL_AT : ', 'const own = '], ['DOTS_AT[torn ? STILL_AT : calmAt', 'DOTS_AT[calmAt']] },
   { n: 8, red: 'STORM', what: 'a storm dotted as before', from: 'PALE.storm ? fury > STORM_DARK :', to: 'PALE.storm && fury > 9 ? true :' },
 ];
 if (process.env.PALE_PLANT === undefined) {
@@ -48,7 +51,7 @@ const LINE = 'pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
 const COUNT = [G, LINE, `{ const q = tv < 0 ? 0 : tv >= most ? most : tv | 0; const S = (globalThis.READY ??= [0, 0]); S[0] += 1; if (q < toneLow || q > toneHigh) S[1] += 1; }\n                ${LINE}`];
 /** (And which cells of a storm's cloud were made dark, 1, or light, 0.) */
 const DARK = [G, 'bayer < fury * 1.2)) c = next !== step && bayer >= 0.5 ? darkNext : dark;', 'bayer < fury * 1.2)) c = dark;\n                  if (globalThis.DARK !== undefined && fury > 0.05) globalThis.DARK[i + x] = c === dark ? 1 : 0;'];
-const make = (more = []) => { const L = load({ plants: [...(plant === undefined ? [] : [[G, plant.from, plant.to]]), COUNT, DARK, ...more] }); L.FIN.READ.on = false; if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false; return L; };
+const make = (more = []) => { const L = load({ plants: [...(plant === undefined ? [] : [[G, plant.from, plant.to], ...(plant.more ?? []).map(([a, b]) => [G, a, b])]), COUNT, DARK, ...more] }); L.FIN.READ.on = false; L.get('one-light.ts').ONE_LIGHT.on = false; if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false; return L; };
 const L = make(); const S = 200;
 let failed = 0; const claim = (name, ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`); if (!ok) failed += 1; };
 const worlds = new Map();
@@ -78,6 +81,8 @@ for (const id of ['s5p0', 's3p4', 's9p0']) { const a = draw(L, id, { ice: false 
 const dotted = (id, ice) => { const { px, tone, GW } = draw(L, id, { ice }); const q = L.G.probe(); const place = new Int8Array(S * S).fill(0); const half = S / 2; const R = S * 0.42; for (let k = 0; k < tone.length; k += 1) { if (tone[k] < 0 || q.sMu[k] < 0.16) continue; const [x, y] = [q.sQx[k] * R + half, -q.sQy[k] * R + half]; for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) { const i = Math.round(y + b) * S + Math.round(x + a); if (i >= 0 && i < place.length) place[i] = 1; } } for (let k = 0; k < tone.length; k += 1) { if ((tone[k] >= 0 && q.sMu[k] >= 0.16) || q.sBiome[k] === 255) continue; const [x, y] = [q.sQx[k] * R + half, -q.sQy[k] * R + half]; for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) { const i = Math.round(y + b) * S + Math.round(x + a); if (i >= 0 && i < place.length) place[i] = 0; } }
   let on = 0, n = 0; for (let i = 1; i < px.length - 1; i += 1) { if (place[i - 1] + place[i] + place[i + 1] < 3) continue; n += 1; const [a, b, c] = [light(px[i - 1]), light(px[i]), light(px[i + 1])]; if (Math.abs(a - c) < 8 && Math.abs(b - (a + c) / 2) > 25) on += 1; } return { on, n, GW }; };
 for (const id of ICES) { const was = dotted(id, false), now = dotted(id, true); claim('DOTS', now.n > 1500 && now.on <= now.n * 0.01 && was.on > was.n * 0.05, `${id}: ${now.on} dots in ${now.n} cells of frozen sea (10 in 1000 at the most; off: ${was.on})`); }
+// ONE
+{ const ONE = L.get('one-light.ts').ONE_LIGHT; ONE.on = true; for (const id of ICES) { const plain = dotted(id, false), now = dotted(id, true); claim('ONE', now.n > 1500 && now.on <= now.n * 0.01, `${id}, one light: ${now.on} dots in ${now.n} cells of frozen sea (10 in 1000 at the most; with PALE.ice off, along the light's edges: ${plain.on})`); } ONE.on = false; }
 // STEP and TORN
 const across = ({ tone, GW }) => { let all = 0, jumps = 0, borders = 0; const share = [0, 0, 0, 0]; for (let k = 0; k < tone.length - GW; k += 1) { if (tone[k] < 0) continue; share[tone[k]] += 1; for (const o of [k + 1, k + GW]) { if (tone[o] < 0 || (o === k + 1 && o % GW === 0)) continue; all += 1; const d = Math.abs(tone[o] - tone[k]); if (d > 0) borders += 1; if (d > 1) jumps += 1; } } const n = share.reduce((a, b) => a + b, 0); return { all, jumps, borders, share: share.map((v) => v / n) }; };
 const plainL = make(plant?.n === 5 ? [] : [[G, 'const ICE_TORN = 0.72;', 'const ICE_TORN = 0;']]);

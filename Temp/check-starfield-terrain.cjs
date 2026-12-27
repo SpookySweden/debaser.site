@@ -203,6 +203,7 @@ function load(root) {
   // world's sunlit highland relief from orbit 4.45 against 6.9 (flatter planes and ranges 0.65x as tall: by design); STREAMS 172 of 3209 stream samples dry (round
   // eight draws no stream on bare rock, nor on snow and ice but on an ice world: carried by r8-look RIVERS, which counts those left out); CRISP no checkerboard
   // (its flat tones: by design); GLINT 25 glint cells over the 'land' view against 13 allowed (the far horizon of that frame shows sea: I:\DEBASER\sessions\handovers\r8-glint-frame.png).
+  require(path.join(dir, 'terrain', 'one-light.js')).ONE_LIGHT.on = false; // (ONE LIGHT, terrain/one-light.ts, 2026-12-27: OFF here, named: these claims know land, sea, day and night by the inks before it. Its own proof: check-terrain-one-light.)
   if (!process.env.R8_ON) require(path.join(dir, 'terrain', 'finish.js')).R8.on = false; // R8_ON=1: see what round eight does to its claims (measured, not kept)
   return {
     // T5: every terrain state here bakes a world's rivers in one go on arrival, so no frame depends on the machine's speed

@@ -91,10 +91,10 @@ export const ONE_DOTS = new Float64Array(64);
 export const DOTS_UP = new Float64Array(64);
 export const STILL = 32;
 const CHECK = 0.25;
-/** (`flat`: the readable ground, which has no dots of its own.) */
+/** (`flat`: the readable ground, TERRAIN READABLE: nothing on it is dotted against the screen, so neither are this light's edges there: they swam over the ground as one dragged it.) */
 export function dotsFrame(one: number, flat: boolean): void {
   for (let n = 0; n < 16; n += 1) {
-    const check = BAYER4[n] < 0.5 ? -CHECK : CHECK;
+    const check = flat ? 0 : BAYER4[n] < 0.5 ? -CHECK : CHECK;
     ONE_DOTS[n] = check * one;
     const was = flat ? 0 : BAYER4[n] - 0.5;
     ONE_DOTS[16 + n] = was + (check - was) * one;
@@ -166,6 +166,8 @@ const AIR_LEAST = 7;
 /** ...on a ball `r` cells in radius: a small one's comes out from as wide as its lit edge always was, or it had a halo all at once. */
 export const airLeast = (r: number): number => 2 + (AIR_LEAST - 2) * Math.min(1, Math.max(0, (r - 12) / 18));
 const AIR_STEPS = 4;
+/** The brightest it gets, in steps: between the last two, so that even with the sun straight behind the world it is dots of both, never a ring of whole ink. */
+const AIR_TOP = AIR_STEPS - 0.5;
 const AIR_ROUND = 0.12;
 /** With the sun behind the world its light comes on through the air: so many times brighter at the most. */
 const FORWARD_MOST = 3.5;
@@ -216,7 +218,7 @@ export function airInk(h: number, mu: number, bayer: number): number {
   if (by <= 0) return 0;
   const bin = airBin(mu > 0.1 ? mu : 0.1);
   const full = FALLS[h > 0 ? (h * FALL_FINE) | 0 : 0] * AIR_FULL[bin] * (by < 1 ? by : 1);
-  const glow = full < AIR_STEPS ? full : AIR_STEPS;
+  const glow = full < AIR_TOP ? full : AIR_TOP;
   // (Every step is dots of itself and of the next, the first one too: a band of whole ink was a ring drawn round a ball.)
   const step = (glow + (bayer < 0.5 ? 0 : glow < 1 ? 0.5 : 1)) | 0;
   return step <= 0 ? 0 : AIR_INKS[bin * (AIR_STEPS + 1) + (step < AIR_STEPS ? step : AIR_STEPS)];

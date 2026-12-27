@@ -1193,6 +1193,8 @@ const DOTS_AT = ONE_DOTS;
 const UP_AT = DOTS_UP;
 const CLOUDS_AT = CLOUD_DAY;
 const STILL_AT = STILL;
+/** ...and which of its rows each kind of ground has this picture: flat (0), dotted (16), or none at all, not even along the light's edges (`STILL`: the frozen sea where it is torn, PALE.ice). */
+const ROW_OF = new Uint8Array(256);
 const { reach: LEAN_MOST, leans: LEANS_BY, bright: LEAN_BRIGHT, from: BRIGHT_FROM, per: BRIGHT_PER } = SLOPES;
 /** ONE LIGHT: which stretch of the day each sample is in (one-light.ts `REACH_BY`). */
 let sReach = new Uint8Array(0);
@@ -2805,6 +2807,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
   ICE_TEAR = PALE.ice && eight && !read && v.inks === undefined ? iceTearOf(w.hillNoise) : null;
+  for (let b = 0; b < 256; b += 1) ROW_OF[b] = ICE_TEAR !== null && b < BIOMES && isSeaIce(b) ? STILL : !eight || VEG_OF[b] === 1 ? 16 : 0;
   const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK, honest, moonSide, moonX, moonY, moonZ, one, airTop, airWide, airy, sReach };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
@@ -4775,7 +4778,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         tw += w11;
         tv += sTv[s11] * w11;
       }
-      tv = (tw > 1e-6 ? tv / tw : sTv[k]) + DOTS_AT[calmAt + (!eight || VEG_OF[biome] === 1 ? 16 : 0) + (x & 3) + ((y & 3) << 2)];
+      tv = (tw > 1e-6 ? tv / tw : sTv[k]) + DOTS_AT[(calmAt | ROW_OF[biome]) + (x & 3) + ((y & 3) << 2)];
       if (sea === 1) {
         const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
         c = pal[biome * TONES + tone];
@@ -4936,7 +4939,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           }
         } else {
           let tv = 0;
-          if (oneKind && sea === k00) tv = tvL + (tvR - tvL) * fu + DOTS_AT[calmAt + (!eight || VEG_OF[biome] === 1 ? 16 : 0) + (x & 3) + ((y & 3) << 2)];
+          if (oneKind && sea === k00) tv = tvL + (tvR - tvL) * fu + DOTS_AT[(calmAt | ROW_OF[biome]) + (x & 3) + ((y & 3) << 2)];
           else {
             const w00 = (1 - fu) * gv;
             const w10 = fu * gv;
@@ -4959,7 +4962,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               tw += w11;
               tv += tv11 * w11;
             }
-            tv = (tw > 1e-6 ? tv / tw : right ? (down ? tv11 : tv10) : down ? tv01 : tv00) + DOTS_AT[calmAt + (!eight || VEG_OF[biome] === 1 ? 16 : 0) + (x & 3) + ((y & 3) << 2)];
+            tv = (tw > 1e-6 ? tv / tw : right ? (down ? tv11 : tv10) : down ? tv01 : tv00) + DOTS_AT[(calmAt | ROW_OF[biome]) + (x & 3) + ((y & 3) << 2)];
           }
           if (sea === 1) {
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
@@ -5675,8 +5678,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const s = fu > pick ? (fv > 1 - pick ? s11 : s10) : fv > 1 - pick ? s01 : s00;
             const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];
             const sea = SEA_OF[biome];
-            const still = calm || (ICE_TEAR !== null && isSeaIce(biome));
-            const dot = DOTS_AT[calmAt + (still ? 0 : 16) + (x & 3) + by];
+            const torn = ICE_TEAR !== null && isSeaIce(biome);
+            const dot = DOTS_AT[torn ? STILL_AT : calmAt + (calm ? 0 : 16) + (x & 3) + by];
             let tv: number;
             if (alone && sea === k00) tv = tl + (tr - tl) * fu + dot;
             else {
@@ -5727,7 +5730,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
         const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const dotted = one > 0 ? calmAt !== STILL_AT || (one < 1 && dithered) : dithered;
-        const own = calmAt + (dithered ? 16 : 0);
+        const own = ICE_TEAR !== null && isSeaIce(b00) ? STILL_AT : calmAt + (dithered ? 16 : 0);
         // (ONE LIGHT: its checker swings a quarter of a tone, not the whole half.)
         const least4 = one >= 1 ? 0.25 : BAYER_LOW;
         const most4 = one >= 1 ? 0.75 : BAYER_HIGH;

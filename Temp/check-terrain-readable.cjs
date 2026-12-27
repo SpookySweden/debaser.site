@@ -40,7 +40,7 @@ const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 const G = 'globe.ts';
 const SPARED_MOST = 0.03;
 const PLANTS = [
-  { n: 1, red: 'STEADY', what: 'the ground picks by a dither tied to the screen', at: [[G, 'const DITH = read ? FLAT : BAYER4;', 'const DITH = BAYER4;'], [G, 'const dithered = !read && (', 'const dithered = (']] },
+  { n: 1, red: 'STEADY', what: 'the ground picks by a dither tied to the screen', at: [[G, 'const DITH = read ? FLAT : BAYER4;', 'const DITH = BAYER4;'], [G, 'dotsFrame(one, read);', 'dotsFrame(one, false);'], [G, 'const dithered = !read && (', 'const dithered = (']] },
   { n: 2, red: 'STEADY', what: "a kind's edge waits for the picture's samples", at: [[G, 'const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];', 'const biome = sBiome[s];'], [G, 'const under = edges ? KINDS[inRow | (x - xs)] : u0;', 'const under = sUnder[(x - xs) * perSN > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00];']] },
   { n: 3, red: 'MOVES', what: 'the samples farther apart while the view moves', at: [[G, 'disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)', 'disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0']] },
   { n: 4, red: 'FLOW', what: 'the weather jumps ten times a second', at: [[G, 'const flowing = read && now.weather !== null &&', 'const flowing = false && now.weather !== null &&']] },
@@ -273,7 +273,10 @@ if (process.argv.includes('--plants')) {
     }
     claim('SHADOW', shade.land > 60 && shade.sea > 60 && near.land > 60 && near.sea > 60, `samples in a cloud's shadow: from afar ${shade.land} of land and ${shade.sea} of sea, close in ${near.land} and ${near.sea}`);
   }
+  // (With ONE LIGHT off, terrain/one-light.ts: under it hills are faint by a high sun from space, on purpose, as in what it is modelled on. No check says how much of a hill it must leave.)
+  const ONE = L.get('one-light.ts').ONE_LIGHT;
   if (wants('NOON')) {
+    ONE.on = false;
     let ok = true;
     const said = [];
     for (const [kind, nth, away] of [['temperate', 0, 1.012], ['ice', 1, 1.012], ['ice', 1, 1.3]]) fly(L, { kind, nth, away, path: 'still', frames: 1, clouds: false, sunHigh: 0.95 }, (f) => {
@@ -286,6 +289,7 @@ if (process.argv.includes('--plants')) {
       said.push(`${kind} ${away}: ${(100 * shaded).toFixed(0)}% shaded, ${(100 * level).toFixed(0)}% level, ${(100 * dark).toFixed(1)}% near-black`);
     });
     claim('NOON', ok, `the land but its snow, under a high sun: ${said.join('; ')}`);
+    ONE.on = true;
   }
   if (wants('LOW')) {
     let under = 0;
@@ -376,15 +380,17 @@ if (process.argv.includes('--plants')) {
     claim('STANDS', seen[1] > seen[0] + 200, `the clock standing, weather changed from little cloud to much is drawn at once: ${seen[0]} samples of cloud, then ${seen[1]}`);
   }
   if (wants('LINE')) {
+    // (By ONE LIGHT, terrain/one-light.ts, and by the light before it: from higher up only that one has the warm band.)
     const each = load({ plants: EACH });
     let off = 0;
     let lit = 0;
-    for (const lights of [false, true]) for (const [nth, away] of [[0, 1.012], [0, 1.04], [1, 1.012], [0, 1.4], [1, 1.4], [2, 1.4]]) {
-      const [a, b, bare] = [[L, lights], [each, lights], [each, false]].map(([one, on]) => { let got = null; fly(one, { kind: 'temperate', nth, away, sunHigh: -0.02, path: 'still', frames: 1, clouds: false, lights: on }, (f) => { got = f.px.slice(); }); return got; });
+    for (const light of [true, false]) for (const lights of [false, true]) for (const [nth, away] of [[0, 1.012], [0, 1.04], [1, 1.012], [0, 1.4], [1, 1.4], [2, 1.4]]) {
+      const [a, b, bare] = [[L, lights], [each, lights], [each, false]].map(([one, on]) => { let got = null; one.get('one-light.ts').ONE_LIGHT.on = light; fly(one, { kind: 'temperate', nth, away, sunHigh: -0.02, path: 'still', frames: 1, clouds: false, lights: on }, (f) => { got = f.px.slice(); }); return got; });
       for (let i = 0; i < a.length; i += 1) { if (far(a[i], b[i]) > 1.5) off += 1; if (b[i] !== bare[i]) lit += 1; }
     }
     // (20 of 1.5 million: since SECOND SUNS 4 a cell one off by rounding may fall to the next of the even light's small steps, 4 of 255. It was 5.)
-    claim('LINE', off <= 20 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (20 at most; ${lit} cells of life's lights in them)`);
+    claim('LINE', off <= 20 && lit > 100, `along the line into night, ${off} cells of twenty-four pictures another colour than each worked out by itself (20 at most, by both lights; ${lit} cells of life's lights in them)`);
+    ONE.on = true;
   }
   if (wants('SPARED')) {
     // (What is left out or looked up for speed: the picture against the same one worked out the long way.)

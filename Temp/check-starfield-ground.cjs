@@ -47,6 +47,7 @@ function claims(root) {
   // shows four reds, each named: the far ground's colour (natural world, sun 40 degrees: 82.4 from the horizon's colour against 90.9) and its lightness (desert, sun 6
   // degrees: 9.2 against 4.2): round eight's own ground colours, by design (the desert colours Luke judged); its slopes lit from the side at night (930 cells brighter,
   // 10868 darker) and crests bright with their backs dark (73 and 13): flatter planes shade the side light about a quarter as much, by design and carried by r8-look SLOPES.
+  require(path.join(dir, 'terrain', 'one-light.js')).ONE_LIGHT.on = false; // (ONE LIGHT, terrain/one-light.ts, 2026-12-27: OFF here, named: these claims know land, sea, day and night by the inks before it. Its own proof: check-terrain-one-light.)
   if (!process.env.R8_ON) require(path.join(dir, 'terrain', 'finish.js')).R8.on = false; // R8_ON=1: see what round eight does to its claims (measured, not kept)
   const T = require(path.join(dir, 'terrain', 'index.js'));
   const B = require(path.join(dir, 'bodies.js'));
@@ -351,6 +352,7 @@ function claims(root) {
     const Hp = require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'hue.js'));
     const real = Hp.hueOf;
     Hp.hueOf = (w) => (w === worlds.natural ? { ...real(worlds.temperate), look: 'not' } : real(w));
+    require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'one-light.js')).ONE_LIGHT.on = false;
     if (!process.env.R8_ON) require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'finish.js')).R8.on = false;
     return require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'index.js'));
   }
