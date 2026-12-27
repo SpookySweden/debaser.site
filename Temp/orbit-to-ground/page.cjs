@@ -4,8 +4,10 @@
 const fs = require('node:fs'), { open } = require('../gas-way/page-open.cjs'), [folder, to, many = '2'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(to, { recursive: true });
 (async () => {
-  const minute = 18, K = require('../worlds-let-go/kit.cjs'), at = Date.now() + (minute - (Date.now() / 60_000) % 60) * 60_000; let list = [], dot = -1;
-  for (const from of [0.4, 0.5, 0.3, 0.7]) { if (list.length >= 6) break; const s = await K.open({ at, from }), lit = K.worldsOf(s, 20); s.later(300_000); list = lit.filter(([k]) => s.lit(k)); dot = s.dot; }
+  const K = require('../worlds-let-go/kit.cjs'); let list = [], dot = -1, minute = 0;
+  // (A minute of this hour and a galaxy in which enough worlds have the sun, now and five minutes on: in some hours few have.)
+  for (const m of [18, 24, 14]) for (const from of [0.4, 0.5, 0.3, 0.7, 0.2]) { if (list.length >= 6) break; const s = await K.open({ at: Date.now() + (m - (Date.now() / 60_000) % 60) * 60_000, from }).catch(() => null); if (s === null) continue; const lit = K.worldsOf(s, 20); s.later(300_000); const both = lit.filter(([k]) => s.lit(k)); if (both.length > list.length) [list, dot, minute] = [both, s.dot, m]; }
+  console.log(`${list.length} worlds in the light, minute ${minute}`); if (list.length < +many) throw new Error('too few worlds to ride');
   const it = await open(folder, { wide: 1200, tall: 646, minute }), { page, sky } = it;
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await page.mouse.move(600, 260);
   for (let n = 0; n < 60; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky((d) => globalThis.__gas.dive(d), dot); await nap(500); }
