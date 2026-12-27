@@ -25,7 +25,7 @@ import { nearly } from './near-ways';
 import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
-  rulerAt, stretched, turnToward, visitAt, visitTarget,
+  rulerAt, stretched, tipPitch, turnToward, visitAt, visitTarget,
 } from './whereabouts';
 
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
@@ -53,9 +53,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
     // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
-    // (ORBIT TO GROUND: and taken up steeper than that, over a pole, it goes no steeper, and never leaps back.)
-    const steep = Math.max(PITCH_MOST_ORBIT, Math.abs(visit.pitch));
-    if (dy !== 0 || !state.features.omega) visit.pitch = Math.max(-steep, Math.min(steep, visit.pitch - (dy / Math.max(1, state.h)) * 3.5));
+    if (dy !== 0 || !state.features.omega) visit.pitch = tipPitch(visit.pitch, visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
   } else if (wayTurns(visit)) turnOnWay(state, visit, env.still === true);
   else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
@@ -121,7 +119,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (near > 0) {
     const tip = Math.atan((high + near * (limb - (bare.r / 3) * across)) / camera.focal);
     const kept = visit.lean === visit.pitch;
-    visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
+    // (ORBIT TO GROUND: come up over a pole, steeper than any hand tips it, and rolled in again: the ground's camera takes it in the next moment, so it is left as it is.)
+    if (!(visit.pitch > PITCH_MOST_ORBIT && terrainCanFollow(state, visit))) visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
     if (kept) visit.lean = visit.pitch;
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
@@ -521,7 +520,7 @@ const flownNow: Vec = { x: 0, y: 0, z: 0 };
  * holds it as the orbit had it: nothing to glide. Nor on a world that camera doesn't take.)
  */
 function highLeft(state: StarState, visit: Visit, away: number, off: number): number {
-  if (!(off < 0) || !state.features.terrain || visit.planet < 0 || isBanded(state.systems[visit.system].planets[visit.planet])) return off;
+  if (!(off < 0) || !state.features.terrain || visit.planet < 0 || isBanded(state.systems[visit.system].planets[visit.planet]) || deckOf(state.systems, visit.system, visit.planet) !== NO_DECK) return off;
   const rim = (at: number): number => state.camera.focal / Math.sqrt(Math.max(1e-4, at * at - 1));
   const last = rim(CAMERA_FROM);
   const left = Math.min(1, Math.max(0, (last - rim(away)) / Math.min(last, GROWS * -off)));

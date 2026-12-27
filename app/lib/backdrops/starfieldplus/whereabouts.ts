@@ -449,6 +449,11 @@ export const turnToward = (from: number, to: number, k: number): number => from 
 /** How far a visit's orbit tips up or down (its pitch, either way). */
 export const PITCH_MOST_ORBIT = 1.35;
 export const clampPitch = (pitch: number): number => Math.max(-PITCH_MOST_ORBIT, Math.min(PITCH_MOST_ORBIT, pitch));
+/** ORBIT TO GROUND: a hand's tip from `was` to `to`. Taken up steeper than a hand may tip it (come up from the ground over a pole) the view goes no steeper, and never leaps back. */
+export const tipPitch = (was: number, to: number): number => {
+  const steep = Math.max(PITCH_MOST_ORBIT, Math.abs(was));
+  return Math.max(-steep, Math.min(steep, to));
+};
 /** THE 7a SWEEP, B3: close up, the most the view's own pitch is asked for (under the ±1.5 clamp, clear of its Euler swing). */
 export const PITCH_MOST_CLOSE = 1.4;
 
