@@ -17,7 +17,7 @@ import { BAYER4 } from './dither';
 import { GLOWS, TONES, keepLight } from './palette';
 
 /** The one switch. */
-export const ONE_LIGHT = { on: false as boolean };
+export const ONE_LIGHT = { on: true as boolean }; // For everybody since 2026-12-27 (Luke, shown the film: "Yes, put it live").
 
 /** How high over the ground (radii) all of it is still there, and from where down none is. */
 const FROM = 0.75;
