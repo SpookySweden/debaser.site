@@ -18,11 +18,14 @@ function open({ picker = {}, kind = 'spiral', nth = 3, w = 600, h = 323, plants 
   me.most = () => R.planetMost(g, g.visit, me.values());
   return me;
 }
-/** Systems by what they have: { k, p } of the `nth` with so many worlds whose world `p` is as asked. */
-function find(g, worlds, good, nth = 0) {
+/** Systems that shine now, by what they have: { k, p } of the `nth` with so many worlds whose world `p` is as asked. */
+function find(me, worlds, good, nth = 0) {
+  const { g } = me, { sunHere } = me.L('starfieldplus/sun-now.ts'), { sunOn } = me.L('starfieldplus/state.ts'), count = Number(me.values().systems);
   let left = nth;
   for (let k = 0; k < g.systems.length; k += 1) {
-    const { planets } = g.systems[k];
+    const { planets } = g.systems[k], sun = sunHere(g, k);
+    // (One that shines now, in its long quiet life.)
+    if (!sunOn(g, k, count) || g.sb.how[k] !== 0 || (sun !== null && (sun.state !== 'shining' || sun.size > 1.5))) continue;
     if (planets.length < worlds[0] || planets.length > worlds[1] || planets.some((q) => q.gone || q.lost)) continue;
     const p = planets.findIndex((q, n) => n > 0 && n < planets.length - 1 && good(q));
     if (p >= 0 && (left -= 1) < 0) return { k, p };

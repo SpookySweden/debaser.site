@@ -92,7 +92,7 @@ const test = {
   seen() {
     const runs = {};
     for (const lines of [true, false]) {
-      const me = open({ picker: { lines }, plants }), { k, p } = find(me.g, [4, 7], (q) => q.moons.length > 0); me.world(k, p);
+      const me = open({ picker: { lines }, plants }), { k, p } = find(me, [4, 7], (q) => q.moons.length > 0); me.world(k, p);
       const g = me.g, X = me.L('starfieldplus/whereabouts.ts'), U = me.L('starfieldplus/universe.ts'), planet = g.systems[k].planets[p];
       // (The same sky, its orbits at 0: what differs is the lines.)
       const W = require('./picker/orbits-off.cjs'), { on, off } = W(me);
@@ -134,7 +134,7 @@ const test = {
     assert.equal(n, 0, `air: ${n} cells of orbit under the air`); say('ok air    under the air no cell of any orbit');
   },
   off() {
-    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me.g, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); return seen; };
+    const ride = (root, list) => { const me = open({ root, plants: list, w: 300, h: 160 }), seen = [], { k, p } = find(me, [4, 7], (q) => q.moons.length > 0), hold = () => seen.push(Uint32Array.from(me.draw())); me.sun(k); hold(); me.world(k, p); hold(); for (const z of [0.4, 2, 5]) { me.near(z, 20); hold(); } me.fly(k, 0); hold(); return seen; };
     const now = ride(ROOT, plants), was = ride(BASE, []); let n = 0; now.forEach((a, i) => a.forEach((x, j) => { if (x !== was[i][j]) n += 1; }));
     assert.equal(n, 0, `off: ${n} cells differ from ${BASE}`); say(`ok off    ${now.length} pictures between a sun and its worlds are ${BASE}'s, cell for cell`);
   },

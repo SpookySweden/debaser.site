@@ -6,17 +6,17 @@
 const fs = require('node:fs'), { spawn } = require('node:child_process'), sharp = require('sharp');
 const { open, find } = require('./kit.cjs'), W = 600, H = 323, out = process.argv[2], at = process.argv.indexOf('--part');
 const WAYS = [['today', 'AS IT IS TODAY', {}], ['fine', 'FINE DOTS, ONE UNBROKEN LINE', { lines: true }], ['solid', 'EVERY LINE UNBROKEN', { lines: true, solid: true }]];
-const SYSTEMS = [['few', 'FOUR WORLDS', [4, 4], (q) => q.moons.length > 0 && !q.ring], ['many', 'SEVEN WORLDS', [6, 12], (q) => q.moons.length > 0], ['ring', 'A RINGED WORLD', [4, 6], (q) => q.ring && q.moons.length > 1]];
-const STAGES = ['family', 'half', 'beside', 'low'], SAID = { family: 'THE WHOLE FAMILY', half: 'HALF WAY IN', beside: 'BESIDE A WORLD', low: 'NEARER' };
+const SYSTEMS = [['few', 'FOUR WORLDS', [4, 4], (q) => q.moons.length > 0 && !q.ring], ['many', 'SIX WORLDS OR MORE', [6, 12], (q) => q.moons.length > 0], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1, 1]];
+const STAGES = ['family', 'closer', 'moons', 'beside'], SAID = { family: 'THE WHOLE FAMILY', closer: 'CLOSER TO ITS SUN', moons: 'A WORLD WITH ITS MOONS', beside: 'BESIDE IT' };
 function part(way, system) {
-  const me = open({ picker: WAYS.find((x) => x[0] === way)[2] }), [, , worlds, good] = SYSTEMS.find((x) => x[0] === system), { k, p } = find(me.g, worlds, good);
+  const me = open({ picker: WAYS.find((x) => x[0] === way)[2] }), [, , worlds, good, nth = 0] = SYSTEMS.find((x) => x[0] === system), { k, p } = find(me, worlds, good, nth);
   const keep = (stage) => { fs.writeFileSync(`${out}/${system}-${stage}-${way}.cells`, Buffer.from(me.draw().buffer)); };
   me.sun(k); keep('family');
+  me.near(0.3); keep('closer');
   me.world(k, p); keep('beside');
   const planet = me.g.systems[k].planets[p];
   console.log(way, system, JSON.stringify({ k, p, worlds: me.g.systems[k].planets.length, moons: planet.moons.length, radius: planet.radius, most: me.most() }));
-  me.near(0.4); keep('low');
-  me.near(me.most() * 0.95); me.rest(30); keep('half');
+  me.near(me.most() * 0.95, 90); keep('moons');
 }
 const picture = (file, by) => { const b = fs.readFileSync(file), px = new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), o = Buffer.alloc(W * by * H * by * 3); for (let y = 0; y < H * by; y += 1) for (let x = 0; x < W * by; x += 1) { const q = px[Math.floor(y / by) * W + Math.floor(x / by)] || 0xff050703, i = (y * W * by + x) * 3; o[i] = q & 255; o[i + 1] = (q >>> 8) & 255; o[i + 2] = (q >>> 16) & 255; } return { input: o, raw: { width: W * by, height: H * by, channels: 3 } }; };
 const words = (list, w, h) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${list.map(([t, x, y, size]) => `<text x="${x}" y="${y}" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="${size}" fill="#ffffff">${t}</text>`).join('')}</svg>`);
