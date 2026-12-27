@@ -47,7 +47,7 @@ const plant = PLANTS.find((p) => p.n === Number(process.env.PALE_PLANT));
 const LINE = 'pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];';
 const COUNT = [G, LINE, `{ const q = tv < 0 ? 0 : tv >= most ? most : tv | 0; const S = (globalThis.READY ??= [0, 0]); S[0] += 1; if (q < toneLow || q > toneHigh) S[1] += 1; }\n                ${LINE}`];
 /** (And which cells of a storm's cloud were made dark, 1, or light, 0.) */
-const DARK = [G, 'bayer < fury * 1.2)) c = dark;', 'bayer < fury * 1.2)) c = dark;\n                  if (globalThis.DARK !== undefined && fury > 0.05) globalThis.DARK[i + x] = c === dark ? 1 : 0;'];
+const DARK = [G, 'bayer < fury * 1.2)) c = next !== step && bayer >= 0.5 ? darkNext : dark;', 'bayer < fury * 1.2)) c = dark;\n                  if (globalThis.DARK !== undefined && fury > 0.05) globalThis.DARK[i + x] = c === dark ? 1 : 0;'];
 const make = (more = []) => { const L = load({ plants: [...(plant === undefined ? [] : [[G, plant.from, plant.to]]), COUNT, DARK, ...more] }); L.FIN.READ.on = false; if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false; return L; };
 const L = make(); const S = 200;
 let failed = 0; const claim = (name, ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`); if (!ok) failed += 1; };

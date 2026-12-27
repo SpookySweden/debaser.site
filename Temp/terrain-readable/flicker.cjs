@@ -116,7 +116,7 @@ const DITHERS = [[D, 'BAYER4[(x & 3) + by]', '0.5'], [D, 'BAYER4[(x & 3) + ((y &
 /** Each layer of today's ground, switched off: what the total falls by is what that layer made. (Written on today's text.) */
 const LAYERS = {
   clouds: { conf: { clouds: false } },
-  shadows: { plants: [[D, 'sTv[s] -= 1.4;', 'sTv[s] -= 0;']] },
+  shadows: { plants: [[D, 'sTv[s] -= 1.4 - 0.4 * one;', 'sTv[s] -= 0;']] },
   'screen dither': { plants: DITHERS },
   'biome dither': { plants: [[D, 'const gb = groundBayer(t.i * STEPS + i0, t.j * STEPS + j0, fu, fv);', 'const gb = 0.5;']] },
   haze: { plants: [[D, 'sPart[s] = part;', 'sPart[s] = 0;']] },

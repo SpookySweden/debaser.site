@@ -35,7 +35,7 @@ The middle picture at 600 x 323 with the ball seen whole, in turns with `main` o
 |---|---|---|---|---|---|---|---|---|
 | | -1 | 0 | 0 | +1 | +2 | +2 | +2 | +4 |
 
-Halfway down +4 to +7. **Switched off, this code still reads 2 to 5 in 100 over `main`** (0.05 to 0.3 ms a picture; main beside itself reads 0). The pictures are the same; why it is so is not known, most likely the engine makes less of a longer function. It began at 24 to 50 over with the light on. Not timed: the laptop, a real page.
+Halfway down +4 to +7. **Switched off, this code still reads 2 to 6 in 100 over `main`** (0.05 to 0.3 ms a picture; main beside itself reads 0). The pictures are the same; why it is so is not known, most likely the engine makes less of a longer function. It began at 24 to 50 over with the light on. Not timed: the laptop, a real page.
 
 ## What isn't right
 1. **Green worlds** gain least: many small clouds and lands still break the ball up. Clouds in large masses are another piece.
