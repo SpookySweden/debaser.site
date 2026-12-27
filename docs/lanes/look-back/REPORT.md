@@ -4,7 +4,7 @@
 
 ## What one sees
 - **In the picture, next to nothing.** Each is still one faint cell among a thousand other points of light. By the numbers, at 23:12 most of them are orange or gold where they were blue; by eye, two pictures side by side look alike. They stay faint on purpose: the outer universe is not to look close.
-- **Rest the pointer on one:** `SEEN AS IT WAS 9.1 BILLION YEARS AGO`, and under it how old the universe was then. Only one whose own light is in the picture answers, never one behind a sun, a cloud or the day.
+- **Rest the pointer on one:** `SEEN AS IT WAS 9.1 BILLION YEARS AGO`, and under it how old the universe was then. Only one whose own light is in the picture answers, never one behind a sun, a cloud or the day. The sky turns by itself (some 20 cells a second at a world, 5 out among the suns), so it is the galaxy that lay under the hand as it came to rest that answers, and goes on answering till the hand moves.
 - **In the corner, at a star or a world:** `THE OLDEST LIGHT HERE SET OFF 12.3 BILLION YEARS AGO`. (The design said FAINTEST; it is the oldest that is counted.)
 - **On the card WHAT IS REAL:** one line, that they are brighter than an eye would see them and each has a life lent by one on the map.
 
@@ -23,6 +23,8 @@
 3. `inkThen` is not handed out (it needs a dot, and dots go by DETAIL): `lifeInk` instead.
 
 ## Not right, or not known
+- **One cannot tell a far galaxy from a faint star before pointing at it.** About one point of light in twenty is one; a star says nothing or gives its name.
+- **At a world just come to, before any hand has turned the view, the sky sweeps by at 80 cells a second and more** (the view keeps to the day side): nobody can point then. One press of an arrow or one drag ends that. By the corner's line one meets the law there all the same.
 - **From THE TURN (36:00) on, how many are there goes by the old rule**, not by the law: by the law the sky would blaze blue as the map goes dark. A question for the owner, not settled here. Those the old rule shows whose galaxy had not lit yet say nothing.
 - The map's own galaxies are all still seen as they are this minute (step 3).
 - They are lives lent, not places: one can't fly to them (step 5).

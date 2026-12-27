@@ -67,7 +67,7 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   // Turned till a good one stands clear, left of the middle so that its words have room: the older and the brighter the better.
   let best = null;
   await sky.evaluate(() => globalThis.__look.act('left'));
-  const good = async () => (await sky.evaluate(() => globalThis.__look.far())).filter((g) => g.x > 60 && g.x < 330 && g.y > 60 && g.y < 230 && Math.hypot(g.x - 300, g.y - 161) > 100 && years(g.words) >= 9).sort((a, b) => b.light - a.light);
+  const good = async () => (await sky.evaluate(() => globalThis.__look.far())).filter((g) => g.x > 376 && g.x < 432 && g.y > 62 && g.y < 250 && years(g.words) >= 8).sort((a, b) => b.light - a.light);
   for (let n = 0; n < 14; n += 1) {
     const list = await good();
     console.log(`turn ${n}: ${list.length} good`);
@@ -106,7 +106,15 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   await page.mouse.move(20, 20);
   const large = await point();
   say(/^SEEN AS IT WAS/.test(large?.text ?? '') && parseFloat(large.px) > parseFloat(plain?.px ?? 99), `in SHOW it says it larger: ${JSON.stringify(large)}`);
+  // The still, and beside the words the very spot, nine times larger: where that galaxy is now, between the hand and wherever the sky has carried it.
+  const spot = await where(best);
+  const shot = await page.screenshot(), sharp = require('sharp');
+  const [cx, cy] = [Math.round(((spot ?? best).x + 0.5) * CELL), Math.round(((spot ?? best).y + 0.5) * CELL)], half = 40, big = 9;
+  const cut = await sharp(shot).extract({ left: cx - half, top: cy - half, width: half * 2, height: half * 2 }).resize(half * 2 * big, half * 2 * big, { kernel: 'nearest' }).png().toBuffer();
+  const w = half * 2 * big, words = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="54"><rect width="100%" height="100%" fill="#15171a"/><text x="14" y="37" font-family="DejaVu Sans" font-weight="bold" font-size="27" fill="#f0f0e6">THE GALAXY POINTED AT, IN THE MIDDLE</text></svg>`);
   await page.screenshot({ path: path.join(out, 'pointed-show.png') });
+  await sharp({ create: { width: 600 * CELL + w, height: 323 * CELL, channels: 3, background: '#000' } }).composite([{ input: shot, left: 0, top: 0 }, { input: words, left: 600 * CELL, top: 0 }, { input: cut, left: 600 * CELL, top: 54 }]).png().toFile(path.join(out, 'still.png'));
+  console.log(`turn still: hand and galaxy ${spot === null ? '?' : Math.hypot(spot.x - best.x, spot.y - best.y).toFixed(1)} cells apart by now`);
   fs.writeFileSync(path.join(out, 'pointed.json'), JSON.stringify({ best, plain, large }));
   await page.close();
   const without = await open('');
