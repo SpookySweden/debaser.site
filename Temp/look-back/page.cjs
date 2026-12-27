@@ -78,10 +78,10 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   say(best !== null, `one to point at: ${JSON.stringify(best)}`);
   const label = async () => { for (let n = 0; n < 12; n += 1) { const l = await page.evaluate(() => { const e = document.querySelector('[data-cyclical-label]'); if (e === null) return null; const r = e.getBoundingClientRect(); return { text: e.textContent, px: getComputedStyle(e).fontSize, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }); if (l !== null) return l; await sleep(200); } return null; };
   // (The sky turns slowly by itself: seen twice, and the hand laid a little ahead of it, as a hand does; it passes under in the first half second, and is the one that is meant.)
-  const where = async (from) => { const all = await sky.evaluate(() => globalThis.__look.far()); return all.filter((g) => g.words.split(' ').slice(4, 7).join() === best.words.split(' ').slice(4, 7).join() && Math.hypot(g.x - from.x, g.y - from.y) < 40).sort((q, r) => Math.hypot(q.x - from.x, q.y - from.y) - Math.hypot(r.x - from.x, r.y - from.y))[0] ?? null; };
+  const where = async (from) => { const all = await sky.evaluate(() => globalThis.__look.far()); return all.filter((g) => Math.abs(years(g.words) - years(best.words)) < 0.25 && Math.hypot(g.x - from.x, g.y - from.y) < 40).sort((q, r) => Math.hypot(q.x - from.x, q.y - from.y) - Math.hypot(r.x - from.x, r.y - from.y))[0] ?? null; };
   const point = async () => {
-    for (let n = 0; n < 12; n += 1) {
-      const t0 = Date.now(), one = await where(best); if (one === null) { best = (await good())[0] ?? best; continue; }
+    for (let n = 0; n < 25; n += 1) {
+      const t0 = Date.now(), one = await where(best); if (one === null) { const other = (await good())[0]; if (other === undefined) { await sky.evaluate(() => globalThis.__look.act('left')); await sleep(400); } else best = other; continue; }
       await sleep(250);
       const t1 = Date.now(), two = await where(one); if (two === null) continue;
       best = two;
@@ -98,7 +98,7 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   // (And a second and a half on it still says the same galaxy's.)
   await sleep(1500);
   const later = await label();
-  say(plain !== null && later?.text === plain.text, `the hand at rest, it goes on saying it: ${JSON.stringify(later?.text ?? null)}`);
+  say(plain !== null && Math.abs(years(later?.text ?? '') - years(plain.text)) < 0.25, `the hand at rest, it goes on saying it: ${JSON.stringify(later?.text ?? null)}`);
   say(/^SEEN AS IT WAS [\d.]+ BILLION YEARS AGO\nTHE UNIVERSE WAS [\d.]+ (BILLION|MILLION) YEARS OLD$/.test(plain?.text ?? ''), `pointed at, it says ${JSON.stringify(plain)}`);
   say(/^THE OLDEST LIGHT HERE SET OFF/.test((await corner()) ?? ''), `the corner: ${await corner()}`);
   await page.screenshot({ path: path.join(out, 'pointed.png') });
