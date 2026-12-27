@@ -53,7 +53,7 @@ function hold(web: Web): void {
   const { before, after } = web;
   const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: m.falling?.[k] ?? fallingOf(grains, m.centre.middle, waveOf(m.n)) }), late })));
   web.shown = [...of(before, false), ...of(after, true)];
-  web.caster.hold(web.shown);
+  web.caster.hold(web.shown, web.caster.kernel);
   if (before !== null && web.seats !== null && before.places?.id === web.seats.id) {
     web.falls = before.falls ?? fallsOf(before.places.at, before.centre.middle, waveOf(before.n));
   }

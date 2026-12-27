@@ -9,8 +9,8 @@ import { ease, SIDE } from './web-ripples';
  */
 type Kernel = { glow: (at: number, stars: number, count: number, room: number, focal: number, dim: number, much: number, most: number) => void; size_of: () => number; look: (at: number) => number; lay: (at: number) => number; ink: (at: number) => void };
 export type Caster = {
-  /** The grains to show from now on (three, or six while one moment goes over into the next). */
-  hold: (shown: readonly Shown[]) => void;
+  /** The grains to show from now on (three, or six while one moment goes over into the next). `lets`: their points are nobody else's, so what lies in the kernel's memory is let go here: a moment of the web is 15 MB, and was held twice. */
+  hold: (shown: readonly Shown[], lets?: boolean) => void;
   /** The finer runs' points (`web-hairs.ts`), held beside. */
   strands: (shown: readonly Shown[]) => void;
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
@@ -205,7 +205,7 @@ export function newCaster(): Caster {
   const [inked2, glow2] = [room(256 * 4), room(256 * 4)];
   const [worth, inked, glow, thick] = [room(256 * 4), room(256 * 4), room(256 * 4), room(2048 * 4)];
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
-  const places = new Map<object, { at: number; bytes: number }>();
+  const places = new Map<object, { at: number; bytes: number; /** Where each list begins: at, much, fold, box, first, held, falling, go, way. */ lists: number[] }>();
   const spare: { at: number; bytes: number }[] = [];
   let sized = { w: 0, h: 0, net: 0, pixels: 0, lit: 0 };
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
@@ -213,9 +213,10 @@ export function newCaster(): Caster {
   let finer: readonly Shown[] = [];
   const bytesOf = ({ grains: g }: Shown): number => g.count * (6 + (g.go === undefined ? 0 : 4) + (g.way === undefined ? 0 : 4)) + g.held.length * 64 + 256;
 
-  function hold(next: readonly Shown[]): void {
+  function hold(next: readonly Shown[], lets = false): void {
     shown = next;
     keep([...shown, ...finer]);
+    if (lets) for (const { grains } of next) Object.assign(grains, { at: NO_POINTS, much: NO_BYTES, fold: NO_BYTES });
   }
   function strands(next: readonly Shown[]): void {
     finer = next;
@@ -232,10 +233,11 @@ export function newCaster(): Caster {
       if (places.has(g)) continue;
       const bytes = bytesOf(one);
       const i = spare.findIndex((place) => place.bytes >= bytes);
-      const place = i >= 0 ? spare.splice(i, 1)[0] : { bytes: Math.ceil(bytes * 1.3), at: room(Math.ceil(bytes * 1.3)) };
+      const place = { ...(i >= 0 ? spare.splice(i, 1)[0] : { bytes: Math.ceil(bytes * 1.3), at: room(Math.ceil(bytes * 1.3)) }), lists: [] as number[] };
       places.set(g, place);
       let at = place.at;
       const put = (list: Uint32Array | Float32Array | Uint8Array): void => {
+        place.lists.push(at);
         new Uint8Array(memory.buffer, at, list.byteLength).set(new Uint8Array(list.buffer, list.byteOffset, list.byteLength));
         at += Math.ceil(list.byteLength / 16) * 16;
       };
@@ -285,16 +287,13 @@ export function newCaster(): Caster {
         continue;
       }
       const { grains: g, level, late } = list[k];
-      let from = (places.get(g) as { at: number }).at;
-      for (const one of [g.at, g.much, g.fold, g.box, g.first, g.held, list[k].falling]) {
-        whole(from);
-        from += Math.ceil(one.byteLength / 16) * 16;
-      }
+      const { lists } = places.get(g) as { lists: number[] };
+      whole(...lists.slice(0, 7));
       whole(g.held.length);
       real(g.brick);
-      whole(level, late ? 1 : 0, g.go === undefined ? 0 : from);
+      whole(level, late ? 1 : 0, g.go === undefined ? 0 : lists[7]);
       real(list[k].runs ?? 0, (g.far ?? 0) * (list[k].runs ?? 0));
-      whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
+      whole(g.way === undefined ? 0 : lists[g.go === undefined ? 7 : 8]);
     }
     whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0, 6);
     real(lone, LONE.much);
@@ -343,3 +342,4 @@ export function newCaster(): Caster {
   return { kernel: true, hold, strands, paint, dots };
 }
 const GREAT = 1e6;
+const [NO_POINTS, NO_BYTES] = [new Uint32Array(0), new Uint8Array(0)];
