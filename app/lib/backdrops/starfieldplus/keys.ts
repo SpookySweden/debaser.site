@@ -17,7 +17,7 @@ import { ageStars, keepAtlas } from './new-stars';
 import { type StarState, num, rushMode, simTime } from './state';
 import { stormAct } from './storms';
 import { TERRAIN_KEY_NOTCHES, TERRAIN_NOTCH, TERRAIN_PAN, rolledOver, terrainPoint } from './step-ground';
-import { clampPitch, fromDrawn, sizeOf, sunIn, toUniverse, visitTarget } from './whereabouts';
+import { fromDrawn, sizeOf, sunIn, tipPitch, toUniverse, visitTarget } from './whereabouts';
 
 /**
  * The FIND and POWERS keys, the wheel and the keyboard (`../../components/backdrops/CanvasBackdrop.tsx` hands the last two
@@ -199,7 +199,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       const [sideways, upward] = action === 'left' ? [-0.18, 0] : action === 'right' ? [0.18, 0] : action === 'up' ? [0, 0.12] : [0, -0.12];
       if (visit !== null) {
         visit.yaw += sideways;
-        visit.pitch = clampPitch(visit.pitch - upward);
+        visit.pitch = tipPitch(visit.pitch, visit.pitch - upward);
       } else if (rushMode(values)) {
         camera.yaw += sideways;
         camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + upward));

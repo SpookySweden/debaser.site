@@ -10,7 +10,7 @@ import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
 import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
 import {
-  BACK_SECONDS, clampPitch, ease, galaxyCamera, middleOf, poseOf, readableIn, rulerAt, seenAt, sizeOf, starsOf, syncRuler, turnToward, visitAt,
+  BACK_SECONDS, clampPitch, ease, galaxyCamera, middleOf, poseOf, readableIn, rulerAt, seenAt, sizeOf, starsOf, syncRuler, tipPitch, turnToward, visitAt,
   visitTarget,
 } from './whereabouts';
 
@@ -230,7 +230,8 @@ function keepEye(state: StarState, visit: Visit, planet: StarSystem['planets'][n
     tip: eased(was.tip, tips + (tip - visit.pitch) * EYE_CLOSE, most),
   };
   visit.heading = visit.yaw += visit.eye.turn / 60;
-  visit.lean = visit.pitch = clampPitch(visit.pitch + visit.eye.tip / 60);
+  // (ORBIT TO GROUND: come up over a pole, it comes back from there at its own pace, not at a leap; so below.)
+  visit.lean = visit.pitch = tipPitch(visit.pitch, visit.pitch + visit.eye.tip / 60);
 }
 
 /** The view of an EYE world taken in hand: the turning it was kept up with runs down, it does not stop dead. A press that turns nothing lets it go on after. */
@@ -239,7 +240,7 @@ export function letEyeGo(visit: Visit): void {
   const kept = visit.heading === visit.yaw && visit.lean === visit.pitch;
   visit.eye = { turn: eased(visit.eye.turn, 0, 0), tip: eased(visit.eye.tip, 0, 0) };
   visit.yaw += visit.eye.turn / 60;
-  visit.pitch = clampPitch(visit.pitch + visit.eye.tip / 60);
+  visit.pitch = tipPitch(visit.pitch, visit.pitch + visit.eye.tip / 60);
   if (kept) [visit.heading, visit.lean] = [visit.yaw, visit.pitch];
 }
 
