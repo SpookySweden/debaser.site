@@ -10,7 +10,9 @@ if (was.split(head).length !== 2) throw new Error('stepOmega has moved');
 fs.writeFileSync(file, was.replace(head, `${head}
   (globalThis as unknown as { __look?: unknown }).__look = { on: LOOK_BACK.on, state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), act: (a: string) => actOmega(state, a, values, env),
     // Every far galaxy that answers: its cell, its words, and how bright its cell is.
-    far: () => { const g = state.galaxy; const px = g === null ? undefined : HAND.get(g)?.drawn; if (g === null || px === undefined) return []; const all: { x: number; y: number; words: string; light: number }[] = []; for (let y = 1; y < env.h; y += 1) for (let x = 1; x < env.w; x += 1) { const c = px[y * env.w + x]; const light = Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); if (light < 30 || light > 100 || [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([u, v]) => bodyUnder(g, x + u, y + v) !== null)) continue; const off = farUnder(g, px, x + 0.5, y + 0.5, env); if (off === null) continue; const f = shareNow(state.cosmos, values), then = thenOf(f, off), words = then === null ? null : seenAsWords(f, then); if (words !== null) all.push({ x, y, words, light }); } return all; } };`));
+    far: () => { const g = state.galaxy; const px = g === null ? undefined : HAND.get(g)?.drawn; if (g === null || px === undefined) return []; const all: { x: number; y: number; words: string; light: number }[] = []; for (let y = 1; y < env.h; y += 1) for (let x = 1; x < env.w; x += 1) { const c = px[y * env.w + x]; const light = Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); if (light < 30 || light > 100 || [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([u, v]) => bodyUnder(g, x + u, y + v) !== null)) continue; const off = farUnder(g, px, x + 0.5, y + 0.5, env); if (off === null) continue; const f = shareNow(state.cosmos, values), then = thenOf(f, off), words = then === null ? null : seenAsWords(f, then); if (words !== null) all.push({ x, y, words, light }); } return all; } };
+  // (For the still alone: the sky held, so that the hand, the galaxy and its words are of one moment.)
+  if ((globalThis as unknown as { __hold?: boolean }).__hold === true) return;`));
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -106,15 +108,27 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   await page.mouse.move(20, 20);
   const large = await point();
   say(/^SEEN AS IT WAS/.test(large?.text ?? '') && parseFloat(large.px) > parseFloat(plain?.px ?? 99), `in SHOW it says it larger: ${JSON.stringify(large)}`);
-  // The still, and beside the words the very spot, nine times larger: where that galaxy is now, between the hand and wherever the sky has carried it.
-  const spot = await where(best);
-  const shot = await page.screenshot(), sharp = require('sharp');
-  const [cx, cy] = [Math.round(((spot ?? best).x + 0.5) * CELL), Math.round(((spot ?? best).y + 0.5) * CELL)], half = 40, big = 9;
-  const cut = await sharp(shot).extract({ left: cx - half, top: cy - half, width: half * 2, height: half * 2 }).resize(half * 2 * big, half * 2 * big, { kernel: 'nearest' }).png().toBuffer();
-  const w = half * 2 * big, words = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="54"><rect width="100%" height="100%" fill="#15171a"/><text x="14" y="37" font-family="DejaVu Sans" font-weight="bold" font-size="27" fill="#f0f0e6">THE GALAXY POINTED AT, IN THE MIDDLE</text></svg>`);
-  await page.screenshot({ path: path.join(out, 'pointed-show.png') });
+  // The still: the sky held, the hand laid on that galaxy, its words; and beside it the very spot, nine times larger, without the words over it.
+  await page.mouse.move(20, 20);
+  let there = null;
+  for (let n = 0; n < 30 && there === null; n += 1) {
+    await sky.evaluate(() => { globalThis.__hold = true; }); await sleep(400);
+    there = (await good()).sort((q, r) => r.light - q.light)[0] ?? null;
+    if (there === null || there.light < 50) { there = null; await sky.evaluate(() => { globalThis.__hold = false; globalThis.__look.act('left'); }); await sleep(900); }
+  }
+  say(there !== null, `the still's galaxy: ${JSON.stringify(there)}`);
+  const [cx, cy] = [(there.x + 0.5) * CELL, (there.y + 0.5) * CELL];
+  await page.mouse.move(cx, cy);
+  const held = await label();
+  say(held?.text === there.words, `the still says that galaxy's own words: ${JSON.stringify(held?.text ?? null)}`);
+  const sharp = require('sharp'), half = 40, big = 9, w = half * 2 * big;
+  const shot = await page.screenshot({ path: path.join(out, 'pointed-show.png') });
+  await page.addStyleTag({ content: '[data-cyclical-label] { visibility: hidden !important }' });
+  const cut = await sharp(await page.screenshot()).extract({ left: cx - half, top: cy - half, width: half * 2, height: half * 2 }).resize(w, w, { kernel: 'nearest' }).png().toBuffer();
+  const mid = await sharp(cut).removeAlpha().raw().toBuffer(), i = (w * (w >> 1) + (w >> 1)) * 3;
+  say(Math.abs(Math.max(mid[i], mid[i + 1], mid[i + 2]) - there.light) < 6, `its light is in the middle of the enlarged spot: ${mid[i]},${mid[i + 1]},${mid[i + 2]} (${there.light})`);
+  const words = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="54"><rect width="100%" height="100%" fill="#15171a"/><text x="14" y="37" font-family="DejaVu Sans" font-weight="bold" font-size="27" fill="#f0f0e6">THE GALAXY POINTED AT, IN THE MIDDLE</text></svg>`);
   await sharp({ create: { width: 600 * CELL + w, height: 323 * CELL, channels: 3, background: '#000' } }).composite([{ input: shot, left: 0, top: 0 }, { input: words, left: 600 * CELL, top: 0 }, { input: cut, left: 600 * CELL, top: 54 }]).png().toFile(path.join(out, 'still.png'));
-  console.log(`turn still: hand and galaxy ${spot === null ? '?' : Math.hypot(spot.x - best.x, spot.y - best.y).toFixed(1)} cells apart by now`);
   fs.writeFileSync(path.join(out, 'pointed.json'), JSON.stringify({ best, plain, large }));
   await page.close();
   const without = await open('');
