@@ -9,11 +9,13 @@ const fs = require('node:fs'), path = require('node:path');
 const E = require('../even-wheel/kit.cjs');
 const [W, H] = [600, 323];
 const HOUR = 414 * 600_000; // (`../no-hitch/kit.cjs`: the cycle it plays in, of ten minutes each)
-function stand(on, { stage = 'world', out = 0, turn = [], w = W, h = H, root = E.ROOT, plants = [] } = {}) {
+function stand(on, { stage = 'world', out = 0, turn = [], w = W, h = H, root = E.ROOT, plants = [], plain = false } = {}) {
   const told = {};
   const me = E.place(root, stage, { w, h, plants, before: (L) => {
     const N = L('starfieldplus/nightsky.ts'), real = N.drawSmall;
-    N.drawSmall = (...a) => { const alone = (told.alone ??= new Uint32Array(w * h)); alone.fill(0xff000000 >>> 0); const bare = new Uint32Array(w * h); real(bare, ...a.slice(1)); for (let i = 0; i < bare.length; i += 1) if (bare[i] !== 0) alone[i] = bare[i]; return (told.specks = real(...a)); };
+    // (`plain`: nothing of the bench's own in the picture's time.)
+    if (plain) N.drawSmall = (...a) => (told.specks = real(...a));
+    else N.drawSmall = (...a) => { const alone = (told.alone ??= new Uint32Array(w * h)); alone.fill(0xff000000 >>> 0); const bare = new Uint32Array(w * h); real(bare, ...a.slice(1)); for (let i = 0; i < bare.length; i += 1) if (bare[i] !== 0) alone[i] = bare[i]; return (told.specks = real(...a)); };
     // (The page's own colours, put in before the first picture is drawn: what sees keeps the inks of the palette it first met, so later is too late.)
     const sky = L('cyclical/survey.ts').surveyEngine, draw = sky.render, X = L('engine.ts'), css = fs.readFileSync(path.join(E.ROOT, 'app/theme/tokens.css'), 'utf8');
     let own = false;
