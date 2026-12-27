@@ -1,4 +1,22 @@
 # ORBIT TO GROUND: report
+
+## The landing on main (27 December 2026, on 3cdc75f6e; from "For the owner" on it is the lane's own report of the 26th)
+**What landed:** the glide in and out, the day side, and the land on the ball that jumped with each roll (75a165c20). For everybody, no switch. **What did not:** the clouds (`ada2f89c7`, needs the land of the hour).
+
+**What isn't right**
+- Points 1, 2 and 4 below stand as they are (the swirl of up to 9 degrees a picture for whoever rolls hard as he arrives; the upright on the way out goes by a clock; ground that comes late). Point 3 is mended.
+- Not timed on the laptop; the way back up was not timed anywhere. The times were taken before the four mends below.
+- The real page's pictures lie too far apart to show a jump of one picture: that rests on the check and the strips.
+
+**Mended while landing** (the first three found by the fresh read; `Temp/check-orbit-poles.cjs`, each with its plant):
+- a small world without ground (an anomaly) was let down 15 rows for a camera that never takes it;
+- left over a pole and rolled in again, the view turned by 9 degrees in one picture;
+- over a pole any arrow key made it leap by 12 degrees;
+- over the pole of a world that keeps one face to its sun, the view's own way back began with a leap of 12.
+
+**The land on the ball** had no check: `Temp/check-orbit-land-still.cjs`: 0.0 of 100 cells are another for a roll sent, 50 to 64 with the line as it was.
+**Times:** 12 pairs beside main by turns, helpers alive: middle 9.0 / 9.0 ms, one in twenty 20.0 / 19.7, pictures over 35 ms a ride 26.3 / 23.3. NOT A MISS.
+**Looked at,** with ONE LIGHT and EVEN WHEEL on: strips round the hand-over, before and now (`Temp/orbit-to-ground/strip.cjs`: 120 to 135 in one picture before, by degrees now), and two worlds ridden down and back in the real page by the mouse's wheel (`page.cjs`): no error, every way to its end.
 **For the owner to look at:** `film/ball-to-land-523.mp4` and `film/ball-to-land-505.mp4`, six seconds each, thirty pictures a second, from the ball to the land by day; `film/before-above-now-below-523.png`, the very scene of the brief: above the ball drops in the last picture, below it doesn't. All switches are as they were.
 
 ## What isn't right
