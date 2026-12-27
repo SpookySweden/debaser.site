@@ -6,10 +6,10 @@
 const fs = require('node:fs'), { spawn } = require('node:child_process'), sharp = require('sharp');
 const { open, find } = require('./kit.cjs'), W = 600, H = 323, out = process.argv[2], at = process.argv.indexOf('--part');
 const WAYS = [['today', 'AS IT IS TODAY', {}], ['fine', 'FINE DOTS, ONE UNBROKEN LINE', { lines: true }], ['solid', 'EVERY LINE UNBROKEN', { lines: true, solid: true }]];
-const SYSTEMS = [['few', 'A HOT SUN', [3, 5], (q, s) => q.moons.length > 0 && !q.ring && s.heat > 0.6], ['many', 'A LARGE FAMILY', [5, 12], (q) => q.moons.length > 0 && !q.ring], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
+const SYSTEMS = [['few', 'A HOT SUN', [3, 5], (q) => q.moons.length > 0 && !q.ring, { hottest: true }, ['young']], ['many', 'A LARGE FAMILY', [5, 12], (q) => q.moons.length > 0 && !q.ring], ['ring', 'A RINGED WORLD', [3, 6], (q) => q.ring && q.moons.length > 1]];
 const STAGES = ['family', 'closer', 'moons', 'beside'], SAID = { family: 'THE WHOLE FAMILY', closer: 'CLOSER TO ITS SUN', moons: 'A WORLD WITH ITS MOONS', beside: 'BESIDE IT' };
 function part(way, system) {
-  const me = open({ picker: WAYS.find((x) => x[0] === way)[2] }), [, , worlds, good, nth = 0] = SYSTEMS.find((x) => x[0] === system), { k, p } = find(me, worlds, good, nth);
+  const [, , worlds, good, how, stages] = SYSTEMS.find((x) => x[0] === system), me = open({ picker: WAYS.find((x) => x[0] === way)[2], stages }), { k, p } = find(me, worlds, good, how);
   const keep = (stage) => { fs.writeFileSync(`${out}/${system}-${stage}-${way}.cells`, Buffer.from(me.draw().buffer)); };
   keep('family');
   me.near(0.3); keep('closer');

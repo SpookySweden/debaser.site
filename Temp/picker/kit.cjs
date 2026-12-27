@@ -4,12 +4,12 @@
  */
 'use strict';
 const { side, dotOf, into, png, ROOT } = require('../hearth/kit.cjs');
-function open({ picker = {}, kind = 'spiral', nth = 3, w = 600, h = 323, plants = [], over = {}, root = ROOT, before = () => {} } = {}) {
+function open({ picker = {}, kind = 'spiral', nth = 3, stages, w = 600, h = 323, plants = [], over = {}, root = ROOT, before = () => {} } = {}) {
   let P = null, tick = 0;
   // (Work done in slices goes by a clock of ours: two engines brought the same way draw the same picture.)
   performance.now = () => (tick += 0.01);
   const me = side(root, { hearth: true, plants, w, h, over, before: (L) => { try { P = L('starfieldplus/picker.ts'); Object.assign(P.PICKER, picker); } catch (e) { if (Object.keys(picker).length > 0) throw e; } before(L); } });
-  const g = into(me, dotOf(me, kind, nth)), F = me.L('starfieldplus/flights.ts'), R = me.L('starfieldplus/framing.ts');
+  const g = into(me, dotOf(me, kind, nth, stages)), F = me.L('starfieldplus/flights.ts'), R = me.L('starfieldplus/framing.ts');
   Object.assign(me, { g, P, w, h });
   me.values = () => me.O.galaxyValues(me.state, me.v);
   me.rest = (n = 60) => { for (let j = 0; j < n; j += 1) { me.step(); me.draw(); } };
@@ -33,12 +33,14 @@ function* those(me, worlds, good) {
   }
 }
 /** The `nth` of them, flown to, and its worlds truly in the picture (some of the first are dealt odd things, and have none). */
-function find(me, worlds, good, nth = 0) {
+function find(me, worlds, good, { nth = 0, hottest = false } = {}) {
   let left = nth;
-  for (const it of those(me, worlds, good)) {
+  const all = [...those(me, worlds, good)], heat = (it) => me.g.systems[it.k].heat;
+  if (hottest) all.sort((a, b) => heat(b) - heat(a));
+  for (const it of all) {
     me.sun(it.k);
     if (Number.isFinite(me.g.pickX[it.p]) && Number.isFinite(me.g.lastX[it.k]) && (left -= 1) < 0) return it;
   }
-  throw new Error(`no such system: ${JSON.stringify([...those(me, worlds, good)])}, worlds a sun: ${me.g.systems.map((s) => s.planets.length).join('')}`);
+  throw new Error(`no such system: ${JSON.stringify(all)}, worlds a sun: ${me.g.systems.map((s) => s.planets.length).join('')}`);
 }
 module.exports = { open, find, png, ROOT };
