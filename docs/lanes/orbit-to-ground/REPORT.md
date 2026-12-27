@@ -16,6 +16,7 @@
 
 **The land on the ball** had no check: `Temp/check-orbit-land-still.cjs`: 0.0 of 100 cells are another for a roll sent, 50 to 64 with the line as it was.
 **Times:** 12 pairs beside main by turns, helpers alive: middle 9.0 / 9.0 ms, one in twenty 20.0 / 19.7, pictures over 35 ms a ride 26.3 / 23.3. NOT A MISS.
+**Checks,** on the join with ONE LIGHT and WORLDS LET GO (151e3da47): types, lint, tokens, build; 257 of the 258 checks it can affect; the four of its own and `check-terrain-let-go`, every plant caught. The one red, `check-record-alive`, is red on main too (SAME, level 8); its stopwatch (PAGE) read 1.096 ms one in a thousand where 1 is allowed. Twelve affected checks stay at home; of them only the build's own was run.
 **Looked at,** with ONE LIGHT and EVEN WHEEL on: strips round the hand-over, before and now (`Temp/orbit-to-ground/strip.cjs`: 120 to 135 in one picture before, by degrees now), and two worlds ridden down and back in the real page by the mouse's wheel (`page.cjs`): no error, every way to its end.
 **For the owner to look at:** `film/ball-to-land-523.mp4` and `film/ball-to-land-505.mp4`, six seconds each, thirty pictures a second, from the ball to the land by day; `film/before-above-now-below-523.png`, the very scene of the brief: above the ball drops in the last picture, below it doesn't. All switches are as they were.
 
