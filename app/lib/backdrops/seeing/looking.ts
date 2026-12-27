@@ -8,7 +8,7 @@ import type { Values } from '../knobs';
 import { HEARTH } from '../starfieldplus/hearth';
 import { BIOME, BIOMES } from '../starfieldplus/terrain/biome';
 import { TONES } from '../starfieldplus/terrain/palette';
-import { along, eyeOf, isLens, LENS_UNDER, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type LensId, type Seen } from './layers';
+import { along, eyeOf, isLens, LENS_UNDER, newSeen, SEEING, see, sunPlace, sunShare, warmEnough, type Eye, type LayerId, type LensId, type Seen } from './layers';
 import { fades, nothing, strips } from './matter';
 
 export { SEEING };
@@ -187,13 +187,41 @@ export function farInk(palette: Palette, own: number, n: number): number {
   const { scale } = eyeOf(layer, palette);
   return inked(along(scale, 0.35 + 0.6 * ((n * 0.37) % 1)), 1);
 }
+/**
+ * LOOK BACK: the ink of a galaxy whose light has been stretched on its way (`own`: its ink as it left; `left`: how much of its life was left then, which says how hot its suns were; `red`: how many times longer the light is now, 1 not
+ * at all, under 1 shorter). Stretched light is the light of suns so many times cooler: what that takes from each of red, green and blue is taken from its ink, so one that is near keeps the very ink the map gives it. Too cool, or past
+ * `LAST_RED`, the eye has none of it; HEAT has. GASES: next to nothing, as ever.
+ */
+export function stretchedInk(palette: Palette, own: number, left: number, red: number): number {
+  const layer = looking();
+  if (layer === 'gases') return farInk(palette, own, 0);
+  const eye = eyeOf(layer === 'heat' ? layer : 'natural', palette);
+  const kelvin = galaxyKelvin(left);
+  const was = cooled(eye, kelvin, WAS);
+  const now = cooled(eye, kelvin / red, NOW);
+  const much = 255 * (layer === 'heat' ? 1 : 1 - Math.min(1, Math.max(0, (red - LAST_RED[0]) / (LAST_RED[1] - LAST_RED[0]))));
+  const part = (c: number, shift: number): number => Math.round(Math.min(255, (much * ((own >>> shift) & 255) * now[c]) / (255 * Math.max(0.02, was[c]))));
+  return pixel(part(0, 0), part(1, 8), part(2, 16));
+}
+/** Between these the last of its light goes out of red for the eye: thin hydrogen on the way takes all that is bluer than one line of its own (0.1216 thousandths of a millimetre), and stretched so far that line is the last red there is. */
+const LAST_RED = [4.9, 5.8] as const;
+const [WAS, NOW]: [number[], number[]] = [[0, 0, 0], [0, 0, 0]];
+/** The light of suns this warm in a layer; cooler than any sun, down through ember red. */
+function cooled(eye: Eye, kelvin: number, into: number[]): readonly number[] {
+  const share = sunShare(eye.layer, kelvin) * warmEnough(eye.layer, kelvin);
+  const ink = kelvin >= 3200 ? along(eye.suns, sunPlace(kelvin)) : along([eye.sulphur, eye.sulphur, eye.suns[0]], Math.log(Math.max(1, kelvin) / 1500) / Math.log(3200 / 1500));
+  for (let c = 0; c < 3; c += 1) into[c] = ink[c] * share;
+  return into;
+}
 /** The gas of a galaxy before its first suns (`own`: its dye in NATURAL): nothing strips it, so in GASES it hardly shows; in HEAT it is barely warm, deep red. */
 export const coldGas = (palette: Palette, own: number): number => (SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.2) : SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own);
 /** The empty sky's own light (NIGHT SKY's, by the universe's hour): three narrow filters let little of it by; HEAT sees it best. */
 export const skyShare = (): number => (SEEING.layer === 'gases' ? 0.3 : SEEING.layer === 'heat' ? 1.6 : 1);
+/** How warm the light of a galaxy is, kelvin, by how much of its life is left. */
+const galaxyKelvin = (left: number): number => 3300 * 3.6 ** left;
 /** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */
 export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
-  const kelvin = 3300 * 3.6 ** left;
+  const kelvin = galaxyKelvin(left);
   const born = Math.min(1, burns * 1.3) * Math.min(1, left * 1.6);
   clean();
   stuff.shine = 0.35 + 0.4 * burns;

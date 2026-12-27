@@ -21,6 +21,7 @@ import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHea
 import { matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
+import { farLaid, farShown } from '../starfieldplus/draw-behind';
 import { FARSKY, practiseSky } from '../starfieldplus/starsky';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
@@ -42,6 +43,7 @@ import { GALAXY_MAP } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
+import { LOOK_BACK } from '../look-back-key';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -92,8 +94,10 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
-import { nightOf, shareAlight, skyLit } from './nightmap';
+import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
+import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
+import { thenOf } from './looking-back';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
@@ -1672,7 +1676,9 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const inks = webInks(state, palette, env.ground ?? 0);
   farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);
   farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, inks, palette, env.ground ?? 0);
-  farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
+  // LOOK BACK: the specks behind the map each at its distance and as old as its light, in place of the painted ones.
+  if (LOOK_BACK.on) farSky.near = withBehind(farSky.near, state.cosmos.cycle, galaxy.portrait?.field?.seed ?? 0, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (ignite, tau, f) => lifeInk(state.cosmos, ignite, tau, f); }, palette, env.ground ?? 0);
+  farSky.share = LOOK_BACK.on ? 0 : shareAlight(state.cosmos.cycle, farSky.hour);
   // (The hot soup, from where this galaxy will be on the map.)
   const { cycle, rails } = state.cosmos;
   const [f, dot] = [farSky.hour, Math.max(0, state.dot)];
@@ -1722,6 +1728,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const post = there >= 1 ? postAsked(state, gv) : null;
   if (post !== null) drawPostMap(post, pixels, palette, env.ground ?? 0, env.still === true);
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
+  if (LOOK_BACK.on) handOnSky(galaxy, pixels, env);
   roomWatch(state, galaxy);
 }
 
@@ -1992,7 +1999,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   }
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
-  if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.parked = state.stay = null;
+  if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) {
+    state.parked = state.stay = null;
+    // (LOOK BACK: the view turned or rolled under a hand at rest: what it lay on is another.)
+    if (state.galaxy !== null) HAND.delete(state.galaxy);
+  }
   // Push 7: a scene asked for, or put back.
   if (action === SCENE_SAVE) {
     state.sceneDue = true;
@@ -2172,6 +2183,33 @@ function roman(n: number): string {
       left -= value;
     }
   return out;
+}
+
+/**
+ * LOOK BACK: the far galaxy under the hand AS IT CAME TO REST, by how far off it is. (A view turns by itself: the sky goes by at some twenty cells a second, and when the label is asked for, half a second on, that galaxy has gone. It is the
+ * one meant, so it stays the answer till the hand moves; what goes by later is not.) `pictures`: how long the hand has rested, looked for in the first `HAND_RESTS` of them.
+ */
+const HAND = new WeakMap<StarState, { x: number; y: number; pictures: number; off: number | null; drawn: Uint32Array }>();
+const HAND_RESTS = 30;
+const farUnder = (galaxy: StarState, picture: Uint32Array, x: number, y: number, env: EngineEnv): number | null =>
+  picture.length !== env.w * env.h || bodyUnder(galaxy, x, y) !== null ? null : (behindUnder(picture, env.w, env.h, galaxyCameraOf(galaxy), x, y, (gx, gy, gz) => farShown(galaxy, gx, gy, gz), farLaid.black)?.off ?? null);
+function handOnSky(galaxy: StarState, pixels: Uint32Array, env: EngineEnv): void {
+  // (Held down it turns the view, or takes hold; and on a flight the whole sky goes by: no hand at rest.)
+  const [x, y] = env.pointer === null || env.pointer.down || (galaxy.visit !== null && galaxy.visit.arrive < 1) ? [-1, -1] : [env.pointer.x, env.pointer.y];
+  let hand = HAND.get(galaxy);
+  if (hand === undefined || Math.hypot(hand.x - x, hand.y - y) > 0.01) HAND.set(galaxy, (hand = { x, y, pictures: 0, off: null, drawn: pixels }));
+  hand.drawn = pixels;
+  if (x >= 0 && hand.off === null && hand.pictures < HAND_RESTS) hand.off = farUnder(galaxy, pixels, x, y, env);
+  hand.pictures += 1;
+}
+/** ...and what it says: how long ago its light set off, and how old the universe was then. (No hand was followed there, as with motion off: the one there now.) */
+function lightWords(state: OmegaState, galaxy: StarState, x: number, y: number, values: Values, env: EngineEnv): string | null {
+  const hand = LOOK_BACK.on ? HAND.get(galaxy) : undefined;
+  if (hand === undefined) return null;
+  const off = env.still !== true && Math.hypot(hand.x - x, hand.y - y) < 1.5 ? hand.off : farUnder(galaxy, hand.drawn, x, y, env);
+  const f = shareNow(state.cosmos, values);
+  const then = off === null ? null : thenOf(f, off);
+  return then === null ? null : seenAsWords(f, then);
 }
 
 /** The hover label inside a galaxy: the sun or planet drawn under the cell (STARFIELD's R5 `bodyUnder`), in words. */
@@ -2386,6 +2424,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     const q = cosmos.cycle.matter;
     out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), UNIVERSE_LY));
   }
+  // LOOK BACK: at a star or a world, not down on its ground, how old the oldest light about one is.
+  if (LOOK_BACK.on && galaxy !== null && scaleOf(state) >= 2 && !onWorld(state)) out.push({ id: OLDEST_READING, label: 'OLDEST LIGHT', value: yearsAgo(f, oldestLight()), most: 1, quiet: true });
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
   const light = galaxy === null ? undefined : CROWD_OF.get(galaxy)?.light;
@@ -3015,7 +3055,8 @@ export const omegaEngine: Engine<OmegaState> = {
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
     if (state.rung !== 'galaxy' || state.galaxy === null) return null;
-    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);
+    // (A sun or a world that has come under the hand since is what lies there now.)
+    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);
     return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
   },
   meters: (state, values, env): Reading[] => {

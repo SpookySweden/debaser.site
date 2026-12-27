@@ -16,6 +16,7 @@ import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
+import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -228,6 +229,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // EVEN WHEEL, as it is shipped or by `?wheel=1` in the address; never for who asks for less motion. (Its thread is told with its first message.)
     const even = engine.id === 'cyclical' && !still && (WHEEL_SHIPPED || wheelAsked(window.location.search));
     if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
+    // LOOK BACK, by `?lookback=1` in the address (once asked for it stays, whatever a window does to the address).
+    if (engine.id === 'cyclical' && lookBackAsked(window.location.search)) LOOK_BACK.on = true;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -290,7 +293,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;

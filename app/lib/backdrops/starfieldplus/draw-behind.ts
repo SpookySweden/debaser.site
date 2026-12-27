@@ -244,6 +244,14 @@ const STAR_ARMS = 7;
 /** How many of the small far galaxies there are in the clearest sky, how soon the galaxy's own suns hide them, and their inks (pale, warm and cool). */
 const SMALL_SHARE = 0.16;
 const SMALL_HID = 2.6;
+/** What the last picture's far galaxies were laid over. */
+export const farLaid = { black: 0 };
+/** How much of a far galaxy in that direction the last picture showed, 0 to 1: less while one comes to a star, and where the galaxy's own suns stand in front (what `drawSmall` makes of `shown` and `before`, for who asks what is seen there: LOOK BACK's words). */
+export function farShown(state: StarState, x: number, y: number, z: number): number {
+  if (state.sky === null) return 0;
+  const t = Math.max(0, Math.min(1, (1 - Math.min(1, SMALL_HID * depthAt(state.sky, x, y, z))) / 0.5));
+  return farNow.along * t * t * (3 - 2 * t);
+}
 const YOUNG_DYES: readonly DyeName[] = ['light-blue', 'white', 'light-blue', 'candy', 'mint'];
 const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy', 'coral', 'white', 'light-blue', 'vellum'];
 
@@ -346,6 +354,7 @@ export function* drawBehind(f: OpenFrame) {
   const unlit = starless ? 0 : 1;
   // (A faint dot goes toward the empty sky's own colour there, never darker than it: on a dark violet page black specks showed.)
   const black = along > 0 ? mix(f.black, farGround, along) : f.black;
+  farLaid.black = black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
   grand.on = false;
   grand.drawn = false;
