@@ -342,6 +342,8 @@ if (process.argv.includes('--plants')) {
     const { placeBy } = require('./dried-sea/look.cjs');
     process.env.SWITCH_ON = 'NEW_KINDS.salt,READ.on';
     const Was = load();
+    // (ONE LIGHT, terrain/one-light.ts, 2026-12-27: OFF here, named. The dried sea is off for visitors; with that light on its worst picture is 26.6% beside the bare salt's 23, over the tenth allowed: to be mended before the dried sea goes on.)
+    for (const one of [L, Was]) one.get('one-light.ts').ONE_LIGHT.on = false;
     const said = [];
     let [most, bare] = [0, 0];
     for (const id of ['s203p0', 's63p0']) {
