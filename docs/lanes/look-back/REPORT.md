@@ -29,6 +29,16 @@
 - The map's own galaxies are all still seen as they are this minute (step 3).
 - They are lives lent, not places: one can't fly to them (step 5).
 - The laptop is not measured.
+- **One picture still has more work than the rest:** the first after coming into a galaxy, 1 to 3 ms, once. After that the list is made in four parts, each a quarter of 0.5 to 0.8 ms.
 
 ## Proof
-`Temp/check-omega-look-back.cjs` (`--plants`: sixteen faults, each caught). Benches in `Temp/look-back/`: `same.cjs` (off against main), `cost.cjs`, `page.cjs` (the page as served), `still.cjs`, `film.cjs`, `count.cjs`, `births.cjs`. PROOF_LINES
+| What | How | Result |
+|---|---|---|
+| The law, the red, the words, the hand | `Temp/check-omega-look-back.cjs`, `--plants` | 9 claims; 20 planted faults, each caught |
+| Off is `main` | `Temp/SPLIT-OMEGA/same-sky.cjs`, 27 scenes; `Temp/look-back/same.cjs` at a world, among the suns, on the ground, 900 pictures of 600 x 323 | cell for cell; the switch left on is seen (221 of 300 pictures) |
+| Only what is seen answers | `asks.cjs`: every cell asked, 105 pictures | 12,742 answers, none false. (A first way, by colour alone, was wrong one time in four on the ground) |
+| The page as it is served | `page.cjs`: a real build, a real mouse | the key opens it; pointed at, the words come and stay; larger in SHOW; without the key nothing |
+| The time a picture | `cost.cjs`: main, off, on by turns in one process, on GitHub's computers | on 0.03 to 0.14 ms less than off (a loop over 3,400 dice is gone); off as main within 0.07 |
+| The rest | types, lint, tokens, build, the changed checks | green but for what is red on main in the same words: `record-alive`; and of those run at home only: `omega-gentle-from`, `owed-renders`, `world-afar` |
+
+Other benches in `Temp/look-back/`: `still.cjs`, `film.cjs`, `views.cjs` (pictures); `count.cjs`, `inks.cjs`, `births.cjs` (sums).
