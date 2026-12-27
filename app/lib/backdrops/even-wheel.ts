@@ -10,7 +10,8 @@
  *
  * WHO WANTS TO KNOW AHEAD asks `glideEnds` (where this glide comes to rest, and when) or `glideAt` (where it will be). WHO HAS ROLLS STILL TO GIVE OUT (a door that was waited for) asks `owedNow`.
  */
-export const EVEN_WHEEL = { on: false as boolean };
+/** On since 2026-12-26 (Luke, having tried `?wheel=1`: "Good, turn it on"). */
+export const EVEN_WHEEL = { on: true as boolean };
 export const wheelAsked = (search: string): boolean => new URLSearchParams(search).get('wheel') === '1';
 
 /** All in seconds. */
@@ -73,11 +74,15 @@ const WAYS: Readonly<Record<string, 1 | -1>> = { 'wheel-in': 1, 'zoom-in': 1, 'w
 export function rollMoment(ms: number): void {
   HAND.next = ms / 1000;
 }
+/** Another has the eye from here (ESC's flight, a storm's ride): it goes as it always did, till the next roll. */
+export function wheelLetGo(): void {
+  HAND.own = false;
+}
 /** Every action of OMEGA's, before it is carried out: the rolls among them are the hand's beat; ESC flies as it always did. */
 export function wheelHeard(action: string): void {
   const told = HAND.next;
   HAND.next = null;
-  if (action === 'wide') HAND.own = false;
+  if (action === 'wide') wheelLetGo();
   const way = WAYS[action];
   if (way === undefined) return;
   // (Not before the last roll, nor from before what was drawn long ago.)
@@ -136,6 +141,13 @@ type Held = { kind: Kind; x: number; goal: number; v: number; size: number; plan
 const HELD = new WeakMap<object, Held>();
 /** What moved last, for the next stage to go on from. */
 const LAST = { kind: 'near' as Kind, v: 0, size: Math.log(1.25), on: -Infinity, ends: 0 };
+/** A sky made anew: the hand and the pace that ran in the one before are not its own; and where no page tells the time, its clock begins at nought (the same place to the last digit, whatever sky there was before it). */
+export function wheelAnew(): void {
+  if (CLOCK.told === null) Object.assign(CLOCK, { now: 0, was: 0, ends: 0 });
+  Object.assign(HAND, { way: 0, at: -Infinity, count: 0, heard: 0, before: 0, own: false, next: null });
+  HAND.gaps.length = 0;
+  Object.assign(LAST, { v: 0, size: 0, on: -Infinity });
+}
 /** Not moved for longer than this (seconds), it is another flight. */
 const GAP = 0.1;
 /** What a stage sends on by itself so long after a roll is still that roll's (a door that opened late). */
@@ -162,6 +174,9 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
   else if (Math.abs(went) <= 1e-9) {
     // (Told from elsewhere, or as it was: the same way on.)
     if (it.plan !== null) Object.assign(it.plan, { x: it.plan.x + moved, goal });
+  } else if (x === goal) {
+    // (Sent to just where it is: what was still to be rolled is let go, as when a star is marked and gone to (`mark-live.ts`), so it stands. Slowed down softly it went on past, most of a roll, under the way that had set off from there.)
+    [it.plan, it.v, LAST.v] = [null, 0, 0];
   } else if (rolls > 0 && !(there && it.plan === null)) {
     // A roll, or some: planned anew from its own moment, on the way it was on then.
     const t = Math.min(CLOCK.now, HAND.at), was = it.plan === null ? { x: it.x, v: it.v } : at(it.plan, t);

@@ -41,7 +41,7 @@ export class Sleep {
   may: ((who: Sleeper) => boolean | null) | null = null;
 
   constructor(
-    private data: SleepData,
+    readonly data: SleepData,
     private clock: DayClock,
   ) {}
 

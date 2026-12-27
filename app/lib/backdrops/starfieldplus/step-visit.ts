@@ -10,7 +10,7 @@ import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
 import { GLIDES, HEARD, MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
-import { EVEN_WHEEL, glide, glideFlies, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
+import { EVEN_WHEEL, glide, glideEnds, glideFlies, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
@@ -513,8 +513,8 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
-  // (EVEN WHEEL: what was still to be rolled is so many rolls lower, and the eye goes on as fast as it came.)
-  if (EVEN_WHEEL.on && state.features.omega && visit.shown > visit.zoom * 1.0001) {
+  // (EVEN WHEEL: what was still to be rolled is so many rolls lower, and the eye goes on as fast as it came. Only what the wheel sent there: a storm's ride comes down by itself, as ever.)
+  if (EVEN_WHEEL.on && state.features.omega && glideEnds(visit) !== null && visit.shown > visit.zoom * 1.0001) {
     glideTakes(c, 'ground', -c.lh, handedPace(glidePace(visit) / Math.log(1.25), (glidePace(visit) * distance) / (distance - radius) / notchOf(c)) * notchOf(c), notchOf(c));
     c.lhAim = Math.max(Math.log(c.floor), c.lh - (Math.log(visit.shown / visit.zoom) / Math.log(1.25)) * notchOf(c));
   }

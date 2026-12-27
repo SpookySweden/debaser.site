@@ -35,6 +35,8 @@ function more(source) {
     if (next === out) MISSED.set(what, laws);
     out = next;
   };
+  // (EVEN WHEEL goes by the page's clock, told once a picture. Held, no page tells it: a sixtieth of a second a step then, as everything here.)
+  if (/(?:\n|\*\/ )function wheelStep\(\) ?\{/.test(out)) put(['*'], 'wheelStep', /(?:\n|\*\/ )function wheelStep\(\) ?\{/, (m) => `${m} if (globalThis.__laws?.held === true) CLOCK.told = null;`);
   if (has('stepOmega')) {
     // (Drawn as the page draws it, by the engine's own `render`: that puts on the way of seeing his COLOURS name. `renderOmega` alone, as it was till
     // 2026-12-23, drew a TRUE sky with no way of seeing on: white suns, and all of a ground another colour as its galaxy passed half its life.)

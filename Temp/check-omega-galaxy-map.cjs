@@ -12,7 +12,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
-const { open, side, dotOf, into } = require('./galaxy-map/kit.cjs');
+const { open, side, dotOf, into } = require('./galaxy-map/kit.cjs'), { wheelOff } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = 'post-names.ts', DIVE = 'cyclical/dive.ts', DEF = 'cyclical/def.ts', LOOKS = 'cyclical/looks.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
@@ -52,7 +52,8 @@ const test = {
     const base = opt('--base', '313ac34c8'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
-      tick = 1000; const g = [], me = side(root, { hearth: true, plants: p }), keep = () => { me.draw(); g.push(hash(me.px)); };
+      // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
+      tick = 1000; const g = [], me = side(root, { hearth: true, plants: p, before: wheelOff }), keep = () => { me.draw(); g.push(hash(me.px)); };
       for (const [kind, nth, inward] of [['spiral', 3, 14], ['dwarf', 0, 8]]) { if (g.length) { for (let k = 0; k < 40 && me.state.rung !== 'cosmos'; k += 1) { me.act('wheel-out'); for (let j = 0; j < 10; j += 1) me.step(); } } into(me, dotOf(me, kind, nth)); keep(); me.env.pointer = { x: 170, y: 130, down: false }; for (const [way, many] of [['wheel-in', inward], ['wheel-out', inward + 3]]) for (let k = 0; k < many; k += 1) { me.act(way); for (let j = 0; j < 8; j += 1) { me.step(); if (j === 4 && k % 3 === 0) keep(); } if (k % 6 === 2) { for (let j = 0; j < 90; j += 1) me.step(); keep(); } } keep(); }
       return g;
     };

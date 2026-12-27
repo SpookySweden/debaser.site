@@ -57,7 +57,7 @@ export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'shar
 // On the land (Farming.ts, farming.json): work it, ask somebody to share their store.
 export type LandKind = 'field' | 'join';
 // In hard times (HardTimes.ts, hardtimes.json): search further, move house, trade, negotiate, steal, band together.
-export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band';
+export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band' | 'ration';
 export type GoalKind = DutyKind | ActionKind;
 type MoodFactor = 'fed' | 'lookedAfter' | 'company' | 'safe' | 'rested' | 'treated';
 type Who = Npc | typeof YOU;
@@ -110,6 +110,10 @@ export interface Option {
   thing?: string;
   dead?: Dead; // (VISIT THE DEAD) who it's going to
   stash?: boolean;
+  for?: Npc; // (hard times) the child whose hunger it goes by
+  own?: string; // (STEAL) why it would sooner do this than open its own rationed store
+  sooner?: boolean; // (BREAK MY RATION) there was somebody to take from, and this looked the better
+  felt?: number; // (FEED A CHILD) what the child's hunger is worth to them as their own
   idea?: DreamIdea; // (a user's dream: Dreams.ts)
   field?: FieldWork; // (WORK THE LAND) what there is to do, and where
   store?: Store; // (ASK TO SHARE A STORE) which
@@ -175,6 +179,8 @@ export interface BrainHooks {
   armourWork(npc: Npc): number; // how much there is to do about armour now, 0-1 (pixels close by, enough to forge, armour to repair)
   values(npc: Npc): Values; // what it holds right or wrong (Values.ts)
   young(npc: Npc): Npc[]; // its young children here (population.json young)
+  care(npc: Npc, child: Npc): number; // how far that child's hunger is its own, 0-1
+  before(npc: Npc, child: Npc): boolean; // is that child's hunger, as far as it is its own, sharper than what it has itself?
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   larder(npc: Npc, child: Npc): { x: number; y: number } | null; // the store it could take some from for a child (Farming.ts)
@@ -584,15 +590,21 @@ export class Brain {
       // only once it's starving): it takes it what it has, or goes and fetches some. (How readily goes by its LOYALTY, as with its friends: brain.json values.)
       if (!off('feed')) {
         let best: Option | null = null;
+        const worth = (o: Option) => Math.max(o.score, o.felt ?? 0);
         for (const c of h.young(npc)) {
           const has = c.life.value / Math.max(1, c.life.max);
           if (has >= (isSmall(c) ? a.feed.below : a.feed.older) || c.pouch?.hasFood) continue;
           const spot = npc.pouch?.hasFood ? undefined : h.foodFor(npc);
           if (spot === null && !h.larder(npc, c)) continue;
           const s = score(a.feed.weight, [curve(this.data.needs.hunger.curve, has)]);
-          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot: spot ?? undefined, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
+          // (Where the child's is the sharper hunger, it weighs as their own would, as far as it is theirs: against eating it themselves, too.)
+          const felt = h.before(npc, c) ? score(a.eat.weight, [curve(this.data.needs.hunger.curve, has)]) * h.care(npc, c) : 0;
+          if (!best || Math.max(s, felt) > worth(best)) best = { kind: 'feed', felt, score: s, target: c, spot: spot ?? undefined, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
         }
         if (best) out.push(best);
+        // (Where the child's is the sharper hunger, they don't sit down to eat first.)
+        const own = best && h.before(npc, best.target as Npc) ? out.find((o) => o.kind === 'eat') : undefined;
+        if (own) own.score = 0;
       }
       // VISIT THE DEAD: somebody it's still bound to, where they lived.
       const dead = off('mourn') ? null : h.toVisit(npc);
@@ -640,6 +652,7 @@ export class Brain {
       for (const o of out) {
         const name = vd.actions[o.kind];
         if (name) o.score = score(1, [Math.min(1, Math.max(0.05, (vd.baseFor?.[o.kind] ?? vd.base) + vals[name] * (vd.perFor?.[o.kind] ?? vd.per)))]) * o.score;
+        if (o.felt) o.score = Math.max(o.score, o.felt);
       }
     }
     return out;

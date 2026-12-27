@@ -41,7 +41,7 @@ import { drawPostMap, MAP_SET, mapOn, postAfter, postBefore, postPutAway, postRo
 import { GALAXY_MAP } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
-import { EVEN_WHEEL, wheelHeard, wheelStep } from '../even-wheel';
+import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -2977,7 +2977,10 @@ export const omegaEngine: Engine<OmegaState> = {
   id: 'cyclical',
   cell: (values) => cyclicalEngine.cell(values),
   rate: () => 60,
-  init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null }),
+  init: (env, values) => {
+    wheelAnew();
+    return { cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null };
+  },
   step: stepOmega,
   render: (state, values, pixels, palette, env) => {
     seen(state, values, pixels, env, () => renderOmega(state, values, pixels, palette, env));

@@ -41,6 +41,8 @@ const CHECK_MS = 3_600_000;
 // were to each other. Kept on the living one; the dead are cleared from everything else as before.
 export class Mourning {
   causes: Causes | null = null;
+  // Is the food on somebody wanted for a child of theirs (the village's)? Then none of it is left at a grave.
+  kept: ((npc: Npc) => boolean) | null = null;
   readonly stats = { bound: 0, letGo: 0, visits: 0, shares: 0, turnedDown: 0 };
   private nextCheck = 0;
   private agedTo: number;
@@ -116,7 +118,7 @@ export class Mourning {
 
   // Would it leave them some of what it has? Not when its own hunger is stronger than its hold on them.
   shares(npc: Npc, d: Dead): boolean {
-    return npc.life.value / Math.max(1, npc.life.max) > 1 - d.hold;
+    return !this.kept?.(npc) && npc.life.value / Math.max(1, npc.life.max) > 1 - d.hold;
   }
 
   // It's where they lived. It leaves them some of what it has, if it would.

@@ -97,6 +97,13 @@ const g = s.galaxy;
 // Arrived, and M1 done easing the view on (a step inside first: the dive's last step ends out of it).
 raw();
 for (let j = 0; j < 60 * 20 && (g.visit === null || g.visit.arrive < 1 || g.visit.behind === true); j += 1) raw();
+// (And out again to where the way in used to leave one, 315 of the sun's own lengths off: how near one stands as the galaxy takes over is the wheel's affair, and two rolls nearer the sun swings half as far again on
+// its cell as the view turns by itself, with EVEN WHEEL and without. Counted from there.)
+for (let k = 0; k < 12 && g.visit !== null && g.visit.zoom < 300; k += 1) {
+  e.action(s, 'wheel-out', v, env);
+  for (let j = 0; j < 60; j += 1) raw();
+  s.drift.alone = 0;
+}
 assert.ok(g.visit !== null && g.visit.arrive >= 1 && O.scaleOf(s) === 1, `arrived at GALAXY scale (scale ${O.scaleOf(s)})`);
 
 let passed = 0;

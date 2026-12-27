@@ -75,19 +75,39 @@ export class Raising {
       .sort((a, b) => b.much - a.much || (a.npc.id < b.npc.id ? -1 : 1));
   }
 
-  private willing(npc: Npc, child: Npc, gone: Npc | null): Willing {
+  /**
+   * How close `npc` is to a child, 0-1: its own or its own blood; else what it has come to think of it, and how it holds life and sharing,
+   * as when it was asked to take it in. (How far a child's hunger is its own: HardTimes.ts.)
+   */
+  bond(npc: Npc, child: Npc): number {
+    return this.blood(npc, child, null)?.much ?? Math.min(1, Math.max(0, this.heartFor(npc, child, null).reduce((a, [, n]) => a + n, 0)));
+  }
+
+  private blood(npc: Npc, child: Npc, gone: Npc | null): Willing | null {
     if (child.parents.includes(npc.data.name)) return { npc, much: 1, why: 'MY CHILD' };
     if (npc.parents.some((p) => child.parents.includes(p))) return { npc, much: 0.95, why: 'MY OWN BLOOD' };
     const parents = this.main.everyone.filter((p) => child.parents.includes(p.data.name));
     if (gone && child.parents.includes(gone.data.name)) parents.push(gone);
     if (parents.some((p) => p.parents.includes(npc.data.name))) return { npc, much: 0.9, why: 'MY OWN BLOOD' };
-    if (npc.life.value < npc.life.max * TOO_HUNGRY) return { npc, much: 0, why: 'STARVING' };
+    return null;
+  }
+
+  private heartFor(npc: Npc, child: Npc, gone: Npc | null): [string, number][] {
     const v = this.values(npc);
-    const parts: [string, number][] = [
+    return [
       ['FOND OF THE CHILD', (0.6 * npc.impressionOf(child)) / 10],
       [gone && npc.impressionOf(gone) < 0 ? 'NO LOVE FOR THE PARENT' : 'FOR THE PARENT', gone ? (0.4 * npc.impressionOf(gone)) / 10 : 0],
       [v.LIFE > 0 ? 'A LIFE IS A LIFE' : 'ONE LIFE LESS IS NOTHING', (0.4 * v.LIFE) / 100],
       [v.SHARING > 0 ? 'THERE IS ENOUGH TO SHARE' : 'ONE MORE MOUTH', (0.3 * v.SHARING) / 100],
+    ];
+  }
+
+  private willing(npc: Npc, child: Npc, gone: Npc | null): Willing {
+    const blood = this.blood(npc, child, gone);
+    if (blood) return blood;
+    if (npc.life.value < npc.life.max * TOO_HUNGRY) return { npc, much: 0, why: 'STARVING' };
+    const parts: [string, number][] = [
+      ...this.heartFor(npc, child, gone),
       ['HANDS FULL', this.main.everyone.some((c) => c.carer === npc && isBaby(c)) ? -0.5 : 0],
     ];
     const much = parts.reduce((a, [, n]) => a + n, 0);
