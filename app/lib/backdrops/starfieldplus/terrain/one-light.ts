@@ -11,7 +11,7 @@
  * From space only: coming down it gives way evenly to the ground's own light (`oneShare`). `globe.ts` draws with it. Off: every picture is as it was, cell for cell (Temp/check-terrain-one-light.cjs).
  */
 import { mix, pixel } from '../../engine';
-import { airBin, type Air } from './atmosphere';
+import { AIR_BINS, airBin, type Air } from './atmosphere';
 import { isSea, isSeaIce } from './biome';
 import { BAYER4 } from './dither';
 import { GLOWS, TONES, keepLight } from './palette';
@@ -52,23 +52,44 @@ export const levelStep = (mu: number): number => Math.max(1.5, stepTone(mu));
 /** ...a slope's, `lit` how squarely it faces the sun that stands `mu` high over level ground. */
 export const slopeStep = (mu: number, lit: number): number => {
   const lean = (lit - mu) * LEANS;
-  return stepTone(mu + Math.min(REACH, lean)) + (mu > LATE ? over(lean, BRIGHT) * over(mu, DAY) : 0);
+  return slopeBright(mu, lean, stepTone(mu + Math.min(REACH, lean)));
 };
-/** Whether level ground is in one step all the way between two heights of the sun: then no dots. They lie on the great edges only: round every small hill they were crumbs. */
-export const isSteady = (low: number, high: number): boolean => stepTone(low) === stepTone(high);
+/**
+ * The same looked up, for the drawer's rows, by the sun's height in `STEP_FINE`ths from -1 (`((l + 1) * STEP_FINE) | 0`): the tone (`STEP_BY`), level ground's (`LEVEL_BY`), and which stretch of the day it is
+ * (`REACH_BY`: even in the middle of a step, odd over an edge; 0 for all the night and its line). Four samples in one even stretch: no dots between them. They lie on the great edges only: round
+ * every small hill they were crumbs.
+ */
+export const STEP_FINE = 1024;
+const STEPS_LONG = 2 * STEP_FINE + 2;
+const heightOf = (n: number): number => (n + 0.5) / STEP_FINE - 1;
+export const STEP_BY = Float32Array.from({ length: STEPS_LONG }, (_, n) => stepTone(heightOf(n)));
+export const LEVEL_BY = Float32Array.from({ length: STEPS_LONG }, (_, n) => levelStep(heightOf(n)));
+const NIGHT_ENDS = 0.02;
+export const REACH_BY = Uint8Array.from({ length: STEPS_LONG }, (_, n) => {
+  const l = heightOf(n);
+  return l <= NIGHT_ENDS ? 0 : l <= LATE - SOFT ? 2 : l < LATE + SOFT ? 3 : l <= DAY - SOFT ? 4 : l < DAY + SOFT ? 5 : 6;
+});
+/** How far a slope leans the light, for what looks it up. */
+export const SLOPES = { reach: REACH, leans: LEANS, bright: BRIGHT - SOFT, from: DAY - SOFT } as const;
+
+/** ...and a step lighter by full day for a slope that leans far to the sun (seldom: a function of its own). */
+export const slopeBright = (mu: number, lean: number, step: number): number => step + over(lean, BRIGHT) * over(mu, DAY);
+
 /** Two suns' steps together. */
-export const twoSteps = (a: number, b: number): number => Math.max(a, b) + over(Math.min(a, b), 3) * (Math.min(a, b) >= 3 ? 1 : 0);
+export const twoSteps = (a: number, b: number): number => Math.max(a, b) + Math.max(0, Math.min(a, b) - 2.5);
 
 /** What a cell adds to its tone, as much of it as there is of this light: along an edge (the first 32) a checker, away from one nothing; each for ground whose tones were flat (16) and for ground whose tones were dotted (16). */
 export const ONE_DOTS = new Float64Array(64);
 export const STILL = 32;
 const CHECK = 0.25;
-export function dotsFrame(one: number): void {
+/** (`flat`: the readable ground, which has no dots of its own.) */
+export function dotsFrame(one: number, flat: boolean): void {
   for (let n = 0; n < 16; n += 1) {
     const check = BAYER4[n] < 0.5 ? -CHECK : CHECK;
     ONE_DOTS[n] = check * one;
-    ONE_DOTS[16 + n] = BAYER4[n] - 0.5 + (check - (BAYER4[n] - 0.5)) * one;
-    ONE_DOTS[STILL + 16 + n] = (BAYER4[n] - 0.5) * (1 - one);
+    const was = flat ? 0 : BAYER4[n] - 0.5;
+    ONE_DOTS[16 + n] = was + (check - was) * one;
+    ONE_DOTS[STILL + 16 + n] = was * (1 - one);
   }
 }
 
@@ -109,20 +130,27 @@ export const CLOUD_ONE = new Uint32Array(10);
 const CLOUD_HAS = [0.08, 0.52, 0.8, 1, 1] as const;
 /** What it goes off into: the night's blue, not black, or its shaded side is a dirty grey. */
 const CLOUD_NIGHT = [17, 22, 42] as const;
-export function cloudFrame(cloud: number, storm: number): void {
+/** ...and laid over what each cloud's ink is without this light, as much as there is of it: three to a step (the cloud's own, its thin edge's, a storm's). */
+export const CLOUD_DAY = new Uint32Array(15);
+export function cloudFrame(cloud: number, thin: number, storm: number, one: number): void {
   const night = pixel(...CLOUD_NIGHT);
   for (let n = 0; n < 5; n += 1) {
     CLOUD_ONE[n] = mix(night, cloud, CLOUD_HAS[n]);
     CLOUD_ONE[5 + n] = mix(night, storm, CLOUD_HAS[n]);
+    CLOUD_DAY[n * 3] = mix(cloud, CLOUD_ONE[n], one);
+    CLOUD_DAY[n * 3 + 1] = mix(thin, CLOUD_ONE[n], one);
+    CLOUD_DAY[n * 3 + 2] = mix(storm, CLOUD_ONE[5 + n], one);
   }
 }
 /** The step of a cloud over ground with the sun `mu` high: `dot` the cell's own (ONE_DOTS), `night` whether this cell is over the line into night. */
 export const cloudStep = (mu: number, dot: number, night: boolean): number => (night ? 0 : (levelStep(mu) + dot) | 0);
 
 /** THE AIR OUTSIDE THE EDGE: to so many of its widths, falling so fast; how many cells wide it is at the least; how far round into the night it is lit. */
-export const AIR_REACH = 1.6;
+const AIR_REACH = 1.6;
 const AIR_FALL = 2.2;
-export const AIR_LEAST = 7;
+const AIR_LEAST = 7;
+/** ...on a ball `r` cells in radius: a small one's comes out from as wide as its lit edge always was, or it had a halo all at once. */
+export const airLeast = (r: number): number => 2 + (AIR_LEAST - 2) * Math.min(1, Math.max(0, (r - 12) / 18));
 const AIR_STEPS = 4;
 const AIR_ROUND = 0.12;
 /** With the sun behind the world its light comes on through the air: so many times brighter at the most. */
@@ -135,21 +163,47 @@ const strengthOf = (thick: number, ink: number): number => {
   return Math.min(0.74, 0.06 + 1.45 * thick) * (glare <= GLARES ? 1 : Math.max(0.5, (GLARES / glare) ** 2.5));
 };
 
+/** What the picture's air is made of, worked out once (`airTables`): each bin's strength at the edge, in steps, and its ink at each step; how fast it falls, by height. */
+const AIR_FULL = new Float64Array(AIR_BINS);
+const AIR_INKS = new Uint32Array(AIR_BINS * (AIR_STEPS + 1));
+const FALL_FINE = 160;
+const FALLS = Float64Array.from({ length: AIR_REACH * FALL_FINE + 2 }, (_, n) => Math.exp((-AIR_FALL * n) / FALL_FINE));
+let airOf: Air | null = null;
+let airBehind = NaN;
+let litFrom = 0;
+let litSpan = 1;
+let airEnds = 0;
 /**
- * The air's colour at a cell outside the edge, over the black behind it; 0 where none shows. `h` how high, in its own widths; `mu` the sun's height over the edge there; `behind` the way
- * to the sun away from whoever looks (its sine: 1 straight behind the world); `bayer` the cell's.
+ * For the air of this picture, the sun `behind` the world: how far its way leads away from whoever looks (a sine: 1 straight behind). Gives how high it still shows, in its widths: where even the
+ * strongest of it has no dot left, nobody need look.
  */
-export function airInk(air: Air, h: number, mu: number, behind: number, bayer: number): number {
-  if (h >= AIR_REACH) return 0;
+export function airTables(air: Air, behind: number): number {
+  if (airOf === air && airBehind === behind) return airEnds;
+  [airOf, airBehind] = [air, behind];
   const c = behind > 0 ? behind : 0;
-  const forward = c * c * FORWARD * 2;
   const g = FORWARD;
   const phase = c <= 0 ? 1 : Math.min(FORWARD_MOST, ((1 + g * g) / (1 + g * g - 2 * g * c)) ** 1.5);
-  const lit = Math.min(1, Math.max(0, (mu + AIR_ROUND + forward) / (0.35 + AIR_ROUND + forward)));
-  const ink = air.sky[airBin(mu > 0.1 ? mu : 0.1)];
-  const glow = Math.min(1, Math.exp(-AIR_FALL * h) * strengthOf(air.thick, ink) * lit * phase) * AIR_STEPS;
+  litFrom = AIR_ROUND + c * c * FORWARD * 2;
+  litSpan = 1 / (0.35 + litFrom);
+  for (let bin = 0; bin < AIR_BINS; bin += 1) {
+    AIR_FULL[bin] = strengthOf(air.thick, air.sky[bin]) * phase * AIR_STEPS;
+    for (let n = 0; n <= AIR_STEPS; n += 1) AIR_INKS[bin * (AIR_STEPS + 1) + n] = mix(pixel(0, 0, 0), air.sky[bin], n / AIR_STEPS);
+  }
+  airEnds = Math.min(AIR_REACH, Math.max(0, Math.log(Math.max(...AIR_FULL) / 0.5) / AIR_FALL) + 1 / FALL_FINE);
+  return airEnds;
+}
+/**
+ * The air's colour at a cell outside the edge, over the black behind it; 0 where none shows. `h` how high, in its own widths; `mu` the sun's height over the edge there; `bayer` the cell's.
+ * (`airTables` first.)
+ */
+export function airInk(h: number, mu: number, bayer: number): number {
+  if (h >= airEnds) return 0;
+  const by = (mu + litFrom) * litSpan;
+  if (by <= 0) return 0;
+  const bin = airBin(mu > 0.1 ? mu : 0.1);
+  const full = FALLS[h > 0 ? (h * FALL_FINE) | 0 : 0] * AIR_FULL[bin] * (by < 1 ? by : 1);
+  const glow = full < AIR_STEPS ? full : AIR_STEPS;
   // (Every step is dots of itself and of the next, the first one too: a band of whole ink was a ring drawn round a ball.)
-  const step = Math.min(AIR_STEPS, Math.floor(glow + (bayer < 0.5 ? 0 : glow < 1 ? 0.5 : 1)));
-  if (step <= 0) return 0;
-  return mix(pixel(0, 0, 0), ink, step / AIR_STEPS);
+  const step = (glow + (bayer < 0.5 ? 0 : glow < 1 ? 0.5 : 1)) | 0;
+  return step <= 0 ? 0 : AIR_INKS[bin * (AIR_STEPS + 1) + (step < AIR_STEPS ? step : AIR_STEPS)];
 }
