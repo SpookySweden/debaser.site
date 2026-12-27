@@ -285,11 +285,12 @@ export function drawOrbit({
         ringAnew(REACH.near, Math.min(REACH.far, farSys * gearG), planet.a * RATIOS.SUN, w * h);
         [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, bentX, bentY];
         lineOf(state, k, p);
-        const own = (0.12 + orbitsShown * 0.32) * shownFor * line.light;
+        const own = (0.12 + orbitsShown * 0.32) * shownFor, much = line.light;
         orbitDots(RING, SIGHT, line, (sx, sy, away, angle, come) => {
           if (away / gearG > farSys) return;
           const i = Math.floor(sy) * w + Math.floor(sx);
-          const lit = ringLight(own, angle, away) * come;
+          // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)
+          const lit = ringLight(own, angle, away) * come * much;
           const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
           if (lensX.length > 0 && beforeALens(sx, sy, away)) {
             laterAt.push(i);
