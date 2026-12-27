@@ -77,26 +77,32 @@ const PICK_SECONDS = 0.4;
 /** The unpicked ones' light while one is picked (SCALE-STRETCH 23, rule 6). */
 const BESIDE = 0.6;
 const line = { least: 0, most: 0, light: 1 };
-/** World `p` of system `k`: how close its dots are now, and how much of an orbit's light they have. */
-function lineOf(state: StarState, k: number, p: number): void {
+/** Once a picture, before any orbit: which world is picked, and how far each line has come over. `still` (less motion asked for): at once. */
+export function pickLines(state: StarState, still: boolean): void {
   let kept = PICKS.get(state);
-  if (kept === undefined) PICKS.set(state, (kept = { at: state.clock, of: new Map() }));
-  const picked = state.visit !== null && state.visit.heart === undefined && state.visit.planet >= 0 ? state.visit.system : -1;
-  if (picked >= 0 && !kept.of.has(picked)) kept.of.set(picked, { own: new Float32Array(16), any: 0 });
-  if (kept.at !== state.clock) {
-    const by = Math.max(0, state.clock - kept.at) / PICK_SECONDS;
-    kept.at = state.clock;
-    const to = (was: number, is: boolean) => (is ? Math.min(1, was + by) : Math.max(0, was - by));
-    for (const [n, it] of kept.of) {
-      it.any = to(it.any, n === picked);
-      for (let q = 0; q < it.own.length; q += 1) it.own[q] = to(it.own[q], n === picked && q === state.visit?.planet);
-      if (it.any === 0 && n !== picked) kept.of.delete(n);
-    }
+  if (!linesIn(state)) {
+    if (kept !== undefined) PICKS.delete(state);
+    return;
   }
-  const it = kept.of.get(k), own = it?.own[p] ?? 0, solid = PICKER.solid ? 1 : own;
+  if (kept === undefined) PICKS.set(state, (kept = { at: state.clock, of: new Map() }));
+  const { visit } = state, picked = visit !== null && visit.heart === undefined && visit.planet >= 0 ? visit.system : -1;
+  if (picked >= 0 && !kept.of.has(picked)) kept.of.set(picked, { own: new Float32Array(16), any: 0 });
+  const by = still ? 1 : Math.max(0, state.clock - kept.at) / PICK_SECONDS;
+  kept.at = state.clock;
+  const to = (was: number, is: boolean) => (is ? Math.min(1, was + by) : Math.max(0, was - by));
+  for (const [n, it] of kept.of) {
+    it.any = to(it.any, n === picked);
+    for (let q = 0; q < it.own.length; q += 1) it.own[q] = to(it.own[q], n === picked && q === visit?.planet);
+    if (it.any === 0 && n !== picked) kept.of.delete(n);
+  }
+}
+/** World `p` of system `k`: how close its dots are now, and how much of an orbit's light they have. */
+export function lineOf(state: StarState, k: number, p: number): { least: number; most: number; light: number } {
+  const it = PICKS.get(state)?.of.get(k), own = it?.own[p] ?? 0, solid = PICKER.solid ? 1 : own;
   line.least = FINE.least + (UNBROKEN.least - FINE.least) * solid;
   line.most = FINE.most + (UNBROKEN.most - FINE.most) * solid;
   line.light = 1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own);
+  return line;
 }
 
 const RING: Ring = { c: { x: 0, y: 0, z: 0 }, u: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, bent: null };
@@ -130,7 +136,12 @@ function layerLine(pixels: Uint32Array, camera: Camera, w: number, h: number, ra
     const wakes = readable && wakeShare > 0, ink = wakes ? mix(colour, onRing.ink, wakeShare) : colour;
     pointOnEllipse(rail, angle, layerAt);
     if (away >= depth || hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
-      ringDot(pixels, i, ink, lit, black);
+      if (readable) ringDot(pixels, i, ink, lit, black);
+      else {
+        // (As ever: last of all, and on empty cells only.)
+        backAt.push(i);
+        backCol.push(overPage(black, ink, lit));
+      }
       return;
     }
     // (One cell is lit once: by the first, unless a later is brighter.)
