@@ -2009,6 +2009,12 @@ export function inkOf(state: CyclicalState, i: number, heat: Float32Array | null
   if (dwarfs !== null && dwarfs.is[i] !== 0) lit = dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
   return dimmed(state, lit, going);
 }
+/** The ink of a galaxy that lives such a life (its first suns, how long it burns) at a moment of the cycle: `inkOf` for one that is no dot of the map (LOOK BACK, `looking-back.ts`). `left`: how much of it is left then. */
+export function lifeInk(state: CyclicalState, ignite: number, tau: number, f: number): { ink: number; left: number } {
+  const x = Math.max(0, universeTime(f) - ignite) / tau;
+  const [left, burn] = f >= ignite ? [leftAt(x), (burnAt(x) * TAU_REF) / tau] : [1, 0];
+  return { ink: state.matterLut[Math.round(left * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1))], left };
+}
 /** The ink of suns just lit: the freshest matter's, burning full, a little toward white (GALAXIES MEET). */
 export const topInk = (state: CyclicalState): number => mix(state.matterLut[(POTENTIAL_STEPS - 1) * BRIGHT_STEPS + BRIGHT_STEPS - 1], CORE, 0.3);
 /** THE DRAWING IN (`rim-look.ts`): how galaxy `i` stands as the edge of the dark comes for it, and an ink of its with the light it has then. */

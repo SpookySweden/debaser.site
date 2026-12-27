@@ -1,5 +1,8 @@
-import type { Cycle } from './rails';
-import { mix, pixel } from '../engine';
+import { patchRailsOf, type Cycle, type Ripples } from './rails';
+import { mix, pixel, type Palette } from '../engine';
+import { stretchedInk, SEEING } from '../seeing/looking';
+import { WIDTH } from './cosmology';
+import { BEHIND, behindOf, redOf, thenOf } from './looking-back';
 import { WEBSKY, type SkyGalaxy } from './websky';
 
 /**
@@ -78,5 +81,34 @@ export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly 
     if (lit > 0) list.push({ x: g.x, y: g.y, z: g.z, shape: n < NIGHTMAP.shapes ? Math.max(0.01, Math.min(1, g.size / biggest)) : 0, flat: g.flat, lean: g.lean, ink: inkOf(g.dot), lit });
   }
   kept = { of: sky, cycle, step, palette, ground, list };
+  return list;
+}
+
+let behindKept: { near: readonly NightGalaxy[] | null; deal: object | null; step: number; palette: unknown; ground: number; layer: string; list: NightGalaxy[] } = { near: null, deal: null, step: -1, palette: null, ground: 0, layer: '', list: [] };
+/**
+ * LOOK BACK (`looking-back.ts`): `near`, and behind the map every far speck of the night sky dealt from `seed`, each as it was when its light set off: alight if its galaxy was, in the ink that one had, redder by the way it has come.
+ * One cell each, no brighter than they always were. From THE TURN on how many there are is the night sky's own rule again (what the law says of the ending is a question still open); how they look stays the law's.
+ */
+export function withBehind(near: readonly NightGalaxy[], cycle: Ripples & Pick<Cycle, 'ignite' | 'swallow'>, seed: number, f: number, lives: () => (ignite: number, tau: number, f: number) => { ink: number; left: number }, palette: Palette, ground = 0): readonly NightGalaxy[] {
+  if (!(f >= 0 && f < 1)) return near;
+  const step = Math.floor(f * NIGHTMAP.steps);
+  const deal = behindOf(cycle, seed);
+  const k = behindKept;
+  if (k.near === near && k.deal === deal && k.step === step && k.palette === palette && k.ground === ground && k.layer === SEEING.layer) return k.list;
+  const { ignite, tau, swallow } = patchRailsOf(cycle);
+  const [of, over, there] = [{ ignite, swallow }, ease((f - WIDTH.turn) / BEHIND.over), BEHIND.own * shareAlight(cycle, f)];
+  const list = near.slice();
+  let inkOf: ReturnType<typeof lives> | null = null;
+  for (const b of deal) {
+    const then = thenOf(f, b.off);
+    if (then === null) continue;
+    const law = over < 1 ? alight(of, b.patch, then) : 0;
+    const lit = law + (over > 0 ? over * (ease((there - b.rank) / 0.05) - law) : 0);
+    if (lit <= 0) continue;
+    const { ink, left } = (inkOf ??= lives())(ignite[b.patch], tau[b.patch], then);
+    const red = redOf(f, then);
+    list.push({ x: b.x, y: b.y, z: b.z, shape: 0, flat: 1, lean: 0, ink: stretchedInk(palette, ink, left, red), lit: lit * b.bright * Math.min(1, red ** -BEHIND.fades) });
+  }
+  behindKept = { near, deal, step, palette, ground, layer: SEEING.layer, list };
   return list;
 }

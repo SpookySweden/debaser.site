@@ -5,6 +5,7 @@ import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
+import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
@@ -29,7 +30,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true }
   | {
       type: 'step';
       steps: number;
@@ -130,6 +131,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   try {
     if (message.type === 'init') {
       if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
+      if (message.lookback === true) LOOK_BACK.on = true;
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
