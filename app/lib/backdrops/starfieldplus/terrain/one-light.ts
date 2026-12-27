@@ -91,9 +91,9 @@ export function oneInks(pal: Uint32Array, nightPal: Uint32Array, soft: number, o
   for (let b = 0; b < nightPal.length; b += 1) {
     const row = b * TONES;
     const glows = GLOWS.has(b % (nightPal.length / 2));
-    // (Its colour by day: its own, not half of the way to the lit tone, which its sun has tinted, but nearly as light as that; open water its own alone: a lit sea went grey.)
+    // (Its colour by day: its own, not half of the way to the lit tone, which its sun has tinted, and hardly lighter than its plain one: dark ground stays dark beside light ground, basalt beside ash; open water its own alone: a lit sea went grey.)
     const kind = b % (nightPal.length / 2);
-    const day = isSea(kind) && !isSeaIce(kind) ? pal[row + 2] : keepLight(mix(pal[row + 2], pal[row + 3], 0.45), mix(pal[row + 2], pal[row + 3], 0.8));
+    const day = isSea(kind) && !isSeaIce(kind) ? pal[row + 2] : keepLight(mix(pal[row + 2], pal[row + 3], 0.45), mix(pal[row + 2], pal[row + 3], 0.22));
     const lit = litOf(day);
     const dark = darkOf(day);
     const tones = [dark, mix(dark, lit, 1 / 3), mix(dark, lit, 2 / 3), lit, mix(lit, pal[row + 4], 0.75)];
@@ -128,8 +128,12 @@ const AIR_ROUND = 0.12;
 /** With the sun behind the world its light comes on through the air: so many times brighter at the most. */
 const FORWARD_MOST = 3.5;
 const FORWARD = 0.35;
-/** How much of the full light air as thin as `thick` has; the thickest never all of it, or it began as a solid band. */
-const thickness = (thick: number): number => Math.min(0.74, 0.35 + 0.57 * thick * 1.4);
+/** How much of the full light an air has: by how thick it is, and less where its colour glares (red and green are what the eye calls bright: a yellow air or a white one shouted where a blue one is soft). */
+const GLARES = 125;
+const strengthOf = (thick: number, ink: number): number => {
+  const glare = ((ink & 255) + ((ink >>> 8) & 255)) / 2;
+  return Math.min(0.74, 0.06 + 1.45 * thick) * (glare <= GLARES ? 1 : Math.max(0.5, (GLARES / glare) ** 2.5));
+};
 
 /**
  * The air's colour at a cell outside the edge, over the black behind it; 0 where none shows. `h` how high, in its own widths; `mu` the sun's height over the edge there; `behind` the way
@@ -142,8 +146,10 @@ export function airInk(air: Air, h: number, mu: number, behind: number, bayer: n
   const g = FORWARD;
   const phase = c <= 0 ? 1 : Math.min(FORWARD_MOST, ((1 + g * g) / (1 + g * g - 2 * g * c)) ** 1.5);
   const lit = Math.min(1, Math.max(0, (mu + AIR_ROUND + forward) / (0.35 + AIR_ROUND + forward)));
-  const glow = Math.min(1, Math.exp(-AIR_FALL * h) * thickness(air.thick) * lit * phase);
-  const step = Math.floor(glow * AIR_STEPS + (bayer < 0.5 ? 0 : 0.5));
+  const ink = air.sky[airBin(mu > 0.1 ? mu : 0.1)];
+  const glow = Math.min(1, Math.exp(-AIR_FALL * h) * strengthOf(air.thick, ink) * lit * phase) * AIR_STEPS;
+  // (Every step is dots of itself and of the next, the first one too: a band of whole ink was a ring drawn round a ball.)
+  const step = Math.min(AIR_STEPS, Math.floor(glow + (bayer < 0.5 ? 0 : glow < 1 ? 0.5 : 1)));
   if (step <= 0) return 0;
-  return mix(pixel(0, 0, 0), air.sky[airBin(mu > 0.1 ? mu : 0.1)], step / AIR_STEPS);
+  return mix(pixel(0, 0, 0), ink, step / AIR_STEPS);
 }

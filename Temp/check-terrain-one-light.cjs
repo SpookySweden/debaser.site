@@ -4,6 +4,7 @@
  *  OFF    with the switch off every picture is, cell for cell, the one there was before it: six kinds of world, from space, on the way down and near the ground, half lit and by night, under
  *         one sun and two, through a camera and as a plain disc. PINS: each picture's sum, made from `main` as it was before (4405f5715).
  *  LOW    on, near the ground nothing of it is left: the pictures there are the pins too.
+ *  WAY    on, coming down from space to the ground's own light, no picture differs from the one before by a leap: never by more than LEAP times what its neighbours do.
  *   node Temp/check-terrain-one-light.cjs [--plants] [--pin <a commit>]   (that commit's own sums, to be written in here once the ground itself is changed on purpose)
  * Files it reads and plants on: app/lib/backdrops/starfieldplus/terrain/globe.ts, one-light.ts, two.ts.
  */
@@ -44,6 +45,20 @@ function sums(L, on, only = null) {
   }
   return out;
 }
+/** The greatest leap on the way down: a picture's difference from the one before, against the middle of the eight round it. */
+const LEAP = 1.6;
+function leapOf(L) {
+  L.FIN.READ.on = false; L.get('one-light.ts').ONE_LIGHT.on = true;
+  const N = 80; let last = null; const moved = [];
+  fly(L, { kind: 'desert', path: 'still', frames: N, W: 200, H: 120, away: 1.9, suns: (n, { g, t, right }) => ({ first: at(0.3, g, right, t, -0.9, 0.35) }),
+    steer: (cam, n) => { cam.lhAim = Math.log(0.9) + (Math.log(0.13) - Math.log(0.9)) * Math.min(1, n / (N - 8)); } }, ({ px }) => {
+    if (last !== null) { let d = 0; for (let i = 0; i < px.length; i += 1) for (const k of [0, 8, 16]) d += Math.abs(((px[i] >>> k) & 255) - ((last[i] >>> k) & 255)); moved.push(d / px.length); }
+    last = px.slice();
+  });
+  let most = 0, where = 0;
+  for (let n = 8; n < moved.length - 8; n += 1) { const round = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => moved[n + k]).sort((a, b) => a - b); const leap = moved[n] / (0.5 * (round[3] + round[4]) + 0.2); if (leap > most) [most, where] = [leap, n]; }
+  return { most, where };
+}
 const pin = arg('--pin');
 if (pin !== null) { console.log(`PINS ${JSON.stringify(sums(load({ rev: pin }), false))}`); process.exit(0); }
 const others = (now) => Object.keys(now).filter((name) => now[name] !== PINS[name]);
@@ -61,6 +76,9 @@ if (process.argv.includes('--plants')) {
     if (n < least) missed += 1;
     console.log(`${n >= least ? 'seen red' : 'NOT SEEN'}: ${name} (${n} of ${Object.keys(now).length} pictures are others)`);
   }
+  const { most, where } = leapOf(load({ plants: [['one-light.ts', '  return t * t * t * (t * (t * 6 - 15) + 10);', '  return t < 0.5 ? 0 : 1;']] }));
+  if (most <= LEAP) missed += 1;
+  console.log(`${most > LEAP ? 'seen red' : 'NOT SEEN'}: the light changed all at once on the way down (a leap of ${most.toFixed(2)} at picture ${where})`);
   process.exit(missed === 0 ? 0 : 1);
 }
 if (Object.keys(PINS).length < 50) throw new Error('no pins');
@@ -69,4 +87,6 @@ const off = sums(L, false); const red = others(off);
 if (Object.keys(off).length !== Object.keys(PINS).length || red.length > 0) { console.log(`FAIL OFF: ${red.length} pictures are not the ones there were: ${red.join('; ')}`); process.exit(1); }
 const low = others(sums(L, true, (name) => name.includes(' low ')));
 if (low.length > 0) { console.log(`FAIL LOW: with the switch on ${low.length} pictures near the ground are others: ${low.join('; ')}`); process.exit(1); }
-console.log(`ok: OFF all ${Object.keys(PINS).length} pictures are the ones there were; LOW near the ground nothing of it is left`);
+const { most, where } = leapOf(L);
+if (most > LEAP) { console.log(`FAIL WAY: picture ${where} of the way down leaps by ${most.toFixed(2)} (at most ${LEAP})`); process.exit(1); }
+console.log(`ok: OFF all ${Object.keys(PINS).length} pictures are the ones there were; LOW near the ground nothing of it is left; WAY no picture leaps by more than ${most.toFixed(2)} (at most ${LEAP})`);
