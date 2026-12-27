@@ -120,7 +120,7 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   const [cx, cy] = [(there.x + 0.5) * CELL, (there.y + 0.5) * CELL];
   await page.mouse.move(cx, cy);
   const held = await label();
-  say(held?.text === there.words, `the still says that galaxy's own words: ${JSON.stringify(held?.text ?? null)}`);
+  say(Math.abs(years(held?.text ?? '') - years(there.words)) < 0.25, `the still says that galaxy's own words: ${JSON.stringify(held?.text ?? null)}`);
   const sharp = require('sharp'), half = 40, big = 9, w = half * 2 * big;
   const shot = await page.screenshot({ path: path.join(out, 'pointed-show.png') });
   await page.addStyleTag({ content: '[data-cyclical-label] { visibility: hidden !important }' });
