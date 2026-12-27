@@ -97,6 +97,7 @@ if (process.argv.includes('--plants')) {
     ['the switch on', [], true, 6],
     ['its light there whatever the switch says', [[G, 'const one = !ONE_LIGHT.on ||', 'const one =']], false, 6],
     ["a cloud's shadow one step whatever the switch says", [[G, 'sTv[s] -= 1.4 - 0.4 * one;', 'sTv[s] -= 1;']], false, 2],
+    ['the readable ground given dots it never had', [['one-light.ts', 'const was = flat ? 0 : BAYER4[n] - 0.5;', 'const was = BAYER4[n] - 0.5;']], false, 2],
     ['its air in place of the rim whatever the switch says', [[G, 'if (one >= 1 && edgeOn) {', 'if (edgeOn) {']], false, 2],
   ]) {
     const now = sums(load({ plants }), on, some); const n = others(now).length;
@@ -111,9 +112,8 @@ if (process.argv.includes('--plants')) {
     console.log(`${red ? 'seen red' : 'NOT SEEN'}: ${name} (a leap of ${most.toFixed(2)} at picture ${where})`);
   }
   for (const [name, how, plants] of [
-    ['the readable ground given dots all at once', 'readable', [['one-light.ts', 'const was = flat ? 0 : BAYER4[n] - 0.5;', 'const was = BAYER4[n] - 0.5;']]],
     ['faint air laid black over the empty sky', 'one sun', [[G, 'if (one >= 1 || (c & 0xf0f0f0) !== 0) pixels[i] = c;', 'pixels[i] = c;']]],
-    ['the clouds given their new inks at once', 'one sun', [['one-light.ts', 'CLOUD_DAY[n * 3] = mix(cloud, CLOUD_ONE[n], one);', 'CLOUD_DAY[n * 3] = CLOUD_ONE[n];']]],
+    ['the clouds given their new inks at once', 'one sun', [['one-light.ts', 'CLOUD_DAY[n * 3] = one > 0 ? mix(cloud, CLOUD_ONE[n], one) : cloud;', 'CLOUD_DAY[n * 3] = one > 0 ? CLOUD_ONE[n] : cloud;']]],
   ]) {
     const [none, all] = endsOf(load({ plants }), how)[how]; const red = none > ENDS || all > ENDS; if (!red) missed += 1;
     console.log(`${red ? 'seen red' : 'NOT SEEN'}: ${name} (${none.toFixed(2)} and ${all.toFixed(2)} in a hundred cells are others)`);

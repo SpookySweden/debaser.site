@@ -16,13 +16,13 @@ if (process.argv[2] === '--lay') {
 }
 const { load, fly } = require('../terrain-readable/lib.cjs'); const [out, side, kind = 'temperate', nth = '0'] = process.argv.slice(2);
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const L = load(); L.FIN.READ.on = false; L.get('one-light.ts').ONE_LIGHT.on = side === 'one';
-fs.mkdirSync(out, { recursive: true }); const file = fs.openSync(path.join(out, `film-${side}.rgb`), 'w'); const raw = Buffer.alloc(W * H * 3); const from = Date.now(); let last = null; const moved = [];
+fs.mkdirSync(out, { recursive: true }); const file = fs.openSync(path.join(out, `film-${side}.rgb`), 'w'); const raw = Buffer.alloc(W * H * 3); const from = Date.now(); let last = null; let eye = null; const moved = [];
 fly(L, {
   kind, nth: Number(nth), path: 'still', away: 2.5, frames: TURN + DOWN, W, H,
-  // (Its day: the sun goes from behind the left edge to the hour the way down is flown by.)
-  suns: (n, { g, t, right }) => { const a = -1.75 + 1.05 * Math.min(1, Math.max(0, n) / TURN); return { first: unit(g.map((v, i) => v * Math.cos(a) + right[i] * Math.sin(a) - t[i] * 0.2)) }; },
-  // (It turns all the while: from a view that stands to one that moves the drawer goes over to other samples, today as well, and that was a jerk in the film.)
-  steer: (cam, n, T) => { T.cameraPan(cam, 0.0016, 0); const f = Math.min(1, Math.max(0, (n - TURN) / (DOWN - 24))); cam.lhAim = Math.log(1.5) + (Math.log(0.05) - Math.log(1.5)) * f; },
+  // (Its day: the sun goes from behind the left edge to the hour the way down is flown by, against the eye, which goes round the world.)
+  suns: (n, { g, t, right }) => { const dot = (v) => v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]; const a = (eye === null ? 0 : Math.atan2(dot(right), dot(g))) - 1.75 + 1.05 * Math.min(1, Math.max(0, n) / TURN); return { first: unit(g.map((v, i) => v * Math.cos(a) + right[i] * Math.sin(a) - t[i] * 0.2)) }; },
+  // (It turns all the while, a sixth of the way round and then hardly: a view that stands is sampled over four pictures, today as well, and that was a stutter in the film.)
+  steer: (cam, n, T) => { eye = cam.g; T.cameraPan(cam, -0.016 * Math.min(1, Math.max(0.12, 1 - (n - TURN) / 60)), 0); const f = Math.min(1, Math.max(0, (n - TURN) / (DOWN - 24))); cam.lhAim = Math.log(1.5) + (Math.log(0.05) - Math.log(1.5)) * f; },
 }, ({ px }) => {
   let d = 0; for (let i = 0; i < W * H; i += 1) { const p = px[i]; raw[i * 3] = Math.max(11, p & 255); raw[i * 3 + 1] = Math.max(13, (p >>> 8) & 255); raw[i * 3 + 2] = Math.max(16, (p >>> 16) & 255); if (last !== null) d += Math.abs((p & 255) - (last[i] & 255)) + Math.abs(((p >>> 8) & 255) - ((last[i] >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((last[i] >>> 16) & 255)); }
   moved.push(d / (W * H * 3)); last = px.slice(); fs.writeSync(file, raw);

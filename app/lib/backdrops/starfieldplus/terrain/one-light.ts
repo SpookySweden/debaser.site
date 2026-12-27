@@ -49,6 +49,9 @@ const over = (l: number, edge: number): number => {
 export const stepTone = (l: number): number => 0.5 + over(l, TURNED) + over(l, LATE) + over(l, DAY);
 /** ...level ground's: never the night's own, which `globe.ts` lays along its own line. */
 export const levelStep = (mu: number): number => Math.max(1.5, stepTone(mu));
+/** ...and a step lighter by full day for a slope that leans far to the sun (`globe.ts` has it written out). */
+const slopeBright = (mu: number, lean: number, step: number): number => step + over(lean, BRIGHT) * over(mu, DAY);
+
 /** ...a slope's, `lit` how squarely it faces the sun that stands `mu` high over level ground. */
 export const slopeStep = (mu: number, lit: number): number => {
   const lean = (lit - mu) * LEANS;
@@ -70,16 +73,18 @@ export const REACH_BY = Uint8Array.from({ length: STEPS_LONG }, (_, n) => {
   return l <= NIGHT_ENDS ? 0 : l <= LATE - SOFT ? 2 : l < LATE + SOFT ? 3 : l <= DAY - SOFT ? 4 : l < DAY + SOFT ? 5 : 6;
 });
 /** How far a slope leans the light, for what looks it up. */
-export const SLOPES = { reach: REACH, leans: LEANS, bright: BRIGHT - SOFT, from: DAY - SOFT } as const;
-
-/** ...and a step lighter by full day for a slope that leans far to the sun (seldom: a function of its own). */
-export const slopeBright = (mu: number, lean: number, step: number): number => step + over(lean, BRIGHT) * over(mu, DAY);
+export const SLOPES = { reach: REACH, leans: LEANS, bright: BRIGHT - SOFT, from: DAY - SOFT, per: 1 / (2 * SOFT) } as const;
 
 /** Two suns' steps together. */
 export const twoSteps = (a: number, b: number): number => Math.max(a, b) + Math.max(0, Math.min(a, b) - 2.5);
 
-/** What a cell adds to its tone, as much of it as there is of this light: along an edge (the first 32) a checker, away from one nothing; each for ground whose tones were flat (16) and for ground whose tones were dotted (16). */
+/**
+ * What a cell adds to its tone, for every picture, with this light or without (none of it: the dots there always were, to the last digit; so the drawer asks one table and never whether the light is on).
+ * As much of the light as there is: along an edge (the first 32) a checker, away from one nothing; each for ground whose tones were flat (16) and for ground whose tones were dotted (16).
+ */
 export const ONE_DOTS = new Float64Array(64);
+/** ...the same and a half, for what rounds down. */
+export const DOTS_UP = new Float64Array(64);
 export const STILL = 32;
 const CHECK = 0.25;
 /** (`flat`: the readable ground, which has no dots of its own.) */
@@ -91,6 +96,7 @@ export function dotsFrame(one: number, flat: boolean): void {
     ONE_DOTS[16 + n] = was + (check - was) * one;
     ONE_DOTS[STILL + 16 + n] = was * (1 - one);
   }
+  for (let n = 0; n < 64; n += 1) DOTS_UP[n] = ONE_DOTS[n] + 0.5;
 }
 
 /** The night's part of a colour, and what blue the night adds (of 255). */
@@ -130,17 +136,21 @@ export const CLOUD_ONE = new Uint32Array(10);
 const CLOUD_HAS = [0.08, 0.52, 0.8, 1, 1] as const;
 /** What it goes off into: the night's blue, not black, or its shaded side is a dirty grey. */
 const CLOUD_NIGHT = [17, 22, 42] as const;
-/** ...and laid over what each cloud's ink is without this light, as much as there is of it: three to a step (the cloud's own, its thin edge's, a storm's). */
-export const CLOUD_DAY = new Uint32Array(15);
-export function cloudFrame(cloud: number, thin: number, storm: number, one: number): void {
+/** ...and laid over what each cloud's ink is without this light, as much as there is of it (none: that ink itself): three to a step (the cloud's own, its thin edge's, a storm's). */
+export const CLOUD_DAY = new Uint32Array(18);
+/** (...and the last three by night, from what a cloud is there without this light: `dark`.) */
+export const CLOUD_DEEP = 15;
+export function cloudFrame(cloud: number, thin: number, storm: number, dark: number, one: number): void {
   const night = pixel(...CLOUD_NIGHT);
   for (let n = 0; n < 5; n += 1) {
     CLOUD_ONE[n] = mix(night, cloud, CLOUD_HAS[n]);
     CLOUD_ONE[5 + n] = mix(night, storm, CLOUD_HAS[n]);
-    CLOUD_DAY[n * 3] = mix(cloud, CLOUD_ONE[n], one);
-    CLOUD_DAY[n * 3 + 1] = mix(thin, CLOUD_ONE[n], one);
-    CLOUD_DAY[n * 3 + 2] = mix(storm, CLOUD_ONE[5 + n], one);
+    CLOUD_DAY[n * 3] = one > 0 ? mix(cloud, CLOUD_ONE[n], one) : cloud;
+    CLOUD_DAY[n * 3 + 1] = one > 0 ? mix(thin, CLOUD_ONE[n], one) : thin;
+    CLOUD_DAY[n * 3 + 2] = one > 0 ? mix(storm, CLOUD_ONE[5 + n], one) : storm;
   }
+  CLOUD_DAY[CLOUD_DEEP] = CLOUD_DAY[CLOUD_DEEP + 1] = one > 0 ? mix(dark, CLOUD_ONE[0], one) : dark;
+  CLOUD_DAY[CLOUD_DEEP + 2] = one > 0 ? mix(dark, CLOUD_ONE[5], one) : dark;
 }
 /** The step of a cloud over ground with the sun `mu` high: `dot` the cell's own (ONE_DOTS), `night` whether this cell is over the line into night. */
 export const cloudStep = (mu: number, dot: number, night: boolean): number => (night ? 0 : (levelStep(mu) + dot) | 0);
