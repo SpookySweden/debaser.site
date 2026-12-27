@@ -129,7 +129,8 @@ const RUNS = {
       into.push({ made: made - arrived, whole: whole - arrived });
     }
     const say = (l) => l.map((x) => `${x.made}/${x.whole}`).join(' ');
-    return [back.every((x, i) => x.made <= Math.max(-1, first[i].made) && x.whole <= first[i].whole + 2), `steps from arriving to the world made / its ground whole: first ${say(first)}; come back to ${say(back)}`];
+    // (Asked for as one sets off: at least twice as long before arriving as the first time. Since ONE LIGHT the ground comes in so quickly that the second half alone no longer saw the plant.)
+    return [back.every((x, i) => x.made <= Math.min(-1, 2 * first[i].made) && x.whole <= first[i].whole + 2), `steps from arriving to the world made / its ground whole: first ${say(first)}; come back to ${say(back)}`];
   },
   async quiet(o) {
     // (Room for one and a little: something has to go on every way.)
