@@ -1,15 +1,18 @@
 /* THE WAY OUT ON THE BUILT PAGE, in a real browser, 600 x 323 cells, DETAIL HIGH: what is seen, what the tab holds, how long the first wait is and what a picture costs. For GitHub's Linux machines (it reads /proc).
    node Temp/WAY-OUT/ride.cjs --out <folder> [--key journey=out] [--cycle 10] [--n 480] [--minute 6] [--stand 120] [--home 100] [--film] [--built: the site is built already]
    Every picture is taken in the sky's own thread as it is put on the canvas, so it is the page's own to the cell. In <folder>: `ride.json` (the tab second by second, each picture's cost, the waits), `cells/*.png`, `page-*.png` (as on the screen); with --film `film.mp4`.
+   --cell: screen pixels to a cell (a film is smoother with 2: the machine then has less to put on the screen; the cells are the same).
    --film: the map, out to the shape, a slow quarter turn, home, some 25 s, twenty pictures a second; without it: out, `--stand` seconds at the shape, a turn, home, `--home` seconds there. */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), zlib = require('node:zlib'), { spawn, spawnSync } = require('node:child_process');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, has = (n) => process.argv.includes(`--${n}`);
 const ROOT = path.join(__dirname, '../..'), OUT = path.resolve(opt('out', 'Temp/WAY-OUT/out')), KEY = opt('key', ''), CYCLE = Number(opt('cycle', 10)), N = Number(opt('n', 480)), MINUTE = Number(opt('minute', 6)), STAND = Number(opt('stand', 120)), HOME = Number(opt('home', 100)), FILM = has('film');
-const [CELL, W, H] = [4, 600, 323], PORT = 3371, TAKES = 3372, nap = (ms) => new Promise((go) => setTimeout(go, ms));
+const [CELL, W, H] = [Number(opt('cell', 4)), 600, 323], PORT = 3371, TAKES = 3372, nap = (ms) => new Promise((go) => setTimeout(go, ms));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, 'raw'), { recursive: true }); fs.mkdirSync(path.join(OUT, 'cells'), { recursive: true });
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
+/** The kernel of its picture: by that a file of the way out is known in a built site. */
+const MARK = /KERNEL = \[\r?\n {2}'(.{60})/.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/cyclical/web-kernel.ts'), 'utf8'))[1];
 const NEXT = path.join(ROOT, 'node_modules/next/dist/bin/next');
 /** Before each thread's own first line. The sky's thread is the one that puts pictures on a canvas: it tells how long each step message took, and hands on a copy of a picture when one is wanted (`every` ms apart). */
 const probe = (by) => `if (!globalThis.__w) { globalThis.__w = true; const real = Date.now.bind(Date); Date.now = () => real() + ${by};
@@ -31,8 +34,8 @@ function tabs() { const out = []; for (const n of fs.readdirSync('/proc')) if (/
   const { chromium } = require('playwright-core'), b = await chromium.launch({ executablePath: opt('chrome', '/usr/bin/google-chrome'), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] });
   const c = await b.newContext({ viewport: { width: W * CELL, height: H * CELL } }), blank = await c.newPage(); await nap(1500); const empty = tabs()[0]; const p = await c.newPage(), wrong = [], got = []; await blank.close();
   const by = Math.round(Date.UTC(2026, 11, 5) + (N + MINUTE / 60) * CYCLE * 60000 - Date.now()), first = probe(by);
-  await c.addInitScript(first); await c.addInitScript((minutes) => { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes, detail: 'high', cell: 4, colours: 'true' })); }, CYCLE);
-  await c.route(/\.js(\?|$)|worker/, async (r) => { const a = await r.fetch().catch(() => null); if (a === null) return r.abort(); const body = await a.text(), js = /javascript/.test(a.headers()['content-type'] ?? ''); if (/percell/.test(body)) got.push(r.request().url().split('/').at(-1).slice(0, 50)); await r.fulfill({ response: a, body: js && /worker/i.test(r.request().url()) ? first + body : body }); });
+  await c.addInitScript(first); await c.addInitScript(([minutes, cell]) => { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes, detail: 'high', cell, colours: 'true' })); }, [CYCLE, CELL]);
+  await c.route(/\.js(\?|$)|worker/, async (r) => { const a = await r.fetch().catch(() => null); if (a === null) return r.abort(); const body = await a.text(), js = /javascript/.test(a.headers()['content-type'] ?? ''); if (/percell/.test(body) || body.includes(MARK)) got.push(r.request().url().split('/').at(-1).slice(0, 50)); await r.fulfill({ response: a, body: js && /worker/i.test(r.request().url()) ? first + body : body }); });
   await c.route(/supabase\.co|api\.debaser\.site/, (r) => r.abort()); p.on('pageerror', (e) => wrong.push(String(e.message).slice(0, 300))); p.on('crash', () => wrong.push('THE TAB CRASHED')); p.on('console', (m) => { if (m.type() === 'error') wrong.push(`said: ${m.text().slice(0, 200)}`); });
   const t0 = Date.now(), sec = () => +((Date.now() - t0) / 1000).toFixed(1), minute = () => +(MINUTE + (Date.now() - t0) / 1000 / CYCLE).toFixed(2), marks = [], held = []; let what = 'load';
   const mark = (name, more = {}) => { what = name; const m = { name, s: sec(), at: Date.now(), minute: minute(), tab: tabs()[0], ...more }; marks.push(m); console.log(`${String(m.s).padStart(6)} s  minute ${m.minute.toFixed(1).padStart(5)}  tab ${m.tab} MB  ${name}  ${JSON.stringify(more)}`); };
