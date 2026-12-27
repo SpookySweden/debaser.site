@@ -7,6 +7,8 @@ import { POINTS_KERNEL } from './web-points-kernel';
 type Gathers = {
   together: (off: number, lies: number, nx: number, ny: number, nz: number, round: number, reach: number, part: number, far: number, from: number, over: number) => void;
   lies: (off: number, out: number, nx: number, ny: number, nz: number, round: number, wide: number) => void;
+  /** The same in little room (`gather.c`): the ripples stay, the places come over the hull. */
+  gather_lean: (T0: number, by: number, pull: number, hull: number, off: number, hot: number, nx: number, ny: number, nz: number, round: number, R: number, keep: number) => number;
   gather: (T: number, hull: number, off: number, hot: number, nx: number, ny: number, nz: number, round: number, R: number, keep: number) => number;
   __heap_base: WebAssembly.Global;
 };

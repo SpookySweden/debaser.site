@@ -1,0 +1,4 @@
+/* How many points a moment of the web has, cycle by cycle, against the room there is for them (\`WORK\` in web-gather.ts). node --max-old-space-size=5000 Temp/WAY-OUT/counts.cjs 480,500 */
+'use strict';
+const e = require('../THE-VIEW/load.cjs').engine(null), lib = (f) => e.lib(`cyclical/${f}`), M = lib('web-moment.ts'), C = lib('web-cloth.ts'), P = lib('web-points-fast.ts'), G = lib('web-gather.ts');
+for (const n of process.argv[2].split(',').map(Number)) { const made = M.makeOnce({ u: 0, n, spread: 0.5 }); const said = []; for (const m of [5, 12, 20, 28, 36]) { const g = P.pointsAll(C.clothAt(made.ripples, m, made.centre, true)); said.push(`${m}:00 ${g.map((x) => (x.count / 1e6).toFixed(2)).join('+')}`); } console.log(n, said.join('  '), `room for ${(G.workRoom() / 12e6).toFixed(1)} million`); }

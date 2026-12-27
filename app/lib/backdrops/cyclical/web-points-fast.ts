@@ -1,6 +1,6 @@
 import type { Cloth } from './web-cloth';
 import { helperKernels, roomTo, sixteenth } from './web-helper-kernels';
-import { workRoom } from './web-gather';
+import { layoutOf, workRoom } from './web-gather';
 import { FINE } from './web-hull';
 import { boundsOf, FOLD, FOLD_MOST, frameOf, LOOSE, PIECE, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
 import { LATTICES, sizeOf } from './web-ripples';
@@ -23,15 +23,15 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const [from, [bx, by, bz]] = boundsOf(cloth, reading);
   const boxes = bx * by * bz;
   // The kernel's few numbers, how many there are in each box, each dot's light, and room for its points: all of it where the gathering has worked (`workRoom`). Then, where they aren't lent (`gathered`), the places themselves.
-  const HEAD = got.from;
+  const lies = layoutOf(got.from);
+  const HEAD = lies.work;
   const next = HEAD + sixteenth(reads.size_of());
   const lits = next + sixteenth(boxes * RANKS * 4);
   const to = lits + (lit === undefined ? 0 : sixteenth(n));
-  const work = got.from + workRoom();
-  const room = Math.floor((work - to) / (EACH * 4));
+  const room = Math.floor((lies.work + workRoom() - to) / (EACH * 4));
   const here = off.buffer === memory.buffer;
-  const offs = here ? off.byteOffset : work;
-  if (!here) roomTo(got, offs + n * 6 + 32);
+  const offs = here ? off.byteOffset : lies.end;
+  roomTo(got, here ? lies.end : offs + n * 6 + 32);
   if (!here) new Int16Array(memory.buffer, offs, n * 3).set(off);
   if (lit !== undefined) new Uint8Array(memory.buffer, lits, n).set(lit);
   const coarse = l.cell / PIECE;

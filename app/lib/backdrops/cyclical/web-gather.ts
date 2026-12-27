@@ -104,50 +104,105 @@ export function togetherPlain(g: Gathered, l: Lattice): void {
 export function liesLent({ off }: Gathered, l: Lattice, wide: number): Float32Array | null {
   const got = helperKernels();
   if (got === null || off.buffer !== got.memory.buffer) return null;
-  got.gathers.lies(off.byteOffset, got.from, l.dim[0], l.dim[1], l.dim[2], 1, wide);
+  const { work } = layoutOf(got.from);
+  got.gathers.lies(off.byteOffset, work, l.dim[0], l.dim[1], l.dim[2], 1, wide);
   const much = 1 / (wide * wide * wide);
-  const out = new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much).slice();
+  const out = new Float32Array(got.memory.buffer, work, sizeOf(l) * much).slice();
   for (let i = 0; i < out.length; i += 1) out[i] *= much;
   return out;
 }
-/** Room to work in, at the start of the helper's memory: for the greatest lattice's potential and hull; for the steps, what lies where; for the reading, its points. */
-export const workRoom = (): number => sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
-/** Where a lattice's lists lie: after that room each one's places and what it gave up. */
-function layout(l: Lattice, from: number): { places: number; hot: number; end: number } {
-  let at = from + workRoom();
-  let its = { places: 0, hot: 0 };
-  for (const one of LATTICES) {
-    const hot = at + sixteenth(sizeOf(one) * 6 + 16);
-    if (one === l) its = { places: at, hot };
-    at = hot + sixteenth(sizeOf(one) * 2);
+/**
+ * THE HELPER'S MEMORY, one piece after another: the far lattice's ripples (the only copy there is, `TAKEN`); room to work in; that lattice's places, written over its hull, and what each gave up; then the block's.
+ * It is all asked for at once, so nothing that looks at it is left behind when it grows. (Until 27 December the ripples lay in a list as well, and were copied for every moment: 80 MB more in the tab.)
+ */
+export const workRoom = (): number => sixteenth(Math.max(WORK, 8 * sizeOf(LATTICES[1])));
+/** Room for four million points as the kernel hands them (12 bytes each): twice what a moment has. */
+const WORK = 48 << 20;
+type Layout = { ripples: number; work: number; places: number; hull: number; hot: number; own: { places: number; hot: number }; end: number };
+export function layoutOf(from: number): Layout {
+  const [far, own] = LATTICES.map(sizeOf);
+  const flat = LATTICES[0].dim[0] * LATTICES[0].dim[1];
+  const work = from + sixteenth(far * 4);
+  const places = work + workRoom();
+  const hull = places + sixteenth(far * 2 + flat * 4 + 16);
+  const hot = hull + sixteenth(far * 4);
+  const its = hot + sixteenth(far * 2);
+  const ownHot = its + sixteenth(own * 6 + 16);
+  return { ripples: from, work, places, hull, hot, own: { places: its, hot: ownHot }, end: ownHot + sixteenth(own * 2) };
+}
+/** Whose ripples lie there (known by their list, which nothing here keeps alive), and how many numbers they are; 0: none do. */
+const TAKEN = { of: new WeakSet<Float32Array>(), many: 0 };
+/** The far lattice's ripples as they lie in the helper's memory, for as long as nothing there grows; null: they don't. */
+export function ripplesTaken(): Float32Array | null {
+  const got = helperKernels();
+  return got === null || TAKEN.many === 0 ? null : new Float32Array(got.memory.buffer, got.from, TAKEN.many);
+}
+/** What the centre pulls: added to the potential at a square, in squares². Each way's own distance² from it, and its share of how the pull dies away. */
+export type Pull = { mass: number; soft: number; away: readonly Float64Array[]; dies: readonly Float64Array[] };
+/** (Farther off than the root of this many map widths it isn't felt.) */
+const FELT = 0.6;
+/** In plain sums, onto a potential. */
+function pulled(T: Float32Array, { mass, soft, away: [DX, DY, DZ], dies: [EX, EY, EZ] }: Pull): void {
+  const [nx, ny, nz] = [DX.length, DY.length, DZ.length];
+  for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) {
+    const far = DZ[z] + DY[y];
+    if (far >= FELT) {
+      i += nx;
+      continue;
+    }
+    const much = mass * EZ[z] * EY[y];
+    for (let x = 0; x < nx; x += 1, i += 1) {
+      const q = far + DX[x];
+      if (q < FELT) T[i] += (much * EX[x]) / Math.sqrt(q + soft);
+    }
   }
-  return { ...its, end: at };
 }
 /**
- * `T0` times `by`: the potential in squares², a growth in it. `add`: puts what else pulls on top (the centre's mass). `keep`: the share of its way past its thread a dot still goes.
- * `lent`: the lists are the helper's own memory, good until the same lattice is gathered again or anything that isn't lent is asked for; else they are the asker's to keep.
+ * `T0` times `by`: the potential in squares², a growth in it. `pull`: what else pulls (the centre's mass). `keep`: the share of its way past its thread a dot still goes.
+ * `lent`: the lists are the helper's own memory, good until the same lattice is gathered again or anything that isn't lent is asked for; else they are the asker's to keep. An empty `T0` then stands for the ripples
+ * that lie there already (`ripplesTaken`).
  */
-export function gathered(T0: Float32Array, by: number, l: Lattice, keep: number, add: ((T: Float32Array) => void) | null = null, lent = false): Gathered {
+export function gathered(T0: Float32Array, by: number, l: Lattice, keep: number, pull: Pull | null = null, lent = false): Gathered {
   const [nx, ny, nz] = l.dim;
   const n = nx * ny * nz;
   const got = helperKernels();
   if (got === null) {
     let extra: Float32Array | null = null;
-    if (add !== null) add((extra = new Float32Array(n)));
+    if (pull !== null) pulled((extra = new Float32Array(n)), pull);
     const g = gatherAtOnce(T0, by, l, l.reach, keep, extra);
     togetherPlain(g, l);
     return g;
   }
-  const { gathers, memory, from: T } = got;
-  const hull = T + n * 4;
-  const { places, hot, end } = lent ? layout(l, T) : { places: T + n * 8, hot: T + n * 8 + sixteenth(n * 6 + 16), end: T + n * 8 + sixteenth(n * 6 + 16) + n * 2 };
-  roomTo(got, end);
-  const its = new Float32Array(memory.buffer, T, n);
-  for (let i = 0; i < n; i += 1) its[i] = T0[i] * by;
-  add?.(its);
+  const { gathers, memory } = got;
+  const lies = layoutOf(got.from);
   const round = l.round ? 1 : 0;
-  const far = gathers.gather(T, hull, places, hot, nx, ny, nz, round, l.reach, keep);
-  for (const reach of TOGETHER.reach) gathers.together(places, T, nx, ny, nz, round, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
-  const [a, b] = [new Int16Array(memory.buffer, places, n * 3), new Uint16Array(memory.buffer, hot, n)];
+  const drawn = (off: number, room: number): void => {
+    for (const reach of TOGETHER.reach) gathers.together(off, room, nx, ny, nz, round, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
+  };
+  if (lent && l === LATTICES[0]) {
+    roomTo(got, lies.end);
+    if (T0.length > 0 && !TAKEN.of.has(T0)) {
+      new Float32Array(memory.buffer, lies.ripples, n).set(T0);
+      Object.assign(TAKEN, { of: new WeakSet([T0]), many: n });
+    }
+    if (TAKEN.many !== n) throw new Error('no ripples to gather');
+    const told = lies.work;
+    if (pull !== null) new Float64Array(memory.buffer, told, 2 + 2 * (nx + ny + nz)).set([pull.mass, pull.soft, ...pull.away.flatMap((w) => [...w]), ...pull.dies.flatMap((w) => [...w])]);
+    const far = gathers.gather_lean(lies.ripples, by, pull === null ? 0 : told, lies.hull, lies.places, lies.hot, nx, ny, nz, round, l.reach, keep);
+    // (What draws together needs a number a dot to work in: after all else, as it is off.)
+    if (TOGETHER.reach.length > 0) roomTo(got, lies.end + n * 4);
+    drawn(lies.places, lies.end);
+    return { off: new Int16Array(memory.buffer, lies.places, n * 3), hot: new Uint16Array(memory.buffer, lies.hot, n), far };
+  }
+  // (The block's lattice works in the room to work in, and its lists have their own place; what isn't lent is made after all that lies there, or where that would lie if none does.)
+  const free = TAKEN.many === 0 ? got.from : lies.end;
+  const its = lent ? { T: lies.work, places: lies.own.places, hot: lies.own.hot, end: lies.end } : { T: free, places: free + n * 8, hot: free + n * 8 + sixteenth(n * 6 + 16), end: free + n * 8 + sixteenth(n * 6 + 16) + n * 2 };
+  roomTo(got, its.end);
+  const T = new Float32Array(memory.buffer, its.T, n);
+  for (let i = 0; i < n; i += 1) T[i] = T0[i] * by;
+  if (pull !== null) pulled(T, pull);
+  const far = gathers.gather(its.T, its.T + n * 4, its.places, its.hot, nx, ny, nz, round, l.reach, keep);
+  drawn(its.places, its.T);
+  const [a, b] = [new Int16Array(memory.buffer, its.places, n * 3), new Uint16Array(memory.buffer, its.hot, n)];
   return lent ? { off: a, hot: b, far } : { off: a.slice(), hot: b.slice(), far };
 }

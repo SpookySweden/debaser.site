@@ -1,6 +1,7 @@
 import { bendFor, HOLDS, layBent } from './out-bend';
 import type { Level } from './under-bend';
 import { makeCycle } from './rails';
+import { ripplesTaken } from './web-gather';
 import { chooseCentre, clothAt, type Centre } from './web-cloth';
 import { pointsAll } from './web-points-fast';
 import { FIRST_READINGS, READINGS, type Grains } from './web-points';
@@ -32,6 +33,7 @@ export function makeOnce(asked: { u: number; n: number; spread: number }, { begu
 /** What the first cloth is made of. */
 export const firstOf = ({ begun, centre, ms }: Half): Made => ({ ripples: begun.coarse, centre, ms, first: true });
 
+const NONE = new Float32Array(0);
 const ownOf = (ripples: Ripples): Made => ({ ripples, centre: chooseCentre(ripples), ms: 0 });
 /** `ripplesOf`: for the checks, which have them ready. */
 export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null; /** Where the map's galaxies are at that minute (x, y; NaN: gone): then the web is bent to them (`out-bend.ts`). */ map?: Float32Array | null }) => Moment {
@@ -50,12 +52,14 @@ export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) =
     const t1 = performance.now();
     const { ripples, centre } = kept;
     const cloth = clothAt(ripples, minute, centre, true);
+    // (Its far ripples lie in the kernel's memory from here on, 67 MB: once is enough. Those another helper has made are nobody else's.)
+    if (made !== null && ripplesTaken() !== null) kept.ripples = { ...ripples, at: [NONE, ripples.at[1]] };
     if (map !== null) {
       if (kept.bend === null || Math.abs(minute - kept.bend.minute) >= HOLDS) kept.bend = { minute, level: bendFor(cloth, map) };
       layBent(cloth, kept.bend.level);
     }
     const t2 = performance.now();
-    if (places !== null && kept.lives.id !== places.id) kept.lives = { id: places.id, its: livesFor(places, ripples) };
+    if (places !== null && kept.lives.id !== places.id) kept.lives = { id: places.id, its: livesFor(places, ripples.at[0].length > 0 ? ripples : { ...ripples, at: [ripplesTaken() ?? ripples.at[0], ripples.at[1]] }) };
     const grains = pointsAll(cloth, made?.first === true ? FIRST_READINGS : READINGS);
     const its = places === null ? null : { ...placesAt(cloth, places), ...(kept.lives.its === undefined ? {} : { lives: kept.lives.its }) };
     const m = centre.middle;

@@ -1,6 +1,6 @@
 import { growthAt } from './cycle';
 import { GENTLE } from './rails';
-import { gathered, liesLent } from './web-gather';
+import { gathered, liesLent, type Pull } from './web-gather';
 import { FINE, type Gathered } from './web-hull';
 import { LIFE } from './web-life';
 import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from './web-ripples';
@@ -46,30 +46,13 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
   if (centre === null || strength === 0 || l.name === 'C') return gathered(ripples.at[k], by, l, l.name === 'C' ? KEEP.room : KEEP.far, null, lent);
   const M = (CENTRE.mass * strength) / (l.cell * l.cell);
-  const [nx, ny, nz] = l.dim;
-  const soft = CENTRE.soft * CENTRE.soft;
   // (Each way's own distance², and its share of how the pull dies away.)
   const ways = [0, 1, 2].map((q) => Float64Array.from({ length: l.dim[q] }, (_, i) => {
     const d = nearest(l.from[q] + i * l.cell - centre.from[q]);
     return d * d;
   }));
-  const [DX, DY, DZ] = ways;
-  const [EX, EY, EZ] = ways.map((way) => way.map((v) => Math.exp(-v / CENTRE.wide)));
-  const add = (T: Float32Array): void => {
-    for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) {
-      const far = DZ[z] + DY[y];
-      if (far >= 0.6) {
-        i += nx;
-        continue;
-      }
-      const much = M * EZ[z] * EY[y];
-      for (let x = 0; x < nx; x += 1, i += 1) {
-        const q = far + DX[x];
-        if (q < 0.6) T[i] += (much * EX[x]) / Math.sqrt(q + soft);
-      }
-    }
-  };
-  return gathered(ripples.at[k], by, l, KEEP.far, add, lent);
+  const pull: Pull = { mass: M, soft: CENTRE.soft * CENTRE.soft, away: ways, dies: ways.map((way) => way.map((v) => Math.exp(-v / CENTRE.wide))) };
+  return gathered(ripples.at[k], by, l, KEEP.far, pull, lent);
 }
 /** `lent`: good only until the next is asked for (`gathered`). */
 export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, lent = false): Cloth {

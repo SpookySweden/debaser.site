@@ -189,3 +189,63 @@ EXPORT float gather(float *T, float *hull, i16 *off, unsigned short *hot, int nx
   }
   return far;
 }
+
+/*
+ * THE SAME STEP IN LITTLE ROOM, for the far lattice (17 million dots, a tab's memory is what is short): the same sums, bit for bit. `T0`, the ripples, stays as it is and is the only copy there is; its potential
+ * (times `by`, and what the centre pulls, `pull`) is reckoned slice by slice where it is wanted; and the places are written over the hull behind the reader. So `off` begins 2 n + 4 nx ny + 16 bytes before `hull`:
+ * six bytes to a dot after four, and never past the slice that is still to be read.
+ * `pull`: null, or doubles: mass, soft; each square's distance^2 from it by x, y, z; how it dies away by x, y, z.
+ */
+#define FLAT (256 * 256)
+static float slices[3][FLAT], hull0[FLAT];
+static void slice_of(const float *T0, double by, const double *pull, int nx, int ny, int nz, int z, float *out) {
+  const float *from = T0 + (long)z * nx * ny;
+  const double *DX = pull ? pull + 2 : 0, *DY = DX + nx, *DZ = DY + ny, *EX = DZ + nz, *EY = EX + nx, *EZ = EY + ny;
+  for (int y = 0, i = 0; y < ny; y += 1) {
+    for (int x = 0; x < nx; x += 1) out[i + x] = (float)((double)from[i + x] * by);
+    const double far = pull ? DZ[z] + DY[y] : 1;
+    if (far < 0.6) {
+      const double much = pull[0] * EZ[z] * EY[y];
+      for (int x = 0; x < nx; x += 1) { const double q = far + DX[x]; if (q < 0.6) out[i + x] = (float)((double)out[i + x] + much * EX[x] / __builtin_sqrt(q + pull[1])); }
+    }
+    i += nx;
+  }
+}
+EXPORT float gather_lean(const float *T0, double by, const double *pull, float *hull, i16 *off, unsigned short *hot, int nx, int ny, int nz, int round, int R, float keep) {
+  const int flat = nx * ny, n = flat * nz;
+  if (flat > FLAT) return -1;
+  for (int i = 1; i < MOST; i += 1) under[i] = 1.0 / i;
+  for (int z = 0; z < nz; z += 1) slice_of(T0, by, pull, nx, ny, nz, z, hull + (long)z * flat);
+  least3(hull, nx, ny, nz, R, round);
+  for (int i = 0; i < n; i += 1) hull[i] = -hull[i];
+  least3(hull, nx, ny, nz, R, round);
+  __builtin_memcpy(hull0, hull, flat * 4);
+  float far = 0;
+  const v128_t half = wasm_f32x4_splat(0.5f), to = wasm_f32x4_splat(256);
+  float *before = slices[0], *now = slices[1], *after = slices[2];
+  slice_of(T0, by, pull, nx, ny, nz, round ? nz - 1 : 0, before);
+  slice_of(T0, by, pull, nx, ny, nz, 0, now);
+  for (int z = 0, i = 0; z < nz; z += 1) {
+    const int last = z == nz - 1;
+    slice_of(T0, by, pull, nx, ny, nz, last ? (round ? 0 : z) : z + 1, after);
+    const int zd = z > 0 ? -flat : round ? n - flat : 0;
+    for (int y = 0, p = 0; y < ny; y += 1) {
+      const int yu = y < ny - 1 ? nx : round ? nx - flat : 0, yd = y > 0 ? -nx : round ? flat - nx : 0;
+      for (int x = 0; x < nx; x += 1, i += 1, p += 1) {
+        const int xu = x < nx - 1 ? 1 : round ? 1 - nx : 0, xd = x > 0 ? -1 : round ? nx - 1 : 0;
+        const float behind = last ? (round ? hull0[p] : hull[i]) : hull[i + flat];
+        const float past = now[p] + hull[i], free = past < 0.02f ? 1 - past * 50 : 0, k = free + (1 - free) * keep;
+        const v128_t h = wasm_f32x4_mul(half, wasm_f32x4_sub(wasm_f32x4_make(hull[i + xd], hull[i + yd], hull[i + zd], 0), wasm_f32x4_make(hull[i + xu], hull[i + yu], behind, 0)));
+        const v128_t g = wasm_f32x4_sub(wasm_f32x4_mul(half, wasm_f32x4_sub(wasm_f32x4_make(now[p + xu], now[p + yu], after[p], 0), wasm_f32x4_make(now[p + xd], now[p + yd], before[p], 0))), h);
+        const v128_t d = wasm_f32x4_add(h, wasm_f32x4_mul(g, wasm_f32x4_splat(k))), a = wasm_f32x4_abs(d), g2 = wasm_f32x4_mul(g, g);
+        far = most(far, most(wasm_f32x4_extract_lane(a, 0), most(wasm_f32x4_extract_lane(a, 1), wasm_f32x4_extract_lane(a, 2))));
+        const v128_t r = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(wasm_f32x4_add(wasm_f32x4_mul(d, to), half)));
+        const float gone = __builtin_floorf(__builtin_sqrtf(wasm_f32x4_extract_lane(g2, 0) + wasm_f32x4_extract_lane(g2, 1) + wasm_f32x4_extract_lane(g2, 2)) * 256 + 0.5f);
+        off[i * 3] = (i16)wasm_i32x4_extract_lane(r, 0); off[i * 3 + 1] = (i16)wasm_i32x4_extract_lane(r, 1); off[i * 3 + 2] = (i16)wasm_i32x4_extract_lane(r, 2);
+        hot[i] = (unsigned short)(int)least(65535, gone);
+      }
+    }
+    float *was = before; before = now; now = after; after = was;
+  }
+  return far;
+}
