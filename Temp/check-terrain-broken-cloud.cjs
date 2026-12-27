@@ -5,7 +5,7 @@
 const { load, paletteOf } = require('./terrain-readable/lib.cjs');
 const LINE = 'pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];';
 const COUNT = ['globe.ts', LINE, `{ const q = tv < 0 ? 0 : tv >= most ? most : tv | 0; const S = (globalThis.READY ??= [0, 0]); S[0] += 1; if (q < toneLow || q > toneHigh) S[1] += 1; }\n                ${LINE}`];
-const PLANT = ['globe.ts', 'const tv = t + (dithered ? bayer : 0.5);', 'const tv = t + bayer;'];
+const PLANT = ['globe.ts', 'const tv = t + UP_AT[own + (x & 3) + by];', 'const tv = t + bayer;'];
 const S = 200; const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 /** Worlds by their body's own name: ice, ice, ocean, desert. */
 const WORLDS = ['s69p3', 's206p4', 's9p0', 's5p0'];

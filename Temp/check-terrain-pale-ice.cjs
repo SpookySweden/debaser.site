@@ -14,7 +14,7 @@
 const { spawn } = require('node:child_process');
 const G = 'globe.ts';
 const PLANTS = [
-  { n: 1, red: 'READY', what: 'flat ground dotted again under broken cloud', from: 'const tv = t + (dithered ? bayer : 0.5);', to: 'const tv = t + bayer;' },
+  { n: 1, red: 'READY', what: 'flat ground dotted again under broken cloud', from: 'const tv = t + UP_AT[own + (x & 3) + by];', to: 'const tv = t + bayer;' },
   { n: 2, red: 'OTHERS', what: 'the shade asked for beside the place on land and water too', from: 'if (ICE_TEAR !== null && isSeaIce(biome)) tv =', to: 'if (ICE_TEAR !== null) tv =' },
   { n: 3, red: 'DOTS', what: 'the frozen sea dithered as water is', from: '(SEA_OF[b00] === 1 && (ICE_TEAR === null || !isSeaIce(b00)))', to: 'SEA_OF[b00] === 1' },
   { n: 4, red: 'STEP', what: 'no ink between', from: 'pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);', to: 'pal[k + 2] = pal[k + 1];' },
