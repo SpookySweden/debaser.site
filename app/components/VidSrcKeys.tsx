@@ -9,7 +9,7 @@ import type { WatchLink } from '../lib/watch/types';
 import { embedWithPlace } from '../lib/web/embed-time';
 import type { KinoTitle } from '../lib/web/kino';
 import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../lib/web/vidsrc-embeds';
-import { EMBED_SOURCE_SANDBOX } from '../lib/web/embed-sources';
+import { EMBED_SOURCE_SANDBOX, FALLBACK_EMBED_SOURCES, type EmbedSource } from '../lib/web/embed-sources';
 import { askVidsrc } from '../lib/web/vidsrc-client';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
@@ -164,6 +164,72 @@ function EmbedSourceButton({
           className={`${WATCH_PLAYER_BOX} aspect-video w-full border border-ink-plate bg-paper`}
         />
       ) : null}
+    </>
+  );
+}
+
+function fallbackPlayId(sourceId: string, tmdbId: number, season?: number, episode?: number): string {
+  if (season !== undefined && episode !== undefined) return `${sourceId}:${tmdbId}:${season}:${episode}`;
+  return `${sourceId}:${tmdbId}`;
+}
+
+function FallbackEmbedKey({
+  source,
+  kinoTitle,
+  title,
+  season,
+  episode,
+  open,
+  only,
+}: {
+  source: EmbedSource;
+  kinoTitle: KinoTitle;
+  title: string;
+  season?: number;
+  episode?: number;
+  open: boolean;
+  only: boolean;
+}) {
+  const embed = kinoTitle.type === 'movie'
+    ? source.movieUrl(kinoTitle.tmdbId)
+    : source.tvUrl(kinoTitle.tmdbId, season, episode);
+  const playId = fallbackPlayId(source.id, kinoTitle.tmdbId, season, episode);
+  if (!open) return null;
+  const episodeLabel = season !== undefined && episode !== undefined ? ` S${season}E${episode}` : '';
+  return (
+    <EmbedSourceButton
+      playId={playId}
+      label={source.label}
+      embed={embed}
+      title={title}
+      episodeLabel={episodeLabel}
+      season={season}
+      episode={episode}
+      only={only}
+    />
+  );
+}
+
+export function FallbackEmbedKeys({
+  kinoTitle,
+  title,
+  season,
+  episode,
+  open,
+  only,
+}: {
+  kinoTitle: KinoTitle;
+  title: string;
+  season?: number;
+  episode?: number;
+  open: boolean;
+  only: boolean;
+}) {
+  return (
+    <>
+      {FALLBACK_EMBED_SOURCES.map((source) => (
+        <FallbackEmbedKey key={source.id} source={source} kinoTitle={kinoTitle} title={title} season={season} episode={episode} open={open} only={only} />
+      ))}
     </>
   );
 }
