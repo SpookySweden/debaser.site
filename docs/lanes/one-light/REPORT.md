@@ -1,6 +1,6 @@
 # ONE LIGHT: report (26 and 27 December 2026)
 
-A world seen from space is lit by one light, behind a switch that is **off**: `ONE_LIGHT.on` in `app/lib/backdrops/starfieldplus/terrain/one-light.ts`. (Not to be mixed up with `Temp/ONE-LIGHT`, an older piece about galaxies.)
+A world seen from space is lit by one light, behind a switch that is on since 27 December 2026 (Luke: "Yes, put it live"): `ONE_LIGHT.on` in `app/lib/backdrops/starfieldplus/terrain/one-light.ts`. (Not to be mixed up with `Temp/ONE-LIGHT`, an older piece about galaxies.)
 
 **What one sees with it on.** Day falls to night in four wide, flat steps that run straight across land, sea and cloud; the edges are a checker of dots. The night half is there, very dark and a little blue, where it was black. The air is a few dotted steps outside the edge in place of a thin white line. Coming down it gives way evenly to the ground's own light.
 
