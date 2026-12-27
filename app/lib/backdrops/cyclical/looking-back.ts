@@ -103,6 +103,8 @@ export const BEHIND = {
   last: 24e9,
   /** The look fades with distance as the red number to this power. (Truly the light of a face falls with the fourth: a naked eye would see three or four of these in all. This is a photograph's sky.) */
   fades: 0.25,
+  /** In how many parts the list is made anew, a part a picture. */
+  parts: 4,
   /** From THE TURN on how many are there goes over, within a minute of the hour, to the night sky's own rule. */
   over: 1 / 60,
 };

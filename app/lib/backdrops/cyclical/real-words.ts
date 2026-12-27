@@ -6,6 +6,7 @@
 import { AGES, ageWords, anchoredAges, WIDTH } from './cosmology';
 import { ZOOM_LN } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
+import { LOOK_BACK } from '../look-back-key';
 import { POINT_B_LY, widthFigure } from './width-words';
 
 export type RealColumn = { title: string; lines: string[] };
@@ -37,6 +38,7 @@ export function realColumns(minutes: number): RealColumn[] {
         `THE ZOOM INTO THE NEXT CYCLE: DOWN TO ONE PART IN ${Math.round(Math.exp(ZOOM_LN))}`,
         'THE RINGS OF BENT LIGHT',
         'THE COLOURS',
+        ...(LOOK_BACK.on ? ['THE FAINTEST GALAXIES: BRIGHTER THAN AN EYE WOULD SEE THEM, EACH WITH A LIFE LENT BY ONE ON THE MAP'] : []),
         `HOW FAST THE OPENING RUNS: FIRST SUNS ${minuteOf(firstSuns[0], minutes)}`,
       ],
     },

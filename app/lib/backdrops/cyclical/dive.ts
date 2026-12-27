@@ -94,7 +94,8 @@ import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type L
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
-import { nightOf, shareAlight, skyLit, withBehind } from './nightmap';
+import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
+import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
@@ -1676,6 +1677,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // LOOK BACK: the specks behind the map each at its distance and as old as its light, in place of the painted ones.
   if (LOOK_BACK.on) farSky.near = withBehind(farSky.near, state.cosmos.cycle, galaxy.portrait?.field?.seed ?? 0, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (ignite, tau, f) => lifeInk(state.cosmos, ignite, tau, f); }, palette, env.ground ?? 0);
   farSky.share = LOOK_BACK.on ? 0 : shareAlight(state.cosmos.cycle, farSky.hour);
+  DRAWN_ON.set(galaxy, pixels);
   // (The hot soup, from where this galaxy will be on the map.)
   const { cycle, rails } = state.cosmos;
   const [f, dot] = [farSky.hour, Math.max(0, state.dot)];
@@ -2177,6 +2179,16 @@ function roman(n: number): string {
   return out;
 }
 
+/** LOOK BACK: the picture each galaxy was last drawn on, which the pointer's question is asked of. */
+const DRAWN_ON = new WeakMap<StarState, Uint32Array>();
+/** ...and what a far galaxy under the pointer says: how long ago its light set off, and how old the universe was then. */
+function lightWords(state: OmegaState, galaxy: StarState, x: number, y: number, values: Values, env: EngineEnv): string | null {
+  const picture = LOOK_BACK.on ? DRAWN_ON.get(galaxy) : undefined;
+  if (picture === undefined || picture.length !== env.w * env.h) return null;
+  const far = behindUnder(picture, env.w, env.h, galaxyCameraOf(galaxy), x, y, env.ground ?? 0);
+  return far === null ? null : seenAsWords(shareNow(state.cosmos, values), far.then);
+}
+
 /** The hover label inside a galaxy: the sun or planet drawn under the cell (STARFIELD's R5 `bodyUnder`), in words. */
 export function probeGalaxy(galaxy: StarState, x: number, y: number, home = false): string | null {
   const under = bodyUnder(galaxy, x, y);
@@ -2389,6 +2401,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     const q = cosmos.cycle.matter;
     out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), UNIVERSE_LY));
   }
+  // LOOK BACK: at a star or a world, not down on its ground, how old the oldest light about one is.
+  if (LOOK_BACK.on && galaxy !== null && scaleOf(state) >= 2 && !onWorld(state)) out.push({ id: OLDEST_READING, label: 'OLDEST LIGHT', value: yearsAgo(f, oldestLight()), most: 1, quiet: true });
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
   const light = galaxy === null ? undefined : CROWD_OF.get(galaxy)?.light;
@@ -3018,7 +3032,7 @@ export const omegaEngine: Engine<OmegaState> = {
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
     if (state.rung !== 'galaxy' || state.galaxy === null) return null;
-    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);
+    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);
     return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
   },
   meters: (state, values, env): Reading[] => {

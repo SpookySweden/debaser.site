@@ -5,7 +5,11 @@
  *   3. none shines whose first suns' light cannot have come yet;
  *   4. the same minute is the same sky, run to, run back to or jumped to; none of the night sky's own specks has moved, and the first of them are all here;
  *   5. farther is redder, a near one has the very ink of the map, past the last red the eye sees none (HEAT does);
- *   6. switched off (as it is shipped) the sky is asked for exactly as before: `withBehind` never, and the painted ones by the map's own share.
+ *   6. the work is spread: no picture but the first makes more than a quarter of the list; and run to by small steps the sky is the one jumped to;
+ *   7. the words are the table's, for twenty of them; none for light younger than ten million years, none where the clock stands;
+ *   8. only what is SEEN answers: each speck drawn answers for itself, one behind a sun, a cloud or the day does not, nor does the empty sky;
+ *   9. in a real picture: pointed at, one says its words, and the corner has its line; switched off neither;
+ *  10. switched off (as it is shipped) the sky is asked for exactly as before: `withBehind` never, and the painted ones by the map's own share.
  * `--plants`: each bug below put into the code as it is read, which must turn this check red.
  * Run: node Temp/check-omega-look-back.cjs
  */
@@ -26,6 +30,12 @@ const PLANTS = [
   ['no red', 'seeing/looking.ts', 'cooled(eye, kelvin / red, NOW)', 'cooled(eye, kelvin, NOW)'],
   ['seen past the last red', 'seeing/looking.ts', 'LAST_RED = [4.9, 5.8]', 'LAST_RED = [49, 58]'],
   ['switched on as it is shipped', 'look-back-key.ts', 'on: false as boolean', 'on: true as boolean'],
+  ['all of the list in one picture', 'cyclical/looking-back.ts', '  parts: 4,', '  parts: 1,'],
+  ['each for the moment it is made', 'cyclical/nightmap.ts', 'Math.max(0, (step - part / BEHIND.parts) / NIGHTMAP.steps)', 'f'],
+  ['the age it has now for the age it had', 'cyclical/light-words.ts', 'ageWords(yearsAt(then))', 'ageWords(yearsAt(f))'],
+  ['words where the clock stands', 'cyclical/light-words.ts', 'measuresAt(f).age && f < STILL_FROM && ', ''],
+  ['answers through a sun', 'cyclical/nightmap.ts', ' || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page)', ''],
+  ['the words with the switch off', 'cyclical/dive.ts', 'const picture = LOOK_BACK.on ? DRAWN_ON.get(galaxy) : undefined;', 'const picture = DRAWN_ON.get(galaxy);'],
   ['the switch not asked', 'cyclical/dive.ts', 'if (LOOK_BACK.on) farSky.near', 'if (true) farSky.near'],
 ];
 if (process.argv.includes('--plants')) {
@@ -64,6 +74,7 @@ const load = (file) => {
 };
 const L = (rel) => load(path.join(LIB, ...rel.split('/')));
 const [K, C, R, N, E, V, G, KEY] = ['cyclical/looking-back.ts', 'cyclical/cosmology.ts', 'cyclical/rails.ts', 'cyclical/nightmap.ts', 'engine.ts', 'seeing/looking.ts', 'starfieldplus/nightsky.ts', 'look-back-key.ts'].map(L);
+const Y = L('cyclical/light-words.ts');
 let passed = 0;
 const claim = (name, fn) => { fn(); passed += 1; console.log(`  ok  ${name}`); };
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a.toFixed(3)}, known ${b}`);
@@ -151,13 +162,62 @@ claim('farther is redder; a near one has the ink of the map; past the last red t
   assert.ok(Math.max(...rgb(V.stretchedInk(real, own, 1, 6.5))) > 60, 'HEAT sees on');
   V.SEEING.layer = 'off';
 });
-claim('switched off, the sky is asked for as before', () => {
+claim('the work is spread over pictures, and small steps come to the sky a jump comes to', () => {
+  let made = 0;
+  const count = () => { const of = inks(); return (...a) => { made += 1; return of(...a); }; };
+  const at = (f) => { made = 0; const sky = N.withBehind(NEAR, cycle, SEED, f, count, palette, 0); return { sky, made }; };
+  let most = 0;
+  at(min(24));
+  let last;
+  for (let k = 1; k <= 200; k += 1) { last = at(min(24) + k / 36000); most = Math.max(most, last.made); }
+  const run = JSON.stringify(last.sky), all = last.sky.length;
+  at(min(40));
+  assert.equal(JSON.stringify(at(min(24) + 200 / 36000).sky), run, 'jumped to, it is the sky that was run to');
+  assert.ok(most > 0 && most <= all / 3, `the most made anew in one picture: ${most} of ${all}`);
+});
+claim("the words are the table's", () => {
+  let said = 0;
+  for (let k = 0; k < 20; k += 1) {
+    const [m, b] = [[17, 19, 23.2, 30, 38][k % 5], list[k * 37]], then = K.thenOf(min(m), b.off);
+    if (then === null) continue;
+    const [now, was] = [C.yearsAt(min(m)), C.yearsAt(then)], words = Y.seenAsWords(min(m), then);
+    // (Read back as numbers.)
+    const read = [...words.matchAll(/([\d.,]+) (BILLION|MILLION|)/g)].map(([, n, size]) => Number(n.replace(/,/g, '')) * (size === 'BILLION' ? 1e9 : size === 'MILLION' ? 1e6 : 1));
+    assert.ok(/^SEEN AS IT WAS .* YEARS AGO\nTHE UNIVERSE WAS .* YEARS OLD$/.test(words), words);
+    assert.ok(Math.abs(read[0] - (now - was)) <= 0.051e9 && Math.abs(read[1] - was) <= 0.051 * Math.max(1e6, was >= 1e9 ? 1e9 : 1e6) + 1e4, `${(b.off / 1e9).toFixed(1)} billion ly at minute ${m}: ${words.replace('\n', ' / ')}`);
+    said += 1;
+  }
+  assert.ok(said >= 15, `${said} of them asked`);
+  assert.equal(Y.seenAsWords(min(23.2), K.thenOf(min(23.2), 5e6)), null, 'light five million years old says nothing');
+  assert.match(Y.seenAsWords(min(23.2), K.thenOf(min(23.2), 2e7)), /MILLION YEARS AGO/, 'light twenty million years old does');
+  for (const f of [0.851, 0.9, 0.95]) assert.equal(Y.seenAsWords(f, 0.6), null, 'where the clock stands nothing is said');
+});
+claim('only what is seen answers', () => {
+  const [w, h] = [400, 400], camera = { fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 300 }, sky = skyAt(23.2), page = E.pixel(3, 7, 5);
+  const draw = () => { const px = new Uint32Array(w * h); G.drawSmall(px, w, h, camera, { seed: SEED, share: 0, grow: 1, before: () => 0, inks: [], youngInks: [], young: 0, black: E.pixel(0, 0, 0), real: sky }); return px; };
+  const px = draw(), spots = [];
+  for (let i = 0; i < px.length; i += 1) { if (px[i] === 0) px[i] = page; else if (Math.max(px[i] & 255, (px[i] >>> 8) & 255, (px[i] >>> 16) & 255) > 24) spots.push(i); }
+  assert.ok(spots.length > 15, `${spots.length} to be pointed at`);
+  const near = (i) => N.behindUnder(px, w, h, camera, (i % w) + 0.5, Math.floor(i / w) + 0.5, page);
+  let own = 0;
+  for (const i of spots) if (near(i) !== null) own += 1;
+  assert.ok(own >= spots.length * 0.95, `${own} of ${spots.length} drawn answer`);
+  for (const [what, ink] of [['a sun', E.pixel(255, 240, 220)], ['the day', E.pixel(90, 130, 200)], ['the empty sky', page]]) {
+    let still = 0;
+    for (const i of spots) { const was = px[i]; px[i] = ink; const said = near(i); px[i] = was; const alone = spots.every((q) => q === i || Math.hypot((q % w) - (i % w), Math.floor(q / w) - Math.floor(i / w)) > 4); if (alone && said !== null) still += 1; }
+    assert.equal(still, 0, `behind ${what} ${still} answer all the same`);
+  }
+  let empty = 0;
+  for (let k = 0; k < 400; k += 1) { const [x, y] = [(k * 37) % w, (k * 91) % h]; if (spots.every((i) => Math.hypot((i % w) - x, Math.floor(i / w) - y) > 5) && N.behindUnder(px, w, h, camera, x, y, page) !== null) empty += 1; }
+  assert.ok(empty <= 4, `the empty sky answers ${empty} times of 400 (specks fainter than those asked of)`);
+});
+claim('switched off, the sky is asked for as before; on, one pointed at says its words', () => {
   assert.equal(KEY.LOOK_BACK.on, false, 'it is shipped off');
   assert.equal(KEY.lookBackAsked('?lookback=1') && !KEY.lookBackAsked('?lookback=0') && !KEY.lookBackAsked(''), true, 'its key opens it');
   // One picture close to a star, off and on: what the painter is handed.
-  const [S, O, Y] = ['cyclical/sim.ts', 'cyclical/dive.ts', 'cyclical/cycle.ts'].map(L);
+  const [S, O, T] = ['cyclical/sim.ts', 'cyclical/dive.ts', 'cyclical/cycle.ts'].map(L);
   S.AUTO.on = false;
-  S.CYCLICAL_CLOCK.now = () => Y.CYCLE_EPOCH + (24 + TODAY) * 3_600_000;
+  S.CYCLICAL_CLOCK.now = () => T.CYCLE_EPOCH + (24 + TODAY) * 3_600_000;
   const handed = [], [painter, with_] = [G.drawSmall, N.withBehind];
   let asked = 0;
   G.drawSmall = (...a) => { handed.push({ share: a[4].share, real: a[4].real.length }); return painter(...a); };
@@ -180,8 +240,14 @@ claim('switched off, the sky is asked for as before', () => {
   picture();
   const on = handed.at(-1);
   assert.ok(on.share === 0 && on.real > off.real + 100, `on: no dice (${on.share}), and ${on.real} in the list`);
+  // Every cell asked, as a hand would: some say when their light set off; the corner has its line.
+  const asked_ = () => { const words = new Set(); for (let y = 0; y < 72; y += 2) for (let x = 0; x < 128; x += 2) { const said = engine.probe(state, x, y, v, env); if (/SEEN AS IT WAS/.test(said ?? '')) words.add(said); } return words; };
+  const says = asked_(), corner = () => Y.oldestLine(engine.meters(state, v, env));
+  assert.ok(says.size >= 3, `${says.size} different answers from the far sky`);
+  assert.match(corner() ?? '', /^THE OLDEST LIGHT HERE SET OFF 1[0-3](\.\d)? BILLION YEARS AGO$/, 'the corner says how old the oldest is');
   KEY.LOOK_BACK.on = false;
   picture();
+  assert.ok(asked_().size === 0 && corner() === null, 'off: no such words');
   assert.deepEqual(handed.at(-1), off, 'and off again as it was');
 });
 console.log(`check-omega-look-back: all ${passed} claims hold`);
