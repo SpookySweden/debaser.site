@@ -115,7 +115,8 @@ export function withBehind(near: readonly NightGalaxy[], cycle: Ripples & Pick<C
 /** Every `BEHIND.parts`th of the specks, from `part` on, as they are seen at `f`. */
 function behindAt(deal: readonly Behind[], part: number, cycle: Ripples & Pick<Cycle, 'ignite' | 'swallow'>, f: number, inkOf: (ignite: number, tau: number, f: number) => { ink: number; left: number }, palette: Palette): BehindNow[] {
   const lives = patchRailsOf(cycle);
-  const [over, there] = [ease((f - WIDTH.turn) / BEHIND.over), BEHIND.own * shareAlight(cycle, f)];
+  // (Asked of the galaxies, not of the map's dots, which go by DETAIL; and by all parts for one moment of the step, as `shareAlight` keeps one answer a step.)
+  const [over, there] = [ease((f - WIDTH.turn) / BEHIND.over), BEHIND.own * shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)];
   const list: BehindNow[] = [];
   for (let n = part; n < deal.length; n += BEHIND.parts) {
     const b = deal[n];
@@ -146,7 +147,7 @@ export function behindUnder(picture: Uint32Array, w: number, h: number, camera: 
     const sx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * camera.focal;
     const sy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * camera.focal;
     const gap = Math.hypot(sx - x, sy - y);
-    if (gap >= nearest || sx < 0 || sy < 0 || sx >= w || sy >= h || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page)) continue;
+    if (gap >= nearest || sx < 0 || sy < 0 || sx >= w || sy >= h || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page) || !standsAlone(picture, w, h, Math.floor(sx), Math.floor(sy))) continue;
     [best, nearest] = [g, gap];
   }
   return best === null ? null : { then: best.then, off: best.of.off };
@@ -159,6 +160,18 @@ function isItsLight(cell: number, ink: number, page: number): boolean {
   if (of(cell, top) < of(page, top) + 6 || part > SMALL.dot + 0.03) return false;
   for (let n = 0; n < 3; n += 1) if (Math.abs(of(cell, n) - Math.max(of(page, n), part * of(ink, n))) > 4) return false;
   return true;
+}
+/** Whether a cell is a point of light in the dark: three in four of the cells about it have less than half of its light. (The day's air and a world's ground are not like that, whatever their colour.) */
+function standsAlone(picture: Uint32Array, w: number, h: number, x: number, y: number): boolean {
+  const lightOf = (c: number): number => Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+  const own = lightOf(picture[y * w + x]);
+  let [dark, all] = [0, 0];
+  for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v += 1) for (let u = Math.max(0, x - 2); u <= Math.min(w - 1, x + 2); u += 1) {
+    if (u === x && v === y) continue;
+    all += 1;
+    if (lightOf(picture[v * w + u]) * 2 < own) dark += 1;
+  }
+  return dark >= all * 0.75;
 }
 /** When the oldest light of them all set off, of those alight as `withBehind` last had them (a share of the cycle; null: none is). */
 export function oldestLight(): number | null {

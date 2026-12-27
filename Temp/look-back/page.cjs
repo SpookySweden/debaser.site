@@ -4,7 +4,7 @@
  */
 const { spawn, spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
 if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
-const out = process.argv[2], who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'near-ways', 'cast', 'middle.json'), 'utf8')), MINUTE = 23.2, CYCLE = 420, LENGTH = 3_600_000, PORT = 4573, CELL = 4;
+const out = process.argv[2], who = { dot: 3167, sun: 11, planet: 1 } /* (a temperate world with a moon, of NEAR WAYS' cast) */, MINUTE = 23.2, CYCLE = 420, LENGTH = 3_600_000, PORT = 4573, CELL = 4;
 const file = 'app/lib/backdrops/cyclical/dive.ts', was = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
 if (was.split(head).length !== 2) throw new Error('stepOmega has moved');
 fs.writeFileSync(file, was.replace(head, `${head}

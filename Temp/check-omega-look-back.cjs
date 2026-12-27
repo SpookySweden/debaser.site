@@ -8,8 +8,7 @@
  *   6. the work is spread: no picture but the first makes more than a quarter of the list; and run to by small steps the sky is the one jumped to;
  *   7. the words are the table's, for twenty of them; none for light younger than ten million years, none where the clock stands;
  *   8. only what is SEEN answers: each speck drawn answers for itself, one behind a sun, a cloud or the day does not, nor does the empty sky;
- *   9. in a real picture: pointed at, one says its words, and the corner has its line; switched off neither;
- *  10. switched off (as it is shipped) the sky is asked for exactly as before: `withBehind` never, and the painted ones by the map's own share.
+ *   9. in a real picture: switched off (as it is shipped) the sky is asked for exactly as before, `withBehind` never, and the painted ones by the map's own share; on, one pointed at says its words, and the corner has its line.
  * `--plants`: each bug below put into the code as it is read, which must turn this check red.
  * Run: node Temp/check-omega-look-back.cjs
  */
@@ -23,9 +22,9 @@ const LIB = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const PLANTS = [
   ["the map's picture for how big space was", 'cyclical/looking-back.ts', '  if (years <= TODAY_YEARS) return measured(years);', '  if (years <= TODAY_YEARS) return widthAt(fOfYears(years)) / widthAt(fOfYears(TODAY_YEARS));'],
   ['light from the days to come', 'cyclical/looking-back.ts', 'const road = roadAt(years) - off;', 'const road = roadAt(years) + off;'],
-  ['each as it is this minute', 'cyclical/nightmap.ts', 'alight(of, b.patch, then)', 'alight(of, b.patch, f)'],
+  ['each as it is this minute', 'cyclical/nightmap.ts', 'alight(lives, b.patch, then)', 'alight(lives, b.patch, f)'],
   ['light from before the fog cleared', 'cyclical/looking-back.ts', 'years < CLEARED_YEARS || road < 0 ? null', 'false ? null'],
-  ['a sky that remembers the last one', 'cyclical/nightmap.ts', 'k.deal === deal && k.step === step &&', 'k.deal === deal && k.step >= step &&'],
+  ['a sky that remembers the last one', 'cyclical/nightmap.ts', 'if (kept.steps[part] === step) continue;', 'if (kept.steps[part] >= step) continue;'],
   ['directions of its own', 'cyclical/looking-back.ts', '(seed ^ 0x3c6ef372)', '(seed ^ 0x3c6ef373)'],
   ['no red', 'seeing/looking.ts', 'cooled(eye, kelvin / red, NOW)', 'cooled(eye, kelvin, NOW)'],
   ['seen past the last red', 'seeing/looking.ts', 'LAST_RED = [4.9, 5.8]', 'LAST_RED = [49, 58]'],
@@ -35,7 +34,9 @@ const PLANTS = [
   ['the age it has now for the age it had', 'cyclical/light-words.ts', 'ageWords(yearsAt(then))', 'ageWords(yearsAt(f))'],
   ['words where the clock stands', 'cyclical/light-words.ts', 'measuresAt(f).age && f < STILL_FROM && ', ''],
   ['answers through a sun', 'cyclical/nightmap.ts', ' || !isItsLight(picture[Math.floor(sy) * w + Math.floor(sx)], g.ink, page)', ''],
-  ['the words with the switch off', 'cyclical/dive.ts', 'const picture = LOOK_BACK.on ? DRAWN_ON.get(galaxy) : undefined;', 'const picture = DRAWN_ON.get(galaxy);'],
+  ['answers from the ground', 'cyclical/nightmap.ts', 'return dark >= all * 0.75;', 'return true;'],
+  ["the map's share asked at each part's own moment", 'cyclical/nightmap.ts', 'shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)', 'shareAlight(lives, f)'],
+  ["the corner's line with the switch off", 'cyclical/dive.ts', 'if (LOOK_BACK.on && galaxy !== null && scaleOf', 'if (galaxy !== null && scaleOf'],
   ['the switch not asked', 'cyclical/dive.ts', 'if (LOOK_BACK.on) farSky.near', 'if (true) farSky.near'],
 ];
 if (process.argv.includes('--plants')) {
@@ -62,7 +63,8 @@ const load = (file) => {
   if (cache.has(file)) return cache.get(file).exports;
   let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   if (plant !== null && path.join(LIB, plant[1]) === file) {
-    assert.equal(text.split(plant[2]).length, 2, `the plant finds its line once in ${plant[1]}`);
+    // (No assertion's failure: a plant that never went in has caught nothing.)
+    if (text.split(plant[2]).length !== 2) throw new Error(`the plant does not find its line once in ${plant[1]}`);
     text = text.replace(plant[2], () => plant[3]);
   }
   const mod = { exports: {} };
@@ -173,6 +175,14 @@ claim('the work is spread over pictures, and small steps come to the sky a jump 
   const run = JSON.stringify(last.sky), all = last.sky.length;
   at(min(40));
   assert.equal(JSON.stringify(at(min(24) + 200 / 36000).sky), run, 'jumped to, it is the sky that was run to');
+  // (And after THE TURN, where how many there are goes by the map's share.)
+  for (const m of [37.5, 41, 45]) {
+    let ran;
+    at(min(m) - 90 / 36000);
+    for (let k = 1; k <= 97; k += 1) ran = JSON.stringify(at(min(m) + (k - 90) / 36000).sky);
+    at(min(20));
+    assert.equal(JSON.stringify(at(min(m) + 7 / 36000).sky), ran, `at minute ${m} too`);
+  }
   assert.ok(most > 0 && most <= all / 3, `the most made anew in one picture: ${most} of ${all}`);
 });
 claim("the words are the table's", () => {
@@ -207,6 +217,10 @@ claim('only what is seen answers', () => {
     for (const i of spots) { const was = px[i]; px[i] = ink; const said = near(i); px[i] = was; const alone = spots.every((q) => q === i || Math.hypot((q % w) - (i % w), Math.floor(q / w) - Math.floor(i / w)) > 4); if (alone && said !== null) still += 1; }
     assert.equal(still, 0, `behind ${what} ${still} answer all the same`);
   }
+  // (Its own colour, but a whole field of it: the ground of a world, or its air.)
+  let field = 0;
+  for (const i of spots) { const was = px.slice(); for (let v = -3; v <= 3; v += 1) for (let u = -3; u <= 3; u += 1) { const q = i + v * w + u; if (q >= 0 && q < px.length) px[q] = was[i]; } if (near(i) !== null) field += 1; px.set(was); }
+  assert.equal(field, 0, `in a field of its own colour ${field} answer`);
   let empty = 0;
   for (let k = 0; k < 400; k += 1) { const [x, y] = [(k * 37) % w, (k * 91) % h]; if (spots.every((i) => Math.hypot((i % w) - x, Math.floor(i / w) - y) > 5) && N.behindUnder(px, w, h, camera, x, y, page) !== null) empty += 1; }
   assert.ok(empty <= 4, `the empty sky answers ${empty} times of 400 (specks fainter than those asked of)`);
