@@ -10,7 +10,7 @@ if (was.split(head).length !== 2) throw new Error('stepOmega has moved');
 fs.writeFileSync(file, was.replace(head, `${head}
   (globalThis as unknown as { __look?: unknown }).__look = { on: LOOK_BACK.on, state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), act: (a: string) => actOmega(state, a, values, env),
     // Every far galaxy that answers: its cell, its words, and how bright its cell is.
-    far: () => { const g = state.galaxy; const px = g === null ? undefined : DRAWN_ON.get(g); if (g === null || px === undefined) return []; const all: { x: number; y: number; words: string; light: number }[] = []; for (let y = 1; y < env.h; y += 1) for (let x = 1; x < env.w; x += 1) { const c = px[y * env.w + x]; const light = Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); if (light < 30 || light > 100 || [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([u, v]) => bodyUnder(g, x + u, y + v) !== null)) continue; const words = lightWords(state, g, x + 0.5, y + 0.5, values, env); if (words !== null) all.push({ x, y, words, light }); } return all; } };`));
+    far: () => { const g = state.galaxy; const px = g === null ? undefined : HAND.get(g)?.drawn; if (g === null || px === undefined) return []; const all: { x: number; y: number; words: string; light: number }[] = []; for (let y = 1; y < env.h; y += 1) for (let x = 1; x < env.w; x += 1) { const c = px[y * env.w + x]; const light = Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); if (light < 30 || light > 100 || [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([u, v]) => bodyUnder(g, x + u, y + v) !== null)) continue; const off = farUnder(g, px, x + 0.5, y + 0.5, env); if (off === null) continue; const f = shareNow(state.cosmos, values), then = thenOf(f, off), words = then === null ? null : seenAsWords(f, then); if (words !== null) all.push({ x, y, words, light }); } return all; } };`));
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -66,20 +66,39 @@ const say = (ok, what) => { console.log(`${ok ? 'ok ' : 'RED'} ${what}`); if (!o
   const years = (w) => Number((/WAS ([\d.]+) BILLION YEARS AGO/.exec(w) ?? [])[1] ?? 0);
   // Turned till a good one stands clear, left of the middle so that its words have room: the older and the brighter the better.
   let best = null;
+  await sky.evaluate(() => globalThis.__look.act('left'));
+  const good = async () => (await sky.evaluate(() => globalThis.__look.far())).filter((g) => g.x > 60 && g.x < 330 && g.y > 60 && g.y < 230 && Math.hypot(g.x - 300, g.y - 161) > 100 && years(g.words) >= 9).sort((a, b) => b.light - a.light);
   for (let n = 0; n < 14; n += 1) {
-    const all = await sky.evaluate(() => globalThis.__look.far());
-    const good = all.filter((g) => g.x > 60 && g.x < 330 && g.y > 60 && g.y < 230 && Math.hypot(g.x - 300, g.y - 161) > 100 && years(g.words) >= 9).sort((a, b) => b.light - a.light);
-    console.log(`turn ${n}: ${all.length} answer, ${good.length} good`);
-    if (good.length > 0 && good[0].light >= 50) { best = good[0]; break; }
+    const list = await good();
+    console.log(`turn ${n}: ${list.length} good`);
+    if (list.length > 0 && list[0].light >= 50) { best = list[0]; break; }
     await sky.evaluate(() => { for (let k = 0; k < 4; k += 1) globalThis.__look.act('left'); globalThis.__look.act('up'); });
     await sleep(1500);
   }
   say(best !== null, `one to point at: ${JSON.stringify(best)}`);
   const label = async () => { for (let n = 0; n < 12; n += 1) { const l = await page.evaluate(() => { const e = document.querySelector('[data-cyclical-label]'); if (e === null) return null; const r = e.getBoundingClientRect(); return { text: e.textContent, px: getComputedStyle(e).fontSize, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }); if (l !== null) return l; await sleep(200); } return null; };
-  // (Its sky turns a little all the time: where it is now, asked again as the hand goes there.)
-  const now = async () => { const all = await sky.evaluate(() => globalThis.__look.far()); return all.filter((g) => Math.hypot(g.x - best.x, g.y - best.y) < 12).sort((a, b) => Math.hypot(a.x - best.x, a.y - best.y) - Math.hypot(b.x - best.x, b.y - best.y))[0] ?? best; };
-  const point = async () => { for (let n = 0; n < 6; n += 1) { best = await now(); await page.mouse.move((best.x + 0.5) * CELL, (best.y + 0.5) * CELL); const l = await label(); if (/^SEEN/.test(l?.text ?? '')) return l; await page.mouse.move(20, 20); } return label(); };
+  // (The sky turns slowly by itself: seen twice, and the hand laid a little ahead of it, as a hand does; it passes under in the first half second, and is the one that is meant.)
+  const where = async (from) => { const all = await sky.evaluate(() => globalThis.__look.far()); return all.filter((g) => g.words.split(' ').slice(4, 7).join() === best.words.split(' ').slice(4, 7).join() && Math.hypot(g.x - from.x, g.y - from.y) < 40).sort((q, r) => Math.hypot(q.x - from.x, q.y - from.y) - Math.hypot(r.x - from.x, r.y - from.y))[0] ?? null; };
+  const point = async () => {
+    for (let n = 0; n < 12; n += 1) {
+      const t0 = Date.now(), one = await where(best); if (one === null) { best = (await good())[0] ?? best; continue; }
+      await sleep(250);
+      const t1 = Date.now(), two = await where(one); if (two === null) continue;
+      best = two;
+      const t2 = Date.now(), s = (t1 - t0) / 1000, [vx, vy] = [(two.x - one.x) / s, (two.y - one.y) / s], ahead = (t2 - t1) / 1000 + 0.2;
+      await page.mouse.move((two.x + 0.5 + vx * ahead) * CELL, (two.y + 0.5 + vy * ahead) * CELL);
+      const l = await label();
+      console.log(`turn hand ${n}: the sky goes ${Math.hypot(vx, vy).toFixed(1)} cells a second; it says ${JSON.stringify(l?.text ?? null)}`);
+      if (/^SEEN/.test(l?.text ?? '')) return l;
+      await page.mouse.move(20, 20); await sleep(200);
+    }
+    return null;
+  };
   const plain = await point();
+  // (And a second and a half on it still says the same galaxy's.)
+  await sleep(1500);
+  const later = await label();
+  say(plain !== null && later?.text === plain.text, `the hand at rest, it goes on saying it: ${JSON.stringify(later?.text ?? null)}`);
   say(/^SEEN AS IT WAS [\d.]+ BILLION YEARS AGO\nTHE UNIVERSE WAS [\d.]+ (BILLION|MILLION) YEARS OLD$/.test(plain?.text ?? ''), `pointed at, it says ${JSON.stringify(plain)}`);
   say(/^THE OLDEST LIGHT HERE SET OFF/.test((await corner()) ?? ''), `the corner: ${await corner()}`);
   await page.screenshot({ path: path.join(out, 'pointed.png') });

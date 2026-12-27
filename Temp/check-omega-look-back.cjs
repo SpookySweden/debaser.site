@@ -37,6 +37,7 @@ const PLANTS = [
   ['asked for a light the night sky never laid', 'starfieldplus/draw-behind.ts', 'return farNow.along * t * t * (3 - 2 * t);', 'return 0.9 * farNow.along * t * t * (3 - 2 * t);'],
   ["the map's share asked at each part's own moment", 'cyclical/nightmap.ts', 'shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)', 'shareAlight(lives, f)'],
   ["the corner's line with the switch off", 'cyclical/dive.ts', 'if (LOOK_BACK.on && galaxy !== null && scaleOf', 'if (galaxy !== null && scaleOf'],
+  ['whatever goes by under the hand', 'cyclical/dive.ts', '? hand.off : farUnder(galaxy, hand.drawn, x, y, env)', '? farUnder(galaxy, hand.drawn, x, y, env) : farUnder(galaxy, hand.drawn, x, y, env)'],
   ['the switch not asked', 'cyclical/dive.ts', 'if (LOOK_BACK.on) farSky.near', 'if (true) farSky.near'],
 ];
 if (process.argv.includes('--plants')) {
@@ -258,6 +259,19 @@ claim('switched off, the sky is asked for as before; on, one pointed at says its
   const asked_ = () => { const words = new Set(); for (let y = 0; y < 72; y += 2) for (let x = 0; x < 128; x += 2) { const said = engine.probe(state, x, y, v, env); if (/SEEN AS IT WAS/.test(said ?? '')) words.add(said); } return words; };
   const says = asked_(), corner = () => Y.oldestLine(engine.meters(state, v, env));
   assert.ok(says.size >= 3, `${says.size} different answers from the far sky`);
+  // A hand that rests: the galaxy under it as it came to rest stays the answer while the sky turns on; moved, it is let go.
+  env.still = false; picture();
+  let kept = null;
+  for (let y = 4; y < 68 && kept === null; y += 1) for (let x = 4; x < 124 && kept === null; x += 1) {
+    env.pointer = null; const said = engine.probe(state, x, y, v, env); if (!/SEEN AS/.test(said ?? '')) continue;
+    env.pointer = { x, y, down: false }; picture(); const first = engine.probe(state, x, y, v, env); if (!/SEEN AS/.test(first ?? '')) continue;
+    for (let k = 0; k < 90; k += 1) picture();
+    const later = engine.probe(state, x, y, v, env);
+    env.pointer = { x: x + 3, y, down: false }; for (let k = 0; k < 40; k += 1) picture();
+    kept = { first, later, moved: engine.probe(state, x + 3, y, v, env) };
+  }
+  assert.ok(kept !== null && kept.later === kept.first && kept.moved !== kept.first, `a second and a half on it says the same, moved it does not: ${JSON.stringify(kept)}`);
+  env.pointer = null; env.still = true; picture();
   assert.match(corner() ?? '', /^THE OLDEST LIGHT HERE SET OFF 1[0-3](\.\d)? BILLION YEARS AGO$/, 'the corner says how old the oldest is');
   KEY.LOOK_BACK.on = false;
   picture();
