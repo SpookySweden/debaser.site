@@ -398,7 +398,7 @@ What a phone shows for POSTS on THE DISC since January 2027. `/m/forum` and `/m/
 untouched, and GALLERY, STREAMS, ACTIVITY and a stream's own address on the record are those screens still. **The way back is one
 line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
 
-- **One page, newest first.** A cover of at most four lines says what is new; under it every post lies whole, with its last three
+- **One page, newest first.** A cover says how much is new and names the first three, a quarter of the screen at most; under it every post lies whole, with its last three
   answers and a line to answer on. What is new comes first, then the band THAT WAS EVERYTHING NEW, then the rest down to the first post
   (40 lie open). The thumb only ever goes up; nothing opens.
 - **The rules are pure** (`app/lib/forum/one-page.ts`, held by `Temp/check-forum-one-page.cjs`, which plants a fault for each rule

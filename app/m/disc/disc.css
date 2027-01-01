@@ -442,6 +442,11 @@
   border: var(--border-width-line) solid var(--dye-white);
 }
 
+/* A place with a line at its foot has HOME there, under the thumb, and not twice. */
+.disc-root:has(.disc-page[data-up] .disc-foot) .disc-word-home {
+  display: none;
+}
+
 .disc-parts {
   position: relative;
   display: flex;

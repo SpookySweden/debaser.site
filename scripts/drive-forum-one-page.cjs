@@ -15,7 +15,7 @@ const PICTURE = join(__dirname, '..', 'assets', 'concepts', 'concept-sheet-01.pn
 const SHEET = { src: '/assets/concepts/concept-sheet-01.png', alt: 'A figure study in colour', width: 1200, height: 1600 };
 const HOUR = 3600000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
-const PEOPLE = { tess: 'TESS', birke: 'BIRKE', oda: 'ODA', juno: 'JUNO', 'drive-c': 'DRIVE C' };
+const PEOPLE = { tess: 'TESS', birke: 'BIRKE', oda: 'ODA', juno: 'JUNO', 'drive-c': 'DRIVE C', long: 'BARTHOLOMEW OF THE LONG HARBOUR' };
 const by = (id) => ({ id, displayName: PEOPLE[id] });
 const says = (post, list) => list.map(([who, hours, body, more = {}], i) => ({ id: `${post}-a${i + 1}`, threadId: post, body, author: by(who), createdAt: ago(hours), tags: [], ...more }));
 const WALK = ['I walked it on Sunday. Two hours, and my feet knew it.', 'Is the bridge open again?', 'Yes, since spring.', 'Then I come too.'];
@@ -28,11 +28,12 @@ const THREADS = [
   made('song', 'oda', 100, 'This one, with the windows open', 'Wait for the second half.', [['tess', 96, 'Played it three times.']], { track: { src: '/drive-audio/song-1.wav', title: 'DRIVE SONG 1', credit: 'THE DRIVE', tags: [], length: '2:00' } }),
   made('one', 'birke', 170, 'Film on Friday?', 'Film on Friday?'),
   made('word', 'oda', 340, 'Words that are longer than the thing they name', 'Donaudampfschifffahrtsgesellschaftskapitän is the man who steers a boat. **Keep** going, as on https://example.test/words.', [['birke', 330, 'Fussbodenschleifmaschinenverleih.']]),
+  made('longname', 'long', 400, 'A post by somebody with a long name', 'Some have more name than others.', [['birke', 390, 'I can see that.'], ['long', 380, 'You are not the first to say so.', { parentId: 'longname-a1' }], ['oda', 379.5, 'Nor the last.', { parentId: 'longname-a2' }]]),
   ...Array.from({ length: 45 }, (_, i) => made(`old-${i + 1}`, 'juno', 1000 + i * 24, `An older post, number ${45 - i}`, 'Some words from a while ago, long enough to be read.')),
   made('room', 'tess', 4, 'A stream last night', 'Somebody was live.', [], { anchor: { kind: 'board', id: 'watch:abc', label: 'STREAM', href: '/stream' } }),
 ];
 /** Everything read five hours ago and more; `lights`, `mine` and `figure` have something new. */
-const MARKS = { walk: ago(30), song: ago(30), one: ago(30), word: ago(30), mine: ago(30) };
+const MARKS = { walk: ago(30), song: ago(30), one: ago(30), word: ago(30), mine: ago(30), longname: ago(30) };
 
 const post = (id) => `[data-fp-post="${id}"]`;
 const field = (id) => `[data-fp-field="${id}"]`;
@@ -66,7 +67,7 @@ const PARTS = {
     const rows = await page.locator('[data-fp-row] strong').allTextContents();
     ok('the cover: one\'s own post with an answer first, then the newest', rows.join('|') === 'Which film on Friday?|The tram lights were on last night|Figure study, first colours', rows.join('|'));
     const cover = await page.evaluate(() => Math.round(document.querySelector('.fp-cover').offsetHeight));
-    ok('the cover of three is short: about a third of the screen', cover < 300, `${cover} px`);
+    ok('the cover of three is short: a quarter of the screen at most', cover <= 211, `${cover} px`);
     ok('a stream record is not among the posts', (await page.locator(post('room')).count()) === 0);
     for (let i = 0; i < 5; i += 1) { await swipe([250, 660], [250, 200], 260, 60); await sleep(500); }
     await look(page, 'one-2-far-down');
@@ -76,7 +77,7 @@ const PARTS = {
     await page.evaluate(() => [...document.querySelectorAll('.fp-band')][0].scrollIntoView({ block: 'center', behavior: 'instant' }));
     await sleep(400);
     await look(page, 'one-4-band');
-    for (const id of ['walk', 'song', 'word', 'old-30']) { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(350); await look(page, `one-5-${id}`); }
+    for (const id of ['walk', 'song', 'word', 'longname', 'old-30']) { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(350); await look(page, `one-5-${id}`); }
     await context.close();
     const read = Object.fromEntries(THREADS.map((each) => [each.id, ago(0)]));
     const still = await ready(browser, {}, { marks: read });
@@ -94,12 +95,23 @@ const PARTS = {
   async ways(browser) {
     const { page, swipe, context } = await ready(browser);
     ok('the foot line is there as one comes in', await footIn(page));
+    const homes = () => page.locator('[data-disc-home]:visible, [data-disc-foot-home]:visible').count();
+    ok('HOME stands once', (await homes()) === 1, String(await homes()));
     await swipe([250, 660], [250, 260], 300, 60);
     await sleep(600);
     ok('it goes while one reads down', !(await footIn(page)));
     await swipe([250, 400], [250, 480], 220, 60);
     await sleep(600);
     ok('it comes again on turning up a little', await footIn(page));
+    for (const at of [4000, 9000, 14000]) {
+      await jump(page, at);
+      await swipe([250, 660], [250, 300], 300, 60);
+      await sleep(500);
+      const gone = !(await footIn(page));
+      await swipe([250, 400], [250, 450], 220, 60);
+      await sleep(500);
+      ok(`and so it does ${at} px down`, gone && (await footIn(page)), `gone ${gone}`);
+    }
     await page.locator('[data-disc-foot-home]').tap();
     ok('its HOME brings the whole record', (await until(async () => page.evaluate(() => document.querySelector('.disc-root').dataset.near === 'deck'), 4000)) === true);
     await page.goBack();

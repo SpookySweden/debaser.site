@@ -140,7 +140,7 @@ const RULES = {
   },
   'how long ago, in words'(page) {
     const said = (ms) => page.agoWords(ago(ms), NOW);
-    assert.deepEqual([-MINUTE, 59000, MINUTE, 59 * MINUTE, HOUR, 23 * HOUR, DAY, 2 * DAY, 13 * DAY, 14 * DAY, 60 * DAY, 364 * DAY, 800 * DAY].map(said), ['now', 'now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '2 days ago', '13 days ago', '2 weeks ago', '2 months ago', '12 months ago', '2 years ago']);
+    assert.deepEqual([-MINUTE, 59000, MINUTE, 59 * MINUTE, HOUR, 23 * HOUR, DAY, 2 * DAY, 13 * DAY, 14 * DAY, 60 * DAY, 364 * DAY, 800 * DAY].map(said), ['now', 'now', '1 min ago', '59 min ago', '1 hour ago', '23 hours ago', 'yesterday', '2 days ago', '13 days ago', '2 weeks ago', '2 months ago', '12 months ago', '2 years ago']);
   },
 };
 

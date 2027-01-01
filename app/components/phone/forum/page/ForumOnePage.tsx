@@ -28,8 +28,8 @@ import ForumWriter from './ForumWriter';
 import { changeVisit, useVisit } from './visit';
 import './forum-page.css';
 
-/** Lines on the cover at most. */
-const COVER = 4;
+/** Posts on the cover at most: it takes a quarter of the screen and no more. */
+const COVER = 3;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
@@ -234,19 +234,19 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
       {postId === undefined ? (
         <section className="fp-cover" aria-label="What is new">
           {here.length > 0 ? <p className="fp-small">HERE NOW: {here.map((each) => each.displayName).join(', ')}</p> : null}
-          <p className="fp-small">{covered.length > 0 ? 'NEW SINCE YOU WERE HERE:' : Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
+          <p className="fp-small">{covered.length > 0 ? `${covered.length} NEW SINCE YOU WERE HERE` : Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
           {covered.slice(0, COVER).map((each) => {
             const last = lastSaid(each, newOn(each, visit.settled.marks, me, now).answers, me);
             return (
               <button key={each.id} type="button" className="fp-row" onClick={() => show(each.id)} data-fp-row data-explain="Goes down to this post.">
                 <strong>{each.title}</strong>
-                <span className="fp-small">
-                  {last.words}, {agoWords(last.at, now)}
+                <span className="fp-small fp-row-small">
+                  <span>{last.words},</span>
+                  <span>{agoWords(last.at, now)}</span>
                 </span>
               </button>
             );
           })}
-          {covered.length > COVER ? <p className="fp-small">AND {covered.length - COVER} MORE BELOW.</p> : null}
         </section>
       ) : null}
       {tags.length > 0 ? (

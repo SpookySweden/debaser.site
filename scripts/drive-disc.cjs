@@ -247,7 +247,7 @@ const PARTS = {
     await until(async () => (await say.address()) !== '/m/disc/media');
     await say.atRest();
     ok('a word in the head turns to its part', /type=video/.test(await say.address()), await say.address());
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     ok('HOME brings the whole record', (await until(async () => (await say.near()) === 'deck', 4000)) === true, await say.address());
     await page.goForward();
     await until(async () => (await say.near()) === 'open');
@@ -279,7 +279,7 @@ const PARTS = {
     for (let turn = 0; turn < 2; turn += 1) await swipe([mid[0] - 100, mid[1]], [mid[0], mid[1] - 100], 200, 120);
     await sleep(400);
     ok('turning the record by hand goes on in the song', Number(/(\d+):(\d+)/.exec(await clock())[2]) >= Number(/(\d+):(\d+)/.exec(before)[2]) + 5, `${before} then ${await clock()}`);
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await say.near()) === 'deck');
     await sleep(900);
     await look(page, 'deck-with-song');
@@ -389,7 +389,7 @@ const PARTS = {
       addEventListener('pointermove', put, true);
       for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
     });
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await say.near()) === 'deck');
     await sleep(800);
     const frames = [];
@@ -440,7 +440,7 @@ const PARTS = {
       await sleep(1700);
       await page.tap('[data-disc-back]');
       await sleep(1200);
-      await page.tap('[data-disc-home]');
+      await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
       await deck();
       await sleep(900);
     }

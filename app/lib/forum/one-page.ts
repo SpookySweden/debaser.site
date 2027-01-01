@@ -160,7 +160,7 @@ export function agoWords(iso: string, now: number): string {
   const minutes = Math.floor((now - at(iso)) / 60000);
   const some = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'} ago`;
   if (minutes < 1) return 'now';
-  if (minutes < 60) return some(minutes, 'minute');
+  if (minutes < 60) return `${minutes} min ago`;
   if (minutes < 24 * 60) return some(Math.floor(minutes / 60), 'hour');
   const days = Math.floor(minutes / (24 * 60));
   if (days === 1) return 'yesterday';

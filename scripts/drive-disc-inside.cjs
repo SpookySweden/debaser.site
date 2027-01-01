@@ -77,7 +77,7 @@ const PARTS = {
     const { page, touch, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
     await go('/m/disc/music?tab=files');
     await page.click('button[aria-label="Play DRIVE SONG 1"]');
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await near(page, 'deck');
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'FORUM').click());
     await near(page, 'open');
@@ -98,7 +98,7 @@ const PARTS = {
     await until(async () => /profile/.test(await say.address()));
     await sleep(1500);
     await look(page, '3-a-person');
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await near(page, 'deck');
     await sleep(900);
     await look(page, '4-after-home');
@@ -142,7 +142,7 @@ const PARTS = {
       window.__stopped = 0;
       for (const each of window.__sounds) each.addEventListener('pause', () => { window.__stopped += 1; });
     });
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     ok('HOME brings the whole record', (await near(page, 'deck')) === true && (await say.address()) === '/m/disc', await say.address());
     await page.locator('.disc-name', { hasText: /^forum$/i }).evaluate((node) => node.click());
     await near(page, 'open');
@@ -183,19 +183,15 @@ const PARTS = {
     ok('in again: the page where it was left', left > 100 && Math.abs((await scrolled(page)) - left) < 3, `${left} then ${await scrolled(page)}`);
     await page.keyboard.press('Escape');
     ok('Escape brings the record', (await near(page, 'deck')) === true, await say.address());
-    await page.tap('[data-disc-hub]');
+    // Another place is made ready in between, so the page is made anew.
+    await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
     await near(page, 'open');
+    await sleep(400);
     await page.focus('[data-disc-home]');
     await page.keyboard.press('Enter');
     await near(page, 'deck');
     await sleep(300);
     ok('HOME by the keyboard, and the keyboard goes on with the record', (await page.evaluate(() => document.activeElement?.hasAttribute('data-disc'))) === true);
-    // Another place is made ready in between, so the page is made anew.
-    await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
-    await near(page, 'open');
-    await sleep(400);
-    await page.tap('[data-disc-home]');
-    await near(page, 'deck');
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'FORUM').click());
     await near(page, 'open');
     await until(async () => Math.abs((await scrolled(page)) - left) < 3, 5000);
@@ -221,7 +217,7 @@ const PARTS = {
       setTimeout(() => { watch.disconnect(); done(seen > 0); }, 2600);
     }));
     const first = await dips();
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await near(page, 'deck');
     await page.tap('[data-disc-hub]');
     await near(page, 'open');

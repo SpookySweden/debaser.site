@@ -228,9 +228,9 @@
   display: block;
   width: calc(100% + var(--fp-edge) * 2);
   margin: 0 calc(var(--fp-edge) * -1);
-  padding: calc(var(--spacing) * 3.5) var(--fp-edge);
+  padding: calc(var(--spacing) * 0.75) var(--fp-edge);
   text-align: left;
-  border-top: var(--border-width-thick) solid var(--color-ink);
+  border-top: var(--border-width-line) solid var(--color-ink);
 }
 
 /* One line each, so that the cover stays short: the whole name stands on the post below. */
@@ -255,8 +255,27 @@
   border-top-color: var(--color-paper);
 }
 
+/* Who and when, on one line: a long name gives way, the time stands. */
+.fp-row-small {
+  display: flex;
+  gap: 1ch;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fp-row-small > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fp-row-small > :last-child {
+  flex: none;
+}
+
 .fp-cover > .fp-small {
-  margin-bottom: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 1);
+  line-height: 1.2;
 }
 
 .fp-cover {
