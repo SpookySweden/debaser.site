@@ -100,6 +100,7 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   if (first > HEAVY) { scope.postMessage({ kind: 'larger' }); await new Promise<void>((done) => { resized = done; setTimeout(done, 300); }); }
   roomy();
   settled = true;
+  made.again(); // (by plain sums those pictures were never painted)
   scope.postMessage({ kind: 'open', by, why: whys.join('; '), first });
   start_();
 }
@@ -107,11 +108,11 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
 /** A picture of the whole web that takes longer than this, before it is seen: by the rope, where it is dearest, an even thirty won't be held. */
 const HEAVY = 14;
 let resized: (() => void) | null = null;
-/** What a picture takes here, in ms, once the card is awake (its first ones are slow): a dozen, or as many as half a second holds. */
+/** What a picture takes here, in ms, once the card is awake (its first ones are slow): a dozen, or as many as half a second holds, but never the first alone. */
 async function before(one: ClothLive): Promise<number> {
   const took: number[] = [];
   const began = performance.now();
-  while (took.length < 14 && performance.now() - began < 500) { const t0 = performance.now(); one.again(); one.picture(0); await one.done()?.catch(() => undefined); took.push(performance.now() - t0); }
+  while (took.length < 3 || (took.length < 14 && performance.now() - began < 500)) { const t0 = performance.now(); one.again(); one.picture(0); await one.done()?.catch(() => undefined); took.push(performance.now() - t0); }
   const awake = took.slice(took.length >> 1).sort((a, b) => a - b);
   return awake[awake.length >> 1];
 }
