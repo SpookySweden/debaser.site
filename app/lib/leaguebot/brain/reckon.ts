@@ -173,8 +173,9 @@ export function fromBytes(bytes: Uint8Array, champions: number[], changes: Recor
   const S = LANE_NAMES.length * C;
   if (bytes.length !== M * 2 + M + M + M * 4 + S * 4 + S * 4) return null;
   let at = 0;
-  // A copy each time, so that every view starts on its own boundary.
-  const take = (size: number) => bytes.slice(at, (at += size)).buffer;
+  // A copy each time, so that every view starts on its own boundary. Not `bytes.slice`: on Node's Buffer that is a view,
+  // and `.buffer` is then the whole of the memory behind it.
+  const take = (size: number) => new Uint8Array(bytes.subarray(at, (at += size))).buffer;
   const edge = new Int16Array(take(M * 2));
   const half = new Uint8Array(take(M));
   const met = new Uint8Array(take(M));

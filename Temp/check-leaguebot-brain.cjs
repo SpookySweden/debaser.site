@@ -223,7 +223,9 @@ const counted = (total) => ({ total, countedTo: '2027-01-01' });
     const again = run(built, data);
     assert.equal(again.status, 0);
     assert.equal(lineFor(await readTotal(built), 'MID', 1, 13).meetings, 5804, 'G the kept rows give the same again');
-    fs.appendFileSync(path.join(built, 'brain', 'total.bin.gz'), 'x');
+    // Caught between the two renames: a whole, readable file that is not the one the sheet speaks of.
+    const other = { ...got.total, games: got.total.games.map((n) => n + 1) };
+    fs.writeFileSync(path.join(built, 'brain', 'total.bin.gz'), require('node:zlib').gzipSync(toBytes(other)));
     assert.equal(await readTotal(built), null, 'F a file that does not match its sheet is not read');
     const total = got.total;
     assert.equal(fromBytes(toBytes(total).slice(1), total.champions, total.changes), null);
