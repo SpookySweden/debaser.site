@@ -8,7 +8,9 @@
 const fs = require('node:fs'), path = require('node:path'), { stand, W, H, LY } = require('../every-speck/kit.cjs'), { way, N } = require('../every-speck/road.cjs');
 const which = ['young', 'middle', 'old'].find((w) => process.argv.includes(w)) ?? 'middle', plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : '', OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
-const LAY = [['starfieldplus/nebula/live.ts', '  const standing = source(thread);\n', '  const standing = source(thread);\n  (globalThis as any).__clouds = standing;\n']];
+const LAY = [['starfieldplus/nebula/live.ts', '  const standing = source(thread);\n', '  const standing = source(thread);\n  (globalThis as any).__clouds = standing;\n', '  for (const stood of standing.clouds) {\n', '  for (const stood of standing.clouds) {\n    if ((globalThis as any).__just !== undefined && Math.abs(Math.hypot(stood.x - camera.x, stood.y - camera.y, stood.z - camera.z) * 23 - (globalThis as any).__just) > 6000) continue;\n']];
+// (`--just 42000`: only clouds about so far off at the moment are drawn, for two that lie over each other are not told apart.)
+if (process.argv.includes('--just')) globalThis.__just = Number(process.argv[process.argv.indexOf('--just') + 1]);
 const T = stand(which, { on: true, lay: LAY, dials: { afterglow: 0 } }), law = T.K.at('cyclical/suns-by-address'), body = T.K.at('starfieldplus/body'), live = T.K.at('starfieldplus/nebula/live'), tables = T.A.tablesFor(T.g.portrait.field);
 const sun = [T.sun.x * LY, T.sun.y * LY, T.sun.z * LY], to = T.far(), q3 = (v) => [v.x * LY, v.y * LY, v.z * LY], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a); return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /* ---- its own way of seeing: an eye in light-years, looking at the sun flown to, upright */
@@ -106,4 +108,4 @@ for (let n = 0; n < N; n += 1) {
   console.log(`LATER ${open.n}+${m}: crowd ${say(row.crowd)} | grains ${say(row.grains)} | haze ${say(row.haze)} | clouds ${say(row.clouds)} | today's suns ${say(row.today)} | heart should ${row.heart.should.map((v) => v.toFixed(1))} went ${row.heart.went.map((v) => v.toFixed(1))}`);
 }
 console.log(`LABEL: the light-years said and the eye's true way to the sun differ by at most ${(100 * label).toFixed(4)} in 100; the way is straight to ${(100 * straight).toFixed(5)} in 100`);
-fs.writeFileSync(path.join(OUT, `measure-${which}${plant ? `-plant-${plant}` : ''}.json`), JSON.stringify(rows));
+fs.writeFileSync(path.join(OUT, `measure-${which}${plant ? `-plant-${plant}` : ''}${process.argv.includes('--just') ? '-just' : ''}.json`), JSON.stringify(rows));
