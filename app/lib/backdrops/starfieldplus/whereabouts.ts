@@ -8,7 +8,7 @@ import { isBanded } from './edits';
 import { gone } from './loose';
 import { type Free, HOLE, PLANET, WHOLE, sunRadiusOf } from './powers';
 import { at } from './draw-lists';
-import { type Pose, REPEAT, REPEAT_UP, type StarState, type Visit, num, simTime, wrap } from './state';
+import { type Pose, REPEAT, REPEAT_UP, type StarState, type Visit, num, orbitTime, wrap } from './state';
 
 /** What `stretched` hands `seen` (kept: nothing is made a frame). */
 const STRETCH_SUN = { x: 0, y: 0, z: 0, radius: 0 };
@@ -103,7 +103,7 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
       const planet = system.planets[p];
       if (planet.gone === true || planet.lost === true || b.of === j * 16 + p) continue;
       const radius = planet.radius * size;
-      placeOnOrbit(planet, simTime(state), FREE_WORLD);
+      placeOnOrbit(planet, orbitTime(state, j), FREE_WORLD);
       const gap = Math.hypot(dx - FREE_WORLD.x, dy - FREE_WORLD.y, dz - FREE_WORLD.z);
       if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;
       const a = (FREE_SPHERES[near] ??= { id: 0, at: { x: 0, y: 0, z: 0 }, drawn: { x: 0, y: 0, z: 0 }, radius: 0, reach: 0 });
@@ -193,7 +193,7 @@ export function planetPlace(state: StarState, k: number, p: number, out: Vec): V
   const system = state.systems[k];
   const planet = system.planets[p];
   inFrameOf(state, system.x + state.sb.off[k * 3], system.y + state.sb.off[k * 3 + 1], system.z + state.sb.off[k * 3 + 2], k, PLACE_SUN);
-  placeOnOrbit(planet, simTime(state), PLACE_AT);
+  placeOnOrbit(planet, orbitTime(state, k), PLACE_AT);
   return stretched(state, system, planet, PLACE_SUN.x, PLACE_SUN.y, PLACE_SUN.z, PLACE_AT, NO_MOON, out);
 }
 
@@ -434,7 +434,7 @@ export function followedRadii(state: StarState, size: number, camera: Camera = s
   const system = state.systems[visit.system];
   const planet = system?.planets[visit.planet];
   if (planet === undefined) return Infinity;
-  placeOnOrbit(planet, simTime(state), at);
+  placeOnOrbit(planet, orbitTime(state, visit.system), at);
   const off = state.sb.off;
   const k = visit.system * 3;
   const p = stretched(state, system, planet, system.x + off[k], system.y + off[k + 1], system.z + off[k + 2], at, NO_MOON, followedAt);
@@ -492,7 +492,7 @@ export function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   if (visit.heart !== undefined) seenAt(state, visit.heart.x, visit.heart.y, visit.heart.z, out);
   if (visit.planet >= 0) {
     const planet = system.planets[visit.planet];
-    placeOnOrbit(planet, simTime(state), orbitAt);
+    placeOnOrbit(planet, orbitTime(state, visit.system), orbitAt);
     // (SECTION 24: at the full width, where the world will be when the camera gets there, whatever its system's gear is now. NEAR WAYS: rolled at, it is looked at where it is drawn.)
     stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, visit.way === undefined);
   }

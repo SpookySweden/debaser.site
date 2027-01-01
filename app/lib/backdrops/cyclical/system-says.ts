@@ -10,7 +10,7 @@ import { canVisit, gone } from '../starfieldplus/loose';
 import { PICKER_SET, pickerHas } from '../starfieldplus/picker';
 import { DWARF, GONE, massOf, sunRadiusOf } from '../starfieldplus/powers';
 import { goTo } from '../starfieldplus/flights';
-import { num, rushMode, simTime, type StarState, type Visit } from '../starfieldplus/state';
+import { num, orbitTime, rushMode, type StarState, type Visit } from '../starfieldplus/state';
 import { AGE_COOL, heatSeen, sunHere } from '../starfieldplus/sun-now';
 import { companionsOf } from '../starfieldplus/draw-lists';
 import { sunIn } from '../starfieldplus/whereabouts';
@@ -90,7 +90,7 @@ function readOff(card: Card, key: string, word: string): string | null {
 
 function sayAll(galaxy: StarState, k: number, values: Values, home: Homed | null): SystemSays {
   const system = galaxy.systems[k], { sb } = galaxy;
-  const state = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, simTime(galaxy), { m: massOf(sb, system, k) / system.mass, r: sunRadiusOf(sb, system, k) / system.radius });
+  const state = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, orbitTime(galaxy, k), { m: massOf(sb, system, k) / system.mass, r: sunRadiusOf(sb, system, k) / system.radius });
   const most = Math.round(num(values, 'planets')), swallows = swallowedTo(galaxy, k);
   const worlds: ListedWorld[] = [];
   system.planets.forEach((planet, p) => {

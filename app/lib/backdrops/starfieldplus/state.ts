@@ -16,6 +16,7 @@ import type { Sky as StormSky, Storms } from './storms';
 import type { WorldWay } from './world-way';
 import type { Camera, Hole, StarSystem, Vec } from './universe';
 import { MOST_FREE_EVER, type Sandbox } from './powers';
+import { dayAt, orbitAt } from './world-pace';
 
 export const num = (values: Values, key: string): number => values[key] as number;
 
@@ -347,8 +348,16 @@ export const PLANET_SPIN = 0.08;
 /** R7: where the orbits are in time: `t` (as before) unless the state runs a sim rate of its own, then `simT`. */
 export const simTime = (state: StarState): number => (state.simRate === undefined ? state.t : state.simT);
 
+/*
+ * ONE TIME (`world-pace.ts`): the two readings of world time that say where things are. A rail (a world, a moon, a second sun, a belt) is asked by `orbitTime`, a world's turning and its
+ * weather by `dayTime`; a date, an age, a flight and gas go by `simTime` and `worldClock` themselves. `k`: the sun it is of (`EVERY_SUN`: one reading for a whole galaxy); `ahead`: so many real
+ * seconds on. The switch off, and in STARFIELDPLUS: `simTime` and `worldClock` as they are.
+ */
+export const orbitTime = (state: StarState, k: number, ahead = 0): number => (state.features.omega ? orbitAt(simTime(state) + ahead, k) : simTime(state) + ahead);
+export const dayTime = (state: StarState, k: number, ahead = 0): number => (state.features.omega ? dayAt(worldClock(state) + ahead, k) : worldClock(state) + ahead);
+
 /** What a storm's ride reads of the sky (`./storms.ts`). */
-export const skyNow = (state: StarState): StormSky => ({ systems: state.systems, weather: state.weather, clock: worldClock(state), time: simTime(state) });
+export const skyNow = (state: StarState): StormSky => ({ systems: state.systems, weather: state.weather, clock: dayTime(state, state.storms.key >> 4), time: orbitTime(state, state.storms.key >> 4) });
 
 /* ================================================================== FIND: flying to a system and orbiting it (step 3) */
 

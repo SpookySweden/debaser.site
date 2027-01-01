@@ -13,7 +13,7 @@ import {
 } from './draw-lists';
 import { beaconed } from './draw-marks';
 import { heldCells, heldNo, layerRing, linesIn, onRing } from './draw-orbits';
-import { MOST_DRAWN, type StarState, simTime } from './state';
+import { MOST_DRAWN, type StarState, orbitTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
 import { overPage } from './on-page';
@@ -65,7 +65,7 @@ export function drawRails({
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
         if (readable) {
-          onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * slowed(moon, out) : simTime(state));
+          onRing.m = moon.m0 + moon.n * (out > 0 ? orbitTime(state, k) * slowed(moon, out) : orbitTime(state, k));
           onRing.e = moon.e;
           onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
@@ -82,7 +82,7 @@ export function drawRails({
         layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade * airy, black, false, unbroken);
         const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
         if (shown <= 0.02) continue;
-        placeOnOrbit(rail, simTime(state), layerAt);
+        placeOnOrbit(rail, orbitTime(state, k), layerAt);
         project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
         const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
         if (layerWhere.depth < NEAR_PLANE || gx < 0 || gx >= w || gy < 0 || gy >= h) continue;
@@ -102,7 +102,7 @@ export function drawRails({
     if (shown > 0.02) {
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
-        placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, out) : simTime(state), moonAt);
+        placeOnOrbit(moon, out > 0 ? orbitTime(state, k) * slowed(moon, out) : orbitTime(state, k), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
         project(camera, mh.x, mh.y, mh.z, w, h, haloAt);
@@ -173,7 +173,7 @@ export function drawMoons({
     if (moon.lost === true) continue;
     if (drawn >= MOST_DRAWN) break;
     // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
-    placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, out) : simTime(state), moonAt);
+    placeOnOrbit(moon, out > 0 ? orbitTime(state, k) * slowed(moon, out) : orbitTime(state, k), moonAt);
     if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
     const mp = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
     project(camera, mp.x, mp.y, mp.z, w, h, where);
@@ -203,7 +203,7 @@ export function drawMoons({
     // SECOND SUNS: a moon of a system with two is lit by both, as its planet is.
     if (pair !== null) {
       [MOON_FROM.x, MOON_FROM.y, MOON_FROM.z] = [-mx, -my, -mz];
-      twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);
+      twoLight(system, pair, MOON_FROM, orbitTime(state, k), drawn, camera);
     }
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;

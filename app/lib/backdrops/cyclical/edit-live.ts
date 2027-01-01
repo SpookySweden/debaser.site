@@ -4,7 +4,7 @@ import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
-import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, seenPlace, simTime, type StarState } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, orbitTime, seenPlace, type StarState } from '../starfieldplus/sim';
 import { livedBy } from '../starfieldplus/sun-now';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfieldplus/loose';
@@ -160,7 +160,7 @@ export function holdMoons(sb: Sandbox, h: number): void {
 function skyState(galaxy: StarState, k: number): EditState {
   const system = galaxy.systems[k];
   const grow = system === undefined ? undefined : { m: massOf(galaxy.sb, system, k) / system.mass, r: sunRadiusOf(galaxy.sb, system, k) / system.radius };
-  return makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, simTime(galaxy), grow);
+  return makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, orbitTime(galaxy, k), grow);
 }
 
 /** What a press at a cell picks: a free body POWERS added (drawn there), else a sun or planet of a system. */

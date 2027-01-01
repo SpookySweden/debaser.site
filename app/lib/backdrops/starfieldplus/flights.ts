@@ -8,7 +8,7 @@ import { RATIOS } from './stretch';
 import { gone } from './loose';
 import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
-import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
+import { type StarState, type Visit, num, orbitTime, rushMode, sunOn, sunTop } from './state';
 import {
   BACK_SECONDS, clampPitch, ease, galaxyCamera, middleOf, poseOf, readableIn, rulerAt, seenAt, sizeOf, starsOf, syncRuler, tipPitch, turnToward, visitAt,
   visitTarget,
@@ -138,10 +138,10 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   const system = state.systems[visit.system];
   const planet = system.planets[visit.planet];
   if (planet === undefined) return;
-  placeOnOrbit(planet, simTime(state), sunward);
+  placeOnOrbit(planet, orbitTime(state, visit.system), sunward);
   const yaw = Math.atan2(sunward.x, sunward.z);
   // (How far out it will be by then: one that goes round fast has gone a good way.)
-  placeOnOrbit(planet, simTime(state) + visit.seconds * (values.backwards === true ? -1 : 1) * (state.simRate ?? num(values, 'time')), sunward);
+  placeOnOrbit(planet, orbitTime(state, visit.system, visit.seconds * (values.backwards === true ? -1 : 1) * (state.simRate ?? num(values, 'time'))), sunward);
   const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
   const size = sizeOf(state, values);
   // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
@@ -183,7 +183,7 @@ export function keepDay(state: StarState, visit: Visit, values: Values): void {
   if (isEyeBody(turnBody(state.systems, visit.system, visit.planet))) return keepEye(state, visit, planet, values);
   // (One EDIT has set turning is any planet again.)
   visit.eye = undefined;
-  placeOnOrbit(planet, simTime(state), sunward);
+  placeOnOrbit(planet, orbitTime(state, visit.system), sunward);
   const line = Math.atan2(sunward.x, sunward.z);
   visit.ringside = ringside(state.systems, visit.system, visit.planet, visit.deck, line, sunward, equatorOf(state.systems, visit.system, visit.planet), visit.ringside ?? null);
   const turn = turnBetween(visit.yaw, line + (visit.ringside?.aside ?? visit.aside ?? 0));
@@ -219,10 +219,10 @@ function keepEye(state: StarState, visit: Visit, planet: StarSystem['planets'][n
     placeOnOrbit(planet, time, sunward);
     return [Math.atan2(sunward.x, sunward.z), dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z)))];
   };
-  const [line, tip] = heading(simTime(state));
-  const [lineNext, tipNext] = heading(simTime(state) + flow / 60);
+  const [line, tip] = heading(orbitTime(state, visit.system));
+  const [lineNext, tipNext] = heading(orbitTime(state, visit.system, flow / 60));
   const [goes, tips] = [turnBetween(line, lineNext) * 60, (tipNext - tip) * 60];
-  const round = Math.abs(planet.n * flow);
+  const round = Math.abs(planet.n * (orbitTime(state, visit.system, flow) - orbitTime(state, visit.system)));
   // (Too fast to be kept up with: arrived at on its day side all the same, as every planet is.)
   if (visit.arrive < 1 && round > EYE_MOST) {
     visit.heading = visit.yaw = line + (visit.aside ?? 0);
