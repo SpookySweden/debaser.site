@@ -150,7 +150,7 @@ The recipe is the `batch` skill; these are the rules behind it.
   Before sending the coordinator a push line for an M or L card, run `npm run ask -- review <commit or range>` (Claude
   Sonnet on Luke's API credit, about a cent and a few seconds, saved to `I:\DEBASER\sessions\reviews\`) in place of
   spawning a `code-reviewer` agent; reproduce each point it raises, fix the real ones, and put the file's path in the push
-  line. It is a draft and never blocks a push. Past $120 of the $131.75 credit `npm run ask -- ledger` prints a WARNING:
+  line. It is a draft and never blocks a push. Past $180 of the month's $200 credit `npm run ask -- ledger` prints a WARNING:
   tell the coordinator.
 - **The night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)").** While nobody works, the machines do
   what needs no judgement: the whole check suite on GitHub's computers when a push made it due, the code map, the changelog
