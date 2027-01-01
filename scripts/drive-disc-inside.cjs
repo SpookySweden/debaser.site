@@ -250,7 +250,8 @@ const PARTS = {
     if (args.includes('--log')) console.log((await page.evaluate(() => window.__log)).join('\n'));
     const seen = await page.evaluate(() => ({ near: window.__near, far: Math.round(window.__far) }));
     ok('ten times up and down, fast: the record never comes', seen.near.length === 0 && seen.far > 300 && (await say.near()) === 'open', `${seen.far} px down, ${seen.near.length} times`);
-    await armed(page);
+    // (POSTS has no row of its own; the other three have the sorts.)
+    await go('/m/disc/forum?view=gallery');
     const row = page.locator('.disc-page[data-up] .phone-media-chips[data-disc-shows]').first();
     const box = await row.boundingBox();
     await swipe([300, box.y + 20], [80, box.y + 24], 200);
@@ -258,7 +259,7 @@ const PARTS = {
     ok('a row of its own goes sideways under the finger', (await row.evaluate((node) => node.scrollLeft)) > 30 && (await say.near()) === 'open');
     await swipe([330, 84], [60, 88], 200);
     await sleep(400);
-    ok('a finger along the parts turns nothing', (await say.near()) === 'open' && (await say.address()) === '/m/disc/forum', await say.address());
+    ok('a finger along the parts turns nothing', (await say.near()) === 'open' && (await say.address()) === '/m/disc/forum?view=gallery', await say.address());
     await go('/m/disc/music');
     ok('the browser may still do with a pull what it did: nothing was ever asked of it on a place', (await page.evaluate(() => getComputedStyle(document.querySelector('.disc-page[data-up]')).overscrollBehaviorY)) === 'contain');
   },
