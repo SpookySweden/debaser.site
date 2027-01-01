@@ -154,7 +154,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   fs.writeFileSync(path.join(pretend, 'scripts/fleet.cjs'), "const a = process.argv.slice(2); require('fs').writeFileSync(a[a.indexOf('--result') + 1], JSON.stringify({ args: a })); console.log('sent');\n");
   const out = { log: path.join(dir, 'send', 'x.log'), result: path.join(dir, 'send', 'x.fleet.json') };
   await night.startRun({ root: pretend, ...out });
-  same(read(out.result).args.slice(0, 7), ['NIGHT-SHIFT', '--checks', 'all', '--shards', '24', '--no-main', '--result'], 'the whole suite, over 24 computers');
+  same(read(out.result).args.slice(0, 9), ['NIGHT-SHIFT', '--checks', 'all', '--shards', '24', '--minutes', '60', '--no-main', '--result'], 'the whole suite, over 24 computers');
   same(fs.readFileSync(out.log, 'utf8').trim(), 'sent', 'its words kept');
   fs.writeFileSync(path.join(pretend, 'scripts/fleet.cjs'), 'setInterval(() => {}, 1000);\n');
   const began = Date.now();

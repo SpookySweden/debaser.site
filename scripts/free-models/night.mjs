@@ -22,10 +22,15 @@ const SESSIONS = 'I:\\DEBASER\\sessions';
 /** SERVER's own clock: from 1 in the morning, no new run after 6. */
 export const NIGHT = { from: 1, to: 6 };
 const WEEK = 7 * 86_400_000;
-/** The suite takes some ten minutes there; a wait still going after this is given up on. */
-const MOST_MS = 90 * 60_000;
+/** A wait still going after this is given up on. */
+const MOST_MS = 2 * 3600_000;
 const MOST_EXPLAINED = 10;
 const SHARDS = 24;
+/**
+ * The most one of GitHub's computers may take. The fleet's own 25 ended one with checks whose times it had not learnt yet
+ * (the first real night, 2027-01-01: 32 checks unanswered), and nobody is waiting at night.
+ */
+const MINUTES = 60;
 
 export const nightDir = (sessions = process.env.FM_SESSIONS_DIR || SESSIONS) => join(sessions, 'night');
 
@@ -135,7 +140,7 @@ export async function startRun({ root, log, result, mostMs = MOST_MS }) {
   rmSync(result, { force: true });
   const out = openSync(log, 'w');
   await new Promise((done) => {
-    const child = spawn(process.execPath, [join(root, 'scripts', 'fleet.cjs'), 'NIGHT-SHIFT', '--checks', 'all', '--shards', String(SHARDS), '--no-main', '--result', result], { cwd: root, stdio: ['ignore', out, out], windowsHide: true });
+    const child = spawn(process.execPath, [join(root, 'scripts', 'fleet.cjs'), 'NIGHT-SHIFT', '--checks', 'all', '--shards', String(SHARDS), '--minutes', String(MINUTES), '--no-main', '--result', result], { cwd: root, stdio: ['ignore', out, out], windowsHide: true });
     // Only the waiting here is given up: what still runs at GitHub hurts nobody, and the fleet lets it go at its next send.
     const stop = setTimeout(() => child.kill(), mostMs);
     const finished = () => {
