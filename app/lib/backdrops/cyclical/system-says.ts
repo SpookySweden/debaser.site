@@ -72,8 +72,8 @@ function signOf(galaxy: StarState, k: number, values: Values, edits: number, hom
   return `${k}|${worlds}|${sb.how[k]}|${Math.round(sb.grown[k] * 100)}|${lookOf(galaxy, k)}|${classOf(heatOf(galaxy, k, galaxy.systems[k].heat))}|${values.moons === true}|${edits}|${home?.system === k ? `${home.planet} ${home.name}` : ''}`;
 }
 
-const FACTS: readonly (readonly [string, string, string])[] = [['distance', 'OUT', 'AU'], ['warmth', 'WARMTH', '°C'], ['year', 'YEAR', 'YEARS']];
-/** Three of the EDIT card's rows, read as that card reads them. */
+const FACTS: readonly (readonly [string, string, string])[] = [['distance', 'OUT', 'AU'], ['year', 'YEAR', 'YEARS']];
+/** Two of the EDIT card's rows, read as that card reads them. (Not its warmth: it goes by the sun alone, and says 170 degrees of a world whose ground is green. Nor its day.) */
 function factsOf(card: Card): ListedWorld['facts'] {
   const out: { label: string; text: string }[] = [];
   for (const [key, label, word] of FACTS) {

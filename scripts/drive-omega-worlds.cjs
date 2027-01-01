@@ -76,7 +76,7 @@ const OUT = 'Temp/shots/worlds';
     await key.hover(); await sleep(900); await shot('pointed');
     await key.click(); now = await wait((l) => l !== null && l.picked !== 'sun' && l.up);
     ask(`a card pressed is gone to (${now?.picked})`, now !== null); await sleep(9000); await shot('world'); now = await list();
-    ask('its card is open and the list stands', now.up && /OUT/.test(now.cards.join()) && /°C/.test(now.cards.join()));
+    ask('its card is open and the list stands', now.up && /OUT/.test(now.cards.join()) && /YEARS/.test(now.cards.join()));
     if (now.moons > 0) { await page.locator('.system-moon').first().click(); await sleep(4000); await shot('moon'); ask('a moon is ringed', (await page.locator('.system-moon[aria-pressed="true"]').count()) === 1); }
     // The keyboard: in, down, there, out.
     await page.keyboard.press('l'); await sleep(200); now = await list(); ask(`L goes into the list (${now.focus})`, now.focus !== null);

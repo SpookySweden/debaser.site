@@ -16,11 +16,28 @@ import { FACE, LETTER } from './map-words';
 import type { Picker } from './system-says';
 
 /** A letter never under so many screen pixels high; the ring so many cells out from its ball, none round a ball over `ball` cells; a name begins `room` cells from its ball, and another's is `apart` off. */
-export const NAMES = { high: 20, ring: 3, ball: 16, room: 6, apart: 3, ink: 0.92, quiet: 0.78 };
+export const NAMES = { high: 20, ring: 3, ball: 20, room: 6, apart: 3, ink: 0.92, quiet: 0.78 };
 /** To the right, the left, under, over, and the four corners. */
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 /** The sun, its partner, a moon: as `p`. */
 const SUN = -1, PARTNER = -3, MOON = -4;
+
+/**
+ * The letters that three cells can't tell apart (a V is a U there, a K and an X an H), wider: of these names a numeral is all there is, so a V must be a V. The rest are the map's own.
+ */
+const WIDER: Readonly<Record<string, readonly string[]>> = {
+  V: ['10001', '10001', '01010', '01010', '00100'],
+  X: ['10001', '01010', '00100', '01010', '10001'],
+  K: ['1001', '1010', '1100', '1010', '1001'],
+  M: ['10001', '11011', '10101', '10001', '10001'],
+  N: ['1001', '1101', '1011', '1001', '1001'],
+  W: ['10001', '10001', '10101', '11011', '10001'],
+  Y: ['10001', '01010', '00100', '00100', '00100'],
+};
+const rowsOf = (letter: string): readonly string[] | undefined => WIDER[letter] ?? FACE[letter];
+const stepOf = (letter: string): number => (rowsOf(letter)?.[0].length ?? LETTER.w) + LETTER.gap;
+/** A ringed world's ring reaches so many of its radii: its name stands off the ring, and the dots that pick it go round it. */
+const RINGED = 2.3;
 
 type Item = { p: number; text: string; x: number; y: number; r: number; big: boolean; rank: number };
 const MOST = 24;
@@ -67,7 +84,11 @@ function boxAt(it: Item, s: number, wide: number, high: number): void {
   box.x1 = box.x0 + wide;
   box.y1 = box.y0 + high;
 }
-const wideOf = (text: string, size: number): number => (text.length * (LETTER.w + LETTER.gap) - LETTER.gap) * size;
+function wideOf(text: string, size: number): number {
+  let wide = -LETTER.gap;
+  for (let n = 0; n < text.length; n += 1) wide += stepOf(text[n]);
+  return wide * size;
+}
 /** The first side of `it`, from the one it had, where `text` has room (-1: none): `box` is there then. */
 function sideFor(it: Item, text: string, size: number, had: number, env: EngineEnv): number {
   for (let n = 0; n < SIDES.length; n += 1) {
@@ -80,10 +101,11 @@ function sideFor(it: Item, text: string, size: number, had: number, env: EngineE
 
 const cells = new Set<number>();
 function letters(text: string, x0: number, y0: number, size: number, w: number, h: number): void {
-  for (let n = 0; n < text.length; n += 1) {
-    const rows = FACE[text[n]], left = x0 + n * (LETTER.w + LETTER.gap) * size;
+  let left = x0;
+  for (let n = 0; n < text.length; left += stepOf(text[n]) * size, n += 1) {
+    const rows = rowsOf(text[n]);
     if (rows === undefined) continue;
-    for (let y = 0; y < LETTER.h * size; y += 1) for (let x = 0; x < LETTER.w * size; x += 1) {
+    for (let y = 0; y < LETTER.h * size; y += 1) for (let x = 0; x < rows[0].length * size; x += 1) {
       const [cx, cy] = [left + x, y0 + y];
       if (rows[Math.floor(y / size)][Math.floor(x / size)] === '1' && cx >= 0 && cx < w && cy >= 0 && cy < h) cells.add(cy * w + cx);
     }
@@ -124,7 +146,7 @@ export function drawNames(galaxy: StarState, picker: Picker, pixels: Uint32Array
   if (!Number.isNaN(sunX) && sunX >= 0 && sunX < w && sunY >= 0 && sunY < h) item(SUN, says.name, sunX, sunY, galaxy.sunR, over === SUN, over === SUN ? 1 : 2);
   for (let n = 0; n < pairPick.n; n += 1) if (pairPick.k[n] === k && pairPick.sx[n] >= 0 && pairPick.sx[n] < w && pairPick.sy[n] >= 0 && pairPick.sy[n] < h) item(PARTNER, `${says.name} B`, pairPick.sx[n], pairPick.sy[n], 2, false, 20);
   for (const world of says.worlds) {
-    const x = galaxy.pickX[world.p], y = galaxy.pickY[world.p], r = galaxy.pickR[world.p];
+    const x = galaxy.pickX[world.p], y = galaxy.pickY[world.p], r = galaxy.pickR[world.p] * (galaxy.systems[k].planets[world.p].ring && galaxy.pickR[world.p] > 1.2 ? RINGED : 1);
     // (A ball as large as the picture needs its name still: where it stands beside it.)
     if (!(x >= 0 && x < w && y >= 0 && y < h) || (world.p !== picked && covered(k, world.p, x, y))) continue;
     const big = world.p === picked || world.p === over;
