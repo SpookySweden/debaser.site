@@ -4,6 +4,7 @@
  */
 import { clamp, whole } from '../alive/whole';
 import { LIVE, MM } from './laws';
+import { bedOf, depths, lying, pour, puddles } from './lying';
 import { open, type Maps } from './maps';
 import { inStorm, type Weather } from './weather';
 
@@ -30,7 +31,7 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
   for (let c = 0; c < M; c += 1) { const t = Math.floor(table[c] / LIVE.springs); if (t > 0) { table[c] -= t; if (at[c] >= 0) run[at[c]] += t; else tally.gone += t; } }
   /* 3. DOWN THE LAND, in steps. */
   const loud = wet > M * 2 * MM, dt = !loud ? 86400 : w.storm !== null ? 600 : 3600, steps = !loud ? 1 : w.storm !== null ? w.hours * 6 + 48 : 30, pour = !loud ? 1 : w.storm !== null ? w.hours * 6 : Math.max(w.hours, melting ? 12 : 1);
-  const hill = share(31 / LIVE.overland, dt), bed = share(31 / LIVE.brook, dt), { peak, when } = m, runB = m.runB, runM = m.runM; peak.fill(0); m.black.fill(0); m.melt.fill(0);
+  const lies = m.cut.lies !== false, { pit } = F; const hill = share(31 / LIVE.overland, dt), bed = share(31 / LIVE.brook, dt), { peak, when } = m, runB = m.runB, runM = m.runM; peak.fill(0); m.black.fill(0); m.melt.fill(0);
   const carry = black || melting || m.beyond.some((v) => v > 0); const over1 = new Int32Array(M); let made = 0; const watch = m.hour === null ? null : new Float64Array(M), each = Math.round(3600 / dt) || 1;
   for (let s = 0; s < steps; s += 1) {
     made = 0; const now = s < pour;
@@ -45,12 +46,16 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
         if (into > 0) { soil[c] += into; const left = all - into; if (b > left) b = left; h = Math.floor((h * left) / all); all = left; }
         if (all === 0) { run[c] = 0; runB[c] = 0; runM[c] = 0; continue; }
       } else made += come;
-      const go = dt === 86400 ? all : Math.max(1, Math.floor(all * (brook[c] === 1 ? bed : hill))), rest = all - go; run[c] = rest; if (brook[c] === 0) over1[c] += go;
+      let go = dt === 86400 ? all : Math.max(1, Math.floor(all * (brook[c] === 1 ? bed : hill)));
+      // A BED carries so much and no more: what it made itself for, the middling year's greatest. What it can't carry it holds to its banks, and the rest goes over them.
+      if (lies && brook[c] === 1 && m.usual[c] > 0 && P.deep[c] !== 255) go = Math.min(go, Math.ceil((m.usual[c] * dt) / 1000));
+      let rest = all - go; if (lies && brook[c] === 1 && m.usual[c] > 0 && P.deep[c] !== 255 && rest > 0) { const full = bedOf(m, c); if (rest > full) { pour(m, c, rest - full); rest = full; } } run[c] = rest; if (brook[c] === 0) over1[c] += go;
       let bo = 0, ho = 0; if (carry) { if (b > all) b = all; if (h > all) h = all; bo = Math.floor((b * go) / all); ho = Math.floor((h * go) / all); runB[c] = b - bo; runM[c] = h - ho; }
       if (brook[c] === 1) { const f = (go * 1000) / dt; if (watch !== null) watch[c] = f; if (f > peak[c]) { peak[c] = f; when[c] = Math.min(255, loud ? whole(((w.rain > 0 ? w.from : 9) * 3600 + s * dt) / 3600) : 12); m.black[c] = whole((bo * 100) / go); m.melt[c] = whole((ho * 100) / go); } }
-      if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
+      if (q >= 0 && lies && pit[q] === 1 && brook[q] === 0) pour(m, q, go); /* (A hollow catches it.) */ else if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
     }
     if (watch !== null && loud && m.hour !== null) m.hour((w.rain > 0 ? w.from : 9) + (s + 1) / each, watch);
+    if (lies && m.wakes.length > 0) lying(m, dt === 86400 ? 2160 : dt / 10, loud ? cap : null);
     // BEYOND THE EDGE the land is taken to do as this piece does, and its water to be longer on its way.
     F.inlets.forEach(([c, n], k) => { const slow = 1.5 * Math.sqrt(n * AREA) , all = m.beyond[k] + Math.floor((made / M) * n) + (s === 0 ? Math.floor((base(m) * n)) : 0), go = Math.floor(all * share(slow, dt)); m.beyond[k] = all - go; run[c] += go; tally.given += go; });
   }
@@ -62,7 +67,7 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
     if (T[c] > 0 && snow[c] === 0) { const g = open(m, c), leaf = m.wood[c] * 1.1 + (g * (0.35 + 0.65 * Math.min(1, m.green[c] / 2000))) + P.reed[c] * 1.1 + P.stone[c] * 0.3, can = Math.min(1, s / (0.5 * room)), e = Math.min(s, Math.floor((LIVE.drinks * T[c] * w.light * leaf * can) / 12000)); s -= e; tally.drunk += e; }
     soil[c] = s;
   }
-  scour(m, over1); rivers(m);
+  if (lies) puddles(m, T, w.light); scour(m, over1); rivers(m);
 }
 /** What a middling cell's springs give a day (sixteenths of mm), for the land beyond. */
 function base(m: Maps): number { let s = 0, n = 0; for (let c = 5; c < M; c += 97) if (m.holds[c] > 0) { s += m.table[c]; n += 1; } return n === 0 ? 0 : s / n / LIVE.springs; }
@@ -77,7 +82,7 @@ function scour(m: Maps, ran: Int32Array): void {
 /** RIVERS: what runs at its most, against the bed the river has made itself (the middling year's greatest). Over that it stands on the land beside it as high as that much water must. */
 function rivers(m: Maps): void {
   const { F, peak, most, flood, earth, rich, tally } = m; for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (peak[c] > most[c]) most[c] = peak[c]; if (peak[c] < m.least[c]) m.least[c] = peak[c]; }
-  const many = banks(m, peak, flood);
+  const many = m.cut.lies === false ? banks(m, peak, flood) : new Int32Array(M); if (m.cut.lies !== false) { depths(m); for (let c = 0; c < M; c += 1) if (flood[c] > 0 && F.at[c] >= 0) many[F.at[c]] += 1; }
   for (let c = 0; c < M; c += 1) { if (flood[c] === 0) continue; const b = F.at[c], lay = Math.min(20 * MM, Math.floor((m.mud[b] * 0.02) / many[b])); if (lay > 0) { earth[c] += lay; rich[c] = Math.min(400, rich[c] + lay); tally.laid += lay; } }
 }
 /** Where water stands beside its bed when so much runs (`flow`, as `peak` counts it): into `flood`, decimetres. Gives back how many cells each brook has covered. */

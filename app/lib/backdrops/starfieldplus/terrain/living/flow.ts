@@ -10,7 +10,7 @@ export type Flow = {
   /** Every cell, from the highest down; the cell its water goes to (-1: out of the piece). */
   order: Int32Array; to: Int32Array;
   /** Cells that drain to it, those beyond the edge too. */
-  gathers: Int32Array; brook: Uint8Array; /** The brook a cell's water reaches first, and decimetres over it. */ at: Int32Array; over: Int32Array;
+  gathers: Int32Array; brook: Uint8Array; /** 1: a hollow, water stands here before it goes on. */ pit: Uint8Array; /** The brook a cell's water reaches first, and decimetres over it. */ at: Int32Array; over: Int32Array;
   /** Where land beyond the edge sends its water in: the cell, how many cells of land. */
   inlets: readonly (readonly [number, number])[];
   /** Square metres its greatest river drains. */ great: number;
@@ -45,6 +45,7 @@ export function flowOf(P: Piece, of: (i: number, j: number) => Square): Flow {
     }
     if (to[c] >= 0) gathers[to[c]] += gathers[c];
   }
+  const pit = new Uint8Array(M); for (let c = 0; c < M; c += 1) if (level[c] - g[c] >= 4 && deep[c] !== 255) pit[c] = 1;
   const brook = new Uint8Array(M), at = new Int32Array(M).fill(-1), over = new Int32Array(M), wide = new Float32Array(M), bank = new Float32Array(M);
   for (let c = 0; c < M; c += 1) { if (deep[c] === 255 || gathers[c] >= LIVE.begins) brook[c] = 1; const half = 0.00105 * Math.sqrt(gathers[c] * area); wide[c] = 2 * half; bank[c] = 10 * (0.16 + 0.13 * half); }
   for (let k = M - 1; k >= 0; k -= 1) { const c = order[k]; at[c] = brook[c] === 1 ? c : to[c] >= 0 ? at[to[c]] : -1; over[c] = at[c] < 0 ? 9999 : Math.max(0, high[c] - high[at[c]]); }
@@ -52,5 +53,5 @@ export function flowOf(P: Piece, of: (i: number, j: number) => Square): Flow {
   const had = new Map<number, Uint16Array>(), shelter = (wind: number): Uint16Array => { const was = had.get(wind); if (was !== undefined) return was; const out = new Uint16Array(M), f = new Float64Array(M); let sum = 0;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; let up = 0, down = 0; for (let k = 2; k <= 12; k += 2) { const a = x - DX[wind] * k, b = y - DY[wind] * k, u = x + DX[wind] * k, v = y + DY[wind] * k; if (a >= 0 && b >= 0 && a < N && b < N) up = Math.max(up, ((high[b * N + a] - high[c]) * 100) / (far[wind] * k)); if (u >= 0 && v >= 0 && u < N && v < N) down = Math.max(down, ((high[v * N + u] - high[c]) * 100) / (far[wind] * k)); } const s = Math.max(-1, Math.min(1, (up - down) / 25)); f[c] = s > 0 ? 1 + (LIVE.lee - 1) * s : 1 + (1 - LIVE.bare) * s; sum += f[c]; }
     for (let c = 0; c < M; c += 1) out[c] = whole((f[c] * 1000 * M) / sum); had.set(wind, out); return out; };
-  return { order, to, gathers, brook, at, over, inlets, great: drains.reduce((a, b) => Math.max(a, b), 0), wide, bank, shelter };
+  return { order, to, gathers, brook, pit, at, over, inlets, great: drains.reduce((a, b) => Math.max(a, b), 0), wide, bank, shelter };
 }
