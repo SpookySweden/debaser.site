@@ -364,6 +364,9 @@ function part(name, mine, come) {
     const dot = dotOf(a, 0);
     const where = go(a, dot, null, gas);
     pass([a], 600, 10);
+    // (The first has seen lightning there before the other comes.)
+    if (gas) for (let n = 0; n < 900; n += 1) { pass([a], 1 / 30, 30); a.draw(); }
+    const before = a.galaxy.storms.inside.count;
     let [felt, rode, blind] = [0, '', 0];
     const into = (p, q) => {
       // (Nobody is told of a storm whose past isn't known: the other, just come, was shown none of another name than the first has.)
@@ -388,7 +391,7 @@ function part(name, mine, come) {
     // The wind and the flashes, picture by picture, as for anybody (no less motion asked for).
     const { b } = seen;
     // (To a hundred-millionth: each page's clock is its own sum, and they part in the twelfth place.)
-    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age < 0.7 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.x, one.y, one.z, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
+    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age < 0.7 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
     let [odd, lit, was] = [0, 0, NaN];
     // (Down in one a picture is dear: a quarter of a minute there.)
     const many = gas ? 1800 : 900;
@@ -402,12 +405,12 @@ function part(name, mine, come) {
       if (inside.age >= 0 && inside.age < 0.7 && inside.flash.slot !== was) [lit, was] = [lit + 1, inside.flash.slot];
     }
     ok(odd === 0, `${many / 60} seconds on, ${odd} looks with another wind, another storm or another flash for one of the two`);
-    if (gas) ok(lit > 0, `${lit} flashes in it, each in the same second for both`);
+    if (gas) ok(before > 0 && lit > 0, `${lit} flashes in it, each in the same second for both (the first had seen ${before} before the other came)`);
   }
   if (name === 'storm-seam') {
     const C = require(path.join(mine, 'backdrops/starfieldplus/climate.js')), R = require(path.join(mine, 'backdrops/starfieldplus/storm-record.js'));
     const seam = C.RUN.serves * R.STEP_S;
-    let [stood, other, leaps, most, none, steps] = [0, 0, 0, 0, 0, 0];
+    let [stood, other, twice, leaps, most, none, steps] = [0, 0, 0, 0, 0, 0, 0];
     for (const [n, gas] of [[0, false], [1, true], [2, true], [3, false]]) {
       const a = first(2 * seam - 200);
       go(a, dotOf(a, n), null, gas);
@@ -418,6 +421,8 @@ function part(name, mine, come) {
         const list = a.galaxy.storms.list;
         steps += 1;
         if (fresh && list.length === 0) none += 1;
+        // (Two at one place: one that the next run has too, and nobody knew it again.)
+        if (list.some((one, i) => !one.over && list.some((also, j) => j > i && !also.over && one.x * also.x + one.y * also.y + one.z * also.z > Math.cos(0.1)))) twice += 1;
         const now = new Map(list.map((one) => [one, [one.name, one.x, one.y, one.z, ...one.law.blown]]));
         for (const [one, [name, x, y, z, ...blown]] of now) {
           const was = last.get(one);
@@ -448,7 +453,8 @@ function part(name, mine, come) {
       assert.ok(met > 20, `time run back: ${met} moments met again`);
       a.knobs.backwards = false;
     }
-    ok(other === 0, `four worlds, each over a hand-over of the weather's runs: no storm took another name where it stood (${stood} of them stood all the while)`);
+    ok(stood >= 4, `four worlds, each over a hand-over of the weather's runs: ${stood} storms stood before it and after it, by the same names`);
+    ok(other === 0 && twice === 0, `none took another name where it stood (${other}), nor stood there twice (${twice} looks)`);
     ok(leaps === 0, `in ${steps} looks no storm and no cloud leapt: the wind blew it ${most.toFixed(3)} at the most in a tenth of a second`);
     ok(none < 12, `time run back half a minute: the same storms, at once (${none} moments otherwise, where one comes or goes)`);
   }
