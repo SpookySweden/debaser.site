@@ -37,6 +37,7 @@ if (only !== null) {
       const e = said.shown[n], rows = [[`OLD  picture ${n}`, a], ['NEW', b], [`WHAT DIFFERS, four times as strong: ${e.tells} cells tell, ${e.any} at all`, c]], parts = []; for (const [k, [t, im]] of rows.entries()) parts.push({ input: words(t), left: 0, top: k * (H * 2 + 36) }, { input: await big(im), left: 0, top: k * (H * 2 + 36) + 36 });
       await sharp({ create: { width: W * 2, height: rows.length * (H * 2 + 36), channels: 3, background: '#000' } }).composite(parts).png().toFile(path.join(OUT, `apart-${which}-${String(n).padStart(3, '0')}.png`)); }
     for (const s of ['old', 'new']) { for (const w of ['shown', 'alone']) fs.rmSync(raw(s, w)); fs.rmSync(path.join(OUT, `apart-${s}.json`)); }
+    if (plant) { const seen = said.shown.filter((e) => e.tells > 0).length; console.log(`${seen > N / 2 ? 'every planted fault is seen' : 'THE PLANTED FAULT IS NOT SEEN'}: dust one part in ten thicker, ${seen} of ${N} pictures have cells that tell`); process.exit(seen > N / 2 ? 0 : 1); }
     const over = said.shown.filter((e) => e.tells > CELLS / 200).length; console.log(over === 0 ? 'NOBODY SEES IT: in no picture do more than 1 cell in 200 tell' : `${over} pictures over the bar`); process.exit(over === 0 ? 0 : 1);
   });
 }
