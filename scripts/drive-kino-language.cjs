@@ -122,6 +122,10 @@ async function openShowOnPage(page) {
     page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
     await openShow(page);
 
+    const notes = () => page.evaluate(() => ({ each: [...document.querySelectorAll('[data-source-languages]')].map((node) => node.textContent), title: document.querySelector('[data-kino-languages]')?.textContent ?? '' }));
+    const before = await notes();
+    check(before.each.length === 3 && before.each.every((words) => /NOT SAID/.test(words)), 'before a press, each source says what it does and does not tell', JSON.stringify(before.each));
+    check(/^MADE IN JAPANESE\./.test(before.title), "the title's own language is said, and that no sound language can be asked for", before.title);
     const start = await order(page);
     check(start === 'VIDLINK,VIDSRC,NONTONGO', 'Japanese sound, nothing chosen: VIDLINK first', start);
     const plain = await play(page, 'VIDSRC');
@@ -131,6 +135,8 @@ async function openShowOnPage(page) {
     await sleep(500);
     const french = await order(page);
     check(french === 'VIDSRC,VIDLINK,NONTONGO', 'French chosen: VIDSRC first', french);
+    const inFrench = await notes();
+    check(inFrench.each.some((words) => /STARTS IN FRENCH/.test(words)), 'French chosen: VidSrc says it starts in French', JSON.stringify(inFrench.each));
     const asked = await play(page, 'VIDSRC');
     check(asked !== null && asked.endsWith('?ds_lang=fr'), 'French chosen: VidSrc is opened in French', asked);
     const other = await play(page, 'VIDLINK');

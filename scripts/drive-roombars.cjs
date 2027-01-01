@@ -145,6 +145,8 @@ const barState = (page, sel) =>
         // The room bar, or the music bar while it shows the stream: the FULL key either way.
         await page.locator('[data-room-full="enter"]').first().click();
         await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
+        // The bar is drawn a moment after the browser says fullscreen: waited for, or the look finds nothing there.
+        await page.waitForSelector(BAR, { timeout: 8000 });
         assert.equal((await barState(page, BAR)).awake, 'awake', 'fullscreen starts with the bar showing');
         // The pointer comes to rest on the bar (as after pressing FULL there), then stays still.
         const strip = await page.locator(BAR).boundingBox();
