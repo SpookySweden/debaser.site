@@ -74,6 +74,16 @@ const RULES = {
     assert.equal(settled.fresh.length, 0);
     assert.equal(settled.before.join(' '), 'pinned late old ran-out');
   },
+  'pins that come after the board put the pinned post in its place and move nothing else'(page) {
+    const board = [post('a', 'oda', 2 * DAY, [says('a1', 'tess', HOUR)]), post('mine', ME, 9 * DAY, [says('m1', 'tess', 5 * HOUR)]), post('b', 'oda', DAY, [says('b1', 'tess', 2 * HOUR)]), post('c', 'oda', 3 * DAY), post('d', 'oda', 4 * DAY), post('e', 'oda', 5 * DAY)];
+    const marks = Object.fromEntries(board.map((each) => [each.id, ago(10 * HOUR)]));
+    const settled = page.settle(board, [], marks, ME, NOW);
+    assert.equal([settled.fresh.join(' '), settled.before.join(' ')].join('|'), 'mine a b|c d e');
+    const later = [...board.slice(0, 3), post('c', 'oda', 3 * DAY), post('d', 'oda', 4 * DAY), post('e', 'oda', 5 * DAY, [says('e1', 'tess', -MINUTE)])];
+    const put = page.withPins(settled, later, [pin('b'), pin('d'), pin('e', ago(HOUR))], ME, NOW);
+    assert.equal([put.fresh.join(' '), put.before.join(' ')].join('|'), 'mine b a|d c e');
+    assert.equal(put.upTo, settled.upTo);
+  },
   'reading moves nothing: the order stays as it was settled'(page) {
     const board = [post('a', 'oda', 2 * DAY), post('b', 'oda', DAY)];
     const settled = page.settle(board, [], { z: ago(3 * DAY) }, ME, NOW);
@@ -167,8 +177,13 @@ const PLANTS = {
   ],
   'what is not new lies by the day it was written, a pinned one before it, and a pin that ran out counts for nothing': [
     ['Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || ', ''],
-    [/\(0, pins_1\.livePins\)\(pins, new Date\(now\)\)/, 'pins'],
+    [/\(0, pins_1\.livePins\)\(pins, new Date\(now\)\)(?=[^]*function withPins)/, 'pins'],
     ['|| at(b.createdAt) - at(a.createdAt));\n    return { marks', '|| lastMoment(b) - lastMoment(a));\n    return { marks'],
+  ],
+  'pins that come after the board put the pinned post in its place and move nothing else': [
+    ['mine.has(id) ? 2 :', 'mine.has(id) ? 0 :'],
+    ['sort((a, b) => rank(b) - rank(a))', 'slice()'],
+    ['sort((a, b) => Number(pinned.has(b)) - Number(pinned.has(a)))', 'slice()'],
   ],
   'reading moves nothing: the order stays as it was settled': [['fresh: [...mine, ...take(settled.fresh)]', 'fresh: [...held.values()]']],
   'what others write meanwhile waits and is counted; the post it stands on is not read yet': [

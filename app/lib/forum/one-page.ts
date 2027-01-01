@@ -82,6 +82,14 @@ export function settle(threads: readonly ForumThread[], pins: ThreadPin[], marks
   return { marks, upTo: newestOf(threads), fresh: fresh.map((each) => each.id), before: before.map((each) => each.id) };
 }
 
+/** The pins come a moment after the board: the pinned ones go to their places, and all else stays as it was settled. */
+export function withPins(settled: Settled, threads: readonly ForumThread[], pins: ThreadPin[], me: string | null, now: number): Settled {
+  const pinned = new Set(livePins(pins, new Date(now)).map((each) => each.threadId));
+  const mine = new Set(threads.filter((each) => me !== null && each.author.id === me).map((each) => each.id));
+  const rank = (id: string) => (mine.has(id) ? 2 : pinned.has(id) ? 1 : 0);
+  return { ...settled, fresh: [...settled.fresh].sort((a, b) => rank(b) - rank(a)), before: [...settled.before].sort((a, b) => Number(pinned.has(b)) - Number(pinned.has(a))) };
+}
+
 /** What has come since, by somebody else: it waits. */
 function waits(iso: string, writer: string | null, me: string | null, upTo: number): boolean {
   return at(iso) > upTo && (me === null || writer !== me);
