@@ -1,0 +1,3 @@
+# Pictures at GitHub from the cloth an earlier run packed (--take): bash stills.sh <cells>x<high> card,kernel second...
+set -e
+cd "$(dirname "$0")/../.."; C=$(dirname "$(find /tmp/taken -name cloth.json | head -1)"); mkdir -p Temp/WEB-LIVE/out; node Temp/WEB-LIVE/stills.cjs "$C" Temp/WEB-LIVE/out "$@"
