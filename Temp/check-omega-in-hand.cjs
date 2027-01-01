@@ -12,14 +12,16 @@ const L = require('./THE-VIEW/load.cjs');
 const RULES = 'in-hand.ts', WORK = 'backdrop.worker.ts';
 const PLANTS = {
   early: ['1', RULES, 'waiting[0].due <= now + SLACK) {', 'waiting[0].due <= now + 1000) {'],
-  twice: ['1', RULES, "if (due >= pace.last + STEP - SLACK) return ask(due, false);", 'return ask(due, false);'],
-  farther: ['3', RULES, 'due <= beat + STEP + SLACK; due', 'due <= beat + 3 * STEP + SLACK; due'],
-  kept: ['3', RULES, '        clear();\n        return put(picture);', '        return put(picture);'],
+  slow: ['1', RULES, 'beat : pace.world + steps * STEP });', 'beat : beat });'],
+  lost: ['1', RULES, 'pace.world = steps > 3 ? due : pace.world + steps * STEP;', 'pace.world = due - STEP;'],
+  farther: ['3', RULES, 'due <= beat + STEP + SLACK; due', 'due <= beat + 4 * STEP + SLACK; due'],
+  quick: ['3', RULES, 'if (pace.period < QUICK) {', 'if (pace.period < 0) {'],
+  kept: ['3', RULES, '  if (!rest) return (', '  if (Number.isNaN(beat)) return ('],
   waits: ['3', RULES, 'picture.direct || picture.due <= now ||', 'picture.due <= now ||'],
   hair: ['1', RULES, 'picture.due <= now || picture.due <= heard + SLACK) {', 'picture.due <= now + SLACK) {'],
-  owing: ['3', RULES, 'if (beat - pace.beat < STEP - SLACK) return null;', 'if (pace.beat === beat || (pace.last < beat && beat - pace.last < STEP - SLACK)) return null;'],
+  owing: ['3', RULES, '|| pace.world - beat > 2 * STEP ? null', '|| pace.world - beat > -SLACK ? null'],
   today: ['2', RULES, 'due <= beat + STEP + SLACK; due', 'due <= beat + SLACK; due'],
-  clock: ['4', WORK, '        CYCLICAL_CLOCK.now = () => due;\n', ''],
+  clock: ['4', WORK, '(told = Math.max(told, message.due))', 'Date.now()'],
   words: ['4', WORK, 'told: drawn }', 'told: (globalThis as any).BEFORE ?? drawn }'],
 };
 const argv = process.argv.slice(2), arg = (n) => { const i = argv.indexOf(n); return i < 0 ? null : (argv[i + 1] ?? ''); }, plant = PLANTS[arg('--plant')] ?? null;
@@ -32,11 +34,12 @@ function ride({ R, hand, beats, every = STEP, jitter = 0, cost, hands = [], seed
   const rnd = random(seed), seen = [], at = Array.from({ length: beats }, (_, k) => 1000 + k * every + 0.01 + rnd() * 2 * jitter); // (The page hears of a beat a little after it, now more, now less; never before.)
   // (A picture put on the canvas is seen from the next beat of the screen on.)
   const sight = (now) => { for (let k = Math.max(0, Math.floor((now - 1000) / every) - 2); k < beats; k += 1) if (1000 + k * every >= now) return k; return beats; };
-  const pace = R.newPace(), todo = []; let free = 0, made = 0, owed = 0, last = at[0] - every, world = 0, lastHand = -1e9, count = 0, beatNow = at[0];
+  const pace = R.newPace(), todo = []; let free = 0, made = 0, owed = STEP, last = at[0], /* (Both ways begin with a picture at the first beat.) */ world = 0, lastHand = -1e9, lastAsk = 0, count = 0, beatNow = at[0];
   const shower = R.makeShower((p) => seen.push({ ...p, shown: p.now(), beat: sight(p.now()) }), () => {}); let clock = 0; const now = () => clock;
   const put = (when, what) => { let i = todo.length; while (i > 0 && todo[i - 1].when > when) i -= 1; todo.splice(i, 0, { when, what }); };
-  const work = (asked) => { const from = clock + 0.2, done = from + cost(made); made += 1; world += asked.steps; const one = { due: asked.due, direct: asked.direct, steps: asked.steps, world, from, knows: hands.filter((t) => t < clock).length, now }; free = done; count += 1; put(done, () => { count -= 1; if (hand) { put(clock + 0.2, () => shower.came(one, clock)); ask(true); } else seen.push({ ...one, shown: clock, beat: sight(clock) }); }); };
-  const ask = (again) => { if (count > 0) return; const rest = clock - lastHand > R.REST_MS; if (again && !rest) return; const asked = R.nextPicture(pace, beatNow, rest); if (asked) work(asked); };
+  const work = (asked) => { assert.ok(made < beats * 3, 'pictures without end'); const from = clock + 0.2, done = from + cost(made); made += 1; world += asked.steps; const one = { due: asked.due, direct: asked.direct, steps: asked.steps, world, from, knows: hands.filter((t) => t < clock).length, now }; free = done; count += 1; put(done, () => { count -= 1; if (hand) { put(clock + 0.2, () => shower.came(one, clock)); ask(true); } else seen.push({ ...one, shown: clock, beat: sight(clock) }); }); };
+  for (let k = 0; hand && k < 12; k += 1) R.beatAt(pace, 0, every + (rnd() - 0.5) * jitter);
+  const ask = (again) => { if (count > 0) return; const rest = clock - lastHand > R.REST_MS; if (again && !rest && lastHand <= lastAsk) return; const asked = R.nextPicture(pace, beatNow, rest, lastHand > lastAsk); if (asked) { lastAsk = clock; work(asked); } };
   for (const t of hands) put(t, () => { lastHand = t; });
   at.forEach((t) => put(t, () => {
     if (hand) { R.beatAt(pace, beatNow, t); beatNow = t; shower.beat(clock); ask(false); return; }
@@ -68,16 +71,18 @@ const claims = {
     return `beats with nothing new of 2,400: ${said.join('; ')}`;
   },
   3() {
-    const R = world().lib(RULES); let later = 0, sooner = 0, n = 0, worst = 0;
+    const R = world().lib(RULES); let later = 0, edge = 0, sooner = 0, n = 0, worst = 0;
     for (let k = 0; k < 400; k += 1) {
-      const rnd = random(100 + k), ms = [6, 9, 12, 14][k % 4], beats = 140, first = 1000 + 90 * STEP + rnd() * 3 * STEP, hands = [first, first + 40, first + 95], cost = () => ms;
-      const [was, is] = [false, true].map((hand) => ride({ R, hand, beats, jitter: 0.3, cost, hands, seed: 3 + k }).seen);
-      for (let h = 1; h <= hands.length; h += 1) { const [a, b] = [was, is].map((seen) => Math.min(...seen.filter((p) => p.knows >= h).map((p) => p.beat))); n += 1; if (b > a) later += 1; if (b < a) sooner += 1; worst = Math.max(worst, b - a); }
+      const quick = k % 5 === 4, every = quick ? 1000 / 144 : STEP, rnd = random(100 + k), ms = [6, 9, 12, 14][k % 4], beats = quick ? 340 : 140, first = 1000 + 90 * STEP + rnd() * 3 * STEP, hands = [first, first + 40, first + 95], cost = () => ms;
+      const [was, is] = [false, true].map((hand) => ride({ R, hand, beats, every, jitter: 0.3, cost, hands, seed: 3 + k }).seen);
+      for (let h = 1; h <= hands.length; h += 1) { const [a, b] = [was, is].map((seen) => Math.min(...seen.filter((p) => p.knows >= h).map((p) => p.beat))); n += 1; if (b > a) { if (quick) edge += 1; else later += 1; } if (b < a) sooner += 1; worst = Math.max(worst, b - a); }
       const known = is.findIndex((p) => p.knows >= 1); for (const p of is.slice(known)) assert.ok(p.knows >= 1, `ride ${k}: a picture from before the hand is seen after one that knows of it`);
       // (Once the hand acts each is seen when it is made, not at a beat to come.)
       for (const p of is.filter((one) => one.knows >= 1 && one.from < hands[2] + 200)) assert.ok(p.shown - p.from <= ms + 1, `ride ${k}: under the hand a picture waited ${(p.shown - p.from - ms).toFixed(1)} ms`);
     }
-    assert.ok(later === 0, `${later} of ${n} answers are seen later than today (${worst} beats at the most)`); return `${n} rolls anywhere in a beat: none answered later than today, ${sooner} sooner`;
+    assert.ok(later === 0, `${later} of ${n} answers are seen later than today (${worst} beats at the most)`);
+    // (Handing a picture to the one who shows takes some 0.2 ms: on a screen of 144 beats one that is done in just that moment misses its beat.)
+    assert.ok(edge <= (n / 5) * 0.1, `on a quick screen ${edge} of ${n / 5} answers are seen later than today`); return `${n} rolls anywhere in a beat: at 60 none answered later than today; on a screen of 144 beats ${edge} of ${n / 5}, by the handing over; ${sooner} sooner`;
   },
   async 4() {
     const own = world(), replies = [], ports = []; const { clock } = own; clock.now = own.moment(505, 0.55, 10);

@@ -255,6 +255,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
+    // ONE PICTURE IN HAND: what was asked for so far, when anybody last touched anything, and what the performance clock is behind the wall's.
+    const pace = newPace();
+    let stirred = performance.now();
+    let askedAt = stirred;
+    let behind = Date.now() - stirred;
+    const stir = () => {
+      stirred = performance.now();
+    };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     if (thread !== null) {
       const hear = (event: MessageEvent<FromBackdropThread>) => {
@@ -280,9 +288,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           return;
         }
         if (reply.type === 'made') {
-          // (At rest the next is begun at once, if it may be.)
+          // (At rest the next is begun at once, if it may be; and so is the first that knows of a hand that acted while this one was made.)
           working = false;
-          if (atRest()) goOn(last, true);
+          if (atRest() || stirred > askedAt) goOn(last, true);
           return;
         }
         // (With one in hand the thread was free before this was shown.)
@@ -600,13 +608,6 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let stepped = 0;
     let reported = last;
     let looked = 0;
-    // ONE PICTURE IN HAND: what was asked for so far, when anybody last touched anything, and what the performance clock is behind the wall's.
-    const pace = newPace();
-    let stirred = last;
-    let behind = Date.now() - last;
-    const stir = () => {
-      stirred = performance.now();
-    };
     /** Nobody holds, rolls, presses or moves anything, and has not for a moment. */
     const atRest = () => shower !== null && !held && !pressing && performance.now() - stirred > REST_MS;
     /** Where the real pointer was last, GHOST aside. */
@@ -663,8 +664,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       let asked: Asked | null = null;
       if (shower !== null) {
         if (working) return;
-        asked = nextPicture(pace, time + behind, atRest());
+        asked = nextPicture(pace, time + behind, atRest(), stirred > askedAt);
         if (asked === null) return;
+        askedAt = performance.now();
         owed = step;
       }
       if (owed < step) return;

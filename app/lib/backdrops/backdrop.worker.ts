@@ -122,7 +122,7 @@ photographer.current = () => {
   // (Its canvas is another thread's: the same picture, drawn on one of ours.)
   if (hand !== null) {
     paint();
-    context?.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer.slice(0) as ArrayBuffer), env.w, env.h), 0, 0);
+    context?.putImageData(new ImageData(new Uint8ClampedArray((pixels.buffer as ArrayBuffer).slice(0)), env.w, env.h), 0, 0);
   }
   pictureOf(canvas, shot)?.then(
     (blob) => say({ type: 'picture', blob }),
