@@ -182,7 +182,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6132 |
-| `SPEC-language-picker.md` | "just works" language system for KINO streaming | 4068 |
+| `SPEC-language-picker.md` | "just works" language system for KINO streaming | 4257 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
 | `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 1162 |
 | `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8854 |
