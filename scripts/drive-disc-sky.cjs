@@ -342,25 +342,25 @@ const PARTS = {
     await p.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: size.width * 2, maxHeight: size.height * 2, everyNthFrame: 1 });
     const [w, h] = [size.width, size.height];
     const began = Date.now();
-    await sleep(2200);
+    await sleep(1200);
     await p.swipe([w * 0.5, h * 0.24], [w * 0.52, h * 0.03], 420);
     await p.raised();
-    await sleep(1900);
+    await sleep(1100);
     await p.swipe([w * 0.8, h * 0.5], [w * 0.25, h * 0.5], 320);
-    await sleep(2400);
+    await sleep(1400);
     await p.swipe([w * 0.8, h * 0.5], [w * 0.25, h * 0.5], 320);
-    await sleep(2600);
+    await sleep(1600);
     await p.swipe([w * 0.8, h * 0.4], [w * 0.25, h * 0.4], 320);
-    await sleep(3400);
+    await sleep(2600);
     await p.swipe([w * 0.5, h * 0.3], [w * 0.5, h * 0.52], 420);
     await p.lowered();
-    await sleep(1300);
+    await sleep(900);
     const [hx, hy] = await p.page.evaluate(() => { const box = document.querySelector('[data-disc-hub]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
     const R = w * 0.44;
     await p.touch('touchStart', hx + R * Math.sin(0.5), hy - R * Math.cos(0.5));
-    for (let n = 0; n <= 150; n += 1) { const a = 0.5 * Math.cos((n / 150) * Math.PI * 4); await p.touch('touchMove', hx + R * Math.sin(a), hy - R * Math.cos(a)); await sleep(14); }
+    for (let n = 0; n <= 80; n += 1) { const a = 0.5 * Math.cos((n / 80) * Math.PI * 4); await p.touch('touchMove', hx + R * Math.sin(a), hy - R * Math.cos(a)); await sleep(14); }
     await p.touch('touchEnd');
-    await sleep(1200);
+    await sleep(700);
     await p.touch('touchStart', hx, hy);
     await sleep(70);
     await p.touch('touchEnd');
