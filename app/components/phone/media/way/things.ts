@@ -25,9 +25,9 @@ export type Watch = {
 const isoYear = (date: string | undefined) => (date !== undefined && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : undefined);
 
 /** Words that say one sees music being made, and words that say it is a still with sound, or that somebody only talks about it. */
-const SINGS = /\b(official (music |lyric |hd |4k )*video|music video|video ?clip|clip officiel|lyric video|visuali[sz]er|official visual|live (at|from|in|on|session|performance|\d{4})|full concert|in concert|arte concert|tiny desk|unplugged|(jazz|rock|blues|folk|music|montreux) festival|jazz (at|à)|mv)\b|[([]live\b|\bM\/V\b|\blive[)\]]|@ .*\b(hall|club|center|centre|theat(re|er)|arena|stadium)\b/i;
+const SINGS = /\b(official (music |lyric |hd |4k )*video|music video|video ?(clip|spot)|halftime show|clip officiel|lyric video|visuali[sz]er|official visual|live (at|from|in|on|session|performance|\d{4})|full concert|in concert|arte concert|tiny desk|unplugged|(jazz|rock|blues|folk|music|montreux) festival|jazz (at|à)|mv)\b|[([]live\b|\bM\/V\b|\blive[)\]]|@ .*\b(hall|club|center|centre|theat(re|er)|arena|stadium)\b/i;
 const STILL = /\b(official )?audio\b|full album|greatest hits|best of|playlist|\bmix\b/i;
-const TALKS = /\b(reaction|reacts?|tutorial|lesson|how to|review|explained|interview|podcast|documentary|trailer|teaser|behind the scenes|making of|gameplay|walkthrough|drum cover|guitar cover|piano tutorial|karaoke)\b/i;
+const TALKS = /\b(reaction|reacts?|tutorial|lessons?|how to|review|explained|interview|podcast|documentary|trailer|teaser|behind the scenes|making of|gameplay|walkthrough|drum cover|guitar cover|piano tutorial|karaoke)\b/i;
 const SINGERS = /\bvevo$|\brecords\b|\bmusic\b/i;
 
 /**
