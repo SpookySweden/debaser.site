@@ -187,12 +187,15 @@ check('in light nothing is drawn behind the small names beside the record', () =
   const words = { x0: 0, y0: 0, x1: at.w, y1: top + 46, name: top - 118, small: top - 14 };
   for (const [name, scene] of [['starfield', starsScene], ['mystify', linesScene], ['fluid', inkScene]]) {
     const inRow = (on) => on.pixels.reduce((n, p, i) => n + (p !== 0 && Math.abs(Math.floor(i / on.w) * on.cell - top - 2) < 11 ? 1 : 0), 0);
+    // (Loud and with a drum on every fifth picture, or there may be nothing there to be kept away.)
+    const loud = (n) => ({ hears: true, loud: 1, bass: 1, beat: 1, struck: n % 5 === 0 });
+    const run = (on, seen, n) => drawn(on, seen, 1, loud(n));
     let without = 0;
     const one = scene();
     const other = scene();
-    for (let n = 0; n < 12; n += 1) {
-      without += inRow(drawn(one, at, 20));
-      assert.equal(inRow(drawn(other, { ...at, words }, 20)), 0, name);
+    for (let n = 0; n < 240; n += 1) {
+      without += inRow(run(one, at, n));
+      assert.equal(inRow(run(other, { ...at, words }, n)), 0, name);
     }
     assert.ok(without > 20, `${name}: ${without}, so this says nothing`);
   }

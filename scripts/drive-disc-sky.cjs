@@ -72,7 +72,7 @@ async function skyPhone(browser, more = {}) {
     await made.go('/m/disc/music?tab=files');
     await page.click('button[aria-label="Play DRIVE SONG 1"]');
     await until(() => page.evaluate(() => (window.__sounds ?? []).some((each) => !each.paused && each.currentTime > 0.2)));
-    await page.tap('[data-disc-home]');
+    await page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await made.say.near()) === 'deck');
   };
   const raised = () => until(async () => (await at.up()) === 'up', 4000);
@@ -162,7 +162,7 @@ const PARTS = {
     await p.swipe([w * 0.5, h * 0.53], [w * 0.5, h * 0.2], 300);
     ok('pulled up by its own face it opens', (await until(async () => (await p.say.near()) === 'open', 4000)) === true, String(await p.say.near()));
     ok('inside a place the sky is gone', (await until(() => p.page.evaluate(() => document.querySelector('[data-disc-sky]').hidden))) === true);
-    await p.page.tap('[data-disc-home]');
+    await p.page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await p.say.near()) === 'deck');
     // OMEGA, by key; its hole opens.
     await p.page.tap('[data-sky-up]');
@@ -177,7 +177,7 @@ const PARTS = {
     await sleep(60);
     await p.touch('touchEnd');
     ok('and opens the place', (await until(async () => (await p.say.near()) === 'open', 4000)) === true);
-    await p.page.tap('[data-disc-home]');
+    await p.page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await p.say.near()) === 'deck');
     ok('coming back, one is on the record', (await p.at.up()) === 'down');
     // Off by one touch, kept.
@@ -210,7 +210,7 @@ const PARTS = {
     await p.page.click('button[aria-label="Play DRIVE SONG 1"]');
     await p.page.locator('button[aria-label^="Queue "]').first().click();
     await until(() => p.page.evaluate(() => (window.__sounds ?? []).some((each) => !each.paused && each.currentTime > 0.2)));
-    await p.page.tap('[data-disc-home]');
+    await p.page.tap('[data-disc-home]:visible, [data-disc-foot-home]:visible');
     await until(async () => (await p.say.near()) === 'deck');
     await p.say.atRest();
     await sleep(4000);
