@@ -25,6 +25,8 @@ function switched(text) {
   let t = text;
   for (const one of (process.env.SWITCH_ON ?? '').split(',').filter(Boolean)) {
     const [name, key] = one.split('.');
+    // (A switch of its own: COUNTRY_ON, `round/country-switch.ts`, and those that stand on it, CROWNS and ROCK.)
+    if (key === undefined) { t = t.replace(new RegExp(`(\\bconst ${name}: boolean = )false`), '$1true'); continue; }
     // (GROWN.thirst is a box in a box, filled where it is a law of its own: thirst.ts.)
     if (one === 'GROWN.thirst') t = t.replace('GROWN.thirst = { on: false };', 'GROWN.thirst = { on: true };');
     t = t.replace(new RegExp(`(export const ${name}(?:: [^=]*)? = \\{[^}]*?\\b${key}: )false`), '$1true');
@@ -56,4 +58,4 @@ function makeLoader(overrides = envOverrides()) {
   return load;
 }
 
-module.exports = { switchOn, KINDS_ON, makeLoader, envOverrides, ROOT, TERRAIN };
+module.exports = { switched, switchOn, KINDS_ON, makeLoader, envOverrides, ROOT, TERRAIN };
