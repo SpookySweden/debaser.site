@@ -367,7 +367,7 @@ const PARTS = {
     await page.locator('[data-disc-hub]').boundingBox().then((box) => tap(box.x + box.width / 2, box.y + box.height / 2));
     await near(page, 'open');
     // (The record shows itself once, 1.4 s after the first opening.)
-    await sleep(2500);
+    await sleep(2200);
     await press('GALLERY');
     const turned = await until(async () => /view=gallery/.test(page.url()), 3000);
     await sleep(700);
@@ -375,28 +375,29 @@ const PARTS = {
     await sleep(900);
     // Halfway, and let go of: it stays.
     await hold(touch, [120, 30], [120, 190], 700);
-    await sleep(300);
-    await hold(touch, [120, 190], [120, 60], 400);
+    await sleep(200);
+    await hold(touch, [120, 190], [120, 60], 300);
     await touch('touchEnd');
-    await sleep(900);
+    await sleep(600);
     await swipe([220, HEIGHT - 160], [220, 260], 300);
-    await sleep(900);
-    await hold(touch, [120, 30], [120, 400], 900);
+    await sleep(700);
+    await hold(touch, [120, 30], [120, 400], 800);
     await touch('touchEnd');
-    await sleep(900);
+    await sleep(700);
     await page.locator('[data-disc-hub]').boundingBox().then((box) => tap(box.x + box.width / 2, box.y + box.height / 2));
-    await sleep(1300);
-    await swipe([220, 300], [220, HEIGHT - 120], 300);
-    await sleep(1100);
+    await sleep(1000);
+    for (let i = 0; i < 4 && (await scrolled(page)) > 0; i += 1) { await swipe([220, 300], [220, HEIGHT - 120], 200); await sleep(450); }
+    await armed(page);
     await hold(touch, [250, HEIGHT * 0.55], [250, HEIGHT * 0.55 + 260], 800);
     await touch('touchEnd');
-    await sleep(1000);
+    const back = await near(page, 'deck');
+    await sleep(700);
     await cdp.send('Page.stopScreencast');
     console.log(`FILM ${frames.length} pictures in ${(frames[frames.length - 1].at - frames[0].at).toFixed(1)} s`);
     const made = await filmOf(browser, frames);
     const film = join(SHOTS, `disc-inside-${THEME}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
     writeFileSync(film, Buffer.from(made.data, 'base64'));
-    ok('a film of it, its parts in it', turned === true && frames.length > 60 && made.data.length > 50000, film);
+    ok('a film of it, its parts in it', turned === true && back === true && frames.length > 60 && made.data.length > 50000, film);
   },
 };
 

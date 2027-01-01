@@ -537,7 +537,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           {laid !== null
             ? labelsOf.parts.map((part, index) => (
                 <DiscPage key={`${labelsOf.key}-${part.label}`} engine={engine} part={index} label={part.label} up={index === laid.spot.part} name={laid.key}>
-                  {index === laid.spot.part ? <DiscScreenFrame key={laid.key} path={laid.path} search={laid.search} router={router} first={laid.key === firstKey} /> : undefined}
+                  {index === laid.spot.part ? <DiscScreenFrame key={laid.key} path={laid.path} search={laid.search} router={router} first={laid.key === firstKey} label={part.label} /> : undefined}
                 </DiscPage>
               ))
             : null}

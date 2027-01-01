@@ -27,6 +27,8 @@ class Caught extends Component<{ children: ReactNode }, { broke: boolean }> {
   }
 }
 
+const Passing = ({ label }: { label: string }) => <p className="disc-passing">{label}</p>;
+
 /**
  * A screen laid on the record. It believes it is the phone layout's own page (`/m/media?type=video`): what it asks of the
  * address and the router is answered by these contexts, held still for it, so a page on its way out never reads the
@@ -35,20 +37,22 @@ class Caught extends Component<{ children: ReactNode }, { broke: boolean }> {
  * (Next's own contexts, imported by their path in this version, `next/dist/docs` has no public name for them; held by
  * `Temp/check-disc.cjs`, which fails if a version moves them.)
  */
-export function DiscScreenFrame({ path, search, router, first }: { path: string; search: string; router: AppRouterInstance; first: boolean }) {
+export function DiscScreenFrame({ path, search, router, first, label }: { path: string; search: string; router: AppRouterInstance; first: boolean; label: string }) {
   const words = useMemo(() => new URLSearchParams(search), [search]);
   // A screen is a lot to draw. It is drawn in small pieces between the pictures, so that the record comes near without a
   // stumble; only the one the page was opened at is there from the start.
   const [drawn, setDrawn] = useState(first);
   useEffect(() => startTransition(() => setDrawn(true)), []);
-  if (!drawn) return null;
+  // Until then the part's name, which was there as it came by: never an empty page.
+  const coming = <Passing label={label} />;
+  if (!drawn) return coming;
   return (
     <NavigationPromisesContext.Provider value={null}>
       <AppRouterContext.Provider value={router}>
         <PathnameContext.Provider value={`${PHONE_ROOT}${path}`}>
           <SearchParamsContext.Provider value={words}>
             <Caught>
-              <Suspense fallback={null}>
+              <Suspense fallback={first ? null : coming}>
                 <DiscScreen path={path} />
               </Suspense>
             </Caught>
@@ -69,7 +73,7 @@ export default function DiscPage({ engine, part, label, up, name, children }: { 
   }, [engine, part]);
   return (
     <div ref={page} className="disc-page" data-up={up || undefined} aria-hidden={up ? undefined : true} inert={!up}>
-      {children ?? <p className="disc-passing">{label}</p>}
+      {children ?? <Passing label={label} />}
     </div>
   );
 }
