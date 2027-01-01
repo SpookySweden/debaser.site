@@ -417,8 +417,8 @@ addEventListener('message', (event) => {
 setInterval(say, 250);
 </script>`;
 /** A dot under the finger, a line of words at the top, and the pictures of a film with its sound. */
-async function filming({ page, cdp }) {
-  await page.evaluate(() => {
+async function filming({ page, cdp }, top = 0) {
+  await page.evaluate((from) => {
     const dot = document.createElement('div');
     dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #000;z-index:9999;pointer-events:none;opacity:0';
     document.body.appendChild(dot);
@@ -427,10 +427,10 @@ async function filming({ page, cdp }) {
     addEventListener('pointermove', put, true);
     for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
     const line = document.createElement('div');
-    line.style.cssText = 'position:fixed;left:0;right:0;top:0;padding:10px 8px;background:#000;color:#fff;font:700 22px/1.2 sans-serif;text-align:center;z-index:9998;pointer-events:none';
+    line.style.cssText = `position:fixed;left:0;right:0;top:${from}px;padding:10px 8px;background:#000;color:#fff;font:700 22px/1.2 sans-serif;text-align:center;z-index:9998;pointer-events:none`;
     document.body.appendChild(line);
     window.__line = (words) => { line.textContent = words; };
-  });
+  }, top);
   const line = (words) => page.evaluate((said) => window.__line(said), words);
   const frames = [];
   cdp.on('Page.screencastFrame', (shot) => {
@@ -949,15 +949,15 @@ const PARTS = {
   async scratchvideofilm(browser) {
     const { one } = await videoOn(browser, 'sound', { file: 'song-5.wav', dpr: 1 });
     const { page, cdp, touch } = one;
-    const { line, frames, start } = await filming(one);
+    const { line, frames, start } = await filming(one, 84);
     const middle = await middleOf(page);
     const off = () => until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 12000);
     await line('A YOUTUBE VIDEO PLAYS');
     await start();
     await sleep(2500);
-    await line('A HAND ON THE RECORD: ITS OWN SOUND');
+    await line('A HAND: ITS OWN SOUND');
     await round(one, middle, 205, rub(20, 4), 1600);
-    await line('LET GO: THE VIDEO GOES ON FROM THERE');
+    await line('LET GO: IT GOES ON FROM THERE');
     await off();
     await sleep(1500);
     await line('AGAIN');
