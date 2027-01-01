@@ -54,7 +54,7 @@ async function film(name, address, pick) {
   console.log(`\n${name} (${address}): world ${pick.world.join(':')}, minute ${pick.minute}; ${rate.toFixed(1)} pictures drawn a second, ${shots.length} filmed in ${((Date.now() - t0) / 1000).toFixed(0)} s${switched === null ? '' : `, switch ${switched}`}`);
   for (const s of said) console.log(`  ${s.word}: ${s.ground ? `ground, height ${Math.exp(s.lh).toExponential(2)} radii` : 'orbit'}, time there at ${(100 * (s.slowed ?? 1)).toFixed(2)} in 100; ${s.corner}`);
   const g = said.filter((s) => s.word.startsWith('ground') && s.sun !== null);
-  if (g.length === 2) { const [a, b] = g, deg = Math.acos(Math.min(1, a.sun.reduce((x, v, i) => x + v * b.sun[i], 0))) * 180 / Math.PI, s = (b.at - a.at) / 1000; console.log(`  ON THE GROUND the sun went ${deg.toFixed(2)} degrees in ${s.toFixed(1)} s: a day of ${(360 / deg * s / 60).toFixed(1)} minutes`); }
+  if (g.length === 2) { const [a, b] = g, lon = (v) => Math.atan2(v[2], v[0]), round = lon(b.sun) - lon(a.sun), /* (Round the axis: over a leaning world the sun stands far from the equator, and its way through the sky is shorter than the turn.) */ deg = Math.abs(Math.atan2(Math.sin(round), Math.cos(round))) * 180 / Math.PI, s = (b.at - a.at) / 1000; console.log(`  ON THE GROUND the sun went ${deg.toFixed(2)} degrees round the axis in ${s.toFixed(1)} s: a day of ${(360 / deg * s / 60).toFixed(1)} minutes`); }
   for (const e of errors) console.log(`  RED ${e}`);
   shots.forEach((s, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(s.data, 'base64')));
   return { name, dir, shots: shots.map((s) => s.at), marks, errors };
