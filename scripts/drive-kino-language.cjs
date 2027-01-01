@@ -144,13 +144,13 @@ async function play(page, label) {
     // Pictures to look at: the WATCH list in a light and a dark look, at desktop width and at 390.
     for (const theme of ['default', 'dark']) {
       for (const [width, height] of [[1366, 900], [390, 844]]) {
-        await page.setViewportSize({ width: 1366, height: 900 });
+        await page.setViewportSize({ width, height });
         await page.evaluate((id) => {
           window.localStorage.removeItem('debaser.watch.v1');
           window.localStorage.setItem('debaser.site.theme.v3', id);
         }, theme);
+        // Loaded at its own width, as a phone meets the page: not a wide page squeezed.
         await openShow(page);
-        await page.setViewportSize({ width, height });
         await sleep(2000);
         // Narrow, the dock stands over the page: its own switch puts it away, for the picture.
         if (width === 390) await page.locator('[data-dock-hide="stays"]').first().dispatchEvent('click').catch(() => undefined);
@@ -165,6 +165,17 @@ async function play(page, label) {
           await sleep(400);
         }
         await sleep(600);
+        if (width === 390) {
+          console.log('  .. holders ' + await page.evaluate(() => {
+            const out = [`page ${document.scrollingElement.scrollHeight}/${window.innerHeight} at ${Math.round(window.scrollY)}`];
+            for (let el = document.querySelector('[data-kino-subtitles]'); el && el !== document.body; el = el.parentElement) {
+              const style = getComputedStyle(el);
+              if (style.overflowY !== 'visible' || style.position === 'fixed' || style.position === 'sticky') out.push(`${el.tagName}.${String(el.className).slice(0, 50)} ${style.position} ${style.overflowY} ${el.scrollHeight}/${el.clientHeight} top ${Math.round(el.getBoundingClientRect().top)}`);
+            }
+            return out.join(' | ');
+          }));
+          await page.screenshot({ path: `${SHOTS}/kino-whole-${theme}-390.png`, fullPage: true });
+        }
         await page.screenshot({ path: `${SHOTS}/kino-subtitles-${theme === 'dark' ? 'dark' : 'light'}-${width}.png` });
         const seen = await page.evaluate(() => {
           const box = document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect();
