@@ -113,7 +113,7 @@ function newRoom(): void {
   const size = env.w * env.h * 4;
   let room = rooms.pop();
   while (room !== undefined && room.byteLength !== size) room = rooms.pop();
-  pixels = new Uint32Array(room ?? size / 4);
+  pixels = room === undefined ? new Uint32Array(size / 4) : new Uint32Array(room);
 }
 
 // PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
