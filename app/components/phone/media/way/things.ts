@@ -24,10 +24,11 @@ export type Watch = {
 
 const isoYear = (date: string | undefined) => (date !== undefined && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : undefined);
 
-/** Words that say music, and words that say somebody only talks about it or teaches it. */
-const SINGS = /\b(official (music |lyric |hd |4k )*video|music video|lyric video|official audio|visuali[sz]er|official visual|live (at|from|in|on|session|performance)|full concert|in concert|tiny desk|unplugged|mv)\b|\(live\)|\[live\]|\bM\/V\b/i;
+/** Words that say one sees music being made, and words that say it is a still with sound, or that somebody only talks about it. */
+const SINGS = /\b(official (music |lyric |hd |4k )*video|music video|video ?clip|clip officiel|lyric video|visuali[sz]er|official visual|live (at|from|in|on|session|performance|\d{4})|full concert|in concert|arte concert|tiny desk|unplugged|(jazz|rock|blues|folk|music|montreux) festival|jazz (at|à)|mv)\b|[([]live\b|\bM\/V\b|\blive[)\]]|@ .*\b(hall|club|center|centre|theat(re|er)|arena|stadium)\b/i;
+const STILL = /\b(official )?audio\b|full album|greatest hits|best of|playlist|\bmix\b/i;
 const TALKS = /\b(reaction|reacts?|tutorial|lesson|how to|review|explained|interview|podcast|documentary|trailer|teaser|behind the scenes|making of|gameplay|walkthrough|drum cover|guitar cover|piano tutorial|karaoke)\b/i;
-const SINGERS = /\bvevo$|\brecords\b|\bmusic\b| - topic$/i;
+const SINGERS = /\bvevo$|\brecords\b|\bmusic\b/i;
 
 /**
  * Whether a video is a music video. Nothing on the site says so: read from the title, who put it up and its length (a clip of 1 to 12
@@ -35,13 +36,15 @@ const SINGERS = /\bvevo$|\brecords\b|\bmusic\b| - topic$/i;
  */
 export function isMusicVideo(item: Pick<WebItem, 'kind' | 'title' | 'creator' | 'durationSeconds' | 'tags'>): boolean {
   if (item.kind !== 'video') return false;
-  if (TALKS.test(item.title)) return false;
+  const { title, creator = '' } = item;
+  if (TALKS.test(title) || (STILL.test(title) && !/\bvideo\b|concert/i.test(title))) return false;
   const tagged = (item.tags ?? []).some((tag) => /^(music video|musicvideo|concerts?|live ?concert|live performance)$/i.test(tag));
-  if (SINGS.test(item.title) || tagged) return true;
+  if (SINGS.test(title) || tagged) return true;
   const seconds = item.durationSeconds ?? 0;
-  const clip = seconds >= 60 && seconds <= 12 * 60;
-  // "Singer - Song", put up by the singer or a label.
-  return clip && SINGERS.test(item.creator ?? '') && / [-–—] /.test(`${item.title} - ${item.creator ?? ''}`);
+  if (seconds < 60 || seconds > 12 * 60) return false;
+  // "Singer - Song", put up by the singer himself or by a label.
+  const own = creator.length > 2 && title.toLowerCase().startsWith(creator.replace(/ ?(vevo|official|music|tv)$/i, '').toLowerCase());
+  return (own || SINGERS.test(creator)) && / [-–—:] /.test(title);
 }
 
 export function toWatch(item: WebItem): Watch {

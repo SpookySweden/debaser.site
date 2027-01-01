@@ -35,6 +35,6 @@ export default function MediaTry({ children }: { children: ReactNode }) {
       // Then only the address says so.
     }
   const which = asked ?? before;
-  if (which === 'm') return <MediaWay>{children}</MediaWay>;
-  return isOne(which) ? <TryMedia which={which} /> : children;
+  if (!isOne(which)) return children;
+  return which === 'm' ? <MediaWay>{children}</MediaWay> : <TryMedia which={which} />;
 }
