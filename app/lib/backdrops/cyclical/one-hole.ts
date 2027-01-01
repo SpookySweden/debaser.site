@@ -269,6 +269,9 @@ const OTHER = { x: 0, y: 0, r: 1 };
 /** How hot the inner edge gets (over 1: nearly white well before it), and how far the ring reaches out from there, by how much falls in: a hungry one is dull red and a little narrower, one that has just taken much nearly white and wide. */
 export const glowOf = (feast: number): number => 0.22 + 0.86 * feast;
 export const widthOf = (feast: number): number => 0.85 + 0.3 * feast;
+/** And how bright all of it is: the ring of one that eats nothing is nearly dark. What has only just come in has its own light yet. */
+export const LIT = { least: 0.1, full: 0.75 };
+export const litOf = (feast: number): number => LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full);
 /** THE HEAT: what a thing glows like the hotter it is, from deep red to nearly white, in even steps. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 118, 24, 26], [0.25, 196, 52, 28], [0.5, 244, 128, 36], [0.75, 255, 200, 84], [1, 255, 246, 218]];
 const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
@@ -319,6 +322,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const [room, away] = [roomAt(r), Math.max(RING.away, faintest(r))];
   const feast = hole.feast ?? 0.7;
   const broad = widthOf(feast);
+  const lit = litOf(feast);
   // (Once those that don't stay are gone, only the others are asked.)
   const brief = 1.1 * RING.turn;
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > brief ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
@@ -394,6 +398,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
       if (body) light *= 1 - SMALL.dim * small;
       strokes = soft(age / (0.4 * RING.turn));
+      light *= 1 + (lit - 1) * strokes;
     }
     // (Itself first, then the rest of its stroke, a cell apart.)
     const apart = Math.min(WIDEST, 1 / (rho * r * room));
@@ -491,6 +496,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
   const away = Math.max(RING.away, faintest(r));
   const feast = hole.feast ?? 0.7;
   const broad = widthOf(feast);
+  const lit = litOf(feast);
   const { ax, ay, az, bx, by, bz } = plane;
   const { id, fall, dx, dy, flat, stars, beam } = meal;
   const from = sameOf(id);
@@ -537,6 +543,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
     if (body) light *= 1 - SMALL.dim * small;
     const strokes = soft(age / (0.4 * RING.turn));
+    light *= 1 + (lit - 1) * strokes;
     const apart = Math.min(WIDEST, 1 / (rho * r * room));
     const [own1, thin] = [light, strokes * light];
     const [c1, s1] = [cosTurn(turns), sinTurn(turns)];

@@ -464,10 +464,10 @@ function pairUp({ ws, hs, cell }: HolesAsk, all: Bodies, shown: readonly Shown[]
  */
 const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, few: 16 };
 /**
- * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight, `full` galaxies for each
- * of it as hot as it gets. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
+ * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight: at `half` galaxies for each
+ * of it half as well as can be, and never quite that: so of a mapful of holes some glow, some are dull and some dark, whenever one looks. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
  */
-const FEEDS = { on: 0.002, lately: 0.045, full: 8 };
+const FEEDS = { on: 0.002, lately: 0.045, half: 9, most: 1.1 };
 function feastOf(now: Moment, meals: Meals, body: Body, f: number): number {
   let [sum, mass] = [0, 0];
   for (const k of body.holes) {
@@ -475,8 +475,8 @@ function feastOf(now: Moment, meals: Meals, body: Body, f: number): number {
     const at = meals.at[k];
     for (let q = upTo(at, f - FEEDS.lately); q < at.length && at[q] <= f; q += 1) sum += soft((f - at[q]) / FEEDS.on) * (1 - soft((f - at[q]) / FEEDS.lately));
   }
-  const v = Math.sqrt(Math.min(1, sum / Math.max(1e-6, mass * FEEDS.full)));
-  return v * Math.sqrt(v);
+  const v = Math.sqrt(sum / Math.max(1e-6, sum + mass * FEEDS.half));
+  return Math.min(1, FEEDS.most * v * Math.sqrt(v));
 }
 /** How many galaxies a body has in its ring. */
 function takenBy(meals: Meals, body: Body, f: number): number {

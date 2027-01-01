@@ -2,8 +2,8 @@
 'use strict';
 const { page } = require('./kit.cjs');
 const [from, to] = process.argv.slice(2).map(Number);
-const line = '  return v * Math.sqrt(v);\n';
-const spy = (file, s) => { if (!/one-hole-map\.ts$/.test(file)) return s; if (s.split(line).length !== 2) throw new Error('no place for the spy'); return s.replace(line, () => `  (globalThis as any).FED?.push({ id: body.id, sum, mass, feast: v * Math.sqrt(v) });\n${line}`); };
+const line = '  return Math.min(1, FEEDS.most * v * Math.sqrt(v));\n';
+const spy = (file, s) => { if (!/one-hole-map\.ts$/.test(file)) return s; if (s.split(line).length !== 2) throw new Error('no place for the spy'); return s.replace(line, () => `  (globalThis as any).FED?.push({ id: body.id, sum, mass, feast: Math.min(1, FEEDS.most * v * Math.sqrt(v)) });\n${line}`); };
 const all = [];
 for (let N = from; N < to; N += 1) {
   const p = page(true, N, 17.99, spy);
