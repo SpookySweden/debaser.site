@@ -12,6 +12,8 @@ import {
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
+import { FINE, type Ring, UNBROKEN, orbitDots, ringReach } from './orbit-dots';
+import { PICKER, pickerHas } from './picker';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
 const ringSpan = { near: 0, far: 0, tilt: 0 };
@@ -28,6 +30,14 @@ export const heldCells = { is: new Uint32Array(0) };
 export const onRing = { m: 0, e: 0, ink: 0, light: 0, disc: 0 };
 const NEAR_ARC_TILT = 0.25;
 
+/** A ring's dots go over the cells afresh: `near` and `far` as it has them. */
+function ringAnew(near: number, far: number, radius: number, cells: number): void {
+  ringSpan.near = near;
+  ringSpan.far = far;
+  ringSpan.tilt = far > near ? Math.min(1, (far - near) / (2 * radius * NEAR_ARC_TILT)) : 0;
+  if (ringSeen.length !== cells) [ringSeen, ringUnder, ringLit, ringNo] = [new Int32Array(cells), new Uint32Array(cells), new Float32Array(cells), 0];
+  ringNo += 1;
+}
 function ringSpans(dots: number, radius: number, cells: number): void {
   let near = Infinity, far = 0;
   for (let d = 0; d < dots; d += 1) {
@@ -35,11 +45,7 @@ function ringSpans(dots: number, radius: number, cells: number): void {
     near = Math.min(near, ringDepth[d]);
     far = Math.max(far, ringDepth[d]);
   }
-  ringSpan.near = near;
-  ringSpan.far = far;
-  ringSpan.tilt = far > near ? Math.min(1, (far - near) / (2 * radius * NEAR_ARC_TILT)) : 0;
-  if (ringSeen.length !== cells) [ringSeen, ringUnder, ringLit, ringNo] = [new Int32Array(cells), new Uint32Array(cells), new Float32Array(cells), 0];
-  ringNo += 1;
+  ringAnew(near, far, radius, cells);
 }
 /** The light of a ring's dot (of its ink) and, in `wakeShare`, how much of that ink is the body's: `own` its light with no body near. */
 let wakeShare = 0;
@@ -62,6 +68,93 @@ function ringDot(pixels: Uint32Array, i: number, ink: number, lit: number, black
   pixels[i] = (ringUnder[i] === 0 ? overPage(black, ink, lit) : laidOn(ringUnder[i], mix(ringUnder[i], ink, lit)));
 }
 
+/** THE PICKER's lines (`orbit-dots.ts`): whether this sky draws them. OMEGA's; not in RUSH, whose cosmos repeats. */
+export const linesIn = (state: StarState): boolean => state.features.omega === true && !state.rushing && pickerHas('lines');
+/** How much of a system's orbits is the picked world's line: each world's own share, and whether any is picked, both easing over PICK_SECONDS. */
+type Picks = { own: Float32Array; any: number };
+const PICKS = new WeakMap<StarState, { at: number; of: Map<number, Picks> }>();
+const PICK_SECONDS = 0.4;
+/** The unpicked ones' light while one is picked (SCALE-STRETCH 23, rule 6). */
+const BESIDE = 0.6;
+const line = { least: 0, most: 0, light: 1 };
+/** Once a picture, before any orbit: which world is picked, and how far each line has come over. `still` (less motion asked for): at once. */
+export function pickLines(state: StarState, still: boolean): void {
+  let kept = PICKS.get(state);
+  if (!linesIn(state)) {
+    if (kept !== undefined) PICKS.delete(state);
+    return;
+  }
+  if (kept === undefined) PICKS.set(state, (kept = { at: state.clock, of: new Map() }));
+  const { visit } = state, picked = visit !== null && visit.heart === undefined && visit.planet >= 0 ? visit.system : -1;
+  if (picked >= 0 && !kept.of.has(picked)) kept.of.set(picked, { own: new Float32Array(16), any: 0 });
+  const by = still ? 1 : Math.max(0, state.clock - kept.at) / PICK_SECONDS;
+  kept.at = state.clock;
+  const to = (was: number, is: boolean) => (is ? Math.min(1, was + by) : Math.max(0, was - by));
+  for (const [n, it] of kept.of) {
+    it.any = to(it.any, n === picked);
+    for (let q = 0; q < it.own.length; q += 1) it.own[q] = to(it.own[q], n === picked && q === visit?.planet);
+    if (it.any === 0 && n !== picked) kept.of.delete(n);
+  }
+}
+/** World `p` of system `k`: how close its dots are now, and how much of an orbit's light they have. */
+export function lineOf(state: StarState, k: number, p: number): { least: number; most: number; light: number } {
+  const it = PICKS.get(state)?.of.get(k), own = it?.own[p] ?? 0, solid = PICKER.solid ? 1 : own;
+  line.least = FINE.least + (UNBROKEN.least - FINE.least) * solid;
+  line.most = FINE.most + (UNBROKEN.most - FINE.most) * solid;
+  line.light = 1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own);
+  return line;
+}
+
+const RING: Ring = { c: { x: 0, y: 0, z: 0 }, u: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, bent: null };
+const SIGHT = { camera: null as unknown as Camera, w: 0, h: 0, bentX: 0, bentY: 0 };
+const REACH = { near: 0, far: 0 };
+const [ONE, TWO, THREE] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
+/** RING from three of its places: nearest its sun, a quarter on, and farthest. */
+function ringFrom(): void {
+  for (const way of ['x', 'y', 'z'] as const) {
+    RING.c[way] = (ONE[way] + THREE[way]) / 2;
+    RING.u[way] = (ONE[way] - THREE[way]) / 2;
+    RING.v[way] = TWO[way] - RING.c[way];
+  }
+  RING.bent = null;
+}
+const QUARTER = Math.PI / 2;
+
+/** A moon's rail, or a satellite's, whose dots never come apart: as `layerRing` draws it otherwise. */
+function layerLine(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, colour: number, light: number, black: number, readable: boolean): void {
+  [ONE, TWO, THREE].forEach((to, n) => {
+    pointOnEllipse(rail, n * QUARTER, to);
+    [to.x, to.y, to.z] = [px + to.x * scale, py + to.y * scale, pz + to.z * scale];
+  });
+  ringFrom();
+  ringReach(RING, camera, REACH);
+  ringAnew(REACH.near, REACH.far, rail.a * scale, w * h);
+  [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, 0, 0];
+  orbitDots(RING, SIGHT, PICKER.solid ? UNBROKEN : FINE, (sx, sy, away, angle, come) => {
+    const i = Math.floor(sy) * w + Math.floor(sx);
+    const lit = (readable ? ringLight(light, angle, away) : light) * come;
+    const wakes = readable && wakeShare > 0, ink = wakes ? mix(colour, onRing.ink, wakeShare) : colour;
+    pointOnEllipse(rail, angle, layerAt);
+    if (away >= depth || hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
+      if (readable) ringDot(pixels, i, ink, lit, black);
+      else {
+        // (As ever: last of all, and on empty cells only.)
+        backAt.push(i);
+        backCol.push(overPage(black, ink, lit));
+      }
+      return;
+    }
+    // (One cell is lit once: by the first, unless a later is brighter.)
+    if (ringSeen[i] === ringNo && lit <= ringLit[i]) return;
+    [ringSeen[i], ringUnder[i], ringLit[i]] = [ringNo, pixels[i], lit];
+    glintAt.push(i);
+    glintCol.push(overPage(black, ink, lit));
+    glintDepth.push(readable ? depth * (1 - 1e-9) : away);
+    glintOver.push(lit);
+    glintInk[glintAt.length - 1] = wakes ? mix(pixel(255, 255, 255), onRing.ink, wakeShare) : 0;
+  });
+}
+
 /**
  * One faint dotted ring round a planet at (px, py, pz), `depth` away: `rail` scaled by `scale` (1 for a moon's rail in world
  * units, the planet's drawn radius for a satellite's), `light` its share of the planet's colour, fading in from 3 cells
@@ -69,10 +162,14 @@ function ringDot(pixels: Uint32Array, i: number, ink: number, lit: number, black
  * its near half in among the bodies by depth, so it crosses its planet's face as a faint lighter dotted line (a moon goes
  * round just outside its world's disc, so most of a moon's ring is in front of it or behind it).
  */
-export function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number, readable = false): void {
+export function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number, readable = false, unbroken = false): void {
   const onScreen = (rail.a * scale * focal) / depth;
   const shown = Math.min(1, Math.max(0, (onScreen - 3) / ORBIT_FADE));
   if (shown <= 0.02 || light <= 0) return;
+  if (unbroken) {
+    layerLine(pixels, camera, w, h, rail, scale, px, py, pz, depth, colour, light * shown, black, readable);
+    return;
+  }
   const col = overPage(black, colour, light * shown);
   const dots = Math.max(10, Math.min(140, Math.round((onScreen * 6.3) / 4)));
   if (readable) {
@@ -172,6 +269,37 @@ export function drawOrbit({
       onRing.ink = planetInk(k, p);
       onRing.light = shownFor * Math.min(1, fade);
       onRing.disc = (planet.radius * size * focal) / Math.max(NEAR_LEAST, off);
+      if (linesIn(state)) {
+        const place = (angle: number, to: { x: number; y: number; z: number }) => {
+          pointOnEllipse(planet, angle, at);
+          stretched(state, system, planet, bx, by, bz, at, NO_MOON, to);
+        };
+        place(0, ONE);
+        place(QUARTER, TWO);
+        place(QUARTER * 2, THREE);
+        ringFrom();
+        // (Stretched alike where it is nearest its sun and farthest, it is so all round, and its three places say all of it. Only one grazing its sun is not.)
+        const least = Math.hypot(ONE.x - bx, ONE.y - by, ONE.z - bz) / (1 - planet.e), most = Math.hypot(THREE.x - bx, THREE.y - by, THREE.z - bz) / (1 + planet.e);
+        if (Math.abs(least / most - 1) > 1e-6) RING.bent = place;
+        ringReach(RING, camera, REACH);
+        ringAnew(REACH.near, Math.min(REACH.far, farSys * gearG), planet.a * RATIOS.SUN, w * h);
+        [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, bentX, bentY];
+        lineOf(state, k, p);
+        const own = (0.12 + orbitsShown * 0.32) * shownFor, much = line.light;
+        orbitDots(RING, SIGHT, line, (sx, sy, away, angle, come) => {
+          if (away / gearG > farSys) return;
+          const i = Math.floor(sy) * w + Math.floor(sx);
+          // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)
+          const lit = ringLight(own, angle, away) * come * much;
+          const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
+          if (lensX.length > 0 && beforeALens(sx, sy, away)) {
+            laterAt.push(i);
+            laterCol.push(overPage(black, ink, lit));
+            laterDepth.push(away);
+          } else ringDot(pixels, i, ink, lit, black);
+        });
+        return;
+      }
       for (let d = 0; d < dots; d += 1) {
         pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
         stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
