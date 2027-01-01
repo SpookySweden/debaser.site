@@ -4639,8 +4639,8 @@ html[data-foot-up] .foot-edge {
 /* VISITOR (SPEC-visitor-operator.md; Luke, 2026-12-05: "Same desktop, pared down"). The server draws the full desktop for
    everyone; a newcomer's browser says so on <html> before the first paint (app/lib/ui/visitor-mode-store.ts), and these take
    away what VISITOR does not show. Hidden, never removed: every address still opens. A regular has no mark and none of this.
-   The top bar keeps VISITOR's own keys, SEARCH and REPORTS; the panel keeps who you are and the bell. */
-html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key]),
+   The top bar keeps VISITOR's own keys, SEARCH, REPORTS and the owner's OPS; the panel keeps who you are and the bell. */
+html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key], [data-ops-key]),
 html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'],
 /* The directory: the one block after the shelf that is not COMMS' own section. */
 html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'] ~ div,
