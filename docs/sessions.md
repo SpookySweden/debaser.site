@@ -158,6 +158,9 @@ The recipe is the `batch` skill; these are the rules behind it.
   `/admin/ops`, NIGHT CHECKS). The coordinator's first turn of a day reads it and makes a card for each real failure, so
   daytime lanes never run the whole suite. "Due": no run on record, one a week old, one with a failure not red on
   purpose, or a push that changed something every check depends on; `checks:changed` counts the night's run.
+  **Behind the lanes (2027-01-01):** it counts GitHub's running and waiting jobs first and begins only when 16 of the 40
+  computers are left for it. A run of the whole suite is not sent by hand by day either: prove a change to it with 2 or 3
+  checks (`fleet.cjs <GROUP> --checks check-a.cjs,check-b.cjs`), which takes the same road.
   **Not on the gaming PC (2027-01-01):** that day a run sent to it lost its line, the order to stop never arrived, and it
   went on unseen for seven hours. The checks GitHub can't judge (`scripts/fleet-home.json`: speed, the real database,
   the live site, SERVER) are named NOT JUDGED, never passed. A computer that gave no answer makes the night unfinished:

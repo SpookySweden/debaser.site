@@ -8,6 +8,10 @@
  * (`scripts/fleet-home.json`: speed, a graphics card, the real database, the live site, SERVER itself) are named NOT
  * JUDGED, never counted as passed.
  *
+ * It goes behind everybody: before it sends, it counts the jobs running and waiting there, and begins only when the lanes
+ * leave room for it (the account has 40 computers, the night takes up to 16). No room, or no answer: another look in ten
+ * minutes, until the night is over.
+ *
  * Owed: no full run on record, one a week old, one with a failure that is not red on purpose, or a push since it that
  * changed something every check depends on.
  * The run's stamp goes to `night\last-full.json`, which `npm run checks:changed` reads, so day sessions stop owing it.
@@ -31,6 +35,9 @@ const SHARDS = 24;
  * (the first real night, 2027-01-01: 32 checks unanswered), and nobody is waiting at night.
  */
 const MINUTES = 60;
+/** The account's computers at GitHub, and how many one run of the fleet holds at once (fleet.yml, max-parallel). */
+export const COMPUTERS = 40;
+export const TAKES = 16;
 
 export const nightDir = (sessions = process.env.FM_SESSIONS_DIR || SESSIONS) => join(sessions, 'night');
 
@@ -136,6 +143,40 @@ export function lists(root) {
   return { knownRed, everything };
 }
 
+/**
+ * How many jobs are running or waiting at GitHub now, everybody's; null when it cannot be asked. `ask(path)`: GitHub's
+ * answer for this repository, or null.
+ */
+export async function busyJobs(ask) {
+  let busy = 0;
+  for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {
+    const runs = (await ask(`actions/runs?status=${status}&per_page=100`))?.workflow_runs;
+    if (!runs) return null;
+    for (const run of runs) {
+      const jobs = (await ask(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs;
+      if (!jobs) return null;
+      // A run whose jobs are not laid out yet is at least one.
+      busy += jobs.length === 0 ? 1 : jobs.filter((job) => job.status !== 'completed').length;
+    }
+  }
+  return busy;
+}
+
+/** GitHub's answers, signed in the way fleet.cjs is: the sign-in is held in memory and never printed. */
+function askGithub(root) {
+  const signIn = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  const token = signIn.status === 0 ? signIn.stdout.trim() : '';
+  const repo = git(root, 'remote', 'get-url', 'origin')?.replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
+  if (!token || !repo) return async () => null;
+  return fresh(join(root, 'scripts', 'fleet-wait.cjs')).github({ repo, token, sleep: (ms) => new Promise((done) => setTimeout(done, ms)) }).ask;
+}
+
+/** Whether the night may begin: the jobs of the others leave it the computers it takes. */
+export const room = async (root) => {
+  const busy = await busyJobs(askGithub(root));
+  return { ok: busy !== null && busy + TAKES <= COMPUTERS, busy };
+};
+
 /** Sends the suite to GitHub and waits for it; resolves when fleet.cjs has ended. Its words go to `log`, its answer to `result`. */
 export async function startRun({ root, log, result, mostMs = MOST_MS }) {
   mkdirSync(dirname(log), { recursive: true });
@@ -212,8 +253,9 @@ export async function report({ board, root, sessions, fleet, log = '', now, star
  * The filler's job. It starts the run and returns at once, so the filler carries on with other work; a later turn finds
  * it finished and writes the report. Returns true only when it wrote or started something.
  */
-export function nightShift({ board, root, sessions, now = () => new Date(), run = startRun, log = git, say = console.log }) {
+export function nightShift({ board, root, sessions, now = () => new Date(), run = startRun, free = room, log = git, say = console.log }) {
   let going = null;
+  let waited = '';
   const write = async (job) => {
     const dir = nightDir(sessions);
     await report({ board, root, sessions, now: now(), ...job, fleet: readJson(join(dir, `${job.date}.fleet.json`), null), log: textOf(join(dir, `${job.date}.log`)) });
@@ -248,6 +290,14 @@ export function nightShift({ board, root, sessions, now = () => new Date(), run 
     const { knownRed, everything } = lists(root);
     const why = owed({ last, changed: diff === null ? null : diff.split('\n'), everything, knownRed, now: at });
     if (!why && !force) return false;
+    // The lanes always go first, a run asked for by hand too.
+    const so = await free(root);
+    if (!so.ok) {
+      // Said once a night, not every ten minutes.
+      if (waited !== date) say(`filler: night shift: waiting for room on GitHub (${so.busy === null ? 'it could not be asked' : `${so.busy} jobs running or waiting`})`);
+      waited = date;
+      return false;
+    }
     // A night written once already today (forced): its result gives way to this run's.
     rmSync(join(dir, `${date}.json`), { force: true });
     writeJson(join(dir, 'tried.json'), { date, started: at.getTime(), why: why ?? 'asked for', commit: head });

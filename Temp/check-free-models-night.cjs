@@ -75,6 +75,8 @@ const ok = (value, what) => same(Boolean(value), true, what);
   let finish = null;
   const runs = [];
   const asked = [];
+  const said = [];
+  let busy = 0;
   const board = { ask: async (kind, request) => (asked.push({ kind, ...request }), { ok: true, text: 'It looked for a key\nand it was gone.' }) };
   const options = {
     board,
@@ -83,7 +85,8 @@ const ok = (value, what) => same(Boolean(value), true, what);
     now: () => clock,
     log: (root, ...args) => (args[0] === 'rev-parse' ? head : args[0] === 'diff' ? 'app/page.tsx' : ''),
     run: (run) => (runs.push(run), new Promise((done) => (finish = (fleet, said = '') => (fs.writeFileSync(run.log, said), fleet && fs.writeFileSync(run.result, JSON.stringify(fleet)), done())))),
-    say: () => {},
+    say: (line) => said.push(line),
+    free: async () => ({ ok: busy !== null && busy + night.TAKES <= night.COMPUTERS, busy }),
   };
   const turn = night.nightShift(options);
   const folder = path.join(sessions, 'night');
@@ -91,7 +94,14 @@ const ok = (value, what) => same(Boolean(value), true, what);
 
   same(await turn(), false, 'not by day');
   clock = new Date(2026, 0, 10, 2, 0, 0);
-  same(await turn(), true, 'owed, at night: it starts');
+  // The lanes go first: with too few computers left, or no answer, nothing is sent and the night is not used up.
+  busy = 25;
+  same([await turn(), await turn()], [false, false], 'the lanes have the computers: it waits');
+  busy = null;
+  same(await turn(), false, 'GitHub cannot be asked: it waits');
+  ok(runs.length === 0 && !fs.existsSync(path.join(folder, 'tried.json')) && said.filter((l) => /waiting for room/.test(l)).length === 1, 'nothing sent, the night not used up, said once');
+  busy = 24;
+  same(await turn(), true, 'owed, at night, room for 16: it starts');
   same([runs.length, path.basename(runs[0].result)], [1, '2026-01-10.fleet.json'], 'one send');
   same(await turn(), false, 'still at GitHub: nothing to do');
   finish(answer());
@@ -150,6 +160,19 @@ const ok = (value, what) => same(Boolean(value), true, what);
   fs.writeFileSync(path.join(nightOf, '2026-01-15.fleet.json'), JSON.stringify(answer({ head: '' })));
   same(await restarted(), true, 'the answer is there: the result is written from it');
   same([read(path.join(nightOf, '2026-01-15.json')).finished, read(path.join(nightOf, 'last-full.json')).commit], [true, 'cccc333'], 'finished, on the commit asked for when the answer names none');
+
+  /* ------------------------------------------------------------------ counting GitHub's jobs */
+  const answers = {
+    'actions/runs?status=in_progress&per_page=100': { workflow_runs: [{ id: 1 }, { id: 2 }] },
+    'actions/runs?status=queued&per_page=100': { workflow_runs: [{ id: 3 }] },
+    'actions/runs?status=waiting&per_page=100': { workflow_runs: [] },
+    'actions/runs?status=pending&per_page=100': { workflow_runs: [] },
+    'actions/runs/1/jobs?per_page=100': { jobs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'completed' }] },
+    'actions/runs/2/jobs?per_page=100': { jobs: [{ status: 'in_progress' }] },
+    'actions/runs/3/jobs?per_page=100': { jobs: [] },
+  };
+  same(await night.busyJobs(async (p) => answers[p] ?? null), 4, 'running and waiting jobs, finished ones not; a run with none laid out counts one');
+  same(await night.busyJobs(async (p) => (p.includes('runs/2/') ? null : answers[p])), null, 'half an answer is no answer');
 
   /* ------------------------------------------------------------------ the send itself, with a pretend fleet */
   const pretend = path.join(dir, 'root');
