@@ -1,0 +1,66 @@
+import type { Watch } from './things';
+
+/** What the phone's MEDIA remembers, in this browser only: where one was last, and what one can go on with. */
+export type Kind = 'watch' | 'read' | 'listen';
+/** One thing begun: where in it (an episode, seconds), and when that was. */
+export type Begun = { thing: Watch; season?: number; episode?: number; at: number; length?: number; when: number; player?: string };
+
+const KEY = 'debaser.media.way.v1';
+const MOST = 12;
+type Kept = { kind: Kind | null; parts: Partial<Record<Kind, string>>; begun: Begun[] };
+const NONE: Kept = { kind: null, parts: {}, begun: [] };
+
+let held: Kept | null = null;
+const listeners = new Set<() => void>();
+
+function read(): Kept {
+  if (held !== null) return held;
+  held = NONE;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Kept> | null;
+    if (raw !== null && typeof raw === 'object')
+      held = {
+        kind: raw.kind === 'watch' || raw.kind === 'read' || raw.kind === 'listen' ? raw.kind : null,
+        parts: typeof raw.parts === 'object' && raw.parts !== null ? raw.parts : {},
+        begun: Array.isArray(raw.begun) ? raw.begun.filter((each) => typeof each?.thing?.id === 'string' && typeof each.thing.title === 'string' && Array.isArray(each.thing.words)).slice(0, MOST) : [],
+      };
+  } catch {
+    // Nothing remembered.
+  }
+  return held;
+}
+
+function write(next: Kept) {
+  held = next;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // For this visit, then.
+  }
+  listeners.forEach((tell) => tell());
+}
+
+export const subscribeKept = (tell: () => void) => {
+  listeners.add(tell);
+  return () => void listeners.delete(tell);
+};
+export const keptNow = (): Kept => read();
+export const keptOnServer = (): Kept => NONE;
+
+export const keepKind = (kind: Kind | null) => write({ ...read(), kind });
+export const keepPart = (kind: Kind, part: string) => write({ ...read(), parts: { ...read().parts, [kind]: part } });
+/** Begun, or further on. What is as good as over goes from the list (a series goes on with its next episode). */
+export function keepBegun(begun: Begun) {
+  const rest = read().begun.filter((each) => each.thing.id !== begun.thing.id);
+  const over = begun.length !== undefined && begun.length > 60 && begun.at > begun.length * 0.95;
+  if (!over) return write({ ...read(), begun: [begun, ...rest].slice(0, MOST) });
+  const next = nextEpisode(begun.thing, begun.season, begun.episode);
+  write({ ...read(), begun: next === null ? rest : [{ thing: begun.thing, ...next, at: 0, when: begun.when }, ...rest].slice(0, MOST) });
+}
+
+export function nextEpisode(thing: Watch, season = 1, episode = 1): { season: number; episode: number } | null {
+  const here = thing.seasons?.find((each) => each.season === season);
+  if (here !== undefined && episode < here.episodes) return { season, episode: episode + 1 };
+  const later = thing.seasons?.find((each) => each.season === season + 1);
+  return later === undefined ? null : { season: season + 1, episode: 1 };
+}

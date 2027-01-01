@@ -30,6 +30,15 @@ their own (`app/lib/web/embed-language.ts`); VidLink is listed above VidSrc when
 badges, sound and auto settings (no source can be told them), any subtitle route, a viewer's own file. Proof:
 `scripts/check-web-language-prefs.cjs`, `scripts/drive-kino-language.cjs`.
 
+## A viewer's own file (built 2027-01-01)
+
+Under a VidSrc or VidLink player in a room: SUBTITLE FILE, or an .srt / .vtt dropped on the picture. The words are drawn over
+the player by the time it says, with EARLIER and LATER half a second at a time. One viewer's, kept in this browser for five
+films or episodes, the same file on both sources; nothing is sent or stored by us. Cannot work: NontonGo (says no time), and a
+player's own fullscreen, which covers our words (the room's FULL keeps them). While a player is paused the words can be up to
+a second and a half ahead of it. Code: `app/lib/watch/own-subtitles.ts`, `app/components/OwnSubtitles.tsx`. Proof:
+`scripts/check-web-own-subtitles.cjs`, `scripts/drive-own-subtitles.cjs` (stand-in players).
+
 ## Settled (Luke's answers, 2026-12-28)
 
 | Question | Answer |

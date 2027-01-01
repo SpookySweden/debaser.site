@@ -207,6 +207,12 @@
 }
 /* END GENERATED COLOURS */
 
+/* Words drawn over somebody's video (a viewer's own subtitle file): white on black in every theme, as subtitles are. */
+:root {
+  --caption-ink: #ffffff;
+  --caption-box: rgb(0 0 0 / 0.8);
+}
+
 @theme {
   /* (Colours are the generated block above, which also switches Tailwind's own palette off. A
      `--color-*: initial` down here would wipe them: an @theme reset clears everything declared before it.) */
