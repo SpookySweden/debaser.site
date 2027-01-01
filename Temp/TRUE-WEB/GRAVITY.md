@@ -38,3 +38,11 @@ Near run twice as fine, 18 ropes: A 2.5 / 4.9 (6 of 6 hold), T1 97, **B 5.0 / 11
 ## Result of the two
 1. **No squeeze, whole map: holds,** 6 of 6: A 2.7 / 7.3 (the limit is 3 / 8), T1 97.
 2. **Finer far web, one trial (674, three ropes): misses,** 4.7 / 19.6 at a quarter. The middle is nearer than I expected (6), the far tenth is not.
+
+## Is it the knots? (limit written before any count, 1 January 2027, 23:20Z)
+The guess: far and near part because a single orbit in a knot is chance; outside the knots they agree. The saved runs hold only totals, so the SAME runs are made again (no squeeze, far 256, near twice as fine, 674 to 679, three places each at a quarter), now with each galaxy written down (`--each 1`), and counted by `knots.cjs`.
+- **What is what,** by how thick matter lies where the NEAR run has the galaxy, in squares of 1/480 map, softened: hollow under 1 times even, knot over 200 times even (the usual number for what has fallen together and holds itself), thread all between. 100 and 400 are shown beside it and decide nothing.
+- **The guess holds if all three are so,** all galaxies together: (a) threads and hollows, each for themselves, within 3 / 8 cells of a quarter; (b) the knots are not; (c) of the galaxies in a near knot at least 80 in 100 stand in a knot by the far run too, read in the near run's matter: the crowd is where the table says.
+- **(a) misses:** then the knots aren't the whole of it, and waves or the near box have their share. **(c) misses:** then "the near web drawn about the table's place" is no answer.
+- **Planted:** the far run of another universe (674, 677) must miss (a) and (c), or the count can't tell.
+- Known beforehand: the middle of ALL galaxies is 6.4, so (a) can only hold if more than half of them are in knots.
