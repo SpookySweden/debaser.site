@@ -2,6 +2,7 @@ import type { Values } from '../knobs';
 import { GO_ACTION } from '../marks';
 import { newSandbox, stepSandbox, type Free, type Sandbox, type Stepper } from '../starfieldplus/powers';
 import type { Camera, StarSystem } from '../starfieldplus/universe';
+import { EVERY_SUN, orbitAt } from '../starfieldplus/world-pace';
 import { describe, HEART_KEY, type Candidate, type CrashLog, type CrashRecord } from './crash-log';
 import type { Heart } from './live-step';
 import type { Snapshot } from './sandbox-rewind';
@@ -308,7 +309,7 @@ export function stepGhostMaking(g: Ghost, m: Pick<Make, 'systems' | 'count' | 's
   if (g.state !== 'making' || g.sb === null) return;
   const from = clock();
   do {
-    stepSandbox(g.sb, m.systems, m.count, m.shown, g.t + (g.k - 180) * g.dt, g.dt, m.pull, m.random);
+    stepSandbox(g.sb, m.systems, m.count, m.shown, orbitAt(g.t + (g.k - 180) * g.dt, EVERY_SUN), g.dt, m.pull, m.random);
     g.k += 1;
     put(g);
     if (g.met >= 0) g.extra += 1;

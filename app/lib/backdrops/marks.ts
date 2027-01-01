@@ -2,6 +2,7 @@ import type { BlockSays } from './cyclical/block-words';
 import type { PostSays } from './post-names';
 import { YEAR_S } from './shared/time-scale';
 import type { StormTag } from './starfieldplus/storms';
+import { ONE_TIME, WORLD_PACE } from './starfieldplus/world-pace';
 import type { SystemSays } from './system-list';
 
 /**
@@ -101,14 +102,15 @@ export function joinMarks(marks: readonly MarkOut[], cell: number): Joined[] {
   });
 }
 
-/** A FATED mark's words, `since` real seconds after it came: `FATED · IN 4:12 (252 DAYS)` (the readout's 1 S = 1 DAY), then what it is. */
+/** A FATED mark's words, `since` real seconds after it came: `FATED · IN 4:12 (252 DAYS)` (the readout's 1 S = 1 DAY; ONE TIME: `(10 H 4 MIN)`, its 1 S = 2.4 MIN), then what it is. */
 export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): string[] {
   const left = f.left - since;
   const s = Math.max(0, Math.floor(Math.abs(left)));
   const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // (Your own clock: the world time until it, which is what your clock will have run when it happens.)
   const own = f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}` : `${spanWords(f.world)} AGO`;
-  const when = own ?? (left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`);
+  const there = ONE_TIME.on ? spanWords(s * WORLD_PACE) : `${s} DAYS`;
+  const when = own ?? (left > 0 ? `IN ${clock} (${there})` : `${clock} AGO (${there})`);
   const how = f.stopped === 0 ? ['YOU STOPPED IT'] : f.stopped === 1 ? ['SPARED, IT WAS ALREADY YOURS'] : [];
   return [`FATED · ${when}`, f.what, ...how];
 }
