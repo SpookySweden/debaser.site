@@ -8,7 +8,7 @@
  * opens `/` as a phone with the processor slowed four times, with the browser's own trace on.
  */
 const { spawnSync } = require('node:child_process');
-const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const ROOT = join(__dirname, '..');
@@ -39,14 +39,16 @@ const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (K
 const LONG = 50000; // microseconds
 
 const maps = new Map();
-function mapFor(url) {
-  if (maps.has(url)) return maps.get(url);
-  let map = null;
-  const path = /\/_next\/(static\/.+\.js)$/.exec(url.split('?')[0])?.[1];
-  const file = path === undefined ? null : join(ROOT, '.next', `${decodeURIComponent(path)}.map`);
-  if (file !== null && existsSync(file)) map = new AnyMap(readFileSync(file, 'utf8'));
-  maps.set(url, map);
-  return map;
+const mapFor = (url) => maps.get(url) ?? null;
+/** The source maps of every script in a trace, asked of the server that is being timed. */
+async function fetchMaps(trace) {
+  const urls = new Set();
+  for (const e of trace) if (e.name === 'ProfileChunk') for (const node of e.args.data.cpuProfile?.nodes ?? []) if (node.callFrame.url?.startsWith(BASE)) urls.add(node.callFrame.url);
+  for (const url of urls) {
+    if (maps.has(url)) continue;
+    const answer = await fetch(`${url.split('?')[0]}.map`).catch(() => null);
+    maps.set(url, answer !== null && answer.ok ? new AnyMap(await answer.text()) : null);
+  }
 }
 const short = (source) => source.replace(/^.*?(?=(app|node_modules)\/)/, '').replace(/^node_modules\/next\/dist\/compiled\//, 'next:').replace(/^node_modules\//, 'pkg:');
 const named = new Map();
@@ -88,6 +90,7 @@ async function once(browser, older) {
   const usable = await page.evaluate(() => window.__usable);
   const trace = JSON.parse((await browser.stopTracing()).toString('utf8')).traceEvents;
   await context.close();
+  await fetchMaps(trace);
   return { trace, usable };
 }
 
