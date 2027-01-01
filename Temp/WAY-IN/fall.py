@@ -12,6 +12,7 @@ LAYER = .2                                          # the old slice: full light 
 FIRST, FARTHEST = .08, 12.                          # W: the nearest and the farthest that is drawn
 EVERY, STEPS = 1.09, 60                             # the steps of distance that cover one another, each so many times as far as the last
 BLOCK = 64
+SEAM = .00007                                       # of a map: half the width of the seam between two cloths that share the room by place (a tenth of the rope's half width)
 HEAT = dict(top=[0, .0073, .0041, .0035, .0017, .0018], cold=[0, -12, -12, -12.5, -12.5, -12.5], hot=[0, -7.4, -8.3, -8.5, -9.9, -9.9])
 scale = lambda d: {k: L.between(v, min(4., d)) for k, v in HEAT.items()}
 ease = lambda x: x*x*(3-2*x)
@@ -43,9 +44,9 @@ def bounds(A, B, many):
 class View:
     """Where the eye stands and what it looks at. `at`: the point one goes to, in W. K: how much gas lets half through (none: nothing covers). `fade`: the power by which light is thinned past that point."""
     def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8., much=1., points=1., skirt=1., only=None, all=0.):
-        """`much`: of the matter about the rope, how many thirds the cloths stand for. `points`: how many times brighter a galaxy may be for being near. `skirt`: the hot gas's glow. To ask with: `only` one cloth, at its full share; `all`: no block left out."""
+        """`much`: of the matter about the rope, how many thirds the cloths stand for. `points`: how many times brighter a galaxy may be for being near. `skirt`: the hot gas's glow. To ask with: `only` one cloth ('90'), at its full share, or two ('0+90'), each place in space belonging to the one whose plane lies nearer; `all`: no block left out."""
         v.wide, v.lens, v.K, v.fade, v.few, v.shares, v.first = float(wide), lens, K, fade, few, shares, first; v.r, v.d, v.a, v.at = (np.asarray(x, 'f4') for x in (right, down, ahead, at))
-        v.much, v.points, v.skirt, v.only, v.every = much, points, skirt, only, all
+        v.much, v.points, v.skirt, v.only, v.every = much, points, skirt, None if only is None else str(only).split('+'), all
         v.deep = DEEP if outside is not None else deep; v.outside = outside is not None; v.depth = float(outside) if v.outside else 1-np.log(v.wide)/np.log(4)
 def inside(eye, ahead, right, goal, **kw):
     """The eye at a place of the map (map widths), looking `ahead`; `goal`: how far off what it goes to lies."""
@@ -90,17 +91,25 @@ class Cloths:
     def share(o, v, c, e, r, X):
         """How much a cloth counts at each dot: by how squarely it faces the line from the eye to that dot, all shares summing to one there.
         `as written`: seven alike. `by place`: the cloth across the rope stands for a layer about its own plane only, so farther along the rope it has no say and the six along it share all (else, looking along the rope, it takes 99 in 100 where it holds nothing)."""
-        if v.only is not None: return np.full(r.shape, 1. if c['a'] == int(v.only) else 0., 'f4')
+        if v.only is not None:
+            if str(c['a']) not in v.only: return np.zeros(r.shape, 'f4')
+            if len(v.only) == 1: return np.ones(r.shape, 'f4')
+            P = X*np.float32(v.wide); off = lambda q: np.abs(P@q['n'].astype('f4')-o.lies(q)); mine = off(c); other = np.min([off(q) for q in {b['a']: b for b in o.all}.values() if str(q['a']) in v.only and q['a'] != c['a']], 0); return np.clip(.5+(other-mine)/(2*SEAM), 0, 1)      # (at each place the two sum to one, whatever the eye does)
         dr = e/np.maximum(r, 1e-9)[..., None]; f = {b['a']: np.abs(dr@b['n'].astype('f4'))**v.few for b in {q['a']: q for q in o.all}.values()}; x = f.pop('across', None); six = sum(f.values()) if f else 0.
         if v.shares == 'as written' or x is None or not f: return (x if c['a'] == 'across' else f[c['a']])/np.maximum(six+(0 if x is None else x), 1e-30)
         near = np.clip(2-np.abs(X@np.asarray(o.es, 'f4')*v.wide-o.middle)/(.15*np.maximum(r, v.first)/v.lens*v.wide), 0, 1); x = near*x/np.maximum(x+six, 1e-30)
         return x if c['a'] == 'across' else (1-x)*f[c['a']]/np.maximum(six, 1e-30)
+    def lies(o, c):
+        """How far beside the place a cloth came to lie, near the rope."""
+        if 'lies' not in c: A = c['A'][::4, ::4, :3].reshape(-1, 3); A = A[np.linalg.norm(A, axis=1) < .004]; c['lies'] = float(np.median(A@c['n'].astype('f4')))
+        return c['lies']
     def pieces(o, v, p):
         """Every piece of cloth that is in sight: its place on the picture, its step of distance, how much of it is there, and what of its light is left after the way."""
         wide = v.wide; cells = p.cw; depth = v.depth
         if v.outside:
             whole = {c['a']: abs(float(c['n']@v.a))**v.few for c in o.all}; s = sum(whole.values()); turned = {k: x/s for k, x in whole.items()}
         for c in o.all:
+            if v.only is not None and str(c['a']) not in v.only: continue
             k = c['k']; ny, nx = c['A'].shape[:2]; goes = lambda d, k: ease(np.clip((d-COMES[k][0])/(COMES[k][1]-COMES[k][0]), 0, 1)).astype('f4'); swap = lambda d, k: np.clip((d-COMES[k][0])/SWAP, 0, 1).astype('f4')
             if v.outside:
                 if turned[c['a']] < .004 or ('from' in c and depth <= COMES[k][0]): continue

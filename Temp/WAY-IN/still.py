@@ -8,7 +8,7 @@ def eye(rope, s=0., off=.4, look=12., round=15., lean=14., goal=1.2, turn=1, **k
     v = F.inside(c(s*R)+off*R*o, np.cos(a)*t-np.sin(a)*o, -o, max(1.2, goal)*R, **kw); v.r, v.d = (np.asarray(x, 'f4') for x in S.turn(v.r, v.d, lean)); return v
 def one(v):
     name, _, rest = v.partition(':'); kw = {}
-    for p in filter(None, rest.split(',')): k, x = p.split('='); kw[k] = x.replace('_', ' ') if k == 'shares' else None if x == 'none' else float(x)
+    for p in filter(None, rest.split(',')): k, x = p.split('='); kw[k] = x.replace('_', ' ') if k == 'shares' else x if k == 'only' and x != 'none' else None if x == 'none' else float(x)
     t = time.time(); view = eye(ROPE, **kw); px, p = CLOTHS.see(view, close=.4); L.save(f'{OUT}/{name}.png', px, 4); m = p.cells(p.m); near = p.cells(p.close); w = p.cw//3; stars = sum(len(s) for s in p.stars)
     q = lambda a: ' '.join('%.2g' % np.quantile(a, x) for x in (.01, .1, .25, .5, .75, .9, .99)); gold = (px[..., 0] > px[..., 2]*1.6) & (px[..., 1] > px[..., 0]*.62) & (px[..., 0] > 60)
     print(f'{name}: {time.time()-t:.0f} s, {p.pieces} pieces, {stars} galaxies, depth {view.depth:.2f}\n   thickness {q(m)}; mean light {px.mean():.1f}\n   nearer than half the way, left third {near[:, :w].sum()/max(1e-9, m[:, :w].sum()):.2f}, middle {near[:, w:2*w].sum()/max(1e-9, m[:, w:2*w].sum()):.2f}, right {near[:, 2*w:].sum()/max(1e-9, m[:, 2*w:].sum()):.2f}\n   gas by distance (W: mean of the picture) '+' '.join(f'{F.FIRST*F.EVERY**i:.2f}:{p.G[i:i+6].sum(0).mean():.2g}' for i in range(0, 60, 6))+f'\n   yellow cells {gold.sum()}, darkest {px[gold].max(1).min() if gold.any() else 0}', flush=True)
