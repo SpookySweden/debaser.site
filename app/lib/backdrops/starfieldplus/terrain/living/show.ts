@@ -10,7 +10,7 @@ import { MM } from './laws';
 import { open, type Maps } from './maps';
 
 /** What a sample has been through (alive/ask.ts, MARK), and burnt since. */
-export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9;
+export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10;
 type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
 /** Changes the square in place. False: nothing of the valley lies in it. */
 export function dress(m: Maps, S: Worn): boolean {
@@ -25,7 +25,7 @@ export function dress(m: Maps, S: Worn): boolean {
     const rim = Math.max(0, Math.min(1, Math.min(u, v, N - u, N - v) / 10)), isIn = rim > 0;
     // (X and Y run two to a cell: some 15 m.)
     // UNDER WATER: whatever of the ground itself lies lower than the flood stands there. So its edge is the land's own.
-    if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; soft(k); continue; }
+    if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; soft(k); S.cover[k] = 0; continue; }
     if (beds !== null && beds[k] === 1) { marks[k] = BED; soft(k); S.cover[k] = 0; continue; }
     const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 3.4 * near * (1 - near);
     if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
@@ -34,7 +34,7 @@ export function dress(m: Maps, S: Worn): boolean {
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
     const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 900) { marks[k] = BARE; continue; } if (hooves > 420) marks[k] = PRESSED;
     const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
-    if (S.l < 8 && (dryMean * (1 - rim) + (isIn ? at(dry, u, v) * rim : 0)) / 100 + torn * 0.3 > 0.8) S.kind[k] = LAND.STRAW;
+    if (marks[k] === 0 && (dryMean * (1 - rim) + (isIn ? at(dry, u, v) * rim : 0)) / 100 + torn * 0.25 > 0.66) marks[k] = GOLD;
     const off = mean * (1 - rim) + (isIn ? at(pale, u, v) * rim : 0); S.wet[k] = Math.max(0, Math.min(255, S.wet[k] + Math.round(off))); if (S.layers !== undefined) S.layers.wet[k] = Math.max(0, Math.min(1, S.layers.wet[k] + off / 255));
   }
   S.alive = marks; return true;
