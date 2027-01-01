@@ -19,7 +19,7 @@ import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aroundSteps } from '../starfieldplus/around';
-import { armsSteps, CARE, matterSteps, setArms } from '../starfieldplus/grand';
+import { armsSteps, matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
 import { farLaid, farShown } from '../starfieldplus/draw-behind';
@@ -414,8 +414,7 @@ export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 export const WARM = { most: 8, drawn: 0 };
 /** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
 const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
-/** The same of the tiny ones before them; and how long (ms) small bites go on sharing one picture. */
-const WARM_TINY = [0, 60, 12, 1];
+/** How long (ms) small bites go on sharing one picture. */
 const WARM_SHARE = 1;
 
 /**
@@ -490,23 +489,13 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   }
   if (sky.portrait?.grains !== undefined) yield* inkedSteps(sky.portrait.grains);
   yield;
-  // What is long here is long the first time only: the code is slow till it has run a while. So first some pictures of next to nothing: each kind once, a few cells across.
-  const tiny = { ...small, w: Math.max(1, env.w >> 5), h: Math.max(1, env.h >> 5) };
-  for (const near of WARM_TINY) {
-    warmTo(sky, near, values);
-    starfieldplusEngine.step(sky, values, tiny);
-    yield;
-    holdFar(sky, values);
-    sky.care.share = CARE.least;
-    yield* renderSteps(sky, values, pixels.subarray(0, tiny.w * tiny.h), {}, tiny);
-    yield;
-  }
-  sky.care.share = 1;
   while (WARM.drawn < WARM.most) {
     // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
     // first time in one picture on the way in to it, of 50 to 110 ms.)
     const near = WARM_HOLE[WARM.drawn % WARM_HOLE.length];
-    warmTo(sky, near, values);
+    if (near === 0 || !sky.holes.some((hole) => hole.giant === true)) goTo(sky, 0, values);
+    else goToHeart(sky, 0, values);
+    if (sky.visit !== null) Object.assign(sky.visit, near === 0 ? { arrive: 1 } : { arrive: 1, zoom: near, shown: near });
     starfieldplusEngine.step(sky, values, small);
     yield;
     holdFar(sky, values);
@@ -516,12 +505,6 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   }
 }
 
-/** The throwaway sky set beside its sun (0), or so far from its great hole. */
-function warmTo(sky: ReturnType<typeof newStars>, near: number, values: Values): void {
-  if (near === 0 || !sky.holes.some((hole) => hole.giant === true)) goTo(sky, 0, values);
-  else goToHeart(sky, 0, values);
-  if (sky.visit !== null) Object.assign(sky.visit, near === 0 ? { arrive: 1 } : { arrive: 1, zoom: near, shown: near });
-}
 /** The size the warming is drawn at: an eighth of the sky each way. */
 function smallOf(env: EngineEnv): EngineEnv {
   return { ...env, w: Math.max(1, env.w >> 3), h: Math.max(1, env.h >> 3), pointer: null, solids: [], random: () => 0.5 };

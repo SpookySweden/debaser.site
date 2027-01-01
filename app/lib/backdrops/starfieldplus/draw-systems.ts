@@ -91,7 +91,8 @@ const SUN_ABOUT = 0.05;
 /** NEAR WAYS: how wide the glow is that the sun one goes to keeps from among the arms (cells, on a picture 600 wide). */
 const MIST = 26;
 /** Every system in view. */
-export function drawSystems(f: DrawGas) {
+/** (The pauses: as `drawBehind`'s, round the worlds of the one you are at.) */
+export function* drawSystems(f: DrawGas) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
     twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, cool, streak, trail, count, most,
@@ -441,6 +442,7 @@ export function drawSystems(f: DrawGas) {
     }
     if (stageR < WHOLE_FROM || dead || loud <= 0) continue;
 
+    yield;
     ({ drawn, bodiesInView, followedAway } = drawWorlds({
       state, values, pixels, w, h, gearG, camera, black, planetColour, planetInk, white, size, readable, orbitsShown, focal, staged, farSys,
       farGround, most, moons, drawn, bodiesInView, visiting, followedPlanet, terrainNow, airy, gearFrameMoons, followedAway, blooming, k,

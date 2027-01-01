@@ -1,5 +1,5 @@
 /* OMEGA's picture, 2, BEHIND EVERYTHING: the galaxy's own body, its jets, the far stars, the old nebulae, the moments. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
-import type { Made } from '../shared/slices';
+import type { Made, Steps } from '../shared/slices';
 import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
@@ -11,7 +11,7 @@ import {
 } from './grand';
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
-import { drawAround, setSources } from './around';
+import { drawAround, sourcesSteps } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { farSkyShut } from './inside';
@@ -397,7 +397,7 @@ export function* drawBehind(f: OpenFrame) {
   const holed = { is: false };
   /** A hole drawn GRAND, with all it has round it, behind it and in front. */
   // (G1: a hole is the galaxy's: from the galaxy camera, also when drawn in among the systems.)
-  const drawWhole = (hole: Hole, own: number, colour: number, whole: number): void => {
+  const drawWhole = function* (hole: Hole, own: number, colour: number, whole: number): Steps<void> {
     // (NIGHT SKY: drawn away it is that much smaller, and gone from the picture before it is a speck.)
     const dark = own / holeAway(hole, gcam);
     const part = whole * holeLight(hole, own, gcam);
@@ -420,13 +420,16 @@ export function* drawBehind(f: OpenFrame) {
     holed.is = true;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
     // their places as it draws away, and are worked out once.)
-    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own * (hole.giant === true ? heartGear(hole) : 1), 1));
+    yield* sourcesSteps(starless ? NO_SUNS : state.systems, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own * (hole.giant === true ? heartGear(hole) : 1), 1));
+    yield;
     drawAround(pixels, w, h, look, true, ink);
+    yield;
     // ONE BLACK HOLE: as everywhere, until one is so near that only its light's true ways will do (`one-heart.ts`).
     const tangent = Math.tan(Math.min(1.5, grand.edge));
     const here = drawnHere(tangent, grand.front);
     if (here < 1) drawGrand(pixels, w, h, here > 0 ? { ...look, part: part * (1 - here) } : look, ink);
     if (here > 0) drawOne(pixels, w, h, { x: grand.hx, y: grand.hy, r: gcam.focal * tangent, plane: planeSeen(gcam, DISC_PLANE.p, DISC_PLANE.q), id: Math.round(hole.x * 97 + hole.z * 31), clock: look.clock, colour, white, black: f.black, part: part * here }, ink);
+    yield;
     drawAround(pixels, w, h, look, false, ink);
     if (hole !== mainHole && mainHole !== null) {
       const { on } = grand;
