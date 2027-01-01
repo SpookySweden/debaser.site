@@ -8,6 +8,9 @@ import Pic from './Pic';
 import { playIdOf, PLAYERS, usePlaying, type Now } from './player';
 import { factsOf, type Watch } from './things';
 
+/** So many episodes stand there at once: enough for most seasons, and a series of hundreds does not fill the page. */
+const EPISODES = 24;
+
 /**
  * A thing being watched: it runs at the top the moment it is touched, and under it stands what it is, which episode, and what is
  * like it. The list one came from lies untouched behind it.
@@ -19,6 +22,8 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
   const state = usePlaying(now);
   const film = thing.kind !== 'video' && thing.tmdb !== undefined;
   const [season, setSeason] = useState(now.season ?? 1);
+  // The block of episodes one is in; EARLIER and LATER turn it.
+  const [block, setBlock] = useState(() => Math.floor(((now.episode ?? 1) - 1) / EPISODES));
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
@@ -66,19 +71,35 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
             {seasons.length > 1 ? (
               <p className="way-words" role="group" aria-label="Season">
                 {seasons.map((each) => (
-                  <button key={each.season} type="button" aria-pressed={each.season === season} onClick={() => setSeason(each.season)} data-explain="Shows the episodes of this season.">
+                  <button key={each.season} type="button" aria-pressed={each.season === season} onClick={() => {
+                      setSeason(each.season);
+                      setBlock(0);
+                    }} data-explain="Shows the episodes of this season.">
                     Season {each.season}
                   </button>
                 ))}
               </p>
             ) : null}
             <p className="way-numbers" role="group" aria-label={`Episodes of season ${season}`}>
-              {Array.from({ length: episodes }, (_, n) => n + 1).map((each) => (
+              {Array.from({ length: Math.max(0, Math.min(EPISODES, episodes - block * EPISODES)) }, (_, n) => block * EPISODES + n + 1).map((each) => (
                 <button key={each} type="button" aria-pressed={now.season === season && now.episode === each} aria-label={`Episode ${each}`} onClick={() => onChange({ ...now, season, episode: each, from: 0 })} data-explain="Plays this episode from its start.">
                   {each}
                 </button>
               ))}
             </p>
+            {episodes > EPISODES ? (
+              <p className="way-words">
+                <button type="button" disabled={block === 0} onClick={() => setBlock((at) => at - 1)} data-explain="Shows the episodes before these.">
+                  Earlier
+                </button>
+                <span>
+                  {block * EPISODES + 1} to {Math.min(episodes, (block + 1) * EPISODES)} of {episodes}
+                </span>
+                <button type="button" disabled={(block + 1) * EPISODES >= episodes} onClick={() => setBlock((at) => at + 1)} data-explain="Shows the episodes after these.">
+                  Later
+                </button>
+              </p>
+            ) : null}
           </div>
         ) : null}
         {thing.about ? <p className="way-about">{thing.about}</p> : null}

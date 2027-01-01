@@ -38,7 +38,7 @@ const film = (n, type = 'movie') => ({
   id: `media:tmdb-${type}-${n}`, platform: 'kino', externalId: `tmdb-${type}-${n}`, kind: 'video', url: `https://www.themoviedb.org/${type}/${n}`, canonicalUrl: `https://www.themoviedb.org/${type}/${n}`,
   title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}${n % 5 === 0 ? ' with a name so long that it needs two lines and more' : ''}`, publishedAt: `${1960 + ((n * 7) % 66)}-05-01T00:00:00.000Z`, fetchedAt: '2027-01-01T00:00:00.000Z',
   thumbnailUrl: `https://image.tmdb.org/t/p/w342/${type}${n}.jpg`,
-  media: { type, tmdbId: n, copies: [], details: { title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}`, date: `${1960 + ((n * 7) % 66)}-05-01`, overview: 'Somebody wants something, somebody else does not want them to have it, and by the end neither is who they were. '.repeat(1 + (n % 3)), genres: [GENRES[n % 6], GENRES[(n + 2) % 6]], ...(type === 'movie' ? { runtimeMinutes: 80 + (n % 70) } : { seasons: [{ season: 1, episodes: 8 }, { season: 2, episodes: 10 }] }) } },
+  media: { type, tmdbId: n, copies: [], details: { title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}`, date: `${1960 + ((n * 7) % 66)}-05-01`, overview: 'Somebody wants something, somebody else does not want them to have it, and by the end neither is who they were. '.repeat(1 + (n % 3)), genres: [GENRES[n % 6], GENRES[(n + 2) % 6]], ...(type === 'movie' ? { runtimeMinutes: 80 + (n % 70) } : { seasons: [{ season: 1, episodes: n % 20 === 1 ? 900 : 8 }, { season: 2, episodes: 10 }] }) } },
 });
 const clip = (n, place = 'youtube') => ({
   id: `${place}:clip${n}`, platform: place, externalId: `clip${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=clip${n}`, canonicalUrl: `https://www.youtube.com/watch?v=clip${n}`,
@@ -216,6 +216,25 @@ async function hold(browser) {
   await page.waitForSelector('.disc-root[data-near="open"]', { timeout: 5000 }).catch(() => undefined);
   await sleep(1200);
   ok('HOME, and in again: still WATCH, no doors', home && (await has(page, '.way-parts')) && !(await has(page, '.way-doors')));
+  // A series of 900 episodes: some of them stand there, the rest one turn away; season 2, episode 3.
+  await page.locator('.way-line button', { hasText: 'Series' }).tap();
+  await page.waitForFunction(() => document.querySelector('.way-flip button')?.textContent?.startsWith('Series'), null, { timeout: 5000 });
+  await sleep(300);
+  await page.locator('.way-flip button').first().tap();
+  await sleep(700);
+  const many = await page.locator('.way-numbers button').count();
+  await page.locator('.way-episodes .way-words button', { hasText: 'Later' }).tap();
+  await sleep(200);
+  const turned = await page.locator('.way-numbers button').first().textContent();
+  await page.locator('.way-episodes button', { hasText: 'Season 2' }).tap();
+  await sleep(200);
+  await page.locator('.way-numbers button').nth(2).tap();
+  await sleep(500);
+  ok('a long series, and any episode of it', many === 24 && turned === '25' && (await page.locator('.way-facts').first().textContent())?.startsWith('Season 2, episode 3') === true && (await has(page, 'iframe[src*="/2/3"]')), `${many}, ${turned}, ${await page.locator('.way-facts').first().textContent()}`);
+  await page.goBack();
+  await sleep(500);
+  await page.locator('.way-line button', { hasText: 'Films' }).tap();
+  await sleep(600);
   // FIND: its name and one touch.
   await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
   await page.keyboard.type('number 8', { delay: 25 });

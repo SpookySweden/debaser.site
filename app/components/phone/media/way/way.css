@@ -215,21 +215,26 @@
   text-align: left;
 }
 
-.way-flip b,
-.way-flip i {
-  display: block;
+.way-flip button > b,
+.way-flip button > i {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.way-flip b {
+/* (Two lines stand there for each name, so that the list below does not move from cover to cover.) */
+.way-flip button > b {
   margin-top: calc(var(--spacing) * 2);
   font-size: var(--text-headline);
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
-.way-flip i {
+.way-words button:disabled {
+  opacity: 0.45;
+}
+
+.way-flip button > i {
   font-size: var(--text-title);
 }
 
