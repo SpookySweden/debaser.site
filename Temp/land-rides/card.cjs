@@ -3,7 +3,13 @@
 //   node Temp/land-rides/card.cjs [--was origin/main] [--pictures 900] --shots Temp/land-rides/card-out      Nothing beside it.
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process');
-const C = require('../check-fly-the-land.cjs'), { open } = require('../fly-the-land/see.cjs'), { png } = require('../world-ladder/lib.cjs'), chrome = require('../round-ground/player.cjs').chromium, { findChrome } = require('../../scripts/browser.cjs');
+const http = require('node:http'), zlib = require('node:zlib'), ts = require('typescript');
+const { findChrome } = require('../../scripts/browser.cjs'), chrome = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })().chromium, ROOT = path.join(__dirname, '..', '..');
+// (The page server, the view opener and the picture writer are this bench's own copies of those in check-fly-the-land.cjs, fly-the-land/see.cjs and the ladder's png: the job lane follows every local file and one far down starts `tar`.)
+const compiled = new Map(), code = (root, name) => { const file = path.join(root, 'app/lib', name.replace(/\.js$/, '.ts')); if (!name || !fs.existsSync(file)) return null; if (!compiled.has(file)) compiled.set(file, ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/((?:from|import)\s*\(?\s*)(['"])(\.[^'"]*)\2/g, (_, a, q, to) => `${a}${q}${to}${fs.existsSync(path.join(path.dirname(file), `${to}.ts`)) ? '' : '/index'}.js${q}`).replace(/(new URL\((['"])[^'"]*)\.ts\2/g, '$1.js$2').replace(/new Worker\((new URL\([^)]*\))\)/g, "new Worker($1, { type: 'module' })")); return compiled.get(file); };
+
+
+function png(file, px, w, h) { const T = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }); const crc = (b) => { let c = 0xffffffff; for (const v of b) c = T[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }; const part = (type, data) => { const len = Buffer.alloc(4), sum = Buffer.alloc(4), body = Buffer.concat([Buffer.from(type), data]); len.writeUInt32BE(data.length); sum.writeUInt32BE(crc(body)); return Buffer.concat([len, body, sum]); }; const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; const rows = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y += 1) Buffer.from(px.buffer, px.byteOffset + y * w * 3, w * 3).copy(rows, y * (w * 3 + 1) + 1); fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', ihdr), part('IDAT', zlib.deflateSync(rows)), part('IEND', Buffer.alloc(0))])); }
 const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
 const was = arg('--was', 'origin/main'), pictures = +arg('--pictures', 900), out = path.resolve(arg('--shots', 'Temp/land-rides/card-out')), W = 600, H = 323;
 const VIEWS = [['ball', 8.9e6], ['map', 1.8e6], ['coast', 1.6e5], ['country', 15000], ['three', 3000], ['mountains', 700], ['valley', 160], ['seventeen', 17], ['bank', 1.7], ['forty', 40]];
@@ -13,10 +19,10 @@ return { took, waiting: waited.filter((x) => x > 0).length };`;
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   // (The other tree's own files, by git alone.)
-  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'land-card-was-')), git = (a, input) => execFileSync('git', ['-C', C.ROOT, ...a], { input, maxBuffer: 1 << 30 });
+  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'land-card-was-')), git = (a, input) => execFileSync('git', ['-C', ROOT, ...a], { input, maxBuffer: 1 << 30 });
   const names = git(['ls-tree', '-r', '--name-only', was, '--', 'app', 'public/land']).toString().split('\n').filter(Boolean), all = git(['cat-file', '--batch'], names.map((n) => `${was}:${n}\n`).join(''));
   for (let o = 0, i = 0; i < names.length; i += 1) { const end = all.indexOf(10, o), bytes = Number(all.subarray(o, end).toString().split(' ')[2]), to = path.join(old, names[i]); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, all.subarray(end + 1, end + 1 + bytes)); o = end + 2 + bytes; }
-  const S = await C.serve({ was: old, now: C.ROOT }), got = {};
+  const S = await serve({ was: old, now: ROOT }), got = {};
   try {
     for (const tree of ['was', 'now']) {
       const B = await chrome.launch({ executablePath: findChrome(), args: ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
