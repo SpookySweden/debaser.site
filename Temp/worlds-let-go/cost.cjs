@@ -17,7 +17,7 @@ if (process.argv[2] === '--one') (async () => {
   class Shim { constructor() { helpers.begun += 1; this.w = new Worker(path.join(__dirname, '..', 'soft-landing', 'helper.cjs'), { workerData: { which: 'new', plants: [] } }); this.w.on('message', (data) => { helpers.answers += 1; this.onmessage?.({ data }); }); this.w.on('error', (e) => { helpers.failed += 1; this.onerror?.({ message: String(e), preventDefault() {} }); }); this.w.unref(); } postMessage(m, t) { this.w.postMessage(m, t); } terminate() { this.w.terminate(); } }
   const p = await K.open({ W, H, real: true }), pool = p.L('starfieldplus/terrain/bake-thread.ts').createBakePool(() => new Shim(), { idleMs: 60_000 });
   p.L('starfieldplus/terrain/tiles.ts').bakeHand.start = () => pool;
-  const list = K.worldsOf(p, few), said = Object.fromEntries(LEGS.map((l) => [l, []]));
+  const list = K.worldsOf(p, few), said = Object.fromEntries(LEGS.map((l) => [l, []])), late = [];
   let next = performance.now();
   const picture = async (into) => {
     // (The next sixtieth of a second, the helpers heard meanwhile.)
@@ -29,10 +29,10 @@ if (process.argv[2] === '--one') (async () => {
     p.SIM.goTo(p.g, k, p.values(), q); p.g.visit.seconds = Math.min(p.g.visit.seconds, 3);
     while (p.g.visit.arrive < 1) await picture(said[`${what}, flight`]);
     for (let i = 0; i < 60; i += 1) await picture(said[`${what}, orbit`]);
-    for (let i = 0; i < 70; i += 1) { const t = p.g.visit?.terrain; if (t) t.c.lhAim = Math.log(Math.max(0.05, 0.5 * 0.92 ** i)); else p.g.visit.zoom = Math.max(0.05, p.g.visit.zoom * 0.92); await picture(said[`${what}, down`]); }
+    for (let i = 0; i < 70; i += 1) { const t = p.g.visit?.terrain; if (t) t.c.lhAim = Math.log(Math.max(0.05, 0.5 * 0.92 ** i)); else p.g.visit.zoom = Math.max(0.05, p.g.visit.zoom * 0.92); await picture(said[`${what}, down`]); const ms = said[`${what}, down`].at(-1); /* (Where on the way down a late one fell: which world, which picture of its 70 (a sixtieth each), how high in the world's radii, how long.) */ if (ms > 35) late.push([what, n, i, t ? +Math.exp(t.c.lh).toFixed(3) : null, Math.round(ms)]); }
   }
   const of = Object.fromEntries([...LEGS.map((l) => [l, figures(said[l])]), ['the whole', figures(LEGS.flatMap((l) => said[l]))]]);
-  process.stdout.write(JSON.stringify({ of, helpers: { ...helpers, alive: pool.alive() }, gone: p.g.terrain.gone?.size ?? 0 }), () => process.exit(0));
+  process.stdout.write(JSON.stringify({ of, late, helpers: { ...helpers, alive: pool.alive() }, gone: p.g.terrain.gone?.size ?? 0 }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 else if (process.argv[2] === '--sum') {
   const said = process.argv.slice(3).flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/PAIR (\{.*\})/g)].map((m) => JSON.parse(m[1])));
@@ -55,9 +55,10 @@ else if (process.argv[2] === '--sum') {
   // (Up to 12 pairs every way of turning them round; above that, 4,096 ways by dice that are the same each time.)
   const dice = () => ((seed = (seed * 16807) % 2147483647) % 2 === 0 ? -1 : 1);
   for (let w = 0; w < ways; w += 1) if (most(pairs.map((_, n) => (pairs.length <= 12 ? ((w >> n) & 1 ? -1 : 1) : dice()))) >= seen - 1e-9) as += 1;
-  const chance = as / ways, bar = pairs.length >= 12 ? 0.1 : 0.05, miss = over.length > 0 && chance < bar;
+  // (Six pairs or fewer than twelve: a miss under 5 in 100; twelve, the laptop's most: under 10. More than twelve, GitHub's: a miss only under 5; from 5 to 10 "probably", and 24 pairs more.)
+  const chance = as / ways, bar = pairs.length === 12 ? 0.1 : 0.05, miss = over.length > 0 && chance < bar, likely = over.length > 0 && !miss && pairs.length > 12 && chance < 0.1;
   console.log(`over the allowance: ${over.length === 0 ? 'none' : over.map((r) => `${r.part}, ${r.k} +${r.by.toFixed(2)} (${r.may.toFixed(2)} allowed)`).join('; ')}`);
-  console.log(`${pairs.length < 6 ? 'TOO FEW PAIRS for a verdict' : over.length === 0 ? 'PASS' : miss ? `MISS (chance ${(100 * chance).toFixed(0)} in 100)` : `NOT A MISS (chance gives as much ${(100 * chance).toFixed(0)} times in 100)`}`);
+  console.log(`${pairs.length < 6 ? 'TOO FEW PAIRS for a verdict' : over.length === 0 ? 'PASS' : miss ? `MISS (chance ${(100 * chance).toFixed(0)} in 100)` : likely ? `PROBABLY A MISS (chance ${(100 * chance).toFixed(0)} in 100): send 24 pairs more` : `NOT A MISS (chance gives as much ${(100 * chance).toFixed(0)} times in 100)`}`);
 } else {
   const pairs = +arg('--pairs', 2), was = arg('--was', 'origin/main'), size = arg('--size', '600x323'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'let-go-cost-'));
   // (Main's own files whole, with these benches beside them, and the same packages.)
