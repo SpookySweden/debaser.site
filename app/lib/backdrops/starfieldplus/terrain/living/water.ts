@@ -76,7 +76,7 @@ function scour(m: Maps, ran: Int32Array): void {
 /** RIVERS: what runs at its most, against the bed the river has made itself (the middling year's greatest). Over that it stands on the land beside it as high as that much water must. */
 function rivers(m: Maps): void {
   const { F, peak, usual, most, flood, earth, rich, tally } = m; flood.fill(0); const rise = new Int16Array(M);
-  for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (peak[c] > most[c]) most[c] = peak[c]; if (usual[c] > 0 && peak[c] > usual[c]) { const x = peak[c] / usual[c]; rise[c] = whole(F.bank[c] * (root(x) - 1)); } }
+  for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (peak[c] > most[c]) most[c] = peak[c]; if (peak[c] < m.least[c]) m.least[c] = peak[c]; if (usual[c] > 0 && peak[c] > usual[c]) { const x = peak[c] / usual[c]; rise[c] = whole(F.bank[c] * (root(x) - 1)); } }
   // (It covers no more land than it has water for: three hours of what is more than the bed holds.)
   const many = new Int32Array(M), wants = new Float64Array(M); for (let c = 0; c < M; c += 1) { const b = F.at[c]; if (b >= 0 && rise[b] > 0 && F.brook[c] === 0 && rise[b] > F.over[c]) wants[b] += (rise[b] - F.over[c]) * 100 * MM; }
   for (let c = 0; c < M; c += 1) if (wants[c] > 0) { const has = ((peak[c] - usual[c]) / 1000) * 10800; if (has < wants[c]) rise[c] = Math.floor(rise[c] * Math.sqrt(has / wants[c])); }

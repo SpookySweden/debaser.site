@@ -11,22 +11,24 @@ import { LIVE, MM } from './laws';
 import { skyOf } from './weather';
 
 /** A line of the book: which day, what, where (a cell), how great, and BECAUSE OF WHICH EARLIER LINES, each with how much of it was that one's (in 100). `says`: the numbers beside it. */
-export type Line = { no: number; day: number; what: 'dry' | 'fire' | 'flood' | 'hunger' | 'snow'; at: number; size: number; because: readonly (readonly [number, number])[]; says: Record<string, number> };
+export type Line = { no: number; day: number; /** Who did it or whom it befell, where that is somebody. */ who?: string; what: 'dry' | 'fire' | 'flood' | 'hunger' | 'snow'; at: number; size: number; because: readonly (readonly [number, number])[]; says: Record<string, number> };
 /** A herd as it is today. */
 export type Beasts = { no: number; many: number; ground: number; x: number; y: number; at: number; short: number; hungry: number };
+/** WHAT PEOPLE MAKE OF A PLACE (map 4): wild, or one of the field's states, or a wood that was cut. Nobody writes it yet: the people do (step 4). */
+export const USE = { WILD: 0, TILLED: 1, SOWN: 2, STANDING: 3, STUBBLE: 4, RESTING: 5, STUMPS: 6 } as const;
 /** Laws that can be left out, to see what hung on them. */
 export type Cut = { fire?: boolean; herds?: boolean; snowWind?: boolean };
 export type Maps = {
   P: Piece; F: Flow; L: Places; sky: Sky; cut: Cut; day: number;
   /** 1 GROUND: earth taken away or laid down (sixteenths of mm); what its roots' ground holds. */ earth: Int32Array; holds: Int32Array;
   /** 2 WATER (sixteenths of mm): running, in the roots' ground, in the water table, as snow. */ run: Int32Array; soil: Int32Array; table: Int32Array; snow: Int32Array;
-  /** 3 WARMTH: tenths of a degree off the day's warmth at the sea. */ off: Int16Array;
+  /** 3 WARMTH: tenths of a degree off the day's warmth at the sea. (Whoever burns something may write to it, and takes back what was given when the fire is out.) */ off: Int16Array;
   /** 4 COVER: green and straw (kilos a hectare of open ground), wood and what it can be (in 100), its floor's litter, silt's gift (0 to 400), how wet straw and the wood's floor are (0 to 100). */
-  green: Int16Array; straw: Int16Array; wood: Uint8Array; woodTo: Uint8Array; litter: Int16Array; rich: Int16Array; damp: Uint8Array; floor: Uint8Array; /** What a storm let fall there today (sixteenths of mm). */ wetted: Int16Array;
+  green: Int16Array; straw: Int16Array; wood: Uint8Array; woodTo: Uint8Array; litter: Int16Array; rich: Int16Array; damp: Uint8Array; floor: Uint8Array; /** What a storm let fall there today (sixteenths of mm). */ wetted: Int16Array; /** `USE`. */ use: Uint8Array;
   /** 5 BURNT: burning now; days since (0: not within memory); which line of the book. */ fire: Uint8Array; ash: Int16Array; burntBy: Int32Array;
-  /** 6 TREAD: hooves of the last months; what was eaten of late (kilos a hectare) and by whom. */ worn: Int32Array; eaten: Int16Array; eater: Int8Array;
+  /** 6 TREAD: hooves and feet of the last months, feet by their weight; what was eaten of late (kilos a hectare) and by whom. */ worn: Int32Array; eaten: Int16Array; eater: Int8Array;
   /** What ran where at its most today (sixteenths of mm over a cell, a second, times 1,000), at which hour, how much of it from black ground and from melting (in 100); this year's most, the last years'; where a river stands out of its bed today (decimetres). */
-  peak: Float64Array; when: Uint8Array; black: Uint8Array; melt: Uint8Array; most: Float64Array; years: Float64Array[]; usual: Float64Array; flood: Uint8Array;
+  peak: Float64Array; when: Uint8Array; black: Uint8Array; melt: Uint8Array; most: Float64Array; /** ...and what ran on the driest day of this year so far, and of the last one: a brook that ran all year has more than nothing. */ least: Float64Array; lasts: Float64Array; years: Float64Array[]; usual: Float64Array; flood: Uint8Array;
   /** Water of the black ground and of melting, on its way. */ runB: Int32Array; runM: Int32Array; /** Water still on its way from beyond the edge. */ beyond: number[];
   /** Earth on its way in each brook today (sixteenths of mm over a cell). */ mud: Int32Array;
   herds: Beasts[]; book: Line[]; /** The dry time that is on now, if it is (a line of the book). */ dry: number; dryDays: number;
@@ -34,8 +36,8 @@ export type Maps = {
 };
 export function mapsOf(P: Piece, data: SkyData, of: (i: number, j: number) => Square, cut: Cut = {}, F = flowOf(P, of), L = placesOf(P)): Maps {
   const M = N * N, I = () => new Int32Array(M), m: Maps = {
-    P, F, L, sky: skyOf(P, data), cut, day: 0, earth: I(), holds: I(), run: I(), soil: I(), table: I(), snow: I(), off: new Int16Array(M), green: new Int16Array(M), straw: new Int16Array(M), wood: P.wood.slice(), woodTo: P.wood.slice(), litter: new Int16Array(M), rich: new Int16Array(M), damp: new Uint8Array(M).fill(100), floor: new Uint8Array(M).fill(100), wetted: new Int16Array(M),
-    fire: new Uint8Array(M), ash: new Int16Array(M), burntBy: I().fill(-1), worn: I(), eaten: new Int16Array(M), eater: new Int8Array(M).fill(-1), peak: new Float64Array(M), when: new Uint8Array(M), black: new Uint8Array(M), melt: new Uint8Array(M), most: new Float64Array(M), years: [], usual: new Float64Array(M), flood: new Uint8Array(M), runB: I(), runM: I(), beyond: F.inlets.map(() => 0),
+    P, F, L, sky: skyOf(P, data), cut, day: 0, earth: I(), holds: I(), run: I(), soil: I(), table: I(), snow: I(), off: new Int16Array(M), green: new Int16Array(M), straw: new Int16Array(M), wood: P.wood.slice(), woodTo: P.wood.slice(), litter: new Int16Array(M), rich: new Int16Array(M), damp: new Uint8Array(M).fill(100), floor: new Uint8Array(M).fill(100), wetted: new Int16Array(M), use: new Uint8Array(M),
+    fire: new Uint8Array(M), ash: new Int16Array(M), burntBy: I().fill(-1), worn: I(), eaten: new Int16Array(M), eater: new Int8Array(M).fill(-1), peak: new Float64Array(M), when: new Uint8Array(M), black: new Uint8Array(M), melt: new Uint8Array(M), most: new Float64Array(M), least: new Float64Array(M).fill(1e12), lasts: new Float64Array(M), years: [], usual: new Float64Array(M), flood: new Uint8Array(M), runB: I(), runM: I(), beyond: F.inlets.map(() => 0),
     mud: I(), herds: cut.herds === false ? [] : L.herds.map((h) => ({ no: h.no, many: h.many, ground: h.home, x: L.grounds[h.home].seed % N, y: Math.floor(L.grounds[h.home].seed / N), at: L.grounds[h.home].seed, short: 0, hungry: 0 })), book: [], dry: -1, dryDays: 0, tally: { rain: 0, given: 0, drunk: 0, gone: 0, worn: 0, laid: 0 } };
   const { holds } = LIVE, sunny = P.lat < 0 ? -1 : 1;
   for (let c = 0; c < M; c += 1) {

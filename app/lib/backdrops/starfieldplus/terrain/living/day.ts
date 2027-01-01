@@ -16,7 +16,7 @@ export function nextDay(m: Maps): Weather {
   const w = weatherOf(m.P, m.sky, m.day); let live = lives.get(m); if (live === undefined) { live = new Map(); lives.set(m, live); }
   for (let c = 0; c < 65536; c += 1) { T[c] = w.warm + m.off[c]; m.wetted[c] = w.storm === null ? 0 : Math.min(30000, whole((w.rain * 2 * inStorm(w.storm, c)) / 256)); }
   waterDay(m, w, T); floods(m); drought(m); fireDay(m, w, live); greenDay(m, w, T); if (m.herds.length > 0) herdsDay(m);
-  m.day += 1; if (m.day % YEAR === 0) { m.years.push(m.most.slice()); if (m.years.length > LIVE.years) m.years.shift(); m.most.fill(0); if (m.years.length < LIVE.years) return w; for (let c = 0; c < 65536; c += 1) { if (m.F.brook[c] === 0) continue; const v = m.years.map((y) => y[c]).sort((a, b) => a - b); m.usual[c] = v[LIVE.years >> 1]; } usualOf(m); }
+  m.day += 1; if (m.day % YEAR === 0) { m.years.push(m.most.slice()); if (m.years.length > LIVE.years) m.years.shift(); m.most.fill(0); m.lasts.set(m.least); m.least.fill(1e12); if (m.years.length < LIVE.years) return w; for (let c = 0; c < 65536; c += 1) { if (m.F.brook[c] === 0) continue; const v = m.years.map((y) => y[c]).sort((a, b) => a - b); m.usual[c] = v[LIVE.years >> 1]; } usualOf(m); }
   return w;
 }
 /** (A brook on which no storm fell in those years has made its bed in the years before them: none is narrower than the valley's brooks are for as much land.) */
