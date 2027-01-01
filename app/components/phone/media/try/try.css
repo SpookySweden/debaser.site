@@ -1,0 +1,591 @@
+/* The three sketches of MEDIA on the phone (`/m/disc/media?try=a|b|c`). Token names only. Throwaway with them. */
+
+.disc-page:has(> .try) {
+  overflow: hidden;
+  padding: 0;
+}
+
+.try {
+  position: absolute;
+  inset: var(--disc-head, 0px) 0 0;
+  overflow: hidden;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.try h2 {
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.08);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------------------------------------ what they share */
+.try-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-index-dock);
+  display: flex;
+  align-items: stretch;
+  height: calc(var(--spacing-tap) * 1.1);
+  pointer-events: none;
+}
+
+.try-top > * {
+  pointer-events: auto;
+}
+
+.try-top-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.try-find-key {
+  margin-left: auto;
+  min-width: calc(var(--spacing-tap) * 2);
+  padding: 0 calc(var(--spacing) * 4);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: var(--color-paper);
+}
+
+.try-held {
+  flex: 1;
+  min-width: 0;
+  padding: 0 calc(var(--spacing) * 4);
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  text-align: left;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.try-held span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-heading) * 1.1);
+}
+
+.try-held i {
+  flex: none;
+  font-style: normal;
+  font-size: var(--text-title);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.try-find {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-index-banner);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper);
+}
+
+.try-find-line {
+  display: flex;
+  border-bottom: var(--border-width-thick) solid var(--disc-dye);
+}
+
+.try-find-line input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--spacing-tap) * 1.4);
+  padding: 0 calc(var(--spacing) * 4);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  color: var(--color-ink);
+  background: transparent;
+  outline: none;
+}
+
+.try-find-line button,
+.try-screen-line button {
+  padding: 0 calc(var(--spacing) * 4);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.try-find ul {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 0 calc(var(--disc-dome, 0px) + var(--spacing-tap));
+  list-style: none;
+}
+
+.try-find li button {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 4);
+  width: 100%;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  text-align: left;
+}
+
+.try-find-pic {
+  flex: none;
+  width: calc(var(--spacing-tap) * 1.7);
+  height: calc(var(--spacing-tap) * 1.7);
+  overflow: hidden;
+}
+
+.try-find-pic .try-sleeve b {
+  font-size: var(--text-label);
+}
+
+.try-find b,
+.try-find i {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.try-find li b {
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  line-height: 1.2;
+}
+
+.try-find i {
+  font-style: normal;
+  font-size: var(--text-title);
+}
+
+.try-none {
+  padding: calc(var(--spacing) * 6) calc(var(--spacing) * 4);
+  font-size: var(--text-heading);
+}
+
+.try-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  -webkit-user-drag: none;
+}
+
+.try-cover[data-whole] {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+.try-sleeve {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--spacing) * 4);
+  text-align: left;
+  overflow: hidden;
+  color: var(--dye-black);
+  background: var(--dye-daffodil);
+}
+
+.try-sleeve[data-kind='music'] {
+  background: var(--dye-candy);
+}
+
+.try-sleeve b {
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.2);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+
+.try-sleeve i {
+  font-style: normal;
+  font-size: var(--text-title);
+}
+
+/* What a tap does, in its corner. The one thing that looks like a key. */
+.try-act {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  line-height: 1;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+/* (The one video layer lies over the box, z 1: this stays under it.) */
+.try-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--color-paper);
+  border-bottom: var(--border-width-thick) solid var(--disc-dye);
+}
+
+.try:has(.try-screen) .try-top {
+  visibility: hidden;
+}
+
+.try-screen-box {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--dye-black);
+}
+
+.try-screen-box[data-picture] {
+  aspect-ratio: 1;
+}
+
+.try-screen-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.try-screen-line {
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--spacing) * 4);
+}
+
+.try-screen-line p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+}
+
+/* ------------------------------------------------------------------------------------------------ A. hold a word */
+.try-hold {
+  --try-one: calc(100% - var(--disc-dome, 88px) - var(--spacing-tap) * 0.5);
+}
+
+.try-roll {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.try-one {
+  height: var(--try-one);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  overflow: hidden;
+}
+
+.try-one:last-child {
+  margin-bottom: calc(var(--disc-dome, 88px) + var(--spacing-tap) * 0.5);
+}
+
+.try-one-pic {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--dye-black);
+}
+
+.try-one-pic > .try-cover {
+  position: relative;
+}
+
+.try-one-pic > .try-sleeve {
+  padding-top: calc(var(--spacing-tap) * 1.4);
+}
+
+.try-one-pic > .try-sleeve b {
+  font-size: calc(var(--text-5xl) * 0.9);
+}
+
+/* Round a cover that does not fill the page: itself again, large, seen through a dither. */
+.try-one-field {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+
+.try-one-field::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: conic-gradient(var(--dye-black) 25%, transparent 0 50%, var(--dye-black) 0 75%, transparent 0);
+  background-size: calc(var(--spacing) * 1) calc(var(--spacing) * 1);
+}
+
+.try-one-field .try-cover {
+  image-rendering: pixelated;
+}
+
+.try-one h2,
+.try-words {
+  padding: 0 calc(var(--spacing) * 4);
+}
+
+.try-one h2 {
+  flex: none;
+  font-size: calc(var(--text-headline) * 1.2);
+}
+
+.try-words {
+  flex: none;
+  min-height: calc(var(--spacing-tap) * 2);
+  padding-bottom: calc(var(--spacing) * 2);
+}
+
+.try-words p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 5);
+  max-height: calc(var(--spacing-tap) * 1);
+  overflow: hidden;
+}
+
+.try-words button {
+  min-height: var(--spacing-tap);
+  font-size: calc(var(--text-heading) * 1.15);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: var(--border-width-thick);
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  white-space: nowrap;
+}
+
+.try-words button[aria-pressed='true'] {
+  padding: 0 calc(var(--spacing) * 2);
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+  text-decoration: none;
+}
+
+/* ------------------------------------------------------------------------------------------------ B. near and far */
+.try-wall canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  font-family: var(--font-body);
+  outline: none;
+}
+
+.try-wall canvas:focus-visible {
+  outline: var(--border-width-thick) solid var(--disc-dye);
+  outline-offset: calc(var(--border-width-thick) * -1);
+}
+
+.try-columns {
+  position: absolute;
+  top: calc(var(--spacing-tap) * 1.1);
+  left: 0;
+  right: 0;
+  height: var(--spacing-tap);
+  background: var(--color-paper);
+  overflow: hidden;
+}
+
+.try-wall .try-top {
+  background: var(--color-paper);
+}
+
+.try-wall[data-level='2'] .try-top {
+  background: transparent;
+}
+
+.try-columns[data-hidden] {
+  visibility: hidden;
+}
+
+.try-columns button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: calc(var(--spacing-tap) * 2.4);
+  height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+}
+
+.try-under[data-wall] {
+  text-align: center;
+}
+
+.try-under[data-wall] .try-act {
+  position: static;
+  display: inline-block;
+  margin-top: calc(var(--spacing) * 1);
+}
+
+.try-further {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-tap) * 1.5);
+  z-index: var(--z-index-dock);
+  min-height: calc(var(--spacing-tap) * 1.1);
+  padding: 0 calc(var(--spacing) * 2.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
+/* ------------------------------------------------------------------------------------------------ C. the crate */
+.try-crate {
+  --try-side: min(76vw, calc(100dvh - var(--disc-head, 60px) - var(--disc-dome, 88px) - var(--spacing-tap) * 9));
+  --try-front: calc(var(--spacing-tap) * 6.1);
+}
+
+.try-riffle {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.try-stage {
+  position: sticky;
+  top: 0;
+  height: 100%;
+  margin-bottom: calc((100dvh - var(--disc-head, 60px)) * -1);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.try-step {
+  scroll-snap-align: start;
+}
+
+.try-riffle > div:last-child {
+  padding-bottom: calc(100dvh - var(--disc-head, 60px) - 92px);
+}
+
+.try-stand,
+.try-divider {
+  position: absolute;
+  top: var(--try-front);
+  left: calc(50% - var(--try-side) / 2);
+  width: var(--try-side);
+  height: var(--try-side);
+  transform-origin: 50% 100%;
+  will-change: transform;
+  background: var(--color-paper);
+  border: var(--border-width-thick) solid var(--dye-black);
+}
+
+:root[data-scheme='dark'] .try-stand {
+  border-color: var(--dye-ash);
+}
+
+.try-stand .try-sleeve {
+  padding-top: calc(var(--spacing) * 2);
+}
+
+.try-divider {
+  border: 0;
+  background: var(--dye-vellum);
+}
+
+.try-tab,
+.try-far button {
+  display: flex;
+  align-items: center;
+  height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 4);
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-heading) * 1.12);
+  white-space: nowrap;
+  color: var(--dye-black);
+  background: var(--dye-vellum);
+}
+
+.try-tab {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 0;
+}
+
+[data-tab='1'] .try-tab {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+[data-tab='2'] .try-tab {
+  left: auto;
+  right: 0;
+}
+
+.try-far {
+  position: absolute;
+  top: calc(var(--spacing-tap) * 1.1);
+  left: calc(50% - var(--try-side) * 0.4);
+  width: calc(var(--try-side) * 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 0.25);
+}
+
+.try-under {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--disc-dome, 88px) + var(--spacing-tap) * 0.35);
+  padding: 0 calc(var(--spacing) * 4);
+  pointer-events: none;
+}
+
+.try-under p {
+  font-size: var(--text-title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.try-under button {
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  pointer-events: auto;
+}

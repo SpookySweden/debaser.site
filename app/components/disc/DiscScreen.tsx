@@ -11,7 +11,7 @@ import PhoneLinks from '../phone/PhoneLinks';
  * phone layout mounts (`app/m/**`), loaded when it is first wanted; the four that matter most (MUSIC's record, MEDIA, the
  * ROOM and a person) have a face of their own around the same working parts.
  */
-const PhoneMedia = dynamic(() => import('../phone/media/PhoneMedia'));
+const MediaScreen = dynamic(() => import('../phone/media/try/MediaScreen'));
 const DiscMusic = dynamic(() => import('./DiscMusic'));
 const DiscMyRoom = dynamic(() => import('./DiscMyRoom'));
 const DiscRooms = dynamic(() => import('./DiscRooms'));
@@ -71,7 +71,7 @@ export default function DiscScreen({ path }: { path: string }) {
             <BookPage key={read(third)} bookRef={read(third)} />
           </PhoneLinks>
         );
-      return <PhoneMedia />;
+      return <MediaScreen />;
     case 'music':
       return <DiscMusic />;
     case 'room':

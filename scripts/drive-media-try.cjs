@@ -1,0 +1,339 @@
+/*
+ * The three MEDIA sketches (`/m/disc/media?try=a|b|c`), driven as a phone against a LOCAL mock dev server only:
+ *   node scripts/drive-media-try.cjs --base http://localhost:3371 --part <look|feel|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
+ * look   every step of each, a picture of each, and what must hold (no sideways scroll, one tap plays, back at the same spot)
+ * feel   frames while moving, the processor slowed four times
+ * film   a thumb finding something, as an MP4 (the finger is drawn for the film only); needs --ffmpeg <path>
+ * The sketches run side by side, each in its own context. Throwaway with them.
+ */
+const { chromium } = require('playwright-core');
+const { spawn } = require('node:child_process');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = opt('--base', 'http://localhost:3371').replace(/\/$/, '');
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('local servers only');
+const PART = opt('--part', 'look');
+const THEMES = opt('--theme', 'dark,default').split(',');
+const ONLY = opt('--only', 'abc').split('');
+const WIDTH = Number(opt('--width', '390'));
+const HEIGHT = Number(opt('--height', '844'));
+const OUT = opt('--out', join(__dirname, '..', 'Temp/shots/media-try'));
+mkdirSync(OUT, { recursive: true });
+const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let bad = 0;
+const ok = (name, pass, detail = '') => {
+  if (!pass) bad += 1;
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  -- ${detail}`}`);
+};
+
+async function phone(browser, which, theme, { query = '', still = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, userAgent: UA, isMobile: true, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' });
+  await context.addInitScript((worn) => {
+    if (window.location.protocol !== 'http:') return;
+    window.localStorage.setItem('debaser.tour.v2', 'skipped');
+    window.localStorage.setItem('debaser.disc.turned.v1', '1');
+    window.localStorage.setItem('debaser.site.theme.v3', worn);
+  }, theme);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const cdp = await context.newCDPSession(page);
+  await page.goto(`${BASE}/m/disc/media?try=${which}${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('.try', { timeout: 60000 });
+  await page.waitForSelector('.disc-root[data-ready]', { timeout: 30000 });
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const finger = async (type, x, y) => {
+    if (PART === 'film') await page.evaluate(([t, a, b]) => window.__finger?.(t, a, b), [type, x, y]).catch(() => undefined);
+    await touch(type, x, y);
+  };
+  const swipe = async (x0, y0, x1, y1, ms = 220, hold = 0) => {
+    await finger('touchStart', x0, y0);
+    const from = Date.now();
+    for (let t = 0; t < 1; ) {
+      await sleep(8);
+      t = Math.min(1, (Date.now() - from) / ms);
+      await finger('touchMove', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    }
+    if (hold > 0) await sleep(hold);
+    await finger('touchEnd', x1, y1);
+  };
+  const tap = async (x, y) => {
+    await finger('touchStart', x, y);
+    await sleep(70);
+    await finger('touchEnd', x, y);
+  };
+  const tapOn = async (selector) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (box === null) throw new Error(`nothing to tap: ${selector}`);
+    await tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const shot = (name) => page.screenshot({ path: join(OUT, `${which}-${theme === 'default' ? 'light' : theme}-${name}${WIDTH === 390 ? '' : `-${WIDTH}`}.png`) });
+  const title = () => page.evaluate((w) => (w === 'a' ? document.querySelector('.try-one:not([inert]) h2') : document.querySelector('.try-under h2'))?.textContent ?? '', which);
+  return { context, page, cdp, errors, swipe, tap, tapOn, shot, title, finger };
+}
+
+async function covers(page) {
+  // The pictures near the front have come (or eight seconds are over: then the picture says so).
+  await page.waitForFunction(() => [...document.querySelectorAll('.try-one:not([inert]) .try-cover, .try-stand .try-cover')].every((image) => image.complete), null, { timeout: 8000 }).catch(() => undefined);
+}
+
+async function look(browser, which, theme) {
+  const p = await phone(browser, which, theme);
+  const { page, swipe, tapOn, tap, shot, title } = p;
+  const say = (name, pass, detail) => ok(`${which} ${theme} ${WIDTH}: ${name}`, pass, detail);
+  await sleep(which === 'b' ? 5000 : 1500);
+  await covers(page);
+  await shot('1-open');
+  const mid = WIDTH / 2;
+  if (which === 'a') {
+    const first = await title();
+    await swipe(mid, 560, mid, 220);
+    await sleep(900);
+    const second = await title();
+    say('a flick brings the next', first !== second && second !== '', `${first} > ${second}`);
+    await covers(page);
+    await shot('2-next');
+    await tapOn('.try-one:not([inert]) .try-words p:last-child button');
+    await sleep(700);
+    say('holding a word keeps the thing', (await title()) === second);
+    await shot('3-held');
+    await swipe(mid, 560, mid, 220);
+    await sleep(900);
+    await covers(page);
+    await shot('4-held-next');
+    const here = await title();
+    await tapOn('.try-held');
+    await sleep(500);
+    say('letting go keeps the thing', (await title()) === here && (await page.locator('.try-held').count()) === 0);
+  } else if (which === 'b') {
+    await tap(mid - 90, 330);
+    await sleep(2200);
+    await shot('2-nearer');
+    await swipe(mid, 560, mid, 260, 160);
+    await sleep(2500);
+    await shot('3-along');
+    await tap(mid, 400);
+    await sleep(2500);
+    await shot('4-one');
+    const first = await title();
+    say('two taps stand before one thing', first !== '');
+    await swipe(300, 400, 80, 400, 160);
+    await sleep(1500);
+    say('a push brings its neighbour', (await title()) !== first, `${first} > ${await title()}`);
+    await shot('5-neighbour');
+  } else {
+    const first = await title();
+    await swipe(mid, 600, mid, 330, 180);
+    await sleep(1600);
+    await covers(page);
+    const second = await title();
+    say('a riffle goes on', first !== second, `${first} > ${second}`);
+    await shot('2-riffled');
+    await tapOn('.try-far button:last-child');
+    await sleep(1700);
+    await covers(page);
+    await shot('3-divider');
+    const here = await title();
+    await swipe(290, 520, 90, 520, 200);
+    await sleep(900);
+    await covers(page);
+    say('pulled out, it stands first in its own crate', (await page.locator('.try-held').count()) === 1 && (await title()) === here);
+    await shot('4-like');
+    await swipe(mid, 600, mid, 400, 200);
+    await sleep(1200);
+    await covers(page);
+    await shot('5-like-on');
+    await tapOn('.try-held');
+    await sleep(600);
+    say('put back, one is where one was', (await title()) === here, here);
+  }
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.try, .disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth));
+  say('nothing sideways', wide.every((over) => over <= 0), wide.join(','));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.try button')].filter((each) => each.offsetParent !== null && each.tabIndex >= 0 && !each.closest('[inert]')).map((each) => [each.textContent?.slice(0, 20), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 43));
+  say('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
+  // FIND, and one tap to what is found; then play, close, and the same spot.
+  await tapOn('.try-find-key');
+  await page.keyboard.type('samurai', { delay: 30 });
+  await sleep(1500);
+  await shot('6-find');
+  const rows = await page.locator('.try-find li button').count();
+  say('FIND finds', rows > 0, `${rows}`);
+  await tapOn('.try-find li button');
+  await sleep(1800);
+  const at = await title();
+  await shot('7-found');
+  if (which === 'b') await tap(mid, 400);
+  else await tapOn(which === 'a' ? '.try-one:not([inert]) .try-one-pic' : '.try-stand:not([aria-hidden])');
+  await sleep(2500);
+  say('one tap plays', (await page.locator('.try-screen').count()) === 1, at);
+  await shot('8-playing');
+  await tapOn('.try-screen-line button');
+  await sleep(400);
+  say('closed, at the same spot', (await title()) === at && (await page.locator('.try-screen').count()) === 0);
+  // The dome: another part, and back to the same spot.
+  await page.locator('.disc-part', { hasText: 'MUSIC' }).evaluate((element) => element.click());
+  await sleep(2200);
+  await shot('9-music');
+  const music = await page.locator('.disc-page[data-up] .try').count();
+  await page.locator('.disc-part', { hasText: 'FOR YOU' }).evaluate((element) => element.click());
+  await sleep(1800);
+  say('the dome turns to MUSIC and back, to the same spot', music === 1 && (await title()) === at, `${at} / ${await title()}`);
+  say('no page errors', p.errors.length === 0, p.errors.slice(0, 2).join(' | ').slice(0, 300));
+  await p.context.close();
+}
+
+async function feel(browser, which, theme) {
+  const p = await phone(browser, which, theme);
+  const { page, cdp, swipe, tap } = p;
+  await sleep(4500);
+  await covers(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.evaluate(() => {
+    window.__frames = [];
+    let last = performance.now();
+    const tick = (now) => {
+      window.__frames.push(now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const mid = WIDTH / 2;
+  const measured = async (name, act) => {
+    await page.evaluate(() => void (window.__frames.length = 0));
+    await act();
+    const frames = (await page.evaluate(() => window.__frames.slice(1))).sort((a, b) => a - b);
+    const of = (q) => frames[Math.min(frames.length - 1, Math.floor(frames.length * q))]?.toFixed(1);
+    console.log(`FEEL  ${which} ${name}: ${frames.length} frames, middle ${of(0.5)} ms, 95th ${of(0.95)} ms, worst ${of(1)} ms, over 34 ms: ${frames.filter((each) => each > 34).length}`);
+  };
+  for (let round = 1; round <= 3; round += 1) await measured(`moving ${round}`, async () => {
+    for (let n = 0; n < 3; n += 1) {
+      await swipe(mid, 600, mid, 260, 200);
+      await sleep(600);
+    }
+  });
+  if (which === 'b') await measured('coming nearer', async () => {
+    await tap(mid, 400);
+    await sleep(900);
+    await tap(mid, 400);
+    await sleep(900);
+  });
+  await p.context.close();
+}
+
+async function film(browser, which, theme) {
+  const ffmpeg = opt('--ffmpeg', 'ffmpeg');
+  const p = await phone(browser, which, theme);
+  const { page, cdp, swipe, tap, tapOn } = p;
+  await page.evaluate(() => {
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.5);border:2px solid rgba(0,0,0,.6);z-index:2147483647;pointer-events:none;opacity:0;transition:opacity .15s';
+    document.body.append(dot);
+    window.__finger = (type, x, y) => {
+      dot.style.transform = `translate(${x}px,${y}px)`;
+      dot.style.opacity = type === 'touchEnd' ? '0' : '1';
+    };
+  });
+  await sleep(which === 'b' ? 6000 : 2500);
+  await covers(page);
+  const frames = [];
+  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    frames.push({ data: Buffer.from(data, 'base64'), at: metadata.timestamp });
+    void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: WIDTH * 2, maxHeight: HEIGHT * 2 });
+  const mid = WIDTH / 2;
+  await sleep(1500);
+  if (which === 'a') {
+    for (let n = 0; n < 3; n += 1) {
+      await swipe(mid, 600, mid, 240, 240);
+      await sleep(1700);
+    }
+    await tapOn('.try-one:not([inert]) .try-words p:last-child button');
+    await sleep(1800);
+    for (let n = 0; n < 2; n += 1) {
+      await swipe(mid, 600, mid, 240, 240);
+      await sleep(1700);
+    }
+    await tapOn('.try-one:not([inert]) .try-words p:first-child button:nth-child(2)').catch(() => undefined);
+    await sleep(1700);
+    await swipe(mid, 600, mid, 240, 240);
+    await sleep(1800);
+    await tapOn('.try-one:not([inert]) .try-one-pic');
+  } else if (which === 'b') {
+    await swipe(mid, 620, mid, 260, 200);
+    await sleep(1900);
+    await tap(mid - 110, 380);
+    await sleep(2000);
+    await swipe(mid, 620, mid, 280, 200);
+    await sleep(2100);
+    await tap(mid, 380);
+    await sleep(1900);
+    await swipe(310, 400, 70, 400, 200);
+    await sleep(1700);
+    await tapOn('.try-further');
+    await sleep(1400);
+    await tapOn('.try-further');
+    await sleep(1700);
+    await tap(mid - 110, 520);
+    await sleep(1600);
+    await tap(mid - 40, 420);
+    await sleep(1900);
+    await tap(mid, 400);
+  } else {
+    await swipe(mid, 620, mid, 420, 260);
+    await sleep(1400);
+    for (let n = 0; n < 2; n += 1) {
+      await swipe(mid, 620, mid, 260, 150);
+      await sleep(1700);
+    }
+    await tapOn('.try-far button:last-child');
+    await sleep(2300);
+    await swipe(mid, 620, mid, 440, 260);
+    await sleep(1500);
+    await swipe(300, 520, 70, 520, 420, 120);
+    await sleep(1900);
+    for (let n = 0; n < 2; n += 1) {
+      await swipe(mid, 620, mid, 430, 240);
+      await sleep(1500);
+    }
+    await tapOn('.try-stand:not([aria-hidden])');
+  }
+  await sleep(4500);
+  await cdp.send('Page.stopScreencast');
+  // Each picture stands as long as it stood, at 30 a second.
+  const FPS = 30;
+  const name = join(OUT, `${which}-${theme === 'default' ? 'light' : theme}.mp4`);
+  const run = spawn(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'fast', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', name], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ended = new Promise((done) => run.on('close', done));
+  const from = frames[0].at;
+  const total = Math.ceil((frames[frames.length - 1].at - from) * FPS);
+  let on = 0;
+  for (let n = 0; n <= total; n += 1) {
+    while (on + 1 < frames.length && frames[on + 1].at - from <= n / FPS) on += 1;
+    if (!run.stdin.write(frames[on].data)) await new Promise((done) => run.stdin.once('drain', done));
+  }
+  run.stdin.end();
+  ok(`${which} ${theme}: film`, (await ended) === 0 && total / FPS < 30, `${(total / FPS).toFixed(1)} s, ${frames.length} pictures seen, ${name}`);
+  await p.context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: args.includes('--gpu') ? [] : ['--use-angle=swiftshader'] });
+  const run = { look, feel, film }[PART];
+  const jobs = THEMES.flatMap((theme) => ONLY.map((which) => [which, theme]));
+  const one = ([which, theme]) => run(browser, which, theme).catch((error) => ok(`${which} ${theme}: ran to its end`, false, error.message.slice(0, 400)));
+  // What is timed goes alone; what is only looked at goes three at a time.
+  const lanes = PART === 'look' ? 3 : 1;
+  await Promise.all(Array.from({ length: lanes }, async () => {
+    for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) await one(job);
+  }));
+  await browser.close();
+  console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
+  process.exit(bad === 0 ? 0 : 1);
+})();
