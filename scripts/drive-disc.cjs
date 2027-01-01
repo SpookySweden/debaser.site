@@ -906,13 +906,17 @@ const PARTS = {
     ok('its sound is fetched only once the whole record is there, in slices, once', before === 0 && asked.length > 1 && new Set(asked).size === asked.length, `${before} before; ${asked.join(', ')}`);
     for (const [name, angles, ms] of [['back and forth', rub(22, 3), 1100], ['one long stroke', (share) => -32 + 64 * share, 900]]) {
       await page.evaluate(() => { Object.assign(window.__heard, { states: [], told: [], said: [], level: [] }); window.__video.seeks = []; });
+      const beats = () => page.evaluate(() => Number(document.querySelector('[data-disc-sky]')?.dataset.skyBeats ?? NaN));
+      const beatsBefore = await beats();
       await round(one, middle, 225, angles, ms);
       const silent = await page.evaluate(() => window.__video.muted);
       if (name === 'back and forth') await look(page, 'video-let-go');
       await until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 12000);
       const end = await page.evaluate(() => { const { said, node } = window.__heard; const last = said[said.length - 1]; const { context } = node; return { needle: last.pos + last.rate * (context.currentTime - last.at) - (context.baseLatency + context.outputLatency), video: window.__videoAt(), seeks: window.__video.seeks.length }; });
-      await sleep(700);
+      await sleep(1200);
       const { states, told, said, level } = await heard();
+      const struck = (await beats()) - beatsBefore;
+      if (name === 'back and forth') ok('and the sky behind goes by the hand, a beat at a turn round', struck >= 4, `${struck} beats`);
       const rates = said.map((word) => word.rate);
       const grip = told.find((word) => word.do === 'grip');
       const last = told.filter((word) => word.do === 'to').pop();

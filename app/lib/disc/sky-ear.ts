@@ -31,6 +31,12 @@ const amount = (byte: number): number => 10 ** ((byte / 255) * 3.5 - 3.5);
 /** Under this there is no bass to speak of. */
 const QUIET = 0.01;
 
+/**
+ * Whether the sky goes by the hand, by what the record says of the scratch. Let go, a song still turns the record until the two are one; under a
+ * video it stands still, and that may take seconds: the sky goes back to its own time at once.
+ */
+export const goesByHand = (scratch: string | undefined, playing: boolean): boolean => scratch === 'scratch' || (scratch === 'settle' && playing);
+
 export class SkyEar {
   readonly heard: Heard = { hears: false, loud: 0, bass: 0, beat: 0, struck: false };
   private node: AnalyserNode | null = null;

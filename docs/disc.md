@@ -96,7 +96,7 @@ The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on fo
 - **Words above, record below.** Every place is a record of its own in its own colour. A sideways swipe on the words brings the next one, one a
   swipe (`releaseOne` in `spin.ts`), with its neighbours' names small beside it and the eight colours over it. The record never chooses a place:
   it is for what is playing. OPEN is tapped, or pulled up. Up on the words is the sky. What the sky hears is the song's own element, which is silent
-  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round. OMEGA's hole goes by with its record.
+  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round; the same for a YouTube video, until it is let go. OMEGA's hole goes by with its record.
 - **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
   the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
   second, quick and one way, it is a flick: to the left the next song, to the right the one before, as on the words. PREV and NEXT at the foot do it by a tap.
