@@ -252,6 +252,34 @@ const PARTS = {
     });
   },
 
+  /** Does the record leave anything behind when it makes room? Filmed and not, at two densities, with and without the finger's dot. */
+  async trails(browser) {
+    for (const dpr of [1, 2]) for (const cast of [false, true]) for (const dot of [false, true]) {
+      const { page, cdp, go, context } = await phone(browser, { signedIn: false, dpr });
+      await ownPictures(page);
+      await go(`/m/disc?try=${TRY}`);
+      await door(page);
+      if (dot) await drawDot(page);
+      let n = 0;
+      if (cast) {
+        cdp.on('Page.screencastFrame', (shot) => { n += 1; cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {}); });
+        await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, everyNthFrame: 1, maxWidth: 585, maxHeight: 1266 });
+      }
+      await page.fill('[data-door-name]', 'mara');
+      await sleep(600);
+      await press(page, '[data-door-go]');
+      await sleep(3500);
+      const name = `dpr${dpr}-${cast ? 'cast' : 'nocast'}-${dot ? 'dot' : 'nodot'}`;
+      const said = await page.evaluate(() => {
+        const canvas = document.querySelector('.door-vinyl');
+        return { lost: canvas.getContext('webgl')?.isContextLost(), size: [canvas.width, canvas.height], record: document.querySelector('.door-record').style.cssText.slice(0, 160) };
+      });
+      console.log(name, n, JSON.stringify(said));
+      await look(page, name);
+      await context.close();
+    }
+  },
+
   async ways(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     await go('/m/disc');
@@ -315,8 +343,8 @@ async function dress(page, shot, wait = 350) {
   await sleep(wait * 2);
 }
 
-async function filmed(browser, page, cdp, size, act) {
-  const frames = [];
+/** The finger, drawn for a film only. */
+async function drawDot(page) {
   await page.evaluate(() => {
     const dot = document.createElement('div');
     dot.popover = 'manual';
@@ -325,6 +353,11 @@ async function filmed(browser, page, cdp, size, act) {
     dot.showPopover();
     addEventListener('pointerdown', (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.clientX}px,${event.clientY}px)`; setTimeout(() => { dot.style.opacity = '0'; }, 380); }, { capture: true, passive: true });
   });
+}
+
+async function filmed(browser, page, cdp, size, act) {
+  const frames = [];
+  await drawDot(page);
   cdp.on('Page.screencastFrame', (shot) => {
     frames.push({ at: shot.metadata.timestamp, data: shot.data });
     cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {});
