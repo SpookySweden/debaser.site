@@ -642,6 +642,13 @@
   align-self: center;
 }
 
+/* (On a small phone both keys must still be on the screen under it.) */
+@media (max-height: 46rem) {
+  .door-sleeve-made {
+    width: 22dvh;
+  }
+}
+
 .door-sleeve strong {
   font-family: var(--font-strong);
   font-size: var(--text-4xl);
@@ -864,7 +871,7 @@
 .door-eyes {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-index-panel-stuck);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -877,7 +884,8 @@
 }
 
 .door-eyes .door-word {
-  text-align: right;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------------------------------- the sheet */
