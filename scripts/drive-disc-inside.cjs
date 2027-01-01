@@ -107,8 +107,8 @@ const PARTS = {
       for (let i = 0; i < Math.max(1, words.length); i += 1) {
         if (words.length > 0) {
           const wanted = (await parts.nth(i).getAttribute('href')) ?? '';
-          await parts.nth(i).scrollIntoViewIfNeeded();
-          await parts.nth(i).tap();
+          await parts.nth(i).scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+          await parts.nth(i).tap({ timeout: 3000 }).catch(() => wrong.push(`${words[i]} can't be touched`));
           const there = await until(async () => (await say.address()) === wanted && (await say.part()) === words[i], 5000);
           if (there !== true) wrong.push(`${words[i]} leads to ${await say.address()}`);
           await say.atRest();
