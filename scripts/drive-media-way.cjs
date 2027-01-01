@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|feel> [--theme dark|default] [--size 390x844] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * feel   frames while it moves, the processor slowed four times (on a built site: --built)
+ * play   the first film for real, muted: how many touches on its picture until its clock runs (at home only)
  * The lists are the site's own recorded answers where a folder Temp/way-answers holds them, else made up here (always for `hold`).
  */
 const { chromium } = require('playwright-core');
@@ -102,8 +103,8 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       await route.fulfill({ status: 200, contentType: 'application/json', body: answerOf(url) }).catch(() => undefined);
     });
     if (ANSWERS === '') await page.route(/^https:\/\/(image\.tmdb\.org|i\.ytimg\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
-    // No outside player is opened for a drive: an empty page stands for it.
-    await page.route(/^https:\/\/(vidsrc\.sh|vidlink\.pro|www\.nontongo\.win|www\.youtube-nocookie\.com|archive\.org)\//, (route) => (route.request().resourceType() === 'document' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#123">' }) : route.continue()));
+    // No outside player is opened for a drive but `play`: an empty page stands for it.
+    if (PART !== 'play') await page.route(/^https:\/\/(vidsrc\.sh|vidlink\.pro|www\.nontongo\.win|www\.youtube-nocookie\.com|archive\.org)\//, (route) => (route.request().resourceType() === 'document' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#123">' }) : route.continue()));
   }
   const cdp = await context.newCDPSession(page);
   await page.goto(`${BASE}/m/disc/media?try=m${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -350,9 +351,43 @@ async function feel(browser) {
   await p.context.close();
 }
 
+async function play(browser) {
+  const p = await phone(browser, { before: { kind: 'watch', parts: {}, begun: [] } });
+  const { page } = p;
+  const clock = async () => Math.max(-1, ...(await Promise.all(page.frames().map((frame) => Promise.race([frame.evaluate(() => [...document.querySelectorAll('video')].map((each) => each.currentTime)).catch(() => []), sleep(1200).then(() => [])])))).flat());
+  let adverts = 0;
+  p.context.on('page', (other) => {
+    adverts += 1;
+    other.close().catch(() => undefined);
+  });
+  await page.waitForSelector('.way-film > button', { timeout: 15000 });
+  await sleep(1500);
+  await page.locator('.way-film > button').nth(1).tap();
+  await page.waitForSelector('.way-show', { timeout: 4000 });
+  const title = await page.locator('.way-show h2').textContent();
+  await sleep(6000);
+  const said = await page.locator('.way-show-says').textContent();
+  let touches = 0;
+  while ((await clock()) < 0.5 && touches < 4) {
+    const box = await page.locator('.way-show-box').boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    touches += 1;
+    await sleep(5000);
+  }
+  const first = await clock();
+  await sleep(4000);
+  const second = await clock();
+  ok('a film really runs in WATCH', second > first + 2, `"${title}": ${touches} touch(es) on its picture, ${adverts} advert(s), ${first.toFixed(1)} s > ${second.toFixed(1)} s; before it said "${said}", now "${await page.locator('.way-show-says').textContent()}"`);
+  await p.shot('p-playing');
+  await page.goBack();
+  await sleep(1200);
+  ok('and it can be gone on with, as far as it was', (await page.locator('.way-goon button').count()) >= 1, await page.evaluate(() => JSON.stringify(JSON.parse(window.localStorage.getItem('debaser.media.way.v1')).begun.map((each) => [each.thing.title, Math.round(each.at), Math.round(each.length ?? 0)]))));
+  await p.context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
-  await { look, hold, feel }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await { look, hold, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
   await browser.close();
   console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);
