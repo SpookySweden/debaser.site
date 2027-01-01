@@ -6,6 +6,7 @@
 //   --trials was,line,now,ring,rush,held: more than two trees by turns, each against `was` (TRIALS says what each is).
 //   --calls: which calls to the card the page waits in.
 //   --hold: whoever grows land hears what is wanted only as the ride begins. (A slow computer has grown it all before; a quick one turns while it is being grown.)
+//   --was-dir <folder>: the old tree lies there already (a computer without the repo). --exe <browser>. --most <minutes>: no round is begun that would not end within them.
 //   --undrawn: nothing is drawn while it rides, so that a computer without a card goes at a real one's pace: for counting what is asked for and grown, not for timing.
 //   own thread, and till the card has done it (one cell read back). --any-card: a software card too, for old against new alone.
 'use strict';
@@ -70,8 +71,9 @@ return { own, all, grown, fresh, lacks, start, lists, later: later.slice(0, 6), 
 const slowest = (v) => v.own.map((ms, i) => [ms, i]).sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(v.own.length / 20)).map((x) => x[1]), mean = (a) => a.reduce((s, x) => s + x, 0) / Math.max(1, a.length), trees = () => arg('--trials', 'was,now').split(',');
 async function cost(S, pairs) {
   const names = trees(); const legs = arg('--legs', 'fall,15000,3000,700,160,1.7').split(','), each = +arg('--each', 240), any = process.argv.includes('--any-card'), got = {}, sorted = (a) => [...a].sort((x, y) => x - y), at = (a, q) => { const s = sorted(a); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
-  for (let p = 0; p < pairs; p += 1) for (const tree of ((t) => (p % 2 ? t.reverse() : t))(names.map((_, i) => names[(i + (p >> 1) * 2) % names.length]))) {
-    const logs = arg('--deopts', ''), B = await chrome.launch({ executablePath: findChrome(), args: any ? [...(logs ? [(fs.mkdirSync(path.resolve(logs), { recursive: true }), '--no-sandbox'), `--js-flags=--log-deopt --logfile=${path.join(path.resolve(logs), `${tree}-${p + 1}-%p.log`)}`] : []), '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
+  const began_ = Date.now(), most_ = +arg('--most', 0) * 60_000; let round_ = 0;
+  for (let p = 0; p < pairs; p += 1) { if (most_ > 0 && p > 0 && Date.now() - began_ + round_ * 1.1 > most_) { console.log(`time is up after ${p} rounds`); break; } const at0 = Date.now(); for (const tree of ((t) => (p % 2 ? t.reverse() : t))(names.map((_, i) => names[(i + (p >> 1) * 2) % names.length]))) {
+    const logs = arg('--deopts', ''), B = await chrome.launch({ executablePath: arg('--exe', null) ?? findChrome(), args: any ? [...(logs ? [(fs.mkdirSync(path.resolve(logs), { recursive: true }), '--no-sandbox'), `--js-flags=--log-deopt --logfile=${path.join(path.resolve(logs), `${tree}-${p + 1}-%p.log`)}`] : []), '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
     try {
       const page = await B.newPage(); await page.goto('about:blank'); const card = await page.evaluate(() => { const g = new OffscreenCanvas(4, 4).getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none'; }); await page.close();
       if (p === 0 && tree === names[0]) console.log(`the card: ${card}`); if (!any && /swiftshader|basic render|none/i.test(card)) throw new Error('this is no real card: nothing here is worth timing');
@@ -79,7 +81,7 @@ async function cost(S, pairs) {
       if (process.argv.includes('--hold')) await T.ask('run', { code: HOLD }); for (const leg of legs) { await T.ask('at', { up: leg === 'fall' ? 40000 : +leg }); await T.ask('whole', { most: 200 }); const v = await T.ask('run', { code: LEG, with: { n: each, leg, parts: process.argv.includes('--parts') ? PARTS : null, undrawn: process.argv.includes('--undrawn'), calls: process.argv.includes('--calls'), settle: TRIALS[tree]?.settle, wide: TRIALS[tree]?.wide, hush: TRIALS[tree]?.hush } }); ((got[leg] ??= {})[tree] ??= []).push(v); console.log(`pair ${p + 1} ${tree} ${leg}: till the card has done it ${at(v.all, 0.5).toFixed(1)} / one in twenty ${at(v.all, 0.95).toFixed(1)} ms; the page alone ${at(v.own, 0.5).toFixed(1)} / ${at(v.own, 0.95).toFixed(1)}; faces ${Math.round(v.faces / 1000)}k; pictures that wait for land ${v.waited}; made ${v.made} skins, ${v.corners} corners; step ${v.step.toFixed(2)}; things ${Math.round(v.things / 1000)}k; asked of the land's store ${v.fresh.at(-1)} squares (by level ${JSON.stringify(v.deep)}), by quarters ${[1, 2, 3, 4].map((q) => v.fresh[Math.floor((each * q) / 4) - 1]).join(' ')}; at the start ${JSON.stringify(v.start)}; by quarters, still wanted ${[1, 2, 3, 4].map((q) => v.lacks?.[Math.floor((each * q) / 4) - 1]?.[0]).join(' ')}, come ${[1, 2, 3, 4].map((q) => v.lacks?.[Math.floor((each * q) / 4) - 1]?.[1]).join(' ')}, pieces grown since ${[1, 2, 3, 4].map((q) => v.grown?.[Math.floor((each * q) / 4) - 1]).join(' ')}${v.lists?.length ? `; LISTS held back, the last ${JSON.stringify(v.lists)}; in the turn, the first [picture, ms, list] ${JSON.stringify(v.later)}; [picture, ms, pieces, come, step, late, missing] ${JSON.stringify(v.steps_)}` : ''}`); }
       await T.close();
     } finally { await B.close(); }
-  }
+  } round_ = Math.max(round_, Date.now() - at0); }
   for (const [leg, g] of Object.entries(got)) for (const tree of names.filter((n) => n !== names[0])) { const old = names[0], say = (k, q) => { const d = g[tree].map((v, i) => at(v[k], q) - at(g[old][i][k], q)), m = (s) => at(g[s].map((v) => at(v[k], q)), 0.5); return `${m(old).toFixed(1)} -> ${m(tree).toFixed(1)} (pairs ${d.map((x) => `${x < 0 ? '' : '+'}${x.toFixed(1)}`).join(', ')})`; }; console.log(`COST ${leg}${names.length > 2 ? ` ${tree}` : ''}: middle ${say('all', 0.5)}; one in twenty ${say('all', 0.95)}; the page alone ${say('own', 0.5)}, ${say('own', 0.95)}`); }
   // By quarters of the ride: is it slow all the way, or only at first?
   for (const [leg, g] of Object.entries(got)) for (const tree of names) console.log(`QUARTERS ${leg} ${tree.padEnd(5)} the page alone, middle: ${[0, 1, 2, 3].map((q) => at(g[tree].map((v) => at(v.own.slice(Math.floor((v.own.length * q) / 4), Math.floor((v.own.length * (q + 1)) / 4)), 0.5)), 0.5).toFixed(1)).join('  ')}`);
@@ -89,14 +91,14 @@ async function cost(S, pairs) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   // (The other tree's own files, by git alone.)
-  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'land-card-was-')), git = (a, input) => execFileSync('git', ['-C', ROOT, ...a], { input, maxBuffer: 1 << 30 });
-  const names = git(['ls-tree', '-r', '--name-only', was, '--', 'app', 'public/land']).toString().split('\n').filter(Boolean), all = git(['cat-file', '--batch'], names.map((n) => `${was}:${n}\n`).join(''));
-  for (let o = 0, i = 0; i < names.length; i += 1) { const end = all.indexOf(10, o), bytes = Number(all.subarray(o, end).toString().split(' ')[2]), to = path.join(old, names[i]); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, all.subarray(end + 1, end + 1 + bytes)); o = end + 2 + bytes; }
+  const own = arg('--was-dir', null), old = own ? path.resolve(own) : fs.mkdtempSync(path.join(os.tmpdir(), 'land-card-was-')), git = (a, input) => execFileSync('git', ['-C', ROOT, ...a], { input, maxBuffer: 1 << 30 });
+  if (!arg('--was-dir', null)) { const names = git(['ls-tree', '-r', '--name-only', was, '--', 'app', 'public/land']).toString().split('\n').filter(Boolean), all = git(['cat-file', '--batch'], names.map((n) => `${was}:${n}\n`).join(''));
+  for (let o = 0, i = 0; i < names.length; i += 1) { const end = all.indexOf(10, o), bytes = Number(all.subarray(o, end).toString().split(' ')[2]), to = path.join(old, names[i]); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, all.subarray(end + 1, end + 1 + bytes)); o = end + 2 + bytes; } }
   for (const n of trees()) if (!TRIALS[n]) throw new Error(`no such trial: ${n}`); const S = await serve(Object.fromEntries(trees().map((n) => [n, n === 'now' && process.argv.includes('--control') ? old : TRIALS[n].old ? old : ROOT]))), got = {};
-  if (+arg('--cost', 0) > 0) { try { await cost(S, +arg('--cost', 0)); } finally { S.close(); fs.rmSync(old, { recursive: true, force: true }); } process.exit(0); }
+  if (+arg('--cost', 0) > 0) { try { await cost(S, +arg('--cost', 0)); } finally { S.close(); if (!own) fs.rmSync(old, { recursive: true, force: true }); } process.exit(0); }
   try {
     for (const tree of ['was', 'now']) {
-      const B = await chrome.launch({ executablePath: findChrome(), args: ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
+      const B = await chrome.launch({ executablePath: arg('--exe', null) ?? findChrome(), args: ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
       const page = await B.newPage(); await page.goto('about:blank');
       const card = await page.evaluate(() => { const g = new OffscreenCanvas(4, 4).getContext('webgl2'); if (!g) return 'none'; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unnamed'; });
       await page.close();
@@ -115,6 +117,6 @@ async function cost(S, pairs) {
     // Side by side: main left, this tree right.
     for (const [name, both] of Object.entries(got)) { const gap = 6, wide = W * 2 + gap, px = Buffer.alloc(wide * H * 3, 255); for (let y = 0; y < H; y += 1) { both.was.copy(px, y * wide * 3, y * W * 3, (y + 1) * W * 3); both.now.copy(px, (y * wide + W + gap) * 3, y * W * 3, (y + 1) * W * 3); } png(path.join(out, `${name}.png`), px, wide, H); }
     console.log(`stills: ${out} (left main, right this tree)`);
-  } finally { S.close(); fs.rmSync(old, { recursive: true, force: true }); }
+  } finally { S.close(); if (!own) fs.rmSync(old, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
