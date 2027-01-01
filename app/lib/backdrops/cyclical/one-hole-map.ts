@@ -653,7 +653,7 @@ export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Sh
   cellsAhead();
   let sums = ask.of === undefined ? undefined : BENT.get(ask.of);
   if (sums === undefined && ask.of !== undefined) BENT.set(ask.of, (sums = sumsFor()));
-  bendAll(pixels, ask.w, ask.h, sums);
+  bendAll(pixels, ask.w, ask.h, sums, ask.near === true);
 }
 
 /**

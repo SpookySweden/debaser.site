@@ -5,7 +5,8 @@ import { HOLE_STARS } from './one-hole-kernel';
  * ONE BLACK HOLE's stars by a small kernel (`one-hole-kernel.ts`): what `starsOf` does for one galaxy, for all of a ring's in one call: the same dots, to the last bit, in the same order.
  * For a ring seen from so far that a galaxy is a few dots: nearly all of them where they cost most. (What pulls at it is asked afterwards, dot by dot.) Any other, or where there is no kernel, goes by `starsOf`.
  */
-export const FAST = { on: true, last: 0 };
+// (Off until it has the one law of light too, `one-hole-light.ts`: it still bends by the old one.)
+export const FAST = { on: false, last: 0 };
 /** So many galaxies a call. */
 const MANY = 1024;
 
