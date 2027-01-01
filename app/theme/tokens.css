@@ -337,6 +337,8 @@
      layer it lies over them. The storms' names and the crash marks, mounted before the corner's words, lie under those. */
   --z-index-sky-name: 0;
   --z-index-sky-corner: 0;
+  /* THE DISC: a small name beside the large one, whose letters' own box reaches over it (app/m/disc/disc.css). */
+  --z-index-disc-name: 1;
   --z-index-menu: 70;
   /* The side panel out of its spot (PANEL-1): stuck to the window's edge, just over it; floating or carried, under every window
      (the docked windows start at 90), the cues drawn while it is carried between the two. */

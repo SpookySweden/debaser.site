@@ -9,6 +9,9 @@
  *   ways    the ways in and out: pull up, pull back, tap, the phone's back, a shared address, links inside, music playing on
  *   feel    the disc under the finger, frame by frame, with the processor slowed four times
  *   film    one walk through it, as a film (the finger is drawn for the film only)
+ *   scratch words and record (?alive=1): a swipe on the words is another record, a hand on the record scratches, a flick skips; `--asleep` to see it fail
+ *   scratchfrom  every kind of source, the switch, no music, and nothing at all for everybody else
+ *   scratchfilm  the same as a film with its sound; `feel --alive` is `feel` with a song on and the scratch awake
  *   sizes   360, 390, 412, 430 wide and held sideways; keys 44 px; reduced motion; keyboard
  */
 const { chromium } = require('playwright-core');
@@ -25,6 +28,9 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
 }
 const PART = opt('--part', 'deck');
 const THEME = opt('--theme', 'dark');
+const ALIVE = args.includes('--alive') || PART.startsWith('scratch');
+/** To see the scratch's own checks fail: the same hand, and the page opened as everybody else opens it. */
+const ASLEEP = args.includes('--asleep');
 const SHOTS = join(__dirname, '..', 'Temp', 'shots', 'disc');
 mkdirSync(SHOTS, { recursive: true });
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -92,10 +98,50 @@ function wav(seconds) {
   return out;
 }
 const WAV = wav(120);
+/** Songs one can hear, made here: `sampleAt(seconds)` is -1 to 1. */
+function sung(seconds, rate, sampleAt) {
+  const out = Buffer.alloc(44 + seconds * rate * 2);
+  wav(0).copy(out, 0);
+  out.writeUInt32LE(out.length - 8, 4);
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(rate * 2, 28);
+  out.writeUInt32LE(out.length - 44, 40);
+  for (let i = 0; i < seconds * rate; i += 1) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, sampleAt(i / rate))) * 30000), 44 + i * 2);
+  return out;
+}
+const tone = (t) => 0.35 * Math.sin(2 * Math.PI * 220 * t) + 0.2 * Math.sin(2 * Math.PI * 331 * t);
+const bit = (i) => (((i * 1103515245 + 12345) >>> 8) & 0xffff) / 32768 - 1;
+/** Ninety-six beats a minute: drum, snare, hats, a bass and three notes over it. */
+function beat(t) {
+  const beats = t * 1.6;
+  const b = beats % 1;
+  const s = b / 1.6;
+  const bar = Math.floor(beats) % 4;
+  const half = ((beats * 2) % 1) / 3.2;
+  const bass = [55, 55, 65.4, 49][Math.floor(beats / 4) % 4];
+  const note = [440, 523.3, 659.3, 523.3, 784, 659.3, 523.3, 392][Math.floor(beats * 2) % 8];
+  const kick = bar % 2 === 0 ? Math.sin(2 * Math.PI * (48 * s + 9 * (1 - Math.exp(-s * 28)))) * Math.exp(-s * 9) : 0;
+  const snare = bar % 2 === 1 ? (bit(Math.floor(t * 22050)) * 0.7 + Math.sin(2 * Math.PI * 190 * s) * 0.4) * Math.exp(-s * 16) : 0;
+  const hat = bit(Math.floor(t * 22050) + 77) * Math.exp(-half * 70) * 0.22;
+  const low = Math.sign(Math.sin(2 * Math.PI * bass * t)) * 0.13 + Math.sin(2 * Math.PI * bass * t) * 0.2;
+  const high = (Math.sin(2 * Math.PI * note * t) + 0.4 * Math.sin(4 * Math.PI * note * t)) * Math.exp(-half * 7) * 0.2;
+  return (kick * 0.75 + snare * 0.5 + hat + low + high) * 0.85;
+}
+const FILES = { 'song-4.wav': () => sung(90, 16000, tone), 'song-5.wav': () => sung(90, 22050, beat), 'song-6.wav': () => sung(520, 8000, tone), 'song-7.wav': () => sung(90, 16000, tone), 'song-8.wav': () => sung(60, 22050, (t) => beat(t * 0.8)), 'song-9.wav': () => sung(60, 22050, (t) => beat(t * 1.25)) };
+const fileOf = (name) => {
+  if (typeof FILES[name] === 'function') FILES[name] = FILES[name]();
+  return FILES[name] ?? WAV;
+};
 const SONGS = [1, 2, 3].map((n) => ({
   id: `drive-song-${n}`, kind: 'audio', bucket: 'media', path: `drive/song-${n}.wav`, src: `/drive-audio/song-${n}.wav`, sha256: `drive-sha-${n}`, bytes: WAV.length, mime: 'audio/wav', length: '2:00',
   title: `DRIVE SONG ${n}`, credit: 'THE DRIVE', tags: [], folderPath: null, source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: `2026-12-01T00:0${n}:00.000Z`,
 }));
+
+if (ALIVE) for (const [n, title, length] of [[4, 'A TONE', '1:30'], [5, 'NINETY SIX BEATS', '1:30'], [6, 'A LONG TONE', '8:40'], [7, 'A SONG NOBODY MAY READ', '1:30']]) SONGS.push({ ...SONGS[0], id: `drive-song-${n}`, path: `drive/song-${n}.wav`, src: n === 7 ? 'http://refusing.localhost:9/drive-audio/song-7.wav' : `/drive-audio/song-${n}.wav`, sha256: `drive-sha-${n}`, length, title, createdAt: `2026-12-02T00:0${n}:00.000Z` });
+// (Made before anybody waits for them: a song that is late is a hole in the film.)
+if (ALIVE) for (const song of SONGS) fileOf(song.src.split('/').pop());
+if (PART === 'scratchfilm') for (const name of ['song-8.wav', 'song-9.wav']) fileOf(name);
+if (PART === 'scratchfilm') SONGS.splice(0, SONGS.length, ...[[8, 'SEVENTY SEVEN BEATS'], [5, 'NINETY SIX BEATS'], [9, 'A HUNDRED AND TWENTY BEATS']].map(([n, title], i) => ({ ...SONGS[0], id: `drive-song-${n}`, path: `drive/song-${n}.wav`, src: `/drive-audio/song-${n}.wav`, sha256: `drive-sha-${n}`, length: '1:00', title, createdAt: `2026-12-03T00:0${i}:00.000Z` })));
 
 // -------------------------------------------------------------------------------------------------- one phone
 const errors = [];
@@ -123,7 +169,18 @@ async function phone(browser, { width = 390, height = 844, signedIn = true, stil
       document.head.appendChild(style);
     });
   });
-  await context.route('**/drive-audio/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body: WAV }));
+  await context.route('**/drive-audio/**', (route) => {
+    const address = new URL(route.request().url());
+    // (Playwright lets every page read what it answers with: a host that lets nobody read has to turn the asking away itself.)
+    if (address.hostname.startsWith('refusing') && (route.request().resourceType() === 'fetch' || route.request().headers().origin !== undefined)) return route.abort();
+    const body = fileOf(address.pathname.split('/').pop());
+    const from = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? '');
+    if (from === null || !ALIVE) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body });
+    const start = Number(from[1]);
+    const end = from[2] === '' ? body.length - 1 : Number(from[2]);
+    return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}` }, body: body.subarray(start, end + 1) });
+  });
+  if (ALIVE) await context.addInitScript(listenIn);
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror', (error) => {
@@ -152,13 +209,155 @@ async function phone(browser, { width = 390, height = 844, signedIn = true, stil
     address: () => page.evaluate(() => location.pathname + location.search),
     atRest: () => until(() => page.evaluate(() => { const at = [...document.querySelectorAll('.disc-name, .disc-dome')].map((n) => n.style.transform).join(); return new Promise((done) => setTimeout(() => done([...document.querySelectorAll('.disc-name, .disc-dome')].map((n) => n.style.transform).join() === at), 120)); }), 6000),
   };
-  const go = async (address) => {
+  const go = async (asked) => {
+    const address = PART === 'sizes' && ALIVE && asked === '/m/disc' ? `${asked}?alive=1` : asked;
     await page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-disc][data-ready]', { timeout: 90000 });
     await sleep(500);
   };
   return { context, page, cdp, touch, swipe, say, go };
 }
+/**
+ * In the page, before anything of it runs: everything that is heard, mixed as the phone mixes it (the song's own element with its loudness, and
+ * whatever the page's engines send to the loudspeaker), for a check to measure and a film to have; and what is said to the needle and by it.
+ */
+function listenIn() {
+  const heard = (window.__heard = { said: [], told: [], states: [], events: [], level: [], node: null });
+  const { captureStream } = HTMLMediaElement.prototype;
+  const copies = new WeakMap();
+  // (A second copy of an element would silence the first.)
+  HTMLMediaElement.prototype.captureStream = function () {
+    if (!copies.has(this)) copies.set(this, captureStream.call(this));
+    return copies.get(this);
+  };
+  const Plain = window.AudioWorkletNode;
+  window.AudioWorkletNode = class extends Plain {
+    constructor(context, name, options) {
+      super(context, name, options);
+      heard.node = this;
+      const post = this.port.postMessage.bind(this.port);
+      this.port.postMessage = (word, ...rest) => { if (word.do !== 'song') heard.told.push({ ...word, now: context.currentTime }); return post(word, ...rest); };
+      this.port.addEventListener('message', (event) => heard.said.push(event.data));
+    }
+  };
+  let bus = null;
+  const { connect } = AudioNode.prototype;
+  const busOf = (context) => {
+    if (bus === null) {
+      const mix = context.createGain();
+      const meter = context.createScriptProcessor(512, 1, 1);
+      meter.onaudioprocess = (event) => {
+        const data = event.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (const x of data) sum += x * x;
+        heard.level.push({ at: event.playbackTime, loud: Math.sqrt(sum / data.length) });
+      };
+      connect.call(mix, meter);
+      connect.call(meter, context.destination);
+      bus = { context, mix };
+    }
+    return bus;
+  };
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (to instanceof AudioDestinationNode && this instanceof Plain) connect.call(this, busOf(this.context).mix);
+    return connect.call(this, to, ...rest);
+  };
+  /** The song's element into the mix, as loud as it is at each moment. */
+  window.__mixSong = (element) => {
+    const { context, mix } = busOf(heard.node.context);
+    const level = context.createGain();
+    let source = null;
+    let track = null;
+    setInterval(() => {
+      const now = element.captureStream().getAudioTracks().filter((each) => each.readyState === 'live').pop();
+      if (now !== undefined && now !== track) {
+        source?.disconnect();
+        track = now;
+        source = context.createMediaStreamSource(new MediaStream([now]));
+        connect.call(source, level);
+      }
+      level.gain.value = element.muted || element.paused ? 0 : element.volume;
+    }, 4);
+    connect.call(level, mix);
+    for (const name of ['pause', 'play', 'ended']) element.addEventListener(name, () => heard.events.push(name));
+    return true;
+  };
+  window.__record = () => {
+    const to = bus.context.createMediaStreamDestination();
+    connect.call(bus.mix, to);
+    const recorder = new MediaRecorder(to.stream, { audioBitsPerSecond: 160000 });
+    const parts = [];
+    let from = 0;
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.onstart = () => { from = Date.now(); };
+    recorder.start();
+    window.__recorded = () => new Promise((done) => {
+      recorder.onstop = async () => {
+        const reader = new FileReader();
+        reader.onload = () => done({ from, type: recorder.mimeType, data: String(reader.result).split(',')[1] });
+        reader.readAsDataURL(new Blob(parts));
+      };
+      recorder.stop();
+    });
+  };
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver((all) => all.forEach((each) => {
+    const { scratch, scratchFrom } = each.target.dataset;
+    if (heard.states[heard.states.length - 1] !== `${scratch} ${scratchFrom}`) heard.states.push(`${scratch} ${scratchFrom}`);
+  })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-scratch', 'data-scratch-from'] }));
+}
+
+/** A song of FILES put on, the whole record in front, and the needle given time to have it. */
+async function songOn({ page, say, go }, title, wait = 4500) {
+  await go(`/m/disc/music?tab=files${ASLEEP ? '' : '&alive=1'}`);
+  await page.click(`button[aria-label="Play ${title}"]`);
+  for (const other of ALIVE && !ASLEEP ? SONGS.filter((each) => each.title !== title).slice(0, 2) : []) await page.click(`button[aria-label="Queue ${other.title}"]`);
+  await until(() => page.evaluate(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.3)));
+  await until(() => page.evaluate(() => window.__heard.node !== null), ASLEEP ? 1500 : 8000);
+  await page.evaluate(() => window.__heard.node !== null && window.__mixSong(window.__sounds.find((each) => !each.paused)));
+  await page.locator('[data-disc-home]').evaluate((node) => node.click());
+  await until(async () => (await say.near()) === 'deck');
+  await say.atRest();
+  await sleep(wait);
+  await page.evaluate(() => { Object.assign(window.__heard, { states: [], told: [], said: [], level: [], events: [] }); });
+}
+const songNow = (page) => page.evaluate(() => { const a = window.__sounds.find((each) => !each.paused); return a === undefined ? null : { song: a.currentSrc.split('/').pop(), at: a.currentTime, now: performance.now() / 1000, muted: a.muted, rate: a.playbackRate, volume: a.volume }; });
+/** The finger round a middle: `angleAt(0 to 1)` in degrees from straight up, `ms` long. Returns when it came down and lifted. */
+async function round({ touch }, [x, y], radius, angleAt, ms) {
+  const at = (share) => { const a = (angleAt(share) * Math.PI) / 180; return [x + radius * Math.sin(a), y - radius * Math.cos(a)]; };
+  await touch('touchStart', ...at(0));
+  const from = Date.now();
+  for (let t = 0; t < ms; t = Date.now() - from) {
+    await touch('touchMove', ...at(t / ms));
+    await sleep(8);
+  }
+  await touch('touchMove', ...at(1));
+  await touch('touchEnd');
+}
+/**
+ * A flick as quick as a thumb's: 130 ms. Its touches carry their own times, as a phone's do: a busy computer hands them over late, and by its
+ * clock the finger would slow down before it lifts. Says how long and how quick it was when the page had it.
+ */
+async function flickIt({ page, cdp }, [x, y], angleAt) {
+  await page.evaluate(() => {
+    if (window.__flick !== undefined) return;
+    window.__flick = [];
+    for (const name of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(name, (e) => { if (name === 'pointerdown') window.__flick = []; window.__flick.push({ at: e.timeStamp, x: e.clientX }); }, true);
+  });
+  const from = Date.now() / 1000;
+  for (let ms = 0; ms <= 130; ms += 10) {
+    const a = (angleAt(ms / 130) * Math.PI) / 180;
+    await cdp.send('Input.dispatchTouchEvent', { type: ms === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: x + 225 * Math.sin(a), y: y - 225 * Math.cos(a) }], timestamp: from + ms / 1000 });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: from + 0.138 });
+  const had = await page.evaluate(() => window.__flick);
+  const last = had[had.length - 1];
+  const near = had.find((each) => last.at - each.at <= 60) ?? last;
+  console.log('FLICK', Math.round(last.at - had[0].at), 'ms,', had.length, 'touches, at its end', Math.round(((last.x - near.x) / Math.max(1, last.at - near.at)) * 1000), 'px a second');
+}
+const middleOf = (page) => page.evaluate(() => { const read = getComputedStyle(document.querySelector('[data-disc]')); return [parseFloat(read.getPropertyValue('--disc-hub-x')), parseFloat(read.getPropertyValue('--disc-hub-y'))]; });
+const settled = (page) => until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 5000);
+const rub = (degrees, times) => (share) => degrees * Math.sin(share * Math.PI * 2 * times);
+
 const sheet = [];
 async function look(page, name) {
   const file = join(SHOTS, `${PART}-${THEME}-${name}.png`);
@@ -177,6 +376,71 @@ async function sheetOf(browser) {
   }
 }
 const sideways = (page) => page.evaluate(() => Math.max(document.scrollingElement.scrollWidth - window.innerWidth, ...[...document.querySelectorAll('.disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth)));
+
+/** The pictures of a screencast, at their own times and with their sound where there is one, as a film. */
+async function filmOf(browser, frames, name, sound = null) {
+  const seconds = frames[frames.length - 1].at - frames[0].at;
+  console.log(`FILM ${frames.length} pictures in ${seconds.toFixed(1)} s`);
+  // The browser itself makes the film: the pictures are drawn again at their own times and recorded.
+  const maker = await browser.newPage();
+  await maker.route('http://film.test/**', (route) => {
+    const file = route.request().url().split('/').pop();
+    if (file === 'page') return route.fulfill({ status: 200, contentType: 'text/html', body: '<canvas></canvas>' });
+    if (file === 'sound') return route.fulfill({ status: 200, contentType: sound.type, body: Buffer.from(sound.data, 'base64') });
+    return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(frames[Number(file)].data, 'base64') });
+  });
+  await maker.goto('http://film.test/page');
+  const made = await maker.evaluate(async ({ times, soundAt }) => {
+    const canvas = document.querySelector('canvas');
+    const picture = async (i) => createImageBitmap(await (await fetch(`/${i}`)).blob());
+    const ahead = new Map();
+    for (let i = 0; i < 40 && i < times.length; i += 1) ahead.set(i, picture(i));
+    const firstOne = await ahead.get(0);
+    canvas.width = firstOne.width - (firstOne.width % 2);
+    canvas.height = firstOne.height - (firstOne.height % 2);
+    const draw = canvas.getContext('2d');
+    draw.drawImage(firstOne, 0, 0);
+    const type = [...(soundAt === null ? [] : ['video/mp4;codecs=avc1.64002A,mp4a.40.2', 'video/mp4;codecs=avc1.64002A,opus', 'video/webm;codecs=vp9,opus']), 'video/mp4;codecs=avc1.64002A', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
+    const film = canvas.captureStream(30);
+      let begin = () => undefined;
+      if (soundAt !== null) {
+        const engine = new AudioContext();
+        const source = engine.createBufferSource();
+        source.buffer = await engine.decodeAudioData(await (await fetch('/sound')).arrayBuffer());
+        const to = engine.createMediaStreamDestination();
+        source.connect(to);
+        film.addTrack(to.stream.getAudioTracks()[0]);
+        // (The sound began `soundAt` seconds after the first picture; before it when negative.)
+        begin = () => source.start(engine.currentTime + Math.max(0, soundAt), Math.max(0, -soundAt));
+      }
+      const recorder = new MediaRecorder(film, { mimeType: type, videoBitsPerSecond: 3000000, audioBitsPerSecond: 160000 });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const over = new Promise((done) => { recorder.onstop = done; });
+    recorder.start(1000);
+      begin();
+    const from = performance.now();
+    for (let i = 0; i < times.length; i += 1) {
+      if (i + 40 < times.length) ahead.set(i + 40, picture(i + 40));
+      const shot = await ahead.get(i);
+      ahead.delete(i);
+      const wait = times[i] * 1000 - (performance.now() - from);
+      if (wait > 2) await new Promise((done) => setTimeout(done, wait));
+      draw.drawImage(shot, 0, 0);
+      shot.close();
+    }
+    await new Promise((done) => setTimeout(done, 400));
+    recorder.stop();
+    await over;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { type, data: btoa(text) };
+  }, { times: frames.map((frame) => frame.at - frames[0].at), soundAt: sound === null ? null : sound.from / 1000 - frames[0].at });
+  const film = join(SHOTS, `${name}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
+  writeFileSync(film, Buffer.from(made.data, 'base64'));
+  ok('a film of it', frames.length > 200 && made.data.length > 100000, `${film} ${Math.round(made.data.length * 0.75 / 1e6)} MB ${made.type}`);
+}
 
 // -------------------------------------------------------------------------------------------------- the parts
 const PARTS = {
@@ -310,13 +574,19 @@ const PARTS = {
   },
 
   async feel(browser) {
-    const { page, cdp, touch, say, go } = await phone(browser);
-    await go('/m/disc');
-    await sleep(2500);
+    const one = await phone(browser);
+    const { page, cdp, touch, say, go } = one;
+    if (ALIVE) await songOn(one, 'A TONE', 3500);
+    else {
+      await go('/m/disc');
+      await sleep(2500);
+    }
+    await page.evaluate(() => document.querySelector('[data-disc]').focus());
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.evaluate(() => {
       const names = [...document.querySelectorAll('.disc-name')];
-      const angleOf = (i) => Number(/rotate\((-?[\d.]+)rad/.exec(names[i].style.transform)?.[1] ?? 'NaN');
+      const turns = document.querySelector('.disc-root[data-alive] .disc-turning');
+      const angleOf = (i) => Number(/rotate\((-?[\d.]+)rad/.exec((turns ?? names[i]).style.transform)?.[1] ?? 'NaN');
       const root = document.querySelector('[data-disc]');
       const read = getComputedStyle(root);
       window.__centre = [parseFloat(read.getPropertyValue('--disc-hub-x')), parseFloat(read.getPropertyValue('--disc-hub-y'))];
@@ -328,7 +598,7 @@ const PARTS = {
         // The finger as it was when this frame began, and the angle the frame ends with: what is about to be seen.
         const finger = window.__finger;
         const after = new MessageChannel();
-        after.port1.onmessage = () => window.__frames.push({ gap, angle: angleOf(0), finger });
+        after.port1.onmessage = () => window.__frames.push({ gap, angle: angleOf(0), finger, lies: names.map((each) => each.style.transform).join() });
         const gap = last === 0 ? 0 : at - last;
         last = at;
         after.port2.postMessage(0);
@@ -346,11 +616,25 @@ const PARTS = {
     }
     await touch('touchEnd');
     await sleep(900);
+    if (ALIVE) {
+      const { said, told } = await page.evaluate(() => window.__heard);
+      const grip = told.find((word) => word.do === 'grip');
+      const to = told.filter((word) => word.do === 'to');
+      // Where the needle was against where the finger had asked it to be so many thousandths of a second before.
+      const offBy = (late) => said.filter((word) => grip !== undefined && word.at > to[0].now + 0.1 && word.at < to[to.length - 1].now).map((word) => { const asked = to.filter((each) => each.now <= word.at - late).pop(); return asked === undefined ? 0 : Math.abs(word.pos - grip.at - asked.by); }).sort((a, b) => a - b);
+      const best = [0, 0.008, 0.016, 0.024, 0.032, 0.04, 0.05, 0.065, 0.08].map((late) => ({ late, off: offBy(late) })).sort((a, b) => a.off.reduce((x, y) => x + y, 0) - b.off.reduce((x, y) => x + y, 0))[0];
+      console.log('SOUND BEHIND THE FINGER', JSON.stringify({ ms: best.late * 1000, words: best.off.length, offMs95: +((best.off[Math.floor(best.off.length * 0.95)] ?? NaN) * 1000).toFixed(1) }));
+      ok('the sound is under the finger too', best.off.length > 20 && best.late <= 0.05, `${best.late * 1000} ms behind it`);
+      await settled(page);
+    }
     const held = await page.evaluate(() => { const f = window.__frames; window.__frames = []; return f; });
     // The finger's own angle against the record's, in every frame it was held: they may differ by the one constant grip.
     const pairs = held.filter((f) => f.finger !== null && Number.isFinite(f.angle)).map((f) => ({ ...f, want: Math.atan2(f.finger.y - centre[1], f.finger.x - centre[0]) }));
-    const grip = -Math.atan2(at(35)[1] - centre[1], at(35)[0] - centre[0]); // the record stood at 0 when the finger came down
-    const off = pairs.filter((p) => p.finger.at > pairs[0].finger.at + 200).slice(0, Math.max(5, pairs.length - 70)).map((p) => Math.abs(p.angle - p.want - grip) * radius).sort((a, b) => a - b);
+    // The record stood at 0 when the finger came down; playing, somewhere: there the middle of all pictures says where.
+    const turned = (by) => Math.atan2(Math.sin(by), Math.cos(by));
+    const between = pairs.slice(20, 80).map((p) => turned(p.angle - p.want)).sort((a, b) => a - b);
+    const grip = ALIVE ? between[Math.floor(between.length / 2)] : -Math.atan2(at(35)[1] - centre[1], at(35)[0] - centre[0]);
+    const off = pairs.filter((p) => p.finger.at > pairs[0].finger.at + 200).slice(0, Math.max(5, pairs.length - 70)).map((p) => Math.abs(turned(p.angle - p.want - grip)) * radius).sort((a, b) => a - b);
     const gaps = (frames) => {
       const all = frames.map((f) => f.gap).filter((gap) => gap > 0).sort((a, b) => a - b);
       const mean = all.reduce((sum, gap) => sum + gap, 0) / Math.max(1, all.length);
@@ -367,10 +651,246 @@ const PARTS = {
     const free = await page.evaluate(() => { const f = window.__frames; window.__frames = []; return f; });
     console.log('FLICKS', JSON.stringify(gaps(free)));
     ok('60 pictures a second while it is turned, four times slowed', gaps(held).fps >= 56 && gaps(free).fps >= 56, `held ${gaps(held).fps}, flicked ${gaps(free).fps}`);
+    if (ALIVE) {
+      for (let n = 0; n < 4; n += 1) { await one.swipe([320, 335], [140, 332], 130); await sleep(800); }
+      const crate = await page.evaluate(() => { const f = window.__frames; window.__frames = []; return f; });
+      // Each picture by whether the records had moved since the one before: once they lie still the page of the place is made ready, which nobody sees.
+      const moving = crate.filter((f, i) => i > 0 && f.lies !== crate[i - 1].lies);
+      const still = crate.filter((f, i) => i > 0 && f.lies === crate[i - 1].lies);
+      console.log('CRATE', JSON.stringify(gaps(moving)), 'lying still', JSON.stringify(gaps(still)));
+      // (Without a graphics card most of this is the browser putting its pictures on the screen: the limit holds on a card.)
+      if (args.includes('--gpu')) ok('and while the records go by', moving.length > 40 && gaps(moving).fps >= 56, `${gaps(moving).fps}, the longest ${gaps(moving).worst} ms`);
+    }
     await page.locator('[data-disc-hub]').evaluate((node) => node.click());
     await sleep(900);
     const zoom = await page.evaluate(() => { const f = window.__frames; window.__frames = []; return f; });
     console.log('OPENING', JSON.stringify(gaps(zoom)), await say.address());
+  },
+
+  /** A finger on the whole record with a song on, and on the song's own record. */
+  async scratch(browser) {
+    const one = await phone(browser);
+    const { page, say } = one;
+    await songOn(one, 'A TONE');
+    const middle = await middleOf(page);
+    const heard = () => page.evaluate(() => window.__heard);
+    const fresh = () => page.evaluate(() => { Object.assign(window.__heard, { states: [], told: [], said: [], level: [], events: [] }); });
+    const asBefore = (now) => now !== null && !now.muted && now.rate === 1 && Math.abs(now.volume - 0.8) < 0.011;
+
+    // The words: another record, and the song is left alone.
+    let before = await songNow(page);
+    await one.touch('touchStart', 300, 330);
+    for (let i = 1; i <= 12; i += 1) { await one.touch('touchMove', 300 - i * 14, 330 - i); await sleep(12); }
+    await look(page, 'between-two-records');
+    await one.touch('touchEnd');
+    await say.atRest();
+    await sleep(300);
+    let now = await songNow(page);
+    let said = await heard();
+    ok('a swipe on the words brings the next record, one and no more', (await say.title()) === 'FORUM' && (await say.near()) === 'deck', await say.title());
+    ok('and leaves the song alone', said.states.length === 0 && asBefore(now) && Math.abs(now.at - before.at - (now.now - before.now)) < 0.06, `${said.states.join(', ')} ${(((now?.at ?? 0) - before.at - ((now?.now ?? 0) - before.now)) * 1000).toFixed(0)} ms`);
+    await look(page, 'another-record');
+    await page.locator('.disc-name', { hasText: /^MUSIC$/ }).tap();
+    ok('a tap on the small name beside it goes there', (await until(async () => (await say.title()) === 'MUSIC', 3000)) === true && (await say.near()) === 'deck', await say.title());
+    await say.atRest();
+    await one.swipe([300, 330], [170, 326], 150);
+    await say.atRest();
+
+    // Back and forth.
+    await say.atRest();
+    await fresh();
+    await round(one, middle, 225, rub(22, 3), 1100);
+    await settled(page);
+    await sleep(400);
+    now = await songNow(page);
+    said = await heard();
+    const rates = said.said.map((word) => word.rate);
+    ok('the place stays as it is', (await say.title()) === 'FORUM', await say.title());
+    ok('back and forth scratches it', said.states.includes('scratch song') && Math.min(0, ...rates) < -1 && Math.max(0, ...rates) > 1.5, `${Math.min(...rates).toFixed(1)} to ${Math.max(...rates).toFixed(1)} times its speed; ${said.states.join(', ')}`);
+    const grip = said.told.find((word) => word.do === 'grip');
+    const last = said.told.filter((word) => word.do === 'to').pop();
+    const go = said.told.find((word) => word.do === 'go');
+    // Read in one breath; what is heard is that much behind the engine's clock, and the song is set to what is heard.
+    const { at, contextNow, late } = await page.evaluate(() => { const { context } = window.__heard.node ?? {}; return { at: window.__sounds.find((each) => !each.paused)?.currentTime ?? NaN, contextNow: context?.currentTime ?? 0, late: (context?.baseLatency ?? 0) + (context?.outputLatency ?? 0) }; });
+    // In two steps, each told by the needle itself: it goes on from where the hand left it, and the song takes over where it then is.
+    const begun = said.said.find((word) => go !== undefined && word.at >= go.now);
+    const final = said.said[said.said.length - 1];
+    const byHand = grip === undefined || begun === undefined ? NaN : begun.pos - (grip.at + last.by) - begun.rate * (begun.at - go.now);
+    const byNeedle = final === undefined ? NaN : at - (final.pos + final.rate * (contextNow - final.at) - late);
+    // (The needle is a moment behind the finger, as all sound here is: the quicker the record is let go, the more of the song that moment holds.)
+    const behind = Math.abs(byHand) / Math.max(1, Math.abs(go?.rate ?? 1));
+    ok('the song goes on from where the hand let go', behind < 0.03, `${(byHand * 1000).toFixed(0)} ms of the song from the hand, let go at ${go?.rate.toFixed(1)} times its speed: ${(behind * 1000).toFixed(0)} ms behind it`);
+    ok('and takes over from the needle in step with it', Math.abs(byNeedle) < 0.04, `${(byNeedle * 1000).toFixed(0)} ms from the needle (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
+    ok('and the player is as it was, and never heard of a pause', asBefore(now) && said.events.length === 0, JSON.stringify({ ...now, events: said.events }));
+    // From the moment the hand let go until well after the song itself is back: no hole in the sound.
+    const after = said.level.filter((each) => go !== undefined && each.at > go.now + 0.12 && each.at < go.now + 2.5).map((each) => each.loud);
+    const usual = [...after].sort((a, b) => a - b)[Math.floor(after.length / 2)] ?? 0;
+    let hole = 0;
+    let most = 0;
+    for (const loud of after) { hole = loud < usual * 0.3 ? hole + 1 : 0; most = Math.max(most, hole); }
+    ok('with no hole in the sound', after.length > 60 && usual > 0.05 && most <= 4, `longest ${(most * 512 / 48).toFixed(0)} ms, ${after.length} pieces, usually ${usual.toFixed(2)}`);
+
+    // A stroke that stays on the record is no flick; a flick is the next song, and the one before.
+    const first = (await songNow(page)).song;
+    await round(one, middle, 225, (share) => -25 + 50 * share, 620);
+    await settled(page);
+    await sleep(300);
+    ok('a slow stroke keeps the song', (await songNow(page))?.song === first, (await songNow(page))?.song);
+    await flickIt(one, middle, (share) => 28 - 56 * share ** 1.4);
+    const went = await until(async () => { const is = await songNow(page); return is !== null && is.song !== first && is.at > 0.2 ? is : null; }, 6000);
+    await look(page, 'flicked-on');
+    const words = (await page.locator('[data-disc-song]').textContent({ timeout: 2000 }).catch(() => '')) ?? '';
+    ok('a flick to the left is the next song', went !== null && !went.muted && went.rate === 1, JSON.stringify(went));
+    ok('and its keys say which', words.startsWith('DRIVE SONG'), words);
+    await sleep(900);
+    await flickIt(one, middle, (share) => -28 + 56 * share ** 1.4);
+    const came = await until(async () => { const is = await songNow(page); return is !== null && is.song === first && is.at > 0.2 ? is : null; }, 6000);
+    await sleep(500);
+    ok('a flick to the right is the one before', came !== null && asBefore(await songNow(page)), JSON.stringify(await songNow(page)));
+    ok('and the place is still the same', (await say.title()) === 'FORUM' && (await say.near()) === 'deck', await say.title());
+    await page.tap('[data-disc-next]');
+    ok('NEXT does it by a tap', (await until(async () => { const is = await songNow(page); return is !== null && is.song !== first; }, 6000)) === true);
+    await page.tap('[data-disc-prev]');
+    await until(async () => { const is = await songNow(page); return is !== null && is.song === first && is.at > 0.3; }, 6000);
+    await sleep(3800);
+
+    // The song's own record.
+    await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
+    await until(async () => (await say.title()) === 'MUSIC');
+    await say.atRest();
+    if ((await say.near()) === 'deck') await page.locator('[data-disc-hub]').evaluate((node) => node.click());
+    await until(async () => (await say.near()) === 'open');
+    await sleep(900);
+    await page.locator('.disc-part').first().evaluate((node) => node.click());
+    await page.waitForSelector('[data-disc-plate]');
+    await say.atRest();
+    await sleep(700);
+    await fresh();
+    const box = await page.locator('[data-disc-plate]').boundingBox();
+    before = await songNow(page);
+    await round(one, [box.x + box.width / 2, box.y + box.height / 2], 100, (share) => 90 - 180 * share, 700);
+    await settled(page);
+    await sleep(300);
+    now = await songNow(page);
+    said = await heard();
+    const own = said.told.filter((word) => word.do === 'to').pop();
+    ok("on the song's own record half a turn back is nine tenths of a second", said.states.includes('scratch song') && own !== undefined && Math.abs(own.by + 0.9) < 0.06 && asBefore(now), `${own?.by.toFixed(2)} s; ${said.states.join(', ')}`);
+    await look(page, 'own-record');
+  },
+
+  /** Every kind of source, the switch, no music, and everybody else. */
+  async scratchfrom(browser) {
+    for (const [title, from, wait] of [['A LONG TONE', 'ring', 3000], ['A SONG NOBODY MAY READ', 'plate', 4500]]) {
+      const one = await phone(browser);
+      await songOn(one, title, wait);
+      const middle = await middleOf(one.page);
+      const before = await songNow(one.page);
+      await round(one, middle, 225, rub(22, 3), 1000);
+      await settled(one.page);
+      await sleep(400);
+      const now = await songNow(one.page);
+      const { states, said, events } = await one.page.evaluate(() => window.__heard);
+      const rates = said.map((word) => word.rate);
+      ok(`${title}: scratched from the ${from}`, states.includes(`scratch ${from}`) && Math.min(0, ...rates) < -1, `${states.join(', ')}`);
+      ok(`${title}: plays on`, now !== null && before !== null && !now.muted && now.rate === 1 && events.length === 0 && now.at > before.at, JSON.stringify(now));
+      await one.context.close();
+    }
+    const one = await phone(browser);
+    await one.go('/m/disc?alive=1');
+    await round(one, await middleOf(one.page), 225, rub(22, 3), 900);
+    ok('no music, no scratch', await one.page.evaluate(() => (document.querySelector('[data-disc]').dataset.scratch ?? 'off') === 'off' && window.__heard.node === null));
+    await one.go('/m/disc/settings');
+    await one.page.click('[data-disc-scratch]');
+    await look(one.page, 'settings');
+    ok('the switch says it is off', /OFF/.test(await one.page.textContent('[data-disc-scratch]')));
+    await songOn(one, 'A TONE', 1000);
+    await round(one, await middleOf(one.page), 225, rub(22, 3), 900);
+    ok('and it is', await one.page.evaluate(() => window.__heard.states.length === 0 && window.__heard.node === null));
+    await one.context.close();
+
+    const other = await phone(browser);
+    const asked = [];
+    other.page.on('request', (request) => asked.push(request.url()));
+    await other.go('/m/disc/music?tab=files');
+    await other.page.click('button[aria-label="Play A TONE"]');
+    await until(() => other.page.evaluate(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.3)));
+    await other.page.locator('[data-disc-home]').evaluate((node) => node.click());
+    await until(async () => (await other.say.near()) === 'deck');
+    await other.say.atRest();
+    await sleep(2600);
+    const before = await songNow(other.page);
+    await round(other, await middleOf(other.page), 225, rub(22, 3), 900);
+    await sleep(500);
+    const now = await songNow(other.page);
+    ok('for everybody else nothing is different', !asked.some((each) => each.includes('disc-scratch')) && (await other.page.evaluate(() => window.__heard.states.length === 0 && document.querySelector('[data-disc]').dataset.scratch === undefined)) && Math.abs(now.at - before.at - (now.now - before.now)) < 0.06 && !now.muted);
+    await other.go('/m/disc/settings');
+    ok('and they have no switch for it', (await other.page.locator('[data-disc-scratch]').count()) === 0 && (await other.page.locator('[data-disc-clicks]').count()) === 1);
+  },
+
+  /** Under half a minute, with its sound and a line of words for what the hand does. */
+  async scratchfilm(browser) {
+    const one = await phone(browser, { dpr: 1 });
+    const { page, cdp, say, touch } = one;
+    await songOn(one, 'NINETY SIX BEATS', 4000);
+    await page.evaluate(() => {
+      const dot = document.createElement('div');
+      dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #000;z-index:9999;pointer-events:none;opacity:0';
+      document.body.appendChild(dot);
+      const put = (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.clientX}px,${event.clientY}px)`; };
+      addEventListener('pointerdown', put, true);
+      addEventListener('pointermove', put, true);
+      for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
+      const line = document.createElement('div');
+      line.style.cssText = 'position:fixed;left:0;right:0;top:0;padding:10px 8px;background:#000;color:#fff;font:700 22px/1.2 sans-serif;text-align:center;z-index:9998;pointer-events:none';
+      document.body.appendChild(line);
+      window.__line = (words) => { line.textContent = words; };
+    });
+    const line = (words) => page.evaluate((said) => window.__line(said), words);
+    const frames = [];
+    cdp.on('Page.screencastFrame', (shot) => {
+      frames.push({ at: shot.metadata.timestamp, data: shot.data });
+      cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {});
+    });
+    await line('THE SONG PLAYS');
+    await page.evaluate(() => window.__record());
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 585, maxHeight: 1266, everyNthFrame: 1 });
+    const middle = await middleOf(page);
+    await sleep(1400);
+    await line('THE WORDS: ANOTHER RECORD');
+    for (const ms of [260, 200]) { await one.swipe([310, 335], [130, 330], ms); await sleep(950); }
+    await one.swipe([90, 335], [280, 330], 200);
+    await sleep(1000);
+    await line('THE RECORD: BACK AND FORTH');
+    await round(one, middle, 205, rub(20, 4), 1500);
+    await sleep(1300);
+    await round(one, middle, 205, (share) => 24 * Math.sin(share * Math.PI * 2 * 5) * (0.4 + 0.6 * share), 1700);
+    await sleep(1100);
+    await line('A FLICK LEFT: THE NEXT SONG');
+    await flickIt(one, middle, (share) => 30 - 62 * share ** 1.4);
+    await sleep(1900);
+    await line('RIGHT: THE ONE BEFORE');
+    await flickIt(one, middle, (share) => -30 + 62 * share ** 1.4);
+    await sleep(1700);
+    await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
+    await until(async () => (await say.title()) === 'MUSIC');
+    await say.atRest();
+    if ((await say.near()) === 'deck') await page.locator('[data-disc-hub]').evaluate((node) => node.click());
+    await until(async () => (await say.near()) === 'open');
+    await page.locator('.disc-part').first().evaluate((node) => node.click());
+    await page.waitForSelector('[data-disc-plate]');
+    await sleep(900);
+    await line("THE SONG'S OWN RECORD");
+    const box = await page.locator('[data-disc-plate]').boundingBox();
+    const plate = [box.x + box.width / 2, box.y + box.height / 2];
+    await round(one, plate, 105, (share) => 60 + 38 * Math.sin(share * Math.PI * 2 * 5), 2000);
+    await sleep(900);
+    await line('ON AND ON: THROUGH THE SONG');
+    await round(one, plate, 105, (share) => 60 + 900 * share, 1900);
+    await sleep(1000);
+    await cdp.send('Page.stopScreencast');
+    const sound = await page.evaluate(() => window.__recorded());
+    await touch('touchEnd').catch(() => undefined);
+    await filmOf(browser, frames, `the-scratch-${THEME}`, sound);
   },
 
   async film(browser) {
@@ -449,53 +969,7 @@ const PARTS = {
     await swipe([270, 460], [130, 452], 120);
     await sleep(2200);
     await cdp.send('Page.stopScreencast');
-    const seconds = frames[frames.length - 1].at - frames[0].at;
-    console.log(`FILM ${frames.length} pictures in ${seconds.toFixed(1)} s`);
-    // The browser itself makes the film: the pictures are drawn again at their own times and recorded.
-    const maker = await browser.newPage();
-    await maker.route('http://film.test/**', (route) => {
-      const name = route.request().url().split('/').pop();
-      if (name === 'page') return route.fulfill({ status: 200, contentType: 'text/html', body: '<canvas></canvas>' });
-      return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(frames[Number(name)].data, 'base64') });
-    });
-    await maker.goto('http://film.test/page');
-    const made = await maker.evaluate(async (times) => {
-      const canvas = document.querySelector('canvas');
-      const picture = async (i) => createImageBitmap(await (await fetch(`/${i}`)).blob());
-      const ahead = new Map();
-      for (let i = 0; i < 40 && i < times.length; i += 1) ahead.set(i, picture(i));
-      const firstOne = await ahead.get(0);
-      canvas.width = firstOne.width - (firstOne.width % 2);
-      canvas.height = firstOne.height - (firstOne.height % 2);
-      const draw = canvas.getContext('2d');
-      draw.drawImage(firstOne, 0, 0);
-      const type = ['video/mp4;codecs=avc1.64002A', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
-      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 3600000 });
-      const parts = [];
-      recorder.ondataavailable = (event) => parts.push(event.data);
-      const over = new Promise((done) => { recorder.onstop = done; });
-      recorder.start(1000);
-      const from = performance.now();
-      for (let i = 0; i < times.length; i += 1) {
-        if (i + 40 < times.length) ahead.set(i + 40, picture(i + 40));
-        const shot = await ahead.get(i);
-        ahead.delete(i);
-        const wait = times[i] * 1000 - (performance.now() - from);
-        if (wait > 2) await new Promise((done) => setTimeout(done, wait));
-        draw.drawImage(shot, 0, 0);
-        shot.close();
-      }
-      await new Promise((done) => setTimeout(done, 400));
-      recorder.stop();
-      await over;
-      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-      let text = '';
-      for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
-      return { type, data: btoa(text) };
-    }, frames.map((frame) => frame.at - frames[0].at));
-    const film = join(SHOTS, `the-disc-${THEME}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
-    writeFileSync(film, Buffer.from(made.data, 'base64'));
-    ok('a film of it', frames.length > 200 && made.data.length > 100000, `${film} ${Math.round(made.data.length * 0.75 / 1e6)} MB ${made.type}`);
+    await filmOf(browser, frames, `the-disc-${THEME}`);
   },
 
   async sizes(browser) {
@@ -552,7 +1026,7 @@ const PARTS = {
   },
 };
 
-module.exports = { phone, until, sleep, ok, look, sheet, sheetOf, sideways, results, errors, SHOTS, PART, THEME, SIDE_A, SIDE_B, args, findChrome, chromium };
+module.exports = { phone, until, sleep, ok, look, sheet, sheetOf, sideways, songOn, songNow, results, errors, SHOTS, PART, THEME, SIDE_A, SIDE_B, args, findChrome, chromium };
 
 if (require.main === module) (async () => {
   if (PARTS[PART] === undefined) {
