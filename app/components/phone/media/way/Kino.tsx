@@ -7,6 +7,7 @@ import Row from './Row';
 import { firstOf } from './Showing';
 import { factsOf, type Watch } from './things';
 import { askFilms, useList } from './use-lists';
+import { useSteady } from './use-steady';
 import type { Play } from './WatchView';
 
 type Part = 'movies' | 'shows';
@@ -17,7 +18,7 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
   const [part, setPart] = useState<Part>('movies');
   const [years, setYears] = useState(false);
   const list = useList(`kino:${part}`, (page, signal) => askFilms(part, '', page, signal), true);
-  const { things } = list;
+  const things = useSteady(`kino:${part}`, list.things, false);
   const words = useMemo(() => {
     const count = new Map<string, number>();
     for (const thing of things) for (const each of thing.words) count.set(each, (count.get(each) ?? 0) + 1);

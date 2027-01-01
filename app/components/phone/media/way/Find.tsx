@@ -5,6 +5,7 @@ import { Waiting } from './Kino';
 import Row from './Row';
 import { firstOf } from './Showing';
 import { askFilms, askVideos, useList } from './use-lists';
+import { useSteady } from './use-steady';
 import type { Play, WatchPart } from './WatchView';
 
 const ASKED: Readonly<Record<WatchPart, string>> = { kino: 'A film or a series', youtube: 'Anything on YouTube', all: 'Anything to watch' };
@@ -34,9 +35,12 @@ export default function Find({ part, today, onPlay }: { part: WatchPart; today: 
   }, [films.things, shows.things, words]);
   // (In ALL the titles that bear the name stand first, then the videos.)
   const low = words.toLowerCase();
-  const found = kino ? titles : music === 'only' ? videos.things.filter((thing) => thing.music) : [...(named ? titles.filter((thing) => thing.title.toLowerCase().includes(low)).slice(0, 4) : []), ...videos.things];
-  const clips = kino ? 0 : videos.things.filter((thing) => thing.music).length;
-  const busy = words !== typed.trim() && typed.trim().length > 1 ? true : kino ? films.busy || shows.busy : videos.busy;
+  const asking = films.busy || shows.busy || videos.busy;
+  const mixed = kino ? titles : [...(named ? titles.filter((thing) => thing.title.toLowerCase().includes(low)).slice(0, 4) : []), ...videos.things];
+  const steady = useSteady(words, mixed, asking);
+  const found = music === 'only' && !kino ? steady.filter((thing) => thing.music) : steady;
+  const clips = kino ? 0 : steady.filter((thing) => thing.music).length;
+  const busy = words !== typed.trim() && typed.trim().length > 1 ? true : asking;
   const failed = kino ? (films.failed ?? shows.failed) : videos.failed;
 
   return (

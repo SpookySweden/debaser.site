@@ -99,7 +99,9 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     await page.route(/\/api\/web\/(films|search)\?/, async (route) => {
       const url = new URL(route.request().url());
       asked.push(`${url.pathname}${url.search}`);
-      await sleep(wait);
+      // (They come apart, as they do in life: series after films, PeerTube and the free films after YouTube.)
+      const apart = url.searchParams.get('part') === 'shows' ? 2 : url.searchParams.get('provider') === 'peertube' || ['youtube', 'archive'].includes(url.searchParams.get('source')) ? 3 : 1;
+      await sleep(wait * apart);
       await route.fulfill({ status: 200, contentType: 'application/json', body: answerOf(url) }).catch(() => undefined);
     });
     if (ANSWERS === '') await page.route(/^https:\/\/(image\.tmdb\.org|i\.ytimg\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));

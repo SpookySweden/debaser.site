@@ -9,6 +9,7 @@ import Row from './Row';
 import { firstOf } from './Showing';
 import { toWatch, type Watch } from './things';
 import { askFilms, askVideos, useList } from './use-lists';
+import { useSteady } from './use-steady';
 import type { Play } from './WatchView';
 
 type Sieve = 'all' | 'music' | 'short' | 'long';
@@ -42,14 +43,15 @@ export default function Videos({ which, today, play }: { which: 'youtube' | 'all
   const films = useList(which === 'all' ? 'kino:movies' : null, (page, signal) => askFilms('movies', '', page, signal), true);
   const shows = useList(which === 'all' ? 'kino:shows' : null, (page, signal) => askFilms('shows', '', page, signal), true);
   const { fits } = SIEVES.find((each) => each.id === sieve) ?? SIEVES[0];
-  const all = useMemo(() => {
+  const mixed = useMemo(() => {
     const lists = [films.things, theirs.things, saved.things, shows.things, whole.things];
-    const mixed: Watch[] = [];
-    for (let n = 0; lists.some((list) => n < list.length); n += 1) for (const list of lists) if (list[n] !== undefined) mixed.push(list[n]);
-    return [...new Map(mixed.map((thing) => [thing.id, thing])).values()];
+    const turns: Watch[] = [];
+    for (let n = 0; lists.some((list) => n < list.length); n += 1) for (const list of lists) if (list[n] !== undefined) turns.push(list[n]);
+    return [...new Map(turns.map((thing) => [thing.id, thing])).values()];
   }, [films.things, theirs.things, saved.things, shows.things, whole.things]);
+  const busy = saved.busy || whole.busy || films.busy || shows.busy || theirs.busy;
+  const all = useSteady(which, mixed, busy);
   const shown = all.filter(fits);
-  const busy = saved.busy || whole.busy || films.busy;
 
   return (
     <>
