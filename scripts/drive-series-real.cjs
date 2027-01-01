@@ -148,8 +148,14 @@ async function running(page, source) {
   return null;
 }
 
+/** The room says what is on a moment after its window opens: waited for, so that the first answer is not read as a change. */
+async function onSomething(page) {
+  for (let i = 0; i < 40 && (await room(page)) === null; i += 1) await sleep(500);
+}
+
 /** One episode watched to its change: jump to 20 seconds before the end and wait. */
 async function toTheChange(page, source, shot) {
+  await onSomething(page);
   const before = await room(page);
   const playing = await running(page, source);
   if (playing === null) {
@@ -202,6 +208,7 @@ async function kino(browser, source) {
         await sleep(1200);
       }
     }
+    await onSomething(page);
     say(source, `starting on ${short(await room(page))}`);
     const first = await toTheChange(page, source, `${source}-1`);
     if (first) await toTheChange(page, source, `${source}-2`);
@@ -268,6 +275,7 @@ async function pasted(browser, source, address) {
       await pressNext(page);
       await sleep(1500);
     }
+    await onSomething(page);
     say(source, `starting on ${short(await room(page))}`);
     if ((await page.$(ROOM)) === null) say(source, 'your room window is not open after the reload: the floating player is what plays');
     const first = await toTheChange(page, source, `${source}-1`);
