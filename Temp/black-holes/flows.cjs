@@ -1,5 +1,5 @@
 /*
- * Does a ring visibly flow, and quicker inside? The heaviest holes that stand alone and feed, near by, the camera held on each, two seconds at 30 pictures a second, WITHOUT the rim's dots (it stands still by its nature). Every cell of the picture is given its place in the
+ * Does a ring visibly flow, and quicker inside? The heaviest holes that stand alone and feed, near by, the camera held on each, two seconds at 30 pictures a second (a minute of the hour is ten seconds), WITHOUT the rim's dots (it stands still by its nature). Every cell of the picture is given its place in the
  * ring (the ring's own plane, thrown onto the picture and bent as its stars are); in each of three bands the light by angle is held against itself a few pictures later, turned: the turn that fits best is the speed one sees. `fits`: how well (1: all of it goes round);
  * `uneven`: how lumpy it is, for an even ring turns unseen.
  *   node Temp/black-holes/flows.cjs <universe> <minute> [zoom]
@@ -41,7 +41,7 @@ for (const k of holes) {
   const luma = (c) => (3 * (c & 255) + 6 * ((c >>> 8) & 255) + ((c >>> 16) & 255)) / 10;
   const all = [];
   for (let q = 0; q < 60; q += 1) {
-    const px = p.go(M + q / 1800, cam());
+    const px = p.go(M + q / 300, cam());
     const now = p.map.LAST.shown.flatMap((s) => s.rings).map((x) => x.hole).filter((x) => Math.hypot(x.x - w / 2, x.y - h / 2) < 8)[0];
     const [cx, cy] = [Math.floor(now.x), Math.floor(now.y)];
     const light = BANDS.map(() => new Float64Array(PARTS));
@@ -63,11 +63,11 @@ for (const k of holes) {
     const rows = all.map((rows) => rows[b].map((v, n) => v - mean[n]));
     let uneven = 0;
     for (const row of rows) uneven += Math.sqrt(row.reduce((s, v) => s + v * v, 0) / PARTS) / rows.length;
-    // A turn of `s` parts a second: held against itself 6 to 12 pictures later.
+    // A turn of `s` parts a second: held against itself 3 to 8 pictures later.
     let [best, turn] = [-2, 0];
-    for (let s = -90; s <= 90; s += 0.5) {
+    for (let s = -60; s <= 60; s += 0.5) {
       let [top, one, two] = [0, 0, 0];
-      for (const later of [6, 9, 12]) for (let q = 0; q + later < rows.length; q += 1) for (let n = 0; n < PARTS; n += 1) {
+      for (const later of [3, 5, 8]) for (let q = 0; q + later < rows.length; q += 1) for (let n = 0; n < PARTS; n += 1) {
         const to = n + (s * later) / 30;
         const k0 = Math.floor(to), u = to - k0;
         const v = rows[q + later][((k0 % PARTS) + PARTS) % PARTS] * (1 - u) + rows[q + later][(((k0 + 1) % PARTS) + PARTS) % PARTS] * u;

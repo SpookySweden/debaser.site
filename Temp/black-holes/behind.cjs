@@ -43,7 +43,10 @@ rows.forEach(([name, on, side, mine], r) => {
       // (Discs in map's widths: read from the picture's own hole once it is known.)
       if (p.disc === undefined) {
         const { discOf } = p.own.lib('cyclical/rim-look.ts');
-        const s = Math.max(w, h / 0.5) * ZOOM * p.own.spreadAt(M / 60);
+        // (The holes lie lowest of all: their zoom is less than the view's.)
+        const { refocus, LIFT } = p.own.lib('cyclical/lift.ts');
+        p.low = refocus(ZOOM, 0, LIFT.floor);
+        const s = Math.max(w, h / 0.5) * p.low * p.own.spreadAt(M / 60);
         p.disc = p.map.LAST.ask !== null && on ? p.map.LAST.ask.disc(rails.holeMass[lone], 1) / p.map.LAST.ask.s : discOf(rails.holeMass[lone], s / p.own.spreadAt(M / 60), h) / s;
       }
       const G0 = opt('galaxy', -1);
@@ -55,7 +58,7 @@ rows.forEach(([name, on, side, mine], r) => {
         for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] === 0 && (who[i] === holes[lone]) === (mine === true) && rails.f > cycle.ignite[i] + 0.02 && cycle.swallow[i] > rails.f + 0.08 && (best < 0 || list[i] > list[best])) best = i;
         p.gal = G0 >= 0 ? G0 : best;
       }
-      const cells = p.disc * Math.max(w, h / 0.5) * ZOOM * p.own.spreadAt(M / 60);
+      const cells = p.disc * Math.max(w, h / 0.5) * p.low * p.own.spreadAt(M / 60);
       const { liftsOf, heightOf, openAt } = p.own.lib('cyclical/lift.ts');
       const high = heightOf(ZOOM, 0);
       const off0 = Math.max(high - openAt(high) * liftsOf(cycle).holes[lone], side < 0 ? opt('depth', 6) * p.disc + 0.03 : 0);
