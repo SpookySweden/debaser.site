@@ -48,7 +48,7 @@ const BIG_KEY = `${PLATE_LARGE} min-h-tap`;
 type Phase = 'closed' | 'asking' | 'down' | 'unasked';
 
 /** What the row had picked, kept with the playing video so the row can draw itself again when the reader comes back. */
-type RowPicks = { server: MediaServerId; partIndex: number; season: number | undefined; episode: number | undefined; whole: boolean; all?: boolean };
+type RowPicks = { server: MediaServerId; partIndex: number; season: number | undefined; episode: number | undefined; whole: boolean; all?: boolean | 'season' };
 
 /** Asks our route whether a server answers. null: our own route could not be asked (offline, too many asks). */
 async function serverAnswers(server: MediaServerId): Promise<boolean | null> {
@@ -423,7 +423,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
           ) : null}
           {/* A season or the whole series into your room, as one block. */}
           {action === undefined && title?.type === 'tv' ? (
-            <KinoSeriesAdd title={item.title} tmdbId={title.tmdbId} seasons={seasons} lastAired={details?.lastAired} />
+            <KinoSeriesAdd title={item.title} tmdbId={title.tmdbId} seasons={details?.seasons ?? []} lastAired={details?.lastAired} />
           ) : null}
           <TmdbCredit />
         </div>

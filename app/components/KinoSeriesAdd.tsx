@@ -26,7 +26,8 @@ const SOURCE_NOTES: Readonly<Record<string, string>> = {
   nontongo: "NONTONGO CAN'T SAY WHEN AN EPISODE ENDS: PRESS ▶▶ FOR THE NEXT.",
 };
 
-const WHOLE = 0;
+/** THE WHOLE SERIES in the season picker; 0 is TMDB's number for the specials. */
+const WHOLE = -1;
 
 export default function KinoSeriesAdd({
   title,
@@ -42,7 +43,9 @@ export default function KinoSeriesAdd({
   keys?: (seriesTitle: string, links: WatchLink[]) => ReactNode;
 }) {
   const { user } = useAuth();
-  const listed = seasons.filter((row) => showEpisodes([row], lastAired).length > 0);
+  // Seasons with an episode already shown, in order, the specials last.
+  const listed = seasons.filter((row) => showEpisodes([row], lastAired, row.season).length > 0).sort((a, b) => (a.season || Infinity) - (b.season || Infinity));
+  const numbered = listed.some((row) => row.season > 0);
   const [season, setSeason] = useState<number | null>(null);
   const [source, setSource] = useState(SOURCES[0].id);
   const [said, setSaid] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export default function KinoSeriesAdd({
   const picked = season ?? listed[0].season;
   const episodes = showEpisodes(seasons, lastAired, picked === WHOLE ? undefined : picked);
   const links = kinoSeriesLinks(source, tmdbId, episodes);
-  const name = picked === WHOLE ? title : `${title} S${picked}`;
+  const name = picked === WHOLE ? title : picked === 0 ? `${title} SPECIALS` : `${title} S${picked}`;
 
   const queueMine = async () => {
     if (user === null) return 'LOG IN TO QUEUE A SEASON OR A SERIES.';
@@ -79,10 +82,10 @@ export default function KinoSeriesAdd({
       <select value={picked} onChange={(event) => setSeason(Number(event.target.value))} aria-label={`How much of "${title}" to queue`} className={select} data-kino-series-season>
         {listed.map((row) => (
           <option key={row.season} value={row.season}>
-            {`SEASON ${row.season}`}
+            {row.season === 0 ? 'SPECIALS' : `SEASON ${row.season}`}
           </option>
         ))}
-        <option value={WHOLE}>THE WHOLE SERIES</option>
+        {numbered ? <option value={WHOLE}>THE WHOLE SERIES</option> : null}
       </select>
       <span className="text-label font-bold text-ink">ON</span>
       <select value={source} onChange={(event) => setSource(event.target.value)} aria-label={`Which source to queue "${title}" on`} className={select} data-kino-series-source>

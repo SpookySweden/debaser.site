@@ -126,13 +126,13 @@ export function episodeLink(episode: SeriesEpisode): WatchLink {
 }
 
 /**
- * A KINO show's episodes in order, as TMDB counts them: every season from 1 (or only `season`), specials (season 0) left
- * out, and nothing after the last episode shown.
+ * A KINO show's episodes in order, as TMDB counts them: every season from 1, or only `season`. The specials (season 0)
+ * come only when they are the season asked for, and nothing comes after the last episode shown.
  */
 export function showEpisodes(seasons: readonly { season: number; episodes: number }[], lastAired: readonly [number, number] | undefined, season?: number): { season: number; episode: number }[] {
   const out: { season: number; episode: number }[] = [];
   for (const row of [...seasons].sort((a, b) => a.season - b.season)) {
-    if (row.season < 1 || (season !== undefined && row.season !== season)) continue;
+    if (season === undefined ? row.season < 1 : row.season !== season) continue;
     if (lastAired !== undefined && row.season > lastAired[0]) continue;
     const count = lastAired !== undefined && row.season === lastAired[0] ? Math.min(row.episodes, lastAired[1]) : row.episodes;
     for (let episode = 1; episode <= count; episode += 1) out.push({ season: row.season, episode });

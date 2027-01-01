@@ -2,7 +2,7 @@
  * Series play on (SPEC-stream-series.md, 2027-01-01): a KINO season or whole series as one block, and the next episode by itself.
  *
  * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
- *   npx tsc app/lib/watch/series.ts app/lib/web/embed-time.ts app/lib/web/tmdb.ts app/lib/watch/own-screen.ts app/lib/watch/rules.ts app/lib/watch/links.ts app/lib/ui/floating-player.ts --rootDir app/lib --outDir Temp/series-play-on-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/watch/series.ts app/lib/web/embed-time.ts app/lib/web/tmdb.ts app/lib/watch/own-screen.ts app/lib/watch/rules.ts app/lib/watch/links.ts app/lib/ui/floating-player.ts app/lib/web/server-picks.ts --rootDir app/lib --outDir Temp/series-play-on-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *
  * The player messages below are the ones VidLink and VidSrc really sent, in a real browser, on 2027-01-01.
  */
@@ -15,6 +15,7 @@ const { floatingForLink } = require('./series-play-on-out/watch/own-screen.js');
 const { queueRefusal } = require('./series-play-on-out/watch/links.js');
 const { takesOrders } = require('./series-play-on-out/ui/floating-player.js');
 const { upcoming } = require('./series-play-on-out/watch/rules.js');
+const picks = require('./series-play-on-out/web/server-picks.js');
 
 let claims = 0;
 const claim = (what, test) => {
@@ -34,6 +35,21 @@ const name = (e) => `S${e.season}E${e.episode}`;
 claim('a season is its episodes only', () => assert.deepEqual(series.showEpisodes(SEASONS, undefined, 2).map(name), ['S2E1', 'S2E2', 'S2E3']));
 claim('the whole series runs over the seasons, specials left out', () => assert.deepEqual(series.showEpisodes(SEASONS, [3, 5]).map(name).slice(0, 4), ['S1E1', 'S1E2', 'S2E1', 'S2E2']));
 claim('nothing after the last episode shown', () => assert.deepEqual(series.showEpisodes(SEASONS, [2, 2]).map(name), ['S1E1', 'S1E2', 'S2E1', 'S2E2']));
+
+claim('the specials come only when picked', () => {
+  assert.deepEqual(series.showEpisodes(SEASONS, undefined, 0).map(name), ['S0E1', 'S0E2', 'S0E3', 'S0E4']);
+  assert.equal(series.showEpisodes(SEASONS, [3, 5]).some((e) => e.season === 0), false);
+});
+
+// A media server's show: ALL, or only the picked season.
+const held = { type: 'tv', tmdbId: 7, copies: [{ server: 'alpha', episodes: [[0, 1], [2, 1], [1, 2], [1, 1]] }] };
+const pairs = (pick) => picks.allEpisodes(held, 'alpha', pick).map(([s, e]) => `${s}.${e}`);
+claim('a server: THE SEASON is that season, ALL leaves the specials out', () => {
+  assert.deepEqual(pairs({ all: 'season', season: 1 }), ['1.1', '1.2']);
+  assert.deepEqual(pairs({ all: 'season', season: 0 }), ['0.1']);
+  assert.deepEqual(pairs({ all: true, season: 1 }), ['1.1', '1.2', '2.1']);
+  assert.equal(picks.pickedLine(held, { all: 'season', season: 1, whole: false }, 'alpha'), 'SEASON 1: 2 EPISODES');
+});
 
 claim('TMDB answers keep the last episode shown', () => assert.deepEqual(toDetails({ name: 'X', last_episode_to_air: { season_number: 3, episode_number: 4 } }, 'tv').lastAired, [3, 4]));
 
