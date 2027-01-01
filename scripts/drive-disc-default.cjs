@@ -60,7 +60,7 @@ const SEED = {
   'debaser.profile.mock.v1': { version: 1, profiles: Object.fromEntries([['drive-b', 'DRIVE B'], [ME, 'DRIVE C'], ['debaser-site', 'DEBASER']].map(([userId, displayName]) => [userId, { userId, displayName, bio: `The line of ${displayName}.`, tags: [], comments: [], updatedAt: now, privacySeen: true }])) },
 };
 const BOOK = 'books:OL1W-pg345';
-const bookItem = (ref) => ({ id: ref, platform: 'books', externalId: ref.slice('books:'.length), kind: 'text', url: 'https://openlibrary.org/works/OL1W', canonicalUrl: 'https://openlibrary.org/works/OL1W', title: 'DRIVE BOOK', creator: 'DRIVE AUTHOR', publishedAt: null, thumbnail: null, tags: [] });
+const bookItem = (ref) => ({ id: ref, platform: 'books', externalId: ref.slice('books:'.length), kind: 'text', url: 'https://openlibrary.org/works/OL1W', canonicalUrl: 'https://openlibrary.org/works/OL1W', title: 'DRIVE BOOK', creator: 'DRIVE AUTHOR', publishedAt: '2020-01-01T00:00:00.000Z', fetchedAt: now, tags: [] });
 
 const errors = [];
 const isOutside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
@@ -87,14 +87,31 @@ async function phone(browser, older = false) {
     errors.push(error.message.split('\n')[0]);
     console.log(`PAGE ERROR  ${String(error.stack ?? error.message).split('\n').slice(0, 2).join(' ')}`);
   });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /TypeError|RangeError|ReferenceError/.test(message.text())) console.log(`CONSOLE  ${message.text().split('\n')[0].slice(0, 200)}`);
+  });
   return { context, page };
 }
 const at = (page) => { const url = new URL(page.url()); return decodeURIComponent(url.pathname + url.search); };
+/**
+ * How many times the server sends this address on, asked as this phone itself. (Not read off the browser: once the site's
+ * service worker is in, it fetches a page itself, and the browser's record of the opening shows no forward.)
+ */
+async function sentOn(page, address) {
+  let url = new URL(address, BASE);
+  let steps = 0;
+  while (steps < 5) {
+    const answer = await page.request.get(url.href.split('#')[0], { maxRedirects: 0, timeout: 90000 });
+    if (answer.status() < 300 || answer.status() >= 400) break;
+    url = new URL(answer.headers().location, url);
+    steps += 1;
+  }
+  return steps;
+}
 /** Opens an address as a link does, and says how many times it was sent on. */
 async function open(page, address) {
-  const answer = await page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded', timeout: 90000 }));
-  let steps = 0;
-  for (let from = answer?.request().redirectedFrom() ?? null; from !== null; from = from.redirectedFrom()) steps += 1;
+  const steps = await sentOn(page, address);
+  await page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded', timeout: 90000 }));
   return steps;
 }
 const ready = (page) => page.waitForSelector('[data-disc][data-ready]', { timeout: 90000 });
@@ -107,7 +124,7 @@ async function wordsOf(page, selector) {
   const end = Date.now() + 15000;
   while (Date.now() < end) {
     const text = await page.evaluate((each) => document.querySelector(each)?.innerText ?? '', selector).catch(() => '');
-    same = text === before && text.trim() !== '' && !/^\s*(READING|CHECKING|LOADING)[^\n]*\s*$/.test(text) ? same + 1 : 0;
+    same = text === before && text.trim() !== '' && !/(^|\n)\s*(LOADING|CHECKING YOUR SIGN IN|READING THE )/.test(text) ? same + 1 : 0;
     before = text;
     if (same >= 4) break;
     await sleep(250);
@@ -121,7 +138,7 @@ const look = (page, name) => page.screenshot({ path: join(SHOTS, `${TAG}-${name}
 // ------------------------------------------------------------------------------------------------ the parts
 /** [address, drawn anew for the record: the words it must show instead of most of /m's] */
 const TABLE = [
-  ['/account'], ['/media'], ['/media?q=moon&type=video'], ['/stream', /NOBODY IS LIVE/], ['/forum'], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
+  ['/account'], ['/media'], ['/media?q=moon&type=video', /RESULTS FOR .MOON./], ['/stream', /NOBODY IS LIVE/], ['/forum'], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
   ['/recommendations'], ['/projects'], ['/projects/debaser'], ['/concepts'], ['/notes'], ['/links'], ['/docs'], ['/docs?folder=shared'], ['/docs/doc-abcd1234'],
   ['/lore'], ['/lore/the-glass-corridor'], ['/discover?tag=space&view=list'], ['/files'], ['/files?kind=audio'], ['/read'], [`/read/${BOOK}?at=p12`],
   ['/comic'], ['/comic/1'], ['/comic/1/2'], [`/media/book/${BOOK}`], ['/leaguebot'],
@@ -136,9 +153,10 @@ const PARTS = {
       const [steps] = await Promise.all([open(one.page, address), open(other.page, address)]);
       await ready(one.page).catch(() => null);
       const [record, older] = await Promise.all([wordsOf(one.page, RECORD), wordsOf(other.page, OLDER)]);
+      const dial = await one.page.evaluate(() => [...document.querySelectorAll('.disc-name, .disc-part')].map((each) => each.textContent).join('\n')).catch(() => '');
       const [landed, there] = [at(one.page), at(other.page)];
       const wanted = lines(older);
-      const all = lines(record).join('\n');
+      const all = lines(`${record}\n${dial}`).join('\n');
       const missing = wanted.filter((line) => !all.includes(line));
       const share = wanted.length === 0 ? 0 : 1 - missing.length / wanted.length;
       const same = landed === there.replace(/^\/m/, '/m/disc');
@@ -258,6 +276,11 @@ const PARTS = {
     await look(page, 'room');
     await page.goBack().catch(() => null);
     ok("a room: the phone's back leads out to where one came from", (await until(async () => at(page) === '/app-icon-192.png', 8000)) === true, page.url());
+    // Said, not judged: the same link on the older phone screen, so that a fault of the room's own is not laid on the record.
+    await context.addCookies(olderPhone(BASE).cookies);
+    await open(page, `/forum?watch=${encodeURIComponent(String(roomId))}`);
+    const beside = await until(() => page.evaluate(() => { const video = document.querySelector('[data-phone-room] video[data-watch-video]'); return video !== null && video.currentTime > 1; }), 40000);
+    console.log(`BESIDE  ${at(page)}: video on ${beside === true}; says ${JSON.stringify((await page.evaluate(() => document.querySelector('[data-phone-room]')?.innerText ?? '')).slice(0, 120))}`);
   },
 };
 
