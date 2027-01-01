@@ -1,0 +1,3 @@
+// The stage of LIFE ON THE LAND (alive/stage.cjs), with squares whose woods may have changed too.
+const fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), file = path.join(__dirname, '..', 'alive', 'stage.cjs'); let text = fs.readFileSync(file, 'utf8'); const a = 'Buffer.from(S.wet.buffer, S.wet.byteOffset, n).copy(b, n * 5);'; if (text.split(a).length !== 2) throw new Error('not once in alive/stage.cjs'); text = text.replace(a, () => `${a} Buffer.from(S.cover.buffer, S.cover.byteOffset, n).copy(b, n * 6);`); text = text.replace('if (l > 4) { const r', 'if (l > 2) { const r');
+const m = new Module(file, module); m.filename = file; m.paths = module.paths; m._compile(text, file); module.exports = m.exports;
