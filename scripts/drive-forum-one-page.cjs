@@ -1,0 +1,212 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+/*
+ * FORUM on the phone as one page (docs/phone.md, "FORUM, one page"), driven as a phone against a LOCAL mock dev server only:
+ *   node Temp/run-mock-drive.cjs scripts/drive-forum-one-page.cjs --part <look|ways|write|sizes> [--theme dark|default]
+ *   look    pictures: the top with the cover, the foot line, far down the page; nothing new; a first visit
+ *   ways    the foot line goes and comes, the cover's lines glide, back to the same spot, one post's address, a stranger, FIND
+ *   write   an answer, a half-written one over a reload, a new post with a picture, what is read stays read
+ *   sizes   360, 390, 412, 430: nothing sideways, 44 px to touch, words 18 px and more
+ */
+const { join } = require('node:path');
+const { phone, until, sleep, ok, look, sheetOf, sideways, results, errors, PART, findChrome, chromium } = require('./drive-disc.cjs');
+
+const PICTURE = join(__dirname, '..', 'assets', 'concepts', 'concept-sheet-01.png');
+const SHEET = { src: '/assets/concepts/concept-sheet-01.png', alt: 'A figure study in colour', width: 1200, height: 1600 };
+const HOUR = 3600000;
+const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
+const PEOPLE = { tess: 'TESS', birke: 'BIRKE', oda: 'ODA', juno: 'JUNO', 'drive-c': 'DRIVE C' };
+const by = (id) => ({ id, displayName: PEOPLE[id] });
+const says = (post, list) => list.map(([who, hours, body, more = {}], i) => ({ id: `${post}-a${i + 1}`, threadId: post, body, author: by(who), createdAt: ago(hours), tags: [], ...more }));
+const WALK = ['I walked it on Sunday. Two hours, and my feet knew it.', 'Is the bridge open again?', 'Yes, since spring.', 'Then I come too.'];
+const made = (id, who, hours, title, body, comments = [], more = {}) => ({ id, title, body, author: by(who), createdAt: ago(hours), anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD', href: '/forum' }, tags: [], comments: says(id, comments), origin: 'user', ...more });
+const THREADS = [
+  made('lights', 'tess', 3, 'The tram lights were on last night', 'No tram has gone down that street for eleven years. At ten past two the signal at the corner went green, and went red again.\n\nHas anybody else seen it?', [['birke', 2, 'Yes. Twice. I thought it was me.'], ['oda', 1, 'Same time both nights?', { parentId: 'lights-a1' }], ['birke', 0.4, 'Ten past two. I wrote it on my hand.', { parentId: 'lights-a2' }]]),
+  made('mine', 'drive-c', 90, 'Which film on Friday?', 'Something with rain in it.', [['tess', 80, 'The one with the lift.'], ['oda', 5, 'I bring the soup.']]),
+  made('figure', 'juno', 26, 'Figure study, first colours', 'The coat is still wrong.', [], { media: SHEET, tags: [{ id: 'user:study', kind: 'user', label: 'STUDY' }] }),
+  made('walk', 'oda', 75, 'The long way round the harbour', 'Who has walked the whole of it?', Array.from({ length: 40 }, (_, i) => [['tess', 'birke', 'juno'][i % 3], 70 - i, WALK[i % 4]])),
+  made('song', 'oda', 100, 'This one, with the windows open', 'Wait for the second half.', [['tess', 96, 'Played it three times.']], { track: { src: '/drive-audio/song-1.wav', title: 'DRIVE SONG 1', credit: 'THE DRIVE', tags: [], length: '2:00' } }),
+  made('one', 'birke', 170, 'Film on Friday?', 'Film on Friday?'),
+  made('word', 'oda', 340, 'Words that are longer than the thing they name', 'Donaudampfschifffahrtsgesellschaftskapitän is the man who steers a boat. **Keep** going, as on https://example.test/words.', [['birke', 330, 'Fussbodenschleifmaschinenverleih.']]),
+  ...Array.from({ length: 45 }, (_, i) => made(`old-${i + 1}`, 'juno', 1000 + i * 24, `An older post, number ${45 - i}`, 'Some words from a while ago, long enough to be read.')),
+  made('room', 'tess', 4, 'A stream last night', '', [], { anchor: { kind: 'board', id: 'stream:abc', label: 'STREAM', href: '/stream' } }),
+];
+/** Everything read five hours ago and more; `lights`, `mine` and `figure` have something new. */
+const MARKS = { walk: ago(30), song: ago(30), one: ago(30), word: ago(30), mine: ago(30) };
+
+const post = (id) => `[data-fp-post="${id}"]`;
+const field = (id) => `[data-fp-field="${id}"]`;
+const topOf = (page, what) => page.evaluate((each) => Math.round(document.querySelector(each)?.getBoundingClientRect().top ?? -9999), what);
+const far = (page) => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]').scrollTop));
+const jump = (page, top) => page.evaluate((to) => document.querySelector('.disc-page[data-up]').scrollTo({ top: to, behavior: 'instant' }), top);
+/** The foot line as an eye sees it: in sight, or gone under the edge. */
+const footIn = (page) => page.evaluate(() => { const r = document.querySelector('[data-disc-foot]').getBoundingClientRect(); return r.top < innerHeight - 30 && Math.abs(r.bottom - innerHeight) < 2; });
+
+async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]' } = {}) {
+  const all = await phone(browser, size);
+  await all.context.addInitScript(([threads, read, me]) => {
+    if (window.location.protocol !== 'http:' || window.localStorage.getItem('drive.forum') !== null) return;
+    window.localStorage.setItem('drive.forum', '1');
+    window.localStorage.setItem('debaser.disc.returned.v1', '1');
+    window.localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 2, pins: [], threads }));
+    window.localStorage.setItem('debaser.forum.read.v1', JSON.stringify({ version: 1, accounts: { [me]: read } }));
+  }, [THREADS, marks, size.signedIn === false ? 'guest' : 'drive-c']);
+  await all.go(at);
+  await all.page.waitForSelector(wait);
+  await sleep(1200);
+  return all;
+}
+
+const PARTS = {
+  async look(browser) {
+    const { page, swipe, context } = await ready(browser);
+    await look(page, 'one-1-top');
+    const rows = await page.locator('[data-fp-row] strong').allTextContents();
+    ok('the cover: one\'s own post with an answer first, then the newest', rows.join('|') === 'Which film on Friday?|The tram lights were on last night|Figure study, first colours', rows.join('|'));
+    ok('a stream record is not among the posts', (await page.locator(post('room')).count()) === 0);
+    for (let i = 0; i < 5; i += 1) { await swipe([250, 660], [250, 200], 260, 60); await sleep(500); }
+    await look(page, 'one-2-far-down');
+    await swipe([250, 400], [250, 480], 220, 60);
+    await sleep(500);
+    await look(page, 'one-3-foot');
+    await page.evaluate(() => [...document.querySelectorAll('.fp-band')][0].scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await sleep(400);
+    await look(page, 'one-4-band');
+    for (const id of ['walk', 'song', 'word']) { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(350); await look(page, `one-5-${id}`); }
+    await context.close();
+    const read = Object.fromEntries(THREADS.map((each) => [each.id, ago(0)]));
+    const still = await ready(browser, {}, { marks: read });
+    ok('nothing new: said in one line, and then words', (await still.page.locator('.fp-cover').textContent()).includes('NOTHING NEW') && (await topOf(still.page, post('lights'))) < 260);
+    await look(still.page, 'one-6-nothing-new');
+    await still.context.close();
+    const first = await ready(browser, {}, { marks: {} });
+    ok('somebody who was never here is told nothing is new', (await first.page.locator('.fp-new').count()) === 0);
+    await look(first.page, 'one-7-first-visit');
+  },
+
+  async ways(browser) {
+    const { page, swipe, context } = await ready(browser);
+    ok('the foot line is there as one comes in', await footIn(page));
+    await swipe([250, 660], [250, 260], 300, 60);
+    await sleep(600);
+    ok('it goes while one reads down', !(await footIn(page)));
+    await swipe([250, 400], [250, 480], 220, 60);
+    await sleep(600);
+    ok('it comes again on turning up a little', await footIn(page));
+    await page.locator('[data-disc-foot-home]').tap();
+    ok('its HOME brings the whole record', (await until(async () => page.evaluate(() => document.querySelector('.disc-root').dataset.near === 'deck'), 4000)) === true);
+    await page.goBack();
+    await page.waitForSelector('[data-fp-row]');
+    await sleep(900);
+    await jump(page, 0);
+    await sleep(300);
+    await page.locator('[data-fp-row]').nth(1).tap();
+    await sleep(1400);
+    ok('a line of the cover glides to its post', Math.abs((await topOf(page, post('lights'))) - 110) < 60, String(await topOf(page, post('lights'))));
+    const spot = await far(page);
+    await page.locator(`${post('lights')} .fp-name`).first().tap();
+    ok('a name leads to the person', (await until(async () => /profile\/tess/.test(page.url()), 6000)) === true, page.url());
+    await sleep(900);
+    await page.goBack();
+    await page.waitForSelector(post('lights'));
+    await sleep(1500);
+    ok('back is the same spot, and the same page', Math.abs((await far(page)) - spot) < 3 && (await page.locator('[data-fp-row]').count()) === 3, `${spot} ${await far(page)}`);
+    await jump(page, 0);
+    await sleep(500);
+    await page.locator('[data-fp-finds]').tap();
+    await page.fill('[data-fp-find]', 'number 2');
+    await sleep(300);
+    await look(page, 'one-8-find');
+    await page.locator('.fp-sheet .fp-line', { hasText: /number 2$/ }).tap();
+    await sleep(1800);
+    ok('FIND goes to a post that lay folded', Math.abs((await topOf(page, post('old-44'))) - 110) < 80, String(await topOf(page, post('old-44'))));
+    await context.close();
+    const shared = await ready(browser, {}, { at: '/m/disc/thread/walk#comment-walk-a3', wait: post('walk') });
+    await sleep(1200);
+    const answer = await topOf(shared.page, '#comment-walk-a3');
+    ok('the address of one answer opens its post there', answer > 60 && answer < 500, String(answer));
+    await look(shared.page, 'one-9-shared');
+    await shared.context.close();
+    const stranger = await ready(browser, { signedIn: false }, { at: '/m/disc/thread/lights', wait: post('lights') });
+    ok('a stranger reads the one post', (await stranger.page.locator('[data-fp-post]').count()) === 1);
+    await stranger.page.fill(field('lights'), 'I saw it too');
+    await look(stranger.page, 'one-10-stranger');
+    await stranger.page.locator(`${post('lights')} .fp-send`).tap();
+    ok('sending asks for a name', (await until(async () => /account/.test(stranger.page.url()), 6000)) === true, stranger.page.url());
+    await stranger.go('/m/disc/thread/lights');
+    await stranger.page.waitForSelector(field('lights'));
+    ok('and his words are kept', (await until(async () => (await stranger.page.inputValue(field('lights'))) === 'I saw it too', 5000)) === true);
+  },
+
+  async write(browser) {
+    const { page, go } = await ready(browser);
+    await page.fill(field('lights'), 'Half of an answ');
+    await go('/m/disc/forum');
+    await page.waitForSelector(field('lights'));
+    ok('a half-written answer is kept over a reload', (await until(async () => (await page.inputValue(field('lights'))) === 'Half of an answ', 5000)) === true);
+    await page.fill(field('lights'), 'I will stand there tonight.');
+    await page.locator(`${post('lights')} .fp-send`).tap();
+    ok('an answer stands at the end of its post', (await until(async () => /stand there tonight/.test(await page.locator(`${post('lights')} .fp-said`).last().textContent()), 5000)) === true);
+    ok('the line is empty again', (await page.inputValue(field('lights'))) === '');
+    await page.locator(`${post('lights')} .fp-said [data-fp-more]`).first().tap();
+    await sleep(400);
+    await look(page, 'one-11-more');
+    await page.locator('.fp-sheet .fp-line', { hasText: 'ANSWER' }).tap();
+    await sleep(700);
+    ok('ANSWER writes to that one person', /TO BIRKE/.test(await page.locator(`${post('lights')} .fp-writer`).textContent()));
+    await jump(page, 0);
+    await sleep(500);
+    await page.locator('[data-fp-say]').tap();
+    await page.fill(field('new'), 'Found at the market\nTwo coins, and it still smells of paint.');
+    await page.locator('.fp-sheet input[type=file][accept="image/*"]').first().setInputFiles(PICTURE);
+    await page.waitForSelector('.fp-sheet .fp-picked');
+    await look(page, 'one-12-new-post');
+    await page.locator('.fp-sheet .fp-send').tap();
+    const stands = await until(async () => (await page.locator('[data-fp-post]').first().locator('.fp-picture img').count()) === 1 && /Found at the market/.test(await page.locator('[data-fp-post]').first().textContent()), 15000);
+    ok('a new post with its picture stands first', stands === true, await page.locator('.fp-sheet [role=status]').textContent().catch(() => ''));
+    await sleep(1200);
+    await look(page, 'one-13-posted');
+    await page.evaluate((each) => document.querySelector(each).scrollIntoView({ block: 'end', behavior: 'instant' }), `${post('mine')} .fp-writer`);
+    await sleep(1600);
+    await go('/m/disc/forum');
+    await page.waitForSelector('[data-disc-foot]');
+    await sleep(800);
+    const rows = await page.locator('[data-fp-row] strong').allTextContents();
+    ok('what one read to its end is not new the next time', !rows.includes('Which film on Friday?'), rows.join('|'));
+  },
+
+  async sizes(browser) {
+    for (const [width, height] of [[360, 640], [390, 844], [412, 915], [430, 932]]) {
+      const { context, page } = await ready(browser, { width, height });
+      const small = await page.evaluate(() => {
+        const box = document.querySelector('.fp-page');
+        const keys = [...box.querySelectorAll('button, textarea, a')].filter((each) => each.offsetParent !== null && each.closest('.fp-words') === null);
+        return [
+          ...keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className || each.tagName} ${each.offsetWidth}x${each.offsetHeight}`),
+          ...[...box.querySelectorAll('.fp-words, .fp-title, textarea')].filter((each) => parseFloat(getComputedStyle(each).fontSize) < 18).map((each) => `small words ${getComputedStyle(each).fontSize}`),
+        ];
+      });
+      const wide = await sideways(page);
+      ok(`${width}x${height}: nothing sideways, 44 px to touch, words 18 px`, wide <= 1 && small.length === 0, `${wide} ${[...new Set(small)].slice(0, 5).join('; ')}`);
+      if (width === 360) await look(page, 'one-360');
+      await context.close();
+    }
+  },
+};
+
+(async () => {
+  if (PARTS[PART] === undefined) {
+    console.error(`drive-forum-one-page: no part ${PART}`);
+    process.exit(2);
+  }
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    await PARTS[PART](browser);
+  } catch (error) {
+    ok('the run came to its end', false, String(error.stack ?? error.message).split('\n').slice(0, 4).join(' '));
+  }
+  ok('no page errors', errors.length === 0, `${errors.length}`);
+  await sheetOf(browser).catch((error) => console.log(`no sheet: ${error.message}`));
+  await browser.close();
+  console.log(`${results.filter(Boolean).length} of ${results.length}`);
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();

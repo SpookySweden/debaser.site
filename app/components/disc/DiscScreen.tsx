@@ -18,8 +18,7 @@ const DiscRooms = dynamic(() => import('./DiscRooms'));
 const DiscPerson = dynamic(() => import('./DiscPerson'));
 const DiscSettings = dynamic(() => import('./DiscSettings'));
 const PhoneRoom = dynamic(() => import('../phone/rooms/PhoneRoom'));
-const PhoneForum = dynamic(() => import('../phone/forum/try/ForumOrTry'));
-const PhoneThread = dynamic(() => import('../phone/forum/PhoneThread'));
+const ForumPlace = dynamic(() => import('../phone/forum/page/ForumPlace'));
 const PhoneComms = dynamic(() => import('../phone/PhoneComms'));
 const PhoneUsers = dynamic(() => import('../phone/PhoneUsers'));
 const PhoneLetter = dynamic(() => import('../phone/PhoneLetter'));
@@ -87,9 +86,9 @@ export default function DiscScreen({ path }: { path: string }) {
     case 'account':
       return <PhoneAccount />;
     case 'forum':
-      return <PhoneForum />;
+      return <ForumPlace />;
     case 'thread':
-      return <PhoneThread threadId={id} />;
+      return <ForumPlace key={id} threadId={id} />;
     case 'comms':
       return <PhoneComms />;
     case 'users':
