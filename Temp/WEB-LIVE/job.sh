@@ -1,0 +1,3 @@
+# One job, with a name of its own: bash job.sh <script.py> args...
+. "$(dirname "$0")/load.sh"
+python3 "$1" out "${@:2}"
