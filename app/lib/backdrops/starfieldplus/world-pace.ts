@@ -1,5 +1,5 @@
 /**
- * ONE TIME, step 1 (Luke, 2026-12-28): one calm day for each world of OMEGA's, the same from space and from the ground. A world's day took about half a minute, so near its ground time was
+ * ONE TIME, step 1: one calm day for each world of OMEGA's, the same from space and from the ground. A world's day took about half a minute, so near its ground time was
  * slowed for whoever stood there, who then fell behind everybody else. Here a middling world's day is ten minutes long for everyone, so nothing is slowed and nobody can fall behind.
  *
  * World time itself (`state.ts` simTime, worldClock) goes on counting real seconds: dates, ages, flights and gas read it. Only what goes round on a rail or turns asks these two readings of
