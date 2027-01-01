@@ -38,6 +38,10 @@
   pointer-events: none;
 }
 
+.disc-root[data-no-vinyl] .disc-vinyl {
+  visibility: hidden;
+}
+
 /* The names on the rim. */
 .disc-names {
   position: absolute;
@@ -108,7 +112,7 @@
   z-index: var(--z-index-dock);
 }
 
-/* Where the browser cannot draw the vinyl, and before the page wakes: the same record in flat ink. */
+/* Where the browser cannot draw the vinyl, and until it has it ready: the same record in flat ink. */
 .disc-root:is([data-no-vinyl], :not([data-ready]))[data-near='deck']::before {
   content: '';
   position: absolute;
