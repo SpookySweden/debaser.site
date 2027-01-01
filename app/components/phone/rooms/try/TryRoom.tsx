@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import { eveningOf, type Evening } from './evenings';
-import { Begin, LeaveWord, More, Next, NoPicture, People, playOrHold, Said, Sheet, TimeRow, useEvening, useGivingWay, useLeave, useLeft, usePlayer, Writer } from './parts';
+import { Begin, LeaveWord, More, Next, NoPicture, People, PlayKey, playOrHold, Said, Sheet, TimeRow, useEvening, useGivingWay, useLeave, useLeft, usePlayer, Writer } from './parts';
 import './try.css';
 
 export type Which = 'a' | 'b';
@@ -39,16 +39,17 @@ function TheEvening({ evening }: { evening: Evening }) {
   const film = room.on?.film ?? null;
   const touch = () => {
     setBegun(true);
-    playOrHold(player, playing);
+    // In somebody else's room one touch joins in; holding it is theirs.
+    if (room.mine || !playing) playOrHold(player, playing);
   };
   return (
-    <main className="rt-room rt-a" data-room-try="a" data-rt-open={open ?? undefined}>
+    <main className="rt-room rt-a" data-room-try="a" data-rt-playing={playing || undefined} data-rt-open={open ?? undefined}>
       {room.mine ? null : <LeaveWord onLeave={leave} />}
       <div className="rt-seat">
         <div ref={box} className="rt-picture" onClick={touch} data-rt-picture>
           {film?.tube === undefined ? <NoPicture film={film} /> : <Begin begun={begun || playing} />}
         </div>
-        {film === null ? null : <TimeRow player={player} playing={playing} onPlay={touch} box={box} />}
+        {film === null ? null : <TimeRow player={player} playing={playing} evening={evening} onPlay={touch} box={box} />}
       </div>
       <div className="rt-page">
         {film === null ? null : (
@@ -62,7 +63,7 @@ function TheEvening({ evening }: { evening: Evening }) {
         <People evening={evening} />
         {room.said.length > 0 ? <Said lines={[...room.said].reverse()} player={player} /> : null}
         <p className="rt-band">
-          <span>{film === null ? 'GO ON WITH' : 'WHAT COMES NEXT'}</span>
+          <span>{film === null ? 'PICK ONE OF THESE' : 'WHAT COMES NEXT'}</span>
         </p>
         <Next next={room.next} mine={room.mine} empty={film === null} onPlay={room.play} />
         {room.before.map((each) => (
@@ -73,7 +74,7 @@ function TheEvening({ evening }: { evening: Evening }) {
           </section>
         ))}
         <p className="rt-band">
-          <span>HERE SINCE {evening.began}</span>
+          <span>THE ROOM OPENED AT {evening.began}</span>
         </p>
       </div>
       {open === 'say' ? <Writer evening={evening} player={player} onSay={room.say} onDone={() => setOpen(null)} /> : <DiscFoot stays left={<SayKey onSay={() => setOpen('say')} />} right={<MoreKey onMore={() => setOpen('more')} />} />}
@@ -102,36 +103,41 @@ function TheSeat({ evening }: { evening: Evening }) {
   useGivingWay(seat, box, open === 'more' || open === 'next');
   const film = room.on?.film ?? null;
   const last = room.said.at(-1);
+  const large = () => seat.current?.closest('.disc-page')?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   const touch = () => {
     setBegun(true);
-    playOrHold(player, playing);
+    // In somebody else's room one touch joins in; holding it is theirs.
+    if (room.mine || !playing) playOrHold(player, playing);
   };
   return (
-    <main ref={seat} className="rt-room rt-b" data-room-try="b" data-rt-open={open ?? undefined}>
+    <main ref={seat} className="rt-room rt-b" data-room-try="b" data-rt-playing={playing || undefined} data-rt-open={open ?? undefined}>
       {room.mine ? null : <LeaveWord onLeave={leave} />}
       <div className="rt-top">
         <h2 className="rt-title">{film === null ? 'Your room' : film.name}</h2>
         <People evening={evening} />
       </div>
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" onClick={touch} data-rt-picture>
+        <div ref={box} className="rt-picture" onClick={() => (seat.current?.hasAttribute('data-rt-small') ? large() : touch())} data-rt-picture>
           {film?.tube === undefined ? <NoPicture film={film} /> : <Begin begun={begun || playing} />}
         </div>
         {film === null ? null : (
           <div className="rt-beside">
             <strong>{film.name}</strong>
-            <button type="button" className="rt-word" onClick={touch} data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
-              {playing ? 'PAUSE' : 'PLAY'}
-            </button>
+            <p>
+              <PlayKey player={player} playing={playing} mine={room.mine} onPlay={touch} className="rt-word" />
+              <button type="button" className="rt-word" onClick={large} data-rt-large data-explain="Makes the picture large again.">
+                LARGE
+              </button>
+            </p>
           </div>
         )}
       </div>
       <div className="rt-gap" />
-      {film === null ? null : <TimeRow player={player} playing={playing} onPlay={touch} box={box} />}
+      {film === null ? null : <TimeRow player={player} playing={playing} evening={evening} onPlay={touch} box={box} />}
       <div className="rt-page">
         {film === null ? (
           <>
-            <p className="rt-facts">GO ON WITH</p>
+            <p className="rt-facts">OR PICK ONE OF THESE</p>
             <Next next={room.next} mine={room.mine} empty={film === null} onPlay={room.play} />
           </>
         ) : (
@@ -139,7 +145,7 @@ function TheSeat({ evening }: { evening: Evening }) {
         )}
         {room.said.length > 3 ? (
           <p className="rt-band">
-            <span>HERE SINCE {evening.began}</span>
+            <span>THE ROOM OPENED AT {evening.began}</span>
           </p>
         ) : null}
       </div>
@@ -156,9 +162,7 @@ function TheSeat({ evening }: { evening: Evening }) {
           left={
             <>
               {film === null ? null : (
-                <button type="button" className="disc-foot-word disc-foot-line rt-on-side" onClick={touch} data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
-                  {playing ? 'PAUSE' : 'PLAY'}
-                </button>
+                <PlayKey player={player} playing={playing} mine={room.mine} onPlay={touch} className="disc-foot-word disc-foot-line rt-on-side" />
               )}
               {last === undefined ? null : (
                 <p className="rt-last rt-on-side">
@@ -173,7 +177,7 @@ function TheSeat({ evening }: { evening: Evening }) {
       )}
       {open === 'more' || open === 'next' ? (
         <Sheet key={open} label={open === 'more' ? 'MORE' : 'WHAT COMES NEXT'} onClose={() => setOpen(null)}>
-          {(shut) => (open === 'more' ? <More evening={evening} player={player} onLeave={() => shut(leave)} /> : <Next next={room.next} mine={room.mine} onPlay={(each) => shut(() => room.play(each))} />)}
+          {(shut) => (open === 'more' ? <More evening={evening} player={player} onNext={film === null ? undefined : () => shut(() => setOpen('next'))} onLeave={() => shut(leave)} /> : <Next next={room.next} mine={room.mine} onPlay={(each) => shut(() => room.play(each))} />)}
         </Sheet>
       ) : null}
     </main>

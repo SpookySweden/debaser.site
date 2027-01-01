@@ -75,14 +75,14 @@ const onPicture = (page) => page.evaluate(() => {
 });
 const read = async (page, to) => { await page.evaluate((top) => document.querySelector('.disc-page[data-up]').scrollTo({ top, behavior: 'instant' }), to); await sleep(350); };
 const made = (page) => page.evaluate(() => window.__made ?? 0);
-const playing = (page) => page.evaluate(() => document.querySelector('[data-rt-play]')?.textContent === 'PAUSE');
+const playing = (page) => page.evaluate(() => document.querySelector('[data-room-try]').hasAttribute('data-rt-playing'));
 
 const PARTS = {
   async look(browser) {
     for (const which of WHICH) {
       for (const evening of EVENINGS) {
         const { context, page } = await ready(browser, which, evening);
-        if (!['nothing', 'song'].includes(evening)) await page.locator('[data-rt-play]').tap();
+        if (!['nothing', 'song'].includes(evening)) await page.locator('[data-rt-picture]').tap();
         await sleep(REAL ? 9000 : 600);
         if (!['nothing', 'song'].includes(evening)) ok(`${which}-${evening}: it plays`, await playing(page));
         await look(page, `${which}-${evening}`);
@@ -171,7 +171,7 @@ const PARTS = {
       await page.locator('[data-rt-send]').tap();
       await keyboard(page, { width: 390, height: 844 }, false);
       const newest = '.rt-page > .rt-said li:first-child';
-      ok(`${which}: what one said stands first, right under the picture`, (await until(async () => /YOU[\s\S]*Is that her dragon\?/.test(await page.locator(newest).innerText()), 3000)) === true, await page.locator(newest).innerText());
+      ok(`${which}: what one said stands first, right under the picture`, (await until(async () => /YOU at 21:03[\s\S]*Is that her dragon\?/.test(await page.locator(newest).innerText()), 3000)) === true, await page.locator(newest).innerText());
       // A remark: the same words, left at the moment one began to write them.
       await page.locator('[data-rt-say]').tap();
       ok(`${which}: nothing stands beside the field while nothing is written`, (await page.locator('[data-rt-pin], [data-rt-send]').count()) === 0);
@@ -179,7 +179,7 @@ const PARTS = {
       const pin = await page.locator('[data-rt-pin]').innerText();
       await sleep(2500);
       await page.fill('[data-rt-field]', 'Look at the snow');
-      ok(`${which}: the moment is the one at which one began, and the film goes on`, /^PIN TO \d+:\d\d$/.test(pin) && (await page.locator('[data-rt-pin]').innerText()) === pin && (await playing(page)), pin);
+      ok(`${which}: the moment is the one at which one began, and the film goes on`, /^COMMENT AT \d+:\d\d$/.test(pin) && (await page.locator('[data-rt-pin]').innerText()) === pin && (await playing(page)), pin);
       const row = await page.evaluate(() => ['[data-rt-back]', '[data-rt-pin]', '[data-rt-send]'].map((each) => Math.round(document.querySelector(each).getBoundingClientRect().top + document.querySelector(each).offsetHeight / 2)));
       ok(`${which}: BACK, the moment and SEND stand in one row`, Math.max(...row) - Math.min(...row) < 3, row.join(' '));
       await page.locator('[data-rt-pin]').tap();
@@ -199,8 +199,8 @@ const PARTS = {
         for (const top of [60, 120, 180, 240, 400]) { await read(page, top); const there = await onPicture(page); steps.push(`${there.w}x${there.h}`); if (there.on !== '') ok(`b: nothing lies on the picture ${top} px down`, false, there.on); }
         const less = await onPicture(page);
         ok('b: reading, the picture gives way, half as large, at the top and in sight', Math.abs(less.h - large.h / 2) < 2 && less.top > 50 && less.top < 64, `${large.w}x${large.h}, then ${steps.join(', ')} at ${less.top}`);
-        await read(page, 0);
-        ok('b: turned back, it is large again', (await onPicture(page)).h === large.h);
+        await page.locator('[data-rt-picture]').tap();
+        ok('b: a touch on the small picture makes it large again, and the film goes on', (await until(async () => (await onPicture(page)).h === large.h, 3000)) === true && (await playing(page)));
       }
       const before = await made(page);
       await page.setViewportSize(SIDE);
@@ -224,6 +224,7 @@ const PARTS = {
       await context.close();
 
       const guest = await ready(browser, which, 'guest');
+      ok(`${which}: in somebody else's room it says whose, and holding the film is not offered`, /TESS’S ROOM/.test(await guest.page.locator('[data-rt-people]').innerText()) && (await guest.page.locator('[data-rt-play]').count()) === 0 && (await guest.page.locator('[data-rt-mute]').count()) > 0, await guest.page.locator('[data-rt-people]').innerText());
       await guest.page.locator('[data-rt-say]').tap();
       await guest.page.fill('[data-rt-field]', 'Hello');
       await guest.page.locator('[data-rt-send]').tap();

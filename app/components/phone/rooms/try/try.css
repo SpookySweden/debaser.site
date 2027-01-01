@@ -174,16 +174,12 @@
 }
 
 .rt-people {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 1ch;
   margin: 0;
   font-size: var(--text-heading);
+  line-height: var(--spacing-tap);
 }
 
 .rt-name {
-  flex: none;
   min-width: var(--spacing-tap);
   min-height: var(--spacing-tap);
   font-family: var(--font-strong);
@@ -203,6 +199,14 @@
 .rt-said > li {
   padding: calc(var(--spacing) * 3) 0;
   border-top: var(--border-width-thick) dotted currentColor;
+}
+
+/* What was said before the newest. */
+.rt-said > li[data-rt-earlier]::before {
+  content: 'EARLIER';
+  display: block;
+  padding-bottom: calc(var(--spacing) * 2);
+  font-size: var(--text-title);
 }
 
 .rt-row {
@@ -502,6 +506,17 @@
   justify-content: space-between;
   padding: calc(var(--spacing) * 2) var(--rt-edge);
   visibility: hidden;
+}
+
+.rt-beside p {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+}
+
+.rt-beside .rt-word {
+  min-width: var(--spacing-tap);
 }
 
 .rt-beside strong {

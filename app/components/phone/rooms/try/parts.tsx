@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { YouTubePlayable } from '../../../../lib/watch/youtube-player';
 import { usePhoneSheet } from '../../PhoneSheet';
@@ -33,7 +33,7 @@ export function useEvening(given: Evening) {
     setOn({ film, by: 'YOU' });
   };
   /** `at`: left at that second of the film instead of only said. */
-  const say = (words: string, at?: number) => setSaid((old) => [...old, { id: `me-${old.length}-${words.length}`, who: 'YOU', words, when: 'now', ...(at === undefined ? {} : { at }) }]);
+  const say = (words: string, at?: number) => setSaid((old) => [...old, { id: `me-${old.length}-${words.length}`, who: 'YOU', words, when: '21:03', ...(at === undefined ? {} : { at }) }]);
   const hear = useCallback((line: Line) => setSaid((old) => (old.some((each) => each.id === line.id) ? old : [...old, line])), []);
   return { on, next, before, said, play, say, hear, mine: given.host === null };
 }
@@ -135,8 +135,34 @@ export function useGivingWay(room: RefObject<HTMLElement | null>, box: RefObject
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
+/** In one's own room PLAY or PAUSE, for everybody in it; in somebody else's only the sound, on this phone. */
+export function PlayKey({ player, playing, mine, onPlay, className }: { player: YouTubePlayable | null; playing: boolean; mine: boolean; onPlay: () => void; className: string }) {
+  const [quiet, setQuiet] = useState(false);
+  if (mine)
+    return (
+      <button type="button" className={className} onClick={onPlay} data-rt-play data-explain="Plays what is on, or holds it, for everybody in the room.">
+        {playing ? 'PAUSE' : 'PLAY'}
+      </button>
+    );
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        if (player !== null) hush(player, !quiet);
+        setQuiet(!quiet);
+      }}
+      data-rt-mute
+      data-explain="Takes the sound away on this phone only, or brings it back."
+    >
+      {quiet ? 'SOUND' : 'MUTE'}
+    </button>
+  );
+}
+
 /** Under the picture, never on it: PLAY or PAUSE, where it is, and the whole screen. It alone is drawn again as the time goes. */
-export function TimeRow({ player, playing, onPlay, box }: { player: YouTubePlayable | null; playing: boolean; onPlay: () => void; box: RefObject<HTMLDivElement | null> }) {
+export function TimeRow({ player, playing, evening, onPlay, box }: { player: YouTubePlayable | null; playing: boolean; evening: Evening; onPlay: () => void; box: RefObject<HTMLDivElement | null> }) {
+  const mine = evening.host === null;
   const [at, setAt] = useState({ now: 0, of: 0 });
   useEffect(() => {
     if (player === null) return;
@@ -146,13 +172,11 @@ export function TimeRow({ player, playing, onPlay, box }: { player: YouTubePlaya
   }, [player]);
   return (
     <div className="rt-time">
-      <button type="button" className="rt-word" onClick={onPlay} data-rt-play data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
-        {playing ? 'PAUSE' : 'PLAY'}
-      </button>
+      <PlayKey player={player} playing={playing} mine={mine} onPlay={onPlay} className="rt-word" />
       <label className="rt-at">
         <span className="sr-only">Where it is</span>
-        <input type="range" min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { const to = Number(event.target.value); if (player !== null) goTo(player, to); setAt((old) => ({ ...old, now: to })); }} />
-        <span aria-hidden="true">{at.of === 0 ? '' : `${clock(at.now)} of ${clock(at.of)}`}</span>
+        <input type="range" disabled={!mine} min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { const to = Number(event.target.value); if (player !== null) goTo(player, to); setAt((old) => ({ ...old, now: to })); }} />
+        <span aria-hidden="true">{at.of === 0 ? '' : `${clock(at.now)} of ${clock(at.of)}${evening.others.length > 0 ? ', together' : ''}`}</span>
       </label>
       <button type="button" className="rt-word" onClick={() => void box.current?.requestFullscreen?.().catch(() => undefined)} data-explain="Fills the whole screen with the picture.">
         FULL
@@ -168,7 +192,7 @@ export function LeaveWord({ onLeave }: { onLeave: () => void }) {
   if (head === null) return null;
   return createPortal(
     <button type="button" className="disc-word rt-leave" onClick={onLeave} data-rt-leave data-explain="Leaves this room. HOME only turns away from it, and it plays on.">
-      LEAVE
+      LEAVE ROOM
     </button>,
     head,
   );
@@ -181,17 +205,27 @@ export const useLeave = () => {
 
 /** Names, as large as words, each one touch from the person. */
 export function People({ evening }: { evening: Evening }) {
-  const { others } = evening;
+  const { host } = evening;
+  const others = evening.others.filter((name) => name !== host);
   const shown = others.length > 2 ? 2 : others.length;
+  const rest = others.length - shown;
+  const person = (name: string, more = '') => (
+    <button type="button" className="rt-name" data-explain="Goes to this person's page.">
+      {name}
+      {more}
+    </button>
+  );
   return (
     <p className="rt-people" data-rt-people>
-      <span>HERE:</span>
-      {others.slice(0, shown).map((name) => (
-        <button key={name} type="button" className="rt-name" data-explain="Goes to this person's page.">
-          {name}
-        </button>
+      {host === null ? 'YOUR ROOM' : person(host, '’S ROOM')}
+      {others.length === 0 ? (host === null ? ', only you' : '') : ', with '}
+      {others.slice(0, shown).map((name, n) => (
+        <Fragment key={name}>
+          {n === 0 ? '' : rest > 0 ? ', ' : ' and '}
+          {person(name)}
+        </Fragment>
       ))}
-      <span>{others.length === 0 ? 'only you' : others.length > shown ? `and ${others.length - shown + 1} more` : 'and you'}</span>
+      {rest > 0 ? ` and ${rest} more` : ''}
     </p>
   );
 }
@@ -200,15 +234,15 @@ export function People({ evening }: { evening: Evening }) {
 export function Said({ lines, player }: { lines: readonly Line[]; player: YouTubePlayable | null }) {
   return (
     <ul className="rt-said">
-      {lines.map((each) => (
-        <li key={each.id} data-rt-remark={each.at === undefined ? undefined : each.at}>
+      {lines.map((each, n) => (
+        <li key={each.id} data-rt-earlier={n === 1 || undefined} data-rt-remark={each.at === undefined ? undefined : each.at}>
           <p className="rt-who">
             {each.at === undefined ? null : (
               <button type="button" className="rt-moment" onClick={() => (player === null || each.at === undefined ? undefined : goTo(player, each.at))} data-rt-moment data-explain="A remark left at this moment of the film. Goes there.">
                 {clock(each.at)}
               </button>
             )}
-            <strong>{each.who}</strong> {each.when}
+            <strong>{each.who}</strong> {each.at === undefined ? (/^\d/.test(each.when) ? `at ${each.when}` : each.when) : `comment, ${each.when}`}
           </p>
           <p className="rt-words">{each.words}</p>
         </li>
@@ -263,7 +297,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
 }
 
 /** Everything else a room can do, in plain words; what belongs to the host is only there for the host. */
-export function More({ evening, player, onLeave }: { evening: Evening; player: YouTubePlayable | null; onLeave: () => void }) {
+export function More({ evening, player, onNext, onLeave }: { evening: Evening; player: YouTubePlayable | null; /** What comes next, where the phone has no room to say it. */ onNext?: () => void; onLeave: () => void }) {
   const mine = evening.host === null;
   const [quiet, setQuiet] = useState(false);
   const [turned, setTurned] = useState<Record<string, number>>({});
@@ -274,6 +308,11 @@ export function More({ evening, player, onLeave }: { evening: Evening; player: Y
   );
   return (
     <>
+      {onNext === undefined ? null : (
+        <button type="button" className="rt-line" onClick={onNext} data-explain="Shows what comes next, and puts something on.">
+          WHAT COMES NEXT
+        </button>
+      )}
       <button type="button" className="rt-line rt-choice" onClick={() => { if (player !== null) hush(player, !quiet); setQuiet(!quiet); }} data-explain="Takes the sound away on this phone only, or brings it back.">
         SOUND <strong>{quiet ? 'OFF' : 'ON'}</strong>
       </button>
@@ -304,7 +343,7 @@ export function More({ evening, player, onLeave }: { evening: Evening; player: Y
 
 /**
  * Where one writes: at the foot, over the keyboard. SEND says it to who is here. Beside it, as soon as there is a word, stands the
- * moment of the film at which one began: touched, the same words are left there, for whoever watches that moment later.
+ * moment of the film at which one began: touched, the same words are left there as a comment, for whoever watches that moment later.
  */
 export function Writer({ evening, player, onSay, onDone }: { evening: Evening; player: YouTubePlayable | null; onSay: (words: string, at?: number) => void; onDone: () => void }) {
   const [words, setWords] = useState('');
@@ -352,7 +391,7 @@ export function Writer({ evening, player, onSay, onDone }: { evening: Evening; p
           </button>
           {written && began !== null ? (
             <button type="button" className="rt-pin" onClick={() => send(began)} data-rt-pin data-explain="Leaves these words at this moment of the film, for whoever watches it later.">
-              PIN TO {clock(began)}
+              COMMENT AT {clock(began)}
             </button>
           ) : null}
           {written ? (
@@ -367,7 +406,7 @@ export function Writer({ evening, player, onSay, onDone }: { evening: Evening; p
 }
 
 /** Before the first touch a phone plays nothing, and the player is black: it says what to do. */
-export const Begin = ({ begun }: { begun: boolean }) => (begun ? null : <p className="rt-begin">TOUCH TO PLAY</p>);
+export const Begin = ({ begun }: { begun: boolean }) => (begun ? null : <p className="rt-begin">TOUCH TO WATCH</p>);
 
 /** What stands where the picture would be: a song's name, or that nothing is on. */
 export function NoPicture({ film }: { film: Film | null }) {
