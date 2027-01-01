@@ -2,7 +2,7 @@
 Keys: s (along the rope, in R), off (from its middle, in R), look (from its line, degrees), round (which side, degrees from plane 0), lean, goal (in R), turn (1: towards the knot), and what `fall.View` takes: K, fade, few, shares, first, lens. Or `t`: a second of the road (`road`), which gives s, off, look, round and goal."""
 import sys, json, time, numpy as np, fall as F, look as L, shot as S
 # THE ROAD: second; along the rope and off its middle (half widths); looks (degrees from its line); round; what one goes to is never nearer than (half widths)
-ROAD = [(0, 14, 140, 70, 360, 1.2), (3, 13.6, 126, 69, 360, 1.2), (8, 6.5, 8, 35, 360, 1.2), (11, 3.9, 3, 20, 320, 1.2), (14.5, .8, .4, 12, 285, 1.2), (18.5, -1, .4, 12, 285, 1.2), (20, -1.3, .4, 12, 285, 1.2)]
+ROAD = [(0, 14, 140, 70, 360, 2.1), (3, 13.6, 126, 69, 360, 2.1), (8, 6.5, 8, 35, 360, 2.1), (11, 3.9, 3, 20, 320, 2.1), (14.5, .8, 1, 12, 285, 2.1), (18.5, -1, .7, 12, 255, 1.7), (20, -1.3, .7, 12, 250, 1.7)]      # (inside, a little wider than half a half width: nearer, the cloth is smooth leaves; and round to where a strand lies near on the right)
 LAWS = dict(skirt=0., points=8., K=1., fade=2., first=.4)
 INK = (2.5, 4., 13.)                                                # the inks glide from those of the first depth to those of the last in so many seconds: one slow change
 _line = {}
