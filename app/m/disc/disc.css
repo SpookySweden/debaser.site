@@ -393,16 +393,6 @@
   pointer-events: none;
 }
 
-.disc-head::after {
-  content: '';
-  position: absolute;
-  left: -50%;
-  right: -50%;
-  bottom: calc(var(--border-width-thick) * -1);
-  border-bottom: var(--border-width-thick) solid var(--disc-dye);
-  pointer-events: none;
-}
-
 .disc-root[data-near='deck'] .disc-head {
   visibility: hidden;
 }

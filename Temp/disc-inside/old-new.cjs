@@ -4,6 +4,7 @@
  * back whatever happens.
  *   node Temp/disc-inside/old-new.cjs <OLD commit> speed    the way in and back, NEW, OLD, NEW again, on a built site
  *   node Temp/disc-inside/old-new.cjs <OLD commit> red      the claims of `inside`, `back` and `scroll` against OLD: they must fail
+ *   node Temp/disc-inside/old-new.cjs <any commit> plant  the rule that a page must have lain still is taken out: `scroll` must fail
  */
 const { spawnSync, execFileSync } = require('node:child_process');
 const { readFileSync, writeFileSync } = require('node:fs');
@@ -29,6 +30,19 @@ try {
       const lines = said.filter((line) => /^(BACK|IN|PULLED|FAIL)/.test(line));
       console.log(`=== ${name}\n${lines.join('\n')}`);
       if (lines.length < 2) { wrong += 1; console.log(said.slice(-25).join('\n')); }
+    }
+  } else if (what === 'plant') {
+    const rule = join(ROOT, 'app/lib/disc/way-back.ts');
+    const words = readFileSync(rule, 'utf8');
+    const planted = words.replace('REST_MS = 320', 'REST_MS = 0').replace('FLICK = 5.5', 'FLICK = 999');
+    if (planted === words) throw new Error('nothing was planted');
+    try {
+      writeFileSync(rule, planted);
+      const { bad, said } = drive('--part', 'scroll');
+      console.log(`=== scroll with the rule taken out: ${bad ? 'red, as it should be' : 'GREEN: it proves nothing'}\n${said.filter((line) => /^(PASS|FAIL)/.test(line)).join('\n')}`);
+      if (!bad) wrong += 1;
+    } finally {
+      writeFileSync(rule, words);
     }
   } else {
     lay(before);

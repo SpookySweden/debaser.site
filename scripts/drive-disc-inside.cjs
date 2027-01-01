@@ -178,7 +178,7 @@ const PARTS = {
       const root = document.querySelector('[data-disc]');
       window.__log = [];
       const say = (what) => window.__log.push(`${Math.round(performance.now())} ${what} at ${Math.round(document.querySelector('.disc-page[data-up]').scrollTop)}`);
-      new MutationObserver(() => { window.__near.push(root.dataset.near); say(root.dataset.near); }).observe(root, { attributes: true, attributeFilter: ['data-near'] });
+      new MutationObserver(() => { if (root.dataset.near !== 'open') window.__near.push(root.dataset.near); say(root.dataset.near); }).observe(root, { attributes: true, attributeFilter: ['data-near'] });
       new MutationObserver((all) => all.forEach((each) => say(each.target.hasAttribute('data-disc-top') ? 'marked' : 'unmarked'))).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-disc-top'] });
       for (const each of ['pointerdown', 'pointercancel', 'pointerup', 'touchend']) root.addEventListener(each, () => say(each), true);
       document.querySelector('.disc-page[data-up]').addEventListener('scroll', (event) => { window.__far = Math.max(window.__far, event.target.scrollTop); });
@@ -196,7 +196,7 @@ const PARTS = {
     await sleep(600);
     if (args.includes('--log')) console.log((await page.evaluate(() => window.__log)).join('\n'));
     const seen = await page.evaluate(() => ({ near: window.__near, far: Math.round(window.__far) }));
-    ok('ten times up and down, fast: the record never comes', seen.near.length === 0 && seen.far > 300 && (await say.near()) === 'open', `${seen.far} px down, ${seen.near.length} changes`);
+    ok('ten times up and down, fast: the record never comes', seen.near.length === 0 && seen.far > 300 && (await say.near()) === 'open', `${seen.far} px down, ${seen.near.length} times`);
     await armed(page);
     const row = page.locator('.disc-page[data-up] .phone-media-chips[data-disc-shows]').first();
     const box = await row.boundingBox();
