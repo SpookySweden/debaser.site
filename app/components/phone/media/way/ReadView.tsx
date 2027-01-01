@@ -47,7 +47,7 @@ export default function ReadView({ chosen, onDoors }: { /** Come in by the three
     <div ref={top} className="way way-read">
       <nav className="way-parts" aria-label="What to read">
         {PARTS.map((each) => (
-          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={each.explain}>
+          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={`${each.explain} Touch another word for the others.`}>
             {each.label}
           </button>
         ))}
