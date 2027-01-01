@@ -34,6 +34,13 @@ async function bounds(page, b) {
 }
 exports.front = async (page) => { await bounds(page, { windowState: 'fullscreen' }); await page.bringToFront(); await sleep(800); };
 
+/** His room must know that it is covered; where the browser doesn't tell it, its window is put away. */
+exports.covered = async (room) => {
+  const gone = async (ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(300)) if (await room.evaluate(() => document.visibilityState) === 'hidden') return true; return false; };
+  if (await gone(6000)) { console.log('     his room knows by itself that it is covered'); return; }
+  await bounds(room, { windowState: 'minimized' }); console.log(`     his room was NOT told that it is covered; its window put away: ${await gone(3000) ? 'hidden' : 'STILL VISIBLE'}`);
+};
+
 /** His room's page as he has it: signed in (a made-up person in the browser's own store), OMEGA at HIGH and CYCLE 10, a video on in his own room. */
 exports.room = async (browser, base, window_, out) => {
   const context = await browser.newContext({ viewport: window_ ? null : { width: 1440, height: 860 } });

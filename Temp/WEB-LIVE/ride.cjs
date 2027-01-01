@@ -39,7 +39,7 @@ function memory(pid) {
       hand.natural(WINDOW); const room = ROOM ? await hand.room(browser, BASE, WINDOW, OUT) : null;
       const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log' && !/Failed to load/.test(m.text())) console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('response', (r) => { if (r.status() >= 400) bad[`${r.status()} ${r.url().replace(/^.*?\/\/[^/]*/, '').slice(0, 60)}`] = 1; }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
       const bad = {}; const files = []; page.on('response', (r) => { if (/\/api\/omega\/cloth\//.test(r.url()) && !r.fromServiceWorker()) files.push([Date.now(), Number(r.headers()['content-length'] ?? 0)]); }); const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
-      if (WINDOW) await hand.front(page);
+      if (WINDOW) { await hand.front(page); if (room) { await hand.covered(room); await page.bringToFront(); } }
       if (args.includes('--memory')) { await page.goto(`${BASE}/forum`); await sleep(6000); note('the site as it is'); }
       if (args.includes('--slow')) { const c = await page.context().newCDPSession(page); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 30e6 / 8, uploadThroughput: 10e6 / 8 }); }
       const t0 = Date.now(); await page.goto(`${BASE}/omega/approach${by === 'own' ? '' : `?by=${by}`}`); await page.waitForFunction(() => ['open', 'floor', 'failed'].includes(document.querySelector('[data-said]')?.getAttribute('data-said')), null, { timeout: 60000 });
