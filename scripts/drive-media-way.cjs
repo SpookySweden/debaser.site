@@ -320,6 +320,7 @@ async function hold(browser) {
   await sleep(600);
   await page.locator('.way-slide button', { hasText: '1940s' }).tap();
   await sleep(900);
+  await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-decades.png`) });
   ok('films of ten years at a time, four touches from anywhere in KINO', (await has(page, '.way-posters button')) && asked.some((each) => each.includes('decade=1940')), asked.filter((each) => each.includes('decade')).join(' '));
   await page.locator('.way-line button', { hasText: 'By year' }).tap();
   await sleep(400);
@@ -537,6 +538,7 @@ async function listen(browser) {
   await page.locator('.disc-foot button', { hasText: 'LISTEN' }).tap();
   await sleep(1200);
   const over = await page.evaluate(() => ({ goes: [...document.querySelectorAll('.way-all li i')].map((each) => each.textContent), doors: [...document.querySelectorAll('.way-doors > button')].every((each) => each.getBoundingClientRect().bottom <= window.innerHeight + 1) }));
+  await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-doors-goon.png`) });
   ok('over the three doors stands what one was in, a film, a clip or a book read aloud', over.goes.includes('Listen on') && over.goes.includes('Watch on') && over.doors, JSON.stringify(over));
   await page.locator('.way-all li', { hasText: 'Listen on' }).locator('button').tap();
   await sleep(1800);
