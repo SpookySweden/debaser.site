@@ -936,7 +936,19 @@ const PARTS = {
       for (const each of loud) { hole = each < usual * 0.3 ? hole + 1 : 0; most = Math.max(most, hole); }
       ok(`${name}: with no hole in the sound`, loud.length > 60 && usual > 0.05 && most <= 8, `longest ${(most * 512 / 48).toFixed(0)} ms`);
     }
+    const keys = () => page.evaluate(() => {
+      const words = document.querySelector('.disc-face-first')?.getBoundingClientRect();
+      return [...document.querySelectorAll('.disc-sky-key, .disc-sky-row button')].map((each) => { const b = each.getBoundingClientRect(); const over = document.elementFromPoint(b.left + b.width / 2, b.top + 4); return { key: each.textContent, free: each === over || each.contains(over), clear: words === undefined || b.right <= words.left || b.left >= words.right || b.bottom <= words.top || b.top >= words.bottom }; });
+    });
+    const down = await keys();
+    ok("the sky's keys stand clear of the video's tile", down.length === 2 && down.every((each) => each.free), JSON.stringify(down));
     await look(page, 'video-after');
+    await page.tap('[data-sky-up]');
+    await until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.skyLook === 'up'), 4000);
+    await sleep(600);
+    const up = await keys();
+    ok('and up in the sky too', up.length === 4 && up.every((each) => each.free), JSON.stringify(up));
+    await look(page, 'video-sky');
     await one.context.close();
 
     const other = await videoOn(browser, 'refused');

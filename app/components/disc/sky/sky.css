@@ -79,6 +79,11 @@
   z-index: var(--z-index-dock);
 }
 
+/* A video's tile lies at the top of the record: the sky's keys and its words stand under it. */
+.disc-root:has([data-phone-video-dock='docked']) :is(.disc-sky-key, .disc-sky-up) {
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 2 + var(--spacing-tap) * 2);
+}
+
 .disc-sky-key span {
   display: block;
   font-size: var(--text-key);
