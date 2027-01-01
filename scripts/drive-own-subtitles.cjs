@@ -79,7 +79,7 @@ async function play(page, label) {
   await frame.waitFor({ state: 'attached', timeout: 30000 });
   const src = await frame.getAttribute('src');
   // A play goes into your own room, so the row keeps no CLOSE key of its own: empty the room and load again for the next one.
-  await page.evaluate(() => window.localStorage.removeItem('debaser.watch.v1'));
+  if (page.url().startsWith(BASE)) await page.evaluate(() => window.localStorage.removeItem('debaser.watch.v1'));
   await openShow(page);
   return src;
 }
@@ -124,7 +124,7 @@ setInterval(() => {
       await sleep(900);
     };
     const play = async (label) => {
-      await page.evaluate(() => window.localStorage.removeItem('debaser.watch.v1'));
+      if (page.url().startsWith(BASE)) await page.evaluate(() => window.localStorage.removeItem('debaser.watch.v1'));
       await openShow(page);
       await page.locator('[data-embed-source]').getByRole('button', { name: new RegExp(`on ${label}$`) }).dispatchEvent('click');
       await sleep(1500);
@@ -192,10 +192,10 @@ setInterval(() => {
     check(errors.length === 0, 'no page errors', errors.join(' | '));
   } catch (error) {
     check(false, 'the drive ran to its end', error.message.split('\n').slice(0, 6).join(' / '));
-    await seen?.screenshot({ path: `${SHOTS}/kino-language-stopped.png` }).catch(() => undefined);
+    await seen?.screenshot({ path: `${SHOTS}/own-subtitles-stopped.png` }).catch(() => undefined);
   } finally {
     await browser.close();
   }
-  console.log(`${failed === 0 ? 'PASS' : 'FAIL'} drive-kino-language: ${passed} ok, ${failed} failed`);
+  console.log(`${failed === 0 ? 'PASS' : 'FAIL'} drive-own-subtitles: ${passed} ok, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })();
