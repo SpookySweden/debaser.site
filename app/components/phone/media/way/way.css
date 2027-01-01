@@ -61,7 +61,7 @@
   border-bottom: 0;
 }
 
-.way-doors > button:first-child {
+.way-doors > button:has(.way-door-pics) {
   flex: 1.5;
   justify-content: flex-start;
   padding-top: calc(var(--spacing) * 5);
@@ -387,6 +387,232 @@
 
 .way-goon button > b,
 .way-goon button > i {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-title);
+  line-height: 1.25;
+}
+
+/* ------------------------------------------------------------------------------------------ READ: made to be read */
+.way-opens {
+  display: block;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.way-opens:active {
+  color: var(--dye-black);
+  background: var(--dye-flavine);
+}
+
+.way-opens:active .way-pic {
+  outline: calc(var(--border-width-thick) * 2) solid var(--dye-flavine);
+  outline-offset: calc(var(--border-width-thick) * -2);
+}
+
+.way-opens:focus-visible {
+  outline: var(--border-width-thick) solid var(--dye-flavine);
+}
+
+/* (Four words in a row: each as wide as it needs.) */
+.way-read .way-parts button {
+  flex: auto;
+  padding: 0 calc(var(--spacing) * 1);
+  font-size: var(--text-heading);
+}
+
+.way-read li b,
+.way-read li small,
+.way-read li i,
+.way-short li,
+.way-fronts b,
+.way-fronts i {
+  font-family: var(--font-media-text);
+}
+
+.way-news,
+.way-essays,
+.way-books,
+.way-again,
+.way-short ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.way-news h3:first-child,
+.way-short h3 {
+  margin-top: calc(var(--spacing) * 3);
+}
+
+/* Headlines: the line itself is what one reads; who and when stand small under it. */
+.way-news .way-opens,
+.way-essays .way-opens,
+.way-again .way-opens,
+.way-short .way-opens {
+  margin: 0 calc(var(--way-side) * -1);
+  padding: calc(var(--spacing) * 3.5) var(--way-side);
+  border-top: var(--border-width-line) solid color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.way-news b,
+.way-essays b,
+.way-again b,
+.way-books b {
+  display: block;
+  font-weight: 600;
+  font-size: calc(var(--text-headline) * 0.95);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.way-news small,
+.way-essays small,
+.way-books small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: calc(var(--spacing) * 1.5);
+  font-size: calc(var(--text-heading) * 1.02);
+  line-height: 1.42;
+}
+
+.way-news i,
+.way-essays i,
+.way-again i,
+.way-books i {
+  display: block;
+  margin-top: calc(var(--spacing) * 1.5);
+  font-size: var(--text-title);
+  line-height: 1.3;
+}
+
+.way-essays small {
+  -webkit-line-clamp: 6;
+  line-height: 1.5;
+}
+
+.way-essays .way-opens {
+  padding-block: calc(var(--spacing) * 5);
+}
+
+.way-essays b {
+  font-size: calc(var(--text-headline) * 1.12);
+}
+
+/* (Opened before: still there to be found, but no longer what one looks for.) */
+.way-news li[data-was] b,
+.way-essays li[data-was] b {
+  font-weight: 400;
+}
+
+.way-short .way-opens {
+  font-size: calc(var(--text-heading) * 1.08);
+  line-height: 1.4;
+}
+
+.way-had {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 3) 0;
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+}
+
+.way-had span {
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2.5);
+  color: var(--dye-black);
+  background: var(--dye-flavine);
+}
+
+.way-had::after {
+  content: '';
+  flex: 1;
+  border-top: var(--border-width-thick) solid var(--dye-flavine);
+}
+
+/* A book: its cover, its name and who wrote it, and under both its own first sentence, across the whole page. */
+.way-book {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--spacing) * 62);
+}
+
+.way-book .way-opens {
+  display: grid;
+  grid-template-columns: calc(var(--spacing) * 22) minmax(0, 1fr);
+  column-gap: calc(var(--spacing) * 3.5);
+  margin: 0 calc(var(--way-side) * -1);
+  padding: calc(var(--spacing) * 4) var(--way-side);
+  border-top: var(--border-width-line) solid color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.way-book .way-pic {
+  align-self: start;
+}
+
+.way-books span > b {
+  font-size: calc(var(--text-headline) * 1.12);
+}
+
+.way-books .way-pic > b {
+  font-size: var(--text-label);
+}
+
+.way-books span > i {
+  font-size: var(--text-heading);
+}
+
+.way-books small {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--spacing) * 3);
+  -webkit-line-clamp: 4;
+  font-size: calc(var(--text-heading) * 1.08);
+  line-height: 1.48;
+}
+
+/* Front pages: a newspaper is known by its face. */
+.way-fronts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 5) calc(var(--spacing) * 3);
+}
+
+.way-fronts .way-pic {
+  aspect-ratio: 3 / 4;
+}
+
+.way-fronts .way-pic img {
+  object-position: top;
+}
+
+.way-fronts .way-opens > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: calc(var(--spacing) * 2);
+  font-weight: 600;
+  font-size: var(--text-heading);
+  line-height: 1.25;
+}
+
+.way-fronts i {
+  display: block;
+  font-size: var(--text-title);
+}
+
+.way-goon .way-opens {
+  flex: none;
+  width: 39vw;
+}
+
+.way-goon .way-opens > b,
+.way-goon .way-opens > i {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

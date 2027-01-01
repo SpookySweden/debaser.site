@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 type Stepped = { wayDepth?: number } | null;
-const behind = () => (window.history.state as Stepped)?.wayDepth ?? 0;
+/** How many levels deep the browser's own memory says one is. */
+export const behind = () => (window.history.state as Stepped)?.wayDepth ?? 0;
 
 /**
  * The phone's own back steps out one level at a time (a film, FIND, a kind just chosen) before it leaves MEDIA. `depth` is how many
