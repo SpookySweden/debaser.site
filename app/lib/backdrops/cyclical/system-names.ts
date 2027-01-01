@@ -168,9 +168,9 @@ export function drawNames(galaxy: StarState, picker: Picker, pixels: Uint32Array
   for (const it of ORDER) {
     const had = kept.side[it.p + 4], grown = it.p === over && it.p !== picked;
     let text = it.text, size = least * (it.big ? 2 : 1), side = sideFor(it, text, size, had, env);
-    // (No room for its whole name: its numeral, then, rather than nothing.)
-    if (side < 0 && it.big && it.p >= 0) {
-      [text, size] = [numeral(it.p), least];
+    // (No room for its whole name so large: its numeral, then, or the sun's name as it was, rather than nothing.)
+    if (side < 0 && it.big && it.p >= SUN) {
+      [text, size] = [it.p < 0 ? it.text : numeral(it.p), least];
       side = sideFor(it, text, size, had, env);
     }
     cells.clear();

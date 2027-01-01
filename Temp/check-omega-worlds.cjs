@@ -24,6 +24,7 @@ const PLANTS = {
   bysun: [WAY, 'const push = keep *', 'const push = 0 * keep *', 'glide'],
   flash: ['cyclical/survey.ts', 'if (pageTells(name))', 'if (false)', 'said'],
   ghosts: ['starfieldplus/picker.ts', "|| !pickerHas('names')", '', 'said'],
+  mute: [NAMES, 'it.big && it.p >= SUN) {', 'it.big && it.p >= 0) {', 'names'],
   chases: [NAMES, 'if (grown && it.p >= SUN)', 'if (false)', 'names'],
   chatter: [SAYS, 'if (sign !== it.sign)', 'if (true)', 'said'],
   waits: [SAYS, 'if (still) it.shown = wanted ? 1 : -1;\n  else if', 'if', 'still'],
@@ -71,6 +72,8 @@ const test = {
         boxes.forEach((o, j) => { if (j > i) assert.ok(b[0] >= o.b[2] || b[2] <= o.b[0] || b[1] >= o.b[3] || b[3] <= o.b[1], `names: two names at sun ${k} lie on each other`); });
         const [x, y, r] = body(p), own = off(b, x, y) - r; for (const q of bodies) if (q !== p) { const [a, c, d] = body(q); assert.ok(off(b, a, c) - d > own - 1, `names: the name of ${p} at sun ${k} stands nearer ${q}`); }
       });
+      // (Pointed at, the sun keeps a name, large or as it was.)
+      if (boxes.some(({ p }) => p === -1)) { me.env.pointer = { x: g.lastX[k], y: g.lastY[k], down: false }; me.step(); me.draw(); me.step(); me.draw(); assert.ok(Array.from({ length: N.n }, (_, n) => N.p[n]).includes(-1), `names: pointed at, sun ${k} loses its name`); me.env.pointer = null; rest(me, 2); }
       // (A hand that stays on a name as its world goes round: it is that world's in every picture, however its name grows.)
       const held = boxes.find(({ p }) => p >= 0);
       if (held !== undefined) { const [x, y] = [(held.b[0] + held.b[2]) / 2, (held.b[1] + held.b[3]) / 2]; const [x1, y1] = [g.pickX[held.p], g.pickY[held.p]], k0 = P.nameUnder(g, x, y), hand = () => { const q = [x + g.pickX[held.p] - x1, y + g.pickY[held.p] - y1]; me.env.pointer = { x: q[0], y: q[1], down: false }; return q; }; hand(); for (let n = 0; n < 20; n += 1) { me.step(); me.draw(); const now = P.nameUnder(g, ...hand()); const q0 = me.env.pointer, near2 = [-1, ...g.pickX.keys()].some((q) => { const [a, c, d] = body(q); return q !== held.p && (Math.hypot(a - q0.x, c - q0.y) < Math.max(5, d + 3) || Math.hypot(a - g.pickX[held.p], c - g.pickY[held.p]) < d + 2); }); if (near2 || !Number.isFinite(g.pickX[held.p]) || g.pickX[held.p] < 0 || g.pickX[held.p] >= 600 || g.pickY[held.p] < 0 || g.pickY[held.p] >= 323) break; // (It has gone behind something, or something else has come under the hand.)

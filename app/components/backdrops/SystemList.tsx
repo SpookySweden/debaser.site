@@ -137,7 +137,12 @@ export default function SystemList({ hidden, words: worded }: { hidden: boolean;
       })}
       {says.worlds.length === 0 ? null : (
         <div className="system-more" data-system-more="" style={{ '--moon-rows': rows } as CSSProperties}>
-          {one === undefined ? null : (
+          {one === undefined ? (
+            <>
+              <div>PRESS A WORLD TO GO THERE</div>
+              <div>L: BY THE KEYBOARD</div>
+            </>
+          ) : (
             <>
               {one.facts.map((fact) => (
                 <div key={fact.label} className="system-fact">
