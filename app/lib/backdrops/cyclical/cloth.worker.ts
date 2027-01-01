@@ -2,7 +2,7 @@ import type { ClothIndex } from './cloth-file';
 import { cardGood } from './cloth-card';
 import { ClothCompute } from './cloth-compute';
 import { ClothLive, openStart, type By } from './cloth-live';
-import { ClothPace } from './cloth-pace';
+import { ClothPace, QUICK } from './cloth-pace';
 import type { PostAsked, PostSent } from './cloth-post';
 
 /**
@@ -44,10 +44,12 @@ let last = -1;
 let beat = -1;
 let moved = false;
 /**
- * At most one picture is on its way to the card: whatever is handed over while the card has one waits behind it, and then the hand is
- * answered late though nothing stutters. One that is due is held back (`held`) and made the moment the card says it is done.
+ * Pictures don't queue up at the card: each that waits there answers the hand one picture later, though nothing stutters. At thirty the card
+ * gets the next only when it is done with the last; at sixty one may wait behind it, for its word comes too late for the next beat. One that
+ * is due and may not go yet is held back (`held`) and made the moment the card says it is done.
  */
-let atCard = false;
+let atCard = 0;
+const full = () => atCard >= (pace.goal === QUICK ? 2 : 1);
 let held = false;
 /** A new size waits for the next picture, so that no empty one is shown. */
 let sizes = false;
@@ -102,12 +104,12 @@ function frame(now: number): void {
   if (live.lost) { running = false; live = null; scope.postMessage({ kind: 'failed', why: 'the graphics card was taken away' }); return; }
   if (beat >= 0) pace.tick(now - beat);
   beat = now;
-  if (last < 0 || pace.due(now - last)) { if (atCard) held = true; else make(now); }
+  if (last < 0 || pace.due(now - last)) { if (full()) held = true; else make(now); }
   next(frame);
 }
 
-/** The card is done with its picture. */
-function word(): void { atCard = false; if (held && running && !resting && live !== null && !live.lost) make(beat); }
+/** The card is done with a picture. */
+function word(): void { atCard -= 1; if (held && !full() && running && !resting && live !== null && !live.lost) make(beat); }
 
 function resize(): void { sizes = false; live?.size(cells, high); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } }
 
@@ -125,7 +127,7 @@ function make(now: number): void {
   moved = said !== null;
   if (said !== null) {
     const done = live.done();
-    if (done !== null) { atCard = true; void done.then(word, word); }
+    if (done !== null) { atCard += 1; void done.then(word, word); }
     const painted = paper === null ? null : live.paint();
     if (painted !== null) paper?.putImageData(new ImageData(painted, cells, high), 0, 0);
     if (told && tell.between.length < 20000) { tell.card.push(...card); if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
