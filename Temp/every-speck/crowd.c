@@ -86,6 +86,16 @@ static inline f32 most_(f32 a, f32 b) { return a > b ? a : b; }
 static inline f32 cl(f32 v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static inline f32 easy(f32 a, f32 b, f32 x) { const f32 t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 
+/* THE MOST that comes through anywhere near a corner: within 3 corners of it, and within 9. A box of suns is asked by these first: if its brightest could not be seen through the clearest of the dust before it, none of it is dealt. */
+static f32 OPEN3[GRID * 4] __attribute__((aligned(16))), OPEN9[GRID * 4] __attribute__((aligned(16))), ROW[GRID * 4] __attribute__((aligned(16)));
+static void widest(const f32 *from, f32 *to, i32 by) {
+  for (i32 j = 0; j < GH; j += 1) for (i32 i = 0; i < GW; i += 1) { V m = F(0); for (i32 k = -by; k <= by; k += by) for (i32 o = 0; o < 1; o += 1) { const i32 u = i + k < 0 ? 0 : i + k >= GW ? GW - 1 : i + k; m = wasm_f32x4_pmax(m, wasm_v128_load(from + (j * GW + u) * 4)); } wasm_v128_store(ROW + (j * GW + i) * 4, m); }
+  for (i32 j = 0; j < GH; j += 1) { const f32 *a = ROW + (j < by ? 0 : j - by) * GW * 4, *b = ROW + j * GW * 4, *c = ROW + (j + by >= GH ? GH - 1 : j + by) * GW * 4; for (i32 i = 0; i < GW * 4; i += 4) wasm_v128_store(to + j * GW * 4 + i, wasm_f32x4_pmax(wasm_v128_load(a + i), wasm_f32x4_pmax(wasm_v128_load(b + i), wasm_v128_load(c + i)))); } }
+/* (Three steps of 1 reach 3; then two of 3 reach 9.) */
+static void opened(void) { widest(UPTO, OPEN3, 1); widest(OPEN3, OPEN9, 1); widest(OPEN9, OPEN3, 1); widest(OPEN3, OPEN9, 3); widest(OPEN9, OPEN9, 3); }
+/** The most light that comes through to anything round a dot, `wide` dots about it, no nearer than `d`. */
+static inline f32 mostTo(f32 sx, f32 sy, f32 wide, f32 d) { if (!GW || wide > 64) return 1; static const f32 stops[5] = { 0, 1200, 3500, 9000, 23000 }, per[4] = { 1.0f / 1200, 1.0f / 2300, 1.0f / 5500, 1.0f / 14000 }; i32 i = (i32)(sx * 0.125f + 0.5f), j = (i32)(sy * 0.125f + 0.5f); i = i < 0 ? 0 : i >= GW ? GW - 1 : i; j = j < 0 ? 0 : j >= GH ? GH - 1 : j;
+  const f32 *p = (wide > 16 ? OPEN9 : OPEN3) + (j * GW + i) * 4; const i32 k = d < 1200 ? 0 : d < 3500 ? 1 : d < 9000 ? 2 : 3; const f32 lo = k ? p[k - 1] : 1; return lo + (p[k] - lo) * cl((d - stops[k]) * per[k]); }
 /* WHAT LIES BEFORE THEM. The picture in squares of 8 dots; from each corner one line of sight, in strides that grow, through the dust, four strides at once. `UPTO`: how much light comes through from 1,200, 3,500, 9,000 light-years
    and from the end. (The glow of the many too faint to be told apart is the galaxy's own body, `starfieldplus/body.ts`: none is made here.) */
 static inline f32 even(f32 x, f32 z) { const f32 u = (x + 65536) / SQUARE - 0.5f, v = (z + 65536) / SQUARE - 0.5f; if (u < 0 || v < 0 || u >= SIDE - 1 || v >= SIDE - 1) return 0; const i32 i = (i32)u, j = (i32)v; const f32 a = u - i, b = v - j; const u16 *p = LIES + j * SIDE + i; return ((p[0] * (1 - a) + p[1] * a) * (1 - b) + (p[SIDE] * (1 - a) + p[SIDE + 1] * a) * b) / 4096; }
@@ -119,16 +129,6 @@ __attribute__((export_name("sky"))) void sky(i32 w, i32 h) {
       if (through < 0.002f) break; }
     for (; next < 4; next += 1) t[next] = through; }
   opened(); }
-/* THE MOST that comes through anywhere near a corner: within 3 corners of it, and within 9. A box of suns is asked by these first: if its brightest could not be seen through the clearest of the dust before it, none of it is dealt. */
-static f32 OPEN3[GRID * 4] __attribute__((aligned(16))), OPEN9[GRID * 4] __attribute__((aligned(16))), ROW[GRID * 4] __attribute__((aligned(16)));
-static void widest(const f32 *from, f32 *to, i32 by) {
-  for (i32 j = 0; j < GH; j += 1) for (i32 i = 0; i < GW; i += 1) { V m = F(0); for (i32 k = -by; k <= by; k += by) for (i32 o = 0; o < 1; o += 1) { const i32 u = i + k < 0 ? 0 : i + k >= GW ? GW - 1 : i + k; m = wasm_f32x4_pmax(m, wasm_v128_load(from + (j * GW + u) * 4)); } wasm_v128_store(ROW + (j * GW + i) * 4, m); }
-  for (i32 j = 0; j < GH; j += 1) { const f32 *a = ROW + (j < by ? 0 : j - by) * GW * 4, *b = ROW + j * GW * 4, *c = ROW + (j + by >= GH ? GH - 1 : j + by) * GW * 4; for (i32 i = 0; i < GW * 4; i += 4) wasm_v128_store(to + j * GW * 4 + i, wasm_f32x4_pmax(wasm_v128_load(a + i), wasm_f32x4_pmax(wasm_v128_load(b + i), wasm_v128_load(c + i)))); } }
-/* (Three steps of 1 reach 3; then two of 3 reach 9.) */
-static void opened(void) { widest(UPTO, OPEN3, 1); widest(OPEN3, OPEN9, 1); widest(OPEN9, OPEN3, 1); widest(OPEN3, OPEN9, 3); widest(OPEN9, OPEN9, 3); }
-/** The most light that comes through to anything round a dot, `wide` dots about it, no nearer than `d`. */
-static inline f32 mostTo(f32 sx, f32 sy, f32 wide, f32 d) { if (!GW || wide > 64) return 1; static const f32 stops[5] = { 0, 1200, 3500, 9000, 23000 }, per[4] = { 1.0f / 1200, 1.0f / 2300, 1.0f / 5500, 1.0f / 14000 }; i32 i = (i32)(sx * 0.125f + 0.5f), j = (i32)(sy * 0.125f + 0.5f); i = i < 0 ? 0 : i >= GW ? GW - 1 : i; j = j < 0 ? 0 : j >= GH ? GH - 1 : j;
-  const f32 *p = (wide > 16 ? OPEN9 : OPEN3) + (j * GW + i) * 4; const i32 k = d < 1200 ? 0 : d < 3500 ? 1 : d < 9000 ? 2 : 3; const f32 lo = k ? p[k - 1] : 1; return lo + (p[k] - lo) * cl((d - stops[k]) * per[k]); }
 static f32 throughTo(f32 sx, f32 sy, f32 d) { if (!GW) return 1; static const f32 stops[5] = { 0, 1200, 3500, 9000, 23000 }; f32 u = sx * 0.125f, v = sy * 0.125f; u = u < 0 ? 0 : u > GW - 1.001f ? GW - 1.001f : u; v = v < 0 ? 0 : v > GH - 1.001f ? GH - 1.001f : v; const i32 i = (i32)u, j = (i32)v, k = d < 1200 ? 0 : d < 3500 ? 1 : d < 9000 ? 2 : 3; const f32 a = u - i, b = v - j, *p = UPTO + (j * GW + i) * 4, *q = p + GW * 4;
 #define MEAN(n) ((p[n] * (1 - a) + p[4 + n] * a) * (1 - b) + (q[n] * (1 - a) + q[4 + n] * a) * b)
   const f32 lo = k ? MEAN(k - 1) : 1, hi = MEAN(k); return lo + (hi - lo) * cl((d - stops[k]) / (stops[k + 1] - stops[k])); }
