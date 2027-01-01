@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * Inside a place of THE DISC (docs/disc.md), driven as a phone against a LOCAL mock dev server only. Each part is its own run:
- *   node Temp/run-mock-drive.cjs scripts/drive-disc-inside.cjs --part <looks|inside|back|scroll|speed|sizes|film> [--side A|B] [--theme dark|default] [--size 390x844]
+ *   node Temp/run-mock-drive.cjs scripts/drive-disc-inside.cjs --part <looks|reader|inside|back|scroll|speed|sizes|film> [--side A|B] [--theme dark|default] [--size 390x844]
  *
  *   looks   three pictures: a place open with its parts, the record halfway back, the record
+ *   reader  the pictures a fresh reader is asked about
  *   inside  every place of a side: nothing of the record is drawn, and every part is one touch away
  *   back    back by the head, by half a pull let go, by the page, by HOME, the phone's back and Escape; the page where it was left; the song plays on
  *   scroll  a long page flicked up and down ten times never brings the record, and the page's own things keep their touch
@@ -67,6 +68,32 @@ const PARTS = {
     await sleep(250);
     await look(page, `${WIDTH}-5-a-little`);
     await touch('touchEnd');
+  },
+
+  /** What somebody new to it is shown, one picture at a time, and asked what he would do. */
+  async reader(browser) {
+    const { page, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
+    await go('/m/disc/music?tab=files');
+    await page.click('button[aria-label="Play DRIVE SONG 1"]');
+    await page.tap('[data-disc-home]');
+    await near(page, 'deck');
+    await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'FORUM').click());
+    await near(page, 'open');
+    await page.waitForSelector('.phone-forum-list article');
+    await sleep(1200);
+    await look(page, '1-open');
+    await page.locator('.disc-page[data-up]').evaluate((node) => node.scrollTo(0, 700));
+    await sleep(400);
+    await look(page, '2-far-down');
+    await page.locator('.disc-page[data-up]').evaluate((node) => node.scrollTo(0, 0));
+    await page.locator('.phone-forum-list article[id^="thread-"] summary').first().click({ position: { x: 60, y: 14 } });
+    await until(async () => /thread/.test(await say.address()));
+    await sleep(1500);
+    await look(page, '3-a-post');
+    await page.tap('[data-disc-home]');
+    await near(page, 'deck');
+    await sleep(900);
+    await look(page, '4-after-home');
   },
 
   async inside(browser) {
