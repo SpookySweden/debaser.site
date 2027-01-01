@@ -1,4 +1,5 @@
 import { placeOf, type FloatingEntry, type FramePlayer } from '../ui/floating-player';
+import { addressForViewer } from '../web/embed-language';
 import { embedTimeSource, embedWithPlace, timeSourceOf } from '../web/embed-time';
 import { PLATFORM_HOSTS } from '../web/hosts';
 import { mediaServerForUrl, playerSandbox } from '../web/media-servers';
@@ -86,7 +87,7 @@ export function floatingForLink(link: WatchLink, id: string, origin: string): Om
     const server = mediaServerForUrl(link.url);
     if (server !== undefined) return entry({ kind: 'frame', src: link.url, frameTitle: `Player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: playerSandbox(server), allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: null });
     // Streaming embeds (VidSrc, fallback sources): validated by URL pattern, unsandboxed, because their players refuse to start in a sandboxed frame (embed-sources.ts).
-    if (isVidsrcEmbedUrl(link.url) || isKnownEmbedUrl(link.url)) return entry({ kind: 'frame', src: link.url, frameTitle: `Streaming player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: EMBED_SOURCE_SANDBOX, allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: embedTimeSource(link.url) });
+    if (isVidsrcEmbedUrl(link.url) || isKnownEmbedUrl(link.url)) return entry({ kind: 'frame', src: addressForViewer(link.url), frameTitle: `Streaming player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: EMBED_SOURCE_SANDBOX, allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: embedTimeSource(link.url) });
     return null;
   }
 

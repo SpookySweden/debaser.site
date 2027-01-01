@@ -250,7 +250,7 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
           */}
           <div className="flex items-stretch gap-3">
             <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2 font-bold text-ink">
+              <div className="flex items-baseline gap-2 font-bold text-ink" data-title-row>
                 <span className="shrink-0 text-label leading-none text-ink">{isOpen ? '[-]' : '[+]'}</span>
                 <span className="min-w-0 flex-1 text-sm leading-tight group-hover:underline">
                   {made === null ? layout.title : <MadeTitle person={made.person} day={made.day} name={thread.author.displayName} body={thread.body} />}
