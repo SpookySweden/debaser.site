@@ -49,6 +49,7 @@ const SAID: Record<string, readonly (readonly [string, number?])[]> = {
   DAYS: [['days'], ['day'], ['d']],
   HOURS: [['hours'], ['hour'], ['hrs'], ['hr'], ['h']],
   'TURNS/MIN': [['turns/min'], ['turns'], ['rpm']],
+  'TURNS/DAY': [['turns/day'], ['turns']],
   'G/CM3': [['g/cm3'], ['g/cm³']],
   'KG/M3': [['kg/m3']],
   DEG: [['degrees'], ['deg'], ['°']],

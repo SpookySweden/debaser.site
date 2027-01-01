@@ -19,7 +19,7 @@ import { goTo } from './starfieldplus/flights';
 import { radiusOf, visitDistance } from './starfieldplus/framing';
 import { renderSteps } from './starfieldplus/sim';
 import { planetTurn } from './starfieldplus/step-ground';
-import { simTime, type StarState, type TerrainView } from './starfieldplus/state';
+import { orbitTime, type StarState, type TerrainView } from './starfieldplus/state';
 import { dressSteps, globeFrame, type GlobeView } from './starfieldplus/terrain/globe';
 import { AFAR, SAMPLES, cellsOf, drawAfar, fromDisc, type From } from './starfieldplus/terrain/round/afar';
 import { sunHere } from './starfieldplus/sun-now';
@@ -326,7 +326,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     // (Its face to its sun: the day stands at the prepared hour. The world is the prepared one.)
     if (body !== undefined) Object.assign(body, { locked: true, axis: 0, spin: 0 });
     // (And its year stands with its day: it ran round its sun in some seconds, always that face to it, and from out in the sky, where one doesn't ride along, it whirled away as one left.)
-    const orbit = galaxy.systems[k].planets[n], still = orbit.n * 1e-9; orbit.m0 += (orbit.n - still) * simTime(galaxy); orbit.n = still;
+    const orbit = galaxy.systems[k].planets[n], still = orbit.n * 1e-9; orbit.m0 += (orbit.n - still) * orbitTime(galaxy, k); orbit.n = still;
     prepared = { ...makeWorld({ ...p.world.body, locked: false }, p.world.sun, p.world.seed, p.world.age), spin: 0, axis: 0 };
     galaxy.terrain.worlds.set(`${k}:${n}:-1`, prepared); heat = sunHeat;
     goTo(galaxy, k, gv, n);

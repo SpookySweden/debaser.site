@@ -34,6 +34,7 @@ import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terr
 import { beltsOf } from './terrain/biome';
 import { isKept } from './terrain/kept';
 import { sample, worldSteps } from './terrain/planet';
+import { ONE_TIME, yearShare } from './world-pace';
 import { placeOnOrbit, UNIVERSE_SEED, type Planet, type StarSystem, type Vec } from './universe';
 
 /** The gate: off, no climate is kept and no cloud is drawn (the pinned pictures predate it). */
@@ -293,7 +294,9 @@ const SEA_DAMP = 0.82;
  */
 const FEELS_THIN = 15;
 const FEELS_THICK = 60;
-const swingOf = (c: Conditions): number => 1 / (1 + Math.abs(c.spin - c.orbit.n) * (FEELS_THIN + FEELS_THICK * c.thick));
+/** How fast the ground turns past its sun (radians a second of the weather's). (ONE TIME: the year goes by another reading than the day; one that keeps a face to its sun has `spin` its year's own.) */
+const sunGoes = (c: Conditions): number => (ONE_TIME.on && turnBody(c.systems, c.system, c.planet)?.locked === true ? 0 : c.spin - c.orbit.n * yearShare());
+const swingOf = (c: Conditions): number => 1 / (1 + Math.abs(sunGoes(c)) * (FEELS_THIN + FEELS_THICK * c.thick));
 /**
  * ...AND BY ITS BELTS. Air rises along the line under the year's sun, sinks and dries on either side of it (the deserts' latitudes), and rises again where the next two belts meet, over the storms of the middle latitudes, more
  * cloudy still than the line itself; how many belts, by the turning (`beltsOf`). All of it wanders after the sun, half as far as the sun does. No belt is a stripe: long waves run round it, on the line toward the west in clusters,
@@ -345,9 +348,11 @@ const FRAME = new Float64Array(9);
  */
 function sunOf(c: Conditions, time: number): [number, number, number, number] {
   // The year keeps the same clock: where the planet is on its orbit gives its season and how near its sun it is.
-  placeOnOrbit(c.orbit, time, where);
+  // (ONE TIME: `time` is the day's reading; the year stands where the worlds on their rails do.)
+  const year = time * yearShare();
+  placeOnOrbit(c.orbit, year, where);
   const away = Math.hypot(where.x, where.y, where.z) || c.orbit.a;
-  planetFrame(FRAME, 0, c.systems, c.system, c.planet, time, time, FACE, DAY_TURN);
+  planetFrame(FRAME, 0, c.systems, c.system, c.planet, time, year, FACE, DAY_TURN);
   // Toward its sun, in the facing frame (y down), then on the ground's own axes.
   const [sx, sy, sz] = [-where.x / away, where.y / away, -where.z / away];
   const x = FRAME[0] * sx + FRAME[1] * sy + FRAME[2] * sz;
@@ -359,7 +364,7 @@ function sunOf(c: Conditions, time: number): [number, number, number, number] {
   // The ground turning past its sun carries the sun the other way over it: a world turning faster than it goes round sees it
   // go toward smaller longitudes.
   const body = turnBody(c.systems, c.system, c.planet);
-  const way = body === undefined ? -1 : body.locked === true ? 1 : body.spin > c.orbit.n ? -1 : 1;
+  const way = body === undefined ? -1 : body.locked === true ? 1 : body.spin > c.orbit.n * yearShare() ? -1 : 1;
   return [at < 0 ? at + Math.PI * 2 : at, north, c.light * (c.orbit.a / away) ** 2, way];
 }
 

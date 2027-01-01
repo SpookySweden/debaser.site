@@ -5,7 +5,7 @@ import { type Camera, NEAR_PLANE, type Vec } from './universe';
 import { type Free, GONE, type Grab, HOLE, PLANET, SUN, type Sandbox, addFree, massOf, nova, novaFree, roundSpeed, underScreen } from './powers';
 import { novaInGas } from './draw-gas';
 import { goTo } from './flights';
-import { type StarState, num, simTime, sunOn, sunTop } from './state';
+import { type StarState, num, orbitTime, sunOn, sunTop } from './state';
 import { fromDrawn, handShare, handWidened, middleOf, seenAt, seenPlace, toUniverse, visitTarget } from './whereabouts';
 
 const holdAt: Vec = { x: 0, y: 0, z: 0 };
@@ -104,7 +104,7 @@ export function pressPower(state: StarState, x: number, y: number, values: Value
     const k = sunUnder(state, values, x, y, Math.max(6, state.visit !== null ? state.sunR + 2 : 0));
     if (k < 0) return power === 'nova';
     if (power === 'nova') {
-      nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), simTime(state), random);
+      nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), orbitTime(state, k), random);
       novaInGas(state, k);
       return true;
     }
