@@ -193,7 +193,7 @@ export class Choice {
     let skins = whole ? 1e9 : R.fresh ? SKINS_FRESH : SKINS, did = 0, squares = whole ? 200 : SQUARES_ASKED * (R.fresh ? 2 : 1), rows = ROWS_ASKED; const full = (): boolean => did > 0 && this.clock() > till;
     // One piece: what has come of it goes onto the card, what hasn't is asked for. `seen`: one sees it come.
     const one = (n: Node, seen: boolean, first: boolean): void => {
-      const up = n.parent; if (first && up !== null) this.touch(up);
+      const up = n.parent; if (first && up !== null) this.touch(up); if (n.slot < 0 || this.skinOf(n) === null) H.keep(n.square);
       if (n.slot < 0) { const r = H.row(n.ask === '' ? (n.ask = `C${n.name}`) : n.ask); if (r === null) { if (rows > 0 && H.wish(n.ask)) rows -= 1; } else if (!full() && (up === null || up.slot >= 0) && this.lay(gl, n, seen, r, null, null)) { H.laid(n.ask); if (seen && first) this.came = true; } }
       if (this.skinOf(n) === null) { const S = H.finished(n.square); if (S === null) { if (squares > 0 && !this.asked.has(n.square)) { this.asked.add(n.square); if (((seen && first) || this.worth(eye, n)) && H.wish(n.square)) squares -= 1; } } else if (skins > 0 && !full() && (n.l === 0 || this.skinOver(n) !== null) && R.bakes(S) && (S.paper === undefined || this.roomForMap())) { const layer = this.layerFor(eye, n, seen && first); if (layer >= 0) { if (seen && first) this.came = true; R.bake(gl, S, n.square, layer, false); H.laid(n.square); skins -= 1; did += 1; this.busy = true; } } }
     };
@@ -203,7 +203,7 @@ export class Choice {
     if (skins > 0 && R.told.waiting === 0 && !full()) this.sunGone(gl, H);
     // The ring ahead: whoever turns, only when nothing else waits.
     if (this.turn === 0 || M.length === 0) for (let k = 0; k < this.soon.length; k += 1) one(this.soon[k], true, false);
-    if (squares <= 0 || rows <= 0) H.more(); if (H.told.out > 0) this.busy = true; H.send();
+    if (H.told.out > 0) this.busy = true; H.send();
   }
   /** The same without helpers: the page makes it all itself, as its source hands it the squares, so many a picture as before there were any. */
   private make(gl: WebGL2RenderingContext, eye: Eye, most: number, whole: boolean): void {

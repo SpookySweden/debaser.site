@@ -46,7 +46,7 @@ const ROUND = 'backdrops/starfieldplus/terrain/round/', TRIALS = {
   /** The same 2 seconds, and the step is wide before the turn begins: is it the changing over on the way? */ early: { settle: 120, wide: true, edits: [[ROUND + 'choose.ts', '(RUSH.wider - 1) * this.rush)', '(RUSH.wider - 1) * ((globalThis as unknown as { WIDE?: number }).WIDE ?? this.rush))']] },
   /** The mend as it is, but whoever grows land is stopped as the turn begins: is it their work? */ hushed: { hush: true },
   /** The line after the same 2 seconds of standing, to be fair to `rested`. */ calm: { old: true, settle: 120 },
-  /** The mend without the word that nothing is wanted any more. */ unsaid: { edits: [[ROUND + 'land-helper.ts', 'this.grown.ask([]); this.told_ = false;', '']] },
+  /** The mend without the word that nothing is wanted any more. */ unsaid: { edits: [[ROUND + 'land-helper.ts', 'this.grown.ask([...this.still]); this.lacked.clear();', 'this.lacked.clear();']] },
   /** The mend, widened at once and not bit by bit. */ jump: { edits: [[ROUND + 'choose.ts', 'on: 1.02', 'on: 2']] },
 };
 const PARTS = { round: ['prepare', 'draw', 'land', 'bake', 'sendCorners'], choice: ['moved', 'choose', 'sight', 'fetch', 'lay', 'find', 'calmed', 'sunGone', 'seen', 'rise'], near: ['prepare', 'draw', 'water'], far: ['prepare'], helpers: ['begin', 'send'] };
