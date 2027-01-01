@@ -49,7 +49,7 @@ function outAt(own: number, other: number, far: number, pull: number, c: number,
 /** Where a dot is now: (`a`, `b`) from the hole it is at, in half widths of its own hole, along its ring's plane; `other`: that is the other one; `light`: how much of its light is left. */
 export const ROUND = { a: 0, b: 0, other: false, light: 1 };
 /** So near the line between its own and both's (a share of it) a dot that goes on round the other hole is dark: there it changes over. */
-const LAPS = { same: 0.04 };
+export const LAPS = { same: 0.04 };
 /**
  * A dot `rho` off its hole, in the direction (`c`, `s`) of its ring's plane, which has gone round `turns` times in all; (`fx`, `fy`): where the other hole stands in that plane (half widths), `faces` turns round; `weight`: how heavy the other is against its own; `pulls`: how much of that is felt.
  */

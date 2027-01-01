@@ -55,6 +55,9 @@ const DEEP = Float64Array.from([
   9964, 9857, 9710, 9559, 9404, 9246, 9083, 8916, 8744, 8567, 8385, 8197, 8003, 7803, 7596, 7383, 7161, 6931, 6691, 6442, 6182, 5909, 5623, 5323, 5005, 4668, 4308, 3923, 3507, 3053, 2553, 1994, 1357, 612, 0, 0, 0,
 ], (v) => v / 10000);
 
+/** (For the kernel that does the same sums: `one-hole-fast.ts`.) */
+export const WAYS_OF_LIGHT = { direct: DIRECT, other: OTHER };
+
 /** The number at `t` and 1 / `R` in one of the two tables, evenly between its four neighbours. */
 function at(table: Float64Array, t: number, u: number): number {
   const x = Math.min(TURNS - 1e-9, Math.max(0, t * TURNS));

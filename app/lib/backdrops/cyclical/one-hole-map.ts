@@ -560,8 +560,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + Math.abs(mx) + Math.abs(my) + size + wide) continue;
       const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
       const comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
-      if (fast && comes >= 1 && as === 1 && i + 1 < SAME.ids) {
-        add(i + 1, t * seconds, dx, dy, beam[q], stars, own1, size);
+      if (fast && comes >= 1 && i + 1 < SAME.ids) {
+        add(i + 1, t * seconds, dx, dy, beam[q], stars, own1, size, mx, my);
         continue;
       }
       // (One the quick way can't do: in its turn, by the plain one.)

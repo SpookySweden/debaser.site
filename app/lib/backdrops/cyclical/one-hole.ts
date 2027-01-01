@@ -460,13 +460,13 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
 
 /**
  * THE RIM: everything in a ring is seen a second time close round the disc, on the other side, by light that went the long way round (`otherOf`): a thin bright line all the way round the shadow, widest under its foot, where the far half shows. It is
- * the ring's own light: a hungry hole has a dull one, one that eats nothing none. Round a small hole there is no room for it: none under `from` cells of half width, all of it at `full`. `light`: how bright against the ring itself.
+ * the ring's own light: a hungry hole has a dull one, one that eats nothing none. Round a small hole there is no room for it: none under `from` cells of half width, all of it at `full`. `light`: how bright against the ring itself; `least`: never nearer to the disc than so many cells.
  */
-export const RIM = { from: 4, full: 8, light: 0.9 };
+export const RIM = { from: 4, full: 8, light: 0.9, least: 0.7 };
 export const rimAt = (r: number): number => RIM.light * soft((r - RIM.from) / (RIM.full - RIM.from));
 function rimDot({ x, y, r }: { x: number; y: number; r: number }, ex: number, ey: number, t: number, R: number, light: number, toward: number, away: number, hot: number, feast: number, meal: Meal, l1: number, l3: number): void {
   // (Never on the disc, which is laid over it: where it is thinner than a cell it is a cell.)
-  const far = Math.max(r * otherOf(t, R), r + 0.7);
+  const far = Math.max(r * otherOf(t, R), r + RIM.least);
   // (That light set off the other way: what comes toward us goes from it.)
   const from = -toward;
   const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * from) : 0;
@@ -565,7 +565,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
       const R = Math.sqrt(beta * beta + z * z);
       const t = 0.5 - (0.5 * z) / R;
       const [ex, ey] = [x / beta, y / beta];
-      const far = ((beta + Math.sqrt(beta * beta + 4 * bendOf(t, R))) / 2) * room;
+      const far = ((beta + Math.sqrt(beta * beta + 4 * bendOf(t, R))) / 2) * (1 + (room - 1));
       x = ex * far;
       y = ey * far;
       const toward = -(-s * (c0 * az + s0 * bz) + c * (c0 * bz - s0 * az));
