@@ -196,8 +196,10 @@ const workers = (page) => page.workers().length;
     assert.equal(kept, when !== 'coming', 'kept though found before the web was seen, or the other way round');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('[data-said]')?.dataset.dots);
-    assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'the next visit did not begin with the larger dots');
+    // (Kept: from its first moment. Not kept: the card is asked anew, and they are there when the web is seen.)
+    if (kept) assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'the next visit did not begin with the larger dots');
     await opened(page);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'on the next visit the web was seen without the larger dots');
     await page.setViewportSize({ width: 900, height: 700 });
     await page.waitForFunction(() => document.querySelector('[data-said]').dataset.dots === '3', null, { timeout: 15000 });
     await page.context().close();
