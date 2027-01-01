@@ -140,6 +140,28 @@ async function play(page, label) {
     const narrow = await page.evaluate(() => document.documentElement.scrollWidth);
     check(narrow <= 390, 'at 390 wide nothing scrolls sideways', String(narrow));
     check(errors.length === 0, 'no page errors', errors.join(' | '));
+
+    // Pictures to look at: the WATCH list in a light and a dark look, at desktop width and at 390.
+    for (const theme of ['default', 'dark']) {
+      for (const [width, height] of [[1366, 900], [390, 844]]) {
+        await page.setViewportSize({ width: 1366, height: 900 });
+        await page.evaluate((id) => {
+          window.localStorage.removeItem('debaser.watch.v1');
+          window.localStorage.setItem('debaser.site.theme.v3', id);
+        }, theme);
+        await openShow(page);
+        await page.setViewportSize({ width, height });
+        await sleep(2000);
+        await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.scrollIntoView({ block: 'center' }));
+        await sleep(500);
+        await page.screenshot({ path: `${SHOTS}/kino-subtitles-${theme === 'dark' ? 'dark' : 'light'}-${width}.png` });
+        const seen = await page.evaluate(() => {
+          const box = document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect();
+          return box ? { left: Math.round(box.left), right: Math.round(box.right), top: Math.round(box.top), wide: window.innerWidth } : null;
+        });
+        check(seen !== null && seen.left >= 0 && seen.right <= seen.wide, `${theme} ${width}: the picker is wholly on screen`, JSON.stringify(seen));
+      }
+    }
   } catch (error) {
     check(false, 'the drive ran to its end', error.message.split('\n').slice(0, 6).join(' / '));
     await seen?.screenshot({ path: `${SHOTS}/kino-language-stopped.png` }).catch(() => undefined);
