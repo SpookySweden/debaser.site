@@ -61,8 +61,8 @@ const test = {
   names() {
     const me = start0({ w: 600, h: 323 }), P = me.L('starfieldplus/picker.ts'), H = me.L('starfieldplus/hands-picks.ts'), g = me.g; let all = 0, had = 0, clicks = 0, rests = 0; const rooms = [[0, 0], [0, 0], [0, 0]];
     const windows = [[], [{ x0: 0, y0: 40, x1: 110, y1: 250 }], [{ x0: 180, y0: 10, x1: 600, y1: 300 }]];
-    for (const k of suns(me, 24)) for (const solids of windows) {
-      me.env.solids = solids; at(me, k, -1, 2); rest(me, 60);
+    for (const k of suns(me, 50)) for (const solids of windows) {
+      me.env.solids = solids; at(me, k, -1, 2); if (Number.isNaN(g.lastX[k])) break; rest(me, 60);
       const N = P.NAMED, boxes = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })); had += boxes.length; let here = 1; g.pickX.forEach((x) => { if (Number.isFinite(x)) here += 1; }); all += here; const room = rooms[windows.indexOf(solids)]; room[0] += boxes.length; room[1] += here;
       const off = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])), body = (p) => (p < 0 ? [g.lastX[k], g.lastY[k], g.sunR] : [g.pickX[p], g.pickY[p], g.pickR[p]]);
       const bodies = [-1, ...[...g.pickX.keys()].filter((p) => Number.isFinite(g.pickX[p]))];
@@ -89,14 +89,15 @@ const test = {
     for (const k of suns(me, 30, 3)) {
       if (flights >= 24) break; at(me, k, -1, 40); if (Number.isNaN(g.lastX[k])) continue; const { planets } = g.systems[k], live = planets.map((q, p) => [q, p]).filter(([q]) => q.gone !== true && q.lost !== true && !q.ring).map(([, p]) => p); if (live.length < 3) continue;
       for (const to of [live[1], live[2], live[0], -1]) {
-        const from = g.visit.planet, asked = to < 0 ? from : to, behind = from >= 0 && to >= 0 ? from : -1; let left = behind < 0 ? 0 : far(place(k, behind)); me.act(`world-pick:${to}`); assert.equal(g.visit.planet, to, `glide: pressed ${to} and went to ${g.visit.planet}`); let was = far(place(k, asked)), n = 0; const size = g.systems[k].radius * g.drawnSize;
-        for (; n < 1500 && g.visit.arrive < 1; n += 1) { me.step(); me.draw(); told(me); const now = far(place(k, asked)), by1 = Math.abs(Math.log(now / was)); if (by1 > worst) [worst, by] = [by1, `sun ${k}, ${from} to ${to}, picture ${n}`]; was = now; if (behind >= 0) { const gone = far(place(k, behind)), by2 = Math.abs(Math.log(gone / left)); if (by2 > lost) [lost, lostBy] = [by2, `sun ${k}, ${from} to ${to}, picture ${n}`]; left = gone; } close = Math.min(close, far(place(k, -1)) / size); }
+        const from = g.visit.planet, asked = to < 0 ? from : to, behind = from >= 0 && to >= 0 ? from : -1; let stood = behind < 0 ? null : place(k, behind), left = behind < 0 ? 0 : far(stood); me.act(`world-pick:${to}`); assert.equal(g.visit.planet, to, `glide: pressed ${to} and went to ${g.visit.planet}`); let was = far(place(k, asked)), n = 0; const size = g.systems[k].radius * g.drawnSize;
+        for (; n < 1500 && g.visit.arrive < 1; n += 1) { me.step(); me.draw(); told(me); const now = far(place(k, asked)), by1 = Math.abs(Math.log(now / was)); if (by1 > worst) [worst, by] = [by1, `sun ${k}, ${from} to ${to}, picture ${n}`]; was = now; // (The one left behind goes round its sun, in some ten seconds, and runs off by itself: that much is its own, but for the first pictures, in which the view goes along with it.)
+          if (behind >= 0) { const on = place(k, behind), gone = far(on), own = n < 10 ? 0 : Math.hypot(on.x - stood.x, on.y - stood.y, on.z - stood.z), by2 = Math.max(0, Math.abs(gone - left) - own) / left; stood = on; if (by2 > lost) [lost, lostBy] = [by2, `sun ${k}, ${from} to ${to}, picture ${n}`]; left = gone; } close = Math.min(close, far(place(k, -1)) / size); }
         assert.ok(n < 1500, 'glide: it arrives'); const from1 = () => { const v = place(k, to); return [g.camera.x - v.x, g.camera.y - v.y, g.camera.z - v.z]; }, end = from1(); me.step(); const next = from1(), jump = Math.hypot(...next.map((x, i) => x - end[i])) / Math.hypot(...end); // (From what it has come to: that goes round its sun, and the view with it.)
         assert.ok(jump < 0.05, `glide: ${jump.toFixed(3)} of the way off as it arrives`); rest(me, 30); flights += 1;
       }
     }
-    assert.ok(flights >= 16, `glide: enough flights (${flights})`); assert.ok(Math.exp(worst) - 1 <= 0.0385, `glide: ${(100 * (Math.exp(worst) - 1)).toFixed(1)} in 100 nearer or farther in one picture (${by})`); assert.ok(Math.exp(lost) - 1 <= 0.06, `glide: the world left behind is ${(100 * (Math.exp(lost) - 1)).toFixed(1)} in 100 farther in one picture (${lostBy})`); assert.ok(close > 1.6, `glide: ${close.toFixed(2)} of its radii from the sun's middle`);
-    say(`ok glide   ${flights} flights: at most ${(100 * (Math.exp(worst) - 1)).toFixed(2)} in 100 a picture (the one left behind ${(100 * (Math.exp(lost) - 1)).toFixed(2)}), never nearer the sun than ${close.toFixed(1)} of its radii`);
+    assert.ok(flights >= 16, `glide: enough flights (${flights})`); assert.ok(Math.exp(worst) - 1 <= 0.0385, `glide: ${(100 * (Math.exp(worst) - 1)).toFixed(1)} in 100 nearer or farther in one picture (${by})`); assert.ok(lost <= 0.0385, `glide: the world left behind is ${(100 * lost).toFixed(1)} in 100 farther in one picture (${lostBy})`); assert.ok(close > 1.6, `glide: ${close.toFixed(2)} of its radii from the sun's middle`);
+    say(`ok glide   ${flights} flights: at most ${(100 * (Math.exp(worst) - 1)).toFixed(2)} in 100 a picture (the one left behind ${(100 * lost).toFixed(2)}, its own way taken off), never nearer the sun than ${close.toFixed(1)} of its radii`);
   },
   said() {
     const me = start0(), g = me.g, k = come(me, 3); rest(me, 60); assert.ok(me.system.up, 'said: it is up'); let new1 = 0; for (let n = 0; n < 400; n += 1) { me.step(); me.draw(); if (told(me) !== undefined) new1 += 1; } assert.equal(new1, 0, `said: ${new1} times something new in 400 pictures at rest`);
