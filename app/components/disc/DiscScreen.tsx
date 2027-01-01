@@ -5,6 +5,7 @@ import { comicNumber } from '../../lib/phone/comic-address';
 import { isReadable } from '../../lib/books/types';
 import { isDocId, titleFromSlug } from '../../lib/docs/rules';
 import PhoneLinks from '../phone/PhoneLinks';
+import MediaTry from '../phone/media/try/MediaTry';
 
 /**
  * The screen for an address on THE DISC (docs/disc.md). Every one is the phone layout's own, or the desktop inside that the
@@ -71,7 +72,11 @@ export default function DiscScreen({ path }: { path: string }) {
             <BookPage key={read(third)} bookRef={read(third)} />
           </PhoneLinks>
         );
-      return <PhoneMedia />;
+      return (
+        <MediaTry>
+          <PhoneMedia />
+        </MediaTry>
+      );
     case 'music':
       return <DiscMusic />;
     case 'room':
