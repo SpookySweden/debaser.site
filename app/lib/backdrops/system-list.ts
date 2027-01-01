@@ -5,8 +5,8 @@
 export type ListedWorld = {
   /** Its number in its system, as `Visit.planet` has it. */ p: number;
   name: string;
-  /** What it is, and its moons if any. */ line: string;
-  /** How far out, how warm, its year, each as the EDIT card has it. */ facts: readonly { label: string; text: string }[];
+  /** How far out, and its moons if any; a gas giant is called one. */ line: string;
+  /** Its year and its size, as the EDIT card has them. */ facts: readonly { label: string; text: string }[];
   /** Its moons that can be found, by their letter. */ moons: readonly { m: number; letter: string }[];
   /** Off its rails and not to be followed: listed, no key. */ still: boolean;
 };
@@ -48,6 +48,13 @@ export function sunWords(classed: string, look: SunLook): string {
 }
 export const worldsWords = (n: number): string => (n === 0 ? 'NO WORLDS' : `${n} ${n === 1 ? 'WORLD' : 'WORLDS'}`);
 
-/** The EDIT card's line without what a picker need not say: that a body is on its rails, or stands still, or has no moons. */
-const UNSAID: ReadonlySet<string> = new Set(['ON RAILS', 'STILL', '0 MOONS']);
-export const plainLine = (line: string): string => line.split(' · ').filter((part) => !UNSAID.has(part)).join(' · ');
+/**
+ * Of the EDIT card's line only what nobody can see otherwise: that it is a gas giant, its moons, that it is off its rails. Not the kind of its ground: that word is true of what it is made of, but three worlds in ten wear one
+ * colour of their own all over (`terrain/hue.ts`), and a VOLCANIC world that stands there green reads as a mistake (docs/lanes/picker/REPORT.md).
+ */
+const SAID = /^(GAS GIANT|LOOSE|[1-9]\d* MOONS?)$/;
+export const plainLine = (line: string, out: string): string => {
+  const parts = line.split(' · ').filter((part) => SAID.test(part));
+  parts.splice(parts[0] === 'GAS GIANT' ? 1 : 0, 0, `${out} OUT`);
+  return parts.join(' · ');
+};

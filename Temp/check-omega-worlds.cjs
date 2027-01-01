@@ -14,7 +14,7 @@ const argv = process.argv.slice(2), opt = (n) => { const i = argv.indexOf(n); re
 const SAYS = 'cyclical/system-says.ts', NAMES = 'cyclical/system-names.ts', WAY = 'starfieldplus/world-way.ts', STEP = 'starfieldplus/step-visit.ts';
 const PLANTS = {
   dead: [SAYS, 'planet.gone !== true && planet.lost !== true', 'planet.gone !== true', 'listed'],
-  words: [SAYS, "['distance', 'OUT', 'AU']", "['distance', 'OUT', 'MILLION KM']", 'listed'],
+  words: [SAYS, "readOff(card, 'distance', 'AU')", "readOff(card, 'distance', 'MILLION KM')", 'listed'],
   shifted: [NAMES, 'named(it.p, box.x0, box.y0, box.x1, box.y1);\n      letters', 'named((it.p + 1) % 3, box.x0, box.y0, box.x1, box.y1);\n      letters', 'names'],
   onwindow: [NAMES, 'for (const s of env.solids) if', 'for (const s of env.solids) if (false) if', 'names'],
   anybody: [NAMES, 'if (off < 1 || (off <= own', 'if (off < 1 || (false', 'names'],
@@ -52,7 +52,7 @@ const test = {
       for (const p of list) assert.ok(planets[p].lost !== true && planets[p].gone !== true, `listed: world ${p} of sun ${k} has gone and is listed`);
       assert.ok(list.length - drawn.length <= 1, `listed: ${list.length} listed at sun ${k}, ${drawn.length} drawn`);
       const es = M.makeEditState(g.systems, Y.bodiesOf(g.systems), k, 0, { m: 1, r: 1 });
-      for (const w of says.worlds) { const card = M.cardOf(es, `s${k}p${w.p}`); worlds += 1; assert.equal(w.name, card.name); for (const part of w.line.split(' · ')) assert.ok(card.line.includes(part), `listed: ${w.name} is ${w.line}, its card says ${card.line}`); const t = w.facts.find((f) => f.label === 'OUT').text, out = card.rows.find((r) => r.key === 'distance'); assert.ok(t === `${out.text} AU` && Math.abs(parseFloat(t) - out.value) < 0.01 * out.value + 0.006, `listed: ${w.name} is ${t} out, its card says ${out.value} AU`); }
+      for (const w of says.worlds) { const card = M.cardOf(es, `s${k}p${w.p}`); worlds += 1; assert.equal(w.name, card.name); for (const part of w.line.split(' · ')) assert.ok(/^[\d.,]+ AU OUT$/.test(part) || (card.line.split(' · ').includes(part) && !/WORLD|ROCKY|^ICE$/.test(part)), `listed: ${w.name} is ${w.line}, its card says ${card.line}`); const t = (/[\d.,]+ AU/.exec(w.line) ?? [''])[0], out = card.rows.find((r) => r.key === 'distance'); assert.ok(w.facts.length === 2 && t === `${out.text} AU` && Math.abs(parseFloat(t) - out.value) < 0.01 * out.value + 0.006, `listed: ${w.name} is ${t} out, its card says ${out.value} AU`); }
       n += 1;
     }
     assert.ok(n >= 40 && worlds > 120 && gone > 10, `listed: enough to ask (${n} suns, ${worlds} worlds, ${gone} gone)`);

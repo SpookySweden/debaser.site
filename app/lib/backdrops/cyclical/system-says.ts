@@ -72,17 +72,20 @@ function signOf(galaxy: StarState, k: number, values: Values, edits: number, hom
   return `${k}|${worlds}|${sb.how[k]}|${Math.round(sb.grown[k] * 100)}|${lookOf(galaxy, k)}|${classOf(heatOf(galaxy, k, galaxy.systems[k].heat))}|${values.moons === true}|${edits}|${home?.system === k ? `${home.planet} ${home.name}` : ''}`;
 }
 
-const FACTS: readonly (readonly [string, string, string])[] = [['distance', 'OUT', 'AU'], ['year', 'YEAR', 'YEARS']];
+const FACTS: readonly (readonly [string, string, string])[] = [['year', 'YEAR', 'YEARS'], ['radius', 'SIZE', 'EARTHS']];
 /** Two of the EDIT card's rows, read as that card reads them. (Not its warmth: it goes by the sun alone, and says 170 degrees of a world whose ground is green. Nor its day.) */
 function factsOf(card: Card): ListedWorld['facts'] {
-  const out: { label: string; text: string }[] = [];
-  for (const [key, label, word] of FACTS) {
-    const row = card.rows.find((each) => each.key === key);
-    if (row === undefined) continue;
-    const { text, unit } = readRow(row, Math.max(0, row.units?.findIndex((each) => each.word === word) ?? 0));
-    out.push({ label, text: `${text} ${unit?.word ?? row.unit}`.trim() });
-  }
-  return out;
+  return FACTS.flatMap(([key, label, word]) => {
+    const text = readOff(card, key, word);
+    return text === null ? [] : [{ label, text }];
+  });
+}
+/** One of its rows, in the unit named. */
+function readOff(card: Card, key: string, word: string): string | null {
+  const row = card.rows.find((each) => each.key === key);
+  if (row === undefined) return null;
+  const { text, unit } = readRow(row, Math.max(0, row.units?.findIndex((each) => each.word === word) ?? 0));
+  return `${text} ${unit?.word ?? row.unit}`.trim();
 }
 
 function sayAll(galaxy: StarState, k: number, values: Values, home: Homed | null): SystemSays {
@@ -97,7 +100,7 @@ function sayAll(galaxy: StarState, k: number, values: Values, home: Homed | null
     const moons = values.moons === true ? planet.moons.flatMap((moon, m) => (moon.lost === true || m >= 12 ? [] : [{ m, letter: MOON_LETTERS[m] }])) : [];
     // (The world somebody has made their home carries its own name.)
     const name = home !== null && home.system === k && home.planet === p && home.name !== '' ? home.name : card.name;
-    worlds.push({ p, name, line: plainLine(card.line), facts: factsOf(card), moons, still: !canVisit(sb, k, p) });
+    worlds.push({ p, name, line: plainLine(card.line, readOff(card, 'distance', 'AU') ?? 'FAR'), facts: factsOf(card), moons, still: !canVisit(sb, k, p) });
   });
   const look = lookOf(galaxy, k);
   const other = companionsOf(system)?.find((c) => c.shows !== undefined);
