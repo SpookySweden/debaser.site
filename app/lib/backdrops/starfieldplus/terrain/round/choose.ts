@@ -203,7 +203,7 @@ export class Choice {
     if (skins > 0 && R.told.waiting === 0 && !full()) this.sunGone(gl, H);
     // The ring ahead: whoever turns, only when nothing else waits.
     if (this.turn === 0 || M.length === 0) for (let k = 0; k < this.soon.length; k += 1) one(this.soon[k], true, false);
-    if (H.told.out > 0) this.busy = true; H.send();
+    if (squares <= 0 || rows <= 0) H.more(); if (H.told.out > 0) this.busy = true; H.send();
   }
   /** The same without helpers: the page makes it all itself, as its source hands it the squares, so many a picture as before there were any. */
   private make(gl: WebGL2RenderingContext, eye: Eye, most: number, whole: boolean): void {
