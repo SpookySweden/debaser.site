@@ -1,0 +1,112 @@
+'use client';
+
+import { useLayoutEffect, useRef, useState } from 'react';
+import { announceCardBox } from '../../../../lib/phone/media/video-dock';
+import { registerBox } from '../../../../lib/ui/floating-player';
+import { nextEpisode } from './kept';
+import Pic from './Pic';
+import { playIdOf, PLAYERS, usePlaying, type Now } from './player';
+import { factsOf, type Watch } from './things';
+
+/**
+ * A thing being watched: it runs at the top the moment it is touched, and under it stands what it is, which episode, and what is
+ * like it. The list one came from lies untouched behind it.
+ */
+export default function Showing({ now, near, today, onChange, onWord }: { now: Now; near: readonly Watch[]; today: number; onChange: (next: Now) => void; onWord: ((word: string) => void) | null }) {
+  const { thing } = now;
+  const box = useRef<HTMLDivElement>(null);
+  const id = playIdOf(now);
+  const state = usePlaying(now);
+  const film = thing.kind !== 'video' && thing.tmdb !== undefined;
+  const [season, setSeason] = useState(now.season ?? 1);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (element === null) return;
+    const off = registerBox(id, element);
+    const quiet = announceCardBox(id, element);
+    return () => {
+      quiet();
+      off();
+    };
+  }, [id]);
+  const seasons = thing.seasons ?? [];
+  const episodes = seasons.find((each) => each.season === season)?.episodes ?? 0;
+  const next = thing.kind === 'show' ? nextEpisode(thing, now.season, now.episode) : null;
+
+  return (
+    <section className="way-show" aria-label={`Watching ${thing.title}`}>
+      <div ref={box} className="way-show-box" />
+      <div className="way-show-under">
+        {/* (Its room is there from the start: what comes or goes here moves nothing.) */}
+        <p className="way-show-says" role="status" data-stands={state === 'stands' || undefined}>
+          {state === 'stands' ? 'It has not started by itself: press ▶ in the picture.' : state === 'runs' ? '' : 'It is starting…'}
+        </p>
+        <h2>{thing.title}</h2>
+        <p className="way-facts">
+          {thing.kind === 'show' ? `Season ${now.season}, episode ${now.episode} · ` : ''}
+          {factsOf(thing, today)}
+        </p>
+        {next !== null ? (
+          <button type="button" className="way-key" onClick={() => onChange({ ...now, ...next, from: 0 })} data-explain="Plays the episode after this one.">
+            Next: season {next.season}, episode {next.episode}
+          </button>
+        ) : null}
+        {seasons.length > 0 ? (
+          <div className="way-episodes">
+            {seasons.length > 1 ? (
+              <p className="way-words" role="group" aria-label="Season">
+                {seasons.map((each) => (
+                  <button key={each.season} type="button" aria-pressed={each.season === season} onClick={() => setSeason(each.season)} data-explain="Shows the episodes of this season.">
+                    Season {each.season}
+                  </button>
+                ))}
+              </p>
+            ) : null}
+            <p className="way-numbers" role="group" aria-label={`Episodes of season ${season}`}>
+              {Array.from({ length: episodes }, (_, n) => n + 1).map((each) => (
+                <button key={each} type="button" aria-pressed={now.season === season && now.episode === each} aria-label={`Episode ${each}`} onClick={() => onChange({ ...now, season, episode: each, from: 0 })} data-explain="Plays this episode from its start.">
+                  {each}
+                </button>
+              ))}
+            </p>
+          </div>
+        ) : null}
+        {thing.about ? <p className="way-about">{thing.about}</p> : null}
+        {onWord !== null && thing.words.length > 0 ? (
+          <p className="way-words" role="group" aria-label="More that is">
+            {thing.words.map((word) => (
+              <button key={word} type="button" onClick={() => onWord(word)} data-explain="Shows what else in the list is of this sort.">
+                {word}
+              </button>
+            ))}
+          </p>
+        ) : null}
+        {film ? (
+          <p className="way-words" role="group" aria-label="Does it not play? Another player">
+            <span>Does it not play?</span>
+            {PLAYERS.map((each) => (
+              <button key={each.id} type="button" aria-pressed={now.player === each.id} onClick={() => onChange({ ...now, player: each.id })} data-explain="Plays the same thing in another player.">
+                {each.label}
+              </button>
+            ))}
+          </p>
+        ) : null}
+        {near.length > 0 ? (
+          <>
+            <h3>Like this</h3>
+            <div className={thing.kind === 'video' ? 'way-tubes' : 'way-posters'}>
+              {near.slice(0, 9).map((each) => (
+                <button key={each.id} type="button" onClick={() => onChange(firstOf(each, now.player))} aria-label={`Play ${each.title}`} data-explain="Plays this one.">
+                  <Pic thing={each} />
+                  {thing.kind === 'video' ? <b>{each.title}</b> : null}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export const firstOf = (thing: Watch, player: Now['player'] = PLAYERS[0].id): Now => (thing.kind === 'show' ? { thing, season: thing.seasons?.[0]?.season ?? 1, episode: 1, from: 0, player } : { thing, from: 0, player });
