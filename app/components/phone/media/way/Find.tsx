@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import FindLine, { useTyped } from './FindLine';
 import { Waiting } from './Kino';
 import Row from './Row';
 import { firstOf } from './Showing';
@@ -12,15 +13,8 @@ const ASKED: Readonly<Record<WatchPart, string>> = { kino: 'A film or a series',
 
 /** FIND, in the view one is in: what is found comes while one types, and a touch on it plays. */
 export default function Find({ part, today, onPlay }: { part: WatchPart; today: number; onPlay: Play }) {
-  const [typed, setTyped] = useState('');
-  const [words, setWords] = useState('');
+  const { typed, setTyped, words, coming } = useTyped();
   const [music, setMusic] = useState<'off' | 'only'>('off');
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), []);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setWords(typed.trim().length < 2 ? '' : typed.trim()), 320);
-    return () => window.clearTimeout(timer);
-  }, [typed]);
   const kino = part === 'kino';
   const named = part !== 'youtube';
   const films = useList(named && words !== '' ? `find:movies:${words}` : null, (page, signal) => askFilms('movies', words, page, signal));
@@ -40,26 +34,12 @@ export default function Find({ part, today, onPlay }: { part: WatchPart; today: 
   const steady = useSteady(words, mixed, asking);
   const found = music === 'only' && !kino ? steady.filter((thing) => thing.music) : steady;
   const clips = kino ? 0 : steady.filter((thing) => thing.music).length;
-  const busy = words !== typed.trim() && typed.trim().length > 1 ? true : asking;
+  const busy = coming || asking;
   const failed = kino ? (films.failed ?? shows.failed) : videos.failed;
 
   return (
     <section className="way-find" aria-label="Find">
-      <div className="way-find-line">
-        <input ref={field} value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={ASKED[part]} aria-label={ASKED[part]} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" onKeyDown={(event) => (event.key === 'Enter' ? field.current?.blur() : undefined)} />
-        {typed !== '' ? (
-          <button
-            type="button"
-            onClick={() => {
-              setTyped('');
-              field.current?.focus();
-            }}
-            data-explain="Takes away what you typed, to look for something else."
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
+      <FindLine asked={ASKED[part]} typed={typed} onTyped={setTyped} />
       <div className="way-find-found">
         {clips > 0 ? (
           <p className="way-words">
