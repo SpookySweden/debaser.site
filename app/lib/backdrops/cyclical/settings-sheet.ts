@@ -44,7 +44,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'range', key: 'cell', label: 'DOT SIZE', help: 'How big one dot is on the screen. Bigger dots are chunkier and easier on the computer.' },
               { type: 'choice', key: 'readout', label: 'CORNER WORDS', help: 'The words and bars in the bottom-left corner that say where the cycle is. OFF: the sky alone.' },
               { type: 'choice', key: 'galaxymap', label: 'GALAXY MAP', help: 'Rest over a galaxy for its names, roads and a ruler. A roll puts them out. SEEN IN NATURAL.' },
-              { type: 'choice', key: 'worlds', label: 'WORLDS', help: 'At a sun, its worlds wear their numerals and stand in a list at the left. Press one to go there. L for the keyboard.' },
+              { type: 'choice', key: 'worlds', label: 'WORLDS', help: 'At a sun, its worlds wear numerals and stand in a list: press one to go there. L for the keyboard.' },
             ],
           },
           {
