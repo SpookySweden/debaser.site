@@ -339,8 +339,7 @@ part('law', () => {
     ok(strangers === 0, `f ${f}: and no stranger (${strangers})`);
     const [half, there] = at(0.5);
     const like = likeness(nought, half, run.env.w, run.env.h);
-    // (Where 700 are left of 18,000 each of the ten that come or go counts for more: 0.974 with no hole drawn at all, measured on 1 January 2027. It was 0.988 by the glow round the older holes, the same in both pictures; ONE BLACK HOLE has none.)
-    ok(like > (living > 5000 ? 0.98 : 0.97), `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
+    ok(like > 0.98, `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
   }
 });
 
@@ -799,8 +798,7 @@ part('glide', () => {
     }
     ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
   }
-  // (How deep is read in the picture itself, and the glow round the older holes was part of it: 1.25 cuts here with ONE BLACK HOLE, 1 January 2027. More than the one cut is what is asked.)
-  ok(run.b.cut !== null && run.b.cuts > 1.2, `(and it was a cut made into a map, with depth: ${run.b.cuts.toFixed(2)} cuts)`);
+  ok(run.b.cut !== null && run.b.cuts > 1.4, `(and it was a cut made into a map, with depth: ${run.b.cuts.toFixed(2)} cuts)`);
   B.DEPTH.quick = 0;
 });
 

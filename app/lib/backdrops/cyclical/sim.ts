@@ -1556,14 +1556,10 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
 /**
  * One black hole: a black disc of radius `r` with a faint glow of light round it (the light that circles just outside it),
  * fading out over a few cells and dithered like the goo, so it reads as light, not a drawn line; it only lights empty sky.
+ * (The map's until ONE BLACK HOLE, `one-hole-map.ts`, and still THE BLOCK's, `block-room.ts`, which has no rings yet.)
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
 export function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
-  // (ONE BLACK HOLE: nothing of a hole's own shines; its disc, and nothing round it.)
-  if (ONE_HOLE.on) {
-    layDiscs(pixels, w, h, [discAt(cx, cy, r)]);
-    return;
-  }
   if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
   // (`come`: a hole just born has its ring of light little by little, as its disc.)
@@ -2659,11 +2655,16 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  // (ONE BLACK HOLE: nothing of a hole's own shines; from POINT B on there is its disc, and nothing round it.)
+  const holeAt = (cx: number, cy: number, r: number, come = 1): void => {
+    if (ONE_HOLE.on) layDiscs(pixels, w, h, [discAt(cx, cy, r)]);
+    else drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM, come);
+  };
   for (const k of born) {
     const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
     const come = comeOf(cycle, rails.f, k);
     const reach = r + ringOf(r);
-    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM, come);
+    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) holeAt(cx, cy, r, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
     const bubble = bubbleOf(cycle, k, rails.t, rails.f);
@@ -2684,7 +2685,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       if (!(mass > 0)) continue;
       const r = discOf(mass, s / (low.k / lensOf(state)), h);
       const reach = r + ringOf(r);
-      for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
+      for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) holeAt(cx, cy, r);
     }
   }
   // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
