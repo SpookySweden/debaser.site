@@ -17,6 +17,13 @@ export const SPEND = { calm: 1.7, late: 3.2, fresh: 7 };
 /** Skins laid on the card in a picture where helpers make them, at the most (1 ms of the card each); and the same before anything has been shown. */
 const SKINS = 3, SKINS_FRESH = 8;
 const CORNERS_A_PICTURE = 32;
+/**
+ * WHO RUSHES SEES NO THREADS: the far land's outer ring (squares.ts, `FAR_TO`) holds the thinnest streams, and making it cost a fall 6 to 12 ms in one picture of twenty. So while one falls or turns fast a step of the mesh may be `wider` cells wide, which is
+ * what the ring weighs, and it goes back a little at a time once one is slow. `fall`: of the height gone in a second (1: to a third of it), none and all of it; `turn`: radians a second, the same.
+ */
+export const RUSH = { wider: 0.96 / 0.85, fall: [0.3, 0.9], turn: [0.7, 1.4], on: 1.02, off: 0.985 } as const;
+/** (Outside, made once: what is made anew for each picture loses its fast form at each clearing of memory.) */
+const partOf = (v: number, from: number, to: number): number => Math.min(1, Math.max(0, (v - from) / (to - from)));
 /** The coarsest level whose meadows can be calm: 6 m a sample (calm-words.ts leaves those over 20 m as they are). */
 const CALM_FROM = 7;
 /** Asked of the helpers at once: squares (what waits too long is made for nothing), and rows of corners. */
@@ -85,10 +92,14 @@ export class Choice {
     this.calm = still && rising === 0 && step === R.step && faint === R.faint && late === 0 && !this.busy ? this.calm + 1 : 0;
   }
 
+  /** How high the eye was a picture ago (metres), and how much it rushes (0 to 1). */
+  private up = 0.5; private rush = 0.5; // (Broken numbers from the start: a field that turns from whole to broken throws the fast code away.)
   /** Has nothing moved, neither eye nor sun? And how fast does one turn? */
   private moved(eye: Eye, dt: number): boolean {
     const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
+    const up = Math.max(1, eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS), falls = this.R.frame > 0 && this.up > 0 ? Math.abs(Math.log(up / this.up)) / Math.max(0.004, dt) : 0; this.up = up;
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
+    this.rush = Math.max(partOf(falls, RUSH.fall[0], RUSH.fall[1]), partOf(Math.abs(this.turn), RUSH.turn[0], RUSH.turn[1]));
     for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
     const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, COUNTRY_ON ? eye.rest : eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
@@ -104,9 +115,10 @@ export class Choice {
   private choose(eye: Eye, wider: number): void {
     const { R, how } = this, helped = R.helped !== null, look = (): void => { pick(R.roots, eye, R.step, R.knobs.deepest, this.ready, R.drawn, R.missing, R.held, how); unhidden(R.drawn, eye, this.chosen); this.sight(eye); };
     how.wider = wider; how.past = wider > 0 ? this.pasts() : PASTS; how.soon = wider > 0 && helped ? this.soon : null; how.under = wider > 0 && helped ? this.under : null; this.soon.length = this.under.length = 0; this.tries += 1;
+    const { stepCells } = R.knobs, most = stepCells * RUSH.wider, least = stepCells * (1 + (RUSH.wider - 1) * this.rush); if (R.fresh && R.step === stepCells) R.step += 1e-9; /* (A broken number from the start: at the first rush a whole one would turn broken, and the browser throws all its fast code for the land away. It goes back to the whole one by itself.) */ if (R.step < least && !R.fresh) R.step = Math.min(least, R.step * RUSH.on);
     look();
     if (this.over(eye)) for (let t = 0; t < 40; t += 1) { while (this.over(eye) && R.faint < FAINT[1]) R.faint = Math.min(FAINT[1], R.faint + 0.01); if (!this.over(eye)) break; R.step *= 1.03; look(); }
-    else if (R.step > R.knobs.stepCells) { if (this.tries % (wider > 0 ? 3 : 6) === 0) { const was = R.step; R.step = Math.max(R.knobs.stepCells, was * 0.93); look(); if (this.over(eye)) { R.step = was; look(); } } }
+    else if (R.step > least) { if (this.tries % (wider > 0 ? 3 : 6) === 0) { const was = R.step; R.step = Math.max(least, was * (was > most ? 0.93 : RUSH.off)); look(); if (this.over(eye)) { R.step = was; look(); } } }
     else if (R.faint > FAINT[0]) { const was = R.faint; R.faint = Math.max(FAINT[0], was - 0.004); if (this.over(eye)) R.faint = was; }
     const f = this.from; for (let k = 0; k < 3; k += 1) { f[k] = eye.ahead[k]; f[k + 3] = eye.right[k]; f[k + 6] = eye.at[k]; } f[9] = eye.w; f[10] = eye.h; f[11] = eye.cell;
   }
