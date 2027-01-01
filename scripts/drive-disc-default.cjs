@@ -201,15 +201,15 @@ const PARTS = {
     const press = (words) => page.locator('.disc-name', { hasText: new RegExp(`^${words}$`) }).evaluate((node) => node.click());
     await press('FORUM');
     await until(async () => at(page) === '/m/disc/forum');
-    const row = page.locator('.phone-forum-list article[id^="thread-"] summary').first();
-    await row.waitFor();
-    await row.click({ position: { x: 60, y: 14 } });
-    const inside = await until(async () => /^\/m\/disc\/thread\//.test(at(page)));
+    const name = page.locator('.fp-post .fp-name').first();
+    await name.waitFor();
+    await name.click();
+    const inside = await until(async () => /^\/m\/disc\/profile\//.test(at(page)));
     await page.goBack();
     const board = await until(async () => at(page) === '/m/disc/forum', 8000);
     await page.goBack();
     const deck = await until(async () => at(page) === '/m/disc' && (await page.getAttribute('[data-disc]', 'data-near')) === 'deck', 8000);
-    ok('inside: FORUM, a post, and back by the phone to the board and to the whole record', inside === true && board === true && deck === true, at(page));
+    ok('inside: FORUM, the person who wrote a post, and back by the phone to the board and to the whole record', inside === true && board === true && deck === true, at(page));
 
     if (!OUT) return;
     // Sign-in: from the record, and back to it.

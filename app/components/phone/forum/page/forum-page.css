@@ -28,12 +28,20 @@
   letter-spacing: -0.02em;
 }
 
+/* Who, when and to whom may take two lines; the dots stand at the end of the first, however long the words are. */
 .fp-who {
   display: flex;
+  align-items: flex-start;
+  margin: 0;
+}
+
+.fp-by {
+  display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   column-gap: calc(var(--spacing) * 2.5);
-  margin: 0;
+  min-width: 0;
 }
 
 .fp-name,
@@ -89,6 +97,7 @@
 }
 
 .fp-said {
+  scroll-margin-top: calc(var(--disc-head, 0px) + var(--disc-row, 0px));
   padding: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
   border-top: var(--border-width-thick) dotted var(--color-ink);
 }
@@ -262,7 +271,7 @@
 .fp-dots {
   min-width: var(--spacing-tap);
   min-height: var(--spacing-tap);
-  margin-left: auto;
+  flex: none;
   font-family: var(--font-strong);
   font-size: var(--text-headline);
   line-height: 1;

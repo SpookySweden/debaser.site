@@ -81,7 +81,7 @@ const PARTS = {
     await near(page, 'deck');
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'FORUM').click());
     await near(page, 'open');
-    await page.waitForSelector('.phone-forum-list article');
+    await page.waitForSelector('.fp-post');
     await sleep(1200);
     await look(page, '1-open');
     // As far as the head dips by itself.
@@ -94,10 +94,10 @@ const PARTS = {
     await sleep(400);
     await look(page, '2-far-down');
     await page.locator('.disc-page[data-up]').evaluate((node) => node.scrollTo(0, 0));
-    await page.locator('.phone-forum-list article[id^="thread-"] summary').first().click({ position: { x: 60, y: 14 } });
-    await until(async () => /thread/.test(await say.address()));
+    await page.locator('.fp-post .fp-name').first().click();
+    await until(async () => /profile/.test(await say.address()));
     await sleep(1500);
-    await look(page, '3-a-post');
+    await look(page, '3-a-person');
     await page.tap('[data-disc-home]');
     await near(page, 'deck');
     await sleep(900);
@@ -146,7 +146,7 @@ const PARTS = {
     ok('HOME brings the whole record', (await near(page, 'deck')) === true && (await say.address()) === '/m/disc', await say.address());
     await page.locator('.disc-name', { hasText: /^forum$/i }).evaluate((node) => node.click());
     await near(page, 'open');
-    await page.waitForSelector('.phone-forum-list article');
+    await page.waitForSelector('.fp-post');
     await sleep(600);
     ok('what plays can be paused inside a place', (await page.locator('.disc-head [data-disc-play]').textContent()) === 'PAUSE');
 
@@ -202,11 +202,10 @@ const PARTS = {
     ok('and after another place too', Math.abs((await scrolled(page)) - left) < 3, `${left} then ${await scrolled(page)}`);
     await page.locator('.disc-part[aria-current]').tap();
     await until(async () => (await scrolled(page)) === 0, 3000);
-    const post = page.locator('.phone-forum-list article[id^="thread-"] summary').first();
-    await post.click({ position: { x: 60, y: 14 } });
-    await until(async () => /thread/.test(await say.address()));
+    await page.locator('.fp-post .fp-name').first().click();
+    await until(async () => /profile/.test(await say.address()));
     await page.tap('[data-disc-back]');
-    ok('BACK from a post leads to the board', (await until(async () => (await say.address()) === '/m/disc/forum', 4000)) === true, await say.address());
+    ok('BACK from a person leads to the board', (await until(async () => (await say.address()) === '/m/disc/forum', 4000)) === true, await say.address());
     ok('the song never stopped', (await sounding()) && (await page.evaluate(() => window.__stopped)) === 0);
   },
 
@@ -228,7 +227,7 @@ const PARTS = {
     await near(page, 'open');
     await sleep(400);
     ok('the head dips once, for somebody new, and never again', first === true && (await dips()) === false, `${first}`);
-    await page.waitForSelector('.phone-forum-list article');
+    await page.waitForSelector('.fp-post');
     await armed(page);
     await page.evaluate(() => {
       window.__near = [];
@@ -271,7 +270,7 @@ const PARTS = {
   async speed(browser) {
     const { page, cdp, swipe, go } = await phone(browser, { width: WIDTH, height: HEIGHT });
     await go('/m/disc/forum');
-    await page.waitForSelector('.phone-forum-list article');
+    await page.waitForSelector('.fp-post');
     await sleep(2500);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.evaluate(() => {

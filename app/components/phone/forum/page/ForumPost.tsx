@@ -28,18 +28,20 @@ const READ_MS = 900;
 function Who({ author, at, now, fresh, to, pinned, onMore }: { author: ForumAuthor; at: string; now: number; fresh: boolean; to?: string; pinned?: boolean; onMore: () => void }) {
   return (
     <p className="fp-who">
-      {author.id === null ? (
-        <span className="fp-name">{author.displayName}</span>
-      ) : (
-        <Link href={`/profile/${author.id}`} prefetch={false} className="fp-name" data-explain="Goes to this person's page.">
-          {author.displayName}
-        </Link>
-      )}
-      {fresh ? <b className="fp-new">NEW</b> : null}
-      {pinned ? <b className="fp-pinned">PINNED</b> : null}
-      <span className="fp-small">
-        {to === undefined ? '' : `to ${to}, `}
-        {agoWords(at, now)}
+      <span className="fp-by">
+        {author.id === null ? (
+          <span className="fp-name">{author.displayName}</span>
+        ) : (
+          <Link href={`/profile/${author.id}`} prefetch={false} className="fp-name" data-explain="Goes to this person's page.">
+            {author.displayName}
+          </Link>
+        )}
+        {fresh ? <b className="fp-new">NEW</b> : null}
+        {pinned ? <b className="fp-pinned">PINNED</b> : null}
+        <span className="fp-small">
+          {to === undefined ? '' : `to ${to}, `}
+          {agoWords(at, now)}
+        </span>
       </span>
       <button type="button" className="fp-dots" onClick={onMore} aria-label={`More about what ${author.displayName} wrote: answer, letter, report`} data-fp-more data-explain="Answer this person, put this in a letter, copy its address, or report it.">
         ···

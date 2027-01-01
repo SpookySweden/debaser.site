@@ -31,7 +31,7 @@ export const LAST_ANSWERS = 3;
 const at = (iso: string) => instantOf(iso) ?? 0;
 const byTime = (a: ForumComment, b: ForumComment) => at(a.createdAt) - at(b.createdAt) || a.id.localeCompare(b.id);
 
-/** What somebody wrote, and nothing the site filed by itself: no stream records, no MADE rows, no comments on a thing. */
+/** What people wrote, and nothing the site filed by itself: no MADE rows, no comments on a thing, and a stream's record only once somebody has answered it. */
 export const isPost = (thread: ForumThread) => thread.privateRecord === undefined && onFeed(thread);
 
 /** The moment one last read anything here; null for somebody who never has. */
@@ -123,9 +123,9 @@ export function foldedAnswers(thread: ForumThread, fresh: readonly string[]): nu
   return keep <= 1 ? 0 : keep;
 }
 
-/** What happened last on a post, in one line: `BIRKE answered ODA`, `ODA answered you`. */
-export function lastSaid(thread: ForumThread, me: string | null): { words: string; at: string } {
-  const last = thread.comments.at(-1);
+/** The newest of what is new on a post, in one line: `BIRKE answered ODA`, `ODA answered you`. `fresh`: its new answers; what one wrote oneself is no news. */
+export function lastSaid(thread: ForumThread, fresh: readonly string[], me: string | null): { words: string; at: string } {
+  const last = thread.comments.filter((each) => fresh.includes(each.id)).at(-1);
   if (last === undefined) return { words: thread.author.displayName, at: thread.createdAt };
   const to = answeredBy(thread, last);
   const whom = to.id !== null && to.id === last.author.id ? '' : to.id !== null && to.id === me ? ' you' : ` ${to.displayName}`;

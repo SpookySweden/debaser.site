@@ -294,12 +294,12 @@ const PARTS = {
 
     // A link inside a screen stays on the record.
     await go('/m/disc/forum');
-    const post = page.locator('.phone-forum-list article[id^="thread-"] summary').first();
-    await post.waitFor({ timeout: 20000 });
-    await post.click({ position: { x: 60, y: 14 } });
-    ok('a post opens on the record', (await until(async () => /^\/m\/disc\/thread\//.test(await say.address()))) === true, await say.address());
+    const name = page.locator('.fp-post .fp-name').first();
+    await name.waitFor({ timeout: 20000 });
+    await name.click();
+    ok('the person who wrote a post opens on the record', (await until(async () => /^\/m\/disc\/profile\//.test(await say.address()))) === true, await say.address());
     await sleep(1200);
-    await look(page, 'post');
+    await look(page, 'writer');
     await page.tap('[data-disc-back]');
     ok('BACK leads to the board again', (await until(async () => (await say.address()) === '/m/disc/forum')) === true, await say.address());
     await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);

@@ -6,7 +6,7 @@ import { isSiteAccount } from '../../../../lib/auth/builtin-account';
 import { commentDomId, findBoardPost, readBoardAddress, threadDomId } from '../../../../lib/forum/anchors';
 import { readBoardPlace } from '../../../../lib/forum/board-address';
 import { selectBoardThreads } from '../../../../lib/forum/board-query';
-import { agoWords, findPosts, isPost, lastSaid, lie, LIE_OPEN } from '../../../../lib/forum/one-page';
+import { agoWords, findPosts, isPost, lastSaid, lie, LIE_OPEN, newOn } from '../../../../lib/forum/one-page';
 import { NEW_POST } from '../../../../lib/forum/phone-drafts';
 import type { ForumComment, ForumThread } from '../../../../lib/forum/types';
 import { openReport } from '../../../../lib/moderation/moderation-windows';
@@ -32,8 +32,29 @@ import './forum-page.css';
 const COVER = 4;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const glideTo = (id: string) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: calm() ? 'instant' : 'smooth' })));
-const toTop = () => window.requestAnimationFrame(() => document.querySelector('.disc-page[data-up]')?.scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' }));
+/**
+ * Goes `way` down the page (up, if it is less than nothing), once what was asked for is drawn. A long way is not flown through: one
+ * is put down a screen before the end and glides from there.
+ */
+const go = (way: (page: Element) => number | null, glide: (page: Element, behavior: ScrollBehavior) => void) =>
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      const page = document.querySelector('.disc-page[data-up]');
+      const far = page === null ? null : way(page);
+      if (page === null || far === null) return;
+      if (Math.abs(far) > page.clientHeight * 2) page.scrollBy({ top: far - Math.sign(far) * page.clientHeight, behavior: 'instant' });
+      glide(page, calm() ? 'instant' : 'smooth');
+    }),
+  );
+const glideTo = (id: string) =>
+  go(
+    (page) => {
+      const goal = document.getElementById(id);
+      return goal === null ? null : goal.getBoundingClientRect().top - page.getBoundingClientRect().top;
+    },
+    (_, behavior) => document.getElementById(id)?.scrollIntoView({ behavior }),
+  );
+const toTop = () => go((page) => -page.scrollTop, (page, behavior) => page.scrollTo({ top: 0, behavior }));
 
 const onHash = (hear: () => void) => {
   window.addEventListener('hashchange', hear);
@@ -44,7 +65,7 @@ const onMinute = (hear: () => void) => {
   const timer = window.setInterval(hear, 30000);
   return () => window.clearInterval(timer);
 };
-const minute = () => Math.floor(Date.now() / 60000) * 60000 + 59999;
+const minute = () => Math.floor(Date.now() / 60000) * 60000;
 
 type Sheet = { kind: 'new' } | { kind: 'find' } | ({ kind: 'more' } & Reached);
 
@@ -217,7 +238,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
             <p className="fp-small">{Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
           ) : (
             covered.slice(0, COVER).map((each) => {
-              const last = lastSaid(each, me);
+              const last = lastSaid(each, newOn(each, visit.settled.marks, me, now).answers, me);
               return (
                 <button key={each.id} type="button" className="fp-row" onClick={() => show(each.id)} data-fp-row data-explain="Goes down to this post.">
                   <strong>{each.title}</strong>
