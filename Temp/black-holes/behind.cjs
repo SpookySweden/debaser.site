@@ -14,12 +14,22 @@ const bare = (file, s) => {
   if (to === s) console.log('  (the two rules are not there any more: the third row is the second)');
   return to;
 };
+/** (Near by a galaxy's place is known only as it is drawn: there one of them is put where we want it.) */
+const planted = (more) => (file, s) => {
+  const t = more === null ? s : more(file, s);
+  if (!/cyclical[\\/]sim\.ts$/.test(file)) return t;
+  const line = "placeDots(placed, state.cycle, state.rails, view, MARGIN * lens, 0, undefined, band?.until);";
+  if (t.split(line).length !== 2) throw new Error('the plant does not find its place');
+  return t.replace(line, () => `${line}
+  const put = (globalThis as any).PLANT;
+  if (put != null) { let m = 0; for (let n = 0; n < placed.n; n += 1) if (placed.dot[n] === put.dot) m = n; placed.dot[m] = put.dot; placed.x[m] = put.x; placed.y[m] = put.y; placed.zoom[m] = put.zoom; placed.light[m] = 1; }`);
+};
 const rows = [['today', false, null], ['new', true, null], ['no thinning', true, bare]];
 const [S, G, BY] = [150, 3, 2];
 const sheet = new Uint32Array((OFF.length * (S + G)) * (rows.length * (S + G))).fill(0xff505050);
 const wide = OFF.length * (S + G);
 rows.forEach(([name, on, plant], r) => {
-  const p = page(on, N, M - 0.01, plant);
+  const p = page(on, N, M - 0.01, planted(plant));
   const { root, rails, cycle } = p.state.cosmos;
   // (The heaviest hole that stands alone; and the largest galaxy that is lit and not on its way into one.)
   const near = (d, span) => d - span * Math.round(d / span);
@@ -50,8 +60,8 @@ rows.forEach(([name, on, plant], r) => {
         for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] === 0 && rails.f > cycle.ignite[i] + 0.02 && cycle.swallow[i] > rails.f + 0.08 && (best < 0 || list[i] > list[best])) best = i;
         p.gal = G0 >= 0 ? G0 : best;
       }
-      rails.matterX[p.gal] = rails.holeX[lone] + off * p.disc * 0.94;
-      rails.matterY[p.gal] = rails.holeY[lone] + off * p.disc * 0.34;
+      const cells = p.disc * Math.max(w, h / 0.5) * ZOOM * p.own.spreadAt(M / 60);
+      globalThis.PLANT = { dot: p.gal, x: w / 2 + off * cells * 0.94, y: h / 2 + off * cells * 0.34, zoom: opt('galaxies', 12) };
       p.px.fill(0);
       p.own.V.surveyEngine.render(p.state, p.values, p.px, p.own.palette, p.env);
     }
