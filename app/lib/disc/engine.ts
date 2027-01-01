@@ -110,6 +110,8 @@ export class DiscEngine {
   private lastTime = 0;
   private odd = false;
   private record = 0;
+  /** How far a hand has turned the record for what plays, radians, and how far it then ran on: the platter's own turning is not in it. (For the sky.) */
+  handed = 0;
   private recordSpeed = 0;
   private music = false;
   private flip = 0;
@@ -378,7 +380,7 @@ export class DiscEngine {
     else if (this.o !== this.oTo) this.takeZoom(event.timeStamp);
   };
 
-  private get alive(): boolean {
+  get alive(): boolean {
     return this.calls.hand !== undefined;
   }
 
@@ -483,7 +485,7 @@ export class DiscEngine {
       } else if (this.isPull(grip, dx, dy)) this.takeZoom(grip.startAt);
       else if (this.alive && this.onRecord(grip.startX, grip.startY)) this.takePlay(grip.startAt);
       else if (this.alive) {
-        // (Up and down over the words belong to the sky, which is still to come.)
+        // (Up over the words is the sky's, `sky-run.ts`; down is nobody's.)
         if (Math.abs(dx) < Math.abs(dy)) {
           this.grip = null;
           this.swallowClick = true;
@@ -497,7 +499,9 @@ export class DiscEngine {
     if (grip.doing === 'turn') this.ring.move(this.fingerAngle(grip), event.timeStamp);
     if (grip.doing === 'crate') this.ring.move(((grip.x - grip.startX) / this.apart) * MODULE_STEP, event.timeStamp);
     if (grip.hand !== null) {
+      const was = grip.angle;
       const angle = this.fingerAngle(grip);
+      this.handed += angle - was;
       grip.hand.move(angle, event.timeStamp);
       this.record = grip.under + angle;
       this.calls.hand?.move(angle, event.timeStamp);
@@ -638,6 +642,7 @@ export class DiscEngine {
     else this.recordSpeed += (wanted - this.recordSpeed) * Math.min(1, seconds * 3.2);
     if (wanted === 0 && Math.abs(this.recordSpeed) < 0.02) this.recordSpeed = 0;
     this.record = (this.record + this.recordSpeed * seconds) % (Math.PI * 2);
+    this.handed += (this.recordSpeed - Math.min(RECORD_SPEED, Math.max(0, this.recordSpeed))) * seconds;
 
     const moved = this.dirty || wasMoving || zooming || this.ring.moving || this.dial.moving;
     if (moved || (this.recordSpeed !== 0 && (this.odd || Math.abs(this.recordSpeed) > RECORD_SPEED * 1.2))) this.paint(moved);
@@ -780,6 +785,16 @@ export class DiscEngine {
         rush: clamp01(Math.abs(this.alive ? this.recordSpeed : this.ring.speed) / 14),
       });
     }
+  }
+
+  /** How far from the middle the records in sight lie, the nearest first. (For the sky.) */
+  get records(): { x: number; y: number }[] {
+    const { z } = discAt(this.layout, this.o);
+    const along = -this.ring.angle / MODULE_STEP;
+    const part = along - Math.floor(along);
+    if (!this.alive || part < 1e-4 || part > 1 - 1e-4) return [{ x: 0, y: 0 }];
+    const both = [this.beside(-part, z), this.beside(1 - part, z)];
+    return part > 0.5 ? both.reverse() : both;
   }
 
   /** How far a record `along` notches from the chosen place lies from the middle: nowhere, unless each place is a record of its own. */
