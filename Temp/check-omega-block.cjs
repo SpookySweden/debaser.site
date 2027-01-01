@@ -560,7 +560,8 @@ part('let', () => {
   ok(tiny.b.bears !== null && tiny.b.cuts < Math.min(narrow, wide) - 1, `where it is far more crowded less comes in (${tiny.b.cuts.toFixed(2)} cuts, not ${wide.toFixed(2)} or ${narrow.toFixed(2)})`);
   const run = turned();
   run.act(BLOCK.turn);
-  run.step(160, 0);
+  // (As far as a cut that bears depth, as five in six do; with ONE BLACK HOLE, 1 January 2027, the one at 160 steps is no such cut.)
+  run.step(210, 0);
   run.act(BLOCK.turnStop);
   run.step(160, 0);
   hold(run, `a cut turned ${run.b.angle.toFixed(0)} degrees`);
@@ -750,7 +751,8 @@ part('glide', () => {
     const now = run.state.cosmos.rails.f;
     const left = (places.to - now) / (now - f);
     f = now;
-    if (stops === Infinity && k >= turns + 90 && left > 16 && left < 20) {
+    // (Till a cut that bears depth, as above: at 90 it is no such one.)
+    if (stops === Infinity && k >= turns + 210 && left > 16 && left < 20) {
       run.act(BLOCK.turnStop);
       [stops, ends] = [k, k + 270];
     }
