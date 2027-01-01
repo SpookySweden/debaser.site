@@ -98,6 +98,20 @@ export const gamingPc = {
       : `Remove-Item 'G:\\debaser-worker\\free-models\\lend.json' -ErrorAction SilentlyContinue`;
     return ssh('powershell -NoProfile -Command -', `${script}\n`).status === 0;
   },
+  /**
+   * Ends what of ours runs there for no running job, and names it: `{ ended: ['chrome.exe:123'] }`. Null when the PC could
+   * not be asked, or its runner is from before it could.
+   */
+  async strays() {
+    const out = ssh('node G:\\debaser-worker\\run-job-many.cjs strays', undefined, 120_000);
+    const line = String(out.stdout ?? '').trim().split(/\r?\n/).pop();
+    if (out.status !== 0 || !line?.startsWith('{')) return null;
+    try {
+      return JSON.parse(line);
+    } catch {
+      return null;
+    }
+  },
   /** `{ url, close() }` once Ollama answers through the tunnel, else null. */
   async tunnel() {
     const port = await freePort();

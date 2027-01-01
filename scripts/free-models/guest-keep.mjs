@@ -4,7 +4,7 @@
  * guest itself is I:\DEBASER\sessions\tools\pc-guest\guest.cjs: it keeps the gaming PC on long counts from pc-list.txt.
  * Every look is at files (no program is started to look); a living guest touches pc-guest.pid every 30 s.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,6 +32,50 @@ function startGuest(script, dir) {
   const child = spawn(process.execPath, [script], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, PC_GUEST_DIR: dir } });
   child.on('error', () => {});
   child.unref();
+}
+
+/*
+ * AND THE MATCH GUARD (2027-01-01, the coordinator: "the match guard must not hang on a chat"): tools\match-guard.ps1 writes
+ * match-guard.beat every 10 s. Never a second beside one that runs: an old beat is not enough (a guard started before it
+ * wrote one), so Windows is asked once whether one runs, and only when the beat is old. Off: match-guard.off beside it.
+ */
+const GUARD = (dir) => join(dir, 'tools', 'match-guard.ps1');
+
+/** Does a match guard run? Asked only when the beat is old; when it cannot be told, one is taken to run. */
+function guardRunning() {
+  const ask = "@(Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match '-File\\s+\\S*match-guard\\.ps1' }).Count";
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ask], { encoding: 'utf8', timeout: 60_000, windowsHide: true });
+  return r.status !== 0 || Number(r.stdout.trim()) > 0;
+}
+
+export function guardWanted(dir = GUEST_DIR, now = Date.now(), running = guardRunning) {
+  if (!existsSync(GUARD(dir)) || existsSync(join(dir, 'match-guard.off'))) return false;
+  try {
+    if (now - statSync(join(dir, 'match-guard.beat')).mtimeMs <= BEAT_OLD_MS) return false;
+  } catch {
+    // no beat yet
+  }
+  return !running();
+}
+
+/** Through a headless console: a detached PowerShell started straight from here did not run at all (2027-01-01). */
+function startGuard(script) {
+  const child = spawn('conhost.exe', ['--headless', 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true });
+  child.on('error', () => {});
+  child.unref();
+}
+
+/** Looks now and every two minutes (a match should not go unwatched for long); returns what stops the looking. */
+export function keepGuard({ dir = GUEST_DIR, everyMs = 2 * 60_000, say = console.log, start = startGuard, running } = {}) {
+  const look = () => {
+    if (!guardWanted(dir, Date.now(), running)) return;
+    say('filler: starting the match guard');
+    start(GUARD(dir), dir);
+  };
+  look();
+  const timer = setInterval(look, everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 /** Looks now and every five minutes; returns what stops the looking. */

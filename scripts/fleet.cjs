@@ -13,6 +13,8 @@
  *   options: --os windows | linux (linux)   --minutes 25   --also Temp/x.cjs,app/new.ts   --keep Temp/shots
  *            --result <file>   what ran, job by job (command, how it ended, its log), as one JSON file, for a program that reads it (the night shift)
  *            --learn   writes how long each check took into scripts/fleet-times.json, by which the checks are spread
+ *   node scripts/fleet.cjs --adopt <branch | run number | run address> [--result <file>]
+ *            takes over a run whose waiter is gone (a restarted app, a closed chat): the same waiting and answer. It is held 45 minutes for this.
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
  * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
@@ -21,7 +23,8 @@
  * A check that is red is asked of main as well, at the commit you started from, by itself: RED ON MAIN TOO names those that are not yours (--no-main: don't ask). On 25 December one red of main's stopped 11 of 15 whole runs.
  * Types, lint and plants go three to a computer, each in a copy of the tree of its own (scripts/fleet-pack.cjs); --pack does so with every step that can share: for steps that say yes or no, never for one that
  * times something. --single: one step a computer, as before. A run has at most 16 computers at a time, so that a short one gets through.
- * An older send of the same (this worktree, this GROUP, the same steps, a state this one is built on) is let go, and so is one whose waiter is gone (--beside: leave the older one running).
+ * An older send of the same (this worktree, this GROUP, the same steps, a state this one is built on) is let go (--beside: leave the older one running).
+ * So is one whose waiter has been gone 45 minutes and that nobody adopted; one stopped by Ctrl+C goes at the next send.
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
 const { execFileSync, spawnSync } = require('node:child_process');
@@ -40,16 +43,18 @@ const dash = args.indexOf('--');
 const flags = dash === -1 ? args : args.slice(0, dash);
 const commands = dash === -1 ? [] : args.slice(dash + 1);
 const opt = (name, fallback) => { const at = flags.indexOf(name); return at === -1 ? fallback : flags[at + 1]; };
-const group = String(flags[0] || '').replace(/[^\w-]/g, '');
+let group = String(flags[0] || '').replace(/[^\w-]/g, '');
 const refuse = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exit(2); };
-if (!group || group.startsWith('-')) refuse('say who is asking: node scripts/fleet.cjs <GROUP> -- "npm run typecheck"');
+/** The run to take over instead of sending one (--adopt). */
+const adopt = flags.includes('--adopt') ? String(opt('--adopt', '') ?? '') : null;
+if (adopt === null && (!group || group.startsWith('-'))) refuse('say who is asking: node scripts/fleet.cjs <GROUP> -- "npm run typecheck"');
 
 const git = (list, extra = {}) => execFileSync('git', list, { encoding: 'utf8', maxBuffer: 1 << 28, ...extra }).trim();
 const ROOT = git(['rev-parse', '--show-toplevel']);
 process.chdir(ROOT);
 const REPO = git(['remote', 'get-url', 'origin']).replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
-const os = opt('--os', 'linux') === 'windows' ? 'windows-latest' : 'ubuntu-latest';
-const minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
+let os = opt('--os', 'linux') === 'windows' ? 'windows-latest' : 'ubuntu-latest';
+let minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
 const keep = opt('--keep', '');
 const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -102,54 +107,66 @@ function shards(want, count) {
   return jobs;
 }
 
-// (With --keep each has its own computer, but for --pack: there what the second and third made comes back too, in step-2 and step-3 of the folder.)
-// (The runner has to go along: a branch that took these tools without committing them has none yet, and all its steps ended in 'Cannot find module', 2026-12-25.)
-const runnerGoes = spawnSync('git', ['cat-file', '-e', 'HEAD:scripts/fleet-pack.cjs']).status === 0;
-const packed = flags.includes('--single') || (keep && !flags.includes('--pack')) || !runnerGoes || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
-const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i]), keep) }));
-if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
+/** What is sent (or, adopted, was sent): the jobs, and what the waiter's note keeps for whoever takes it over. */
+let plan = [];
 /** What was asked for, by the name of its job: several where they go together. */
-const stepsOf = new Map(jobs.map((job, k) => [job.name, packed[k].map((i) => commands[i])]));
-const wantChecks = opt('--checks', null);
-if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(36, Number(opt('--shards', wantChecks === 'all' ? 24 : 4))))));
+let stepsOf = new Map();
+let sha;
+let branch;
+/** The tracked files that went changed from HEAD (and what --also named). */
+let changed = [];
+/** The commit the work stands on. */
+let head = '';
 const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
-if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
-if (jobs.length === 0) refuse('no command after -- and no --checks');
-if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
-const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+
+if (adopt === null) {
+  // (With --keep each has its own computer, but for --pack: there what the second and third made comes back too, in step-2 and step-3 of the folder.)
+  // (The runner has to go along: a branch that took these tools without committing them has none yet, and all its steps ended in 'Cannot find module', 2026-12-25.)
+  const runnerGoes = spawnSync('git', ['cat-file', '-e', 'HEAD:scripts/fleet-pack.cjs']).status === 0;
+  const packed = flags.includes('--single') || (keep && !flags.includes('--pack')) || !runnerGoes || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+  const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i]), keep) }));
+  if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
+  stepsOf = new Map(jobs.map((job, k) => [job.name, packed[k].map((i) => commands[i])]));
+  const wantChecks = opt('--checks', null);
+  if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(36, Number(opt('--shards', wantChecks === 'all' ? 24 : 4))))));
+  if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
+  if (jobs.length === 0) refuse('no command after -- and no --checks');
+  if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
+  plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+}
 
 // Read once, kept in memory, never printed (scripts/fleet-wait.cjs asks with it).
 const signIn = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
 const token = signIn.status === 0 ? signIn.stdout.trim() : '';
 if (!token) refuse('gh is not signed in here (gh auth token gave nothing)');
 
-// The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
-const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
-const branch = `fleet/${group}-${Date.now().toString(36)}`;
-let sha;
-/** The tracked files that went changed from HEAD (and what --also named). */
-let changed = [];
-try {
-  // (From your own index's copy, so that only touched files are read: scripts/fleet-index.cjs. FLEET_INDEX=slow reads the whole worktree, as before 2026-12-25.)
-  const { env, why } = fill(git, index, { slow: process.env.FLEET_INDEX === 'slow' });
-  if (why) console.log(`fleet: the whole worktree is read (${why})`);
-  for (const file of also) {
-    const rel = relative(ROOT, resolve(ROOT, file)).replace(/\\/g, '/');
-    if (rel.startsWith('..') || /(^|\/)\.env/.test(rel)) refuse(`${file} may not go to a public place`);
-    git(['add', '-f', '--', rel], { env });
+if (adopt === null) {
+  // The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
+  const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
+  branch = `fleet/${group}-${Date.now().toString(36)}`;
+  try {
+    // (From your own index's copy, so that only touched files are read: scripts/fleet-index.cjs. FLEET_INDEX=slow reads the whole worktree, as before 2026-12-25.)
+    const { env, why } = fill(git, index, { slow: process.env.FLEET_INDEX === 'slow' });
+    if (why) console.log(`fleet: the whole worktree is read (${why})`);
+    for (const file of also) {
+      const rel = relative(ROOT, resolve(ROOT, file)).replace(/\\/g, '/');
+      if (rel.startsWith('..') || /(^|\/)\.env/.test(rel)) refuse(`${file} may not go to a public place`);
+      git(['add', '-f', '--', rel], { env });
+    }
+    const added = git(['diff', '--cached', '--unified=0', 'HEAD'], { env });
+    if (/^\+.*(sk-ant-|sk-or-v1-|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[\w-]{20,}|SERVICE_ROLE_KEY\s*=\s*\S{20,}|POSTGRES_PASSWORD\s*=\s*\S{6,})/m.test(added)) refuse('a change looks like it holds a key');
+    changed = git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').filter(Boolean);
+    if (changed.some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
+    const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
+    git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
+    sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)\n\nfrom ${markOf(ROOT)}`]);
+  } finally {
+    rmSync(index, { force: true });
   }
-  const added = git(['diff', '--cached', '--unified=0', 'HEAD'], { env });
-  if (/^\+.*(sk-ant-|sk-or-v1-|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[\w-]{20,}|SERVICE_ROLE_KEY\s*=\s*\S{20,}|POSTGRES_PASSWORD\s*=\s*\S{6,})/m.test(added)) refuse('a change looks like it holds a key');
-  changed = git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').filter(Boolean);
-  if (changed.some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
-  const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
-  git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
-  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)\n\nfrom ${markOf(ROOT)}`]);
-} finally {
-  rmSync(index, { force: true });
+  const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
+  if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
+  head = git(['rev-parse', 'HEAD']);
 }
-const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
-if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
 
 /** What this send takes the place of, and what nobody waits for: read from git alone, no request. */
 function toLetGo() {
@@ -175,13 +192,39 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
 const gh = github({ repo: REPO, token, sleep });
 
+/** The run named by --adopt, made this waiter's own: what the sender knew comes from its note, the jobs from what was sent. */
+async function takeOver(waiting) {
+  const number = adopt.match(/actions\/runs\/(\d+)/)?.[1] ?? adopt.match(/^\d+$/)?.[0];
+  let name = number ? (await gh.ask(`actions/runs/${number}`))?.head_branch ?? '' : adopt.replace(/^refs\/heads\//, '');
+  if (name && !name.startsWith('fleet/')) name = `fleet/${name}`;
+  if (!/^fleet\/[\w-]+$/.test(name)) return { no: `--adopt: no run of the fleet is named by "${adopt}"` };
+  const at = (spawnSync('git', ['ls-remote', 'origin', `refs/heads/${name}`], { encoding: 'utf8' }).stdout || '').split('\t')[0];
+  if (!at) return { no: `--adopt: ${name} is not there any more (its answer was read, or it was let go): see the Actions page` };
+  if (spawnSync('git', ['cat-file', '-e', at]).status !== 0) git(['fetch', '-q', 'origin', name]);
+  const taken = waiting.adopt(name);
+  if (taken.waiter) return { no: `--adopt: ${name} still has its waiter (process ${taken.waiter}): it needs no taking over` };
+  const note = taken.note ?? {};
+  branch = name;
+  sha = at;
+  group = name.slice(6).replace(/-[0-9a-z]+$/, '');
+  plan = JSON.parse(git(['show', `${sha}:.github/fleet.json`]));
+  stepsOf = new Map(note.steps ?? []);
+  changed = note.changed ?? [];
+  atHome = note.atHome ?? [];
+  suite = note.suite ?? [];
+  head = note.head || git(['rev-parse', `${sha}^`]);
+  os = plan[0].os;
+  minutes = Math.max(...plan.map((job) => job.minutes));
+  return { note };
+}
+
 let bad = 0;
 /** Jobs that are red by their checks. */
 let redJobs = 0;
 /** The red checks at the commit this work started from: red there too, they are main's and not this work's. */
 async function askMain(reds) {
   const names = [...reds.keys()];
-  const base = git(['merge-base', 'HEAD', 'origin/main']);
+  const base = git(['merge-base', head, 'origin/main']);
   const there = names.filter((name) => spawnSync('git', ['cat-file', '-e', `${base}:Temp/${name}`]).status === 0);
   if (there.length === 0) return console.log('fleet: main has none of the red checks yet: they are yours');
   if (there.length > 12) return console.log(`fleet: ${there.length} red checks are too many to ask of main: look at the first`);
@@ -222,12 +265,26 @@ async function askMain(reds) {
 (async () => {
 const began = Date.now();
 const waiting = notes();
-waiting.put(branch);
-for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
-  if (await gh.letGo(old)) console.log(`fleet: ${old} is let go: nobody waits for it any more`);
-  spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
-}
-console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
+const taken = adopt === null ? null : await takeOver(waiting);
+if (taken?.no) return giveUp(taken.no);
+const before = taken?.note;
+const resultTo = opt('--result', '') ? resolve(opt('--result')) : before?.result ?? '';
+const learn = flags.includes('--learn') || Boolean(before?.learn);
+const noMain = flags.includes('--no-main') || Boolean(before?.noMain);
+/** What the note keeps for whoever takes the run over. */
+const kept = { head, steps: [...stepsOf], changed, atHome, suite, result: resultTo, learn, noMain };
+waiting.put(branch, process.pid, kept);
+setInterval(() => waiting.beat(branch), 60000).unref();
+// Stopped on purpose (Ctrl+C): the run is nobody's, the next send lets it go. A waiter that is ended from outside says nothing and is held.
+for (const signal of ['SIGINT', 'SIGBREAK']) process.once(signal, () => { waiting.stopped(branch); process.kill(process.pid, signal); });
+if (adopt === null) {
+  for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
+    if (await gh.letGo(old)) console.log(`fleet: ${old} is let go: nobody waits for it any more`);
+    spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
+  }
+  console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
+  console.log(`fleet: if this waiter is ended, within 45 minutes: node scripts/fleet.cjs --adopt ${branch}`);
+} else console.log(`fleet: taken over: ${branch}, ${plan.length} job(s) on ${os} (${head.slice(0, 9)} + changes)`);
 const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
@@ -285,10 +342,10 @@ const real = list.filter((job) => job.name !== 'plan');
 for (const job of real) await hear(job, true);
 bad += plan.length - real.length;
 asked += plan.length - real.length;
-const told = JSON.stringify({ url: run.html_url, sha, head: git(['rev-parse', 'HEAD']), changed, atHome, suite, jobs: plan.map((asked) => { const job = real.find((one) => one.name === asked.name); return { name: asked.name, command: asked.command, conclusion: job?.conclusion ?? 'none', seconds: job ? secs(job) : 0, log: logOf.get(asked.name) ?? null }; }) }, null, 1);
+const told = JSON.stringify({ url: run.html_url, sha, head, changed, atHome, suite, jobs: plan.map((asked) => { const job = real.find((one) => one.name === asked.name); return { name: asked.name, command: asked.command, conclusion: job?.conclusion ?? 'none', seconds: job ? secs(job) : 0, log: logOf.get(asked.name) ?? null }; }) }, null, 1);
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), told);
-if (opt('--result', '')) writeFileSync(resolve(opt('--result')), told);
-if (flags.includes('--learn') && Object.keys(took).length) {
+if (resultTo) writeFileSync(resultTo, told);
+if (learn && Object.keys(took).length) {
   const file = join(__dirname, 'fleet-times.json');
   let known = {};
   try { known = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
@@ -306,5 +363,5 @@ if (empty.length) console.log(`fleet: TESTED NOTHING (not compiled, a file not f
 if (against?.fewer.length) console.log(`fleet: FEWER CLAIMS THAN IN THE LAST GREEN RUN: ${against.fewer.join(', ')}`);
 console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s${against ? `; ${against.said}${against.fewer.length ? `, ${against.fewer.length} FEWER THAN BEFORE` : ''}` : ''}  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
-if (reds.size && !flags.includes('--no-main')) await askMain(reds);
+if (reds.size && !noMain) await askMain(reds);
 })().catch((error) => giveUp(`the waiting failed: ${error.message}`));
