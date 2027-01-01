@@ -33,7 +33,7 @@ const once = (things: readonly Watch[]) => [...new Map(things.map((thing) => [th
 /** `keep`: a list everybody sees first, kept for the next visit (never a search). */
 export function useList(key: string | null, ask: Ask, keep = false): Listed {
   const [turn, setTurn] = useState(0);
-  const [state, setState] = useState<{ key: string | null; page: Page | null; busy: boolean }>({ key: null, page: null, busy: true });
+  const [state, setState] = useState<{ key: string | null; page: Page | null; busy: boolean }>({ key: null, page: null, busy: false });
   const asks = useRef(ask);
   useEffect(() => {
     asks.current = ask;
