@@ -152,6 +152,10 @@ async function play(page, label) {
         await openShow(page);
         await page.setViewportSize({ width, height });
         await sleep(2000);
+        // Narrow, the dock stands over the page: its own switch puts it away, for the picture.
+        if (width === 390) await page.locator('[data-dock-hide="stays"]').first().dispatchEvent('click').catch(() => undefined);
+        await page.mouse.move(200, 200);
+        await sleep(1000);
         await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.scrollIntoView({ block: 'center' }));
         await sleep(500);
         await page.screenshot({ path: `${SHOTS}/kino-subtitles-${theme === 'dark' ? 'dark' : 'light'}-${width}.png` });
@@ -159,6 +163,19 @@ async function play(page, label) {
           const box = document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect();
           return box ? { left: Math.round(box.left), right: Math.round(box.right), top: Math.round(box.top), wide: window.innerWidth } : null;
         });
+        const clear = await page.evaluate(() => {
+          const pick = document.querySelector('[data-kino-subtitles] select');
+          const box = pick?.getBoundingClientRect();
+          if (!box) return 'no picker';
+          const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return top === pick ? 'clear' : `under ${top?.tagName} ${String(top?.className).slice(0, 60)} at ${Math.round(box.top)}`;
+        });
+        check(clear === 'clear', `${theme} ${width}: nothing lies over the picker`, clear);
+        if (width === 390) {
+          await page.evaluate(() => {
+            window.localStorage.removeItem('debaser.shell.foot-hide.v1');
+          });
+        }
         check(seen !== null && seen.left >= 0 && seen.right <= seen.wide, `${theme} ${width}: the picker is wholly on screen`, JSON.stringify(seen));
       }
     }
