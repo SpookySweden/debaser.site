@@ -17,7 +17,7 @@ Nothing is drawn nearer or larger than it is.
 | Part | File |
 |---|---|
 | the switches, and where the last picture wrote its names | `starfieldplus/picker.ts` |
-| the law of the lines: an orbit halved where one looks, until no two dots are a cell apart | `starfieldplus/orbit-dots.ts`, `draw-orbits.ts` |
+| the law of the lines: an orbit halved where one looks until each piece is straight to a third of a cell, then run along cell by cell | `starfieldplus/orbit-dots.ts`, `draw-orbits.ts` |
 | the names: where each has room, and that it stays there | `cyclical/system-names.ts` |
 | what is listed (a world is listed when it is drawn, by the same test) and in which words (the EDIT card's) | `cyclical/system-says.ts` |
 | what sky and page say to each other | `system-list.ts` |

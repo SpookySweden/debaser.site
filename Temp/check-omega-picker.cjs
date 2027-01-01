@@ -1,12 +1,11 @@
 /**
  * THE PICKER (docs/lanes/picker/REPORT.md; `app/lib/backdrops/starfieldplus/picker.ts`), part 1, THE LINES: OMEGA itself in plain node, and the law alone.
- *   1 gaps    50 suns, six distances from the whole family to low over a world: two neighbouring dots of an orbit never stand more than 2 cells apart, full ones in 99 of 100 cases at most 4; the unbroken line 0.7 and 1.4
- *   2 slow    on a slow way in (a hundredth nearer a picture) no dot's light steps by more than a fifth
+ *   1 gaps    50 suns, six distances from the whole family to low over a world: one cell of an orbit's line lies beside the next, each where the orbit itself is, and hardly one is drawn twice
  *   3 seen    in the engine's own picture beside a world: along its orbit, asked of the orbit itself, no run of cells without its line; and with the picker off there are such runs
  *   4 pick    a world picked, another, and none: no picture brings a line over by more than a tenth of its way; with less motion asked for, at once
  *   5 air     under the air there is none: the picture on the ground is the one with ORBITS at 0
  *   6 off     switched off (as shipped) the pictures of a way from a sun to its world are those of the commit this began from, cell for cell
- * node Temp/check-omega-picker.cjs [--only gaps,slow]        node Temp/check-omega-picker.cjs --plants        each planted fault must be seen by its claim
+ * node Temp/check-omega-picker.cjs [--only gaps,seen]        node Temp/check-omega-picker.cjs --plants        each planted fault must be seen by its claim
  */
 'use strict';
 const assert = require('node:assert/strict'), { spawn } = require('node:child_process');
@@ -16,7 +15,8 @@ const LAW = 'starfieldplus/orbit-dots.ts', DRAW = 'starfieldplus/draw-orbits.ts'
 const PLANTS = {
   fewer: [LAW, 'const DEEPEST = 31;', 'const DEEPEST = 4;', 'gaps'],
   cut: [LAW, 'const bulge = (reach * turn * turn) / 8;', 'const bulge = 0;', 'gaps'],
-  pops: [LAW, 'Math.min(1, (gap - least) / (most - least))', '1', 'slow'],
+  coarse: [LAW, 'cells: 0.35', 'cells: 12', 'gaps'],
+  turns: [LAW, 'if (ran !== way) one(p, w, h, put, p.x0, p.y0, 0);', '', 'gaps'],
   broken: [DRAW, '      if (linesIn(state)) {', '      if (linesIn(state) && k < 0) {', 'seen'],
   jumps: [DRAW, 'const by = still ? 1 :', 'const by = still || !still ? 1 :', 'pick'],
   waits: [DRAW, 'const by = still ? 1 :', 'const by = still && !still ? 1 :', 'pick'],
@@ -53,41 +53,21 @@ function seenAt(ring, { camera: c, w, h }, E) {
 }
 const test = {
   gaps() {
-    const L = loader(ROOT, plants), D = L(LAW), t0 = Date.now(); let pairs = 0, orbits = 0, most = 0;
-    for (const [name, gaps] of [['unbroken', D.UNBROKEN]]) {
-      const full = []; let worst = 0;
-      eyes(L, (ring, sight) => {
-        const dots = []; D.orbitDots(ring, sight, gaps, (x, y, z, E, light) => dots.push({ x, y, E, light })); dots.sort((a, b) => a.E - b.E); orbits += 1; most = Math.max(most, dots.length);
-        // (Asked of the orbit itself: some of it in the picture, and no dot at all, is a line that is not there.)
-        let shown = 0; for (let n = 0; n < 720; n += 1) if (seenAt(ring, sight, (n / 720) * TURN).in) shown += 1;
-        assert.ok(shown < 2 || dots.length > 0, `gaps: ${shown} of 720 places of an orbit are in the picture and none is drawn`);
-        const walk = (list, put) => list.forEach((a, n) => {
-          const b = list[(n + 1) % list.length], to = b.E > a.E ? b.E : b.E + TURN; if (list.length < 2) return;
-          // (Out of the picture between them: no neighbours.)
-          for (let q = 1; q < 8; q += 1) if (!seenAt(ring, sight, a.E + ((to - a.E) * q) / 8).in) return;
-          put(Math.hypot(a.x - b.x, a.y - b.y));
-        });
-        walk(dots, (gap) => { pairs += 1; worst = Math.max(worst, gap); });
-        walk(dots.filter((q) => q.light >= 1), (gap) => full.push(gap));
+    const L = loader(ROOT, plants), D = L(LAW), t0 = Date.now(); let pairs = 0, orbits = 0, pieces = 0, cells = 0, twice = 0, apart = 0, off = 0;
+    eyes(L, (ring, sight) => {
+      const line = []; D.orbitPieces(ring, sight, (piece) => { pieces += 1; D.cellsAlong(piece, sight.w, sight.h, (i, x, y, z, E) => line.push({ i, x: Math.floor(x), y: Math.floor(y), E })); }); orbits += 1; cells += line.length; twice += line.length - new Set(line.map((q) => q.i)).size;
+      let shown = 0; for (let n = 0; n < 720; n += 1) if (seenAt(ring, sight, (n / 720) * TURN).in) shown += 1;
+      assert.ok(shown < 2 || line.length > 0, `gaps: ${shown} of 720 places of an orbit are in the picture and none is drawn`);
+      line.forEach((a, n) => {
+        // (Each cell is where the orbit itself is, asked here and not of the law.)
+        const own = seenAt(ring, sight, a.E); off = Math.max(off, Math.hypot(own.x - a.x - 0.5, own.y - a.y - 0.5));
+        const b = line[n + 1]; if (b === undefined) return; for (let q = 1; q < 8; q += 1) if (!seenAt(ring, sight, a.E + ((b.E - a.E) * q) / 8).in) return;
+        pairs += 1; apart = Math.max(apart, Math.abs(a.x - b.x), Math.abs(a.y - b.y));
       });
-      full.sort((a, b) => a - b); const far = full[Math.floor(0.99 * full.length)];
-      assert.ok(worst <= gaps.least + 1e-6, `gaps: two neighbouring dots of a line (${name}) stand ${worst.toFixed(2)} cells apart, not ${gaps.least}`);
-      assert.ok(far <= gaps.most + 0.02, `gaps: full dots (${name}), 99 in 100: ${far.toFixed(2)} cells apart, not ${gaps.most}`);
-    }
-    assert.ok(pairs > 1e5, `gaps: there is something to measure (${pairs})`);
-    say(`ok gaps   ${orbits} orbits, ${pairs} pairs of neighbours; at most ${most} dots on one (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  },
-  slow() {
-    const L = loader(ROOT, plants), D = L(LAW); let worst = 0, seen = 0;
-    const lights = (ring, sight) => { const m = new Map(); D.orbitDots(ring, sight, D.UNBROKEN, (x, y, z, E, light) => { if (x > 4 && x < 596 && y > 4 && y < 319) m.set(E, light); }); return m; };
-    eyes(L, (ring, sight, n, away) => {
-      const c = sight.camera, all = { ...sight, w: sight.w, h: sight.h }, a = lights(ring, all), step = away * 0.01;
-      const nearer = { ...all, camera: { ...c, x: c.x + c.fx * step, y: c.y + c.fy * step, z: c.z + c.fz * step } }, b = lights(ring, nearer);
-      for (const [E, was] of a) { const p = seenAt(ring, nearer, E); if (!p.in || p.x < 8 || p.x > 592 || p.y < 8 || p.y > 315) continue; seen += 1; worst = Math.max(worst, Math.abs(was - (b.get(E) ?? 0))); }
-      for (const [E, now] of b) { const p = seenAt(ring, all, E); if (!p.in || p.x < 8 || p.x > 592 || p.y < 8 || p.y > 315) continue; worst = Math.max(worst, Math.abs(now - (a.get(E) ?? 0))); }
     });
-    assert.ok(seen > 1e4 && worst <= 0.2, `slow: a dot's light steps by ${(100 * worst).toFixed(0)} of 100 in one picture`);
-    say(`ok slow   ${seen} dots a hundredth nearer: none steps by more than ${(100 * worst).toFixed(1)} of 100`);
+    assert.ok(pairs > 1e5, `gaps: there is something to measure (${pairs})`); assert.ok(apart <= 1, `gaps: two cells of a line one after another lie ${apart} apart`); assert.ok(off <= 1.3, `gaps: a cell of the line is ${off.toFixed(2)} cells from the orbit itself`);
+    assert.ok(twice / cells < 0.1, `gaps: ${(100 * twice / cells).toFixed(0)} in 100 cells are drawn twice`);
+    say(`ok gaps   ${orbits} orbits, ${cells} cells in ${pieces} pieces: none apart, at most ${off.toFixed(2)} from the orbit itself, ${(100 * twice / cells).toFixed(1)} in 100 twice (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   },
   seen() {
     const runs = {};

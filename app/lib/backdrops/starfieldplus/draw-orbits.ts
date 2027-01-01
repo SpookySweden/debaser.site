@@ -2,7 +2,7 @@
 import { mix, pixel } from '../engine';
 import { ORBIT_FADE, orbitFade } from './stages';
 import { WAKE_PEAK, arcLight, behindOf, wakeOf } from './beacons';
-import { type Camera, NEAR_PLANE, type Orbit, type Planet, type StarSystem, placeOnOrbit, pointOnEllipse, project } from './universe';
+import { type Camera, NEAR_PLANE, type Orbit, type Planet, type StarSystem, type Vec, placeOnOrbit, pointOnEllipse, project } from './universe';
 import { RATIOS } from './stretch';
 import { beforeALens } from './draw-holes';
 import {
@@ -12,7 +12,7 @@ import {
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
-import { type Ring, UNBROKEN, orbitDots, ringReach } from './orbit-dots';
+import { type Piece, type Ring, cellsAlong, orbitPieces, ringReach } from './orbit-dots';
 import { PICKER, pickerHas } from './picker';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
@@ -105,6 +105,7 @@ const RING: Ring = { c: { x: 0, y: 0, z: 0 }, u: { x: 0, y: 0, z: 0 }, v: { x: 0
 const SIGHT = { camera: null as unknown as Camera, w: 0, h: 0, bentX: 0, bentY: 0 };
 const REACH = { near: 0, far: 0 };
 const [ONE, TWO, THREE] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
+const THREE_PLACES = [ONE, TWO, THREE] as const;
 /** RING from three of its places: nearest its sun, a quarter on, and farthest. */
 function ringFrom(): void {
   for (const way of ['x', 'y', 'z'] as const) {
@@ -115,40 +116,103 @@ function ringFrom(): void {
   RING.bent = null;
 }
 const QUARTER = Math.PI / 2;
+/** The light along the piece under way: at its one end and its other, and how much of it is the body's own. `each`: the body or its trail is on it, and every cell is asked for itself. */
+const LIGHT = { from: 0, to: 0, each: false };
+/** `own`: the line's light with no body near. */
+function pieceLight(piece: Piece, own: number): void {
+  LIGHT.from = ringLight(own, piece.a0, piece.z0);
+  const trails = wakeShare > 0;
+  LIGHT.to = ringLight(own, piece.a1, piece.z1);
+  const on = onRing.light > 0 ? (((onRing.e - piece.a0) % TURN) + TURN) % TURN : TURN;
+  LIGHT.each = trails || wakeShare > 0 || on <= piece.a1 - piece.a0;
+  wakeShare = 0;
+}
+const TURN = Math.PI * 2;
+const lightAlong = (own: number, angle: number, depth: number, along: number): number => (LIGHT.each ? ringLight(own, angle, depth) : LIGHT.from + (LIGHT.to - LIGHT.from) * along);
+/** The two ends of a rail's piece, from its world. */
+const [RAIL_FROM, RAIL_TO] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
 
-/** A moon's rail, or a satellite's, whose dots never come apart: as `layerRing` draws it otherwise. */
+/**
+ * The line under way: what its cells go by. (Held here, and the functions that lay them with it: made anew for every orbit of every picture they lose their fast form each time memory is cleared, and a picture is late.)
+ */
+const NOW = { pixels: new Uint32Array(0), camera: null as unknown as Camera, w: 0, h: 0, black: 0, ink: 0, light: 0, much: 1, farthest: Infinity, rail: null as unknown as Orbit, scale: 1, px: 0, py: 0, pz: 0, depth: 0, readable: false };
+function layRail(i: number, _sx: number, _sy: number, away: number, angle: number, along: number): void {
+  const { readable, depth, scale, black, pixels } = NOW;
+  const lit = readable ? lightAlong(NOW.light, angle, away, along) : NOW.light;
+  const wakes = readable && wakeShare > 0, ink = wakes ? mix(NOW.ink, onRing.ink, wakeShare) : NOW.ink;
+  const x = RAIL_FROM.x + (RAIL_TO.x - RAIL_FROM.x) * along, y = RAIL_FROM.y + (RAIL_TO.y - RAIL_FROM.y) * along, z = RAIL_FROM.z + (RAIL_TO.z - RAIL_FROM.z) * along;
+  if (away >= depth || hiddenByFollowed(NOW.camera, NOW.px + x * scale, NOW.py + y * scale, NOW.pz + z * scale)) {
+    if (readable) ringDot(pixels, i, ink, lit, black);
+    else {
+      // (As ever: last of all, and on empty cells only.)
+      backAt.push(i);
+      backCol.push(overPage(black, ink, lit));
+    }
+    return;
+  }
+  // (One cell is lit once: by the first, unless a later is brighter.)
+  if (ringSeen[i] === ringNo && lit <= ringLit[i]) return;
+  ringSeen[i] = ringNo;
+  ringUnder[i] = pixels[i];
+  ringLit[i] = lit;
+  glintAt.push(i);
+  glintCol.push(overPage(black, ink, lit));
+  glintDepth.push(readable ? depth * (1 - 1e-9) : away);
+  glintOver.push(lit);
+  glintInk[glintAt.length - 1] = wakes ? mix(pixel(255, 255, 255), onRing.ink, wakeShare) : 0;
+}
+function pieceOfRail(piece: Piece): void {
+  if (NOW.readable) pieceLight(piece, NOW.light);
+  pointOnEllipse(NOW.rail, piece.a0, RAIL_FROM);
+  pointOnEllipse(NOW.rail, piece.a1, RAIL_TO);
+  cellsAlong(piece, NOW.w, NOW.h, layRail);
+}
+/** A moon's rail, or a satellite's, as one unbroken line: as `layerRing` draws it otherwise. */
 function layerLine(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, colour: number, light: number, black: number, readable: boolean): void {
-  [ONE, TWO, THREE].forEach((to, n) => {
+  const ends = THREE_PLACES;
+  for (let n = 0; n < 3; n += 1) {
+    const to = ends[n];
     pointOnEllipse(rail, n * QUARTER, to);
-    [to.x, to.y, to.z] = [px + to.x * scale, py + to.y * scale, pz + to.z * scale];
-  });
+    to.x = px + to.x * scale;
+    to.y = py + to.y * scale;
+    to.z = pz + to.z * scale;
+  }
   ringFrom();
   ringReach(RING, camera, REACH);
   ringAnew(REACH.near, REACH.far, rail.a * scale, w * h);
-  [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, 0, 0];
-  orbitDots(RING, SIGHT, UNBROKEN, (sx, sy, away, angle, come) => {
-    const i = Math.floor(sy) * w + Math.floor(sx);
-    const lit = (readable ? ringLight(light, angle, away) : light) * come;
-    const wakes = readable && wakeShare > 0, ink = wakes ? mix(colour, onRing.ink, wakeShare) : colour;
-    pointOnEllipse(rail, angle, layerAt);
-    if (away >= depth || hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
-      if (readable) ringDot(pixels, i, ink, lit, black);
-      else {
-        // (As ever: last of all, and on empty cells only.)
-        backAt.push(i);
-        backCol.push(overPage(black, ink, lit));
-      }
-      return;
-    }
-    // (One cell is lit once: by the first, unless a later is brighter.)
-    if (ringSeen[i] === ringNo && lit <= ringLit[i]) return;
-    [ringSeen[i], ringUnder[i], ringLit[i]] = [ringNo, pixels[i], lit];
-    glintAt.push(i);
-    glintCol.push(overPage(black, ink, lit));
-    glintDepth.push(readable ? depth * (1 - 1e-9) : away);
-    glintOver.push(lit);
-    glintInk[glintAt.length - 1] = wakes ? mix(pixel(255, 255, 255), onRing.ink, wakeShare) : 0;
-  });
+  sightOf(camera, w, h, 0, 0);
+  Object.assign(NOW, { pixels, camera, w, h, black, ink: colour, light, rail, scale, px, py, pz, depth, readable });
+  orbitPieces(RING, SIGHT, pieceOfRail);
+}
+function sightOf(camera: Camera, w: number, h: number, bentX: number, bentY: number): void {
+  SIGHT.camera = camera;
+  SIGHT.w = w;
+  SIGHT.h = h;
+  SIGHT.bentX = bentX;
+  SIGHT.bentY = bentY;
+}
+
+/** The world whose orbit is under way, and its sun's place: where a place of that orbit is drawn. */
+const NONE = null as unknown as StarState;
+const WORLD = { state: NONE, system: null as unknown as StarSystem, planet: null as unknown as Planet, bx: 0, by: 0, bz: 0 };
+function placeOfWorld(angle: number, to: Vec): void {
+  pointOnEllipse(WORLD.planet, angle, at);
+  stretched(WORLD.state, WORLD.system, WORLD.planet, WORLD.bx, WORLD.by, WORLD.bz, at, NO_MOON, to);
+}
+function layOrbit(i: number, sx: number, sy: number, away: number, angle: number, along: number): void {
+  if (away > NOW.farthest) return;
+  // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)
+  const lit = Math.min(1, lightAlong(NOW.light, angle, away, along) * NOW.much);
+  const ink = wakeShare > 0 ? mix(NOW.ink, onRing.ink, wakeShare) : NOW.ink;
+  if (lensX.length > 0 && beforeALens(sx, sy, away)) {
+    laterAt.push(i);
+    laterCol.push(overPage(NOW.black, ink, lit));
+    laterDepth.push(away);
+  } else ringDot(NOW.pixels, i, ink, lit, NOW.black);
+}
+function pieceOfOrbit(piece: Piece): void {
+  pieceLight(piece, NOW.light);
+  cellsAlong(piece, NOW.w, NOW.h, layOrbit);
 }
 
 /**
@@ -266,33 +330,19 @@ export function drawOrbit({
       onRing.light = shownFor * Math.min(1, fade);
       onRing.disc = (planet.radius * size * focal) / Math.max(NEAR_LEAST, off);
       if (linesIn(state)) {
-        const place = (angle: number, to: { x: number; y: number; z: number }) => {
-          pointOnEllipse(planet, angle, at);
-          stretched(state, system, planet, bx, by, bz, at, NO_MOON, to);
-        };
-        place(0, ONE);
-        place(QUARTER, TWO);
-        place(QUARTER * 2, THREE);
+        Object.assign(WORLD, { state, system, planet, bx, by, bz });
+        for (let n = 0; n < 3; n += 1) placeOfWorld(n * QUARTER, THREE_PLACES[n]);
         ringFrom();
         // (Stretched alike where it is nearest its sun and farthest, it is so all round, and its three places say all of it. Only one grazing its sun is not.)
         const least = Math.hypot(ONE.x - bx, ONE.y - by, ONE.z - bz) / (1 - planet.e), most = Math.hypot(THREE.x - bx, THREE.y - by, THREE.z - bz) / (1 + planet.e);
-        if (Math.abs(least / most - 1) > 1e-6) RING.bent = place;
+        if (Math.abs(least / most - 1) > 1e-6) RING.bent = placeOfWorld;
         ringReach(RING, camera, REACH);
         ringAnew(REACH.near, Math.min(REACH.far, farSys * gearG), planet.a * RATIOS.SUN, w * h);
-        [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, bentX, bentY];
-        const own = (0.12 + orbitsShown * 0.32) * shownFor, much = lineOf(state, k, p);
-        orbitDots(RING, SIGHT, UNBROKEN, (sx, sy, away, angle, come) => {
-          if (away / gearG > farSys) return;
-          const i = Math.floor(sy) * w + Math.floor(sx);
-          // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)
-          const lit = Math.min(1, ringLight(own, angle, away) * come * much);
-          const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
-          if (lensX.length > 0 && beforeALens(sx, sy, away)) {
-            laterAt.push(i);
-            laterCol.push(overPage(black, ink, lit));
-            laterDepth.push(away);
-          } else ringDot(pixels, i, ink, lit, black);
-        });
+        sightOf(camera, w, h, bentX, bentY);
+        Object.assign(NOW, { pixels, w, h, black, ink: sunCol, light: (0.12 + orbitsShown * 0.32) * shownFor, much: lineOf(state, k, p), farthest: farSys * gearG });
+        orbitPieces(RING, SIGHT, pieceOfOrbit);
+        // (Nothing of a galaxy left behind is kept by this.)
+        WORLD.state = NONE;
         return;
       }
       for (let d = 0; d < dots; d += 1) {
