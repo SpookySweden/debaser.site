@@ -19,7 +19,7 @@ export const SINKS = { day: 1238 / 144, year: 2_788_000 / 144 };
 const [DAY, YEAR] = [Math.log(SINKS.day), Math.log(SINKS.year)];
 
 /** Why it is down: what the corner says. */
-export type Why = '' | 'world' | 'storm' | 'deed';
+export type Why = '' | 'world' | 'storm' | 'deed' | 'lingers';
 /** A change of pace: from real time `at`, the universe's moment then and where its rails stood; from depth `from` to `to` over `over` seconds; and why. */
 export type Turn = { at: number; moment: number; rails: number; from: number; to: number; over: number; why: Why };
 
@@ -99,8 +99,11 @@ export function paceStep(real: number, standing: boolean, riding: boolean, free:
   const aim = now?.to ?? 0;
   const want = depthOf(people);
   if (people > 0 && (standing || riding)) WORK.quiet = real;
-  if (want > aim + 1e-9) turnTo(real, want, LAW.sinks * (want - depthAt(real)), riding ? 'storm' : standing ? 'world' : 'deed');
+  const why: Why = riding ? 'storm' : standing ? 'world' : deed ? 'deed' : 'lingers';
+  if (want > aim + 1e-9) turnTo(real, want, LAW.sinks * (want - depthAt(real)), why);
   else if (want < aim - 1e-9 && (free || real - WORK.quiet >= LAW.holds)) turnTo(real, want, LAW.lets * (depthAt(real) - want), '');
+  // (As far down as before, but for another reason: the corner never says somebody is there who has gone.)
+  else if (aim > 0 && now !== undefined && now.why !== why && real >= now.at + now.over && !free) turnTo(real, aim, 0, why);
 }
 /** For a check, and for a page opened anew: nobody has done anything yet. */
 export function forget(): void {
@@ -113,6 +116,7 @@ export function paceWords(real: number): string | null {
   const t = lineOf(real), depth = depthAt(real);
   if (t === undefined || depth < 0.01) return null;
   if (t.to < t.from) return 'THE UNIVERSE GATHERS PACE AGAIN';
+  if (t.why === 'lingers') return 'THE UNIVERSE RUNS SLOW A WHILE LONGER';
   const why = t.why === 'storm' ? 'YOU RIDE A STORM' : t.why === 'deed' ? 'YOU CHANGED SOMETHING' : 'YOU ARE ON A WORLD';
   return `THE UNIVERSE ${real < t.at + t.over ? 'SLOWS' : 'RUNS SLOW'}: ${why}`;
 }

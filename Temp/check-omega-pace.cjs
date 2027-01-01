@@ -54,9 +54,9 @@ function part(name, mine, come) {
     Q.forget(); const at = 2.3e6, run = (from, to, standing, riding = false, free = false) => { for (let t = from; t < to; t += 1 / 60) Q.paceStep(at + t, standing, riding, free); return Q.depthAt(at + to); };
     ok(run(0, 30, false) === 0 && Q.TURNS.list.length === 0 && Q.paceWords(at + 30) === null, 'nobody at work: quick, and not a word');
     ok(Math.abs(run(30, 34.2, true) - Q.depthOf(1)) < 1e-9, 'somebody on a world: down in four seconds'); ok(Q.paceWords(at + 33) === 'THE UNIVERSE SLOWS: YOU ARE ON A WORLD' && Q.paceWords(at + 34.2) === 'THE UNIVERSE RUNS SLOW: YOU ARE ON A WORLD', 'and the corner says so');
-    run(34.2, 600, true); ok(Q.TURNS.list.length === 1, 'ten minutes there are one line of the list'); ok(run(600, 629, false) === Q.depthOf(1), 'gone, it holds for half a minute'); const mid = run(629, 640, false); ok(mid > 0.1 && mid < Q.depthOf(1) && Q.paceWords(at + 640) === 'THE UNIVERSE GATHERS PACE AGAIN', `then lets go softly (${mid.toFixed(2)} of the way down ten seconds on)`);
-    ok(run(640, 652, false) === 0, 'and is quick again after twenty'); Q.didDeed(at + 660); ok(run(660, 664.2, false) > 0.8, 'something changed brings it down too'); ok(run(664.2, 720, false) === 0, 'and holds as long as any');
-    ok(run(720, 730, true, false, true) === 0, 'a clock of one\'s own moves nothing');
+    run(34.2, 600, true); ok(Q.TURNS.list.length === 1, 'ten minutes there are one line of the list'); ok(run(600, 629, false) === Q.depthOf(1) && Q.paceWords(at + 628) === 'THE UNIVERSE RUNS SLOW A WHILE LONGER', 'gone, it holds for half a minute, and the corner no longer says that one is there'); ok(run(629, 629.5, true) === Q.depthOf(1) && Q.paceWords(at + 629.5) === 'THE UNIVERSE RUNS SLOW: YOU ARE ON A WORLD', 'come back meanwhile: said again'); run(629.5, 658.6, false); const mid = run(658.6, 670, false); ok(mid > 0.1 && mid < Q.depthOf(1) && Q.paceWords(at + 670) === 'THE UNIVERSE GATHERS PACE AGAIN', `then lets go softly (${mid.toFixed(2)} of the way down ten seconds on)`);
+    ok(run(670, 682, false) === 0, 'and is quick again after twenty'); Q.didDeed(at + 690); ok(run(690, 694.2, false) > 0.8, 'something changed brings it down too'); ok(run(694.2, 750, false) === 0, 'and holds as long as any');
+    ok(run(750, 760, true, false, true) === 0, 'a clock of one\'s own moves nothing');
   }
   const first = (at, on = true) => { clock.real = EPOCH + 24 * 3_600_000 + at * 1000; return page(mine, on); };
   if (name === 'ride' || name === 'two') {
