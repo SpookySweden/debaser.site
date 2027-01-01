@@ -209,7 +209,8 @@ async function phone(browser, { width = 390, height = 844, signedIn = true, stil
     address: () => page.evaluate(() => location.pathname + location.search),
     atRest: () => until(() => page.evaluate(() => { const at = [...document.querySelectorAll('.disc-name, .disc-dome')].map((n) => n.style.transform).join(); return new Promise((done) => setTimeout(() => done([...document.querySelectorAll('.disc-name, .disc-dome')].map((n) => n.style.transform).join() === at), 120)); }), 6000),
   };
-  const go = async (address) => {
+  const go = async (asked) => {
+    const address = PART === 'sizes' && ALIVE && asked === '/m/disc' ? `${asked}?alive=1` : asked;
     await page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-disc][data-ready]', { timeout: 90000 });
     await sleep(500);
