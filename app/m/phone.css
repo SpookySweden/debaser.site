@@ -1148,6 +1148,15 @@ a.phone-choice {
   overflow-wrap: anywhere;
 }
 
+/* A post's name has the whole width; its marks (PINNED, the replies, a picture, a song) stand on a line under it. */
+:is(.phone-forum-list, .phone-thread) [data-title-row] {
+  flex-wrap: wrap;
+}
+
+:is(.phone-forum-list, .phone-thread) [data-title-row] > :nth-child(2) {
+  flex-basis: calc(100% - var(--spacing) * 12);
+}
+
 .phone-forum-list summary {
   min-height: var(--spacing-tap);
 }
