@@ -3,7 +3,6 @@
  * Pure: no file is read and nothing is asked here, so a browser may import it and the check can try every case.
  */
 import type { LiveAnswer, LiveNotes } from './live-format';
-import type { OpsList } from './ops-format';
 
 const text = (value: unknown, most = 300): string => (typeof value === 'string' ? value.slice(0, most) : '');
 const record = (value: unknown): Record<string, unknown> | null => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
@@ -23,7 +22,6 @@ export function doneFrom(done: LiveDone[], nowMs: number): DoneView {
   return {
     day: sorted.filter((entry) => age(entry) < DAY_MS),
     week: sorted.filter((entry) => age(entry) >= DAY_MS && age(entry) < 7 * DAY_MS),
-    lists: changelog.filter((day) => day.date >= first),
   };
 }
 
