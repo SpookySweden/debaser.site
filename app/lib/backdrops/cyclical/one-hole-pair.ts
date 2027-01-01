@@ -14,8 +14,8 @@ export const PAIRS = {
   /** From how far apart each feels the other's pull at all, and from where on all of it. */
   pulls: [4.6, 3.2],
   /** Rings under the first of these half widths (cells) are too small for any of it to be seen, until the two begin to circle; over the second all of it. */
-  from: 4,
-  full: 10,
+  from: 3.4,
+  full: 6.5,
 };
 /** The other hole, for what goes round this one: how far off it is (cells), its half width (cells), and how much of its pull is felt (0 to 1); `faces`: which way round it stands in the plane they circle in, in turns, counted on and never begun anew; `settles`: the two are one, and all of it goes back to the plain ring, 0 to 1. */
 export type Pair = { dx: number; dy: number; r: number; pulls: number; faces: number; settles: number };
