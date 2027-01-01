@@ -165,8 +165,11 @@ const PARTS = {
     await sleep(400);
     await look(page, 'own-changed');
     ok('nothing sideways on one’s own page', (await sideways(page)) <= 0);
+    const face = () => page.locator('[data-door-person="me"] .door-face img').first().getAttribute('src');
+    const before = await face();
     await press(page, '[data-door-change="face"]');
-    await sleep(500);
+    await found(page);
+    ok('looking at other faces changes nothing by itself', (await face()) === before);
     await page.goBack();
     ok('the phone’s back shuts the sheet and nothing else', (await until(async () => (await page.locator('.door-sheet').count()) === 0, 3000)) === true && page.url().includes('/m/disc/you'), page.url());
     await go('/m/disc/profile/nova');

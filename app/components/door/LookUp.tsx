@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { lookUpPictures, lookUpSongs, mayAsk, stillOf, type Look } from '../../lib/door/lookup';
 import type { Picture, Song } from '../../lib/door/try-store';
@@ -43,6 +43,22 @@ function useLookUp<Thing>(key: string, ask: () => Promise<{ things: Thing[]; fro
   return answer;
 }
 
+/**
+ * What was found, with what one already has before it, as long as one has not looked for anything yet: coming back to a step, or
+ * opening another face on one's own page, never changes what is there.
+ */
+function useHad<Thing>(key: string, found: readonly Thing[] | undefined, taken: Thing | null, same: (one: Thing, two: Thing) => boolean): readonly Thing[] {
+  const [had] = useState({ key, taken });
+  return useMemo(() => {
+    const things = found ?? [];
+    if (had.taken === null || had.key !== key) return things;
+    const mine = had.taken;
+    return [mine, ...things.filter((each) => !same(each, mine))];
+  }, [found, had, key, same]);
+}
+const samePicture = (one: Picture, two: Picture) => one.src === two.src;
+const sameSong = (one: Song, two: Song) => one.title === two.title && one.credit === two.credit;
+
 /** The words looked for: what is typed once the hand rests, or a word that was touched, at once. */
 function useWords(what: 'face' | 'song') {
   const [typed, setTyped] = useState('');
@@ -84,6 +100,7 @@ export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | 
   const [look, setLook] = useState<Look>('picture');
   const key = `${look}:${asked}`;
   const answer = useLookUp(key, () => (mayAsk(asked) ? lookUpPictures(asked, look) : Promise.resolve({ things: [], from: '' })));
+  const things = useHad(key, answer?.things, taken, samePicture);
   const last = useRef('');
   const take = (picture: Picture) => {
     last.current = picture.src;
@@ -108,7 +125,7 @@ export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | 
         asked={key}
         waiting={answer === null || answer.key !== key}
         refused={!mayAsk(asked)}
-        things={answer?.things ?? []}
+        things={things}
         idOf={(each) => each.src}
         taken={taken?.src ?? null}
         onTake={take}
@@ -127,6 +144,7 @@ export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | 
 export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | null; onTake: (song: Song) => void }) {
   const { asked, field } = useWords('song');
   const answer = useLookUp(asked, () => (mayAsk(asked) ? lookUpSongs(asked) : Promise.resolve({ things: [], from: '' })));
+  const things = useHad(asked, answer?.things, taken, sameSong);
   const heard = useHeard();
   useEffect(() => hush, []);
   const touched = useRef(false);
@@ -142,7 +160,7 @@ export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | nul
         asked={asked}
         waiting={answer === null || answer.key !== asked}
         refused={!mayAsk(asked)}
-        things={answer?.things ?? []}
+        things={things}
         idOf={(each) => `${each.title} ${each.credit}`}
         taken={taken === null ? null : `${taken.title} ${taken.credit}`}
         onTake={take}
