@@ -209,6 +209,9 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- THE WHOLE MAP AT REST (pushed 2027-01-01, for the next build): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before.
+  The laptop, 600x323, CYCLE 10, same pictures: 19 in 20 under 32.7 before, 20.4 now (again: 26.4, 17.8) in 3950:34; 31.0 and 19.7 in 3927:31. The bar there is 18.5: missed by a little, landed as the
+  coordinator's own exception. Open: the slow pictures that are left (`Temp/map-at-rest/why.cjs`), then the black holes (`ONE_HOLE.on`, still off). On the real page: `scripts/drive-omega-map-at-rest.cjs`.
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
   the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
   NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
