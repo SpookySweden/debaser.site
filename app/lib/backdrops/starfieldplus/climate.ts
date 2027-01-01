@@ -34,7 +34,7 @@ import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terr
 import { beltsOf } from './terrain/biome';
 import { isKept } from './terrain/kept';
 import { sample, worldSteps } from './terrain/planet';
-import { ONE_TIME, yearShare } from './world-pace';
+import { ONE_TIME, yearAt, yearShare } from './world-pace';
 import { placeOnOrbit, UNIVERSE_SEED, type Planet, type StarSystem, type Vec } from './universe';
 
 /** The gate: off, no climate is kept and no cloud is drawn (the pinned pictures predate it). */
@@ -349,7 +349,7 @@ const FRAME = new Float64Array(9);
 function sunOf(c: Conditions, time: number): [number, number, number, number] {
   // The year keeps the same clock: where the planet is on its orbit gives its season and how near its sun it is.
   // (ONE TIME: `time` is the day's reading; the year stands where the worlds on their rails do.)
-  const year = time * yearShare();
+  const year = yearAt(time);
   placeOnOrbit(c.orbit, year, where);
   const away = Math.hypot(where.x, where.y, where.z) || c.orbit.a;
   planetFrame(FRAME, 0, c.systems, c.system, c.planet, time, year, FACE, DAY_TURN);
