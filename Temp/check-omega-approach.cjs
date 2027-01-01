@@ -12,6 +12,9 @@
  *  5. pace:  on a card that can't hold sixty webs a second they come an even thirty, on screens of 60, 75 and 144 beats; it doesn't go to and fro
  *     between the two; sixty is tried again at rest only, less and less often, and what was found is kept for each size; a quick card never leaves sixty;
  *  6. apart: no other part of the site loads it; its address hands out the cloth's own files and nothing else.
+ *  7. page:  drawn on the server it says that the web is coming, and there is a way back, explained. (Needs the component compiled first:
+ *   npx tsc app/components/omega/Approach.tsx --rootDir app --outDir Temp/approach-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   node Temp/check-omega-approach.cjs     `npm run checks` does both.)
  * The pictures themselves are held against the film's by Temp/WEB-LIVE/proof.cjs, where the real cloth is.
  *   --only file,hand    --plants    --plant <name>: signs, rim, still, rate, behind, leap, twice, thin, uneven, flaps, held, forgets, door
  */
@@ -53,7 +56,7 @@ const PLANTS = {
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const plant = opt('--plant');
-const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,pace,card,apart').split(',');
+const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,pace,card,apart,page').split(',');
 
 if (args.includes('--plants')) {
   let blind = 0;
@@ -295,6 +298,14 @@ const TOLD = {
     for (const name of ['cloth.json', 'start.bin', 'blocks.bin', '3-0-12-7.bin', '4-stars-3-2.bin']) assert.ok(clothFile('90-1', name, '/x')?.endsWith(name), `${name} isn't handed out`);
     for (const [c, name] of [['90-1', '../secret'], ['90-1', '..%2fcloth.json'], ['..', 'cloth.json'], ['90-1', 'cloth.json.bak'], ['90-1', 'x.bin'], ['90-1/..', 'start.bin'], ['90-1', '3-0-1-2.bin\n']]) assert.equal(clothFile(c, name, '/x'), null, `handed out: ${c}/${name}`);
     return `${files.length} files looked through`;
+  },
+  page() {
+    if (!fs.existsSync(path.join(__dirname, 'approach-out/components/omega/Approach.js'))) return 'not compiled, so not looked at (run it through npm run checks)';
+    const Approach = require('./approach-out/components/omega/Approach.js').default;
+    const html = require('react-dom/server').renderToStaticMarkup(require('react').createElement(Approach, { threads: () => { throw new Error('no thread on the server'); } }));
+    const holds = (text) => { assert.match(text, /THE WEB IS COMING\.\.\./); assert.match(text, /<a(?=[^>]* href="\/")(?=[^>]* data-explain="[^"]{20,})[^>]*>\[ BACK \]<\/a>/, 'no way back, or not explained'); assert.match(text, /aria-label="The approach to a great rope/); };
+    holds(html); assert.throws(() => holds(html.replace('href="/"', 'href="/x"')));
+    return 'its words, and the way back';
   },
 };
 (async () => {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { By } from '../../lib/backdrops/cyclical/cloth-live';
 import type { ClothAsked, ClothSaid } from '../../lib/backdrops/cyclical/cloth.worker';
 import { PLATE_ON_BLACK } from '../../lib/ui/controls';
+import { explain } from '../../lib/ui/explain';
 import { wearBackdrop } from '../../lib/ui/backdrop-slot';
 
 /** Which cloth: its number and the version of its files. */
@@ -33,7 +34,7 @@ function sized(large: boolean): { cell: number; cells: number; high: number } {
  * THE APPROACH under the visitor's own hand: the wheel goes in and out, a drag goes round the rope (so do the arrow keys). It fills
  * the window; everything is drawn on a thread of its own (`cloth.worker.ts`), so this only listens.
  */
-export default function Approach() {
+export default function Approach({ threads }: { threads: () => { draw: Worker; post: Worker } }) {
   const box = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<'coming' | 'open' | 'floor' | 'failed'>('coming');
   /** What drew until it was taken away (a card can be): it begins anew with the next way. */
@@ -58,8 +59,7 @@ export default function Approach() {
     const fit = () => { holder.dataset.dots = String(size.cell); canvas.style.width = `${size.cells * size.cell}px`; canvas.style.height = `${size.high * size.cell}px`; };
     fit();
     if (typeof canvas.transferControlToOffscreen !== 'function') { queueMicrotask(fail); return () => { gone = true; canvas.remove(); }; }
-    const draw = new Worker(new URL('../../lib/backdrops/cyclical/cloth.worker.ts', import.meta.url));
-    const post = new Worker(new URL('../../lib/backdrops/cyclical/cloth-post.worker.ts', import.meta.url));
+    const { draw, post } = threads();
     const tell = (asked: ClothAsked, give: Transferable[] = []) => draw.postMessage(asked, give);
     const pipe = new MessageChannel();
     post.postMessage({ port: pipe.port2 }, [pipe.port2]);
@@ -112,13 +112,13 @@ export default function Approach() {
       post.terminate();
       canvas.remove();
     };
-  }, [after]);
+  }, [after, threads]);
 
   return (
     <div ref={box} className="fixed inset-0 z-overlay overflow-hidden bg-hardware select-none" role="application" aria-label="The approach to a great rope of the web. Wheel or up and down: in and out. Drag or left and right: round the rope." data-said={said}>
       <h1 className="sr-only">THE APPROACH</h1>
       <div className="absolute bottom-2 left-2 flex items-center gap-2 text-label text-ink-bar">
-        <Link href="/" className={PLATE_ON_BLACK}>[ BACK ]</Link>
+        <Link href="/" className={PLATE_ON_BLACK} {...explain('Goes back to the front page of the site.', 'The web fills the whole window here, so the site\'s own bar is not there to leave by.')}>[ BACK ]</Link>
         <p role="status">{said === 'coming' ? 'THE WEB IS COMING...' : said === 'failed' ? 'THE WEB DID NOT COME. TRY AGAIN IN A MOMENT.' : 'WHEEL: IN AND OUT. DRAG: ROUND THE ROPE.'}</p>
       </div>
     </div>
