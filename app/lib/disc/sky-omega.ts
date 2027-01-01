@@ -66,19 +66,25 @@ export function pressed(d: number, edge: number): number {
 /** How much light is left there. */
 export const dimmed = (seen: number, edge: number): number => 1 - soft((seen / edge - 0.66) / 0.33);
 
+/** How fast OMEGA's matter goes round `rho` discs out, radians a second, as measured from its own dots: what is turned on by this until they are worked out anew. */
+export const goingRound = (rho: number): number => (rho < 1.35 ? 0.9 : 0.85 * (2.75 / rho) ** 1.7 * (1 - soft((rho - 5) / 2)));
+
 /** Half cells out from the middle that anything is laid in. */
 const RULED = 1400;
 
 /** Dots worked out for a while to come: how far out, which way, ink and light. */
 class Kept {
   n = 0;
+  /** The sky's own time they were worked out for. */
+  at = 0;
   d = new Float32Array(1024);
   ux = new Float32Array(1024);
   uy = new Float32Array(1024);
   ink = new Uint32Array(1024);
   light = new Float32Array(1024);
   /** Takes over what OMEGA has laid in `DOTS`, `scale` times as large. */
-  take(scale: number): void {
+  take(scale: number, at: number): void {
+    this.at = at;
     if (this.d.length < DOTS.n) {
       const room = DOTS.n + 1024;
       [this.d, this.ux, this.uy, this.ink, this.light] = [new Float32Array(room), new Float32Array(room), new Float32Array(room), new Uint32Array(room), new Float32Array(room)];
@@ -103,7 +109,7 @@ class OmegaScene implements Scene {
   private clock = 20_000;
   private bands: Float64Array | null = null;
   private waves: number[] = [];
-  /** The gas and the galaxies, worked out by turns: what circles goes slowly, and the hand and the beat are laid on afterwards. */
+  /** The gas and the galaxies, each worked out every fourth picture and turned on in between; the hand and the beat are laid on afterwards. */
   private gas = new Kept();
   private galaxies = new Kept();
   private ruler = { seen: new Float32Array(RULED), cos: new Float32Array(RULED), sin: new Float32Array(RULED), left: new Float32Array(RULED), swell: new Float32Array(RULED), long: new Uint8Array(RULED) };
@@ -170,21 +176,23 @@ class OmegaScene implements Scene {
     const all = seconds === 0 || this.gas.n === 0 || Math.abs(look - this.lookWas) > 0.02;
     this.lookWas = look;
     this.turnOf += 1;
-    if (all || this.turnOf % 2 === 0) {
+    if (all || this.turnOf % 4 === 0) {
       DOTS.n = 0;
       gasInto(hole, 5, this.clock, inks);
-      this.gas.take(1 / fine);
+      this.gas.take(1 / fine, this.clock);
     }
-    if (all || this.turnOf % 2 === 1) {
+    if (all || this.turnOf % 4 === 2) {
       this.fallen(hole, view, inks, look, share);
-      this.galaxies.take(1 / fine);
+      this.galaxies.take(1 / fine, this.clock);
     }
-    this.rule(r, grown, edge, dark);
-    for (const kept of [this.gas, this.galaxies]) this.cast(kept, pixels, w, h, hx, hy, r);
+    for (const kept of [this.gas, this.galaxies]) {
+      this.rule(r, grown, edge, dark, this.clock - kept.at);
+      this.cast(kept, pixels, w, h, hx, hy, r);
+    }
   }
 
   /** For every half cell out from the middle: where it is seen, how far round it is turned, how much light is left and how far it is drawn out. */
-  private rule(r: number, grown: number, edge: number, dark: number): void {
+  private rule(r: number, grown: number, edge: number, dark: number, since: number): void {
     const { seen, cos, sin, left, swell, long } = this.ruler;
     for (let n = 0; n < RULED; n += 1) {
       const d = n / 2;
@@ -201,7 +209,7 @@ class OmegaScene implements Scene {
       seen[n] = pressed(far * grown, edge);
       left[n] = seen[n] < dark ? 0 : dimmed(seen[n], edge);
       long[n] = d === 0 ? 1 : Math.max(1, Math.min(5, Math.round((far * grown) / seen[n] - 0.85) + 1));
-      const turn = this.turnAt(d / r);
+      const turn = this.turnAt(d / r) + goingRound(d / r) * since;
       cos[n] = Math.cos(turn);
       sin[n] = Math.sin(turn);
     }

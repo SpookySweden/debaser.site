@@ -20,7 +20,7 @@ const { readdirSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { discLayout } = require('./disc-sky-out/lib/disc/geometry.js');
 const { SKIES, sinkOf, skyBeside, skyMove } = require('./disc-sky-out/lib/disc/sky.js');
-const { dimmed, omegaScene, pressed } = require('./disc-sky-out/lib/disc/sky-omega.js');
+const { dimmed, goingRound, omegaScene, pressed } = require('./disc-sky-out/lib/disc/sky-omega.js');
 const { inkScene, linesScene, starsScene } = require('./disc-sky-out/lib/disc/sky-site.js');
 const { DYES, pixelFromHex } = require('./disc-sky-out/lib/backdrops/engine.js');
 
@@ -119,6 +119,20 @@ check('a hand drags round what circles there, and the same moment is the same pi
   const [a, b, c] = [at(0), at(0.4), at(0)];
   assert.deepEqual(a, c);
   assert.notDeepEqual(a, b);
+});
+check('between two workings-out what circles is turned on as OMEGA itself turns it', () => {
+  const hole = require('./disc-sky-out/lib/backdrops/cyclical/one-hole.js');
+  const at = (clock) => {
+    hole.DOTS.n = 0;
+    hole.gasInto({ x: 0, y: 0, r: 32, plane: { ax: 1, ay: 0, az: 0, bx: 0, by: 0.97, bz: 0.24 }, feast: 0.4 }, 5, clock, [BLACK, BLACK, BLACK]);
+    return Array.from({ length: hole.DOTS.n }, (_, n) => [Math.hypot(hole.DOTS.x[n], hole.DOTS.y[n]) / 32, Math.atan2(hole.DOTS.y[n], hole.DOTS.x[n])]);
+  };
+  const [one, two] = [at(20_000), at(20_000.02)];
+  for (const rho of [1.5, 2, 2.5, 2.75, 3]) {
+    const rates = one.flatMap(([d, a], n) => (two[n] === undefined || Math.abs(d - rho) > 0.12 || Math.abs(two[n][0] - d) > 0.05 ? [] : [Math.atan2(Math.sin(two[n][1] - a), Math.cos(two[n][1] - a)) / 0.02])).sort((a, b) => a - b);
+    const middle = rates[rates.length >> 1];
+    assert.ok(Math.abs(goingRound(rho) / middle - 1) < 0.15, `${rho} discs out: ${goingRound(rho)} against OMEGA's ${middle}`);
+  }
 });
 check('every sky draws, never over the record, and in light the site\'s own are black alone', () => {
   for (const [name, scene] of [['starfield', starsScene], ['mystify', linesScene], ['fluid', inkScene]]) {

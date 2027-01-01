@@ -398,12 +398,12 @@ export class SkyRun {
       if (one.image !== null) one.canvas.getContext('2d')?.putImageData(one.image, 0, 0);
       one.drawn = true;
     }
-    this.measure(performance.now() - began, beside !== null, idle);
+    this.measure(performance.now() - began, beside !== null || this.look !== this.lookTo || this.ask.near > 0, idle);
   }
 
   /** What a picture costs, and a step down where it costs too much. (Never back up: a phone that has grown warm stays so.) */
-  private measure(ms: number, two: boolean, idle: boolean): void {
-    if (two || idle) return;
+  private measure(ms: number, moving: boolean, idle: boolean): void {
+    if (moving || idle) return;
     this.took = this.took === 0 ? ms : this.took * 0.94 + ms * 0.06;
     this.settledFor += 1;
     if (this.took > DEAR && this.settledFor > 45 && this.level < RATES.length - 1) {

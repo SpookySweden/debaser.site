@@ -76,7 +76,7 @@ by one line; what the two say to each other is written at the top of `sky.ts`. I
 - **The skies.** STARFIELD, MYSTIFY and FLUID run as they are (`app/lib/backdrops`), their knobs turned by loudness, bass and beat and by the hand on the
   record, which is solid to them. Not offered: STARFIELDPLUS and the whole CYCLICAL OMEGA (megabytes of tables), AQUARIUM and SAND. In light they are black on the place's colour.
 - **OMEGA.** One black hole and we are inside it: OPEN is its dark, what circles lies on the grooves and is dragged round by the hand, and the record's
-  edge is the border of what can be made out; towards it all is pressed together, drawn along it and dims, and no line is drawn there. Up in the sky the border
+  edge is the border of what can be made out; towards it all is pressed together, drawn along it and dims, and no line is drawn there (its matter is worked out every fourth picture and turned on in between). Up in the sky the border
   lies farther out. Its laws are read from `cyclical/one-hole.ts` (that file alone: it is small); nothing of OMEGA is changed.
 - **What it hears** (`sky-ear.ts`): the one copy of the song's sound the site keeps (`audio-tap.ts`), against the last seconds' loudness. A player or browser
   that lends no sound (YouTube, Vimeo, Safari, Firefox) leaves it to its own slow time, and it says so.
