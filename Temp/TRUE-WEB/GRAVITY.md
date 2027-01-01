@@ -1,0 +1,22 @@
+# Gravity makes the far web too: limits and rule, written before the first run
+
+**The question.** The far web is one coarse gravity run over the whole block (`wholeRun`, 256 dots and 256 squares along the map, 24 steps). The near web is the finer run inside it (`nearer`). Same ripples, same growth. Does a galaxy of the map stand in the same place?
+
+A cell is one of 480 along the picture looked at. Middle of all universes and ropes, at 27:00.
+
+| | What | Holds |
+|---|---|---|
+| A | The whole map: the far web against the same block made twice as fine each way (512 dots and squares along, with the ripples only those can hold). Against itself it would hold by definition | middle at most 3, nine in ten at most 8 |
+| B | A quarter of the width: the far web against the near run | middle at most 3, nine in ten at most 8 |
+| T1 | The same thread, whole map: of the galaxies on a thread (thickest tenth of space) of the far web, those whose place is on a thread of the finer block too | at least 80 in 100 |
+| T2 | The same at a quarter: galaxies on a thread of the near run (thickest tenth of its ball, squares of 4 cells), those whose FAR place is on one too | at least 80 in 100 |
+
+- **Holds:** all four, on six universes not used before (674 to 679), three ropes each. Anything else is a miss.
+- **The fault planted:** the far web of the next universe. It must miss all four, or the test that lets it through is thrown out.
+- Told beside it: how many of the 18 ropes hold B by themselves; a sixteenth of the width; each run against the one just above it.
+
+**The squeeze (`FALL.tame`), one number, chosen once.** Tried on the OLD universes (668 to 673): 0.4, 2, 4, 8, 16, and 0 (none). Chosen: **the weakest squeeze** with B at most 2 and 6 (so that there is room) and even matter going at least 0.99 as far as the law of growth. If none does: the one with the smallest nine in ten. Then frozen.
+
+**If the rule picks another number than 4,** 4 is run on the fresh universes too and told beside it; the verdict goes by the rule's.
+
+**Counted beside it (`table.cjs`), no verdict:** how clear the threads and how empty the hollows are; the knot most threads lead to, and whether the map shows it; the table's size (eight moments, whole numbers of 1/65536 of a map) and what lies between two moments; the same mark on Linux and Windows.
