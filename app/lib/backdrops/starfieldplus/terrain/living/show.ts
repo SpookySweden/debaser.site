@@ -11,7 +11,7 @@ import { MM } from './laws';
 import { open, type Maps } from './maps';
 
 /** What a sample has been through (alive/ask.ts, MARK), and burnt since. */
-export const PRESSED = 3, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10, EMBER = 11;
+export const PRESSED = 3, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10, EMBER = 11, PEBBLE = 12;
 type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
 /** Changes the square in place. False: nothing of the valley lies in it. */
 export function dress(m: Maps, S: Worn): boolean {
@@ -28,7 +28,7 @@ export function dress(m: Maps, S: Worn): boolean {
     // UNDER WATER: whatever of the ground itself lies lower than the flood stands there. So its edge is the land's own.
     // (A place of 31 m has dips and humps it doesn't know of: some decimetres, in sizes of 26, 9 and 3 m. So water reaches out in fingers and leaves islands.)
     if (isIn && high !== null && S.h[k] * 10 + 2.0 * wave(X / 1.7, Y / 1.7, 81) + 1.4 * wave(X / 0.6, Y / 0.6, 82) + (S.l >= 7 ? 0.8 * wave(X / 0.2, Y / 0.2, 83) : 0) < lies(high, u, v)) { marks[k] = FLOOD; soft(k); S.cover[k] = 0; continue; }
-    if (beds !== null && beds[k] === 1) { marks[k] = BED; soft(k); S.cover[k] = 0; continue; }
+    if (beds !== null && beds[k] === 1) { marks[k] = wave(X / 0.16, Y / 0.16, 86) + 0.7 * wave(X / 0.05, Y / 0.05, 87) > 0.34 ? PEBBLE : BED; soft(k); S.cover[k] = 0; continue; }
     // BURNING now: the front, a ragged line of some metres; it goes on by the next hour.
     if (isIn && m.fire[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))] === 1 && wave(X / 0.35, Y / 0.35, 78) + 0.6 * wave(X / 0.12, Y / 0.12, 79) > 0.1) { marks[k] = EMBER; soft(k); continue; }
     const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 4.4 * near * (1 - near);
@@ -44,7 +44,7 @@ export function dress(m: Maps, S: Worn): boolean {
   S.alive = marks; return true;
 }
 /** How wide a brook runs today against its bed: by the root of how much runs, against the middling year's greatest; brown when it carries earth or stands high. Nought: dry. The bed it has left lies there as pale stones. */
-function flowing(m: Maps, c: number): { wide: number; brown: boolean } { const q = m.peak[c], top = m.usual[c]; if (top <= 0) return { wide: 0.5, brown: false }; const r = q / top;
+export function flowing(m: Maps, c: number): { wide: number; brown: boolean } { const q = m.peak[c], top = m.usual[c]; if (top <= 0) return { wide: 0.5, brown: false }; const r = q / top;
   // (A river that gathers over 1,000 square km has nearly all its water from elsewhere: this valley's drought doesn't dry it.)
   if (m.F.gathers[c] * m.P.area > 1e9) return { wide: Math.max(0.62, Math.min(2, 0.55 + 0.45 * Math.sqrt(r))), brown: r > 0.6 };
   return { wide: r < 0.0015 ? 0 : Math.min(3, Math.sqrt(r) * 1.15), brown: r > 0.35 }; }
