@@ -307,6 +307,8 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     const { DRAWN } = at('cyclical/drawing-in');
     const { from } = DRAWN;
     DRAWN.from = N + 1;
+    // (Nor has ONE BLACK HOLE a light of its own at that minute, 1 January 2027: what is asked is of the way out, so here the holes are the older ones, whose glow is the light there is.)
+    at('cyclical/one-hole').ONE_HOLE.on = false;
     const before = R.makeCycle(0, N, { detail: 'high' });
     const then = before.swallow.findIndex((v, i) => places.home[i] === 0 && places.kind[i] === 1 && before.ignite[i] < 0.5 && v > 0.82 && v < 0.835);
     const state = inside(then, 0.8);
@@ -316,6 +318,7 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); }
     ok(whole(state), 'it too is everything you look at');
     DRAWN.from = from;
+    at('cyclical/one-hole').ONE_HOLE.on = true;
   }
   const end = lights.at(-1);
   const rises = lights.map((l, k) => (k === 0 ? 0 : l - lights[k - 1]));

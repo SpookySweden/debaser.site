@@ -81,14 +81,25 @@ let big = 0;
 for (let k = 0; k < state.cycle.holes.length; k += 1) if (state.rails.holeMass[k] > state.rails.holeMass[big]) big = k;
 const bx = state.rails.holeX[big];
 const by = state.rails.holeY[big];
+/**
+ * How wide the disc in the middle of the picture is: its widest row, from the first black cell to the last. (ONE BLACK HOLE, 1 January 2027: the near half of its ring passes before it, so a row is no one run of black any more; a third of it at least is.)
+ * Looked for half as far out again as the hole is said to reach: a disc drawn larger than that is seen, another hole's is not.
+ */
+const { LAST } = require(path.join(OUT, 'cyclical', 'one-hole-map.js'));
+const wideNow = () => {
+  const mid = LAST.shown.flatMap(({ discs }) => discs).reduce((a, b) => (Math.hypot(b.x - w / 2, b.y - h / 2) < Math.hypot(a.x - w / 2, a.y - h / 2) ? b : a));
+  const reach = Math.ceil(mid.r * 1.5) + 2;
+  let wide = 0;
+  for (let y = Math.max(0, (h >> 1) - reach); y < Math.min(h, (h >> 1) + reach); y += 1) {
+    let [a, b, n] = [-1, -1, 0];
+    for (let x = Math.max(0, (w >> 1) - reach); x < Math.min(w, (w >> 1) + reach); x += 1) if (pixels[y * w + x] === 0xff000000) { if (a < 0) a = x; b = x; n += 1; }
+    if (a >= 0 && n * 3 >= b - a + 1) wide = Math.max(wide, b - a + 1);
+  }
+  return wide;
+};
 const row = (z) => {
   look(bx, by, z, FLOOR);
-  // the run of black cells through the middle of the picture, where the hole sits
-  let x0 = w >> 1;
-  let x1 = x0;
-  while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
-  while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
-  return x1 - x0 + 1;
+  return wideNow();
 };
 const d1 = row(2);
 const d4 = row(8);
@@ -209,17 +220,14 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   ok(Math.abs(S.discOf(2, 100, h) - S.discOf(2, 100)) < 1e-9, 'a small disc is as it was');
   ok(S.discOf(1e5, s * 40, h) > S.DISC.from * h, 'a great disc is past a quarter of the height');
   look(bx, by, 48, FLOOR);
-  let x0 = w >> 1;
-  let x1 = x0;
-  while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
-  while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
+  const wide = wideNow();
   {
     // The wheel over it reads the zoom at the hole's own height, so it goes on growing to the end (DIVE part 3).
     look(bx, by, 24);
     S.actCyclical(state, 'wheel-in', { ...env, pointer: { x: w / 2, y: h / 2, down: false, ghost: false } });
     ok(state.root.camTo.lift === FLOOR, "the wheel over a hole reads the zoom at the hole's height");
   }
-  ok(x1 - x0 + 1 <= 2 * S.DISC.most * h + 2 && x1 - x0 + 1 > h * 0.4, `at 48 on the biggest hole the drawn disc is ${x1 - x0 + 1} cells across (at most ${2 * S.DISC.most * h})`);
+  ok(wide <= 2 * S.DISC.most * h + 2 && wide > h * 0.4, `at 48 on the biggest hole the drawn disc is ${wide} cells across (at most ${2 * S.DISC.most * h})`);
   // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
   const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
   ok(share < 0.3, 'and the screen is not all disc (' + (share * 100).toFixed(0) + '% of it)');

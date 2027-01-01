@@ -486,7 +486,25 @@ S.AUTO.on = false;
   assert.deepEqual({ empty: themed.count.empty, hole: themed.count.hole, goo: themed.count.goo, lit: lit(themed.count) }, { empty: friction.empty, hole: friction.hole, goo: friction.goo, lit: lit(friction) }, 'and leaves every cell what it was');
   const grounded = picture(0.88, { ground: P('#202040') });
   assert.equal(grounded.count.empty, pointb.empty, 'the empty sky is left at 0 for the page to paint its ground');
-  assert.ok(differ(grounded.pixels, shots.pointb.pixels) > 0, 'and the faint light is mixed toward that ground, not toward black');
+  // (ONE BLACK HOLE, 1 January 2027: no light of a hole's own, so at POINT B there is nothing left to mix, and every lit cell is black or as it was.)
+  assert.equal(differ(grounded.pixels, shots.pointb.pixels), 0, 'POINT B: nothing but the holes is left, as black on any ground');
+  // The faint light there is, is a hungry ring's: it is mixed toward that ground, not toward black. So no cell of a ring is darker than the page in red, in green and in blue at once.
+  {
+    const violet = P('#404080');
+    const parts = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+    const at = picture(0.6, { ground: violet });
+    const { LAST } = require(path.join(OUT, 'cyclical/one-hole-map.js'));
+    let [faint, under] = [0, 0];
+    for (let i = 0; i < at.pixels.length; i += 1) {
+      const p = at.pixels[i];
+      if (p === 0 || (p & 0xffffff) === 0) continue;
+      const [x, y] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+      if (!LAST.shown.some(({ discs: [d] }) => Math.hypot(x - d.x, y - d.y) < d.r * 4 + 4)) continue;
+      faint += 1;
+      if (parts(p).every((v, c) => v < parts(violet)[c] - 1)) under += 1;
+    }
+    assert.ok(faint > 60 && under === 0, `and the faint light of a ring is mixed toward that ground, not toward black (${under} of ${faint} cells darker than it)`);
+  }
 
   // The goo moved a slice a step and drawn a band a frame: after two whole rounds (every dot moved, then every band drawn
   // since) the picture is the moment's own but for a sliver, even when the first step lands ten minutes on (the web has

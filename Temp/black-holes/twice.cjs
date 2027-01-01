@@ -24,11 +24,13 @@ const ask = (at) => `
 `;
 const swap = (a, b) => { if (text.split(a).length !== 2) throw new Error(`not there once: ${a}`); text = text.replace(a, () => b); };
 if (which === 'red-glow') {
-  swap('  const withIt = look();\n', `  const withIt = look();
+  swap('  look();\n  const withIt = look();\n', `  const withIt = null;
 ${ask('at')}
-  __count('as it is', look, w);
-  __B.FAST_BEND.on = false; __count('plain bend', look, w); __B.FAST_BEND.on = true;
-  __M.TINY.on = false; __count('no tiny steps', look, w); __M.TINY.on = true;
+  if (process.argv[3] === 'plain') __B.FAST_BEND.on = false;
+  if (process.argv[3] === 'web') at('cyclical/one-hole').ONE_HOLE.on = false;
+  if (process.argv[3] === 'stamps') Object.assign(at('cyclical/stamps').STAMPS, { on: false });
+  if (process.argv[3] === 'keep') cosmos.cycle.swallow.set(kept);
+  __count('from the first ' + (process.argv[3] ?? ''), look, w);
   { const O = at('cyclical/one-hole').ONE_HOLE; O.on = false; __count('the old holes', look, w); O.on = true; }
   cosmos.cycle.swallow.set(kept); __count('no swallow put off', look, w);
   { const was = DARK.look; DARK.look = wasLook; __count('the look of now', look, w); DARK.look = was; }
@@ -51,3 +53,4 @@ const mod = new Module(file, null);
 mod.filename = file;
 mod.paths = Module._nodeModulePaths(path.dirname(file));
 mod._compile(text, file);
+

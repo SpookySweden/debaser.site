@@ -364,12 +364,15 @@ part('turn', () => {
   run.step(330, 0);
   const root = run.state.cosmos.root;
   ok(run.b.angle === 0 && run.b.off === 0 && root.cam.x === cam.x && root.cam.y === cam.y, 'B turns it home, to the same place');
+  // (In the first picture of a view the tiny rings of ONE BLACK HOLE are at their last step, from the second on between that and the next: `TINY` in `one-hole-map.ts`. `before` was looked at for a while: so is this.)
+  run.draw();
   ok(off(before, run.draw()) === 0, 'and the map is the map again, dot for dot');
   ok(run.says().view === 'map', 'and says so');
   // From past half a turn, on round.
   Object.assign(run.b, { angle: 200, off: 1 });
   run.act(BLOCK.map);
   run.step(400, 0);
+  run.draw();
   ok(run.b.angle === 0 && run.b.off === 0 && off(before, run.draw()) === 0, `turned past half way, it goes home on round (${run.b.angle} degrees)`);
   // Dragged off the middle and turned: the screen's middle stays, or the universe's.
   for (const still of ['screen', 'universe']) {

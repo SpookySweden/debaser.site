@@ -157,7 +157,8 @@ if (PART >= 1 && PART <= 4) {
     if (law.MASS !== undefined) law.MASS.on = mass;
     old.GROUND = old.lib('theme.ts').themeGround('signal', true);
     // (It is on since 1 January 2027: off is asked for, of both.)
-    old.lib('cyclical/one-hole.ts').ONE_HOLE.on = false;
+    // (The ending's own commit is from before there was such a file.)
+    if (!mass || git('ls-tree', '--name-only', base, 'app/lib/backdrops/cyclical/one-hole.ts').trim() !== '') old.lib('cyclical/one-hole.ts').ONE_HOLE.on = false;
     const now = site(false, mass);
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {

@@ -310,6 +310,8 @@ function straight(sim, v = low) {
     const s = started();
     press(s, 110, 60);
     to(s, 110 + dx, 60 + dy);
+    // (In the first picture of a view the tiny rings of ONE BLACK HOLE are at their last step, from the second on between that and the next: `TINY` in `one-hole-map.ts`. Home has been looked at for a while: so has this.)
+    frame(s, real);
     let wrong = 0;
     let seen = 0;
     const rails = s.state.rails;
