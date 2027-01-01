@@ -17,7 +17,7 @@ async function there(dir, rest) {
   site = spawn(process.execPath, [path.join(packages, 'next/dist/bin/next'), 'start', '-p', String(port)], { cwd: dir, env: { ...process.env, OMEGA_CLOTH_DIR: `${LAPTOP}\\speed\\web-approach-cloths` }, stdio: ['ignore', fs.openSync(path.join(dir, 'site.log'), 'w'), fs.openSync(path.join(dir, 'site.err'), 'w')], windowsHide: true });
   let up = false; for (let n = 0; n < 60 && !up; n += 1) { try { up = (await fetch(`http://localhost:${port}/omega/approach`)).ok; } catch { /* not yet */ } if (!up) await new Promise((r) => setTimeout(r, 1000)); }
   if (!up) { console.log('the site never answered:', fs.readFileSync(path.join(dir, 'site.log'), 'utf8').slice(-1500), fs.readFileSync(path.join(dir, 'site.err'), 'utf8').slice(-1500)); end(2); }
-  if (rest[0] === '--window') return window_(dir, port, packages, rest.slice(1).join(' '), end);
+  if (rest[0] === '--window') return window_(dir, port, packages, Buffer.from(rest[1], 'base64').toString(), end);
   ride = spawn(process.execPath, [path.join(dir, 'Temp/WEB-LIVE/ride.cjs'), '--base', `http://localhost:${port}`, ...rest], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }); ride.on('close', (code) => end(code ?? 1));
 }
 const TASK = 'web-approach-ride'; const say = (...a) => spawnSync(a[0], a.slice(1), { encoding: 'utf8', windowsHide: true }).stdout ?? '';
@@ -27,14 +27,14 @@ async function window_(dir, port, packages, rides, end) {
   console.log(`BEFORE: ${list()}`);
   fs.writeFileSync(path.join(dir, 'ride.cmd'), `@echo off\r\ncd /d "${dir}"\r\nset "NODE_PATH=${packages}"\r\n${rides.split('||').map((r) => `if not exist stop "${process.execPath}" Temp\\WEB-LIVE\\ride.cjs --window --base http://localhost:${port} ${r.trim()} >> ride.log 2>&1\r\n`).join('')}echo over > over\r\n`);
   fs.writeFileSync(path.join(dir, 'ride.vbs'), `CreateObject("WScript.Shell").Run "cmd /c ""${path.join(dir, 'ride.cmd')}""", 0, True\r\n`);
-  const made = spawnSync('schtasks', ['/Create', '/F', '/TN', TASK, '/SC', 'ONCE', '/ST', '23:59', '/IT', '/TR', `wscript.exe //B "${path.join(dir, 'ride.vbs')}"`], { encoding: 'utf8', windowsHide: true }); if (made.status !== 0) { console.log('no task:', made.stderr); end(2); }
+  const made = spawnSync('schtasks', ['/Create', '/F', '/TN', TASK, '/SC', 'ONCE', '/ST', '00:00', '/IT', '/TR', `wscript.exe //B "${path.join(dir, 'ride.vbs')}"`], { encoding: 'utf8', windowsHide: true }); if (made.status !== 0) { console.log('no task:', made.stderr); end(2); }
   say('schtasks', '/Run', '/TN', TASK);
   while (!fs.existsSync(over) && Date.now() - t0 < 6 * 60000) { await new Promise((r) => setTimeout(r, 1000)); tell(); }
   if (!fs.existsSync(over)) { console.log('(stopped at 6 minutes)'); fs.writeFileSync(path.join(dir, 'stop'), ''); say('schtasks', '/End', '/TN', TASK); for (const l of say('powershell', '-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*ride.cjs --window --base http://localhost:${port}*' } | ForEach-Object { $_.ProcessId }`).split(/\s+/).filter(Boolean)) say('taskkill', '/PID', l, '/T', '/F'); }
   tell(); say('schtasks', '/Delete', '/F', '/TN', TASK); await new Promise((r) => setTimeout(r, 2000)); console.log(`AFTER: ${list()}`); end(0);
 }
 function send([made, out, ...rest]) {
-  if (rest[0] === '--window') { const yes = rest.indexOf('--yes'); if (yes < 0 || !rest[yes + 1]) { console.log('NOT BEGUN: a window on his desktop needs his own yes (--yes "<when he said it>")'); return; } console.log(`his yes: ${rest[yes + 1]}`); rest.splice(yes, 2); }
+  if (rest[0] === '--window') { const yes = rest.indexOf('--yes'); if (yes < 0 || !rest[yes + 1]) { console.log('NOT BEGUN: a window on his desktop needs his own yes (--yes "<when he said it>")'); return; } console.log(`his yes: ${rest[yes + 1]}`); rest.splice(yes, 2); rest = ['--window', Buffer.from(rest.slice(1).join(' ')).toString('base64')]; }
   if (fs.existsSync('I:/DEBASER/sessions/MATCH-ON')) { console.log('MATCH-ON: not now'); return; }
   const dir = `${LAPTOP}\\speed\\web-approach-${Date.now().toString(36)}`; const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { encoding: 'utf8', windowsHide: true, timeout: 120000 }); const SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe'; const to = `${HOST}:/${dir.replace(/\\/g, '/')}`;
   if (ssh(`mkdir "${dir}\\Temp\\WEB-LIVE" & if not exist "${LAPTOP}\\speed\\web-approach-cloths\\90-1" (mkdir "${LAPTOP}\\speed\\web-approach-cloths" & mklink /J "${LAPTOP}\\speed\\web-approach-cloths\\90-1" "${LAPTOP}\\speed\\web-approach-cloth")`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); return; }
