@@ -10,7 +10,7 @@
  *   2. OMEGA: OPEN is black to its edge, nothing is lit past the record's edge, and it is one hole; up in the sky the border is farther out,
  *      and there too nothing lies beyond it;
  *   3. a hand on the record drags round what circles there; the same moment drawn twice is the same picture (it can stand still);
- *   4. in light the site's own skies are black alone, over the place's colour; every sky draws something;
+ *   4. no sky paints over the record; in light the site's own skies are black alone, over the place's colour; every sky draws something;
  *   5. none of the megabytes of STARFIELDPLUS or CYCLICAL OMEGA is taken along, and the sky never tells the record anything;
  *   6. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
  */
@@ -119,9 +119,12 @@ check('a hand drags round what circles there, and the same moment is the same pi
   assert.deepEqual(a, c);
   assert.notDeepEqual(a, b);
 });
-check('every sky draws, and in light the site\'s own are black alone', () => {
+check('every sky draws, never over the record, and in light the site\'s own are black alone', () => {
   for (const [name, scene] of [['starfield', starsScene], ['mystify', linesScene], ['fluid', inkScene]]) {
     assert.ok(litAt(drawn(scene(), view(PHONES[0], { look: 1, sunk: true }), 40), view(PHONES[0])).length > 60, name);
+    const on = drawn(scene(), view(PHONES[0]), 40);
+    const at = view(PHONES[0]);
+    on.pixels.forEach((p, n) => p !== 0 && assert.ok(Math.hypot((n % on.w) + 0.5 - at.x / on.cell, Math.floor(n / on.w) + 0.5 - at.y / on.cell) * on.cell >= at.R, `${name} paints over the record`));
     const light = drawn(scene(), view(PHONES[0], { look: 1, sunk: true, light: true }), 40).pixels;
     assert.ok(light.some((p) => p === BLACK) && light.every((p) => p === 0 || p === BLACK), `${name} in light`);
   }

@@ -91,7 +91,12 @@ class SiteScene<State> implements Scene {
     const { cell } = this;
     const words = view.words === null || view.look >= 1 ? null : { x0: view.words.x0 / cell, x1: view.words.x1 / cell, y0: view.words.y0 / cell, y1: view.words.y1 / cell };
     const calm = 0.68 * (1 - view.look);
+    // The record is not painted over: a cell it has any part of is left out. (Worked out row by row; a clip path would have the whole screen painted anew.)
+    const [rx, ry, R] = [view.x / cell, view.y / cell, view.R / cell];
     for (let y = 0; y < h; y += 1) {
+      const off = Math.max(0, Math.abs(y + 0.5 - ry) - 0.5);
+      const half = off < R ? Math.sqrt(R * R - off * off) : -1;
+      if (half > 0) pixels.fill(0, y * w + Math.max(0, Math.floor(rx - half)), y * w + Math.min(w, Math.ceil(rx + half)));
       // (Softly out of it: a line across the sky would be seen.)
       const inWords = words === null ? 0 : Math.min(1, (y - words.y0) * 0.12 + 1, Math.max(0, (words.y1 + 4 - y) / 14));
       for (let x = 0; x < w; x += 1) {

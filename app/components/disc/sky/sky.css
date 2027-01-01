@@ -1,33 +1,37 @@
 /* THE SKY behind the record (docs/disc.md, "The sky"), only in a tab opened at ?sky=1. Its layer lies right over the record's canvas and
    under everything else. `--sky-look` (0 on the record, 1 up in it) and `--sky-sink` come from `sky-run.ts`. */
 
-.disc-sky,
-.disc-sky-frame {
+.disc-sky {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
-.disc-sky-frame canvas {
+.disc-sky canvas {
   position: absolute;
   top: 0;
   left: 0;
   image-rendering: pixelated;
 }
 
-/* While the record sinks, what it leaves free is the field's own colour. */
-.disc-root:not([data-sky-look='down']) .disc-sky-frame[data-hole='false'] {
-  background: var(--color-paper);
-}
-
-:root[data-scheme='light'] .disc-root:not([data-sky-look='down']) .disc-sky-frame[data-hole='false'] {
+/* In light the field round the record is the place's colour; what the record leaves free as it sinks is too. */
+:root[data-scheme='light'] .disc-root[data-sky]:not([data-sky-look='down']) {
   background: var(--disc-dye);
 }
 
 /* The record goes down out of the way, seen only: where it lies for the hand is the engine's. */
 .disc-root[data-sky] :is(.disc-vinyl, .disc-dome, .disc-names) {
   translate: 0 var(--sky-sink, 0);
+}
+
+/* (What waits for the reader stands between the sky's two keys, in a row as wide as the screen.) */
+.disc-root[data-sky] .disc-waiting {
+  pointer-events: none;
+}
+
+.disc-root[data-sky] .disc-waiting button {
+  pointer-events: auto;
 }
 
 /* The words step aside in the first third of the way. */
@@ -44,6 +48,11 @@
   background: var(--dye-black);
   border-color: transparent;
   color: var(--dye-white);
+}
+
+.disc-root[data-sky='omega'] .disc-hub-open {
+  color: var(--dye-white);
+  background: none;
 }
 
 .disc-root[data-sky='omega'] .disc-turning {

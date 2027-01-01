@@ -148,7 +148,7 @@ class OmegaScene implements Scene {
       if (lit < 0.1 || seen < dark) return;
       // Drawn out along the border, the more the nearer to it.
       const long = Math.min(5, Math.round((far * grown) / seen - 0.85) + 1);
-      const own = mix(BLACK, ink, Math.min(1, 0.18 + 0.95 * lit));
+      const own = mix(BLACK, ink, Math.min(1, 0.3 + 1.1 * lit));
       for (let k = 0; k < Math.max(1, long); k += 1) {
         const a = at + (k - (long - 1) / 2) / seen;
         const px = Math.floor(hx + Math.cos(a) * seen);

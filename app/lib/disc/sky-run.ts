@@ -29,7 +29,7 @@ const RATES = [30, 24, 15] as const;
 const DEAR = 11;
 const LOW_BATTERY = 0.2;
 
-type Shown = { key: SkyKey; frame: HTMLDivElement; canvas: HTMLCanvasElement; scene: Scene | null; image: ImageData | null; pixels: Uint32Array; w: number; h: number; drawn: boolean };
+type Shown = { key: SkyKey; canvas: HTMLCanvasElement; scene: Scene | null; image: ImageData | null; pixels: Uint32Array; w: number; h: number; drawn: boolean };
 type Grip = { id: number; x0: number; y0: number; x: number; y: number; from: number; over: boolean; doing: 'waiting' | 'raise' | 'lower' | 'side' | 'record'; trail: { at: number; v: number }[] };
 
 const load = async (key: SkyKey): Promise<Scene> => {
@@ -113,7 +113,7 @@ export class SkyRun {
     this.off.forEach((each) => each());
     this.off = [];
     this.ear.stop();
-    this.shown.forEach((each) => each.frame.remove());
+    this.shown.forEach((each) => each.canvas.remove());
     this.shown.clear();
     delete this.root.dataset.sky;
     delete this.root.dataset.skyLook;
@@ -337,13 +337,9 @@ export class SkyRun {
   private have(key: SkyKey): Shown {
     const had = this.shown.get(key);
     if (had !== undefined) return had;
-    const frame = document.createElement('div');
     const canvas = document.createElement('canvas');
-    frame.className = 'disc-sky-frame';
-    frame.dataset.hole = String(SKIES[skyAt(key)].hole === true);
-    frame.append(canvas);
-    this.layer.append(frame);
-    const made: Shown = { key, frame, canvas, scene: null, image: null, pixels: new Uint32Array(0), w: 0, h: 0, drawn: false };
+    this.layer.append(canvas);
+    const made: Shown = { key, canvas, scene: null, image: null, pixels: new Uint32Array(0), w: 0, h: 0, drawn: false };
     this.shown.set(key, made);
     void load(key).then(
       (scene) => {
@@ -365,17 +361,14 @@ export class SkyRun {
       this.calls.onHears(heard.hears);
     }
     const beside = this.side === 0 ? null : skyBeside(this.key, this.side < 0 ? 1 : -1);
-    for (const [key, each] of this.shown) if (key !== this.key && key !== beside) { each.frame.remove(); this.shown.delete(key); }
+    for (const [key, each] of this.shown) if (key !== this.key && key !== beside) { each.canvas.remove(); this.shown.delete(key); }
     const sink = this.sink();
     const at = recordAt(this.ask);
     for (const key of beside === null ? [this.key] : [this.key, beside]) {
       const one = this.have(key);
-      const hole = SKIES[skyAt(key)].hole === true;
       const across = this.side + (key === this.key ? 0 : this.side < 0 ? 1 : -1);
       one.canvas.style.transform = across === 0 ? '' : `translateX(${(across * layout.w).toFixed(1)}px)`;
-      // The record is not painted over: a hole in the sky's own frame, where it lies now. (OMEGA lies over it, and lets it through.)
       const y = at.y + sink;
-      one.frame.style.clipPath = hole ? '' : `path(evenodd, "M0 0H${Math.ceil(layout.w)}V${Math.ceil(layout.h)}H0ZM${(at.x - at.R).toFixed(1)} ${y.toFixed(1)}a${at.R.toFixed(1)} ${at.R.toFixed(1)} 0 1 0 ${(at.R * 2).toFixed(1)} 0a${at.R.toFixed(1)} ${at.R.toFixed(1)} 0 1 0 ${(-at.R * 2).toFixed(1)} 0Z")`;
       if (one.scene === null) continue;
       const cell = one.scene.cell;
       const [w, h] = [Math.ceil(layout.w / cell), Math.ceil(layout.h / cell)];
