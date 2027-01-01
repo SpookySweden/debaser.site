@@ -50,7 +50,7 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
       if (brook[c] === 1) { const f = (go * 1000) / dt; if (watch !== null) watch[c] = f; if (f > peak[c]) { peak[c] = f; when[c] = Math.min(255, loud ? whole(((w.rain > 0 ? w.from : 9) * 3600 + s * dt) / 3600) : 12); m.black[c] = whole((bo * 100) / go); m.melt[c] = whole((ho * 100) / go); } }
       if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
     }
-    if (watch !== null && loud && m.hour !== null && (s + 1) % each === 0) m.hour((w.rain > 0 ? w.from : 9) + (s + 1) / each, watch);
+    if (watch !== null && loud && m.hour !== null) m.hour((w.rain > 0 ? w.from : 9) + (s + 1) / each, watch);
     // BEYOND THE EDGE the land is taken to do as this piece does, and its water to be longer on its way.
     F.inlets.forEach(([c, n], k) => { const slow = 1.5 * Math.sqrt(n * AREA) , all = m.beyond[k] + Math.floor((made / M) * n) + (s === 0 ? Math.floor((base(m) * n)) : 0), go = Math.floor(all * share(slow, dt)); m.beyond[k] = all - go; run[c] += go; tally.given += go; });
   }

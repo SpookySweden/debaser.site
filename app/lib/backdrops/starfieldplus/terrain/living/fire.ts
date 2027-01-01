@@ -39,7 +39,7 @@ export function fireDay(m: Maps, w: Weather, live: Map<number, Line>): void {
       m.wood[c] = Math.floor((m.wood[c] * (25 + pick(30, c, m.day, 60))) / 100); m.ash[c] = 1; fire[c] = 3;
     }
     front = next; for (const c of front) fire[c] = 1;
-    if (m.blaze !== null && r % 10 === 9) m.blaze(r + 1);
+    if (m.blaze !== null && r % 5 === 4) m.blaze(r + 1);
   }
   const on = new Set(front.map((c) => m.burntBy[c])), wrote = [...live.keys()].filter((k) => !on.has(k)); if (wrote.length === 0) return;
   /* OUT. What stood round it, and why each place of that didn't burn. */

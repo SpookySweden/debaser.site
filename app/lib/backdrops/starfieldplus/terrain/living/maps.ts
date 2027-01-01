@@ -31,8 +31,8 @@ export type Maps = {
   peak: Float64Array; when: Uint8Array; black: Uint8Array; melt: Uint8Array; most: Float64Array; /** ...and what ran on the driest day of this year so far, and of the last one: a brook that ran all year has more than nothing. */ least: Float64Array; lasts: Float64Array; years: Float64Array[]; usual: Float64Array; flood: Uint8Array;
   /** Water of the black ground and of melting, on its way. */ runB: Float64Array; runM: Float64Array; /** Water still on its way from beyond the edge. */ beyond: number[];
   /** Earth on its way in each brook today (sixteenths of mm over a cell). */ mud: Int32Array;
-  /** Told what runs in each brook at the end of each hour of a wet day, for whoever wants to watch a flood come (a film); null: nobody does. */ hour: ((hour: number, flow: Float64Array) => void) | null;
-  /** Told every ten rounds of a fire's day, for the same. */ blaze: ((round: number) => void) | null;
+  /** Told what runs in each brook at the end of each step (ten minutes, or an hour) of a wet day, for whoever wants to watch a flood come (a film); null: nobody does. */ hour: ((hour: number, flow: Float64Array) => void) | null;
+  /** Told every five rounds of a fire's day, for the same. */ blaze: ((round: number) => void) | null;
   herds: Beasts[]; book: Line[]; /** The dry time that is on now, if it is (a line of the book). */ dry: number; dryDays: number;
   /** Every drop and every grain: what came, what went. */ tally: { rain: number; given: number; drunk: number; gone: number; worn: number; laid: number };
 };

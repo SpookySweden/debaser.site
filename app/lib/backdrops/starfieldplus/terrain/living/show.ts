@@ -43,7 +43,10 @@ export function dress(m: Maps, S: Worn): boolean {
   S.alive = marks; return true;
 }
 /** How wide a brook runs today against its bed: by the root of how much runs, against the middling year's greatest; brown when it carries earth or stands high. Nought: dry. The bed it has left lies there as pale stones. */
-function flowing(m: Maps, c: number): { wide: number; brown: boolean } { const q = m.peak[c], top = m.usual[c]; if (top <= 0) return { wide: 0.5, brown: false }; const r = q / top; return { wide: r < 0.0015 ? 0 : Math.min(3, Math.sqrt(r) * 1.15), brown: r > 0.35 }; }
+function flowing(m: Maps, c: number): { wide: number; brown: boolean } { const q = m.peak[c], top = m.usual[c]; if (top <= 0) return { wide: 0.5, brown: false }; const r = q / top;
+  // (A river that gathers over 1,000 square km has nearly all its water from elsewhere: this valley's drought doesn't dry it.)
+  if (m.F.gathers[c] * m.P.area > 1e9) return { wide: Math.max(0.62, Math.min(2, 0.55 + 0.45 * Math.sqrt(r))), brown: r > 0.6 };
+  return { wide: r < 0.0015 ? 0 : Math.min(3, Math.sqrt(r) * 1.15), brown: r > 0.35 }; }
 /** Writes the rivers of a square as they run today (half as wide as the water is; under nought: brown), and tells which samples are dry bed. */
 function brooks(m: Maps, S: Worn, u0: number, v0: number, step: number): Uint8Array | null {
   if (S.lines.length === 0) return null; const L = S.lines, metre = (step * m.P.far[0]) / 10; let bed: Uint8Array | null = null;
