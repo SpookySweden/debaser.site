@@ -180,6 +180,13 @@ const PARTS = {
     ok('in again: the page where it was left', left > 100 && Math.abs((await scrolled(page)) - left) < 3, `${left} then ${await scrolled(page)}`);
     await page.keyboard.press('Escape');
     ok('Escape brings the record', (await near(page, 'deck')) === true, await say.address());
+    await page.tap('[data-disc-hub]');
+    await near(page, 'open');
+    await page.focus('[data-disc-home]');
+    await page.keyboard.press('Enter');
+    await near(page, 'deck');
+    await sleep(300);
+    ok('HOME by the keyboard, and the keyboard goes on with the record', (await page.evaluate(() => document.activeElement?.hasAttribute('data-disc'))) === true);
     // Another place is made ready in between, so the page is made anew.
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
     await near(page, 'open');

@@ -320,6 +320,10 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     } else engine.close();
   }, [engine, open, spot]);
   useEffect(() => engine?.lookTop(), [engine, open, laid]);
+  useIsomorphicLayoutEffect(() => {
+    // Gone home by a key: the keyboard goes on with the record, not with nothing.
+    if (!open && head.current?.contains(document.activeElement) === true) root.current?.focus({ preventScroll: true });
+  }, [open]);
 
   // The first time inside a place: its head dips once, to show that the record is right behind it.
   const wasOpen = useRef(open);

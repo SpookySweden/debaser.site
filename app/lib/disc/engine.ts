@@ -145,7 +145,10 @@ export class DiscEngine {
       const grip = this.grip;
       if (grip === null || grip.from === 'deck') return false;
       const box = root.getBoundingClientRect();
-      return grip.doing === 'zoom' || isPullBack(x - box.left - grip.startX, y - box.top - grip.startY);
+      const dx = x - box.left - grip.startX;
+      const dy = y - box.top - grip.startY;
+      // (A first hair of movement says nothing yet: kept from the browser, a swipe sideways or up would be lost to it whole.)
+      return grip.doing === 'zoom' || (Math.hypot(dx, dy) >= 4 && isPullBack(dx, dy));
     }));
     const resize = new ResizeObserver(() => this.relayout());
     resize.observe(root);
@@ -336,6 +339,8 @@ export class DiscEngine {
     if (this.grip !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target === null || target.closest('[data-disc-free]') !== null) return;
+    // Showing itself to somebody new: whoever touches the page meanwhile means the page.
+    if (this.oTo === DIP) this.open(true);
     // The last hair of coming near or settling is over the moment a finger comes down.
     if (Math.abs(this.o - this.oTo) < 0.06) {
       this.o = this.oTo;

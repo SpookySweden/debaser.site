@@ -338,7 +338,7 @@
 }
 
 /* The keyboard is up: the page has the whole of what is left. */
-.disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video, .disc-parts) {
+.disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video) {
   display: none;
 }
 

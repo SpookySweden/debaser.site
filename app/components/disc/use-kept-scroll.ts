@@ -27,13 +27,11 @@ function keepScroll(page: HTMLElement, name: string): () => void {
   timer = window.setInterval(give, 80);
   give();
   page.addEventListener('scroll', keep, { passive: true });
-  page.addEventListener('pointerdown', there);
-  page.addEventListener('wheel', there, { passive: true });
+  for (const each of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(each, there, { capture: true, passive: true });
   return () => {
     there();
     page.removeEventListener('scroll', keep);
-    page.removeEventListener('pointerdown', there);
-    page.removeEventListener('wheel', there);
+    for (const each of ['pointerdown', 'keydown', 'wheel']) window.removeEventListener(each, there, { capture: true });
   };
 }
 

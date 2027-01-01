@@ -24,10 +24,11 @@ export function bringsRecord(from: PullFrom, o: number, speed: number): boolean 
   return (o < 0.8 && speed < 0.9) || speed < -0.9;
 }
 
-/** Nothing between the finger and the page wants this movement for itself: a slider, a list of its own, a sheet, a thing one drags. */
+/** Nothing between the finger and the page wants this movement for itself: a slider, a field one types in, a list of its own, a sheet, a thing one drags. */
 function isThePages(target: Element, page: Element): boolean {
   for (let each: Element | null = target; each !== null && each !== page; each = each.parentElement) {
-    if (each.matches('input[type="range"], [role="slider"], [role="dialog"], [contenteditable="true"]')) return false;
+    if (each === document.activeElement && each.matches('input, textarea')) return false;
+    if (each.matches('textarea, input[type="range"], [role="slider"], [role="dialog"], [contenteditable="true"]')) return false;
     const read = window.getComputedStyle(each);
     if (read.touchAction === 'none' || read.touchAction === 'pan-x' || read.position === 'fixed') return false;
     if (/auto|scroll/.test(read.overflowY) && each.scrollHeight > each.clientHeight + 1) return false;

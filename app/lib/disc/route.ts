@@ -28,7 +28,9 @@ function set(how: DiscRoute['how']) {
   const { search } = window.location;
   if (route !== null && route.path === path && route.search === search && (how === 'inner' || how === 'back')) return;
   const state = window.history.state as { discPageBehind?: boolean } | null;
-  route = { path, search, how, pageBehind: state?.discPageBehind === true, n: (route?.n ?? 0) + 1 };
+  // (A step put on top by somebody else, a sheet's or the room's guard, says nothing of it: the same page then knows what it knew.)
+  const pageBehind = state?.discPageBehind ?? (route?.path === path && route.pageBehind);
+  route = { path, search, how, pageBehind, n: (route?.n ?? 0) + 1 };
   listeners.forEach((tell) => tell());
 }
 
@@ -52,7 +54,7 @@ function write(kind: 'push' | 'replace', address: string) {
     const state =
       kind === 'push'
         ? { discBehind: route?.path === '/', discPageBehind: route !== null && route.path !== '/' }
-        : { discBehind: now?.discBehind === true, discPageBehind: now?.discPageBehind === true };
+        : { discBehind: now?.discBehind === true, discPageBehind: now?.discPageBehind ?? route?.pageBehind === true };
     if (kind === 'push') window.history.pushState(state, '', address);
     else window.history.replaceState(state, '', address);
   } finally {
