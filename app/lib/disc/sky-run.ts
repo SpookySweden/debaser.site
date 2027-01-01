@@ -51,6 +51,8 @@ export class SkyRun {
   private sideTo = 0;
   private grip: Grip | null = null;
   private frame = 0;
+  /** Put away: whatever still comes in (a sky's code, the battery) wakes nothing. */
+  private over = false;
   private last = 0;
   private drawnAt = 0;
   private palette: Palette = {};
@@ -108,6 +110,7 @@ export class SkyRun {
   }
 
   stop(): void {
+    this.over = true;
     window.cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.off.forEach((each) => each());
@@ -257,7 +260,7 @@ export class SkyRun {
   // ------------------------------------------------------------------------------------------ time
 
   private wake(): void {
-    if (this.frame === 0) {
+    if (this.frame === 0 && !this.over) {
       this.last = 0;
       this.frame = window.requestAnimationFrame(this.step);
     }
@@ -302,6 +305,7 @@ export class SkyRun {
     } else this.drawnAt = 0;
     this.layer.hidden = !this.on || near > 0.98;
     // Off or at rest it asks for no frames of its own, but it has to see the record come back from a place.
+    if (this.over || this.frame !== 0) return;
     if (moving || (this.on && !document.hidden && (!idle || between || this.waits()))) this.frame = window.requestAnimationFrame(this.step);
   };
 
@@ -421,6 +425,7 @@ export class SkyRun {
     if (ask === undefined) return;
     try {
       const battery = await ask.call(navigator);
+      if (this.over) return;
       const look = () => {
         this.lowBattery = battery.level <= LOW_BATTERY && !battery.charging;
         this.touch();

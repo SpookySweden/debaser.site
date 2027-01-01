@@ -85,33 +85,6 @@ async function skyPhone(browser, more = {}) {
 }
 
 const PARTS = {
-  async 'sky-debug'(browser) {
-    const p = await skyPhone(browser);
-    await p.go('/m/disc?sky=1');
-    await until(() => p.page.locator('[data-disc-sky] canvas').count());
-    await p.page.evaluate(() => {
-      const say = (n) => (n instanceof Element ? n.tagName + '.' + n.className + (n.closest('[data-disc-free]') ? ' FREE' : '') : String(n));
-      console.log('DBG', JSON.stringify([[30, 30], [195, 169], [195, 30], [360, 30], [195, 420]].map(([x, y]) => [x, y, document.elementsFromPoint(x, y).slice(0, 4).map(say)])));
-      window.__log = [];
-      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, (e) => window.__log.push(type + ' ' + e.isTrusted + ' ' + say(e.target) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY) + ' ' + document.querySelector('[data-disc]').dataset.skyLook), true);
-    });
-    const rate = () => p.page.evaluate(() => new Promise((done) => { let n = 0; const from = performance.now(); const step = () => { n += 1; if (performance.now() - from > 1500) done((n * 1000) / (performance.now() - from)); else requestAnimationFrame(step); }; step(); }));
-    console.log('UP rate with', await rate(), JSON.stringify(await p.page.evaluate(() => ({ ...document.querySelector('[data-disc-sky]').dataset }))));
-    await p.page.locator('[data-sky-off]').evaluate((node) => node.click());
-    await sleep(300);
-    console.log('UP rate without', await rate());
-    await p.page.locator('[data-sky-up]').evaluate((node) => node.click());
-    await p.raised();
-    await p.page.locator('[data-sky-down]').evaluate((node) => node.click());
-    await p.lowered();
-    await p.rise();
-    await sleep(600);
-    console.log('LOG', (await p.page.evaluate(() => window.__log)).join('\n'));
-    console.log('UP', await p.at.up());
-    try { await p.page.tap('[data-sky-up]', { timeout: 4000 }); } catch (error) { console.log('TAP', error.message); }
-    console.log('UP', await p.at.up());
-  },
-
   async 'sky-look'(browser) {
     const p = await skyPhone(browser);
     await p.go('/m/disc?sky=1');

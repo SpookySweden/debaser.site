@@ -3,7 +3,7 @@
  * nothing heavy onto a phone. Pure modules, no browser. (The hand, the keys and the stillness: scripts/drive-disc-sky.cjs.)
  *
  * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
- *   npx tsc app/lib/disc/sky.ts app/lib/disc/sky-site.ts app/lib/disc/sky-omega.ts --rootDir app --outDir Temp/disc-sky-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck
+ *   npx tsc app/lib/disc/sky.ts app/lib/disc/sky-run.ts app/lib/disc/sky-site.ts app/lib/disc/sky-omega.ts --rootDir app --outDir Temp/disc-sky-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck
  *
  * What it holds:
  *   1. only a finger that comes down over the record and goes up is the sky's; up there sideways changes it and down comes back;
@@ -12,7 +12,8 @@
  *   3. a hand on the record drags round what circles there; the same moment drawn twice is the same picture (it can stand still);
  *   4. no sky paints over the record; in light the site's own skies are black alone, over the place's colour; every sky draws something;
  *   5. none of the megabytes of STARFIELDPLUS or CYCLICAL OMEGA is taken along, and the sky never tells the record anything;
- *   6. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
+ *   6. a sky put away while its code was still on its way never writes on the record again; one put on goes up and sideways by a finger;
+ *   7. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
  */
 const assert = require('node:assert/strict');
 const { readdirSync, readFileSync } = require('node:fs');
@@ -149,5 +150,80 @@ check('one line mounts it, and it is loaded only when asked for', () => {
   assert.doesNotMatch(gate, /import (?!type)[^;]*'\.\/SkyLayer'/);
 });
 
-console.log(`${passed} passed, ${failed.length} failed`);
-process.exit(failed.length === 0 ? 0 : 1);
+/** The smallest stand-in for a page that a sky can run on. */
+function page() {
+  const heard = {};
+  let frames = [];
+  let now = 1000;
+  class Node { closest() { return null; } }
+  const made = () => Object.assign(new Node(), { dataset: {}, style: { kept: {}, setProperty(k, v) { this.kept[k] = v; }, getPropertyValue(k) { return this.kept[k] ?? ''; }, removeProperty(k) { delete this.kept[k]; } }, append() {}, remove() {}, getContext: () => ({ putImageData() {} }), addEventListener() {}, removeEventListener() {} });
+  Object.assign(globalThis, {
+    Element: Node,
+    ImageData: class { constructor(w, h) { this.data = { buffer: new ArrayBuffer(w * h * 4) }; } },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    PointerEvent: class { constructor(type, more) { Object.assign(this, more, { type }); } },
+    document: { createElement: made, addEventListener() {}, removeEventListener() {}, hidden: false, documentElement: { dataset: {} } },
+    window: { requestAnimationFrame: (run) => frames.push(run), cancelAnimationFrame: () => { frames = []; }, getComputedStyle: () => ({ getPropertyValue: () => '#ffffff' }) },
+  });
+  const root = Object.assign(made(), {
+    addEventListener: (type, run) => (heard[type] ??= []).push(run),
+    removeEventListener: (type, run) => { heard[type] = heard[type].filter((each) => each !== run); },
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    setPointerCapture() {},
+    dispatchEvent: (event) => heard[event.type]?.forEach((run) => run(event)),
+  });
+  const tick = (n = 1) => { for (; n > 0; n -= 1) { now += 16; const due = frames; frames = []; due.forEach((run) => run(now)); } };
+  const point = (type, x, y) => heard[type].forEach((run) => run({ type, isTrusted: true, pointerId: 1, pointerType: 'touch', target: new Node(), clientX: x, clientY: y, timeStamp: now, stopImmediatePropagation() {}, preventDefault() {} }));
+  const swipe = (from, to) => {
+    point('pointerdown', ...from);
+    for (let n = 1; n <= 9; n += 1) { tick(); point('pointermove', from[0] + ((to[0] - from[0]) * n) / 9, from[1] + ((to[1] - from[1]) * n) / 9); }
+    point('pointerup', ...to);
+    tick(60);
+  };
+  return { root, made, tick, swipe, waiting: () => frames.length };
+}
+const later = [];
+const checkLater = (name, run) => later.push([name, run]);
+checkLater('put away while its code was on its way, a sky stays away; one put on goes up, sideways and down by a finger', async () => {
+  const { SkyRun } = require('./disc-sky-out/lib/disc/sky-run.js');
+  const { askOf } = require('./disc-sky-out/lib/disc/sky.js');
+  const { root, made, tick, swipe, waiting } = page();
+  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 0, speed: 0 } };
+  const told = [];
+  const on = () => new SkyRun(made(), root, askOf(engine), () => ({ element: null, playing: false }), { onLook: (up) => told.push(up), onSky: (key) => told.push(key), onWanted() {}, onHears() {} }, false, { key: 'starfield', on: true });
+  const first = on();
+  tick();
+  first.stop();
+  await new Promise((done) => setTimeout(done, 60));
+  tick(3);
+  assert.equal(waiting(), 0, 'it still asks for frames');
+  assert.equal(root.dataset.sky, undefined, 'it still writes on the record');
+  const run = on();
+  await new Promise((done) => setTimeout(done, 60));
+  tick(3);
+  assert.ok(waiting() === 1, `${waiting()} loops`);
+  swipe([195, 169], [203, 17]);
+  assert.equal(root.dataset.skyLook, 'up');
+  swipe([312, 422], [98, 422]);
+  assert.equal(root.dataset.sky, 'mystify');
+  swipe([195, 354], [195, 607]);
+  assert.equal(root.dataset.skyLook, 'down');
+  assert.deepEqual(told, [true, 'mystify', false]);
+  assert.ok(waiting() === 1, `${waiting()} loops`);
+  run.stop();
+});
+
+(async () => {
+  for (const [name, run] of later) {
+    try {
+      await run();
+      passed += 1;
+      console.log(`  ok  ${name}`);
+    } catch (error) {
+      failed.push(name);
+      console.log(`  FAIL  ${name}\n        ${error.message}`);
+    }
+  }
+  console.log(`${passed} passed, ${failed.length} failed`);
+  process.exit(failed.length === 0 ? 0 : 1);
+})();
