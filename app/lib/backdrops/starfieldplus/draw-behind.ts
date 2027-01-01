@@ -37,7 +37,7 @@ import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
 import { hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
-import { crowdShare, drawCrowd } from '../cyclical/any-sun';
+import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -366,7 +366,7 @@ export function* drawBehind(f: OpenFrame) {
   // HEARTH (`./hearth-live.ts`): how much of the galaxy is drawn as one seen from outside.
   let hearth = 0;
   let cloudsLeft = 1;
-  // EVERY SPECK A SUN (`../cyclical/any-sun.ts`; off: 0): a crowd of suns one can go to, and as it comes the far stars and the body's grains go, which are no places.
+  // EVERY SPECK A SUN (`../cyclical/any-sun.ts`; off: 0): a crowd of suns one can go to, and as it comes the far stars go, which are no places, and the body gives up the light they carry of it.
   let crowd = 0;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
@@ -476,7 +476,7 @@ export function* drawBehind(f: OpenFrame) {
     if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
-    const body = (asked?.body ?? 1) * (1 - crowd);
+    const body = asked?.body ?? 1;
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
@@ -485,7 +485,7 @@ export function* drawBehind(f: OpenFrame) {
       stands: 1 / kept,
       haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,
-      light: (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (1 - CARRIED * crowd) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
