@@ -16,7 +16,7 @@ import type { Play } from './WatchView';
 
 export type Sieve = 'all' | 'songs' | 'videos';
 const SIEVES: readonly { id: Sieve; label: string; explain: string }[] = [
-  { id: 'all', label: 'Everything', explain: 'Shows songs, and music videos among them.' },
+  { id: 'all', label: 'All', explain: 'Shows songs, and music videos among them.' },
   { id: 'songs', label: 'Songs', explain: 'Shows only what is to be heard.' },
   { id: 'videos', label: 'Music videos', explain: 'Shows only music videos, told by their titles and who put them up.' },
 ];

@@ -47,7 +47,7 @@ export default function HearingNow({ sound, hearing }: { /** What was touched; n
   const part = mine && parts.length > 1 ? parts[hearing.index] : undefined;
   const length = Number.isFinite(player.duration) ? player.duration : 0;
   const coming = sound !== null && !mine;
-  const state = coming ? (hearing.none === sound.id ? 'This one can’t be played.' : 'It is coming…') : player.error !== null ? 'This part can’t be played. Try the next.' : player.playing ? 'Playing' : 'Paused';
+  const state = coming ? (hearing.none === sound.id ? 'This one can’t be played.' : 'It is coming…') : player.error !== null ? 'This part can’t be played. Try the next.' : hearing.loads ? 'It is coming…' : player.playing ? 'Playing' : 'Paused';
   const list = useMemo(() => (parts.length > 1 ? parts : []), [parts]);
   return (
     <section className="way-show way-hear" aria-label={`Hearing ${title}`}>
@@ -56,7 +56,7 @@ export default function HearingNow({ sound, hearing }: { /** What was touched; n
           {sound === null ? null : <Pic thing={sound} first />}
           <div>
             <h2>{title}</h2>
-            <p className="way-facts">{sound?.by ?? player.track?.credit}</p>
+            <p className="way-facts">{sound === null ? player.track?.credit : sound.by}</p>
             <p role="status">{state}</p>
           </div>
         </div>
