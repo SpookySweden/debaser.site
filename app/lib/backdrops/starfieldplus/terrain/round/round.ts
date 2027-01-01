@@ -17,6 +17,7 @@ import { RIVERS, paleOf, through, toLine } from './paper';
 import { COUNTRY_ON } from './country-switch';
 import { COUNTRY, FLOOR, SHEETS, THROWERS, airWay, airsAt, brooks, daysAt } from './paper-country';
 import { Far, farStrength } from './far';
+import { LIVING_ON } from '../living/living-switch';
 import { Crowns } from './crowns';
 import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
@@ -149,7 +150,7 @@ export class Round {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     if (S.paper === undefined || S.l > 1) {
     // Its rivers: which are drawn, and how wide, by how many samples across their own land is, and so by nearness alone.
-const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { const water = Math.sqrt(L[k + 5]), across = water / step; if (across < PLAIN[0]) continue; bars.push(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4] / step, Math.min(1, (across - PLAIN[0]) / (PLAIN[1] - PLAIN[0])) ** 0.8); }
+const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { const water = Math.sqrt(L[k + 5]), across = water / step; if (across < PLAIN[0]) continue; { const plain = Math.min(1, (across - PLAIN[0]) / (PLAIN[1] - PLAIN[0])) ** 0.8; if (!LIVING_ON) bars.push(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4] / step, plain); else if (L[k + 4] !== 0) bars.push(L[k], L[k + 1], L[k + 2], L[k + 3], Math.abs(L[k + 4]) / step, L[k + 4] < 0 ? 0.55 + 0.45 * plain : 0.45 * plain); } /* (LIVING: nought: dry; under nought: brown.) */ }
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.riverFrame); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (bars.length > 0) { gl.useProgram(c.P.river.p); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(bars), gl.STREAM_DRAW); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bars.length / 6); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); }
     // THE LAND'S RECORD: the cuts those rivers lie in (levels 2 to 4 have any, and no look asks for one of a finer level: words.ts, `cutHere`).

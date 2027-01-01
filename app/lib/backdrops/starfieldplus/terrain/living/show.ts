@@ -10,13 +10,14 @@ import { MM } from './laws';
 import { open, type Maps } from './maps';
 
 /** What a sample has been through (alive/ask.ts, MARK), and burnt since. */
-export const BURNT = 5, SCORCHED = 6, FLOOD = 7;
-type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
+export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9;
+type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
 /** Changes the square in place. False: nothing of the valley lies in it. */
 export function dress(m: Maps, S: Worn): boolean {
   const { P } = m; if (S.f !== P.f || S.l < 3) return false; const t = 4 ** (S.l - 5), u0 = (S.i / t - P.i) * N, v0 = (S.j / t - P.j) * N, step = N / t / CORE;
   const marks = new Uint8Array(SIDE * SIDE), at = (A: ArrayLike<number>, u: number, v: number): number => { const x = Math.min(N - 1.001, Math.max(0, u - 0.5)), y = Math.min(N - 1.001, Math.max(0, v - 0.5)), a = x | 0, b = y | 0, s = x - a, q = y - b, c = b * N + a; return (A[c] * (1 - s) + A[c + 1] * s) * (1 - q) + (A[c + N] * (1 - s) + A[c + N + 1] * s) * q; };
-  const black = blackOf(m), gone = goneOf(m), short = shortOf(m), pale = paleOf(m), mean = meanOf(pale), dry = dryOf(m), dryMean = meanOf(dry), high = waterOf(m);
+  const black = blackOf(m), gone = goneOf(m), short = shortOf(m), pale = paleOf(m), mean = meanOf(pale), dry = dryOf(m), dryMean = meanOf(dry), high = waterOf(m), worn = wornOf(m), soft = (k: number): void => { const d = S.kind[k]; if (d >= 17 || d === LAND.ROCK || d === LAND.SAND || d === LAND.SNOW) S.kind[k] = LAND.GRASS; };
+  const beds = brooks(m, S, u0, v0, step);
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
     const u = u0 + (x - EDGE) * step, v = v0 + (y - EDGE) * step; const k = y * SIDE + x, kind = S.kind[k]; if (kind >= LAND.ICE && kind <= LAND.DEEP) continue;
     const X = (S.i * CORE + x - EDGE) / 4 ** (S.l - 5) * 4, Y = (S.j * CORE + y - EDGE) / 4 ** (S.l - 5) * 4, torn = 0.30 * wave(X / 5, Y / 5, 71) + 0.22 * wave(X / 2.1, Y / 2.1, 72) + 0.16 * wave(X / 0.8, Y / 0.8, 73) + 0.1 * wave(X / 0.3, Y / 0.3, 74);
@@ -24,18 +25,36 @@ export function dress(m: Maps, S: Worn): boolean {
     const rim = Math.max(0, Math.min(1, Math.min(u, v, N - u, N - v) / 10)), isIn = rim > 0;
     // (X and Y run two to a cell: some 15 m.)
     // UNDER WATER: whatever of the ground itself lies lower than the flood stands there. So its edge is the land's own.
-    if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; continue; }
+    if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; soft(k); continue; }
+    if (beds !== null && beds[k] === 1) { marks[k] = BED; soft(k); S.cover[k] = 0; continue; }
     const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 3.4 * near * (1 - near);
     if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
-    if (b > 0.5) { marks[k] = BURNT; continue; } if (b > 0.4) { marks[k] = SCORCHED; continue; }
+    if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.4) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
+    const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 900) { marks[k] = BARE; continue; } if (hooves > 420) marks[k] = PRESSED;
     const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
     if (S.l < 8 && (dryMean * (1 - rim) + (isIn ? at(dry, u, v) * rim : 0)) / 100 + torn * 0.3 > 0.8) S.kind[k] = LAND.STRAW;
     const off = mean * (1 - rim) + (isIn ? at(pale, u, v) * rim : 0); S.wet[k] = Math.max(0, Math.min(255, S.wet[k] + Math.round(off))); if (S.layers !== undefined) S.layers.wet[k] = Math.max(0, Math.min(1, S.layers.wet[k] + off / 255));
   }
   S.alive = marks; return true;
 }
+/** How wide a brook runs today against its bed: by the root of how much runs, against the middling year's greatest; brown when it carries earth or stands high. Nought: dry. The bed it has left lies there as pale stones. */
+function flowing(m: Maps, c: number): { wide: number; brown: boolean } { const q = m.peak[c], top = m.usual[c]; if (top <= 0) return { wide: 0.5, brown: false }; const r = q / top; return { wide: r < 0.0015 ? 0 : Math.min(3, Math.sqrt(r) * 1.15), brown: r > 0.35 }; }
+/** Writes the rivers of a square as they run today (half as wide as the water is; under nought: brown), and tells which samples are dry bed. */
+function brooks(m: Maps, S: Worn, u0: number, v0: number, step: number): Uint8Array | null {
+  if (S.lines.length === 0) return null; const L = S.lines, metre = (step * m.P.far[0]) / 10; let bed: Uint8Array | null = null;
+  for (let k = 0; k < L.length; k += 6) {
+    const u = u0 + ((L[k] + L[k + 2]) / 2) * step, v = v0 + ((L[k + 1] + L[k + 3]) / 2) * step; if (u < 2 || v < 2 || u >= N - 2 || v >= N - 2) continue;
+    // (The brook this stretch is: the cell near it that gathers most.)
+    let c = -1; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) { const q = (Math.floor(v) + j) * N + Math.floor(u) + i; if (m.F.brook[q] === 1 && (c < 0 || m.F.gathers[q] > m.F.gathers[c])) c = q; } if (c < 0) continue;
+    const half = L[k + 4], { wide, brown } = flowing(m, c); L[k + 4] = brown ? -half * Math.max(1, wide) : half * wide;
+    if (wide < 0.8 && half > 0.3 * metre) { bed ??= new Uint8Array(SIDE * SIDE); const r = Math.max(0.5, half / metre), x0 = L[k] + EDGE, y0 = L[k + 1] + EDGE, dx = L[k + 2] - L[k], dy = L[k + 3] - L[k + 1], n = dx * dx + dy * dy || 1e-9; for (let y = Math.max(0, Math.floor(Math.min(y0, y0 + dy) - r)); y <= Math.min(SIDE - 1, Math.ceil(Math.max(y0, y0 + dy) + r)); y += 1) for (let x = Math.max(0, Math.floor(Math.min(x0, x0 + dx) - r)); x <= Math.min(SIDE - 1, Math.ceil(Math.max(x0, x0 + dx) + r)); x += 1) { const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / n)), a = x - x0 - t * dx, b = y - y0 - t * dy; if (a * a + b * b <= r * r) bed[y * SIDE + x] = 1; } }
+  }
+  return bed;
+}
+/** Does a tree still live (its place on the piece, and a number of its own)? Of a wood that burnt as many stand dead, bare stems, as the map says are gone. */
+export function lives(m: Maps, u: number, v: number, own: number): boolean { if (u < 0 || v < 0 || u >= N || v >= N) return true; const c = Math.floor(v) * N + Math.floor(u); return m.woodTo[c] === 0 || m.wood[c] === m.woodTo[c] ? !(m.ash[c] > 0 && m.ash[c] < 1500 && (own % 100) < 70) : (own % 100) >= (100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c]; }
 const kept = new WeakMap<Maps, { day: number; had: Map<string, Int16Array> }>();
 function once(m: Maps, name: string, tell: (c: number) => number): Int16Array { let o = kept.get(m); if (o === undefined || o.day !== m.day) { o = { day: m.day, had: new Map() }; kept.set(m, o); } let a = o.had.get(name); if (a === undefined) { a = new Int16Array(N * N); for (let c = 0; c < N * N; c += 1) a[c] = tell(c); o.had.set(name, a); } return a; }
 const meanOf = (a: Int16Array): number => { let s = 0; for (let c = 0; c < a.length; c += 17) s += a[c]; return (s * 17) / a.length; };
@@ -45,6 +64,7 @@ const blackOf = (m: Maps): Int16Array => once(m, 'black wide', (c) => wide(black
 const wide = (a: Int16Array, c: number): number => { const x = c % N, y = (c - x) / N; let s = 0, n = 0; for (let j = Math.max(0, y - 1); j <= Math.min(N - 1, y + 1); j += 1) for (let i = Math.max(0, x - 1); i <= Math.min(N - 1, x + 1); i += 1) { const w = (i === x ? 2 : 1) * (j === y ? 2 : 1); s += a[j * N + i] * w; n += w; } return Math.round(s / n); };
 const blackAt = (m: Maps): Int16Array => once(m, 'black', (c) => (m.ash[c] === 0 || m.ash[c] > 500 ? 0 : Math.max(0, Math.min(100, Math.round(100 - ((m.green[c] + m.straw[c] - 150) * open(m, c)) / 900)))));
 const goneOf = (m: Maps): Int16Array => once(m, 'gone', (c) => (m.woodTo[c] === 0 ? 0 : Math.round((100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c])));
+const wornOf = (m: Maps): Int16Array => once(m, 'worn', (c) => Math.min(3000, m.worn[c]));
 const shortOf = (m: Maps): Int16Array => once(m, 'short wide', (c) => wide(shortAt(m), c));
 const shortAt = (m: Maps): Int16Array => once(m, 'short', (c) => (m.eaten[c] > 120 && m.green[c] + m.straw[c] < LAWS.foot + 450 ? 100 : 0));
 /** How much of a meadow is straw (in 100). */

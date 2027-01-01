@@ -6,4 +6,6 @@ import { COUNTRY_ON } from './country-switch';
  * It is read once, when the programs' words are put together and `round.crowns` is begun.
  */
 const CROWNS: boolean = true;
-export const CROWNS_ON: boolean = CROWNS && COUNTRY_ON;
+/** (A bench may have the trees without the country: `Temp/living/`.) */
+const ALONE: boolean = false;
+export const CROWNS_ON: boolean = CROWNS && (COUNTRY_ON || ALONE);
