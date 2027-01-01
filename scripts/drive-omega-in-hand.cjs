@@ -4,8 +4,8 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 2] [--gpu]
  *
- * Counted for both ways alike: the moment each picture is put on the canvas, taken in the thread that puts it there (a few lines of ours before the site's own scripts), beside the screen's own beats (`requestAnimationFrame`'s time). A beat has
- * something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
+ * Counted for both ways alike: the moment each picture is put on the canvas, taken in the thread that puts it there (a few lines of ours before the site's own scripts), beside the screen's even grid of beats (found from `requestAnimationFrame`'s times;
+ * the page itself misses some, and those count too: the screen doesn't wait for it). A beat has something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
  *   late      beats with nothing new, the whole map at rest       skipped   of today's, those where the thread was free and a picture was simply not asked for (the page's own clock: a beat a hair short)
  *   over      what handing a finished picture to the one who shows costs: from the worker's word that it is made to the word that it is on the canvas, for pictures shown at once (the putting on the canvas is in it)
  *   beat      the third way, `?hand=beat`: as today, but a beat a hair short is still a beat
@@ -22,7 +22,7 @@ if (BASE === null) {
   console.error('drive-omega-in-hand: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built`');
   process.exit(2);
 }
-const [CYCLE, MINUTE] = opt('--at', '3950:34').split(':').map(Number), [WIDE, TALL] = opt('--window', '2400x1292').split('x').map(Number), SECONDS = Number(opt('--seconds', 20)), ROUNDS = Number(opt('--rounds', 2));
+const [CYCLE, MINUTE] = opt('--at', '3950:34').split(':').map(Number), [WIDE, TALL] = opt('--window', '2400x1292').split('x').map(Number), SECONDS = Number(opt('--seconds', 12)), ROUNDS = Number(opt('--rounds', 4));
 const MOMENT = Date.UTC(2026, 11, 5) + (CYCLE + MINUTE / 60) * 600_000;
 setTimeout(() => {
   console.error('drive-omega-in-hand: stopped at its 12-minute limit');
@@ -78,6 +78,13 @@ function watcher({ by }) {
   addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
 }
 
+/** The screen's beats from `from` to `to`, without the gaps a busy page leaves: their length from the many, their phase from the middle one. A hair before the beat is still the beat before: what is put there is not seen sooner. */
+function grid(beats, from, to) {
+  const long = at(beats.slice(1).map((b, k) => b - beats[k]).filter((v) => v > 5), 0.5), count = Math.round((beats[beats.length - 1] - beats[0]) / long), period = (beats[beats.length - 1] - beats[0]) / count;
+  const phase = at(beats.map((b) => (((b - beats[0]) % period) + period * 1.5) % period), 0.5) - period * 0.5, out = [];
+  for (let k = Math.ceil((from - beats[0]) / period) + 1; beats[0] + phase + k * period < to; k += 1) out.push(beats[0] + phase + k * period - 1);
+  return { beats: out, period };
+}
 async function main() {
   const args = process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'];
   const browser = await chromium.launch({ executablePath: findChrome(), args }), wrong = [], all = { off: [], beat: [], on: [] };
@@ -104,7 +111,8 @@ async function main() {
     await take();
     await sleep(SECONDS * 1000);
     const r = await take();
-    const long = at(r.beats.slice(1).map((b, k) => b - r.beats[k]), 0.5);
+    const heard = r.beats.length - 1, even = grid(r.beats, r.beats[0], r.beats[r.beats.length - 1]), long = even.period;
+    r.beats = even.beats;
     let late = 0, skipped = 0, i = 0, j = 0;
     const many = r.beats.length - 1;
     for (let k = 1; k < r.beats.length; k += 1) {
@@ -131,6 +139,7 @@ async function main() {
     if (!hand) s.shown.forEach((p, k) => { const first = s.steps.findIndex((one) => one.at <= p.at) >= 0 ? s.steps.filter((one) => one.at < p.at).pop() : undefined; p.due = first?.at ?? p.at; void k; });
     // (The word of a picture follows its putting, one for one.)
     const puts = s.puts.map((put) => ({ at: put, due: s.shown.find((p) => p.at >= put - 0.5)?.due })).filter((p) => p.due !== undefined);
+    s.beats = grid(s.beats, s.beats[0], s.beats[s.beats.length - 1]).beats;
     let empty = 0, jumps = 0, was = null, v = 0;
     for (let k = 1; k < s.beats.length; k += 1) {
       let now = null;
@@ -158,7 +167,7 @@ async function main() {
       const seen = put === undefined ? undefined : q.beats.find((b) => b >= put);
       if (seen !== undefined) answers.push(seen - roll.at);
     }
-    return { late, many, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
+    return { late, many, heard, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
   const WAYS = ['off', 'beat', 'on'], pages = {};
   for (const way of WAYS) pages[way] = await open(way);
@@ -168,7 +177,7 @@ async function main() {
       await pages[way].page.bringToFront();
       const r = await ride(pages[way]);
       all[way].push(r);
-      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms; ${r.late} of ${r.many} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
+      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
   const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, beat, on] = WAYS.map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, mid, b] = WAYS.map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
