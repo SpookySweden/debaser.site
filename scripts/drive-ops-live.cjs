@@ -36,6 +36,9 @@ const SIZES = [
     await page.goto(`${BASE}/admin/ops`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-verdict]', { timeout: 60_000 });
     await page.waitForSelector('[data-share]', { timeout: 60_000 });
+    await page.waitForSelector('[data-state]', { timeout: 60_000 });
+    // One part of the wishes opened, as a reader would.
+    await page.locator('[data-area] summary').first().click();
     // A signed-in account's first visit shows the PRIVACY first look over the page: shut it.
     const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
     await page.waitForTimeout(2_000);
@@ -54,6 +57,7 @@ const SIZES = [
         return { inner: window.innerWidth, over: Math.max(...over), wide, verdictPx: parseFloat(getComputedStyle(heading).fontSize), textPx: parseFloat(getComputedStyle(document.querySelector('[data-share] p')).fontSize) };
       });
     const first = await measure();
+    await page.evaluate(() => document.querySelector('[data-scroll-pane="page"]')?.scrollTo(0, 0));
     await page.screenshot({ path: path.join(SHOTS, `ops-live-${size.name}-top.png`) });
     await page.setViewportSize({ width: size.viewport.width, height: Math.min(12000, Math.ceil((size.viewport.height + tall) / 0.8) + 300) });
     await page.waitForTimeout(400);

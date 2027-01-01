@@ -255,7 +255,10 @@ const ok = (value, what) => same(Boolean(value), true, what);
   const sessions = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-notes-'));
   const notesFile = path.join(sessions, 'live', 'now.json');
   fs.mkdirSync(path.dirname(notesFile), { recursive: true });
-  const look = () => readLive({ sessions, chats: chatRoot, clock: '2026-01-03T12:00:00Z' }, { waitMs: 60_000 });
+  // No check ever asks GitHub itself: this one never answers.
+  const offline = async () => { throw new Error('offline'); };
+  const none = path.join(sessions, 'none');
+  const look = () => readLive({ sessions, chats: chatRoot, clock: '2026-01-03T12:00:00Z', models: none, steps: null }, { waitMs: 60_000, fetcher: offline });
   const noNotes = await look();
   same([noNotes.notes, noNotes.notesOld], [null, false], 'a missing notes file is no notes');
   same(liveFormat.verdict(noNotes).word, "CAN'T TELL", 'and the page says it cannot tell, never that all is well or quiet');
@@ -272,7 +275,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   const kept = await look();
   same([kept.notes.pieces[0].name, kept.notesOld], ['A made-up piece', true], 'while it is being written, the last good ones, and said to be old');
   fs.writeFileSync(notesFile, JSON.stringify(notes));
-  const noChats = await readLive({ sessions, chats: path.join(chatRoot, 'nowhere'), clock: '2026-01-03T12:00:00Z' }, { waitMs: 60_000 });
+  const noChats = await readLive({ sessions, chats: path.join(chatRoot, 'nowhere'), clock: '2026-01-03T12:00:00Z', models: none, steps: null }, { waitMs: 60_000, fetcher: offline });
   same([noChats.chatsFound, noChats.shares, liveFormat.verdict(noChats).word], [false, null, "CAN'T TELL"], 'no chats folder: nothing is called quiet or 0');
   same(liveFormat.notesFrom({ version: 1, pieces: [{ name: 'a', chats: ['nonsense', 'ABCDEF0123'] }] }).pieces[0].chats, ['abcdef01'], 'chat names are cut to 8 signs and only real ones kept');
 
@@ -311,7 +314,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(liveFormat.verdict(live([...two, piece({ id: 'c', chats: [] })], { aaaaaaaa: at(1), bbbbbbbb: at(1) })).why, '2 pieces are being worked on right now.', 'a piece nobody can tell about is not counted as idle');
 
   /* ------------------------------------------------------------------ the made-up files, by hand */
-  const filled = await readLive({ sessions: reader.fixtureFolders(ROOT).sessions, chats: reader.fixtureFolders(ROOT).chats, clock: reader.fixtureFolders(ROOT).clock }, { waitMs: 60_000 });
+  const filled = await readLive(reader.fixtureFolders(ROOT), { waitMs: 60_000, fetcher: offline });
   same([filled.notes.pieces.length, filled.notes.waiting.length, filled.notes.toLookAt.length], [4, 2, 1], 'the fixtures have something in every part');
   same([filled.shares.hour.answers, filled.shares.today.answers, filled.shares.week.answers], [5, 13, 16], 'counted by hand from the fixtures');
   for (const span of ['hour', 'today', 'week']) same(shown100(filled.shares[span].pieces), 100, `the ${span} adds up`);
@@ -348,6 +351,112 @@ const ok = (value, what) => same(Boolean(value), true, what);
   ok(/<summary[^>]*data-explain[^>]*>/.test(drawnLive) && /<button[^>]*aria-pressed="true"[^>]*data-explain/.test(drawnLive), 'every key says what it does');
   same(['loading', 'refused', 'elsewhere', 'failed'].map((kind) => text(renderToStaticMarkup(React.createElement(LiveBoard, { seen: { kind }, span: 'today', onSpan: () => {} }))).trim()), ['LOADING...', 'NOT FOR THIS ACCOUNT.', 'NOT ON THIS HOST.', 'LIVE DIDN&#x27;T LOAD.'], 'every other answer in a few words');
 
+  /* ------------------------------------------------------------------ done, and what it came to */
+  const more = require(path.join(OUT, 'lib/ops/live-more.js'));
+  same([filled.done.day.length, filled.done.week.length, filled.done.lists.length], [2, 1, 1], 'done: the last 24 hours, the rest of the week, the change list; older left out');
+  same(filled.done.day[0].text, 'A made-up finished thing, out this morning', 'newest first');
+  same(more.liveShare(mine, NOW - 7 * 86_400_000, liveFormat.notesFrom({ version: 1, pieces: [piece({ chats: ['aaaaaaaa'] })] })), null, 'nothing has gone live: not enough to count');
+  same(more.liveShare(mine, NOW - 7 * 86_400_000, liveFormat.notesFrom({ version: 1, pieces: [piece({ state: 'live', chats: ['aaaaaaaa'] })] })), 10 / 15, 'the part that went into what is live');
+
+  /* ------------------------------------------------------------------ the machines */
+  const machines = require(path.join(OUT, 'lib/ops/read-machines.js'));
+  const down = await machines.readGithub(NOW, offline);
+  same([down.running, down.hours], [null, null], 'GitHub not answering is "can\'t tell", never 0');
+  let asked = 0;
+  const answerWith = (body, status = 200, left = '50') => async () => { asked += 1; return { ok: status === 200, status, headers: { get: (name) => (name === 'x-ratelimit-remaining' ? left : name === 'x-ratelimit-reset' ? String(NOW / 1000 + 3600) : null) }, json: async () => body }; };
+  const empty = answerWith({ workflow_runs: [] });
+  same((await machines.readGithub(NOW, empty)).running, 0, 'no run going is 0');
+  await machines.readGithub(NOW + 30_000, empty);
+  same(asked, 1, 'an answer is kept a minute');
+  await machines.readGithub(NOW + 61_000, empty);
+  same(asked, 2, 'then asked again');
+  const full = answerWith({ message: 'rate limit' }, 403, '0');
+  asked = 0;
+  same((await machines.readGithub(NOW, full)).running, null, 'the limit reached is "can\'t tell"');
+  same([(await machines.readGithub(NOW + 120_000, full)).running, asked], [null, 1], 'and nothing is asked until it lifts');
+  const going = async (url) => answerWith(url.includes('/jobs') ? { jobs: [{ status: 'in_progress' }, { status: 'in_progress' }, { status: 'queued' }] } : { workflow_runs: [{ id: 7, status: 'in_progress', created_at: at(30) }, { id: 6, status: 'completed', created_at: at(90) }] })();
+  const busy = await machines.readGithub(NOW, going);
+  same([busy.running, busy.hours[23], busy.hours[22], busy.hours.reduce((a, b) => a + b, 0)], [2, 1, 1, 2], 'computers running, and runs by the hour');
+  const ledgerLine = (machine, from, to) => JSON.stringify({ started: from, ended: to, machine });
+  same(machines.busyToday([ledgerLine('SERVER', at(120), at(60)), ledgerLine('SERVER-2', at(90), at(30)), ledgerLine('laptop', at(500), at(400))].join('\n'), /^SERVER/, NOW), 90, 'two steps side by side count their time once');
+  const steps = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-steps-'));
+  fs.writeFileSync(path.join(steps, 'heavy-step.ledger.jsonl'), ledgerLine('laptop', at(40), at(5)) + '\n');
+  fs.mkdirSync(path.join(steps, 'heavy-step.out'));
+  const worker = (name, pid) => fs.writeFileSync(path.join(steps, 'heavy-step.out', name + '.json'), JSON.stringify({ worker: name, pid, who: 'x', what: 'y', started: at(1) }));
+  worker('gaming-pc', process.pid);
+  worker('google', 999999999);
+  const read = async () => Object.fromEntries((await machines.readMachines({ models: none, steps }, NOW, offline)).machines.map((m) => [m.key, m.word]));
+  same(await read(), { server: 'Free', 'gaming-pc': 'Working', laptop: 'Free', google: 'Asleep' }, 'a step out on a worker is Working; one whose process has ended is not');
+  fs.writeFileSync(path.join(steps, 'laptop.off'), 'x');
+  fs.writeFileSync(path.join(steps, 'heavy-step.second.lock'), JSON.stringify({ started: at(3), pid: process.pid }));
+  same([(await read()).laptop, (await read()).server], ['Off', 'Working'], 'switched off says Off; a held lane says Working');
+  fs.writeFileSync(path.join(steps, 'server-game-hold.on'), '');
+  same((await read()).server, 'Gaming', 'a game on SERVER');
+  const blind = await machines.readMachines({ models: none, steps: null }, NOW, offline);
+  same([...new Set(blind.machines.map((m) => m.word))], ["Can't tell"], 'with no record of steps, every machine is "can\'t tell", which is not "off"');
+  same([blind.freeAnswers, blind.github.running], [null, null], 'and no number is made up');
+  fs.rmSync(steps, { recursive: true, force: true });
+  // The graphics card: what it is doing is what grew since a look a few minutes ago, and nothing older.
+  const cardDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-card-'));
+  const day = new Date(NOW).toISOString().slice(0, 10);
+  const cardAt = async (minutes, ago) => {
+    const file = path.join(cardDir, 'card-days.json');
+    fs.writeFileSync(file, JSON.stringify({ [day]: { busy: 0, idle: 0, game: 0, away: 0, ...minutes } }));
+    const when = new Date(NOW - ago * 60_000);
+    fs.utimesSync(file, when, when);
+    const seen = await machines.readMachines({ models: cardDir, steps: cardDir }, NOW - ago * 60_000, offline);
+    return seen.machines.find((m) => m.key === 'gaming-pc').word;
+  };
+  same(await cardAt({ idle: 5 }, 90), "Can't tell", 'the first look cannot say what the card is doing');
+  same(await cardAt({ idle: 5, game: 1 }, 89), 'Gaming', 'what grew a minute later is what it is doing');
+  same(await cardAt({ idle: 60, game: 2 }, 1), "Can't tell", 'after an hour away, nothing is guessed');
+  same(await cardAt({ idle: 60, game: 2, busy: 1 }, 0), 'Working', 'and then it knows again');
+  fs.rmSync(cardDir, { recursive: true, force: true });
+  same(filled.machines.machines.map((m) => [m.key, m.word]), [['server', 'Working'], ['gaming-pc', "Can't tell"], ['laptop', 'Off'], ['google', 'Asleep']], 'the made-up machines');
+  same([filled.machines.github.running, filled.machines.github.of, filled.machines.machines[0].busy], [7, 40, 90], 'counted by hand: 5 and 2 computers; 90 minutes on SERVER');
+
+  /* ------------------------------------------------------------------ the wishes */
+  const readWishes = require(path.join(OUT, 'lib/ops/read-live.js')).readWishes;
+  const wishFile = path.join(sessions, 'live', 'wishes.json');
+  same(await readWishes(sessions), null, 'no list is said, not shown as empty');
+  fs.writeFileSync(wishFile, '{ "version": 1, "wis');
+  same(await readWishes(sessions), null, 'half written is the same');
+  fs.writeFileSync(wishFile, JSON.stringify({ version: 1, asOf: 'x', wishes: [{ code: 'A', wish: 'a made-up wish', words: 'his own words', evidence: 'a file', state: 'something new', area: 'hills', when: '2026-01-01' }] }));
+  const wished = await readWishes(sessions);
+  same([wished.wishes.length, wished.wishes[0].state], [1, '?'], 'a state it does not know is not hidden');
+  ok(!JSON.stringify(wished).includes('his own words') && !JSON.stringify(wished).includes('a file'), 'the words and the evidence stay where they are');
+  fs.writeFileSync(wishFile, '{ half');
+  same((await readWishes(sessions)).wishes.length, 1, 'while it is being written, the last good list');
+  const wishAnswer = await route.GET(new Request('http://site/api/admin/ops?view=wishes'));
+  const wishBody = await wishAnswer.json();
+  same([wishAnswer.status, wishBody.wishes.wishes.length], [200, 12], 'a local drive reads the made-up list');
+  process.env.NEXT_PUBLIC_AUTH_BACKEND = 'supabase';
+  const noWishes = await route.GET(new Request('http://site/api/admin/ops?view=wishes'));
+  same([noWishes.status, Object.keys(await noWishes.json())], [403, ['error']], 'a stranger is refused the list');
+  process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
+  const counted = more.countStates(wishBody.wishes.wishes);
+  same(counted.reduce((sum, one) => sum + one.count, 0), 12, 'the bar is of every wish');
+  same(counted.map((one) => one.name), ['Live', 'Half done', 'Being built', 'Built, waiting to go live', 'Built but switched off', 'Designed, not started', 'Nobody has it', 'Waits for you', 'Not wanted'], 'in plain names');
+  const areas = more.wishAreas(wishBody.wishes.wishes);
+  same(areas.find((a) => a.area === 'example hills').wishes.map((w) => w.code), ['X3', 'X2', 'X4', 'X1'], 'the forgotten first, the longest lain first');
+  same(more.daysLain('2025-12-10', NOW), 24, 'days lain, by hand');
+
+  /* ------------------------------------------------------------------ what the second half shows */
+  const { WishList } = process.env.OPS_OUT ? require(path.join(OUT, 'components/ops/LiveWishes.js')) : require('./ops-page-out/components/ops/LiveWishes.js');
+  for (const heading of ['DONE', 'MACHINES', 'HELD UP BY', 'WHAT IT CAME TO']) ok(words.includes(heading), 'LIVE shows ' + heading);
+  const inOrder = ['WAITING ON YOU', 'BEING BUILT', 'DONE', 'WHERE CLAUDE GOES', 'MACHINES', 'HELD UP BY'].map((heading) => drawnLive.indexOf('>' + heading));
+  same([...inOrder].sort((a, b) => a - b), inOrder, 'in the order asked for');
+  ok(words.includes('A made-up finished thing, out this morning') && !words.includes('too old to show'), 'what is done, and nothing old');
+  ok(words.includes('7 of 40 running now.') && words.includes('A made-up thing that is slow') && words.includes('Not enough to count yet'), 'machines, what is slow, and an honest no-figure');
+  const silent = text(board({ ...filled, machines: { ...filled.machines, github: more.NO_GITHUB } }));
+  ok(silent.includes("Can&#x27;t tell right now.") && !silent.includes('0 of 40'), 'GitHub not answering is never shown as 0');
+  ok(/<span>WAITING ON YOU<span[^>]*> (?:<!-- -->)?3<\/span>/.test(drawnLive.replace(/<!-- -->/g, '')), 'the count stands with the words');
+  const listed = renderToStaticMarkup(React.createElement(WishList, { seen: { kind: 'here', wishes: wishBody.wishes, now: '2026-01-03T12:00:00Z' } }));
+  const listedWords = text(listed);
+  ok(listedWords.includes('YOUR WISHES FOR THE UNIVERSE 12') && listedWords.includes('Nobody has it: lain 24 days') && listedWords.includes('Example hills: 4, 2 forgotten'), 'the wishes, by area, the forgotten counted');
+  ok(listed.indexOf('data-area="example hills"') < listed.indexOf('data-area="example sea"') && !listed.includes('<details open'), 'areas with the forgotten first, folded');
+  ok(text(renderToStaticMarkup(React.createElement(WishList, { seen: { kind: 'none' } }))).includes("The list can&#x27;t be read right now."), 'no list says so');
+
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(chatRoot, { recursive: true, force: true });
   fs.rmSync(sessions, { recursive: true, force: true });
@@ -360,6 +469,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
       ['a missing notes file read as an empty one', 'lib/ops/read-live.js', 'read ?? kept.good', 'read ?? kept.good ?? { pieces: [], waiting: [], toLookAt: [], heldUpBy: [], coordinator: [], thinking: [] }'],
       ['a quiet chat shown as working', 'lib/ops/live-format.js', 'exports.QUIET_MINUTES = 20', 'exports.QUIET_MINUTES = 100000'],
       ['a stranger let in', 'api/admin/ops/route.js', 'if (!(await', 'if (false && !(await'],
+      ['GitHub not answering shown as 0', 'lib/ops/live-more.js', 'NO_GITHUB = { running: null', 'NO_GITHUB = { running: 0'],
     ];
     const copy = path.join(__dirname, 'ops-page-plant');
     for (const [fault, file, from, to] of PLANTS) {

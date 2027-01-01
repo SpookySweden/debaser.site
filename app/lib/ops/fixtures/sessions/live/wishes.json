@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "asOf": "2026-01-03T09:00:00Z",
+  "wishes": [
+    {
+      "code": "X1",
+      "wish": "Made-up hills that roll properly",
+      "words": "(made up)",
+      "when": "2025-12-01",
+      "area": "example hills",
+      "state": "live",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Nothing"
+    },
+    {
+      "code": "X2",
+      "wish": "A made-up river that finds its own way down",
+      "words": "(made up)",
+      "when": "2025-12-20",
+      "area": "example hills",
+      "state": "nobody",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Somebody takes it"
+    },
+    {
+      "code": "X3",
+      "wish": "A made-up cave that is dark inside",
+      "words": "(made up)",
+      "when": "2025-12-10",
+      "area": "example hills",
+      "state": "nobody",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Somebody takes it"
+    },
+    {
+      "code": "X4",
+      "wish": "Made-up weather over the hills",
+      "words": "(made up)",
+      "when": "2025-12-05",
+      "area": "example hills",
+      "state": "partly",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "The second half"
+    },
+    {
+      "code": "X5",
+      "wish": "A made-up cloud that has a shadow",
+      "words": "(made up)",
+      "when": "2025-12-22",
+      "area": "example sky",
+      "state": "being built",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Finish it"
+    },
+    {
+      "code": "X6",
+      "wish": "A made-up second moon",
+      "words": "(made up)",
+      "when": "2025-12-22",
+      "area": "example sky",
+      "state": "off",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Switch it on"
+    },
+    {
+      "code": "X7",
+      "wish": "A made-up comet with a long tail",
+      "words": "(made up)",
+      "when": "2025-12-15",
+      "area": "example sky",
+      "state": "designed",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Build it"
+    },
+    {
+      "code": "X8",
+      "wish": "A made-up blue sky",
+      "words": "(made up)",
+      "when": "2025-12-02",
+      "area": "example sky",
+      "state": "live",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Nothing"
+    },
+    {
+      "code": "X9",
+      "wish": "A made-up choice of sea colour",
+      "words": "(made up)",
+      "when": "2025-12-28",
+      "area": "example sea",
+      "state": "waits for him",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Your answer"
+    },
+    {
+      "code": "X10",
+      "wish": "Made-up waves that break",
+      "words": "(made up)",
+      "when": "2025-12-29",
+      "area": "example sea",
+      "state": "branch",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Put it live"
+    },
+    {
+      "code": "X11",
+      "wish": "A made-up idea dropped",
+      "words": "(made up)",
+      "when": "2025-12-03",
+      "area": "example sea",
+      "state": "not wanted",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Nothing"
+    },
+    {
+      "code": "X12",
+      "wish": "Made-up tides",
+      "words": "(made up)",
+      "when": "2025-12-04",
+      "area": "example sea",
+      "state": "live",
+      "evidence": "made up",
+      "missing": "made up",
+      "next": "Nothing"
+    }
+  ]
+}

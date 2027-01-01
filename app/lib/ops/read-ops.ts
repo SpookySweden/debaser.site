@@ -10,7 +10,7 @@ import path from 'node:path';
 import { cardDaysFrom, cardFrom, DAYS_SHOWN, listFrom, mapFrom, nightFrom, usageFrom, type OpsData, type OpsList, type OpsNight } from './ops-format';
 
 /** `chats` and `clock` are LIVE's (`read-live.ts`): the saved chats, and a made-up time for the made-up files. */
-export type OpsFolders = { models: string; sessions: string; chats?: string; clock?: string };
+export type OpsFolders = { models: string; sessions: string; chats?: string; clock?: string; steps?: string; githubFile?: string };
 
 export const SERVER_FOLDERS: OpsFolders = { models: 'I:\\DEBASER\\free-models', sessions: 'I:\\DEBASER\\sessions' };
 
@@ -23,6 +23,8 @@ export function fixtureFolders(root: string): OpsFolders {
     models: path.join(/* turbopackIgnore: true */ base, 'free-models'),
     sessions: path.join(/* turbopackIgnore: true */ base, 'sessions'),
     chats: path.join(/* turbopackIgnore: true */ base, 'chats'),
+    steps: path.join(/* turbopackIgnore: true */ base, 'steps'),
+    githubFile: path.join(/* turbopackIgnore: true */ base, 'github.json'),
     // The made-up chats are all from that morning.
     clock: '2026-01-03T12:00:00Z',
   };
@@ -59,7 +61,7 @@ async function json(file: string): Promise<unknown> {
   }
 }
 
-async function lists(folder: string): Promise<OpsList[]> {
+export async function readLists(folder: string): Promise<OpsList[]> {
   const days = ((await names(folder)) ?? []).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort().reverse().slice(0, DAYS_SHOWN);
   const read = await Promise.all(days.map(async (name) => listFrom(name.slice(0, 10), await json(inside(folder, name)))));
   return read.filter((list): list is OpsList => list !== null);
@@ -88,9 +90,9 @@ export async function readOps(folders: OpsFolders): Promise<OpsData | null> {
     jobs(inside(queue, 'waiting')),
     jobs(inside(queue, 'ready')),
     jobs(inside(queue, 'failed')),
-    lists(inside(folders.models, 'changelog')),
-    lists(inside(folders.models, 'bughunt')),
-    lists(inside(folders.models, 'lore')),
+    readLists(inside(folders.models, 'changelog')),
+    readLists(inside(folders.models, 'bughunt')),
+    readLists(inside(folders.models, 'lore')),
     lastNight(inside(folders.sessions, 'night')),
   ]);
   return {
