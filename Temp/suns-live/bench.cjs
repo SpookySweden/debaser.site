@@ -4,8 +4,9 @@
  * The ride's numbers (eye, moment, light) are written down picture by picture as the page hands them over; then each kernel is given all 720 again and again. Each kernel's list and picture are set beside the first one's.
  */
 const fs = require('node:fs'), { stand, W, H } = require('../every-speck/kit.cjs'), { way, N } = require('../every-speck/road.cjs'), [which, ...names] = process.argv.slice(2), ROUNDS = 5;
-const T = stand(which, { on: true }), to = T.far(), rides = []; let made = null;
+const rides = []; let made = null;
 const Instance = WebAssembly.Instance; { WebAssembly.Instance = function (m, more) { const i = new Instance(m, more), e = i.exports, lay = e.lay; if (e.deal === undefined || e.sky === undefined) return i; made = e; return { exports: { ...e, memory: e.memory, lay(w, h) { rides.push([new Uint8Array(e.memory.buffer, e.at(0), 256).slice(), new Uint8Array(e.memory.buffer, e.at(1), 256).slice()]); lay(w, h); } } }; }; }
+const T = stand(which, { on: true }), to = T.far();
 T.off(6000, 60); for (let n = 0; n < N; n += 1) { T.hold(way(n, to)); T.step(); T.draw(); }
 const part = (k, size) => new Uint8Array(made.memory.buffer, made.at(k), size).slice(), tables = [[2, part(2, 2048)], [3, part(3, 1024)], [4, part(4, (65536 + 16384 + 4096) * 4)], [5, part(5, 65536)]], at = (l, f) => [...l].sort((a, b) => a - b)[Math.floor(l.length * f)], ms = globalThis.__ms;
 const K = names.map((n) => { const e = new Instance(new WebAssembly.Module(fs.readFileSync(`Temp/suns-live/out/${n}.wasm`))).exports; e.open(); e.window(W * H); const k = e.exports ?? e; for (const [w, b] of tables) new Uint8Array(k.memory.buffer, k.at(w), b.length).set(b); k.galaxy(); return { n, k, t: [[], [], [], []], diff: 0, sums: null }; });
