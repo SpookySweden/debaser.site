@@ -169,7 +169,7 @@ export function useReached({ goTo, answer }: { goTo: (talk: string) => void; ans
             <>
               <h2 className="ft-title">{reached.name}</h2>
               {['ANSWER', 'WRITE A LETTER', 'REPORT'].map((each) => (
-                <button key={each} type="button" className="ft-line" onClick={() => (each === 'ANSWER' ? close(() => answer(reached.talk, reached.name)) : setTold('This is a sketch: nothing is sent.'))} data-explain={each === 'ANSWER' ? 'Answers this person.' : 'Only a sketch: nothing happens.'}>
+                <button key={each} type="button" className="ft-line" onClick={() => (each === 'ANSWER' ? close(() => answer(reached.talk, reached.name)) : setTold('This is a sketch: nothing is sent.'))} data-explain={each === 'ANSWER' ? 'Writes an answer to this person.' : 'Only a sketch: nothing happens here.'}>
                   {each}
                 </button>
               ))}
