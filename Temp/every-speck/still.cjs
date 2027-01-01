@@ -4,12 +4,12 @@ const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf
 const ways = (rest.find((a) => /^[\d,]+$/.test(a)) ?? '1000,100,20').split(',').map(Number), set = rest.filter((a) => a.includes('=')).map((a) => a.split('=')), OUT = path.join(__dirname, 'out'), name = [which, ...set.map((s) => s.join(''))].join('-'), fileOf = (what, ly) => path.join(OUT, `${name}-${what}-${ly}.png`);
 /** One engine's pictures, in a process of its own: two in one share a clock, and the clouds of the first stood still. */
 async function one(what) {
-  const T = stand(which, { on: what === 'new' }); if (what === 'new') for (const [k, v] of set) T.A.ANY_SUN[k] = Number(v);
+  const T = stand(which, { on: what === 'new', times: true }); if (what === 'new') for (const [k, v] of set) T.A.ANY_SUN[k] = Number(v);
   for (const ly of ways) {
     T.off(ly); const b = T.shown(); await sharp(b, { raw: { width: W, height: H, channels: 4 } }).resize(W * 2, H * 2, { kernel: 'nearest' }).png().toFile(fileOf(what, ly));
     let lit = 0, all = 0; for (let i = 0; i < b.length; i += 4) { const v = Math.max(b[i], b[i + 1], b[i + 2]); all += v; if (v > 24) lit += 1; }
     const q = what === 'new' ? T.A.crowdSeen() : null, t = T.took.slice(-30).sort((a, z) => a - z);
-    console.log(`${what} ${ly} ly (truly ${T.far().toFixed(1)}): ${((100 * lit) / (W * H)).toFixed(1)}% of the dots lit, mean light ${(all / (W * H)).toFixed(1)}` + (q ? `; ${q.many} suns in it, ${q.dealt} dealt from ${q.boxes} boxes, nearest ${Math.min(...q.far).toFixed(0)} ly; ${t[t.length >> 1]?.toFixed(1)} ms the crowd (one in twenty ${t[(t.length * 0.95) | 0]?.toFixed(1)})` : ''));
+    console.log(`${what} ${ly} ly (truly ${T.far().toFixed(1)}): ${((100 * lit) / (W * H)).toFixed(1)}% of the dots lit, mean light ${(all / (W * H)).toFixed(1)}` + (q ? `; ${q.many} suns in it, ${q.dealt} dealt from ${q.boxes} boxes, nearest ${Math.min(...q.far).toFixed(0)} ly; ${t[t.length >> 1]?.toFixed(1)} ms the crowd (one in twenty ${t[(t.length * 0.95) | 0]?.toFixed(1)}), of it ${['the dust', 'the dealing', 'the laying down', 'carrying the picture'].map((w, n) => `${w} ${globalThis.__crowd.slice(-30).map((c) => c[n]).sort((a, z) => a - z)[15].toFixed(1)}`).join(', ')}` : ''));
   }
 }
 if (only !== null) void one(only);

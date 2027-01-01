@@ -64,6 +64,8 @@ export function tablesFor(field: Field): Tables {
   return t;
 }
 
+/** How much of its paleness a faint sun's ink loses. */
+const DEEP = 0.6;
 /** The inks, each mixed of the page's own dyes: sixteen hot ones, sixteen swollen ones. */
 const HOT = [['light-blue', 'white', 0.35], ['white', 'light-blue', 0.2], ['light-blue', 'white', 0.1], ['white', 'vellum', 0.3], ['light-blue', 'white', 0.6], ['white', 'white', 0], ['vellum', 'white', 0.5], ['light-blue', 'royal-blue', 0.25]] as const;
 const COOL = [['tangerine', 'vellum', 0.35], ['tangerine', 'sepia-paper', 0.4], ['light-red', 'tangerine', 0.5], ['vellum', 'tangerine', 0.3], ['tangerine', 'white', 0.25], ['coral', 'tangerine', 0.6], ['sepia-paper', 'tangerine', 0.3], ['light-red', 'tangerine', 0.2]] as const;
@@ -75,7 +77,9 @@ function inked(k: Kernel, palette: Palette): void {
   const out = floats(k, 3, 64 * 4);
   const put = (n: number, [a, b, much]: readonly [Parameters<typeof dye>[1], Parameters<typeof dye>[1], number]): void => {
     const [p, q] = [dye(palette, a), dye(palette, b)];
-    for (let c = 0; c < 3; c += 1) out[n * 4 + c] = ((p >>> (8 * c)) & 255) * (1 - much) + ((q >>> (8 * c)) & 255) * much;
+    const ink = [0, 8, 16].map((c) => ((p >>> c) & 255) * (1 - much) + ((q >>> c) & 255) * much), least = Math.min(...ink), most = Math.max(...ink), deep = most / Math.max(1, most - DEEP * least);
+    // (And 32 on, the same ones deeper, for the faint: a pale ink made dark is grey.)
+    for (let c = 0; c < 3; c += 1) [out[n * 4 + c], out[(n + 32) * 4 + c]] = [ink[c], (ink[c] - DEEP * least) * deep];
   };
   for (let n = 0; n < 16; n += 1) { put(n, HOT[n % 8]); put(16 + n, COOL[n % 8]); }
 }

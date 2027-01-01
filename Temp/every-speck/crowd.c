@@ -96,8 +96,9 @@ static inline void one_(short *p, V full, f32 w) { wasm_v128_store64_lane(p, cov
 
 __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
   const i32 cells = w * h; __builtin_memset(LIGHT, 0, (unsigned long)cells * 8);
-  for (i32 n = 0; n < many; n += 1) { const f32 m = SM[n], sx = SX[n] - 0.5f, sy = SY[n] - 0.5f, X = floorOf(sx), Y = floorOf(sy); const i32 x = (i32)X, y = (i32)Y; const V ink = wasm_v128_load(INKS + (SI[n] & 63) * 4);
-    if (m <= 1) { const f32 a = crisp(sx - X), b = crisp(sy - Y); const V c = twice(MUL(ink, F(m)));
+  for (i32 n = 0; n < many; n += 1) { const f32 m = SM[n], sx = SX[n] - 0.5f, sy = SY[n] - 0.5f, X = floorOf(sx), Y = floorOf(sy); const i32 x = (i32)X, y = (i32)Y; V ink = wasm_v128_load(INKS + (SI[n] & 63) * 4);
+    /* (A faint one is ONE dot, whole, in its own colour and the deeper the fainter it is: shared between four it was a grey smudge. Near a full dot it begins to share, so that the bright ones glide.) */
+    if (m <= 1) { const f32 t = cl((m - 0.75f) * 4), hard = P[21] / most_(0.002f, t), a = cl((sx - X - 0.5f) * hard + 0.5f), b = cl((sy - Y - 0.5f) * hard + 0.5f); ink = ADD(MUL(ink, F(m)), MUL(wasm_v128_load(INKS + ((SI[n] & 31) + 32) * 4), F(1 - m))); const V c = twice(MUL(ink, F(m)));
       if (x >= 0 && y >= 0 && x + 1 < w && y + 1 < h) { short *p = LIGHT + (y * w + x) * 4; if (b < 1) two(p, c, parts((1 - a) * (1 - b), a * (1 - b))); if (b > 0) two(p + w * 4, c, parts((1 - a) * b, a * b)); continue; }
       const f32 e[4] = { (1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b }; for (i32 k = 0; k < 4; k += 1) { const i32 u = x + (k & 1), v = y + (k >> 1); if (u < 0 || v < 0 || u >= w || v >= h) continue; one_(LIGHT + (v * w + u) * 4, c, e[k]); } continue; }
     /* Brighter than a dot can be: it spills over, the more there is the wider, a little farther along two lines; its middle goes toward white. */
