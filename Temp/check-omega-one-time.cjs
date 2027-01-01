@@ -412,19 +412,22 @@ function part(name, mine, come) {
   if (name === 'storm-seam') {
     const C = require(path.join(mine, 'backdrops/starfieldplus/climate.js')), R = require(path.join(mine, 'backdrops/starfieldplus/storm-record.js'));
     const seam = C.RUN.serves * R.STEP_S;
-    let [stood, other, twice, leaps, most, none, steps, where] = [0, 0, 0, 0, 0, 0, 0, ''];
+    let [stood, other, twice, leaps, most, none, steps, where, out] = [0, 0, 0, 0, 0, 0, 0, '', 0];
     for (const [n, gas] of [[0, false], [1, true], [2, true], [3, false]]) {
       const a = first(2 * seam - 200);
       go(a, dotOf(a, n), null, gas);
       pass([a], 60, 30);
       const passed = new Map();
       let last = new Map();
+      const dim = new WeakMap();
       const look = (fresh) => {
         const list = a.galaxy.storms.list;
         steps += 1;
         if (fresh && list.length === 0) none += 1;
         // (Two at one place: one that the next run has too, and nobody knew it again.)
         if (list.some((one, i) => one.light > 0.3 && !one.over && list.some((also, j) => j > i && also.light > 0.3 && !also.over && one.x * also.x + one.y * also.y + one.z * also.z > Math.cos(0.1)))) twice += 1;
+        // (One goes out in four seconds once it is over, and never before: none fades in a second because its past is being looked for.)
+        for (const one of list) { if (!one.over && dim.has(one) && dim.get(one) - one.light > 0.05) out += 1; dim.set(one, one.light); }
         const now = new Map(list.map((one) => [one, [one.name, one.x, one.y, one.z, ...one.law.blown]]));
         for (const [one, [name, x, y, z, ...blown]] of now) {
           const was = last.get(one);
@@ -457,6 +460,7 @@ function part(name, mine, come) {
     }
     ok(stood >= 4, `four worlds, each over a hand-over of the weather's runs: ${stood} storms stood before it and after it, by the same names`);
     ok(other === 0 && twice === 0, `none took another name where it stood (${other}), nor stood there twice (${twice} looks)`);
+    ok(out === 0, `none went out before its time (${out} looks)`);
     ok(leaps === 0, `in ${steps} looks no storm and no cloud leapt: the wind blew it ${most.toFixed(3)} at the most in a tenth of a second${leaps > 0 ? `; ${leaps} did, the first: ${where}` : ''}`);
     ok(none < 12, `time run back half a minute: the same storms, at once (${none} moments otherwise, where one comes or goes)`);
   }
