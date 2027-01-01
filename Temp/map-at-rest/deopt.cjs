@@ -11,7 +11,7 @@ const path = require('node:path');
 const [N, M] = process.argv.slice(2, 4);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deopt-')), log = path.join(dir, 'v8.log'), out = path.join(dir, 'ride.json');
 const run = spawnSync(process.execPath, ['--log-code', '--log-deopt', '--no-logfile-per-isolate', `--logfile=${log}`, path.join(__dirname, 'why.cjs'), N, M], { encoding: 'utf8', env: { ...process.env, RIDE_OUT: out }, maxBuffer: 1 << 28 });
-console.log(run.stdout.split('\n').filter((l) => /^WHY/.test(l)).join('\n'));
+console.log(run.stdout);
 if (run.status !== 0) { console.error(run.stderr); process.exit(1); }
 const { mark, shots } = JSON.parse(fs.readFileSync(out, 'utf8'));
 const names = new Map(), made = [], thrown = [];
