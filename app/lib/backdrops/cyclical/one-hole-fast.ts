@@ -1,5 +1,7 @@
-import { BEAM, BEND, cosTurn, faintest, glowOf, heated, innerAt, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, strokeOne, strokeTwo, LEAST_STROKE, PIECES, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
+import { BEAM, cosTurn, faintest, glowOf, heated, innerAt, litOf, luck, putDot, RIM, rimAt, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, strokeOne, strokeTwo, LEAST_STROKE, PIECES, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
 import { HOLE_STARS } from './one-hole-kernel';
+import { LIGHT, WAYS_OF_LIGHT } from './one-hole-light';
+import { LAPS } from './one-hole-pair';
 
 /**
  * ONE BLACK HOLE's stars by a small kernel (`one-hole-kernel.ts`): what `starsOf` does for one galaxy, for all of a ring's in one call: the same dots, to the last bit, in the same order.
@@ -10,7 +12,7 @@ export const FAST = { on: true, last: 0 };
 const MANY = 1024;
 
 type Kernel = { readonly memory: WebAssembly.Memory; where(k: number): number; stars(n: number, off: number): number };
-type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; many: Float64Array; stay: Float64Array; size: Float64Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
+type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; many: Float64Array; stay: Float64Array; size: Float64Array; mx: Float64Array; my: Float64Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
 let room: Room | null | undefined;
 function roomNow(): Room | null {
   if (room !== undefined) return room;
@@ -24,10 +26,12 @@ function roomNow(): Room | null {
     sameInto(new Float32Array(buffer, kernel.where(0), SAME.ids * SAME.each * SAME.of));
     wayRound(1);
     doubles(1, WAYS.at.length).set(WAYS.at);
+    doubles(21, WAYS_OF_LIGHT.direct.length).set(WAYS_OF_LIGHT.direct);
+    doubles(22, WAYS_OF_LIGHT.other.length).set(WAYS_OF_LIGHT.other);
     room = {
-      stars: kernel.stars, num: doubles(2, 64), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
+      stars: kernel.stars, num: doubles(2, 96), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
       x: doubles(9, out), y: doubles(10, out), z: new Float32Array(buffer, kernel.where(11), out), light: doubles(12, out), heat: doubles(13, out), pressed: doubles(14, out),
-      meal: whole(15, out), star: whole(16, out), kind: whole(17, out), many: doubles(18, MANY), stay: doubles(19, MANY), size: doubles(20, MANY),
+      meal: whole(15, out), star: whole(16, out), kind: whole(17, out), many: doubles(18, MANY), stay: doubles(19, MANY), size: doubles(20, MANY), mx: doubles(23, MANY), my: doubles(24, MANY),
     };
   } catch {
     // (No WebAssembly here, or not enough of it: the plain way.)
@@ -55,13 +59,15 @@ export function begin(of: Hole, like: Meal, at: number, seconds: number, w: numb
   const feast = of.feast ?? 0.7;
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
-    RING.ring, RING.uneven, innerAt(r), RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, 0, 0, 0, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart]);
+    RING.ring, RING.uneven, innerAt(r), RING.turn, RING.life, RING.longer, RING.lag, RING.thick, LIGHT.m4, LIGHT.MOST, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, 0, 0, 0, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart,
+    litOf(feast), rimAt(r), RIM.least, LAPS.same, of.pair == null ? 0 : 1]);
+  if (of.pair != null) k.num.set([of.pair.dx, of.pair.dy, of.pair.r, of.pair.pulls, of.pair.faces, of.pair.settles, roomAt(of.pair.r)], 58);
   return true;
 }
 /** One more galaxy: `many` stars, of which `stay` stay in the ring; `size` cells big as it began to fall. */
-export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number, size: number): void {
+export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number, size: number, mx = 0, my = 0): void {
   const k = room as Room;
-  // (Each may be a stroke of five.)
+  // (Each may be a stroke of five, and once more in the rim.)
   const takes = 6 * (Math.ceil(Math.max(many, stay)) + 1);
   if (used + takes > MANY * SAME.each * 8) lay();
   used += takes;
@@ -74,6 +80,8 @@ export function add(id: number, at: number, dx: number, dy: number, beam: number
   k.many[n] = many;
   k.stay[n] = stay;
   k.size[n] = size;
+  k.mx[n] = mx;
+  k.my[n] = my;
   const lean = LEANS[id];
   k.lean[n * 2] = Number.isNaN(lean) ? (LEANS[id] = cosTurn(luck(id, 77))) : lean;
   k.lean[n * 2 + 1] = Number.isNaN(LEANT[id]) ? (LEANT[id] = sinTurn(luck(id, 77))) : LEANT[id];
@@ -93,7 +101,8 @@ export function lay(): void {
   FAST.last += many;
   for (let q = 0; q < many; q += 1) {
     const m = k.meal[q];
-    const kind = k.kind[q];
+    const rim = k.kind[q] > 3;
+    const kind = rim ? k.kind[q] - 4 : k.kind[q];
     given.id = k.who[m];
     if (kind === 3) {
       if (luck(given.id, k.star[q], 7) < k.beam[m]) thrown(hole, given, k.star[q], k.x[q], now);
@@ -102,7 +111,7 @@ export function lay(): void {
     let light = k.light[q];
     SPOT.x = k.x[q];
     SPOT.y = k.y[q];
-    if (hole.pull != null) {
+    if (hole.pull != null && !rim) {
       light *= hole.pull(SPOT);
       if (!(light > 0.03)) continue;
     }
@@ -111,4 +120,9 @@ export function lay(): void {
     if (pressed * 3.2 < 1) ink = (typeof given.inks === 'function' ? given.inks() : given.inks)[kind];
     putDot(SPOT.x, SPOT.y, k.z[q], k.heat[q] > 0 ? heated(ink, k.heat[q], pressed) : ink, Math.min(1, light), given.id);
   }
+}
+/** A ring is laid, all of it: it is let go (through what pulls at it, it would keep its whole universe). */
+export function done(): void {
+  hole = null;
+  given = null;
 }
