@@ -50,7 +50,8 @@ const OUT = 'Temp/shots/worlds';
   const wait = async (holds, most = 30_000) => { const from = Date.now(); for (;;) { const now = await list(); if (holds(now)) return now; if (Date.now() - from > most) return null; await sleep(200); } };
   // In, as the drive of MARK AND GO goes: a few rolls at a spot, then the + key, which goes in to the galaxy nearest the middle; then rolled in till a sun is come to and says what it has.
   const title = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
-  const inside = (t) => / (GALAXY|SYSTEM|STAR|PLANET)$/.test(t), has = (l) => l?.up === true && l.cards.length >= 4;
+  const inside = (t) => / (GALAXY|SYSTEM|STAR|PLANET)$/.test(t), has = (l) => l?.up === true && l.cards.length >= 3;
+  const corner = () => page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText.replace(/\n+/g, ' | ') ?? '');
   let now = null, rolls = 0;
   for (const [px, py] of [[0.4, 0.4], [0.62, 0.42], [0.33, 0.62], [0.55, 0.65], [0.7, 0.3], [0.25, 0.3], [0.5, 0.5]]) {
     await page.mouse.move(WIDE * px, TALL * py);
@@ -61,6 +62,7 @@ const OUT = 'Temp/shots/worlds';
       now = await wait(has, 4000) ?? (await list());
     }
     console.log(`${rolls} rolls, ${await title()}`, JSON.stringify(now));
+    if (!has(now)) console.log(`  the corner: ${await corner()}`);
     if (has(now)) break;
     for (let n = 0; n < 9 && inside(await title()); n += 1) { await page.keyboard.press('Escape'); await sleep(900); }
   }
