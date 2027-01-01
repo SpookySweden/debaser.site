@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import { useMusicPlayer } from '../../../MusicPlayerProvider';
 import FindListen from './FindListen';
-import { useHearing } from './hear';
+import type { Hearing } from './hear';
 import HearingNow, { NowLine } from './HearingNow';
 import { keepPart, keptNow } from './kept';
 import Music from './Music';
 import { startWatching, stopWatching, type Now } from './player';
 import Showing from './Showing';
-import Sounds from './Sounds';
+import SoundShelves from './SoundShelves';
 import type { Sound } from './sounds';
 import { useSteps } from './steps';
 import type { Watch } from './things';
@@ -25,7 +25,7 @@ const PARTS: readonly { id: ListenPart; label: string; explain: string }[] = [
 const isPart = (value: string | undefined): value is ListenPart => PARTS.some((each) => each.id === value);
 
 /** LISTEN: a touch and it plays, in the site's one player; the line above the foot holds what is on. */
-export default function ListenView({ chosen, onDoors }: { /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
+export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing: Hearing; /** Gone on with from the doors: it is open at once. */ goes?: Sound; /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
   const [part, setPart] = useState<ListenPart>(() => {
     const kept = keptNow().parts.listen;
     return isPart(kept) ? kept : 'music';
@@ -36,7 +36,6 @@ export default function ListenView({ chosen, onDoors }: { /** Come in by the thr
   const [open, setOpen] = useState<{ sound: Sound | null } | null>(null);
   const [video, setVideo] = useState<{ now: Now; near: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
-  const hearing = useHearing();
   const player = useMusicPlayer();
   const { playing, toggle } = player;
 
@@ -58,6 +57,12 @@ export default function ListenView({ chosen, onDoors }: { /** Come in by the thr
       return null;
     });
   }, []);
+  // (A level of its own, entered after the door's: back leads to the list.)
+  useEffect(() => {
+    if (goes === undefined) return;
+    const timer = window.setTimeout(() => setOpen({ sound: goes }), 0);
+    return () => window.clearTimeout(timer);
+  }, [goes]);
   const seen = useRef<Now | null>(null);
   useEffect(() => {
     seen.current = video?.now ?? null;
@@ -82,7 +87,7 @@ export default function ListenView({ chosen, onDoors }: { /** Come in by the thr
           </button>
         ))}
       </nav>
-      {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <Sounds key={part} of={part} hearing={hearing} onPressed={show} />}
+      {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <SoundShelves key={part} of={part} hearing={hearing} onPressed={show} />}
       {finding ? <FindListen part={part} today={today} hearing={hearing} play={play} onPressed={show} /> : null}
       {open !== null ? <HearingNow sound={open.sound} hearing={hearing} /> : null}
       {video !== null ? <Showing now={video.now} near={video.near} today={today} onChange={(next) => play(next, [video.now.thing, ...video.near])} onWord={null} /> : null}

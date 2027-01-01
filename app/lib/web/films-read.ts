@@ -23,7 +23,7 @@ import type { WebItem } from './types';
 import { buildUrl, isSafeIdentifier } from './urls';
 import { askServer, hitToItem, wildcardServers } from './wildcard-search';
 
-export type FilmsAsk = { source: FilmSourceId; part: FilmPart; words: string; page: string | null };
+export type FilmsAsk = { source: FilmSourceId; part: FilmPart; words: string; page: string | null; /** With nothing typed: TMDB's of these ten years. */ decade?: number | null };
 
 export type FilmsDeps = {
   fetch: FetchLike;
@@ -127,9 +127,9 @@ function pageNumber(page: string | null, last: number): number {
 const tmdbType = (part: FilmPart) => (part === 'movies' ? 'movie' : 'tv');
 
 /** One page of TMDB's films or shows: the words' matches, or with none its own list of what is popular. Throws on a failure. */
-async function tmdbHits(part: FilmPart, words: string, page: number, fetchImpl: FetchLike): Promise<{ hits: TmdbHit[]; pages: number }> {
+async function tmdbHits(part: FilmPart, words: string, page: number, fetchImpl: FetchLike, decade: number | null = null): Promise<{ hits: TmdbHit[]; pages: number }> {
   const type = tmdbType(part);
-  const body = await tmdbJson(words === '' ? popularUrl(type, page) : typedSearchUrl(type, words, page), fetchImpl);
+  const body = await tmdbJson(words === '' ? popularUrl(type, page, decade) : typedSearchUrl(type, words, page), fetchImpl);
   return { hits: toHits(body, type), pages: totalPages(body) };
 }
 
@@ -140,7 +140,7 @@ async function fromTmdb(ask: FilmsAsk, deps: FilmsDeps): Promise<FilmsAnswer> {
   if (token === '') return nothing('NOT SET UP');
   const fetchImpl = withTmdbToken(token, deps.fetch);
   const at = pageNumber(ask.page, 10);
-  const { hits, pages } = await tmdbHits(ask.part, ask.words, at, fetchImpl);
+  const { hits, pages } = await tmdbHits(ask.part, ask.words, at, fetchImpl, ask.decade ?? null);
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
   const shelf = ask.words === '' ? hits.filter((hit) => !keptOffShelf(hit.title)) : hits;
   const items = await Promise.all(shelf.map(async (hit) => kinoItem(hit, await detailsOf(hit, fetchImpl), fetchedAt)));

@@ -117,3 +117,6 @@ export function archiveSeconds(value: unknown): number | null {
   const minutes = /^(\d{1,3}(?:\.\d+)?)\s*(?:min|mins|minutes?|m)\.?$/i.exec(text);
   return minutes ? Math.round(Number(minutes[1]) * MINUTE) : null;
 }
+
+/** The decades films and series can be asked for (`/api/web/films?decade=`), the newest first. */
+export const FILM_DECADES: readonly number[] = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930, 1920];

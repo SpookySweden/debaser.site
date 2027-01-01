@@ -1,5 +1,5 @@
 import { readFilms } from '../../../lib/web/films-read';
-import { isFilmSource } from '../../../lib/web/films';
+import { FILM_DECADES, isFilmSource } from '../../../lib/web/films';
 import { viewerCountry } from '../../../lib/web/kino-sources';
 import { isFilmPart } from '../../../lib/web/media-parts';
 import { pictureGuard } from '../../../lib/web/pictures/guard';
@@ -11,7 +11,7 @@ import { noteSeenLater } from '../../../lib/web/seen-items';
 /**
  * MOVIES and SHOWS on MEDIA (films.ts, films-read.ts):
  *
- *   GET /api/web/films?part=<movies|shows>&source=<tmdb|jellyfin|archive|youtube>[&q=<words>][&page=<from the last answer>]
+ *   GET /api/web/films?part=<movies|shows>&source=<tmdb|jellyfin|archive|youtube>[&q=<words>][&decade=<1980>][&page=<from the last answer>]
  *     -> { items, next, problem, silent?, searchOnly? }
  *
  * One source a request, so none waits for another. Open to signed-out visitors, like all of MEDIA. The viewer's country
@@ -39,12 +39,14 @@ export async function GET(request: Request): Promise<Response> {
   const source = params.get('source');
   const q = params.get('q') ?? '';
   const page = params.get('page');
+  const decade = params.get('decade') === null ? null : Number(params.get('decade'));
+  if (decade !== null && !FILM_DECADES.includes(decade)) return json({ error: 'There is no such decade.' }, 400);
   if (!isFilmPart(part) || !isFilmSource(source)) return json({ error: 'There is no such source.' }, 400);
   if (q.length > 600 || (page !== null && page.length > 900)) return json({ error: 'That search is too long.' }, 400);
 
   const answer = await readFilms(
     // Only the words of a search go anywhere (`searchText`: letters and digits, at most 8 words).
-    { source, part, words: searchText(q) ?? '', page },
+    { source, part, words: searchText(q) ?? '', page, decade },
     {
       fetch: cachedFetch,
       env: { TMDB_READ_TOKEN: process.env.TMDB_READ_TOKEN, YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY },

@@ -222,11 +222,13 @@ const DAILY_TV = '10763|10764|10766|10767';
 /**
  * TMDB's popular films or shows, for MOVIES and SHOWS with nothing typed: its own popularity order, shows without the
  * daily programmes, and only titles enough people have voted on to be ones a reader may know (the count picks and is
- * never read).
+ * never read). `decade`: those of ten years instead, the best known first.
  */
-export function popularUrl(type: 'movie' | 'tv', page = 1): string {
-  const url = new URL(discoverUrl(type, {}, page));
-  url.searchParams.set('vote_count.gte', '200');
+export function popularUrl(type: 'movie' | 'tv', page = 1, decade: number | null = null): string {
+  const url = new URL(discoverUrl(type, decade === null ? {} : { from: `${decade}-01-01`, to: `${decade + 9}-12-31` }, page));
+  // (Fewer have voted on the old ones, and the best known of them are asked for by how many did.)
+  url.searchParams.set('vote_count.gte', decade !== null && decade < 1970 ? '40' : '200');
+  if (decade !== null) url.searchParams.set('sort_by', 'vote_count.desc');
   if (type === 'tv') url.searchParams.set('without_genres', DAILY_TV);
   return url.toString();
 }
