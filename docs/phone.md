@@ -399,7 +399,7 @@ untouched, and GALLERY, STREAMS, ACTIVITY and a stream's own address on the reco
 line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
 
 - **One page, newest first.** A cover of at most four lines says what is new; under it every post lies whole, with its last three
-  answers and a line to answer on. What is new comes first, then the band THAT WAS ALL THE NEW, then the rest down to the first post
+  answers and a line to answer on. What is new comes first, then the band THAT WAS EVERYTHING NEW, then the rest down to the first post
   (40 lie open). The thumb only ever goes up; nothing opens.
 - **The rules are pure** (`app/lib/forum/one-page.ts`, held by `Temp/check-forum-one-page.cjs`, which plants a fault for each rule
   and must see it). New: written after one's own mark on that post; on a post never read, after one was last here or within 30 days;
@@ -409,7 +409,7 @@ line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
   The look outlives the page, and after ten minutes away it is a new one.
 - **One post's address** shows that post first and the others under it; somebody without a name gets that post alone and THE REST OF
   THE FORUM. `#comment-x` unfolds the answers and stops at that one. A `#tag` narrows the page (`?tags=`), SHOW ALL undoes it.
-- **A name is one touch to the person.** ANSWER, PUT IT IN A LETTER, COPY ITS ADDRESS, REPORT and a moderator's keys are behind the
+- **A name is one touch to the person.** ANSWER, PUT IT IN A LETTER, COPY A LINK TO THIS, REPORT and a moderator's keys are behind the
   three dots at the end of the name's line.
 - **Writing** (`ForumWriter.tsx`): the first line of a post is its name. Half-written words are kept in this browser at every letter
   (`app/lib/forum/phone-drafts.ts`); sending without a name goes through `needName` (`app/lib/door/need-name.ts`) and loses nothing.

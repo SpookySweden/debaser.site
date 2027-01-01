@@ -125,12 +125,13 @@
 }
 
 .fp-writer {
-  border-top: var(--border-width-thick) solid var(--color-ink);
+  margin-top: calc(var(--spacing) * 2);
 }
 
-/* The field is as high as its words: the same words lie unseen under it. */
+/* A box, so that one sees where words go. It is as high as its words: the same words lie unseen under it. */
 .fp-field {
   display: grid;
+  border: var(--border-width-line) solid var(--color-ink);
   font-size: var(--text-display);
   line-height: 1.5;
 }
@@ -147,7 +148,7 @@
   width: 100%;
   min-width: 0;
   min-height: calc(var(--spacing-tap) * 1.2);
-  padding: calc(var(--spacing) * 3) 0;
+  padding: calc(var(--spacing) * 3);
   font: inherit;
 }
 
@@ -161,12 +162,11 @@
 
 .fp-field > ::placeholder {
   color: var(--color-ink);
-  opacity: 0.85;
+  opacity: 1;
 }
 
-.fp-writer:focus-within,
-.fp-sheet .fp-field:focus-within {
-  border-top-color: var(--disc-dye);
+.fp-field:focus-within {
+  border-color: var(--disc-dye);
   outline: none;
 }
 
@@ -255,8 +255,18 @@
   border-top-color: var(--color-paper);
 }
 
+.fp-cover > .fp-small {
+  margin-bottom: calc(var(--spacing) * 2);
+}
+
 .fp-cover {
   margin-bottom: calc(var(--spacing) * 3);
+}
+
+/* (Underlined, as everything here that can be touched.) */
+a.fp-name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .fp-name {

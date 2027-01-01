@@ -66,7 +66,7 @@ const PARTS = {
     const rows = await page.locator('[data-fp-row] strong').allTextContents();
     ok('the cover: one\'s own post with an answer first, then the newest', rows.join('|') === 'Which film on Friday?|The tram lights were on last night|Figure study, first colours', rows.join('|'));
     const cover = await page.evaluate(() => Math.round(document.querySelector('.fp-cover').offsetHeight));
-    ok('the cover of three is short: under a third of the screen', cover < 281, `${cover} px`);
+    ok('the cover of three is short: about a third of the screen', cover < 300, `${cover} px`);
     ok('a stream record is not among the posts', (await page.locator(post('room')).count()) === 0);
     for (let i = 0; i < 5; i += 1) { await swipe([250, 660], [250, 200], 260, 60); await sleep(500); }
     await look(page, 'one-2-far-down');

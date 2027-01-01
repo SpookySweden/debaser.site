@@ -91,8 +91,8 @@ function More({ thread, one, onAnswer, onDone }: Reached & { onAnswer: () => voi
         ANSWER
       </button>
       <AddToLetterKey thing={one === undefined ? { kind: 'thread', ref: thread.id, title } : { kind: 'post', ref: one.id, title }} className="fp-line" label="PUT IT IN A LETTER" />
-      <button type="button" className="fp-line" onClick={copy} data-explain="Copies the address of this, to send to somebody.">
-        COPY ITS ADDRESS
+      <button type="button" className="fp-line" onClick={copy} data-explain="Copies a link that leads here, to send to somebody.">
+        COPY A LINK TO THIS
       </button>
       {copied !== null ? (
         <p role="status" className="fp-small">
@@ -234,21 +234,18 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
       {postId === undefined ? (
         <section className="fp-cover" aria-label="What is new">
           {here.length > 0 ? <p className="fp-small">HERE NOW: {here.map((each) => each.displayName).join(', ')}</p> : null}
-          {covered.length === 0 ? (
-            <p className="fp-small">{Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
-          ) : (
-            covered.slice(0, COVER).map((each) => {
-              const last = lastSaid(each, newOn(each, visit.settled.marks, me, now).answers, me);
-              return (
-                <button key={each.id} type="button" className="fp-row" onClick={() => show(each.id)} data-fp-row data-explain="Goes down to this post.">
-                  <strong>{each.title}</strong>
-                  <span className="fp-small">
-                    {last.words}, {agoWords(last.at, now)}
-                  </span>
-                </button>
-              );
-            })
-          )}
+          <p className="fp-small">{covered.length > 0 ? 'NEW SINCE YOU WERE HERE:' : Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
+          {covered.slice(0, COVER).map((each) => {
+            const last = lastSaid(each, newOn(each, visit.settled.marks, me, now).answers, me);
+            return (
+              <button key={each.id} type="button" className="fp-row" onClick={() => show(each.id)} data-fp-row data-explain="Goes down to this post.">
+                <strong>{each.title}</strong>
+                <span className="fp-small">
+                  {last.words}, {agoWords(last.at, now)}
+                </span>
+              </button>
+            );
+          })}
           {covered.length > COVER ? <p className="fp-small">AND {covered.length - COVER} MORE BELOW.</p> : null}
         </section>
       ) : null}
@@ -274,7 +271,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
           {fresh.map(post)}
           {covered.length > 0 ? (
             <p className="fp-band">
-              <span>THAT WAS ALL THE NEW</span>
+              <span>THAT WAS EVERYTHING NEW</span>
             </p>
           ) : null}
           {open.map(post)}
@@ -295,7 +292,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
           <>
             {lying.waiting > 0 ? waiting : null}
             <button type="button" className="disc-foot-word disc-foot-wide" onClick={() => setSheet({ kind: 'new' })} data-fp-say data-explain="Writes a new post.">
-              {lying.waiting > 0 ? 'Write' : 'Say something'}
+              New post
             </button>
           </>
         }
@@ -306,7 +303,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
         }
       />
       {sheet !== null ? (
-        <PhoneSheet label={sheet.kind === 'new' ? 'Say something' : sheet.kind === 'find' ? 'Find' : `What ${(sheet.one ?? sheet.thread).author.displayName} wrote`} onClose={() => close()}>
+        <PhoneSheet label={sheet.kind === 'new' ? 'New post' : sheet.kind === 'find' ? 'Find' : `What ${(sheet.one ?? sheet.thread).author.displayName} wrote`} onClose={() => close()}>
           <div className="fp-sheet">
             {sheet.kind === 'new' ? (
               <ForumWriter key={NEW_POST} onSent={(id) => close(() => (postId === undefined ? glideTo(threadDomId(id)) : router.push(phoneThreadHref(id))))} />
