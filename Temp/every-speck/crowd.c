@@ -22,18 +22,12 @@ extern u8 __heap_base;
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows. */
 /* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256. */
 static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM; static f64 *D, *KI, *ADR; static u32 *SI, *PIX; static short *LIGHT; static u16 *LIES; static u8 *DUST; static i32 many, asked, boxes, GW, GH;
-/* (How high over the disc the dust is still asked for, and how little light is none: for the bench to try others.) */
-#ifndef YLIM
-#define YLIM 5000
-#endif
-#ifndef DARK
-#define DARK 0.002f
-#endif
-#ifndef PER0
-#define PER0 4
+/* (A fault laid in on purpose, for the check: 1 the hills' corners are never thrown anew, 2 a cluster is taken for another.) */
+#ifndef PLANT
+#define PLANT 0
 #endif
 #define RING 2600000
-#define SLOTS 420000
+#define SLOTS 160000
 #define GROUPS 32768
 /* What is dealt once and kept (see DEALT ONCE AND KEPT). */
 typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
@@ -44,15 +38,15 @@ static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u
 __attribute__((export_name("open"))) i32 open_(void) {
   top_ = (u32)&__heap_base; const u32 p = room(256), d = room(256), k = room(32 * 64), i = room(64 * 16), l = room(ALL * 4), u = room(SIDE * SIDE), g = room(GRID * 16 + 64), t = room(GRID * 16 + 64), a = room(LIST * 4), b = room(LIST * 4), c = room(LIST * 4), e = room(LIST * 4), s = room(LIST * 4), r = room(LIST * 8), sc = room(LIST * 4), gr = room(GROUPS * 8), sl = room(SLOTS * 4), ri = room(RING * 4); if (!grown()) return 0;
   P = (f32 *)p; D = (f64 *)d; KI = (f64 *)k; INKS = (f32 *)i; LIES = (u16 *)l; DUST = (u8 *)u; GL = (f32 *)g; UPTO = (f32 *)t; SX = (f32 *)a; SY = (f32 *)b; SD = (f32 *)c; SM = (f32 *)e; SI = (u32 *)s; ADR = (f64 *)r; SC = (u32 *)sc; GROUP = (i32(*)[2])gr; SLOT = (u32 *)sl; R_ = (u32 *)ri; base_ = top_; return 1; }
-__attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64); if (!grown()) return 0; PIX = (u32 *)a; LIGHT = (short *)b; return 1; }
+__attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64); if (!grown()) return 0; PIX = (u32 *)a; LIGHT = (short *)b; __builtin_memset(LIGHT, 0, (unsigned long)cells * 8 + 64); return 1; }
 __attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, D, KI, INKS, LIES, DUST, PIX, SX, SY, SD, SM, SI, ADR, GL }; return (i32)of[w]; }
 __attribute__((export_name("begin"))) void begin(void) { many = asked = boxes = groups = anew = 0; heldFor = -1; GW = 0; }
 __attribute__((export_name("told"))) i32 told(i32 w) { return w == 0 ? many : w == 1 ? asked : w == 2 ? boxes : anew; }
 
 /* What is thrown once and kept (see KEPT): of the hills round the eye, and of a sun's own dice what does not hang on its box. */
 typedef struct { i32 n, low, high; f64 wide, inY; u32 salt; i32 *tags; f32 *f; f64 *d; } Kept;
-static i32 T1400[32 * 32], T460[64 * 64], T760[64 * 64], T250[64 * 64]; static f64 K1400[33 * 33 * 8], K460[65 * 65 * 20]; static f32 K760[65 * 65 * 32], K250[65 * 65 * 92];
-static Kept CLOUD_A = { 32, -3, 8, 1400, 1, 0x51ed270bu, T1400, 0, K1400 }, CLOUD_B = { 64, -9, 20, 460, 1, 0x2c1b3c6du, T460, 0, K460 }, FOLD = { 64, -15, 32, 760, 2.2, 0x7a31c5e9u, T760, K760, 0 }, FINE = { 64, -45, 92, 250, 2.2, 0x3c6ef372u, T250, K250, 0 };
+static i32 T1400[32 * 32], T460[64 * 64], T760[64 * 64], T250[64 * 64]; static f64 K1400[33 * 33 * 8], K460[65 * 65 * 20]; static f32 K760[65 * 65 * 18], K250[65 * 65 * 48];
+static Kept CLOUD_A = { 32, -3, 8, 1400, 1, 0x51ed270bu, T1400, 0, K1400 }, CLOUD_B = { 64, -9, 20, 460, 1, 0x2c1b3c6du, T460, 0, K460 }, FOLD = { 64, -9, 18, 760, 2.2, 0x7a31c5e9u, T760, K760, 0 }, FINE = { 64, -23, 48, 250, 2.2, 0x3c6ef372u, T250, K250, 0 };
 static u32 DICE[256][4] __attribute__((aligned(16))), WHEN[256], CORNERS[SIDE * SIDE]; static u8 THERE[SIDE * SIDE];
 static inline u32 mix(u32 h) { h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; return h ^ (h >> 16); }
 static inline u32 num(i32 a, i32 b, i32 c, u32 s) { return mix((u32)a * 0x9e3779b1u ^ mix((u32)b * 0x85ebca6bu ^ mix((u32)c * 0xc2b2ae35u ^ s))); }
@@ -68,7 +62,7 @@ static f64 cloudAt(u32 seed, f64 x, f64 y, f64 z) { const f64 s = hills(x, y, z,
  */
 static i32 hold(Kept *q, f64 x, f64 z, f64 reach, u32 seed) {
   const i32 i0 = (i32)__builtin_floor((x - reach) / q->wide), i1 = (i32)__builtin_floor((x + reach) / q->wide) + 1, k0 = (i32)__builtin_floor((z - reach) / q->wide), k1 = (i32)__builtin_floor((z + reach) / q->wide) + 1, n = q->n, m = n - 1, H = q->high; if (i1 - i0 >= n || k1 - k0 >= n) return 0; const u32 s = seed ^ q->salt;
-  for (i32 k = k0; k <= k1; k += 1) { u32 row[92]; i32 have = 0; const i32 sk = k & m; for (i32 i = i0; i <= i1; i += 1) { const i32 si = i & m, key = (i32)(((u32)i << 16) ^ ((u32)k & 0xffffu)); i32 *tag = q->tags + si * n + sk; if (*tag == key) continue; *tag = key;
+  for (i32 k = k0; k <= k1; k += 1) { u32 row[48]; i32 have = 0; const i32 sk = k & m; for (i32 i = i0; i <= i1; i += 1) { const i32 si = i & m, key = (i32)(((u32)i << 16) ^ ((u32)k & 0xffffu)); i32 *tag = q->tags + si * n + sk; if (*tag == key || (PLANT == 1 && *tag != 0x7fffffff)) continue; *tag = key;
     if (!have) { have = 1; const u32 in = mix((u32)k * 0xc2b2ae35u ^ s); for (i32 j = 0; j < H; j += 1) row[j] = mix((u32)(j + q->low) * 0x85ebca6bu ^ in); }
     for (i32 a = si; a <= n; a += n) for (i32 b = sk; b <= n; b += n) { const i32 at = (a * (n + 1) + b) * H; for (i32 j = 0; j < H; j += 1) { const f64 v = mix((u32)i * 0x9e3779b1u ^ row[j]) * PART; if (q->d) q->d[at + j] = v; else q->f[at + j] = (f32)v; } } } }
   return 1; }
@@ -115,7 +109,7 @@ __attribute__((export_name("sky"))) void sky(i32 w, i32 h) {
   hold(&FOLD, D[0], D[2], mid[33] + 1, seed); hold(&FINE, D[0], D[2], mid[fine - 1] + 1, seed); const V ex = F(D[0]), ey = F(D[1]), ez = F(D[2]), half = F(0.5f), one4 = F(1), edge = F(SIDE - 1), byte = I(255);
   for (i32 j = 0; j < GH; j += 1) for (i32 i = 0; i < GW; i += 1) { const f64 right = (i * 8 - w * 0.5) / D[12], up = (h * 0.5 - j * 8) / D[12], x = D[3] + D[6] * right + D[9] * up, y = D[4] + D[7] * right + D[10] * up, z = D[5] + D[8] * right + D[11] * up, one = 1 / __builtin_sqrt(x * x + y * y + z * z); const V vx = F(x * one), vy = F(y * one), vz = F(z * one), out = F(y > 0 ? 1 : -1);
     f32 through = 1, *t = UPTO + (j * GW + i) * 4; i32 next = 0;
-    for (i32 n = 0; n < STRIDES; n += 4) { const V d = wasm_v128_load(mid + n), Y = ADD(ey, MUL(vy, d)); const V high = wasm_f32x4_gt(wasm_f32x4_abs(Y), F(YLIM)); if (wasm_i32x4_extract_lane(high, 0) && wasm_f32x4_extract_lane(MUL(Y, out), 0) > 0) break; f32 pass[4] __attribute__((aligned(16))) = { 1, 1, 1, 1 };
+    for (i32 n = 0; n < STRIDES; n += 4) { const V d = wasm_v128_load(mid + n), Y = ADD(ey, MUL(vy, d)); const V high = wasm_f32x4_gt(wasm_f32x4_abs(Y), F(2500)); if (wasm_i32x4_extract_lane(high, 0) && wasm_f32x4_extract_lane(MUL(Y, out), 0) > 0) break; f32 pass[4] __attribute__((aligned(16))) = { 1, 1, 1, 1 };
       if (!wasm_i32x4_all_true(high)) { const V X = ADD(ex, MUL(vx, d)), Z = ADD(ez, MUL(vz, d)), u = SUB(MUL(ADD(X, F(65536)), F(1.0f / SQUARE)), half), v = SUB(MUL(ADD(Z, F(65536)), F(1.0f / SQUARE)), half); V in = wasm_v128_andnot(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, F(0)), wasm_f32x4_ge(v, F(0))), wasm_v128_and(wasm_f32x4_lt(u, edge), wasm_f32x4_lt(v, edge))), high);
         if (wasm_v128_any_true(in)) { const V iu = wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(u), in), iv = wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(v), in), at = wasm_i32x4_add(wasm_i32x4_shl(iv, 8), iu); i32 here[4]; wasm_v128_store(here, at); u32 there = THERE[here[0]] | THERE[here[1]] << 8 | THERE[here[2]] << 16 | (u32)THERE[here[3]] << 24;
           if (there != 0x01010101u) { i32 is[4]; f32 xs[4], zs[4]; wasm_v128_store(xs, X); wasm_v128_store(zs, Z); for (i32 k = 0; k < 4; k += 1) { const i32 q = (there >> (k * 8)) & 255; is[k] = q == 1 ? -1 : q == 0 ? 0 : even(xs[k], zs[k]) > 0.002f ? -1 : 0; } in = wasm_v128_and(in, wasm_v128_load(is)); }
@@ -125,7 +119,7 @@ __attribute__((export_name("sky"))) void sky(i32 w, i32 h) {
             const V k = wasm_f32x4_pmin(one4, wasm_f32x4_pmax(F(0), MUL(SUB(ADD(MUL(fold, F(0.66f)), MUL(fin, F(0.34f))), F(0.44f)), F(6)))), flat = MUL(Y, F(1.0f / 230)), q = ADD(one4, MUL(half, MUL(flat, flat))), dim = wasm_v128_and(in, wasm_f32x4_div(MUL(MUL(wasm_v128_load(thick + n), ADD(F(0.16f), g)), k), MUL(q, q)));
             wasm_v128_store(pass, wasm_f32x4_div(one4, ADD(one4, ADD(dim, MUL(half, MUL(dim, dim)))))); } } }
       for (i32 k = 0; k < 4; k += 1) { through *= pass[k]; while (next < 3 && upto[next] == n + k) t[next++] = through; }
-      if (through < DARK) break; }
+      if (through < 0.01f) break; }
     for (; next < 4; next += 1) t[next] = through; }
   }
 static inline f32 throughTo(f32 sx, f32 sy, f32 d) { if (!GW) return 1; static const f32 stops[4] = { 0, 1200, 3500, 9000 }, per[4] = { 1.0f / 1200, 1.0f / 2300, 1.0f / 5500, 1.0f / 14000 }; const f32 u = least(most_(sx * 0.125f, 0), GW - 1.001f), v = least(most_(sy * 0.125f, 0), GH - 1.001f); const i32 i = (i32)u, j = (i32)v, k = (d >= 1200) + (d >= 3500) + (d >= 9000); const V a = F(u - i); const f32 *p = UPTO + (j * GW + i) * 4, *q = p + GW * 4;
@@ -148,7 +142,7 @@ static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed
   static u16 have[512]; static u32 owns[512]; u32 all = 0; i32 at = 0; anew += 1;
   for (i32 i = 0; i < per; i += 1) for (i32 l = 0; l < per; l += 1) { const i32 a = ca * per + i, c = cc * per + l; const f64 x = (a + 0.5) * box, z = (c + 0.5) * box; const i32 u = (i32)__builtin_floor((x + MIDDLE) / square), v = (i32)__builtin_floor((z + MIDDLE) / square); const u32 how = u < 0 || v < 0 || u >= side || v >= side ? 0 : lies[v * side + u];
     for (i32 j = 0; j < per; j += 1, at += 1) { have[at] = 0; const i32 b = cb * per + j; const f64 y = (b + 0.5) * box; if (!how || y > high * 4.5 || y < -high * 4.5) continue; const f64 mean = each * (how * (1.0 / 4096)) * upOf(y, high) * (!clouds ? 1 : near ? cloudKept(x, y, z) : cloudAt(seed, x, y, z)); const u32 own = num(a, b, c, life); i32 n = (i32)(mean + (own & 65535) * (1.0 / 65536)); if (n > 255) n = 255; have[at] = (u16)n; owns[at] = own; all += n; } }
-  const u32 wide = (all + 3) & ~3u; u32 *p = take(24 + wide * 6); if (!p) return 0; p[0] = (u32)slot; p[1] = 24 + wide * 6; p[2] = wide; p[3] = (u32)ca; p[4] = (u32)cb; p[5] = (u32)cc; p[6] = (u32)e; p[7] = all; /* (Sorted into sixteenths by when they are born: of a life that has begun, and of the one before, a picture only goes through those that can be alive.) */
+  const u32 wide = (all + 3) & ~3u; u32 *p = take(24 + wide * 5); if (!p) return 0; p[0] = (u32)slot; p[1] = 24 + wide * 5; p[2] = wide; p[3] = (u32)ca; p[4] = (u32)cb; p[5] = (u32)cc; p[6] = (u32)e; p[7] = all; /* (Sorted into sixteenths by when they are born: of a life that has begun, and of the one before, a picture only goes through those that can be alive.) */
   u32 *from = p + 8, sixteenth[16]; for (i32 n = 0; n < 16; n += 1) from[n] = 0; for (i32 n = 0; n < per * per * per; n += 1) for (i32 s = 0; s < have[n]; s += 1) from[mix(owns[n] * 0x9e3779b1u ^ WHEN[s]) >> 28] += 1; u32 sum = 0; for (i32 n = 0; n < 16; n += 1) { const u32 v = from[n]; from[n] = sixteenth[n] = sum; sum += v; } SLOT[slot] = (u32)(p - R_) + 1;
   f32 *fx = (f32 *)(p + 24), *fy = fx + wide, *fz = fy + wide, *ft = fz + wide; u32 *fd = (u32 *)(ft + wide); const f64 mid = per * 0.5; at = 0;
   for (i32 i = 0; i < per; i += 1) for (i32 l = 0; l < per; l += 1) for (i32 j = 0; j < per; j += 1, at += 1) { const u32 own = owns[at], m = mix(own ^ 0x5bd1e995u), ow = own * 0x9e3779b1u; const i32 n = have[at];
@@ -158,7 +152,7 @@ static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed
       fx[o] = (f32)((i - mid + x) * box); fy[o] = (f32)((j - mid + y) * box); fz[o] = (f32)((l - mid + z) * box); ft[o] = (f32)(when * PART); fd[o] = (((dice >> 16) & 15) + ((i32)((dice >> 20) & 255) < swollen ? 16 : 0)) | (u32)at << 5 | ((dice >> 8) & 255) << 14 | (u32)s << 22; } }
   for (u32 o = all; o < wide; o += 1) { fx[o] = fy[o] = fz[o] = __builtin_nanf(""); ft[o] = 0; fd[o] = 0; } return p; }
 /** How a kind's clusters are kept: so many of its boxes a side that they all have a slot of their own. */
-static const Lay *laid(i32 k, f64 far) { Lay *L = LAYS + k; if (laidFor[k] == far) return L; forget(); i32 first = 0; static const i32 pers[7] = { PER0, 2, 4, 2, 2, 2, 1 };
+static const Lay *laid(i32 k, f64 far) { Lay *L = LAYS + k; if (laidFor[k] == far) return L; forget(); i32 first = 0; static const i32 pers[7] = { 4, 2, 4, 2, 2, 2, 1 };
   for (i32 n = 0; n < 7; n += 1) { const f64 *q = KI + n * 8, out = D[14] * q[4] * 1.25 / P[27]; Lay *l = LAYS + n; i32 per = pers[n]; while ((out + per * q[0] * 0.8660254) * 2 / (per * q[0]) + 2 > 64 && per < 8) per *= 2; l->per = per; l->size = per * q[0]; const f64 asks = (out + l->size * 0.8660254) * 2 / l->size + 2; l->m = asks > 32 ? 64 : asks > 16 ? 32 : 16; const i32 tall = (i32)(q[2] * 4.5 / q[0]) + 1; l->low = -((tall + per - 1) / per); l->high = (tall - 1) / per - l->low + 1; l->first = first; first += l->m * l->m * l->high * 3; laidFor[n] = out; }
   return first <= SLOTS ? L : 0; }
 static const u8 PACK[16][16] __attribute__((aligned(16))) = {
@@ -176,7 +170,7 @@ __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
   for (i32 a = a0 < -edgeOf ? -edgeOf : a0; a <= a1 && a <= edgeOf; a += 1) { const f64 dx = (a + 0.5) * size - D[0]; for (i32 c = c0 < -edgeOf ? -edgeOf : c0; c <= c1 && c <= edgeOf; c += 1) { const f64 dz = (c + 0.5) * size - D[2], flat = dx * dx + dz * dz; if (flat > reach) continue;
     for (i32 bb = 0; bb < L->high; bb += 1) { const i32 b = bb + L->low; const f64 dy = (b + 0.5) * size - D[1]; if (flat + dy * dy > reach) continue; const f64 front = dx * D[3] + dy * D[4] + dz * D[5]; if (front < -round) continue; const f64 r = dx * D[6] + dy * D[7] + dz * D[8], u = dx * D[9] + dy * D[10] + dz * D[11]; if ((r < 0 ? -r : r) - front * tx > round * nx || (u < 0 ? -u : u) - front * ty > round * ny) continue;
       const i32 slots = L->first + (((a & m) * L->m + (c & m)) * L->high + bb) * 3; const V ox = F(dx), oy = F(dy), oz = F(dz);
-      for (i32 life = 0; life < 3; life += 1) { const i32 e = e1 - 1 + life; if (e < 0) continue; if (life == 2 && (!soon || ahead <= 0)) continue; const i32 slot = slots + e % 3; const u32 *p = SLOT[slot] ? R_ + SLOT[slot] - 1 : 0; const i32 is = p && (i32)p[3] == a && (i32)p[4] == b && (i32)p[5] == c && (i32)p[6] == e;
+      for (i32 life = 0; life < 3; life += 1) { const i32 e = e1 - 1 + life; if (e < 0) continue; if (life == 2 && (!soon || ahead <= 0)) continue; const i32 slot = slots + e % 3; const u32 *p = SLOT[slot] ? R_ + SLOT[slot] - 1 : 0; const i32 is = PLANT == 2 ? p != 0 : p && (i32)p[3] == a && (i32)p[4] == b && (i32)p[5] == c && (i32)p[6] == e;
         /* (The life to come is dealt a few clusters a picture, so that they aren't all asked for at once when it begins.) */
         if (life == 2) { if (!is) { ahead -= 1; dealt(k, a, b, c, e, slot, seed, far); } continue; }
         if (!is) p = dealt(k, a, b, c, e, slot, seed, far); if (!p) continue; const i32 wide = (i32)p[2]; if (!wide) continue; boxes += 1; asked += (i32)p[7]; const f32 *fx = (const f32 *)(p + 24), *fy = fx + wide, *fz = fy + wide, *ft = fz + wide, *fd = ft + wide; const V since0 = F(e * lasts - now); const i32 first = many; if (many + wide + 4 > LIST || groups >= GROUPS) continue; const V mine = I(groups);
@@ -207,7 +201,7 @@ static inline void two(short *p, V full, V w) { wasm_v128_store(p, covered(wasm_
 static inline void one_(short *p, V full, f32 w) { wasm_v128_store64_lane(p, covered(wasm_v128_load64_zero(p), full, wasm_i16x8_splat((short)(w * 32767))), 0); }
 
 __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
-  const i32 cells = w * h; __builtin_memset(LIGHT, 0, (unsigned long)cells * 8);
+  const i32 cells = w * h;
   for (i32 n = 0; n < many; n += 1) { const f32 m = SM[n], sx = SX[n] - 0.5f, sy = SY[n] - 0.5f, X = floorOf(sx), Y = floorOf(sy); const i32 x = (i32)X, y = (i32)Y; V ink = wasm_v128_load(INKS + (SI[n] & 31) * 4);
     /* (A faint one is ONE dot, whole, in its own colour and the deeper the fainter it is: shared between four it was a grey smudge. Near a full dot it begins to share, so that the bright ones glide.) */
     if (m <= 1) { const f32 t = cl((m - 0.75f) * 4), hard = P[21] / most_(0.002f, t), a = cl((sx - X - 0.5f) * hard + 0.5f), b = cl((sy - Y - 0.5f) * hard + 0.5f); ink = ADD(MUL(ink, F(m)), MUL(wasm_v128_load(INKS + ((SI[n] & 31) + 32) * 4), F(1 - m))); const V c = twice(MUL(ink, F(m)));
@@ -217,6 +211,6 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
     const f32 r = rootOf(m), far = least(P[18], 1.05f * r * (1 + 0.03f * (r - 1) / (1 + 0.12f * r))), rc = least(3.2f, most_(0.5f, 0.26f * far)), white = 0.5f * easy(2.5f, 9, m), ifar = 1 / far, far2 = far * far; const V core = ADD(MUL(ink, F(1 - white)), F(255 * white));
     const i32 R = (i32)far + 1, x0 = x - R < 0 ? 0 : x - R, x1 = x + R + 1 >= w ? w - 1 : x + R + 1, y0 = y - R < 0 ? 0 : y - R, y1 = y + R + 1 >= h ? h - 1 : y + R + 1;
     for (i32 v = y0; v <= y1; v += 1) { const f32 dy = v - sy, ady = dy < 0 ? -dy : dy; for (i32 u = x0; u <= x1; u += 1) { const f32 dx = u - sx, d2 = dx * dx + dy * dy, adx = dx < 0 ? -dx : dx; if (d2 >= far2 && (adx >= 1 || ady >= 1)) continue; const f32 q = rootOf(d2), cw = rc <= 0.5f ? cl(1 - adx) * cl(1 - ady) : cl(rc + 0.5f - q); f32 hw = 0; if (q < far) { const f32 t = 1 - q * ifar, line = most_(cl(1 - adx), cl(1 - ady)), l = t * t * (0.68f + 0.77f * line); hw = cl((l - 0.05f) * 3.1f) * least(1, l + 0.12f) * (1 - cw) * 0.93f; } if (cw + hw < 0.004f) continue; one_(LIGHT + (v * w + u) * 4, twice(ADD(MUL(core, F(cw)), MUL(ink, F(hw)))), 1); } } }
-  /* The brighter of the two in every dot and colour. (Nothing is there yet where a dot is 0: the page's own colour.) */
+  /* The brighter of the two in every dot and colour. (Nothing is there yet where a dot is 0: the page's own colour. What is read is cleared for the next picture.) */
   const V ground = I(*(u32 *)(P + 16)), full = I(0xff000000), none = I(0);
-  for (i32 i = 0; i < cells; i += 4) { const V a = wasm_v128_load(LIGHT + i * 4), b = wasm_v128_load(LIGHT + i * 4 + 8); if (!wasm_v128_any_true(wasm_v128_or(a, b))) continue; const V s = wasm_u8x16_narrow_i16x8(MULQ(a, wasm_i16x8_const_splat(258)), MULQ(b, wasm_i16x8_const_splat(258))), p = wasm_v128_load(PIX + i), was = wasm_v128_bitselect(ground, p, wasm_i32x4_eq(p, none)), lit = wasm_i32x4_ne(s, none); wasm_v128_store(PIX + i, wasm_v128_bitselect(wasm_v128_or(wasm_u8x16_max(was, s), full), p, lit)); } }
+  for (i32 i = 0; i < cells; i += 4) { const V a = wasm_v128_load(LIGHT + i * 4), b = wasm_v128_load(LIGHT + i * 4 + 8); if (!wasm_v128_any_true(wasm_v128_or(a, b))) continue; wasm_v128_store(LIGHT + i * 4, none); wasm_v128_store(LIGHT + i * 4 + 8, none); const V s = wasm_u8x16_narrow_i16x8(MULQ(a, wasm_i16x8_const_splat(258)), MULQ(b, wasm_i16x8_const_splat(258))), p = wasm_v128_load(PIX + i), was = wasm_v128_bitselect(ground, p, wasm_i32x4_eq(p, none)), lit = wasm_i32x4_ne(s, none); wasm_v128_store(PIX + i, wasm_v128_bitselect(wasm_v128_or(wasm_u8x16_max(was, s), full), p, lit)); } }

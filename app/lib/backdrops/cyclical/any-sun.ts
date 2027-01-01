@@ -97,7 +97,8 @@ function nearestLy(state: StarState, camera: Camera): number {
 export function crowdShare(state: StarState, camera: Camera, outside: number): number {
   if (!ANY_SUN.on || state.features.omega !== true || (state.portrait?.field as unknown as Field | undefined)?.kind !== 'spiral' || livedBy(state) === null) return 0;
   const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
-  return t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
+  // (A browser without the kernel keeps today's sky: nothing goes where nothing would come.)
+  return t <= 0 || open() === null ? 0 : t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
 }
 
 /** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, and its address. */

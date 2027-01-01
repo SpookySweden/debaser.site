@@ -1,20 +1,25 @@
 /**
  * THE LAW OF ADDRESSES (`cyclical/suns-by-address.ts`) holds. node Temp/every-speck/check.cjs [--plants]
  *   1 ten thousand addresses read forwards, backwards and shuffled: none differs, and each is the sun its box holds   2 an address opens and closes to itself, and no two suns share one   3 a number nobody was given is no sun
- *   4 the kernel's suns are the law's: the same ones, each where its address says   5 how many there are, and how near the next one is   `--plants`: a fault laid in for each, and the check must turn red
+ *   4 the kernel's suns are the law's: the same ones, each where its address says   5 how many there are, and how near the next one is
+ *   6 a picture hangs on the place and the moment alone: one that has been about (two galaxies, far and back, turned round, hours on) has the same dots and the same suns as one that only ever saw this place   `--plants`: a fault laid in for each, and the check must turn red
  */
 const { load } = require('../SPARKLE/kit.cjs'), { spawnSync } = require('node:child_process');
-const LAW = 'cyclical/suns-by-address.ts', PLANTS = {
+const fs = require('node:fs'), path = require('node:path'), LAW = 'cyclical/suns-by-address.ts', KERNEL = 'cyclical/suns-by-address-kernel.ts', wrong = (n) => () => { const t = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', KERNEL), 'utf8').replace(/\r\n/g, '\n'); return [KERNEL, t, `export const CROWD = '${fs.readFileSync(path.join(__dirname, 'out', `plant-${n}.txt`), 'utf8')}';`]; }, PLANTS = {
   order: [LAW, 'dice = num(h, i, 4, 17), when', 'dice = num(h, i, 4, 17) + ((globalThis.__last = ((globalThis.__last ?? 1) * 31 + i) % 1009) === 7 ? 256 : 0), when'],
   rounded: [LAW, '* LIVES + e) * (MOST + 1) + i;', '* LIVES + e) * (MOST + 1) + i >>> 0;'],
   nobody: [LAW, '|| i >= many(t, k, a, b, c, e) ? null', '? null'],
   kernel: [LAW, 'in_ = 0.066 *', 'in_ = 0.067 *'],
+  galaxy: ['cyclical/any-sun.ts', '    k.galaxy();\n', '    if (now.of === null) k.galaxy();\n'],
+  /* (Two laid into the kernel itself: build.sh --plants.) */
+  hills: wrong(1),
+  clusters: wrong(2),
 };
 if (process.argv.includes('--plants')) {
   let bad = 0; for (const name of [null, ...Object.keys(PLANTS)]) { const r = spawnSync(process.execPath, [__filename, ...(name ? ['--plant', name] : [])], { encoding: 'utf8' }), red = r.status !== 0; if (red !== (name !== null)) bad += 1; console.log(`${name ?? 'nothing planted'}: ${red ? 'RED' : 'green'}${red ? ` (${(r.stdout.match(/^RED.*$/m) ?? [r.stderr.slice(-300)])[0]})` : ''}`); }
   console.log(bad === 0 ? 'every planted fault is seen' : `${bad} NOT AS THEY SHOULD BE`); process.exit(bad === 0 ? 0 : 1);
 }
-const at0 = process.argv.indexOf('--plant'), K = load(undefined, 'law', at0 < 0 ? null : PLANTS[process.argv[at0 + 1]], [], ['cyclical/suns-by-address', 'cyclical/any-sun', 'cyclical/field', 'cyclical/layout']);
+const at0 = process.argv.indexOf('--plant'), laid = at0 < 0 ? null : PLANTS[process.argv[at0 + 1]], fresh = () => load(undefined, 'law', typeof laid === 'function' ? laid() : laid, [], ['cyclical/suns-by-address', 'cyclical/any-sun', 'cyclical/field', 'cyclical/layout']), K = fresh();
 const L = K.at('cyclical/suns-by-address'), A = K.at('cyclical/any-sun'), { fieldFor } = K.at('cyclical/field'), { LY_PER_UNIT, RADIUS } = K.at('cyclical/layout'), N = K.at('starfieldplus/sun-now');
 let red = 0; const say = (ok, words) => { console.log(`${ok ? 'green' : 'RED'} ${words}`); if (!ok) red += 1; };
 const field = fieldFor('spiral', 4711, RADIUS.spiral, 'young'), t = A.tablesFor(field); let r = 1; const rnd = () => (r = L.mix(r + 0x9e3779b9)) / 2 ** 32, whole = (s) => JSON.stringify(s);
@@ -35,4 +40,9 @@ const nobody = list.filter((n) => { const o = L.opened(n), i = L.many(t, o.k, o.
 { let all = 0; const each = []; L.KINDS.forEach(({ box, high, lasts }, k) => { let n = 0, asked = 0; const tall = Math.ceil((high * 6) / box), cells = (2 * Math.ceil(64000 / box)) ** 2 * 2 * tall, half = Math.ceil(64000 / box); for (let q = 0; q < 120000; q += 1) { asked += 1; n += L.many(t, k, Math.floor((rnd() * 2 - 1) * half), Math.floor((rnd() * 2 - 1) * tall), Math.floor((rnd() * 2 - 1) * half), 5); } void lasts; each.push((n / asked) * cells); all += (n / asked) * cells; });
   const near = []; for (let q = 0; q < 200; q += 1) { const w = q * 2.4, e = [26000 * Math.cos(w), ((q % 7) - 3) * 40, 26000 * Math.sin(w)]; let m = Infinity; L.KINDS.forEach(({ box, lasts }, k) => { const l = Math.floor(600 / lasts), lo = e.map((v) => Math.floor((v - 130) / box)), hi = e.map((v) => Math.floor((v + 130) / box)); for (let a = lo[0]; a <= hi[0]; a += 1) for (let b = lo[1]; b <= hi[1]; b += 1) for (let c = lo[2]; c <= hi[2]; c += 1) for (const g of [l - 1, l]) for (const s of L.sunsIn(t, k, a, b, c, g)) if (L.shiningAt(s, 600) > 0) m = Math.min(m, Math.hypot(s.x - e[0], s.y - e[1], s.z - e[2])); }); near.push(m); } near.sort((p, q) => p - q);
   say(all > 2e7 && all < 2e8 && near[100] > 20 && near[100] < 60, `5 about ${(all / 1e6).toFixed(0)} million suns in this spiral (by brightness, the faintest first: ${each.map((n) => n.toExponential(1)).join(' ')}); the next one from a place 26,000 light-years out: ${near[100].toFixed(0)} light-years in the middle, nine in ten within ${near[180].toFixed(0)}`); }
+{ const w = 600, h = 323, fields = [field, fieldFor('spiral', 815, RADIUS.spiral, 'young')]; let seed = 5; const die = () => (seed = L.mix(seed + 0x9e3779b9)) / 2 ** 32, visits = [], one = (M, v) => { const S = M.at('cyclical/any-sun'), state = { systems: [], features: { omega: true }, portrait: { field: fields[v.g] } }, yaw = v.yaw, cam = { x: v.x, y: v.y, z: v.z, fx: Math.sin(yaw), fy: 0, fz: Math.cos(yaw), rx: Math.cos(yaw), ry: 0, rz: -Math.sin(yaw), ux: 0, uy: 1, uz: 0, focal: 330 }, px = new Uint32Array(w * h); M.at('starfieldplus/sun-now').livesIn(state, {}, v.step / L.STEPS); S.ANY_SUN.dust = 6; S.drawCrowd(state, px, w, h, cam, M.palette, 0xff050703, 1); const q = S.crowdSeen(); return { px, suns: [...q.address], anew: q.anew }; };
+  /* (About: a few steps at each of some places, now and then a leap, a turn, the other galaxy, a life's end.) */
+  let v = { g: 0, x: 1100, y: 8, z: -300, yaw: 2.1, step: 560.3 }; for (let n = 0; n < 60; n += 1) { if (n % 10 === 9) v = { ...v, x: (die() - 0.5) * 2600, z: (die() - 0.5) * 2600, y: (die() - 0.5) * 60 }; else v = { ...v, x: v.x + die() * 6, z: v.z - die() * 6, yaw: v.yaw + (n % 7 === 3 ? 3 : 0.02) }; if (n % 20 === 15) v = { ...v, g: 1 - v.g }; v = { ...v, step: v.step + (n % 12 === 5 ? 90 : 0.03) }; visits.push(v); } visits.push(visits[3], visits[30], visits[3]);
+  let dots = 0, suns = 0, held = 0, asked = 0; visits.forEach((at, n) => { const was = one(K, at); if (n % 4 !== 3 && n < 60) return; const now = one(fresh(), at); asked += 1; held += was.anew < now.anew ? 1 : 0; dots += was.px.filter((p, i) => p !== now.px[i]).length; suns += was.suns.length !== now.suns.length ? Math.abs(was.suns.length - now.suns.length) : was.suns.filter((s, i) => s !== now.suns[i]).length; });
+  say(dots === 0 && suns === 0 && held > asked / 4, `6 ${visits.length} places one after another; ${asked} of them seen by one that was never elsewhere: ${dots} dots and ${suns} suns differ (in ${held} the first had less to deal)`); }
 console.log(red === 0 ? 'THE LAW HOLDS' : `${red} RED`); process.exit(red === 0 ? 0 : 1);
