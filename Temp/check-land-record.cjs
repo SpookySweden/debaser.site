@@ -38,6 +38,7 @@ const inside = {
   ORDER() { const W = require('./round-ground/world.cjs'), names = fs.readdirSync(W.KEPT).filter((f) => /^[3-7].*\.wide$/.test(f)).map((f) => f.slice(0, -5).replaceAll('-', '/')).filter((_, k) => k % 14 === 0), hash = (u) => require('node:crypto').createHash('md5').update(u).digest('hex'), go = process.env.RECORD_TURN === '1' ? [...names].reverse() : names, out = {}; for (const n of go) out[n] = hash(W.RECORD.shares(n)); W.rest(); console.log(`HASHES${JSON.stringify(out)}`); return [true, '']; },
 };
 if (args[0] === '--inside') { const [ok, say] = inside[args[1]](); console.log(`ANSWER${JSON.stringify([ok, say])}`); process.exit(0); }
+{ const W = require('./round-ground/world.cjs'), n = fs.readdirSync(W.KEPT).filter((f) => /^[2-7]-.*\.wide$/.test(f)).length; if (n < 100) { console.log(`NOT JUDGED: the record's land isn't here (${n} squares of levels 2 to 7; check-calm-meadow.cjs --land grows some hundred in Temp/round-ground/out/, a quarter of an hour)`); process.exit(3); } }
 const ask = (name, env) => { const t = run('check-land-record.cjs', ['--inside', name], env), m = /ANSWER(.*)/.exec(t); return m ? JSON.parse(m[1]) : [null, `it broke off: ${t.slice(-300)}`]; };
 const clean = (as) => { if (!/^[a-z0-9-]+$/.test(as)) throw new Error(as); for (const d of fs.readdirSync(OUT)) if (d.endsWith(`-${as}`)) fs.rmSync(path.join(OUT, d), { recursive: true }); };
 function claim(name, env = {}) {
