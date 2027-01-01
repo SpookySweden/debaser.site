@@ -248,21 +248,31 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   ok(lit() > 0 && pixels.some((p) => (p & 0xffffff) !== 0), 'with something lit round it');
 }
 
-// 11. the rim: the great disc bends the sky through RIM.bend within its budget, with a thin warm ring
+// 11. the great disc bends the sky: what stands behind it, and nothing farther off than it reaches; with warm light at its edge
 {
-  let calls = 0;
-  let cells = 0;
-  const real = S.RIM.bend;
-  S.RIM.bend = (...a) => {
-    calls += 1;
-    const n = real(...a);
-    cells += n;
-    return n;
-  };
+  // (ONE BLACK HOLE, 1 January 2027: each cell near a hole shows what the light from there has come from, `bendRound`, in place of RIM.bend and its budget. Held against the same moment with no bend.)
+  const ONE = require(path.join(OUT, 'cyclical', 'one-hole.js'));
+  const again = () => { S.cyclicalEngine.render(state, values, pixels, palette, env); return pixels.slice(); };
   look(bx, by, 8);
-  S.RIM.bend = real;
-  ok(calls > 0 && cells > 0, `the great hole bends the sky through RIM.bend (${calls} calls, ${cells} cells)`);
-  ok(cells <= S.RIM.budget * w * h, `within the budget (${cells} of ${S.RIM.budget * w * h} cells)`);
+  again();
+  const bent = again();
+  const { bendOne } = ONE;
+  ONE.bendOne = () => {};
+  const plain = again();
+  ONE.bendOne = bendOne;
+  again();
+  const { ask } = LAST;
+  const round = (d, span) => (span > 0 ? d - span * Math.round(d / span) : d);
+  const great = LAST.shown.flatMap(({ discs }) => discs).reduce((p, q) => (q.r > p.r ? q : p));
+  let [moved, far] = [0, 0];
+  for (let i = 0; i < bent.length; i += 1) {
+    if (bent[i] === plain[i]) continue;
+    moved += 1;
+    const [x, y] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+    if (!LAST.shown.some(({ lenses }) => lenses.some((l) => Math.hypot(round(x - l.x, ask.ws), round(y - l.y, ask.hs)) <= l.r * ONE.BENDS + 3))) far += 1;
+  }
+  ok(moved > great.r * great.r * 2, `the great hole bends the sky behind it (${moved} cells, its disc ${great.r.toFixed(0)} wide either way)`);
+  ok(far === 0, `and nothing that is farther off than a hole reaches (${far} cells)`);
   // The warm ring: orange-leaning cells hugging the disc's edge.
   let near = 0;
   for (let y = 0; y < h; y += 1) {
