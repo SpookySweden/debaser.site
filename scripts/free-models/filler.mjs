@@ -19,7 +19,7 @@ import { GEMINI_DAY, geminiProvider, groqProvider, OPENROUTER_DAY, openRouterPro
 import { nightShift } from './night.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
-import { keepGuest } from './guest-keep.mjs';
+import { keepGuard, keepGuest } from './guest-keep.mjs';
 import { cardTooHot, gamingPc, jobsHold } from './pc.mjs';
 import { localProvider, Skip, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
@@ -369,7 +369,10 @@ async function main() {
   // The card's day, minute by minute, for the /admin/ops page.
   const unwatch = watchCard({ dir: state.dir, pc });
   // The gaming PC's standing guest is started again when it has gone (guest-keep.mjs).
-  if (!process.argv.includes('--once')) keepGuest();
+  if (!process.argv.includes('--once')) {
+    keepGuest();
+    keepGuard(); // the match guard, too, is started again when it has gone
+  }
   try {
     await fill({ state, pc, jobs, duringGame, once: process.argv.includes('--once') });
   } finally {

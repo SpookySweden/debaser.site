@@ -200,7 +200,7 @@ const put = (path, content) => {
   ok('too long a job is not given to the local model', /too long/.test(await skipWhy(localProvider({ pc: pcWith({}), stateDir }), { estTokens: 50_000 })));
 
   // The gaming PC's standing guest is kept alive (2027-01-01, guest-keep.mjs): only with a list, no off file, no beat.
-  const { guestWanted } = await load('guest-keep.mjs');
+  const { guestWanted, guardWanted } = await load('guest-keep.mjs');
   const desk = mkdtempSync(join(tmpdir(), 'guest-'));
   ok('guest: no list, none is started', !guestWanted(desk));
   writeFileSync(join(desk, 'pc-list.txt'), '# a remark\n');
@@ -212,6 +212,21 @@ const put = (path, content) => {
   writeFileSync(join(desk, 'pc-guest.off'), '');
   ok('guest: switched off, none', !guestWanted(desk, Date.now() + 180_000));
   rmSync(desk, { recursive: true, force: true });
+
+  // The match guard is kept alive the same way (2027-01-01), never a second beside one that runs.
+  const post = mkdtempSync(join(tmpdir(), 'guard-'));
+  mkdirSync(join(post, 'tools'), { recursive: true });
+  const none = () => false;
+  ok('match guard: no script there, none is started', !guardWanted(post, Date.now(), none));
+  writeFileSync(join(post, 'tools', 'match-guard.ps1'), '');
+  ok('match guard: no beat and none running, one is started', guardWanted(post, Date.now(), none));
+  ok('match guard: none beside one that runs, though it never beat', !guardWanted(post, Date.now(), () => true));
+  writeFileSync(join(post, 'match-guard.beat'), '1');
+  ok('match guard: a fresh beat, Windows is not even asked', !guardWanted(post, Date.now(), () => { throw new Error('asked'); }));
+  ok('match guard: silent for three minutes and none running, replaced', guardWanted(post, Date.now() + 180_000, none));
+  writeFileSync(join(post, 'match-guard.off'), '');
+  ok('match guard: switched off, none', !guardWanted(post, Date.now() + 180_000, none));
+  rmSync(post, { recursive: true, force: true });
 
   // The GPU guard (step 2): what it decides, how the provider and the idle filler obey it.
   const { decide } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
