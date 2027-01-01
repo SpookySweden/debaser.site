@@ -6,7 +6,7 @@ import { LIVE } from './laws';
 import { open, type Line, type Maps } from './maps';
 import type { Weather } from './weather';
 
-/** How ready a place is to burn, 0 to 1,000. `why`: what holds it back most. */
+/** How ready a place is to burn, 0 to 1,000 (`ready`), and what held a place back (`held`; NOTHING: it might as well have burnt, the night or the wind let it stand). */
 export const HELD = { NOTHING: 0, WATER: 1, STONE: 2, EATEN: 3, GREEN: 4, WET: 5, BURNT: 6, EDGE: 7 } as const;
 export function ready(m: Maps, c: number): number {
   const { P, green, straw, litter, damp, floor } = m, F = LIVE.fire; if (P.deep[c] > 5 || m.snow[c] > 0 || m.holds[c] === 0) return 0; const load = green[c] + straw[c]; let out = 0;
@@ -17,7 +17,7 @@ export function ready(m: Maps, c: number): number {
 function held(m: Maps, c: number): number {
   const { P } = m; if (P.deep[c] > 0) return HELD.WATER; if (m.ash[c] > 0 && m.ash[c] < 400) return HELD.BURNT; const load = m.green[c] + m.straw[c]; if (P.stone[c] + P.reed[c] > 55) return HELD.STONE;
   if (open(m, c) >= 40) { if (load < LIVE.fire.least + 250 && load + m.eaten[c] >= LIVE.fire.least + 250 && m.eaten[c] > 150) return HELD.EATEN; if (m.straw[c] * 100 < LIVE.fire.cured[0] * load || load < LIVE.fire.least) return HELD.GREEN; }
-  return HELD.WET;
+  return ready(m, c) >= 350 ? HELD.NOTHING : HELD.WET;
 }
 /** A day of fire. A line of the book for each that took more than a few places. */
 export function fireDay(m: Maps, w: Weather, live: Map<number, Line>): void {
@@ -46,5 +46,5 @@ export function fireDay(m: Maps, w: Weather, live: Map<number, Line>): void {
   for (let c = 0; c < 65536; c += 1) { if (fire[c] !== 3) continue; const s = stops.get(m.burntBy[c]); if (s === undefined) continue; const x = c % 256, y = (c - x) / 256; for (let d = 0; d < 4; d += 1) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X > 255 || Y > 255) { s.n[HELD.EDGE] += 1; continue; } const q = Y * 256 + X; if (m.burntBy[q] === m.burntBy[c] && fire[q] !== 0) continue; const h = held(m, q); s.n[h] += 1; if (h === HELD.EATEN && m.eater[q] >= 0) s.who[m.eater[q]] += 1; } }
   for (const k of wrote) { const F = live.get(k)!, s = stops.get(k)!; live.delete(k); const no = F.size >= 40 ? m.book.length : -1; for (let c = 0; c < 65536; c += 1) if (fire[c] === 3 && m.burntBy[c] === k) { fire[c] = 0; m.burntBy[c] = no; } if (no < 0) continue;
     let rim = 0; for (const v of s.n) rim += v; const pct = (v: number): number => (rim === 0 ? 0 : whole((v * 100) / rim)), most = s.who.reduce((a, v, h) => (v > s.who[a] ? h : a), 0);
-    m.book.push({ ...F, no, says: { grass: whole(F.says.grass / 100), wood: whole(F.says.wood / 100), water: pct(s.n[HELD.WATER]), stone: pct(s.n[HELD.STONE]), eaten: pct(s.n[HELD.EATEN]), green: pct(s.n[HELD.GREEN]), wet: pct(s.n[HELD.WET]), burnt: pct(s.n[HELD.BURNT]), edge: pct(s.n[HELD.EDGE]), herd: s.n[HELD.EATEN] > 0 ? most : -1 } }); }
+    m.book.push({ ...F, no, says: { grass: whole(F.says.grass / 100), wood: whole(F.says.wood / 100), luck: pct(s.n[HELD.NOTHING]), water: pct(s.n[HELD.WATER]), stone: pct(s.n[HELD.STONE]), eaten: pct(s.n[HELD.EATEN]), green: pct(s.n[HELD.GREEN]), wet: pct(s.n[HELD.WET]), burnt: pct(s.n[HELD.BURNT]), edge: pct(s.n[HELD.EDGE]), herd: s.n[HELD.EATEN] > 0 ? most : -1 } }); }
 }
