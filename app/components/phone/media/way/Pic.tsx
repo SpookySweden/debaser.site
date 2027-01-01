@@ -7,7 +7,7 @@ import { sized, type Watch } from './things';
 const Pic = memo(function Pic({ thing, width = 185, first = false }: { thing: Pick<Watch, 'pic' | 'title'> & { kind: string }; width?: 185 | 342; first?: boolean }) {
   const [broke, setBroke] = useState(false);
   return (
-    <span className="way-pic" data-wide={thing.kind === 'video' || undefined}>
+    <span className="way-pic" data-wide={thing.kind === 'video' || undefined} data-square={thing.kind === 'song' || thing.kind === 'radio' || thing.kind === 'aloud' || undefined}>
       {thing.pic === undefined || broke ? (
         <b aria-hidden="true">{thing.title}</b>
       ) : (
