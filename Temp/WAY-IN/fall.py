@@ -5,7 +5,7 @@ import os, numpy as np
 import numba as nb, look as L, shot as S
 DEALT = .8                                          # (galaxies for each original one, times a dot's weight)
 THICK, DEEP = .6, 3.                                # a cloth's dot stands for the wedge of the beginning that lies nearer to its cloth than to any other: the thicker the farther out it began. Against so thick a layer of even matter (picture widths)
-def weighs(r, deep=DEEP): x = np.pi/3*r/THICK; return np.sqrt((1+x*x)/(1+(x/deep)**2)).astype('f4')      # (`deep`: no more than so many layers. Three was right for a thin slice; inside the rope nearly all there is fell in from far off, and was robbed of most of its weight)
+def weighs(r, deep=DEEP, much=1.): x = np.pi/3*much*r/THICK; return np.sqrt((1+x*x)/(1+(x/deep)**2)).astype('f4')      # (`deep`: no more than so many layers. Three was right for a thin slice; inside the rope nearly all there is fell in from far off, and was robbed of most of its weight)
 COMES = {2: (1., 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (4., 4.5), 6: (5., 5.5)}      # from which depth to which a finer cloth's dots glide from their places in the coarser one to their own. Here each dot has its own depth, by its own distance
 SWAP = .04                                          # over so much of a depth the finer cloth takes over from the coarser one; it lies in the same place then, so nothing is seen of it
 LAYER = .2                                          # the old slice: full light so far before and behind
@@ -42,8 +42,10 @@ def bounds(A, B, many):
     return out
 class View:
     """Where the eye stands and what it looks at. `at`: the point one goes to, in W. K: how much gas lets half through (none: nothing covers). `fade`: the power by which light is thinned past that point."""
-    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8.):
+    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8., much=1., points=1., skirt=1., only=None, all=0.):
+        """`much`: of the matter about the rope, how many thirds the cloths stand for. `points`: how many times brighter a galaxy may be for being near. `skirt`: the hot gas's glow. To ask with: `only` one cloth, at its full share; `all`: no block left out."""
         v.wide, v.lens, v.K, v.fade, v.few, v.shares, v.first = float(wide), lens, K, fade, few, shares, first; v.r, v.d, v.a, v.at = (np.asarray(x, 'f4') for x in (right, down, ahead, at))
+        v.much, v.points, v.skirt, v.only, v.every = much, points, skirt, only, all
         v.deep = DEEP if outside is not None else deep; v.outside = outside is not None; v.depth = float(outside) if v.outside else 1-np.log(v.wide)/np.log(4)
 def inside(eye, ahead, right, goal, **kw):
     """The eye at a place of the map (map widths), looking `ahead`; `goal`: how far off what it goes to lies."""
@@ -88,6 +90,7 @@ class Cloths:
     def share(o, v, c, e, r, X):
         """How much a cloth counts at each dot: by how squarely it faces the line from the eye to that dot, all shares summing to one there.
         `as written`: seven alike. `by place`: the cloth across the rope stands for a layer about its own plane only, so farther along the rope it has no say and the six along it share all (else, looking along the rope, it takes 99 in 100 where it holds nothing)."""
+        if v.only is not None: return np.full(r.shape, 1. if c['a'] == int(v.only) else 0., 'f4')
         dr = e/np.maximum(r, 1e-9)[..., None]; f = {b['a']: np.abs(dr@b['n'].astype('f4'))**v.few for b in {q['a']: q for q in o.all}.values()}; x = f.pop('across', None); six = sum(f.values()) if f else 0.
         if v.shares == 'as written' or x is None or not f: return (x if c['a'] == 'across' else f[c['a']])/np.maximum(six+(0 if x is None else x), 1e-30)
         near = np.clip(2-np.abs(X@np.asarray(o.es, 'f4')*v.wide-o.middle)/(.15*np.maximum(r, v.first)/v.lens*v.wide), 0, 1); x = near*x/np.maximum(x+six, 1e-30)
@@ -105,6 +108,7 @@ class Cloths:
             else:
                 b = c['blocks']; e = b[..., :3]/np.float32(wide)-v.at+v.lens*v.a; far = b[..., 3]/wide; off = np.linalg.norm(e, axis=-1); x, y, z = np.abs(e@v.r), np.abs(e@v.d), e@v.a; sx, sy = .5/v.lens, .5*p.h/p.w/v.lens; near = np.maximum(off-far, v.first)
                 seen = (off-far < FARTHEST) & (off+far > v.first) & (z+far > 0) & (x < z*sx+far*(1+sx*sx)**.5) & (y < z*sy+far*(1+sy*sy)**.5)
+                if v.every: seen = off-far < FARTHEST
                 if 'from' in c: seen &= 1-np.log(near*wide/v.lens)/np.log(4) > COMES[k][0]
                 todo = [(i*BLOCK, min(ny-1, (i+1)*BLOCK), j*BLOCK, min(nx-1, (j+1)*BLOCK), c['gap']/wide*cells*v.lens/near[i, j]) for i, j in zip(*np.nonzero(seen))]
             for i0, i1, j0, j1, g in todo:
@@ -125,7 +129,7 @@ class Cloths:
                         near = v.lens/np.maximum(z+v.lens, .25); lit = np.clip(2-np.abs(z)/LAYER, 0, 1); dist = np.maximum(z+v.lens, .25); left = 1.; here = weighs(c['r'][pick]/np.float32(wide))*lit*near*near*area*np.float32(turned[c['a']]*part)
                     else:
                         e = X+v.lens*v.a; dist = np.linalg.norm(e, axis=-1); before = z+v.lens; near = v.lens/np.maximum(before, .02); lit = np.clip(dist/v.first-1, 0, 1)*np.clip((FARTHEST-dist)/2, 0, 1)
-                        here = weighs(c['r'][pick]/np.maximum(dist*np.float32(wide/v.lens), np.float32(wide)), v.deep)*lit*near*near*area*np.float32(part)*there*o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.
+                        here = weighs(c['r'][pick]/np.maximum(dist*np.float32(wide/v.lens), np.float32(wide)), v.deep, v.much)*lit*near*near*area*np.float32(part)*there*o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.
                         bad = before < .3*dist                     # (beside or behind the eye: no piece with such a corner can be laid down)
                         if bad.any(): bad = bad[:-1, :-1] | bad[1:, :-1] | bad[:-1, 1:] | bad[1:, 1:]; here[:-1, :-1][bad] = 0
                     if here.max() <= 1e-9: continue
@@ -139,7 +143,7 @@ class Cloths:
         for X, Y, Z, A, here, left, weight in o.pieces(v, p): L.lay(X, Y, Z, A[..., 3:6], A[..., 6], (here*left).astype('f4'), p.w, p.h, weight, p.m, p.mv, p.mm, T, p.f); p.pieces += 1; close and L.lay(X, Y, Z, A[..., 3:6], A[..., 6], (here*left*(Z < at)).astype('f4'), p.w, p.h, weight, p.close, np.zeros_like(p.mv), np.zeros_like(p.mm), T, p.f)
         for c in o.all:
             if c['stars'] is not None: o.galaxies(v, c, p, T)
-        return L.paint(p, v.depth, stats=stats or scale(v.depth), tell=tell), p
+        return L.paint(p, v.depth, stats=stats or scale(v.depth), tell=tell, skirts=v.skirt), p
     def galaxies(o, v, c, p, T):
         """Each at its own place; its light thinned and covered like the cloth's. Four times as far is sixteen times fainter; from depth 3 and farther out they are the web's own light."""
         st, k = c['stars'], c['k']; wide = np.float32(v.wide); to = lambda P: P/wide-v.at
@@ -154,7 +158,7 @@ class Cloths:
             d = own(to(st[:, 3:6])); mine = go(d, k) if 'from' in c else 1.; gone = np.clip((own(to(st[:, :3]))-COMES[k+1][0])/SWAP, 0, 1) if c['hole'] else 0.
             X = to(st[:, 3:6]+(st[:, :3]-st[:, 3:6])*(mine[:, None] if 'from' in c else 1)); e = X+v.lens*v.a; z = X@v.a; dist = np.linalg.norm(e, axis=-1); near = v.lens/np.maximum(z+v.lens, .02); ok = (z+v.lens > .3*dist) & (d > COMES[k][0] if 'from' in c else True)
             lit = np.clip(dist/v.first-1, 0, 1)*np.clip((FARTHEST-dist)/2, 0, 1); faces = o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.; own = d
-        x = np.clip(own-3, 0, 1); shine = 16.**np.minimum(0, own-4)*ease(x); x, y = (X@v.r)*near*p.w+p.w/2, (X@v.d)*near*p.w+p.h/2; lit = lit*np.clip((faces-st[:, 8])*8+.5, 0, 1)*mine*(1-st[:, 9]*gone)*shine*left; ok = ok & (x >= 0) & (y >= 0) & (x < p.w) & (y < p.h) & (lit > 0)
+        x = np.clip(own-3, 0, 1); shine = np.minimum(v.points, 16.**(own-4))*ease(x); x, y = (X@v.r)*near*p.w+p.w/2, (X@v.d)*near*p.w+p.h/2; lit = lit*np.clip((faces-st[:, 8])*8+.5, 0, 1)*mine*(1-st[:, 9]*gone)*shine*left; ok = ok & (x >= 0) & (y >= 0) & (x < p.w) & (y < p.h) & (lit > 0)
         x, y, lit, st = x[ok]/p.f, y[ok]/p.f, lit[ok], st[ok]; s = np.minimum(len(T)-1.001, np.log(np.maximum(dist[ok], FIRST)/FIRST)/np.log(EVERY)); i = s.astype(int); cy, cx = y.astype(int), x.astype(int); t = T[i, cy, cx]; t = t+(T[i+1, cy, cx]-t)*(s-i).astype('f4')
         p.stars.append(np.column_stack([x, y, st[:, 6], st[:, 7], lit*t]))
     def side(o, angle, roll=20): dn, ah = S.turn(o.et, o.en, angle); r, d = S.turn(o.es, dn, roll); return r, d, ah

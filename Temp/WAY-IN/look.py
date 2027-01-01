@@ -68,14 +68,14 @@ def along(t): t = np.clip(t, 0, 1)*(len(SCALE)-1); i = np.minimum(len(SCALE)-2, 
 BAYER = (np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]).reshape(4, 4)+.5)/16
 THIN = [None, -2.5, -3.0, -3.7, -4.4, -5.0]; THICK = [None, 5.6, 5.7, 8.1, 8.6, 8.1]; GLOW = [None, 1, 1, 1, .75, .42]
 def between(a, d): i = min(4, max(1, int(d))); return a[i]+(a[i+1]-a[i])*(d-i)
-def paint(p, depth, own_scale=False, stars=True, tones=20, stats=None, tell=None):
+def paint(p, depth, own_scale=False, stars=True, tones=20, stats=None, tell=None, skirts=1.):
     depth = min(4., depth)                                         # ONE INK: one matter keeps its inks however near one comes
     l2 = lambda a: np.log2(a+.02); heat = p.heat(); lies = p.m; m = p.cells(lies); about = soft(lies, round(p.w*.0045)); top = stats['top'] if stats else np.quantile(heat, .9995); gas = np.zeros_like(p.m)
     for lo, hi, reach in ((.015, .06, .0022), (.06, .25, .0055), (.25, 1e9, .013)): gas += soft(np.where((heat >= lo*top) & (heat < hi*top), lies, 0), round(reach*p.w))
     mid = p.f//2; ab, gs = about[mid::p.f, mid::p.f], gas[mid::p.f, mid::p.f]; ht = np.log2(p.cells(lies*heat)/(m+1e-12)+1e-12)
     thin, thick = (l2(np.quantile(m, .01)), l2(np.quantile(m, .9991))) if own_scale else (between(THIN, depth), between(THICK, depth)); cold, hot = (stats['cold'], stats['hot']) if stats else (np.quantile(ht, .25), np.quantile(ht, .997))
     if tell is not None: tell.update(top=float(top), cold=float(cold), hot=float(hot))
-    t = np.clip((l2(m)-thin)/(thick-thin), 0, 1)*between(GLOW, depth)**.625; fine = np.clip((l2(m)-l2(ab))/3.2, 0, 1); warm = np.clip((ht-cold)/(hot-cold), 0, 1); skirt = np.clip(np.log2(1+gs*1.6)/7, 0, 1)
+    t = np.clip((l2(m)-thin)/(thick-thin), 0, 1)*between(GLOW, depth)**.625; fine = np.clip((l2(m)-l2(ab))/3.2, 0, 1); warm = np.clip((ht-cold)/(hot-cold), 0, 1); skirt = np.clip(np.log2(1+gs*1.6)/7, 0, 1)*skirts
     ink = along(.2*warm+.9*t**1.55); part = np.minimum(1, .055+1.02*t**1.6+.3*fine*(1-t)); glow = .78*skirt**1.7*(1-.7*part); al = 1-(1-part)*(1-glow)
     ink2 = mix(mix(D['orchid'], D['rose'], .6), D['amber'], (.9*skirt)[..., None]); col = mix(ink, ink2, (glow/np.maximum(1e-6, glow+part))[..., None])
     al = np.floor(al*tones+np.tile(BAYER, (p.ch//4+1, p.cw//4+1))[:p.ch, :p.cw])/tones; g = np.array([3, 7, 5.]); px = np.rint(g+(col-g)*np.clip(al, 0, 1)[..., None])
