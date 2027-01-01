@@ -540,7 +540,7 @@ const PARTS = {
   try {
     await PARTS[PART](browser);
   } catch (error) {
-    ok('the run came to its end', false, String(error.message).split('\n').slice(0, 4).join(' '));
+    ok('the run came to its end', false, String(error.message).split('\n').slice(0, 24).join(' '));
   }
   ok('no page errors', errors.length === 0, `${errors.length}`);
   await sheetOf(browser).catch((error) => console.log(`no sheet: ${error.message}`));
