@@ -135,7 +135,8 @@ async function readDesktop(mode) {
 async function readPhone() {
   const session = await open({ size: [390, 700], mobile: true, reducedMotion: true });
   try {
-    await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
+    await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
+  await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
     await routeWeb(session.context, 'replay');
     await goto(session.page, `${base}/m/media`, { settle: 3000 });
     return (await settledIds(session.page, phoneIds)).map(sanitize);
@@ -184,6 +185,7 @@ async function readFolded(side, mode) {
   const phone = side === 'phone';
   const session = await open(phone ? { size: [390, 700], mobile: true, reducedMotion: true } : { size: [1440, 1000], reducedMotion: true });
   try {
+    if (phone) await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
     if (phone) await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
     await seedReader(session.context);
     await routeWeb(session.context, mode);
@@ -265,6 +267,7 @@ async function phoneSession(size) {
       document.head.appendChild(style);
     });
   });
+  await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
   await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
   await session.context.route('**/api/web/live**', (route) => route.abort());
   await session.context.addInitScript(() => {
@@ -512,6 +515,7 @@ async function youtubeRun() {
   const { page } = session;
   // The forward reads the browser's own phone report first (proxy.ts, `browserSaysPhone`): say it, as a phone's Chrome
   // does, or this desktop Chromium reports ?0 and is rightly kept on the desktop page (drive-phone-layout.cjs `PHONE`).
+  await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
   await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
   try {
     await goto(page, `${base}/media?home=youtube`, { settle: 2000 });

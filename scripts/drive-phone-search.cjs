@@ -185,7 +185,7 @@ async function waitForServer() {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
   try {
-    const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+    const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
     await phone.addInitScript(SEED);
     if (RED) await phone.addInitScript(DEAF_LINKS);
     await phone.route(outside, (route) => route.abort());

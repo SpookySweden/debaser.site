@@ -13,6 +13,7 @@ import { scratch } from '../../lib/disc/scratch';
 import type { Ink } from '../../lib/disc/vinyl';
 import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guard';
 import { phoneHref } from '../../lib/phone/phone-href';
+import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
@@ -21,6 +22,7 @@ import PhoneShellHookups from '../phone/PhoneShellHookups';
 import PhoneVideoDock from '../phone/PhoneVideoDock';
 import PhoneWindowBridge from '../phone/PhoneWindowBridge';
 import DiscFace, { DiscWaiting } from './DiscFace';
+import DiscHead from './DiscHead';
 import DiscPage, { DiscScreenFrame } from './DiscPage';
 import { useScratch } from './use-scratch';
 import { useSongCover } from './use-song-cover';
@@ -29,6 +31,10 @@ import { useSongCover } from './use-song-cover';
 const TURNED_KEY = 'debaser.disc.turned.v1';
 /** When it nudges itself, for somebody who has not. */
 const NUDGE_MS = [1500, 4200, 9000];
+
+/** Set once somebody has come back to the record from inside a place: the head need not show them any more that it can be pulled. */
+const RETURNED_KEY = 'debaser.disc.returned.v1';
+const DIP_MS = 1400;
 
 /** How long the record rests on a place before its page is made ready behind it. */
 const WARM_MS = 260;
@@ -91,7 +97,7 @@ const stillNow = () => window.matchMedia('(prefers-reduced-motion: reduce)').mat
 /** The keyboard takes at least this much of a phone's height (a browser's own bars coming and going take less). */
 const KEYBOARD_PX = 150;
 
-/** True while the keyboard is up over a field: the dome and the keys step aside, as /m's foot does. */
+/** True while the keyboard is up over a field: the row of parts and the keys step aside, as /m's foot does. */
 function useKeyboard(): boolean {
   const [up, setUp] = useState(false);
   useEffect(() => {
@@ -152,7 +158,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const names = useRef<(HTMLAnchorElement | null)[]>([]);
   const hub = useRef<HTMLDivElement>(null);
   const turning = useRef<HTMLDivElement>(null);
-  const partLabels = useRef<(HTMLAnchorElement | null)[]>([]);
+  const head = useRef<HTMLElement>(null);
   /** Where each place was left, by its key. */
   const left = useRef(new Map<string, { path: string; search: string }>());
   const now = useRef({ side, laid, open, turnedPlace: turned.place });
@@ -172,7 +178,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
       return true;
     }
     const phone = phoneHref(href, here) ?? `${url.pathname}${url.search}${url.hash}`;
-    const to = phone === '/m/queue' ? `${DISC_ROOT}/music?tab=queue` : discAddress(phone);
+    const to = discAddress(phone);
     if (to === null) return false;
     goDisc(to.slice(DISC_ROOT.length) || '/', kind);
     return true;
@@ -305,9 +311,9 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   const labelsOf = laid !== null ? SIDES[laid.spot.side][laid.spot.place] : place;
   useIsomorphicLayoutEffect(() => {
-    if (engine === null || hub.current === null || turning.current === null) return;
-    engine.setHub(hub.current, turning.current, partLabels.current.slice(0, labelsOf.parts.length).filter((each) => each !== null));
-  }, [engine, labelsOf]);
+    if (engine === null || hub.current === null || turning.current === null || head.current === null) return;
+    engine.setHub(hub.current, turning.current, head.current);
+  }, [engine]);
 
   useIsomorphicLayoutEffect(() => {
     if (engine === null) return;
@@ -318,6 +324,26 @@ export default function DiscShell({ first }: { first: { path: string; search: st
       engine.open();
     } else engine.close();
   }, [engine, open, spot]);
+  useEffect(() => engine?.lookTop(), [engine, open, laid]);
+  useIsomorphicLayoutEffect(() => {
+    // Gone home by a key: the keyboard goes on with the record, not with nothing.
+    if (!open && head.current?.contains(document.activeElement) === true) root.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  // The first time inside a place: its head dips once, to show that the record is right behind it.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const back = wasOpen.current && !open;
+    wasOpen.current = open;
+    try {
+      if (back) window.localStorage.setItem(RETURNED_KEY, '1');
+      if (engine === null || !open || window.localStorage.getItem(RETURNED_KEY) !== null) return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => engine.dip(), DIP_MS);
+    return () => window.clearTimeout(timer);
+  }, [engine, open]);
 
   useEffect(() => {
     document.title = `${open ? shownPlace.label : 'THE DISC'} | DEBASER`;
@@ -397,7 +423,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     event.preventDefault();
     if (engine === null) return;
     if (open) {
-      goDeck();
+      engine.close();
       return;
     }
     // A finger turns to it and then opens it; a keyboard or a screen reader goes straight there.
@@ -409,17 +435,19 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     }
   };
 
+  // On a post, a letter, a book: an address below its part's own.
+  const deeper = laid !== null && laid.path !== partAddress(laid.spot).path;
+
   const pressPart = (event: React.MouseEvent, index: number) => {
     if (!plain(event)) return;
     event.preventDefault();
     if (spot === null || engine === null) return;
     if (index !== spot.part) engine.turnPart(index);
-    else {
+    else if (deeper) {
+      // On a post or a letter, the part's own name leads back to the part; on the part itself, up to its first line.
       const top = partAddress(spot);
-      // On a post or a letter, the part's own name leads back to the part; on the part itself, out to the whole record.
-      if (laid !== null && laid.path !== top.path) goDisc(`${top.path}${top.search}`);
-      else engine.close();
-    }
+      goDisc(`${top.path}${top.search}`);
+    } else root.current?.querySelector('.disc-page[data-up]')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   };
 
   const pressVinyl = (event: React.MouseEvent) => {
@@ -435,23 +463,41 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const keys = (event: React.KeyboardEvent) => {
     if (engine === null || event.altKey || event.ctrlKey || event.metaKey) return;
     const inField = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
-    const onDial = event.target instanceof Element && event.target.closest('[data-disc-dome]') !== null;
-    if (inField || (open && !onDial)) return;
+    const onParts = event.target instanceof Element && event.target.closest('[data-disc-parts]') !== null;
+    if (inField || (open && !onParts)) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       engine.turnBy(event.key === 'ArrowRight' ? 1 : -1);
-    } else if (event.key === 'Escape' && open) engine.close();
-    else if (event.key === 'Enter' && event.target === root.current) engine.open();
+    } else if (event.key === 'Enter' && event.target === root.current) engine.open();
   };
+
+  // Escape brings the record back from anywhere on a page, unless something lies over the page or a field is being typed in: then it is theirs.
+  useEffect(() => {
+    if (engine === null || !open) return;
+    const pressed = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.fullscreenElement !== null) return;
+      const on = event.target instanceof HTMLElement ? event.target : null;
+      if (on !== null && (on.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName))) return;
+      const over = document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [popover]:popover-open');
+      if ([...over].some((each) => each.checkVisibility({ visibilityProperty: true, opacityProperty: true }))) return;
+      engine.close();
+    };
+    // Before anybody else hears it: what it closes would be gone by the time we looked.
+    window.addEventListener('keydown', pressed, { capture: true });
+    return () => window.removeEventListener('keydown', pressed, { capture: true });
+  }, [engine, open]);
 
   // The song's own page has its own PLAY and PAUSE.
   const onPlaying = open && shownPlace.key === 'music' && spot?.part === 0;
+  // While the record is only being pulled near, the page lying on it may still be another place's: that one stays out of sight.
+  const lies = spot !== null && SIDES[spot.side][spot.place].key === shownPlace.key;
+  const song = player.track !== undefined && !onPlaying ? { title: player.track.title, playing: player.playing, toggle: player.toggle } : null;
   const dye = light ? shownPlace.bright : shownPlace.dark;
-  const style = { '--disc-dye': `var(${dye.name})`, '--disc-on-dye': `var(--dye-${dye.ink})` } as React.CSSProperties;
+  const style = { '--disc-dye': `var(${dye.name})`, '--disc-on-dye': `var(--dye-${dye.ink})`, '--disc-rim-dye': `var(${shownPlace.dark.name})` } as React.CSSProperties;
 
   return (
     <AppRouterContext.Provider value={router}>
-      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-explain="The record: turn it with a finger, or press its left or right side to turn it one place.">
+      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-explain="The record: turn it with a finger, or press its left or right side to turn it one place.">
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
 
         {!open && side === 0 ? <DiscWaiting here={place.key} onTurn={(key) => engine?.turnTo(SIDES[0].findIndex((each) => each.key === key))} onSignIn={() => goDisc('/account')} /> : null}
@@ -486,19 +532,29 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           </ul>
         </nav>
 
-        <div className="disc-head" aria-hidden="true" />
+        <DiscHead
+          ref={head}
+          place={shownPlace}
+          part={lies ? spot.part : -1}
+          deeper={deeper}
+          open={open}
+          song={song}
+          onPart={pressPart}
+          onBack={route?.pageBehind === true ? () => guardedBack(router) : null}
+          onHome={() => engine?.close()}
+        />
 
-        <main className="disc-pages" inert={!open} aria-label={shownPlace.label}>
+        <main className="disc-pages" data-other={!lies || undefined} inert={!open} aria-label={shownPlace.label}>
           {laid !== null
             ? labelsOf.parts.map((part, index) => (
-                <DiscPage key={`${labelsOf.key}-${part.label}`} engine={engine} part={index} label={part.label} up={index === laid.spot.part}>
-                  {index === laid.spot.part ? <DiscScreenFrame key={laid.key} path={laid.path} search={laid.search} router={router} first={laid.key === firstKey} /> : undefined}
+                <DiscPage key={`${labelsOf.key}-${part.label}`} engine={engine} part={index} label={part.label} up={index === laid.spot.part} name={laid.key}>
+                  {index === laid.spot.part ? <DiscScreenFrame key={laid.key} path={laid.path} search={laid.search} router={router} first={laid.key === firstKey} label={part.label} /> : undefined}
                 </DiscPage>
               ))
             : null}
         </main>
 
-        <div ref={hub} className="disc-dome" data-disc-dome>
+        <div ref={hub} className="disc-dome" inert={open}>
           <div ref={turning} className="disc-turning" aria-hidden="true">
             {cover !== null ? (
               // The song's own picture, hotlinked as the site's cover card shows it.
@@ -509,48 +565,24 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           <button
             type="button"
             className="disc-hub"
-            onClick={() => (open ? engine?.close() : engine?.open())}
-            aria-label={open ? 'Back to the whole record' : `Open ${place.label}`}
+            onClick={() => engine?.open()}
+            aria-label={`Open ${place.label}`}
             data-disc-hub
-            data-explain="Opens the place at the top of the record; on a page, goes back to the whole record."
+            data-explain="Opens the place at the top of the record."
           >
             <span className="disc-hub-open">OPEN</span>
-            <span className="disc-hub-back">HOME</span>
           </button>
-          <nav className="disc-parts" aria-label={`Parts of ${labelsOf.label}`} inert={!open}>
-            {labelsOf.parts.map((part, index) => (
-              <a
-                key={`${labelsOf.key}-${part.label}`}
-                ref={(element) => {
-                  partLabels.current[index] = element;
-                }}
-                href={`${DISC_ROOT}${part.at}`}
-                className="disc-part"
-                draggable={false}
-                data-disc-key
-                aria-current={index === spot?.part ? 'page' : undefined}
-                onClick={(event) => pressPart(event, index)}
-                data-explain={`Turns ${labelsOf.label} to ${part.label}.`}
-              >
-                {part.label}
-              </a>
-            ))}
-          </nav>
         </div>
 
-        {open ? (
-          <button type="button" className="disc-key disc-key-left" onClick={() => guardedBack(router)} data-disc-free data-disc-back data-explain="Goes back one step: to the page before, or to the whole record.">
-            BACK
-          </button>
-        ) : (
+        {open ? null : (
           <button type="button" className="disc-key disc-key-left" onClick={() => engine?.turnOver()} data-disc-free data-disc-flip data-explain="Turns the record over: eight more places are on the other side.">
             {side === 0 ? 'SIDE B' : 'SIDE A'}
             <span>MORE PLACES</span>
           </button>
         )}
-        {player.track !== undefined && !onPlaying ? (
-          <button type="button" className="disc-key disc-key-right" onClick={player.toggle} aria-label={player.playing ? `Pause ${player.track.title}` : `Play ${player.track.title}`} data-disc-free data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
-            {player.playing ? 'PAUSE' : 'PLAY'}
+        {song !== null && !open ? (
+          <button type="button" className="disc-key disc-key-right" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-free data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
+            {song.playing ? 'PAUSE' : 'PLAY'}
           </button>
         ) : null}
 

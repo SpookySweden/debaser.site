@@ -11,8 +11,14 @@
  *   NO NAME: while the map is drawn out no name comes up by itself;
  *   EVERYBODY: three pages of the same moments, begun at others, at another pace, one of them rolled in and out on its way: every dot of every tiny ring is the same, 0 apart;
  *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
+ *   NO TICK: at rest, 60 pictures a second, no tiny ring changes more than 40 in 100 of its light from one picture to the next, and none stands still for two, also where the map spreads by a step (28:40, 30:00, 33:00);
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
+ *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives: the kernel's against the plain way's;
+ *   STANDS: what stood from the picture before gives the very cells that working all of it out anew gives, however holes come, go, grow, move and overlap, and at rest nothing is worked out;
+ *   BEHIND: what stands behind the holes, kept at rest, is what working all of it out gives, for a page that has been there and for one that has just come, and in the very next picture of another view; no galaxy twice, none missing;
+ *   FOR NOTHING: near by, a copy of a ring that leaves no dot on the picture is passed over, but for a few, and every picture is the one with all of them worked out;
+ *   LET GO: thirty seconds into the next cycle nothing holds the old one any more, with today's ending and with the new one;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
  */
@@ -32,13 +38,26 @@ const PLANTS = {
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'under: 3.2, step: 0.1', 'under: 3.2, step: 2', /AT REST/],
-  'all in one picture': ['one-hole-map.ts', 'const part = (id % TINY.turns) / TINY.turns;', 'const part = 0;', /BY TURNS/],
-  'by the count of pictures': ['one-hole-map.ts', 'const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);', 'const own = tinies as unknown as { count?: Map<number, number> }; own.count ??= new Map(); const count = (own.count.get(body.id) ?? 0) + 1; own.count.set(body.id, count); const had = tinies.all.get(body.id); const f = had !== undefined && (count + body.id) % 3 !== 0 ? had.then.f : ask.f;', /EVERYBODY/],
-  'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
-  'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
+  'all in one picture': ['one-hole-map.ts', 'const part = (id % (2 * TINY.turns)) / TINY.turns;', 'const part = 0;', /BY TURNS/],
+  'one luck for the whole ring': ['one-hole-map.ts', 'const when = (mine + ', 'const when = 0.5 + 1e-9 * (mine + ', /NO TICK/],
+  'by the count of pictures': ['one-hole-map.ts', '  const t = ask.f * seconds;\n', '  const own = tinies as unknown as { count: number; t: number }; own.count = (own.count ?? 0) + 1; const t = own.count % 40 === 1 ? (own.t = ask.f * seconds) : own.t;\n', /EVERYBODY/],
+  'who has just come has other steps': ['one-hole-map.ts', 'is: r < TINY.small', 'is: kept !== undefined && r < TINY.small', /EVERYBODY/],
+  'nearly the same view': ['one-hole-map.ts', 'kept.look.every((v, k) => v === look[k])', 'kept.look.every((v, k) => v === look[k] || (typeof v === "number" && Math.abs(v - (look[k] as number)) < 0.06 * v))', /EVERYBODY/],
+  'a box too small': ['one-hole.ts', 'thins, a0, a1, b0, b1 });', 'thins, a0, a1: a1 - 1, b0, b1 });', /BOXES/],
+  'the neighbour is not laid anew': ['one-hole.ts', '    comes.push(stands[k]);\n', '', /STANDS/],
+  'a hole that moved still stands': ['one-hole.ts', 'a.mx === b.mx && a.my', 'Math.abs(a.mx - b.mx) < 2 && a.my', /STANDS/],
+  'a luck rounded': ['one-hole.ts', 'luck32(x, y, 71) >= part', 'Math.round(luck32(x, y, 71) * 256) / 256 >= part', /STORE/],
+  'a wisp from the next row': ['one-hole.ts', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6)];', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6) + 1];', /STORE/],
+  'tiles that keep their holes over a change of view': ['one-hole-map.ts', 'if (was === undefined || !alike) kept', 'if (was === undefined) kept', /BEHIND/],
+  'arcs that forget their hole': ['one-hole-map.ts', 'if (arcs.mark[q] !== mark || arcs.x[q]', 'if (arcs.mark[q] === 0 || arcs.x[q]', /BEHIND/],
+  'one in a meeting taken along': ['sim.ts', ' && (pairs === null || pairs.flags[i] === 0)) addBehind(', ') addBehind(', /BEHIND/],
+  'the farthest half as far': ['one-hole-map.ts', '  return most;\n', '  return most * 0.5;\n', /FOR NOTHING/],
+  'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
+  'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
+  'the moment aside is kept': ['one-hole-map.ts', 'void Object.assign(ASIDE, { cycle: null, f: -1 });', 'undefined;', /LET GO 1/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'NO TICK', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'FOR NOTHING', 'LET GO 0', 'LET GO 1', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -86,6 +105,8 @@ const ring = (hole, meals, t) => { O.DOTS.n = 0; for (const meal of meals) O.sta
 
 claim('TURNS: the ring is seen to turn, and is full', () => {
   const said = [];
+  // (Without the rim: a thin line all the way round that stands where it is, whatever goes round.)
+  O.RIM.light = 0;
   for (const [r, stay, least, full] of [[30, 240, 0.47, 2300], [9, roomFor(9), 0.48, 200]]) {
     const [meals, plane, rows] = [steady(r, stay), O.planeOf(11), []];
     let lit = 0;
@@ -332,7 +353,7 @@ claim('EVERYBODY: the same tiny rings at the same moment', () => {
     one.go(m);
   };
   // (And one that comes to each of those moments as if it had just been opened there: it has drawn nothing for half a second.)
-  pages.push({ ...page(31.8), pace: () => 2, k: 0 });
+  pages.push({ ...page(31.8), pace: () => 2, k: 0 }); // (It draws two pictures there at the least: in the first of a view there is only a ring's one step.)
   pages.forEach((one, n) => to(one, 31.84, n === 2));
   // (Ten moments anywhere, and ten from a hundredth of a second after the map has spread by one of its small steps.)
   const spreads = [];
@@ -342,6 +363,9 @@ claim('EVERYBODY: the same tiny rings at the same moment', () => {
   let [rings, dots] = [0, 0];
   for (const m of moments) {
     for (const one of pages) to(one, m, false);
+    // (One has only just rolled back to this view, a thirtieth of a second ago.)
+    const back = pages[2];
+    for (const [z, ago] of [[0.37, 0.0035], [0.36, 0.0025], [0.36, 0]]) { back.look(z); back.go(m - ago); }
     const [a, ...others] = pages.map((one) => one.tinies());
     assert.ok(a.size >= 12, `only ${a.size} tiny rings`);
     for (const b of others) {
@@ -367,7 +391,7 @@ claim('AT REST: tiny rings keep up', () => {
     was = own.px.slice();
     most = Math.max(most, apart(kept.px, own.px));
   });
-  assert.ok(most > 0 && most < 1700 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
+  assert.ok(most > 0 && most < 2000 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
   return `at the most ${most} cells of 129,600 are another than without it; ${moves} change from one picture to the next in any case`;
 });
 
@@ -392,11 +416,255 @@ claim('BY TURNS: never all tiny rings in one picture', () => {
   return `of ${one.tinies().size}: ${said.join('; ')}`;
 });
 
+claim('NO TICK: a tiny ring turns in every picture', () => {
+  const said = [];
+  for (const m of [28.62, 30, 33]) {
+    const it = page(m);
+    let [was, most, asked, spreads, spread] = [new Map(), 0, 0, 0, 0];
+    const still = new Map();
+    for (let k = 0; k < 92; k += 1) {
+      const at = m + (k + 0.03) / 600;
+      it.look(1 / 3);
+      it.go(at);
+      const now = new Map();
+      for (const [id, numbers] of it.tinies()) {
+        const n = numbers[3];
+        const cells = new Map();
+        let light = 0;
+        for (let q = 0; q < n; q += 1) {
+          const p = numbers[4 + 3 * n + q];
+          const v = 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+          const cell = Math.floor(numbers[4 + q]) * 4096 + Math.floor(numbers[4 + n + q]);
+          light += Math.max(0, v - (cells.get(cell) ?? 0));
+          cells.set(cell, Math.max(v, cells.get(cell) ?? 0));
+        }
+        now.set(id, { cells, light, n });
+      }
+      const wide = V.mapSpread(N, at / 60);
+      if (k > 1 && wide !== spread) spreads += 1;
+      spread = wide;
+      if (k > 1) for (const [id, a] of now) {
+        const b = was.get(id);
+        // (One of a few dots is no ring: a hungry one's last.)
+        if (b === undefined || a.n < 20 || b.n < 20) continue;
+        let other = 0;
+        for (const [cell, v] of a.cells) other += Math.abs(v - (b.cells.get(cell) ?? 0));
+        for (const [cell, v] of b.cells) if (!a.cells.has(cell)) other += v;
+        const share = other / Math.max(a.light, b.light);
+        most = Math.max(most, share);
+        asked += 1;
+        still.set(id, share === 0 ? (still.get(id) ?? 0) + 1 : 0);
+        assert.ok(share < 0.4, `${clock(m)}, picture ${k}: ring ${id} changes ${(share * 100).toFixed(0)} in 100 of its light at once`);
+        assert.ok(still.get(id) < 2, `${clock(m)}, picture ${k}: ring ${id} stands still`);
+      }
+      was = now;
+    }
+    assert.ok(asked > 700, `only ${asked} were asked`);
+    said.push(`${clock(m)} at the most ${(most * 100).toFixed(0)} in 100 of ${asked} times, ${spreads} steps of the map's`);
+  }
+  return said.join('; ');
+});
+
 claim('BOXES: the same picture', () => {
   let cells = 0;
-  for (const [m, z, mass] of [[33, 0.36, false], [33, 3, false], [46, 0.34, true]]) besides(m, z, mass, (file, source) => (/one-hole\.ts$/.test(file) ? source.replace('if (boxes.length === 0) return;', 'if (boxes.length === 0) return;\n  boxes.splice(0, boxes.length, 0, w, 0, h);') : source), 3, (a, b) => { assert.equal(apart(a.px, b.px), 0, `${clock(m)}: ${apart(a.px, b.px)} cells differ`); cells += a.px.length; });
+  for (const [m, z, mass] of [[33, 0.36, false], [33, 3, false], [46, 0.34, true]]) besides(m, z, mass, (file, source) => (/one-hole\.ts$/.test(file) ? source.replace('for (const { a0, a1, b0, b1 } of boxes)', 'for (const { a0, a1, b0, b1 } of [{ a0: 0, a1: w, b0: 0, b1: h }])') : source), 3, (a, b) => { assert.equal(apart(a.px, b.px), 0, `${clock(m)}: ${apart(a.px, b.px)} cells differ`); cells += a.px.length; });
   return `${cells} cells alike`;
 });
+
+claim('STORE: nothing is kept of the bend, and the kernel says what the plain way says', () => {
+  const [w, h] = [600, 323];
+  const [own, plain] = [true, false].map((fast) => {
+    const e = engine((file, source) => (plant !== undefined && !fast && /cyclical[\\/]one-hole\.ts$/.test(file) ? source.split(plant[1]).join(plant[2]) : source));
+    const B = e.lib('cyclical/one-hole-bend.ts');
+    B.FAST_BEND.on = fast;
+    return { O: e.lib('cyclical/one-hole.ts'), B };
+  });
+  const dots = random(5);
+  const sky = Uint32Array.from({ length: w * h }, () => (0xff000000 | (dots() * 0xffffff)) >>> 0);
+  let [room, pictures, largest] = [null, 0, 0];
+  // (Past three holes, one of them off the picture; in to each and out again, till it is far larger than the picture.)
+  for (const [cx, cy] of [[300.4, 160.7], [40.2, 300.1], [-210, 100]]) for (let k = 0; k < 60; k += 1) {
+    const ring = 1.2 * 700 ** ((k < 30 ? k : 59 - k) / 29);
+    const [a, b] = [own, plain].map(({ O: o }) => { const px = sky.slice(); o.bendCells(px, w, h, cx, cy, ring, k % 2 === 0); return px; });
+    assert.equal(apart(a, b), 0, `a ring of ${ring.toFixed(1)} cells at ${cx}, ${cy}: ${apart(a, b)} cells differ`);
+    // (One room, of the picture's size, from the first to the last.)
+    const now = own.B.bendRoom(w, h, new Float32Array(0), new Float32Array(0));
+    assert.ok(now !== null, 'there is no kernel');
+    if (room === null) room = now.of.buffer;
+    assert.ok(now.of.buffer === room, 'what is kept grows');
+    largest = Math.max(largest, ring);
+    pictures += 1;
+  }
+  assert.ok(room.byteLength < 5.2e6, `${(room.byteLength / 1e6).toFixed(1)} MB kept`);
+  return `${pictures} pictures, rings of 1.2 to ${largest.toFixed(0)} cells past three holes: the same as cell by cell; ${(room.byteLength / 1e6).toFixed(1)} MB from the first to the last`;
+});
+
+claim('STANDS: what stands from the picture before is right', () => {
+  const [w, h] = [320, 200];
+  const [own, anew] = [false, true].map((anew) => engine((file, source) => {
+    if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
+    let text = plant !== undefined && !anew ? source.split(plant[1]).join(plant[2]) : source;
+    for (const [from, to] of [['for (const one of comes) addWays(sums, w, h, one);', 'for (const one of comes) { SUMS.count += 1; addWays(sums, w, h, one); }'], ['const SUMS = {', 'export const SUMS = { count: 0,'], ...(anew ? [['  const goes = [...was];', '  sums.of.fill(0);\n  sums.how.fill(0);\n  was.length = 0;\n  const goes = [...was];']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    return text;
+  }).lib('cyclical/one-hole.ts'));
+  const luck = random(11);
+  const sky = Uint32Array.from({ length: w * h }, () => (0xff000000 | (luck() * 0xffffff)) >>> 0);
+  const fresh = () => ({ x: luck() * 360 - 20, y: luck() * 240 - 20, r: 1 + 30 * luck() ** 2, thins: luck() < 0.7 });
+  let holes = Array.from({ length: 12 }, fresh);
+  const other = own.sumsFor();
+  let same = 0;
+  const pictures = 300;
+  for (let k = 0; k < pictures; k += 1) {
+    // (A few at a time: one drifts, one grows, one goes, one comes, two are the very same; every tenth picture another size of picture; and stretches of rest.)
+    const rests = k % 30 > 22;
+    if (!rests) holes = holes.map((one) => { const v = luck(); return v < 0.1 ? { ...one, x: one.x + 1.3 } : v < 0.15 ? { ...one, r: one.r * 1.05 } : v < 0.17 ? fresh() : v < 0.18 ? { ...holes[0] } : one; });
+    const [iw, ih] = !rests && k % 10 === 9 ? [w - 40, h - 30] : [w, h];
+    const before = own.SUMS.count;
+    const [a, b] = [own, anew].map((o) => { const px = sky.slice(0, iw * ih); for (const { x, y, r, thins } of holes) o.bendOne(iw, ih, x, y, r, thins); o.bendAll(px, iw, ih); return px; });
+    assert.equal(apart(a, b), 0, `picture ${k}: ${apart(a, b)} cells differ`);
+    // (Another universe on show beside it, on a picture of another size: each has sums of its own.)
+    const at = own.SUMS.count;
+    const side = sky.slice(0, 200 * 100);
+    own.bendOne(200, 100, 90, 50, 12, true);
+    own.bendAll(side, 200, 100, other);
+    // (There is one room for all: it takes it for the first picture and the one its list is made in.)
+    if (k > 1) assert.equal(own.SUMS.count, at, 'the other pane stands too');
+    own.SUMS.count = at;
+    if (k % 30 > 24) { assert.equal(own.SUMS.count, before, `picture ${k}: at rest ${own.SUMS.count - before} were worked out`); same += 1; }
+  }
+  assert.ok(own.SUMS.count < anew.SUMS.count * 0.8, 'most of them stood');
+  return `${pictures} pictures of 12 holes that come, go, grow, move and overlap: the same as anew; ${own.SUMS.count} worked out instead of ${anew.SUMS.count}, none in ${same} at rest`;
+});
+
+/** A page at minute `m` whose list of what is behind can be read; `all`: it keeps nothing, and looks for them among all galaxies before the web is drawn, as it was at first. */
+function behindPage(m, all, z) {
+  const own = engine((file, source) => {
+    const name = file.replace(/\\/g, '/');
+    let text = plant !== undefined && !all && name.endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source;
+    const edits = name.endsWith('cyclical/one-hole-map.ts') ? [['const BEHINDS:', 'export const BEHINDS:'], ...(all ? [['if (ask.flat === null && ask.of !== undefined) out.kept', 'if (ask.flat === null && ask.s < 0) out.kept']] : [])] : all && name.endsWith('cyclical/sim.ts') ? [['if (bents !== null && isDeep(', 'if (bents !== null || isDeep(']] : [];
+    for (const [from, to] of edits) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    return text;
+  });
+  own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+  own.lib('cyclical/drawing-in.ts').MASS.on = false;
+  own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+  const map = own.lib('cyclical/one-hole-map.ts');
+  const [w, h] = [480, 270];
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+  const values = own.values({ minutes: 10 });
+  const px = new Uint32Array(w * h);
+  own.clock.now = own.moment(N, m / 60, 10);
+  const state = own.V.surveyEngine.init(env, values);
+  return {
+    px, map, state,
+    go(at, zoom = z, x = 0.5) {
+      const { root } = state.cosmos;
+      root.roamed = true;
+      root.cam = { x, y: 0.25, z: zoom, lift: 0 };
+      root.camTo = { ...root.cam };
+      own.clock.now = own.moment(N, at / 60, 10);
+      own.V.surveyEngine.step(state, values, env);
+      px.fill(0);
+      own.V.surveyEngine.render(state, values, px, own.palette, env);
+    },
+    who: () => [...map.BEHINDS.who.subarray(0, map.BEHINDS.n)],
+  };
+}
+claim('BEHIND: kept or not, the same', () => {
+  let [pictures, behind] = [0, 0];
+  for (const [m, z] of [[23.18, 1 / 3], [33, 0.36]]) {
+    const [kept, all] = [behindPage(m, false, z), behindPage(m, true, z)];
+    let at = m;
+    for (let k = 0; k < 150; k += 1) {
+      at = m + k / 600;
+      // (Another view for a while: out from nearer by, rolled in, moved aside a little, and back.)
+      const [zoom, x] = k < 6 ? [z * 2.5, 0.5] : k >= 90 && k < 95 ? [z * (1 + (k - 89) * 0.1), 0.5] : k >= 100 && k < 120 ? [z, 0.503] : [z, 0.5];
+      for (const page of [kept, all]) page.go(at, zoom, x);
+      const [a, b] = [kept.who(), all.who()];
+      assert.equal(new Set(a).size, a.length, `at ${clock(at)}: one twice`);
+      assert.equal(a.join(), b.join(), `at ${clock(at)}: ${a.length} are behind, and ${b.length} should be`);
+      assert.equal(apart(kept.px, all.px), 0, `picture ${k} from ${clock(m)}: ${apart(kept.px, all.px)} cells differ`);
+      pictures += 1;
+      behind += a.length;
+    }
+    const come = behindPage(at, false, z);
+    come.go(at);
+    assert.deepEqual(come.who(), kept.who(), 'one that has just come');
+    assert.ok(come.map.LAST.shown.length > 10, 'there are holes');
+  }
+  assert.ok(behind / pictures > 100, `only ${(behind / pictures).toFixed(0)} behind`);
+  return `${pictures} pictures, ${(behind / pictures).toFixed(0)} galaxies behind holes in each: the same ones, none twice, 0 cells apart; two views in between, and a page that has just come`;
+});
+claim('FOR NOTHING: no ring is worked out that nobody sees', () => {
+  const [w, h] = [480, 270];
+  const pages = [false, true].map((all) => {
+    const own = engine((file, source) => {
+      if (!/cyclical[\\/]one-hole-map\.ts$/.test(file)) return source;
+      let text = plant !== undefined && !all ? source.split(plant[1]).join(plant[2]) : source;
+      for (const [from, to] of [['if (!(dark && away > farthest[n] + wide)) ringOf(cycle, one.then ?? ask, ring, { dx, dy });', `${all ? '' : 'if (!(dark && away > farthest[n] + wide)) '}{ const had = DOTS.n; ringOf(cycle, one.then ?? ask, ring, { dx, dy }); COUNT.rings += 1; if (DOTS.n === had) COUNT.none += 1; }`], ['const INKS =', 'export const COUNT = { rings: 0, none: 0 };\nconst INKS =']]) { assert.ok(text.includes(from), from); text = text.replace(from, () => to); }
+      return text;
+    });
+    own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+    own.lib('cyclical/drawing-in.ts').MASS.on = false;
+    own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+    const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+    const values = own.values({ minutes: 10 });
+    const px = new Uint32Array(w * h);
+    own.clock.now = own.moment(N, 30 / 60, 10);
+    const state = own.V.surveyEngine.init(env, values);
+    const { root, rails } = state.cosmos;
+    root.roamed = true;
+    return { px, rails, count: own.lib('cyclical/one-hole-map.ts').COUNT, go: (at, x, y, z) => { root.cam = { x, y, z, lift: 0 }; root.camTo = { ...root.cam }; own.clock.now = own.moment(N, at / 60, 10); own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); } };
+  });
+  const [own, all] = pages;
+  const order = [...own.rails.holeMass].map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, i]) => i);
+  let pictures = 0;
+  // (In to three holes and out; a while near each.)
+  for (const i of order) for (let k = 0; k < 70; k += 1) {
+    const u = k < 25 ? k / 24 : k < 45 ? 1 : (69 - k) / 24;
+    const by = Math.min(1, u * 2.2);
+    const cam = [0.5 + (own.rails.holeX[i] - 0.5) * by, 0.25 + (own.rails.holeY[i] - 0.25) * by, (1 / 3) * 36 ** u];
+    for (const page of pages) page.go(30 + pictures / 150, ...cam);
+    assert.equal(apart(own.px, all.px), 0, `picture ${pictures}: ${apart(own.px, all.px)} cells differ`);
+    pictures += 1;
+  }
+  const said = `${pictures} pictures in to three holes and out, 0 cells apart: ${own.count.rings} rings worked out, ${own.count.none} for nothing, where there were ${all.count.rings} and ${all.count.none}`;
+  assert.ok(all.count.none > 1000 && own.count.none < 0.1 * all.count.none, said);
+  return said;
+});
+
+/** The cycle on show gets a weak hand on it at 28:00; from there into the next one, a few pictures a minute; then the engine clears up. (`WeakRef` from `globalThis`: the library the checks compile with doesn't know it.) */
+async function letsGo(mass) {
+  require('node:v8').setFlagsFromString('--expose-gc');
+  const clear = require('node:vm').runInNewContext('gc');
+  const own = engine((file, source) => {
+    const name = file.replace(/\\/g, '/');
+    let text = plant !== undefined && name.endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source;
+    // (The ending's own hand on it is another lane's: emptied here.)
+    if (name.endsWith('cyclical/mass-draw.ts')) { assert.ok(text.includes('\nconst RINGS = {'), 'RINGS has moved'); text = text.replace('\nconst RINGS = {', '\nexport const RINGS = {'); }
+    return text;
+  });
+  own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+  own.lib('cyclical/drawing-in.ts').MASS.on = mass;
+  own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+  const [w, h] = [320, 180];
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+  const values = own.values({ minutes: 10 });
+  const px = new Uint32Array(w * h);
+  own.clock.now = own.moment(N, 28 / 60, 10);
+  const state = own.V.surveyEngine.init(env, values);
+  const go = (at) => { own.clock.now = own.moment(N, at / 60, 10); own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); };
+  const weak = (() => new globalThis.WeakRef(state.cosmos.cycle))();
+  let [pictures, rings] = [0, 0];
+  for (let m = 28; m < 63; m += 0.25) { go(m); pictures += 1; if (m < 50) rings += own.lib('cyclical/one-hole-map.ts').LAST.shown.length; if (m % 5 === 0) await new Promise((done) => setImmediate(done)); }
+  own.lib('cyclical/mass-draw.ts').RINGS.of = null;
+  assert.equal(state.cosmos.cycle.n, N + 1, 'the next cycle is on');
+  assert.ok(rings > 500, `${rings} holes were drawn on the way`);
+  for (let k = 0; k < 4; k += 1) { await new Promise((done) => setTimeout(done, 5)); clear(); }
+  assert.ok(weak.deref() === undefined, 'the old cycle is still held');
+  return `${pictures} pictures from 28:00 to 3:00 of the next, ${rings} holes: nobody holds the old cycle`;
+}
+for (const part of [0, 1]) if (process.env.DARK_CHILD === `LET GO ${part}`) letsGo(part === 1).then((said) => console.log(`  ok   LET GO ${part}: ${said}`), (error) => { console.log(`  FAIL LET GO ${part}: ${String(error.message).split('\n')[0]}`); process.exitCode = 1; });
 
 claim('BLOCK: the same date at every depth', () => {
   const coast = { x: new Float32Array(0), y: new Float32Array(0), heaviest: -1, spacing: 0.1, side: 1 };

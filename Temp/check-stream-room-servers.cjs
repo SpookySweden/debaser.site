@@ -116,7 +116,7 @@ ok(/const allowed = server !== undefined \|\| knownEmbed \? 'autoplay; fullscree
 ok(/allow=\{siteFullscreenWorks\(\) \? withoutFullscreen\(allowed\) : allowed\}/.test(room), 'and has no fullscreen of its own where the room\'s works (an iPhone keeps it)');
 // Updated on purpose (list 4, ROOMUI): not while an Internet Archive item is being read, since it then plays in the room's own
 // player, in step (archive-room-file.ts); the note would be wrong and is never taken back.
-ok(/notInStep=\{live && officialOn && !archiveRead\.waiting && entryId !== null \? \{ entryId, text: notInStepNote\(serverOn\) \} : null\}/.test(room), 'the chat is told about a play the room can\'t keep in step');
+ok(/notInStep=\{live && officialOn && !archiveRead\.waiting && entryId !== null \? \{ entryId: entry\?\.series\?\.id \?\? entryId, text: notInStepNote\(serverOn\) \} : null\}/.test(room), 'the chat is told about a play the room can\'t keep in step');
 
 /* --- the chat's own lines -------------------------------------------------------------------------------- */
 ok(notes.UP_NEXT_EVERY_MS === 120000, 'UP NEXT every two minutes, not every minute');
@@ -175,7 +175,7 @@ const row = read('app/components/WebMediaRow.tsx');
 ok(/<ServerPickers media=\{media\} pick=\{pick\}/.test(row) && /roomAddFor\(server, media, item\.title, pick\)/.test(row), 'the MEDIA page\'s row uses the same pickers and the same room add');
 ok(/series=\{\{ title: roomAdd\.title, links: roomAdd\.links, note: allAddNote\(roomAdd\) \}\}/.test(row), 'its ADD TO ROOM / WATCH IN ROOM takes ALL as a block');
 const pickers = read('app/components/ServerPickers.tsx');
-ok(/<option value=\{ALL_OPTION\}>ALL \(EVERY SEASON\)<\/option>\s*\{\(pick\.season/.test(pickers), 'ALL is the first option, above the episodes');
+ok(/<option value=\{ALL_OPTION\}>ALL \(EVERY SEASON\)<\/option>\s*<option value=\{SEASON_OPTION\}>.*<\/option>\s*\{\(pick\.season/.test(pickers), 'ALL is the first option, above the episodes');
 const key = read('app/components/WatchInRoomKey.tsx');
 ok(/repository\.addSeriesToQueue\(\{ roomId, addedBy: user\.id, position: nextQueuePosition\(fresh\.queue\), inQueue, seriesTitle: series\.title, links: series\.links \}\)/.test(key), 'ADD TO ROOM adds ALL in one write, by the room\'s crown rule');
 ok(/start\.series !== undefined/.test(read('app/lib/watch/go-live.ts')), 'WATCH IN ROOM starts a new room with ALL\'s block');

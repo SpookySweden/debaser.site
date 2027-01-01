@@ -5,7 +5,8 @@
  * - UP NEXT: what plays next, every two minutes (once a minute until 2026-11-08), and not at all while it would only repeat the
  *   UP NEXT just above it with nothing said since.
  * - The not-in-step line: once per play, as a player the room can't keep in step comes on (a WEB platform's own player, or a
- *   friend's media server's), in place of the line that used to sit under the picture.
+ *   friend's media server's), in place of the line that used to sit under the picture. A series block is said once, not once
+ *   an episode.
  */
 
 /** How often the chat says what plays next. */

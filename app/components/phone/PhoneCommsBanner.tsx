@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { getCommsRepository } from '../../lib/comms/repository';
 import { lastMessage, threadLabel } from '../../lib/comms/threads';
+import { offDisc } from '../../lib/disc/address';
 import { commsNews } from '../../lib/phone/comms-line';
 import { guardedGo } from '../../lib/phone/leave-guard';
 import { useComms } from '../CommsProvider';
@@ -36,7 +37,7 @@ export function CommsBannerBody({ who, words, onOpen, onClose }: { who: string; 
  */
 export default function PhoneCommsBanner() {
   const { ready, userId, threads, nameById, setActiveThreadId } = useComms();
-  const pathname = usePathname() ?? '';
+  const pathname = offDisc(usePathname() ?? '');
   const router = useRouter();
   const onComms = pathname === '/m/comms' || pathname.startsWith('/m/comms/');
   const onCommsNow = useRef(onComms);
