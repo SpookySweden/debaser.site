@@ -207,6 +207,11 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- SERIES PLAY ON (LIVE 2027-01-01, be9815e2; SPEC-stream-series.md "Built (2027-01-01)"): a KINO season or whole series
+  queues as one folded block; VidLink moves on by itself (seen once on the live site, signed out), VidSrc too but each
+  episode waits for a press on play, NontonGo says nothing (skip key; it never played in a trial); PLAY ON stops it; a
+  media server's show offers ALL OF SEASON n. Not tried live: signed in, a second person in the room. Open, older than
+  this: a signed-out visitor's blank room can show NO SUCH STREAM (a heartbeat writes before the room is saved).
 - NEW PROJECTS (SPEC-new-projects.md; database change A, `20261224063129_member_projects`, pushed 2026-12-24 on Luke's OK; on since
   the switch in `.env.production`): a signed-in member makes a project (PRIVATE / MEMBERS / EVERYONE) with CONCEPTS, NOTES,
   LINKS, GALLERY, PEOPLE, BOARD (cards in TO DO / DOING / DONE, moved by drag or by each card's own keys) and TIMELINE
