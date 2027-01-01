@@ -12,7 +12,7 @@ import {
   moonAt, moonPick, scratch, twoLight, where,
 } from './draw-lists';
 import { beaconed } from './draw-marks';
-import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
+import { heldCells, heldNo, layerRing, linesIn, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
@@ -60,6 +60,7 @@ export function drawRails({
   if (LAYERS.on && k === visiting) {
     // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
     // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
+    const unbroken = linesIn(state);
     if (moons) {
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
@@ -70,15 +71,15 @@ export function drawRails({
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
           onRing.disc = (moon.radius * size * focal) / where.depth;
         }
-        layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
+        layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable, unbroken);
       }
       onRing.light = 0; // (A ringed giant's rails with no moon drawn on them leave no wake.)
-      for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
+      for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable, unbroken);
     }
     if (values.manmade === true) {
       const scale = planet.radius * size;
       for (const rail of railsOf(state.systems, k, p)) {
-        layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade * airy, black);
+        layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade * airy, black, false, unbroken);
         const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
         if (shown <= 0.02) continue;
         placeOnOrbit(rail, simTime(state), layerAt);

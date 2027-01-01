@@ -78,7 +78,7 @@ const plant = PLANTS[process.env.RT2_CHILD];
 const HOOKS = [
   ['              onRing.e = moon.e;\n', (a) => `${a}              (onRing as any).moon = moon;\n`],
   ['  hideFar(farCells, pixels);\n', (a) => `  (globalThis as any).__PIC = pixels.slice();\n${a}`],
-  ['  ringNo += 1;\n}', () => '  ringNo += 1;\n  (globalThis as any).__RINGS.push({ ...onRing, ...ringSpan, reach: radius, dots, x: ringX.slice(0, dots), y: ringY.slice(0, dots), depth: ringDepth.slice(0, dots) });\n}'],
+  ['  ringAnew(near, far, radius, cells);\n}', () => '  ringAnew(near, far, radius, cells);\n  (globalThis as any).__RINGS.push({ ...onRing, ...ringSpan, reach: radius, dots, x: ringX.slice(0, dots), y: ringY.slice(0, dots), depth: ringDepth.slice(0, dots) });\n}'],
   ['  for (const n of order) {\n    glintsTo(s.depth[n]);', (a) => `  for (let n = 0; n < drawn; n += 1) (globalThis as any).__BODIES.push({ kind: s.kind[n], x: s.sx[n], y: s.sy[n], r: s.rad[n], depth: s.depth[n], ink: s.colour[n], system: s.system[n] });\n${a}`],
   ['            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);', (a) => `            (globalThis as any).__MOONS.push({ x: mhx, y: mhy, ink: planetColour(moon.tone * 0.3 + 0.55, k), shown, fade, system: k, cell: moonCell });\n${a}`],
   ['      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c]', (a) => `      if (cells > 0) (globalThis as any).__GLARES.push({ k, x: gx, y: gy, at: Array.from({ length: cells }, (_, c) => [gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c]]), away: gd / reach });\n${a}`],

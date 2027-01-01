@@ -78,6 +78,17 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The picker (WORLDS in the settings, off as it comes; `docs/lanes/picker/REPORT.md`)
+A sun one is at says its worlds: numerals in the sky, a list at the left, orbits that never break, a press that glides there. Switches: `starfieldplus/picker.ts`; `?picker=1`: all of it for one tab.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/picker.ts` | the switches; where the last picture wrote its names, so that a name is its world |
+| `starfieldplus/orbit-dots.ts` | where the dots of an orbit go (pure); `draw-orbits.ts` draws them |
+| `cyclical/system-names.ts` | the names and rings over the finished picture |
+| `cyclical/system-says.ts` | which system is read, what is listed, picked and ringed, what the page is told |
+| `system-list.ts`, `system-away.ts`, `SystemList.tsx` | the words between sky and page; `[ WORLDS ]`; the list |
+
 ## The galaxy's map (2026-12-25)
 
 One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.

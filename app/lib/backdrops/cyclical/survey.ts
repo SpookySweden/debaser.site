@@ -14,6 +14,7 @@ import { mapSpread } from './drawing-out';
 import { H, W } from './rails';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
+import { pageTells } from '../system-list';
 import { camForDot, comesOver, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
@@ -646,6 +647,8 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
 const ARROWS: ReadonlySet<string> = new Set(['left', 'right', 'up', 'down']);
 
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
+  // (THE PICKER's list, telling of itself: no touch, or the whole universe would go again as it comes.)
+  if (pageTells(name)) return omegaEngine.action?.(state, name, values, env);
   const survey = SURVEYS.get(state);
   if (survey === undefined) {
     if (name === SURVEY_ACTION) return start(state, values, env);

@@ -9,6 +9,7 @@ import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
 import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, topOf, waysOut, zoomLeast, zoomMost } from './framing';
 import { gulfRolled } from './long-roll';
 import { nearly } from './near-ways';
+import { NAMED, nameUnder } from './picker';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
 import { stormUnder } from './storms';
@@ -89,6 +90,11 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
       if (s.kind[n] !== 1 || s.system[n] < 0 || s.depth[n] >= s.depth[best] || !(Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n])) continue;
       best = n;
     }
+  }
+  // (THE PICKER: a name is its world, unless something of its own system is right there: no star that passes behind it takes the hand.)
+  if (best < 0 || s.system[best] !== NAMED.k) {
+    const name = nameUnder(state, x, y);
+    if (name > -2) return [NAMED.k, name];
   }
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
@@ -246,7 +252,7 @@ function pickedInVisit(state: StarState, visit: Visit, x: number, y: number): nu
     const gap = Math.hypot(state.pickX[p] - x, state.pickY[p] - y);
     if (gap < Math.max(3.5, state.pickR[p] + 2) && gap < bestGap) [best, bestGap] = [p, gap];
   }
-  return best;
+  return best === -2 && NAMED.k === visit.system ? nameUnder(state, x, y) : best;
 }
 
 /**
