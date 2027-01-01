@@ -75,8 +75,14 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     if (kept !== null && window.localStorage.getItem('debaser.media.way.v1') === null) window.localStorage.setItem('debaser.media.way.v1', kept);
     // How far things already drawn are pushed about.
     window.__moved = 0;
+    window.__what = [];
     new PerformanceObserver((list) => {
-      for (const each of list.getEntries()) if (!each.hadRecentInput) window.__moved += each.value;
+      for (const each of list.getEntries()) {
+        if (each.hadRecentInput) continue;
+        window.__moved += each.value;
+        // What moved, from where to where, and when: a red line that says nothing helps nobody.
+        for (const { node, previousRect: a, currentRect: b } of (each.sources ?? []).slice(0, 2)) window.__what.push(`${Math.round(each.startTime)} ms ${each.value.toFixed(3)} ${node?.nodeName}.${String(node?.className ?? '').slice(0, 24)} in ${document.querySelector('.disc-root')?.dataset.near} ${Math.round(a.x)},${Math.round(a.y)} > ${Math.round(b.x)},${Math.round(b.y)}`);
+      }
     }).observe({ type: 'layout-shift', buffered: true });
   }, [THEME, before === null ? null : JSON.stringify(before)]);
   const page = await context.newPage();
@@ -267,7 +273,7 @@ async function hold(browser) {
   const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
   ok('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
   const moved = await page.evaluate(() => window.__moved);
-  ok('nothing jumps as covers and lists arrive', moved < 0.05, moved.toFixed(3));
+  ok('nothing jumps as covers and lists arrive', moved < 0.05, `${moved.toFixed(3)} ${(await page.evaluate(() => window.__what)).slice(0, 8).join(' | ')}`);
   ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
   ok('few questions asked', asked.length < 16, `${asked.length}`);
   await p.context.close();
