@@ -4,7 +4,7 @@
  */
 import { clamp, whole } from '../alive/whole';
 import { LIVE, MM } from './laws';
-import { bedOf, depths, lying, pour, puddles } from './lying';
+import { bedOf, depths, lying, puddles, setDown } from './lying';
 import { open, type Maps } from './maps';
 import { inStorm, type Weather } from './weather';
 
@@ -49,10 +49,10 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
       let go = dt === 86400 ? all : Math.max(1, Math.floor(all * (brook[c] === 1 ? bed : hill)));
       // A BED carries so much and no more: what it made itself for, the middling year's greatest. What it can't carry it holds to its banks, and the rest goes over them.
       if (lies && brook[c] === 1 && m.usual[c] > 0 && P.deep[c] !== 255) go = Math.min(go, Math.ceil((m.usual[c] * dt) / 1000));
-      let rest = all - go; if (lies && brook[c] === 1 && m.usual[c] > 0 && P.deep[c] !== 255 && rest > 0) { const full = bedOf(m, c); if (rest > full) { pour(m, c, rest - full); rest = full; } } run[c] = rest; if (brook[c] === 0) over1[c] += go;
+      let rest = all - go; if (lies && brook[c] === 1 && m.usual[c] > 0 && P.deep[c] !== 255 && rest > 0) { const full = bedOf(m, c); if (rest > full) { setDown(m, c, rest - full); rest = full; } } run[c] = rest; if (brook[c] === 0) over1[c] += go;
       let bo = 0, ho = 0; if (carry) { if (b > all) b = all; if (h > all) h = all; bo = Math.floor((b * go) / all); ho = Math.floor((h * go) / all); runB[c] = b - bo; runM[c] = h - ho; }
       if (brook[c] === 1) { const f = (go * 1000) / dt; if (watch !== null) watch[c] = f; if (f > peak[c]) { peak[c] = f; when[c] = Math.min(255, loud ? whole(((w.rain > 0 ? w.from : 9) * 3600 + s * dt) / 3600) : 12); m.black[c] = whole((bo * 100) / go); m.melt[c] = whole((ho * 100) / go); } }
-      if (q >= 0 && lies && pit[q] === 1 && brook[q] === 0) pour(m, q, go); /* (A hollow catches it.) */ else if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
+      if (q >= 0 && lies && pit[q] === 1 && brook[q] === 0) setDown(m, q, go); /* (A hollow catches it.) */ else if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
     }
     if (watch !== null && loud && m.hour !== null) m.hour((w.rain > 0 ? w.from : 9) + (s + 1) / each, watch);
     if (lies && m.wakes.length > 0) lying(m, dt === 86400 ? 2160 : dt / 10, loud ? cap : null);
