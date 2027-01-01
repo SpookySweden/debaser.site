@@ -387,7 +387,16 @@ const put = (path, content) => {
 
   const { makeJobs, mapRound } = await load('filler.mjs');
   const jobs = makeJobs({ pc: roundPc('lent'), state, board: { state }, root: repo });
-  ok('the filler does drafts, the night checks and lists, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,night checks:false,changelog:false,bug hunt:false,lore:false,code map:false,tagging:true');
+  ok('the filler does drafts, the night checks, the look for strays on the PC and the lists, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,night checks:false,pc strays:false,changelog:false,bug hunt:false,lore:false,code map:false,tagging:true');
+  {
+    const { strayRound } = await load('strays.mjs');
+    const sessions = join(base, 'strays');
+    const quiet = [{ ended: [] }, null, { ended: ['chrome.exe:41', 'node.exe:7'] }];
+    const got = [];
+    for (let n = 0; n < 3; n += 1) got.push(await strayRound({ pc: { strays: async () => quiet[n] }, sessions, say: () => {} }));
+    const log = require('node:fs').readFileSync(join(sessions, 'night', 'pc-strays.log'), 'utf8').trim().split('\n');
+    ok('what the PC ended is written down, one line; nothing ended or no answer writes nothing; never due at once again', log.length === 1 && /chrome\.exe:41, node\.exe:7$/.test(log[0]) && got.join() === 'false,false,false', `${log} ${got}`);
+  }
   const tried = [];
   const missed = new Map();
   const pile = [{ path: 'a.ts', hash: '1' }, { path: 'b.ts', hash: '2' }];
@@ -410,7 +419,7 @@ const put = (path, content) => {
     const night = [];
     const other = [];
     const two = [
-      { name: 'night checks', holdsCard: false, withoutPc: true, restMinutes: 1, run: async () => (night.push(1), true) },
+      { name: 'night checks', holdsCard: false, anyCard: true, restMinutes: 1, run: async () => (night.push(1), true) },
       { name: 'j', holdsCard: false, restMinutes: 1, run: async () => (other.push(1), true) },
     ];
     await fill({ state: makeState(join(base, 'state-nopc')), pc: { probe: async () => null }, jobs: two, rounds: 3, pause: async () => {}, say: () => {} });
