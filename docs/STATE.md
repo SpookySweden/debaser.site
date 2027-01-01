@@ -1263,6 +1263,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   own: no database change. Proof: `check-disc`, `check-disc-inside`, `check-disc-render`,
   `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs` (each part a run, side by side).
   On trial behind `?sky=1`: THE SKY, the site's light backgrounds and OMEGA's hole round the record (`check-disc-sky`, `scripts/drive-disc-sky.cjs`).
+- FORUM on THE DISC is one page (live 84bfef7e4 and 45eccc583, read 2027-01-01; `docs/phone.md`, "FORUM, one page"): what is new on top, every post whole with its answers and a
+  line to answer on, a foot line with New post, HOME and FIND. `/m/forum` (OLDER PHONE VIEW) is the list it was; one line puts that back on the record (`ONE_PAGE`, `ForumPlace.tsx`).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
