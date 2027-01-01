@@ -63,7 +63,7 @@ import SkyEase from './components/SkyEase';
 import IdleTour from './components/IdleTour';
 import { constitutionBootScript } from './lib/ui/constitution-slot';
 import Aquarium from './components/Aquarium';
-import Backdrops from './components/backdrops/Backdrops';
+import Backdrops from './components/backdrops/LazyBackdrops';
 import BackdropThreads from './BackdropThreads';
 import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettingsWindow';
 import { siteFillBootScript } from './lib/ui/site-fill';

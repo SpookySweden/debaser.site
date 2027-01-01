@@ -42,7 +42,7 @@ import { pictureStyle, shapeFrom, stageStyle, videoShape, WIDE } from '../lib/wa
 import { DOUBLE_PRESS_MS, listenForTime } from '../lib/web/embed-time';
 import { useAuth } from './AuthProvider';
 import QueuedPicture from './QueuedPicture';
-import { StageBackdrop } from './backdrops/Backdrops';
+import { StageBackdrop } from './backdrops/LazyBackdrops';
 import FloatingStageBar from './FloatingStageBar';
 import StageKey from './StageKey';
 import { explain } from '../lib/ui/explain';
