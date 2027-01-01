@@ -1,4 +1,5 @@
 /** METRE: what kind of world the ground is of, as the valley's `worlds.cjs` tells it by a few causes; and its rock. */
+import { isDry, isFrozen, isRained } from '../by-cause';
 import type { World } from '../planet';
 import { hash32 } from '../noise';
 import { RADIUS } from '../grown/deep';
@@ -17,9 +18,9 @@ const KINDS: Record<Kind['name'], Kind> = {
 /** Younger than this a wet world has no roots yet. */
 const ROOTS = 0.1;
 export function kindOf(w: World): Kind {
-  if (w.kind === 'desert') return KINDS.dry;
-  if (w.kind === 'ice') return KINDS.ice;
-  if (w.kind === 'temperate' || w.kind === 'ocean') return w.age < ROOTS ? KINDS.mats : KINDS.wet;
+  if (isDry(w)) return KINDS.dry;
+  if (isFrozen(w)) return KINDS.ice;
+  if (isRained(w)) return w.age < ROOTS ? KINDS.mats : KINDS.wet;
   return KINDS.bare;
 }
 

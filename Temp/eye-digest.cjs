@@ -75,10 +75,16 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
 }
 module.exports = { digest };
 // The pins, from a checkout of the branch before one's own:  node Temp/eye-digest.cjs <folder> [--read-off] > Temp/...
-// terrain-others.json: the ground as it is shown; terrain-eye-others.json: with TERRAIN READABLE's switch off (`--read-off`), the ground from before it.
+// terrain-others.json: the ground as it is shown; terrain-eye-others.json: with `--read-off`: TERRAIN READABLE and the new EVENING off, as
+// check-terrain-eye.cjs draws them. Without it the evening is in the frames and every pin of a world with air is a wrong one.
 if (require.main === module) {
   const load = makeLoader();
-  const root = process.argv[2] ?? ROOT;
-  if (process.argv.includes('--read-off')) load(path.join(root, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'finish.ts')).READ.on = false;
+  // (Its full path: by a short one, such as '.', the ground's files were loaded twice, and the switches set in the copy nobody draws with.)
+  const root = path.resolve(process.argv.slice(2).find((one) => !one.startsWith('--')) ?? ROOT);
+  if (process.argv.includes('--read-off')) {
+    const T = path.join(root, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain');
+    load(path.join(T, 'finish.ts')).READ.on = false;
+    load(path.join(T, 'sunair.ts')).EVENING.on = false;
+  }
   console.log(JSON.stringify(digest(root, 3, load), null, 1));
 }

@@ -253,6 +253,16 @@ assert.match(page, /MORE \(OPTIONAL\)/);
     ['dismissReport', ME, 'r2', ''],
   ], 'each key hands the store the report it sits under');
 
+  // A line of a project's chat (database change C): named in words with its text, and nothing hides it from here.
+  const chatLine = { ...reports[0], id: 'r4', context: { kind: 'project_line', id: 'p-1', text: 'a chat line', private: false } };
+  page = visible(draw(el(ReportsWindow), { ReportsBody: ['open', [chatLine], [], accounts] }));
+  assert.match(page, /PROJECT CHAT LINE a chat line/, "a project's chat line is named, not shown as the database's word");
+  assert.deepEqual(
+    keys().filter((name) => name === '[ HIDE ]' || name === '[ BAN ]' || name === '[ DISMISS ]'),
+    ['[ BAN ]', '[ DISMISS ]'],
+    'no HIDE: the line is removed in its chat; the person can be banned or the report dismissed',
+  );
+
   // DONE: a handled report says how, and offers nothing more to do.
   page = visible(draw(el(ReportsWindow), { ReportsBody: ['done', [{ ...reports[0], state: 'acted', handledAt: at }], [], accounts] }));
   assert.match(page, /ACTED ON/);

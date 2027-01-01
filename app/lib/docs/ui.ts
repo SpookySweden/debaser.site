@@ -62,6 +62,7 @@ export function accessWords(access: DocAccess, mine: boolean): string {
   if (access === 'private') return 'ONLY YOU';
   if (access === 'shared') return mine ? 'PEOPLE YOU PICKED' : 'SHARED WITH YOU';
   if (access === 'signed_in') return 'ANYONE SIGNED IN';
+  if (access === 'project') return 'WHOEVER CAN SEE THE PROJECT';
   return 'EVERYONE';
 }
 

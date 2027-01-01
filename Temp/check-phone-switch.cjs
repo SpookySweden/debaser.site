@@ -32,9 +32,9 @@ const SITE = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36
 const ask = (search, headers) => GET(new NextRequest(`http://localhost:3000/m/switch${search}`, { headers: { ...headers, host: 'localhost:3000', 'x-forwarded-host': 'debaser.site', 'x-forwarded-proto': 'https' } }));
 
 for (const [search, headers, where] of [
-  ['?to=phone-view&next=%2Fm', PHONE, '/m'],
+  ['?to=phone-view&next=%2Fm', PHONE, '/m/disc'],
   ['?to=phone-view&next=%2Fm', SITE, '/m'],
-  ['?to=auto&next=%2Fm%2Fsettings', PHONE, '/m/settings'],
+  ['?to=auto&next=%2Fm%2Fsettings', PHONE, '/m/disc/settings'],
   ['?to=desktop&next=%2Fforum', PHONE, '/forum'],
   ['?to=desktop&next=%2Fmedia%3Fq%3Dmoon', PHONE, '/media?q=moon'],
   ['?to=phone&next=%2Fm%2Fmedia', SITE, '/m/media'],

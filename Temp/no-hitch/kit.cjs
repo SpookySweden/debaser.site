@@ -166,4 +166,8 @@ function said(list) {
   const s = [...list].sort((a, b) => a - b);
   return [s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]];
 }
-module.exports = { ROADS, fly, loader, side, markAt, said, HOUR, MINUTES };
+/** EVEN WHEEL off, in a tree that has it: for a claim that holds pictures along a rolled way to those of a commit from before the wheel was even (2026-12-26). It says nothing about the wheel: `check-even-wheel.cjs` does. */
+const wheelOff = (L) => { try { L('even-wheel.ts').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
+/** ONE BLACK HOLE (on since 1 January 2027) off: for a picture held to a commit from before it, where what is asked is of another switch. Its own pictures are `check-omega-one-hole.cjs`'s and `check-omega-black-holes.cjs`'s. */
+const holesOff = (L) => { try { L('cyclical/one-hole.ts').ONE_HOLE.on = false; } catch { /* code from before it */ } };
+module.exports = { ROADS, fly, loader, side, markAt, said, wheelOff, holesOff, HOUR, MINUTES };

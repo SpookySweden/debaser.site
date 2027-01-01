@@ -29,6 +29,10 @@ H.nebulaThread.start = () => {
   } };
   return it;
 };
+// (`corner=1`: at each card, how much of the worst corner of the picture from outside that most of the cells have is out of shape; `../NEBULA-LOOK/whole.cjs`.)
+const KEPT = L.of('starfieldplus/nebula/kept.ts'), layAsEver = KEPT.lay; let laid = null;
+if (opt.corner === '1') KEPT.lay = (sheet, w_, h_, c, tiles, ex, ey, ez, least, most, first, every_, how) => { if (tiles.length === 1 && tiles[0].plane > 0 && tiles[0].w >= 40 && (laid === null || laid.clock !== clock || (most - least) * tiles[0].w > laid.much)) laid = { clock, much: (most - least) * tiles[0].w, c: { ...c }, tiles, made: [ex, ey, ez], share: (most - least) / 256, full: how?.full === true }; return layAsEver(sheet, w_, h_, c, tiles, ex, ey, ez, least, most, first, every_, how); };
+const corner = () => { const q = laid; if (q === null || clock - q.clock > 0.1) return 'none from outside'; const at = Math.hypot(q.c.x, q.c.y, q.c.z), far = Math.hypot(...q.made), round = Math.acos(Math.max(-1, Math.min(1, (q.c.x * q.made[0] + q.c.y * q.made[1] + q.c.z * q.made[2]) / at / far))); return `${(100 * require('../NEBULA-LOOK/whole.cjs').shape({ lay: layAsEver }, w, h, q.c, q.tiles, q.made, q.full)).toFixed(0)}% out of shape, made ${far.toFixed(2)} off, seen ${at.toFixed(2)} off, ${((round * 180) / Math.PI).toFixed(0)} degrees aside, on ${(q.share * 100).toFixed(0)}% of the cells`; };
 Y.NEBULAE.on = false;
 const drawClouds = N.drawClouds;
 N.drawClouds = (...a) => { if (!Y.NEBULAE.on) given = a[4]; return drawClouds(...a); };
@@ -56,7 +60,7 @@ const frame = (keep = true) => {
   p.draw();
   n += 1;
   if (!keep || n % 2 !== 0) return;
-  if (opt.sheet !== undefined) { const q = /off([0-9.]+)/.exec(Y.SAY?.() ?? ''), off = q === null ? 99 : Number(q[1]); kept += 1; if (off < Number(opt.begins ?? 4) && kept % Number(opt.sheet) === 0 && cards.length < 30) { cards.push(p.keep()); console.log(`SHEET ${opt.name} ${cards.length}: ${Y.SAY?.() ?? ''}`); } if (cards.length > 0 && (cards.length >= 30 || off < 0.5)) { require('../NEBULAE/png.cjs').png(path.join(out, `sheet-${opt.name}.png`), cards, 5, w, h, 1, 0xff0a0a0a); process.exit(0); } return; }
+  if (opt.sheet !== undefined) { const q = /off([0-9.]+)/.exec(Y.SAY?.() ?? ''), off = q === null ? 99 : Number(q[1]); kept += 1; if (off < Number(opt.begins ?? 4) && kept % Number(opt.sheet) === 0 && cards.length < 30) { cards.push(p.keep()); if (opt.corner === '1') console.log(`CORNER ${opt.name} ${cards.length}: ${corner()}`); console.log(`SHEET ${opt.name} ${cards.length}: ${Y.SAY?.() ?? ''}`); } if (cards.length > 0 && (cards.length >= 30 || off < 0.5)) { require('../NEBULAE/png.cjs').png(path.join(out, `sheet-${opt.name}.png`), cards, 5, w, h, 1, 0xff0a0a0a); process.exit(0); } return; }
   if (stills.length > 0) {
     if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }
     kept += 1;
@@ -80,6 +84,7 @@ if (opt.pick === 'new') {
   const all = require('../NEBULAE/fly.cjs').clouds(p)(Number(opt.minute ?? 24) / 60).filter((n) => n.kind === (opt.kind ?? 'birth')).map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
   const best = all.map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && (opt.cloud === undefined ? q.heart > 4 : q.c.seed === Number(opt.cloud))).sort((a, b) => b.c.r - a.c.r)[Number(opt.nth ?? 0)];
   Object.assign(it, best);
+  if (opt.star !== undefined) it.in = Number(opt.star);
   console.log(`${opt.name}: the new cloud ${best.c.seed}, size ${best.c.r.toFixed(0)}, star ${best.in} in it and ${best.out} beside it`);
 }
 Y.NEBULAE.on = on;
@@ -91,9 +96,10 @@ const along = () => L.of('starfieldplus/faraway.ts').farNow.along;
 for (const star of (opt.stars ?? 'in,out').split(',')) {
   p.P.goTo(g, it[star], p.gv());
   for (let k = 0; k < 1500 && !(g.visit?.arrive >= 1); k += 1) frame(false);
-  g.visit.zoom = g.visit.shown = most();
+  // (`zoom=`: from there on, as on somebody's own way in; `turn=`: with the cloud's middle so far to the side of the star, radians.)
+  g.visit.zoom = g.visit.shown = opt.zoom === undefined ? most() : Number(opt.zoom);
   held = null;
-  lookAt(p, it.c);
+  lookAt(p, it.c, Number(opt.turn ?? 0));
   // (Straight at the cloud a sun in it is before its middle: a little aside, so its whole is seen as you come.)
   held = g.visit.yaw;
   // (`stand`: how long he stands there first, all of it on the film: Luke arrives, looks for two seconds and rolls on.)

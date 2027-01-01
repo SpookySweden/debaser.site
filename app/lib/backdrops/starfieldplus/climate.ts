@@ -30,7 +30,11 @@ import type { Body } from './bodies';
 import { bodiesOf } from './layers';
 import { groundAt } from './closeup';
 import { planetFrame, turnBody, type Facing } from './turns';
-import { placeOnOrbit, type Planet, type StarSystem, type Vec } from './universe';
+import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terrain/climate-first';
+import { beltsOf } from './terrain/biome';
+import { isKept } from './terrain/kept';
+import { sample, worldSteps } from './terrain/planet';
+import { placeOnOrbit, UNIVERSE_SEED, type Planet, type StarSystem, type Vec } from './universe';
 
 /** The gate: off, no climate is kept and no cloud is drawn (the pinned pictures predate it). */
 export const WEATHER = { on: true };
@@ -73,6 +77,15 @@ export type Conditions = {
   systems: readonly StarSystem[];
   system: number;
   planet: number;
+  /** Its ground is its own land's (`ownSeas`), laid as its ball shows it; and so is the season: unset, the grid's north is the ball's south. */
+  own?: true;
+  /** CLIMATE FIRST's winds: its air rises and sinks by its belts, and feels only so much of a day's swing (`swingOf`). */
+  belted?: boolean;
+  /** CLIMATE FIRST's winds: how much cloud there is to make (1: a middling world's), and how far the sky is shut for good. */
+  gives?: number;
+  shut?: number;
+  /** ...and its one great storm. */
+  great?: Great;
 };
 
 export type Climate = {
@@ -143,6 +156,92 @@ function turnedNow(c: Conditions | null): Conditions | null {
   return c;
 }
 
+/*
+ * CLIMATE FIRST, THE WORLD'S OWN SEAS (`CLIMATE_FIRST.seas`; OMEGA's weather only, STARFIELDPLUS is frozen). `conditionsOf` asks where it is wet of one map of patches, the same for all
+ * worlds: so clouds rose over dry ground. Here the world's own land is asked, its height at the middle of each cell, once, a little a frame; its weather begins when that is known (until
+ * then the conditions rule alone shows, as for any world whose weather isn't worked out yet), so it is the same for everybody. An EDIT that makes another land of it goes on with the old seas until the new are known.
+ */
+type Known = Pick<Conditions, 'ground' | 'belted' | 'gives' | 'shut' | 'great'>;
+type Asked = { c: Conditions; steps: Generator<undefined, Known> | null; own: Conditions | null };
+const ownFor = new WeakMap<readonly StarSystem[], Map<number, Asked>>();
+/** How fine a cell's height is asked for (radians; a cell is some 0.2). */
+const SEA_FOOTPRINT = 0.05;
+/** Land's wetness beside a sea's 1, as with the patches. */
+const LAND_WET = 0.3;
+/** Pieces of this work a step of the sky may do (each well under a millisecond). */
+const SEAS_A_STEP = 2;
+
+/** Whether a world's height at each cell of the grid lies under its sea, as the ball lays the grid (its first row at the north). */
+export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefined, Known> {
+  const world = yield* worldSteps(body, sun);
+  const ground = new Float32Array(CELLS);
+  for (let j = 0; j < LAT; j += 1) {
+    for (let i = 0; i < LON; i += 1) {
+      const lon = (i + 0.5) * D_LON;
+      ground[j * LON + i] = world.hasSea && sample(world, ROW_COS[j] * Math.cos(lon), -ROW_SIN[j], ROW_COS[j] * Math.sin(lon), SEA_FOOTPRINT, false) < 0 ? 1 : LAND_WET;
+    }
+    if ((j & 1) === 1) yield;
+  }
+  const { first } = world;
+  if (first === undefined) return CLIMATE_FIRST.winds ? { ground, belted: true } : { ground };
+  const winds = CLIMATE_FIRST.winds ? { belted: true, gives: cloudsGiven(first), shut: skyShut(first, world.thick) } : {};
+  const great = CLIMATE_FIRST.storm ? greatOf(first, { light: world.light, spin: world.spin, thick: world.thick, belts: beltsOf(world.spin) }, (row, col) => ground[row * LON + col] === 1) : undefined;
+  return { ground, ...winds, ...(great === undefined ? {} : { great }) };
+}
+
+/** Where a world's great storm stands at step `tick` of its weather (the planet's own latitude, and its longitude on the ground); it sways, or goes round with its belt. */
+export type Eye = { north: number; lon: number; wide: number; way: number };
+export function eyeAt(c: Conditions, tick: number): Eye | undefined {
+  const g = c.great;
+  if (g === undefined) return undefined;
+  const t = tick * CLIMATE_DT;
+  const lon = g.goes === 0 ? g.lon + 0.1 * Math.sin(t * 0.021) : g.lon + g.goes * t;
+  return { north: g.north + 0.04 * Math.sin(t * 0.013), lon: lon - Math.floor(lon / (Math.PI * 2)) * Math.PI * 2, wide: g.wide, way: g.north > 0 === c.spin >= 0 ? 1 : -1 };
+}
+/** What is left of the other storms on such a world. */
+const OTHERS = 0.6;
+/** ...laid into its weather: thick cloud and storm round a middle, so all who read the weather find it. */
+function layGreat(grid: Climate, c: Conditions): void {
+  const eye = eyeAt(c, grid.tick);
+  if (eye === undefined || c.great === undefined) return;
+  const [s, k] = [Math.sin(eye.north), Math.cos(eye.north)];
+  for (let j = 0; j < LAT; j += 1) {
+    // (The ball lays the first row at its north: `own`.)
+    for (let i = 0; i < LON; i += 1) {
+      const near = -ROW_SIN[j] * s + ROW_COS[j] * k * Math.cos((i + 0.5) * D_LON - eye.lon);
+      const far = Math.acos(near > 1 ? 1 : near < -1 ? -1 : near) / eye.wide;
+      const n = j * LON + i;
+      // (It drinks the warm wet air the others would live on.)
+      grid.storm[n] *= OTHERS;
+      if (far >= 1.25) continue;
+      const by = Math.min(1, (1.25 - far) * 1.6);
+      grid.cloud[n] = Math.max(grid.cloud[n], 0.85 * by);
+      grid.storm[n] = Math.max(grid.storm[n], c.great.power * Math.max(0, 1 - far * far));
+    }
+  }
+}
+
+/** `c` with the world's own seas: null while they aren't known; `c` itself where there are none to ask for (a gas world, a kept one, the switch off). `work.left`: pieces it may still do. */
+export function ownSeas(c: Conditions, work: { left: number }): Conditions | null {
+  if (!CLIMATE_FIRST.seas || c.gas) return c;
+  const sys = bodiesOf(c.systems)[c.system];
+  const body = sys?.bodies.find((one) => one.planet === c.planet && one.moon === -1);
+  if (body === undefined || (body.kind !== 'rocky' && body.kind !== 'metal') || isKept(`${UNIVERSE_SEED}:${body.id}`)) return c;
+  let all = ownFor.get(c.systems);
+  if (all === undefined) ownFor.set(c.systems, (all = new Map()));
+  const key = c.system * 16 + c.planet;
+  let asked = all.get(key);
+  if (asked === undefined || asked.c !== c) all.set(key, (asked = { c, steps: seaSteps(body, sys.suns[0]), own: asked?.own ?? null }));
+  while (asked.steps !== null && work.left > 0) {
+    work.left -= 1;
+    const step = asked.steps.next();
+    if (step.done === true) [asked.own, asked.steps] = [{ ...c, ...step.value, own: true }, null];
+  }
+  // (Its turning follows live, as `turnedNow` has it.)
+  if (asked.own !== null) [asked.own.spin, asked.own.axis, asked.own.jet] = [c.spin, c.axis, c.jet];
+  return asked.own;
+}
+
 // Per row: latitude's sine and cosine (the cosine kept off zero near the poles for the east-west steps).
 const ROW_SIN = new Float32Array(LAT);
 const ROW_COS = new Float32Array(LAT);
@@ -182,6 +281,57 @@ const STORM_FROM = 0.35;
 const DAMP = 0.75;
 /** How hard (a share a second) the full weather is pulled back toward the conditions rule. */
 const HOLD = 0.8;
+/** ...and over a world's own land: how hard, and to how much of a sea's water. */
+const LAND_HOLD = 0.3;
+const LAND_DAMP = 0.7;
+/** ...and over its own seas, as full as this (the land has less, and as much cloud as before stands over the whole). */
+const SEA_DAMP = 0.82;
+
+/**
+ * CLIMATE FIRST's winds: HOW MUCH OF A DAY'S SWING THE AIR FEELS (0: none, 1: all of it). The rule warmed and cooled it by the hour as if it weighed nothing: so on every world, however fast it turned, noon was clear and
+ * cloud stood along the edge of night. Air holds its warmth for days: under a quick day it feels the day's mean, the more so the thicker it is; under a long one the hour's; where the sun stands still, all of it.
+ */
+const FEELS_THIN = 15;
+const FEELS_THICK = 60;
+const swingOf = (c: Conditions): number => 1 / (1 + Math.abs(c.spin - c.orbit.n) * (FEELS_THIN + FEELS_THICK * c.thick));
+/**
+ * ...AND BY ITS BELTS. Air rises along the line under the year's sun, sinks and dries on either side of it (the deserts' latitudes), and rises again where the next two belts meet, over the storms of the middle latitudes, more
+ * cloudy still than the line itself; how many belts, by the turning (`beltsOf`). All of it wanders after the sun, half as far as the sun does. No belt is a stripe: long waves run round it, on the line toward the west in clusters,
+ * in the middle latitudes toward the east, as storms do. Where the day is long the sun's own warmth is stronger than any belt: air rises under it and sinks elsewhere, and on a slow world that is all the weather there is.
+ */
+const FULLER = 1.27;
+const RISES = 0.17;
+const RISES_FAR = 0.13;
+const SINKS = 0.25;
+const WANDERS = 0.5;
+const CLUSTERS = 0.16;
+const UNDER_SUN = 0.55;
+/** How full a world's land lets the air over it be, where its belts make it rise (a sea's 1). */
+const LAND_BELTED = 0.92;
+const risen = new Float32Array(LAT);
+const onLine = new Float32Array(LAT);
+const waves = new Float32Array(LON * 2);
+const lags = new Int32Array(LAT);
+function riseRows(c: Conditions, sunNorth: number, time: number): void {
+  const belts = beltsOf(Math.abs(c.spin));
+  const way = c.spin < 0 ? -1 : 1;
+  const seed = c.system * 16 + c.planet;
+  const [near, far] = [2 + (seed % 3), Math.min(7, 2 + belts)];
+  for (let i = 0; i < LON; i += 1) {
+    const lon = (i + 0.5) * D_LON;
+    waves[i] = 0.6 * Math.cos(near * lon + way * time * 0.021 + seed) + 0.4 * Math.cos((near + 3) * lon + way * time * 0.034 + seed * 2.3);
+    waves[LON + i] = 0.65 * Math.cos(far * lon - way * time * 0.045 + seed * 1.7) + 0.35 * Math.cos((far - 2) * lon - way * time * 0.027 + seed * 3.1);
+  }
+  for (let j = 0; j < LAT; j += 1) {
+    const lat = Math.asin(ROW_SIN[j]);
+    const off = Math.abs(lat - WANDERS * sunNorth * ROW_COS[j]);
+    const up = Math.cos(off * 2 * belts);
+    risen[j] = up > 0 ? up * (RISES + (off * 2 * belts > Math.PI ? RISES_FAR : 0)) : up * SINKS;
+    onLine[j] = off * 2 * belts > Math.PI ? 0 : 1;
+    // (A wave leans as all weather does: behind toward the line, ahead toward the pole.)
+    lags[j] = Math.round(((way * Math.min(1, off / 0.3) * off * 1.1) / D_LON) % LON) + LON;
+  }
+}
 
 const where: Vec = { x: 0, y: 0, z: 0 };
 /** The universe's own frame as a facing frame (x right, y down, z away): the frame `planetFrame` hands back is then the world's. */
@@ -204,7 +354,8 @@ function sunOf(c: Conditions, time: number): [number, number, number, number] {
   const y = FRAME[3] * sx + FRAME[4] * sy + FRAME[5] * sz;
   const z = FRAME[6] * sx + FRAME[7] * sy + FRAME[8] * sz;
   const at = Math.atan2(z, x);
-  const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);
+  // (The ball lays the grid's first row at its north. Where the ground is the world's own, the sun must stand over the half it is summer in.)
+  const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y) * (c.own === true ? -1 : 1);
   // The ground turning past its sun carries the sun the other way over it: a world turning faster than it goes round sees it
   // go toward smaller longitudes.
   const body = turnBody(c.systems, c.system, c.planet);
@@ -223,8 +374,10 @@ function ruleCloud(c: Conditions, j: number, i: number, sunAt: number, sunNorth:
   // Positive: the ground has had the sun (afternoon, evening); negative: it is coming (night's end, morning). The sun goes
   // round `way` (TURNS T6: on most worlds toward smaller longitudes, the ground turning past it).
   const fromSun = way * Math.atan2(Math.sin(sunAt - lon), Math.cos(sunAt - lon));
-  const belt = Math.exp(-(((lat - sunNorth) / 0.3) ** 2)) * Math.max(0, Math.cos(fromSun - 0.6));
-  const night = Math.max(0, -Math.cos(fromSun + 0.5)) * 0.8;
+  // (CLIMATE FIRST's winds: as much of the hour as the air feels, the rest the day's mean.)
+  const hour = c.belted === true ? swingOf(c) : 1;
+  const belt = Math.exp(-(((lat - sunNorth) / 0.3) ** 2)) * (Math.max(0, Math.cos(fromSun - 0.6)) * hour + (1 - hour) / Math.PI);
+  const night = (Math.max(0, -Math.cos(fromSun + 0.5)) * hour + (1 - hour) / Math.PI) * 0.8;
   const bends = 1 + c.spin * 9;
   const track = Math.max(0, Math.cos(lat * bends * 2)) * Math.min(1, Math.abs(lat) * 2) * 0.35;
   const strength = Math.sqrt(Math.min(1.5, light));
@@ -247,7 +400,7 @@ export function ruleGrid(c: Conditions, time: number, into?: Climate): Climate {
       grid.east[k] = 0;
       grid.north[k] = 0;
       grid.wet[k] = holds(heat) * 0.8;
-      grid.cloud[k] = ruleCloud(c, j, i, sunAt, sunNorth, light, way);
+      grid.cloud[k] = c.gives === undefined ? ruleCloud(c, j, i, sunAt, sunNorth, light, way) : clouded(ruleCloud(c, j, i, sunAt, sunNorth, light, way), c);
       grid.storm[k] = 0;
     }
   }
@@ -316,6 +469,9 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
     for (let i = 0; i < LON; i += 1) sum += Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
     rowMean[j] = sum / LON;
   }
+  const belted = c.belted === true;
+  const hour = belted ? swingOf(c) : 1;
+  if (belted) riseRows(c, sunNorth, time);
   // Winds: pulled toward warmer air, bent by the spin, slowed by the ground.
   for (let j = 0; j < LAT; j += 1) {
     const cos = Math.max(COS_LEAST, ROW_COS[j]);
@@ -370,7 +526,8 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       sampleBoth(heat, wet, row, col);
       let h = carried.heat;
       let q = carried.wet;
-      const lit = Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
+      const now = Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
+      const lit = belted ? rowMean[j] + (now - rowMean[j]) * hour : now;
       // Warmed by the sun through the cloud, cooled toward the cold of space (dry land faster than sea); heat spreads to the
       // cells round it. (Heat is the planet's own: 1 is as warm as its noon gets.)
       const wetness = c.ground[k];
@@ -393,7 +550,11 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       // Water is held to what the day's average warmth there holds (halfway to the hour's): the air cools by night faster than
       // it dries, so it fills toward dawn and cloud forms; the afternoon's warmth leaves it room, so it clears but for towers.
       const usual = 0.2 * thick + rowMean[j] * (1 - 0.3 * thick);
-      q += dt * HOLD * (holds(0.5 * (ruled + usual)) * DAMP - q);
+      // (CLIMATE FIRST: held so whatever lay below, dry ground was as cloudy as the sea. Over its own land the air is let be for longer, so it keeps what the wind brings in from the sea, and is held to less.)
+      // (Under a long day it is the sun that lifts the air, not the belts.)
+      const up = belted ? FULLER + (risen[j] + CLUSTERS * waves[(1 - onLine[j]) * LON + ((i - lags[j] + 2 * LON) % LON)]) * (1 - hour) + UNDER_SUN * hour * (now - 0.45) : 1;
+      if (c.own === true && wetness < 1) q += dt * LAND_HOLD * (holds(0.5 * (ruled + usual)) * DAMP * (belted ? LAND_BELTED : LAND_DAMP) * up - q);
+      else q += dt * HOLD * (holds(0.5 * (ruled + usual)) * (c.own === true ? SEA_DAMP : DAMP) * up - q);
       // Cloud is where the air is nearly full of water (cooling air: the night side, the dawn, the poles), and towers where
       // winds meeting push wet air up; thin air makes thin cloud. A storm: strong lifting in nearly full air.
       const full = q / holds(h);
@@ -403,12 +564,19 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       nextHeat[k] = Math.max(0, h);
       nextWet[k] = Math.max(0, q);
       cloud[k] = Math.min(1, cover * cover * (3 - 2 * cover) * thin + tower);
+      if (c.gives !== undefined) cloud[k] = clouded(cloud[k], c);
       storm[k] = Math.min(1, Math.max(0, lift * STORMY - STORM_FROM) * Math.min(1, Math.max(0, (full - 0.45) / 0.3))) * thin * Math.min(1, h * 1.5);
     }
   }
   heat.set(nextHeat);
   wet.set(nextWet);
+  if (c.great !== undefined) layGreat(grid, c);
 }
+/** What the weather would make of a middling world's water, as this world has it. */
+const clouded = (cover: number, c: Conditions): number => {
+  const shut = c.shut ?? 0;
+  return shut + (1 - shut) * Math.min(1, cover * (c.gives ?? 1));
+};
 
 /**
  * A grid for conditions `c`, to be shown at step `tick`: started from the rule at least `WARM` steps before, at a whole
@@ -693,9 +861,12 @@ export function stepSharedWeather(weather: Weather, systems: readonly StarSystem
   };
   const later: [Run, number, number][] = [];
   const order = Array.from({ length: planets }, (_, p) => p).sort((a, b) => Number(b === followed) - Number(a === followed));
+  const seas = { left: SEAS_A_STEP };
   for (const p of order) {
     const key = system * 16 + p;
-    const c = conditionsOf(systems, system, p);
+    const plain = conditionsOf(systems, system, p);
+    // (CLIMATE FIRST: with its own seas; none known yet: no weather yet.)
+    const c = plain === null ? null : ownSeas(plain, seas);
     if (c === null) {
       weather.grids.delete(key);
       all.delete(key);

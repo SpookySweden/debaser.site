@@ -4,23 +4,25 @@ import type { Values } from '../knobs';
 import { isBanded } from './edits';
 import { planetFrame, turnBody } from './turns';
 import {
-  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
+  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, notchOf, terrainWorld, timeEase, worldBasis,
 } from './terrain';
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
-import { bareSpot, radiusOf, visitDistance } from './framing';
+import { EVEN_WHEEL, glide, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
+import { bareSpot, planetMost, radiusOf, visitDistance } from './framing';
+import { nearly } from './near-ways';
 import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
 import { rideGround } from './storms';
-import { clampPitch, ease, sizeOf, visitAt, visitTarget } from './whereabouts';
+import { ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
 const GROUND_DAY = 600;
 /**
- * The power TERRAIN's ease is raised to over one planet, so that at the bottom its day takes GROUND_DAY: its day at full
+ * How long a world's day is with time at its own pace (`day`, seconds), and the power (`slowing`) TERRAIN's ease is raised to over one planet, so that at the bottom its day takes GROUND_DAY: its day at full
  * speed is the sun's round of its sky (its own turning with its year's taken off or added), or the stars' if that is
  * quicker. Never slower than TERRAIN's own ease.
  */
-export function slowing(face: TerrainView['face'], state: StarState, k: number, p: number): number {
+export function slowing(face: TerrainView['face'], state: StarState, k: number, p: number): { slowing: number; day: number } {
   const planet = state.systems[k].planets[p];
   // TURNS (T6): its own turning, signed, and its own day at the floor: GROUND_DAY for a world of the middle day of its kind,
   // longer for a slower one (to 2.5 times), shorter for a faster (to half).
@@ -33,7 +35,7 @@ export function slowing(face: TerrainView['face'], state: StarState, k: number, 
   const day = (Math.PI * 2) / Math.max(1e-6, Math.abs(turning - year));
   const middle = (Math.PI * 2) / (body?.kind === 'gas' ? GAS_TURN : ROCK_TURN);
   const floor = GROUND_DAY * Math.min(2.5, Math.max(0.5, day / middle));
-  return Math.min(1, Math.max(0, Math.log(day / floor) / Math.log(timeEase(1 + TERRAIN_FLOOR))));
+  return { slowing: Math.min(1, Math.max(0, Math.log(day / floor) / Math.log(timeEase(1 + TERRAIN_FLOOR)))), day };
 }
 /** TURNS (T6): the middle turning of a gas world and of a rocky one (bodies.ts's ranges), radians a second. */
 const GAS_TURN = 0.245;
@@ -106,6 +108,24 @@ export function sunOver(state: StarState, terrain: TerrainView): [number, number
 const DOWN_TURN = 0.8;
 /** The heights (in radii over the ground) the day side is kept above: wholly from the first, not at all under the second. */
 const KEEP_DAY = { from: 0.5, gone: 0.04 };
+/** NEAR WAYS: kept nearly all the way down, for time is slow by then (`calmed`): let go only where the sun hardly moves any more. */
+const KEEP_CALM = { from: 0.1, gone: 0.015 };
+/** NEAR WAYS: what one is over slides by so many of one's own heights a second at the most (about a quarter of the view), near the ground. */
+const SLIDES = 0.45;
+/** NEAR WAYS: ...and by no more than so many while the camera is still on its way round to the day: at DOWN_TURN's whole pace low down, now that the day is kept there too, the ground flew by at eleven. */
+const CATCHES = 1.5;
+/**
+ * NEAR WAYS, NIGHT OVER A WORLD: the most of its own pace that time may have so high over it. By TERRAIN's ease alone it was back at seven tenths of its pace half a radius up, where a day is some ten seconds,
+ * while the camera kept to the ground: one was rolled out of day into night from one roll to the next. `high`: over the ground, in radii; faster again the farther off, so it has no say where the orbit takes over.
+ */
+export const calmed = (high: number, day: number): number => (SLIDES * high * (1 + (high / 0.8) ** 2) * day) / (Math.PI * 2);
+/** Taken as no shorter than this (seconds; the quickest worlds have 2.6): with a shorter one `calmed` has a say already where the orbit hands over, and time's pace would step there. */
+const LEAST_DAY = 4;
+/** How slow time runs under the terrain camera, `away` radii from the world's middle; never slower than on its ground. */
+export function groundEase(terrain: TerrainView, away: number): number {
+  const own = Math.pow(timeEase(away), terrain.slowing);
+  return nearly('way') ? Math.max(Math.pow(timeEase(1 + TERRAIN_FLOOR), terrain.slowing), Math.min(own, calmed(away - 1, Math.max(LEAST_DAY, terrain.day)))) : own;
+}
 
 /**
  * OMEGA, a planet arrived at on its day side (`keepDay`): coming down to it, the terrain camera goes on round with the sun
@@ -122,7 +142,8 @@ function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: 
   }
   const was = terrain.sun;
   const sun = (terrain.sun = sunOver(state, terrain));
-  const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(KEEP_DAY.gone)) / Math.log(KEEP_DAY.from / KEEP_DAY.gone)));
+  const keep = nearly('way') ? KEEP_CALM : KEEP_DAY;
+  const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(keep.gone)) / Math.log(keep.from / keep.gone)));
   const held = ease(high);
   const went = angleOf(was, sun);
   turnFrom(c, was, sun, went * held);
@@ -134,7 +155,8 @@ function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: 
   const clear = state.systems[terrain.system].radius * sizeOf(state, values) * 1.6;
   let least = DAY_ASIDE;
   while (least < 1.35 && Math.hypot(Math.cos(least) * out - distance, Math.sin(least) * out) < clear) least += 0.05;
-  const round = Math.min(terrain.late, (DOWN_TURN / 60) * held, Math.max(0, angleOf(c.g, sun) - least));
+  const pace = nearly('way') ? Math.min(DOWN_TURN, CATCHES * (awayOf(c) - 1)) : DOWN_TURN;
+  const round = Math.min(terrain.late, (pace / 60) * held, Math.max(0, angleOf(c.g, sun) - least));
   terrain.late -= round;
   turnFrom(c, c.g, sun, round);
 }
@@ -238,21 +260,31 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   if (timeStands(state)) c.idle = 0;
   // (Motion off: where it was going, at once, so one ESC is back in orbit.)
   if (still) cameraSettle(c, fovHalf);
-  else cameraStep(c, dt, fovHalf);
+  else cameraStep(c, dt, fovHalf, undefined, EVEN_WHEEL.on && state.features.omega ? lowered(terrain) : null);
   const target = visitTarget(state, visit, visitAt);
   const radius = radiusOf(state, visit, values);
   if (awayOf(c) > CAMERA_FROM - 1e-3) {
     // BACK OUT: the orbit looks at the planet's middle from where the camera is, CAMERA_FROM radii out.
+    // (ORBIT TO GROUND: from the side it was drawn from last. The view that carries on looks where it looked in that picture: gone on round the world by a step meanwhile, up to
+    // a degree with the ground's own turning, the ball was thrown up to 5 cells aside.)
+    const { px: ox, py: oy, pz: oz } = terrain.sky;
     placeFromTerrain(state, visit, terrain, target, radius);
-    const [ox, oy, oz] = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
     const length = Math.hypot(ox, oy, oz) || 1;
     visit.yaw = Math.atan2(-ox, -oz);
-    visit.pitch = clampPitch(Math.asin(Math.max(-1, Math.min(1, -oy / length))));
+    // (...and as steep as it stood there, over a pole too: held to what a hand may tip, the place leapt by up to 13 degrees, the ball by 44 cells.)
+    visit.pitch = Math.asin(Math.max(-1, Math.min(1, -oy / length)));
     const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
     const zoom = (CAMERA_FROM * 1.0005 * radius) / Math.max(1e-9, visitDistance(state, visit, values, room, 1));
     visit.zoom = zoom;
     visit.shown = zoom;
     visit.swing = 0;
+    // (EVEN WHEEL: the rolls the ground had no way left for are the orbit's, and the eye goes on as fast as it came.)
+    if (EVEN_WHEEL.on && (terrain.over ?? 0) > 0) {
+      const away = awayOf(c);
+      visit.zoom = Math.max(zoom, Math.min(planetMost(state, visit, values), zoom * 1.25 ** (terrain.over ?? 0)));
+      const one = Math.log(1.25);
+      glideTakes(visit, 'near', -Math.log(zoom), handedPace(glidePace(c) / notchOf(c), (glidePace(c) * (away - 1)) / away / one) * one, one);
+    }
     // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
     if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
     visit.terrain = null;
@@ -263,6 +295,24 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   placeFromTerrain(state, visit, terrain, target, radius);
   state.velocity = (Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60) / state.ruler.g;
   return true;
+}
+
+/** EVEN WHEEL: the height the wheel's one glide has come to, as its logarithm; null: the wheel didn't send it. (Rolled out past where the orbit takes over, it goes for as far as the rolls would have it: `over`.) */
+function lowered(terrain: TerrainView): number | null {
+  const { c } = terrain, aim = c.lhAim + (terrain.over ?? 0) * notchOf(c);
+  const to = glide(c, 'ground', -c.lh, -aim);
+  if (to === null) glideSeen(c, 'ground', -c.lh, -c.lh - c.lhVel / 60, -aim);
+  return to === null ? null : -to;
+}
+/** ...and a roll the ground's camera can go no farther out by, kept for the orbit (and one in takes one of those back first: true, it is spent). */
+export function rolledOver(terrain: TerrainView, notches: number): boolean {
+  const { c } = terrain, over = terrain.over ?? 0;
+  if (notches > 0) {
+    terrain.over = Math.max(0, over - notches);
+    return over >= notches;
+  }
+  terrain.over = over + Math.max(0, (c.lhAim - notches * notchOf(c) - Math.log(CAMERA_FROM - 1)) / notchOf(c));
+  return false;
 }
 
 /** H3: the pointer's (u, v) on the terrain camera's screen (half-heights from the middle), the middle without one. */

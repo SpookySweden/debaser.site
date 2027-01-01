@@ -1,6 +1,9 @@
 import * as Y from 'yjs';
 import { createLocalId } from '../forum/ids';
 import { isMockModerator } from '../moderation/mock-moderation-repository';
+import { mockProjectExists, mockProjectFor } from '../project-space/mock-project-repository';
+import { canEditShelf, canManage, canReadShelf } from '../project-space/rules';
+import type { DocShelfId } from './project-switch';
 import { docRoleFor, isDocSlug, sortByUpdated } from './rules';
 import { bytesToBase64 } from './session';
 import {
@@ -43,6 +46,8 @@ type PersistedState = {
   shares: { docId: string; share: DocShare }[];
   comments: DocComment[];
   versions: (DocVersion & { state: string })[];
+  /** A project's LORE and DOCS folders, kept apart: they are no part of anybody's DOCS. */
+  projectFolders: { id: string; projectId: string; shelf: DocShelfId }[];
 };
 
 /** A Yjs document built from prose, so a seeded lore page opens with its writing in the editor. */
@@ -119,6 +124,7 @@ function seed(): PersistedState {
     shares: [],
     comments: [],
     versions: [],
+    projectFolders: [],
   };
 }
 
@@ -146,6 +152,7 @@ function load(): PersistedState {
           shares: Array.isArray(parsed.shares) ? parsed.shares : [],
           comments: Array.isArray(parsed.comments) ? parsed.comments : [],
           versions: Array.isArray(parsed.versions) ? parsed.versions : [],
+          projectFolders: Array.isArray(parsed.projectFolders) ? parsed.projectFolders : [],
         };
       }
     }
@@ -174,9 +181,56 @@ function shareFor(docId: string, personId: string | null): DocShare | null {
   return load().shares.find((entry) => entry.docId === docId && entry.share.personId === personId)?.share ?? null;
 }
 
-function roleOf(doc: StoredDoc) {
-  return docRoleFor(doc, currentViewer, shareFor(doc.id, currentViewer));
+const viewerNow = () => (currentViewer === null ? null : { id: currentViewer, name: '', moderator: isMockModerator(currentViewer) });
+
+/** A project's folder and what the reader is to its project; null where the project has gone. */
+function placeOf(doc: StoredDoc) {
+  const folder = load().projectFolders.find((row) => row.id === doc.folderId);
+  if (folder === undefined) return null;
+  const held = mockProjectFor(viewerNow(), folder.projectId);
+  return { folder, held };
 }
+
+/** A deleted project's documents go back to their writers as ONLY ME, as the database's own guard does it. */
+function sendHome(): void {
+  const store = load();
+  let moved = false;
+  for (const doc of store.docs) {
+    if (doc.access !== 'project') continue;
+    const folder = store.projectFolders.find((row) => row.id === doc.folderId);
+    if (folder !== undefined && mockProjectExists(folder.projectId)) continue;
+    doc.access = 'private';
+    doc.folderId = null;
+    moved = true;
+  }
+  if (moved) persist();
+}
+
+function roleOf(doc: StoredDoc) {
+  if (doc.access !== 'project') return docRoleFor(doc, currentViewer, shareFor(doc.id, currentViewer));
+  // The project decides, and the writer keeps reading what they started (change B's `doc_role`).
+  const place = placeOf(doc);
+  if (place === null) return null;
+  const viewer = viewerNow();
+  const mine = viewer !== null && doc.ownerId === viewer.id;
+  const held = place.held;
+  if (held !== null && canEditShelf(held.project, held.person, viewer, place.folder.shelf)) return mine ? 'owner' : 'edit';
+  return mine || (held !== null && canReadShelf(held.project, held.role, viewer, place.folder.shelf)) ? 'read' : null;
+}
+
+/** Its writer while they can still write there, those who run the project, or a moderator who can see the shelf. */
+function mayRemove(doc: StoredDoc): boolean {
+  const place = placeOf(doc);
+  const viewer = viewerNow();
+  if (place === null || place.held === null || viewer === null) return false;
+  const { project, person, role } = place.held;
+  if (doc.ownerId === viewer.id && canEditShelf(project, person, viewer, place.folder.shelf)) return true;
+  return canManage(role, viewer) || (viewer.moderator && canReadShelf(project, role, viewer, place.folder.shelf));
+}
+
+/** A visitor is told nobody's name on a project's document (the database says it unless they show it). */
+const unnamed = <T extends DocSummary>(doc: T): T =>
+  currentViewer === null && doc.access === 'project' ? { ...doc, ownerId: null, ownerLabel: 'ANONYMOUS', createdByLabel: 'ANONYMOUS', updatedByLabel: 'ANONYMOUS' } : doc;
 
 function summary(doc: StoredDoc): DocSummary {
   return {
@@ -197,8 +251,11 @@ function summary(doc: StoredDoc): DocSummary {
 
 function record(doc: StoredDoc | undefined): DocRecord | null {
   if (doc === undefined) return null;
+  sendHome();
   const role = roleOf(doc);
-  return role === null ? null : { ...doc, role };
+  if (role === null) return null;
+  const folder = doc.access === 'project' ? load().projectFolders.find((row) => row.id === doc.folderId) : undefined;
+  return unnamed({ ...doc, role, ...(folder === undefined ? {} : { project: { projectId: folder.projectId, shelf: folder.shelf, mayRemove: mayRemove(doc) } }) });
 }
 
 function mustFind(id: string): StoredDoc {
@@ -257,9 +314,10 @@ class MockDocsRepository implements DocsRepository {
   }
 
   async listDocs(scope: DocScope = {}): Promise<DocSummary[]> {
+    sendHome();
     return sortByUpdated(
       load()
-        .docs.filter((doc) => roleOf(doc) !== null)
+        .docs.filter((doc) => doc.access !== 'project' && roleOf(doc) !== null)
         .filter((doc) => scope.folderId === undefined || doc.folderId === scope.folderId)
         .filter((doc) => scope.ownerId === undefined || doc.ownerId === scope.ownerId)
         .map(summary),
@@ -279,9 +337,33 @@ class MockDocsRepository implements DocsRepository {
     return record(load().docs.find((doc) => doc.slug === slug));
   }
 
+  async projectDocFolder(projectId: string, shelf: DocShelfId): Promise<string> {
+    const held = mockProjectFor(viewerNow(), projectId);
+    if (held === null || !canEditShelf(held.project, held.person, viewerNow(), shelf)) throw new Error('YOU CAN\'T ADD TO THIS SHELF.');
+    const store = load();
+    const found = store.projectFolders.find((row) => row.projectId === projectId && row.shelf === shelf);
+    if (found !== undefined) return found.id;
+    const folder = { id: createLocalId('folder'), projectId, shelf };
+    store.projectFolders.push(folder);
+    persist();
+    return folder.id;
+  }
+
+  async listProjectDocs(projectId: string, shelf: DocShelfId): Promise<DocSummary[]> {
+    sendHome();
+    const held = mockProjectFor(viewerNow(), projectId);
+    if (held === null || !canReadShelf(held.project, held.role, viewerNow(), shelf)) return [];
+    const folder = load().projectFolders.find((row) => row.projectId === projectId && row.shelf === shelf);
+    return sortByUpdated(load().docs.filter((doc) => folder !== undefined && doc.folderId === folder.id && doc.access === 'project').map((doc) => unnamed(summary(doc))));
+  }
+
   async createDoc(input: CreateDocInput): Promise<DocSummary> {
     currentViewer = input.viewer.id;
     const store = load();
+    // The level 'project' and a project's folder go together, and only who writes on the shelf puts one there.
+    const shelfFolder = store.projectFolders.find((row) => row.id === input.folderId);
+    if ((input.access === 'project') !== (shelfFolder !== undefined)) throw new Error('A DOCUMENT IN A PROJECT FOLLOWS THE PROJECT.');
+    if (shelfFolder !== undefined) await this.projectDocFolder(shelfFolder.projectId, shelfFolder.shelf);
     const title = input.title.trim().toUpperCase();
     if (title.length === 0) throw new Error('A DOCUMENT NEEDS A TITLE.');
     if (input.folderId === LORE_FOLDER_ID && !isMockModerator(input.viewer.id)) throw new Error(LORE_STARTERS_ONLY);
@@ -336,6 +418,10 @@ class MockDocsRepository implements DocsRepository {
     if (role !== 'owner' && (patch.access !== undefined || patch.folderId !== undefined || patch.boardThreadId !== undefined)) {
       throw new Error('ONLY THE OWNER CHANGES THAT.');
     }
+    // Into or out of a project, the level and the folder change together.
+    const access = patch.access ?? doc.access;
+    const folderId = patch.folderId === undefined ? doc.folderId : patch.folderId;
+    if ((access === 'project') !== load().projectFolders.some((row) => row.id === folderId)) throw new Error('A DOCUMENT IN A PROJECT FOLLOWS THE PROJECT.');
     if (patch.folderId === LORE_FOLDER_ID && doc.folderId !== LORE_FOLDER_ID && !isMockModerator(currentViewer)) throw new Error(LORE_STARTERS_ONLY);
 
     if (patch.title !== undefined) doc.title = patch.title.trim().toUpperCase().slice(0, 120) || doc.title;
@@ -349,7 +435,7 @@ class MockDocsRepository implements DocsRepository {
   async deleteDoc(id: string): Promise<void> {
     const store = load();
     const doc = mustFind(id);
-    if (doc.ownerId !== currentViewer) throw new Error('ONLY THE OWNER DELETES IT.');
+    if (doc.access === 'project' ? !mayRemove(doc) : doc.ownerId !== currentViewer) throw new Error('ONLY THE OWNER DELETES IT.');
 
     store.docs = store.docs.filter((row) => row.id !== id);
     store.shares = store.shares.filter((entry) => entry.docId !== id);
@@ -439,6 +525,8 @@ class MockDocsRepository implements DocsRepository {
   }
 
   async listComments(docId: string): Promise<DocComment[]> {
+    // Comments and history carry names: a visitor to a project's document is given neither.
+    if (currentViewer === null && load().docs.find((doc) => doc.id === docId)?.access === 'project') return [];
     return load()
       .comments.filter((comment) => comment.docId === docId)
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
@@ -485,6 +573,7 @@ class MockDocsRepository implements DocsRepository {
   }
 
   async listVersions(docId: string): Promise<DocVersion[]> {
+    if (currentViewer === null && load().docs.find((doc) => doc.id === docId)?.access === 'project') return [];
     return load()
       .versions.filter((version) => version.docId === docId)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))

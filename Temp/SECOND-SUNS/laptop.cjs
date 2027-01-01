@@ -6,7 +6,8 @@
  *   ... --also was       the evening's sky as it was on main (e6fb2f76), switched on too: this one's cost beside it
  *   ... --size 480x270    one size                         --place 0  one place        --rounds 3  --frames 40
  *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
- *   ... --parts           where the time goes: this tree with one thing after another left out
+ *   ... --parts           where the time goes: this tree with one thing after another left out (`--list two`: of what a second sun costs)
+ *   ... --sky-off         without a second sun in visitors' sky (`SECOND_SKY`, on here in all but main's)
  *   ... --shots           one picture of each place, each code's, into Temp/second-suns-shots
  * One run swings by some four parts in a hundred, one process against another: run it three times and take the middle.
  * The three places (cycle 200, galaxy 131268107): EN DANKOR's second world from 1.006 of its size, both suns low; the same under many clouds; EN RHEEN's second world, its one sun 5 degrees up in deep air.
@@ -29,10 +30,8 @@ function build(rev, out) {
     cwd = path.join(TMP, `second-suns-src-${path.basename(out)}`);
     fs.rmSync(cwd, { recursive: true, force: true });
     fs.mkdirSync(cwd, { recursive: true });
-    const tar = path.join(cwd, 'app.tar');
-    execFileSync('git', ['archive', '-o', tar, rev === 'part5' ? 'HEAD' : rev === 'was' ? 'e6fb2f76' : rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
-    execFileSync('tar', ['-xf', 'app.tar'], { cwd });
-    fs.rmSync(tar);
+    // (Through an index of its own, so that this tree's is left alone. git alone: a worker has nothing else.)
+    execFileSync('git', [`--work-tree=${cwd}`, 'checkout', rev === 'part5' ? 'HEAD' : rev === 'was' ? 'e6fb2f76' : rev, '--', 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT, env: { ...process.env, GIT_INDEX_FILE: path.join(cwd, 'index') } });
     if (rev === 'part5') for (const f of PART5.files) fs.writeFileSync(path.join(cwd, f), execFileSync('git', ['show', `${PART5.rev}:${f}`], { cwd: T.ROOT, maxBuffer: 1e8 }));
     fs.symlinkSync(path.join(T.ROOT, 'node_modules'), path.join(cwd, 'node_modules'), 'junction');
   }
@@ -165,14 +164,14 @@ module.exports = { build, open, stand, PLACES, TMP };
 if (require.main === module) (async () => {
   const codes = [['main', opt('main', 'origin/main')], ...(opt('also', '') === '' ? [] : [['also', opt('also', '')]]), ['now', null]].map(([name, rev]) => ({ name, rev, out: path.join(TMP, rev === null ? 'second-suns-out' : `second-suns-${name}`), patches: [] }));
   if (!has('kept')) { const was = Date.now(); await Promise.all(codes.map((c) => build(c.rev, c.out))); console.log(`built in ${((Date.now() - was) / 1000).toFixed(0)} s`); }
-  if (has('parts')) for (const [name, ...patches] of require('./parts.cjs')[opt('of', 'now')]) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
+  if (has('parts')) for (const [name, ...patches] of require('./parts.cjs')[opt('list', opt('of', 'now'))]) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
   if (has('both')) for (const c of codes) if (c.name !== 'main') c.patches = [...c.patches, ['terrain/globe.js'.split('/').join(path.sep), 'if (second !== undefined) {\n            // (Each', 'const theirs = second ?? v.second; if (theirs !== undefined) { const second = { ...theirs, lit2: (0, two_1.eyeOf)(theirs.lit2) };\n            // (Each']];
   const mid = (v, k = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * k))];
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
   const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
   let over = 0;
-  // (The evening's sky is off for visitors: on for all but main's own, or the new one would be main's.)
-  for (const c of codes) { c.M = open(c.out, c.patches); if (c.M.AIR.EVENING !== undefined) c.M.AIR.EVENING.on = c.name !== 'main'; }
+  // (The evening's sky is on for visitors since 2026-12-24, so in main's own too. `--main-off`: off there, as this tool had it till 2026-12-25.)
+  for (const c of codes) { c.M = open(c.out, c.patches); if (c.M.AIR.EVENING !== undefined) c.M.AIR.EVENING.on = c.name !== 'main' || !has('main-off'); if (c.M.AIR.SECOND_SKY !== undefined) c.M.AIR.SECOND_SKY.on = c.name !== 'main' && !has('sky-off'); }
   for (const [i, p] of PLACES.entries()) {
     if (opt('place', '') !== '' && !opt('place', '').split(',').map(Number).includes(i)) continue;
     for (const [W, H] of sizes) {

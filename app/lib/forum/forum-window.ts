@@ -3,6 +3,7 @@ import { createWindowSlot } from '../ui/window-slot';
 import { selectBoardThreads, type SourceFilter } from './board-query';
 import type { BoardSort } from './board-sort';
 import type { ForumThread } from './types';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * THE FORUM window (R1202-12 THE DOCK step 4, SPEC-dock.md; Luke, 2026-12-02: "add a few more like media, forum, account,
@@ -25,6 +26,7 @@ export const forumWindowServerState = (): ForumWindowState => SHUT;
 export const subscribeToForumWindow = slot.subscribe;
 
 export function openForumWindow(): void {
+  unfoldWindow('forum');
   if (!slot.state().open) slot.set({ open: true });
 }
 
@@ -33,7 +35,8 @@ export function closeForumWindow(): void {
 }
 
 export function toggleForumWindow(): void {
-  if (slot.state().open) closeForumWindow();
+  // Folded away, a press brings it back rather than shutting it.
+  if (slot.state().open && !unfoldWindow('forum')) closeForumWindow();
   else openForumWindow();
 }
 

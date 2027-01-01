@@ -82,7 +82,10 @@ export async function loadSound(file: File): Promise<void> {
 }
 
 export function changeSound(change: Partial<AudioTrack>): void {
-  getEngine().tweak((project) => (project.audio === null ? project : { ...project, audio: { ...project.audio, ...change } }));
+  const engine = getEngine();
+  const track = engine.project.audio?.assetId;
+  // Only this sound: one it replaced keeps its own start and volume for undo.
+  engine.tweak((project) => (project.audio === null || project.audio.assetId !== track ? project : { ...project, audio: { ...project.audio, ...change } }));
 }
 
 export function removeSound(): void {

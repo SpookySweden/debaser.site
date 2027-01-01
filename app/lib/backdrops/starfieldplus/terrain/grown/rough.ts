@@ -73,7 +73,7 @@ export function roughAt(w: World, x: number, y: number, z: number, l: number, s:
 }
 
 /** The hills at a place: creased, so that the ground between two of them is a valley that runs on and joins others. Low land has low ones, a shore none. */
-function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number, strong: number, ribs: number, sunk: number): number {
+export function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number, strong: number, ribs: number, sunk: number): number {
   const most = strong * Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
   const side = ribs * smooth(0.002, RIBS_FROM, up) * smooth(0.004, LOW, g);
   if (most <= 1e-5 && side <= 1e-5) return 0;

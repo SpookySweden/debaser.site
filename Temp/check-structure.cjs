@@ -132,15 +132,15 @@ for (const file of AWAITING_LUKE) {
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
-// THE LAND'S LINE 2026-12-25 (landed switched off): six parts of the new ground whose call comes with its next steps; each comes off when it is called (docs/lanes/the-line/REPORT.md).
+// THE LAND'S LINE 2026-12-25 (landed switched off): four parts of the new ground whose call comes with its next steps; each comes off when it is called (docs/lanes/the-line/REPORT.md).
 for (const [file, waitsFor] of [
-  ['grown/leads.ts', "the land's record on the page's own squares (docs/lanes/land-record)"],
-  ['metre/by-record.ts', "the land's record at METRE"],
   ['metre/metre.worker.ts', 'METRE made in the page by a helper thread'],
   ['metre/read.ts', 'METRE asked of on foot'],
-  ['round/land-boot.ts', 'the land chosen in the page (docs/lanes/choose-land): its helper thread'],
   ['round/shell.ts', 'the air as a shell round the ball, now only on the bench'],
+  ['round/hand-keys.ts', 'the hand on the land: its keys, for the page\'s flight (docs/lanes/hand-on-a-world)'],
 ]) if (waitsFor) WAITING_WIRING.add(`app/lib/backdrops/starfieldplus/terrain/${file}`);
+WAITING_WIRING.add('app/lib/backdrops/fly-the-land-grow.ts'); // FLY THE LAND 2: land grown in the page, for docs/lanes/land-for-all
+WAITING_WIRING.add('app/lib/backdrops/starfieldplus/terrain/round/paper-dead-card.ts'); // WORLDS 2, 2026-12-25 (landed switched off): the paper of a world without water, on the card; the lane claude/land-without-water-2 calls it and takes it off (docs/lanes/land-without-water)
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
@@ -292,7 +292,8 @@ for (const file of files.filter((entry) => /^app\/(.*\/)?page\.tsx$/.test(entry)
   if (file.startsWith('app/m/')) {
     const framed = (source) => /<PhoneScreen|<PhoneHome/.test(source);
     const drawsFrame = (edges.get(file) ?? []).some((target) => target.startsWith('app/components/phone/') && target !== 'app/components/phone/PhoneScreen.tsx' && /<PhoneTitleLine/.test(sources.get(target)));
-    if (!framed(text) && !drawsFrame) fail(file, 'does not render through PhoneScreen (the phone frame)');
+    // (2027-01-01) THE DISC (docs/disc.md) is a frame of its own round the phone's screens.
+    if (!framed(text) && !drawsFrame && !/<DiscShell/.test(text)) fail(file, 'does not render through PhoneScreen (the phone frame)');
   } else if (!/<SiteWindow/.test(text) && !redirects) fail(file, 'does not render through SiteWindow');
   if (!/export const metadata|export async function generateMetadata|export function generateMetadata/.test(text)) {
     fail(file, 'has no metadata');

@@ -4,16 +4,20 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
-import { landAsked } from '../../lib/backdrops/fly-the-land';
+import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
+import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
 import { setBackdropMarks } from '../../lib/backdrops/marks';
+import { pickerWanted } from '../../lib/backdrops/system-away';
 import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
+import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
+import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -38,6 +42,8 @@ import { backdropState, subscribeToBackdrop, type BackdropState } from '../../li
  */
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+/** EVEN WHEEL as it is shipped, read before a page changes it. */
+const WHEEL_SHIPPED = EVEN_WHEEL.on;
 
 function subscribeToReducedMotion(listener: () => void) {
   const query = window.matchMedia(REDUCED_MOTION);
@@ -62,7 +68,7 @@ function readPalette(): Palette {
 }
 
 /**
- * What is solid just now, in cells. Behind the page: the site window, the docked windows, and the strips along the top and
+ * What is solid just now, in cells. Behind the page: the site window, the docked windows, OMEGA's list of worlds, and the strips along the top and
  * bottom. On a stage (round a fullscreen video): whatever in the fullscreen box is marked `data-backdrop-solid`, the picture.
  */
 function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
@@ -71,7 +77,7 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
     const box = { x0: Math.max(0, Math.floor(left / cell)), y0: Math.max(0, Math.floor(top / cell)), x1: Math.min(w, Math.ceil(right / cell)), y1: Math.min(h, Math.ceil(bottom / cell)) };
     if (box.x1 > box.x0 && box.y1 > box.y0) boxes.push(box);
   };
-  for (const element of document.querySelectorAll(stage ? '[data-backdrop-solid]' : '[data-site-window="frame"], [data-dock-window]')) {
+  for (const element of document.querySelectorAll(stage ? '[data-backdrop-solid]' : '[data-site-window="frame"], [data-dock-window], [data-system-list][data-room]')) {
     // A window folded away keeps its box, only unseen (your room's X folds it so its video plays on: `invisible` in
     // DockWindow.tsx): what can't be seen is not solid. The water used to keep going round a room that was closed until
     // the page was loaded again (list 4, Luke: "fluid seems to obey a closed room winodw sometimes").
@@ -221,7 +227,17 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    // EVEN WHEEL, as it is shipped or by `?wheel=1` in the address; never for who asks for less motion. (Its thread is told with its first message.)
+    const even = engine.id === 'cyclical' && !still && (WHEEL_SHIPPED || wheelAsked(window.location.search));
+    if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
+    // LOOK BACK, by `?lookback=1` in the address (once asked for it stays, whatever a window does to the address).
+    if (engine.id === 'cyclical' && lookBackAsked(window.location.search)) LOOK_BACK.on = true;
     let line: HTMLElement | null = null;
+    // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
+    const opened = Date.now();
+    const tellHour = () => setPictureAt(CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - opened);
+    if (land !== null) tellHour();
+    const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
@@ -278,7 +294,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -323,6 +339,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // The page is told its readings, and its moment for the words. (Not by a stage's copy: the page has its own.)
       if (!stills || state === null || stage) return;
       report();
+      // (OMEGA's list of worlds goes with the marks; of those, with motion off, it alone.)
+      if (engine.id === 'cyclical' && (values.worlds === 'on' || pickerWanted())) {
+        const marks = engine.marks?.(state, values, env) as { system?: unknown } | undefined;
+        if (marks?.system !== undefined) setBackdropMarks({ mode: 'smart', rate: 1, marks: [], system: marks.system }, cell);
+      }
       setBackdropMeters(engine.meters?.(state, values, env) ?? []);
       setPictureAt(Date.now());
     };
@@ -366,14 +387,16 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       pressing = false;
       busyUntil = performance.now() + BUSY_AFTER_MS;
     };
-    const act = (action: string) => {
+    /** `at`: when the wheel was rolled (EVEN WHEEL). */
+    const act = (action: string, at?: number) => {
       if (thread !== null) {
         // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
         // thread of its own): one key, one file. A copy sent no shot makes no picture.
-        tell({ type: 'action', name: action, shot: action === 'photo' && shutter() ? shotHere(cell, env.w, env.h) : undefined });
+        tell({ type: 'action', name: action, shot: action === 'photo' && shutter() ? shotHere(cell, env.w, env.h) : undefined, at });
         return;
       }
       if (state === null) return;
+      if (at !== undefined) rollMoment(at);
       const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
       // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
@@ -383,7 +406,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       else if (stills && !again) settleSoon();
       if (was !== null) fadeOut(was, element);
     };
-    const stopActions = onBackdropAction(engine.id, act);
+    const stopActions = onBackdropAction(engine.id, (action) => act(action));
     // STARFIELDPLUS's FIND: the wheel over the bare desk zooms onto what the pointer is over (R1130-41), and with nothing
     // focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`). CYCLICAL
     // OMEGA's camera on the cosmos takes the same (SPEC-starfield-3 push 1, `../../lib/backdrops/cyclical/sim.ts`).
@@ -399,11 +422,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const wheelOver = (event: WheelEvent) => {
       // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
       // (A storm's name, StormTags, the same: through the one roller, or a trackpad's every few pixels would be a notch.)
-      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags]') !== null);
+      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags], [data-post-names], [data-system-list]:not([data-scrolls])') !== null);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
-      for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
+      for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out', even ? event.timeStamp : undefined);
       unlabel();
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide', ...(engine.id === 'cyclical' ? { w: 'survey', W: 'survey' } : {}) };
@@ -515,6 +538,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         setPictureAt(null);
         setBackdropMeters([]);
         setBackdropCard(null);
+        setBackdropMarks(null, cell);
       };
     }
 
@@ -643,12 +667,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           meters,
           // STARFIELDPLUS's MUSIC, read off the page's sound graph here (only while the knob is up, as the engine reads it).
           loud: universe && Number(values.music) > 0 ? loudness.current() : undefined,
+          time: even ? time : undefined,
         });
         sent = { values, palette, ground, solids: env.solids };
         env.trail = undefined;
         working = true;
         return;
       }
+      if (even) wheelTime(time);
       for (let n = 0; n < steps && state !== null; n += 1) {
         engine.step(state, sized(), env);
         // The way the pointer came is spent on the first step: the ones after it see it resting where it is.
@@ -692,6 +718,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       line?.remove();
+      if (hourly !== null) {
+        clearInterval(hourly);
+        setPictureAt(null);
+      }
       if (engine.probe !== undefined) setProbe(null);
       if (engine.card !== undefined) setBackdropCard(null);
       if (engine.marks !== undefined) setBackdropMarks(null, cell);

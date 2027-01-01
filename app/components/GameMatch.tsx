@@ -30,6 +30,7 @@ import { PANEL, PLATE_MEDIUM, STATUS_BAR, TITLE_BAR } from '../lib/ui/controls';
 import PaddleDuelCourt from './PaddleDuelCourt';
 import TicTacToeBoard from './TicTacToeBoard';
 import { explain } from '../lib/ui/explain';
+import { useResting } from '../lib/ui/resting';
 
 /**
  * One game, being played.
@@ -241,8 +242,10 @@ export default function GameMatch({
    * draws the court it is sent, moving the ball on between messages so a 15-a-second wire still looks
    * like a game rather than a slideshow.
    */
+  // Folded away (the ARCADE window), a game played alone waits; one against somebody else goes on, as they are still there.
+  const paused = useResting() && invite === null;
   useEffect(() => {
-    if (game !== 'paddle-duel') return;
+    if (game !== 'paddle-duel' || paused) return;
     // A match holds still until the other side says it is here: nobody wants to lose a point to a
     // browser that was still loading.
     if (invite !== null && !opponentHere) return;
@@ -277,7 +280,7 @@ export default function GameMatch({
     }, DUEL_STEP_MS);
 
     return () => window.clearInterval(timer);
-  }, [game, host, invite, me.displayName, mySide, opponentName, opponentHere, send]);
+  }, [game, host, invite, me.displayName, mySide, opponentName, opponentHere, send, paused]);
 
   /** Either player's press: one new game for both. The invited player asks the host for it. */
   function rematch() {

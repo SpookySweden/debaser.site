@@ -6,8 +6,10 @@
 import { VEIL_FOR_CARD } from '../one-air';
 import { ACROSS, LEAN } from './call-up';
 import { TURN } from './fell';
+import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
 import { SINK } from './hand';
+import { drainedF, drainedV, drownedLeaf, drownedWood } from './lake-words';
 import { POOLED, POOL_FACE } from './pool';
 import { SHADE_WORDS } from './shade-words';
 
@@ -125,7 +127,7 @@ void main() {
 
 const woodV = `${HEAD}${EYE}${TURN}uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
 void main() { vec4 aA = row(0), aB = row(1); { int n = int(iThing >> 24); aA.xyz = felled(aA.xyz, n); aB.xyz = felled(aB.xyz, n); } vKind = int(aB.w / 10.0); float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
-  if ((uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uPx.x : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
+  if ((uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? ${CROWNS_ON ? '(abs(aA.w) > 0.03 ? 0.5 * length(r) / uPx.x /* (a stem is a cell wide at the least: OVER THE CROWNS) */ : 0.3 * length(r) / uPx.x)' : '0.3 * length(r) / uPx.x'} : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
 const woodF = `${HEAD}${LIGHT}
 in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
 void main() { airTo(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), px = length(vR) / uPx.x, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0, vAlong / 0.16), 751) : 0.0;
@@ -168,6 +170,9 @@ ${GREAT ? `  float lit = sunOn(vR, uSun * 0.02, uSun * 0.3); vec3 k = exp(-goes 
   if (br > 0.0) { float w0 = noise(vec2(s2 / 3.6, n2 / 1.1), 605) + 0.5 * noise(vec2(s2 / 1.2, n2 / 0.5), 604), w1 = noise(vec2((s2 - uTime * run * 1.1) / 0.34, n2 / 0.10), 603) + 0.7 * noise(vec2((s2 - uTime * run * 1.3) / 0.11, n2 / 0.045), 606) * a2, q = smooth1((w1 - 0.55 + 0.5 * br * smooth1((w0 + 0.1) / 0.5)) / 0.3) * smooth1((w0 - 0.12) / 0.3) * 0.75 * br; c = mix(c, vec3(0.886, 0.925, 0.941) * (uSkyInk + uSunInk * (0.15 + 0.65 * lit)), q * 0.7); }
   float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - down * down; c = mix(c, mix(uRound, uThere, across * across) * day, veil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
 }`;
+/** The river's face once more, for a river that a rock holds back (`lake-words.ts`): made when the first one is. */
+export const drowned = (): Record<string, readonly [string, string]> => ({ leafD: [drownedLeaf(leafV), leafF], leafSD: [drownedLeaf(leafV), `${HEAD}${PLAIN}`], woodD: [drownedWood(woodV), woodF], woodSD: [drownedWood(woodV), `${HEAD}${PLAIN}`] });
+export const drained = (): readonly [string, string] => [drainedV(waterV), drainedF(waterF(false))];
 const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
 export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF(false)], pool: [`${HEAD}${SEEN}${POOL_FACE}`, waterF(true)], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
 

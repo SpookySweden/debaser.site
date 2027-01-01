@@ -1,7 +1,7 @@
 /** What the gulf's new parts cost, and which: all of them, none, and each left out, one process. node Temp/near-ways/cost-gulf.cjs <case> [w h] [pictures a run, 40] */
 const { stand } = require('./kit.cjs');
 const [which, w = '600', h = '323', rounds = '40'] = process.argv.slice(2);
-const T = stand(which, { w: Number(w), h: Number(h) }), { g, who, N, St, Wh } = T, mid = (l, q) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)];
+const T = stand(which, { told: false, w: Number(w), h: Number(h) }), { g, who, N, St, Wh } = T, mid = (l, q) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)];
 T.atSun(who.sun); const s = g.systems[who.sun]; g.visit.yaw = Math.atan2(-s.x, -s.z); g.visit.pitch = -0.05; T.go(60, 1);
 for (const zoom of [300, 20]) {
   Object.assign(g.visit, { zoom, shown: zoom }); T.go(120, 1);

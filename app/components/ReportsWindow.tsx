@@ -55,6 +55,7 @@ const KIND_WORDS: Record<string, string> = {
   profile_comment: 'PROFILE COMMENT',
   room_line: 'ROOM CHAT',
   message: 'MESSAGE',
+  project_line: 'PROJECT CHAT LINE',
   account: 'ACCOUNT',
   report: 'REPORT',
 };

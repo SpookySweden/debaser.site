@@ -18,6 +18,7 @@
  * Pure and seeded (the world's own noises, read at offsets of their own); the slope is the exact derivative of the
  * height for a given sand share (the share's own slow change is held still).
  */
+import { isDry, isFrozen, isRained } from './by-cause';
 import { CLIMATE } from './biome';
 import { EYE } from './eye';
 import { GRAD, snoise } from './noise';
@@ -60,11 +61,11 @@ export function sandOf(w: World, h: number, biomeSlope: number): number {
   const eye = w.kind === 'eye';
   // (A SALT world has no climate to speak of, and is all dry: its own shape says where sand can lie. Only with GROWN.dunes; the old dunes were never on it.)
   if (w.kind === 'salt') return w.dunes ? sandOnShores() * smooth(0.32, 0.12, biomeSlope) : 0;
-  if (!eye && w.kind !== 'desert' && w.kind !== 'temperate' && w.kind !== 'ocean' && w.kind !== 'ice') return 0;
+  if (!eye && !isRained(w) && !isFrozen(w)) return 0;
   if (w.hasSea && h < 0) return 0;
   const t = CLIMATE[0];
   const wet = CLIMATE[1];
-  const desert = w.kind === 'desert';
+  const desert = isDry(w);
   const dry = desert ? smooth(0.3, 0.16, wet) : smooth(0.16, 0.07, wet);
   const hot = desert ? smooth(2, 10, t) : smooth(17, 23, t);
   const low = smooth(0.4, 0.12, h);

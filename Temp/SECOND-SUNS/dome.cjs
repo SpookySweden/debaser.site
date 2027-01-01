@@ -9,7 +9,8 @@ const eye = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 1
 /** The dome at one depth of air, every two degrees, evening off and on: { ups, seen: { 'on?/degrees': { all, light, full, bands } } }. */
 function domeOf(depth, edits = [], high = true) {
 // (`high` false: without the blue overhead, terrain/overhead.ts: the gold by itself.)
-const L = load({ plants: [...edits.map(([from, to]) => [S, from, to]), ...(high ? [] : [['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']])] });
+// (The low sky's colour glides with the sun's height since 2026-12-25, with the evening on: here in both, so that what is counted is the glow's own light.)
+const L = load({ plants: [['globe.ts', 'if (!covered || !EVENING.on || !SECOND_SKY.on) return air.sky[airBin(mu)];', 'if (!covered || !SECOND_SKY.on) return air.sky[airBin(mu)];'], ...edits.map(([from, to]) => [S, from, to]), ...(high ? [] : [['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']])] });
 const g = un([0.3, 0.5, 0.81]), over = { g, t: un(cross(g, [0, 0, 1])) }, ups = Array.from({ length: 18 }, (_, k) => 25 - 2 * k);
 // The looks that cover it: eight round at 17 degrees up (from under the horizon to 45), three at 72. (Toward the sun and with one's back to it the far land under the horizon is in them.)
 const LOOKS = [...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => [a, 17]), ...[0, 120, 240].map((a) => [a, 72])].map((q) => q.map((v) => (v * Math.PI) / 180));

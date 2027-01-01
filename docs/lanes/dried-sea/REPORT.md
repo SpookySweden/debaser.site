@@ -72,3 +72,5 @@ A tile is cheaper than bare SALT's, not dearer, at every height: in a pan the hi
 - **Luke's laptop:** no time from there.
 - **Nobody has flown to a dried sea on the site itself.** The film and stills are drawn by the site's own ground code outside a browser. I tried `Temp/terrain-readable/drive-real.cjs`, which flies there in a real browser: it can no longer get into a galaxy on today's OMEGA, so it showed nothing either way.
 - The look was judged on four of the ten worlds from the ground and eight from above. The checks cover all ten, but for some that ask four or five.
+
+**Before the dried sea goes on for visitors (27 December 2026):** with ONE LIGHT on (`terrain/one-light.ts`) the FALL claim is over its bar: 26.6% of the ground changes in the worst picture over s203p0, the bare salt has 23 (a tenth more is allowed). The check asks it with that light off for now.

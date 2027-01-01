@@ -76,6 +76,7 @@ export interface Eater {
   fromStash?(): ItemDef | null; // it's at the stash: takes some food out to eat (null = none left, or not there)
   burns?(): number; // what its body burns now, against a full one's (1): Farming.burns
   starving?(): void; // told the moment hunger takes it below the starving line (hunger.starvingBelow): where starving to death begins (Causes.ts)
+  holdsOff?(): boolean; // the food it is after is a child's just now: not even starving does it turn to eating it
 }
 
 // What the character is busy with.
@@ -271,8 +272,8 @@ export class Needs {
     } else if (this.fedByHand) {
       const given = this.hungry ? e.bag?.takeFood() : null;
       if (given) this.startEating(given);
-    } else if (!e.asleep && this.hungry && now >= this.waitUntil && (this.autonomous || this.starving)) {
-      // Busy with orders, it doesn't go off for food by itself, unless it's starving: then food comes first.
+    } else if (!e.asleep && this.hungry && now >= this.waitUntil && (this.autonomous || (this.starving && !e.holdsOff?.()))) {
+      // Busy with orders, it doesn't go off for food by itself, unless it's starving: then food comes first (but not before an emptier child).
       this.ordered = false;
       this.findFood();
     }

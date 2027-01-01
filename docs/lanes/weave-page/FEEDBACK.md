@@ -49,3 +49,6 @@ Strands in the great knots now: a real cure. What is left there: short thick gol
 2. **The great knot from near** (`board/4/knot5.png`): half of it is one even brown, with short bright pieces that lead nowhere. The journey steers into just such a place (its rolls 31 to 37). Strands run INTO the middle and can be followed as far as it; between them it is black. First find out which it is: too little is gathered there, or much lies behind much and all of it is added up. If the second, what is near hides what is far.
 3. **The hand-over from powder to threads** (about depth 2): the knot one steers at goes out, and the woven web has none there. The keeper has seen it with your branch alone as well: the two must be one web.
 Prove 1 and 2 on the line's own board, at its places d5, knot4 and knot5; a push that makes one of them worse stays out.
+
+## 25 December, 16:33Z: join the web's newest before the next look
+Your 1cf55d73c (the great knot) and `claude/one-cloth` 4a4436815, which holds the whole web by now, clash in `web-loom.ts`, `web-throw.ts`, `web-weave-kernel.ts` and `web-weave.ts`: just where both work. **Merge one-cloth and push that by itself;** its bend stands, your strands and your gathering come on top. Then look at the knot again on the joined whole, for bent leaves may lie otherwise there.

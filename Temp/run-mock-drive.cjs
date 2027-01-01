@@ -44,6 +44,12 @@ function mockEnv() {
   if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_OMEGA_HOME = 'on'")) env.NEXT_PUBLIC_OMEGA_HOME = 'on';
   // Members' projects the same way: off on the site until the database holds them (app/lib/project-space/repository.ts).
   if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_PROJECTS_DATA_SOURCE = 'mock'")) env.NEXT_PUBLIC_PROJECTS_DATA_SOURCE = 'mock';
+  // Their CHAT too: off on the site until the database holds it (app/lib/project-chat/switch.ts).
+  if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_PROJECT_CHAT_DATA_SOURCE = 'mock'")) env.NEXT_PUBLIC_PROJECT_CHAT_DATA_SOURCE = 'mock';
+  // Their LORE and DOCS the same way (app/lib/docs/project-switch.ts).
+  if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_PROJECT_DOCS = 'on'")) env.NEXT_PUBLIC_PROJECT_DOCS = 'on';
+  // The owner's own pages on a mock server (app/lib/screens/host-server.ts devOpen; never a production build).
+  if (readFileSync(join(ROOT, drive), 'utf8').includes("SCREENS_DEV_OPEN = '1'")) env.SCREENS_DEV_OPEN = '1';
   return env;
 }
 

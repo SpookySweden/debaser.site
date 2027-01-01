@@ -1,4 +1,4 @@
-import { apart, BY_EDGE, BY_HOLE, byClock, edgeDate, REACH_OUT, type Coast, type DrawnIn } from './drawing-in';
+import { apart, BY_EDGE, BY_HOLE, byClock, edgeDate, edgeDateAt, REACH_OUT, type Coast, type DrawnIn } from './drawing-in';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`), THE DRAWING IN off the first cut: the same dark edge as the map's (`drawing-in.ts`), read with a
@@ -20,8 +20,8 @@ export function darkWayAt(coast: Coast, x: number, y: number, z: number): number
   return d - Math.min(REACH_OUT.share * spacing * pull, 0.5 * d);
 }
 
-/** When the edge is at a place of the block. */
-export const darkDateAt = (coast: Coast, x: number, y: number, z: number): number => (coast.heaviest < 0 ? Infinity : edgeDate(darkWayAt(coast, x, y, z)));
+/** When the edge is at a place of the block. (THE DRAWING OUT: its edge is straight and comes from one side, so at every depth it is there when it is on the map.) */
+export const darkDateAt = (coast: Coast, x: number, y: number, z: number): number => (coast.side !== undefined ? edgeDateAt(coast, x, y) : coast.heaviest < 0 ? Infinity : edgeDate(darkWayAt(coast, x, y, z)));
 
 /**
  * A galaxy's date off the first cut, and what takes it: `drawing-in.ts` `byEdgeOrHole` with a depth. `distance` from its hole, at its end place (x, y, z);

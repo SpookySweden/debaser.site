@@ -7,11 +7,13 @@ import { GROUND } from './ground';
 import { darkOf } from './hole-far';
 import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
-import { CAMERA_FROM, cameraFromOrbit } from './terrain';
+import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { ROLL_PACE, springStep } from './zoomfx';
+import { GLIDES, HEARD, MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
+import { EVEN_WHEEL, glide, glideEnds, glideFlies, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
+import { isBanded } from './edits';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
 import { type Pose, type StarState, type Visit, num, simTime, skyNow } from './state';
 import {
@@ -20,10 +22,11 @@ import {
 import { rideOrbit } from './storms';
 import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
-import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
+import { pickerHas } from './picker';
+import { flyFromWorld, flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
 import {
-  NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
-  rulerAt, stretched, turnToward, visitAt, visitTarget,
+  NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
+  rulerAt, stretched, tipPitch, turnToward, visitAt, visitTarget,
 } from './whereabouts';
 
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
@@ -32,7 +35,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const { camera } = state;
   const drawn = visit.carrying === true ? { ...camera } : null;
   // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
-  if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
+  const under = visit.terrain ?? null;
+  if (under !== null && terrainStep(state, visit, under, values, env)) return;
+  // (ORBIT TO GROUND: the picture in which the orbit takes over again is from the very side the last one was: its own turning begins with the next.)
+  const side = under !== null && visit.carry === true && state.dragX === null ? { yaw: visit.yaw, pitch: visit.pitch, heading: visit.heading, lean: visit.lean } : null;
   // M1: a flight's first frame turns from where the view looked last frame, as every frame after it does (it turned to its
   // body at once: up to 85 degrees in a frame).
   if (state.features.omega && visit.looked === undefined && visit.arrive === 0 && Math.hypot(camera.fx, camera.fy, camera.fz) > 0.5) {
@@ -48,7 +54,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
     // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
-    if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
+    if (dy !== 0 || !state.features.omega) visit.pitch = tipPitch(visit.pitch, visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
   } else if (wayTurns(visit)) turnOnWay(state, visit, env.still === true);
   else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
@@ -57,6 +63,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
     letEyeGo(visit);
   }
+  if (side !== null) Object.assign(visit, side);
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.
   if (state.features.omega && state.storms.ride !== null && visit.planet >= 0) rideOrbit(state.storms, skyNow(state), visit, skylineZoom(state, visit, values), PITCH_MOST_ORBIT, dx !== 0 || dy !== 0);
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
@@ -69,7 +76,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
   // SCALE-STRETCH section 7): one easing of the zoom's logarithm with no overshoot, as the cosmos's own web follows its wheel,
   // and never more than MOST_ZOOM a frame however hard the wheel is flung (the rest follows on).
-  if (state.features.omega) easeZoom(visit, env.still === true, state.portrait === null || visit.planet >= 0 ? 0 : settled(state.outer.p));
+  if (state.features.omega) easeZoom(visit, env.still === true, state.portrait === null || visit.planet >= 0 ? 0 : settled(state.outer.p), EVEN_WHEEL.on ? pastHeart(state, visit) : Infinity);
   else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -105,14 +112,16 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // bare patch (its middle far below the screen, `limb` cells down from that edge: the true size of a ball seen this close).
   const near = radius > 0 ? Math.min(1, Math.max(0, (SKY_FROM - distance / radius) / (SKY_FROM - SKYLINE))) : 0;
   const limb = near > 0 ? camera.focal / Math.sqrt(Math.max(1e-4, (distance / radius) ** 2 - 1)) : 0;
+  const high = radius > 0 ? highLeft(state, visit, distance / radius, bare.y - state.h / 2) : bare.y - state.h / 2;
   // THE 7a SWEEP, B3: close up the view tips up past the line to the planet's middle by `tip` (to put that middle `limb` cells
   // under the bare patch, the horizon on the screen). With the orbit dragged round under the planet that asked for more than
   // the pitch's ±1.5: it stopped short, the horizon left the top and the screen was all ground, looking down, the Euler turn
   // swinging near the clamp. So the orbit's pitch is held where the view needs no more than PITCH_MOST_CLOSE.
   if (near > 0) {
-    const tip = Math.atan((bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) / camera.focal);
+    const tip = Math.atan((high + near * (limb - (bare.r / 3) * across)) / camera.focal);
     const kept = visit.lean === visit.pitch;
-    visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
+    // (ORBIT TO GROUND: come up over a pole, steeper than any hand tips it, and rolled in again: the ground's camera takes it in the next moment, so it is left as it is.)
+    if (!(visit.pitch > PITCH_MOST_ORBIT && terrainCanFollow(state, visit))) visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
     if (kept) visit.lean = visit.pitch;
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
@@ -131,7 +140,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (k >= 1 && visit.heart?.truly !== undefined) [camera.x, camera.y, camera.z] = [target.x - fx * distance, target.y - fy * distance, target.z - fz * distance];
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
-    else if (visit.planet >= 0 && nearly('way') && !state.rushing) flyToWorld(state, visit, camera, target, [fx, fy, fz], distance);
+    else if (visit.planet >= 0 && (nearly('way') || pickerHas('glide')) && !state.rushing) flyToWorld(state, visit, camera, target, [fx, fy, fz], distance);
+    else if (visit.left !== undefined && visit.planet < 0 && visit.spot === undefined && pickerHas('glide') && !state.rushing) flyFromWorld(state, visit, camera, target, [fx, fy, fz], distance);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
   if (k >= 1 && visit.way !== undefined) standOnWay(state, visit, camera, target, distance);
@@ -139,6 +149,11 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const held = WAYS.get(visit);
   const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
   if (landing) roundSun(state, visit, camera, target, fx, fy, fz, distance);
+  // (EVEN WHEEL: a roll that ends this flight goes on at its pace.)
+  if (EVEN_WHEEL.on && state.features.omega && k < 1 && visit.planet < 0) {
+    const [was, now] = [state.lastCamera, camera].map((c) => Math.hypot(c.x - target.x, c.y - target.y, c.z - target.z));
+    if (was > 0 && now > 0) glideFlies(visit, Math.log(was / now) * 60, MOST_ZOOM * 60);
+  }
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
   const ly = target.y - camera.y;
@@ -152,7 +167,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
   // (What OMEGA's road keeps where it was pointed at is turned to there by `state.turn`, afterwards.)
   const bareward = road ? 1 - keptAt(visit) : 1;
-  let [asideX, asideY] = [(bare.x - state.w / 2) * facing * bareward, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing * bareward];
+  let [asideX, asideY] = [(bare.x - state.w / 2) * facing * bareward, (high + near * (limb - (bare.r / 3) * across)) * facing * bareward];
   // GRAND: near enough, the hole's top edge is what is looked at (`sunk`).
   if (visit.heart !== undefined && grandly(state)) asideY += sunk(darkOf(visit.heart), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
   // R12: the roll at the far end turns the screen about its middle, so it is put where the roll takes it to that patch.
@@ -162,11 +177,13 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // (THE HOLE IS FAR: come right to it, it is nearer than anything is ever placed: a place the same way, one off, is looked at instead.)
   const off = visit.heart?.truly === undefined ? 0 : Math.hypot(lx, ly, lz);
   const at = off > 0 ? { x: camera.x + lx / off, y: camera.y + ly / off, z: camera.z + lz / off } : target;
+  // (ORBIT TO GROUND: 1.5, but for one come up from the ground right over a pole: straight at the ball there too.)
+  const steepest = visit.planet >= 0 && k >= 1 ? Math.max(1.5, Math.abs(visit.pitch)) : 1.5;
   for (let n = 0; n < 2 && facing > 0; n += 1) {
     projectNear(camera, at.x, at.y, at.z, state.w, state.h, aimAt);
     if (aimAt.depth <= NEAR_LEAST) break;
     camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
-    camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
+    camera.pitch = Math.max(-steepest, Math.min(steepest, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
     aimCamera(camera);
   }
   // Close up beside a window (SKYLINE and the air: the planet's middle far below a narrow bare patch at the side) the two fall
@@ -188,11 +205,13 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
   // just where the orbit put it (this frame drawn through it already).
-  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) {
+  // (ORBIT TO GROUND: and once the view has come round. Rolled in while it still turned after the world, no faster than a flight's may, all that was left of that turn was made in
+  // the one picture in which the ground's camera took over: up to 93 degrees.)
+  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit) && !(visit.behind === true && visit.arrive >= 1)) {
     // (Rolled back in while the view still turned upright from the last time: from how it is drawn.)
     if (drawn !== null) for (const k of ['rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz'] as const) camera[k] = drawn[k];
-    handOver(state, visit, target, radius, distance);
-  }
+    handOver(state, visit, target, radius, distance, [bare.y - state.h / 2 - high, high + near * (limb - (bare.r / 3) * across)]);
+  } else if (radius > 0 && distance / radius < CAMERA_FROM) WAITED.add(visit);
   // How fast the camera moves, for the dust and the streaks (G1: in the galaxy's numbers, whichever ruler the camera is in).
   state.velocity = (Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60) / state.ruler.g;
 }
@@ -237,20 +256,33 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
   return true;
 }
 
-/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
-const ROAD_EASE = 1 - Math.sqrt(0.7);
-/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
-const MOST_ZOOM = Math.log(1.2);
-/** ...and in one of the near ways' long rolls. */
+/** The most the zoom drawn moves in a frame in one of the near ways' long rolls (else `MOST_ZOOM`). */
 const CALM = 0.04;
+/** Under this height over a gas world's clouds (radii) a roll sets off softly. */
+const SOFT_UNDER = 0.04;
+/**
+ * EVEN WHEEL: flung on past a galaxy's middle to something beyond it, its many rolls lie ahead yet, short ones beside the middle and long ones after (`stepOf` in `cyclical/road.ts`): one pace over all of them would go by the middle in a picture.
+ * So no step brings the middle nearer by more than HEART_STEP: how many times nearer the middle is than what is followed.
+ */
+const HEART_STEP = 0.09;
+function pastHeart(state: StarState, visit: Visit): number {
+  if (state.portrait === null || visit.planet >= 0 || visit.heart !== undefined) return Infinity;
+  const at = galaxyCamera(state), to = visitTarget(state, visit, visitAt), c = state.camera;
+  return Math.hypot(at.x, at.y, at.z) / Math.max(1e-9, Math.hypot(to.x - c.x, to.y - c.y, to.z - c.z) / state.ruler.g);
+}
 /** `out`: how far the view has settled to the galaxy's far end, 0 to 1: the pace goes to the web's with it (`ROLL_PACE`). */
-function easeZoom(visit: Visit, still: boolean, out: number): void {
+function easeZoom(visit: Visit, still: boolean, out: number, slow = Infinity): void {
+  const last = visit.swing / 60;
   visit.swing = 0;
   if (still || !(visit.shown > 0)) {
     visit.shown = visit.zoom;
+    visit.heard = undefined;
     return;
   }
-  const goal = Math.log(visit.zoom);
+  // (INTO A GAS WORLD, near its clouds: the view goes after what the wheel said `HEARD` steps ago, so where it will be is known by the time a picture of it is made.)
+  if (visit.under !== undefined && visit.under < SOFT_UNDER) (visit.heard ??= new Array<number>(HEARD).fill(visit.zoom)).push(visit.zoom);
+  else visit.heard = undefined;
+  const goal = Math.log(visit.heard?.shift() ?? visit.zoom);
   const now = Math.log(visit.shown);
   const was = now - goal;
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
@@ -258,7 +290,17 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
   const top = long ? CALM : MOST_ZOOM;
   const most = top + (ROLL_PACE - top) * out;
-  visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
+  // (EVEN WHEEL: by the one law, where the wheel sent it; it sets off softly by itself.)
+  const soft = visit.under !== undefined && visit.under < SOFT_UNDER;
+  const by = EVEN_WHEEL.on ? glide(visit, 'near', -now, -goal, Math.min(most, HEART_STEP * slow, soft ? GLIDES : Infinity) * 60) : null;
+  let step = by === null ? Math.max(-most, Math.min(most, next - now)) : -by - now;
+  // (INTO A GAS WORLD, near its clouds.)
+  if (visit.under !== undefined) {
+    if (soft && by === null) step = softly(step, last);
+    visit.swing = step * 60;
+  }
+  visit.shown = by !== -goal ? Math.exp(now + step) : visit.heard === undefined ? visit.zoom : Math.exp(goal);
+  if (EVEN_WHEEL.on && by === null) glideSeen(visit, 'near', -now, -Math.log(visit.shown), -goal);
 }
 
 /**
@@ -472,8 +514,26 @@ const flownWas: Vec = { x: 0, y: 0, z: 0 };
 const owed = new WeakMap<Visit, number>();
 const flownNow: Vec = { x: 0, y: 0, z: 0 };
 
-/** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
-function handOver(state: StarState, visit: Visit, target: Vec, radius: number, distance: number): void {
+/**
+ * ORBIT TO GROUND: how far over the screen's middle (`off`, the bare patch's, in cells, up is less than 0) the ball still stands `away` radii off. The ground's
+ * camera never looks under the ball's middle (`tiltOf`), so where it takes over, that height must be gone: it was dropped in one picture, 15 cells of 270. It goes by
+ * how large the ball is in the picture and by nothing else: whoever stops half way stands still there, and the way out is the same backwards. It begins with a
+ * ball GROWS times `off` smaller than at the hand-over, so its middle never moves by more than two thirds of what its rim grows. (Under the middle the ground's camera
+ * holds it as the orbit had it: nothing to glide. Nor on a world that camera doesn't take.)
+ */
+function highLeft(state: StarState, visit: Visit, away: number, off: number): number {
+  if (!(off < 0) || !state.features.terrain || visit.planet < 0 || isBanded(state.systems[visit.system].planets[visit.planet]) || deckOf(state.systems, visit.system, visit.planet) !== NO_DECK) return off;
+  const rim = (at: number): number => state.camera.focal / Math.sqrt(Math.max(1e-4, at * at - 1));
+  const last = rim(CAMERA_FROM);
+  const left = Math.min(1, Math.max(0, (last - rim(away)) / Math.min(last, GROWS * -off)));
+  return off * left * left * (3 - 2 * left);
+}
+const GROWS = 2.25;
+/** Those nearer than CAMERA_FROM whose ground isn't made yet, or whose view still comes round: the orbit still has them. */
+const WAITED = new WeakSet<Visit>();
+
+/** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. `glided`: the cells the ball was let down on the way in (`highLeft`); `stands`: how far under the screen's middle the orbit has it now. */
+function handOver(state: StarState, visit: Visit, target: Vec, radius: number, distance: number, [glided, stands]: readonly [number, number]): void {
   const { camera } = state;
   facingFrame(camera, target.x, target.y, target.z);
   const held = { ...face };
@@ -484,8 +544,13 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
+  // (EVEN WHEEL: what was still to be rolled is so many rolls lower, and the eye goes on as fast as it came. Only what the wheel sent there: a storm's ride comes down by itself, as ever.)
+  if (EVEN_WHEEL.on && state.features.omega && glideEnds(visit) !== null && visit.shown > visit.zoom * 1.0001) {
+    glideTakes(c, 'ground', -c.lh, handedPace(glidePace(visit) / Math.log(1.25), (glidePace(visit) * distance) / (distance - radius) / notchOf(c)) * notchOf(c), notchOf(c));
+    c.lhAim = Math.max(Math.log(c.floor), c.lh - (Math.log(visit.shown / visit.zoom) / Math.log(1.25)) * notchOf(c));
+  }
   visit.eye = undefined;
-  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, state, visit.system, visit.planet) };
+  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, ...slowing(held, state, visit.system, visit.planet) };
   if (visit.aside !== undefined) {
     visit.terrain.sun = sunOver(state, visit.terrain);
     visit.terrain.late = Math.max(0, angleOf(c.g, visit.terrain.sun) - DAY_ASIDE);
@@ -495,7 +560,9 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const [f0x, f0y, f0z] = [camera.fx, camera.fy, camera.fz];
   placeFromTerrain(state, visit, visit.terrain, target, radius);
   const tip = Math.atan2(f0x * camera.ux + f0y * camera.uy + f0z * camera.uz, f0x * camera.fx + f0y * camera.fy + f0z * camera.fz);
-  c.user += tip;
-  c.userAim = c.user;
+  // (ORBIT TO GROUND: and what the orbit let go of on the way in, it keeps as its tilt all the same: low down the land lies in the picture where it always did. High
+  // up that tilt is under the ball's middle and does nothing. One whose ground came late is nearer than that already: there it is come to gently.)
+  c.userAim = c.user + tip + Math.atan((stands + glided) / camera.focal) - Math.atan(stands / camera.focal);
+  c.user = WAITED.delete(visit) ? c.user + tip : c.userAim;
   placeFromTerrain(state, visit, visit.terrain, target, radius);
 }

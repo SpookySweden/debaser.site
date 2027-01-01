@@ -9,6 +9,8 @@ export class Programs {
   /** Those that are done, by name. */
   readonly done: Record<string, Program> = {};
   private readonly out = new Map<string, WebGLProgram>();
+  /** Can this card say so? */
+  get says(): boolean { return this.can !== null; }
   private readonly can: { COMPLETION_STATUS_KHR: number } | null;
   /** `texts`: name, then its corners' words and its cells'; the longest had best stand first. `whose`: named where one fails. */
   constructor(readonly gl: WebGL2RenderingContext, readonly whose: string, texts: Iterable<readonly [string, readonly [string, string]]>) {

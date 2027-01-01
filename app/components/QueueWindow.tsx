@@ -102,6 +102,7 @@ export default function QueueWindow() {
   return (
     <DockWindow
       title="QUEUE"
+      foldKey="queue"
       onClose={close}
       id="queue"
       defaultSize={QUEUE_WINDOW.size}

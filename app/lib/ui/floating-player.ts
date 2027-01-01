@@ -21,7 +21,7 @@ export type FramePlayer = {
   src: string;
   frameTitle: string;
   referrerPolicy: 'no-referrer' | 'strict-origin';
-  /** Undefined only for a media server marked `unsandboxed` (media-servers.ts). */
+  /** Undefined only for a media server marked `unsandboxed` (media-servers.ts) and VidSrc (embed-sources.ts). */
   sandbox: string | undefined;
   allow: string;
   allowFullScreen: boolean;

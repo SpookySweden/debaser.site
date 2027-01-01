@@ -1,0 +1,139 @@
+# HOLES READY: the new black holes with today's ending
+
+`ONE_HOLE.on` may go on by itself. Both switches are still **off** here. The new ending (`MASS.on`) is the second landing, further down.
+
+| Film | |
+|---|---|
+| **`HOLES-today-new.mp4`** | for the owner: the live map at rest, 31:00 to 32:00 at real pace, TODAY left, NEW right; 10 s, one single run |
+| `today-ending-new-holes.mp4` | today's ending 44:00 to 51:00, left without the new holes, right with them; one run |
+| `map-near.mp4`, `map-rest.mp4`, `turns.mp4` | near a hole, at rest, the bench at three sizes; from before the last savings, which change about one cell in a hundred at rest |
+
+## The four states
+
+| `ONE_HOLE` | `MASS` | |
+|---|---|---|
+| off | off | main as it is now (6bb9f3827, joined), cell for cell: 36 pictures, resting and whole (`check-omega-one-hole.cjs`, SAME) |
+| **on** | **off** | `check-omega-holes-first.cjs`, all of it below |
+| off | on | the same cells as `claude/drawing-out` up to 46:00 and from 52:00 on. **From 47:00 to 51:00 not**: the band, the edge's place and the neck are changed by your own order, and they are the new ending's, not the holes' |
+| on | on | `check-omega-one-hole.cjs`, `check-omega-one-hole-dark.cjs` |
+
+## What was proved for the first landing
+
+- **Nothing pops from 36:00 to 51:00**, 30 pictures a second, nor at the live map's own three meetings (19:44, 23:13, 27:40). From one picture to the next at the most: a disc 0.55 cells, its ring's light 23 in 100, its bend 0.54 cells.
+- **A hole the dark reaches** goes over 6 seconds, disc, ring and bend together; the heaviest is the last.
+- **What the edge of the dark takes is no meal:** 10,914 galaxies feed nothing.
+- **The helper threads are never asked** in this state.
+- **From 51:01 into the next opening** every picture is as without the new holes, cell for cell.
+- **Pointing:** every hole on the picture says it is one (33:00 at rest and near, 45:00). **Going to one:** the camera ends where today's does, and rolling in further does the same as today.
+- **THE BLOCK** keeps today's dark (33:00 and 46:00, as the map and turned). **GASES** and **HEAT** keep the rings in the glow of their heat; **WEIGHT** draws the holes as it did.
+
+**A freeze, and my own: 3e43984f0, the state you read, can hang for good.** From the afternoon's faster stars on, a hole nearly gone (0.02 cells wide, 39:48 in the whole view of universe 456) threw a dot 259,000 cells off the picture, and the map then went through millions of its own copies. Mended in 5c594cbe0: a stroke has a longest length, and no loop over the copies goes further than the picture. The claim NO FREEZE looks at 969,000 dots (the farthest 86 cells off) and is red without the mend; three other universes (457, 470, 503) ran 15:00 to 51:00 without one. The owner's film is the same with the mend, all 300 pictures cell for cell; of today's ending film 121 of 2,100 pictures differ, by 223 cells of 129,600 at the most. So no film was made again.
+
+**Three faults were found on the way, older than this carry-on, and mended:**
+1. In the resting view, while the map is shown once (before about 23:12), **a hole standing just past the map's border by its own count was missing altogether.**
+2. A ring shrank onto its going hole at full light, and was gone at once.
+3. A galaxy falling to a hole just off the picture was not drawn.
+
+## `npm run verify` and the checks, on the joined code
+
+Main (6bb9f3827) is joined: 954 commits, only docs clashed, both sides kept.
+
+- **`verify`: its four parts pass** (lint without an error, tokens, types, build). A fresh copy first needs `npx next typegen`, or the types stop at Next's own `PageProps`.
+- **The twelve checks of black holes and of the ending:** eleven green, one red: `ending-dust`, its last claim, for the reason just below; its other three claims hold. Two of my own were red at first and it was the checks: RUB OUT drew one picture while the tiny rings now take turns over three; and since the freeze is mended a plant no longer showed, so there is a claim of its own now (GOES OUT: at 0.03 cells a ring has at most 1.3 in 100 of its light left).
+- **173 more that read this engine:** 163 green in one run, ten red. Each red one was run again, here and on main:
+
+| Red here | On main | |
+|---|---|---|
+| `omega-afterglow`, `omega-around`, `omega-disc`, `omega-slide` | red, the same | "another kernel than the .c makes": this machine's compiler makes other bytes. `ending-dust` is red for the same reason; its files are untouched since `claude/ending-swift` |
+| `starfieldplus-descent` | red, the same | a pinned print of the ground |
+| `starfieldplus-grand`, `cyclical-dive`, `starfieldplus` | red | too slow for their limits on this machine: 18.0 ms here and 17.5 on main, 15.6 and 17.1; the third stops at another of its speed limits each time |
+| `omega-where` | green | green here too, alone |
+| `omega-laws` | not judged | its test server (`next dev`) does not answer here, alone either |
+
+- **Not run:** the 86 others the runner picks (the ground, ice, canyons, the forum, media): they read the same engine files or walk through `app/`, but nothing of the holes is in them.
+
+## What it costs
+
+The ENGINE's time in plain node on this 4-core machine, not the page's. Six pairs by turns, 600 pictures counted a side, none left out but those before the first was drawn; DETAIL HIGH, a cycle of 10 minutes, universe 456. Milliseconds. In this state no helper thread is asked, so with and without them is the same.
+Commit 042c330e9, `node Temp/one-hole/cost-holes.cjs --which`. Measure from the `HOLES READY` commit, not that one: it still has the freeze.
+
+| Window | What | Today's: middle / 95th | over 35 ms | worst | New: middle / 95th | over 35 ms | worst |
+|---|---|---|---|---|---|---|---|
+| 384 x 216 | the live map at rest, 33:00 | 8.4 / 19.3 | 5 | 49 | 11.1 / 21.7 | 10 | 69 |
+| 384 x 216 | near a hole, 32:00 | 7.7 / 19.6 | 7 | 46 | 5.5 / 14.5 | 1 | 44 |
+| 384 x 216 | today's ending, 44:00 | 7.0 / 15.6 | 2 | 39 | 7.0 / 16.5 | 3 | 44 |
+| 384 x 216 | today's ending, 47:00 | 4.6 / 13.2 | 1 | 46 | 5.3 / 13.9 | 2 | 42 |
+| 384 x 216 | today's ending, 49:00 | 3.5 / 11.7 | 3 | 48 | 3.7 / 12.5 | 2 | 42 |
+| 480 x 258 | the live map at rest, 33:00 | 10.2 / 22.3 | 6 | 74 | 10.8 / 21.5 | 7 | 77 |
+| 480 x 258 | near a hole, 32:00 | 8.8 / 21.3 | 9 | 87 | 7.0 / 19.4 | 4 | 45 |
+| 480 x 258 | today's ending, 44:00 | 7.5 / 17.4 | 2 | 39 | 7.5 / 17.5 | 2 | 50 |
+| 480 x 258 | today's ending, 47:00 | 5.5 / 14.4 | 2 | 43 | 5.5 / 16.3 | 2 | 41 |
+| 480 x 258 | today's ending, 49:00 | 3.5 / 12.1 | 2 | 39 | 3.7 / 11.8 | 2 | 41 |
+| 600 x 323 | the live map at rest, 33:00 | 10.8 / 26.0 | 15 | 59 | 13.6 / 29.9 | 16 | 86 |
+| 600 x 323 | near a hole, 32:00 | 10.4 / 27.3 | 8 | 65 | 9.2 / 23.7 | 10 | 103 |
+| 600 x 323 | today's ending, 44:00 | 8.0 / 17.8 | 3 | 54 | 9.2 / 19.5 | 4 | 66 |
+| 600 x 323 | today's ending, 47:00 | 5.8 / 14.1 | 1 | 37 | 5.8 / 14.2 | 1 | 39 |
+| 600 x 323 | today's ending, 49:00 | 3.8 / 12.5 | 3 | 45 | 3.8 / 11.5 | 2 | 40 |
+
+- **At rest the new holes still cost 0.6 to 2.8 ms more at the middle.** You wanted nothing more; I did not get there. Near a hole they cost 1.2 to 2.2 less, in today's ending 0 to 1.2 more.
+- **Over 35 ms only with the new ones:** at rest pictures 95, 102, 128, 130, 144 and 462 (384 x 216), 106, 284 and 372 (480 x 258), 106, 456, 467, 476 and 585 (600 x 323); near a hole 344 (480 x 258), 144, 155 and 258 (600 x 323); 44:00 pictures 130 and 136 (384 x 216), 72 and 584 (600 x 323); 47:00 picture 584 (384 x 216 and 480 x 258). Most of these numbers are slow with today's holes too, in this or another window: they look like main's own work ahead, which goes by the count of pictures. I did not follow each one.
+
+**The engine's memory**, minute by minute over five at rest (600 x 323, MB, after clearing up; `node --expose-gc Temp/one-hole/cost-holes.cjs --memory off|on`):
+
+| | At the start | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| today's | 96.5 | 137.4 | 137.6 | 137.6 | 137.6 | 137.7 |
+| the new holes | 99.2 | 140.0 | 140.0 | 140.1 | 140.2 | 140.2 |
+
+It does not grow. The kernel for the stars holds another fixed 10.9 MB of its own, which this count may leave out.
+
+## What isn't right, or open
+
+1. The cost at rest, above.
+2. **In today's ending the one great hole that takes everything has no ring:** things go into the dark round it and not into the hole. From about 45:00 it is a bare black disc, and at 50:00, when it is all that is left, it is hard to see. You judged it right; the owner should know it is meant.
+3. **At 44:50 both sides of the ending's film step a little.** That film was one run, so it is not a joint: it is in today's map as well. Not mended.
+4. **The resting film's small steps** (joints of its parts) come from today's map: come to 32:00 from two starts, every ring dot is alike to the last bit (30,735 numbers), but about 8,300 cells of today's picture differ. What makes them, I did not find.
+5. At 18 cells across 29 in 100 of a ring's lit cells come or go in one picture (66 before), at 6 cells 20 (36 before).
+6. Not looked at: a real browser; the look in other universes than 456 (three were only run for the freeze); PARALLEL's panes.
+
+# The second landing: the new ending
+
+Not finished: by your order it comes after the holes. What is there is right by its checks and was looked at: `ending-whole.mp4`, `ending-rest.mp4` (46:00 to 51:00).
+
+- **Cost** (middle / 95th, four skies picture by picture in turns, from before the last changes, which are to the live map's rings):
+
+| Window | What | Live | Drawn out, no new holes | With them | And both helpers |
+|---|---|---|---|---|---|
+| 600 x 323 | the ending, whole, 46:00 | 8.7 / 17.1 | 26.4 / 33.4 | 37.8 / 43.6 | 21.5 / 25.1 |
+| 600 x 323 | the ending, whole, 47:48 | 7.5 / 15.1 | 26.4 / 41.8 | 32.8 / 43.0 | 21.0 / 27.7 |
+| 600 x 323 | the ending, whole, 50:12 | 4.5 / 6.2 | 16.7 / 20.1 | 26.2 / 30.6 | 19.2 / 22.8 |
+| 480 x 258 | the ending, whole, 46:00 | 6.2 / 20.8 | 17.6 / 24.5 | 24.5 / 35.1 | 14.9 / 20.9 |
+| 480 x 258 | the ending, whole, 47:48 | 6.3 / 14.0 | 20.5 / 25.6 | 28.6 / 32.9 | 19.6 / 22.4 |
+| 480 x 258 | the ending, whole, 50:12 | 4.1 / 6.0 | 13.7 / 15.2 | 22.5 / 25.0 | 17.0 / 19.1 |
+| 384 x 216 | the ending, whole, 46:00 | 7.1 / 13.6 | 19.3 / 23.6 | 29.1 / 34.8 | 17.7 / 21.5 |
+| 384 x 216 | the ending, whole, 47:48 | 5.7 / 12.2 | 19.5 / 21.8 | 28.7 / 34.4 | 18.4 / 22.0 |
+| 384 x 216 | the ending, whole, 50:12 | 4.1 / 5.9 | 13.2 / 14.4 | 20.7 / 23.8 | 15.7 / 18.3 |
+
+- Drawn by turns with the state before this carry-on (600 x 323, both helpers): 46:00 20.7 then, 22.4 now; 50:12 23.0 then, 20.1 now. **So at 46:00 it went up by 1.7 ms.**
+- **Without helper threads it is over the limit.** Dropping the ring's body there was not done: the drawn-out ending alone, with no ring at all, is already over.
+- The smaller hole close beside the dark's swelling (foot of `NECK.png`) was left as it is.
+
+## The five small things of 16:41Z
+
+1. **The bend goes out too fast:** it goes by the clock now, over 2.3 seconds in a cycle of 10 minutes, not by how near the edge is. At the most 2.3 in 100 of it in one picture; before, 40.
+2. **The name that flashes up** is the way to the nearest lit galaxy (`light-way.ts`), which speaks while none is on the picture; for three pictures none was. While the map is drawn out it is silent now. The code is main's, and on today's map it can do the same whenever the last lit galaxy leaves the picture for a moment. I did not change that.
+3. The small steps in the resting film: above, 4.
+4. **The ring closer to the disc:** `inner` 1.2, `roomAt` 1.4, sliding back to the old numbers for small rings (all of the old at 6 cells across, none of it at 32).
+5. **The ruled edge:** your mend. The longest run at 49:36 is 22 rows, before 117.
+
+**The arc under the disc is gone.** With the ring so close nothing of it was left to see but a dot now and then, and that blinked.
+
+## How it goes now
+
+- **Pieces:** a galaxy goes in in stretches of ONE of its arms (what two arms bring at one distance comes in on opposite sides). 70 in 100 of its stars go by their piece, the rest are the ring's body. Galaxies weigh differently: most light, a few heavy.
+- **Small rings:** more body the smaller, dimmer than the pieces, and each star a short stroke along its way.
+- **How many stars** a ring has is one law (`roomIn`), by what it covers; more of them where few rings are on the picture. A hungry ring has as many, only darker.
+- **The way into the dark:** the band is 0.2 of the map's width; the edge stands where the table of 14:21Z has it (resting 9 / 76, 23 / 90, 25 / 92). Galaxies that redden stray a little across the fall, which frays every edge a swallowed region had left.
+- **THE BLOCK** takes the map's own date at every depth (x 0.5: 47:57).
+- **In a galaxy** the hole in the middle goes by the same count.
+

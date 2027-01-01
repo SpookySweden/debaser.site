@@ -1,6 +1,6 @@
 /*
  * THE EVENING's cost, line by line: the same moving pictures with its switch off and on, by the engine's own sampling profiler; what each function and line of the ground's drawing took a picture, and how much more with it on.
- *   node Temp/SECOND-SUNS/profile.cjs [--place 0] [--size 384x216] [--frames 400] [--kept]     (alone on the machine; after a build, or it builds)
+ *   node Temp/SECOND-SUNS/profile.cjs [--place 0] [--size 384x216] [--frames 400] [--kept] [--second: with the evening on in both, its second sun off and on]     (alone on the machine; after a build, or it builds)
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { Session } = require('node:inspector/promises');
@@ -10,7 +10,7 @@ const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
   const out = path.join(TMP, 'second-suns-out'), [W, H] = opt('size', '384x216').split('x').map(Number), frames = Number(opt('frames', '400')), p = PLACES[Number(opt('place', '0'))];
   if (!process.argv.includes('--kept')) await build(null, out);
   const sets = [];
-  for (const on of [false, true]) { const M = open(out); M.AIR.EVENING.on = on; const s = stand(M, p, W, H, false); for (let n = 0; n < 120; n += 1) s.frame(n, true); sets.push({ on, s, fn: new Map(), line: new Map(), ms: 0, n: 0 }); }
+  for (const on of [false, true]) { const second = process.argv.includes('--second'), M = open(out, second && !on ? [require('./parts.cjs').two[0][1]] : []); M.AIR.EVENING.on = on || second; const s = stand(M, p, W, H, false); for (let n = 0; n < 120; n += 1) s.frame(n, true); sets.push({ on, s, fn: new Map(), line: new Map(), ms: 0, n: 0 }); }
   const session = new Session(); session.connect(); await session.post('Profiler.enable'); await session.post('Profiler.setSamplingInterval', { interval: 200 });
   for (let turn = 0; turn < 4; turn += 1) for (const q of turn % 2 ? [...sets].reverse() : sets) {
     await session.post('Profiler.start');

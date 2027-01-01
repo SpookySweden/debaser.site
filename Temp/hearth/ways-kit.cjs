@@ -7,7 +7,7 @@ const { side, dotOf, into, ROOT, png } = require('./kit.cjs');
 const NINE = ['natural', 'gases', 'heat', 'weight', 'left', 'happening', 'goo', 'sealed', 'hot'];
 const see = (me, way) => { me.v = Object.freeze({ ...me.v, layer: way }); };
 /** Its middle so many radii off (rolled there). */
-function near(me, g, kind, away) { const W = me.L('starfieldplus/whereabouts.ts'), R = g.portrait.radius * (kind === 'dwarf' ? 1.5 : 1), off = () => { const c = W.galaxyCameraOf(g); return Math.hypot(c.x, c.y, c.z) / R; }; for (let k = 0; k < 80 && off() > away; k += 1) { me.act('wheel-in'); for (let j = 0; j < 12; j += 1) me.step(); } }
+function near(me, g, kind, away) { const W = me.L('starfieldplus/whereabouts.ts'), R = g.portrait.radius * (kind === 'dwarf' ? 1.5 : 1), off = () => { const c = W.galaxyCameraOf(g); return Math.hypot(c.x, c.y, c.z) / R; }; /* (Counted where the rolls made so far end, not where the glide is just now: else one roll too many is made in the middle of it.) */ const ends = () => { const v = g.visit; return v === null ? off() : off() * Math.min(1, v.zoom / v.shown); }; for (let k = 0; k < 80 && ends() > away; k += 1) { me.act('wheel-in'); for (let j = 0; j < 12; j += 1) me.step(); } }
 /** The view turned by the hand till one looks down on it so many degrees (as a reader drags it). */
 const down = (me, g) => { const c = me.L('starfieldplus/whereabouts.ts').galaxyCameraOf(g); return (Math.asin(Math.abs(c.y) / Math.hypot(c.x, c.y, c.z)) * 180) / Math.PI; };
 function tilt(me, g, deg) {

@@ -78,6 +78,30 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The picker (WORLDS in the settings, off as it comes; `docs/lanes/picker/REPORT.md`)
+A sun one is at says its worlds: numerals in the sky, a list at the left, orbits that never break, a press that glides there. Switches: `starfieldplus/picker.ts`; `?picker=1`: all of it for one tab.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/picker.ts` | the switches; where the last picture wrote its names, so that a name is its world |
+| `starfieldplus/orbit-dots.ts` | where the dots of an orbit go (pure); `draw-orbits.ts` draws them |
+| `cyclical/system-names.ts` | the names and rings over the finished picture |
+| `cyclical/system-says.ts` | which system is read, what is listed, picked and ringed, what the page is told |
+| `system-list.ts`, `system-away.ts`, `SystemList.tsx` | the words between sky and page; `[ WORLDS ]`; the list |
+
+## The galaxy's map (2026-12-25)
+
+One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | the switch, and where one stands to read it (`POST`) |
+| `cyclical/post-map.ts` | when it comes and goes (`COMES`), the view's own turn stopped for it (`HOLDS`), what is in it, its dots, what steps back beside them (`BACK`) |
+| `post-names.ts` | pure: its words, how large (`lettersOf`), and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `cyclical/dive.ts` (its steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`, `--text-map-name` in the tokens. Proof: `Temp/check-omega-galaxy-map.cjs` (`--plants`); times `Temp/galaxy-map/browser.cjs`, `steps.cjs`; where it comes `stops.cjs`; one look `map.cjs`; the real page `copy.sh` and `page.cjs`; the film `film.cjs`.
+
 ## Suns' lives (2026-12-23)
 
 ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
@@ -152,6 +176,12 @@ river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper th
 **With five more (LANDS TOGETHER 2, 2026-12-24, off):** seas that shrink, beds and cuts, ice, deltas, reefs. The order of causes and who asks whom: `docs/lanes/lands-together-2/CAUSES.md`, one table, each line with a claim in `Temp/check-lands-together-2.cjs`.
 **Whoever wants to know the land at a place asks `terrain/land-at.ts`** (`landAt`: height, slope, kind, water, ice, river; `heightOf`: the height alone; `rockAt`, `inkOfBed`: the bed of its rock) and nothing under it. It is the tiles' own reading (`readPlace` in `tiles.ts`), so it says what is drawn.
 
+## One light on the ball (ONE LIGHT, on since 2026-12-27: `ONE_LIGHT.on` in `starfieldplus/terrain/one-light.ts`)
+
+A rocky world seen from space is lit in four flat steps that cross land, sea and cloud alike, and its air is dotted steps outside the edge; from 0.75 to 0.18 radii up it gives way to the ground's own light. The law, its
+inks and its tables are in `one-light.ts`; `globe.ts` draws with it (`one`: how much of it a picture has) and `two.ts` asks it for two suns. **The drawer reads its dots and its clouds' inks from those tables with the switch
+off too.** Proof: `Temp/check-terrain-one-light.cjs` (`--plants`); pictures, film and times: `Temp/world-light/`; the report: `docs/lanes/one-light/REPORT.md`. (`Temp/ONE-LIGHT` is an older piece's, about galaxies.)
+
 ## Into a gas world (2026-12-25)
 
 One switch, off: `GAS_WAY.on` in `starfieldplus/gas/way.ts` (off: today's striped disc, cloud tops and stop, cell for cell). On, a gas world has one drawer from the ball seen whole to where no light is left. The facts it
@@ -162,13 +192,18 @@ goes by: `docs/lanes/gas-world/FACTS.md`; what isn't right yet: `REPORT.md` besi
 | `way.ts` | the switch; how high the camera stands for a roll (`heightAt`), how deep the way is (`DEEP`) |
 | `grow.ts`, `curls.ts` | pure: a world's air grown (its belts by its turning, `beltsOf`; its storms by whirls eating each other), and the square of stirred air that makes its edges finer. No built-in sines: the same in every browser |
 | `helper.ts`, `boot.ts`, `hand.ts`, `gas.worker.ts` | the helper thread that grows it (5 to 8 s), its page side, and the thread's own |
-| `skin.ts` | the air at every nearness: the whole map, and ten windows round the camera, each twice as fine, filled a few rows a picture; how high each square stands (two sheets, a step between, the towers' heads: `TOWER_GRID`) and the sun on it, long shadows and all, worked out once a square (`lightRow`) |
+| `ahead.ts` | What is made ready out of sight on the way to one, a piece a picture (`live.ts` `gasAhead`, called by `sim.ts`): its air ordered as one sets off, the drawing practised on a small world of no name, the threads told, the kernel laid out. Its proof: `Temp/check-omega-gas-air.cjs`; a visitor's flight timed, and what each long picture did: `Temp/gas-air/flight.cjs` |
+| `skin.ts` | the air at every nearness: the whole map, and ten windows round the camera, each twice as fine, filled a few rows a picture; what tone its tops have from over them (`topOver`: streets along the wind, the same for the light on them), from how near which towers' heads stand out (`GREAT`), and the sun on it, worked out once a square (`lightRow`) |
+| `streets.ts` | pure: the two squares those tops are laid of, long soft lenses of cloud and the swellings they are heaped of; made in the helper |
 | `looks.ts` | which clouds a world has: by its warmth (`cyclical/variety.ts` `warmthAt`, the EDIT card's own) and its size; and those in the world's own colour, the page's ink for it (`dyedBy`) |
 | `draw.ts` | the drawer: the ball and its tops, its haze, its ring and that one's shadow (`ringLets`), its lightning; every cell of a picture, by a small painter for each kind of block (keep them small: in one piece the browser kept throwing its quick version away) |
-| `near.ts` | the clouds round one: heaps of round heads seen once as a ring of columns, looked up as the camera moves (`lookAll`), one ring passing into the next; a cloud's folds, round swellings on swellings (`heapOf`) |
+| `near.ts` | pure: the clouds round one: heaps of round heads worked out as a ring of columns, for one place and moment (`column`): soft rims, veils as a layer of their own, a tower white only where it has risen clear of its deck; far off the heads sink into their deck and take its tone (`sunkAt`) |
+| `rings.ts`, `ring-hand.ts`, `ring.worker.ts`, `ring-boot.ts` | those rings kept: two helper threads make one for every picture, for where the camera will be then (`zoomfx.ts` `HEARD`: near the clouds the view sets off six steps after the wheel, so that is known); with no threads the page makes them, half as fine |
+| `rows.ts`, `rows-hand.ts` | the windows' rows (`skin.ts` `tend`), made by the second of those threads |
+| `tops.ts`, `tops-kernel.ts` | the tops from afar painted four cells at a time in WebAssembly (from `Temp/gas-way/tops.c`, by `build-tops.sh`); without it `draw.ts` does it. **Change `topsBlock` or `levelsOf` in `draw.ts`, and `tops.c` must follow** (`Temp/gas-way/same.cjs` says whether they agree) |
 | `live.ts` | what the page asks: `drawGasWorld` (`draw-bodies.ts`), `gasDistance` and `goesIn` (`step-visit.ts`, `framing.ts`), `gasSaid` (the corner's words: `readout.ts` `GAS_WORDS`) |
 
-Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there.
+Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there; `measure.html` beside them (made by `measure.cjs`) times it on any machine by a double click. The film's own ride is `ride.cjs`; single moments of it `moments.cjs`, its faults `faults.cjs`, to look it through `sheet.cjs`, how far near clouds are bent `bent.cjs`; one stretch's times `stretches.cjs`, the threads' `helpers.cjs`. The real page: a copy built with mock data and the switch on `built.cjs`, driven by a mouse `page-drive.cjs`, weighed beside `main`'s `page-memory.cjs` (both by `page-open.cjs`, which sets the site's clock: before some minute of the hour a world isn't born yet).
 
 ## Galaxies meeting on the map (2026-12-23)
 
@@ -204,6 +239,20 @@ Where a great river ends it builds land out into the shallows, four to nine arms
 | `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
 | `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
+
+## A world from afar (2026-12-25; with `?land=1` alone)
+
+From a point to the map one world: over 40 cells of radius the card draws the ball, from 40 to 2.5 the page's own thread, under that it is a point of the same ball's mean colour. Told by the disc's cells, never by the way to it. Brief and report: `docs/lanes/world-afar/`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/terrain/round/afar.ts` | the small sheet (`smallSheet`: level 0 halved by its shares to 64, 32, 16, 8 a face) and the small ball (`drawAfar`); inks, lights and air read out of `paper.ts` and `one-air.ts` |
+| `fly-the-land-on.ts` | `afar` (who draws, and the card's ball read back into the page's cells at its turn), `small`, `ink` (a point's colour), `litOver` (for which place the light is told), any other living world wholly by the record's helpers |
+| `public/land/small.bin`, `inks.bin` | the prepared world's small sheet (19 KB, fetched first); the inks of its squares of levels 2 and 3 on the way down (189 KB). Made by `Temp/fly-the-land/pack.cjs --small`, `--inks` |
+
+Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).
+Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/world-afar/`.
+
 ## The near ways (2026-12-25)
 
 From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in `starfieldplus/near-ways.ts` (off: every picture as it was), and a part for each of its rows. Brief and report: `docs/lanes/near-ways/`.
@@ -216,6 +265,9 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 | `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
 | `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
+
+| `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
+| `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
@@ -232,7 +284,10 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
+| `terrain/let-go.ts` | WORLDS LET GO: which worlds' ground stays (`WORLDS_KEPT`: 40 MB), what goes when, and a world flown back to made again on the way; an edited one is put aside whole (`globe.ts` `asideOf`). Proof: `Temp/check-terrain-let-go.cjs` | |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
+| `../even-wheel.ts` | EVEN WHEEL (`EVEN_WHEEL.on`: its one switch, on since 2026-12-26): how the eye goes after the wheel, one law for the web, the suns, the worlds and the ground. Where a roll goes stays each stage's own. Ask it `glideEnds`, `glideAt`; its proof `Temp/check-even-wheel.cjs` | |
+| `../cyclical/looking-back.ts` | nothing: LOOK BACK's law (`../look-back-key.ts` `LOOK_BACK.on`: its one switch, off; `?lookback=1`): when the light of a thing so far off set off, how red it comes, and which galaxies stand behind the map. Listed and pointed at in `nightmap.ts`, worded in `light-words.ts`, inked in `seeing/looking.ts` `stretchedInk`; its proof `Temp/check-omega-look-back.cjs`, its report `docs/lanes/look-back/REPORT.md` | the map's own galaxies looked back at too; the far ones as places to fly to |
 | `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
@@ -253,12 +308,48 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+### THE DRAWING OUT (2026-12-24, `MASS.on` in `drawing-in.ts`, **off**: a film for Luke first; `docs/lanes/drawing-out/FILM.md`)
+
+From the turn the whole map falls towards one side, and one straight edge of dark comes from there. With it off every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `../cyclical/drawing-in.ts`, its second half | the law: `massSide`, `fallen`, `drawnOut` (a place's way along the fall, and the share left of its ways across), `massEdge`, `massDate`. Who meets whom goes on by the dates without it (`meetRailsOf` in `rails.ts`) |
+| `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant. `VIEW`, `massMiddle`: how far in from the side the dark's edge stands on the picture, so that it grows and the whole way into it still fits beside it |
+| `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks (bent light, and what they eat), the dark with no line, the dust where a hole went in |
+| `../cyclical/sheet.ts` | whether the map goes round: every place of it is folded and measured by `foldOn` and `wayOn` |
+
+Proof: `Temp/check-omega-drawing-out.cjs` (the law) and `Temp/check-omega-drawing-out-look.cjs` (the pictures); stills and films: `Temp/drawing-out/`.
+
+## Black holes: one law (ONE BLACK HOLE, 2026-12-24, `ONE_HOLE.on` in `one-hole.ts`, **off**: films first; `docs/lanes/one-hole/REPORT.md`)
+
+What one sees of a hole is what falls into it and what stands behind it, everywhere: on the live map, in THE DRAWING OUT, in a galaxy. Off, every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES`; what makes a ring be SEEN to turn: `PIECES` (stretches of one arm that keep together; dealt once, in `starInto`), `weightOf` (few galaxies are heavy); a small ring's body and strokes: `SMALL`; how many stars a ring has: `roomIn` (`FULL`) |
+| `cyclical/one-hole-fast.ts`, `one-hole-kernel.ts` | the same stars by a small kernel, a whole ring in one call (`FAST`), and that kernel as text; made by `Temp/one-hole/kernel/build.sh` |
+| `cyclical/mass-holes.ts` | THE DRAWING OUT's holes and the law at one moment (`Now`, `onesOf`, the edge of the dark): for the picture and for the helper thread alike | |
+| `cyclical/mass-rings-hand.ts`, `-helper.ts`, `-boot.ts`, `mass-rings.worker.ts` | ONE BLACK HOLE's rings on the next picture of THE DRAWING OUT, worked out by a second helper thread with a cycle of its own; what is asked, taken, and when the picture does it itself (`ringsAhead` in `mass-draw.ts`) | `check-omega-ending-rings.cjs` |
+| `cyclical/mass-dust.ts`, `mass-dust-kernel.ts` | THE DRAWING OUT's dust (`mass-draw.ts`, `dustOf`) by a small kernel (`DUST_FAST`): its count and its dots (`Temp/ending/dust.c`, `build.sh`; `Temp/check-omega-ending-dust.cjs`) |
+| `cyclical/one-hole-map.ts` | on the map: who becomes one with whom and when (`bodiesOf`, made ahead by `bodiesAhead`), what each has taken (`mealsOf`), what there is now (`shownNow`), and its drawing (`bendRound`, `layBehinds`, `drawBodies`). AT REST little is worked out, and everybody still sees the same: small rings go by steps of the universe's own time, cell after cell from one to the next (`TINY`, `goesOver`); the arcs behind holes by eighths of a cell (`Kept`; who stands there is found by `drawMatter` in `sim.ts`); the sums of the bend stand while no hole moves by a cell (`SUMS`, `pairsOf` in `one-hole.ts`). What is kept hangs on the cycle by a `WeakMap`, or the next universe holds the old one |
+| `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |
+| `starfieldplus/one-heart.ts` | the same in a galaxy, until one is so near that `grand.ts` takes over (its own switch, `ONE_HEART.on`, is off: there `grand.ts` draws all of them) |
+
+Its times beside today's page: `Temp/holes-times.cjs`; cell for cell beside a commit: `holes-same.cjs`; the tick `holes-tick.cjs`; as the wheel stops `holes-stop.cjs`; what is held `holes-memory.cjs` (all in `Temp/`).
+Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; with today's ending (`MASS.on` off), the first landing: `Temp/check-omega-holes-first.cjs`, its cost and memory `Temp/one-hole/cost-holes.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
+
 ## Worlds grown old and young, and what a dried sea left
 
 DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).
 
 | File | What it does | Whose next work is here |
 |---|---|---|
+| `terrain/past.ts` | WORLD PASTS (`PASTS.on`, off; `PASTS.wet` beside it, for worlds with water whose crust stands still): what a world went through as one list, oldest first (`pastOf`: hits, floods of lava, a mountain, a gorge, trenches, scarps), and the ground with all of it laid on in that order (`pastAt`, asked by `planet.ts` `sampleBefore`); rays, frost and blown sand (`rayAt`, `frostAt`, `sandAt`) | proof: `Temp/check-world-pasts.cjs`; stills, films and numbers: `Temp/world-pasts/` |
+| `terrain/climate-first.ts`, `terrain/by-cause.ts` | CLIMATE FIRST (`CLIMATE_FIRST`, six parts, all off): a world's sea, warmth, ice and fire by cause and its name read off at the end; what asks for a cause and no longer for the name | proof: `Temp/check-climate-first.cjs`; the clouds' lean and belts: `windRows` in `globe.ts`, `riseRows` in `../climate.ts`; what a lake keeps: `paidLakes` in `rivers.ts` |
+| `terrain/sea-ice.ts` | what one sees of a frozen sea from orbit (`CLIMATE_FIRST.ice`): long cracks, ridges, old and dusty ice, each by its cause | |
+| `terrain/kept.ts` | the worlds no new law may change, by the body's own name: one list for every lane | |
+| `terrain/round/paper-dead.ts`, `paper-dead-card.ts` | the six inks of a world without water, which lies where, the three lights; the same as a table for the card (`paper.ts`' look stays as it is) | |
 | `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
 | `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
 | `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |

@@ -33,6 +33,13 @@ type SiteWindowProps = {
   fill?: boolean;
   /** MEDIA: a wider window with the side panel folded to its > key, remembered for this page only (globals.css `.site-window-wide`). */
   wide?: boolean;
+  /**
+   * A tool at the usual window size (ANIMATE; Luke, 2026-12-25: "a smaller version of the animate window by default that doesnt fullscreen"):
+   * no padding round the page, and the side panel starts folded for this page only, as `fill` has it.
+   */
+  snug?: boolean;
+  /** Drawn in place of the FULLSCREEN key, for a page with a full screen of its own (ANIMATE). */
+  screenKey?: ReactNode;
   children: ReactNode;
 };
 
@@ -52,7 +59,7 @@ type SiteWindowProps = {
  * Client-side because the chrome is: the taskbar reads the unread badge and opens the Start menu,
  * the profile control opens a menu, and the side panel remembers whether it is collapsed.
  */
-export default function SiteWindow({ title, active, tip, fill = false, wide = false, children }: SiteWindowProps) {
+export default function SiteWindow({ title, active, tip, fill = false, wide = false, snug = false, screenKey, children }: SiteWindowProps) {
   // The reader's own choice, from the FILL WINDOW key in the window's corner. Kept apart from the page's `fill`, which is never written
   // anywhere, so leaving a page that fills by itself finds what the reader chose. A page that fills by itself has no key: there's nothing
   // for it to do there. The choice lays the window out through a mark on `<html>` and the stylesheet (`data-site-window` below,
@@ -120,7 +127,7 @@ export default function SiteWindow({ title, active, tip, fill = false, wide = fa
                   <FullWindowKey on={chosen} />
                 </>
               )}
-              <SiteFullscreenKey />
+              {screenKey ?? <SiteFullscreenKey />}
             </WindowKeys>
           </div>
 
@@ -137,13 +144,13 @@ export default function SiteWindow({ title, active, tip, fill = false, wide = fa
         <div data-site-window="row" className="flex min-h-0 flex-1">
           <div
             data-scroll-pane="page"
-            className={`min-w-0 flex-1 overflow-y-auto bg-paper text-ink select-text ${fill ? '' : 'p-4 sm:p-6'}`}
+            className={`min-w-0 flex-1 overflow-y-auto bg-paper text-ink select-text ${fill || snug ? '' : 'p-4 sm:p-6'}`}
           >
             <GuestPrompt />
             {children}
           </div>
 
-          <DesktopSidebar foldedOnThisPage={fill} mediaFold={wide} />
+          <DesktopSidebar foldedOnThisPage={fill || snug} mediaFold={wide} />
         </div>
 
       </div>

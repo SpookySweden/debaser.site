@@ -1,0 +1,3 @@
+// The 102 squares of levels 0 and 1 of a world, made once beside the others (their heights are means of COUNTRY's: a minute on four cores). node Temp/record-alive/ball-squares.cjs
+const W = require('../round-ground/world.cjs'), names = []; for (let f = 0; f < 6; f += 1) { names.push(`0/${f}/0/0`); for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) names.push(`1/${f}/${i}/${j}`); }
+module.exports = { names }; if (require.main === module) { const t = Date.now(); W.many(names).then(async (n) => { await require('../ball-map/courses.cjs').ready(W); console.log(n, 'squares', Date.now() - t, 'ms'); W.rest(); process.exit(0); }); }

@@ -1,7 +1,7 @@
 'use client';
 
 import { inkOn } from '../../lib/animate/colours';
-import { swapColours } from '../../lib/animate/pixel-select';
+import { swapColours } from '../../lib/animate/actions';
 import { useStudio } from '../../lib/animate/store';
 import { KEY_FOCUS } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';

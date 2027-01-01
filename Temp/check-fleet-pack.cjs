@@ -30,12 +30,19 @@ git('add', '-A');
 git('commit', '-q', '-m', 'x');
 const three = ['echo broken > it.txt; sleep 1; cat it.txt; exit 3', 'sleep 0.5; cat it.txt', 'cat it.txt; echo "PACK is a word"; ls node_modules; echo done'];
 const said = spawnSync('bash', ['-c', order(three)], { cwd: repo, encoding: 'utf8' });
+// (Each in the place it had, for the second try: the trees of the first are gone.)
+for (const n of [1, 2]) { spawnSync('git', ['worktree', 'remove', '--force', path.join(place, `pack-${n}`)], { cwd: repo }); fs.rmSync(path.join(place, `pack-temp-${n}`), { recursive: true, force: true }); }
+const drew = ['mkdir -p Temp/shots; echo one > Temp/shots/a.png', 'mkdir -p Temp/shots/deep; echo two > Temp/shots/a.png; echo three > Temp/shots/deep/b.png'];
+const kept = spawnSync('bash', ['-c', order(drew, 'Temp/shots')], { cwd: repo, encoding: 'utf8' });
 if (said.error || /symlink|EPERM/.test(said.stderr)) console.log('NOT JUDGED: no links between folders on this machine: the runner is judged on GitHub');
 else {
   assert.equal(said.status, 1, said.stderr);
   const [one, two, last] = apart(said.stdout, three);
   assert.deepEqual([one.ok, one.text], [false, 'broken\n'], 'the red one is red');
   assert.deepEqual([two.ok, two.text], [true, 'whole\n'], 'and its neighbour never saw what it wrote');
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.deepEqual(['a.png', 'step-2/a.png', 'step-2/deep/b.png'].map((f) => fs.readFileSync(path.join(repo, 'Temp/shots', f), 'utf8')), ['one\n', 'two\n', 'three\n'], 'the pictures of both steps come back, and none writes over the other');
+  assert.ok(!fs.existsSync(path.join(repo, 'Temp/shots/step-2/step-2')));
   assert.deepEqual([last.ok, last.text], [true, 'whole\nPACK is a word\ndone\n']);
 }
 const word = wordOf(['a', 'b', 'c']);

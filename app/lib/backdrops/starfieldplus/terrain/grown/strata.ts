@@ -5,6 +5,7 @@
  *
  * Where: where the rain leaves the rock bare, and only where the land falls broadly. No rain reads it: it is the last word on the height (`ground.ts`).
  */
+import { isDry } from '../by-cause';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { RUNS } from './canyon';
@@ -117,7 +118,7 @@ const FOOT = [0.42, 0.26];
 const WALLS = [0.041, 0.1];
 
 /** How bare the rock lies, 0 to 1, by rain, warmth and how high the world's own land stands there. */
-export const bareAt = (w: World, wet: number, heat: number, crest: number): number => smooth(BARE[0], BARE[1], wet) * smooth(FROST[0], FROST[1], heat) * (w.kind === 'desert' ? 1 : smooth(FOOT[0], FOOT[1], crest));
+export const bareAt = (w: World, wet: number, heat: number, crest: number): number => smooth(BARE[0], BARE[1], wet) * smooth(FROST[0], FROST[1], heat) * (isDry(w) ? 1 : smooth(FOOT[0], FOOT[1], crest));
 
 /** What is kept of it with the whole world's land, cell by cell: how bare the rock lies, and how far the beds are tilted. */
 export type Rocks = { bare: Float32Array; tilt: Float32Array };

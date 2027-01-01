@@ -1,4 +1,5 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * The music archive as a window beside the board.
@@ -71,6 +72,7 @@ export const VANITY_HREF = '/forum?music=vanity';
  * badge - working unchanged.
  */
 export function openMusic(screen: MusicScreen = 'mine'): void {
+  unfoldWindow('music');
   slot.set({ open: true, screen });
 }
 
@@ -110,6 +112,12 @@ export function showMusicScreen(screen: MusicScreen): void {
 export function toggleMusic(screen: MusicScreen = 'mine'): void {
   if (!slot.state().open) {
     openMusic(screen);
+    return;
+  }
+
+  // Folded away, a press brings it back, on the screen it names.
+  if (unfoldWindow('music')) {
+    showMusicScreen(screen);
     return;
   }
 

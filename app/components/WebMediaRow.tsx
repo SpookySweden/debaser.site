@@ -238,6 +238,7 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
         audio={contentLanguage(item)}
         vidsrc={vidsrcMediaProps}
         serverCount={media.copies.length}
+        serversLast={holders.length === 0}
         startOpen={kept !== undefined}
         // Into a stream room: the pick on the chosen server, as a sandboxed embed (SPEC-media-servers.md; Luke 2026-11-07); ALL as
         // one block. Then + LETTER. Both on the WATCH key's line (M7, M11).

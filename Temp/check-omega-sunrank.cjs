@@ -29,8 +29,8 @@ const U = (() => {
 })();
 const input = U.makeUniverse();
 const facts = [];
-let fail = 0;
-const must = (ok, what) => { if (!ok) { fail += 1; console.error('FAIL: ' + what); } };
+let fail = 0, asked = 0;
+const must = (ok, what) => { asked += 1; if (!ok) { fail += 1; console.error('FAIL: ' + what); } };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const same = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
 const RICH = SKYDIAL.RICH_SUNS;
@@ -149,4 +149,4 @@ must((sim.match(/coreOf\(state\.systems\)/g) ?? []).length === 3, "sim.ts: three
 facts.push('4 hook files read: dive.ts (galaxyValues, stand), structure.ts, sim.ts (3 lit shares)');
 
 if (fail > 0) { console.error(`${fail} FAILED`); process.exit(1); }
-console.log('check-omega-sunrank: ok\n  ' + facts.join('\n  '));
+console.log(`check-omega-sunrank: ok, ${asked} claims held\n  ` + facts.join('\n  '));

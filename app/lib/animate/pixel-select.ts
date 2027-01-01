@@ -4,7 +4,7 @@
  * as ordinary pixel marks (`liftAndPlace`, `pasteMarks`) in one undo step, so nothing is ever blended and the save format is the same as
  * for any project. Nothing selected, FLIP and TURN work on the whole canvas, as Aseprite's do.
  */
-import { addPixelActions, runDrawingKey } from './actions';
+import { addPixelActions, runDrawingKey, swapColours } from './actions';
 import { getEngine, type AnimateEngine } from './engine';
 import {
   allCells,
@@ -177,12 +177,6 @@ export function pastePixels(): void {
   });
 }
 
-/** X: swap the colour in hand and the second colour. */
-export function swapColours(): void {
-  const { colour, colour2 } = useStudio.getState();
-  useStudio.setState({ colour: colour2, colour2: colour });
-}
-
 const cellOf = (x: number, y: number): [number, number] => [Math.floor(x), Math.floor(y)];
 
 function showMove(engine: AnimateEngine, g: Extract<Gesture, { kind: 'move' }>): void {
@@ -332,9 +326,9 @@ const px = (fn: () => void) => () => {
 const nudgeOr = (key: string, dx: number, dy: number) => (selected !== null ? nudge(dx, dy) : runDrawingKey(key));
 
 addPixelActions([
-  { id: 'px.select', label: 'SELECT (A BOX)', group: 'PIXEL SELECTION', key: 'm', run: () => getEngine().setTool('pxselect') },
-  { id: 'px.lasso', label: 'LASSO', group: 'PIXEL SELECTION', key: 'q', run: () => getEngine().setTool('pxlasso') },
-  { id: 'px.wand', label: 'MAGIC WAND', group: 'PIXEL SELECTION', key: 'w', run: () => getEngine().setTool('pxwand') },
+  { id: 'px.select', label: 'SELECT (A BOX)', group: 'PIXEL SELECTION', key: 'm', run: () => getEngine().setTool('pxselect'), tools: ['pxselect'] },
+  { id: 'px.lasso', label: 'LASSO', group: 'PIXEL SELECTION', key: 'q', run: () => getEngine().setTool('pxlasso'), tools: ['pxlasso'] },
+  { id: 'px.wand', label: 'MAGIC WAND', group: 'PIXEL SELECTION', key: 'w', run: () => getEngine().setTool('pxwand'), tools: ['pxwand'] },
   { id: 'px.all', label: 'SELECT ALL', group: 'PIXEL SELECTION', key: 'ctrl+a', run: px(selectAll) },
   { id: 'px.none', label: 'SELECT NOTHING', group: 'PIXEL SELECTION', key: 'ctrl+d', run: px(selectNone) },
   { id: 'px.delete', label: 'DELETE WHAT IS SELECTED', group: 'PIXEL SELECTION', key: 'delete', run: px(() => (selected !== null ? deletePixels() : runDrawingKey('delete'))) },

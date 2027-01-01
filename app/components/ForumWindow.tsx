@@ -95,6 +95,7 @@ export default function ForumWindow() {
   return (
     <DockWindow
       title="FORUM"
+      foldKey="forum"
       id="forum"
       onClose={closeForumWindow}
       defaultSize={FORUM_WINDOW.size}

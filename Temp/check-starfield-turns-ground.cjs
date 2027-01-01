@@ -20,7 +20,7 @@ const QUICK = process.argv.includes('--quick');
 const PLANTS = {
   spin: ['sim.ts', 'const rate = body === undefined ? PLANET_SPIN : body.locked === true ? planet.n : Math.abs(body.spin);', 'const rate = PLANET_SPIN;'],
   turn: ['climate.ts', 'const at = Math.atan2(z, x);', 'const at = DAY_TURN * time;'],
-  season: ['climate.ts', 'const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);', 'const north = c.axis * Math.sin(c.orbit.m0 + c.orbit.n * time);'],
+  season: ['climate.ts', 'const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y) * (c.own === true ? -1 : 1);', 'const north = c.axis * Math.sin(c.orbit.m0 + c.orbit.n * time);'],
   way: ['climate.ts', 'const fromSun = way * Math.atan2(', 'const fromSun = Math.atan2('],
 };
 for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)

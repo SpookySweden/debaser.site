@@ -208,7 +208,7 @@ async function waitForServer() {
     await desk.close();
 
     /* The phone. */
-    const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+    const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
     await phone.addInitScript(SEED);
     if (RED) await phone.addInitScript(DEAF_TAGS);
     await phone.route(local, (route) => route.abort());
@@ -362,7 +362,7 @@ async function waitForServer() {
     /* 10. The board's four tabs and every sort (14b). */
     const tabsAsked = {};
     for (const search of ['?view=gallery', '?view=streams', '?view=activity', '?sort=replies', '?view=gallery&sort=title']) {
-      const response = await fetch(`${BASE}/forum${search}`, { redirect: 'manual', headers: { 'user-agent': PHONE_UA } });
+      const response = await fetch(`${BASE}/forum${search}`, { redirect: 'manual', headers: { 'user-agent': PHONE_UA, cookie: 'debaser-layout=phone-always' } });
       const to = response.status === 307 ? new URL(response.headers.get('location'), BASE) : null;
       tabsAsked[search] = to === null ? null : to.pathname + to.search;
     }

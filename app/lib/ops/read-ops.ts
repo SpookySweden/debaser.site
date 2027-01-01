@@ -5,16 +5,29 @@
  * `app/lib/ops/fixtures/`; on any other host neither exists and the page says so.
  */
 import { readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { cardDaysFrom, cardFrom, DAYS_SHOWN, listFrom, mapFrom, nightFrom, usageFrom, type OpsData, type OpsList, type OpsNight } from './ops-format';
 
-export type OpsFolders = { models: string; sessions: string };
+/** `chats` and `clock` are LIVE's (`read-live.ts`): the saved chats, and a made-up time for the made-up files. */
+export type OpsFolders = { models: string; sessions: string; chats?: string; clock?: string; steps?: string; githubFile?: string };
 
 export const SERVER_FOLDERS: OpsFolders = { models: 'I:\\DEBASER\\free-models', sessions: 'I:\\DEBASER\\sessions' };
 
+/** The saved chats LIVE reads numbers from: those of the account the site runs as. */
+export const savedChats = (folders: OpsFolders): string => folders.chats ?? path.join(/* turbopackIgnore: true */ os.homedir(), '.claude', 'projects');
+
 export function fixtureFolders(root: string): OpsFolders {
   const base = path.join(/* turbopackIgnore: true */ root, 'app', 'lib', 'ops', 'fixtures');
-  return { models: path.join(/* turbopackIgnore: true */ base, 'free-models'), sessions: path.join(/* turbopackIgnore: true */ base, 'sessions') };
+  return {
+    models: path.join(/* turbopackIgnore: true */ base, 'free-models'),
+    sessions: path.join(/* turbopackIgnore: true */ base, 'sessions'),
+    chats: path.join(/* turbopackIgnore: true */ base, 'chats'),
+    steps: path.join(/* turbopackIgnore: true */ base, 'steps'),
+    githubFile: path.join(/* turbopackIgnore: true */ base, 'github.json'),
+    // The made-up chats are all from that morning.
+    clock: '2026-01-03T12:00:00Z',
+  };
 }
 
 const inside = (folder: string, name: string) => path.join(/* turbopackIgnore: true */ folder, name);
@@ -27,6 +40,9 @@ async function names(folder: string): Promise<string[] | null> {
     return null;
   }
 }
+
+/** Whether the folder is there at all. */
+export const hasFolder = async (folder: string): Promise<boolean> => (await names(folder)) !== null;
 
 async function words(file: string): Promise<string> {
   try {

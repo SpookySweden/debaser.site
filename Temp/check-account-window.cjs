@@ -55,7 +55,8 @@ assert.match(win, /maximisable\s+aboveBottomBar/, 'filled, it stops above the mu
 
 // 5. The dock's ACCOUNT key opens the window (no longer the page), lit while it shows.
 const dock = read('app/components/dock/Dock.tsx');
-assert.match(dock, /account: \(\) => pressShelf\(accountWindowState\(\)\.open, no, toggleAccountWindow\)/, 'ACCOUNT opens the window');
+// Updated on purpose 2026-12-25 (WINDOW FOLD): the press goes through `pressWindow`, which brings a folded window back before it shuts one.
+assert.match(dock, /account: \(\) => pressWindow\('account', accountWindowState\(\)\.open, no, toggleAccountWindow\)/, 'ACCOUNT opens the window');
 assert.doesNotMatch(dock, /account: \(\) => goTo\('\/account'\)/, 'not the page any more');
 assert.match(dock, /account: useOpen\(subscribeToAccountWindow, accountOpen\)/, 'lit while the window shows');
 assert.match(read('app/lib/ui/dock.ts'), /key: 'account'[^\n]*what: 'Opens the ACCOUNT window/, 'its words say so');

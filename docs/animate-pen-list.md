@@ -8,7 +8,8 @@ If the pen gives no pressure at all: in the Huion driver, tick "Windows Ink". Ch
 ## The interface: try this first
 The sheet and the timeline are all that stays on screen. Everything else comes from `[ TOOLS ]`, `[ MENU ]`, `[ LAYERS ]` and `[ FRAMES ]`.
 1. Press the pen's barrel button over the sheet. The block of tools should open right by the nib. Is it quick to reach? Is a one-press pick easy to hit?
-   If the barrel button does nothing, set it to "right click" in the Huion driver. `X` opens the same block.
+   If the barrel button does nothing, set it to "right click" in the Huion driver. `F` opens the same block. It stays open while you draw, until its
+   close key, `F` or `ESC`; drag its title to move it and its dotted corner to size it.
 2. Mid-line, press the barrel button: the stroke should drop and nothing else should happen.
 3. Are the words big enough to read at your distance? The interface size is in `[ MENU ]`, or `CTRL + '` and `CTRL + ;`.
 4. A tool change takes two presses with the pen now, against one before: is that a fair trade for the room?
@@ -17,7 +18,7 @@ The sheet and the timeline are all that stays on screen. Everything else comes f
 7. SETTINGS has LEFT-HANDED: the tools then open to the left of the pen.
 
 ## Phase 0: the line
-1. Draw with INK (`I`). Does a heavy press go thick and a light one thin, without a jump?
+1. Draw with INK (`P`; again for PENCIL). Does a heavy press go thick and a light one thin, without a jump?
 2. Draw a fast scribble. Does the line keep up, or does it lag behind the nib?
 3. If the line flickers, shows gaps or lags behind the nib, tell me. (The browser's low-latency drawing mode is gone since 2026-12-23: on
    Windows it turned the whole sheet black at the first stroke.)

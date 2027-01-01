@@ -1,4 +1,5 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * THE ACCOUNT window (R1202-12 THE DOCK step 6, SPEC-dock.md; Luke, 2026-12-02: "add a few more like media, forum, account,
@@ -22,6 +23,7 @@ export const accountWindowServerState = (): AccountWindowState => SHUT;
 export const subscribeToAccountWindow = slot.subscribe;
 
 export function openAccountWindow(): void {
+  unfoldWindow('account');
   if (!slot.state().open) slot.set({ open: true });
 }
 
@@ -30,7 +32,8 @@ export function closeAccountWindow(): void {
 }
 
 export function toggleAccountWindow(): void {
-  if (slot.state().open) closeAccountWindow();
+  // Folded away, a press brings it back rather than shutting it.
+  if (slot.state().open && !unfoldWindow('account')) closeAccountWindow();
   else openAccountWindow();
 }
 

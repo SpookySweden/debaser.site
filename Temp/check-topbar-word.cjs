@@ -10,6 +10,7 @@
  *
  *   node Temp/check-topbar-word.cjs                 the local build (`npm run build` first); starts its own `next start` on :3214 if none is up
  *   node Temp/check-topbar-word.cjs --url <origin>  any copy, e.g. a local mock dev server (use http://localhost:<port>, which hydrates)
+ * Updated on purpose 2026-12-25: opened on MEDIA, since FORUM's key no longer starts on the bar (Sweden's bar is the first visit's).
  */
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -34,7 +35,7 @@ function themeIds() {
 
 async function up() {
   try {
-    return (await fetch(`${BASE}/forum`)).ok;
+    return (await fetch(`${BASE}/media`)).ok;
   } catch {
     return false;
   }
@@ -61,7 +62,7 @@ const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x
   const faults = [];
   let tightest = Infinity;
   try {
-    assert.ok(await up(), `nothing is serving ${BASE}/forum (run npm run build first)`);
+    assert.ok(await up(), `nothing is serving ${BASE}/media (run npm run build first)`);
     const ids = themeIds();
     assert.ok(ids.length >= 19, 'every theme is read from the library (' + ids.length + ')');
     for (const scripts of [false, true]) {
@@ -75,7 +76,7 @@ const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x
         await context.route(/supabase\.(co|in)\//, (route) => route.abort());
         if (!scripts) await context.route(/\.js(\?|$)/, (route) => route.abort());
         const page = await context.newPage();
-        await page.goto(`${BASE}/forum`, { waitUntil: scripts ? 'load' : 'domcontentloaded', timeout: 60000 });
+        await page.goto(`${BASE}/media`, { waitUntil: scripts ? 'load' : 'domcontentloaded', timeout: 60000 });
         if (scripts) await page.waitForTimeout(2500);
         const got = await page.evaluate(() => {
           const word = document.querySelector('nav[aria-label="Modules"] [aria-current="page"]');

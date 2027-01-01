@@ -3,12 +3,14 @@
  * whole of it into the page's own files.)
  */
 import { mix, pixel, type Palette } from '../../../engine';
+import { isDry, isFrozen, isRained } from '../by-cause';
 import { hash32 } from '../noise';
+import type { World } from '../planet';
 
 /** OFF: the land as LAND GROWN BY RAIN has it, number for number, and ice worlds keep today's ground. It asks for that land: `GROWN.rain` must be on too. */
 export const GROWN: { ice: boolean } = { ice: false };
 /** The worlds this law speaks on: the frozen and the green. (A sea's islands and the dry worlds keep today's snow line.) */
-export const isIced = (w: { kind: string }): boolean => GROWN.ice && (w.kind === 'ice' || w.kind === 'temperate');
+export const isIced = (w: Pick<World, 'kind' | 'first'>): boolean => GROWN.ice && (w.first === undefined ? w.kind === 'ice' || w.kind === 'temperate' : isFrozen(w) || (isRained(w) && !isDry(w) && w.first.water <= 0.8));
 
 type Dye = 'nigrosine' | 'moon-ink' | 'royal-blue' | 'sepia-ink' | 'light-blue' | 'rose' | 'tangerine';
 /**
@@ -36,8 +38,8 @@ export function iceShade(palette: Palette): number {
   return mix(c, pixel(l, l, l), 0.62);
 }
 /** The rock of a frozen world (null: any other world, or the law is off). */
-export function rockOf(w: { kind: string; seed: number }, palette: Palette): number | null {
-  if (!GROWN.ice || w.kind !== 'ice') return null;
+export function rockOf(w: Pick<World, 'kind' | 'first' | 'seed'>, palette: Palette): number | null {
+  if (!GROWN.ice || !isFrozen(w)) return null;
   const dye = (name: Dye): number => palette[name] ?? pixel(96, 96, 104);
   const [one, two, part, three, part3] = ROCKS[Math.floor((hash32(w.seed, 0x1ce) / 4294967296) * ROCKS.length)];
   const rock = mix(dye(one), dye(two), part);

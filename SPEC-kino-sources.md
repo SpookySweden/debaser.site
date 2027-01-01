@@ -60,8 +60,11 @@ Already built (SPEC-media-servers.md). Proven end to end 2026-11-06 with three f
 their list files, the real rows drew, the real ping route ran, and their player pages loaded in frames, desktop and phone. See
 `docs/media-server-fill-in.md` for what to ask each friend.
 - No code refuses a host (Luke, 2026-11-06, removed as a waste of code). The rule that a server must hold what it lists is gone
-  too (his words at the top), and a `listPath: '*'` server is allowed. Still out: no session adds vidsrc,
-  2embed or similar public lookup hosts, or builds film lookups on them.
+  too (his words at the top), and a `listPath: '*'` server is allowed. Until 2026-12-23 no session was to add
+  vidsrc, 2embed or similar public lookup hosts. Luke has asked for VidSrc since, and 2026-12-25: "all sources should be listed as
+  options, ideally with the highest quality at the top, and my jellyfin always at top if its available". The order is his server,
+  VidSrc, free copies, free services. 2EMBED, EMBED.SU, MULTIEMBED and AUTOEMBED were tried in a real browser that day and left out
+  (why: `app/lib/web/embed-sources.ts`).
 - **LUKE'S SERVER** (2026-11-22, Luke: "it will show for everyone"): his Jellyfin on SERVER (`I:\Media`), the first
   `listPath: '*'` server, at `https://media.debaser.site` (tunnel route to a small bridge, `G:\MEDIA-HOST\debaser-bridge`,
   kept running by `media-keeper.cjs`). The bridge answers 404 for a TMDB number Jellyfin lacks, otherwise opens the item

@@ -7,6 +7,7 @@
  * `top`. GREAT ICE BELONGS TO THE COARSER PIECE: a trough with a floor wider than `GREAT` is carved in REGION, whose margin is wide enough for it, and COUNTRY takes over how far it went down,
  * how thick ice lies and how high a lake stands, and adds the small ones. No lake is put anywhere: it is a hollow of the new ground.
  */
+import { isFrozen } from '../by-cause';
 import { BIOME, CLIMATE, LAPSE, climateAt, isSea, type Biome } from '../biome';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
@@ -185,7 +186,7 @@ export function* worldIce(w: World, world: WorldLand, order: Int32Array, count: 
   const iceQ = new Float32Array(cells);
   const iceWas = new Float32Array(cells);
   const ice = new Float32Array(cells);
-  const frozen = w.kind === 'ice';
+  const frozen = isFrozen(w);
   // (A frozen world's ice goes by the land at large: a sheet runs over hill and hollow alike, and has no holes for them.)
   const large = new Float32Array(frozen ? cells : 0);
   if (frozen) {
@@ -1120,7 +1121,7 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
   if (heat < FREEZES) UNDER[5] = 0;
   if (biome !== BIOME.ICE && biome !== BIOME.SNOW) return e > -BY_SNOUT && heat < 6 && biome !== BIOME.ROCK && biome !== BIOME.SAND ? BIOME.TUNDRA : biome;
   if (slope > STEEP) return BIOME.ROCK;
-  return wet + rag * 0.5 < 0.12 || (w.kind === 'ice' && e < -BY_SNOUT) ? BIOME.COLD_DESERT : BIOME.TUNDRA;
+  return wet + rag * 0.5 < 0.12 || (isFrozen(w) && e < -BY_SNOUT) ? BIOME.COLD_DESERT : BIOME.TUNDRA;
 }
 /** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; it grows in from where a sample is so much of half its width, and is whole where one is so much. */
 const RUBBLE = 0.86;

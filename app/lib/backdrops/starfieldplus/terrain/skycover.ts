@@ -44,7 +44,9 @@ const DEPTH_KIND: Partial<Record<World['kind'], [number, number]>> = {
 export function airDepth(w: World): number {
   if (w.thick <= 0) return 0;
   if (SKYCOVER.depth !== null) return SKYCOVER.depth;
-  const [lo, hi] = DEPTH_KIND[w.kind] ?? [DEPTH_LEAST, 1];
+  // (CLIMATE FIRST: as thick as it is, and dust and sulphur make it deeper.)
+  const deep = w.first === undefined ? 0 : Math.min(1, 0.3 + 0.6 * w.thick + 0.25 * w.first.fire + 0.1 * w.first.dry);
+  const [lo, hi] = w.first !== undefined ? [Math.max(DEPTH_LEAST, deep - 0.12), Math.min(1, deep + 0.12)] : DEPTH_KIND[w.kind] ?? [DEPTH_LEAST, 1];
   const k = (hash32(w.seed, 0x5c0e) >>> 8) / 16777216;
   return lo + (hi - lo) * k;
 }

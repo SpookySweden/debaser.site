@@ -5,13 +5,14 @@
  *
  * Imports nothing of the terrain that runs, as `seas.ts` does not and for the same reason: `planet.ts` reads this file for every height.
  */
+import { isRained } from '../by-cause';
 import { snoise } from '../noise';
 import type { World } from '../planet';
 
 /** The one switch. A world keeps what it was made with (`World.deltas`). It needs land grown by rain (`GROWN.rain`): there are no great rivers without. OFF: Luke sees a film first. */
 export const GROWN: { deltas: boolean } = { deltas: false };
-const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
-export const canBuild = (w: World): boolean => w.hasSea && KINDS.has(w.kind);
+/** Where rain makes the land. */
+export const canBuild = (w: World): boolean => w.hasSea && isRained(w);
 
 /** A mouth is worked out on a square of so many samples a side, half of it so wide (radians); so many samples are a radian. */
 export const ACROSS = 176;

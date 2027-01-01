@@ -103,6 +103,6 @@ export function installTrace(): void {
 
 addActions([
   { id: 'view.lighttable', label: 'LIGHT TABLE', group: 'ONION', key: 't', run: toggleLightTable },
-  { id: 'tool.shift', label: 'SHIFT AND TRACE', group: 'ONION', key: 'j', run: () => getEngine().setTool('shift') },
+  { id: 'tool.shift', label: 'SHIFT AND TRACE', group: 'ONION', key: 'j', run: () => getEngine().setTool('shift'), tools: ['shift'] },
   { id: 'trace.back', label: 'SNAP BACK', group: 'ONION', key: 'shift+j', run: snapBack },
 ]);

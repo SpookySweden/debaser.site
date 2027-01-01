@@ -27,6 +27,10 @@ export const CARE = {
   get waits(): boolean {
     return card !== null;
   },
+  /** ...and the card itself, where there is one. */
+  get card(): WebGL2RenderingContext | null {
+    return card?.gl ?? null;
+  },
   lost: (): boolean => card?.gl.isContextLost() ?? true,
 };
 
@@ -165,6 +169,12 @@ export function lastHand(behind: ImageData, land: Land | null, front: ImageData 
   }
   if (front !== null) pass(card, card.at, front, true);
   return card.canvas;
+}
+
+/** The card is handed back with all that lies on it. Whoever comes through the door again finds a new one, empty. */
+export function letGo(): void {
+  card?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (card !== null) card = undefined;
 }
 
 /** How many pictures go the old way after a slow one: twice as many each time, half as many after a quick one. */

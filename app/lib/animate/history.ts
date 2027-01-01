@@ -57,6 +57,25 @@ export class History {
     return step;
   }
 
+  /**
+   * A setting that is no undo step (a layer's opacity, the paper, the speed) changed: every step takes the same change, so undoing or redoing
+   * a stroke leaves the setting as it is now. Each project is changed once, however many steps share it.
+   */
+  carry(change: (project: Project) => Project): void {
+    const changed = new Map<Project, Project>();
+    const carried = (project: Project): Project => {
+      const known = changed.get(project);
+      if (known !== undefined) return known;
+      const next = change(project);
+      changed.set(project, next);
+      return next;
+    };
+    for (const step of [...this.done, ...this.undone]) {
+      step.before = carried(step.before);
+      step.after = carried(step.after);
+    }
+  }
+
   get canUndo(): boolean {
     return this.done.length > 0;
   }

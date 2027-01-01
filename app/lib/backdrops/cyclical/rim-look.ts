@@ -1,6 +1,6 @@
 import { ease, STILL_FROM } from './cycle';
 import { WIDTH } from './cosmology';
-import { apart, BY_EDGE, coastWay, drawnIn, shownAt } from './drawing-in';
+import { apart, BY_EDGE, coastWay, drawnIn, massFrom, shownAt } from './drawing-in';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
@@ -45,7 +45,8 @@ export function bandAt(cycle: Cycle, f: number): Band | null {
   if (band !== undefined) return band;
   band = null;
   const { by, swallow, matter } = cycle;
-  if (by.includes(BY_EDGE)) {
+  // (THE DRAWING OUT has a band of its own: `mass-draw.ts`.)
+  if (!massFrom(cycle.n) && by.includes(BY_EDGE)) {
     const { kind } = placesOf(cycle);
     band = { from: new Float32Array(matter.n).fill(Infinity), until: new Float32Array(matter.n).fill(-Infinity) };
     for (let i = 0; i < matter.n; i += 1) if (by[i] === BY_EDGE) {
@@ -79,10 +80,26 @@ export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, { show
 
 /** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
 export const dustShown = (cycle: Cycle, i: number, f: number): number =>
-  cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
+  !massFrom(cycle.n) && cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
 
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
 export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;
+
+/** The most a disc may take of the screen's height (DEPTH: a black screen is a dead end), reached slowly from `DISC.from`. */
+export const DISC = { from: 0.25, most: 0.36, soft: 0.2 };
+
+/**
+ * A black hole's disc, in cells, from its mass, at this view (the same size on any screen). With the screen's height `h`, past
+ * a quarter of it the disc keeps growing but eases toward 0.36 of it and never passes: it is the drawn disc, and what is
+ * pointed at and what the dive reaches for follow it.
+ */
+export function discOf(mass: number, s: number, h = 0): number {
+  const raw = discAcross(mass) * s;
+  if (!(h > 0)) return raw;
+  const top = DISC.from * h;
+  if (raw <= top) return raw;
+  return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
+}
 
 /**
  * When each hole of a cycle goes from the picture: as the edge reaches it. Never the heaviest, whose dark it is; nor its twin, a hole that
@@ -99,7 +116,8 @@ export function goesOf(cycle: Cycle & HolePlaces): Float32Array | null {
     const { coast, heaviest } = drawn;
     const mass = Float64Array.from(cycle.holes, (hole) => hole.mass0);
     for (const h of owner) mass[h] += unit / 0.15;
-    goes = drawn.joins.map((at, h) => {
+    // (THE DRAWING OUT: every hole goes into the edge; none is its own.)
+    goes = heaviest < 0 ? drawn.joins.slice() : drawn.joins.map((at, h) => {
       const away = apart(coast.x[h], coast.y[h], coast.x[heaviest], coast.y[heaviest]);
       return away <= discAcross(mass[h]) + discAcross(mass[heaviest]) ? Infinity : at;
     });

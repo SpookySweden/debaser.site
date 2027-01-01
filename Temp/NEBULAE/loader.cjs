@@ -5,11 +5,11 @@ const ts = require('typescript');
 /** Loads a tree's TypeScript with a clock and a dice of our own. */
 function loader(root) {
   const lib = path.join(root, 'app', 'lib');
-  let t = 1000;
-  const performance = { now: () => (t += 0.001), mark() {}, measure() {} };
+  const clock = require('./stopwatch.cjs').stopwatch(); // (A bench that TIMES sets globalThis.__timing first: see there.)
+  const performance = { now: clock.now, mark() {}, measure() {} };
   const RealDate = Date;
   const NOW = RealDate.UTC(2026, 11, 22, 8);
-  class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW + t); } static now() { return NOW + t; } }
+  class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW + clock.told()); } static now() { return NOW + clock.told(); } }
   let seed = 7;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const cache = new Map();
@@ -23,6 +23,6 @@ function loader(root) {
     new Function('module', 'exports', 'require', 'performance', 'Date', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req, performance, FakeDate);
     return mod.exports;
   };
-  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: (ms) => { t += ms; } };
+  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: clock.tick };
 }
 module.exports = { loader };

@@ -152,41 +152,44 @@ class Ball {
   }
 }
 
-/** Everything in `fields` carried `dt` along the wind (looked up where it came from, by the four nearest each way: it keeps fine threads). */
+/** Everything in `fields` (three of them) carried `dt` along the wind (looked up where it came from, by the four nearest each way: it keeps fine threads). Written out in full, the sums in one fixed order: it is most of a world's growing. */
 function carry(w: number, h: number, u: Float32Array, v: Float32Array, dt: number, fields: readonly Float32Array[], out: readonly Float32Array[]): void {
-  const mask = w - 1, half = w >> 1;
-  const rows = new Int32Array(4), turns = new Int32Array(4);
-  for (let j = 0; j < h; j += 1) {
-    for (let i = 0; i < w; i += 1) {
-      const at = j * w + i;
+  const mask = w - 1, half = w >> 1, last = h - 1.001, [f, g, k] = fields, [fo, go, ko] = out;
+  for (let j = 0, at = 0; j < h; j += 1) {
+    for (let i = 0; i < w; i += 1, at += 1) {
       // (Half way back first: the wind there.)
       let x = i - u[at] * dt * 0.5, y = j - v[at] * dt * 0.5;
-      if (y < 0) y = 0; else if (y > h - 1.001) y = h - 1.001;
+      if (y < 0) y = 0; else if (y > last) y = last;
       let xi = Math.floor(x), yi = Math.floor(y);
       let fx = x - xi, fy = y - yi;
-      const a = yi * w + (xi & mask), b = yi * w + ((xi + 1) & mask);
-      const uu = (u[a] * (1 - fx) + u[b] * fx) * (1 - fy) + (u[a + w] * (1 - fx) + u[b + w] * fx) * fy;
-      const vv = (v[a] * (1 - fx) + v[b] * fx) * (1 - fy) + (v[a + w] * (1 - fx) + v[b + w] * fx) * fy;
+      const a = yi * w + (xi & mask), b = yi * w + ((xi + 1) & mask), ex = 1 - fx, ey = 1 - fy;
+      const uu = (u[a] * ex + u[b] * fx) * ey + (u[a + w] * ex + u[b + w] * fx) * fy;
+      const vv = (v[a] * ex + v[b] * fx) * ey + (v[a + w] * ex + v[b + w] * fx) * fy;
       x = i - uu * dt; y = j - vv * dt;
       if (y < -0.5) y = -0.5; else if (y > h - 0.5) y = h - 0.5;
       xi = Math.floor(x); yi = Math.floor(y); fx = x - xi; fy = y - yi;
-      const x0 = -0.5 * fx * (1 - fx) * (1 - fx), x3 = -0.5 * fx * fx * (1 - fx), x1 = 1 + fx * fx * (1.5 * fx - 2.5), x2 = 1 - x0 - x1 - x3;
-      const y0 = -0.5 * fy * (1 - fy) * (1 - fy), y3 = -0.5 * fy * fy * (1 - fy), y1 = 1 + fy * fy * (1.5 * fy - 2.5), y2 = 1 - y0 - y1 - y3;
+      const gx = 1 - fx, gy = 1 - fy;
+      const x0 = -0.5 * fx * gx * gx, x3 = -0.5 * fx * fx * gx, x1 = 1 + fx * fx * (1.5 * fx - 2.5), x2 = 1 - x0 - x1 - x3;
+      const y0 = -0.5 * fy * gy * gy, y3 = -0.5 * fy * fy * gy, y1 = 1 + fy * fy * (1.5 * fy - 2.5), y2 = 1 - y0 - y1 - y3;
+      const c0 = (xi - 1) & mask, c1 = xi & mask, c2 = (xi + 1) & mask, c3 = (xi + 2) & mask;
+      if (yi > 0 && yi < h - 2) {
+        const r0 = (yi - 1) * w, r1 = r0 + w, r2 = r1 + w, r3 = r2 + w;
+        const a0 = r0 + c0, a1 = r0 + c1, a2 = r0 + c2, a3 = r0 + c3, b0 = r1 + c0, b1 = r1 + c1, b2 = r1 + c2, b3 = r1 + c3, d0 = r2 + c0, d1 = r2 + c1, d2 = r2 + c2, d3 = r2 + c3, e0 = r3 + c0, e1 = r3 + c1, e2 = r3 + c2, e3 = r3 + c3;
+        fo[at] = (f[a0] * x0 + f[a1] * x1 + f[a2] * x2 + f[a3] * x3) * y0 + (f[b0] * x0 + f[b1] * x1 + f[b2] * x2 + f[b3] * x3) * y1 + (f[d0] * x0 + f[d1] * x1 + f[d2] * x2 + f[d3] * x3) * y2 + (f[e0] * x0 + f[e1] * x1 + f[e2] * x2 + f[e3] * x3) * y3;
+        go[at] = (g[a0] * x0 + g[a1] * x1 + g[a2] * x2 + g[a3] * x3) * y0 + (g[b0] * x0 + g[b1] * x1 + g[b2] * x2 + g[b3] * x3) * y1 + (g[d0] * x0 + g[d1] * x1 + g[d2] * x2 + g[d3] * x3) * y2 + (g[e0] * x0 + g[e1] * x1 + g[e2] * x2 + g[e3] * x3) * y3;
+        ko[at] = (k[a0] * x0 + k[a1] * x1 + k[a2] * x2 + k[a3] * x3) * y0 + (k[b0] * x0 + k[b1] * x1 + k[b2] * x2 + k[b3] * x3) * y1 + (k[d0] * x0 + k[d1] * x1 + k[d2] * x2 + k[d3] * x3) * y2 + (k[e0] * x0 + k[e1] * x1 + k[e2] * x2 + k[e3] * x3) * y3;
+        continue;
+      }
+      let p = 0, q = 0, s = 0;
       for (let n = 0; n < 4; n += 1) {
         let r = yi - 1 + n, t = 0;
         // (Over a pole: down the other side.)
         if (r < 0) { r = -1 - r; t = half; } else if (r >= h) { r = 2 * h - 1 - r; t = half; }
-        rows[n] = r * w; turns[n] = t;
+        r *= w;
+        const o0 = r + ((c0 + t) & mask), o1 = r + ((c1 + t) & mask), o2 = r + ((c2 + t) & mask), o3 = r + ((c3 + t) & mask), yn = n === 0 ? y0 : n === 1 ? y1 : n === 2 ? y2 : y3;
+        p += (f[o0] * x0 + f[o1] * x1 + f[o2] * x2 + f[o3] * x3) * yn; q += (g[o0] * x0 + g[o1] * x1 + g[o2] * x2 + g[o3] * x3) * yn; s += (k[o0] * x0 + k[o1] * x1 + k[o2] * x2 + k[o3] * x3) * yn;
       }
-      for (let f = 0; f < fields.length; f += 1) {
-        const from = fields[f];
-        let sum = 0;
-        for (let n = 0; n < 4; n += 1) {
-          const r = rows[n], q = xi + turns[n];
-          sum += (from[r + ((q - 1) & mask)] * x0 + from[r + (q & mask)] * x1 + from[r + ((q + 1) & mask)] * x2 + from[r + ((q + 2) & mask)] * x3) * (n === 0 ? y0 : n === 1 ? y1 : n === 2 ? y2 : y3);
-        }
-        out[f][at] = sum;
-      }
+      fo[at] = p; go[at] = q; ko[at] = s;
     }
   }
 }

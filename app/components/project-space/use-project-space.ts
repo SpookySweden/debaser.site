@@ -54,7 +54,9 @@ export function useOpenProject(slug: string) {
 /** The rows of one shelf, read again after every change. */
 export function useShelfItems(repository: ProjectRepository, projectId: string, shelf: ShelfId, onChanged: () => void) {
   const [items, setItems] = useState<ProjectItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Two faults, kept apart: one of reading goes when a reading works, one of doing stays until something else is done.
+  const [readFault, setReadFault] = useState<string | null>(null);
+  const [fault, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
 
   useEffect(() => {
@@ -64,10 +66,10 @@ export function useShelfItems(repository: ProjectRepository, projectId: string, 
       .then((rows) => {
         if (cancelled) return;
         setItems(rows);
-        setError(null);
+        setReadFault(null);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(faultWords(caught, 'THE SHELF DID NOT LOAD.'));
+        if (!cancelled) setReadFault(faultWords(caught, 'THE SHELF DID NOT LOAD.'));
       });
     return () => {
       cancelled = true;
@@ -77,11 +79,12 @@ export function useShelfItems(repository: ProjectRepository, projectId: string, 
   /** Reads the rows again, where the number of them has not changed. */
   const reread = useCallback(() => setAsked((value) => value + 1), []);
   const changed = useCallback(() => {
+    setError(null);
     reread();
     onChanged();
   }, [onChanged, reread]);
 
-  return { items, setItems, error, setError, changed, reread };
+  return { items, setItems, error: fault ?? readFault, setError, changed, reread };
 }
 
 type MoveTarget = { setItems: Dispatch<SetStateAction<ProjectItem[] | null>>; setError: (words: string | null) => void; reread: () => void };

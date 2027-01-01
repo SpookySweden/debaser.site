@@ -66,6 +66,7 @@ export const DOC_ACCESS_LABELS: Record<DocAccess, string> = {
   shared: 'PEOPLE I PICK',
   signed_in: 'ANYONE SIGNED IN',
   public: 'EVERYONE',
+  project: 'THE PROJECT',
 };
 
 export const DOC_ACCESS_NOTES: Record<DocAccess, string> = {
@@ -73,10 +74,11 @@ export const DOC_ACCESS_NOTES: Record<DocAccess, string> = {
   shared: 'Only the people you add below.',
   signed_in: 'Everyone with an account can read it and write in it.',
   public: 'Anyone can read it. People with an account can write in it.',
+  project: 'Whoever can see the project reads it; its people on that shelf write in it.',
 };
 
 export function isDocAccess(value: unknown): value is DocAccess {
-  return typeof value === 'string' && (DOC_ACCESS_ORDER as string[]).includes(value);
+  return typeof value === 'string' && ((DOC_ACCESS_ORDER as string[]).includes(value) || value === 'project');
 }
 
 /** Whether a level makes the document's one board post (SPEC-live-docs.md, decision 8). */

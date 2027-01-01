@@ -5,6 +5,7 @@
  * ON ONE FACE TWO NEIGHBOURS ARE THE SAME TO THE LAST BIT where both keep a sample. That is so since every step reads only so many samples round each (they add up to less than `PAD - EDGE`), counts along the
  * whole face and not from a corner of its own, and takes its lengths from the nearest node of FIELD's and not from the piece's middle.
  */
+import { isBurning } from '../by-cause';
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import type { Land } from '../grown/pieces';
@@ -289,7 +290,7 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
     const cold = of(p.cold, gx, gy);
     if (kind.bare) {
       made.h[o] = z[c];
-      made.lies[o] = p.kind[k] === GROUND.ICE ? LIES.ICE : kind.name === 'ice' ? (cold < 0 ? LIES.SNOW : LIES.SCREE) : w.kind === 'volcanic' ? LIES.LAVA : LIES.DUST;
+      made.lies[o] = p.kind[k] === GROUND.ICE ? LIES.ICE : kind.name === 'ice' ? (cold < 0 ? LIES.SNOW : LIES.SCREE) : isBurning(w) ? LIES.LAVA : LIES.DUST;
       continue;
     }
     layers(w, kind, p, of, gx, gy, c, W, lines, o, made, sun, cold, k);

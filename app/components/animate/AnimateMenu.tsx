@@ -7,7 +7,7 @@ import { AnimatePanelFrame } from './AnimatePanels';
 import { explain } from '../../lib/ui/explain';
 
 /** Pressed again and again while watching the result, so the menu stays. */
-const STAYS = new Set(['ui.bigger', 'ui.smaller', 'view.in', 'view.out', 'view.left', 'view.right', 'view.flip', 'brush.bigger', 'brush.smaller', 'px.outline.side', 'px.outline.corners']);
+const STAYS = new Set(['ui.bigger', 'ui.smaller', 'view.in', 'view.out', 'view.in2', 'view.out2', 'view.left', 'view.right', 'view.flip', 'brush.bigger', 'brush.smaller', 'px.outline.side', 'px.outline.corners']);
 
 /** What the hover box says for each thing in the menu (shown only while [ EXPLAIN ] is on). */
 const MENU_WORDS: Record<string, [string, string]> = {
@@ -23,7 +23,13 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'tool.lasso': ['Takes up the lasso: draw round part of a drawing to select it.', 'What is selected can be moved, sized or turned.'],
   'tool.rect': ['Takes up the box select: drag a box round part of a drawing to select it.', 'What is selected can be moved, sized or turned.'],
   'tool.shift': ['Takes up Shift and Trace: move a neighbouring drawing on screen to draw over it.', 'That drawing itself is not changed.'],
-  'tools.popup': ['Opens the tool pop-up on the sheet.', 'The same block of tools the pen’s right button opens.'],
+  'tool.keys.pen': ['Takes up the pen you last used, INK or PENCIL; again for the other.', 'Clip Studio Paint’s key for them.'],
+  'tool.keys.brush': ['Takes up the brush you last used, FLAT or FILL BRUSH; again for the other.', 'Clip Studio Paint’s key for them.'],
+  'tool.keys.erasers': ['Takes up the eraser you last used, ERASER or FILL ERASER; again for the other.', 'Clip Studio Paint’s key for them.'],
+  'tool.keys.select': ['Takes up the selection you last used, BOX or LASSO; again for the other.', 'Clip Studio Paint’s key for them.'],
+  'tool.eyedropper': ['Takes up the colour picker: press the drawing to take its colour.', 'Holding Alt does the same with any tool.'],
+  'tool.swap': ['Swaps the colour in hand with the second colour.', 'For flicking between two colours while you draw.'],
+  'tools.popup': ['Opens the tool pop-up on the sheet, or closes it.', 'It stays open while you draw. The pen’s right button brings it to the pen.'],
   'palette.panel': ['Opens the colours panel, with every colour and the palette.', 'For choosing a colour or saving a set of them.'],
   'select.none': ['Lets go of the selection.', 'The drawing stays as it is.'],
   'select.delete': ['Rubs out what is selected.', 'UNDO brings it back.'],
@@ -36,6 +42,9 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'view.in': ['Zooms in on the sheet.', 'The menu stays open, so you can press it again.'],
   'view.out': ['Zooms out from the sheet.', 'The menu stays open, so you can press it again.'],
   'view.fit': ['Fits the whole sheet in the window.', 'For getting back after zooming and dragging.'],
+  'view.in2': ['Zooms in on the sheet.', 'The same as ZOOM IN, on a second key.'],
+  'view.out2': ['Zooms out from the sheet.', 'The same as ZOOM OUT, on a second key.'],
+  'view.fit2': ['Fits the whole sheet in the window.', 'The same as FIT THE SHEET, on a second key.'],
   'view.left': ['Turns the view to the left a step.', 'Only the view turns, not the drawing.'],
   'view.right': ['Turns the view to the right a step.', 'Only the view turns, not the drawing.'],
   'view.flip': ['Mirrors the view left to right.', 'A fresh look at a drawing; the drawing itself is not flipped.'],
@@ -140,7 +149,7 @@ export default function AnimateMenu() {
         <span>{pixel ? `SHEET ${zoomPercent / 100}X` : `SHEET ${zoomPercent}%`}</span>
         <span>{`INTERFACE ${Math.round(uiScale * 100)}%`}</span>
       </div>
-      <p className="mb-2 text-title">HOLD SPACE OR THE MIDDLE BUTTON TO PAN. WHEEL TO ZOOM. SHIFT + WHEEL TO TURN. ALT + PEN PICKS A COLOUR. THE RIGHT BUTTON OPENS THE TOOLS, AND DROPS A STROKE MID-LINE.</p>
+      <p className="mb-2 text-title">HOLD SPACE OR THE MIDDLE BUTTON TO PAN. WHEEL TO ZOOM. SHIFT + WHEEL TO TURN. ALT + PEN PICKS A COLOUR. CTRL + ALT + DRAG SIZES THE BRUSH. THE RIGHT BUTTON BRINGS THE TOOLS TO THE PEN, AND DROPS A STROKE MID-LINE.{pixel ? '' : ' A TOOL KEY PRESSED AGAIN GOES TO THE NEXT TOOL ON IT.'}</p>
       <div className="columns-2 gap-4 max-md:columns-1">
         {[...groups.entries()].map(([group, actions]) => (
           <section key={group} className="mb-3 break-inside-avoid">

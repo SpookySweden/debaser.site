@@ -9,7 +9,7 @@ const plant = process.argv.includes('--plant') ? process.argv[process.argv.index
 const PLANTS = {
   hollow: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  hollow: 0.2,', '  hollow: 0,'],
   fizz: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'clear: 0.8,', 'clear: 0,'],
-  guess: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const most = ALIKE.light;', 'const most = 9;'],
+  guess: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const alike = (d: Float32Array, p: number, q: number): boolean => !(', 'const alike = (d: Float32Array, p: number, q: number): boolean => true || !('],
   light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
   shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'each(at, near + (next - near) * fr, r2);', 'each(at, spread ? 0.05 * r2 * Math.sqrt(r2) : near + (next - near) * fr, r2);'],
   lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: crowd !== undefined ? life.born + lasts : Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],

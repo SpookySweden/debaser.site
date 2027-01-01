@@ -1,4 +1,5 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * ONE SEARCH BOX (SPEC-forum-v3.md, Luke's S1B, S2A, S3A, 2026-11-17): the SEARCH window's open-or-shut and the plain
@@ -19,6 +20,7 @@ export const subscribeToSearchWindow = slot.subscribe;
 export const SEARCH_HREF = '/forum?search=1';
 
 export function openSearch(words = ''): void {
+  unfoldWindow('search');
   slot.set({ open: true, words: words.length > 0 ? words : slot.state().words });
 }
 
@@ -27,7 +29,8 @@ export function closeSearch(): void {
 }
 
 export function toggleSearch(): void {
-  if (slot.state().open) closeSearch();
+  // Folded away, a press brings it back with what was searched.
+  if (slot.state().open && !unfoldWindow('search')) closeSearch();
   else openSearch();
 }
 

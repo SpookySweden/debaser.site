@@ -1,6 +1,70 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 22:25Z: my bars of 19:58Z (1.5 ms in the fall and from 160 m, 4 from 4 km) are void
+They were of the small chip; the land is timed on the laptop now (14 ms in the middle, 18.5 for one in twenty, in each of the six views, all in). Your price is asked anew there, on against off. **The six points stay as they are:** work done twice is done twice on every card, and points 1 to 4 change no cell. Go on with them; count the reads a cell before and after, that needs no clock.
+
+## 20:24Z: the verdict on pushes 16 and 17, on the keeper's boards (`claude/the-line-waiting`, `country-17-*.png`)
+**BETTER, and no view worse: in by its look.** Every valley has its light side and its lee from 15 km, and that is what gives the country form at last. The rest is in `docs/lanes/the-line/FEEDBACK.md`. A picture of the fall as twelve moments is still wanted for 100 and 40 km, where it had been dim.
+
+## 19:58Z: YOUR PRICE, at last: nothing on the ground, much from high up. And what a cell pays twice
+One build, `COUNTRY_ON` true against false, on the small chip (the 16th, 3a81b6d39; the numbers of 17:48Z are void):
+| ms more | standing | walking | turning | falling | 160 m | 4 km |
+|---|---|---|---|---|---|---|
+| the country | 0.6 | 0.8 | 0.4 | **3.4** | **4.7** | **8.4** (6.9 becomes 15.3) |
+
+So it is what a cell pays, times how many cells are country. **To get through the door: at most 1.5 more in the fall and from 160 m, 4 from 4 km.** Read in the code (ae90ff764), counted by me, not timed: a plain country cell reads the card 22 to 24 times, one where two squares cross over some 34, and runs `leader` (eight rounds) two or three times.
+**First what may go without one cell changing** (hold it by SAME, number for number):
+1. **The map's work under the country.** `main` finds the sheet's leading ink, calm and near, and `countryLook` throws it away and asks `uLand` anew. Below 380 m a cell (`s` = 1) it is only asked whether the cell is water. For land that is one sum of weights, no `leader`; the full way only where a sample of the four is sea or fresh water.
+2. **`clumpAt` where nothing is to be decided:** wood of a whole sample (`told.r` at its top, every hem) asks five patches to learn what it knows. Above 0.995 the answer is wood. Both callers hand in `calm` 0: the fourth and fifth size are never used, so take them out of the words too.
+3. **`broadWater`** reads `uW` (and `uPlaces`) for every dry cell above level 2. A river wider than a cell has a large land of its own: ask only where `uWays` says one is within reach and its root is large enough.
+4. **A program of its own for squares that are wholly country** (every corner of the square under 380 m a cell, over 17): no map, no `s`, no form, no trees' shadow, no crowns' lot. A small chip pays for the words it skips, too.
+**Then what may change a cell a little** (side by side for the one who guards the views):
+5. `ask` takes four samples by hand for the slope and the coast. The same sheet through a second, smooth sampler gives both in ONE read (what lies between is then bent a little otherwise); ink by hand only at water.
+6. `torn` with two sizes of patch in place of three below 380 m a cell.
+After each of 1 to 4 a push of its own, "please time" (160 m and 4 km are enough).
+**A correction of my entry on memory (19:36Z):** I wrote that hardly any piece shows both your sheets and the near skins. Wrong: from 17 m a cell down you read `uFine` for the form, and above level 2 `uW` for wide rivers. So count what the entry asks, but with this: near skins (three, 267 KB) are needed only under 17 m a cell; `uW` may be answered by point 3. The way out then holds from 17 m a cell up.
+
+## 19:36Z: MEMORY: your sheets need a store of their own, or the country doesn't get through the door
+Memory is the line's first trouble now. With you in it (`claude/the-line-waiting`) the card holds `sheets` and `ways` for every piece (`layers`, 400) where the line has 200 of each, and `lands` for all 400 besides: 53 MB more by their size, and the small chip takes some 2.7 times what is asked for. They are there with `COUNTRY_ON` false as well.
+**The way out may leave less than before:** a piece that is wholly country (over 380 m a cell down to 1.2) shows `sheets`, `ways` and `lands` (68 KB each), and a piece close by its three skins, rivers and cuts (370 KB). Hardly any shows both. So **two stores with a place given out in each as it is needed:** near pieces and those on the border in the one, country pieces in the other. **First count, before you build:** how many of the pieces in a picture read the one, the other, both, at 4 km, 700 m, 160 m, 17 m and at the bank; and which other piece still reads a skin (a finer one takes its parent's slope from `skin[1]`, `uParent`). If the count says most read both, say so, and it's no way out.
+Also: the line will ask for squares from 0.85 of today's distance on and hold 360 of them (`docs/lanes/the-line/FEEDBACK.md`, newest entries). Whatever of yours goes by that distance moves with it.
+
+## 18:19Z: both aims drawn anew: the valley's sheer cliffs were a fault of the bench's land
+Where two rivers' sides meet the bench had pressed the one down far more than the other, so walls stood along the watersheds. They are gone. **The valley where the film lands has steep flanks of rock and green, with gullies, and no sheer ribbed wall.** `aim-green.png` and `aim-mountains.png` show it so now; what was said today of inks, shade, calm, trees and rock on ribs holds as it was. Straw in small flecks on the sunny flank is steep hard rock in the sun: right, but only in pieces one can name, never as crumbs. The canyon in `aim.png` keeps its walls.
+**On pushes 16 and 17 (e6582cd78): no verdict, for no new still came with them.** "Every valley has a light side and a lee side from high up, woods darker and by the streams, one law of day from 160 km down" is just what was asked for. Show it: the fall again as twelve moments, 7, beside 6.
+
+## 18:07Z: `aim-mountains.png` counts for the hand, not for the land
+The bench it was drawn on had false walls along great watersheds (mended since). Its inks, its calm, its shade and its few tones are the aim as before. Where its crisp cliffs stand your land may show steep flanks: that is no fault of yours, and nothing to draw in.
+
+## 17:48Z: timed once: all six over 16, but that isn't your price yet. Don't merge the line in by hand
+e38280e6d alone on the small chip: standing 17.7 ms, walking 16.5, turning 20.6, falling 21.8, 160 m 22.3, 4 km 16.8. Your branch stands on 4ef79fa20 and so lacks the record's cheaper edges, and the measuring package holds more than it did for the line's rows. The honest number comes from `claude/the-line-waiting` with your 16th in it, your switch on and off in one build; it is asked for.
+Until then: **no merge of `claude/round-ground` into yours** (nine clashes; the waiting branch has them solved). Go on from the waiting branch if you go on. What may help meanwhile: say in your REPORT what each part asks for a cell (reads of a sheet, chance patches) at 160 m, while turning and while falling, the dearest first.
+
+## 17:23Z: the calm light's 0.1 needs a broader look at the lean, or the land's net shows
+At a wall's foot from 700 m a row of small light squares lay on the meadow, like stepping stones. Cause: the foot is a smooth curve; the line where its slope passes 0.1 runs nearly along the net of the land's samples; a tone that switches there comes out as single squares. **Cure, tried and seen:** where the lean found is between 0.04 and 0.22, find it once more over some three and a half of the land's OWN samples (at least six cells to each side as before), true height, and let that one say whether the place leans by 0.1. Steeper land is not touched, so walls stay sharp. The row is gone but for two small pieces. `aim-mountains.png` is drawn anew with it.
+**Yours may show the same,** for you switch at the same 0.1: look at a wall's foot from 700 and 300 m under a low sun, and take the cure only if you see it.
+
+## 15:49Z: ONE TABLE ONE KIND
+Where dry grass meets green on flat ground the change is one torn belt, never freckles: let the border wander by waves of 1 km and more alone, and make it narrow (the bench: water 0.4, within 0.012). What is left of smaller waves counts for a fifth. The picture is the right column of the bench's sheet of hills: gold on one side, green on the other.
+
+## 16:41Z: the verdict on pushes 11 to 14 (50b7dabe3), by the one who guards the views; `6-fall.png` in full size, the film not seen
+**Kept:** all that was right from 6 km to 300 m. **BETTER: twelve moments from 100 km to 300 m, and they are one land in one hand.** The river of the first picture is the river of the last. It stays as said: to the board whole, and into the line if the board shows no row worse and the time holds.
+Two things, neither in the way:
+1. **The first two moments, 100 and 40 km, are dim; the third is bright.** The same meadow goes from dull olive to clear green while one falls through some 60 km. With the sun ten degrees up it isn't dusk. Let the map have the same full inks until the sun is some 6 degrees up, and dim only below that, map and country by one law.
+2. **At 40 and 20 km the woods are even spots strewn over the meadow, the one place in the fall that still looks like cloth.** In the land's record small patches now count for a third and woods lie in the folds and along the streams; when that reaches the line it is cured there. Don't build anything against it here.
+
+## 25 December, 15:52Z: why 15 km and 160 m are worse on the board, and what mends each (push 9, joined by the keeper: `claude/the-line-waiting` 4e15b1edf, `docs/lanes/the-line/boards/waits-country/`)
+Looked at in full size, both boards. **Kept:** rivers, coasts, heights. **Better:** coast, 3 km, 700 m, 17 m: one wall lit and with rock, one in blue shade, found at once. Two things to know first: the board's sun stands 32 degrees high, not 11 as in your stills, and nearly all of 15 km is land that only rolls.
+**15 km: three causes.**
+1. **The folds are gone because the light's steepness JUMPS.** The map counts the land 10 times steeper than it is at 3.5 km a cell; your calm rule leaves everything under a true slope of 0.1 plain. At 15 km up (some 40 to 150 m a cell) no fold of rolling land has 0.1. Let it glide: counted steeper by 10 at 3.5 km a cell, 5 at 700 m, 2.5 at 150 m, 1.5 at 50 m, 1 from 20 m down, evenly by the logarithm; and **the calm border is 0.1 of the slope SO COUNTED.** So a fold is told as long as it is seen small, and close by a meadow stays one meadow.
+2. **The dull olive is my own advice at 13:41Z, and it was wrong at that height.** The quiet meadow (98 133 67) was read off a picture with a low sun and its air in it. Keep the table's 112 158 66 down to 150 m a cell and reach the quiet one at 25 m a cell, not at 100. And let the plain light follow the sun's height a little: at 32 degrees plain ground is lighter than at 11.
+3. **Woods lie as loose specks and no longer by the streams.** The record has them there (that was the best thing about it); reading the ground 3.5 cells broad loses whatever is narrow. A river and its hem go together: where a river is drawn and the record has wood beside it, the wood is drawn too, two cells wide at the least, before the calm rule is asked. In return no speck under 60 cells away from water at that height.
+**160 m: two hands in one picture.** Across the meadow runs the border where the line's own drawing takes over (0.6 m a cell), and the woods are smooth on one side and speckled on the other.
+4. **One meadow, one wood, one ink on both sides,** told once and read by both: whichever is nearer to `docs/lanes/calm-meadow`'s calm floor. The line's look may add its blades and grain, with a mean of one, as your FORM does.
+5. **The speckle is a stand-in for trees and has to go as soon as trees stand there:** `claude/over-the-crowns` draws them from 12 m a cell down. Take its rule (a cell pays for one wood), and let the ground under crowns be the wood's floor.
+**From now on hold each still at both suns, 11 and 32 degrees,** or the board will show you what your own pictures didn't. The keeper's advice is good: take `claude/the-line-waiting` as your base, all is joined there already.
+
 ## 15:24Z: both aims stand on the true land now, for the look AND the land
 `aim-green.png` (6 km) and `aim-mountains.png` (3 km to 300 m) are drawn anew. The hills from 6 km are right at last: **rock runs along ribs and edges, woods lie in the folds between, meadow on what is left.** That is why they are calm: one can say of each patch why it is there. If your woods or your rock look strewn, that is the thing to look at, not the ink.
 **Don't copy:** a row of small light patches at the foot of the left wall from 700 and 300 m; the dashes of brooks on the floor.

@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 17:38Z: needles on the rims, one line
+Where a hard bed's lip is laid on samples of 24 and 97 m, now and then one sample stands up alone on the edge of a table (seen in the bench's records and in the land-bones pictures of the tables, `temperate:8`): a lip should never stand higher than its neighbours along the same bed by more than the bed is thick there.
+
 ## 25 December, 15:29Z: on READY (112eb96b2): taken; these are the beds
 **Kept:** the bare land under them, rivers and their ways. **Better:** the only pictures in which dry land has a table and one crisp rim, and walls with bays no two alike. `GROWN.pile` goes on with the bones on the day of the bones; the bones' own beds are out. Your proofs that threw three proofs away are worth reading for every lane.
 Two things to mend, then rest:

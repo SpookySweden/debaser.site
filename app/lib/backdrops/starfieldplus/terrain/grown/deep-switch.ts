@@ -2,6 +2,7 @@
  * WORLD LADDER: its one switch and its door, in a file of its own that loads nothing (the page, the tiles and the helpers may all read it). OFF: nothing under COUNTRY is grown, asked for
  * or loaded. It asks for `GROWN.rain` (`by-rain.ts`) too.
  */
+import { isFrozen, isRained } from '../by-cause';
 import type { World } from '../planet';
 import type { Deep } from './deep';
 import type { Land } from './pieces';
@@ -22,5 +23,4 @@ export function deepFiles(): Promise<void> | null {
 }
 
 /** The kinds of world the ladder is made for: all that have grown land (`pieces.ts` isGrown). */
-const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert', 'ice']);
-export const hasDeep = (w: World): boolean => GROWN.deep && KINDS.has(w.kind);
+export const hasDeep = (w: World): boolean => GROWN.deep && (isRained(w) || isFrozen(w));

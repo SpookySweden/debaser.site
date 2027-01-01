@@ -124,7 +124,7 @@ async function measure(page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__animate.setBrushValue('ink', { stabiliser: 0 }));
-  await page.keyboard.press('i');
+  await page.evaluate(() => window.__animate.setTool('ink'));
   for (let f = 0; f < BALL.length; f += 1) {
     await page.evaluate((frame) => window.__animate.goToFrame(frame), f);
     await pen(page, circle(BALL[f][0], BALL[f][1], 90));

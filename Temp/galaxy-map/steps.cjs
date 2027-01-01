@@ -1,0 +1,8 @@
+/* THE GALAXY'S MAP: the longest single piece of its making, alone, in plain node: each picture's share of it, ten makings in each of three galaxies.   node Temp/galaxy-map/steps.cjs [--screen 600x323] */
+'use strict';
+const { performance } = require('node:perf_hooks'), { open } = require('./kit.cjs'), i = process.argv.indexOf('--screen'), [w, h] = (i < 0 ? '600x323' : process.argv[i + 1]).split('x').map(Number);
+for (const nth of [3, 0, 6]) {
+  const me = open({ nth, w, h, over: {} }), M = me.L('cyclical/post-map.ts'), S = me.L('starfieldplus/hearth.ts'), O = me.L('cyclical/dive.ts'), all = []; void S; void O; const px = new Uint32Array(w * h), asked = () => ({ galaxy: me.g, kind: 'spiral', chart: me.L('cyclical/structure.ts').STRUCTURE_OF.get(me.g).chart, skeleton: () => sk, values: me.v, lit: true, cell: 5 }), sk = me.L('cyclical/skeleton.ts').skeletonOf('spiral', me.state.seed, me.R, me.g.holes?.[0]?.r ?? 10);
+  for (let r = 0; r < 11; r += 1) { M.postRoll(asked()); for (let k = 0; k < 12; k += 1) me.step(); const ms = []; for (let k = 0; k < 120 && M.mapNow(me.g).says === null; k += 1) { me.step(); const t = performance.now(); M.drawPostMap(asked(), px, me.palette, me.ground, false); ms.push(performance.now() - t); } if (r > 0) all.push(ms.filter((x) => x > 0.05)); }
+  console.log(`spiral ${nth}, ${w}x${h}: ${Math.max(...all.map((l) => l.length))} pictures at most, ${Math.max(...all.map((l) => l.reduce((a, b) => a + b, 0))).toFixed(1)} ms in all; the longest piece ${Math.max(...all.flat()).toFixed(1)} ms (each making's: ${all.map((l) => Math.max(...l).toFixed(1)).join(' ')})`);
+}

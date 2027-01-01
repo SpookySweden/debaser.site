@@ -1,6 +1,8 @@
 import type { BlockSays } from './cyclical/block-words';
+import type { PostSays } from './post-names';
 import { YEAR_S } from './shared/time-scale';
 import type { StormTag } from './starfieldplus/storms';
+import type { SystemSays } from './system-list';
 
 /**
  * The crash marks the background sends (CYCLICAL OMEGA, TURNS-AND-CRASHES X1, `Engine.marks`): plain data, as it came from the
@@ -118,6 +120,10 @@ export type Marks = {
   marks: MarkOut[];
   /** STORMS YOU CAN FOLLOW (R1205-20): the followed planet's storms, by name (`StormTags.tsx`); none: not said. */
   storms?: StormTag[];
+  /** THE GALAXY'S MAP: the words of a galaxy's map (`post-names.ts`); kept from message to message till another says otherwise. */
+  posts?: PostSays;
+  /** THE PICKER: the system one is at, its sun and its worlds (`system-list.ts`); kept from message to message, as `posts` is. */
+  system?: SystemSays;
   /** What the block has to say, while its switch is on (`cyclical/block.ts`). */
   block?: BlockSays;
   /** Screen pixels a cell, and the page's clock (ms) when it came: the hover's time ticks on from there. */
@@ -134,9 +140,9 @@ const isMode = (v: unknown): v is Marks['mode'] => v === 'smart' || v === 'all' 
 
 /** What the sky sent, kept (null, or anything that is not marks, clears them). */
 export function setBackdropMarks(next: unknown, cell: number): void {
-  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown; storms?: unknown; block?: unknown } | null;
+  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown; storms?: unknown; posts?: unknown; system?: unknown; block?: unknown } | null;
   const ok = raw !== null && typeof raw === 'object' && isMode(raw.mode) && typeof raw.rate === 'number' && Array.isArray(raw.marks);
-  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, at: performance.now(), ...(raw.block === undefined ? {} : { block: raw.block as BlockSays }) } : null;
+  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, posts: raw.posts === undefined ? current?.posts : (raw.posts as PostSays), system: raw.system === undefined ? current?.system : (raw.system as SystemSays), at: performance.now(), ...(raw.block === undefined ? {} : { block: raw.block as BlockSays }) } : null;
   if (marks === null && current === null) return;
   current = marks;
   for (const listener of listeners) listener();

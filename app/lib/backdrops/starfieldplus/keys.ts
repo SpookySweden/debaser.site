@@ -1,6 +1,7 @@
 /* OMEGA, THE KEYS: what each of the action buttons and keys does (`actOn`). (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
+import { EVEN_WHEEL } from '../even-wheel';
 import { photographer } from './photo';
 import { AIR } from './air';
 import { CAMERA_FROM, cameraClimb, cameraPan, cameraWheel, isEyeBody } from './terrain';
@@ -15,8 +16,8 @@ import { wheelAt } from './hands-picks';
 import { ageStars, keepAtlas } from './new-stars';
 import { type StarState, num, rushMode, simTime } from './state';
 import { stormAct } from './storms';
-import { TERRAIN_KEY_NOTCHES, TERRAIN_NOTCH, TERRAIN_PAN, terrainPoint } from './step-ground';
-import { clampPitch, fromDrawn, sizeOf, sunIn, toUniverse, visitTarget } from './whereabouts';
+import { TERRAIN_KEY_NOTCHES, TERRAIN_NOTCH, TERRAIN_PAN, rolledOver, terrainPoint } from './step-ground';
+import { fromDrawn, sizeOf, sunIn, tipPitch, toUniverse, visitTarget } from './whereabouts';
 
 /**
  * The FIND and POWERS keys, the wheel and the keyboard (`../../components/backdrops/CanvasBackdrop.tsx` hands the last two
@@ -37,6 +38,8 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     const c = terrain.c;
     const [u, v] = terrainPoint(state, env);
     if (action === 'wide') return void cameraClimb(c, CAMERA_FROM);
+    const notches = action === 'wheel-in' ? TERRAIN_NOTCH : action === 'wheel-out' ? -TERRAIN_NOTCH : action === 'zoom-in' ? TERRAIN_KEY_NOTCHES : action === 'zoom-out' ? -TERRAIN_KEY_NOTCHES : 0;
+    if (EVEN_WHEEL.on && state.features.omega && notches !== 0 && rolledOver(terrain, notches)) return;
     if (action === 'wheel-in' || action === 'wheel-out') return void cameraWheel(c, action === 'wheel-in' ? TERRAIN_NOTCH : -TERRAIN_NOTCH, u, v);
     if (action === 'zoom-in' || action === 'zoom-out') return void cameraWheel(c, action === 'zoom-in' ? TERRAIN_KEY_NOTCHES : -TERRAIN_KEY_NOTCHES, 0, 0);
     if (action === 'left' || action === 'right' || action === 'up' || action === 'down') terrain.sun = null;
@@ -196,7 +199,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       const [sideways, upward] = action === 'left' ? [-0.18, 0] : action === 'right' ? [0.18, 0] : action === 'up' ? [0, 0.12] : [0, -0.12];
       if (visit !== null) {
         visit.yaw += sideways;
-        visit.pitch = clampPitch(visit.pitch - upward);
+        visit.pitch = tipPitch(visit.pitch, visit.pitch - upward);
       } else if (rushMode(values)) {
         camera.yaw += sideways;
         camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + upward));

@@ -1,5 +1,11 @@
-import type { Cycle } from './rails';
-import { mix, pixel } from '../engine';
+import { patchRailsOf, type Cycle, type Ripples } from './rails';
+import { mix, pixel, type Palette } from '../engine';
+import { stretchedInk, SEEING } from '../seeing/looking';
+import { WIDTH } from './cosmology';
+import { BEHIND, behindOf, redOf, thenOf, type Behind } from './looking-back';
+import { SMALL } from '../starfieldplus/nightsky';
+import { overPage } from '../starfieldplus/on-page';
+import type { Camera } from '../starfieldplus/universe';
 import { WEBSKY, type SkyGalaxy } from './websky';
 
 /**
@@ -79,4 +85,79 @@ export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly 
   }
   kept = { of: sky, cycle, step, palette, ground, list };
   return list;
+}
+
+/** One speck behind the map as it is handed to the night sky: and which it is, when its light set off, and whether its galaxy was alight then. */
+type BehindNow = NightGalaxy & { of: Behind; then: number; shone: boolean };
+type BehindKept = { near: readonly NightGalaxy[] | null; deal: readonly Behind[] | null; palette: unknown; ground: number; layer: string; steps: number[]; parts: BehindNow[][]; list: readonly NightGalaxy[] };
+let behindKept: BehindKept = { near: null, deal: null, palette: null, ground: 0, layer: '', steps: [], parts: [], list: [] };
+/**
+ * LOOK BACK (`looking-back.ts`): `near`, and behind the map every far speck of the night sky dealt from `seed`, each as it was when its light set off: alight if its galaxy was, in the ink that one had, redder by the way it has come.
+ * One cell each, no brighter than they always were. From THE TURN on how many there are is the night sky's own rule again (what the law says of the ending is a question still open); how they look stays the law's.
+ * A part of them at a time (`BEHIND.parts`), each at its own moment of the step, so that no picture has all the work; and each for the moment its step begins, so that one minute is one sky however it was come to.
+ */
+export function withBehind(near: readonly NightGalaxy[], cycle: Ripples & Pick<Cycle, 'ignite' | 'swallow'>, seed: number, f: number, lives: () => (ignite: number, tau: number, f: number) => { ink: number; left: number }, palette: Palette, ground = 0): readonly NightGalaxy[] {
+  if (!(f >= 0 && f < 1)) return near;
+  const deal = behindOf(cycle, seed);
+  if (behindKept.deal !== deal || behindKept.palette !== palette || behindKept.ground !== ground || behindKept.layer !== SEEING.layer) behindKept = { near: null, deal, palette, ground, layer: SEEING.layer, steps: [], parts: [], list: [] };
+  const kept = behindKept;
+  let inkOf: ReturnType<typeof lives> | null = null;
+  let changed = kept.near !== near;
+  for (let part = 0; part < BEHIND.parts; part += 1) {
+    const step = Math.floor(f * NIGHTMAP.steps + part / BEHIND.parts);
+    if (kept.steps[part] === step) continue;
+    kept.steps[part] = step;
+    kept.parts[part] = behindAt(deal, part, cycle, Math.max(0, (step - part / BEHIND.parts) / NIGHTMAP.steps), (inkOf ??= lives()), palette);
+    changed = true;
+  }
+  if (changed) Object.assign(kept, { near, list: near.concat(...kept.parts) });
+  return kept.list;
+}
+/** Every `BEHIND.parts`th of the specks, from `part` on, as they are seen at `f`. */
+function behindAt(deal: readonly Behind[], part: number, cycle: Ripples & Pick<Cycle, 'ignite' | 'swallow'>, f: number, inkOf: (ignite: number, tau: number, f: number) => { ink: number; left: number }, palette: Palette): BehindNow[] {
+  const lives = patchRailsOf(cycle);
+  // (Asked of the galaxies, not of the map's dots, which go by DETAIL; and by all parts for one moment of the step, as `shareAlight` keeps one answer a step.)
+  const [over, there] = [ease((f - WIDTH.turn) / BEHIND.over), BEHIND.own * shareAlight(lives, (Math.floor(f * NIGHTMAP.steps + 1e-6) + 0.5) / NIGHTMAP.steps)];
+  const list: BehindNow[] = [];
+  for (let n = part; n < deal.length; n += BEHIND.parts) {
+    const b = deal[n];
+    const then = thenOf(f, b.off);
+    if (then === null) continue;
+    const law = alight(lives, b.patch, then);
+    const lit = law + over * (ease((there - b.rank) / 0.05) - law);
+    if (lit <= 0) continue;
+    const { ink, left } = inkOf(lives.ignite[b.patch], lives.tau[b.patch], then);
+    const red = redOf(f, then);
+    list.push({ x: b.x, y: b.y, z: b.z, shape: 0, flat: 1, lean: 0, ink: stretchedInk(palette, ink, left, red), lit: lit * b.bright * Math.min(1, red ** -BEHIND.fades), of: b, then, shone: law > 0.05 });
+  }
+  return list;
+}
+
+/** How far from a far galaxy the pointer may be, in cells, to be pointing at it. */
+const POINTED = 2.5;
+/**
+ * LOOK BACK, THE WORDS: which of the specks behind the map the pointer (`x`, `y`) is at in the picture just drawn, seen by `camera`, as `withBehind` last had them; the nearest of them that is truly to be SEEN there: its cell holds
+ * the very light the night sky laid in it (`nightsky.ts` `drawSmall`'s own sum; `shown`: how much of a thing in that direction it lays, over `black`), and no sun, cloud, world or day since. Null: none, or none whose galaxy shone when that light set off.
+ */
+export function behindUnder(picture: Uint32Array, w: number, h: number, camera: Camera, x: number, y: number, shown: (x: number, y: number, z: number) => number, black: number): { then: number; off: number } | null {
+  let best: BehindNow | null = null;
+  let nearest = POINTED;
+  for (const list of behindKept.parts) for (const g of list) {
+    const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
+    if (!g.shone || depth < 0.2) continue;
+    const sx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * camera.focal;
+    const sy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * camera.focal;
+    const gap = Math.hypot(Math.floor(sx) + 0.5 - x, Math.floor(sy) + 0.5 - y);
+    if (gap >= nearest || sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+    const lit = g.lit * shown(g.x, g.y, g.z);
+    if (lit <= 0.02 || picture[Math.floor(sy) * w + Math.floor(sx)] !== overPage(black, g.ink, SMALL.dot * lit)) continue;
+    [best, nearest] = [g, gap];
+  }
+  return best === null ? null : { then: best.then, off: best.of.off };
+}
+/** When the oldest light of them all set off, of those alight as `withBehind` last had them (a share of the cycle; null: none is). */
+export function oldestLight(): number | null {
+  let then: number | null = null;
+  for (const list of behindKept.parts) for (const g of list) if (g.shone && g.lit > 0.02 && (then === null || g.then < then)) then = g.then;
+  return then;
 }

@@ -34,7 +34,7 @@ const CARD = path.join(SF, '..', 'cyclical', 'edit-model.ts');
 const at = (f) => (f === 'edit-model.ts' ? CARD : path.join(SF, f));
 const PLANTS = [
   { n: 1, red: 'WHICH', file: 'terrain/shattered.ts', from: 'if (age >= SHATTER.age || light < SHATTER.light) return false;', to: 'if (age >= SHATTER.age) return false;' },
-  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'age: 0.5 }));', to: 'age: 0.6 }));' },
+  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'return worldBasics(body, sys.suns[0]).kind;', to: 'return worldBasics(body, sys.suns[0], undefined, 0.6).kind;' },
   { n: 3, red: 'OTHERS', file: 'terrain/planet.ts', from: "  const torn = w.kind === 'shattered';\n  if (torn) {\n    for", to: "  const torn = w.kind === 'shattered' || w.kind === 'temperate';\n  if (torn) {\n    for" },
   { n: 4, red: 'TILT', file: 'terrain/shattered.ts', from: 'const k = (LEAN_LEAST + LEAN_MORE * roll(n, 5))', to: 'const k = 0 * (LEAN_LEAST + LEAN_MORE * roll(n, 5))' },
   { n: 5, red: 'TILT', file: 'terrain/shattered.ts', from: 'const SIZES = 0.18;', to: 'const SIZES = 0;' },
@@ -42,14 +42,14 @@ const PLANTS = [
   { n: 7, red: 'SEAMS', file: 'terrain/biome.ts', from: 'seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter)', to: 'seamAt(w, x, y, z, OUT[4], true, jitter)' },
   { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: 'b[k] = glow ? a[k]', to: 'b[k] = glow ? b[k]' },
   { n: 9, red: 'DRY', file: 'terrain/planet.ts', from: 'if (torn) lin = fillSeam(lin);', to: 'if (torn) fillSeam(lin);' },
-  { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "'desert', 'eye']", to: "'desert', 'eye', 'shattered']" },
+  { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "isFrozen(w) || w.kind === 'eye';", to: "isFrozen(w) || w.kind === 'eye' || w.kind === 'shattered';" },
   { n: 11, red: 'WHOLE', file: 'terrain/planet.ts', from: 'if (torn) tearSlope(w, a, n, DE, near * 3);', to: '' },
   { n: 12, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * FILLED[0] + FILLED[1] * RIFT[1];', to: 'cx = cx * FILLED[0];' },
   { n: 13, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx += dr * ROUGH[1];', to: '' },
   { n: 14, red: 'SAME', file: 'terrain/planet.ts', from: 'const edge = d1 - d2;', to: 'const edge = d1 - d2; if (torn && fp > 0.005) height += 0.12;' },
   { n: 15, red: 'AFAR', file: 'true-colour.ts', from: 'shattered: [[[BIOME.BASALT, 1]]]', to: 'shattered: [[[BIOME.DEEP, 1]]]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "shattered: 'SHATTERED WORLD', ", to: '' },
-  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: b.air || 0.008, starDistance, locked }' },
+  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'firstFacts({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'firstFacts({ id: b.id, kind, radius: b.r, air: b.air || 0.008, spin: b.spin, axis: b.axis, starDistance, locked }' },
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
   { n: 20, red: 'WHITE', file: 'terrain/biome.ts', from: 'BIOME.ROCK : BIOME.BASALT;\n  }', to: 'BIOME.SNOW : BIOME.BASALT;\n  }' },
   { n: 21, red: 'QUIET', file: 'terrain/palette.ts', from: 'shade(mix(a[k], b[k], 0.3), YOUNG_ROCK)', to: 'b[k]' },
@@ -474,7 +474,9 @@ const warm = (c) => (c & 255) > 150 && (c & 255) > ((c >>> 16) & 255) * 1.8 && (
 if (ask('NIGHT')) {
   let least = Infinity;
   let other = 0;
-  for (const m of mine) { let n = 0; for (const c of disc(m, true)) if (warm(c)) n += 1; else if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 130) other += 1; least = Math.min(least, n); }
+  // (On the ball: outside its edge its air is lit from behind, by ONE LIGHT (terrain/one-light.ts) brightly.)
+  const onBall = (i) => (i % 200 - 99.5) ** 2 + (Math.floor(i / 200) - 99.5) ** 2 < 91 ** 2;
+  for (const m of mine) { let n = 0; for (const [i, c] of disc(m, true).entries()) if (!onBall(i)) continue; else if (warm(c)) n += 1; else if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 130) other += 1; least = Math.min(least, n); }
   claim('NIGHT', least >= 60 && other < 40, `${least} cells or more glow lava's own orange on the dark side of every one, from orbit, and ${other} on all of them glow any other colour`);
 }
 if (ask('WHOLE1')) {

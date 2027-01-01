@@ -9,8 +9,9 @@
  *     and are told apart by the pattern lying on them (`PATTERN_OF`);
  *   - the clouds look as they did (Luke: "the clouds actually look okay"); their shadow is one steady kind of its own.
  */
+import { isFrozen } from './by-cause';
 import { mix, shade, type Palette } from '../../engine';
-import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
+import { BELTS, BIOME, BIOMES, biomeAt, isSea, isSeaIce, slopeOfOut } from './biome';
 import { COOLS, TONGUE_BLUE, TONGUE_DARK, iceShade, isIced } from './grown/frost';
 import type { Hue } from './hue';
 import { GLOWS, TONES, hasFloors, isDried, keepLight, mixBelts, reefTones } from './palette';
@@ -106,19 +107,19 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // (But the last pool of a dried sea, grown/dry.ts, is the dark eye of its pan.)
     if (!isDried(w)) for (const half of [0, BIOMES]) take(BIOME.DEEP + half, BIOME.SEA);
     // (And its ice, on land or water, one white: a frozen sea is only a water of its own on a world frozen over.)
-    if (w.kind !== 'ice') for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold);
+    if (!isFrozen(w)) for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold);
   }
   const blue = palette['royal-blue'] ?? out[BIOME.SEA * TONES + 2];
   for (let b = 0; b < BIOMES * 2; b += 1) {
     const kind = b % BIOMES;
     if (GLOWS.has(kind)) continue;
     const k = b * TONES;
-    if (kind === BIOME.SEA_ICE && (w.kind === 'ice' || w.kind === 'eye')) {
+    if (kind === BIOME.SEA_ICE && (isFrozen(w) || w.kind === 'eye')) {
       // (Frozen water is still water: bluer than any ice that lies on land.)
       for (let n = 0; n < TONES; n += 1) out[k + n] = mix(out[k + n], shade(blue, 0.5 + 0.25 * n), 0.34);
       continue;
     }
-    if (isSea(kind) && kind !== BIOME.SEA_ICE) continue;
+    if (isSea(kind) && !isSeaIce(kind)) continue;
     // The tones in strong steps: a shaded face, the ground lying level, a face to the sun.
     const base = out[k + 2];
     out[k + 1] = mix(out[k + 1], shade(base, 0.54), 0.7);
@@ -138,9 +139,9 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     const cool = iceShade(palette);
     for (const b of COLD) for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) {
       const k = (b + half) * TONES + n;
-      out[k] = n < 2 ? keepLight(cool, out[k]) : w.kind === 'ice' ? mix(out[k], keepLight(cool, out[k]), COOLS) : out[k];
+      out[k] = n < 2 ? keepLight(cool, out[k]) : isFrozen(w) ? mix(out[k], keepLight(cool, out[k]), COOLS) : out[k];
       // (The ice of a tongue is blue and a little darker than the snow about it; a frozen sea is bluer still.)
-      if (b === BIOME.ICE && w.kind === 'ice') out[k] = shade(mix(out[k], keepLight(blue, out[k]), TONGUE_BLUE), TONGUE_DARK);
+      if (b === BIOME.ICE && isFrozen(w)) out[k] = shade(mix(out[k], keepLight(blue, out[k]), TONGUE_BLUE), TONGUE_DARK);
     }
   }
   oldAndYoung(w, out, white);

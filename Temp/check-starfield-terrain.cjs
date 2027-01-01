@@ -203,6 +203,7 @@ function load(root) {
   // world's sunlit highland relief from orbit 4.45 against 6.9 (flatter planes and ranges 0.65x as tall: by design); STREAMS 172 of 3209 stream samples dry (round
   // eight draws no stream on bare rock, nor on snow and ice but on an ice world: carried by r8-look RIVERS, which counts those left out); CRISP no checkerboard
   // (its flat tones: by design); GLINT 25 glint cells over the 'land' view against 13 allowed (the far horizon of that frame shows sea: I:\DEBASER\sessions\handovers\r8-glint-frame.png).
+  require(path.join(dir, 'terrain', 'one-light.js')).ONE_LIGHT.on = false; // (ONE LIGHT, terrain/one-light.ts, 2026-12-27: OFF here, named: these claims know land, sea, day and night by the inks before it. Its own proof: check-terrain-one-light.)
   if (!process.env.R8_ON) require(path.join(dir, 'terrain', 'finish.js')).R8.on = false; // R8_ON=1: see what round eight does to its claims (measured, not kept)
   return {
     // T5: every terrain state here bakes a world's rivers in one go on arrival, so no frame depends on the machine's speed
@@ -3013,7 +3014,7 @@ const MUTATIONS = [
   { name: 'the tiles never baked again once the rivers are done (they stay dry)', file: 'tiles.js', from: /wt\.stale = all;/, to: '', red: ['RIVERS'] },
   { name: 'no valleys (the carve ignored)', file: 'tiles.js', from: /if \(RO\.carve > 0\)\s*t\.height\[k\] -= RO\.carve;/, to: '', red: ['RIVERS'] },
   { name: "a lake not lying at its level", file: 'tiles.js', from: /if \(RO\.lake > 0\.5 && ground < RO\.level\)\s*t\.height\[k\] = RO\.level;/, to: '', red: ['RIVERS'] },
-  { name: 'rivers never frozen', file: 'tiles.js', from: /\(0, biome_1\.frozenAt\)\(w, t\.biome\[k\], P\[0\], P\[1\], P\[2\], h\) \|\| w\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
+  { name: 'rivers never frozen', file: 'tiles.js', from: /\(0, biome_1\.frozenAt\)\(w, t\.biome\[k\], P\[0\], P\[1\], P\[2\], h\) \|\| \(0, by_cause_1\.isFrozen\)\(w\) \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
   { name: 'no green banks (river nearness ignored)', file: 'tiles.js', from: /if \(depth > 0 && RO\.carve \/ depth > jitter\)\s*t\.biome\[k\] = [^;]*;/, to: '', red: ['RIVERS'] },
   { name: 'green banks outside the valleys (dry ground greened anywhere)', file: 'tiles.js', from: /else if \(RO\.carve > 0 && banked\(w, t\.biome\[k\]\)\) \{([\s\S]*?)RO\.carve \/ depth > jitter/, to: 'else if (BANKS.has(t.biome[k])) {$1 1 > jitter', red: ['RIVERS'] },
   { name: "the raycast's heights read in the wrong frame (M, not its transpose)", file: 'globe.js', from: /M\[0\] \* x \+ M\[1\] \* y \+ M\[2\] \* z, M\[3\] \* x \+ M\[4\] \* y \+ M\[5\] \* z, M\[6\] \* x \+ M\[7\] \* y \+ M\[8\] \* z/, to: 'M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z', red: ['COASTMATCH'] },
@@ -3028,7 +3029,7 @@ const MUTATIONS = [
   { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
   // T4b: each kind's air (the table ignored; globe.ts not passing the kind on).
   { name: "each kind's air ignored (all Earth-like)", file: 'atmosphere.js', from: /const own = kind === undefined \? undefined : exports\.KIND_AIR\[kind\];/, to: 'const own = undefined;', red: ['KINDAIR'] },
-  { name: "the globe's air made without the world's kind", file: 'globe.js', from: /v\.airHeight, w\.kind\);/, to: 'v.airHeight);', red: ['KINDAIR'] },
+  { name: "the globe's air made without the world's kind", file: 'globe.js', from: /v\.airHeight, w\.first === undefined \? w\.kind : \(0, by_cause_1\.airOfWorld\)\(w\)\);/, to: 'v.airHeight);', red: ['KINDAIR'] },
   // T4b: valley fog (no surroundings; all day; glowing in the dark; from orbit; a step).
   { name: 'the fog read from its own tile (no surroundings: no valleys)', file: 'globe.js', from: /for \(let n = 0; n < exports\.FOG_UP && c\.parent !== null; n \+= 1\)\s*c = c\.parent;/, to: '', red: ['FOG'] },
   { name: 'fog all day (FOG_NOON past the zenith)', file: 'globe.js', from: /exports\.FOG_NOON = 0\.5;/, to: 'exports.FOG_NOON = 2;', red: ['FOG'] },
@@ -3072,7 +3073,7 @@ const MUTATIONS = [
   { name: "a stream's valley cut as well as the river's", file: 'tiles.js', from: /SO\.carve - MOVES\[o \+ 4\]/, to: 'SO.carve', red: ['STREAMS'] },
   { name: 'a tile gathering its streams from too near', file: 'tiles.js', from: /Math\.sqrt\(far\)/, to: 'Math.sqrt(far) * 0.3', red: ['STREAMS'] },
   { name: 'streams down faces too steep to hold one', file: 'tiles.js', from: /if \(sx \* sx \+ sy \* sy \+ sz \* sz > FROZEN_STEEP \* FROZEN_STEEP\)\s*continue;/, to: '', red: ['STREAMS'] },
-  { name: 'streams never frozen', file: 'tiles.js', from: /iced\(t, a, b, k, net\.world\) \|\| net\.world\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
+  { name: 'streams never frozen', file: 'tiles.js', from: /iced\(t, a, b, k, net\.world\) \|\| \(0, by_cause_1\.isFrozen\)\(net\.world\) \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
   { name: "only a cell's own streams looked for (a seam where its tree reaches past it)", file: 'subrivers.js', from: /for \(let d = 0; d < 8; d \+= 1\) \{\s*const to = /, to: 'for (let d = 0; d < 0; d += 1) { const to = ', red: ['STREAMS'] },
   // T7 CRISP and WISPS: rock and snow a cell at a time; the far clouds broken up.
   { name: 'rock and snow close in shaded smoothly again', file: 'globe.js', from: /if \(crisp > 0 && clear && day &&/, to: 'if (false && clear && day &&', red: ['CRISP'] },

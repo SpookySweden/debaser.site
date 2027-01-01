@@ -70,6 +70,9 @@ const TYPE = [
   ['text-show-line', "SHOW VIEW: the act's line"],
   ['text-show-corner', "SHOW VIEW: OMEGA's corner"],
   ['text-show-card', 'SHOW VIEW: the small lines'],
+  ['text-map-name', "the words of a galaxy's map (wider with the window)"],
+  ['text-system-name', "a world's name in the list at a sun (wider with the window)"],
+  ['text-system-line', 'the line under it (wider with the window)'],
 ] as const;
 
 const FACES = [

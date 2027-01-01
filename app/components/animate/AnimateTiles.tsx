@@ -9,9 +9,11 @@ import { explainFrom, type Explanation } from '../../lib/ui/explain';
 const TILE = `key cursor-pointer whitespace-nowrap px-2 py-1.5 text-center text-heading leading-tight disabled:cursor-not-allowed ${KEY_FOCUS}`;
 const TILE_ON = `${TILE} key-fill key-on [--key-fill:var(--color-ink)] text-paper`;
 /** About the widest word, FILL ERASER, at the interface's own size. */
-const TILE_WIDTH = 152;
+export const TILE_WIDTH = 152;
+/** Between two tiles (`gap-1`). */
+export const TILE_GAP = 4;
 
-export type TileItem = { label: string; words: Explanation; run: () => void; on?: boolean; disabled?: boolean; name?: string };
+export type TileItem = { label: string; words: Explanation; run: () => void; on?: boolean; disabled?: boolean; name?: string; /** The keys that do the same, for the pointer's tip. */ keys?: string };
 
 /** How many tiles fit across what's left of the sheet: a narrow or zoomed window gets fewer, never a block cut off. */
 export function useTileColumns(most: number): number {
@@ -21,7 +23,7 @@ export function useTileColumns(most: number): number {
 
 export function Tile({ item, onPress }: { item: TileItem; onPress: (item: TileItem) => void }) {
   return (
-    <button type="button" className={item.on === true ? TILE_ON : TILE} aria-pressed={item.on} aria-label={item.name} disabled={item.disabled} data-animate-tile={item.label} onClick={() => onPress(item)} {...explainFrom(item.words)}>
+    <button type="button" className={item.on === true ? TILE_ON : TILE} aria-pressed={item.on} aria-label={item.name} disabled={item.disabled} title={item.keys === undefined || item.keys === '' ? undefined : item.keys} data-animate-tile={item.label} onClick={() => onPress(item)} {...explainFrom(item.words)}>
       {item.label}
     </button>
   );

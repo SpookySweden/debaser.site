@@ -130,6 +130,6 @@ assert.equal(playing(null, null, { playing: false, video: true }), false, 'that 
 assert.equal(playing(null, null, { playing: true, video: false }), false, 'a room playing a song');
 assert.equal(playing('video', true, { playing: true, video: true }), false, 'your room on the floating player: its player, not the room record, says paused');
 const windowCode = read('app/components/MediaWindow.tsx');
-assert.match(windowCode, /const canPreview = previewAllowed\(settings\) && !videoPlaying;/, 'the window\'s cards preview only while no video plays');
+assert.match(windowCode, /const canPreview = previewAllowed\(settings\) && !videoPlaying && !resting;/, 'the window\'s cards preview only while no video plays and the window is not folded away');
 
 console.log('hover preview: all checks passed');

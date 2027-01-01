@@ -1,0 +1,38 @@
+/**
+ * The windows of a gas world kept in a helper thread (the second of the near clouds': `ring-hand.ts` calls this): it has windows of its own (`skin.ts` `tend`) round the place it is told, some
+ * rows at an asking; what was made or lit anew is said back, and the page lays it in its own (`rows.ts`).
+ */
+import { type Skin, type SunLine, WINDOW, tend } from './skin';
+
+/** The place under the camera (the map's squares), how fine, how many rows at most, the sun's line; `room`: a buffer to say it in, if there is one. */
+export type RowsAsked = { readonly world: number; readonly x: number; readonly y: number; readonly want: number; readonly rows: number; readonly sun: SunLine; readonly room: ArrayBuffer | null };
+/** One level: its corner, whether it is whole, what stands where, and which of its rows are said anew, one behind the other in the room. */
+export type RowsLevel = { readonly l: number; readonly x: number; readonly y: number; readonly done: boolean; readonly stands: Uint8Array | null; readonly rows: Int16Array };
+/** (`room` null: it knows no such world.) */
+export type RowsMade = { readonly levels: readonly RowsLevel[]; readonly room: ArrayBuffer | null; readonly ms: number };
+
+/** A row in the room: its squares' four numbers, their tones, their heights, their light. */
+export const ROW_BYTES = WINDOW * 7;
+export function rowsOf(skin: Skin, said: RowsAsked): RowsMade {
+  const from = performance.now(), levels: RowsLevel[] = [];
+  tend(skin, said.x, said.y, said.want, said.rows, said.sun);
+  let many = 0;
+  for (const [l, level] of skin.levels.entries()) {
+    if (l === 0) continue;
+    const rows: number[] = [];
+    for (let r = 0; r < WINDOW; r += 1) if (level.fresh[r] !== 0) { rows.push(r); level.fresh[r] = 0; }
+    many += rows.length;
+    levels.push({ l, x: level.x, y: level.y, done: level.done, stands: rows.length > 0 ? level.stands : null, rows: Int16Array.from(rows) });
+  }
+  const room = said.room !== null && said.room.byteLength >= many * ROW_BYTES ? said.room : new ArrayBuffer(Math.max(64, many) * ROW_BYTES), into = new Uint8Array(room);
+  let at = 0;
+  for (const { l, rows } of levels) {
+    const { cells, tops, high, lit } = skin.levels[l];
+    for (const r of rows) {
+      const q = r * WINDOW;
+      into.set(cells.subarray(q * 4, (q + WINDOW) * 4), at); into.set(tops.subarray(q, q + WINDOW), at + WINDOW * 4); into.set(high.subarray(q, q + WINDOW), at + WINDOW * 5); into.set(lit.subarray(q, q + WINDOW), at + WINDOW * 6);
+      at += ROW_BYTES;
+    }
+  }
+  return { levels, room, ms: performance.now() - from };
+}

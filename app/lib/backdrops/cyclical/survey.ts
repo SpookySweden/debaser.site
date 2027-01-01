@@ -3,7 +3,6 @@ import type { Values } from '../knobs';
 import { layerOfValues } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
 import { forgetGo, goOf } from './click-go';
-import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { shownScale, type Round, type Thing } from './darkmatter';
@@ -11,9 +10,12 @@ import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
+import { mapSpread } from './drawing-out';
 import { H, W } from './rails';
+import { foldOn, SHEET, wayOn } from './sheet';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { pageTells } from '../system-list';
+import { camForDot, comesOver, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -120,9 +122,23 @@ export function edgeAt(f: number, share: number): number {
   return share >= 1 ? 0 : 1 - ease((1 - shownScale(f)) / (1 - share));
 }
 
-const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
-const spreadNow = (cosmos: CyclicalState): number => spreadAt(cosmos.rails.f);
+const [fold, nearOn] = [foldOn, wayOn];
+const spreadNow = (cosmos: CyclicalState): number => mapSpread(cosmos.n, cosmos.rails.f);
+
+/** Each web's camera that a roll has sent to the edge: how near that was then. */
+const SENT = new WeakMap<Root, number>();
+/**
+ * Whether one stands at the web's edge, as far out as it goes. A camera sent there is there until it is sent nearer, however far space has spread since: in an hour of ten minutes the
+ * edge moves on by a hundredth a second, and whoever rolled once a second was asked to be within a thousandth of it, and never got out. (Coming there it counts from half a roll off.)
+ */
+const atEdge = (cosmos: CyclicalState): boolean => {
+  const { cam, camTo } = cosmos.root, edge = 1.001 / spreadNow(cosmos);
+  return (camTo.z <= edge || SENT.get(cosmos.root) === camTo.z) && cam.z <= Math.max(edge, camTo.z * Math.sqrt(ZOOM.step));
+};
+/** Told after each roll out. */
+const sentOut = (cosmos: CyclicalState): void => {
+  if (cosmos.root.camTo.z * spreadNow(cosmos) <= 1.001) SENT.set(cosmos.root, cosmos.root.camTo.z);
+};
 
 /** (A hair off the web's own middle: a moved camera draws what crosses an edge on both sides of it, and here both show.) */
 const MIDDLE: Cam = { ...HOME_CAM, x: HOME_CAM.x + 1e-9 };
@@ -179,7 +195,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   const { n, detail } = cosmos;
   const from = { ...nearEnd(state, { left, picked: null, n, detail }, env) };
   // (The whole web already, dragged somewhere: the chart keeps its middle there.)
-  const whole = from.z * spreadNow(cosmos) <= 1.001;
+  const whole = from.z * spreadNow(cosmos) <= 1.001 || (state.rung === 'cosmos' && atEdge(cosmos));
   const to = whole && left.roamed ? { x: from.x, y: from.y, z: 1 } : { ...MIDDLE };
   const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true };
   const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, tick: 0, drawn: 0, swaps: new Map(), rolls: [] };
@@ -466,7 +482,7 @@ function leftOut(all: Stands[], bare: Uint32Array, across: Side, down: Side, env
 }
 
 /** The whole universe on the screen, to all four edges of it: in its box, and round it the web going on, in the same light. */
-function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, bare = false): void {
   const { cosmos } = state;
   const { own } = survey;
   const { w, h } = env;
@@ -481,6 +497,22 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     const off = (y0 + bh / 2 - h / 2) * edgeAt(f, fitShare(env));
     own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    own.cam = cam;
+    return;
+  }
+  if (SHEET.flat) {
+    // THE DRAWING OUT: the map goes round no more; what stands beside it is drawn with it, so the window is one picture, through a camera that has it where the box is.
+    const cells = bw / W;
+    own.cam = { ...cam, x: cam.x - (x0 + bw / 2 - w / 2) / cells, y: cam.y - (y0 + bh / 2 - h / 2) / cells, z: cam.z * (cells / Math.max(w / W, h / H)) };
+    own.charted = true;
+    cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    own.charted = false;
+    const seenBy = own.cam;
+    own.cam = cam;
+    comesOver(cosmos, pixels, w, h, (before) => drawChart(state, survey, values, before, palette, env, true));
+    own.cam = seenBy;
+    drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
+    if (survey.mode === 'on') drawGoBracket(cosmos, pixels, palette, env);
     own.cam = cam;
     return;
   }
@@ -508,6 +540,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     const out = leftOut(standing(survey, cosmos, round.places.length > 0 ? round.places : holesWhole(cosmos, inside), round.hold, across, down, bw, bh, env), round.bare, across, down, env);
     for (let n = 0; n < out.length; n += 2) pixels[out[n]] = out[n + 1];
   }
+  if (bare) return;
   // The marks go over all of it, through a camera that has the window where the box is: a ring by the seam is whole, and there once.
   const per = bw / W;
   own.cam = { ...cam, x: fold(cam.x - (x0 + bw / 2 - w / 2) / per, W), y: fold(cam.y - (y0 + bh / 2 - h / 2) / per, H), z: cam.z * (per / Math.max(w / W, h / H)) };
@@ -614,14 +647,18 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
 const ARROWS: ReadonlySet<string> = new Set(['left', 'right', 'up', 'down']);
 
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
+  // (THE PICKER's list, telling of itself: no touch, or the whole universe would go again as it comes.)
+  if (pageTells(name)) return omegaEngine.action?.(state, name, values, env);
   const survey = SURVEYS.get(state);
   if (survey === undefined) {
     if (name === SURVEY_ACTION) return start(state, values, env);
     // Rolled out as far as the web goes, once more: the last of it.
     const { cosmos } = state;
-    const least = 1.001 / spreadNow(cosmos);
-    if ((name === 'wheel-out' || name === 'zoom-out') && state.rung === 'cosmos' && cosmos.root.cam.z <= least && cosmos.root.camTo.z <= least) return start(state, values, env);
-    return omegaEngine.action?.(state, name, values, env);
+    const out = name === 'wheel-out' || name === 'zoom-out';
+    if (out && state.rung === 'cosmos' && atEdge(cosmos)) return start(state, values, env);
+    omegaEngine.action?.(state, name, values, env);
+    if (out && state.rung === 'cosmos') sentOut(cosmos);
+    return;
   }
   if (name === SURVEY_ACTION || name === 'wide') {
     if (survey.mode === 'there') return;

@@ -17,8 +17,7 @@
  *      their share given, or takes it, or has nothing, by who they all are; nothing is lost on the way, and nobody comes back to hatred;
  *  11. a stranger is let in, and a child had, by the bread each one knows of: own store, stores seen, stores heard of; nobody dies of a
  *      sum over the ground;
- *  12. a small child that starves in the night gets whoever raises it out of bed, if there is food they would give it; with none, they
- *      sleep;
+ *  12. a small child that starves in the night gets whoever raises it out of bed, food or none (LIFE SIX: its hunger is their own);
  *  13. whoever is starving goes for food as far as they'd go to dry some (the village's own ground), at night too, a child of five as
  *      well; whoever isn't starving doesn't;
  *
@@ -623,7 +622,8 @@ claim(11, 'they look at the bread they know of', () => {
   assert.deepEqual([left(0), left(1)], [0, 1], 'they set off in the lean months only, one at a time');
 });
 
-claim(12, 'a child starving in the night gets whoever raises it out of bed, for food there is', () => {
+// (Restated for LIFE SIX: a child's hunger is its carer's, and their own hunger wakes them whether or not there is food; so does the child's.)
+claim(12, 'a child starving in the night gets whoever raises it out of bed, food or none', () => {
   const night = (seed) => {
     const { village, farm } = live(3);
     while (village.clock.hour !== 23) village.step(10);
@@ -652,7 +652,7 @@ claim(12, 'a child starving in the night gets whoever raises it out of bed, for 
   };
   const [seed, none] = [night(200), night(0)];
   assert.ok(seed.lives && seed.up > 0, `beside 200 measures of seed the baby lives till morning (${JSON.stringify(seed)})`);
-  assert.ok(!none.lives && none.up === 0, `with nothing in the house there is nothing to get up for (${JSON.stringify(none)})`);
+  assert.ok(!none.lives && none.up > 0, `with nothing in the house they are up with it all the same, and it dies (${JSON.stringify(none)})`);
 });
 
 claim(13, 'whoever is starving walks as far as the village goes', () => {

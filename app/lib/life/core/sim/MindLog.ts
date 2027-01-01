@@ -31,6 +31,7 @@ export type WorldEventType =
   | 'sent-on' // a stranger came by, and whoever they asked didn't let them stay (Farming.ts admits)
   | 'parted' // somebody left a shared store, or was put out of it (Farming.ts)
   | 'rationed' | 'took-more' | 'winter' // on the land (Farming.ts): a store put on short rations, somebody who ate more than was said, what a winter taught
+  | 'broke-ration' // ...somebody who opened what they had promised themselves to keep, sooner than rob
   | 'intent' // a user's wish, accepted or refused (step 20: World.applyIntent)
   | 'heard' // what a user said, and who heard it (step 41: World.applyIntent; details.channel, text, radius, heard)
   | 'memory' // a memory that traces back to a user (step 25: details.kind, about, worth, reason)

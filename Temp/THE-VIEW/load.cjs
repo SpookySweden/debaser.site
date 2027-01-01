@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { setWatch } = require('./watch.cjs');
 
 const REPO = path.join(__dirname, '..', '..');
 /** (This worktree has no packages of its own: TypeScript is read from the main checkout's, on SERVER only.) */
@@ -37,7 +38,7 @@ function loadTs(file) {
 const lib = (name) => loadTs(path.join(REPO, 'app', 'lib', 'backdrops', name));
 
 /** The engine and what a run of it needs, its clocks in hand: `clock.now` is the moment (ms), and work is timed by a fixed tick. */
-function engine(planted = null) {
+function engine(planted = null, { watch = null } = {}) {
   cache.clear();
   edit = planted;
   const S = lib('cyclical/sim.ts');
@@ -52,15 +53,14 @@ function engine(planted = null) {
   S.AUTO.on = false;
   const clock = { now: C.CYCLE_EPOCH, tick: 0 };
   S.CYCLICAL_CLOCK.now = () => clock.now;
-  S.CYCLICAL_CLOCK.perf = () => (clock.tick += 0.25);
-  lib('starfieldplus/grand.ts').CARE.now = S.CYCLICAL_CLOCK.perf;
-  lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.CYCLICAL_CLOCK.perf;
+  // (Its stopwatch: a pretend one for pictures, the machine's own for a bench that times: `watch.cjs`.)
+  const stopwatch = setWatch(lib, clock, watch, module.parent?.filename);
   const css = fs.readFileSync(path.join(REPO, 'app', 'theme', 'tokens.css'), 'utf8');
   const palette = Object.fromEntries(E.DYES.map((name) => [name, E.pixelFromHex(new RegExp(`--dye-${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css)[1])]));
   const values = (over = {}) => K.parseValues(CYCLICAL_DEF, { ...CYCLICAL_DEF.defaults, detail: 'high', minutes: 10, ...over });
   /** The moment at share `f` of cycle `n` (`minutes` long). */
   const moment = (n, f, minutes = 10) => C.CYCLE_EPOCH + (n + f) * minutes * 60_000;
-  return { S, O, V, C, E, D, clock, palette, values, moment, spreadAt, lib };
+  return { S, O, V, C, E, D, clock, palette, values, moment, spreadAt, lib, watch: stopwatch };
 }
 
 /** A small random source with a seed, so a run is the same each time. */

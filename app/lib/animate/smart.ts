@@ -747,9 +747,9 @@ const smartActions: Action[] = [
     },
   },
   { id: 'smart.make', label: 'MAKE WHAT IS SELECTED SMART', group: 'SMARTS', key: 'shift+q', run: () => void makeSmart() },
-  { id: 'tool.fill', label: 'BUCKET', group: 'TOOLS', key: 'g', run: () => getEngine().setTool('fill') },
-  { id: 'tool.fillbrush', label: 'FILL BRUSH', group: 'TOOLS', key: 'y', run: () => getEngine().setTool('fillbrush') },
-  { id: 'tool.filleraser', label: 'FILL ERASER', group: 'TOOLS', key: 'shift+y', run: () => getEngine().setTool('filleraser') },
+  { id: 'tool.fill', label: 'BUCKET', group: 'TOOLS', key: 'g', run: () => getEngine().setTool('fill'), tools: ['fill'] },
+  { id: 'tool.fillbrush', label: 'FILL BRUSH', group: 'TOOLS', key: 'y', run: () => getEngine().setTool('fillbrush'), tools: ['fillbrush'] },
+  { id: 'tool.filleraser', label: 'FILL ERASER', group: 'TOOLS', key: 'shift+y', run: () => getEngine().setTool('filleraser'), tools: ['filleraser'] },
 ];
 addActions(smartActions);
 

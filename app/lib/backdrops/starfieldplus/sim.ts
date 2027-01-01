@@ -23,6 +23,7 @@ import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
 import { practise } from './terrain';
+import { gasAhead } from './gas/live';
 import { SEEING } from '../seeing/layers';
 import { lensNow, lensOver, wholeFrom } from './hearth-lens';
 import { hearthSeen } from './hearth-live';
@@ -119,6 +120,8 @@ function* drawStages(state: StarState, values: Values, pixels: Uint32Array, pale
   // (SOFT LANDING: the ground's drawing practised out of sight, on the way to a world: `terrain/globe.ts`.)
   const { visit } = state;
   if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
+  // (INTO A GAS WORLD: its air ordered as one sets off. Off, nothing.)
+  gasAhead(state);
   const open = openFrame(state, values, pixels, palette, env);
   yield;
   const behind = { ...open, ...(yield* drawBehind(open)) };

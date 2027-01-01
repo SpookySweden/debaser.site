@@ -2,6 +2,7 @@ import { createWindowSlot } from '../ui/window-slot';
 import { youtubeIdOf } from '../watch/links';
 import type { WatchLink } from '../watch/types';
 import type { WebSearch } from './web-filters';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * THE MEDIA window (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "opening the small media tab, is currently a bit useless
@@ -24,6 +25,7 @@ export const mediaWindowServerState = (): MediaWindowState => SHUT;
 export const subscribeToMediaWindow = slot.subscribe;
 
 export function openMediaWindow(): void {
+  unfoldWindow('media');
   if (!slot.state().open) slot.set({ open: true });
 }
 
@@ -32,7 +34,8 @@ export function closeMediaWindow(): void {
 }
 
 export function toggleMediaWindow(): void {
-  if (slot.state().open) closeMediaWindow();
+  // Folded away, a press brings it back rather than shutting it.
+  if (slot.state().open && !unfoldWindow('media')) closeMediaWindow();
   else openMediaWindow();
 }
 

@@ -2,7 +2,7 @@ import { D } from './block-fields';
 import { HALF_CUT, placesAt, SOFT, type BlockLife } from './block-life';
 import { dustAt, type BlockDust } from './block-dust';
 import { universeTime } from './cycle';
-import { H, movesAt, W, type Cycle, type HolePlaces } from './rails';
+import { carriedAt, H, LAG, movesAt, W, type Cycle, type HolePlaces } from './rails';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`), one cut of it taken out: what lies on a plane turned by `a` through (y, z), with everything the map's
@@ -37,14 +37,30 @@ export const EDGE_MID = 1 - 0.35 / 2;
 export const onIt = (w: number, reach: number): boolean => Math.abs(w) < reach * EDGE_MID;
 
 /** The galaxies on a cut that are not the map's, by box (`cell`): where each is and its life. */
-export type SliceGalaxies = { count: number; x: Float32Array; v: Float32Array; w: Float32Array; cell: Int32Array; kind: Uint8Array; ignite: Float32Array; tau: Float32Array; swallow: Float32Array; owner: Int16Array; by: Uint8Array };
-export type SliceDust = { count: number; x: Float32Array; v: Float32Array; owner: Int16Array; swallow: Float32Array; by: Uint8Array };
-/** Each hole off the map (in `BlockLife.holes`' order after the map's): x, v, w, its mass now, its birth, its fall, when the edge is at it. */
-export const SLICE_HOLE = 7;
+/** (`goX`, `goV`: how fast each goes along the cut, by the growth its rails run on.) */
+export type SliceGalaxies = { goX: Float32Array; goV: Float32Array; count: number; x: Float32Array; v: Float32Array; w: Float32Array; cell: Int32Array; kind: Uint8Array; ignite: Float32Array; tau: Float32Array; swallow: Float32Array; owner: Int16Array; by: Uint8Array };
+export type SliceDust = { goX: Float32Array; goV: Float32Array; count: number; x: Float32Array; v: Float32Array; owner: Int16Array; swallow: Float32Array; by: Uint8Array };
+/** Each hole off the map (in `BlockLife.holes`' order after the map's): x, v, w, its mass now, its birth, its fall, when the edge is at it, and how fast it goes, across and along. */
+export const SLICE_HOLE = 9;
 export type SliceHoles = { count: number; at: Float32Array; /** What falls into each that is on the cut, sorted: one after another, each from `from[k]` to `from[k + 1]`. */ from: Int32Array; takes: Float32Array };
-export type Slice = { turn: Turn; galaxies: SliceGalaxies; dust: SliceDust; holes: SliceHoles };
+export type Slice = { /** When it was so. */ f: number; turn: Turn; galaxies: SliceGalaxies; dust: SliceDust; holes: SliceHoles };
 
-export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, turn: Turn, share: number): Slice {
+type Spots = { count: number; x: Float32Array; y: Float32Array; z: Float32Array };
+/** How fast each of those on a cut goes, across and along it, over so much growth; one that is there no more later stands. */
+function speeds(on: number[], now: Spots, who: Int32Array, later: Spots | null, whoLater: Int32Array | null, growth: number, c: number, s: number): { goX: Float32Array; goV: Float32Array } {
+  const [goX, goV] = [new Float32Array(on.length), new Float32Array(on.length)];
+  if (later === null || whoLater === null || !(growth > 1e-9)) return { goX, goV };
+  for (let k = 0, j = 0; k < on.length; k += 1) {
+    const i = on[k];
+    while (j < later.count && whoLater[j] < who[i]) j += 1;
+    if (j >= later.count || whoLater[j] !== who[i]) continue;
+    goX[k] = near(later.x[j] - now.x[i], W) / growth;
+    goV[k] = (near(later.y[j] - now.y[i], H) * c + near(later.z[j] - now.z[i], D) * s) / growth;
+  }
+  return { goX, goV };
+}
+
+export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, turn: Turn, share: number, to = f): Slice {
   const [c, s] = [Math.cos(turn.a), Math.sin(turn.a)];
   // (Where each falls from: the map's own rails take it on from there.)
   const places = placesAt(life, f, share, false);
@@ -58,7 +74,11 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
     ws.push(VW[1]);
   }
   const who = Int32Array.from(on, (i) => places.who[i]);
+  const [t0, t1] = [universeTime(f), universeTime(to)];
+  const later = to > f ? placesAt(life, to, share, false) : null;
+  const go = speeds(on, places, places.who, later, later?.who ?? null, carriedAt(life.n, Math.max(0, t1 - LAG)) - carriedAt(life.n, Math.max(0, t0 - LAG)), c, s);
   const galaxies: SliceGalaxies = {
+    ...go,
     count: on.length,
     x: Float32Array.from(on, (i) => places.x[i]),
     v: Float32Array.from(vs),
@@ -82,6 +102,8 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
     gv.push(VW[0]);
   }
   const { x, owner, swallow, by } = grains;
+  const laterGrains = to > f ? dustAt(cycle, life, dust, to, false) : null;
+  const goDust = speeds(lie, grains, grains.id, laterGrains, laterGrains?.id ?? null, carriedAt(life.n, t1) - carriedAt(life.n, t0), c, s);
 
   const t = universeTime(f);
   const g = movesAt(life.n, t);
@@ -95,7 +117,7 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
     const list = life.takes[k];
     let taken = 0;
     while (taken < list.length && list[taken] <= t) taken += 1;
-    at.push(px - W * Math.floor(px / W), VW[0], VW[1], hole.mass0, hole.born, hole.fall, hole.joins);
+    at.push(px - W * Math.floor(px / W), VW[0], VW[1], hole.mass0, hole.born, hole.fall, hole.joins, hole.px, hole.py * c + hole.pz * s);
     const here = Math.abs(VW[1]) < HALF_CUT * (1 + SOFT);
     if (here) lists.push(list);
     from.push(from[from.length - 1] + (here ? list.length : 0));
@@ -107,9 +129,10 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
     end += list.length;
   }
   return {
+    f,
     turn,
     galaxies,
-    dust: { count: lie.length, x: Float32Array.from(lie, (i) => x[i]), v: Float32Array.from(gv), owner: Int16Array.from(lie, (i) => owner[i]), swallow: Float32Array.from(lie, (i) => swallow[i]), by: Uint8Array.from(lie, (i) => by[i]) },
+    dust: { ...goDust, count: lie.length, x: Float32Array.from(lie, (i) => x[i]), v: Float32Array.from(gv), owner: Int16Array.from(lie, (i) => owner[i]), swallow: Float32Array.from(lie, (i) => swallow[i]), by: Uint8Array.from(lie, (i) => by[i]) },
     holes: { count: at.length / SLICE_HOLE, at: Float32Array.from(at), from: Int32Array.from(from), takes },
   };
 }

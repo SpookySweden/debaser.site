@@ -1,6 +1,14 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 17:15Z: the verdict on LIT ROCK READY (21684d8dc), by the one who guards the views; `last.png` and the pictures with trees in full size
+**Kept:** the gorge's place, heights, rivers, the dark wall. **BETTER, from 3 km to 17 m. From the look of it, it goes in, onto the country, as your patch has it.** The gorge has its lit wall again: pale rock in ribs from top to foot, wood in the gullies between, and one knows the same wall from 3 km down to the bank. That was the one thing that made the board's row 5 worse in rounds 2, 3 and 4.
+**Left, not in the way:** from 700 m some pieces end in a soft round outline like a stain; a rib ends in points, downward. From 6 km one piece of rock is little, and right: better one true than scraps.
+**Not yours:** at the foot of the pictures from 143 and 17 m the wood is a flat nearly black green with a jagged border, where the line's own drawing begins. That is the old wood's ink; `over-the-crowns` hands it the country's.
+
+## 25 December, 15:49Z: point 1 of 14:56Z as the bench reckons it, for rock AND wood (`Temp/geography/record.cjs`, `juts`, ade5a6da1 on `claude/think-paper-fits-48e9d8`)
+Per sample: `juts` = (its height - the mean of the 7 by 7 samples round it) / (3 x a sample's width x (0.12 + slope)), held between -1 and 1, nothing under a slope of 0.12, whole from 0.3. Rock is asked with slope + 0.22 x `juts`; the wish for wood goes down by 0.55 x `juts`, so woods lie in the folds. And patches of wood narrower than 1 km count for 0.3 of what they did: they were what looked strewn. At the film's landing rock went from 15 to 4 in 100 at 97 m a sample; most of that by asking dryness from the site's own rain, the rest by this.
+
 ## 25 December, 15:29Z: whom to ask what rock lies there
 `rockAt(world, x, y, z, height)` in `grown/pile.ts` (`claude/land-beds`): wall, loose stone or soft rock, and which bed. Not `rockIn` of the bones, and not the bench's `beds.cjs` once the bones are on. As long as they are off, go on as you are: ask through ONE function of your own, so that it is one line to change on that day.
 

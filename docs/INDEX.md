@@ -40,20 +40,20 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-book-editions.md` | every edition of every book (Luke, 2026-11-11) | 1697 |
 | `SPEC-books.md` | books, audiobooks and the e-reader (Luke, 2026-11-10) | 1420 |
 | `SPEC-discover.md` | DISCOVER and RECOMMENDED (Luke, 2026-11-05) | 5242 |
-| `SPEC-kino-sources.md` | KINO: where else a title can be watched | 2230 |
+| `SPEC-kino-sources.md` | KINO: where else a title can be watched | 2322 |
 | `SPEC-live-streams.md` | live streams from Twitch and YouTube in MEDIA and in rooms | 5106 |
 | `SPEC-media-catalogue.md` | the media catalogue (`/media`) | 2455 |
 | `SPEC-media-feed-v2.md` | MEDIA's default feed, version 2: a real ranking (FEEDALGO, 2026-11-17) | 5812 |
 | `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5784 |
 | `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1471 |
 | `SPEC-media-redesign.md` | MEDIA redesign (2026-12-16, Lane 2) | 1392 |
-| `SPEC-media-servers.md` | media servers in WEB (/web) | 1912 |
+| `SPEC-media-servers.md` | media servers in WEB (/web) | 1960 |
 | `SPEC-media-window.md` | the medium MEDIA window (R1205-10) | 5080 |
 | `SPEC-reader.md` | the DEBASER reader (Luke, 2026-11-11) | 1368 |
 | `SPEC-reading-places.md` | keeping your place in every book (Luke, 2026-11-13) | 1392 |
 | `SPEC-recommendations.md` | recommendations (Luke, 2026-11-10) | 1199 |
 | `SPEC-recommender.md` | FOR YOU, one recommender for the whole site (Luke, 2026-11-13) | 2649 |
-| `SPEC-subtitles.md` | audio and subtitle languages, and a SUBS key in the stream room | 2231 |
+| `SPEC-subtitles.md` | audio and subtitle languages, and a SUBS key in the stream room | 2615 |
 | `SPEC-web-search.md` | WEB search everywhere (SPEC, 2026-10-31) | 3154 |
 | `SPEC-web-sort.md` | WEB search sorting | 2029 |
 | `SPEC-web.md` | ARCHIVE (/archive), called WEB (/web) until 2026-11-03 | 1800 |
@@ -86,7 +86,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-animate-ui.md` | Animator interface overhaul (Luke, 2026-11-06) | 1621 |
+| `SPEC-animate-ui.md` | Animator interface overhaul (Luke, 2026-11-06) | 2419 |
 | `SPEC-animator.md` | ANIMATE (SPEC-animator.md) | 977 |
 | `SPEC-character-everywhere.md` | your character everywhere (R1130-68) | 2300 |
 | `SPEC-character-speech.md` | characters speak (Luke, 2026-11-14) | 4088 |
@@ -96,7 +96,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-simple-figures.md` | Simple figures (5-shape characters, node-anchored placement, sag) | 1883 |
 | `SPEC.md` | Character creator overhaul ("canvas window") | 1265 |
 | `docs/animate-credits.md` | ANIMATE: credits | 1112 |
-| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1576 |
+| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1613 |
 | `docs/character-figures.md` | Character workbench: simple figures | 1497 |
 | `docs/character-render.md` | Character workbench: the live pixel render | 1065 |
 | `docs/companion.md` | The companion | 5327 |
@@ -140,8 +140,8 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
 | `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
-| `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
-| `docs/design.md` | DEBASER_OS design guide | 7680 |
+| `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1805 |
+| `docs/design.md` | DEBASER_OS design guide | 7752 |
 
 ## GAMES
 
@@ -161,11 +161,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 72325 |
+| `docs/STATE.md` | State of the site (the one current picture) | 75262 |
 | `docs/commands.md` | Commands | 5896 |
 | `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 21223 |
+| `docs/sessions.md` | How sessions are run | 21518 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -178,7 +178,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
 | `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11875 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
-| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5241 |
+| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5517 |
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
@@ -197,9 +197,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5768 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
+| `docs/disc.md` | THE DISC (`/m/disc`) | 993 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 936 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 8762 |
+| `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 962 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 11768 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
-| `docs/theming.md` | Theming: how the look is changed | 3585 |
+| `docs/theming.md` | Theming: how the look is changed | 3726 |
 

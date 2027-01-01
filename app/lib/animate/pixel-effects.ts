@@ -88,7 +88,7 @@ export function openReplace(): void {
   const under = underThePen(engine);
   const { colour, colour2 } = useStudio.getState();
   useEffects.setState({ under, from: under ?? colour.toLowerCase(), to: colour2.toLowerCase() });
-  useStudio.setState({ panel: 'replace', popup: null });
+  useStudio.setState({ panel: 'replace' });
 }
 
 /** APPLY: every pixel of FROM becomes TO, on this drawing or on every drawing of this layer, in one undo step. */
@@ -218,7 +218,7 @@ export function openHue(): void {
   }
   if (targetFor(engine, true) === null) return;
   useEffects.setState({ shift: NO_SHIFT });
-  useStudio.setState({ panel: 'hue', popup: null });
+  useStudio.setState({ panel: 'hue' });
 }
 
 /** APPLY: the shift laid as one undo step. */

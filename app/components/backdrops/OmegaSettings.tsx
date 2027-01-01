@@ -157,19 +157,20 @@ function ChoiceRow({ row, knob, panel, watch }: { row: Extract<Row, { type: 'cho
   );
 }
 
-/** SEEN IN (FOUR WAYS OF SEEING): the reader's own choice, beside OMEGA's settings and not one of them, so nothing here locks, sways or resets it. */
+/**
+ * SEEN IN (FOUR WAYS OF SEEING): the reader's own choice, beside OMEGA's settings and not one of them, so nothing here locks, sways or resets it.
+ * Nine keys with HEARTH's five: they run on under their name over the whole column, or the window is too short for its own foot.
+ */
 function WaysRow({ row, panel, watch }: { row: Extract<Row, { type: 'ways' }>; panel: OmegaPanel; watch: Watch }) {
   return (
-    <Line watched={{ label: row.label, help: row.help, knobs: [] }} watch={watch} className={`${LINE} items-start`}>
-      <span className="flex min-h-4.5 items-center">
-        <Name label={row.label} locked={false} swaying={false} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1" role="group" aria-label={row.label}>
+    <Line watched={{ label: row.label, help: row.help, knobs: [] }} watch={watch} className="flex min-h-4.5 flex-wrap items-center gap-x-1 text-label leading-4 text-ink">
+      <span className="shrink-0">{row.label}</span>
+      <span className="contents" role="group" aria-label={row.label}>
         {allWays().map((way) => {
           const chosen = panel.values.layer === way.id;
           const as = { ...panel.values, layer: way.id };
           return (
-            <button key={way.id} type="button" aria-pressed={chosen} title={wayTip(as)} onClick={() => seeIn(way.id)} className={`${chosen ? KEY_ON : KEY} text-title! leading-5!`} data-omega-way={way.id} {...explain(`Changes how you look at OMEGA, never what is there: ${seenIn(as)}.`, wayTip(as))}>
+            <button key={way.id} type="button" aria-pressed={chosen} title={wayTip(as)} onClick={() => seeIn(way.id)} className={chosen ? KEY_ON : KEY} data-omega-way={way.id} {...explain(`Changes how you look at OMEGA, never what is there: ${seenIn(as)}.`, wayTip(as))}>
               [ {way.label} ]
             </button>
           );
@@ -450,7 +451,7 @@ export default function OmegaSettings({ panel, theme, active }: { panel: OmegaPa
   const [watched, setWatched] = useState<Watched | null>(null);
   const watch: Watch = (next) => setWatched((held) => (held !== null && held.label === next.label && held.help === next.help ? held : next));
   return (
-    <div className="flex flex-col gap-2" data-omega-settings="">
+    <div className="flex flex-col gap-1" data-omega-settings="">
       <Bar panel={panel} theme={theme} watch={watch} active={active} />
       <div className="flex min-h-0 flex-1 items-start gap-4 max-sm:flex-col max-sm:items-stretch" data-backdrop-sheet={OMEGA_COLUMNS.length}>
         {OMEGA_COLUMNS.map((column) => (
@@ -464,7 +465,7 @@ export default function OmegaSettings({ panel, theme, active }: { panel: OmegaPa
                   {section.groups.map((group) => (
                     <div key={group.label} className="flex flex-col" role="group" aria-label={group.label}>
                       <GroupHead label={group.label} />
-                      <div className="flex flex-col gap-px pt-1">
+                      <div className="flex flex-col gap-px pt-0.5">
                         <Rows rows={group.rows} panel={panel} watch={watch} active={active} />
                       </div>
                     </div>

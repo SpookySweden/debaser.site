@@ -63,6 +63,7 @@ export default function ArcadeWindow() {
   return (
     <DockWindow
       title="ARCADE"
+      foldKey="arcade"
       onClose={close}
       dock="bottom"
       id="arcade"

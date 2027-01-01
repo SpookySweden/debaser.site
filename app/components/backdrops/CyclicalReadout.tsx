@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CS
 import { actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
+import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
 import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
@@ -15,6 +16,7 @@ import { nextLens, nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/se
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
+import { pickerWanted, putWorldsAway, subscribeToWorldsAway, worldsAway } from '../../lib/backdrops/system-away';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -24,6 +26,7 @@ import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 import HomeArrival from './HomeArrival';
 import ShowView, { useShowing } from './ShowView';
+import SystemList from './SystemList';
 import WayName from './WayName';
 import WhatIsReal from './WhatIsReal';
 
@@ -70,6 +73,12 @@ const pressShow = (event: MouseEvent<HTMLButtonElement>): void => {
   if (event.detail > 0) window.setTimeout(() => key.blur(), 0);
 };
 
+/** A press on [ WORLDS ], put away or back. */
+const pressWorlds = (event: MouseEvent<HTMLButtonElement>): void => {
+  putWorldsAway(!worldsAway());
+  if (event.detail > 0) event.currentTarget.blur();
+};
+
 /** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
 const LEAVE_MS = 6_000;
 function LeaveLine() {
@@ -89,6 +98,9 @@ export default function CyclicalReadout() {
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const ours = id === 'cyclical' && values !== null;
   const showing = useShowing();
+  // THE PICKER: WORLDS on in the settings (or asked for in the address), and whether its own key has put it away.
+  const worldsOut = useSyncExternalStore(subscribeToWorldsAway, worldsAway, () => false);
+  const picking = ours && (values.worlds === 'on' || pickerWanted());
   // WHAT IS REAL's card, up or not, and the key it gives the keyboard back to.
   const [card, setCard] = useState(false);
   const cardKey = useRef<HTMLButtonElement>(null);
@@ -159,6 +171,7 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
+      {picking && <Contained name="OMEGA's list of worlds"><SystemList words={shown} hidden={showing || meters.some((meter) => meter.id === 'survey' && meter.value === 1)} /></Contained>}
     </>
   );
   const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actOf(cycleAt(now, minutes)) : null} /></Contained>;
@@ -180,6 +193,8 @@ export default function CyclicalReadout() {
   const measured = measuresAt(f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come). And HOME switched off: how to go into a galaxy, while on the web.
   const { where, way } = webWords(meters, moment, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+  // LOOK BACK: at a star, how old the oldest light about it is (its reading comes only with that switched on).
+  const oldest = oldestLine(meters);
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
@@ -228,6 +243,7 @@ export default function CyclicalReadout() {
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
         <div data-cyclical-sky="">{skyLine(f)}</div>
+        {oldest === null ? null : <div data-cyclical-oldest="">{oldest}</div>}
         {way === null ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
@@ -244,6 +260,11 @@ export default function CyclicalReadout() {
           <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
             [ SHOW ]
           </button>
+          {picking && !showing ? (
+            <button type="button" className="seen-in" onClick={pressWorlds} aria-pressed={!worldsOut} data-omega-worlds-key="" {...explain('Puts the list of a sun’s worlds and their names away, or has them back.', 'AT A SUN, L GOES INTO THE LIST')}>
+              [ WORLDS ]
+            </button>
+          ) : null}
           <button type="button" className="seen-in" ref={cardKey} onClick={() => setCard((was) => !was)} aria-expanded={card} data-omega-real-key="" {...explain('Says what here is worked out, what was chosen and what is only drawn.', 'Press again, or ESC, to shut it')}>
             [ WHAT IS REAL ]
           </button>

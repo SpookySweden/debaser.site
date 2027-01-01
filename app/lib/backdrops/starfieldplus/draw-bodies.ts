@@ -1,11 +1,12 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { tableOf } from './terrain/by-cause';
 import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf, turnBody } from './turns';
 import { fill, veilOf } from './veil';
 import { type Cover, sunBurn, sunEdge } from './suns';
-import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from './climate';
+import { type Climate, type Eye, LAT, LON, WEATHER, conditionsOf, eyeAt, ownSeas, ready, ruleGrid } from './climate';
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
 import { BIGGEST_DISC, bendRim, bendSky } from './lensing';
 import { HEART_LEAST, HEART_REACH, drawHeart } from './heart';
@@ -14,8 +15,9 @@ import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
-import { drawGasWorld } from './gas/live';
+import { drawGasWorld, goesIn } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
+import { LAND } from '../fly-the-land';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
@@ -61,8 +63,16 @@ function weatherOf(state: StarState, system: number, planet: number): Climate | 
   if (ready(grid, worldClock(state), planet)) return grid;
   const conditions = conditionsOf(state.systems, system, planet);
   if (conditions === null) return null;
-  ruled.grid = ruleGrid(conditions, worldClock(state), ruled.grid);
+  // (CLIMATE FIRST: with what is known of it already.)
+  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, worldClock(state), ruled.grid);
   return ruled.grid;
+}
+/** CLIMATE FIRST: where the world's one great storm stands in this weather (none: undefined, as on most). */
+function eyeOf(state: StarState, system: number, planet: number, climate: Climate): Eye | undefined {
+  if (!state.features.omega || climate === ruled.grid) return undefined;
+  const conditions = conditionsOf(state.systems, system, planet);
+  const own = conditions === null ? null : ownSeas(conditions, { left: 0 });
+  return own === null ? undefined : eyeAt(own, climate.tick);
 }
 /**
  * EYE WORLDS (`terrain/eye.ts`): the same weather gathered over its living ring, for all that is drawn or heard of it outside
@@ -447,6 +457,8 @@ export function drawBodies(f: AddBodies) {
     const ring = s.ring[n];
     const r = s.rad[n];
     const away = mine ? followedAway / ah : Infinity;
+    // (ORBIT TO GROUND: how far off it IS, for its land: by where the wheel had sent the eye each roll moved the land on the ball by 4 cells in one picture. The rungs go by where it goes.)
+    const stands = mine ? followedAway : Infinity;
     // A planet's rungs: banded close up (CLOSE.planet), and for the planet followed, drawn true size (LIMB_FROM radii) and
     // tipped to its skyline (SKY_FROM): those two look as they did, so only the ripple's seam shows them coming in.
     const entry =
@@ -489,6 +501,9 @@ export function drawBodies(f: AddBodies) {
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
+    // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
+    const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
+    const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away: stands, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
     // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
     let gassy = false;
     const drawPlanet = (close: boolean) => {
@@ -497,7 +512,7 @@ export function drawBodies(f: AddBodies) {
         // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
         const dots = ring >= 0 && r < 22;
         if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
-        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
         if (gassy) {
           if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
@@ -511,7 +526,7 @@ export function drawBodies(f: AddBodies) {
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
-      const world = close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      const world = afar && its ? its : close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
@@ -525,7 +540,7 @@ export function drawBodies(f: AddBodies) {
           cx: terraHere ? w / 2 : s.sx[n],
           cy: terraHere ? h / 2 : s.sy[n],
           r: terraHere ? h / 2 : r,
-          away,
+          away: terraHere ? away : stands,
           ...(terraHere && terrainNow !== null ? { camera: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal), sunDisc: sunDiscOf(visiting, drawn) } : {}),
           lx: s.lx[n],
           ly: s.ly[n],
@@ -547,7 +562,7 @@ export function drawBodies(f: AddBodies) {
           clock: state.clock,
           airClock: airClock(state),
           manmade: values.manmade === true,
-          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
+          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt, eye: eyeOf(state, s.system[n], (s.which[n] - 1) % 16, climate) },
         });
         if (groundDrawn.near) groundNear = true;
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
@@ -584,7 +599,8 @@ export function drawBodies(f: AddBodies) {
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
-    if (terraHere) drawPlanet(true);
+    // (A WORLD FROM AFAR: nothing changes on the way to such a world, so no ripple with its pale front runs over it.)
+    if (terraHere || afar) drawPlanet(true);
     else if (GAS_WAY.on && part < 1 && entry !== null && entry.from >= 1 && level >= 1 && own && s.bands[n] > 0) drawPlanet(true); // (No seam runs over a world whose look hasn't changed.)
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
@@ -598,7 +614,7 @@ export function drawBodies(f: AddBodies) {
       const camera = terraHere && terrainNow !== null ? terrainNow.basis : null;
       const felt = drawInside(state.storms, grid, pixels, w, h, {
         cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe: world !== null, camera, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
-        kind: deck === GAS_DECK ? 'gas' : world?.kind ?? 'rocky', colour: s.colour[n], white: pale,
+        kind: deck === GAS_DECK ? 'gas' : world === null ? 'rocky' : tableOf(world), colour: s.colour[n], white: pale,
         rays: low !== null && deck === GAS_DECK && followedAway < AIR_FROM * 1.02 ? deckRays(w, h, s.sx[n], s.sy[n], r, low) : null,
         ...(camera !== null && world !== null ? groundSeen(state.terrain, world.key, state.clock, camera, frame) : { ground: null, height: null }),
         away: followedAway, clock: airClock(state), real: state.clock, still,
@@ -614,7 +630,7 @@ export function drawBodies(f: AddBodies) {
         const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
         stormRings(state.storms, state.weather, pixels, w, h, white, {
           cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
+          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(goesIn(state, s.system[n], (s.which[n] - 1) % 16) ? { bare: true } : {}),
         });
       }
     };

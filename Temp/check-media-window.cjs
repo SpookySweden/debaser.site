@@ -65,7 +65,8 @@ assert.equal(W.leftForPage(), false, 'and asking spent it');
 
 // 5. Wired: the dock opens the window (not the page), the shell draws it.
 const dock = read('app/components/dock/Dock.tsx');
-assert.match(dock, /media: \(\) => pressShelf\(mediaWindowState\(\)\.open, no, toggleMediaWindow\)/, 'the dock\'s MEDIA key opens the MEDIA window');
+// Updated on purpose 2026-12-25 (WINDOW FOLD): the press goes through `pressWindow`, which brings a folded window back before it shuts one.
+assert.match(dock, /media: \(\) => pressWindow\('media', mediaWindowState\(\)\.open, no, toggleMediaWindow\)/, 'the dock\'s MEDIA key opens the MEDIA window');
 assert.doesNotMatch(dock, /media: '\/media'/, 'MEDIA is not a page key');
 assert.match(dock, /media: useOpen\(subscribeToMediaWindow, mediaOpen\)/, 'its tile lights while the window is open');
 assert.match(read('app/layout.tsx'), /<MediaWindow \/>/, 'the shell draws it, with the other windows');

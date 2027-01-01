@@ -17,7 +17,7 @@ const PLANTS = [
   ['old from the beginning', 'AGE', [[Z, 'Math.max(0, lived ?? GROWN_UP) / GROWN_UP', '1']]],
   ['it comes in three leaps', 'AGE', [[Z, 'const STEPS = 64;', 'const STEPS = 3;']]],
   ['no two askings alike', 'SAME', [[Z, 'const age = Math.min(1,', 'const age = Math.random() * Math.min(1,']]],
-  ['every world has ours', 'PALE', [[G, 'const ozone = ozoneOf(w, v.lived);', 'const ozone = 1;']]],
+  ['every world has ours', 'PALE', [[G, 'const ozone = warming ? 1 : ozoneOf(w, v.lived);', 'const ozone = 1;']]],
   ['the sky keeps the first ozone it had', 'GOES', [[G, '|| HIGH.ozone !== ozone)', '|| Math.abs(HIGH.ozone - ozone) > 0.4)']]],
 ];
 if (process.argv.includes('--plants')) {

@@ -383,6 +383,8 @@ export type Visit = {
   deck?: number;
   /** INTO A GAS WORLD (`gas/`): how high over the middle of its clouds the camera is, in its radii; under them, less than nothing. */
   under?: number;
+  /** ...and near them, what the wheel said in the last few steps, the next to be followed first (`step-visit.ts` easeZoom). */
+  heard?: number[];
   /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
   ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */
@@ -396,6 +398,8 @@ export type Visit = {
   lean?: number;
   /** NEAR WAYS: on the way to the planet followed by the wheel, or back out from it (`world-way.ts`). */
   way?: WorldWay;
+  /** THE PICKER: on a flight from one of this system's worlds: which, and where the camera stood from it as it set off (`world-way.ts`): the world goes round its sun, and the view sets off along with it. */
+  left?: { planet: number; x: number; y: number; z: number };
   /** NEAR WAYS: the pitch the view is coming to in the gulf (a hand's drag ends it). */
   level?: number;
   /** FOLLOW AN EYE WORLD (`flights.ts` keepEye): how fast the view turns and tips to keep up with it now (radians a second). */
@@ -448,6 +452,10 @@ export type TerrainView = {
   late: number;
   /** OMEGA: how much time slows over this planet (`slowing`). */
   slowing: number;
+  /** NEAR WAYS: how long its day is with time at its own pace (seconds). */
+  day: number;
+  /** EVEN WHEEL: rolls out made while there was no way left for them here: the orbit's, once it has the view. */
+  over?: number;
 };
 
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };

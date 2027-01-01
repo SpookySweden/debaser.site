@@ -17,6 +17,8 @@ const ACCESS_WORDS: Record<DocAccess, Explanation> = {
   shared: { what: 'Chooses a named list of people, and shows it below.', why: 'Add each person and say whether they can write. Press SAVE to make it so.' },
   signed_in: { what: 'Chooses that every account can read it and write in it.', why: 'For writing together. Press SAVE to make it so.' },
   public: { what: 'Chooses that anyone at all can read it.', why: 'Accounts can write in it too. Press SAVE to make it so.' },
+  // Never offered here: a project's document follows its project, and has no SHARE key.
+  project: { what: 'Leaves it to the project.', why: 'The project decides who reads and writes it.' },
 };
 
 type DocSharingWindowProps = {

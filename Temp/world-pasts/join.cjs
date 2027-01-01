@@ -1,0 +1,2 @@
+// Pictures one under another. node join.cjs <out> <files...>
+const sharp = require('sharp'); (async () => { const [out, ...f] = process.argv.slice(2); const m = await Promise.all(f.map((x) => sharp(x).metadata())); let y = 0; const l = f.map((x, n) => { const o = { input: x, left: 0, top: y }; y += m[n].height; return o; }); await sharp({ create: { width: Math.max(...m.map((q) => q.width)), height: y, channels: 3, background: '#07080c' } }).composite(l).png().toFile(out); })();

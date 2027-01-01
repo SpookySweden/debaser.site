@@ -226,7 +226,8 @@ assert.match(
 );
 
 // 2. The header (the page keys) and the foot (the Start button and the tray).
-const nav = withProviders(element(SiteNav, { active: 'forum' }));
+// Updated on purpose 2026-12-25 (Sweden's bar is the first visit's): FORUM's key is off, so the page shown is MEDIA, whose key is on.
+const nav = withProviders(element(SiteNav, { active: 'web' }));
 // The band is wide-screen chrome in its entirety now: on a phone every one of these keys is behind
 // the profile picture, so there is nothing left here that waits for a wider screen.
 assert.equal((nav.match(/hidden lg:inline-flex/g) ?? []).length, 0, 'no key waits for a wide screen: the band is one');

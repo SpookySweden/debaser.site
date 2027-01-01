@@ -11,12 +11,20 @@ function why(text, name) {
 /** Words that name no fault: the line Node prints for any failed assertion (three different reds of one afternoon all said just that), and a check that broke off before it asked anything: alike on both sides, and still nothing is known. */
 const saysNothing = (reason) => reason === null || reason === '' || /^(throw |node:|at |\^)/.test(reason) || /^(Assertion)?Error( \[\w+\])?:?$/.test(reason) || /TESTED NOTHING|CRASHED/.test(reason);
 
+/** It never came to a claim: it was not compiled, found no file, or ended without one. */
+const testedNothing = (reason) => /\bTESTED NOTHING\b/.test(reason ?? '');
+
 /** `here`: name -> why it is red here. `there`: name -> { ok, text } on main (missing: main never came to it). */
 function whose(here, there) {
-  const out = { main: [], mine: [], other: [], unsure: [] };
+  const out = { main: [], mine: [], other: [], unsure: [], nothing: [], nothingThere: [] };
   for (const [name, reason] of here) {
     const one = there.get(name);
     const said = one && !one.ok ? why(one.text, name) : null;
+    // (A test that asked nothing is no red claim, neither here nor there: a list of its own, whoever broke it.)
+    if (testedNothing(reason)) {
+      (testedNothing(said) ? out.nothingThere : out.nothing).push(name);
+      continue;
+    }
     if (one?.ok) out.mine.push(name);
     else if (said === null) out.unsure.push(name);
     else if (!saysNothing(reason) && said === reason) out.main.push(name);
@@ -25,4 +33,4 @@ function whose(here, there) {
   return out;
 }
 
-module.exports = { saysNothing, whose, why };
+module.exports = { saysNothing, testedNothing, whose, why };

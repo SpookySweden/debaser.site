@@ -128,7 +128,8 @@ const nav = withProviders(element(SiteNav, { active: 'forum' }));
 // (2026-11-14) Only FORUM, MEDIA and STREAM start on (Luke: "only on modules by default being now, forum, media, steam"): three.
 // (2026-11-20) And COMIC, Luke's comic, on from a first visit (SPEC-comic.md, Q1A): four.
 // Updated on purpose 2026-11-21 (Luke: "make comic no longer always on", then "A: start off"): COMIC starts off again: three.
-assert.equal((nav.match(/<a\b/g) ?? []).length, 3, 'three keys on a first draw, each one a link: FORUM, MEDIA and STREAM start on, everything else (COMIC too) starts off, and MODULOS is a button (Luke, 2026-11-14 and 2026-11-21)');
+// Updated on purpose 2026-12-25 (Luke, 2026-12-25: "make my accounts 'sweden' site preferances the default now"): PROJECTS, MEDIA, DOCS, STREAM and ANIMATE: five.
+assert.equal((nav.match(/<a\b/g) ?? []).length, 5, "five keys on a first draw, each one a link: Sweden's bar (PROJECTS, MEDIA, DOCS, STREAM, ANIMATE); MODULOS is a button");
 assert.doesNotMatch(nav, /CONCEPTS/, 'concepts is not a key: it is a shelf of the project');
 assert.doesNotMatch(nav, /href="\/concepts"/);
 

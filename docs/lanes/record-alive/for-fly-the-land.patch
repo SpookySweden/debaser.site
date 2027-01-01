@@ -1,0 +1,156 @@
+diff -ru a/app/lib/backdrops/fly-the-land-boot.ts b/app/lib/backdrops/fly-the-land-boot.ts
+--- a/app/lib/backdrops/fly-the-land-boot.ts	2026-12-25 15:26:17.151642112 +0000
++++ b/app/lib/backdrops/fly-the-land-boot.ts	2026-12-25 15:26:17.154139520 +0000
+@@ -5,6 +5,4 @@
+  */
+ export { startLand } from './starfieldplus/terrain/round/land-boot';
+ export type { LandThread };
+-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+-// @ts-ignore TS1343
+-export const startGrower = (): Worker => new Worker(new URL('./fly-the-land.worker.ts', import.meta.url));
++export { startGrower } from './starfieldplus/terrain/grown/record-boot';
+diff -ru a/app/lib/backdrops/fly-the-land-on.ts b/app/lib/backdrops/fly-the-land-on.ts
+--- a/app/lib/backdrops/fly-the-land-on.ts	2026-12-25 15:26:17.149841430 +0000
++++ b/app/lib/backdrops/fly-the-land-on.ts	2026-12-25 15:26:17.154103905 +0000
+@@ -12,7 +12,6 @@
+ import { mix, pixel, type EngineEnv, type Palette } from './engine';
+ import { CARE, lastHand } from './last-hand';
+ import type { LandHand, LandKey } from './fly-the-land';
+-import type { FromGrow, ToGrow } from './fly-the-land-grow';
+ import type { Values } from './knobs';
+ import { bodiesOf } from './starfieldplus/layers';
+ import { goTo } from './starfieldplus/flights';
+@@ -23,6 +22,9 @@
+ import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
+ import { makeWorld, worldBasics, type World } from './starfieldplus/terrain/planet';
+ import { isGrown } from './starfieldplus/terrain/grown/pieces';
++import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terrain/grown/record-file';
++import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
++import { RecordLand } from './starfieldplus/terrain/grown/record-live';
+ import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
+ import { finerOf } from './starfieldplus/terrain/round/finer';
+ import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
+@@ -84,72 +86,51 @@
+   return b.buffer;
+ }
+ 
++/** (For the record's proof: nothing but levels 0 and 1 out of files.) */
++const ONLY_HELPERS = true;
+ /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
+ let boot: typeof import('./fly-the-land-boot') | null = null;
+-/** Threads that grow, squares asked of each at once, and grown ones kept here (0.1 to 0.8 MB each). */
+-const GROWERS = 2, ASKED = 10, KEPT = 420;
++/** Squares out of the files kept here once unpacked (0.1 to 0.8 MB each). */
++const KEPT = 420;
+ 
+-/** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
++/** The land as the drawer asks for it: out of the files, else made by the two helpers that grow it (`terrain/grown/record-live.ts`), and under level 8 made finer. How many it holds is bounded: the oldest go first, and are made again. */
+ export class Files implements Source {
+   private packed = new Map<string, () => Square>();
+   private made = new Map<string, Square>();
+-  private grown = new Map<string, Square>();
+-  /**
+-   * Grown, but not handed out yet. A LEVEL COMES IN WHOLE: a fine square beside one many times coarser stands over it or under it by hundreds of metres, a pit with straight walls. So it waits until nothing as coarse as itself or coarser is still
+-   * wanted; till then what it lies in is drawn.
+-   */
+-  private held = new Map<string, Square>();
+-  private threads: Worker[] = [];
+-  private said: string[] = [];
++  private land: RecordLand | null = null;
+   private gone = false;
+-  readonly told = { grown: 0, asked: 0 };
+-  /** `begin`: what a growing thread is told first. */
+-  constructor(private readonly begin: ToGrow) {}
++  /** THE RECORD, ALIVE: level 1's shares, which all finer ground is dealt from (`shares.bin`; null: told from above). */
++  shares: { head: SharesHead; body: ArrayBuffer } | null = null;
++  constructor(private readonly world: Ingredients) {}
+   /** Nothing is grown before all that comes as files is here. */
+   whole = false;
++  get told() { return this.land?.told ?? null; }
+   add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
+-  end(): void { this.gone = true; for (const t of this.threads) t.terminate(); this.threads = []; }
+-  get(l: number, f: number, i: number, j: number): Square | null {
++  end(): void { this.gone = true; this.land?.end(); this.land = null; }
++  /** What came as files. */
++  private filed(l: number, f: number, i: number, j: number): Square | null {
+     const name = nameOf(l, f, i, j), had = this.made.get(name);
+     if (had !== undefined) { this.made.delete(name); this.made.set(name, had); return had; }
+-    let S: Square | null = null;
+-    if (l <= 8) {
+-      const g = this.grown.get(name); if (g !== undefined) { this.grown.delete(name); this.grown.set(name, g); return g; }
+-      S = this.packed.get(name)?.() ?? null;
+-    } else { const up = this.get(l - 1, f, i >> 2, j >> 2); if (up !== null) S = finerOf(up, i, j); }
+-    if (S === null) return null;
+-    this.made.set(name, S);
+-    if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string);
+-    return S;
++    const S = this.packed.get(name)?.() ?? null; if (S !== null) this.keep(name, S); return S;
++  }
++  private keep(name: string, S: Square): void { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); }
++  get(l: number, f: number, i: number, j: number): Square | null {
++    const S = this.filed(l, f, i, j); if (S !== null) return S;
++    if (l <= 8) return this.land?.get(l, f, i, j) ?? null;
++    const up = this.get(l - 1, f, i >> 2, j >> 2); if (up === null) return null;
++    const own = finerOf(up, i, j); this.keep(nameOf(l, f, i, j), own); return own;
+   }
+-  /** What is wanted now, the first the most: shared out by the stretch it lies in, so that what one has grown serves what lies under it. */
+   ask(names: readonly string[]): void {
+     if (this.gone || !this.whole || boot === null) return;
+-    const by: string[][] = Array.from({ length: GROWERS }, () => []), seen = new Set<string>(); let least = 99;
+-    for (const n of names) {
+-      const at = n.split('/').map(Number), f = at[1]; let [l, , i, j] = at; while (l > 8) { l -= 1; i >>= 2; j >>= 2; }
+-      const name = nameOf(l, f, i, j); if (seen.has(name) || this.packed.has(name) || this.grown.has(name)) continue;
+-      seen.add(name); if (this.held.has(name)) continue;
+-      least = Math.min(least, l); const t = 4 ** Math.max(0, l - 3), list = by[(Math.floor(i / t) + Math.floor(j / t) + f) % GROWERS]; if (list.length < ASKED) list.push(name);
+-    }
+-    for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.grown.set(n, S); if (this.grown.size > KEPT) this.grown.delete(this.grown.keys().next().value as string); }
+-    if (least === 99) return;
+-    if (this.threads.length === 0) for (let k = 0; k < GROWERS; k += 1) {
+-      const t = (boot as NonNullable<typeof boot>).startGrower(); this.threads.push(t); this.said.push('');
+-      t.onmessage = (e: MessageEvent<FromGrow>) => { this.said[k] = ''; this.told.grown += 1; this.held.set(e.data.name, e.data.square); if (this.held.size > KEPT) this.held.delete(this.held.keys().next().value as string); };
+-      // (One that fails: no finer land from it, what is there stays.)
+-      t.onerror = (e) => { e.preventDefault(); this.end(); };
+-      t.postMessage(this.begin);
+-    }
+-    this.told.asked = seen.size;
+-    by.forEach((list, k) => { const words = list.join(); if (words === this.said[k] || list.length === 0) return; this.said[k] = words; this.threads[k]?.postMessage({ type: 'want', names: list } satisfies ToGrow); });
++    this.land ??= new RecordLand(this.world, this.shares, { get: (l, f, i, j) => this.filed(l, f, i, j), ask: () => undefined }, boot.startGrower);
++    this.land.ask(names);
+   }
+   /** The finest level there is of a place. */
+   finest(p: Three): number {
+     let f = 0, top = -1;
+     FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
+     const F = FACES[f], x = (dot(p, F.slice(3, 6)) / top + 1) / 2, y = (dot(p, F.slice(6, 9)) / top + 1) / 2;
+-    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name)) return l; }
++    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.land?.has(name) === true) return l; }
+     return 0;
+   }
+   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */
+@@ -227,11 +208,14 @@
+   const load = async (): Promise<void> => {
+     say('THE NEW GROUND IS COMING');
+     const first = await file('ball.bin'), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string };
+-    const { body, sun, seed, age } = told.place.world, all = (files = new Files({ type: 'prepared', body, sun, seed, age }));
+-    all.add(squaresIn(told.heads, first.body));
++    const { body, sun, seed, age } = told.place.world, all = (files = new Files({ body: { ...body, locked: false }, sun, seed, age }));
++    // THE RECORD, ALIVE: the inks and the great rivers of levels 0 and 1; and what all finer ground is dealt from.
++    const [ink, much] = await Promise.all([file('paper.bin'), file('shares.bin')]), paper = readPaper(JSON.parse(ink.head) as PaperHead, ink.body);
++    all.shares = { head: JSON.parse(much.head) as SharesHead, body: much.body };
++    all.add(new Map([...squaresIn(told.heads, first.body)].filter(([n]) => n[0] < '2').map(([n, f]) => [n, () => { const S = f(); return Object.assign(S, paper(S.l, S.f, S.i, S.j)); }])));
+     place = told.place;
+     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
+-    for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
++    for (const name of ONLY_HELPERS ? [] : told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
+     all.whole = true;
+     const t = await file(told.things), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
+     waiting = things = new Near({ at: list.at, parts: list.parts, body: sorted(t.body.slice(0, cut), 32), water: list.water && { ...list.water, body: sorted(t.body.slice(cut), 40) } });
+@@ -290,7 +274,7 @@
+     if (round !== null) { round.helpers?.end(); round.lost(); }
+     if (source !== files) source?.end();
+     on = w; ready = false; since = 0; ground = NaN; steered = w === prepared && steered;
+-    source = w === prepared ? files : new Files({ type: 'world', world: w }); if (source !== null && source !== files) source.whole = true;
++    source = w === prepared ? files : new Files({ made: w }); if (source !== null && source !== files) source.whole = true;
+     const made = new Round(source as Files, look);
+     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
+     if (w === prepared) waiting = things;
