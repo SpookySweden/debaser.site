@@ -22,6 +22,12 @@ extern u8 __heap_base;
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows. */
 /* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256. */
 static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM; static f64 *D, *KI, *ADR; static u32 *SI, *PIX; static short *LIGHT; static u16 *LIES; static u8 *DUST; static i32 many, asked, boxes, GW, GH;
+#define RING 2600000
+#define SLOTS 420000
+#define GROUPS 32768
+/* What is dealt once and kept (see DEALT ONCE AND KEPT). */
+typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
+static u32 *R_, *SLOT, *SC; static Lay LAYS[8]; static f64 laidFor[8]; static u32 head, edge, oldEnd; static i32 ahead, groups, anew, heldFor, held; static i32 (*GROUP)[2];
 static u32 top_, base_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u; return !(top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1); }
@@ -33,12 +39,6 @@ __attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, D, KI, INK
 __attribute__((export_name("begin"))) void begin(void) { many = asked = boxes = groups = anew = 0; ahead = 3; heldFor = -1; GW = 0; }
 __attribute__((export_name("told"))) i32 told(i32 w) { return w == 0 ? many : w == 1 ? asked : w == 2 ? boxes : anew; }
 
-#define RING 2600000
-#define SLOTS 420000
-#define GROUPS 32768
-/* What is dealt once and kept (see DEALT ONCE AND KEPT). */
-typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
-static u32 *R_, *SLOT, *SC; static Lay LAYS[8]; static f64 laidFor[8]; static u32 head, edge, oldEnd; static i32 ahead, groups, anew, heldFor, held; static i32 (*GROUP)[2];
 /* What is thrown once and kept (see KEPT): of the hills round the eye, and of a sun's own dice what does not hang on its box. */
 typedef struct { i32 n, low, high; f64 wide, inY; u32 salt; i32 *tags; f32 *f; f64 *d; } Kept;
 static i32 T1400[32 * 32], T460[64 * 64], T760[64 * 64], T250[64 * 64]; static f64 K1400[33 * 33 * 8], K460[65 * 65 * 20]; static f32 K760[65 * 65 * 32], K250[65 * 65 * 92];
