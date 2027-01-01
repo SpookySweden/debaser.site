@@ -26,7 +26,7 @@ const CYCLICAL = path.join(ROOT, 'app/lib/backdrops/cyclical');
 const PLANTS = {
   signs: ['file', 'cloth-file', '(z >>> 1) ^ -(z & 1)', '(z >>> 1)'],
   rim: ['file', 'cloth-file', 'for (let y = rows; y < DOTS; y += 1) numbers.copyWithin', 'for (let y = DOTS; y < DOTS; y += 1) numbers.copyWithin'],
-  still: ['hand', 'cloth-hand', 'this.along.goal - (deltaY / 100) * NOTCH', 'this.along.goal - (deltaY / 100) * NOTCH * (Math.abs(this.second - 3) < 0.25 ? 0 : 1)'],
+  still: ['hand', 'cloth-hand', 'this.along.go(seconds);', 'this.along.go(seconds * (Math.abs(this.second - 3) < 0.25 ? 0.15 : 1));'],
   rate: ['hand', 'cloth-hand', 'this.at = this.goal + (off + c) * e;', 'this.at = this.goal + off * 0.9;'],
   behind: ['hand', 'cloth-hand', 'const back: V3 = [-o[0], -o[1], -o[2]];', 'const back: V3 = [o[0], o[1], o[2]]; a[0] = -a[0]; a[1] = -a[1]; a[2] = -a[2];'],
   leap: ['sight', 'cloth-sight', 'now = Math.max(goal, now - GLIDE * seconds);', 'now = goal;'],
