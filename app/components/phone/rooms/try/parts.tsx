@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { YouTubePlayable } from '../../../../lib/watch/youtube-player';
 import { usePhoneSheet } from '../../PhoneSheet';
@@ -231,8 +231,9 @@ export function People({ evening }: { evening: Evening }) {
   );
 }
 
-/** All that was said, the newest first. A remark has its moment in front; touched, the film goes there. */
-export function Said({ lines, player }: { lines: readonly Line[]; player: YouTubePlayable | null }) {
+/** All that was said, the newest first (`said` is in the order it was). A remark has its moment in front; touched, the film goes there. */
+export const Said = memo(function Said({ said, player }: { said: readonly Line[]; player: YouTubePlayable | null }) {
+  const lines = [...said].reverse();
   return (
     <ul className="rt-said">
       {lines.map((each, n) => (
@@ -250,7 +251,7 @@ export function Said({ lines, player }: { lines: readonly Line[]; player: YouTub
       ))}
     </ul>
   );
-}
+});
 
 /** What comes next (or, with nothing on, what one could go on with); in one's own room one touch plays it. */
 export function Next({ next, mine, empty = false, onPlay }: { next: readonly Film[]; mine: boolean; /** Nothing is on: where the picture would be it says PUT SOMETHING ON already. */ empty?: boolean; onPlay: (film: Film) => void }) {
@@ -280,9 +281,13 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   const shut = usePhoneSheet(true, onClose);
   const sheet = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    // Right under the picture, wherever that stands just now. (On its side a sheet stands beside it instead: the style sheet.)
+    // Right under the picture and its row, wherever they stand just now. (On its side a sheet stands beside them: the style sheet.)
     const picture = document.querySelector('[data-rt-picture]');
-    if (sheet.current !== null && picture !== null) sheet.current.style.setProperty('--rt-below', `${Math.round(picture.getBoundingClientRect().bottom)}px`);
+    if (sheet.current === null || picture === null) return;
+    const under = picture.getBoundingClientRect().bottom;
+    const row = document.querySelector('.rt-time')?.getBoundingClientRect();
+    const joined = row !== undefined && row.height > 0 && Math.abs(row.top - under) < 3;
+    sheet.current.style.setProperty('--rt-below', `${Math.round(joined ? row.bottom : under)}px`);
   }, []);
   return (
     <section ref={sheet} className="rt-sheet" role="dialog" aria-label={label} data-rt-sheet>

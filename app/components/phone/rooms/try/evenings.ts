@@ -47,7 +47,7 @@ const TWO: Evening = {
   others: ['TESS'],
   on: { film: SINTEL, by: 'TESS' },
   said: [line('s1', 'TESS', 'This is the one with the dragon.', '20:52'), line('s2', 'YOU', 'Is it sad?', '20:53'), line('s3', 'TESS', 'Just watch.', '20:53')],
-  left: [line('l1', 'MARLOW', 'The wind here was recorded on a roof.', 'left in November', 12), line('l2', 'JUNO', 'Look at her hands.', 'left last week', 34)],
+  left: [line('l1', 'MARLOW', 'The wind here was recorded on a roof.', 'November', 12), line('l2', 'JUNO', 'Look at her hands.', 'last week', 34)],
   coming: [line('n1', 'TESS', 'Here it comes.', '21:04')],
   next: [TEARS, COSMOS, BUNNY],
   before: EARLIER,

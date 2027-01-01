@@ -61,7 +61,7 @@ function TheEvening({ evening }: { evening: Evening }) {
           </section>
         )}
         <People evening={evening} />
-        {room.said.length > 0 ? <Said lines={[...room.said].reverse()} player={player} /> : null}
+        {room.said.length > 0 ? <Said said={room.said} player={player} /> : null}
         <p className="rt-band">
           <span>{film === null ? 'PICK ONE OF THESE' : 'WHAT COMES NEXT'}</span>
         </p>
@@ -70,7 +70,7 @@ function TheEvening({ evening }: { evening: Evening }) {
           <section key={`${each.film.id}-${each.at}`} className="rt-past" aria-label={`Before: ${each.film.name}`}>
             <p className="rt-facts">BEFORE, {each.at}</p>
             <h3 className="rt-title">{each.film.name}</h3>
-            {each.said.length > 0 ? <Said lines={[...each.said].reverse()} player={null} /> : null}
+            {each.said.length > 0 ? <Said said={each.said} player={null} /> : null}
           </section>
         ))}
         <p className="rt-band">
@@ -117,7 +117,7 @@ function TheSeat({ evening }: { evening: Evening }) {
         <People evening={evening} />
       </div>
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" onClick={() => (seat.current?.hasAttribute('data-rt-small') ? large() : touch())} data-rt-picture data-explain="What is on. A touch plays it, or holds it for everybody in your own room; small, a touch makes it large again.">
+        <div ref={box} className="rt-picture" onClick={() => ((seat.current?.closest('.disc-page')?.scrollTop ?? 0) > 20 ? large() : touch())} data-rt-picture data-explain="What is on. A touch plays it, or holds it for everybody in your own room; small, a touch makes it large again.">
           {film?.tube === undefined ? <NoPicture film={film} /> : <Begin begun={begun || playing} />}
         </div>
         {film === null ? null : (
@@ -141,7 +141,7 @@ function TheSeat({ evening }: { evening: Evening }) {
             <Next next={room.next} mine={room.mine} empty={film === null} onPlay={room.play} />
           </>
         ) : (
-          <Said lines={[...room.said].reverse()} player={player} />
+          <Said said={room.said} player={player} />
         )}
         {room.said.length > 3 ? (
           <p className="rt-band">

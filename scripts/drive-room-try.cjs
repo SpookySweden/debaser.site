@@ -194,7 +194,7 @@ const PARTS = {
 
   async use(browser) {
     for (const which of WHICH) {
-      const { context, page } = await ready(browser, which, 'two');
+      const { context, page, swipe } = await ready(browser, which, 'two');
       await page.locator('.rt-time [data-rt-play]').tap();
       ok(`${which}: one touch plays`, (await until(() => playing(page), 4000)) === true);
       await page.locator('.rt-time [data-rt-play]').tap();
@@ -217,6 +217,13 @@ const PARTS = {
       ok(`${which}: the picture stands still as MORE opens`, under.top === still.top && under.h === still.h);
       await page.goBack();
       ok(`${which}: the phone's back shuts MORE and stays in the room`, (await until(async () => (await page.locator('[data-rt-sheet]').count()) === 0, 3000)) === true && /\/m\/disc\/room/.test(page.url()), page.url());
+      await page.locator('[data-rt-more]').tap();
+      await page.waitForSelector('[data-rt-sheet]');
+      await sleep(400);
+      const header = await page.evaluate(() => { const r = document.querySelector('[data-rt-shut]').getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top?.textContent ?? 'nothing'; });
+      ok(`${which}: CLOSE is on top where it stands`, header === 'CLOSE', header);
+      await page.locator('[data-rt-shut]').tap();
+      ok(`${which}: and a touch on it shuts MORE`, (await until(async () => (await page.locator('[data-rt-sheet]').count()) === 0, 3000)) === true && (await page.evaluate(() => document.fullscreenElement === null)));
       await page.locator('[data-rt-say]').tap();
       ok(`${which}: one touch and one can write`, (await until(() => page.evaluate(() => document.activeElement?.hasAttribute('data-rt-field')), 3000)) === true);
       await keyboard(page, { width: 390, height: 844 }, true);
@@ -249,11 +256,13 @@ const PARTS = {
       if (which === 'b') {
         await read(page, 0);
         const large = await onPicture(page);
-        // Enough said to be read: the page must be longer than the phone.
-        await page.evaluate(() => { document.querySelector('.rt-page').style.minHeight = '1400px'; });
         const steps = [];
-        for (const top of [60, 120, 180, 240, 400]) { await read(page, top); const there = await onPicture(page); steps.push(`${there.w}x${there.h}`); if (there.on !== '') ok(`b: nothing lies on the picture ${top} px down`, false, there.on); }
+        for (const top of [60, 120, 180, 206, 900]) { await read(page, top); const there = await onPicture(page); steps.push(`${there.w}x${there.h}`); if (there.on !== '') ok(`b: nothing lies on the picture ${top} px down`, false, there.on); }
         const less = await onPicture(page);
+        const rests = [];
+        for (const way of [50, 90, 130, 170]) { await read(page, 0); await swipe([250, 640], [250, 640 - way], 200); await sleep(1100); rests.push((await onPicture(page)).h); }
+        ok('b: let go of anywhere on the way, it comes to rest large or small', rests.every((high) => Math.abs(high - large.h) < 3 || Math.abs(high - large.h / 2) < 3), `${rests.join(' ')} of ${large.h}`);
+        await read(page, 900);
         ok('b: reading, the picture gives way, half as large, at the top and in sight', Math.abs(less.h - large.h / 2) < 2 && less.top > 50 && less.top < 64, `${large.w}x${large.h}, then ${steps.join(', ')} at ${less.top}`);
         await page.locator('[data-rt-picture]').tap();
         ok('b: a touch on the small picture makes it large again, and the film goes on', (await until(async () => (await onPicture(page)).h === large.h, 3000)) === true && (await playing(page)));

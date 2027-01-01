@@ -388,6 +388,7 @@
 .rt-sheet {
   position: fixed;
   inset: var(--rt-below, 50dvh) 0 0;
+  z-index: var(--z-index-dock);
   display: flex;
   flex-direction: column;
   color: var(--color-ink);
@@ -447,6 +448,13 @@
 /* ======================================================================== B: a seat in a dark room */
 .disc-page:has(.rt-b) {
   background: var(--dye-black);
+  /* It comes to rest large or small, never in between; further down the talk stands wherever one leaves it. */
+  scroll-snap-type: y proximity;
+}
+
+.rt-b .rt-top {
+  scroll-snap-align: start;
+  scroll-margin-top: var(--disc-head, 0px);
 }
 
 .rt-b {
@@ -456,9 +464,12 @@
   /* The room is dark, whatever the site's colours are. */
   --color-paper: var(--dye-black);
   --color-ink: var(--dye-white);
+  --rt-small: calc(var(--rt-picture) * var(--rt-least));
+  --rt-gone: calc(var(--rt-top) + var(--rt-picture) - var(--rt-small));
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  /* Always long enough for the picture to give way whole, however little was said. */
+  min-height: calc(100% + var(--rt-gone));
 }
 
 .rt-b .rt-top {
@@ -537,6 +548,8 @@
 
 .rt-b .rt-page {
   flex: 1;
+  scroll-snap-align: start;
+  scroll-margin-top: calc(var(--disc-head, 0px) + var(--rt-small) + var(--rt-row));
   padding: calc(var(--spacing) * 3) var(--rt-edge) calc(var(--spacing) * 6);
 }
 
@@ -666,6 +679,12 @@
   --rt-least: 0.66;
   --rt-picture: calc(100dvh - var(--disc-foot));
   --rt-wide: calc(var(--rt-picture) * 16 / 9);
+  --rt-gone: calc(var(--rt-picture) - var(--rt-small));
+}
+
+.disc-root[data-sideways] .rt-b .rt-gap {
+  scroll-snap-align: start;
+  scroll-margin-top: var(--rt-picture);
 }
 
 .disc-root[data-sideways] .rt-b :is(.rt-top, .rt-then, .rt-time, .rt-beside) {
@@ -683,6 +702,7 @@
 }
 
 .disc-root[data-sideways] .rt-b .rt-page {
+  scroll-margin-top: var(--rt-small);
   padding-left: calc(var(--rt-wide) * var(--rt-least) + var(--rt-edge));
 }
 
