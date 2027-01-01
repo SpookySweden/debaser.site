@@ -65,7 +65,7 @@ async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', 
 /** What comes in while one reads waits on a key; a video stands on the foot line. */
 async function waitsAndVideo(page) {
   const names = () => page.locator('[data-fp-post] .fp-title').allTextContents();
-  // Eleven minutes in another part: on coming back it is a new look, settled without the one who is kept out.
+  // Eleven minutes in another part: on coming back it is a new look, settled without the post that is hidden.
   const part = (label) => page.locator('.disc-part', { hasText: new RegExp(`^${label}$`) }).tap();
   const before = (await page.locator('[data-fp-row]').count());
   await until(async () => (await far(page)) === 0, 2000);
@@ -79,12 +79,12 @@ async function waitsAndVideo(page) {
   await page.waitForSelector('[data-fp-row]');
   await sleep(1500);
   ok('after ten minutes away it is a new look, from the top: what one had read is no news', before === 3 && (await page.locator('[data-fp-row]').count()) < 3 && (await far(page)) < 3, `${before} then ${await page.locator('[data-fp-row]').count()}, at ${await far(page)}`);
-  ok('(the one who wrote it is not there yet)', !(await names()).includes('Written while you read'));
+  ok('(the hidden post is not there yet)', !(await names()).includes('Written while you read'));
   await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant', block: 'center' }), field('walk'));
   await page.fill(field('walk'), 'I come too, on Sunday.');
   await sleep(400);
   const spot = await far(page);
-  await page.evaluate(() => { window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ blocks: {} })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.moderation.mock.v1' })); });
+  await page.evaluate(() => { window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ hidden: {} })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.moderation.mock.v1' })); });
   ok('what comes in while one reads waits on a key, and nothing moves', (await until(async () => (await page.locator('[data-fp-waiting]').textContent({ timeout: 500 })) === '1 NEW', 8000)) === true && Math.abs((await far(page)) - spot) < 3 && !(await names()).includes('Written while you read'), `${spot} ${await far(page)}`);
   await jump(page, 0);
   await sleep(400);
@@ -292,8 +292,8 @@ const PARTS = {
     await context.close();
     await rides(browser, KEEPER);
 
-    // Somebody one has blocked wrote, and is let in again while one reads: to the page that is a post that has just come.
-    await waitsAndVideo((await ready(browser, {}, { more: [SLY], moderation: { blocks: { 'drive-c': ['sly'] } } })).page);
+    // A moderator has hidden a post and shows it again while one reads: to the page that is a post that has just come.
+    await waitsAndVideo((await ready(browser, {}, { more: [SLY], moderation: { hidden: { 'thread:sly': { reason: 'DRIVE', authorId: 'sly' } } } })).page);
   },
 
   async sizes(browser) {
