@@ -148,7 +148,7 @@ async function waitForServer() {
 
 /** Where the server sends this address for this browser: the 307's target, or null when it answers the page itself. */
 async function forwardOf(address, userAgent) {
-  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent } });
+  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent, ...(userAgent === PHONE_UA ? { cookie: 'debaser-layout=phone-always' } : {}) } });
   if (response.status !== 307) return null;
   return new URL(response.headers.get('location'), BASE).pathname + new URL(response.headers.get('location'), BASE).search;
 }
@@ -170,7 +170,7 @@ async function phoneSteps(browser) {
   );
 
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   const page = await phone.newPage();
   const errors = [];

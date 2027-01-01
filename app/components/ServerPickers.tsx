@@ -12,6 +12,7 @@ const PICKER = `${FIELD_TIGHT} min-h-tap text-title`;
 
 /** The EPISODE picker's first option: every episode of the show (server-picks.ts `roomAddFor`). */
 export const ALL_OPTION = 'all';
+const SEASON_OPTION = 'season';
 
 /**
  * A media-server title's choices (SPEC-media-servers.md), the same on the MEDIA page's row and in a room's queue browser: FILM
@@ -70,10 +71,10 @@ export default function ServerPickers({ media, pick, onPick, wholeOffered, title
               <label className="flex flex-col text-label font-bold text-ink">
                 EPISODE
                 <select
-                  value={pick.all && !pick.whole ? ALL_OPTION : pick.episode}
+                  value={pick.all && !pick.whole ? (pick.all === 'season' ? SEASON_OPTION : ALL_OPTION) : pick.episode}
                   onChange={(event) =>
-                    event.target.value === ALL_OPTION
-                      ? onPick({ ...pick, whole: false, all: true })
+                    event.target.value === ALL_OPTION || event.target.value === SEASON_OPTION
+                      ? onPick({ ...pick, whole: false, all: event.target.value === SEASON_OPTION ? 'season' : true })
                       : onPick({ ...pick, episode: Number(event.target.value), whole: false, all: false })
                   }
                   aria-label={`Episode of "${title}", or all of them`}
@@ -81,6 +82,7 @@ export default function ServerPickers({ media, pick, onPick, wholeOffered, title
                   data-pick-episode
                 >
                   <option value={ALL_OPTION}>ALL (EVERY SEASON)</option>
+                  <option value={SEASON_OPTION}>{pick.season === 0 ? 'ALL THE SPECIALS' : `ALL OF SEASON ${pick.season}`}</option>
                   {(pick.season === undefined ? [] : (seasons.get(pick.season) ?? [])).map((value) => (
                     <option key={value} value={value}>
                       {`EPISODE ${value}`}

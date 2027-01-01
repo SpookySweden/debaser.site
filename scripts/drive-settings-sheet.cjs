@@ -40,6 +40,8 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const BASE = opt('--base', 'http://localhost:3330');
 const OUT = opt('--out', join('Temp', 'browse', 'settings-sheet'));
 const THEME = opt('--theme', 'dark');
+/** What the address says besides (`--with picker=1`: with that piece on for the tab). */
+const WITH = opt('--with', '');
 const SIGNED_IN = args.includes('--signed-in');
 /** The made-up account a --signed-in run is signed in as (the mock store's shape, mock-auth.ts; hidden like the test accounts). */
 const MOCK_ACCOUNT = JSON.stringify({
@@ -105,7 +107,7 @@ async function open(browser, screen, seed) {
   }, JSON.stringify(seed));
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  ..  page error: ${error.message.slice(0, 160)}`));
-  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/forum${WITH === '' ? '' : `?${WITH}`}`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-backdrop-key]').first().waitFor({ state: 'attached', timeout: 120000 });
   // The key is on the page before React listens to it, and a press before then is lost: 0.5 to 2 s here, on `main` and off it, longer on GitHub's
   // Windows computers (2026-12-22: the RESET part, which presses once, went red by that alone). So: till React has taken the key.

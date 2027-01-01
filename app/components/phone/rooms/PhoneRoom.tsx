@@ -37,6 +37,11 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (mainRoom) closeFloating();
   }, [mainRoom]);
+  // A visitor's own room is this browser's alone, and known only once the keeper has found it (MusicRoomKeeper.tsx). A
+  // screen that read before then asked the site, was told there is no such room, and would say so for good: read again.
+  useEffect(() => {
+    if (visitorHost !== null && read === null) applyLocalChange(roomId, { kind: 'refresh' });
+  }, [visitorHost, read, roomId]);
   const [closing, setClosing] = useState(false);
   const now = useNow(5000);
   const readable = read !== undefined && read !== null;

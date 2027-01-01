@@ -8,7 +8,7 @@ import { PHONE_ROOT } from '../../lib/phone/paths';
 import { USING_MOCK_AUTH } from '../../lib/auth/auth-repository';
 import { desktopOnce } from '../../lib/phone/forward';
 import { switchHref } from '../../lib/phone/layout-choice';
-import { NO_RETURN, readSignInReturn, type SignInReturn } from '../../lib/phone/sign-in-return';
+import { letSignInGo, signInLanding } from '../../lib/phone/sign-in-landing';
 
 /**
  * ACCOUNT on the phone (SPEC-android-app.md, SIGN-IN): the same accounts through the same `AuthProvider` as the desktop.
@@ -19,13 +19,6 @@ import { NO_RETURN, readSignInReturn, type SignInReturn } from '../../lib/phone/
  * The rest of the account (profile, security, Google link) is still the desktop page's, one key away, for that visit only
  * (`desktopOnce`: nothing saved, so the next front door is the phone again).
  */
-
-/**
- * The sign-in answer this page was opened with, read once when the page's code first loads in the browser: Supabase
- * takes the `#` part out of the address as soon as it has read it, so it cannot be read later. Only an address on this
- * very screen counts, and it is let go once the account is signed in.
- */
-let returnAtLoad: SignInReturn = typeof window !== 'undefined' && window.location.pathname === '/m/account' ? readSignInReturn(window.location.href) : NO_RETURN;
 
 /** A sign-in that came back here and did not finish: said in plain words, with two ways to the desktop page. */
 function SignInDidNotFinish({ error }: { error: string | null }) {
@@ -57,11 +50,12 @@ export default function PhoneAccount() {
   const signedIn = auth.user !== null;
   // Signed in with nothing refused: the return is done, so it is let go (signing out later says nothing of it).
   useEffect(() => {
-    if (signedIn && returnAtLoad.error === null) returnAtLoad = NO_RETURN;
+    if (signedIn && signInLanding().error === null) letSignInGo();
   }, [signedIn]);
 
   if (auth.status === 'loading') return <p className="phone-card-words">CHECKING WHO YOU ARE...</p>;
 
+  const returnAtLoad = signInLanding();
   const unfinished = returnAtLoad.returned && (auth.user === null || returnAtLoad.error !== null) ? <SignInDidNotFinish error={returnAtLoad.error} /> : null;
 
   if (auth.user !== null) {

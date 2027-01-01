@@ -139,7 +139,7 @@ async function vapidPublicKey() {
 
 async function phoneContext(browser, { ua = PHONE_UA, allow = true } = {}) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: ua, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: ua, isMobile: true, hasTouch: true });
   if (allow) await context.grantPermissions(['notifications'], { origin: BASE });
   await context.route(outside, (route) => route.abort());
   await context.addInitScript(seed, { me: ME });

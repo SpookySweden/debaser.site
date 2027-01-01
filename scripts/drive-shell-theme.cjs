@@ -79,7 +79,7 @@ const reachedOut = [];
 const pageErrors = [];
 
 async function openSettings(browser, can) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 844 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
   if (can) await context.addInitScript(pretendApp, { can });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
@@ -164,7 +164,7 @@ async function appWithTheme(browser) {
       let status = 0;
       for (let i = 0; i < 90 && status !== 200; i += 1) {
         status = await new Promise((resolve) => {
-          http.get(`${BASE}/m/settings`, { timeout: 180000, headers: { 'user-agent': PHONE_UA } }, (res) => (res.resume(), resolve(res.statusCode))).on('error', () => resolve(0));
+          http.get(`${BASE}/m/settings`, { timeout: 180000, headers: { 'user-agent': PHONE_UA, cookie: 'debaser-layout=phone-always' } }, (res) => (res.resume(), resolve(res.statusCode))).on('error', () => resolve(0));
         });
         if (status !== 200) await sleep(2000);
       }

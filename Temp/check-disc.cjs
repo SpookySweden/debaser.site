@@ -5,7 +5,7 @@
  *   npx tsc app/lib/disc/geometry.ts app/lib/disc/spin.ts app/lib/disc/places.ts app/lib/disc/address.ts --rootDir app --outDir Temp/disc-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
  * What it holds:
- *   1. open, the record covers every corner of every phone, its label is exactly the dome, and the deck's record is wider than an upright
+ *   1. open, the record covers every corner of every phone, its label lies under the foot, and the deck's record is wider than an upright
  *      screen with its label whole on it;
  *   2. a spot of the record held for a pull stays under the finger all the way;
  *   3. a dial always comes to rest exactly on a notch; an ordinary swipe moves it one or two, a slow short one returns; the small dial never
@@ -38,13 +38,12 @@ function check(name, run) {
 
 const PHONES = [[320, 568], [360, 640], [360, 800], [390, 700], [390, 844], [412, 915], [430, 932], [768, 1024], [640, 360], [844, 390], [932, 430]];
 
-check('open: no corner shows the rim, and the label is the dome', () => {
+check('open: no corner shows the rim, and nothing of the label', () => {
   for (const [w, h] of PHONES) for (const foot of [0, 34]) {
     const l = discLayout(w, h, 0, foot);
     const at = discAt(l, 1);
     for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) assert.ok(Math.hypot(x - at.x, y - at.y) < l.R * at.z, `${w}x${h}: corner ${x},${y}`);
-    assert.ok(Math.abs(l.hub * at.z - l.dial) < 0.01, `${w}x${h}: label ${l.hub * at.z}, dome ${l.dial}`);
-    assert.ok(Math.abs(at.y - l.dial - (h - l.dome)) < 0.01, `${w}x${h}: the dome shows ${l.dome}`);
+    assert.ok(at.y - l.hub * at.z >= h + 4, `${w}x${h}: the label's edge at ${at.y - l.hub * at.z}`);
   }
 });
 
@@ -156,8 +155,10 @@ check('a deeper address stays at its place, on the part it was opened from', () 
 
 check('addresses go onto the record and back', () => {
   assert.equal(discAddress('/m'), '/m/disc');
+  assert.equal(discAddress('/m?a=b'), '/m/disc?a=b');
+  assert.equal(discAddress('/m/queue'), '/m/disc/music?tab=queue');
   assert.equal(discAddress('/m/media?q=a#b'), '/m/disc/media?q=a#b');
-  for (const not of ['/m/switch?to=desktop', '/m/queue', '/m/disc/media', '/media', '/mx', '/']) assert.equal(discAddress(not), null, not);
+  for (const not of ['/m/switch?to=desktop', '/m/disc/media', '/m/nowhere', '/m/thread', '/media', '/mx', '/']) assert.equal(discAddress(not), null, not);
   assert.equal(underDisc('/m/disc'), '/');
   assert.equal(underDisc('/m/disc/thread/x'), '/thread/x');
   assert.ok(isDiscPath('/m/disc') && isDiscPath('/m/disc/a') && !isDiscPath('/m/discover') && !isDiscPath('/m'));

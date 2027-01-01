@@ -92,6 +92,8 @@ function site(on, edit = planted) {
   const e = engine(edit);
   const law = e.lib('cyclical/drawing-in.ts');
   if (law.MASS !== undefined) law.MASS.on = on;
+  // (ONE BLACK HOLE off: this is the ending as `mass-draw.ts` draws it by itself, without a ring on a hole. With the new holes: `check-omega-ending-ways.cjs`, `check-omega-ending-rings.cjs`, `check-omega-one-hole-dark.cjs`.)
+  e.lib('cyclical/one-hole.ts').ONE_HOLE.on = false;
   e.GROUND = e.lib('theme.ts').themeGround('signal', true);
   return e;
 }

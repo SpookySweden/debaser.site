@@ -29,6 +29,8 @@ const path = require('node:path');
 // CYCLICAL_SANDBOX_OUT: only for the plants (Temp/cyclical/mutate-sandbox.cjs), never set by `npm run checks`.
 const OUT = process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out');
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+require(path.join(OUT, 'cyclical/one-hole.js')).ONE_HOLE.on = true;
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.
 require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD.on = false;
@@ -310,6 +312,8 @@ function straight(sim, v = low) {
     const s = started();
     press(s, 110, 60);
     to(s, 110 + dx, 60 + dy);
+    // (In the first picture of a view the tiny rings of ONE BLACK HOLE are at their last step, from the second on between that and the next: `TINY` in `one-hole-map.ts`. Home has been looked at for a while: so has this.)
+    frame(s, real);
     let wrong = 0;
     let seen = 0;
     const rails = s.state.rails;
@@ -487,6 +491,21 @@ function straight(sim, v = low) {
   s.e.pointer = null;
   s.e.trail = undefined;
   const poked = count(s);
+  // (ONE BLACK HOLE, 1 January 2027: what falls to a hole is drawn star by star, dimmed or hot, all the way from its place on the web. The cells of those stars are noted as they are laid, in one more picture of the same moment.)
+  const ONE = require(path.join(OUT, 'cyclical/one-hole.js'));
+  const { layDots, layList } = ONE;
+  const falls = new Set();
+  ONE.layDots = (onto, wide, high, ground, front, size = 1, mx = 0, my = 0, seen) => {
+    const { DOTS } = ONE;
+    for (let n = 0; n < DOTS.n; n += 1) {
+      const [x, y] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
+      if (x >= 0 && y >= 0 && x < wide && y < high) falls.add(y * wide + x);
+    }
+    return layDots(onto, wide, high, ground, front, size, mx, my, seen);
+  };
+  ONE.layList = (onto, laid, a, b, now) => { for (let n = a; n < b; n += 1) falls.add(laid.cell[n]); return layList(onto, laid, a, b, now); };
+  frame(s, real + stroke.length * 16);
+  Object.assign(ONE, { layDots, layList });
   assert.ok(s.state.root.pokes.length > 5 && s.state.root.pokes.length <= S.POKE.most, `FRICTION: the stroke is kept as points of heat (${s.state.root.pokes.length})`);
   assert.ok(poked.burning > quiet.burning, `FRICTION: the matter under the stroke burns (${poked.burning} cells bright against ${quiet.burning})`);
   // (GALAXIES MEET, on since 2026-12-24: the hour's meetings are asked for from the first picture, so in here too, as on the page long before, a galaxy that has just met another
@@ -499,10 +518,15 @@ function straight(sim, v = low) {
   const own = new Set([...s.state.gooLut, ...s.state.matterLut, HOLE, 0]);
   // (Nor what a black hole that feeds lights round itself, its hot disc: on the map that gathers gently one does at this moment, on today's none.)
   const lit = S.holesWhole(s.state, s.e, s.state.root);
-  const byHole = (i) => lit.some((t) => Math.hypot((i % w) + 0.5 - t.x, Math.floor(i / w) + 0.5 - t.y) <= t.reach + 1);
-  const foreign = s.pixels.reduce((sum, p, i) => sum + (own.has(p) || blue.has(p) || byHole(i) ? 0 : 1), 0);
+  // (The nearest of its copies: the map goes round, and a hole by the foot of the picture bends what is at its head.)
+  const { ws, hs } = S.viewAt(w, h, s.state.root.cam);
+  const round = (d, span) => d - span * Math.round(d / span);
+  const offHole = (i, t) => Math.hypot(round((i % w) + 0.5 - t.x, ws), round(Math.floor(i / w) + 0.5 - t.y, hs));
+  const byHole = (i) => lit.some((t) => offHole(i, t) <= t.reach + 1);
+  const foreign = s.pixels.reduce((sum, p, i) => sum + (own.has(p) || blue.has(p) || byHole(i) || falls.has(i) ? 0 : 1), 0);
+  assert.ok(falls.size < w * h * 0.15, `(what falls to a hole is a small part of the picture: ${falls.size} cells)`);
   assert.ok(many > 0 && many < s.state.cycle.matter.n * 0.05, `(a few galaxies have just met: ${many})`);
-  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
+  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not: ${[...s.pixels].map((p, i) => [p, i]).filter(([p, i]) => !(own.has(p) || blue.has(p) || byHole(i) || falls.has(i))).slice(0, 6).map(([p, i]) => `${i % w}, ${Math.floor(i / w)} ${(p >>> 0).toString(16)}, nearest hole ${Math.min(...lit.map((t) => offHole(i, t) / t.r)).toFixed(1)} discs off`).join('; ')}; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
   // A minute on it is fading; past its fade it is gone from the timeline: the picture is as it was. (At moments between the
   // realm's pulses, so only the poke changes the picture.)
   const minute = quietAfter(real + S.POKE.fade / 3);

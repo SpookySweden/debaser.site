@@ -12,7 +12,7 @@ const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMo
 
 /** Which laws each catch is the eye of ('*': all of them: the hands). One that is missing blinds its own laws, which say so; the others go on. */
 const FAR = ['near', 'many', 'before'];
-const EYES = { drawSmall: FAR, drawFarGalaxies: FAR, drawMoments: ['before'], drawJets: ['before'], drawField: ['before'], drawBody: ['before'], drawGrand: ['dark'], holeDisc: ['dark'], drawHole: ['dark'], stepOmega: ['*'], renderOmega: ['*'], drawSystems: ['before', 'jump', 'dark'], renderCyclical: ['dark'], terrainDraw: ['steady', 'dark'] };
+const EYES = { drawSmall: FAR, drawFarGalaxies: FAR, drawMoments: ['before'], drawJets: ['before'], drawField: ['before'], drawBody: ['before'], drawGrand: ['dark'], holeDisc: ['dark'], drawHole: ['dark'], stepOmega: ['*'], renderOmega: ['*'], drawSystems: ['before', 'jump', 'dark'], renderCyclical: ['dark'], terrainDraw: ['steady', 'dark'], layDiscs: ['dark'] };
 /** The catches put in place so far, in every script the page was given, and the lines that weren't where they were. */
 const FOUND = new Set();
 const MISSED = new Map();
@@ -63,6 +63,8 @@ function more(source) {
   }
   // The web's own holes when the universe is still or drawing in (`cyclical/sim.ts` drawSmall draws them itself).
   if (has('renderCyclical')) put(['dark'], "the web's own holes (renderCyclical)", /\n(\s*)const xa = Math\.max\(0, Math\.floor\(cx - reach\)\);/, (m) => `\n { const l = globalThis.__laws; if (l?.env !== undefined) { if (l.holesOf !== l.nth) [l.holesOf, l.holes] = [l.nth, []]; l.holes.push([cx, cy, r]); } }${m}`);
+  // ONE BLACK HOLE's: each disc as it is laid, by what the code was told to lay and not by what it laid.
+  if (has('layDiscs')) put(['dark'], "ONE BLACK HOLE's discs (layDiscs)", /(?:\n|\*\/ )function layDiscs\(pixels, w, h, discs, neck = 0\) \{/, (m) => `${m}\n { const l = globalThis.__laws; if (l?.env !== undefined) { if (l.holesOf !== l.nth) [l.holesOf, l.holes] = [l.nth, []]; for (const d of discs) l.holes.push([d.x, d.y, d.r * d.long]); } }`);
   if (has('terrainDraw')) {
     // The ground under each sample of the picture (TERRAIN READABLE's meter, `flicker.cjs` on claude/terrain-readable).
     put(['steady', 'dark'], 'the ground (terrainDraw)', /\n(\s*)let drawn = 0;\n\s*const perSN = 1 \/ SN;/, (m) => ` if (globalThis.__laws?.watch === true && !warming) globalThis.__laws.ground = { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, w: width, at: { GW, SN, k: camK, lift: rayLift, cx, cy, r } };${m}`);

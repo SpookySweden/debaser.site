@@ -233,6 +233,8 @@ function claims(e, only, say) {
     const lights = [];
     for (const n of [420, 430, 436]) for (const m of [42, 43, 44]) {
       const { px, state } = web(true, n, m / 60, w, h);
+      const near = (v, span) => v - span * Math.round(v / span);
+      const rings = lib('one-hole-map').LAST.shown.flatMap(({ discs }) => discs.map((disc) => [disc.x, disc.y, disc.r * 4 + 4]));
       const { coast, heaviest } = D.drawnIn(state.cycle);
       const [hx, hy] = [coast.x[heaviest], coast.y[heaviest]];
       const [lit, light, all] = [0, 1, 2].map(() => new Float64Array(IN + OUT));
@@ -251,7 +253,10 @@ function claims(e, only, say) {
           if (d < 12 || d > most) continue;
           if (o >= 0 && dark(d)) break;
           for (let q = -2; q <= 2; q += 1) {
-            const p = px[(((Math.floor(hy * w + d * s + q * c) % h) + h) % h) * w + (((Math.floor(hx * w + d * c - q * s) % w) + w) % w)];
+            const [cx, cy] = [((Math.floor(hx * w + d * c - q * s) % w) + w) % w, ((Math.floor(hy * w + d * s + q * c) % h) + h) % h];
+            // (Nor the ring of a hole beside it, ONE BLACK HOLE, 1 January 2027: that is no light of the web's.)
+            if (rings.some(([x, y, r]) => Math.hypot(near(cx + 0.5 - x, w), near(cy + 0.5 - y, h)) < r)) continue;
+            const p = px[cy * w + cx];
             all[o + IN] += 1;
             if (p !== 0 && p !== GROUND) { lit[o + IN] += 1; light[o + IN] += luma(p); }
           }

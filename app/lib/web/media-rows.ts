@@ -75,6 +75,7 @@ export function readDetails(value: unknown): MediaDetails | undefined {
     if (keywords.length > 0) details.keywords = keywords;
   }
   if (isWhole(d.lastEpisodeMinutes, 1, 6000)) details.lastEpisodeMinutes = d.lastEpisodeMinutes;
+  if (Array.isArray(d.lastAired) && isWhole(d.lastAired[0], 1, 999) && isWhole(d.lastAired[1], 1, 9999)) details.lastAired = [d.lastAired[0] as number, d.lastAired[1] as number];
   const c = typeof d.collection === 'object' && d.collection !== null ? (d.collection as Record<string, unknown>) : null;
   const cName = c ? text(c.name, 300) : undefined;
   if (c && isWhole(c.id, 1, 999_999_999) && cName) {

@@ -13,7 +13,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
 
-const base = process.argv[2] || 'http://localhost:3371';
+// (`--base <url>` too, as Temp/run-mock-drive.cjs hands it over.)
+const base = process.argv[process.argv[2] === '--base' ? 3 : 2] || 'http://localhost:3371';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
   console.error('drive-phone-music: local dev servers only');
   process.exit(2);
@@ -87,6 +88,7 @@ async function phoneSession(size) {
       document.head.appendChild(style);
     });
   });
+  await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
   await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
   await session.context.route('**/drive-audio/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: WAV }));
   // The four songs in this browser's mock catalogue, once (a reload keeps what the page has written since).

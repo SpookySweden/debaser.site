@@ -1021,6 +1021,15 @@ async function holdsSession(page) {
   return storage(page, storageKeyFor(url)).catch(() => null);
 }
 
+/**
+ * What a browser that chose OLDER PHONE VIEW holds (the LAYOUT choice's cookie): a phone without it is sent from every phone
+ * address to THE DISC (docs/disc.md), so a drive of the older layout at /m opens its contexts with this `storageState`.
+ */
+const olderPhone = (base) => ({
+  cookies: [{ name: 'debaser-layout', value: 'phone-always', domain: new URL(base).hostname, path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }],
+  origins: [],
+});
+
 module.exports = {
   ARRIVAL_PROBE,
   BROWSE,
@@ -1047,6 +1056,7 @@ module.exports = {
   mustFind,
   netErrorOf,
   noAnswerOf,
+  olderPhone,
   open,
   probeArrival,
   readSession,

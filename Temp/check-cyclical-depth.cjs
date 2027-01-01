@@ -18,6 +18,8 @@ const path = require('node:path');
 const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+require(path.join(OUT, 'cyclical', 'one-hole.js')).ONE_HOLE.on = true;
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.
 require(path.join(OUT, 'cyclical', 'cosmology.js')).SPREAD.on = false;
@@ -81,14 +83,38 @@ let big = 0;
 for (let k = 0; k < state.cycle.holes.length; k += 1) if (state.rails.holeMass[k] > state.rails.holeMass[big]) big = k;
 const bx = state.rails.holeX[big];
 const by = state.rails.holeY[big];
+/**
+ * How wide the disc in the middle of the picture is: its widest row, from the first black cell to the last. (ONE BLACK HOLE, 1 January 2027: the near half of its ring passes before it, so a row is no one run of black any more; a third of it at least is.)
+ * Looked for half as far out again as the hole is said to reach: a disc drawn larger than that is seen, another hole's is not.
+ */
+const { LAST } = require(path.join(OUT, 'cyclical', 'one-hole-map.js'));
+const wideNow = () => {
+  // (On a page that is not black: on a black one the stars of a hungry ring, nearly the page's colour, are as good as black too.)
+  S.cyclicalEngine.render(state, values, pixels, palette, { ...env, ground: 0xff603020 });
+  const mid = LAST.shown.flatMap(({ discs }) => discs).reduce((a, b) => (Math.hypot(b.x - w / 2, b.y - h / 2) < Math.hypot(a.x - w / 2, a.y - h / 2) ? b : a));
+  const reach = Math.ceil(mid.r * 1.5) + 2;
+  const others = LAST.shown.flatMap(({ discs }) => discs).filter((d) => d !== mid);
+  let wide = 0;
+  for (let y = Math.max(0, (h >> 1) - reach); y < Math.min(h, (h >> 1) + reach); y += 1) {
+    let [a, b, n] = [-1, -1, 0];
+    for (let x = Math.max(0, (w >> 1) - reach); x < Math.min(w, (w >> 1) + reach); x += 1) {
+      // (A piece of the disc, and no lone cell.)
+      const from = x;
+      while (x < w && pixels[y * w + x] === 0xff000000) x += 1;
+      if (x - from < Math.max(2, mid.r * 0.15)) continue;
+      // (Nor another hole's disc beside it.)
+      if (others.some((d) => Math.hypot((from + x) / 2 - d.x, y + 0.5 - d.y) <= d.r + 1)) continue;
+      if (a < 0) a = from;
+      b = x - 1;
+      n += x - from;
+    }
+    if (a >= 0 && n * 3 >= b - a + 1) wide = Math.max(wide, b - a + 1);
+  }
+  return wide;
+};
 const row = (z) => {
   look(bx, by, z, FLOOR);
-  // the run of black cells through the middle of the picture, where the hole sits
-  let x0 = w >> 1;
-  let x1 = x0;
-  while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
-  while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
-  return x1 - x0 + 1;
+  return wideNow();
 };
 const d1 = row(2);
 const d4 = row(8);
@@ -209,38 +235,48 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   ok(Math.abs(S.discOf(2, 100, h) - S.discOf(2, 100)) < 1e-9, 'a small disc is as it was');
   ok(S.discOf(1e5, s * 40, h) > S.DISC.from * h, 'a great disc is past a quarter of the height');
   look(bx, by, 48, FLOOR);
-  let x0 = w >> 1;
-  let x1 = x0;
-  while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
-  while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
+  const wide = wideNow();
+  const there = LAST.shown.flatMap(({ discs }) => discs).filter((d) => d.x > -99 && d.x < w + 99 && d.y > -99 && d.y < h + 99).map((d) => `${d.r.toFixed(0)} at ${d.x.toFixed(0)}, ${d.y.toFixed(0)}`).join(' and ');
   {
     // The wheel over it reads the zoom at the hole's own height, so it goes on growing to the end (DIVE part 3).
     look(bx, by, 24);
     S.actCyclical(state, 'wheel-in', { ...env, pointer: { x: w / 2, y: h / 2, down: false, ghost: false } });
     ok(state.root.camTo.lift === FLOOR, "the wheel over a hole reads the zoom at the hole's height");
   }
-  ok(x1 - x0 + 1 <= 2 * S.DISC.most * h + 2 && x1 - x0 + 1 > h * 0.4, `at 48 on the biggest hole the drawn disc is ${x1 - x0 + 1} cells across (at most ${2 * S.DISC.most * h})`);
+  ok(wide <= 2 * S.DISC.most * h + 2 && wide > h * 0.4, `at 48 on the biggest hole the drawn disc is ${wide} cells across (at most ${2 * S.DISC.most * h}; ${there})`);
   // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
-  const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
+  const share = (Math.PI * (wide / 2) ** 2) / pixels.length;
   ok(share < 0.3, 'and the screen is not all disc (' + (share * 100).toFixed(0) + '% of it)');
   ok(lit() > 0 && pixels.some((p) => (p & 0xffffff) !== 0), 'with something lit round it');
 }
 
-// 11. the rim: the great disc bends the sky through RIM.bend within its budget, with a thin warm ring
+// 11. the great disc bends the sky: what stands behind it, and nothing farther off than it reaches; with warm light at its edge
 {
-  let calls = 0;
-  let cells = 0;
-  const real = S.RIM.bend;
-  S.RIM.bend = (...a) => {
-    calls += 1;
-    const n = real(...a);
-    cells += n;
-    return n;
-  };
+  // (ONE BLACK HOLE, 1 January 2027: each cell near a hole shows what the light from there has come from, `bendRound`, in place of RIM.bend and its budget. Held against the same moment with no bend.)
+  const ONE = require(path.join(OUT, 'cyclical', 'one-hole.js'));
+  const again = () => { S.cyclicalEngine.render(state, values, pixels, palette, env); return pixels.slice(); };
   look(bx, by, 8);
-  S.RIM.bend = real;
-  ok(calls > 0 && cells > 0, `the great hole bends the sky through RIM.bend (${calls} calls, ${cells} cells)`);
-  ok(cells <= S.RIM.budget * w * h, `within the budget (${cells} of ${S.RIM.budget * w * h} cells)`);
+  again();
+  const bent = again();
+  const { bendOne } = ONE;
+  ONE.bendOne = () => {};
+  const plain = again();
+  ONE.bendOne = bendOne;
+  again();
+  // (What goes its own way from picture to picture, the far dust, is not asked.)
+  const same = again();
+  const { ask } = LAST;
+  const round = (d, span) => (span > 0 ? d - span * Math.round(d / span) : d);
+  const great = LAST.shown.flatMap(({ discs }) => discs).reduce((p, q) => (q.r > p.r ? q : p));
+  let [moved, far] = [0, 0];
+  for (let i = 0; i < bent.length; i += 1) {
+    if (bent[i] === plain[i] || bent[i] !== same[i]) continue;
+    moved += 1;
+    const [x, y] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+    if (!LAST.shown.some(({ lenses }) => lenses.some((l) => Math.hypot(round(x - l.x, ask.ws), round(y - l.y, ask.hs)) <= l.r * ONE.BENDS + 3))) far += 1;
+  }
+  ok(moved > great.r * great.r * 2, `the great hole bends the sky behind it (${moved} cells, its disc ${great.r.toFixed(0)} wide either way)`);
+  ok(far === 0, `and nothing that is farther off than a hole reaches (${far} cells)`);
   // The warm ring: orange-leaning cells hugging the disc's edge.
   let near = 0;
   for (let y = 0; y < h; y += 1) {
