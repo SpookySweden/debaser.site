@@ -1,4 +1,4 @@
-import { DOTS, NUMBERS, PATCH, type ClothIndex, type StarTile, type Tile } from './cloth-file';
+import { DOTS, NUMBERS, PATCH, PATCHES, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import type { ClothView } from './cloth-hand';
 import { aboutWeights, BAYER, DEEP, depthOf, EVERY, FARTHEST, FIRST, GROUND, HIDDEN, inkScale, levelsNow, NEAREST, SCALE, SHINE, STAR_INKS, STEPS, SWAP, THICK, TONES } from './cloth-laws';
 import { PART } from './cloth-sight';
@@ -82,11 +82,11 @@ void main() {
   place = vec4(e.xy * near * squares + middle, z, here);
 }`;
 
-/** So many pieces a side are laid by one triangle. Corners are what a small card spends its time on (6 of 12 ms at the web's fullest), not cells looked at. */
+/** So many pieces a side are laid by one triangle where they are small: corners are what a small card spends its time on there. Where a patch's pieces are longer than `BROAD` cells each has its own, or every cell would be asked of all four. */
 const GROUP = 2;
+const BROAD = 2;
 /** One triangle's pieces of cloth, each between four dots, as a card lays them. `COVER`: one piece, only how thick, into its step of distance. */
-const piece = (cover: boolean) => {
-  const g = cover ? 1 : GROUP;
+const piece = (cover: boolean, g: number) => {
   return `${ALL}
 /* how soft a piece's edge is, as a spread (the film's own square to either side would be .0185; but at half its fineness a piece is already a little too straight and wide, and .005 is nearest to its picture); and up to which length a piece is small, in cells */
 const float SOFT = ${cover ? '0.01' : '0.005'}, SMALL = ${cover ? '1.0' : '0.8'};
@@ -136,7 +136,7 @@ void main() {
   kinds = vec4(1.0); spreads = vec4(1.0); ${cover ? 'tile = ivec2(0); dense = 0.0;' : ''}
   // (One triangle, large enough to hold the room its pieces' matter may reach.)
   int group = gl_VertexID / 3, corner = gl_VertexID - 3 * group; ivec2 p = ivec2(a.xy) + ivec2(group % side, group / side) * every * ${g};
-  ${cover ? 'one(0, p, texelFetch(places, p, 0), texelFetch(places, p + ivec2(every, 0), 0), texelFetch(places, p + ivec2(0, every), 0), texelFetch(places, p + ivec2(every), 0));' : `
+  ${g === 1 ? 'one(0, p, texelFetch(places, p, 0), texelFetch(places, p + ivec2(every, 0), 0), texelFetch(places, p + ivec2(0, every), 0), texelFetch(places, p + ivec2(every), 0));' : `
   vec4 P0 = texelFetch(places, p, 0), P1 = texelFetch(places, p + ivec2(1, 0), 0), P2 = texelFetch(places, p + ivec2(2, 0), 0), P3 = texelFetch(places, p + ivec2(0, 1), 0), P4 = texelFetch(places, p + ivec2(1, 1), 0),
     P5 = texelFetch(places, p + ivec2(2, 1), 0), P6 = texelFetch(places, p + ivec2(0, 2), 0), P7 = texelFetch(places, p + ivec2(1, 2), 0), P8 = texelFetch(places, p + ivec2(2, 2), 0);
   one(0, p, P0, P1, P3, P4); one(1, p + ivec2(1, 0), P1, P2, P4, P5); one(2, p + ivec2(0, 1), P3, P4, P6, P7); one(3, p + ivec2(1, 1), P4, P5, P7, P8);`}
@@ -163,10 +163,10 @@ const COVER_F = `${HEAD}
 flat in vec4 ends[1]; flat in vec4 ends2[1]; flat in vec4 what[1]; flat in vec4 kinds; flat in vec4 spreads; flat in ivec2 tile; flat in float dense; uniform ivec2 thick; out vec4 into;
 ${pieceShare}
 void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what[0] * share(gl_FragCoord.xy - vec2(tile), kinds.x, dense, spreads.x, ends[0], ends2[0]); }`;
-const LAY_F = `${HEAD}
-flat in vec4 ends[${GROUP * GROUP}]; flat in vec4 ends2[${GROUP * GROUP}]; flat in vec4 what[${GROUP * GROUP}]; flat in vec4 kinds; flat in vec4 spreads; out vec4 matter;
+const layFill = (g: number) => `${HEAD}
+flat in vec4 ends[${g * g}]; flat in vec4 ends2[${g * g}]; flat in vec4 what[${g * g}]; flat in vec4 kinds; flat in vec4 spreads; out vec4 matter;
 ${pieceShare}
-void main() { matter = vec4(0.0); ${[0, 1, 2, 3].map((k) => `matter += vec4(1.0, what[${k}].yzw) * share(gl_FragCoord.xy, kinds[${k}], what[${k}].x, spreads[${k}], ends[${k}], ends2[${k}]);`).join(' ')} }`;
+void main() { matter = vec4(0.0); ${[0, 1, 2, 3].slice(0, g * g).map((k) => `matter += vec4(1.0, what[${k}].yzw) * share(gl_FragCoord.xy, kinds[${k}], what[${k}].x, spreads[${k}], ends[${k}], ends2[${k}]);`).join(' ')} }`;
 
 const WHOLE_V = `${HEAD} void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 /** A thread's own gas: three cells of the cover a side, run together. */
@@ -232,6 +232,8 @@ export class ClothCard {
   private store: { slots: number; across: number; down: number; own: Picture; coarser: Picture; speeds: Picture; coarserSpeeds: Picture; places: Picture } | null = null;
   private sized: { cells: number; high: number; gas: Picture; sheath: Picture; through: Picture; matter: Picture; cellsA: Picture; cellsB: Picture; cellsC: Picture; picture: Picture; about: number[] } | null = null;
   private carry = new Float32Array(4096 * EACH);
+  /** Of each part: whether its pieces are broad (`BROAD`). */
+  private wide = new Uint8Array(4096);
   private readonly galaxies = new Map<string, Galaxies>();
   /** Asked for by a bench: what each step took, in ms (the card is waited for after each, so the whole is a little dearer). */
   steps: [string, number][] | null = null;
@@ -262,7 +264,7 @@ export class ClothCard {
     const choose = gl.getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null;
     choose?.provokingVertexWEBGL(choose.FIRST_VERTEX_CONVENTION_WEBGL);
     gl.bindVertexArray(this.none);
-    for (const [name, v, p] of [['places', PLACES_V, PLACES_F], ['cover', piece(true), COVER_F], ['lay', piece(false), LAY_F], ['sheath', WHOLE_V, SHEATH_F], ['through', WHOLE_V, THROUGH_F], ['cells', WHOLE_V, CELLS_F], ['about', WHOLE_V, ABOUT_F], ['ink', WHOLE_V, INK_F], ['stars', STARS_V, STARS_F], ['show', WHOLE_V, SHOW_F]]) this.programs.set(name, this.program(name, v, p));
+    for (const [name, v, p] of [['places', PLACES_V, PLACES_F], ['cover', piece(true, 1), COVER_F], ['lay', piece(false, 1), layFill(1)], ['layFour', piece(false, GROUP), layFill(GROUP)], ['sheath', WHOLE_V, SHEATH_F], ['through', WHOLE_V, THROUGH_F], ['cells', WHOLE_V, CELLS_F], ['about', WHOLE_V, ABOUT_F], ['ink', WHOLE_V, INK_F], ['stars', STARS_V, STARS_F], ['show', WHOLE_V, SHOW_F]]) this.programs.set(name, this.program(name, v, p));
   }
 
   private program(name: string, vertex: string, fragment: string): Program {
@@ -407,17 +409,19 @@ export class ClothCard {
     // The parts, by how fine they are: one call to the card for each fineness.
     if (this.carry.length < count * EACH) this.carry = new Float32Array(count * EACH * 2);
     const carry = this.carry;
+    if (this.wide.length < count) this.wide = new Uint8Array(count * 2);
+    for (let n = 0; n < count; n += 1) { const tile = middles[parts[n * PART]]; this.wide[n] = tile && this.broad(view, cells, tile, parts[n * PART + 1], parts[n * PART + 2]) ? 1 : 0; }
     const firsts: number[] = [];
     let at = 0;
     let pieces = 0;
-    for (const side of SIDES) {
+    for (const side of SIDES) for (const broad of [false, true]) {
       firsts.push(at);
       for (let n = 0; n < count; n += 1) {
         const p = n * PART;
         if (parts[p + 10] !== side) continue;
         const slot = parts[p];
         const tile = middles[slot];
-        if (!tile) continue;
+        if (!tile || (this.wide[n] === 1) !== broad) continue;
         const x = (tile.mid[0] - eye[0]) / wide;
         const y = (tile.mid[1] - eye[1]) / wide;
         const z = (tile.mid[2] - eye[2]) / wide;
@@ -490,13 +494,15 @@ export class ClothCard {
     gl.bindVertexArray(this.partsArray);
     this.into('matter', sized.matter);
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    p = this.use('lay', { places: store.places, own: store.own, coarser: store.coarser, speeds: store.speeds, coarserSpeeds: store.coarserSpeeds, through: sized.through });
-    gl.uniform2f(p.at('size'), cells, high);
-    gl.uniform1f(p.at('scale'), 1 / SQUARES);
-    gl.uniform2i(p.at('thick'), thick[0], thick[1]);
-    gl.uniform2f(p.at('steps'), this.index.vs, this.index.hs);
-    gl.uniform1f(p.at('lens'), lens);
-    this.pieces(p, firsts, 1, GROUP);
+    for (const broad of [false, true]) {
+      p = this.use(broad ? 'lay' : 'layFour', { places: store.places, own: store.own, coarser: store.coarser, speeds: store.speeds, coarserSpeeds: store.coarserSpeeds, through: sized.through });
+      gl.uniform2f(p.at('size'), cells, high);
+      gl.uniform1f(p.at('scale'), 1 / SQUARES);
+      gl.uniform2i(p.at('thick'), thick[0], thick[1]);
+      gl.uniform2f(p.at('steps'), this.index.vs, this.index.hs);
+      gl.uniform1f(p.at('lens'), lens);
+      this.pieces(p, firsts, 1, broad ? 1 : GROUP, broad);
+    }
     this.step('lay');
 
     gl.disable(gl.BLEND);
@@ -556,6 +562,15 @@ export class ClothCard {
     return { parts: at, pieces, galaxies };
   }
 
+  /** Whether the pieces of the patch at this row and column of a tile are long on the picture, by the ball round it. */
+  private broad(view: ClothView, cells: number, tile: Tile, row: number, col: number): boolean {
+    const b = (Math.min(PATCHES - 1, Math.floor(row / PATCH)) * PATCHES + Math.min(PATCHES - 1, Math.floor(col / PATCH))) * 4;
+    const { eye, wide, lens } = view;
+    const off = Math.hypot(tile.mid[0] + tile.balls[b] * tile.step - eye[0], tile.mid[1] + tile.balls[b + 1] * tile.step - eye[1], tile.mid[2] + tile.balls[b + 2] * tile.step - eye[2]) / wide;
+    const reach = (tile.balls[b + 3] * tile.step) / wide;
+    return ((reach * Math.SQRT2) / PATCH / Math.max(off - reach, NEAREST)) * lens * cells > BROAD;
+  }
+
   private tick(): number | null {
     const gl = this.gl;
     if (this.clock === undefined) this.clock = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
@@ -576,14 +591,15 @@ export class ClothCard {
     for (const [k, size] of [[0, 4], [1, 4], [2, 4], [3, 2]] as const) gl.vertexAttribPointer(k, size, gl.FLOAT, false, EACH * 4, n * EACH * 4 + k * 16);
   }
 
-  /** All pieces; `every`: from every so-many-th dot to the next such; `group`: so many a side to a triangle. */
-  private pieces(p: Program, firsts: readonly number[], every = 1, group = 1): void {
+  /** All pieces; `every`: from every so-many-th dot to the next such; `group`: so many a side to a triangle; `broad`: only the broad patches, or only the others. */
+  private pieces(p: Program, firsts: readonly number[], every = 1, group = 1, broad: boolean | null = null): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
     for (let s = 0; s < SIDES.length; s += 1) {
-      const many = firsts[s + 1] - firsts[s];
+      const first = firsts[2 * s + (broad === true ? 1 : 0)];
+      const many = firsts[2 * s + (broad === false ? 1 : 2)] - first;
       if (many === 0) continue;
-      this.from(firsts[s]);
+      this.from(first);
       const apart = Math.min(every, SIDES[s]);
       const side = SIDES[s] / apart / group;
       gl.uniform1i(p.at('side'), side);
