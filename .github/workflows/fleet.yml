@@ -7,6 +7,7 @@ on:
     branches: ['fleet/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
@@ -57,6 +58,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: route types
         run: npx next typegen > /dev/null
+      - name: what an earlier run kept
+        if: matrix.take != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.take }}
+          github-token: ${{ github.token }}
+          path: /tmp/taken
       - name: the step
         env:
           FLEET_COMMAND: ${{ matrix.command }}
@@ -67,5 +75,5 @@ jobs:
         with:
           name: ${{ matrix.id }}
           path: ${{ matrix.keep }}
-          retention-days: 1
+          retention-days: ${{ matrix.days }}
           if-no-files-found: ignore

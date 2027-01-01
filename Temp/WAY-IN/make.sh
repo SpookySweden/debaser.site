@@ -13,3 +13,4 @@ tail -n +2 "$W/todo" | grep -v '^6' | xargs -r -P 3 -L 1 python3 nested.py "$W" 
 rm -rf "$W/n4/"low-*                                                 # (room)
 NUMBA_NUM_THREADS=4 xargs -r -L 1 python3 nested.py "$W" "$W/nest" < <(grep '^6' "$W/todo" | grep -v across)      # (the sixth is large: one at a time)
 free -g | head -2; df -h /tmp | tail -1; du -sh "$W"
+if [ -n "$5" ]; then mkdir -p out; mv "$W/nest" "$W/rope.json" out/; fi      # (to be kept: node scripts/fleet.cjs ... --keep Temp/WAY-IN/out --days 7)

@@ -40,6 +40,9 @@ const REPO = git(['remote', 'get-url', 'origin']).replace(/^.*github\.com[:/]/, 
 const os = opt('--os', 'linux') === 'windows' ? 'windows-latest' : 'ubuntu-latest';
 const minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
 const keep = opt('--keep', '');
+// (This branch only: --take <run>: what an earlier run of ours kept is laid in /tmp/taken first; --days: how long this one's is kept.)
+const take = String(opt('--take', '')).replace(/\D/g, '');
+const days = Math.min(14, Number(opt('--days', 1)) || 1);
 const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
 
 /** Checks too long for one computer, that can run in parts (`--shard 1/4`): a computer to each part. */
@@ -95,7 +98,7 @@ const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, 
 if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
 if (jobs.length === 0) refuse('no command after -- and no --checks');
 if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
-const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, take, days, ...job }));
 
 // Read once, kept in memory, never printed (scripts/fleet-wait.cjs asks with it).
 const signIn = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
