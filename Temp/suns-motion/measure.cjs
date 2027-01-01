@@ -40,7 +40,7 @@ function solve(places, dots, c0, focal0) {
     const w = v.slice(0, 3); R = R.map((_, a) => _); const [x, y, z] = R; const turn = [[1, w[2], -w[1]], [-w[2], 1, w[0]], [w[1], -w[0], 1]]; R = turn.map((r) => [0, 1, 2].map((k) => r[0] * x[k] + r[1] * y[k] + r[2] * z[k])); const f = unit(R[2]), r = unit(sub(R[0], f.map((q) => q * dot(R[0], f)))), u = sub(sub(R[1], f.map((q) => q * dot(R[1], f))), r.map((q) => q * dot(R[1], r))); R = [r, unit(u), f];
     t = t.map((q, k) => q + v[3 + k]); focal += v[6];
   }
-  return { eye: t, focal, rms };
+  return { eye: t, focal, rms, r: R[0], u: R[1], f: R[2] };
 }
 /* ---- what a layer alone says: of `things` (true places), which are met in the later picture if they moved as if `a` times as far off */
 const AS = [0.25, 0.35, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.17, 1.25, 1.33, 1.5, 1.7, 2, 3, 4, 1e9];
@@ -76,10 +76,12 @@ for (let n = 0; n < N; n += 1) {
   if (!want) continue;
   const fromWay = looksAt(sun.map((v, k) => v + line[k] * ly)), s = T.A.crowdSeen(), final = grey(T.pixels), suns = s.many > 0 ? Array.from({ length: s.many }, (_, i) => { const p = law.sunAt(tables, s.address[i]); return { p: [p.x, p.y, p.z], sx: s.x[i], sy: s.y[i], far: s.far[i], light: s.light[i], name: s.address[i] }; }) : [];
   if (rows.length === 0) { const r = looksAt(q3(e)); if (dot(r.r, [e.rx, e.ry, e.rz]) < 0) side = -1; }
-  const cam = looksAt(sun.map((v, k) => v + line[k] * ly));
+  let cam = looksAt(sun.map((v, k) => v + line[k] * ly));
+  // (The engine looks a hair beside the sun, 2 dots of 600, always the same: which way it looks is found from every other sun of this very picture; where it stands is the way's own light-years.)
   // (1) every drawn sun's dot beside where its true place asks it to be
-  const gaps = suns.map((a) => { const b = see(cam, e.focal, a.p); return Math.hypot(a.sx - b[0], a.sy - b[1]); }), found = suns.length > 50 ? solve(suns.filter((_, i) => i % Math.ceil(suns.length / 3000) === 0).map((a) => a.p), suns.filter((_, i) => i % Math.ceil(suns.length / 3000) === 0).map((a) => [a.sx, a.sy]), cam, e.focal) : null;
-  const note = { n, ly, suns: suns.length, focal: e.focal, gap: [median(gaps), Math.max(...gaps)], eye: found && { off: len(sub(found.eye, sun)), from: len(sub(found.eye, cam.eye)), focal: found.focal, rms: found.rms } };
+  const some = suns.filter((_, i) => i % Math.ceil(suns.length / 3000) === 0), found = suns.length > 50 ? solve(some.map((a) => a.p), some.map((a) => [a.sx, a.sy]), cam, e.focal) : null, aimed = Math.acos(Math.min(1, dot(found.f, cam.f))) * 57.29578; cam = { eye: cam.eye, r: found.r, u: found.u, f: found.f };
+  const gaps = suns.map((a) => { const b = see(cam, e.focal, a.p); return Math.hypot(a.sx - b[0], a.sy - b[1]); });
+  const note = { n, ly, suns: suns.length, focal: e.focal, aimed, gap: [median(gaps), Math.max(...gaps)], eye: found && { off: len(sub(found.eye, sun)), from: len(sub(found.eye, fromWay.eye)), focal: found.focal, rms: found.rms } };
   const clouds = (globalThis.__clouds?.clouds ?? []).map((c) => ({ name: c.name, p: [c.x * LY, c.y * LY, c.z * LY], r: c.size * LY }));
   const here = { n, ly, cam, suns, by: new Map(suns.map((a) => [a.name, a])), clouds, pic: { ...got }, final, soft: { clouds: got.clouds && soft(grey(got.clouds), 2), full: got.full && soft(grey(got.full), 7) } };
   if (at) { open = { n, at: [5, 10, 20, 40].map((m) => n + m).filter((m) => m < N), from: here, row: { ...note, later: [] } }; rows.push(open.row); console.log(`MOMENT ${n} ${JSON.stringify(note)}`); continue; }

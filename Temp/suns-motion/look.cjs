@@ -57,8 +57,8 @@ for (let n = 0; n < N; n += 1) {
 }
 fs.closeSync(fd);
 void Promise.all(jobs).then(() => {
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '60', '-i', raw, '-vf', `scale=${W * 2}:${H * 2}:flags=neighbor,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '17M', '-bufsize', '20M', '-movflags', '+faststart', path.join(OUT, `${name}.mp4`)], { stdio: 'inherit' }); fs.rmSync(raw);
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(told));
   console.log(`LOOK ${name}: second | ly, ly a second | suns | step in the middle, dots a picture | quicker than a dot a picture, in 100 | taken for a neighbour, in 100 | hops a picture, degrees aside | light-years off: those that move, those that hardly do | lit or went out within a second`);
   for (let k = 0; k < SECS; k += 1) { const l = told.slice(k * 60, k * 60 + 60).filter((r) => r.asked > 0), mean = (f) => (l.length ? l.reduce((s, r) => s + f(r), 0) / l.length : 0), r = told[k * 60 + 30]; console.log(`ROW ${k + 0.5} | ${r.ly.toFixed(0)}, ${r.pace.toFixed(0)} | ${Math.round(mean((v) => v.many))} | ${mean((v) => v.speed).toFixed(2)} | ${mean((v) => (100 * v.quick) / v.asked).toFixed(1)} | ${mean((v) => (100 * v.wrong) / v.asked).toFixed(1)} | ${Math.round(mean((v) => v.hops))}, ${mean((v) => v.aside).toFixed(0)} | ${Math.round(r.movers ?? 0)}, ${Math.round(r.slow ?? 0)} | ${r.turned ?? '-'}`); }
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '60', '-i', raw, '-vf', `scale=${W * 2}:${H * 2}:flags=neighbor,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '17M', '-bufsize', '20M', '-movflags', '+faststart', path.join(OUT, `${name}.mp4`)], { stdio: 'inherit' }); fs.rmSync(raw);
 });
