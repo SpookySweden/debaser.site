@@ -94,11 +94,14 @@ class SiteScene<State> implements Scene {
     // In light the words and the sky are both black: nothing of it behind the small ones, little behind the name.
     const [clear, little] = [1 - view.look, 0.86 * (1 - view.look)];
     // The record is not painted over: a cell it has any part of is left out. (Worked out row by row; a clip path would have the whole screen painted anew.)
-    const [rx, ry, R] = [view.x / cell, view.y / cell, view.R / cell];
+    const R = view.R / cell;
     for (let y = 0; y < h; y += 1) {
-      const off = Math.max(0, Math.abs(y + 0.5 - ry) - 0.5);
-      const half = off < R ? Math.sqrt(R * R - off * off) : -1;
-      if (half > 0) pixels.fill(0, y * w + Math.max(0, Math.floor(rx - half)), y * w + Math.min(w, Math.ceil(rx + half)));
+      for (const each of view.records) {
+        const off = Math.max(0, Math.abs(y + 0.5 - each.y / cell) - 0.5);
+        const half = off < R ? Math.sqrt(R * R - off * off) : -1;
+        const [from, to] = [Math.max(0, Math.floor(each.x / cell - half)), Math.min(w, Math.ceil(each.x / cell + half))];
+        if (half > 0 && to > from) pixels.fill(0, y * w + from, y * w + to);
+      }
       // (Softly out of it: a line across the sky would be seen.)
       const inWords = words === null ? 0 : Math.min(1, (y - words.y0) * 0.12 + 1, Math.max(0, (words.y1 + 4 - y) / 8));
       for (let x = 0; x < w; x += 1) {

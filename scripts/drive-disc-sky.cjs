@@ -4,6 +4,7 @@
  * Pictures: Temp/shots/disc/. Each part is a run of its own, side by side with the others.
  *
  *   sky-look    every sky on the record and up in it, with a song that beats
+ *   sky-alive   with the record's second version (?alive=1): words sideways, words up, the record scratched, and nothing over anything
  *   sky-ways    up, sideways, down, by finger and by key; the record as it was; the sunk edge turns it; off by one touch, and off without ?sky=1
  *   sky-still   nothing moves with reduced motion, out of sight, on an empty battery, and inside a place
  *   sky-speed   pictures a second and how far the record is off the finger, with no sky and with each, four times slowed (a real card: --gpu --built)
@@ -197,6 +198,113 @@ const PARTS = {
     await p.page.goto((await p.page.url()).replace(/\/m\/disc.*$/, '/m/disc?sky=0'));
     await p.page.waitForSelector('[data-disc][data-ready]');
     ok('?sky=0 puts it away', (await p.page.locator('[data-disc-sky]').count()) === 0);
+  },
+
+  /** With `?alive=1`: one address for both; the words, the record and the sky each have their own way of a finger. */
+  async 'sky-alive'(browser) {
+    const p = await skyPhone(browser);
+    const [w, h] = [size.width, size.height];
+    await p.go('/m/disc?alive=1');
+    ok('?alive=1 puts the sky on too', (await until(() => p.page.locator('[data-disc-sky] canvas').count(), 6000)) > 0);
+    await p.go('/m/disc/music?tab=files');
+    await p.page.click('button[aria-label="Play DRIVE SONG 1"]');
+    await p.page.locator('button[aria-label^="Queue "]').first().click();
+    await until(() => p.page.evaluate(() => (window.__sounds ?? []).some((each) => !each.paused && each.currentTime > 0.2)));
+    await p.page.tap('[data-disc-home]');
+    await until(async () => (await p.say.near()) === 'deck');
+    await p.say.atRest();
+    await sleep(4000);
+    const words = [w * 0.5, await p.page.evaluate(() => { const box = document.querySelector('.disc-name[data-pose="up"]').getBoundingClientRect(); return box.top + box.height / 2; })];
+    const middle = await p.page.evaluate(() => { const read = getComputedStyle(document.querySelector('[data-disc]')); return [parseFloat(read.getPropertyValue('--disc-hub-x')), parseFloat(read.getPropertyValue('--disc-hub-y'))]; });
+    const R = Math.min(w * 0.645, h * 0.4);
+    const scratch = () => p.page.getAttribute('[data-disc]', 'data-scratch');
+    /** A finger back and forth on the record; what the sky did meanwhile. */
+    const rub = async (mid) => {
+      const at = (share) => { const a = (24 * Math.sin(share * Math.PI * 6) * Math.PI) / 180; return [mid[0] + R * 0.86 * Math.sin(a), mid[1] - R * 0.86 * Math.cos(a)]; };
+      const beats = () => p.page.evaluate(() => Number(document.querySelector('[data-disc-sky]').dataset.skyBeats));
+      const before = await beats();
+      const seen = new Set();
+      const said = new Set();
+      await p.touch('touchStart', ...at(0));
+      const from = Date.now();
+      for (let t = 0; t < 1500; t = Date.now() - from) {
+        await p.touch('touchMove', ...at(t / 1500));
+        seen.add(await scratch());
+        said.add(await p.page.evaluate(() => document.querySelector('.disc-sky-up .disc-sky-words')?.textContent ?? ''));
+        await sleep(8);
+      }
+      await p.touch('touchEnd');
+      await until(async () => (await scratch()) === 'off', 5000);
+      await sleep(1100);
+      return { states: [...seen], said: [...said], beats: (await beats()) - before };
+    };
+    /** What lies over what on the whole record. */
+    const crowd = () => p.page.evaluate(() => {
+      const kinds = { sky: '[data-sky-up]', off: '.disc-sky-key[data-sky-off]', waiting: '.disc-waiting button', crate: '.disc-crate i', keys: '.disc-keys .disc-key', song: '.disc-keys p', side: '.disc-key:not(.disc-key-right):not(.disc-keys *)' };
+      const all = Object.entries(kinds).flatMap(([kind, which]) => [...document.querySelectorAll(which)].map((node) => ({ kind: kind + ' ' + node.textContent.slice(0, 9), box: node.getBoundingClientRect() })).filter((each) => each.box.width > 0));
+      const over = [];
+      for (const [n, a] of all.entries()) {
+        if (a.box.left < -0.5 || a.box.right > innerWidth + 0.5 || a.box.top < 0 || a.box.bottom > innerHeight) over.push(a.kind + ' off the screen');
+        for (const b of all.slice(n + 1)) if (Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1.5 && Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1.5) over.push(a.kind + ' / ' + b.kind);
+      }
+      return { over, n: all.length };
+    });
+    const lies = await crowd();
+    ok('no key, song or colour lies over another', lies.n >= 15 && lies.over.length === 0, `${lies.n} of them; ${lies.over.join(', ')}`);
+    await look(p.page, `${w}-alive-stars`);
+    // Sideways on the words: the next place, and no other sky.
+    const first = await p.say.title();
+    await p.swipe([w * 0.78, words[1]], [w * 0.4, words[1] - 4], 150);
+    await p.say.atRest();
+    ok('sideways on the words: the next place', (await p.say.title()) !== first && (await p.at.sky()) === 'starfield' && (await p.at.up()) === 'down', `${first} then ${await p.say.title()}, ${await p.at.sky()}`);
+    const second = await p.say.title();
+    // Up on the words, and on the name itself.
+    await p.swipe(words, [words[0] + 8, words[1] - h * 0.2], 150);
+    ok('up on the words: the sky', (await p.raised()) === true, String(await p.at.up()));
+    ok('and the place stays', (await p.say.title()) === second && (await p.say.near()) === 'deck');
+    await sleep(500);
+    const edge = await rub([middle[0], middle[1] + await p.page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-disc]')).getPropertyValue('--sky-sink')))]);
+    ok('up there a hand on the sunk edge scratches', edge.states.includes('scratch'), edge.states.join(', '));
+    ok('the sky never says it hears nothing', edge.said.every((each) => !each.includes('shares no sound')), edge.said.join(' | '));
+    await p.beside(1);
+    await until(async () => (await p.at.sky()) === 'mystify', 3000);
+    await p.fall();
+    ok('down: the record', (await p.lowered()) === true);
+    await sleep(500);
+    await look(p.page, `${w}-alive-lines`);
+    // OMEGA, its hole going by with its record.
+    await p.page.tap('[data-sky-up]');
+    await p.raised();
+    for (const key of ['fluid', 'omega']) { await p.page.tap('[data-sky-next]'); await until(async () => (await p.at.sky()) === key, 3000); }
+    await sleep(1200);
+    await p.page.tap('[data-sky-down]');
+    await p.lowered();
+    await sleep(700);
+    await look(p.page, `${w}-alive-omega`);
+    const rubbed = await rub(middle);
+    ok('a hand on the record scratches', rubbed.states.includes('scratch'), rubbed.states.join(', '));
+    ok('and the sky goes by the hand: a beat at a turn round', rubbed.beats >= 4, `${rubbed.beats} beats`);
+    ok('the place and the sky stay', (await p.say.title()) === second && (await p.at.sky()) === 'omega' && (await p.at.up()) === 'down');
+    await p.touch('touchStart', w * 0.8, words[1]);
+    for (let n = 1; n <= 10; n += 1) { await p.touch('touchMove', w * (0.8 - 0.03 * n), words[1]); await sleep(14); }
+    await sleep(250);
+    await look(p.page, `${w}-alive-omega-going`);
+    const [hole, hub] = await p.page.evaluate(() => {
+      // The sky's own black of OPEN, along the row through its middle, against where OPEN is.
+      const canvas = document.querySelector('.disc-sky canvas');
+      const box = document.querySelector('.disc-dome').getBoundingClientRect();
+      const scale = canvas.getBoundingClientRect().width / canvas.width;
+      const row = canvas.getContext('2d').getImageData(0, Math.round((box.top + box.height / 2) / scale), canvas.width, 1).data;
+      const mid = (box.left + box.right) / 2;
+      const black = [];
+      for (let x = 0; x < canvas.width; x += 1) if (row[x * 4 + 3] > 0 && row[x * 4] + row[x * 4 + 1] + row[x * 4 + 2] === 0 && Math.abs(x * scale - mid) < box.width) black.push(x * scale);
+      return [black.length === 0 ? NaN : (black[0] + black[black.length - 1]) / 2, mid];
+    });
+    ok("OMEGA's hole goes with its record", Math.abs(hole - hub) < 8, `${hole} against ${hub}`);
+    await p.touch('touchEnd');
+    await p.say.atRest();
+    await p.page.tap('[data-sky-off]');
+    ok('off by one touch', (await until(async () => (await p.at.sky()) === 'off')) === true);
   },
 
   async 'sky-still'(browser) {

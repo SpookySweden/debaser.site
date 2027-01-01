@@ -1,6 +1,7 @@
 import { sharedAudioContext } from '../audio/shared-audio';
 import { loudness, SILENCE, usualLoudness } from '../watch/visualiser';
 import { soundTrack, tapSound } from '../watch/audio-tap';
+import { PLATTER_SPEED } from './hand';
 
 /**
  * What the sky hears (docs/disc.md, "The sky"): the song's own sound, measured from the one copy the site already keeps of it
@@ -20,6 +21,8 @@ export type Heard = {
 };
 
 const BASS_HZ = 160;
+/** A hand slower than this, radians a second, goes neither way. */
+const TURNS = 0.8;
 /** Two beats are never nearer than this. */
 const APART = 0.24;
 
@@ -39,11 +42,13 @@ export class SkyEar {
   private usualBass = 0;
   private since = 1;
   private lowWas = 0;
+  private way = 0;
 
   /** Listens once more; `seconds` since the last time. */
   listen(element: HTMLMediaElement | null, playing: boolean, seconds: number): Heard {
     const { heard } = this;
     heard.struck = false;
+    this.way = 0;
     this.since += seconds;
     const on = playing && this.follow(element);
     let now = 0;
@@ -71,6 +76,26 @@ export class SkyEar {
     heard.loud = ease(heard.loud, loud);
     heard.bass = ease(heard.bass, bass);
     heard.hears = sounds || (on && heard.hears);
+    return heard;
+  }
+
+  /**
+   * A hand has the song (the scratch): its own element is silent then, and what is heard is what the hand makes of it. So the sky goes by
+   * the hand: as loud as it is quick (the record's own speed is half), and a beat each time it turns round.
+   */
+  byHand(speed: number, seconds: number): Heard {
+    const { heard } = this;
+    this.since += seconds;
+    const way = Math.abs(speed) < TURNS ? 0 : Math.sign(speed);
+    heard.struck = way !== 0 && this.way !== 0 && way !== this.way && this.since > APART / 2;
+    if (way !== 0) this.way = way;
+    if (heard.struck) this.since = 0;
+    heard.beat = heard.struck ? 1 : Math.max(0, heard.beat - seconds * 3.2);
+    const to = Math.min(1, (Math.abs(speed) / PLATTER_SPEED) * 0.5);
+    const ease = Math.min(1, seconds * (to > heard.loud ? 24 : 6));
+    heard.loud += (to - heard.loud) * ease;
+    heard.bass += (to - heard.bass) * ease;
+    heard.hears = true;
     return heard;
   }
 

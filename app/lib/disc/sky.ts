@@ -1,6 +1,6 @@
 /**
  * THE SKY behind the record (docs/disc.md, "The sky"): what the sky and the record say to each other, which skies there are, and
- * who sees them. On its own trial address, `/m/disc?sky=1`, kept for the tab; off for everybody else.
+ * who sees them. At `/m/disc?sky=1`, and with the record's second version (`?alive=1`), kept for the tab; off for everybody else.
  *
  * THE AGREEMENT. The sky asks for a `SkyAsk` and gives nothing back that moves the record:
  *   what it reads   where the record lies and how large (`layout`, `near`), how far a hand has turned it and how fast (`turn`, `speed`)
@@ -9,6 +9,7 @@
  *                   step aside and the record sink out of the way; takes a finger that comes down over the record and goes UP, and every
  *                   finger while one is up in the sky, but for the record's own edge
  */
+import { discAlive } from './alive';
 import { discAt, type DiscLayout } from './geometry';
 
 export type SkyAsk = {
@@ -17,11 +18,14 @@ export type SkyAsk = {
   readonly near: number;
   /** How far a hand has turned the record, radians, clockwise; and how fast, a second. */
   readonly turn: number;
-  readonly speed: number;
+  /** (Null: not told, it is seen from `turn`.) */
+  readonly speed: number | null;
+  /** How far from the middle the records in sight lie, the nearest first: one, there; or two, while one place's goes and the next comes. */
+  readonly records: readonly { x: number; y: number }[];
 };
 
-/** The same, asked of today's engine. */
-export const askOf = (engine: { layout: DiscLayout; o: number; ring: { angle: number; speed: number } }): SkyAsk => ({
+/** The same, asked of the engine. Where each place is a record of its own (`alive`), the hand turns what plays, and the ring only says which place it is. */
+export const askOf = (engine: { layout: DiscLayout; o: number; ring: { angle: number; speed: number }; alive: boolean; handed: number; records: SkyAsk['records'] }): SkyAsk => ({
   get layout() {
     return engine.layout;
   },
@@ -29,10 +33,13 @@ export const askOf = (engine: { layout: DiscLayout; o: number; ring: { angle: nu
     return engine.o;
   },
   get turn() {
-    return engine.ring.angle;
+    return engine.alive ? engine.handed : engine.ring.angle;
   },
   get speed() {
-    return engine.ring.speed;
+    return engine.alive ? null : engine.ring.speed;
+  },
+  get records() {
+    return engine.records;
   },
 });
 
@@ -61,15 +68,17 @@ export const SKIES: readonly Sky[] = [
 
 const TRIAL = 'debaser.disc.sky';
 let asked: boolean | null = null;
-/** Whether this tab was opened at `?sky=1`. */
+/** Whether this tab was opened at `?sky=1` or `?alive=1`; `?sky=0` ends it in both. */
 export function discSky(): boolean {
   if (asked !== null) return asked;
   if (typeof window === 'undefined') return false;
-  const word = new URLSearchParams(window.location.search).get('sky');
+  const search = new URLSearchParams(window.location.search);
+  const word = search.get('sky') ?? (search.get('alive') === '1' ? '1' : null);
   try {
     if (word === '1') window.sessionStorage.setItem(TRIAL, '1');
-    else if (word !== null) window.sessionStorage.removeItem(TRIAL);
-    asked = window.sessionStorage.getItem(TRIAL) === '1';
+    else if (word !== null) window.sessionStorage.setItem(TRIAL, '0');
+    const kept = window.sessionStorage.getItem(TRIAL);
+    asked = kept === '1' || (kept === null && discAlive());
   } catch {
     asked = word === '1';
   }
@@ -106,8 +115,9 @@ export const sinkOf = (layout: DiscLayout): number => (layout.sideways ? 0 : Mat
 
 /** What a finger that has just gone `dx`, `dy` means to the sky; null: not the sky's. */
 export function skyMove(up: boolean, overRecord: boolean, dx: number, dy: number): 'raise' | 'lower' | 'side' | 'record' | null {
+  // (What is not more up than sideways is the record's: no way a finger goes means nothing to either.)
+  if (!up) return !overRecord && dy < 0 && -dy > Math.abs(dx) ? 'raise' : null;
   const upright = Math.abs(dy) > Math.abs(dx) * 1.15;
-  if (!up) return !overRecord && upright && dy < 0 ? 'raise' : null;
   // (From the record's edge: along it is the record's, across it brings it back.)
   if (overRecord) return upright ? 'lower' : 'record';
   return upright ? 'lower' : 'side';

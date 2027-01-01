@@ -68,6 +68,10 @@ export class SkyRun {
   private hears = false;
   private swallow = false;
   private passing = false;
+  /** How fast a hand turns the record, where that is only seen from how far it has turned. */
+  private pace = { turn: NaN, speed: 0 };
+  /** While records go by it draws after the record's own engine, or it would be a picture behind it. */
+  private after = false;
   private count = { from: 0, n: 0 };
   private off: (() => void)[] = [];
 
@@ -195,6 +199,7 @@ export class SkyRun {
 
   private onMove = (event: PointerEvent) => {
     const { grip } = this;
+    if (this.slides()) this.touch();
     if (!event.isTrusted || grip === null || event.pointerId !== grip.id) return;
     const box = this.root.getBoundingClientRect();
     [grip.x, grip.y] = [event.clientX - box.left, event.clientY - box.top];
@@ -287,7 +292,11 @@ export class SkyRun {
       this.told = this.lookTo === 1;
       this.calls.onLook(this.told);
     }
-    const moving = held || this.look !== this.lookTo || this.side !== this.sideTo;
+    const slides = this.slides();
+    const moving = held || slides || this.look !== this.lookTo || this.side !== this.sideTo;
+    const { turn } = this.ask;
+    const quick = Number.isNaN(this.pace.turn) ? 0 : (turn - this.pace.turn) / seconds;
+    this.pace = { turn, speed: this.pace.speed + (quick - this.pace.speed) * Math.min(1, seconds * 22) };
     this.write();
 
     const rests = !this.on || document.hidden || near > 0.98;
@@ -307,8 +316,24 @@ export class SkyRun {
     this.layer.hidden = !this.on || near > 0.98;
     // Off or at rest it asks for no frames of its own, but it has to see the record come back from a place.
     if (this.over || this.frame !== 0) return;
+    if (slides && !this.after) {
+      // (Asked for once the engine has asked for its own: from here on it comes second.)
+      this.after = true;
+      this.frame = -1;
+      window.setTimeout(() => {
+        if (!this.over) this.frame = window.requestAnimationFrame(this.step);
+      }, 0);
+      return;
+    }
+    this.after = slides;
     if (moving || (this.on && !document.hidden && (!idle || between || this.waits()))) this.frame = window.requestAnimationFrame(this.step);
   };
+
+  /** One place's record goes and the next comes. */
+  private slides(): boolean {
+    const { records } = this.ask;
+    return records.length > 1 || records[0].x !== 0 || records[0].y !== 0;
+  }
 
   /** A sky whose code is still on its way, or whose still picture has not been made. */
   private waits(): boolean {
@@ -360,7 +385,10 @@ export class SkyRun {
     const { layout } = this.ask;
     const began = performance.now();
     const { element, playing } = this.player();
-    const heard = this.ear.listen(idle ? null : element, playing && !idle, seconds);
+    const speed = this.ask.speed ?? this.pace.speed;
+    // (`scratch.ts` has the song: the record's picture says so.)
+    const scratched = !idle && (this.root.dataset.scratch ?? 'off') !== 'off';
+    const heard = scratched ? this.ear.byHand(speed, seconds) : this.ear.listen(idle ? null : element, playing && !idle, seconds);
     if (heard.struck) this.beats += 1;
     if (heard.hears !== this.hears) {
       this.hears = heard.hears;
@@ -370,11 +398,13 @@ export class SkyRun {
     for (const [key, each] of this.shown) if (key !== this.key && key !== beside) { each.canvas.remove(); this.shown.delete(key); }
     const sink = this.sink();
     const at = recordAt(this.ask);
+    const records = this.ask.records.map((each) => ({ x: at.x + each.x, y: at.y + each.y + sink }));
     for (const key of beside === null ? [this.key] : [this.key, beside]) {
       const one = this.have(key);
       const across = this.side + (key === this.key ? 0 : this.side < 0 ? 1 : -1);
       one.canvas.style.transform = across === 0 ? '' : `translateX(${(across * layout.w).toFixed(1)}px)`;
-      const y = at.y + sink;
+      // (OMEGA's hole is OPEN itself and goes with it; the others' world stays, and the records go by before it.)
+      const { x, y } = SKIES[skyAt(key)].hole ? records[0] : { x: at.x, y: at.y + sink };
       if (one.scene === null) continue;
       const cell = one.scene.cell;
       const [w, h] = [Math.ceil(layout.w / cell), Math.ceil(layout.h / cell)];
@@ -386,7 +416,7 @@ export class SkyRun {
         one.pixels = new Uint32Array(one.image.data.buffer);
       }
       const view: SkyView = {
-        w: layout.w, h: layout.h, x: at.x, y, R: at.R, hub: at.hub, deckR: layout.R, deckHub: layout.hub, look: this.look, near: clamp01(this.ask.near), turn: this.ask.turn, speed: this.passing || this.grip === null ? this.ask.speed : 0,
+        w: layout.w, h: layout.h, x, y, R: at.R, hub: at.hub, records, deckR: layout.R, deckHub: layout.hub, look: this.look, near: clamp01(this.ask.near), turn: this.ask.turn, speed: this.passing || this.grip === null ? speed : 0,
         light: this.light, ink: this.ink, palette: this.palette, share: [1, 0.8, 0.5][this.level],
         words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h, name: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R, name: layout.cy - layout.R - layout.nameHeight - 8 },
       };

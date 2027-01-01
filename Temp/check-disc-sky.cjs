@@ -13,7 +13,9 @@
  *   4. no sky paints over the record; in light the site's own skies are black alone, over the place's colour; every sky draws something;
  *   5. none of the megabytes of STARFIELDPLUS or CYCLICAL OMEGA is taken along, and the sky never tells the record anything;
  *   6. a sky put away while its code was still on its way never writes on the record again; one put on goes up and sideways by a finger;
- *   7. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
+ *   7. where each place is a record of its own it goes by what the hand did, not by the ring; while a hand has the song it goes by the hand;
+ *      and it is painted over neither of two records going by;
+ *   8. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
  */
 const assert = require('node:assert/strict');
 const { readdirSync, readFileSync } = require('node:fs');
@@ -46,7 +48,8 @@ const quiet = { hears: true, loud: 0.5, bass: 0.5, beat: 0, struck: false };
 function view([w, h], more = {}) {
   const at = discLayout(w, h);
   const look = more.look ?? 0;
-  return { w, h, x: at.cx, y: at.cy + (more.sunk ? sinkOf(at) * look : 0), R: at.R, hub: at.hub, deckR: at.R, deckHub: at.hub, look, near: 0, turn: 0, speed: 0, light: false, ink: palette.daffodil, palette, share: 1, words: null, ...more };
+  const [x, y] = [at.cx, at.cy + (more.sunk ? sinkOf(at) * look : 0)];
+  return { w, h, x, y, records: [{ x, y }], R: at.R, hub: at.hub, deckR: at.R, deckHub: at.hub, look, near: 0, turn: 0, speed: 0, light: false, ink: palette.daffodil, palette, share: 1, words: null, ...more };
 }
 function drawn(scene, seen, frames = 2, heard = quiet, last = 1 / 30) {
   const [w, h] = [Math.ceil(seen.w / scene.cell), Math.ceil(seen.h / scene.cell)];
@@ -146,6 +149,38 @@ check('every sky draws, never over the record, and in light the site\'s own are 
 });
 
 const ours = [...readdirSync(path.join(ROOT, 'app/lib/disc')).filter((name) => name.startsWith('sky')).map((name) => `app/lib/disc/${name}`), ...readdirSync(path.join(ROOT, 'app/components/disc/sky')).filter((name) => name.endsWith('.tsx')).map((name) => `app/components/disc/sky/${name}`)];
+check('each place a record of its own: it goes by the hand, not by the ring', () => {
+  const { askOf } = require('./disc-sky-out/lib/disc/sky.js');
+  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 3, speed: 2 }, alive: false, handed: 7, records: [{ x: 0, y: 0 }] };
+  assert.deepEqual([askOf(engine).turn, askOf(engine).speed], [3, 2]);
+  engine.alive = true;
+  assert.deepEqual([askOf(engine).turn, askOf(engine).speed], [7, null]);
+});
+check('while a hand has the song the sky goes by the hand', () => {
+  const { SkyEar } = require('./disc-sky-out/lib/disc/sky-ear.js');
+  const ear = new SkyEar();
+  let beats = 0;
+  let most = 0;
+  // Three times there and back within a second and a half.
+  for (let n = 0; n < 45; n += 1) {
+    const heard = ear.byHand(9 * Math.sin((n / 45) * Math.PI * 6), 1 / 30);
+    beats += heard.struck ? 1 : 0;
+    most = Math.max(most, heard.loud);
+    assert.ok(heard.hears);
+  }
+  assert.equal(beats, 5);
+  assert.ok(most > 0.8, String(most));
+  for (let n = 0; n < 30; n += 1) ear.byHand(0, 1 / 30);
+  assert.ok(ear.heard.loud < 0.02, 'a hand that lies still is silence');
+});
+check('two records going by, and painted over neither', () => {
+  const at = view(PHONES[0]);
+  const records = [{ x: at.x - 150, y: at.y }, { x: at.x + 376, y: at.y }];
+  for (const scene of [starsScene, linesScene, inkScene]) {
+    const on = drawn(scene(), { ...at, records }, 30);
+    on.pixels.forEach((p, n) => p !== 0 && records.forEach((each) => assert.ok(Math.hypot((n % on.w) + 0.5 - each.x / on.cell, Math.floor(n / on.w) + 0.5 - each.y / on.cell) * on.cell >= at.R)));
+  }
+});
 check('nothing heavy comes along', () => {
   for (const file of ours)
     for (const [, from] of readFileSync(path.join(ROOT, file), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g))
@@ -202,7 +237,7 @@ checkLater('put away while its code was on its way, a sky stays away; one put on
   const { SkyRun } = require('./disc-sky-out/lib/disc/sky-run.js');
   const { askOf } = require('./disc-sky-out/lib/disc/sky.js');
   const { root, made, tick, swipe, waiting } = page();
-  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 0, speed: 0 } };
+  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 0, speed: 0 }, alive: false, handed: 0, records: [{ x: 0, y: 0 }] };
   const told = [];
   const on = () => new SkyRun(made(), root, askOf(engine), () => ({ element: null, playing: false }), { onLook: (up) => told.push(up), onSky: (key) => told.push(key), onWanted() {}, onHears() {} }, false, { key: 'starfield', on: true });
   const first = on();

@@ -9,6 +9,8 @@ export type SkyView = {
   y: number;
   R: number;
   hub: number;
+  /** The middle of every record in sight, as it is seen: nothing is painted over them. (`x`, `y` is the one that lies there, or for OMEGA the nearest.) */
+  records: readonly { x: number; y: number }[];
   /** The record as it lies on the deck, whatever is done to it now: what a sky sizes its world by. */
   deckR: number;
   deckHub: number;
