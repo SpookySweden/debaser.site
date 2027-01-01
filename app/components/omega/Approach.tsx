@@ -1,0 +1,109 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import type { ClothAsked, ClothSaid } from '../../lib/backdrops/cyclical/cloth.worker';
+import { PLATE_ON_BLACK } from '../../lib/ui/controls';
+import { wearBackdrop } from '../../lib/ui/backdrop-slot';
+
+/** Which cloth: its number and the version of its files. */
+const CLOTH = '/api/omega/cloth/90-1';
+/** Screen dots a cell, as OMEGA's own picture on a large window; never more cells across than this. */
+const CELL = 3;
+const MOST = 640;
+
+/** The picture's size for this window: whole screen dots a cell, so that no cell is squeezed. */
+function sized(): { cell: number; cells: number; high: number } {
+  const cell = Math.max(CELL, Math.ceil(window.innerWidth / MOST));
+  return { cell, cells: Math.ceil(window.innerWidth / cell), high: Math.ceil(window.innerHeight / cell) };
+}
+
+/**
+ * THE APPROACH under the visitor's own hand: the wheel goes in and out, a drag goes round the rope (so do the arrow keys). It fills
+ * the window; everything is drawn on a thread of its own (`cloth.worker.ts`), so this only listens.
+ */
+export default function Approach() {
+  const box = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState<'coming' | 'open' | 'floor' | 'failed'>('coming');
+  /** Counted up when it must begin anew (a card that was taken away): then on the floor. */
+  const [floor, setFloor] = useState(false);
+
+  // The moving background rests while this is open (worn, never saved): it lies hidden under the picture and would only cost.
+  useEffect(() => { wearBackdrop('tile'); return () => wearBackdrop(null); }, []);
+
+  useEffect(() => {
+    const holder = box.current;
+    if (holder === null) return undefined;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'block max-w-none cursor-grab touch-none active:cursor-grabbing';
+    canvas.style.imageRendering = 'pixelated';
+    canvas.setAttribute('aria-hidden', 'true');
+    holder.prepend(canvas);
+    let gone = false;
+    const fail = () => { if (!gone) setSaid('failed'); };
+    let size = sized();
+    const fit = () => { canvas.style.width = `${size.cells * size.cell}px`; canvas.style.height = `${size.high * size.cell}px`; };
+    fit();
+    if (typeof canvas.transferControlToOffscreen !== 'function') { queueMicrotask(fail); return () => { gone = true; canvas.remove(); }; }
+    const draw = new Worker(new URL('../../lib/backdrops/cyclical/cloth.worker.ts', import.meta.url));
+    const post = new Worker(new URL('../../lib/backdrops/cyclical/cloth-post.worker.ts', import.meta.url));
+    const tell = (asked: ClothAsked, give: Transferable[] = []) => draw.postMessage(asked, give);
+    const pipe = new MessageChannel();
+    post.postMessage({ port: pipe.port2 }, [pipe.port2]);
+    draw.onerror = fail;
+    post.onerror = fail;
+    let open = false;
+    draw.onmessage = (e: MessageEvent<ClothSaid>) => {
+      if (gone) return;
+      if (e.data.kind === 'open') { open = true; setSaid(e.data.by === 'card' ? 'open' : 'floor'); holder.dataset.by = e.data.by; }
+      else if (e.data.kind === 'failed') { if (open && !floor) { setSaid('coming'); setFloor(true); } else fail(); }
+    };
+    const off = canvas.transferControlToOffscreen();
+    const asks = new URLSearchParams(window.location.search).get('by');
+    tell({ kind: 'open', canvas: off, base: new URL(CLOTH, window.location.href).href, post: pipe.port1, cells: size.cells, high: size.high, by: floor || asks === 'kernel' ? 'kernel' : null }, [off, pipe.port1]);
+
+    const wheel = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); tell({ kind: 'wheel', by: e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY }); };
+    const at = (e: PointerEvent) => ({ x: e.clientX / window.innerHeight, y: e.clientY / window.innerHeight, when: e.timeStamp });
+    let held = -1;
+    const press = (e: PointerEvent) => { if (held >= 0 || e.button !== 0) return; held = e.pointerId; canvas.setPointerCapture(held); tell({ kind: 'press', ...at(e) }); };
+    const drag = (e: PointerEvent) => { if (e.pointerId === held) tell({ kind: 'drag', ...at(e) }); };
+    const release = (e: PointerEvent) => { if (e.pointerId !== held) return; held = -1; tell({ kind: 'release', when: e.timeStamp }); };
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const by = e.key === 'ArrowUp' ? -100 : e.key === 'ArrowDown' ? 100 : 0;
+      const round = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      if (by !== 0) tell({ kind: 'wheel', by }); else if (round !== 0) tell({ kind: 'round', by: round * 6 }); else return;
+      e.preventDefault();
+    };
+    const resize = () => { size = sized(); fit(); tell({ kind: 'size', cells: size.cells, high: size.high }); };
+    const seen = () => tell({ kind: 'rest', on: document.hidden });
+    holder.addEventListener('wheel', wheel, { passive: false });
+    canvas.addEventListener('pointerdown', press);
+    canvas.addEventListener('pointermove', drag);
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      gone = true;
+      holder.removeEventListener('wheel', wheel);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', seen);
+      draw.terminate();
+      post.terminate();
+      canvas.remove();
+    };
+  }, [floor]);
+
+  return (
+    <div ref={box} className="fixed inset-0 z-overlay overflow-hidden bg-hardware select-none" role="application" aria-label="The approach to a great rope of the web. Wheel or up and down: in and out. Drag or left and right: round the rope." data-said={said}>
+      <h1 className="sr-only">THE APPROACH</h1>
+      <div className="absolute bottom-2 left-2 flex items-center gap-2 text-label text-ink-bar">
+        <Link href="/" className={PLATE_ON_BLACK}>[ BACK ]</Link>
+        <p role="status">{said === 'coming' ? 'THE WEB IS COMING...' : said === 'failed' ? 'THE WEB DID NOT COME. TRY AGAIN IN A MOMENT.' : 'WHEEL: IN AND OUT. DRAG: ROUND THE ROPE.'}</p>
+      </div>
+    </div>
+  );
+}

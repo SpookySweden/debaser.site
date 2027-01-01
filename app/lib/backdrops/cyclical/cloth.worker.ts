@@ -10,7 +10,7 @@ import type { PostAsked, PostSent } from './cloth-post';
 export type ClothAsked =
   | { kind: 'open'; canvas: OffscreenCanvas; base: string; post: MessagePort; cells: number; high: number; by: By | null }
   | { kind: 'size'; cells: number; high: number }
-  | { kind: 'wheel'; by: number }
+  | { kind: 'wheel' | 'round'; by: number }
   | { kind: 'press' | 'drag'; x: number; y: number; when: number }
   | { kind: 'release'; when: number }
   | { kind: 'rest'; on: boolean }
@@ -100,6 +100,7 @@ scope.onmessage = (e) => {
     case 'open': cells = asked.cells; high = asked.high; open(asked).catch((err: unknown) => scope.postMessage({ kind: 'failed', why: err instanceof Error ? err.message : String(err) })); break;
     case 'size': cells = asked.cells; high = asked.high; live?.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } break;
     case 'wheel': live?.hand.wheel(asked.by); break;
+    case 'round': live?.hand.turn(asked.by); break;
     case 'press': live?.hand.press(asked.x, asked.y, asked.when); break;
     case 'drag': live?.hand.drag(asked.x, asked.y, asked.when); break;
     case 'release': live?.hand.release(asked.when); break;

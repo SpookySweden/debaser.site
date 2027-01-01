@@ -100,6 +100,9 @@ export class ClothHand {
     this.along.goal = Math.max(0, Math.min(most, this.along.goal - (deltaY / 100) * NOTCH));
   }
 
+  /** So many degrees farther round the rope (the arrow keys). */
+  turn(degrees: number): void { this.about.goal += degrees; }
+
   press(x: number, y: number, when: number): void { this.held = { x, y, across: null, speed: 0, when }; this.about.goal = this.about.at; }
 
   /** The hand at `x`, `y`, both as parts of the picture's height. */
