@@ -98,11 +98,11 @@ export default function OwnSubtitles({ frame, url, shaped }: { frame: RefObject<
     <div className="relative shrink-0" data-own-subtitles={kept === null ? 'none' : 'on'}>
       {kept !== null && words !== '' ? (
         <p aria-live="off" className="pointer-events-none absolute inset-x-2 bottom-full mb-12 flex justify-center text-center" data-own-words>
-          <span className="whitespace-pre-line px-2 font-bold" style={{ color: 'var(--caption-ink)', background: 'var(--caption-box)' }}>{words}</span>
+          <span className="own-words whitespace-pre-line px-2 font-bold">{words}</span>
         </p>
       ) : null}
       {cover > 0 ? (
-        <div className="absolute inset-x-0 bottom-full flex items-center justify-center border-2 border-dashed border-ink-plate bg-paper/90 font-bold" style={{ height: cover }} onDragOver={(event) => event.preventDefault()} onDrop={drop} data-own-drop>
+        <div className="absolute inset-x-0 bottom-full flex items-center justify-center border-thick border-dashed border-ink-plate bg-paper/90 font-bold" style={{ height: cover }} onDragOver={(event) => event.preventDefault()} onDrop={drop} data-own-drop>
           DROP AN .SRT OR .VTT FILE HERE
         </div>
       ) : null}
