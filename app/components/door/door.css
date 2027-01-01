@@ -1365,6 +1365,20 @@ button.door-person-face {
     margin-inline: 0;
   }
 
+  /* On the light theme the whole field is one's colour: what is chosen is black or white on it. */
+  :root[data-scheme='light'] .door-a .door-look [aria-pressed='true'].door-word {
+    color: var(--dye-white);
+    background: var(--dye-black);
+  }
+
+  :root[data-scheme='light'] .door-a :is(.door-go:not([aria-disabled='true']), .door-walk button[aria-current]) {
+    background: var(--dye-white);
+  }
+
+  :root[data-scheme='light'] .door-a .door-things button[aria-pressed='true']::after {
+    border-color: var(--dye-white);
+  }
+
   .door-look:not(.door-look-songs)[data-how='grid'] .door-things {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
