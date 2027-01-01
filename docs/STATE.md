@@ -1243,8 +1243,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
 - THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record; what a phone gets by default (AUTOMATIC; one line puts `/m` back: `AUTOMATIC_OPENS`, `check-disc-default`), `/m` stays with OLDER PHONE VIEW;
   `/m` is unchanged. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
-  record, whose label becomes a small dial for its parts. The screens on it are the phone's own (`app/m/**`), so it has no data of its
-  own: no database change. Proof: `check-disc`, `check-disc-render`, `scripts/drive-disc.cjs` (six parts, side by side).
+  record, which then is gone: the place has the screen, its parts and HOME in its head, and the head pulled down brings the record back. The screens on it are the phone's own (`app/m/**`), so it has no data of its
+  own: no database change. Proof: `check-disc`, `check-disc-inside`, `check-disc-render`,
+  `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs` (each part a run, side by side).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
