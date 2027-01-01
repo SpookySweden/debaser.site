@@ -84,6 +84,11 @@
   top: calc(env(safe-area-inset-top) + var(--spacing) * 2 + var(--spacing-tap) * 2);
 }
 
+/* And the place's words clear of the keys. */
+.disc-root[data-sky]:has([data-phone-video-dock='docked']) .disc-face {
+  padding-top: calc(var(--spacing) * 6);
+}
+
 .disc-sky-key span {
   display: block;
   font-size: var(--text-key);

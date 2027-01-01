@@ -941,7 +941,7 @@ const PARTS = {
       return [...document.querySelectorAll('.disc-sky-key, .disc-sky-row button')].map((each) => { const b = each.getBoundingClientRect(); const over = document.elementFromPoint(b.left + b.width / 2, b.top + 4); return { key: each.textContent, free: each === over || each.contains(over), clear: words === undefined || b.right <= words.left || b.left >= words.right || b.bottom <= words.top || b.top >= words.bottom }; });
     });
     const down = await keys();
-    ok("the sky's keys stand clear of the video's tile", down.length === 2 && down.every((each) => each.free), JSON.stringify(down));
+    ok("the sky's keys stand clear of the video's tile and of the words", down.length === 2 && down.every((each) => each.free && each.clear), JSON.stringify(down));
     await look(page, 'video-after');
     await page.tap('[data-sky-up]');
     await until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.skyLook === 'up'), 4000);
