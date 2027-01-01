@@ -42,6 +42,7 @@ async function fly(dir) {
       console.log(`${size} by ${open.by}; the card: ${card}`);
       for (const l of look ? look.split(',') : []) { const [s, r] = l.split(':').map(Number); const got = await page.evaluate(([a, b]) => window.still(a, b), [s, r || 0]); const { write } = require(path.join(dir, 'png.cjs')); fs.mkdirSync(path.join(dir, 'out'), { recursive: true }); write(path.join(dir, 'out', `${l.replace(':', 'r')}-${open.by}-${cells}.png`), Buffer.from(got.px, 'base64'), got.cells, got.high); console.log(`LOOK ${size} ${open.by} ${l}: ${(got.pieces / 1e6).toFixed(2)} M pieces, ${got.galaxies} galaxies`); }
       if (split) { const s = await Promise.race([page.evaluate(() => window.ask({ kind: 'split', seconds: [0, 3, 5.5, 8, 9.5] }, 'split')), new Promise((_, no) => setTimeout(() => no(new Error('the split took over two minutes')), 120000))]); for (const r of s.rows) console.log(`SPLIT ${size} ${r.second} s: ${(r.pieces / 1e6).toFixed(2)} M pieces; ms ${r.steps.map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`); }
+      if (look) await page.evaluate(() => window.draw.postMessage({ kind: 'rest', on: false })); // (a still leaves it at rest)
       if (seconds === 0) { await browser.close(); browser = null; continue; }
       await page.waitForTimeout(1500); await page.evaluate(() => window.ask({ kind: 'times' }, 'times'));
       // By wheel and drag, as a hand does: notches in bursts, in and out and in again, drags between and during.
