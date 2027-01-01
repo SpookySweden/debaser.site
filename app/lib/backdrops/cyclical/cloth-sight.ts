@@ -1,4 +1,4 @@
-import { COARSE, FINENESSES, SIDE, type ClothIndex } from './cloth-file';
+import { COARSE, FINENESSES, PATCH, PATCHES, SIDE, type ClothIndex, type Tile } from './cloth-file';
 import type { ClothView } from './cloth-hand';
 import { COMES, FARTHEST, NEAREST } from './cloth-laws';
 
@@ -14,8 +14,8 @@ export type Shelf = {
   at(id: number): number;
 };
 
-/** Ten numbers a part of a block to lay: slot, first row and column in that tile, level's place, step 2^s, how much of it, first dot's row and column in the cloth, s, the tile's id. */
-export const PART = 10;
+/** Eleven numbers a part of a block to lay: slot, first row and column in that tile, level's place, step 2^s, how much of it, first dot's row and column in the cloth, s, the tile's id, pieces a side. */
+export const PART = 11;
 
 export class ClothSight {
   /** All tiles in one row: for each level and fineness where it begins, and how many columns it has. */
@@ -27,6 +27,8 @@ export class ClothSight {
   private readonly shown: Float32Array;
   parts = new Float64Array(4096 * PART);
   count = 0;
+  /** The patches of them that lie in the picture (`trim`). */
+  cut = new Float64Array(8192 * PART);
   /** Tiles that are wanted and not there, the most wanted first. */
   wants: number[] = [];
   /** True while a block is still going over into a finer one. */
@@ -124,6 +126,8 @@ export class ClothSight {
         const f = now - s;
         const one = this.held(shelf, level, s, i, j);
         const two = f > 0 ? this.held(shelf, level, s + 1, i, j) : one;
+        // (Between two finenesses both are laid: the coarser one is wanted as well, or a still coarser one stands for it.)
+        if (f > 0 && two !== s + 1) { const id = this.tile(level, s + 1, i >> (s + 1), j >> (s + 1)); const want = reach / nearest; if (want > (wanting.get(id) ?? 0)) wanting.set(id, want); }
         if (one === two) this.add(shelf, level, one, i, j, 1);
         else { this.add(shelf, level, one, i, j, 1 - f); this.add(shelf, level, two, i, j, f); }
       }
@@ -146,7 +150,51 @@ export class ClothSight {
     const mask = (1 << s) - 1;
     const p = this.parts;
     let at = this.count * PART;
-    p[at++] = shelf.at(id); p[at++] = (i & mask) * side; p[at++] = (j & mask) * side; p[at++] = level; p[at++] = 1 << s; p[at++] = part; p[at++] = i * SIDE; p[at++] = j * SIDE; p[at++] = s; p[at] = id;
+    p[at++] = shelf.at(id); p[at++] = (i & mask) * side; p[at++] = (j & mask) * side; p[at++] = level; p[at++] = 1 << s; p[at++] = part; p[at++] = i * SIDE; p[at++] = j * SIDE; p[at++] = s; p[at++] = id; p[at] = side;
     this.count += 1;
+  }
+
+  /**
+   * The same parts cut into patches, without those that lie beside the picture. `tiles`: by slot. Says how many there are; they lie in `cut`.
+   */
+  trim(view: ClothView, cells: number, high: number, tiles: readonly (Pick<Tile, 'mid' | 'step' | 'balls'> | null)[]): number {
+    const { eye, r, d, a, lens, wide } = view;
+    const sx = 0.5 / lens;
+    const sy = (0.5 * high) / cells / lens;
+    const ex = Math.sqrt(1 + sx * sx);
+    const ey = Math.sqrt(1 + sy * sy);
+    const from = this.parts;
+    let n = 0;
+    for (let k = 0; k < this.count; k += 1) {
+      const p = k * PART;
+      const tile = tiles[from[p]];
+      if (!tile) continue;
+      if ((n + PATCHES * PATCHES) * PART > this.cut.length) { const more = new Float64Array(this.cut.length * 2); more.set(this.cut); this.cut = more; }
+      const to = this.cut;
+      const side = from[p + 10];
+      if (side < PATCH) { for (let c = 0; c < PART; c += 1) to[n * PART + c] = from[p + c]; n += 1; continue; }
+      const step = tile.step / wide;
+      const x0 = (tile.mid[0] - eye[0]) / wide;
+      const y0 = (tile.mid[1] - eye[1]) / wide;
+      const z0 = (tile.mid[2] - eye[2]) / wide;
+      for (let row = from[p + 1]; row < from[p + 1] + side; row += PATCH) for (let col = from[p + 2]; col < from[p + 2] + side; col += PATCH) {
+        const b = ((row / PATCH) * PATCHES + col / PATCH) * 4;
+        const x = x0 + tile.balls[b] * step;
+        const y = y0 + tile.balls[b + 1] * step;
+        const z = z0 + tile.balls[b + 2] * step;
+        const reach = tile.balls[b + 3] * step;
+        const before = x * a[0] + y * a[1] + z * a[2];
+        if (before + reach <= 0 || Math.abs(x * r[0] + y * r[1] + z * r[2]) >= before * sx + reach * ex || Math.abs(x * d[0] + y * d[1] + z * d[2]) >= before * sy + reach * ey) continue;
+        const o = n * PART;
+        for (let c = 0; c < PART; c += 1) to[o + c] = from[p + c];
+        to[o + 1] = row;
+        to[o + 2] = col;
+        to[o + 6] += (row - from[p + 1]) * from[p + 4];
+        to[o + 7] += (col - from[p + 2]) * from[p + 4];
+        to[o + 10] = PATCH;
+        n += 1;
+      }
+    }
+    return n;
   }
 }

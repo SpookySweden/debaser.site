@@ -1,4 +1,4 @@
-import { DOTS, NUMBERS, SIDE, type ClothIndex, type StarTile, type Tile } from './cloth-file';
+import { DOTS, NUMBERS, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import type { CardSaid } from './cloth-card';
 import type { ClothView, V3 } from './cloth-hand';
 import { aboutWeights, BAYER, DEEP, depthOf, EVERY, FARTHEST, FIRST, GROUND, HIDDEN, inkScale, levelsNow, NEAREST, SCALE, SHINE, STAR_INKS, STEPS, SWAP, THICK, TONES, type LevelNow } from './cloth-laws';
@@ -94,7 +94,7 @@ export class ClothKernel {
       const tile = middles[parts[p]];
       if (!tile) continue;
       const l = levels[parts[p + 3]];
-      const side = SIDE / parts[p + 4];
+      const side = parts[p + 10];
       const into = x.room((side + 1) * (side + 1) * EACH * 4);
       const m = [(tile.mid[0] - eye[0]) / wide, (tile.mid[1] - eye[1]) / wide, (tile.mid[2] - eye[2]) / wide];
       const on = (v: V3) => m[0] * v[0] + m[1] * v[1] + m[2] * v[2];

@@ -12,7 +12,7 @@ const mid = (a, q = 0.5) => { const s = [...a].sort((x, y) => x - y); return s.l
 async function fly(dir) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
   const gone = (code) => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* only ever this run's own */ } process.exit(code); };
-  let browser = null; const quit = async () => { try { await browser?.close(); } catch { /* gone */ } gone(4); };
+  let browser = null; const quit = async () => { try { await Promise.race([browser?.close(), new Promise((r) => setTimeout(r, 5000))]); } catch { /* gone */ } gone(4); };
   process.stdin.on('end', quit); process.stdin.on('error', quit); process.stdin.resume();
   const rules = path.join(LAPTOP, 'worker-slots.cjs'); const slots = require(rules); const t0 = Date.now(); let taken;
   for (;;) { delete require.cache[require.resolve(rules)]; taken = require(rules).takeSlot({ kind: 'speed', group: 'WEB-APPROACH', alone: true, resources: ['here:omega-fast'], needGB: 1 }, { id: path.basename(dir) }); if (taken.slot) break; console.log(`waiting for the laptop (${taken.why})`); if (Date.now() - t0 > 20 * 60000) { console.log('NOT MEASURED: not free for 20 minutes'); gone(3); } await new Promise((r) => setTimeout(r, 30000)); }
@@ -29,7 +29,7 @@ async function fly(dir) {
       const card = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl?.getExtension('WEBGL_debug_renderer_info'); return gl ? gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'none'; });
       const open = await page.evaluate(([c, h, b]) => window.begin(c, h, b), [cells, high, by]); await page.evaluate((n) => window.draw.postMessage({ kind: 'near', near: n }), near);
       console.log(`${size} by ${open.by}; the card: ${card}`);
-      if (split) { const s = await page.evaluate(() => window.ask({ kind: 'split', seconds: [0, 3, 5.5, 8, 9.5] }, 'split')); for (const r of s.rows) console.log(`SPLIT ${size} ${r.second} s: ${(r.pieces / 1e6).toFixed(2)} M pieces; ms ${r.steps.map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`); }
+      if (split) { const s = await Promise.race([page.evaluate(() => window.ask({ kind: 'split', seconds: [0, 3, 5.5, 8, 9.5] }, 'split')), new Promise((_, no) => setTimeout(() => no(new Error('the split took over two minutes')), 120000))]); for (const r of s.rows) console.log(`SPLIT ${size} ${r.second} s: ${(r.pieces / 1e6).toFixed(2)} M pieces; ms ${r.steps.map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`); }
       await page.waitForTimeout(1500); await page.evaluate(() => window.ask({ kind: 'times' }, 'times'));
       // By wheel and drag, as a hand does: notches in bursts, in and out and in again, drags between and during.
       const all = await page.evaluate(async (long) => {
@@ -62,6 +62,6 @@ async function send(cloth) {
     if (spawnSync(SCP, ['-q', tar, `${HOST}:/${dir.replace(/\\/g, '/')}/all.tar`], { timeout: 300000, windowsHide: true }).status !== 0) throw new Error('could not send');
     const cmd = `cd /d "${dir}" & tar -xf all.tar & ren "${path.basename(cloth)}" cloth & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\fly.cjs" --here "${dir}" --sizes ${sizes} --by ${bys} --seconds ${seconds} --near ${near}${split ? ' --split' : ''}`;
     return await new Promise((done) => { const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }); c.on('close', (code) => done(code ?? 1)); });
-  } finally { fs.rmSync(tar, { force: true }); fs.rmSync(box, { recursive: true, force: true }); if (OWN.test(id)) ssh(`if exist "${dir}" rmdir /s /q "${dir}"`, { timeout: 60000 }); }
+  } finally { fs.rmSync(tar, { force: true }); fs.rmSync(box, { recursive: true, force: true }); if (OWN.test(id)) for (let n = 0; n < 3 && ssh(`if exist "${dir}" echo there`, { timeout: 30000 }).stdout.includes('there'); n += 1) ssh(`if exist "${dir}" rmdir /s /q "${dir}"`, { timeout: 60000 }); }
 }
 if (here) fly(here).catch((e) => { console.log('NOT MEASURED:', e.message); process.exit(2); }); else send(path.resolve(argv[0])).then((c) => { process.exitCode = c; });

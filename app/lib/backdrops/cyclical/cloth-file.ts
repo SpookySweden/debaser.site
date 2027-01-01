@@ -7,6 +7,9 @@
 /** Pieces along a tile's side, and dots: one more. */
 export const SIDE = 64;
 export const DOTS = SIDE + 1;
+/** What lies beside the picture is left out by patches of so many pieces a side: `PATCHES` x `PATCHES` a tile. */
+export const PATCH = 16;
+export const PATCHES = SIDE / PATCH;
 /** The finenesses: every 2^s-th dot. From `COARSE` on they all come at once, in start.bin, and stay. */
 export const FINENESSES = 6;
 export const COARSE = 3;
@@ -60,6 +63,8 @@ export type Tile = {
   step: number;
   /** `DOTS` x `DOTS` dots, `NUMBERS` each; past the cloth's rim the last dot stands again, so nothing lies there. */
   numbers: Int16Array;
+  /** A ball round each patch, its dots' places in the coarser cloth too: middle (from the tile's) and reach, in steps. */
+  balls: Float32Array;
 };
 
 export type StarTile = {
@@ -115,7 +120,32 @@ export async function readTile(bytes: Uint8Array<ArrayBuffer>): Promise<Tile> {
   if (channels === 7) for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) { const at = (y * DOTS + x) * NUMBERS; numbers.copyWithin(at + 8, at, at + 7); }
   for (let y = 0; y < rows; y += 1) for (let x = cols; x < DOTS; x += 1) numbers.copyWithin((y * DOTS + x) * NUMBERS, (y * DOTS + cols - 1) * NUMBERS, (y * DOTS + cols) * NUMBERS);
   for (let y = rows; y < DOTS; y += 1) numbers.copyWithin(y * DOTS * NUMBERS, (rows - 1) * DOTS * NUMBERS, rows * DOTS * NUMBERS);
-  return { mid, step, numbers };
+  return { mid, step, numbers, balls: ballsOf(numbers) };
+}
+
+function ballsOf(numbers: Int16Array): Float32Array {
+  const out = new Float32Array(PATCHES * PATCHES * 4);
+  for (let p = 0; p < PATCHES * PATCHES; p += 1) {
+    const y0 = Math.floor(p / PATCHES) * PATCH;
+    const x0 = (p % PATCHES) * PATCH;
+    let far = 0;
+    for (let c = 0; c < 3; c += 1) {
+      let low = 32767;
+      let high = -32768;
+      for (let y = y0; y <= y0 + PATCH; y += 1) for (let at = (y * DOTS + x0) * NUMBERS + c, end = at + PATCH * NUMBERS; at <= end; at += NUMBERS) {
+        const a = numbers[at];
+        const b = numbers[at + 8];
+        if (a < low) low = a;
+        if (a > high) high = a;
+        if (b < low) low = b;
+        if (b > high) high = b;
+      }
+      out[p * 4 + c] = (low + high) / 2;
+      far += ((high - low) / 2) ** 2;
+    }
+    out[p * 4 + 3] = Math.sqrt(far);
+  }
+  return out;
 }
 
 /** One tile of galaxies from its bytes. */

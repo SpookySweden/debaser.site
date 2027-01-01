@@ -3,7 +3,7 @@ import { readTile, starName, tileName, type ClothIndex, type StarTile, type Tile
 import { ClothHand, END, viewAt, type ClothView } from './cloth-hand';
 import { ClothKernel } from './cloth-kernel';
 import { depthOf, FARTHEST, HALF, NEAREST, QUARTER, SHINE } from './cloth-laws';
-import { ClothSight, type Shelf } from './cloth-sight';
+import { ClothSight, PART, type Shelf } from './cloth-sight';
 
 /**
  * THE APPROACH, all of it together: the hand says where the eye is, the sight which tiles that asks for, the shelf keeps what has
@@ -97,7 +97,7 @@ export class ClothLive {
     this.drawer.put(slot, tile);
     this.slotOf[id] = slot;
     this.tileIn[slot] = id;
-    this.middles[slot] = { mid: tile.mid, step: tile.step, numbers: NOTHING };
+    this.middles[slot] = { mid: tile.mid, step: tile.step, balls: tile.balls, numbers: NOTHING };
     this.used[slot] = this.frame;
     this.kept[slot] = keep;
     this.fresh = true;
@@ -164,14 +164,15 @@ export class ClothLive {
     const near = this.by === 'kernel' && moves ? Math.max(this.near, QUARTER) : this.near;
     this.sight.look(view, this.cells, this.high, near, settle ? Infinity : seconds, this.shelf);
     const p = this.sight.parts;
-    for (let n = 0; n < this.sight.count; n += 1) this.used[p[n * 10]] = this.frame;
+    for (let n = 0; n < this.sight.count; n += 1) this.used[p[n * PART]] = this.frame;
     const stars = this.starsWanted(view);
     const shown: [string, number][] = [];
     for (const [name, least] of stars) { this.starsUsed.set(name, this.frame); const roots = this.starsHeld.get(name); if (roots) { const many = upTo(roots, least); if (many > 0) shown.push([name, many]); } }
     for (const name of this.starsHeld.keys()) if ((this.starsUsed.get(name) ?? 0) < this.frame - 600) { this.drawer.dropStars(name); this.starsHeld.delete(name); }
     this.want(view, near, stars.filter(([, least]) => least > 655).map(([name]) => name), settle);
     if (whole && this.wantsTiles + this.wantsStars > 0) return null;
-    return this.drawer.draw(view, p, this.sight.count, this.middles, shown);
+    const patches = this.sight.trim(view, this.cells, this.high, this.middles);
+    return this.drawer.draw(view, this.sight.cut, patches, this.middles, shown);
   }
 
   private want(view: ClothView, near: number, stars: string[], settle: boolean): void {

@@ -1,4 +1,4 @@
-import { DOTS, FINENESSES, NUMBERS, SIDE, type ClothIndex, type StarTile, type Tile } from './cloth-file';
+import { DOTS, NUMBERS, PATCH, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import type { ClothView } from './cloth-hand';
 import { aboutWeights, BAYER, DEEP, depthOf, EVERY, FARTHEST, FIRST, GROUND, HIDDEN, inkScale, levelsNow, NEAREST, SCALE, SHINE, STAR_INKS, STEPS, SWAP, THICK, TONES } from './cloth-laws';
 import { PART } from './cloth-sight';
@@ -21,6 +21,10 @@ const LAYERS = STEPS / 3;
 const LAYERS_ACROSS = 5;
 /** Tiles side by side in the store. */
 const SLOTS_ACROSS = 31;
+/** Pieces a side of the patches that are laid, the largest first. */
+const SIDES = [PATCH, 8, 4, 2];
+/** The cover is so much coarser than the picture that every second dot of a patch will do for it. */
+const EVERY_COVER = 2;
 /** Numbers a part of a block carries to the card. */
 const EACH = 14;
 
@@ -50,7 +54,7 @@ uniform vec2 store;
 flat out vec4 fa; flat out vec4 fb; flat out vec2 fe;
 void main() {
   fa = a; fb = b; fe = e;
-  float n = ${f(SIDE)} / c.y + 1.0;
+  float n = c.w + 1.0;
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   gl_Position = vec4((a.xy + corner * n) / store * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -81,14 +85,14 @@ void main() {
 /** One piece of cloth between four dots, as a card lays it. `COVER`: only how thick, into its step of distance. */
 const piece = (cover: boolean) => `${ALL}
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
-uniform sampler2D places; uniform int side; uniform vec2 size;
-flat out int kind; flat out vec4 ends; flat out float dense; flat out vec4 what;
-${cover ? `flat out ivec2 tile; uniform ivec2 thick; uniform float scale;` : `flat out float square; uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
+uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
+flat out vec2 lies; flat out vec4 ends; flat out vec4 what;
+${cover ? `flat out ivec2 tile; uniform ivec2 thick; uniform float scale;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
 void nothing() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 void main() {
-  kind = 0; ends = vec4(0.0); dense = 0.0; what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : 'square = 0.0;'}
-  int piece = gl_VertexID >> 2, corner = gl_VertexID & 3; ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side);
-  vec4 A = texelFetch(places, p, 0), B = texelFetch(places, p + ivec2(1, 0), 0), D = texelFetch(places, p + ivec2(0, 1), 0), E = texelFetch(places, p + ivec2(1, 1), 0);
+  float kind = 0.0, dense = 0.0; lies = vec2(0.0); ends = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
+  int piece = gl_VertexID >> 2, corner = gl_VertexID & 3; ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side) * every;
+  vec4 A = texelFetch(places, p, 0), B = texelFetch(places, p + ivec2(every, 0), 0), D = texelFetch(places, p + ivec2(0, every), 0), E = texelFetch(places, p + ivec2(every), 0);
   if (A.w <= 0.0 || min(min(A.z, B.z), min(D.z, E.z)) < 0.0) { nothing(); return; }
   vec2 pa = A.xy${cover ? ' * scale' : ''}, pb = B.xy${cover ? ' * scale' : ''}, pd = D.xy${cover ? ' * scale' : ''}, pe = E.xy${cover ? ' * scale' : ''}, low = min(min(pa, pb), min(pd, pe)), high = max(max(pa, pb), max(pd, pe));
   if (high.x < 0.0 || high.y < 0.0 || low.x >= size.x || low.y >= size.y) { nothing(); return; }
@@ -96,45 +100,47 @@ void main() {
   vec2 ab = pb - pa, de = pe - pd, ad = pd - pa, be = pe - pb; float long2 = max(max(dot(ab, ab), dot(de, de)), max(dot(ad, ad), dot(be, be))), L = sqrt(long2), much = A.w * c.z;
 ${cover ? `
   int i = int(z), l = i / 3, at = i - 3 * l; float fz = z - float(i); tile = ivec2(l % ${LAYERS_ACROSS}, l / ${LAYERS_ACROSS}) * thick;
-  much *= scale * scale; what[at] = 1.0 - fz; what[at + 1] = fz;`
+  much *= scale * scale * float(every * every); what[at] = 1.0 - fz; what[at + 1] = fz;`
 : `
   float t = comes(z, mid / size * vec2(thick)); if (L < 30.0 && t * much / (1.0 + long2) < ${HIDDEN}) { nothing(); return; }
   float left = min(1.0, lens / farOf(zs.x)); much *= left * left * t;
   float glide = (A.z - floor(A.z / 256.0) * 256.0) / 255.0; ivec4 q = texelFetch(own, p, 0), r = texelFetch(coarser, p, 0);
   vec3 v = mix(vec3(texelFetch(coarserSpeeds, p, 0).xyz), vec3(texelFetch(speeds, p, 0).xyz), glide) * steps.x; vec2 h = vec2(r.w, q.w) * steps.y; h *= h;
-  what = vec4(1.0, v); square = dot(v, v) + mix(h.x, h.y, glide);`}
+  what = vec4(v, dot(v, v) + mix(h.x, h.y, glide));`}
   vec2 at2;
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
-  if (L <= 1.3) { kind = 1; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
+  if (L <= 1.3) { kind = 1.0; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
   else if (s < L * 1.2) {
     // Thin: a line down its longer way, a square wide, its matter dealt evenly along it.
     vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
     vec2 run = k - g; bool flat_ = abs(run.x) >= abs(run.y); if (!flat_) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = k.x - g.x; if (w < 0.5) { kind = 1; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
-    else { kind = flat_ ? 2 : 3; ends = vec4(g, k); dense = much / w; float u = (corner & 1) == 0 ? g.x - 1.0 : k.x + 1.0; at2 = vec2(u, g.y + (u - g.x) / w * (k.y - g.y) + float(corner >> 1) * 2.2 - 1.1); if (!flat_) at2 = at2.yx; }
+    float w = k.x - g.x; if (w < 0.5) { kind = 1.0; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
+    else { kind = flat_ ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; float u = (corner & 1) == 0 ? g.x - 1.0 : k.x + 1.0; at2 = vec2(u, g.y + (u - g.x) / w * (k.y - g.y) + float(corner >> 1) * 2.2 - 1.1); if (!flat_) at2 = at2.yx; }
   } else {
-    // (The last corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
+    // (One corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
     bool one = s1 > 0.5, two = s2 > 0.5; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = corner == 3 ? (two ? much * (1.0 - half1) / s2 : 0.0) : (one || !two ? much * half1 / max(s1, 0.5) : 0.0);
     at2 = corner == 0 ? pa : corner == 1 ? pb : corner == 2 ? pd : pe;
   }
+  lies = vec2(kind, dense);
   gl_Position = vec4(${cover ? `(at2 + vec2(tile)) / (size * vec2(${LAYERS_ACROSS}.0, ${f(LAYERS / LAYERS_ACROSS)}))` : 'at2 / size'} * 2.0 - 1.0, 0.0, 1.0);
 }`;
 const pieceShare = `
 float share(vec2 p) {
-  if (kind == 0) return dense;
-  if (kind == 1) { vec2 t = max(vec2(0.0), 1.0 - abs(p - ends.xy)); return dense * t.x * t.y; }
-  if (kind == 3) p = p.yx;
+  float kind = lies.x, dense = lies.y;
+  if (kind < 0.5) return dense;
+  if (kind < 1.5) { vec2 t = max(vec2(0.0), 1.0 - abs(p - ends.xy)); return dense * t.x * t.y; }
+  if (kind > 2.5) p = p.yx;
   float v = ends.y + (p.x - ends.x) / (ends.z - ends.x) * (ends.w - ends.y);
   return dense * max(0.0, 1.0 - abs(p.y - v)) * clamp(min(p.x + 0.5, ends.z) - max(p.x - 0.5, ends.x), 0.0, 1.0);
 }`;
 const COVER_F = `${HEAD}
-flat in int kind; flat in vec4 ends; flat in float dense; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
+flat in vec2 lies; flat in vec4 ends; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
 ${pieceShare}
 void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what * share(gl_FragCoord.xy - vec2(tile)); }`;
 const LAY_F = `${HEAD}
-flat in int kind; flat in vec4 ends; flat in float dense; flat in vec4 what; flat in float square; layout(location = 0) out vec4 matter; layout(location = 1) out vec4 heat;
+flat in vec2 lies; flat in vec4 ends; flat in vec4 what; layout(location = 0) out vec4 matter; layout(location = 1) out vec4 heat;
 ${pieceShare}
-void main() { float s = share(gl_FragCoord.xy); if (s <= 0.0) discard; matter = what * s; heat = vec4(square * s, 0.0, 0.0, 0.0); }`;
+void main() { float s = share(gl_FragCoord.xy); if (s <= 0.0) discard; matter = vec4(s, what.xyz * s); heat = vec4(what.w * s, 0.0, 0.0, 0.0); }`;
 
 const WHOLE_V = `${HEAD} void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 /** A thread's own gas: three cells of the cover a side, run together. */
@@ -177,7 +183,7 @@ flat out vec4 ink;
 const float LOG4 = ${f(Math.log(4))};
 const vec3 INKS[4] = vec3[4](${STAR_INKS.map((c) => `vec3(${c.map((v) => f(v)).join(', ')})`).join(', ')});
 void main() {
-  gl_PointSize = 1.0; ink = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  ink = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vec3 T = middle.xyz + turn * vec3(to) * middle.w, F = middle.xyz + turn * vec3(from) * middle.w;
   float d = lens.y - log(max(length(F), ${f(NEAREST)}) / lens.x) / LOG4; if (d <= max(3.0, comes.x)) return;
   float glide = ease(clamp((d - comes.x) / (comes.y - comes.x), 0.0, 1.0)), gone = ease(clamp((lens.y - log(max(length(T), ${f(NEAREST)}) / lens.x) / LOG4 - comes.z) / (comes.w - comes.z), 0.0, 1.0));
@@ -230,9 +236,12 @@ export class ClothCard {
     gl.bindVertexArray(this.partsArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
     for (const [n, size] of [[0, 4], [1, 4], [2, 4], [3, 2]] as const) { gl.enableVertexAttribArray(n); gl.vertexAttribDivisor(n, 1); gl.vertexAttribPointer(n, size, gl.FLOAT, false, EACH * 4, n * 16); }
-    // (A piece's four corners; the third of each triangle says what is the same all over it.)
-    const which = new Uint16Array(SIDE * SIDE * 6);
-    for (let n = 0; n < SIDE * SIDE; n += 1) which.set([n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3], n * 6);
+    // (A piece's four corners; one of each triangle says what is the same all over it. By WebGL's own rule that is the last; Windows' cards
+    // go by the first, and a browser there mends that with a step that made every piece many times dearer on a small card. So: the first, where one may choose.)
+    const choose = gl.getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null;
+    choose?.provokingVertexWEBGL(choose.FIRST_VERTEX_CONVENTION_WEBGL);
+    const which = new Uint16Array(PATCH * PATCH * 6);
+    for (let n = 0; n < PATCH * PATCH; n += 1) which.set((choose ? [0, 1, 2, 3, 1, 2] : [1, 2, 0, 1, 2, 3]).map((c) => n * 4 + c), n * 6);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, which, gl.STATIC_DRAW);
     gl.bindVertexArray(this.none);
@@ -385,11 +394,11 @@ export class ClothCard {
     const firsts: number[] = [];
     let at = 0;
     let pieces = 0;
-    for (let s = 0; s < FINENESSES; s += 1) {
+    for (const side of SIDES) {
       firsts.push(at);
       for (let n = 0; n < count; n += 1) {
         const p = n * PART;
-        if (parts[p + 8] !== s) continue;
+        if (parts[p + 10] !== side) continue;
         const slot = parts[p];
         const tile = middles[slot];
         if (!tile) continue;
@@ -408,11 +417,11 @@ export class ClothCard {
         carry[o + 8] = parts[p + 3];
         carry[o + 9] = parts[p + 4];
         carry[o + 10] = parts[p + 5];
-        carry[o + 11] = 0;
+        carry[o + 11] = parts[p + 10];
         carry[o + 12] = parts[p + 3];
         carry[o + 13] = parts[p + 4];
         at += 1;
-        pieces += (SIDE >> s) ** 2;
+        pieces += side * side;
       }
     }
     firsts.push(at);
@@ -445,7 +454,7 @@ export class ClothCard {
     gl.uniform2f(p.at('size'), thick[0], thick[1]);
     gl.uniform2i(p.at('thick'), thick[0], thick[1]);
     gl.uniform1f(p.at('scale'), 1 / (SQUARES * COARSER));
-    this.pieces(p, firsts);
+    this.pieces(p, firsts, EVERY_COVER);
     this.step('cover');
 
     gl.disable(gl.BLEND);
@@ -538,15 +547,18 @@ export class ClothCard {
     for (const [k, size] of [[0, 4], [1, 4], [2, 4], [3, 2]] as const) gl.vertexAttribPointer(k, size, gl.FLOAT, false, EACH * 4, n * EACH * 4 + k * 16);
   }
 
-  private pieces(p: Program, firsts: readonly number[]): void {
+  /** All pieces; `every`: from every so-many-th dot to the next such. */
+  private pieces(p: Program, firsts: readonly number[], every = 1): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
-    for (let s = 0; s < FINENESSES; s += 1) {
+    for (let s = 0; s < SIDES.length; s += 1) {
       const many = firsts[s + 1] - firsts[s];
       if (many === 0) continue;
       this.from(firsts[s]);
-      gl.uniform1i(p.at('side'), SIDE >> s);
-      gl.drawElementsInstanced(gl.TRIANGLES, (SIDE >> s) ** 2 * 6, gl.UNSIGNED_SHORT, 0, many);
+      const side = SIDES[s] / every;
+      gl.uniform1i(p.at('side'), side);
+      gl.uniform1i(p.at('every'), every);
+      gl.drawElementsInstanced(gl.TRIANGLES, side ** 2 * 6, gl.UNSIGNED_SHORT, 0, many);
     }
   }
 
