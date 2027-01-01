@@ -105,7 +105,7 @@ const test = {
       let n = 0; for (; n < 2400 && across() > -0.95; n += 1) me.step(); if (n >= 2400) continue; me.draw(); me.act(`world-pick:${b}`); const s0 = place(k, -1), wide = Math.min(far(s0), Math.hypot(place(k, b).x - s0.x, place(k, b).y - s0.y, place(k, b).z - s0.z));
       for (let m = 0; m < 1500 && g.visit.arrive < 1; m += 1) { me.step(); nearest = Math.min(nearest, far(place(k, -1)) / wide); } crossed += 1;
     }
-    assert.ok(crossed >= 1, `glide: ${crossed} flights across a sun`); assert.ok(nearest > 0.15, `glide: across the sun it comes to ${nearest.toFixed(3)} of the way from it to the nearer world`);
+    assert.ok(crossed >= 1, `glide: ${crossed} flights across a sun`); assert.ok(nearest > 0.5, `glide: across the sun it comes to ${nearest.toFixed(3)} of the way from it to the nearer world`);
     assert.ok(flights >= 16, `glide: enough flights (${flights})`); assert.ok(Math.exp(worst) - 1 <= 0.0385, `glide: ${(100 * (Math.exp(worst) - 1)).toFixed(1)} in 100 nearer or farther in one picture (${by})`); assert.ok(lost <= 0.0385, `glide: the world left behind is ${(100 * lost).toFixed(1)} in 100 farther in one picture (${lostBy})`); assert.ok(close > 1.6, `glide: ${close.toFixed(2)} of its radii from the sun's middle`);
     say(`ok glide   ${flights} flights: at most ${(100 * (Math.exp(worst) - 1)).toFixed(2)} in 100 a picture (the one left behind ${(100 * lost).toFixed(2)}, its own way taken off), never nearer the sun than ${close.toFixed(1)} of its radii; ${crossed} across it, no nearer than ${nearest.toFixed(2)} of the way out`);
   },
