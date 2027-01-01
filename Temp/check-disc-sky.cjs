@@ -181,6 +181,22 @@ check('two records going by, and painted over neither', () => {
     on.pixels.forEach((p, n) => p !== 0 && records.forEach((each) => assert.ok(Math.hypot((n % on.w) + 0.5 - each.x / on.cell, Math.floor(n / on.w) + 0.5 - each.y / on.cell) * on.cell >= at.R)));
   }
 });
+check('in light nothing is drawn behind the small names beside the record', () => {
+  const at = view(PHONES[0], { light: true });
+  const top = at.y - at.R;
+  const words = { x0: 0, y0: 0, x1: at.w, y1: top + 46, name: top - 118, small: top - 14 };
+  for (const [name, scene] of [['starfield', starsScene], ['mystify', linesScene], ['fluid', inkScene]]) {
+    const inRow = (on) => on.pixels.reduce((n, p, i) => n + (p !== 0 && Math.abs(Math.floor(i / on.w) * on.cell - top - 2) < 11 ? 1 : 0), 0);
+    let without = 0;
+    const one = scene();
+    const other = scene();
+    for (let n = 0; n < 12; n += 1) {
+      without += inRow(drawn(one, at, 20));
+      assert.equal(inRow(drawn(other, { ...at, words }, 20)), 0, name);
+    }
+    assert.ok(without > 20, `${name}: ${without}, so this says nothing`);
+  }
+});
 check('nothing heavy comes along', () => {
   for (const file of ours)
     for (const [, from] of readFileSync(path.join(ROOT, file), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g))
@@ -237,7 +253,7 @@ checkLater('put away while its code was on its way, a sky stays away; one put on
   const { SkyRun } = require('./disc-sky-out/lib/disc/sky-run.js');
   const { askOf } = require('./disc-sky-out/lib/disc/sky.js');
   const { root, made, tick, swipe, waiting } = page();
-  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 0, speed: 0 }, alive: false, handed: 0, records: [{ x: 0, y: 0 }] };
+  const engine = { layout: discLayout(390, 844), o: 0, ring: { angle: 0, speed: 0 }, alive: true, handed: 0, records: [{ x: 0, y: 0 }] };
   const told = [];
   const on = () => new SkyRun(made(), root, askOf(engine), () => ({ element: null, playing: false }), { onLook: (up) => told.push(up), onSky: (key) => told.push(key), onWanted() {}, onHears() {} }, false, { key: 'starfield', on: true });
   const first = on();

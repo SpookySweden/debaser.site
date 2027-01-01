@@ -28,6 +28,8 @@ const QUICK = 0.45;
 const RATES = [30, 24, 15] as const;
 const DEAR = 11;
 const LOW_BATTERY = 0.2;
+/** How far down from the record's highest point its neighbours' names are kept clear, CSS pixels. */
+export const SMALL_NAMES = 46;
 
 type Shown = { key: SkyKey; canvas: HTMLCanvasElement; scene: Scene | null; image: ImageData | null; pixels: Uint32Array; w: number; h: number; drawn: boolean };
 type Grip = { id: number; x0: number; y0: number; x: number; y: number; from: number; over: boolean; doing: 'waiting' | 'raise' | 'lower' | 'side' | 'record'; trail: { at: number; v: number }[] };
@@ -398,6 +400,9 @@ export class SkyRun {
     for (const [key, each] of this.shown) if (key !== this.key && key !== beside) { each.canvas.remove(); this.shown.delete(key); }
     const sink = this.sink();
     const at = recordAt(this.ask);
+    // (So far past the record's highest point the small names reach, and the sky is softly back below them.)
+    const top = layout.cy - layout.R;
+    const below = this.ask.beside ? SMALL_NAMES : 0;
     const records = this.ask.records.map((each) => ({ x: at.x + each.x, y: at.y + each.y + sink }));
     for (const key of beside === null ? [this.key] : [this.key, beside]) {
       const one = this.have(key);
@@ -418,7 +423,7 @@ export class SkyRun {
       const view: SkyView = {
         w: layout.w, h: layout.h, x, y, R: at.R, hub: at.hub, records, deckR: layout.R, deckHub: layout.hub, look: this.look, near: clamp01(this.ask.near), turn: this.ask.turn, speed: this.passing || this.grip === null ? speed : 0,
         light: this.light, ink: this.ink, palette: this.palette, share: [1, 0.8, 0.5][this.level],
-        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h, name: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R, name: layout.cy - layout.R - layout.nameHeight - 8 },
+        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h, name: layout.h, small: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: top + below, name: top - layout.nameHeight - 8, small: below === 0 ? layout.h : top - 14 },
       };
       if (idle) {
         // One settled picture: what it does unseen first is done once.

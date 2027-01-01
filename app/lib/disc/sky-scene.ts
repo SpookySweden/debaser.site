@@ -23,8 +23,11 @@ export type SkyView = {
   /** The place's own ink, and the site's dyes. */
   ink: number;
   palette: Palette;
-  /** Where words are to be read: the sky is thinner there; from `name` down it is the place's name, large. Null: nowhere. */
-  words: { x0: number; y0: number; x1: number; y1: number; name: number } | null;
+  /**
+   * Where words are to be read: the sky is thinner there; from `name` down it is the place's name, large, and from `small` down
+   * small ones again. Null: nowhere.
+   */
+  words: { x0: number; y0: number; x1: number; y1: number; name: number; small: number } | null;
   /** How much of its detail it may draw: 1, or less on a phone that cannot follow. */
   share: number;
 };

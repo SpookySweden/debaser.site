@@ -22,6 +22,8 @@ export type SkyAsk = {
   readonly speed: number | null;
   /** How far from the middle the records in sight lie, the nearest first: one, there; or two, while one place's goes and the next comes. */
   readonly records: readonly { x: number; y: number }[];
+  /** The neighbours' names stand small at either side, where the record's edge is highest. */
+  readonly beside: boolean;
 };
 
 /** The same, asked of the engine. Where each place is a record of its own (`alive`), the hand turns what plays, and the ring only says which place it is. */
@@ -40,6 +42,9 @@ export const askOf = (engine: { layout: DiscLayout; o: number; ring: { angle: nu
   },
   get records() {
     return engine.records;
+  },
+  get beside() {
+    return engine.alive;
   },
 });
 
