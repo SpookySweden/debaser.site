@@ -102,23 +102,25 @@ export function cloudAt(seed: number, x: number, y: number, z: number): number {
 export const upOf = (up: number, high: number): number => { const v = up / high, q = 1 / (1 + 0.5 * v * v); return q * q; };
 
 /**
- * THE THICK DISC: over the thin disc lies a second one, three times as high and all of old suns, which a true spiral has and a sun high over its disc has its sky from. (Jurić and others, 2008: 980 and 2,900 light-years high, the thick one's
- * 12 for every 100 of the thin one's.) Only the old swollen ones of the two faintest kinds are in it; how much of a kind that is, so that 3,000 light-years up there are as many as the two true discs have there. They left the clouds they were born in long ago.
+ * STIRRED UP: an old disc is a thicker one. Passing clouds and arms stir its suns, and with the years they swing higher, in step with their age (so it is measured in ours: some 300 light-years high the young ones, 1,000 the old). The young
+ * kinds don't live to see it. The two faintest are the old swollen ones: `high` is how they lie till a little past the middle of a cycle, from then on they lie higher as the disc's age has grown since (the first suns of a cycle light at step `LIT`: `rails.ts` IGNITE).
  */
-export const THICK = [0.07, 0.08, 0, 0, 0, 0, 0] as const;
-export const THICK_HIGH = 2700, THICK_TOP = 6750;
-/** How far out of the disc's middle a kind is found. */
-export const topOf = (k: number): number => (THICK[k] > 0 ? THICK_TOP : KINDS[k].high * FLAT);
+const LIT = 300, HALF_WAY = 630, MOST_STIRRED = 2;
+export function highOf(k: number, e: number): number {
+  const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - LIT) / (HALF_WAY - LIT);
+  return k >= YOUNG_FROM || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
+}
+/** How far out of the disc's middle a kind can ever be found. */
+export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM ? 1 : MOST_STIRRED);
 
 /** How many suns box (a, b, c) of a kind holds of life `e`. */
 export function many(t: Tables, k: number, a: number, b: number, c: number, e: number): number {
-  const { box, each, high } = KINDS[k], x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
+  const { box, each } = KINDS[k], high = highOf(k, e), x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
   const g = box <= 512 ? 0 : box === 1024 ? 1 : 2, side = SIDE >> g, square = SQUARE << g, i = Math.floor((x + MIDDLE) / square), j = Math.floor((z + MIDDLE) / square);
-  if (i < 0 || j < 0 || i >= side || j >= side || Math.abs(y) > topOf(k)) return 0;
+  if (i < 0 || j < 0 || i >= side || j >= side || y > high * FLAT || y < -high * FLAT) return 0;
   const lies = t.lies[(k >= YOUNG_FROM ? GRAINS_ALL : 0) + GRAINS[g] + j * side + i];
   if (lies === 0) return 0;
-  const thin = Math.abs(y) > high * FLAT ? 0 : upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
-  const all = (each * PARTS) * (lies / ONE) * (thin * (1 - THICK[k]) + upOf(y, THICK_HIGH) * THICK[k]);
+  const all = (each * PARTS) * (lies / ONE) * upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
   return Math.min(MOST, Math.floor(all + (boxOf(t, k, a, b, c, e) & 65_535) * PARTS));
 }
 const PARTS = 1 / 65_536;

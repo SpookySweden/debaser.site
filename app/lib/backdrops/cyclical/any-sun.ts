@@ -10,7 +10,7 @@ import type { StarState } from '../starfieldplus/state';
 import type { Camera } from '../starfieldplus/universe';
 import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
-import { KINDS, STEPS, SWOLLEN, THICK, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
+import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
 
 /** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
@@ -175,7 +175,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   if (now.of !== t) {
     new Uint16Array(k.memory.buffer, k.at(4), t.lies.length).set(t.lies);
     new Uint8Array(k.memory.buffer, k.at(5), t.dust.length).set(t.dust);
-    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], THICK[n]], n * 8));
+    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], 0], n * 8));
     // (Nothing the kernel keeps from one picture to the next is from another galaxy.)
     k.galaxy();
     now.of = t;
