@@ -30,3 +30,7 @@ So B and T2 are run again on the same fresh universes and ropes, with a near run
 
 ## Result: a miss
 Near run twice as fine, 18 ropes: A 2.5 / 4.9 (6 of 6 hold), T1 97, **B 5.0 / 11.5 (0 of 18 hold)**, T2 94. Planted: 24 / 41, 20, 94 / 151, 11. The threads are the same; the finer ripples move the galaxies.
+
+## Two runs more, written before they ran
+1. **No squeeze at all** (`tame` 0) on the same six universes, by the same limits: A and T1 decide whether the whole map may go by it. B and T2 are told.
+2. **A finer far web, one trial on one universe (674), no squeeze:** far 512 along the map, near 1024 along it, at a quarter of the width, B's limits. What I expect from the runs there are: about 6 cells, a miss, for from 512 to 1024 the galaxies moved 1.5 cells of the map (24 at a sixteenth), no less than from 256 to 512 (1.3). Then finer runs would not bring the place to rest.
