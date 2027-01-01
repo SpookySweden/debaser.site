@@ -84,7 +84,7 @@ const DiscMyRoom = require('./disc-render/components/disc/DiscMyRoom.js').defaul
 const DiscPerson = require('./disc-render/components/disc/DiscPerson.js').default;
 const DiscSettings = require('./disc-render/components/disc/DiscSettings.js').default;
 const DiscFace = require('./disc-render/components/disc/DiscFace.js').default;
-const DiscPage = require('./disc-render/components/disc/DiscPage.js').default;
+const { default: DiscPage, DiscScreenFrame } = require('./disc-render/components/disc/DiscPage.js');
 const PhoneFrame = require('./disc-render/components/disc/PhoneFrame.js').default;
 const { SIDE_A, SIDE_B } = require(path.join(OUT, 'lib', 'disc', 'places.js'));
 
@@ -148,6 +148,11 @@ test('inside every place: its head has a way home and every part; the label of t
   player = { track: song, playing: true };
   assert.match(/<header[\s\S]*?<\/header>/.exec(shell('/forum'))[0], /aria-label="Pause A SONG"/, 'what plays can be paused inside a place');
   player = {};
+});
+
+test('a part that is only just there says its name until its screen is drawn', () => {
+  assert.match(html(DiscScreenFrame, { path: '/comms', search: '', router: null, first: false, label: 'CHATS' }), />CHATS</);
+  assert.doesNotMatch(html(DiscScreenFrame, { path: '/comms', search: '', router: null, first: true, label: 'CHATS' }), />CHATS</, 'the page one came to is there from the start');
 });
 
 test('side B from its own address', () => {
