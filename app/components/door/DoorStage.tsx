@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { startAgain, useSketch } from '../../lib/door/try-store';
+import { goDisc } from '../../lib/disc/route';
+import { useSketch } from '../../lib/door/try-store';
 import type { Way } from '../../lib/door/ways';
 import DoorA from './DoorA';
 import DoorB from './DoorB';
@@ -55,7 +56,7 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
         </button>
       ) : null}
       {me !== null && !onOwn && (!phone || deck) ? (
-        <button type="button" className="door-me" onClick={() => router.push(own)} data-door-me data-explain="Opens your own page.">
+        <button type="button" className="door-me" onClick={() => (phone ? goDisc('/you') : router.push(own))} data-door-me data-explain="Opens your own page.">
           <Face of={me} />
           <span>{me.name}</span>
         </button>
@@ -71,20 +72,6 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
             <PersonTry userId={person === 'me' ? null : decodeURIComponent(person)} />
           </div>
         </div>
-      ) : null}
-      {me !== null && onOwn ? (
-        <button
-          type="button"
-          className="door-again"
-          onClick={() => {
-            startAgain();
-            router.push(phone ? '/m/disc' : '/forum');
-          }}
-          data-door-again
-          data-explain="For this sketch only: forgets you and shows the door again."
-        >
-          SKETCH {which?.toUpperCase()}: START AGAIN
-        </button>
       ) : null}
     </div>
   );

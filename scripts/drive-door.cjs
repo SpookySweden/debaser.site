@@ -118,10 +118,10 @@ const PARTS = {
     const at = await page.evaluate(() => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, 500); return Math.round(on.scrollTop); });
     await sleep(400);
     await page.locator('[data-door-person="nova"] .door-said a').first().evaluate((link) => link.click());
-    await until(() => page.url().includes('/profile/sol'), 4000);
+    await until(async () => page.url().includes('/profile/sol'), 4000);
     await sleep(900);
     await page.goBack();
-    await until(() => page.url().includes('/profile/nova'), 4000);
+    await until(async () => page.url().includes('/profile/nova'), 4000);
     await sleep(1500);
     const back = await page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]').scrollTop));
     ok('from a name to the person and back to the same spot', Math.abs(back - at) < 4, `${at} then ${back}`);

@@ -32,7 +32,7 @@ export const PEOPLE: readonly Person[] = [
     picture: null,
     words: 'up too late, as usual',
     song: 0,
-    lately: 'Has anybody read chapter three backwards?',
+    lately: 'asks: has anybody read chapter three backwards?',
     about: 'I draw maps of places that are not there. Ask me about the tram lines.',
     posts: [
       { title: 'Has anybody read chapter three backwards?', replies: 7 },
@@ -74,7 +74,7 @@ export const PEOPLE: readonly Person[] = [
     picture: null,
     words: 'reading it all again from the start',
     song: 3,
-    lately: 'The keeper knew. Look at page nine.',
+    lately: 'found something on page nine.',
     about: 'I read slowly and write long answers. Sorry in advance.',
     posts: [
       { title: 'The keeper knew. Look at page nine.', replies: 12 },

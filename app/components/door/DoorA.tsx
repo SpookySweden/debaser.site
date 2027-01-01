@@ -18,6 +18,8 @@ const MINE = 'daffodil';
 /** Turning round once, at rest, and how long coming in takes. */
 const ROUND_MS = 70000;
 const IN_MS = 900;
+/** What the name of the site takes of a phone's screen, over the record. */
+const TITLE = 108;
 
 const inkOf = (name: string): Ink => {
   const n = Number.parseInt(window.getComputedStyle(document.documentElement).getPropertyValue(name).trim().slice(1), 16) || 0;
@@ -59,8 +61,9 @@ export default function DoorA({ phone }: { phone: boolean }) {
     const draw = (now: number) => {
       const w = box.current?.clientWidth ?? 0;
       const h = box.current?.clientHeight ?? 0;
+      const low = h < 560;
       const free = h - (foot.current?.offsetHeight ?? 0);
-      const rest: Lies = w > h ? { x: w * 0.68, y: h / 2, R: h * 0.56 } : { x: w / 2, y: Math.max(free * 0.54, 170), R: w * 0.76 };
+      const rest: Lies = w > h ? { x: w * 0.68, y: h / 2, R: h * 0.56 } : low ? { x: w / 2, y: free / 2, R: w * 0.76 } : { x: w / 2, y: TITLE + w * 0.76, R: w * 0.76 };
       // Where the record lies inside (geometry.ts), on a phone: this one goes there.
       const deck: Lies = phone ? { x: w / 2, y: h * 0.77, R: Math.min(w * 0.645, h * 0.4) } : { x: w / 2, y: h / 2, R: h * 2 };
       const t = gone.current === null ? 0 : Math.min(1, (now - gone.current) / (still ? 1 : IN_MS));
@@ -133,7 +136,7 @@ export default function DoorA({ phone }: { phone: boolean }) {
         </LabelAt>
         <div className="door-title">
           <h1>DEBASER</h1>
-          <p>A comic, and the people around it.</p>
+          <p>A comic and its people.</p>
         </div>
         <div ref={foot} className="door-foot">
           <p className="door-lately" aria-live="off">

@@ -87,6 +87,19 @@
   outline-offset: var(--border-width-line);
 }
 
+/* (Words typed on a phone are 16px by the site's own rule, which these few go over.) */
+.door-label input,
+.door-sleeve input,
+.door-in-place {
+  font-weight: normal;
+}
+
+.door strong,
+.door-sheet strong,
+.door-person strong {
+  font-family: var(--font-strong);
+}
+
 .door-small {
   font-size: var(--text-title);
 }
@@ -197,7 +210,7 @@
 .door-label input {
   width: 84%;
   min-height: calc(var(--spacing-tap) * 1.3);
-  font-size: calc(var(--text-5xl) * 0.85);
+  font-size: calc(var(--text-5xl) * 0.85) !important;
   line-height: 1;
   color: var(--dye-black);
   caret-color: var(--dye-black);
@@ -205,8 +218,14 @@
   border-bottom: var(--border-width-thick) dotted var(--dye-black);
 }
 
+.door-label input:focus-visible,
+.door-sleeve input:focus-visible {
+  outline: none !important;
+  border-bottom-style: solid;
+}
+
 .door-label input[data-long] {
-  font-size: var(--text-headline);
+  font-size: var(--text-headline) !important;
 }
 
 .door-a-form {
@@ -244,7 +263,7 @@
 }
 
 /* With the keyboard up only what one is doing stays. */
-.door[data-low] :is(.door-title, .door-lately, .door-small, .door-foot > .door-word) {
+.door[data-low] :is(.door-title, .door-lately, .door-small, .door-dyes, .door-foot > .door-word, .door-sleeve > span) {
   display: none;
 }
 
@@ -298,7 +317,7 @@
 }
 
 .door-b[data-low] .door-sleeve {
-  width: min(48vw, 26dvh);
+  width: min(56vw, 38dvh);
 }
 
 .door-sleeve-cover {
@@ -315,6 +334,10 @@
 
 .door-sleeve[data-empty] .door-face {
   background: transparent;
+}
+
+.door-sleeve[data-empty] .door-face::before {
+  display: none;
 }
 
 .door-sleeve-yours {
@@ -340,7 +363,7 @@
 .door-sleeve input {
   width: 100%;
   min-height: calc(var(--spacing-tap) * 1.3);
-  font-size: var(--text-4xl);
+  font-size: var(--text-4xl) !important;
   color: var(--color-ink);
   caret-color: var(--color-ink);
   background: transparent;
@@ -348,7 +371,7 @@
 }
 
 .door-sleeve input[data-long] {
-  font-size: var(--text-headline);
+  font-size: var(--text-headline) !important;
 }
 
 .door-sleeve input::placeholder {
@@ -497,15 +520,11 @@
 }
 
 .door-again {
-  position: fixed;
-  left: 0;
-  bottom: env(safe-area-inset-bottom);
-  z-index: var(--z-index-overlay);
-  min-height: var(--spacing-hit);
-  padding: 0 calc(var(--spacing) * 2);
-  font-size: var(--text-key);
-  color: var(--dye-white);
-  background: var(--dye-black);
+  align-self: flex-start;
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
   cursor: pointer;
 }
 
@@ -671,6 +690,14 @@
   width: 100%;
   font-size: var(--text-headline);
   line-height: 1.3;
+}
+
+.door-in-place.door-name {
+  font-size: calc(var(--text-5xl) * 1.1) !important;
+}
+
+.door-in-place.door-words {
+  font-size: var(--text-headline) !important;
 }
 
 .door-in-place {
@@ -871,14 +898,12 @@ button.door-person-face {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - var(--spacing) * 28);
   background: var(--dye-black);
 }
 
 .door-front > .door-face {
-  flex: 1;
-  min-height: 38dvh;
-  height: auto;
+  flex: none;
+  height: max(36dvh, calc(100dvh - var(--spacing) * 92));
   --door-side: min(100cqw, 100cqh);
 }
 
@@ -984,7 +1009,28 @@ button.door-person-face {
   overflow-y: auto;
 }
 
+:root:has(.door-desk) [data-site-window] {
+  visibility: hidden;
+}
+
+.door-desk {
+  background: none;
+}
+
 @media (min-width: 64rem) {
+  .door-me {
+    top: auto;
+    bottom: 15dvh;
+  }
+
+  .door-person-a,
+  .door-people-at .door-person-b {
+    margin-top: calc(var(--spacing) * 8);
+    margin-bottom: calc(var(--spacing) * 24);
+    border: var(--border-width-thick) solid var(--dye-black);
+    outline: var(--border-width-line) solid var(--color-ink);
+  }
+
   .door-a .door-title {
     right: auto;
     top: 14dvh;
@@ -1025,8 +1071,8 @@ button.door-person-face {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     align-items: start;
-    max-width: 90rem;
-    margin: 0 auto;
+    width: min(90vw, 80rem);
+    margin-inline: auto;
   }
 
   .door-person-a .door-person-first {
@@ -1035,9 +1081,8 @@ button.door-person-face {
   }
 
   .door-person-a .door-person-face {
-    max-height: 90dvh;
     aspect-ratio: auto;
-    height: 90dvh;
+    height: 76dvh;
   }
 
   .door-person-a .door-face {
@@ -1049,7 +1094,7 @@ button.door-person-face {
   }
 
   .door-person-a .door-name {
-    font-size: calc(var(--text-5xl) * 1.7);
+    font-size: calc(var(--text-5xl) * 1.7) !important;
   }
 
   .door-people {
@@ -1061,8 +1106,8 @@ button.door-person-face {
     width: 38rem;
   }
 
-  .door-front {
-    min-height: 82dvh;
+  .door-front > .door-face {
+    height: 52dvh;
   }
 
   .door-steps {

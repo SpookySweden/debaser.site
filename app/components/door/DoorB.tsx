@@ -62,7 +62,7 @@ export default function DoorB({ phone }: { phone: boolean }) {
       <form className="door-b-form" onSubmit={submit} noValidate>
         <div className="door-title">
           <h1>DEBASER</h1>
-          <p>A comic, and the people around it.</p>
+          <p>A comic and its people.</p>
         </div>
         <div ref={row} className="door-crate" data-door-crate>
           <ul>

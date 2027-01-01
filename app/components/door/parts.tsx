@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NAME_MAX, PEOPLE, SONGS, tidyName, type Person, type Said } from '../../lib/door/try-people';
-import { change, useSketch } from '../../lib/door/try-store';
+import { goDeck } from '../../lib/disc/route';
+import { change, startAgain, useSketch } from '../../lib/door/try-store';
 
 export const WORDS_MAX = 60;
 
@@ -145,8 +146,10 @@ export function Song({ song }: { song: number }) {
 
 /** What somebody has written here, and what was written to them; a name leads to the person. */
 export function Lately({ person, own }: { person: Person; own: boolean }) {
-  const { me } = useSketch();
+  const { me, which } = useSketch();
   const address = usePersonAddress();
+  const phone = usePathname().startsWith('/m');
+  const router = useRouter();
   const [mine, setMine] = useState<readonly Said[]>([]);
   const [words, setWords] = useState('');
   const say = (event: FormEvent) => {
@@ -194,6 +197,21 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           </form>
         )}
       </section>
+      {own ? (
+        <button
+          type="button"
+          className="door-again"
+          onClick={() => {
+            startAgain();
+            if (phone) goDeck();
+            else router.push('/forum');
+          }}
+          data-door-again
+          data-explain="For this sketch only: forgets you and shows the door again."
+        >
+          Sketch {which?.toUpperCase()}: start again at the door
+        </button>
+      ) : null}
     </div>
   );
 }
