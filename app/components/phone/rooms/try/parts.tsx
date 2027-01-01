@@ -119,19 +119,35 @@ export function useGivingWay(room: RefObject<HTMLElement | null>, box: RefObject
       was = now;
     };
     const measure = () => {
-      sizes = { high: picture.offsetHeight, wide: (seat.offsetWidth - picture.offsetWidth) / 2, least: seat.offsetHeight / picture.offsetHeight, beside: page.clientWidth > page.clientHeight };
+      const turned = page.clientWidth > page.clientHeight;
+      // Who turns the phone on its side wants the picture: it is large then, wherever one was reading.
+      if (turned && !sizes.beside) page.scrollTo({ top: 0, behavior: 'instant' });
+      sizes = { high: picture.offsetHeight, wide: (seat.offsetWidth - picture.offsetWidth) / 2, least: seat.offsetHeight / picture.offsetHeight, beside: turned };
       look();
     };
     measure();
     page.addEventListener('scroll', look, { passive: true });
-    const turned = new ResizeObserver(measure);
-    turned.observe(page);
+    const turning = new ResizeObserver(measure);
+    turning.observe(page);
     return () => {
       page.removeEventListener('scroll', look);
-      turned.disconnect();
+      turning.disconnect();
     };
   }, [room, box, small]);
 }
+
+/** What one has just said stands first in the talk: to there, if one was reading further down. */
+export const toNewest = () =>
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      const page = document.querySelector('.disc-page[data-up]');
+      const first = page?.querySelector('.rt-page > .rt-said > li');
+      const picture = page?.querySelector('[data-rt-picture]');
+      if (page === null || page === undefined || first === null || first === undefined || picture === null || picture === undefined) return;
+      const over = first.getBoundingClientRect().top - Math.max(picture.getBoundingClientRect().bottom, page.querySelector('.rt-a .rt-time')?.getBoundingClientRect().bottom ?? 0);
+      if (over < 0) page.scrollBy({ top: over, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }),
+  );
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -366,6 +382,7 @@ export function Writer({ evening, player, onSay, onDone }: { evening: Evening; p
     }
     onSay(words.trim(), at);
     onDone();
+    toNewest();
   };
   return (
     <form

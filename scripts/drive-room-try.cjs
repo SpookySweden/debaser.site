@@ -268,6 +268,15 @@ const PARTS = {
         await page.locator('[data-rt-picture]').tap();
         ok('b: a touch on the small picture makes it large again, and the film goes on', (await until(async () => (await onPicture(page)).h === large.h, 3000)) === true && (await playing(page)));
       }
+      // Said while one was reading further down: one sees it.
+      await read(page, 420);
+      await page.locator('[data-rt-say]').tap();
+      await page.fill('[data-rt-field]', 'From further down');
+      await page.locator('[data-rt-send]').tap();
+      await sleep(1200);
+      const mine = await page.evaluate(() => { const r = document.querySelector('.rt-page > .rt-said > li').getBoundingClientRect(); const over = document.elementFromPoint(r.left + 30, r.top + r.height / 2); return { words: over?.closest('li')?.innerText ?? String(over?.className), top: Math.round(r.top) }; });
+      ok(`${which}: what one says from further down is in sight at once`, /From further down/.test(mine.words), `${mine.words} at ${mine.top}`);
+      if (which === 'b') await read(page, 420);
       const before = await made(page);
       await page.setViewportSize(SIDE);
       await sleep(700);
