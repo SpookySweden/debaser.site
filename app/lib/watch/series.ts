@@ -148,6 +148,13 @@ export function kinoSeriesLinks(source: string, tmdbId: number, episodes: readon
   });
 }
 
+/** A VidLink episode's address on VidSrc, for one VidLink doesn't have (silent-episode.ts); null for anything else. */
+export function onOtherSource(link: WatchLink): WatchLink | null {
+  const found = /^https:\/\/vidlink\.pro\/tv\/(\d+)\/(\d+)\/(\d+)$/.exec(link.url);
+  const url = found === null ? null : embedUrl('vidsrc', 'tv', Number(found[1]), Number(found[2]), Number(found[3]));
+  return url === null ? null : { url, kind: 'embed', title: link.title };
+}
+
 /** This many episodes in a row that fail, and the series stops. */
 export const FAILED_IN_A_ROW = 2;
 export type FailRun = { seriesId: string; count: number };
@@ -165,7 +172,8 @@ export function playerMovesSeries(leads: boolean, live: boolean, entry: { series
 
 /** Whether an episode's end leaves the room where it is: PLAY ON is off and the next row is the same series. */
 export function holdsAtEnd(ended: { series: { id: string } | null } | undefined, next: { series: { id: string } | null } | undefined, playOn: boolean): boolean {
-  return !playOn && ended?.series != null && next?.series?.id === ended.series.id;
+  // By its name too: an episode tried on another source is a row of its own, and the rest of its block is still its series.
+  return !playOn && ended?.series != null && next?.series != null && (next.series.id === ended.series.id || next.series.title === ended.series.title);
 }
 
 /** `SERIES :: 13 EPISODES`: the mark beside a series' platform in search, and on /web rows. */
