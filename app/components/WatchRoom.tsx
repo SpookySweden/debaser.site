@@ -136,6 +136,7 @@ import { useModeration } from './ModerationProvider';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { isVidsrcEmbedUrl } from '../lib/web/vidsrc-embeds';
 import { addressForViewer } from '../lib/web/embed-language';
+import OwnSubtitles from './OwnSubtitles';
 import { isKnownEmbedUrl } from '../lib/web/embed-sources';
 import { embedTimeSource, listenForTime } from '../lib/web/embed-time';
 import { holdsAtEnd, noteEpisodeFailed, playerMovesSeries, type FailRun } from '../lib/watch/series';
@@ -3839,6 +3840,7 @@ function OfficialEmbedStage({
         data-watch-embed={server !== undefined ? 'server' : 'embed'}
         data-server-remote={driven ? 'on' : undefined}
       />
+      {knownEmbed && server === undefined ? <OwnSubtitles key={url} frame={frameRef} url={url} shaped={shaped} /> : null}
     </div>
   );
 }
