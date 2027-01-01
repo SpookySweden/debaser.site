@@ -31,7 +31,7 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
   /* 3. DOWN THE LAND, in steps. */
   const loud = wet > M * 2 * MM, dt = !loud ? 86400 : w.storm !== null ? 600 : 3600, steps = !loud ? 1 : w.storm !== null ? w.hours * 6 + 48 : 30, pour = !loud ? 1 : w.storm !== null ? w.hours * 6 : Math.max(w.hours, melting ? 12 : 1);
   const hill = share(31 / LIVE.overland, dt), bed = share(31 / LIVE.brook, dt), { peak, when } = m, runB = m.runB, runM = m.runM; peak.fill(0); m.black.fill(0); m.melt.fill(0);
-  const carry = black || melting || m.beyond.some((v) => v > 0); const over1 = new Int32Array(M); let made = 0;
+  const carry = black || melting || m.beyond.some((v) => v > 0); const over1 = new Int32Array(M); let made = 0; const watch = m.hour === null ? null : new Float64Array(M), each = Math.round(3600 / dt) || 1;
   for (let s = 0; s < steps; s += 1) {
     made = 0; const now = s < pour;
     for (let k = 0; k < M; k += 1) {
@@ -47,9 +47,10 @@ export function waterDay(m: Maps, w: Weather, T: Int16Array): void {
       } else made += come;
       const go = dt === 86400 ? all : Math.max(1, Math.floor(all * (brook[c] === 1 ? bed : hill))), rest = all - go; run[c] = rest; if (brook[c] === 0) over1[c] += go;
       let bo = 0, ho = 0; if (carry) { if (b > all) b = all; if (h > all) h = all; bo = Math.floor((b * go) / all); ho = Math.floor((h * go) / all); runB[c] = b - bo; runM[c] = h - ho; }
-      if (brook[c] === 1) { const f = (go * 1000) / dt; if (f > peak[c]) { peak[c] = f; when[c] = Math.min(255, loud ? whole(((w.rain > 0 ? w.from : 9) * 3600 + s * dt) / 3600) : 12); m.black[c] = whole((bo * 100) / go); m.melt[c] = whole((ho * 100) / go); } }
+      if (brook[c] === 1) { const f = (go * 1000) / dt; if (watch !== null) watch[c] = f; if (f > peak[c]) { peak[c] = f; when[c] = Math.min(255, loud ? whole(((w.rain > 0 ? w.from : 9) * 3600 + s * dt) / 3600) : 12); m.black[c] = whole((bo * 100) / go); m.melt[c] = whole((ho * 100) / go); } }
       if (q >= 0) { run[q] += go; if (carry) { runB[q] += bo; runM[q] += ho; } } else tally.gone += go;
     }
+    if (watch !== null && loud && m.hour !== null && (s + 1) % each === 0) m.hour((w.rain > 0 ? w.from : 9) + (s + 1) / each, watch);
     // BEYOND THE EDGE the land is taken to do as this piece does, and its water to be longer on its way.
     F.inlets.forEach(([c, n], k) => { const slow = 1.5 * Math.sqrt(n * AREA) , all = m.beyond[k] + Math.floor((made / M) * n) + (s === 0 ? Math.floor((base(m) * n)) : 0), go = Math.floor(all * share(slow, dt)); m.beyond[k] = all - go; run[c] += go; tally.given += go; });
   }
@@ -75,13 +76,19 @@ function scour(m: Maps, ran: Int32Array): void {
 }
 /** RIVERS: what runs at its most, against the bed the river has made itself (the middling year's greatest). Over that it stands on the land beside it as high as that much water must. */
 function rivers(m: Maps): void {
-  const { F, peak, usual, most, flood, earth, rich, tally } = m; flood.fill(0); const rise = new Int16Array(M);
-  for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (peak[c] > most[c]) most[c] = peak[c]; if (peak[c] < m.least[c]) m.least[c] = peak[c]; if (usual[c] > 0 && peak[c] > usual[c]) { const x = peak[c] / usual[c]; rise[c] = whole(F.bank[c] * (root(x) - 1)); } }
+  const { F, peak, most, flood, earth, rich, tally } = m; for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (peak[c] > most[c]) most[c] = peak[c]; if (peak[c] < m.least[c]) m.least[c] = peak[c]; }
+  const many = banks(m, peak, flood);
+  for (let c = 0; c < M; c += 1) { if (flood[c] === 0) continue; const b = F.at[c], lay = Math.min(20 * MM, Math.floor((m.mud[b] * 0.02) / many[b])); if (lay > 0) { earth[c] += lay; rich[c] = Math.min(400, rich[c] + lay); tally.laid += lay; } }
+}
+/** Where water stands beside its bed when so much runs (`flow`, as `peak` counts it): into `flood`, decimetres. Gives back how many cells each brook has covered. */
+export function banks(m: Maps, flow: Float64Array, flood: Uint8Array): Int32Array {
+  const { F, usual } = m, peak = flow, rise = new Int16Array(M); flood.fill(0);
+  for (let c = 0; c < M; c += 1) { if (F.brook[c] === 0) continue; if (usual[c] > 0 && peak[c] > usual[c]) { const x = peak[c] / usual[c]; rise[c] = whole(F.bank[c] * (root(x) - 1)); } }
   // (It covers no more land than it has water for: three hours of what is more than the bed holds.)
   const many = new Int32Array(M), wants = new Float64Array(M); for (let c = 0; c < M; c += 1) { const b = F.at[c]; if (b >= 0 && rise[b] > 0 && F.brook[c] === 0 && rise[b] > F.over[c]) wants[b] += (rise[b] - F.over[c]) * 100 * MM; }
   for (let c = 0; c < M; c += 1) if (wants[c] > 0) { const has = ((peak[c] - usual[c]) / 1000) * 10800; if (has < wants[c]) rise[c] = Math.floor(rise[c] * Math.sqrt(has / wants[c])); }
   for (let c = 0; c < M; c += 1) { const b = F.at[c]; if (b < 0 || rise[b] === 0 || m.P.deep[c] === 255 || F.brook[c] === 1) continue; const up = rise[b] - F.over[c]; if (up > 0) { flood[c] = clamp(up, 1, 255); many[b] += 1; } }
-  for (let c = 0; c < M; c += 1) { if (flood[c] === 0) continue; const b = F.at[c], lay = Math.min(20 * MM, Math.floor((m.mud[b] * 0.02) / many[b])); if (lay > 0) { earth[c] += lay; rich[c] = Math.min(400, rich[c] + lay); tally.laid += lay; } }
+  return many;
 }
 /** x to the 0.6: how deep water stands goes so with how much of it runs (Manning's law for a wide bed). By two square roots and a correction, the same in every browser; good to 1 in 100 up to thirty times. */
 export function root(x: number): number { const a = Math.sqrt(x), b = Math.sqrt(a), c = Math.sqrt(b), d = Math.sqrt(c), e = Math.sqrt(d), f = Math.sqrt(e), g = Math.sqrt(f), h = Math.sqrt(g); /* 1/2 + 1/16 + 1/32 + 1/256 = 0.598 */ return a * d * e * h; }
