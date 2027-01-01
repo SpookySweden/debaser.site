@@ -25,8 +25,8 @@ export type ClothSaid =
   | { kind: 'coming'; part: number }
   | { kind: 'open'; by: By; why: string; /** What a picture took before the web was seen, in ms. */ first: number }
   | { kind: 'failed'; why: string }
-  /** An even thirty isn't held at this size: larger dots, please. */
-  | { kind: 'larger' }
+  /** An even thirty isn't held at this size: larger dots, please. `seen`: found out under the visitor's hand, so worth keeping; before that it is asked anew at each visit. */
+  | { kind: 'larger'; seen: boolean }
   | { kind: 'still'; second: number; round: number; px: Uint8Array | Uint8ClampedArray; cells: number; high: number; pieces: number; parts: number; galaxies: number }
   | { kind: 'split'; rows: { second: number; pieces: number; steps: [string, number][] }[] }
   /** Since asked last: from picture to picture, and what each took this thread, in ms. */
@@ -102,7 +102,7 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   pace.size(cells, high);
   live = made;
   const first = await before(made);
-  if (first > HEAVY) { scope.postMessage({ kind: 'larger' }); await new Promise<void>((done) => { resized = done; setTimeout(done, 300); }); }
+  if (first > HEAVY) { scope.postMessage({ kind: 'larger', seen: false }); await new Promise<void>((done) => { resized = done; setTimeout(done, 300); }); }
   roomy();
   settled = true;
   made.again(); // (by plain sums those pictures were never painted)
@@ -113,8 +113,14 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
 /** A picture of the whole web that takes longer than this, before it is seen: by the rope, where it is dearest, an even thirty won't be held. (The slowest computer it is made for: 12 to 20, and there it isn't.) */
 const HEAVY = 10;
 let resized: (() => void) | null = null;
-/** What a picture takes here, in ms, once the card is awake (its first ones are slow): a dozen, or as many as half a second holds, but never the first alone. */
+/** What a picture takes here. A strong card that still sleeps looks like a weak one, so one that seems heavy is asked up to three times, and the best counts; beyond all doubt, once. */
 async function before(one: ClothLive): Promise<number> {
+  let best = Infinity;
+  for (let n = 0; n < 3; n += 1) { const now = await once(one); best = Math.min(best, now); if (best <= HEAVY || now > 3 * HEAVY) break; }
+  return best;
+}
+/** In ms, once the card is awake (its first ones are slow): a dozen, or as many as half a second holds, but never the first alone. */
+async function once(one: ClothLive): Promise<number> {
   const took: number[] = [];
   const began = performance.now();
   while (took.length < 3 || (took.length < 14 && performance.now() - began < 500)) { const t0 = performance.now(); one.again(); one.picture(0); await one.done()?.catch(() => undefined); took.push(performance.now() - t0); }
@@ -151,7 +157,7 @@ function make(now: number): void {
   const began = performance.now();
   const said = live.picture(seconds);
   const card = told ? live.cardTook() : NOTHING;
-  if (said === null) pace.still(now); else if (moved) { const was = pace.tooFine; pace.came(now, now - last, late, live.wantsTiles > 0); if (pace.tooFine && !was) scope.postMessage({ kind: 'larger' }); }
+  if (said === null) pace.still(now); else if (moved) { const was = pace.tooFine; pace.came(now, now - last, late, live.wantsTiles > 0); if (pace.tooFine && !was) scope.postMessage({ kind: 'larger', seen: true }); }
   moved = said !== null;
   if (said !== null) {
     const done = live.done();

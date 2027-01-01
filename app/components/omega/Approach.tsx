@@ -73,7 +73,7 @@ export default function Approach({ threads }: { threads: () => { draw: Worker; p
       if (gone) return;
       // (Once: with the larger dots it stays, and a window so small that they change nothing is left as it is.)
       if (e.data.kind === 'coming') { setHere(Math.floor(e.data.part * 100)); return; }
-      if (e.data.kind === 'larger') { if (!large && sized(true).cell > size.cell) { large = true; keepLarger(); resize(); } return; }
+      if (e.data.kind === 'larger') { if (!large && sized(true).cell > size.cell) { large = true; if (e.data.seen) keepLarger(); resize(); } return; }
       if (e.data.kind === 'open') { open = e.data.by; canvas.style.visibility = ''; holder.dataset.first = e.data.first.toFixed(1); setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
       else if (e.data.kind === 'failed') {
         holder.dataset.why = e.data.why;

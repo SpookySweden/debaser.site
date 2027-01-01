@@ -50,6 +50,8 @@ const PLANTS = {
   touchy: ['card', 'cloth-pace', 'const FORGIVES = 100;', 'const FORGIVES = 1e9;'],
   boasts: ['file', 'cloth-file', 'tell(Math.min(1, here / all))', 'tell(1)'],
   sleepy: ['card', 'cloth.worker', 'took.length < 3 || (took.length < 14 && performance.now() - began < 500)', 'took.length < 14 && performance.now() - began < 500'],
+  naps: ['card', 'cloth.worker', 'for (let n = 0; n < 3; n += 1) { const now', 'for (let n = 0; n < 1; n += 1) { const now'],
+  keeps: ['card', 'cloth.worker', "{ kind: 'larger', seen: false }", "{ kind: 'larger', seen: true }"],
   hasty: ['card', 'cloth.worker', 'if (first > HEAVY)', 'if (false)'],
   nags: ['card', 'cloth.worker', 'pace.tooFine && !was', 'pace.tooFine'],
   door: ['apart', 'cloth-shelf', 'CLOTH.test(cloth) && FILE.test(name)', 'CLOTH.test(cloth)'],
@@ -289,6 +291,9 @@ const TOLD = {
     const hiccup = await run(120, (s, n) => (n < 14 ? 10 : n % 200 === 199 ? 60 : 26)); assert.equal(hiccup.larger.length, 0, 'one late in two hundred, and larger dots were asked for');
     // A heavy card is known before the web is seen; a good one with a slow start is not taken for one.
     const heavy = await run(3, (s, n) => (n < 4 ? 50 : 17)); assert.ok(heavy.said.findIndex((m) => m.kind === 'larger') === 0 && heavy.said.some((m) => m.kind === 'open'), 'on a heavy card the web was seen before its dots were right'); const wakes = await run(3, (s, n) => (n < 4 ? 50 : 8)); assert.ok(wakes.larger.length === 0 && wakes.said[0].at < 400, 'a good card that woke slowly was taken for a heavy one'); const cold = await run(4, (s, n) => (n < 1 ? 700 : 8)); assert.equal(cold.larger.length, 0, 'a first picture of 0.7 s alone made the dots large');
+    // A strong card that sleeps at first is not taken for a weak one; and what was found before the web was seen is not for keeping.
+    const naps = await run(4, (s, n) => (n < 18 ? 14 : 6)); assert.equal(naps.larger.length, 0, 'a strong card that still slept was given large dots');
+    assert.deepEqual([heavy.larger[0].seen, tired.larger[0].seen], [false, true], 'what was found before the web was seen is kept as if it had been found under the hand');
     // Tiles came in while sixty was tried: at his next rest it is tried again, not ten seconds later.
     const coming = await run(13, (s) => (s < 1.5 ? 24 : 10), { tiles: (s) => (s < 1.5 ? 9 : 0), moves: (s) => s % 4 < 3 }); const back = coming.gaps(4.1, 6.9); assert.ok(back.length > 100, `sixty was lost to tiles coming, and after his next rest it still had ${back.length} pictures in 2.8 s`);
     return `hand to card ${at(tired.hand, 0.5).toFixed(0)} / one in twenty ${at(tired.hand, 0.95).toFixed(0)} / worst ${at(tired.hand, 1).toFixed(0)} ms on the laptop's card; larger dots after ${(tired.larger[0].at / 1000).toFixed(1)} s`;
