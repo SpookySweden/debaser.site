@@ -516,11 +516,15 @@ function straight(sim, v = low) {
   const own = new Set([...s.state.gooLut, ...s.state.matterLut, HOLE, 0]);
   // (Nor what a black hole that feeds lights round itself, its hot disc: on the map that gathers gently one does at this moment, on today's none.)
   const lit = S.holesWhole(s.state, s.e, s.state.root);
-  const byHole = (i) => lit.some((t) => Math.hypot((i % w) + 0.5 - t.x, Math.floor(i / w) + 0.5 - t.y) <= t.reach + 1);
+  // (The nearest of its copies: the map goes round, and a hole by the foot of the picture bends what is at its head.)
+  const { ws, hs } = S.viewAt(w, h, s.state.root.cam);
+  const round = (d, span) => d - span * Math.round(d / span);
+  const offHole = (i, t) => Math.hypot(round((i % w) + 0.5 - t.x, ws), round(Math.floor(i / w) + 0.5 - t.y, hs));
+  const byHole = (i) => lit.some((t) => offHole(i, t) <= t.reach + 1);
   const foreign = s.pixels.reduce((sum, p, i) => sum + (own.has(p) || blue.has(p) || byHole(i) || falls.has(i) ? 0 : 1), 0);
   assert.ok(falls.size < w * h * 0.15, `(what falls to a hole is a small part of the picture: ${falls.size} cells)`);
   assert.ok(many > 0 && many < s.state.cycle.matter.n * 0.05, `(a few galaxies have just met: ${many})`);
-  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not: ${[...s.pixels].map((p, i) => [p, i]).filter(([p, i]) => !(own.has(p) || blue.has(p) || byHole(i) || falls.has(i))).slice(0, 6).map(([p, i]) => `${i % w}, ${Math.floor(i / w)} ${(p >>> 0).toString(16)}, nearest hole ${Math.min(...lit.map((t) => Math.hypot((i % w) - t.x, Math.floor(i / w) - t.y) / t.r)).toFixed(1)} discs off`).join('; ')}; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
+  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not: ${[...s.pixels].map((p, i) => [p, i]).filter(([p, i]) => !(own.has(p) || blue.has(p) || byHole(i) || falls.has(i))).slice(0, 6).map(([p, i]) => `${i % w}, ${Math.floor(i / w)} ${(p >>> 0).toString(16)}, nearest hole ${Math.min(...lit.map((t) => offHole(i, t) / t.r)).toFixed(1)} discs off`).join('; ')}; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
   // A minute on it is fading; past its fade it is gone from the timeline: the picture is as it was. (At moments between the
   // realm's pulses, so only the poke changes the picture.)
   const minute = quietAfter(real + S.POKE.fade / 3);
