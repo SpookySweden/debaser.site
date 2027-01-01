@@ -87,7 +87,8 @@ export function sinceWords(since: string, now: number): string | null {
   if (days < 14) return `${days} days ago`;
   if (days < 60) return `${Math.round(days / 7)} weeks ago`;
   if (days < 730) return `${Math.round(days / 30.4)} months ago`;
-  return `${Math.floor(days / 365)} years ago`;
+  // (Nobody counts back a hundred years: of what is old, the year says more.)
+  return days < 3650 ? `${Math.floor(days / 365)} years ago` : since.slice(0, 4);
 }
 
 /** What it is, in one plain line. `told`: with the place it comes from, where several lie in one list. */
