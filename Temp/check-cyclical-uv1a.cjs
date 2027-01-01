@@ -66,6 +66,8 @@ const CYCLE = 1169;
 const hB = harness(rel(baseOut), CYCLE, SIZE);
 const hM = harness(rel(mineOut), CYCLE, SIZE);
 const lib = (out, f) => require(path.join(out, 'backdrops', 'cyclical', f));
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+for (const out of [baseOut, mineOut]) lib(out, 'one-hole.js').ONE_HOLE.on = true;
 const ST = lib(mineOut, 'stamps.js');
 const S = lib(mineOut, 'sim.js');
 const G = lib(mineOut, 'galaxies.js');
