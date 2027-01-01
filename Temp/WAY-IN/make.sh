@@ -1,6 +1,7 @@
 # The webs and the cloths, made anew on each computer (they come out the same each time): bash make.sh <folder> "<depths>" "<angles>"
 set -e
 cd "$(dirname "$0")"; W=$1; mkdir -p "$W/nest"
+( while sleep 60; do echo "room $(date -u +%H:%M) $(free -m | awk '/Mem:/{printf "used %s of %s MB, left %s", $3, $2, $7} /Swap:/{printf "; on the disk %s", $3}')"; done ) & trap "kill $!" EXIT      # (so that, if the computer goes, one knows why)
 pip install -q --break-system-packages numpy numba scipy pillow
 for k in 1 2 3 4 5 6; do
   case " 4 5 ${2//7/6} " in *" $k "*) node --max-old-space-size=9000 web.cjs "$W/n$k" --deep $k --places one-place.json $([ $k = 6 ] && echo --tiles 12) | tail -2;; esac
