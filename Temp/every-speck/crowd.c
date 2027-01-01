@@ -18,16 +18,20 @@ extern u8 __heap_base;
 #define SIDE 256
 #define SQUARE 512
 #define MIDDLE 65536.0
+/* THE THICK DISC (suns-by-address.ts THICK). */
+#define THICK_HIGH 2700.0
+#define THICK_TOP 6750.0
+#define TOP(q) ((q)[7] > 0 ? THICK_TOP : (q)[2] * 4.5)
 #define ALL (SIDE * SIDE + SIDE * SIDE / 4 + SIDE * SIDE / 16)
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows. */
-/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256. */
+/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256, how much of it is the thick disc's. */
 static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM, *SU, *SV; static f64 *D, *KI, *ADR; static u32 *SI, *PIX; static short *LIGHT; static u16 *LIES; static u8 *DUST; static i32 many, asked, boxes, GW, GH;
 /* (A fault laid in on purpose, for the check: 1 the hills' corners are never thrown anew, 2 a cluster is taken for another, 3 a quick sun's line lies before it, not behind.) */
 #ifndef PLANT
 #define PLANT 0
 #endif
 #define RING 2600000
-#define SLOTS 160000
+#define SLOTS 200000
 #define GROUPS 32768
 /* What is dealt once and kept (see DEALT ONCE AND KEPT). */
 typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
@@ -137,11 +141,11 @@ static u32 *take(u32 words) {
 static void forget(void) { for (i32 n = 0; n < SLOTS; n += 1) SLOT[n] = 0; for (i32 n = 0; n < 8; n += 1) laidFor[n] = 0; head = 0; edge = oldEnd = 0; }
 /** One cluster's suns of life `e`, by the law. */
 static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed, f64 far) {
-  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536), high = q[2]; const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = (i32)q[6]; const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
+  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536), high = q[2]; const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = (i32)q[6]; const f64 top = TOP(q), thick = q[7]; const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
   const f64 reach = far + L->size * 1.8660254; if (heldFor != k) { heldFor = k; held = clouds && high * 4.5 <= 4100 && hold(&CLOUD_A, D[0], D[2], reach, seed) && hold(&CLOUD_B, D[0], D[2], reach, seed); } const i32 near = held; const u32 life = mix(seed ^ (u32)(k + 1) * 0x9e3779b1u ^ (u32)(e + 1) * 0x27d4eb2fu);
   static u16 have[512]; static u32 owns[512]; u32 all = 0; i32 at = 0; anew += 1;
   for (i32 i = 0; i < per; i += 1) for (i32 l = 0; l < per; l += 1) { const i32 a = ca * per + i, c = cc * per + l; const f64 x = (a + 0.5) * box, z = (c + 0.5) * box; const i32 u = (i32)__builtin_floor((x + MIDDLE) / square), v = (i32)__builtin_floor((z + MIDDLE) / square); const u32 how = u < 0 || v < 0 || u >= side || v >= side ? 0 : lies[v * side + u];
-    for (i32 j = 0; j < per; j += 1, at += 1) { have[at] = 0; const i32 b = cb * per + j; const f64 y = (b + 0.5) * box; if (!how || y > high * 4.5 || y < -high * 4.5) continue; const f64 mean = each * (how * (1.0 / 4096)) * upOf(y, high) * (!clouds ? 1 : near ? cloudKept(x, y, z) : cloudAt(seed, x, y, z)); const u32 own = num(a, b, c, life); i32 n = (i32)(mean + (own & 65535) * (1.0 / 65536)); if (n > 255) n = 255; have[at] = (u16)n; owns[at] = own; all += n; } }
+    for (i32 j = 0; j < per; j += 1, at += 1) { have[at] = 0; const i32 b = cb * per + j; const f64 y = (b + 0.5) * box; if (!how || y > top || y < -top) continue; const f64 thin = y > high * 4.5 || y < -high * 4.5 ? 0 : upOf(y, high) * (!clouds ? 1 : near ? cloudKept(x, y, z) : cloudAt(seed, x, y, z)), mean = each * (how * (1.0 / 4096)) * (thin * (1 - thick) + upOf(y, THICK_HIGH) * thick); const u32 own = num(a, b, c, life); i32 n = (i32)(mean + (own & 65535) * (1.0 / 65536)); if (n > 255) n = 255; have[at] = (u16)n; owns[at] = own; all += n; } }
   const u32 wide = (all + 3) & ~3u; u32 *p = take(24 + wide * 5); if (!p) return 0; p[0] = (u32)slot; p[1] = 24 + wide * 5; p[2] = wide; p[3] = (u32)ca; p[4] = (u32)cb; p[5] = (u32)cc; p[6] = (u32)e; p[7] = all; /* (Sorted into sixteenths by when they are born: of a life that has begun, and of the one before, a picture only goes through those that can be alive.) */
   u32 *from = p + 8, sixteenth[16]; for (i32 n = 0; n < 16; n += 1) from[n] = 0; for (i32 n = 0; n < per * per * per; n += 1) for (i32 s = 0; s < have[n]; s += 1) from[mix(owns[n] * 0x9e3779b1u ^ WHEN[s]) >> 28] += 1; u32 sum = 0; for (i32 n = 0; n < 16; n += 1) { const u32 v = from[n]; from[n] = sixteenth[n] = sum; sum += v; } SLOT[slot] = (u32)(p - R_) + 1;
   f32 *fx = (f32 *)(p + 24), *fy = fx + wide, *fz = fy + wide, *ft = fz + wide; u32 *fd = (u32 *)(ft + wide); const f64 mid = per * 0.5; at = 0;
@@ -153,7 +157,7 @@ static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed
   for (u32 o = all; o < wide; o += 1) { fx[o] = fy[o] = fz[o] = __builtin_nanf(""); ft[o] = 0; fd[o] = 0; } return p; }
 /** How a kind's clusters are kept: so many of its boxes a side that they all have a slot of their own. */
 static const Lay *laid(i32 k, f64 far) { Lay *L = LAYS + k; if (laidFor[k] == far) return L; forget(); i32 first = 0; static const i32 pers[7] = { 4, 2, 4, 2, 2, 2, 1 };
-  for (i32 n = 0; n < 7; n += 1) { const f64 *q = KI + n * 8, out = D[14] * q[4] * 1.25 / P[27]; Lay *l = LAYS + n; i32 per = pers[n]; while ((out + per * q[0] * 0.8660254) * 2 / (per * q[0]) + 2 > 64 && per < 8) per *= 2; l->per = per; l->size = per * q[0]; const f64 asks = (out + l->size * 0.8660254) * 2 / l->size + 2; l->m = asks > 32 ? 64 : asks > 16 ? 32 : 16; const i32 tall = (i32)(q[2] * 4.5 / q[0]) + 1; l->low = -((tall + per - 1) / per); l->high = (tall - 1) / per - l->low + 1; l->first = first; first += l->m * l->m * l->high * 3; laidFor[n] = out; }
+  for (i32 n = 0; n < 7; n += 1) { const f64 *q = KI + n * 8, out = D[14] * q[4] * 1.25 / P[27]; Lay *l = LAYS + n; i32 per = pers[n]; while ((out + per * q[0] * 0.8660254) * 2 / (per * q[0]) + 2 > 64 && per < 8) per *= 2; l->per = per; l->size = per * q[0]; const f64 asks = (out + l->size * 0.8660254) * 2 / l->size + 2; l->m = asks > 32 ? 64 : asks > 16 ? 32 : 16; const i32 tall = (i32)(TOP(q) / q[0]) + 1; l->low = -((tall + per - 1) / per); l->high = (tall - 1) / per - l->low + 1; l->first = first; first += l->m * l->m * l->high * 3; laidFor[n] = out; }
   return first <= SLOTS ? L : 0; }
 static const u8 PACK[16][16] __attribute__((aligned(16))) = {
 #define L0 0, 1, 2, 3

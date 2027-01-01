@@ -15,7 +15,7 @@
  */
 import type { FieldAt } from './field';
 
-export const LAW_VERSION = 1;
+export const LAW_VERSION = 2;
 
 /** One brightness. `bright`: its absolute magnitude; `box`: how wide its boxes are; `each`: how many one holds where suns lie as thick as 26,000 light-years out (in 65,536ths); `high`: how far they lie out of the disc's middle; `lasts`: how long one shines, in steps of the book (`book.ts` STEPS, by its 'root' law: the one that leaves time to see them); `shines`: its light as the eye has it from one distance (the faintest kind: 1). */
 export type Kind = { readonly bright: number; readonly box: number; readonly each: number; readonly high: number; readonly lasts: number; readonly shines: number };
@@ -101,14 +101,24 @@ export function cloudAt(seed: number, x: number, y: number, z: number): number {
 /** How thick they lie `up` light-years out of the disc's middle, for a kind that lies `high`. */
 export const upOf = (up: number, high: number): number => { const v = up / high, q = 1 / (1 + 0.5 * v * v); return q * q; };
 
+/**
+ * THE THICK DISC: over the thin disc lies a second one, three times as high and all of old suns, which a true spiral has and a sun high over its disc has its sky from. (Jurić and others, 2008: 980 and 2,900 light-years high, the thick one's
+ * 12 for every 100 of the thin one's.) Only the old swollen ones of the two faintest kinds are in it; how much of a kind that is, so that 3,000 light-years up there are as many as the two true discs have there. They left the clouds they were born in long ago.
+ */
+export const THICK = [0.07, 0.08, 0, 0, 0, 0, 0] as const;
+export const THICK_HIGH = 2700, THICK_TOP = 6750;
+/** How far out of the disc's middle a kind is found. */
+export const topOf = (k: number): number => (THICK[k] > 0 ? THICK_TOP : KINDS[k].high * FLAT);
+
 /** How many suns box (a, b, c) of a kind holds of life `e`. */
 export function many(t: Tables, k: number, a: number, b: number, c: number, e: number): number {
   const { box, each, high } = KINDS[k], x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
   const g = box <= 512 ? 0 : box === 1024 ? 1 : 2, side = SIDE >> g, square = SQUARE << g, i = Math.floor((x + MIDDLE) / square), j = Math.floor((z + MIDDLE) / square);
-  if (i < 0 || j < 0 || i >= side || j >= side || y > high * FLAT || y < -high * FLAT) return 0;
+  if (i < 0 || j < 0 || i >= side || j >= side || Math.abs(y) > topOf(k)) return 0;
   const lies = t.lies[(k >= YOUNG_FROM ? GRAINS_ALL : 0) + GRAINS[g] + j * side + i];
   if (lies === 0) return 0;
-  const all = (each * PARTS) * (lies / ONE) * upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
+  const thin = Math.abs(y) > high * FLAT ? 0 : upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
+  const all = (each * PARTS) * (lies / ONE) * (thin * (1 - THICK[k]) + upOf(y, THICK_HIGH) * THICK[k]);
   return Math.min(MOST, Math.floor(all + (boxOf(t, k, a, b, c, e) & 65_535) * PARTS));
 }
 const PARTS = 1 / 65_536;
