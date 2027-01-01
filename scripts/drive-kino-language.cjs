@@ -17,6 +17,8 @@ const SHOTS = 'Temp/shots';
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const WIN = '[data-dock-window="media-medium"]';
 
+/** The page in hand, pictured when the drive stops short. */
+let seen = null;
 let passed = 0;
 let failed = 0;
 const check = (ok, what, detail = '') => {
@@ -68,14 +70,18 @@ const order = (page) =>
       .join(),
   );
 
-/** Plays a source and gives back the address its frame was opened at. */
+/**
+ * Plays a source and gives back the address its frame was opened at. The keys are pressed in the page: a floating window or
+ * the dev server's corner badge can lie over a row, and what is proved here is the address, not where the key sits.
+ */
 async function play(page, label) {
-  await page.locator('[data-embed-source]').getByRole('button', { name: new RegExp(`on ${label}$`) }).click();
+  console.log(`  .. playing ${label}`);
+  await page.locator('[data-embed-source]').getByRole('button', { name: new RegExp(`on ${label}$`) }).dispatchEvent('click');
   const host = label === 'VIDSRC' ? 'vidsrc.sh' : 'vidlink.pro';
   const frame = page.locator(`iframe[src*="${host}"]`).first();
   await frame.waitFor({ state: 'attached', timeout: 30000 });
   const src = await frame.getAttribute('src');
-  await page.locator('[data-embed-source]').getByRole('button', { name: /^Close the player/ }).click();
+  await page.locator('[data-embed-source]').getByRole('button', { name: /^Close the player/ }).dispatchEvent('click');
   return src;
 }
 
@@ -98,6 +104,7 @@ async function play(page, label) {
     await ctx.route('**/api/web/kino/vidsrc?*', (route) => json(route, { vidsrc: { 'tv-900002': { available: true } } }));
 
     const page = await ctx.newPage();
+    seen = page;
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
     await openShow(page);
@@ -132,7 +139,8 @@ async function play(page, label) {
     check(narrow <= 390, 'at 390 wide nothing scrolls sideways', String(narrow));
     check(errors.length === 0, 'no page errors', errors.join(' | '));
   } catch (error) {
-    check(false, 'the drive ran to its end', error.message.split('\n')[0]);
+    check(false, 'the drive ran to its end', error.message.split('\n').slice(0, 6).join(' / '));
+    await seen?.screenshot({ path: `${SHOTS}/kino-language-stopped.png` }).catch(() => undefined);
   } finally {
     await browser.close();
   }
