@@ -14,7 +14,7 @@ F, L, T = B.F, B.L, B.T; LEVELS = (1, 2, 3, 4, 5); VS, HS = .004, .003
 def deflate(b): c = zlib.compressobj(9, zlib.DEFLATED, -15); return c.compress(b)+c.flush()
 def coded(a):
     """(rows, cols, channels) of whole numbers, as bytes"""
-    d = a.astype(np.int32); e = d.copy(); e[1:] -= d[:-1]; f = e.copy(); f[:, 1:] -= e[:, :-1]; z = ((f << 1) ^ (f >> 31)).astype(np.uint32) & 0xffff; z = np.moveaxis(z, -1, 0).astype('<u2'); b = z.view('u1').reshape(z.shape+(2,)); return deflate(np.moveaxis(b, -1, 1).tobytes())
+    d = a.astype(np.int32); e = d.copy(); e[1:] -= d[:-1]; f = e.copy(); f[:, 1:] -= e[:, :-1]; z = ((f << 1) ^ (f >> 31)).astype(np.uint32) & 0xffff; z = np.ascontiguousarray(np.moveaxis(z, -1, 0)).astype('<u2', order='C'); b = z.view('u1').reshape(z.shape+(2,)); return deflate(np.moveaxis(b, -1, 1).tobytes())
 def tile(c, s, i, j):
     A = c['A']; ny, nx = A.shape[:2]; n = 64 << s; I = np.unique(np.minimum(i*n+(np.arange(65) << s), ny-1)); J = np.unique(np.minimum(j*n+(np.arange(65) << s), nx-1)); D = np.asarray(A[np.ix_(I, J)], float); all = [D]
     if 'from' in c: all.append(np.asarray(c['from'][np.ix_(I, J)], float))
@@ -36,7 +36,7 @@ def stars(c, out):
             if not len(q): continue
             q = q[np.argsort(q[:, 6], kind='stable')]; lo = np.minimum(q[:, :3].min(0), q[:, 3:6].min(0)); hi = np.maximum(q[:, :3].max(0), q[:, 3:6].max(0)); mid = ((lo+hi)/2).astype('f4'); step = float(max(c['gap']/16, (hi-lo).max()/2/32000))
             w = np.column_stack([np.round((q[:, :3]-mid)/step), np.round((q[:, 3:6]-mid)/step)]).astype('<i2'); u = np.column_stack([np.round(np.sqrt(q[:, 6])*65535), np.round(q[:, 7]*65535), np.round(q[:, 8]*65535), (q[:, 9] > .5)*1]).astype('<u2')
-            b = np.concatenate([w.view('<u2'), u], 1); body = deflate(np.ascontiguousarray(b.T).view('u1').reshape(10, -1, 2).transpose(0, 2, 1).tobytes())
+            b = np.concatenate([w.astype('<i2').astype('<u2'), u], 1); body = deflate(np.ascontiguousarray(b.T).astype('<u2', order='C').view('u1').reshape(10, -1, 2).transpose(0, 2, 1).tobytes())
             open(f'{out}/{k}-stars-{i}-{j}.bin', 'wb').write(struct.pack('<2i4f', len(q), 0, *mid, step)+body); n += len(q); size += len(body); many.append([i, j, len(q), float(np.linalg.norm((hi-lo)/2)), *map(float, mid)])
     return n, size, many
 def way(rope, rows=48, to=10.5):

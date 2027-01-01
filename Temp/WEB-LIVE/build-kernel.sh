@@ -1,5 +1,6 @@
 # The floor's kernel into the page's code, where clang is (a cloud computer): bash Temp/WEB-LIVE/build-kernel.sh [out.ts]
 set -e
+mkdir -p "$(dirname "${1:-x}")"; [ -n "$1" ] && set -- "$(realpath "$1" 2>/dev/null || echo "$PWD/$1")"
 cd "$(dirname "$0")"; ROOT=$(cd ../..; pwd); OUT=${1:-$ROOT/app/lib/backdrops/cyclical/cloth-kernel-code.ts}; T=$(mktemp -d); python3 approach.py
 C=$(ls /usr/bin/clang-[0-9]* | sort -V | tail -1); V=${C##*-}; $C --version | head -1
 $C --target=wasm32 -O3 -msimd128 -ffp-contract=off -fno-math-errno -nostdlib -ffreestanding -mbulk-memory -c approach.c -o "$T/a.o"; wasm-ld-$V --no-entry --export-memory --max-memory=1073741824 --strip-all "$T/a.o" -o "$T/a.wasm"

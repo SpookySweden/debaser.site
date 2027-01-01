@@ -274,7 +274,7 @@ export class ClothCard {
     const w = SLOTS_ACROSS * DOTS;
     const h = down * DOTS;
     const ints = () => this.picture(w, h, gl.RGBA16I);
-    this.store = { slots: SLOTS_ACROSS * down, across: SLOTS_ACROSS, down, own: ints(), coarser: ints(), speeds: ints(), coarserSpeeds: ints(), places: this.picture(w, h, gl.RGBA32F) };
+    this.store = { slots: SLOTS_ACROSS * down, across: SLOTS_ACROSS, down, own: ints(), coarser: ints(), speeds: this.picture(w, h, gl.RGBA8I), coarserSpeeds: this.picture(w, h, gl.RGBA8I), places: this.picture(w, h, gl.RGBA32F) };
     this.frames.forEach((frame) => gl.deleteFramebuffer(frame));
     this.frames.clear();
     return this.store.slots;
@@ -286,15 +286,18 @@ export class ClothCard {
     if (s === null) return;
     const gl = this.gl;
     const many = DOTS * DOTS;
-    const four = this.four;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     [s.own, s.speeds, s.coarser, s.coarserSpeeds].forEach((into, part) => {
+      // (Speeds are at most some forty steps: a byte each.)
+      const small = part % 2 === 1;
+      const four = small ? this.fourSmall : this.four;
       for (let n = 0, from = part * 4, to = 0; n < many; n += 1, from += NUMBERS, to += 4) { four[to] = tile.numbers[from]; four[to + 1] = tile.numbers[from + 1]; four[to + 2] = tile.numbers[from + 2]; four[to + 3] = tile.numbers[from + 3]; }
       gl.bindTexture(gl.TEXTURE_2D, into.id);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, (slot % s.across) * DOTS, Math.floor(slot / s.across) * DOTS, DOTS, DOTS, gl.RGBA_INTEGER, gl.SHORT, four);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (slot % s.across) * DOTS, Math.floor(slot / s.across) * DOTS, DOTS, DOTS, gl.RGBA_INTEGER, small ? gl.BYTE : gl.SHORT, four);
     });
   }
   private readonly four = new Int16Array(DOTS * DOTS * 4);
+  private readonly fourSmall = new Int8Array(DOTS * DOTS * 4);
 
   putStars(name: string, level: number, tile: StarTile): void {
     if (this.galaxies.has(name)) return;
@@ -549,4 +552,16 @@ export class ClothCard {
   finish(): void { const gl = this.gl; if (this.sized) { this.into('picture', this.sized.picture); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } }
 
   dispose(): void { this.loose.length = 0; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+}
+
+/** '' where this browser has a card good enough, or why not. Tried on a canvas of its own: one that has been asked for WebGL can't be painted on afterwards. */
+export function cardGood(): string {
+  try {
+    if (typeof OffscreenCanvas === 'undefined') return 'no canvas off the page';
+    const gl = new OffscreenCanvas(1, 1).getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (gl === null) return 'no WebGL2';
+    const why = gl.getExtension('EXT_color_buffer_float') === null ? 'no drawing into 32-bit pictures' : gl.getExtension('EXT_float_blend') === null ? 'no adding up in 32-bit pictures' : gl.getParameter(gl.MAX_TEXTURE_SIZE) < SLOTS_ACROSS * DOTS ? 'its pictures are too small' : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return why;
+  } catch (err) { return err instanceof Error ? err.message : 'no WebGL2'; }
 }
