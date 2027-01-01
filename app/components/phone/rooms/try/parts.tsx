@@ -288,7 +288,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
     <section ref={sheet} className="rt-sheet" role="dialog" aria-label={label} data-rt-sheet>
       <header>
         <h2>{label}</h2>
-        <button type="button" className="rt-word" onClick={() => shut()} data-rt-shut data-explain="Shuts this.">
+        <button type="button" className="rt-word" onClick={() => shut()} data-rt-shut data-explain="Shuts this and goes back to the room.">
           CLOSE
         </button>
       </header>
@@ -334,7 +334,7 @@ export function More({ evening, player, onNext, onLeave }: { evening: Evening; p
           NAME THE ROOM
         </button>
       ) : (
-        <button type="button" className="rt-line" onClick={onLeave} data-explain="Leaves this room.">
+        <button type="button" className="rt-line" onClick={onLeave} data-explain="Leaves this room; the others stay in it.">
           LEAVE THE ROOM
         </button>
       )}

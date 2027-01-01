@@ -46,7 +46,7 @@ function TheEvening({ evening }: { evening: Evening }) {
     <main className="rt-room rt-a" data-room-try="a" data-rt-playing={playing || undefined} data-rt-open={open ?? undefined}>
       {room.mine ? null : <LeaveWord onLeave={leave} />}
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" onClick={touch} data-rt-picture>
+        <div ref={box} className="rt-picture" onClick={touch} data-rt-picture data-explain="What is on. A touch plays it, or holds it for everybody in your own room.">
           {film?.tube === undefined ? <NoPicture film={film} /> : <Begin begun={begun || playing} />}
         </div>
         {film === null ? null : <TimeRow player={player} playing={playing} evening={evening} onPlay={touch} box={box} />}
@@ -117,7 +117,7 @@ function TheSeat({ evening }: { evening: Evening }) {
         <People evening={evening} />
       </div>
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" onClick={() => (seat.current?.hasAttribute('data-rt-small') ? large() : touch())} data-rt-picture>
+        <div ref={box} className="rt-picture" onClick={() => (seat.current?.hasAttribute('data-rt-small') ? large() : touch())} data-rt-picture data-explain="What is on. A touch plays it, or holds it for everybody in your own room; small, a touch makes it large again.">
           {film?.tube === undefined ? <NoPicture film={film} /> : <Begin begun={begun || playing} />}
         </div>
         {film === null ? null : (
