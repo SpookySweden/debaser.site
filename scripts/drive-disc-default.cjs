@@ -138,7 +138,7 @@ const look = (page, name) => page.screenshot({ path: join(SHOTS, `${TAG}-${name}
 // ------------------------------------------------------------------------------------------------ the parts
 /** [address, drawn anew for the record: the words it must show instead of most of /m's] */
 const TABLE = [
-  ['/account'], ['/media'], ['/media?q=moon&type=video', /RESULTS FOR .MOON./], ['/stream', /NOBODY IS LIVE/], ['/forum'], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
+  ['/account'], ['/media'], ['/media?q=moon&type=video', /RESULTS FOR .MOON./], ['/stream', /NOBODY IS LIVE/], ['/forum', /DOWN TO THE VERY FIRST POST[\s\S]*THE FIRST POST\. NOTHING BEFORE IT/], ['/forum?view=activity&sort=new'], ['/comms'], ['/users'], ['/profile/drive-b'],
   ['/recommendations'], ['/projects'], ['/projects/debaser'], ['/concepts'], ['/notes'], ['/links'], ['/docs'], ['/docs?folder=shared'], ['/docs/doc-abcd1234'],
   ['/lore'], ['/lore/the-glass-corridor'], ['/discover?tag=space&view=list'], ['/files'], ['/files?kind=audio'], ['/read'], [`/read/${BOOK}?at=p12`],
   ['/comic'], ['/comic/1'], ['/comic/1/2'], [`/media/book/${BOOK}`], ['/leaguebot'],
@@ -255,7 +255,8 @@ const PARTS = {
   /** FORUM's sort keys on the record: there, swiped by a finger without the record turning, TOP pressed and how far back it looks; the tabs stay on the dial. */
   async sort(browser) {
     const { context, page } = await phone(browser);
-    await open(page, '/forum');
+    // POSTS on the record is one page in one order (docs/phone.md, "FORUM, one page"); the sorts are on the other three.
+    await open(page, '/forum?view=gallery');
     await ready(page);
     const group = (label) => page.locator(`.disc-page[data-up] [role="group"][aria-label="${label}"]`);
     const row = (label) => group(label).locator('button');
@@ -277,7 +278,7 @@ const PARTS = {
     await touch('touchEnd', 0);
     await sleep(800);
     const moved = await group('Sort').evaluate((node) => node.scrollLeft);
-    ok('forum: a finger along the sort row scrolls it, and the record does not turn', moved > 20 && at(page) === '/m/disc/forum', `scrolled ${moved}px, at ${at(page)}`);
+    ok('forum: a finger along the sort row scrolls it, and the record does not turn', moved > 20 && at(page) === '/m/disc/forum?view=gallery', `scrolled ${moved}px, at ${at(page)}`);
 
     const top = row('Sort').filter({ hasText: /^TOP$/ });
     await top.click({ timeout: 10000 });
