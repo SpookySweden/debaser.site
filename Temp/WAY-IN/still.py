@@ -1,6 +1,11 @@
 """STILLS FROM INSIDE: python3 still.py <folder> <out folder> name:key=value,key=value ...
-Keys: s (along the rope, in R), off (from its middle, in R), look (from its line, degrees), round (which side, degrees from plane 0), lean, goal (in R), turn (1: towards the knot), and what `fall.View` takes: K, fade, few, shares, first, lens."""
+Keys: s (along the rope, in R), off (from its middle, in R), look (from its line, degrees), round (which side, degrees from plane 0), lean, goal (in R), turn (1: towards the knot), and what `fall.View` takes: K, fade, few, shares, first, lens. Or `t`: a second of the road (`road`), which gives s, off, look, round and goal."""
 import sys, json, time, numpy as np, fall as F, look as L, shot as S
+ROAD = ((0, 14, 140, 70, 360), (3, 14, 128, 70, 360), (8, 6.5, 8, 35, 360), (11, 3.9, 3, 20, 320), (14.5, .8, .4, 12, 285), (18.5, -1, .4, 12, 285), (20, -1.3, .4, 12, 285))      # second; along the rope and off its middle (half widths); looks (degrees from its line); round
+LAWS = dict(skirt=0., points=8., K=1., fade=2., first=.4)
+def road(t):
+    """Where the eye is at a second: eased between the rows, its distance in the logarithm."""
+    i = max(j for j in range(len(ROAD)-1) if ROAD[j][0] <= t); a, b = ROAD[i:i+2]; x = (t-a[0])/(b[0]-a[0]); x = min(1, x); x = x*x*(3-2*x); s, off, look, round = (p+(q-p)*x for p, q in zip((a[1], np.log(a[2]), a[3], a[4]), (b[1], np.log(b[2]), b[3], b[4]))); off = float(np.exp(off)); return dict(s=s, off=off, goal=off, look=look, round=round)
 def eye(rope, s=0., off=.4, look=12., round=15., lean=14., goal=1.2, turn=1, **kw):
     """The eye beside the rope's middle line. What it goes to is never nearer than 1.2 R."""
     R = rope['R']; sign = np.sign(rope['knot'])*turn; es, et, en = (np.array(rope[k]) for k in ('es', 'et', 'en')); c = lambda s: sum(np.interp(s, rope['s'], np.array(rope['c'])[:, i])*w for i, w in enumerate((et, en)))+s*es
@@ -9,9 +14,10 @@ def eye(rope, s=0., off=.4, look=12., round=15., lean=14., goal=1.2, turn=1, **k
 def one(v):
     name, _, rest = v.partition(':'); kw = {}
     for p in filter(None, rest.split(',')): k, x = p.split('='); kw[k] = x.replace('_', ' ') if k == 'shares' else x if k == 'only' and x != 'none' else None if x == 'none' else float(x)
-    t = time.time(); view = eye(ROPE, **kw); px, p = CLOTHS.see(view, close=.4); L.save(f'{OUT}/{name}.png', px, 4); m = p.cells(p.m); near = p.cells(p.close); w = p.cw//3; stars = sum(len(s) for s in p.stars)
+    if 't' in kw: kw = {**LAWS, **road(kw.pop('t')), **kw}
+    t = time.time(); view = eye(ROPE, **kw); px, p = CLOTHS.see(view, close=.8); L.save(f'{OUT}/{name}.png', px, 4); m = p.cells(p.m); near = p.cells(p.close); w = p.cw//3; stars = sum(len(s) for s in p.stars)
     q = lambda a: ' '.join('%.2g' % np.quantile(a, x) for x in (.01, .1, .25, .5, .75, .9, .99)); gold = (px[..., 0] > px[..., 2]*1.6) & (px[..., 1] > px[..., 0]*.62) & (px[..., 0] > 60)
-    print(f'{name}: {time.time()-t:.0f} s, {p.pieces} pieces, {stars} galaxies, depth {view.depth:.2f}\n   thickness {q(m)}; mean light {px.mean():.1f}\n   nearer than half the way, left third {near[:, :w].sum()/max(1e-9, m[:, :w].sum()):.2f}, middle {near[:, w:2*w].sum()/max(1e-9, m[:, w:2*w].sum()):.2f}, right {near[:, 2*w:].sum()/max(1e-9, m[:, 2*w:].sum()):.2f}\n   gas by distance (W: mean of the picture) '+' '.join(f'{F.FIRST*F.EVERY**i:.2f}:{p.G[i:i+6].sum(0).mean():.2g}' for i in range(0, 60, 6))+f'\n   yellow cells {gold.sum()}, darkest {px[gold].max(1).min() if gold.any() else 0}', flush=True)
+    print(f'{name}: {time.time()-t:.0f} s, {p.pieces} pieces, {stars} galaxies, depth {view.depth:.2f}\n   thickness {q(m)}; mean light {px.mean():.1f}\n   nearer than what one goes to, left third {near[:, :w].sum()/max(1e-9, m[:, :w].sum()):.2f}, middle {near[:, w:2*w].sum()/max(1e-9, m[:, w:2*w].sum()):.2f}, right {near[:, 2*w:].sum()/max(1e-9, m[:, 2*w:].sum()):.2f}\n   gas by distance (W: mean of the picture) '+' '.join(f'{F.FIRST*F.EVERY**i:.2f}:{p.G[i:i+6].sum(0).mean():.2g}' for i in range(0, 60, 6))+f'\n   yellow cells {gold.sum()}, darkest {px[gold].max(1).min() if gold.any() else 0}', flush=True)
 if __name__ == '__main__':
     from multiprocessing import get_context
     W, OUT = sys.argv[1:3]; ROPE = json.load(open(f'{W}/rope.json')); t = time.time(); CLOTHS = F.Cloths(f'{W}/nest'); print(f'cloths read in {time.time()-t:.0f} s, {sum(c["A"].shape[0]*c["A"].shape[1] for c in CLOTHS.all)/1e6:.0f} million dots; the cloth across lies at {CLOTHS.middle:.5f}', flush=True)
