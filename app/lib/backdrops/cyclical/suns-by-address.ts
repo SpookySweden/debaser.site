@@ -94,13 +94,15 @@ export const upOf = (up: number, high: number): number => { const v = up / high,
 export function many(t: Tables, k: number, a: number, b: number, c: number, e: number): number {
   const { box, each, high } = KINDS[k], x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
   const g = box <= 512 ? 0 : box === 1024 ? 1 : 2, side = SIDE >> g, square = SQUARE << g, i = Math.floor((x + MIDDLE) / square), j = Math.floor((z + MIDDLE) / square);
-  if (i < 0 || j < 0 || i >= side || j >= side) return 0;
+  if (i < 0 || j < 0 || i >= side || j >= side || y > high * FLAT || y < -high * FLAT) return 0;
   const lies = t.lies[(k >= YOUNG_FROM ? GRAINS_ALL : 0) + GRAINS[g] + j * side + i];
   if (lies === 0) return 0;
   const all = (each * PARTS) * (lies / ONE) * upOf(y, high) * (box <= 512 ? cloudAt(t.seed, x, y, z) : 1);
   return Math.min(MOST, Math.floor(all + (boxOf(t, k, a, b, c, e) & 65_535) * PARTS));
 }
 const PARTS = 1 / 65_536;
+/** Farther out of the disc than so many times what it lies thick there are none of a kind (fewer than one in a hundred would). */
+const FLAT = 4.5;
 /** A box's own number, for one of its lives. */
 const boxOf = (t: Tables, k: number, a: number, b: number, c: number, e: number): number => num(a, b, c, mix(t.seed ^ Math.imul(k + 1, 0x9e3779b1) ^ Math.imul(e + 1, 0x27d4eb2f)));
 
@@ -136,10 +138,11 @@ function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number,
   const { box, shines, lasts } = KINDS[k], h = boxOf(t, k, a, b, c, e), dice = num(h, i, 4, 17), when = num(h, i, 5, 19);
   let u = num(h, i, 1, 7) * PART, v = num(h, i, 2, 11) * PART, w = num(h, i, 3, 13) * PART;
   if ((dice & 255) < KNOTTED) {
-    const m = mix(h ^ 0x5bd1e995), knot = (q: number, at: number): number => { const s = q + q - 1; return 0.2 + 0.6 * (at / 1024) + 0.2 * s * s * s; };
-    u = knot(u, m & 1023);
-    v = knot(v, (m >>> 10) & 1023);
-    w = knot(w, (m >>> 20) & 1023);
+    // (Round its middle, thicker inward: never farther out than the box.)
+    const m = mix(h ^ 0x5bd1e995), p = u + u - 1, q = v + v - 1, r = w + w - 1, in_ = 0.066 * (p * p + q * q + r * r);
+    u = 0.2 + 0.6 * ((m & 1023) / 1024) + in_ * p;
+    v = 0.2 + 0.6 * (((m >>> 10) & 1023) / 1024) + in_ * q;
+    w = 0.2 + 0.6 * (((m >>> 20) & 1023) / 1024) + in_ * r;
   }
   const born = (e + when * PART) * lasts;
   return {

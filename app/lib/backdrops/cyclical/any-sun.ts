@@ -16,16 +16,18 @@ import { CROWD } from './suns-by-address-kernel';
 export const ANY_SUN = {
   on: false as boolean,
   /** How bright: so many light-years off a sun as bright as Vega fills one dot; `faint` is taken off every sun, so the faintest come up from nothing. */
-  shines: 190,
-  faint: 0.05,
+  shines: 330,
+  faint: 0.14,
   /** The widest one spills over its dot (in dots), and how hard its edge is. */
   spill: 13,
   crisp: 1.15,
   /** The glow: of the old suns, of the young, how thick the dust before it is, and the most it comes to (of 255). */
-  old: 9,
-  young: 9,
+  old: 0.06,
+  young: 0.07,
   dust: 1.5,
-  most: 70,
+  most: 110,
+  /** So faint a glow (of 255) is none. */
+  none: 5,
   /** Nearer than so many light-years one goes out softly as it is passed. */
   near: 9,
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
@@ -80,7 +82,7 @@ function inked(k: Kernel, palette: Palette): void {
 
 /** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. */
 export function crowdShare(state: StarState, camera: Camera, outside: number): number {
-  if (!ANY_SUN.on || state.features.omega !== true || state.portrait?.field?.kind !== 'spiral' || livedBy(state) === null) return 0;
+  if (!ANY_SUN.on || state.features.omega !== true || (state.portrait?.field as unknown as Field | undefined)?.kind !== 'spiral' || livedBy(state) === null) return 0;
   let near = Infinity;
   for (const s of state.systems) near = Math.min(near, (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 + (s.z - camera.z) ** 2);
   const t = Math.max(0, Math.min(1, (ANY_SUN.from - Math.sqrt(near) * LY_PER_UNIT) / (ANY_SUN.from - ANY_SUN.whole)));
@@ -97,7 +99,7 @@ export function crowdSeen(): { readonly many: number; readonly dealt: number; re
 
 /** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
 export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, palette: Palette, ground: number, share: number): void {
-  const field = state.portrait?.field, lived = livedBy(state), k = open();
+  const field = state.portrait?.field as unknown as Field | undefined, lived = livedBy(state), k = open();
   if (share <= 0 || field === undefined || lived === null || k === null) return;
   const t = tablesFor(field);
   if (now.room !== w * h) {
@@ -120,6 +122,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[23] = ANY_SUN.young;
   P[24] = ANY_SUN.dust;
   P[25] = ANY_SUN.most;
+  P[26] = ANY_SUN.none;
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
   longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, ANY_SUN.near]);
   k.begin();
