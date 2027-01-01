@@ -269,7 +269,7 @@ async function broken(browser) {
   await page.locator('[data-stream-bar-queue]').filter({ visible: true }).first().click();
   await page.fill('input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]', 'https://archive.org/details/playon-broken');
   await page.press('input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]', 'Enter');
-  const dialog = page.getByRole('dialog').filter({ hasText: 'PLAYON BROKEN' });
+  const dialog = page.getByRole('dialog').filter({ hasText: 'PLAYON BROKEN' }).last();
   await dialog.waitFor({ timeout: 20000 });
   await dialog.getByRole('button', { name: /straight|queue/i }).first().click();
   await sleep(1000);

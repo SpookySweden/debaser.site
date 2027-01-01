@@ -249,7 +249,7 @@ async function pasted(browser, source, address) {
     const box = 'input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]';
     await page.fill(box, address);
     await page.press(box, 'Enter');
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: /TICK ALL/ }) });
+    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: /TICK ALL/ }) }).last();
     await dialog.waitFor({ timeout: 60000 });
     await dialog.getByRole('button', { name: /straight|queue/i }).first().click();
     await sleep(2000);
