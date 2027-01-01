@@ -155,7 +155,14 @@ const PARTS = {
     await page.waitForSelector('[data-door-person="me"]');
     // (Measured once the page lies still: while it comes near it is smaller.)
     await until(async () => (await page.getAttribute('[data-disc]', 'data-near')) === 'open', 8000);
-    const still = await until(() => page.evaluate(() => { const on = document.querySelector('[data-door-person="me"]'); return Math.abs(on.getBoundingClientRect().width - on.offsetWidth) < 0.5; }), 15000);
+    // (At full size for a second and a half on end: it is at full size for a moment before it sets off, too.)
+    let since = 0;
+    const still = await until(async () => {
+      const full = await page.evaluate(() => { const on = document.querySelector('[data-door-person="me"]'); return Math.abs(on.getBoundingClientRect().width - on.offsetWidth) < 0.5; });
+      if (!full) since = 0;
+      else if (since === 0) since = Date.now();
+      return since > 0 && Date.now() - since > 1500;
+    }, 30000);
     ok('the page has come near and lies still', still === true);
     await sleep(400);
     await look(page, 'own');
