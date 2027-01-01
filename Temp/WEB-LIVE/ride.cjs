@@ -19,13 +19,18 @@ function untouched() {
   const text = spawnSync('powershell', ['-NoProfile', '-Command', 'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class Idle { [StructLayout(LayoutKind.Sequential)] struct L { public uint s; public uint t; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref L l); public static uint Ms() { L l = new L(); l.s = 8; if (!GetLastInputInfo(ref l)) return 0; return unchecked((uint)Environment.TickCount - l.t); } }\'; [Idle]::Ms()'], { encoding: 'utf8', windowsHide: true }).stdout;
   return Number(text) / 1000;
 }
+/** Why no window may be opened here now, or ''. */
+function unfit() {
+  const text = spawnSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus; @(Get-Process LogonUI -ErrorAction SilentlyContinue).Count"], { encoding: 'utf8', windowsHide: true }).stdout.trim().split(/\s+/);
+  return text[0] !== 'Online' ? `it is not plugged in (${text[0]})` : text[1] !== '0' ? 'its screen is locked' : '';
+}
 /** Memory of this browser and its children only, in MB (private bytes). */
 function memory(pid) {
   const text = spawnSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, PrivatePageCount; $mine = @(${pid}); do { $n = $mine.Count; $mine = @($mine + ($all | Where-Object { $mine -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique) } while ($mine.Count -gt $n); ($all | Where-Object { $mine -contains $_.ProcessId } | Measure-Object PrivatePageCount -Sum).Sum`], { encoding: 'utf8', windowsHide: true }).stdout;
   return Number(text) / 1e6;
 }
 (async () => {
-  if (WINDOW) { const s = untouched(); console.log(`last touched ${s.toFixed(0)} s ago`); if (!(s > 600)) { console.log('NOT BEGUN: somebody is at the computer'); process.exit(5); } hand.watch(); }
+  if (WINDOW) { const why = unfit(); if (why) { console.log(`NOT BEGUN: ${why}`); process.exit(5); } const s = untouched(); console.log(`last touched ${s.toFixed(0)} s ago`); if (!(s > 600)) { console.log('NOT BEGUN: somebody is at the computer'); process.exit(5); } hand.watch(); }
   const exe = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome'].find((f) => fs.existsSync(f)); fs.mkdirSync(OUT, { recursive: true }); let red = 0;
   for (const size of SIZES) for (const by of BYS) {
     const [cells, high] = size.split('x').map(Number);
@@ -48,7 +53,7 @@ function memory(pid) {
       const states = async () => `the web ${await page.evaluate(() => document.visibilityState)}${room ? `, his room ${await room.evaluate(() => document.visibilityState)}` : ''}`; console.log(`     ${await states()}`);
       if (WINDOW && await page.evaluate(() => document.visibilityState) !== 'visible') throw new Error('NOT MEASURED: the web is not in front');
       // The same hand as fly.cjs's: notches in bursts, in and out and in again, drags between and during. (Near: to and fro over the last 1.5 s of the film.)
-      const began = Date.now(); let n = 0, way = NEAR ? 1 : -1; const turns = NEAR ? 14 : 62;
+      await page.evaluate(() => { window.__all = performance.now(); }); const began = Date.now(); let n = 0, way = NEAR ? 1 : -1; const turns = NEAR ? 14 : 62;
       for (let from = began; Date.now() - from < LONG * 1000 && Date.now() - began < (LONG + 30) * 1000;) {
         await page.mouse.wheel(0, way * 100);
         if (n % 30 === 12) { await page.mouse.down(); for (let k = 0; k < 24; k += 1) { await sleep(16); await page.mouse.move(mx, my + high * 3 * 0.012 * k * (n % 60 === 12 ? 1 : -1)); } await page.mouse.up(); await page.mouse.move(mx, my); }
