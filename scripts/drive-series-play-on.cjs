@@ -187,6 +187,22 @@ async function kino(browser) {
   const whole = await page.textContent('[data-kino-series]');
   check(whole.includes('4 EPISODES'), 'the whole series: 4 episodes (no specials, nothing still to come)', whole);
   await page.screenshot({ path: `${SHOTS}/series-1-picker.png` });
+  // The new controls, as a person meets them: named, and a full tap high.
+  const controls = await page.evaluate(() => [...document.querySelectorAll('[data-kino-series] select, [data-kino-series] button')].map((node) => ({ name: node.getAttribute('aria-label') ?? '', height: Math.round(node.getBoundingClientRect().height) })));
+  check(controls.length === 3 && controls.every((each) => each.name.length > 0 && each.height >= 44), 'the two pickers and the key are named and at least 44 high', JSON.stringify(controls));
+  // One look at phone width: nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(1500);
+  const narrow = await page.evaluate(() => {
+    const box = document.querySelector('[data-kino-series]')?.getBoundingClientRect();
+    return { page: document.documentElement.scrollWidth, left: box ? Math.round(box.left) : null, right: box ? Math.round(box.right) : null };
+  });
+  check(narrow.page <= 390 && (narrow.right === null || narrow.right <= 390), 'at 390 wide nothing scrolls sideways', JSON.stringify(narrow));
+  await page.screenshot({ path: `${SHOTS}/series-4-narrow.png` });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await sleep(1500);
+  if ((await page.$('[data-kino-series]')) === null) await openShow(page);
+  await page.selectOption('[data-kino-series-season]', '-1');
 
   console.log('2. the whole series on VidLink, as one block');
   await queueFromRow(page, -1, 'vidlink');
