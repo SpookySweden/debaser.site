@@ -83,7 +83,38 @@ for (let k = 0; k <= FAST; k += 1) {
   const b = RING / Math.sqrt(q);
   behind.push((1 - from(b, D) / b) / q);
 }
-const list = (a, by) => { const s = a.map((v) => Math.round(v * by)); const out = []; for (let k = 0; k < s.length; k += TURNS + 1) out.push(`  ${s.slice(k, k + TURNS + 1).join(', ')},`); return out.join('\n'); };
+// Where the light comes from that we see `b` off, in a plane ANY way behind the hole: for each galaxy by its own depth. (F = depth x u + cos is nothing where the ray goes through that plane, and is smooth there, however far it is.)
+const [DEEPS, ACROSS, HALF, EDGE] = [8, 36, 3, 0.9];
+/** One over: how many times as far it is moved as the plain sum says (M (R + depth)^2 / (R b), R from the hole to that place of the plane as seen); nothing: no light comes from there. */
+function less(b, depth) {
+  const steps = 4000;
+  const d = (1.5 * Math.PI) / steps;
+  const a = (q) => 3 * M * q * q - q;
+  const over = (x, psi) => (depth === Infinity ? x : depth * x + Math.cos(psi));
+  let [x, v] = [0, 1 / b];
+  for (let k = 1; k <= steps; k += 1) {
+    const [x0, v0] = [x, v];
+    const k1 = a(x), v2 = v + (d / 2) * k1, k2 = a(x + (d / 2) * v), v3 = v + (d / 2) * k2, k3 = a(x + (d / 2) * v2), v4 = v + d * k3, k4 = a(x + d * v3);
+    x += (d / 6) * (v + 2 * v2 + 2 * v3 + v4);
+    v += (d / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    if (x > 4) return 0;
+    const [from, to] = [over(x0, (k - 1) * d), over(x, k * d)];
+    if (k * d < Math.PI / 2 - d / 2 || to > 0) continue;
+    const s = from / (from - to);
+    const psi = (k - 1 + s) * d;
+    if (depth === Infinity) return psi - Math.PI >= Math.PI / 2 ? 0 : (4 * M) / (b * Math.tan(psi - Math.PI));
+    const beta = Math.sin(psi) / (x0 + v0 * d * s);
+    const R = Math.hypot(b, depth);
+    return (M * (R + depth) ** 2) / (R * b) / (b - beta);
+  }
+  return 0;
+}
+const deep = [];
+for (let n = 0; n <= DEEPS; n += 1) for (let k = 0; k <= ACROSS; k += 1) {
+  const v = n / DEEPS;
+  deep.push(Math.max(0, less(ACROSS / (Math.max(k, 0.25) * EDGE), v === 1 ? Infinity : (HALF * v) / (1 - v))));
+}
+const list = (a, by, wide = TURNS + 1) => { const s = a.map((v) => Math.round(v * by)); const out = []; for (let k = 0; k < s.length; k += wide) out.push(`  ${s.slice(k, k + wide).join(', ')},`); return out.join('\n'); };
 writeFileSync(path.join(__dirname, '../../app/lib/backdrops/cyclical/one-hole-light.ts'), `/**
  * THE WAYS OF LIGHT round a black hole that does not turn, worked out once (\`Temp/black-holes/light.cjs\` makes this file; never edited by hand): the ring, the thin rim round the disc and whatever stands behind are
  * bent by these numbers alone. Lengths are in discs, for the disc is the hole's shadow. Of a thing \`R\` from the hole and so far round from the line to us (\`t\`: 0 before the hole, a half beside it, 1 right behind it):
@@ -91,8 +122,9 @@ writeFileSync(path.join(__dirname, '../../app/lib/backdrops/cyclical/one-hole-li
  *  - \`OTHER\`: and a second time on the other side, by light that went the long way round: 1 + this, close round the disc (in ten thousandths).
  * Rows by 1 / R from 0 to \`MOST\` (\`NEARS\` steps), in a row by \`t\` (\`TURNS\` steps). \`BEHIND\`: the picture behind, in a plane ${D.toFixed(2)} discs back, whose ring of light is ${RING} out: the cell \`b\` off has its light from
  * 1 - q times this as far off, q = (${RING} / b) squared, in \`STEPS\` steps to \`LAST\`; nearer to the disc none comes from there.
+ * \`DEEP\`: the same of a plane any way behind: what is seen \`b\` off stands M (R + depth)^2 / (R b) nearer to the middle, divided by this (1 far from any hole; 0: no light comes from there). Rows by depth / (depth + \`HALF\`), in a row by 1 / b to \`EDGE\`.
  */
-export const LIGHT = { m4: ${(4 * M).toPrecision(12)}, MOST: ${MOST}, NEARS: ${NEARS}, TURNS: ${TURNS}, STEPS: ${FAST}, LAST: ${most} };
+export const LIGHT = { m4: ${(4 * M).toPrecision(12)}, MOST: ${MOST}, NEARS: ${NEARS}, TURNS: ${TURNS}, STEPS: ${FAST}, LAST: ${most}, DEEPS: ${DEEPS}, ACROSS: ${ACROSS}, HALF: ${HALF}, EDGE: ${EDGE} };
 const { TURNS } = LIGHT;
 const DIRECT = Float64Array.from([
 ${list(way, 1e4)}
@@ -102,6 +134,9 @@ ${list(other, 1e4)}
 ], (v) => v / 10000);
 const BEHIND = Float64Array.from([
 ${list(behind, 1e4)}
+], (v) => v / 10000);
+const DEEP = Float64Array.from([
+${list(deep, 1e4, ACROSS + 1)}
 ], (v) => v / 10000);
 
 /** The number at \`t\` and 1 / \`R\` in one of the two tables, evenly between its four neighbours. */
@@ -123,7 +158,22 @@ export function behindOf(q: number): number {
   const k = Math.floor(x);
   return 1 - q * (BEHIND[k] + (BEHIND[k + 1] - BEHIND[k]) * (x - k));
 }
+/** How far off the middle a thing \`depth\` behind the hole stands that is seen \`b\` off (under 0: on the other side); -Infinity: nothing is seen there. */
+export function fromOf(b: number, depth: number): number {
+  const x = ((1 / b) * LIGHT.ACROSS) / LIGHT.EDGE;
+  if (!(x < LIGHT.ACROSS)) return -Infinity;
+  const y = Math.min(LIGHT.DEEPS - 1e-9, (depth / (depth + LIGHT.HALF)) * LIGHT.DEEPS);
+  const [k, n] = [Math.floor(x), Math.floor(y)];
+  const [a, c] = [x - k, y - n];
+  const i = n * (LIGHT.ACROSS + 1) + k;
+  const less = (DEEP[i] * (1 - a) + DEEP[i + 1] * a) * (1 - c) + (DEEP[i + LIGHT.ACROSS + 1] * (1 - a) + DEEP[i + LIGHT.ACROSS + 2] * a) * c;
+  if (!(less > 0.02)) return -Infinity;
+  const R = Math.sqrt(b * b + depth * depth);
+  return b - ((LIGHT.m4 / 4) * (R + depth) * (R + depth)) / (R * b * less);
+}
 `);
+console.log('deep, a row each:');
+for (let n = 0; n <= DEEPS; n += 1) console.log(' ', deep.slice(n * (ACROSS + 1), (n + 1) * (ACROSS + 1)).filter((v, k) => k % 3 === 0).map((v) => v.toFixed(3)).join(' '));
 console.log('plane', D.toFixed(3), 'last q', most, 'nearest b', end.toFixed(3), 'behind', behind.map((v) => v.toFixed(2)).join(' '));
 console.log('direct, by t, at 1/R', (MOST / NEARS * 6).toFixed(2), way.slice(6 * (TURNS + 1), 7 * (TURNS + 1)).map((v) => v.toFixed(2)).join(' '));
 console.log('other', other.slice(6 * (TURNS + 1), 7 * (TURNS + 1)).map((v) => v.toFixed(3)).join(' '));

@@ -5,8 +5,9 @@
  *  - `OTHER`: and a second time on the other side, by light that went the long way round: 1 + this, close round the disc (in ten thousandths).
  * Rows by 1 / R from 0 to `MOST` (`NEARS` steps), in a row by `t` (`TURNS` steps). `BEHIND`: the picture behind, in a plane 4.71 discs back, whose ring of light is 2.2 out: the cell `b` off has its light from
  * 1 - q times this as far off, q = (2.2 / b) squared, in `STEPS` steps to `LAST`; nearer to the disc none comes from there.
+ * `DEEP`: the same of a plane any way behind: what is seen `b` off stands M (R + depth)^2 / (R b) nearer to the middle, divided by this (1 far from any hole; 0: no light comes from there). Rows by depth / (depth + `HALF`), in a row by 1 / b to `EDGE`.
  */
-export const LIGHT = { m4: 0.769800358920, MOST: 0.9, NEARS: 12, TURNS: 24, STEPS: 32, LAST: 3.4 };
+export const LIGHT = { m4: 0.769800358920, MOST: 0.9, NEARS: 12, TURNS: 24, STEPS: 32, LAST: 3.4, DEEPS: 8, ACROSS: 36, HALF: 3, EDGE: 0.9 };
 const { TURNS } = LIGHT;
 const DIRECT = Float64Array.from([
   10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000,
@@ -42,6 +43,17 @@ const BEHIND = Float64Array.from([
   10052, 8268, 8159, 8308, 8520, 8759, 9015, 9285, 9570, 9871, 10190, 10531, 10895, 11288, 11714, 12179, 12690, 13255, 13888, 14601, 15415, 16356, 17459, 18777, 20385,
   22400, 25014, 28558, 33674, 41768, 56655, 93593, 350814,
 ], (v) => v / 10000);
+const DEEP = Float64Array.from([
+  10005, 10024, 10048, 10072, 10096, 10120, 10145, 10169, 10193, 10217, 10241, 10265, 10290, 10314, 10338, 10362, 10387, 10411, 10435, 10460, 10484, 10508, 10533, 10557, 10582, 10606, 10630, 10655, 10679, 10704, 10728, 10753, 10777, 10802, 10826, 10851, 10876,
+  10004, 10023, 10046, 10068, 10088, 10107, 10125, 10142, 10157, 10170, 10181, 10191, 10199, 10205, 10209, 10210, 10209, 10206, 10200, 10191, 10179, 10163, 10145, 10122, 10096, 10066, 10032, 9993, 9949, 9900, 9845, 9784, 9716, 9641, 9558, 9466, 9364,
+  10004, 10022, 10043, 10060, 10075, 10086, 10092, 10094, 10091, 10082, 10068, 10048, 10021, 9987, 9946, 9897, 9840, 9773, 9698, 9612, 9516, 9409, 9289, 9155, 9007, 8843, 8660, 8456, 8227, 7969, 7673, 7328, 6911, 6378, 5577, 0, 0,
+  10001, 10021, 10039, 10049, 10053, 10048, 10033, 10009, 9973, 9926, 9867, 9796, 9712, 9614, 9503, 9379, 9240, 9087, 8918, 8734, 8532, 8312, 8073, 7811, 7524, 7209, 6859, 6467, 6021, 5504, 4885, 4113, 3084, 1588, 0, 0, 0,
+  10005, 10020, 10031, 10029, 10013, 9980, 9929, 9861, 9776, 9674, 9556, 9422, 9274, 9112, 8936, 8747, 8545, 8330, 8101, 7858, 7600, 7325, 7033, 6720, 6386, 6025, 5633, 5205, 4732, 4202, 3598, 2893, 2043, 968, 0, 0, 0,
+  10001, 10017, 10016, 9989, 9936, 9857, 9755, 9632, 9493, 9340, 9174, 8998, 8812, 8617, 8413, 8200, 7977, 7745, 7501, 7247, 6980, 6699, 6403, 6089, 5756, 5400, 5018, 4603, 4151, 3651, 3090, 2449, 1698, 784, 0, 0, 0,
+  10005, 10010, 9979, 9904, 9794, 9660, 9511, 9352, 9184, 9009, 8827, 8639, 8445, 8244, 8036, 7820, 7595, 7362, 7120, 6866, 6601, 6323, 6031, 5723, 5396, 5048, 4675, 4274, 3837, 3358, 2825, 2223, 1527, 697, 0, 0, 0,
+  10004, 9983, 9880, 9741, 9590, 9432, 9269, 9102, 8930, 8752, 8570, 8381, 8187, 7986, 7779, 7564, 7341, 7109, 6868, 6617, 6355, 6080, 5791, 5487, 5165, 4823, 4458, 4066, 3641, 3177, 2663, 2086, 1425, 645, 0, 0, 0,
+  9964, 9857, 9710, 9559, 9404, 9246, 9083, 8916, 8744, 8567, 8385, 8197, 8003, 7803, 7596, 7383, 7161, 6931, 6691, 6442, 6182, 5909, 5623, 5323, 5005, 4668, 4308, 3923, 3507, 3053, 2553, 1994, 1357, 612, 0, 0, 0,
+], (v) => v / 10000);
 
 /** The number at `t` and 1 / `R` in one of the two tables, evenly between its four neighbours. */
 function at(table: Float64Array, t: number, u: number): number {
@@ -61,4 +73,17 @@ export function behindOf(q: number): number {
   const x = Math.min(LIGHT.STEPS - 1e-9, (q / LIGHT.LAST) * LIGHT.STEPS);
   const k = Math.floor(x);
   return 1 - q * (BEHIND[k] + (BEHIND[k + 1] - BEHIND[k]) * (x - k));
+}
+/** How far off the middle a thing `depth` behind the hole stands that is seen `b` off (under 0: on the other side); -Infinity: nothing is seen there. */
+export function fromOf(b: number, depth: number): number {
+  const x = ((1 / b) * LIGHT.ACROSS) / LIGHT.EDGE;
+  if (!(x < LIGHT.ACROSS)) return -Infinity;
+  const y = Math.min(LIGHT.DEEPS - 1e-9, (depth / (depth + LIGHT.HALF)) * LIGHT.DEEPS);
+  const [k, n] = [Math.floor(x), Math.floor(y)];
+  const [a, c] = [x - k, y - n];
+  const i = n * (LIGHT.ACROSS + 1) + k;
+  const less = (DEEP[i] * (1 - a) + DEEP[i + 1] * a) * (1 - c) + (DEEP[i + LIGHT.ACROSS + 1] * (1 - a) + DEEP[i + LIGHT.ACROSS + 2] * a) * c;
+  if (!(less > 0.02)) return -Infinity;
+  const R = Math.sqrt(b * b + depth * depth);
+  return b - ((LIGHT.m4 / 4) * (R + depth) * (R + depth)) / (R * b * less);
 }

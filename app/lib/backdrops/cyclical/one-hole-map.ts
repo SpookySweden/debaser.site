@@ -4,6 +4,8 @@ import { BY_HOLE, fallen, MASS, massDate, massSide } from './drawing-in';
 import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, movesAt, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
+import { liftsOf } from './lift';
+import { type Held } from './one-hole-deep';
 import { add, begin, done, lay } from './one-hole-fast';
 import { brightOf, layList, type Laid, putDot, cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
@@ -331,6 +333,8 @@ export type HolesAsk = {
   ws: number; hs: number;
   /** Galaxies are near enough to have a shape: one gives way to its own stars little by little (`TAKES`). */
   near?: boolean;
+  /** The map is open in depth: how many times as far from the picture's middle a galaxy is seen as it would be at its hole's own depth (and `size` is as it is seen there). */
+  deep?: (i: number) => number;
   /** The edge of the dark's hold on a body: where it is drawn and how it is pulled (`mass-draw.ts`). Null: it is not to be drawn. */
   edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; bend: number; pull: Hole['pull']; still: boolean; shown: number } | null;
 };
@@ -434,7 +438,7 @@ function feastOf(now: Moment, meals: Meals, body: Body, f: number): number {
   return v * Math.sqrt(v);
 }
 /** The galaxy being laid: one of these for all of them, thousands a picture. */
-const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5 };
+const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5, mx: 0.5, my: 0.5 };
 /** (And what all of a ring's have in common, for the quick way.) */
 const LIKE = { ...MEAL };
 const likeInks = (): readonly [number, number, number] => inksNow(LIKE.id - 1);
@@ -477,7 +481,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
     const own = { ...hole, feast, off, hx: home.x + fold.dx + (copy?.dx ?? 0) - hole.x, hy: home.y + fold.dy + (copy?.dy ?? 0) - hole.y };
     const fell = fellOf(body, n, at.length);
     // (All of them go in one call, but those still giving way to their own stars.)
-    Object.assign(LIKE, MEAL, { inks: likeInks, fall: FALL * seconds, beam: 0, comes: 1 });
+    Object.assign(LIKE, MEAL, { inks: likeInks, fall: FALL * seconds, beam: 0, comes: 1, mx: 0, my: 0 });
     const fast = who.length > 0 && begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     // (Its ring and its beams off the picture: only the last ones, still on their way, can be on it.)
     for (let q = upTo(at, dark ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
@@ -499,11 +503,14 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       const dx = fell[q * 2] * ux;
       const dy = fell[q * 2 + 1] * uy;
       const size = ask.size(i);
+      // (It is where it was seen as its fall began: at its own depth. Once it is in the ring that no longer counts, and is not asked for.)
+      const as = ask.deep === undefined || f - t > FALL * 0.5 ? 1 : ask.deep(i);
+      const [mx, my] = as === 1 ? NOT_MOVED : [(own.x + own.hx + dx - ask.w / 2) * (as - 1), (own.y + own.hy + dy - ask.h / 2) * (as - 1)];
       // (Nor what never comes nearer to the picture than where it began.)
-      if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
+      if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + Math.abs(mx) + Math.abs(my) + size + wide) continue;
       const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
       const comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
-      if (fast && comes >= 1 && i + 1 < SAME.ids) {
+      if (fast && comes >= 1 && as === 1 && i + 1 < SAME.ids) {
         add(i + 1, t * seconds, dx, dy, beam[q], stars, own1, size);
         continue;
       }
@@ -519,6 +526,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       MEAL.stay = own1;
       MEAL.beam = beam[q];
       MEAL.comes = comes;
+      MEAL.mx = mx;
+      MEAL.my = my;
       starsOf(own, MEAL, f * seconds, seconds);
       if (fast) begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     }
@@ -563,6 +572,7 @@ function fromFarthest(cycle: Cycle & HolePlaces, { f, cell, size }: HolesAsk, bo
   }
   return most;
 }
+const NOT_MOVED: readonly [number, number] = [0, 0];
 /** From this half width on, in cells, a ring has all its light. */
 const LEAST_RING = 0.5;
 /** Whether a picture `w` by `h` has a cell in the strip either way along a hole's axis where its beams can be: as far out and as wide as `thrown` ever puts a grain, and a cell more. */
@@ -643,6 +653,39 @@ export function eachWay(x: number, y: number, reach: number, { w, h, ws, hs }: P
   const [x0, x1] = ws > 0 ? [Math.ceil((-reach - x) / ws), Math.floor((w + reach - x) / ws)] : [0, 0];
   const [y0, y1] = hs > 0 ? [Math.ceil((-reach - y) / hs), Math.floor((h + reach - y) / hs)] : [0, 0];
   for (let j = y0; j <= y1; j += 1) for (let i = x0; i <= x1; i += 1) put(i * ws, j * hs);
+}
+
+/** Whose catch each galaxy is, and which holes have one together: those that are ever one. `holes`: that number for each hole; `who`: for each galaxy (-1: no hole ever takes it). */
+const CATCHES = new WeakMap<Cycle, { holes: Int32Array; who: Int32Array }>();
+export function catchesOf(cycle: Cycle & HolePlaces): { holes: Int32Array; who: Int32Array } {
+  let kept = CATCHES.get(cycle);
+  if (kept !== undefined) return kept;
+  const holes = Int32Array.from(cycle.holes, (_, k) => k);
+  for (const { a, b } of bodiesOf(cycle).unions) {
+    const [to, from] = [holes[a.holes[0]], holes[b.holes[0]]];
+    for (let k = 0; k < holes.length; k += 1) if (holes[k] === from) holes[k] = to;
+  }
+  const who = new Int32Array(cycle.matter.n).fill(-1);
+  for (let i = 0; i < who.length; i += 1) if (cycle.by[i] === BY_HOLE && cycle.swallow[i] < Infinity) who[i] = holes[cycle.owner[i]];
+  CATCHES.set(cycle, (kept = { holes, who }));
+  return kept;
+}
+/** What bends the galaxies of this picture, each by its own depth (`one-hole-deep.ts`): every hole that is on it or near it, at the web's own height where it was born. `height`, `open`: how high the view is, and how far the map's depth is open. */
+export function glassesInto(held: Held, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], height: number, open: number, own: number): Held {
+  const { holes, who } = catchesOf(cycle);
+  const { holes: lifts } = liftsOf(cycle);
+  Object.assign(held, { w: ask.w, h: ask.h, cells: ask.s, own, catches: who });
+  held.glasses.length = 0;
+  for (const one of shown) one.lenses.forEach((l, n) => {
+    if (!(l.r >= 1) || one.rings[n] === undefined) return;
+    const { body } = one.rings[n];
+    eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => {
+      const [x, y, reach] = [l.x + dx, l.y + dy, l.r * BENDS];
+      if (x < -reach || y < -reach || x > ask.w + reach || y > ask.h + reach) return;
+      held.glasses.push({ x, y, r: l.r, off: height - open * lifts[body.lead], catches: holes[body.holes[0]] });
+    });
+  });
+  return held;
 }
 
 const BENT = new WeakMap<object, Sums>();

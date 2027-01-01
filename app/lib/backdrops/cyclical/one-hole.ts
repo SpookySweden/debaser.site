@@ -165,9 +165,9 @@ export type Pull = (at: { x: number; y: number }) => number;
 export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; still?: boolean; shown?: number; hx?: number; hy?: number; feast?: number; off?: boolean };
 /**
  * A galaxy going in: which; when it is taken, and how long it falls before (seconds); where it stood as its fall began (cells from the hole's middle); how
- * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again. `comes`: how many of its stars have taken over from the web's drawing of it (0 to 1). `own`: it comes along the ring's own plane out of nothing (a galaxy's gas), and not off the map's sheet.
+ * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again. `comes`: how many of its stars have taken over from the web's drawing of it (0 to 1). `own`: it comes along the ring's own plane out of nothing (a galaxy's gas), and not off the map's sheet. `mx`, `my`: how far off that place it was seen then, for it stands at a depth of its own (cells): as it comes in, that goes.
  */
-export type Meal = { id: number; at: number; fall: number; dx: number; dy: number; size: number; flat: number; inks: readonly [number, number, number] | (() => readonly [number, number, number]); stars: number; stay?: number; beam: number; own?: boolean; comes?: number };
+export type Meal = { id: number; at: number; fall: number; dx: number; dy: number; size: number; flat: number; inks: readonly [number, number, number] | (() => readonly [number, number, number]); stars: number; stay?: number; beam: number; own?: boolean; comes?: number; mx?: number; my?: number };
 
 const STEPS = 32;
 const ANGLE = new Float64Array(STEPS + 1);
@@ -334,6 +334,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     for (let k = 1; k <= STEPS; k += 1) ANGLE[k] *= scale;
   }
   const [hx, hy] = [(hole.hx ?? 0) / r, (hole.hy ?? 0) / r];
+  const [mx, my] = [meal.mx ?? 0, meal.my ?? 0];
   const lean = luck(meal.id, 77);
   const table = meal.id < SAME.ids && all <= SAME.each ? sameOf(meal.id) : null;
   const [lc, ls] = [cosTurn(lean), sinTurn(lean)];
@@ -406,8 +407,8 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       // (Not quite flat: a little above the plane or under it.)
       const lift = RING.thick * (l3 - 0.5) * rho * on;
       const keep = 1 - soft(own * 1.15);
-      let x = a * f.ax + b * f.bx + (ox * keep) / r - lift * f.bx * 0.4 + hx * (1 - on);
-      let y = a * f.ay + b * f.by + (oy * keep) / r + lift + hy * (1 - on);
+      let x = a * f.ax + b * f.bx + ((ox + mx) * keep) / r - lift * f.bx * 0.4 + hx * (1 - on);
+      let y = a * f.ay + b * f.by + ((oy + my) * keep) / r + lift + hy * (1 - on);
       const z = a * f.az + b * f.bz;
       const beta = Math.max(1e-4, Math.sqrt(x * x + y * y));
       const R = Math.sqrt(beta * beta + z * z);

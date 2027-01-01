@@ -1,6 +1,6 @@
 /*
  * One real galaxy planted straight behind a hole of the live map, and moved off it step by step: what does the bend make of it? It must be two arcs, and right behind a ring.
- *   node Temp/black-holes/behind.cjs <out.png> [--n 3933 --m 31 --zoom 8]        a row each: today, the new holes, the new holes without the two rules that thin what is bent
+ *   node Temp/black-holes/behind.cjs <out.png> [--n 3933 --m 31 --zoom 8]        a row each: today; the new holes with it far behind the hole (--depth discs); with it before the hole; with one of the hole's own catch far behind: only the second row is bent
  */
 'use strict';
 const { page, png, w, h } = require('./kit.cjs');
@@ -8,15 +8,9 @@ const args = process.argv.slice(2);
 const opt = (name, or) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : or);
 const [N, M, ZOOM] = [opt('n', 3933), opt('m', 31), opt('zoom', 8)];
 const OFF = [3.2, 2, 1, 0.4, 0];
-const bare = (file, s) => {
-  if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return s;
-  const to = s.replace('none = (part < 1 && lucks[j]', 'none = false && (part < 1 && lucks[j]').replace('if (part < 1 && luck(x, y, 71)', 'if (false && part < 1 && luck(x, y, 71)').replace('if (Math.abs(k) < 1 / 3 && gap', 'if (false && Math.abs(k) < 1 / 3 && gap');
-  if (to === s) console.log('  (the two rules are not there any more: the third row is the second)');
-  return to;
-};
 /** (Near by a galaxy's place is known only as it is drawn: there one of them is put where we want it.) */
-const planted = (more) => (file, s) => {
-  const t = more === null ? s : more(file, s);
+const planted = (file, s) => {
+  const t = s;
   if (!/cyclical[\\/]sim\.ts$/.test(file)) return t;
   const line = "placeDots(placed, state.cycle, state.rails, view, MARGIN * lens, 0, undefined, band?.until);";
   if (t.split(line).length !== 2) throw new Error('the plant does not find its place');
@@ -24,12 +18,12 @@ const planted = (more) => (file, s) => {
   const put = (globalThis as any).PLANT;
   if (put != null) { let m = 0; for (let n = 0; n < placed.n; n += 1) if (placed.dot[n] === put.dot) m = n; placed.dot[m] = put.dot; placed.x[m] = put.x; placed.y[m] = put.y; placed.zoom[m] = put.zoom; placed.light[m] = 1; }`);
 };
-const rows = [['today', false, null], ['new', true, null], ['no thinning', true, bare]];
+const rows = [['today', false, 1], ['new, behind', true, 1], ['new, before', true, -1], ['new, its catch', true, 1, true]];
 const [S, G, BY] = [150, 3, 2];
 const sheet = new Uint32Array((OFF.length * (S + G)) * (rows.length * (S + G))).fill(0xff505050);
 const wide = OFF.length * (S + G);
-rows.forEach(([name, on, plant], r) => {
-  const p = page(on, N, M - 0.01, planted(plant));
+rows.forEach(([name, on, side, mine], r) => {
+  const p = page(on, N, M - 0.01, planted);
   const { root, rails, cycle } = p.state.cosmos;
   // (The heaviest hole that stands alone; and the largest galaxy that is lit and not on its way into one.)
   const near = (d, span) => d - span * Math.round(d / span);
@@ -56,12 +50,16 @@ rows.forEach(([name, on, plant], r) => {
       if (p.gal === undefined) {
         const { traitsOf, smudgeRadius } = p.own.lib('cyclical/sim.ts');
         const list = Array.from(traitsOf(cycle), (v) => smudgeRadius(ZOOM, v));
+        const { holes, who } = p.map.catchesOf(cycle);
         let best = -1;
-        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] === 0 && rails.f > cycle.ignite[i] + 0.02 && cycle.swallow[i] > rails.f + 0.08 && (best < 0 || list[i] > list[best])) best = i;
+        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] === 0 && (who[i] === holes[lone]) === (mine === true) && rails.f > cycle.ignite[i] + 0.02 && cycle.swallow[i] > rails.f + 0.08 && (best < 0 || list[i] > list[best])) best = i;
         p.gal = G0 >= 0 ? G0 : best;
       }
       const cells = p.disc * Math.max(w, h / 0.5) * ZOOM * p.own.spreadAt(M / 60);
-      globalThis.PLANT = { dot: p.gal, x: w / 2 + off * cells * 0.94, y: h / 2 + off * cells * 0.34, zoom: opt('galaxies', 12) };
+      const { liftsOf, heightOf, openAt } = p.own.lib('cyclical/lift.ts');
+      const high = heightOf(ZOOM, 0);
+      const off0 = Math.max(high - openAt(high) * liftsOf(cycle).holes[lone], side < 0 ? opt('depth', 6) * p.disc + 0.03 : 0);
+      globalThis.PLANT = { dot: p.gal, x: w / 2 + off * cells * 0.94, y: h / 2 + off * cells * 0.34, zoom: 1 / (off0 + side * opt('depth', 6) * p.disc) };
       p.px.fill(0);
       p.own.V.surveyEngine.render(p.state, p.values, p.px, p.own.palette, p.env);
     }
