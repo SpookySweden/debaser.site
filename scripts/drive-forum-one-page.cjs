@@ -42,16 +42,17 @@ const jump = (page, top) => page.evaluate((to) => document.querySelector('.disc-
 /** The foot line as an eye sees it: in sight, or gone under the edge. */
 const footIn = (page) => page.evaluate(() => { const r = document.querySelector('[data-disc-foot]').getBoundingClientRect(); return r.top < innerHeight - 30 && Math.abs(r.bottom - innerHeight) < 2; });
 
-async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]', pins = [], moderation = null, more = [] } = {}) {
+async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]', pins = [], moderation = null, more = [], elsewhere = null } = {}) {
   const all = await phone(browser, size);
-  await all.context.addInitScript(([threads, read, me, pins, moderation]) => {
+  await all.context.addInitScript(([threads, read, me, pins, moderation, elsewhere]) => {
     if (window.location.protocol !== 'http:' || window.localStorage.getItem('drive.forum') !== null) return;
     window.localStorage.setItem('drive.forum', '1');
     window.localStorage.setItem('debaser.disc.returned.v1', '1');
     window.localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 2, pins, threads }));
     window.localStorage.setItem('debaser.forum.read.v1', JSON.stringify({ version: 1, accounts: { [me]: read } }));
     if (moderation !== null) window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify(moderation));
-  }, [[...more, ...THREADS], marks, size.signedIn === false ? 'guest' : 'drive-c', pins, moderation]);
+    if (elsewhere !== null) window.localStorage.setItem('debaser.user-settings.mock.v1', JSON.stringify({ [me]: { settings: {}, read_marks: elsewhere } }));
+  }, [[...more, ...THREADS], marks, size.signedIn === false ? 'guest' : 'drive-c', pins, moderation, elsewhere]);
   await all.go(at);
   await all.page.waitForSelector(wait);
   await sleep(1200);
@@ -80,6 +81,9 @@ const PARTS = {
     ok('nothing new: said in one line, and then words', (await still.page.locator('.fp-cover').textContent()).includes('NOTHING NEW') && (await topOf(still.page, post('lights'))) < 260);
     await look(still.page, 'one-6-nothing-new');
     await still.context.close();
+    const both = await ready(browser, {}, { elsewhere: read });
+    ok('what was read on another machine is not new here', (await until(async () => (await both.page.locator('.fp-cover').textContent()).includes('NOTHING NEW'), 5000)) === true, (await both.page.locator('.fp-cover').textContent()).slice(0, 80));
+    await both.context.close();
     const first = await ready(browser, {}, { marks: {} });
     ok('somebody who was never here is told nothing is new', (await first.page.locator('.fp-new').count()) === 0);
     await look(first.page, 'one-7-first-visit');

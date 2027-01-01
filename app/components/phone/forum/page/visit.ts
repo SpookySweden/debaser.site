@@ -1,6 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { newestOf, settle, type Settled } from '../../../../lib/forum/one-page';
-import { accountOf, GUEST_ACCOUNT, loadMarks } from '../../../../lib/forum/read-state';
+import { accountOf, GUEST_ACCOUNT, loadMarks, subscribeToMergedMarks } from '../../../../lib/forum/read-state';
 import type { ForumComment, ForumThread } from '../../../../lib/forum/types';
 import { useAuth } from '../../../AuthProvider';
 import { forgetKeptScroll } from '../../../disc/use-kept-scroll';
@@ -79,6 +79,15 @@ export function useVisit(openAt: number) {
     if (visit === null || visit.account !== account || (visit.early && ready && pageTop() < 8)) fresh(!ready);
     else if (visit.early && ready) changeVisit(() => ({ early: false }));
   });
+
+  // What one has read on another machine is told a moment after one comes in: settled anew with it, unless one is already reading.
+  const told = useRef(() => {});
+  useEffect(() => {
+    told.current = () => {
+      if (visit !== null && visit.account === account && pageTop() < 8) fresh(visit.early);
+    };
+  });
+  useEffect(() => subscribeToMergedMarks(() => told.current()), []);
 
   return {
     now: now?.account === account ? now : null,
