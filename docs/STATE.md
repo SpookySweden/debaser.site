@@ -16,7 +16,9 @@ working sessions' status notes.
   self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
   runs. The update.lock is stale only when its run has ended. About 2 min a build since (it was 11+ min starved at below
-  normal, and once a second run reset a live build's folder).
+  normal, and once a second run reset a live build's folder). **Since 2027-01-01 the site is built on the gaming PC**
+  (`pc-build.cjs` beside `self-update.cjs`; SERVER builds when the PC is off, busy, gaming or anything is not whole; way
+  back `build-on-server.on`; `docs/sessions.md`).
 - Since 2026-12-06 20:41Z the task `DebaserAnimateDisk` (Luke, 2026-12-06: "A: OK all of it", PIXEL push 5) writes I:'s
   free space into `public.animate_disk` every 5 minutes (`G:\DEBASER-HOST\animate-disk.cjs`, no window, priority 7, log
   `G:\DEBASER-HOST\logs\animate-disk.log`); ANIMATE's uploads need 50 GB free by a reading under 30 minutes old. I:
