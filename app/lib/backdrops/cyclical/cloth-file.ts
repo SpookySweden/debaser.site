@@ -160,3 +160,24 @@ export async function readStars(bytes: Uint8Array<ArrayBuffer>): Promise<StarTil
   for (let c = 0; c < 10; c += 1) for (let n = 0, low = c * count * 2, high = low + count; n < count; n += 1) numbers[n * 10 + c] = raw[low + n] | (raw[high + n] << 8);
   return { mid, step, count, numbers };
 }
+
+/** A file read as it comes; `tell` hears after each bit how much of `whole` bytes is here, from 0 to 1, as soon as that number is known. */
+export async function readAsItComes(answer: Response, whole: Promise<number>, tell: (part: number) => void): Promise<Uint8Array<ArrayBuffer>> {
+  if (!answer.body) return new Uint8Array(await answer.arrayBuffer());
+  let all = 0;
+  void whole.then((n) => { all = n; }, () => undefined);
+  const bits: Uint8Array[] = [];
+  let here = 0;
+  const from = answer.body.getReader();
+  for (;;) {
+    const { done, value } = await from.read();
+    if (done) break;
+    bits.push(value);
+    here += value.length;
+    if (all > 0) tell(Math.min(1, here / all));
+  }
+  const out = new Uint8Array(here);
+  let at = 0;
+  for (const bit of bits) { out.set(bit, at); at += bit.length; }
+  return out;
+}
