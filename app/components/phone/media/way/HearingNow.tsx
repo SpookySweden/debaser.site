@@ -20,7 +20,7 @@ export function NowLine({ onOpen }: { onOpen: () => void }) {
       <button type="button" className="way-now-name" onClick={onOpen} data-explain="Shows what is on: how far it is, and its parts.">
         <b>{player.track.title}</b>
       </button>
-      <button type="button" onClick={player.toggle} aria-label={player.playing ? 'Pause' : 'Play'} data-explain={player.playing ? 'Pauses.' : 'Plays on.'}>
+      <button type="button" onClick={player.toggle} aria-label={player.playing ? 'Pause' : 'Play'} data-explain={player.playing ? 'Pauses what is on. Another touch, and it goes on from there.' : 'Plays on.'}>
         {player.playing ? '❚❚' : '▶'}
       </button>
       <button type="button" onClick={player.next} aria-label="Next" data-explain="Goes on to the next.">
@@ -74,7 +74,7 @@ export default function HearingNow({ sound, hearing }: { /** What was touched; n
           <button type="button" disabled={coming} onClick={() => player.seek(Math.max(0, player.elapsed - 30))} data-explain="Goes back half a minute.">
             −30 s
           </button>
-          <button type="button" disabled={coming} onClick={player.toggle} aria-label={player.playing ? 'Pause' : 'Play'} data-explain={player.playing ? 'Pauses.' : 'Plays on.'} data-main>
+          <button type="button" disabled={coming} onClick={player.toggle} aria-label={player.playing ? 'Pause' : 'Play'} data-explain={player.playing ? 'Pauses what is on. Another touch, and it goes on from there.' : 'Plays on.'} data-main>
             {player.playing && !coming ? '❚❚' : '▶'}
           </button>
           <button type="button" disabled={coming} onClick={() => player.seek(Math.min(Math.max(0, length - 1), player.elapsed + 30))} data-explain="Goes on half a minute.">
