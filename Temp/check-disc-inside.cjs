@@ -74,7 +74,8 @@ check('let go of halfway: either way', () => {
 check('a page asks for more than its head, and a flick alone is not enough', () => {
   assert.equal(bringsRecord('head', 0.78, 0), true);
   assert.equal(bringsRecord('page', 0.78, 0), false);
-  assert.equal(bringsRecord('page', 0.92, -6), false);
+  assert.equal(bringsRecord('page', 0.4, -1), true, 'pulled');
+  assert.equal(bringsRecord('page', 0.4, -9), false, 'thrown, as one throws a page to get to its top');
 });
 
 console.log(`${passed} passed${failed.length > 0 ? `, ${failed.length} FAILED: ${failed.join('; ')}` : ''}`);

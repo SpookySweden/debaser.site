@@ -379,14 +379,28 @@
   -webkit-user-select: none;
 }
 
-/* On the way it is as wide as the record, not as the screen it came from. */
+/* On the way one sees that it is the record's own edge: as wide as the record there, and round at the top. */
 .disc-head::before {
   content: '';
   position: absolute;
-  inset: 0 -50% calc(var(--border-width-thick) * -1);
-  z-index: -1;
+  top: calc(var(--disc-over, 0px) * -1);
+  left: calc(50% - var(--disc-far, 0px));
+  width: calc(var(--disc-far, 0px) * 2);
+  height: calc(var(--disc-far, 0px) * 2);
+  border-radius: 50%;
   background: var(--dye-black);
+  clip-path: inset(0 calc(50% - 100vw) calc(100% - var(--disc-over, 0px) - var(--disc-head, 0px) - var(--disc-row)));
+  pointer-events: none;
+}
+
+.disc-head::after {
+  content: '';
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  bottom: calc(var(--border-width-thick) * -1);
   border-bottom: var(--border-width-thick) solid var(--disc-dye);
+  pointer-events: none;
 }
 
 .disc-root[data-near='deck'] .disc-head {
@@ -394,6 +408,7 @@
 }
 
 .disc-head-line {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -424,6 +439,7 @@
 }
 
 .disc-parts {
+  position: relative;
   display: flex;
   height: var(--disc-row);
   padding: 0 calc(var(--spacing) * 1.5);

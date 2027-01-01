@@ -7,42 +7,39 @@ const kept = new Map<string, number>();
 /** What a page shows may come a little later than the page: so long it is waited for. */
 const WAIT_MS = 5000;
 
+/** Puts `page` where `name` was left, and remembers from then on where it is. Returns how to stop. */
+function keepScroll(page: HTMLElement, name: string): () => void {
+  const want = window.location.hash === '' ? (kept.get(name) ?? 0) : 0;
+  const until = performance.now() + WAIT_MS;
+  let timer = 0;
+  // Whoever moves it himself has it from then on.
+  const there = () => {
+    window.clearInterval(timer);
+    timer = 0;
+  };
+  const give = () => {
+    page.scrollTo({ top: want, behavior: 'instant' });
+    if (page.scrollTop >= want - 1 || performance.now() > until) there();
+  };
+  const keep = () => {
+    if (timer === 0) kept.set(name, page.scrollTop);
+  };
+  timer = window.setInterval(give, 80);
+  give();
+  page.addEventListener('scroll', keep, { passive: true });
+  page.addEventListener('pointerdown', there);
+  page.addEventListener('wheel', there, { passive: true });
+  return () => {
+    there();
+    page.removeEventListener('scroll', keep);
+    page.removeEventListener('pointerdown', there);
+    page.removeEventListener('wheel', there);
+  };
+}
+
 /** Going in again: the page where it was left (docs/disc.md, "Inside a place"). `name` is the address of what lies on `page`. */
 export function useKeptScroll(page: RefObject<HTMLElement | null>, name: string | undefined) {
   useLayoutEffect(() => {
-    const here = page.current;
-    if (here === null || name === undefined) return;
-    const want = window.location.hash === '' ? (kept.get(name) ?? 0) : 0;
-    let waiting = want > 0;
-    const until = performance.now() + WAIT_MS;
-    const give = () => {
-      if (!waiting) return;
-      here.scrollTop = want;
-      if (here.scrollTop >= want - 1 || performance.now() > until) waiting = false;
-      if (!waiting) window.clearInterval(timer);
-    };
-    const timer = window.setInterval(give, 80);
-    if (waiting) give();
-    else {
-      here.scrollTop = 0;
-      window.clearInterval(timer);
-    }
-    // Whoever moves it himself has it from then on.
-    const taken = () => {
-      waiting = false;
-      window.clearInterval(timer);
-    };
-    const keep = () => {
-      if (!waiting) kept.set(name, here.scrollTop);
-    };
-    here.addEventListener('scroll', keep, { passive: true });
-    here.addEventListener('pointerdown', taken);
-    here.addEventListener('wheel', taken, { passive: true });
-    return () => {
-      window.clearInterval(timer);
-      here.removeEventListener('scroll', keep);
-      here.removeEventListener('pointerdown', taken);
-      here.removeEventListener('wheel', taken);
-    };
+    if (page.current !== null && name !== undefined) return keepScroll(page.current, name);
   }, [page, name]);
 }

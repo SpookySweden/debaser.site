@@ -8,6 +8,9 @@ export type PullFrom = 'deck' | 'head' | 'page';
 /** How long a page must have lain still at its top before a finger on it may bring the record. */
 export const REST_MS = 320;
 
+/** In `o` a second: about 2000 pixels. */
+const FLICK = 5.5;
+
 /** Down, and clearly so. */
 export function isPullBack(dx: number, dy: number): boolean {
   return dy > 0 && dy > Math.abs(dx) * 1.2;
@@ -15,6 +18,8 @@ export function isPullBack(dx: number, dy: number): boolean {
 
 /** Let go at `o` (1 open, 0 the whole record) with `speed` in `o` a second: whether the record comes. A page asks for more than the head. */
 export function bringsRecord(from: PullFrom, o: number, speed: number): boolean {
+  // A page thrown as one throws a page to get up it is not pulled.
+  if (from === 'page' && speed < -FLICK) return false;
   if (from === 'page') return (o < 0.72 && speed < 0.5) || (o < 0.86 && speed < -1.2);
   return (o < 0.8 && speed < 0.9) || speed < -0.9;
 }
@@ -58,16 +63,25 @@ export function watchTop(root: HTMLElement): { look: () => void; stop: () => voi
       marked = page;
     }, REST_MS);
   };
+  let held = false;
   const scrolled = (event: Event) => {
     if (!(event.target instanceof Element) || !event.target.matches('.disc-page[data-up]')) return;
     if (event.target.scrollTop > 0) unmark();
+    if (!held) look();
+  };
+  const down = () => {
+    held = true;
+    window.clearTimeout(timer);
+  };
+  const up = () => {
+    held = false;
     look();
   };
-  const down = () => window.clearTimeout(timer);
   root.addEventListener('scroll', scrolled, { capture: true, passive: true });
   root.addEventListener('pointerdown', down, { capture: true });
-  root.addEventListener('pointerup', look, { capture: true });
-  root.addEventListener('pointercancel', look, { capture: true });
+  // (A finger that scrolls is lost to pointer events as it starts; its touch ends when it is lifted.)
+  const lifts = ['pointerup', 'touchend', 'touchcancel'] as const;
+  for (const each of lifts) root.addEventListener(each, up, { capture: true, passive: true });
   return {
     look,
     stop: () => {
@@ -75,8 +89,7 @@ export function watchTop(root: HTMLElement): { look: () => void; stop: () => voi
       unmark();
       root.removeEventListener('scroll', scrolled, { capture: true });
       root.removeEventListener('pointerdown', down, { capture: true });
-      root.removeEventListener('pointerup', look, { capture: true });
-      root.removeEventListener('pointercancel', look, { capture: true });
+      for (const each of lifts) root.removeEventListener(each, up, { capture: true });
     },
   };
 }

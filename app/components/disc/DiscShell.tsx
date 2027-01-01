@@ -463,7 +463,8 @@ export default function DiscShell({ first }: { first: { path: string; search: st
       if (event.key !== 'Escape' || event.defaultPrevented || document.fullscreenElement !== null) return;
       const on = event.target instanceof HTMLElement ? event.target : null;
       if (on !== null && (on.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName))) return;
-      if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [popover]:popover-open') !== null) return;
+      const over = document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [popover]:popover-open');
+      if ([...over].some((each) => each.checkVisibility({ visibilityProperty: true, opacityProperty: true }))) return;
       engine.close();
     };
     // Before anybody else hears it: what it closes would be gone by the time we looked.

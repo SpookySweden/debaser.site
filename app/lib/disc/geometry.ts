@@ -92,16 +92,21 @@ export function discAt(layout: DiscLayout, o: number): { x: number; y: number; z
  * fair pull instead, upwards opening.
  */
 export function zoomTravel(layout: DiscLayout, o: number, y: number): number {
-  const at = discAt(layout, o);
-  const travel = layout.oy - layout.cy + ((layout.near - 1) * (y - at.y)) / at.z;
-  const least = layout.h * 0.45;
+  const travel = gluedTravel(layout, o, y);
+  const least = layout.h * 0.4;
   if (Math.abs(travel) >= least) return travel;
   return travel > least * 0.5 ? least : -least;
 }
 
+function gluedTravel(layout: DiscLayout, o: number, y: number): number {
+  const at = discAt(layout, o);
+  return layout.oy - layout.cy + ((layout.near - 1) * (y - at.y)) / at.z;
+}
+
 /** The same for a hand on an open place: down always brings the record, the place's head staying under the finger that holds it. */
 export function pullTravel(layout: DiscLayout, o: number, y: number): number {
-  return -Math.abs(zoomTravel(layout, o, y));
+  const travel = gluedTravel(layout, o, y);
+  return travel < layout.h * -0.25 ? travel : layout.h * -0.4;
 }
 
 /** The turn from `from` to `to` by the short way round. */

@@ -53,6 +53,9 @@ const PARTS = {
     await hold(touch, [110, 30], [110, 30 + HEIGHT * 0.24]);
     await sleep(250);
     await look(page, `${WIDTH}-2-halfway`);
+    await hold(touch, [110, 30 + HEIGHT * 0.24], [110, 30 + HEIGHT * 0.31]);
+    await sleep(200);
+    await look(page, `${WIDTH}-2b-further`);
     await touch('touchEnd');
     await near(page, 'deck');
     await sleep(700);

@@ -61,6 +61,9 @@ const RECORD_SPEED = (100 / 3 / 60) * Math.PI * 2;
 /** From a tap, or let go of halfway: there within 300 ms. */
 const ZOOM_SPRING = 26;
 const FLIP_MS = 420;
+/** Down to here an open place is one whole thing on the record, its name lying on its head; from there the name flies and the page goes. */
+const WHOLE = 0.5;
+const GONE = 0.34;
 
 const ease = (x: number) => x * x * (3 - 2 * x);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -609,6 +612,8 @@ export class DiscEngine {
     const px = (name: string, value: number) => root.style.setProperty(name, `${Math.round(value * 10) / 10}px`);
     px('--disc-dial', layout.dial);
     px('--disc-head', layout.head + layout.safeTop);
+    px('--disc-far', layout.R * layout.near);
+    px('--disc-over', layout.R * layout.near - layout.oy);
     px('--disc-rim-top', layout.sideways ? layout.h : layout.cy - layout.R);
     px('--disc-name', layout.nameHeight);
     px('--disc-left', layout.sideways ? layout.cx - layout.R : layout.w);
@@ -663,7 +668,7 @@ export class DiscEngine {
         lightB: b.light,
         mix: clamp01((part - 0.14) / 0.72),
         paper: this.inks.paper,
-        page: ease(clamp01((near - 0.18) / 0.62)),
+        page: ease(clamp01((near - WHOLE) / 0.36)),
         face,
         rush: clamp01(Math.abs(this.ring.speed) / 14),
       });
@@ -696,7 +701,7 @@ export class DiscEngine {
       let spin = a;
       if (i === chosen && near > 0) {
         // The chosen name comes along as the page's title.
-        const t = ease(clamp01(near / 0.9));
+        const t = ease(clamp01(near / WHOLE));
         const end = TITLE_TEXT / size;
         // It lies on the place's head, which is a piece of the record and moves as the record does.
         const nearer = at.z / layout.near;
@@ -710,7 +715,7 @@ export class DiscEngine {
       each.style.visibility = 'visible';
       each.style.opacity = i === chosen || near === 0 ? '1' : String(Math.round(clamp01(1 - near * 3) * 4) / 4);
       each.style.transform = `translate(-50%, -50%) translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${spin.toFixed(4)}rad) scale(${(s * (face < 1 ? Math.max(0.05, face) : 1)).toFixed(4)}, ${s.toFixed(4)})`;
-      const pose = near > 0.7 && i === chosen ? 'page' : up > 0.3 ? 'up' : 'rim';
+      const pose = near > 0 && i === chosen && Math.hypot(x - at.x, y - at.y) < layout.R * at.z ? 'page' : up > 0.3 ? 'up' : 'rim';
       if (each.dataset.pose !== pose) each.dataset.pose = pose;
     });
   }
@@ -724,11 +729,12 @@ export class DiscEngine {
     const turned = this.dial.angle;
 
     const scale = at.z / layout.near;
-    const shown = clamp01((near - 0.3) / 0.45);
+    const shown = clamp01((near - GONE) / (WHOLE - GONE));
     if (this.head !== null) {
       // A place's head is the record's rim seen from inside: it goes where the record goes.
       const { style } = this.head;
-      style.visibility = near < 0.05 ? 'hidden' : 'visible';
+      style.visibility = near < GONE ? 'hidden' : 'visible';
+      style.willChange = near === 1 ? '' : 'transform';
       style.opacity = near === 1 ? '' : String(Math.round(shown * 8) / 8);
       style.transformOrigin = `${layout.ox}px ${layout.oy}px`;
       style.transform = near === 1 ? '' : `translate(${(at.x - layout.ox).toFixed(2)}px, ${(at.y - layout.oy).toFixed(2)}px) scale(${scale.toFixed(5)})`;
