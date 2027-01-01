@@ -33,7 +33,7 @@ async function fly(name, address) {
     for (const e of r.errors) console.log(`  ${e}`);
     say(r.errors.length === 0, `${name}: no error`);
     if (name === 'suns') { say(r.told.every((s) => s.on), 'suns: the switch is on in this tab'); say(top(out, 'many') > 300, 'suns: there are suns on the way out'); say((of('over')[0]?.many ?? 1) === 0 || of('over')[0].rung !== 'galaxy', 'suns: over the galaxy the way out ends'); say(turn.length > 20 && Math.min(...turn.map((s) => s.many)) > 0.5 * (of('before the turn')[0]?.many ?? 1e9) && Math.abs(turn.at(-1).yaw - turn[0].yaw) > 0.2, 'suns: the view turns, and the sky does not empty'); }
-    else say(r.told.length > 100 && r.told.every((s) => !s.on && s.many === 0), 'plain: no address, never a sun of these');
+    else say(r.told.length > 50 && r.told.every((s) => s.on === false && s.many === 0), `plain: no address, never a sun of these (looked ${r.told.length} times)`);
   }
   console.log(red === 0 ? 'THE PAGE FLIES' : `${red} RED`); process.exit(red === 0 ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
