@@ -46,7 +46,7 @@ export function Sieves({ sieve, onSieve }: { sieve: Sieve; onSieve: (to: Sieve) 
   return (
     <p className="way-words way-line" role="group" aria-label="Songs or music videos">
       {SIEVES.map((each) => (
-        <button key={each.id} type="button" aria-pressed={sieve === each.id} onClick={() => onSieve(each.id)} data-explain={each.explain}>
+        <button key={each.id} type="button" aria-pressed={sieve === each.id} onClick={() => onSieve(each.id)} data-explain={`${each.explain} Touch another word for the others.`}>
           {each.label}
         </button>
       ))}

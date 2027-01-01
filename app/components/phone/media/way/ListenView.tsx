@@ -82,7 +82,7 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
     <div ref={top} className="way way-listen" data-hears={player.track !== undefined || undefined}>
       <nav className="way-parts" aria-label="What to hear">
         {PARTS.map((each) => (
-          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={each.explain}>
+          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={`${each.explain} Touch another word for the others.`}>
             {each.label}
           </button>
         ))}

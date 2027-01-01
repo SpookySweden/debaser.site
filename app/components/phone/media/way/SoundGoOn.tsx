@@ -25,7 +25,7 @@ export default function SoundGoOn({ kinds, title, hearing, onPressed }: { kinds:
               onPressed?.(thing);
             }}
             aria-label={`Go on with ${thing.title}`}
-            data-explain={thing.kind === 'song' ? 'Plays this again.' : 'Goes on with this where you stopped.'}
+            data-explain={thing.kind === 'song' ? 'Plays this again, from its beginning.' : 'Goes on with this where you stopped.'}
           >
             <Pic thing={thing} />
             <b>{thing.title}</b>

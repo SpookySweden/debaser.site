@@ -523,9 +523,10 @@ async function listen(browser) {
   await sleep(600);
   ok("the phone's back leads to the list, and it plays on", !(await has(page, '.way-hear')) && (await playing(page))?.runs === true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.way-goon-sounds button', { timeout: 60000 }).catch(() => undefined);
+  await page.waitForSelector('.way-goon-sounds button', { timeout: 15000 }).catch(() => undefined);
+  ok('asked for anew one level in, one stays in MEDIA', /\/media/.test(page.url()), page.url());
   await sleep(1500);
-  ok('another day: READ ALOUD again, and the book to go on with', (await page.locator('.way-goon-sounds i').first().textContent())?.startsWith('Part 3, at 0:3') === true, await page.locator('.way-goon-sounds i').first().textContent().catch(() => 'nothing'));
+  ok('another day: READ ALOUD again, and the book to go on with', (await page.locator('.way-goon-sounds i').first().textContent({ timeout: 2000 }).catch(() => null))?.startsWith('Part 3, at 0:3') === true, await page.locator('.way-goon-sounds i').first().textContent({ timeout: 2000 }).catch(() => 'nothing'));
   await page.locator('.way-goon-sounds button').first().tap();
   await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 29), null, { timeout: 8000 }).catch(() => undefined);
   const again = await playing(page);
