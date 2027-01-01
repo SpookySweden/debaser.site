@@ -1,4 +1,4 @@
-// Which step of the new holes costs what, rolling: each timed by itself in every picture of `cost.cjs`'s ride; the middle picture, the dearest twentieth, and by how near one is. node Temp/black-holes/steps.cjs <universe:minute> [...]
+// Which step of the new holes costs what, rolling: each timed by itself in every picture of `cost.cjs`'s ride; the middle picture, the dearest twentieth, and by how near one is. node Temp/black-holes/steps.cjs <universe:minute> [...] [--anew]
 'use strict';
 process.env.WATCH ??= 'real';
 const { page, fold } = require('./kit.cjs');
@@ -24,9 +24,12 @@ function timed(module, name, as = name) {
     }
   };
 }
-for (const which of process.argv.slice(2)) {
+const ANEW = process.argv.includes('--anew');
+for (const which of process.argv.slice(2).filter((v) => /^\d+:/.test(v))) {
   const [N, M] = which.split(':').map(Number);
   const sides = [false, true].map((on) => page(on, N, M - 0.2));
+  // (--anew: every tiny ring worked out anew in every picture of a roll, as it was before they were carried along.)
+  if (ANEW) sides[1].own.lib('cyclical/one-hole-map.ts').TINY.rolls = false;
   sides.forEach((p) => p.go(M, null));
   const { cycle, rails } = sides[1].state.cosmos;
   let best = [-1, -1];
@@ -69,7 +72,7 @@ const say = (name, from, was) => {
 };
 const ms = (list) => list.map((r) => r.ms);
 const [oldTop, newTop] = [at(ms(rows.old), 0.95), at(ms(rows.new), 0.95)];
-console.log(`STEPS rolling: in the middle old ${at(ms(rows.old), 0.5).toFixed(2)}, new ${at(ms(rows.new), 0.5).toFixed(2)}; one in twenty old ${oldTop.toFixed(2)}, new ${newTop.toFixed(2)}`);
+console.log(`STEPS rolling${ANEW ? ' (every ring anew)' : ''}: in the middle old ${at(ms(rows.old), 0.5).toFixed(2)}, new ${at(ms(rows.new), 0.5).toFixed(2)}; one in twenty old ${oldTop.toFixed(2)}, new ${newTop.toFixed(2)}`);
 say('all rolling pictures', rows.new, rows.old);
 say('the dearest twentieth', rows.new.filter((r) => r.ms >= newTop), rows.old.filter((r) => r.ms >= oldTop));
 for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5.5], [5.5, 9]]) {

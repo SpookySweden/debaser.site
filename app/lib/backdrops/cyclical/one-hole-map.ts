@@ -953,9 +953,11 @@ export const NEAR_BY = 1.5;
 export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => Later | null) | null = null): void {
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
+  const rolling = (TINIES.get(cycle)?.before ?? null) !== null;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
-    if (ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
+    // (But a tiny ring while the view moves: worked out once in its step for all its copies, it is carried along.)
+    if (!(rolling && one.then !== undefined) && ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
       const { x, y, r } = one.discs[0];
       const farthest = one.rings.map(({ body }) => fromFarthest(cycle, one.then ?? ask, body));
       eachWay(x, y, r * 11 + 0.55 * ask.ws, ask, (dx, dy) => {

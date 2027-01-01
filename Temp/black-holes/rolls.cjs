@@ -29,7 +29,9 @@ if (what === 'rest') {
     const k = heaviest(pages[0]);
     const { rails } = pages[0].state.cosmos;
     const HOME = 1 / pages[0].own.spreadAt(M / 60);
-    const at = (z) => ({ x: fold(rails.holeX[k], 1), y: fold(rails.holeY[k], 0.5), z });
+    // (Where it was, not where it is: a camera that goes along with a hole never stands.)
+    const [x, y] = [fold(rails.holeX[k], 1), fold(rails.holeY[k], 0.5)];
+    const at = (z) => ({ x, y, z });
     let [m, rest, rolled, pictures, rolling] = [M, 0, 0, 0, 0];
     const worst = [];
     const draw = (cam, stands) => {
