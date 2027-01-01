@@ -176,6 +176,13 @@ export function PlayKey({ player, playing, mine, onPlay, className }: { player: 
   );
 }
 
+/** The whole screen for the picture. */
+export const FullKey = ({ box, className }: { box: RefObject<HTMLDivElement | null>; className: string }) => (
+  <button type="button" className={className} onClick={() => void box.current?.requestFullscreen?.().catch(() => undefined)} data-rt-full data-explain="Fills the whole screen with the picture.">
+    FULL
+  </button>
+);
+
 /** Under the picture, never on it: PLAY or PAUSE, where it is, and the whole screen. It alone is drawn again as the time goes. */
 export function TimeRow({ player, playing, evening, onPlay, box }: { player: YouTubePlayable | null; playing: boolean; evening: Evening; onPlay: () => void; box: RefObject<HTMLDivElement | null> }) {
   const mine = evening.host === null;
@@ -194,9 +201,7 @@ export function TimeRow({ player, playing, evening, onPlay, box }: { player: You
         <input type="range" disabled={!mine} min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { const to = Number(event.target.value); if (player !== null) goTo(player, to); setAt((old) => ({ ...old, now: to })); }} />
         <span aria-hidden="true">{at.of === 0 ? '' : !playing && at.now > 0 && evening.others.length > 0 ? 'HELD FOR EVERYBODY' : `${clock(at.now)} of ${clock(at.of)}`}</span>
       </label>
-      <button type="button" className="rt-word" onClick={() => void box.current?.requestFullscreen?.().catch(() => undefined)} data-explain="Fills the whole screen with the picture.">
-        FULL
-      </button>
+      <FullKey box={box} className="rt-word" />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import { eveningOf, type Evening } from './evenings';
-import { Begin, LeaveWord, More, Next, NoPicture, People, PlayKey, playOrHold, Said, Sheet, TimeRow, useEvening, useGivingWay, useLeave, useLeft, usePlayer, Writer } from './parts';
+import { Begin, FullKey, LeaveWord, More, Next, NoPicture, People, PlayKey, playOrHold, Said, Sheet, TimeRow, useEvening, useGivingWay, useLeave, useLeft, usePlayer, Writer } from './parts';
 import './try.css';
 
 export type Which = 'a' | 'b';
@@ -162,7 +162,10 @@ function TheSeat({ evening }: { evening: Evening }) {
           left={
             <>
               {film === null ? null : (
-                <PlayKey player={player} playing={playing} mine={room.mine} onPlay={touch} className="disc-foot-word disc-foot-line rt-on-side" />
+                <>
+                  <PlayKey player={player} playing={playing} mine={room.mine} onPlay={touch} className="disc-foot-word disc-foot-line rt-on-side" />
+                  <FullKey box={box} className="disc-foot-word disc-foot-line rt-on-side" />
+                </>
               )}
               {last === undefined ? null : (
                 <p className="rt-last rt-on-side">

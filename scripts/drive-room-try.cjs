@@ -282,6 +282,14 @@ const PARTS = {
       await sleep(700);
       const turned = await clear('on its side');
       ok(`${which}: on its side the picture is larger than upright`, turned.h > still.h, `${still.w}x${still.h} then ${turned.w}x${turned.h}`);
+      const full = page.locator('[data-rt-full]:visible');
+      ok(`${which}: FULL is there on its side, once`, (await full.count()) === 1);
+      await full.first().tap();
+      const filled = (await until(() => page.evaluate(() => document.fullscreenElement?.hasAttribute('data-rt-picture') === true), 3000)) === true;
+      await page.evaluate(() => document.exitFullscreen().catch(() => undefined));
+      await until(() => page.evaluate(() => document.fullscreenElement === null), 3000);
+      await sleep(500);
+      ok(`${which}: and a touch on it fills the screen with the picture`, filled);
       ok(`${which}: nothing sideways on its side`, (await sideways(page)) <= 1);
       if (which === 'b') {
         await read(page, 330);
