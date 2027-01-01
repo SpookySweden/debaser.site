@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { calm, focusField, Post, Said, useReached, Writer } from './parts';
+import { ATry, calm, focusField, Post, Said, useReached, Writer } from './parts';
 import { HERE_NOW, isFresh, useTalks, type Talk } from './talks';
 
 /** Replies shown before one asks for the rest. */
@@ -59,6 +59,7 @@ export default function ForumRiver() {
 
   return (
     <div className="ft-river" data-forum-try="a">
+      <ATry />
       <div className="ft-first">
         <p className="ft-small">HERE NOW: {HERE_NOW.join(', ')}</p>
         <button type="button" className="ft-word" onClick={() => reach({ kind: 'find' })} data-explain="Finds a post by a word or a name.">

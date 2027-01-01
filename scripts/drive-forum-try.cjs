@@ -21,6 +21,7 @@ async function ready(browser, which, size = {}) {
   await all.go(`/m/disc/forum?try=${which}`);
   await all.page.waitForSelector(`[data-forum-try="${which}"]`);
   await sleep(1200);
+  ok(`${which} says that it is a try`, /MADE-UP PEOPLE/.test(await all.page.locator('[data-forum-try]').textContent()));
   return all;
 }
 

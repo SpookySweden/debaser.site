@@ -107,6 +107,9 @@ function Song({ by }: { by: string }) {
   );
 }
 
+/** Said at the top of both sketches, so that nobody takes these people for real ones. */
+export const ATry = () => <p className="ft-small">A TRY, WITH MADE-UP PEOPLE. NOTHING IS SENT.</p>;
+
 /** A post as it was written: who, its name, its pictures and song, its words. */
 export function Post({ talk, onPerson }: { talk: Talk; onPerson: (name: string) => void }) {
   return (
