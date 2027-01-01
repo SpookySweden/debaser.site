@@ -1,6 +1,7 @@
-import { discAt, discLayout, MODULE_STEP, PART_STEP, shortTurn, zoomTravel, type DiscLayout } from './geometry';
+import { discAt, discLayout, MODULE_STEP, PART_STEP, pullTravel, shortTurn, zoomTravel, type DiscLayout } from './geometry';
 import { DIAL_FRICTION, RECORD_FRICTION, Spin, type SpinEvent } from './spin';
 import { Vinyl, type Ink } from './vinyl';
+import { bringsRecord, isPullBack, keepFromBrowser, pullFrom, watchTop, type PullFrom } from './way-back';
 
 /**
  * THE DISC in motion (docs/disc.md): one record, held, spun, brought near and taken back. Outside React on purpose: while
@@ -39,6 +40,8 @@ type Grip = {
   angle: number;
   zoomFrom: number;
   zoomY: number;
+  /** What it took hold of: the whole record, an open place's head, or its page. */
+  from: PullFrom;
   trail: { at: number; o: number }[];
   /** A touch that stopped a turning record is not a tap. */
   stopped: boolean;
@@ -55,7 +58,8 @@ const SEAM = 0.62;
 const TITLE_TEXT = 32;
 /** 33 and a third turns a minute. */
 const RECORD_SPEED = (100 / 3 / 60) * Math.PI * 2;
-const ZOOM_SPRING = 13;
+/** From a tap, or let go of halfway: there within 300 ms. */
+const ZOOM_SPRING = 26;
 const FLIP_MS = 420;
 
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -77,7 +81,8 @@ export class DiscEngine {
   private names: HTMLElement[] = [];
   private nameSize: number[] = [];
   private nameWidth: number[] = [];
-  private partLabels: HTMLElement[] = [];
+  private head: HTMLElement | null = null;
+  private top: { look: () => void; stop: () => void };
   private pages = new Map<HTMLElement, number>();
   private hub: HTMLElement | null = null;
   private turning: HTMLElement | null = null;
@@ -128,6 +133,14 @@ export class DiscEngine {
       if (event.target === root) this.onCancel(event);
     });
     on('click', this.onClick, { capture: true });
+    this.top = watchTop(root);
+    this.off.push(() => this.top.stop());
+    this.off.push(keepFromBrowser(root, (x, y) => {
+      const grip = this.grip;
+      if (grip === null || grip.from === 'deck') return false;
+      const box = root.getBoundingClientRect();
+      return grip.doing === 'zoom' || isPullBack(x - box.left - grip.startX, y - box.top - grip.startY);
+    }));
     const resize = new ResizeObserver(() => this.relayout());
     resize.observe(root);
     this.off.push(() => resize.disconnect());
@@ -165,10 +178,11 @@ export class DiscEngine {
     this.wakeUp();
   }
 
-  setHub(hub: HTMLElement, turning: HTMLElement, labels: HTMLElement[]) {
+  setHub(hub: HTMLElement, turning: HTMLElement, head: HTMLElement) {
     this.hub = hub;
     this.turning = turning;
-    this.partLabels = labels;
+    this.head = head;
+    this.dirty = true;
     this.wakeUp();
   }
 
@@ -186,6 +200,11 @@ export class DiscEngine {
     this.inks = inks;
     this.sizeCanvas();
     this.wakeUp();
+  }
+
+  /** Another page lies open: whether it stands at its top is looked at afresh. */
+  lookTop() {
+    this.top.look();
   }
 
   setMusic(playing: boolean) {
@@ -272,6 +291,14 @@ export class DiscEngine {
     this.wakeUp();
   }
 
+  /** Inside a place: its head dips once and comes back, to show that it can be pulled. */
+  dip() {
+    if (this.still || this.o !== 1 || this.oTo !== 1 || this.grip !== null || this.root.querySelector('[data-disc-top]') === null) return;
+    this.o = 0.9999;
+    this.oSpeed = -4;
+    this.wakeUp();
+  }
+
   /** Turns the record over. */
   turnOver() {
     if (this.flip > 0) return;
@@ -309,14 +336,15 @@ export class DiscEngine {
     this.dirty = true;
     this.wakeUp();
     const near = this.o > 0.5;
-    if (near && target.closest('[data-disc-dome]') === null) return;
+    // On its way, the record is anybody's to catch; at rest inside a place, only its head and a page at its top.
+    const from = !near ? 'deck' : this.o !== this.oTo ? 'head' : pullFrom(target, event.pointerType);
+    if (from === null) return;
     this.calls.wake();
-    const dial = near ? this.dial : this.ring;
     const box = this.root.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
-    const stopped = dial.moving;
-    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, trail: [], stopped };
+    const stopped = !near && this.ring.moving;
+    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, from, trail: [], stopped };
     // A hand laid on a turning record stops it there and then.
     if (stopped) this.takeTurn(event.timeStamp);
     else if (this.o !== this.oTo) this.takeZoom(event.timeStamp);
@@ -328,7 +356,7 @@ export class DiscEngine {
     if (grip === null) return;
     const { startX, startY } = grip;
     const at = discAt(this.layout, this.o);
-    const radius = (this.o > 0.5 ? this.layout.dial : this.layout.R) * (this.o > 0.5 ? 1 : at.z);
+    const radius = this.layout.R * at.z;
     grip.doing = 'turn';
     grip.pivotX = at.x;
     grip.pivotY = at.y;
@@ -339,7 +367,7 @@ export class DiscEngine {
     }
     grip.lastAngle = Math.atan2(startY - grip.pivotY, startX - grip.pivotX);
     grip.angle = grip.lastAngle;
-    (this.o > 0.5 ? this.dial : this.ring).hold(grip.angle, now);
+    this.ring.hold(grip.angle, now);
     this.keep(grip.id);
   }
 
@@ -372,13 +400,20 @@ export class DiscEngine {
       const dx = grip.x - grip.startX;
       const dy = grip.y - grip.startY;
       if (Math.hypot(dx, dy) < SLOP) return;
-      if (this.isPull(grip, dx, dy)) this.takeZoom(grip.startAt);
+      if (grip.from !== 'deck') {
+        // Anything but down is the page's own, or the row of parts'.
+        if (!isPullBack(dx, dy)) {
+          this.grip = null;
+          return;
+        }
+        this.takeZoom(grip.startAt);
+      } else if (this.isPull(grip, dx, dy)) this.takeZoom(grip.startAt);
       else this.takeTurn(grip.startAt);
       this.swallowClick = true;
     } else if (Math.hypot(grip.x - grip.startX, grip.y - grip.startY) >= SLOP) this.swallowClick = true;
-    if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).move(this.fingerAngle(grip), event.timeStamp);
+    if (grip.doing === 'turn') this.ring.move(this.fingerAngle(grip), event.timeStamp);
     if (grip.doing === 'zoom') {
-      const travel = zoomTravel(this.layout, grip.zoomFrom, grip.zoomY);
+      const travel = (grip.from === 'deck' ? zoomTravel : pullTravel)(this.layout, grip.zoomFrom, grip.zoomY);
       let o = grip.zoomFrom + (grip.y - grip.zoomY) / travel;
       if (o < 0) o /= 4;
       if (o > 1) o = 1;
@@ -397,10 +432,10 @@ export class DiscEngine {
     const px = grip.startX - at.x;
     const py = grip.startY - at.y;
     const far = Math.hypot(px, py);
-    const label = (this.o > 0.5 ? 0 : this.layout.hub * 1.15) * at.z;
+    const label = this.layout.hub * 1.15 * at.z;
     if (far < label) return Math.abs(dy) > Math.abs(dx);
     const off = Math.abs(shortTurn(this.layout.up, Math.atan2(py, px)));
-    if (this.o <= 0.5 && off > 1.05) return false;
+    if (off > 1.05) return false;
     const across = Math.abs((dx * px + dy * py) / far);
     const along = Math.abs((dx * py - dy * px) / far);
     return across > along * 1.25;
@@ -411,17 +446,16 @@ export class DiscEngine {
     if (grip === null || event.pointerId !== grip.id) return;
     this.grip = null;
     if (grip.stopped) this.swallowClick = true;
-    if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).release(event.timeStamp, this.still);
+    if (grip.doing === 'turn') this.ring.release(event.timeStamp, this.still);
     if (grip.doing === 'zoom') {
       const first = grip.trail[0];
       const last = grip.trail[grip.trail.length - 1];
       const ms = last.at - first.at;
       const speed = ms < 8 || event.timeStamp - last.at > 80 ? 0 : ((last.o - first.o) / ms) * 1000;
-      const from = this.told === 'open' ? 1 : 0;
-      const enough = from === 0 ? this.o > 0.2 : this.o < 0.8;
-      const quick = from === 0 ? speed > 0.9 : speed < -0.9;
-      const against = from === 0 ? speed < -0.9 : speed > 0.9;
-      const go = (enough && !against) || quick ? 1 - from : from;
+      const inside = this.told === 'open';
+      const on = inside ? bringsRecord(grip.from, this.o, speed) : (this.o > 0.2 && speed > -0.9) || speed > 0.9;
+      // Only caught and let go again: it goes on to where it was going.
+      const go = (on && grip.y !== grip.startY) === inside ? 0 : 1;
       this.oSpeed = this.still ? 0 : speed;
       this.zoomTo(go as 0 | 1, false);
     }
@@ -433,7 +467,7 @@ export class DiscEngine {
     const grip = this.grip;
     if (grip === null || event.pointerId !== grip.id) return;
     this.grip = null;
-    if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).release(event.timeStamp + 1000, this.still);
+    if (grip.doing === 'turn') this.ring.release(event.timeStamp + 1000, this.still);
     if (grip.doing === 'zoom') this.zoomTo(this.told === 'open' ? 1 : 0, false);
     this.wakeUp();
   };
@@ -473,9 +507,10 @@ export class DiscEngine {
         this.oSpeed += (-ZOOM_SPRING * ZOOM_SPRING * (this.o - this.oTo) - 2 * ZOOM_SPRING * this.oSpeed) * dt;
         this.o += this.oSpeed * dt;
       }
-      if (Math.abs(this.o - this.oTo) < 0.0008 && Math.abs(this.oSpeed) < 0.02) {
+      if (Math.abs(this.o - this.oTo) < 0.004 && Math.abs(this.oSpeed) < 0.12) {
         this.o = this.oTo;
         this.oSpeed = 0;
+        this.top.look();
       }
     }
 
@@ -573,7 +608,6 @@ export class DiscEngine {
     if (this.inks !== null) this.vinyl?.size(layout.w, layout.h, 2, this.inks.vinyl, this.inks.hot);
     const px = (name: string, value: number) => root.style.setProperty(name, `${Math.round(value * 10) / 10}px`);
     px('--disc-dial', layout.dial);
-    px('--disc-dome', layout.dome);
     px('--disc-head', layout.head + layout.safeTop);
     px('--disc-rim-top', layout.sideways ? layout.h : layout.cy - layout.R);
     px('--disc-name', layout.nameHeight);
@@ -664,17 +698,19 @@ export class DiscEngine {
         // The chosen name comes along as the page's title.
         const t = ease(clamp01(near / 0.9));
         const end = TITLE_TEXT / size;
+        // It lies on the place's head, which is a piece of the record and moves as the record does.
+        const nearer = at.z / layout.near;
         const startX = layout.cx + Math.cos(layout.up + a) * out * face;
         const startY = layout.cy + Math.sin(layout.up + a) * out;
-        x = mixOf(startX, 16 + ((this.nameWidth[i] ?? 0) * end) / 2, t);
-        y = mixOf(startY, layout.safeTop + layout.head / 2, t);
-        s = mixOf(scale, end, t);
+        x = mixOf(startX, at.x + (16 + ((this.nameWidth[i] ?? 0) * end) / 2 - layout.ox) * nearer, t);
+        y = mixOf(startY, at.y + (layout.safeTop + layout.head / 2 - layout.oy) * nearer, t);
+        s = mixOf(scale, end * nearer, t);
         spin = a * (1 - t);
       }
       each.style.visibility = 'visible';
       each.style.opacity = i === chosen || near === 0 ? '1' : String(Math.round(clamp01(1 - near * 3) * 4) / 4);
       each.style.transform = `translate(-50%, -50%) translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${spin.toFixed(4)}rad) scale(${(s * (face < 1 ? Math.max(0.05, face) : 1)).toFixed(4)}, ${s.toFixed(4)})`;
-      const pose = near > 0.55 && i === chosen ? 'page' : up > 0.3 ? 'up' : 'rim';
+      const pose = near > 0.7 && i === chosen ? 'page' : up > 0.3 ? 'up' : 'rim';
       if (each.dataset.pose !== pose) each.dataset.pose = pose;
     });
   }
@@ -686,21 +722,20 @@ export class DiscEngine {
       hub.style.transform = `translate(${(at.x - layout.dial).toFixed(2)}px, ${(at.y - layout.dial).toFixed(2)}px) scale(${(s * Math.max(0.02, face)).toFixed(4)}, ${s.toFixed(4)})`;
     }
     const turned = this.dial.angle;
-    this.partLabels.forEach((each, k) => {
-      const a = k * PART_STEP + turned;
-      const seen = near > 0.3 && Math.abs(a) < 0.95;
-      each.style.visibility = seen ? 'visible' : 'hidden';
-      if (!seen) return;
-      each.style.transform = `translate(-50%, -50%) rotate(${a.toFixed(4)}rad) translateY(${(-layout.dial + 36).toFixed(1)}px)`;
-      const on = Math.abs(a) < PART_STEP / 2;
-      if ((each.dataset.on === 'yes') !== on) each.dataset.on = on ? 'yes' : 'no';
-    });
 
     const scale = at.z / layout.near;
     const shown = clamp01((near - 0.3) / 0.45);
+    if (this.head !== null) {
+      // A place's head is the record's rim seen from inside: it goes where the record goes.
+      const { style } = this.head;
+      style.visibility = near < 0.05 ? 'hidden' : 'visible';
+      style.opacity = near === 1 ? '' : String(Math.round(shown * 8) / 8);
+      style.transformOrigin = `${layout.ox}px ${layout.oy}px`;
+      style.transform = near === 1 ? '' : `translate(${(at.x - layout.ox).toFixed(2)}px, ${(at.y - layout.oy).toFixed(2)}px) scale(${scale.toFixed(5)})`;
+    }
     // Two pages at most are in sight while the dial turns. They meet at a seam that runs out from the middle of the record
     // and sweeps across faster than the pages themselves turn, so at either end the page that stays is whole.
-    const along = Math.min(this.partLabels.length - 1, Math.max(0, -turned / PART_STEP));
+    const along = Math.min((this.dial.ends ?? 1) - 1, Math.max(0, -turned / PART_STEP));
     const under = Math.floor(along + 0.0001);
     const seam = SEAM * (1 - 2 * (along - under));
     for (const [page, part] of this.pages) {

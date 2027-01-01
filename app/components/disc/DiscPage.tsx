@@ -6,6 +6,7 @@ import { Component, startTransition, Suspense, useEffect, useMemo, useRef, useSt
 import type { DiscEngine } from '../../lib/disc/engine';
 import { PHONE_ROOT } from '../../lib/phone/paths';
 import DiscScreen from './DiscScreen';
+import { useKeptScroll } from './use-kept-scroll';
 
 /** A screen that breaks says so on its own page; the record goes on turning. */
 class Caught extends Component<{ children: ReactNode }, { broke: boolean }> {
@@ -59,8 +60,9 @@ export function DiscScreenFrame({ path, search, router, first }: { path: string;
 }
 
 /** One page's place on the record: the screen that is up, or, for a part only passing by, its name. */
-export default function DiscPage({ engine, part, label, up, children }: { engine: DiscEngine | null; part: number; label: string; up: boolean; children?: ReactNode }) {
+export default function DiscPage({ engine, part, label, up, name, children }: { engine: DiscEngine | null; part: number; label: string; up: boolean; /** The address that lies on it. */ name?: string; children?: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
+  useKeptScroll(page, up ? name : undefined);
   useEffect(() => {
     if (engine === null || page.current === null) return;
     return engine.addPage(page.current, part);
