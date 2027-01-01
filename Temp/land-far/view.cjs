@@ -34,7 +34,7 @@ if (!VARIANTS[name] || !VIEWS[view] || !out) { console.error(`view.cjs <${Object
   for (const [file, from, to] of VARIANTS[name]) { const f = path.join(dir, R, file), t = fs.readFileSync(f, 'utf8'); if (t.split(from).length !== 2) throw new Error(`not once in ${file}: ${from}`); fs.writeFileSync(f, t.replace(from, () => to)); }
   const S = await C.serve({ it: dir }), B = await C.browser(), T = await open({ w: 600, h: 323, tree: 'it', S, B, hour: 20000 }), up = VIEWS[view];
   const r = await T.ask('ready', { things: true }); if (!r.land) throw new Error(`no land: ${r.words.at(-1)}`);
-  await T.ask('at', { up }); const w = await T.ask('whole', { most: 300 }); await T.ask('steps', { n: up < 400 ? 90 : 12, hold: 0.1 }); const s = await T.ask('say'); if (!s.land) throw new Error('the land is gone');
+  await T.ask('at', { up }); const w = await T.ask('whole', { most: 300 }); await T.ask('steps', { n: up < 400 ? 90 : 60, hold: 0.1 }); const s = await T.ask('say'); if (!s.land) throw new Error('the land is gone');
   const px = await T.cells(), told = await T.ask('run', { code: 'return JSON.parse(JSON.stringify({ ...S.round.told, skins: S.round.skins.size, free: S.round.free.length }));' });
   png(path.join(out, `${view}--${name}.png`), px, 600, 323); fs.writeFileSync(path.join(out, `${view}--${name}.json`), JSON.stringify(told));
   console.log(`${view} ${name}: faces ${told.faces}, pieces ${told.nodes}, step ${told.step.toFixed(2)}, faint ${told.faint.toFixed(2)}, skins ${told.skins}, by level ${told.levels.map((n) => n ?? 0).join(' ')}, turns ${w.turns}, waiting ${s.waiting}, ${Math.round((Date.now() - t0) / 1000)} s ${w.failed ?? ''}`);
