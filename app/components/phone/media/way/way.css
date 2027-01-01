@@ -532,3 +532,9 @@
 .disc-foot-left {
   margin-right: auto;
 }
+
+/* A touch is answered at once, by the browser itself, before anything has opened. */
+.way button:active .way-pic {
+  outline: calc(var(--border-width-thick) * 2) solid var(--dye-flavine);
+  outline-offset: calc(var(--border-width-thick) * -2);
+}

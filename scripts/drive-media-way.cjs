@@ -66,7 +66,7 @@ const COLOURS = ['#7a3b2e', '#2e5a7a', '#5a7a2e', '#7a2e6b', '#2e7a6a', '#8a7a2e
 const cover = (address) => `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"><rect width="342" height="513" fill="${COLOURS[[...address].reduce((sum, each) => sum + each.charCodeAt(0), 0) % 6]}"/></svg>`;
 
 async function phone(browser, { query = '', still = false, before = null } = {}) {
-  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, userAgent: UA, isMobile: true, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' });
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: PART === 'play' ? 1 : 2, userAgent: UA, isMobile: true, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' });
   await context.addInitScript(([worn, kept]) => {
     if (window.location.protocol !== 'http:') return;
     window.localStorage.setItem('debaser.tour.v2', 'skipped');
