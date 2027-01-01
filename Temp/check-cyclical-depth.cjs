@@ -92,7 +92,15 @@ const wideNow = () => {
   let wide = 0;
   for (let y = Math.max(0, (h >> 1) - reach); y < Math.min(h, (h >> 1) + reach); y += 1) {
     let [a, b, n] = [-1, -1, 0];
-    for (let x = Math.max(0, (w >> 1) - reach); x < Math.min(w, (w >> 1) + reach); x += 1) if (pixels[y * w + x] === 0xff000000) { if (a < 0) a = x; b = x; n += 1; }
+    for (let x = Math.max(0, (w >> 1) - reach); x < Math.min(w, (w >> 1) + reach); x += 1) {
+      // (A piece of the disc, and no faint star of its ring that is as good as black.)
+      const from = x;
+      while (x < w && pixels[y * w + x] === 0xff000000) x += 1;
+      if (x - from < Math.max(2, mid.r * 0.15)) continue;
+      if (a < 0) a = from;
+      b = x - 1;
+      n += x - from;
+    }
     if (a >= 0 && n * 3 >= b - a + 1) wide = Math.max(wide, b - a + 1);
   }
   return wide;

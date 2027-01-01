@@ -183,6 +183,11 @@ const OH = lib(mineOut, 'one-hole.js');
 const OM = lib(mineOut, 'one-hole-map.js');
 const bentAt = (x, y) => OM.LAST.shown.some(({ lenses }) => lenses.some((l) => Math.hypot(x - l.x, y - l.y) <= l.r * OH.BENDS + 1));
 let bent = 0;
+/** And the galaxies a hole bends, held back from the crowd and laid one by one (`one-hole-deep.ts`): where each stands, and how far it reaches. */
+const OD = lib(mineOut, 'one-hole-deep.js');
+const { layHeld } = OD;
+let held = [];
+OD.layHeld = (px, all, i, x, y, off, reach, draw) => { held.push([x, y, reach + 1]); return layHeld(px, all, i, x, y, off, reach, draw); };
 const views = [];
 {
   let stamped = 0;
@@ -190,6 +195,7 @@ const views = [];
   let apart = 0;
   for (const [f, k] of [[F0, knot0], [F1, knot1], [F2, knot2]]) {
     for (const z of [20, 32]) {
+      held = [];
       const [b, m] = both(f, k.x, k.y, z);
       const c = crowdNow();
       stamped += c.stamped;
@@ -200,6 +206,7 @@ const views = [];
         const y = Math.floor(i / W) + 0.5;
         let inside = false;
         for (let j = 0; !inside && j < c.n; j += 1) inside = Math.hypot(x - c.x[j], y - c.y[j]) <= reachOf(c, j);
+        for (const [hx, hy, reach] of held) inside ||= Math.hypot(x - hx, y - hy) <= reach;
         if (!inside && bentAt(x, y)) bent += 1;
         else if (!inside) outside += 1;
       }
