@@ -7,7 +7,7 @@ import { soundFacts, type Sound } from './sounds';
 /** One thing to hear: its label, its name, who it is by. A touch plays it; the one that is on says so, and a touch there pauses. */
 export default function SoundRow({ sound, among, hearing, first = false, onPressed }: { sound: Sound; among: readonly Sound[]; hearing: Hearing; first?: boolean; onPressed?: (sound: Sound) => void }) {
   const on = hearing.onId === sound.id;
-  const says = hearing.coming === sound.id ? 'It is coming…' : hearing.none === sound.id ? 'This one can’t be played.' : on ? (hearing.playing ? 'Playing' : 'Paused') : null;
+  const says = hearing.coming === sound.id || (on && hearing.loads) ? 'It is coming…' : hearing.none === sound.id ? 'This one can’t be played.' : on ? (hearing.playing ? 'Playing' : 'Paused') : null;
   return (
     <li className="way-sound" data-on={on || hearing.coming === sound.id || undefined}>
       <button

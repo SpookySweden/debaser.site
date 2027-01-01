@@ -83,7 +83,7 @@ export function useHearing() {
     };
   }, []);
 
-  return { press, coming, none, onId, index: on?.index ?? 0, playing: player.playing };
+  return { press, coming, none, onId, index: on?.index ?? 0, playing: player.playing, /** Asked for, and not a sound of it here yet. */ loads: player.playing && player.elapsed === 0 && !(player.duration > 0) };
 }
 export type Hearing = ReturnType<typeof useHearing>;
 

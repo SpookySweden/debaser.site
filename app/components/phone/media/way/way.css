@@ -462,8 +462,8 @@
   outline: var(--border-width-thick) solid var(--dye-flavine);
 }
 
-/* (Four words in a row: each as wide as it needs.) */
-.way-read .way-parts button {
+/* (Long words in a row: each as wide as it needs.) */
+:is(.way-read, .way-listen) .way-parts button {
   flex: auto;
   padding: 0 calc(var(--spacing) * 1);
   font-size: var(--text-heading);

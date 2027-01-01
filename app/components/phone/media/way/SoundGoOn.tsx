@@ -1,12 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import { useHeardBefore, type Hearing } from './hear';
+import { keptNow } from './kept';
 import Pic from './Pic';
 import { longWords, type Sound } from './sounds';
 
 /** What one has begun to hear, each where one left it. */
 export default function SoundGoOn({ kinds, title, hearing, onPressed }: { kinds: readonly Sound['kind'][]; title: string; hearing: Hearing; onPressed?: (sound: Sound) => void }) {
-  const mine = useHeardBefore().filter((each) => kinds.includes(each.thing.kind)).slice(0, 12);
+  // (What is touched in the list below comes here the next time: now it would push the list away under the finger.)
+  const [then] = useState(() => new Set(keptNow().heard.map((each) => each.thing.id)));
+  const mine = useHeardBefore().filter((each) => then.has(each.thing.id) && kinds.includes(each.thing.kind)).slice(0, 12);
   if (mine.length === 0) return null;
   return (
     <section aria-label={title}>
