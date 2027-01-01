@@ -3,7 +3,9 @@
  * Only for a ring seen from afar (a galaxy is a few dots). What is on the picture comes back; its ink is mixed outside.
  * Built by build.sh. Only + - * / and roots.
  */
+#include <wasm_simd128.h>
 typedef double F;
+typedef v128_t V;
 #define PUT(name) __attribute__((export_name(name)))
 #define IDS 18432
 #define EACH 8
@@ -231,6 +233,42 @@ PUT("stars") int stars(int n, int off) {
       const F apart = least2(0.5, 1 / (rho * r * room)), /* (WIDEST) */ c1 = cosine(turns), s1 = sine(turns), own1 = light, thin = strokes * light;
       const int most1 = thin * stwo > leastStroke ? 4 : thin * sone > leastStroke ? 2 : 0;
       for (int e = 0; e <= most1; e += 1) {
+      if (e > 0 && on >= 1 && !(paired > 0)) {
+        /* The rest of a stroke, a cell to either side of it at once: the same sums as below, where all that is nothing for a star in the ring is left out. */
+#define D2(v) wasm_f64x2_splat(v)
+#define AD wasm_f64x2_add
+#define SB wasm_f64x2_sub
+#define ML wasm_f64x2_mul
+#define DV wasm_f64x2_div
+        const F k = (e + 1) >> 1, own2 = (thin * (e > 2 ? stwo : sone)) * least2(1, many - q);
+        const V v = wasm_f64x2_make(-k * apart, k * apart), vv = ML(v, v);
+        const V cv = SB(D2(1), ML(vv, SB(D2(0.5), DV(vv, D2(24))))), sv = ML(v, SB(D2(1), DV(vv, D2(6))));
+        const V c2 = SB(ML(D2(c1), cv), ML(D2(s1), sv)), s2 = AD(ML(D2(s1), cv), ML(D2(c1), sv));
+        const V a2 = ML(D2(rho), SB(ML(D2(c0), c2), ML(D2(s0), s2))), b2 = ML(D2(rho), AD(ML(D2(s0), c2), ML(D2(c0), s2)));
+        const F lift = THICK * (l3 - 0.5) * rho;
+        V x2 = SB(AD(ML(a2, D2(ax)), ML(b2, D2(bx))), D2(lift * bx * 0.4)), y2 = AD(AD(ML(a2, D2(ay)), ML(b2, D2(by))), D2(lift));
+        const V z2 = AD(ML(a2, D2(az)), ML(b2, D2(bz)));
+        const V beta = wasm_f64x2_pmax(D2(1e-4), wasm_f64x2_sqrt(AD(ML(x2, x2), ML(y2, y2)))), R = wasm_f64x2_sqrt(AD(ML(beta, beta), ML(z2, z2)));
+        const V t = SB(D2(0.5), DV(ML(D2(0.5), z2), R)), u1 = DV(D2(1), R);
+        const V ways2 = wasm_f64x2_make(lightAt(direct, wasm_f64x2_extract_lane(t, 0), wasm_f64x2_extract_lane(u1, 0), MOST), lightAt(direct, wasm_f64x2_extract_lane(t, 1), wasm_f64x2_extract_lane(u1, 1), MOST));
+        const V bends = ML(ML(ML(ML(D2(m4), R), t), t), ways2);
+        const V far = ML(DV(AD(beta, wasm_f64x2_sqrt(AD(ML(beta, beta), ML(D2(4), bends)))), D2(2)), D2(1 + (room - 1)));
+        const V X2 = AD(D2(x0), ML(ML(DV(x2, beta), far), D2(r))), Y2 = AD(D2(y0), ML(ML(DV(y2, beta), far), D2(r)));
+        const V toward = wasm_f64x2_neg(AD(ML(wasm_f64x2_neg(s2), D2(c0 * az + s0 * bz)), ML(c2, D2(c0 * bz - s0 * az))));
+        const V half = SB(D2(0.5), ML(D2(0.5), toward));
+        const V shine = ML(D2(own2), AD(D2(1), SB(AD(ML(ML(ML(half, half), D2(1 - away)), D2(1.2)), D2(away)), D2(1))));
+        const V glows2 = hot > 0 ? ML(D2(hot * glow), SB(D2(1.08), ML(D2(0.2), toward))) : D2(0);
+        F Xs[2], Ys[2], Zs[2], Ls[2], Gs[2];
+        wasm_v128_store(Xs, X2); wasm_v128_store(Ys, Y2); wasm_v128_store(Zs, z2); wasm_v128_store(Ls, shine); wasm_v128_store(Gs, glows2);
+        const int kind = l1 < 0.22 ? 0 : l3 < 0.55 ? 1 : 2;
+        for (int n2 = 0; n2 < 2; n2 += 1) {
+          if (wide > 0 && (Xs[n2] < 0 || Ys[n2] < 0 || Xs[n2] >= wide || Ys[n2] >= high)) continue;
+          if (!(Ls[n2] > 0.03)) continue;
+          ox[out] = Xs[n2]; oy[out] = Ys[n2]; oz[out] = (float)Zs[n2]; ol[out] = Ls[n2]; oh[out] = Gs[n2]; op[out] = hot; om[out] = m; oq[out] = q; ok[out] = kind; out += 1;
+        }
+        e += 1;
+        continue;
+      }
       const F v = e == 0 ? 0 : (e & 1) == 1 ? -((e + 1) >> 1) * apart : ((e + 1) >> 1) * apart;
       const F cv = 1 - v * v * (0.5 - (v * v) / 24), sv = v * (1 - (v * v) / 6);
       light = e == 0 ? own1 : thin * (e > 2 ? stwo : sone);

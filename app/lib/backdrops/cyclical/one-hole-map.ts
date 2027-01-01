@@ -884,13 +884,19 @@ export function gatherBehind(b: Behinds, { matterX, matterY, matterIn }: { matte
     addBehind(b, x, y, ink(i), i);
   }
 }
+/** One ink laid over another by so much, in 256ths: as `mix`, all three colours at once. (Thousands of cells a picture.) */
+function blended(from: number, to: number, share: number): number {
+  const k = Math.round(share * 256);
+  const rest = 256 - k;
+  return (0xff000000 | (((from & 0xff00ff) * rest + (to & 0xff00ff) * k) >>> 8 & 0xff00ff) | (((from & 0xff00) * rest + (to & 0xff00) * k) >>> 8 & 0xff00)) >>> 0;
+}
 export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void {
   const { w, h, ground } = ask;
   let ink = 0;
   const put = (px: number, py: number, share: number): void => {
     if (px < 0 || py < 0 || px >= w || py >= h || !(share > 0.08)) return;
     const i = Math.floor(py) * w + Math.floor(px);
-    pixels[i] = share >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, share);
+    pixels[i] = share >= 1 ? ink : blended(pixels[i] === 0 ? ground : pixels[i], ink, share);
   };
   const holesOf = (n: number): Lens[] => b.lists[b.tiles[(b.y[n] >> 3) * b.across + (b.x[n] >> 3)]];
   if (b.kept !== null) layKept(pixels, w, h, ground, b, b.kept, holesOf);
@@ -930,7 +936,7 @@ function layKept(pixels: Uint32Array, w: number, h: number, ground: number, b: B
     for (let k = arcs.from[q], end = k + arcs.many[q]; k < end; k += 1) {
       const i = cells[k];
       const share = shares[k];
-      pixels[i] = share >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, share);
+      pixels[i] = share >= 1 ? ink : blended(pixels[i] === 0 ? ground : pixels[i], ink, share);
     }
   }
 }
