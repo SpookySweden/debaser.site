@@ -143,9 +143,9 @@
   text-underline-offset: 0.2em;
 }
 
-/* Where one writes: its own size, over the site's for every field. */
-.ft-field.ft-field > * {
-  font-size: var(--text-display);
+/* Where one writes: as large as what one reads (the site's own rule for a phone's fields takes its size from this name). */
+.ft-field {
+  --text-field-phone: var(--text-display);
 }
 
 .ft-writer {

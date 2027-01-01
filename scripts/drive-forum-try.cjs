@@ -165,7 +165,7 @@ const PARTS = {
         const keys = [...box.querySelectorAll('button, textarea')].filter((each) => each.offsetParent !== null);
         return [
           ...keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className || each.tagName} ${each.offsetWidth}x${each.offsetHeight}`),
-          ...[...box.querySelectorAll('.ft-words, .ft-title')].filter((each) => parseFloat(getComputedStyle(each).fontSize) < 18).map((each) => `small words ${getComputedStyle(each).fontSize}`),
+          ...[...box.querySelectorAll('.ft-words, .ft-title, textarea')].filter((each) => parseFloat(getComputedStyle(each).fontSize) < 18).map((each) => `small words ${getComputedStyle(each).fontSize}`),
           ...[...box.querySelectorAll('.ft-sleeve')].filter((each) => each.scrollWidth > each.clientWidth + 1).map((each) => `${each.id} ${each.scrollWidth} wide`),
         ];
       });
