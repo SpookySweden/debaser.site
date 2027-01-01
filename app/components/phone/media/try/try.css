@@ -435,8 +435,13 @@
   font-size: var(--text-headline);
 }
 
+/* (On paper of its own: a cover goes on under it.) */
 .try-under[data-wall] {
+  bottom: var(--try-foot);
+  padding-top: calc(var(--spacing) * 2);
+  padding-bottom: calc(var(--spacing) * 2);
   text-align: center;
+  background: var(--color-paper);
 }
 
 .try-under[data-wall] .try-act {
@@ -511,7 +516,7 @@
 }
 
 .try-divider {
-  border: 0;
+  border: var(--border-width-line) solid var(--dye-black);
   background: var(--dye-vellum);
 }
 
@@ -526,6 +531,7 @@
   white-space: nowrap;
   color: var(--dye-black);
   background: var(--dye-vellum);
+  border: var(--border-width-line) solid var(--dye-black);
 }
 
 .try-tab {

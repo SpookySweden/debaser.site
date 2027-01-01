@@ -350,11 +350,13 @@ class WallEngine {
 
   private sleeve(c: CanvasRenderingContext2D, thing: Thing, x: number, y: number, side: number, words: boolean) {
     const { inks } = this;
-    c.fillStyle = words ? inks.dye : inks.quiet;
-    c.globalAlpha = words ? 1 : 0.25;
+    // (From afar its words can't be read: then it is a quiet square, not a loud one.)
+    const loud = words && side >= 60;
+    c.fillStyle = loud ? inks.dye : inks.quiet;
+    c.globalAlpha = loud ? 1 : 0.25;
     c.fillRect(x, y, side, side);
     c.globalAlpha = 1;
-    if (!words || side < 60) return;
+    if (!loud) return;
     const size = Math.max(11, side * 0.115);
     c.fillStyle = inks.onDye;
     c.font = `600 ${size}px ${inks.strong}`;

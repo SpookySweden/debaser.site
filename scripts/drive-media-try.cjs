@@ -134,6 +134,14 @@ async function look(browser, which, theme) {
     await sleep(1500);
     say('a push brings its neighbour', (await title()) !== first, `${first} > ${await title()}`);
     await shot('5-neighbour');
+    const stands = () => page.evaluate(() => `level ${document.querySelector('.try-wall')?.dataset.level}, steps ${window.history.state?.tryDepth ?? 0}`);
+    const levels = [await stands()];
+    for (let n = 0; n < 2 && (await page.locator('.try-further').count()) > 0; n += 1) {
+      await tapOn('.try-further');
+      await sleep(1400);
+      levels.push(await stands());
+    }
+    say('STEP BACK goes one level at a time', levels.join(' > ') === 'level 2, steps 2 > level 1, steps 1 > level 0, steps 0', levels.join(' > '));
   } else {
     const first = await title();
     await swipe(mid, HEIGHT * 0.66, mid, HEIGHT * 0.36, 180);
