@@ -254,7 +254,7 @@ const PARTS = {
 
   /** Does the record leave anything behind when it makes room, and is the record inside there at once? With `--gpu` it is the graphics card that is asked. */
   async trails(browser) {
-    const CURES = { asis: '', hide: ":root[data-door-try='out'] .disc-root { visibility: hidden; }", layer: '.door-record, .door-vinyl { will-change: transform; }' };
+    const CURES = { asis: '', hide: ":root[data-door-try='out'] .disc-root { visibility: hidden; }" };
     for (const cast of [false, true]) for (const [cure, css] of Object.entries(CURES)) {
       const { page, cdp, go, context } = await phone(browser, { signedIn: false, dpr: 1 });
       await ownPictures(page);
@@ -389,11 +389,19 @@ async function filmOf(browser, frames) {
   await maker.goto('http://film.test/page');
   return maker.evaluate(async (times) => {
     const canvas = document.querySelector('canvas');
-    const shots = await Promise.all(times.map(async (_, i) => createImageBitmap(await (await fetch(`/${i}`)).blob())));
-    canvas.width = shots[0].width - (shots[0].width % 2);
-    canvas.height = shots[0].height - (shots[0].height % 2);
+    // The pictures as files, and only a few of them opened at a time: a thousand open ones are more than a browser holds.
+    const files = await Promise.all(times.map(async (_, i) => (await fetch(`/${i}`)).blob()));
+    const open = new Map();
+    const shot = (i) => {
+      if (i < files.length && !open.has(i)) open.set(i, createImageBitmap(files[i]));
+      return open.get(i);
+    };
+    const first = await shot(0);
+    canvas.width = first.width - (first.width % 2);
+    canvas.height = first.height - (first.height % 2);
     const draw = canvas.getContext('2d');
-    draw.drawImage(shots[0], 0, 0);
+    draw.drawImage(first, 0, 0);
+    open.delete(0);
     const type = ['video/mp4;codecs=avc1.64002A', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
     const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 3600000 });
     const parts = [];
@@ -402,9 +410,13 @@ async function filmOf(browser, frames) {
     recorder.start(1000);
     const from = performance.now();
     for (let i = 0; i < times.length; i += 1) {
+      for (let ahead = 1; ahead <= 10; ahead += 1) shot(i + ahead);
+      const picture = await shot(i);
       const wait = times[i] * 1000 - (performance.now() - from);
       if (wait > 2) await new Promise((done) => setTimeout(done, wait));
-      draw.drawImage(shots[i], 0, 0);
+      draw.drawImage(picture, 0, 0);
+      picture.close();
+      open.delete(i);
     }
     await new Promise((done) => setTimeout(done, 400));
     recorder.stop();

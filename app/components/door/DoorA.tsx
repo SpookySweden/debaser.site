@@ -100,7 +100,9 @@ export default function DoorA({ phone }: { phone: boolean }) {
       speed += (wanted - speed) * (1 - Math.exp(-passed / 400));
       turned += passed * speed * (1 + rush * 20);
       before = time;
-      vinyl?.size(w, h, 2, black, white);
+      // On a phone it is drawn only as far down as it is seen: a browser may leave out a drawing that is mostly covered.
+      const down = w > h || gone.current !== null ? h : Math.min(h, panel.current?.offsetTop ?? h);
+      vinyl?.size(w, down, 2, black, white);
       const field_ = light ? worn.ink : paper;
       vinyl?.draw({ x: lies.x, y: lies.y, radius: lies.R, rim: turned, record: turned, fieldA: field_, fieldB: field_, lightA: worn.ink, lightB: worn.ink, mix: 0, paper, page: 0, face: 1, rush });
       for (const each of [record.current, label.current]) {
