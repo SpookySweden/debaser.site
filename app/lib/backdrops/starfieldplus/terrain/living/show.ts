@@ -32,7 +32,7 @@ export function dress(m: Maps, S: Worn): boolean {
     // BURNING now: the front, a ragged line of some metres; it goes on by the next hour.
     if (isIn && m.fire[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))] === 1 && wave(X / 0.35, Y / 0.35, 78) + 0.6 * wave(X / 0.12, Y / 0.12, 79) > 0.1) { marks[k] = EMBER; soft(k); continue; }
     const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 4.4 * near * (1 - near);
-    if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
+    if (((isIn ? at(m.snow, u, v) * rim : 0) + (rim < 1 ? snowBeyond(m, S.h[k]) * (1 - rim) : 0)) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
     if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.46) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
@@ -69,7 +69,11 @@ const meanOf = (a: Int16Array): number => { let s = 0; for (let c = 0; c < a.len
 const blackOf = (m: Maps): Int16Array => once(m, 'black wide', (c) => wide(blackAt(m), c));
 /** The mean of the nine places round one: an edge is then some 90 m wide, room enough to be torn in; the middle stays whole. */
 const wide = (a: Int16Array, c: number): number => { const x = c % N, y = (c - x) / N; let s = 0, n = 0; for (let j = Math.max(0, y - 1); j <= Math.min(N - 1, y + 1); j += 1) for (let i = Math.max(0, x - 1); i <= Math.min(N - 1, x + 1); i += 1) { const w = (i === x ? 2 : 1) * (j === y ? 2 : 1); s += a[j * N + i] * w; n += w; } return Math.round(s / n); };
-const blackAt = (m: Maps): Int16Array => once(m, 'black', (c) => (m.ash[c] === 0 || m.ash[c] > 500 ? 0 : Math.max(0, Math.min(100, Math.round(100 - ((m.green[c] + m.straw[c] - 150) * open(m, c)) / 900)))));
+const blackAt = (m: Maps): Int16Array => once(m, 'black', (c) => (m.ash[c] === 0 || m.ash[c] > SOOT[1] ? 0 : Math.round(Math.max(0, Math.min(100, 100 - ((m.green[c] + m.straw[c] - 150) * open(m, c)) / 900)) * Math.min(1, (SOOT[1] - m.ash[c]) / (SOOT[1] - SOOT[0])))));
+/** Rain washes soot and ash in: black for so many days at the most, and after the second none is seen, whatever has grown. (So ground that lost its first grass again in winter is bare and not black. Ours, not measured.) */
+const SOOT = [60, 150] as const;
+/** Past the piece's edge as much snow lies as lies in it at that height (fifty metres of height together). */
+function snowBeyond(m: Maps, h: number): number { const a = once(m, 'snow by height', () => 0), n = (v: number): number => Math.max(0, Math.min(199, Math.floor(v / 50))); if (a[1000] === 0) { a[1000] = 1; const sum = new Float64Array(200), many = new Float64Array(200); for (let c = 0; c < N * N; c += 3) { const k = n(m.P.high[c] / 10); sum[k] += m.snow[c]; many[k] += 1; } let last = 0; for (let k = 0; k < 200; k += 1) { if (many[k] > 20) last = sum[k] / many[k]; a[k] = Math.min(30000, last); } } return a[n(h)]; }
 const goneOf = (m: Maps): Int16Array => once(m, 'gone', (c) => (m.woodTo[c] === 0 ? 0 : Math.round((100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c])));
 const wornOf = (m: Maps): Int16Array => once(m, 'worn', (c) => Math.min(3000, m.worn[c]));
 const shortOf = (m: Maps): Int16Array => once(m, 'short wide', (c) => wide(shortAt(m), c));
