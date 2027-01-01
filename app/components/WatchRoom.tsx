@@ -933,7 +933,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (heard.stop) setNotice("TWO EPISODES IN A ROW WOULDN'T PLAY: THE SERIES STOPPED HERE. [ ▶▶ ] TRIES THE NEXT.");
     return heard.stop;
   };
-  const fileEnded = useEffectEvent(() => {
+  /** What is on reached its end: noted, and the room moves on. */
+  function playedToEnd() {
     // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
     if (entry !== undefined) notePlayEnded(entry.id);
     // WATCH LATER: a saved video played to its end moves to DONE (nothing happens for one that is not on the list).
@@ -944,7 +945,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     const after = afterFile(read.queue);
     if (holdsAtEnd(entry, after.kind === 'black' ? undefined : after.entry, seriesPlaysOn())) return;
     moveOn(false);
-  });
+  }
+  const fileEnded = useEffectEvent(playedToEnd);
 
   /** What is on starts again from the top, for everybody: the room's loop, or the back arrow with nothing before it. */
   function fromTheTop() {
@@ -2651,7 +2653,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             shaped={dressed}
             autoPlay={amHost && live && room.isPlaying}
             // VidLink and VidSrc say when they end: the host's player moves a series on, as its own <video> does.
-            onSourceEnded={playerMovesSeries(amHost, live, entry) ? () => fileEnded() : undefined}
+            onSourceEnded={playerMovesSeries(amHost, live, entry) ? playedToEnd : undefined}
             onRemote={(player) => {
               if (entryId === null) return;
               setRemoteEntry({ entryId, restarts: serverOn ? serverSeen.restarts : 0 });
