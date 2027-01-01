@@ -1,6 +1,8 @@
 /* eslint-disable */
 // @serial: a stopwatch on a REAL graphics card. The new land (?land=1), main beside this tree, by the page's own camera over the prepared landing: one fall from orbit to the ground, each picture timed, and stills at ten heights side by side.
 //   node Temp/land-rides/card.cjs [--was origin/main] [--pictures 900] --shots Temp/land-rides/card-out      Nothing beside it.
+//   ... --cost 3 [--legs fall,15000,3000,700,160,1.7] [--each 240] [--any-card]     WHAT IT COSTS: both trees by turns, so many pairs, a browser of its own for each ride; a fall from 40 km to 40 m and a whole turn at each height. Each picture timed twice: the page's
+//   own thread, and till the card has done it (one cell read back). --any-card: a software card too, for old against new alone.
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const http = require('node:http'), zlib = require('node:zlib'), ts = require('typescript');
@@ -16,6 +18,26 @@ const VIEWS = [['ball', 8.9e6], ['map', 1.8e6], ['coast', 1.6e5], ['country', 15
 const FALL = `const took = [], waited = []; S.dt = 1 / 60;
 for (let i = 0; i < more.n; i += 1) { await DO.at({ up: more.from * Math.pow(more.to / more.from, i / (more.n - 1)) }); S.dt = 1 / 60; const t = performance.now(); step(); took.push(performance.now() - t); await rest(1); waited.push(S.round ? S.round.told.waiting : 0); }
 return { took, waiting: waited.filter((x) => x > 0).length };`;
+const LEG = `const gl = S.round.card.gl, one = new Uint8Array(4), own = [], all = []; let waited = 0, faces = 0; const c = S.camera, R = 6371000;
+for (let i = 0; i < more.n; i += 1) {
+  if (more.leg === 'fall') { c.lh = c.lhAim = Math.log((40000 * Math.pow(0.001, i / (more.n - 1))) / R); c.lhVel = 0; } else { const a = 2 * Math.PI / more.n, [g, t] = [c.g, c.t], x = [g[1] * t[2] - g[2] * t[1], g[2] * t[0] - g[0] * t[2], g[0] * t[1] - g[1] * t[0]]; for (let k = 0; k < 3; k += 1) c.t[k] = c.tAim[k] = t[k] * Math.cos(a) + x[k] * Math.sin(a); }
+  c.gVel.fill(0); c.tVel.fill(0); S.dt = 1 / 60; const t0 = performance.now(); step(); const t1 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); const t2 = performance.now(); own.push(t1 - t0); all.push(t2 - t0); if (S.round.told.waiting > 0) waited += 1; faces += S.round.told.faces; await rest(Math.max(0, 16 - (t2 - t0)));
+}
+return { own, all, waited, faces: faces / more.n };`;
+async function cost(S, pairs) {
+  const legs = arg('--legs', 'fall,15000,3000,700,160,1.7').split(','), each = +arg('--each', 240), any = process.argv.includes('--any-card'), got = {}, sorted = (a) => [...a].sort((x, y) => x - y), at = (a, q) => { const s = sorted(a); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
+  for (let p = 0; p < pairs; p += 1) for (const tree of p % 2 ? ['now', 'was'] : ['was', 'now']) {
+    const B = await chrome.launch({ executablePath: findChrome(), args: any ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
+    try {
+      const page = await B.newPage(); await page.goto('about:blank'); const card = await page.evaluate(() => { const g = new OffscreenCanvas(4, 4).getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none'; }); await page.close();
+      if (p === 0 && tree === 'was') console.log(`the card: ${card}`); if (!any && /swiftshader|basic render|none/i.test(card)) throw new Error('this is no real card: nothing here is worth timing');
+      const T = await open({ w: W, h: H, tree, S, B, hour: 20000, land: 'card' }), q = await T.ask('ready', { things: true, most: 200000 }); if (!q.land) throw new Error(`${tree}: no land: ${q.words.at(-1)}`);
+      for (const leg of legs) { await T.ask('at', { up: leg === 'fall' ? 40000 : +leg }); await T.ask('whole', { most: 200 }); const v = await T.ask('run', { code: LEG, with: { n: each, leg } }); ((got[leg] ??= {})[tree] ??= []).push(v); console.log(`pair ${p + 1} ${tree} ${leg}: till the card has done it ${at(v.all, 0.5).toFixed(1)} / one in twenty ${at(v.all, 0.95).toFixed(1)} ms; the page alone ${at(v.own, 0.5).toFixed(1)} / ${at(v.own, 0.95).toFixed(1)}; faces ${Math.round(v.faces / 1000)}k; pictures that wait for land ${v.waited}`); }
+      await T.close();
+    } finally { await B.close(); }
+  }
+  for (const [leg, g] of Object.entries(got)) { const say = (k, q) => { const d = g.now.map((v, i) => at(v[k], q) - at(g.was[i][k], q)), m = (s) => at(g[s].map((v) => at(v[k], q)), 0.5); return `${m('was').toFixed(1)} -> ${m('now').toFixed(1)} (pairs ${d.map((x) => `${x < 0 ? '' : '+'}${x.toFixed(1)}`).join(', ')})`; }; console.log(`COST ${leg}: middle ${say('all', 0.5)}; one in twenty ${say('all', 0.95)}; the page alone ${say('own', 0.5)}, ${say('own', 0.95)}`); }
+}
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   // (The other tree's own files, by git alone.)
@@ -23,6 +45,7 @@ return { took, waiting: waited.filter((x) => x > 0).length };`;
   const names = git(['ls-tree', '-r', '--name-only', was, '--', 'app', 'public/land']).toString().split('\n').filter(Boolean), all = git(['cat-file', '--batch'], names.map((n) => `${was}:${n}\n`).join(''));
   for (let o = 0, i = 0; i < names.length; i += 1) { const end = all.indexOf(10, o), bytes = Number(all.subarray(o, end).toString().split(' ')[2]), to = path.join(old, names[i]); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, all.subarray(end + 1, end + 1 + bytes)); o = end + 2 + bytes; }
   const S = await serve({ was: old, now: ROOT }), got = {};
+  if (+arg('--cost', 0) > 0) { try { await cost(S, +arg('--cost', 0)); } finally { S.close(); fs.rmSync(old, { recursive: true, force: true }); } process.exit(0); }
   try {
     for (const tree of ['was', 'now']) {
       const B = await chrome.launch({ executablePath: findChrome(), args: ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
