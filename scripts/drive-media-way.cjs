@@ -96,6 +96,13 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     window.localStorage.setItem('debaser.disc.returned.v1', '1');
     window.localStorage.setItem('debaser.site.theme.v3', worn);
     if (kept !== null && window.localStorage.getItem('debaser.media.way.v1') === null) window.localStorage.setItem('debaser.media.way.v1', kept);
+    // The site's one player keeps its element out of the page: whatever plays says so here.
+    window.__sounds = [];
+    const begin = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function play() {
+      if (!window.__sounds.includes(this)) window.__sounds.push(this);
+      return begin.call(this);
+    };
     // How far things already drawn are pushed about.
     window.__moved = 0;
     window.__what = [];
@@ -463,7 +470,7 @@ async function lookread(browser) {
   await p.context.close();
 }
 
-const playing = (page) => page.evaluate(() => [...document.querySelectorAll('audio')].map((each) => ({ src: each.currentSrc.split('/audio/')[1] ?? '', at: each.currentTime, runs: !each.paused })).find((each) => each.src !== '') ?? null);
+const playing = (page) => page.evaluate(() => window.__sounds.map((each) => ({ src: each.currentSrc.split('/audio/')[1] ?? '', at: each.currentTime, runs: !each.paused })).find((each) => each.src !== '') ?? null);
 
 async function listen(browser) {
   const p = await phone(browser);
@@ -478,7 +485,7 @@ async function listen(browser) {
   await page.locator('.way-sound > button').nth(1).tap();
   await page.waitForSelector('.way-sound[data-on]', { timeout: 3000 });
   const answered = Date.now() - t0;
-  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
+  await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
   const first = await playing(page);
   ok('a song plays at a touch', first?.runs === true && first.src.startsWith('internet_archive/songs-11/0'), `${JSON.stringify(first)}, the row answered after ${answered} ms`);
   await sleep(6500);
@@ -504,7 +511,7 @@ async function listen(browser) {
   ok('a book read aloud bears its own name', (await page.locator('.way-sound span > b').first().textContent()) === 'Book 10');
   await page.locator('.way-sound > button').first().tap();
   await page.waitForSelector('.way-hear-parts button', { timeout: 6000 });
-  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
+  await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
   await page.locator('.way-hear-parts button').nth(2).tap();
   await sleep(1500);
   await page.locator('.way-hear-keys button', { hasText: '+30' }).tap();
@@ -520,7 +527,7 @@ async function listen(browser) {
   await sleep(1500);
   ok('another day: READ ALOUD again, and the book to go on with', (await page.locator('.way-goon-sounds i').first().textContent())?.startsWith('Part 3, at 0:3') === true, await page.locator('.way-goon-sounds i').first().textContent().catch(() => 'nothing'));
   await page.locator('.way-goon-sounds button').first().tap();
-  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 29), null, { timeout: 8000 }).catch(() => undefined);
+  await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 29), null, { timeout: 8000 }).catch(() => undefined);
   const again = await playing(page);
   ok('one touch, and it reads on where it was', again?.src === 'internet_archive/aloud-10/2' && again.at > 29 && again.runs, JSON.stringify(again));
   await page.goBack();
