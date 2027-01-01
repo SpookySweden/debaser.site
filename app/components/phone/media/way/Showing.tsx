@@ -53,7 +53,7 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
         </p>
         {film ? (
           <p className="way-players" role="group" aria-label="Which player">
-            <span>{state === 'stands' ? 'Not playing? Try player' : 'Player'}</span>
+            <span>Try player</span>
             {PLAYERS.map((each) => (
               <button key={each.id} type="button" aria-pressed={now.player === each.id} aria-label={`Player ${each.label}`} onClick={() => onChange({ ...now, player: each.id })} data-explain="Plays the same thing in another player.">
                 {each.label}
