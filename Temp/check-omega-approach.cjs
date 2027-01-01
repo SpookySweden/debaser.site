@@ -249,7 +249,7 @@ const TOLD = {
       const self = { onmessage: null, postMessage: (m) => said.push({ ...m, at: now }), requestAnimationFrame: (f) => frames.push(f) };
       class ClothLive {
         constructor() { live = this; this.hand = { wheel: () => { for (const a of asks) if (a.at === now) a.seen = true; }, second: 0, round: 0 }; this.wantsTiles = 0; this.lost = false; this.sizes = []; }
-        begin() {} again() {} size(c) { this.sizes.push(c); } cardTook() { return []; } paint() { return null; }
+        begin() {} again() {} grow() {} size(c) { this.sizes.push(c); } cardTook() { return []; } paint() { return null; }
         picture() { this.wantsTiles = tiles(now / 1000); if (!moves(now / 1000)) return null; if (coming.length > (beat.goal < 20 ? 1 : 0)) two += 1; const from = Math.max(now, coming.at(-1)?.at ?? 0); const p = { at: from + cost(now / 1000, pics.length, size), made: now }; coming.push(p); pics.push(p); for (const a of asks) if (a.done === undefined) a.done = p.at; return { parts: 0, pieces: 0, galaxies: 0 }; }
         done() { const p = coming.at(-1); return new Promise((word) => { p.word = word; }); }
       }

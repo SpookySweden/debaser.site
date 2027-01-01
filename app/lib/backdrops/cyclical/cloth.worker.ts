@@ -58,8 +58,12 @@ const tell: { between: number[]; card: number[]; took: number[]; missing: number
 let came: (() => void) | null = null;
 /** The quickest first. */
 const ORDER: readonly By[] = ['compute', 'card', 'kernel'];
-/** So many tiles lie ready: by compute a tile takes 99 kB, by the card 165. (Under 1,600 a wide picture round the rope is never whole.) */
-const ROOM: Readonly<Record<By, number>> = { compute: 31 * 52, card: 31 * 31, kernel: 31 * 20 };
+/** So many tiles lie ready: by compute a tile takes 99 kB, by the card 165. */
+const ROOM: Readonly<Record<By, number>> = { compute: 31 * 31, card: 31 * 31, kernel: 31 * 20 };
+/** By compute, for a picture of more cells than this: under 1,600 a wide one round the rope is never whole. */
+const WIDE = 90_000;
+const WIDE_ROOM = 31 * 52;
+const roomy = () => { if (cells * high > WIDE) live?.grow(WIDE_ROOM); };
 
 async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void> {
   const get = async (name: string) => { const r = await fetch(`${asked.base}/${name}`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; };
@@ -94,6 +98,8 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   live = made;
   const first = await before(made);
   if (first > HEAVY) { scope.postMessage({ kind: 'larger' }); await new Promise<void>((done) => { resized = done; setTimeout(done, 300); }); }
+  roomy();
+  settled = true;
   scope.postMessage({ kind: 'open', by, why: whys.join('; '), first });
   start_();
 }
@@ -125,7 +131,9 @@ function frame(now: number): void {
 /** The card is done with a picture. */
 function word(): void { atCard -= 1; if (held && !full() && running && !resting && live !== null && !live.lost) make(beat); }
 
-function resize(): void { sizes = false; live?.size(cells, high); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } }
+/** Its first size is found: until then no room is made for a wide one. */
+let settled = false;
+function resize(): void { sizes = false; live?.size(cells, high); if (settled) roomy(); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } }
 
 /** One picture, for this beat of the screen. */
 function make(now: number): void {

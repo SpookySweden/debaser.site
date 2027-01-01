@@ -5,6 +5,7 @@
  * --hand: how long from the hand's move to the picture that shows it, and the beat on the screen itself (the browser's own trace: ride-hand.cjs).
  * (The page may take larger dots by itself, once: then the seconds count from there, and every line is told for before and after.)
  * --near: it stays by the rope (8 to 9.5 s of the film, where it is dearest). --memory: the whole browser's memory, before and after.
+ * --swap a=b: in the built page's code, to try another number without building anew.
  * --slow: tiles over a line of 30 Mbit and 20 ms. The cloth lies in OMEGA_CLOTH_DIR, or on the laptop in speed\web-approach-cloths. */
 'use strict';
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawnSync } = require('node:child_process'); const hand = require('./ride-hand.cjs'); const chromium = hand.playwright();
@@ -26,8 +27,9 @@ function unfit() {
 }
 /** Memory of this browser and its children only, in MB (private bytes). */
 function memory(pid) {
-  const text = spawnSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, PrivatePageCount; $mine = @(${pid}); do { $n = $mine.Count; $mine = @($mine + ($all | Where-Object { $mine -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique) } while ($mine.Count -gt $n); ($all | Where-Object { $mine -contains $_.ProcessId } | Measure-Object PrivatePageCount -Sum).Sum`], { encoding: 'utf8', windowsHide: true }).stdout;
-  return Number(text) / 1e6;
+  const text = spawnSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, PrivatePageCount, CommandLine; $mine = @(${pid}); do { $n = $mine.Count; $mine = @($mine + ($all | Where-Object { $mine -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique) } while ($mine.Count -gt $n); $all | Where-Object { $mine -contains $_.ProcessId } | ForEach-Object { $k = if ($_.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'browser' }; "$k $($_.PrivatePageCount)" }`], { encoding: 'utf8', windowsHide: true }).stdout;
+  const by = {}; let sum = 0; for (const l of text.split('\n')) { const m = /^(\S+) (\d+)/.exec(l); if (m) { by[m[1]] = (by[m[1]] ?? 0) + Number(m[2]) / 1e6; sum += Number(m[2]) / 1e6; } }
+  return `${sum.toFixed(0)} (${Object.entries(by).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')})`;
 }
 (async () => {
   if (WINDOW) { const why = unfit(); if (why) { console.log(`NOT BEGUN: ${why}`); process.exit(5); } const s = untouched(); console.log(`last touched ${s.toFixed(0)} s ago`); if (!(s > 600)) { console.log('NOT BEGUN: somebody is at the computer'); process.exit(5); } hand.watch(); }
@@ -38,9 +40,10 @@ function memory(pid) {
     try {
       hand.natural(WINDOW); const room = ROOM ? await hand.room(browser, BASE, WINDOW, OUT) : null;
       const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log' && !/Failed to load/.test(m.text())) console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('response', (r) => { if (r.status() >= 400) bad[`${r.status()} ${r.url().replace(/^.*?\/\/[^/]*/, '').slice(0, 60)}`] = 1; }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
-      const bad = {}; const files = []; page.on('response', (r) => { if (/\/api\/omega\/cloth\//.test(r.url()) && !r.fromServiceWorker()) files.push([Date.now(), Number(r.headers()['content-length'] ?? 0)]); }); const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
+      const bad = {}; const files = []; page.on('response', (r) => { if (/\/api\/omega\/cloth\//.test(r.url()) && !r.fromServiceWorker()) files.push([Date.now(), Number(r.headers()['content-length'] ?? 0)]); }); const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid)}`); };
+      if (args.includes('--swap')) { const [from, to] = opt('--swap').split('='); let swapped = 0; await page.context().route('**/_next/static/**/*.js', async (route) => { const r = await route.fetch(); const text = await r.text(); if (text.includes(from)) swapped += 1; await route.fulfill({ response: r, body: text.split(from).join(to) }); }); page.on('close', () => console.log(`     swapped ${from} for ${to} in ${swapped} files`)); }
       if (WINDOW) { await hand.front(page); if (room) { await hand.covered(room); await page.bringToFront(); } }
-      if (args.includes('--memory')) { await page.goto(`${BASE}/forum`); await sleep(6000); note('the site as it is'); }
+      if (args.includes('--memory')) { await page.goto(`${BASE}/forum`); await sleep(8000); note('the site as it is'); }
       if (args.includes('--slow')) { const c = await page.context().newCDPSession(page); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 30e6 / 8, uploadThroughput: 10e6 / 8 }); }
       const t0 = Date.now(); await page.goto(`${BASE}/omega/approach${by === 'own' ? '' : `?by=${by}`}`); await page.waitForFunction(() => ['open', 'floor', 'failed'].includes(document.querySelector('[data-said]')?.getAttribute('data-said')), null, { timeout: 60000 });
       console.log(`${size} asked for ${by}: ${await page.locator('[data-said]').getAttribute('data-said')} ${await page.locator('[data-said]').getAttribute('data-why')}, by ${await page.locator('[data-said]').getAttribute('data-by')}, after ${Date.now() - t0} ms; a picture before it was seen ${await page.locator('[data-said]').getAttribute('data-first')} ms, dots ${await page.locator('[data-said]').getAttribute('data-dots')} px; canvas ${await page.evaluate(() => { const c = document.querySelector('[data-said] canvas'); return `${c.width} x ${c.height} shown ${c.clientWidth} x ${c.clientHeight}`; })}`);
@@ -68,7 +71,7 @@ function memory(pid) {
       { let most = 0; for (let a = 0, b = 0; b < files.length; b += 1) { while (files[b][0] - files[a][0] > 60000) a += 1; most = Math.max(most, b - a + 1); } console.log(`     files of the cloth: ${files.length}, ${(files.reduce((s, x) => s + x[1], 0) / 1e6).toFixed(1)} MB; the most within a minute ${most}`); } console.log(`     refused: ${Object.keys(bad).join(', ') || 'nothing'}`); for (const d of new Set(rows.map((r) => r.dots))) { say(`at ${d} px, whole`, (r) => r.dots === d); for (const [a, b] of [[0, 5.5], [5.5, 8], [8, 9.6]]) say(`at ${d} px, ${a} to ${b} s`, (r) => r.dots === d && r.second >= a && r.second < b); }
       if (felt) for (const line of felt) console.log(`HAND ${size} ${by}: ${line}`);
       if (all.length > 1) { await page.reload(); await page.waitForFunction(() => document.querySelector('[data-said]')?.dataset.dots); console.log(`     the next visit begins with ${await page.evaluate(() => document.querySelector('[data-said]').dataset.dots)} px`); }
-      if (args.includes('--memory')) { note('after the ride'); console.log(`MEMORY ${size} ${by}, the whole browser in MB: ${held.join(', ')}`); }
+      if (args.includes('--memory')) { note('after the ride'); await sleep(4000); note('four seconds later'); await page.goto(`${BASE}/forum`); await sleep(8000); note('back on the site'); console.log(`MEMORY ${size} ${by}, the whole browser in MB: ${held.join(', ')}`); }
     } catch (e) { red = 1; console.log(`RED ${size} ${by}: ${e.message.slice(0, 500)}`); } finally { await browser.close(); await server.close(); }
   }
   process.exit(red);

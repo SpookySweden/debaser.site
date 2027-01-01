@@ -313,10 +313,22 @@ export class ClothCompute {
   get lost(): boolean { return this.gone; }
 
   /** Room for so many tiles; what lay there before is gone. Says how many there are now. */
-  room(tiles: number): number {
+  room(tiles: number): number { this.tiles?.destroy(); this.tiles = null; this.held = 0; return this.grow(tiles); }
+  private held = 0;
+  /** Room for so many, and what lies there stays. */
+  grow(tiles: number): number {
     const many = Math.min(tiles, Math.floor(Math.min(this.on.limits.maxStorageBufferBindingSize, this.on.limits.maxBufferSize) / TILE_BYTES));
-    this.tiles?.destroy();
-    this.tiles = this.buffer(many * TILE_BYTES, BUFFER.STORAGE | BUFFER.TO);
+    if (many <= this.held) return this.held;
+    const old = this.tiles;
+    const now = this.buffer(many * TILE_BYTES, BUFFER.STORAGE | BUFFER.TO | BUFFER.FROM);
+    if (old !== null) {
+      const e = this.on.createCommandEncoder();
+      e.copyBufferToBuffer(old, 0, now, 0, this.held * TILE_BYTES);
+      this.on.queue.submit([e.finish()]);
+      old.destroy();
+    }
+    this.tiles = now;
+    this.held = many;
     this.groups = null;
     return many;
   }

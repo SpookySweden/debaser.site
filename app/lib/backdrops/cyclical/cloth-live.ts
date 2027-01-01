@@ -73,10 +73,13 @@ export class ClothLive {
 
   /** The coarse web goes in first and stays. */
   begin(start: Map<string, Tile>): void {
-    const many = this.drawer.room(this.room);
-    for (let n = 0; n < many; n += 1) { this.tileIn.push(-1); this.middles.push(null); this.used.push(-1); this.kept.push(false); }
+    this.slots(this.drawer.room(this.room));
     for (const [name, tile] of start) { const id = this.idOf(name); if (id >= 0) this.shelve(id, tile, true); }
   }
+
+  private slots(many: number): void { for (let n = this.tileIn.length; n < many; n += 1) { this.tileIn.push(-1); this.middles.push(null); this.used.push(-1); this.kept.push(false); } }
+  /** More tiles at hand from now on (by compute; the others keep what they have). */
+  grow(room: number): void { if (this.drawer instanceof ClothCompute) this.slots(this.drawer.grow(room)); }
 
   private idOf(name: string): number {
     const known = this.names.get(name);
