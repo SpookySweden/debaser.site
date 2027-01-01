@@ -156,8 +156,15 @@ async function play(page, label) {
         if (width === 390) await page.locator('[data-dock-hide="stays"]').first().dispatchEvent('click').catch(() => undefined);
         await page.mouse.move(200, 200);
         await sleep(1000);
-        await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.scrollIntoView({ block: 'center' }));
-        await sleep(500);
+        // By the wheel, as a person gets there: a scroll that can't be made is a picker that can't be reached.
+        for (let turn = 0; turn < 30; turn += 1) {
+          const top = await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect().top ?? null);
+          if (top === null || (top > 150 && top < height - 300)) break;
+          await page.mouse.move(Math.round(width / 2), Math.round(height * 0.7));
+          await page.mouse.wheel(0, top > 150 ? 120 : -120);
+          await sleep(400);
+        }
+        await sleep(600);
         await page.screenshot({ path: `${SHOTS}/kino-subtitles-${theme === 'dark' ? 'dark' : 'light'}-${width}.png` });
         const seen = await page.evaluate(() => {
           const box = document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect();
