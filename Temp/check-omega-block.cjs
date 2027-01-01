@@ -336,16 +336,13 @@ part('law', () => {
     ok(strangers === 0, `f ${f}: and no stranger (${strangers})`);
     const [half, there] = at(0.5);
     const like = likeness(nought, half, run.env.w, run.env.h);
-    // (Where 700 are left of 18,000 each of the ten that come or go counts for more: 0.974 with no hole drawn at all, measured on 1 January 2027. It was 0.988 by the glow round the older holes, the same in both pictures; ONE BLACK HOLE has none.)
-    ok(like > (living > 5000 ? 0.98 : 0.97), `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
+    ok(like > 0.98, `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
   }
 });
 
 /* ---------------------------------------------------------------- 4. turning */
 part('turn', () => {
   const run = turned();
-  // (Once before it: the first picture of a view is not yet the one it settles to, below.)
-  run.draw();
   const before = run.draw();
   const cam = { ...run.state.cosmos.root.cam };
   run.act(BLOCK.turn);
@@ -367,15 +364,12 @@ part('turn', () => {
   run.step(330, 0);
   const root = run.state.cosmos.root;
   ok(run.b.angle === 0 && run.b.off === 0 && root.cam.x === cam.x && root.cam.y === cam.y, 'B turns it home, to the same place');
-  // (In the first picture of a view the tiny rings of ONE BLACK HOLE are at their last step, from the second on between that and the next: `TINY` in `one-hole-map.ts`. `before` was looked at for a while: so is this.)
-  run.draw();
   ok(off(before, run.draw()) === 0, 'and the map is the map again, dot for dot');
   ok(run.says().view === 'map', 'and says so');
   // From past half a turn, on round.
   Object.assign(run.b, { angle: 200, off: 1 });
   run.act(BLOCK.map);
   run.step(400, 0);
-  run.draw();
   ok(run.b.angle === 0 && run.b.off === 0 && off(before, run.draw()) === 0, `turned past half way, it goes home on round (${run.b.angle} degrees)`);
   // Dragged off the middle and turned: the screen's middle stays, or the universe's.
   for (const still of ['screen', 'universe']) {
@@ -510,8 +504,6 @@ part('let', () => {
   };
   const hold = (run, what) => {
     const { cam } = run.state.cosmos.root;
-    // (Once before: the first picture of a view is not yet the one it settles to, as in `turn`.)
-    run.draw();
     const [stand, cut, map] = [{ ...cam }, run.b.cut, run.draw()];
     // (The map alone, without what lies under it.)
     const bare = new Uint32Array(map.length);

@@ -180,9 +180,9 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2
     ok(doors.length > 1 && gone === 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} still there once its own was taken)`);
     ok(said === 0, `and the pointer says the same of each (${said} do not)`);
   }
-  // HOME's stream: on its way into its hole, half of its fall behind it. (ONE BLACK HOLE, 1 January 2027: it falls star by star, drawn at its hole and not by the web; each star laid is asked whose it is.)
+  // HOME's stream: on its way into its hole, nine tenths of its fall behind it: before that its stars are still on their way from far off. (ONE BLACK HOLE, 1 January 2027: it falls star by star, drawn at its hole and not by the web; each star laid is asked whose it is.)
   const home = S.homeDotOf(cycle);
-  now = moment(N, cycle.swallow[home] - at('cyclical/rails').FALL / 2);
+  now = moment(N, cycle.swallow[home] - at('cyclical/rails').FALL * 0.1);
   const cosmos = S.cyclicalEngine.init(env, values);
   // (In this cycle the edge of the dark would take it, with no stream, THE DRAWING IN: given to its hole, as every galaxy a hole takes.)
   // (A cycle of its own for it: what each hole takes is worked out once for a cycle, and kept.)
