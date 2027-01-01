@@ -440,8 +440,8 @@ function part(name, mine, come) {
           }
           const by = Math.max(...blown.map((v, i) => Math.abs(v - was[i + 4])));
           most = Math.max(most, by);
-          // (While time goes on: as it turns round to run back it stands for a moment itself.)
-          if (by === 0 && Math.abs(hourNow - hourWas) > 1e-4) { stuck += 1; held ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(hourNow / C.CLIMATE_DT).toFixed(2)}, time went ${(hourNow - hourWas).toFixed(5)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, blown ${blown.map((v) => v.toFixed(2)).join(' ')}`; }
+          // (One that is to be seen, while time goes on: as it turns round to run back it stands for a moment itself.)
+          if (by === 0 && one.light > 0.05 && Math.abs(hourNow - hourWas) > 1e-4) { stuck += 1; held ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(hourNow / C.CLIMATE_DT).toFixed(2)}, time went ${(hourNow - hourWas).toFixed(5)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, blown ${blown.map((v) => v.toFixed(2)).join(' ')}`; }
           if (by > 0.3 || x * was[1] + y * was[2] + z * was[3] < Math.cos(0.05)) { leaps += 1; where ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(a.M.state.dayTime(a.galaxy, 0) / C.CLIMATE_DT).toFixed(1)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, wind blown by ${blown.map((v, i) => (v - was[i + 4]).toFixed(2)).join(' ')}, of ${blown.map((v) => v.toFixed(0)).join(' ')}, moved ${Math.acos(Math.min(1, x * was[1] + y * was[2] + z * was[3])).toFixed(3)}`; }
         }
         last = now;
