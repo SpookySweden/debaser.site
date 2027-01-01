@@ -86,7 +86,7 @@ export default function TryHold({ part }: { part: Part }) {
     const to = Math.min(list.length, before.at + (before.list[before.at]?.id === here.id ? 0 : 1));
     put({ list: [...list.slice(0, to), here, ...list.slice(to)], at: to, held: null, before: null });
   };
-  useSteps((place.held === null ? 0 : 1) + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : letGo()));
+  const pane = useSteps((place.held === null ? 0 : 1) + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : letGo()));
   const pick = (thing: Thing) => {
     const list = place.list.filter((each) => each.id !== thing.id);
     const to = Math.min(at.current + 1, list.length);
@@ -106,7 +106,7 @@ export default function TryHold({ part }: { part: Part }) {
         )}
       </Foot>
       {/* (Another list is another roll: one that snaps goes back to what it last stood at when things are put in before it.) */}
-      <div key={place.n} ref={roll} className="try-roll" onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
+      <div key={place.n} ref={roll} className="try-roll" data-scroll-pane={pane} onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
         {place.list.slice(0, 400).map((thing, index) => (
           <article key={thing.id} className="try-one" aria-label={thing.title} inert={index !== near}>
             {Math.abs(index - near) > 2 ? null : (

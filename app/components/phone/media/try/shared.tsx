@@ -49,9 +49,13 @@ const depthBehind = () => (window.history.state as Stepped)?.tryDepth ?? 0;
 
 /**
  * The phone's own back steps out of a sketch one level at a time (what plays, FIND, a word held, a crate) before it leaves MEDIA.
- * `depth` is how many levels in one is, `out` leaves the innermost.
+ * `depth` is how many levels in one is, `out` leaves the innermost. Returns a name for the pane that scrolls, another after
+ * every step: the site puts a pane back where it stood at each step of the history (SiteHistoryKeeper), finding it by its name,
+ * and a sketch keeps its own place.
  */
-export function useSteps(depth: number, out: () => void) {
+export function useSteps(depth: number, out: () => void): string {
+  const [step, setStep] = useState({ depth, n: 0 });
+  if (step.depth !== depth) setStep({ depth, n: step.n + 1 });
   const now = useRef({ depth, out });
   const was = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -72,6 +76,7 @@ export function useSteps(depth: number, out: () => void) {
     window.addEventListener('popstate', popped);
     return () => window.removeEventListener('popstate', popped);
   }, []);
+  return `media-try-${step.n}`;
 }
 
 /** What is playing, at the top of the page; what one was looking at stays where it is under it. */

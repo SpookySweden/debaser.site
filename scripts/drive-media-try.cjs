@@ -179,9 +179,11 @@ async function look(browser, which, theme) {
   await shot('6-find');
   const rows = await page.locator('.try-find li button').count();
   say('FIND finds', rows > 0, `${rows}`);
+  const wanted = await page.locator('.try-find li button b').last().evaluate(() => document.querySelector('.try-find li button span:last-child b').textContent);
   await tapOn('.try-find li button');
   await sleep(1800);
   const at = await title();
+  say('a touch on what FIND found goes there', at === wanted, `${wanted} > ${at}`);
   await shot('7-found');
   if (which === 'b') await tap(mid, 400);
   else await tapOn(which === 'a' ? '.try-one:not([inert]) .try-one-pic' : '.try-stand:not([aria-hidden])');

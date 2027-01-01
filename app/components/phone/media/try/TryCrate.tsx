@@ -212,7 +212,7 @@ export default function TryCrate({ part }: { part: Part }) {
     feelNotch('tick', 6);
     put({ crates: place.crates.slice(0, -1), at: place.at.slice(0, -1) });
   }, [place, put]);
-  useSteps(place.crates.length - 1 + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : back()));
+  const pane = useSteps(place.crates.length - 1 + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : back()));
   const pick = (found: Thing) => {
     const index = crate.cards.findIndex((each) => each.thing?.id === found.id);
     if (index >= 0) put({ ...place, at: [...place.at.slice(0, -1), index] });
@@ -287,6 +287,7 @@ export default function TryCrate({ part }: { part: Part }) {
       <div
         ref={roll}
         className="try-riffle"
+        data-scroll-pane={pane}
         onScroll={scrolled}
         onKeyDown={(event) => {
           const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
