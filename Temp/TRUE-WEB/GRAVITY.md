@@ -27,3 +27,6 @@ Old universes, 18 ropes each, a quarter of the width, middle / nine in ten: 0.4:
 ## The test repaired, after the first run on the fresh universes
 By the letter all four limits held there (A 2.5 / 4.9, B 1.8 / 4.2, T1 97, T2 96.5). But in 17 of the 18 ropes the near run at a quarter had the SAME dots as the far web (`r` 1: 256 along the map), on a finer mesh only, and so none of the finer ripples a near web is there for. B and T2 were hollow. In the one rope where it was twice as fine, B missed (5.0 / 10.2); so did every such rope of the old universes.
 So B and T2 are run again on the same fresh universes and ropes, with a near run at least TWICE as fine (`--finer 2`). The limits and the squeeze (16) stay. **The verdict goes by this run.** A and T1 were sound: the block there did have twice the dots and their ripples.
+
+## Result: a miss
+Near run twice as fine, 18 ropes: A 2.5 / 4.9 (6 of 6 hold), T1 97, **B 5.0 / 11.5 (0 of 18 hold)**, T2 94. Planted: 24 / 41, 20, 94 / 151, 11. The threads are the same; the finer ripples move the galaxies.
