@@ -103,7 +103,7 @@ export default function WatchView({ chosen, onDoors }: { /** Come in by the thre
         stays={now !== null || finding}
         left={
           <button type="button" className="disc-foot-word disc-foot-line disc-foot-left" onClick={() => (now !== null ? close() : finding ? setFinding(false) : onDoors())} data-explain={now !== null || finding ? 'Goes back to the list, where you were.' : 'Watch, read or listen: choose again.'}>
-            {now !== null || finding ? 'BACK' : 'WATCH'}
+            {now !== null || finding ? '‹ BACK' : 'WATCH ▾'}
           </button>
         }
         right={

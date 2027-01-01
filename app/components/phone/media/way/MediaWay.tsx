@@ -50,7 +50,7 @@ export default function MediaWay({ children }: { children: ReactNode }) {
         <DiscFoot
           left={
             <button type="button" className="disc-foot-word disc-foot-line disc-foot-left" onClick={again} data-explain="Watch, read or listen: choose again.">
-              {kind === 'read' ? 'READ' : 'LISTEN'}
+              {kind === 'read' ? 'READ ▾' : 'LISTEN ▾'}
             </button>
           }
         />

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import GoOn from './GoOn';
 import Pic from './Pic';
+import Row from './Row';
 import { firstOf } from './Showing';
 import { factsOf, type Watch } from './things';
 import { askFilms, useList } from './use-lists';
@@ -93,18 +94,9 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
               ))}
             </div>
           ) : null}
-          <ul className="way-films">
+          <ul className="way-list">
             {(word === null ? fitting.slice(10) : fitting).map((thing) => (
-              <li key={thing.id}>
-                <button type="button" onClick={() => start(thing)} data-explain="Plays this.">
-                  <Pic thing={thing} />
-                  <span>
-                    <b>{thing.title}</b>
-                    <i>{factsOf(thing, today)}</i>
-                    {thing.about ? <small>{thing.about}</small> : null}
-                  </span>
-                </button>
-              </li>
+              <Row key={thing.id} thing={thing} today={today} told={false} onPlay={() => start(thing)} />
             ))}
           </ul>
           {fitting.length === 0 ? <p className="way-none">None of this sort among the first {things.length}. MORE looks further.</p> : null}

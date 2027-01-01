@@ -5,9 +5,9 @@ import { getWebRepository } from '../../../../lib/web/repository';
 import GoOn from './GoOn';
 import { keptNow, keptOnServer, subscribeKept } from './kept';
 import { Waiting } from './Kino';
-import Pic from './Pic';
+import Row from './Row';
 import { firstOf } from './Showing';
-import { factsOf, toWatch, type Watch } from './things';
+import { toWatch, type Watch } from './things';
 import { askFilms, askVideos, useList } from './use-lists';
 import type { Play } from './WatchView';
 
@@ -26,24 +26,8 @@ async function askSaved(places: readonly string[] | null, page: string | null) {
   return { things, next: answer.nextCursor, failed: null };
 }
 
-/** One video as its view shows it: a wide picture, its name, who made it, how long, how new. */
-export function Tube({ thing, today, told, onPlay, first = false }: { thing: Watch; today: number; told: boolean; onPlay: () => void; first?: boolean }) {
-  return (
-    <li>
-      <button type="button" onClick={onPlay} data-explain="Plays this.">
-        <Pic thing={thing} first={first} />
-        <b>{thing.title}</b>
-        <i>
-          {thing.music ? <em>Music video</em> : null}
-          {factsOf(thing, today, told)}
-        </i>
-      </button>
-    </li>
-  );
-}
-
 /**
- * YOUTUBE (with PeerTube in it) and ALL. YouTube has no list of its own to give: so it begins with what one watched there, more from
+ * YOUTUBE (with PeerTube in it) and ALL (films and series among the videos). YouTube has no list of its own to give: so it begins with what one watched there, more from
  * who made that, what the site has saved, and whole films that are free.
  */
 export default function Videos({ which, today, play }: { which: 'youtube' | 'all'; today: number; play: Play }) {
@@ -55,20 +39,21 @@ export default function Videos({ which, today, play }: { which: 'youtube' | 'all
   const saved = useList(`saved:${which}`, (page) => askSaved(places, page), true);
   const theirs = useList(which === 'youtube' && maker !== null ? `from:${maker}` : null, (page, signal) => askVideos(maker ?? '', ['youtube'], page, signal), true);
   const whole = useList(which === 'youtube' ? 'whole:youtube' : 'whole:archive', (page, signal) => askFilms('movies', '', page, signal, which === 'youtube' ? 'youtube' : 'archive'), true);
+  const films = useList(which === 'all' ? 'kino:movies' : null, (page, signal) => askFilms('movies', '', page, signal), true);
+  const shows = useList(which === 'all' ? 'kino:shows' : null, (page, signal) => askFilms('shows', '', page, signal), true);
   const { fits } = SIEVES.find((each) => each.id === sieve) ?? SIEVES[0];
   const all = useMemo(() => {
-    const films = whole.things.map((thing) => ({ ...thing }));
-    const lists = [theirs.things, saved.things, films];
+    const lists = [films.things, theirs.things, saved.things, shows.things, whole.things];
     const mixed: Watch[] = [];
     for (let n = 0; lists.some((list) => n < list.length); n += 1) for (const list of lists) if (list[n] !== undefined) mixed.push(list[n]);
     return [...new Map(mixed.map((thing) => [thing.id, thing])).values()];
-  }, [theirs.things, saved.things, whole.things]);
+  }, [films.things, theirs.things, saved.things, shows.things, whole.things]);
   const shown = all.filter(fits);
-  const busy = saved.busy && whole.busy;
+  const busy = saved.busy || whole.busy || films.busy;
 
   return (
     <>
-      <GoOn kinds={['video']} today={today} play={play} />
+      <GoOn kinds={which === 'all' ? ['film', 'show', 'video'] : ['video']} today={today} play={play} />
       <p className="way-words way-slide" role="group" aria-label="Which videos">
         {SIEVES.map((each) => (
           <button key={each.id} type="button" aria-pressed={sieve === each.id} onClick={() => setSieve(each.id)} data-explain={each.id === 'music' ? 'Shows music videos only, told by their titles and who put them up.' : `Shows ${each.label.toLowerCase()} of these videos.`}>
@@ -77,9 +62,9 @@ export default function Videos({ which, today, play }: { which: 'youtube' | 'all
         ))}
       </p>
       {all.length === 0 ? <Waiting busy={busy} failed={saved.failed ?? whole.failed} again={saved.again} tall /> : null}
-      <ul className="way-videos">
+      <ul className="way-list">
         {shown.map((thing, index) => (
-          <Tube key={thing.id} thing={thing} today={today} told={which === 'all' || thing.platform !== 'youtube'} first={index < 2} onPlay={() => play(firstOf(thing), shown)} />
+          <Row key={thing.id} thing={thing} today={today} told={which === 'all' || thing.platform !== 'youtube'} first={index < 2} onPlay={() => play(firstOf(thing), shown)} />
         ))}
       </ul>
       {all.length > 0 && shown.length === 0 ? <p className="way-none">None of these yet. FIND, below, looks through all of YouTube.</p> : null}

@@ -132,7 +132,7 @@ async function look(browser) {
   await swipe(WIDTH / 2, HEIGHT * 0.75, WIDTH / 2, HEIGHT * 0.1, 220);
   await sleep(1500);
   await shot('4-list');
-  await page.locator('.way-films li button').nth(2).tap();
+  await page.locator('.way-film > button').nth(2).tap();
   await sleep(1200);
   await shot('5-film');
   await sleep(7500);
@@ -182,10 +182,10 @@ async function hold(browser) {
   ok('a film plays at the second touch of a first visit', await has(page, '.way-show'));
   ok('the player has its picture', await has(page, 'iframe[src^="https://vidsrc.sh/embed/movie/"], iframe[src^="https://vidlink.pro/movie/"]'));
   await sleep(7200);
-  ok('a film that stands says what to press', (await page.locator('.way-show-says').textContent())?.includes('press ▶') === true);
+  ok('a film that stands says what to press', (await page.locator('.way-show-says').textContent())?.includes('Press ▶') === true);
   await page.goBack();
   await sleep(500);
-  ok("the phone's back leads to the list", !(await has(page, '.way-show')) && (await has(page, '.way-flip, .way-films')));
+  ok("the phone's back leads to the list", !(await has(page, '.way-show')) && (await has(page, '.way-flip, .way-film')));
   ok('what was begun can be gone on with', (await page.locator('.way-goon button').count()) === 1);
   // Further down, a film, and back: the same spot.
   for (let n = 0; n < 3; n += 1) {
@@ -195,7 +195,7 @@ async function hold(browser) {
   const at = await scrolled();
   // The one in the middle of the screen, where a thumb is.
   const middle = await page.evaluate((y) => {
-    const all = [...document.querySelectorAll('.way-films li button')];
+    const all = [...document.querySelectorAll('.way-film > button')];
     return all.findIndex((each) => each.getBoundingClientRect().top < y && each.getBoundingClientRect().bottom > y);
   }, HEIGHT * 0.45);
   await page.touchscreen.tap(WIDTH / 2, HEIGHT * 0.45);
@@ -217,9 +217,9 @@ async function hold(browser) {
   // FIND: its name and one touch.
   await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
   await page.keyboard.type('number 8', { delay: 25 });
-  await page.waitForSelector('.way-find .way-films li', { timeout: 5000 }).catch(() => undefined);
+  await page.waitForSelector('.way-find .way-film', { timeout: 5000 }).catch(() => undefined);
   await sleep(500);
-  await page.locator('.way-find .way-films li button').first().tap();
+  await page.locator('.way-find .way-film > button').first().tap();
   await sleep(600);
   ok('a name and one touch, and it plays', await has(page, '.way-show'));
   await page.goBack();
@@ -230,13 +230,16 @@ async function hold(browser) {
   ok('and back to the list', !(await has(page, '.way-find')));
   // Videos, and only music videos.
   await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap();
-  await page.waitForSelector('.way-videos li', { timeout: 5000 });
+  await page.waitForSelector('.way-tube', { timeout: 5000 });
   await sleep(800);
   await page.locator('.way-slide button', { hasText: 'Music videos' }).tap();
   await sleep(400);
-  const marks = await page.evaluate(() => [...document.querySelectorAll('.way-videos li')].map((each) => each.querySelector('em') !== null));
+  const marks = await page.evaluate(() => [...document.querySelectorAll('.way-tube')].map((each) => each.querySelector('em') !== null));
   ok('MUSIC VIDEOS shows only what is marked as one', marks.length > 0 && marks.every(Boolean), `${marks.length}`);
-  const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up], .way')].map((each) => each.scrollWidth - each.clientWidth));
+  await page.locator('.way-parts button', { hasText: 'ALL' }).tap();
+  await sleep(1500);
+  ok('ALL holds films, series and videos', (await has(page, '.way-film')) && (await has(page, '.way-tube')));
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth));
   ok('nothing sideways', wide.every((each) => each <= 0), wide.join(','));
   const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
   ok('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
@@ -300,12 +303,12 @@ async function feel(browser) {
     return took;
   };
   await measured('opening a film', async () => {
-    await answers('a touch on a film', '.way-films li button', '.way-show');
+    await answers('a touch on a film', '.way-film > button', '.way-show');
     await sleep(900);
     await page.evaluate(() => document.querySelector('.disc-foot button').click());
     await sleep(600);
   });
-  await answers('YOUTUBE', '.way-parts button:nth-child(2)', '.way-videos li, .way-waiting');
+  await answers('YOUTUBE', '.way-parts button:nth-child(2)', '.way-tube, .way-waiting');
   await sleep(2500);
   await measured('scrolling videos', scroll, 5);
   ok('at most 1 late picture in 100', late / all <= 0.01, `${late} of ${all}`);
