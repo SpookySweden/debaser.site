@@ -73,7 +73,7 @@ export default function WatchView({ chosen, onDoors }: { /** Come in by the thre
     <div ref={top} className="way">
       <nav className="way-parts" aria-label="What to watch">
         {PARTS.map((each) => (
-          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={each.id === 'kino' ? 'Films and series.' : each.id === 'youtube' ? 'Videos from YouTube and PeerTube.' : 'Every video there is: old films, clips, recordings.'}>
+          <button key={each.id} type="button" aria-pressed={part === each.id} onClick={() => turn(each.id)} data-explain={each.id === 'kino' ? 'Shows films and series, new and old.' : each.id === 'youtube' ? 'Shows videos from YouTube and PeerTube.' : 'Shows everything there is to watch: films, series, clips, old recordings.'}>
             {each.label}
           </button>
         ))}
