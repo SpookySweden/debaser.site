@@ -1,6 +1,6 @@
 /*
  * THE APPROACH's page (/omega/approach) in a real browser on a LOCAL mock server. The woven cloth must lie in a folder of OMEGA_CLOTH_DIR (90-1).
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-approach.cjs [--built] [--by card|kernel|own] [--only open,hand,...]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-approach.cjs [--built] [--by compute|card|kernel|own] [--only open,hand,...]
  *   open   a first visit with nothing kept: the words in the corner change, the picture comes and is no black sheet, nothing red in the console
  *   rest   the moving background rests while it is open, its own choice isn't written over, and comes back on the way out, when the page's workers are gone
  *   hand   the wheel goes in, the same way out again ends on the first picture; a drag and the arrow keys go round
@@ -63,7 +63,7 @@ async function opened(page) { await page.waitForFunction(() => ['open', 'floor',
 const workers = (page) => page.workers().length;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', ...(BY === 'compute' ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'] : [])] });
   const red = [];
   const visit = async (size = { width: 1152, height: 648 }, before) => {
     const context = await browser.newContext({ viewport: size });

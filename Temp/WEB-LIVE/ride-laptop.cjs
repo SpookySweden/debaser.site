@@ -1,0 +1,29 @@
+/* THE APPROACH's own page, built at GitHub (page-made.sh), on his laptop's own card. From SERVER:
+ *   node Temp/WEB-LIVE/ride-laptop.cjs <next.tgz> <pictures' folder> [what ride.cjs takes]
+ * Needs the cloth there (fly.cjs leaves it in speed\web-approach-cloth). Takes the worker's slot alone, stops only what it started, takes its own folder away. */
+'use strict';
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawn, spawnSync } = require('node:child_process');
+const HOST = 'laptop', LAPTOP = 'C:\\debaser-worker', argv = process.argv.slice(2);
+async function there(dir, rest) {
+  if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
+  const rules = path.join(LAPTOP, 'worker-slots.cjs'); const t0 = Date.now(); let taken = null, site = null, ride = null; const link = path.join(dir, 'node_modules');
+  const kill = (c) => { if (c && c.exitCode === null) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); };
+  const end = (code) => { kill(ride); kill(site); try { fs.rmdirSync(link); } catch { /* only the link */ } if (taken?.slot) require(rules).releaseSlot(taken.slot); process.exit(code); };
+  process.stdin.on('end', () => end(4)); process.stdin.on('error', () => end(4)); process.stdin.resume(); setTimeout(() => { console.log('(stopped at 12 minutes: the laptop is shared)'); end(4); }, 12 * 60000).unref();
+  for (;;) { delete require.cache[require.resolve(rules)]; taken = require(rules).takeSlot({ kind: 'speed', group: 'WEB-APPROACH', alone: true, resources: ['here:omega-fast'], needGB: 2 }, { id: path.basename(dir) }); if (taken.slot) break; console.log(`waiting for the laptop (${taken.why})`); if (Date.now() - t0 > 8 * 60000) { console.log('NOT MEASURED: not free for 8 minutes'); end(3); } await new Promise((r) => setTimeout(r, 30000)); }
+  const packages = process.env.NODE_PATH; fs.symlinkSync(packages, link, 'junction'); const port = 3391;
+  site = spawn(process.execPath, [path.join(packages, 'next/dist/bin/next'), 'start', '-p', String(port)], { cwd: dir, env: { ...process.env, OMEGA_CLOTH_DIR: `${LAPTOP}\\speed\\web-approach-cloths` }, stdio: ['ignore', fs.openSync(path.join(dir, 'site.log'), 'w'), fs.openSync(path.join(dir, 'site.err'), 'w')], windowsHide: true });
+  let up = false; for (let n = 0; n < 60 && !up; n += 1) { try { up = (await fetch(`http://localhost:${port}/omega/approach`)).ok; } catch { /* not yet */ } if (!up) await new Promise((r) => setTimeout(r, 1000)); }
+  if (!up) { console.log('the site never answered:', fs.readFileSync(path.join(dir, 'site.log'), 'utf8').slice(-1500), fs.readFileSync(path.join(dir, 'site.err'), 'utf8').slice(-1500)); end(2); }
+  ride = spawn(process.execPath, [path.join(dir, 'Temp/WEB-LIVE/ride.cjs'), '--base', `http://localhost:${port}`, ...rest], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }); ride.on('close', (code) => end(code ?? 1));
+}
+function send([made, out, ...rest]) {
+  if (fs.existsSync('I:/DEBASER/sessions/MATCH-ON')) { console.log('MATCH-ON: not now'); return; }
+  const dir = `${LAPTOP}\\speed\\web-approach-${Date.now().toString(36)}`; const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { encoding: 'utf8', windowsHide: true, timeout: 120000 }); const SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe'; const to = `${HOST}:/${dir.replace(/\\/g, '/')}`;
+  if (ssh(`mkdir "${dir}\\Temp\\WEB-LIVE" & if not exist "${LAPTOP}\\speed\\web-approach-cloths\\90-1" (mkdir "${LAPTOP}\\speed\\web-approach-cloths" & mklink /J "${LAPTOP}\\speed\\web-approach-cloths\\90-1" "${LAPTOP}\\speed\\web-approach-cloth")`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); return; }
+  spawnSync(SCP, ['-q', made, `${to}/next.tgz`], { windowsHide: true, timeout: 300000 }); spawnSync(SCP, ['-q', path.join(__dirname, 'ride.cjs'), __filename, `${to}/Temp/WEB-LIVE/`], { windowsHide: true, timeout: 60000 });
+  const cmd = `cd /d "${dir}" & tar -xf next.tgz & del next.tgz & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\playwright-core\\package.json if exist %d\\node_modules\\next\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node Temp\\WEB-LIVE\\ride-laptop.cjs --there "${dir}" ${rest.join(' ')}`;
+  const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
+  c.on('close', (code) => { fs.mkdirSync(out, { recursive: true }); spawnSync(SCP, ['-q', '-r', `${to}/Temp/shots/.`, out], { windowsHide: true }); ssh(`if exist "${dir}\\node_modules" rmdir "${dir}\\node_modules"`); ssh(`if not exist "${dir}\\node_modules" rmdir /s /q "${dir}"`); console.log(`left there: ${ssh(`dir /b "${LAPTOP}\\speed"`).stdout.trim().split(/\s+/).join(', ')}`); process.exitCode = code ?? 1; });
+}
+if (argv[0] === '--there') there(argv[1], argv.slice(2)).catch((e) => { console.log('NOT MEASURED:', e.message); process.exit(2); }); else send(argv);

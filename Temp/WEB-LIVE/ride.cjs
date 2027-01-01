@@ -1,0 +1,53 @@
+/* THE APPROACH's own page (/omega/approach), built, on a computer's own card: a ride by real wheel and drag. Never on SERVER.
+ *   node Temp/run-mock-drive.cjs Temp/WEB-LIVE/ride.cjs --built [--sizes 384x216,600x323] [--by compute,card,own] [--seconds 20] [--near] [--memory] [--slow]
+ * --near: it stays by the rope (8 to 9.5 s of the film, where it is dearest). --memory: the whole browser's memory, before and after.
+ * --slow: tiles over a line of 30 Mbit and 20 ms. The cloth lies in OMEGA_CLOTH_DIR, or on the laptop in speed\web-approach-cloths. */
+'use strict';
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawnSync } = require('node:child_process'); const { chromium } = require('playwright-core');
+if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
+const args = process.argv.slice(2); const opt = (n, or) => (args.includes(n) ? args[args.indexOf(n) + 1] : or);
+const BASE = opt('--base', 'http://localhost:3362'), SIZES = opt('--sizes', '384x216,600x323').split(','), BYS = opt('--by', 'compute').split(','), LONG = Number(opt('--seconds', 20)), NEAR = args.includes('--near'), OUT = path.join(__dirname, '../shots');
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local servers only.');
+const at = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : NaN; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Memory of this browser and its children only, in MB (private bytes). */
+function memory(pid) {
+  const text = spawnSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, PrivatePageCount; $mine = @(${pid}); do { $n = $mine.Count; $mine = @($mine + ($all | Where-Object { $mine -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique) } while ($mine.Count -gt $n); ($all | Where-Object { $mine -contains $_.ProcessId } | Measure-Object PrivatePageCount -Sum).Sum`], { encoding: 'utf8', windowsHide: true }).stdout;
+  return Number(text) / 1e6;
+}
+(async () => {
+  const exe = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome'].find((f) => fs.existsSync(f)); fs.mkdirSync(OUT, { recursive: true }); let red = 0;
+  for (const size of SIZES) for (const by of BYS) {
+    const [cells, high] = size.split('x').map(Number);
+    const server = await chromium.launchServer({ executablePath: exe, headless: true, args: ['--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] }); const browser = await chromium.connect(server.wsEndpoint());
+    try {
+      const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log') console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
+      const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
+      if (args.includes('--memory')) { await page.goto(`${BASE}/forum`); await sleep(6000); note('the site as it is'); }
+      if (args.includes('--slow')) { const c = await page.context().newCDPSession(page); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 30e6 / 8, uploadThroughput: 10e6 / 8 }); }
+      const t0 = Date.now(); await page.goto(`${BASE}/omega/approach${by === 'own' ? '' : `?by=${by}`}`); await page.waitForFunction(() => ['open', 'floor', 'failed'].includes(document.querySelector('[data-said]')?.getAttribute('data-said')), null, { timeout: 60000 });
+      console.log(`${size} asked for ${by}: ${await page.locator('[data-said]').getAttribute('data-said')}, by ${await page.locator('[data-said]').getAttribute('data-by')}, after ${Date.now() - t0} ms; canvas ${await page.evaluate(() => { const c = document.querySelector('[data-said] canvas'); return `${c.width} x ${c.height} shown ${c.clientWidth} x ${c.clientHeight}`; })}`);
+      let draw = null; for (const w of page.workers()) if (await w.evaluate(() => String(self.onmessage).includes('wheel'))) draw = w; if (!draw) throw new Error('its drawing thread was not found');
+      await draw.evaluate(() => { const post = self.postMessage.bind(self); self.postMessage = (m, ...r) => { if (m.kind === 'times') self.told = m; else post(m, ...r); }; self.onmessage({ data: { kind: 'times' } }); });
+      const times = () => draw.evaluate(() => { self.onmessage({ data: { kind: 'times' } }); return self.told; });
+      const mx = cells * 1.5, my = high * 1.5; await page.mouse.move(mx, my); const rows = [];
+      if (NEAR) { for (let n = 0; n < 110; n += 1) { await page.mouse.wheel(0, -100); await sleep(25); } await sleep(4000); await times(); }
+      // The same hand as fly.cjs's: notches in bursts, in and out and in again, drags between and during. (Near: to and fro over the last 1.5 s of the film.)
+      const began = Date.now(); let n = 0, way = NEAR ? 1 : -1; const turns = NEAR ? 14 : 62;
+      while (Date.now() - began < LONG * 1000) {
+        await page.mouse.wheel(0, way * 100);
+        if (n % 30 === 12) { await page.mouse.down(); for (let k = 0; k < 24; k += 1) { await sleep(16); await page.mouse.move(mx, my + high * 3 * 0.012 * k * (n % 60 === 12 ? 1 : -1)); } await page.mouse.up(); await page.mouse.move(mx, my); }
+        n += 1; await sleep(90 + 60 * Math.sin(n)); if (n % turns === 0) way = -way; if (n % 6 === 0) rows.push(await times());
+      }
+      rows.push(await times()); await page.screenshot({ path: path.join(OUT, `ride-${by}-${cells}.png`) });
+      const say = (name, pick) => {
+        const some = rows.filter(pick); const b = some.flatMap((r) => r.between), k = some.flatMap((r) => r.card), t = some.flatMap((r) => r.took); if (!b.length) return;
+        const off = b.filter((v, i) => i && Math.abs(v - b[i - 1]) > 10).length;
+        console.log(`RIDE ${size} ${by} ${name}: ${b.length} pictures; the card ${at(k, 0.5).toFixed(1)} / one in twenty ${at(k, 0.95).toFixed(1)} / one in a hundred ${at(k, 0.99).toFixed(1)} / worst ${at(k, 1).toFixed(0)} ms (${k.length}); from one to the next ${at(b, 0.5).toFixed(1)} / ${at(b, 0.95).toFixed(1)} / ${at(b, 0.99).toFixed(1)} / worst ${at(b, 1).toFixed(0)}; over 20 ms ${(100 * b.filter((v) => v > 20).length / b.length).toFixed(0)} in 100; off the beat ${off}; this thread ${at(t, 0.5).toFixed(1)} / ${at(t, 0.95).toFixed(1)}; tiles waited for ${at(some.flatMap((r) => r.missing), 0.95)}; pieces at most ${(Math.max(...some.flatMap((r) => r.pieces)) / 1e6).toFixed(2)} M`);
+      };
+      say('whole', () => true); for (const [a, b] of [[0, 3], [3, 5.5], [5.5, 8], [8, 9.6]]) say(`${a} to ${b} s`, (r) => r.second >= a && r.second < b);
+      if (args.includes('--memory')) { note('after the ride'); console.log(`MEMORY ${size} ${by}, the whole browser in MB: ${held.join(', ')}`); }
+    } catch (e) { red = 1; console.log(`RED ${size} ${by}: ${e.message.slice(0, 500)}`); } finally { await browser.close(); await server.close(); }
+  }
+  process.exit(red);
+})();
