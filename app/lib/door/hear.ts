@@ -1,3 +1,5 @@
+'use client';
+
 import { useSyncExternalStore } from 'react';
 
 /** One song at a time, heard for a little while: looking one up, or on somebody's page. */

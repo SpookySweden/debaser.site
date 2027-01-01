@@ -35,7 +35,7 @@ export default function DoorSheet({ title, onClose, children }: { title: string;
   };
 
   return (
-    <div className="door-shade" onClick={() => shut()}>
+    <div className="door-shade" onClick={(event) => (event.target === event.currentTarget ? shut() : undefined)} data-explain="Shuts the sheet; what you chose is kept.">
       <div
         ref={sheet}
         className="door-sheet"
@@ -43,7 +43,6 @@ export default function DoorSheet({ title, onClose, children }: { title: string;
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
       >
         <div
           className="door-sheet-head"

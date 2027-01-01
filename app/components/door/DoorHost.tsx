@@ -15,5 +15,5 @@ export default function DoorHost() {
   const pathname = usePathname();
   const { which } = useSketch();
   if (which === null) return null;
-  return <DoorStage pathname={pathname} way={wayOf(pathname)} />;
+  return <DoorStage pathname={pathname} way={wayOf(pathname, window.location.search, window.location.hash)} />;
 }

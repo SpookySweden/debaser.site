@@ -85,7 +85,7 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
             {asked.label}
             <input key={ask} type={asked.type} inputMode={asked.mode} autoComplete={asked.fill} autoFocus data-door-ask={ask} />
           </label>
-          <button type="submit" className="door-go" data-door-ask-go data-explain="Goes on.">
+          <button type="submit" className="door-go" data-door-ask-go data-explain="Goes on with what you wrote above.">
             {asked.go}
           </button>
         </form>

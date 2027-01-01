@@ -252,30 +252,35 @@ const PARTS = {
     });
   },
 
-  /** Does the record leave anything behind when it makes room? Filmed and not, at two densities, with and without the finger's dot. */
+  /** Does the record leave anything behind when it makes room, and is the record inside there at once? With `--gpu` it is the graphics card that is asked. */
   async trails(browser) {
-    for (const dpr of [1, 2]) for (const cast of [false, true]) for (const dot of [false, true]) {
-      const { page, cdp, go, context } = await phone(browser, { signedIn: false, dpr });
+    const CURES = { asis: '', hide: ":root[data-door-try='out'] .disc-root { visibility: hidden; }", layer: '.door-record, .door-vinyl { will-change: transform; }' };
+    for (const cast of [false, true]) for (const [cure, css] of Object.entries(CURES)) {
+      const { page, cdp, go, context } = await phone(browser, { signedIn: false, dpr: 1 });
       await ownPictures(page);
       await go(`/m/disc?try=${TRY}`);
       await door(page);
-      if (dot) await drawDot(page);
-      let n = 0;
+      if (css !== '') await page.addStyleTag({ content: css });
       if (cast) {
-        cdp.on('Page.screencastFrame', (shot) => { n += 1; cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {}); });
+        cdp.on('Page.screencastFrame', (shot) => { cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {}); });
         await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, everyNthFrame: 1, maxWidth: 585, maxHeight: 1266 });
       }
       await page.fill('[data-door-name]', 'mara');
-      await sleep(600);
+      await sleep(400);
       await press(page, '[data-door-go]');
-      await sleep(3500);
-      const name = `dpr${dpr}-${cast ? 'cast' : 'nocast'}-${dot ? 'dot' : 'nodot'}`;
-      const said = await page.evaluate(() => {
-        const canvas = document.querySelector('.door-vinyl');
-        return { lost: canvas.getContext('webgl')?.isContextLost(), size: [canvas.width, canvas.height], record: document.querySelector('.door-record').style.cssText.slice(0, 160) };
-      });
-      console.log(name, n, JSON.stringify(said));
-      await look(page, name);
+      await sleep(2000);
+      await look(page, `${cast ? 'cast' : 'plain'}-${cure}-face`);
+      await found(page);
+      await press(page, '[data-door-thing="1"]');
+      await press(page, '[data-door-go]');
+      await found(page);
+      await press(page, '[data-door-thing="1"]');
+      await press(page, '[data-door-go]');
+      await sleep(700);
+      await page.click('[data-door-google]');
+      await inside(page);
+      await sleep(1000);
+      await look(page, `${cast ? 'cast' : 'plain'}-${cure}-in`);
       await context.close();
     }
   },

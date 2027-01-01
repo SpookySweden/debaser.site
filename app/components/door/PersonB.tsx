@@ -115,7 +115,7 @@ function Strip({ at, onWear }: { at: number; onWear: (index: number) => void }) 
   return (
     <div ref={strip} className="door-strip" role="group" aria-label="Your colour" onScroll={look} data-door-strip>
       {DYES.map((each, index) => (
-        <button key={each} type="button" aria-label={each.replace('-', ' ')} aria-pressed={index === at} onClick={() => middle(index, true)} data-explain="Wears this colour.">
+        <button key={each} type="button" aria-label={each.replace('-', ' ')} aria-pressed={index === at} onClick={() => middle(index, true)} data-explain="Makes this your colour, at once.">
           <span className="door-wear-dye" style={dyeOf(each)} />
         </button>
       ))}

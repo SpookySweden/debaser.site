@@ -50,6 +50,7 @@ const FAKES = {
   'lib/web/row-addresses': { rowAddresses: () => ({}) },
   'lib/forum/board-query': { isActivityThread: () => false },
   'lib/profile/use-public-profile': { usePublicProfile: (userId) => ({ ready: true, profile: { userId, displayName: `NAME OF ${userId}`, status: 'Out walking.' } }) },
+  'lib/door/try-store': { useSketch: () => ({ which: null, me: null }) },
   'lib/profile/visibility': { currentAvatarVersion: () => undefined },
   'lib/profile/avatar-crop': { displayCrop: () => null },
 };

@@ -49,7 +49,10 @@ export function endOf(pathname: string): string {
 }
 
 /** The way for an address as the desktop writes it (`/thread/x`), or as the phone does (`/m/thread/x`, `/m/disc/thread/x`). */
-export function wayOf(pathname: string): Way {
+export function wayOf(pathname: string, search = '', hash = ''): Way {
   const plain = plainOf(pathname);
-  return WAYS.find(({ starts }) => plain === starts.replace(/\/$/, '') || plain.startsWith(starts.endsWith('/') ? starts : `${starts}/`))?.way ?? 'door';
+  // On a desktop a room is a window over the board (`?watch=<id>`) and a thread a place on it (`#thread-<id>`).
+  if (plain === '/forum' && new URLSearchParams(search).has('watch')) return 'open';
+  if (plain === '/forum' && hash.startsWith('#thread-')) return 'peek';
+  return WAYS.find(({ starts }) => (starts.endsWith('/') ? plain.startsWith(starts) && plain !== starts : plain === starts || plain.startsWith(`${starts}/`)))?.way ?? 'door';
 }

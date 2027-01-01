@@ -220,7 +220,7 @@ function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTa
         </p>
       ) : (
         things.map((each, index) => (
-          <button key={idOf(each)} type="button" aria-pressed={idOf(each) === taken} aria-label={label(each)} onClick={() => touch(index)} data-door-thing={index} data-explain="Takes this one.">
+          <button key={idOf(each)} type="button" aria-pressed={idOf(each) === taken} aria-label={label(each)} onClick={() => touch(index)} data-door-thing={index} data-explain="Takes this one: it is yours until you touch another.">
             {draw(each)}
           </button>
         ))
