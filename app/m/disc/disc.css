@@ -428,6 +428,11 @@
   padding: 0 calc(var(--spacing) * 1.5);
 }
 
+/* What is about the song, not about where one is, in the place's colour. */
+.disc-word-song {
+  color: var(--disc-dye);
+}
+
 /* The way home stands apart from the other words: a key, as the keys on the whole record are. */
 .disc-word-home {
   margin-left: calc(var(--spacing) * 1);

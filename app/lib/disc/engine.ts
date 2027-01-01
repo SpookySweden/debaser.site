@@ -64,6 +64,9 @@ const FLIP_MS = 420;
 /** Down to here an open place is one whole thing on the record, its name lying on its head; from there the name flies and the page goes. */
 const WHOLE = 0.5;
 const GONE = 0.34;
+/** So far, and so long, the record comes into sight by itself, once, for somebody new inside a place. */
+const DIP = 0.86;
+const DIP_MS = 550;
 
 const ease = (x: number) => x * x * (3 - 2 * x);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -297,9 +300,13 @@ export class DiscEngine {
   /** Inside a place: its head dips once and comes back, to show that it can be pulled. */
   dip() {
     if (this.still || this.o !== 1 || this.oTo !== 1 || this.grip !== null || this.root.querySelector('[data-disc-top]') === null) return;
-    this.o = 0.9999;
-    this.oSpeed = -4;
+    this.oTo = DIP;
     this.wakeUp();
+    const back = window.setTimeout(() => {
+      // (Unless a hand has taken it meanwhile, or it was sent somewhere.)
+      if (this.oTo === DIP && this.grip?.doing !== 'zoom') this.open();
+    }, DIP_MS);
+    this.off.push(() => window.clearTimeout(back));
   }
 
   /** Turns the record over. */

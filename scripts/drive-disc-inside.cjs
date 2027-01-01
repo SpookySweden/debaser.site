@@ -83,7 +83,7 @@ const PARTS = {
     await sleep(1200);
     await look(page, '1-open');
     // As far as the head dips by itself.
-    await hold(touch, [110, 30], [110, 52], 120);
+    await hold(touch, [110, 30], [110, 84], 120);
     await sleep(150);
     await look(page, '1b-dip');
     await touch('touchEnd');
