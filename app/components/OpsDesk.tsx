@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { boardGroups, shortCount, spanWords, whenWords, type OpsData, type OpsList } from '../lib/ops/ops-format';
 import { sessionHeaders } from '../lib/screens/host-client';
 import { explain } from '../lib/ui/explain';
+import LiveView from './ops/LiveView';
 
 /** How often the page asks again while it is in sight: the board is watched, not reloaded. */
 const EVERY_MS = 30_000;
@@ -210,7 +211,21 @@ export default function OpsDesk() {
     };
   }, []);
 
-  return <OpsView seen={seen} />;
+  // LIVE comes first and asks for itself; what the page showed before is folded below it, nothing taken away.
+  if (seen.kind === 'refused' || seen.kind === 'elsewhere') return <OpsView seen={seen} />;
+  return (
+    <>
+      <LiveView />
+      <details className="mt-8">
+        <summary {...explain('Shows or hides the rest of the desk: the board, the night checks, the free models and the lists.', 'What this page showed before LIVE.')} className="w-fit cursor-pointer px-3 py-2 text-display text-accent-ink">
+          [ THE REST OF THE DESK ]
+        </summary>
+        <div className="fold-body">
+          <OpsView seen={seen} />
+        </div>
+      </details>
+    </>
+  );
 }
 
 /** What the page says for each answer it can get. On its own so a check can render it without a server. */

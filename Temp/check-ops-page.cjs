@@ -1,20 +1,23 @@
 /*
  * /admin/ops (SPEC-free-models.md step 7; Luke, 2026-11-30: "Admin page on the site (Recommended)"): the board of
- * requests and what the free models did, read from SERVER's small files and shown to Luke's account only.
+ * requests and what the free models did, read from SERVER's small files and shown to Luke's account only. And LIVE,
+ * the first thing on the page: what is being built, what waits on him and where Claude goes.
  *   npx tsc app/api/admin/ops/route.ts app/lib/ops/ops-format.ts app/lib/ops/read-ops.ts app/components/OpsDesk.tsx --rootDir app --outDir Temp/ops-page-out --module commonjs --target es2022 --lib es2022,dom --moduleResolution node --jsx react-jsx --strict --skipLibCheck --esModuleInterop
  *   node Temp/check-ops-page.cjs
  *
  * Real files in a made-up folder, the route asked as a stranger, a guest and the owner (with a pretend auth server), and
- * the filler's two records. No database, no network, nothing outside a temporary folder.
+ * the filler's two records. No database, no network, nothing outside a temporary folder. At the end it breaks the
+ * built code on purpose, once for each fault LIVE must never have, and asks itself to fail each time.
  */
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(__dirname, 'ops-page-out');
+const OUT = process.env.OPS_OUT || path.join(__dirname, 'ops-page-out');
 let passed = 0;
 const same = (actual, expected, what) => {
   assert.deepEqual(actual, expected, what);
@@ -111,7 +114,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   /* ------------------------------------------------------------------ what the page shows */
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { OpsView } = require('./ops-page-out/components/OpsDesk.js');
+  const { OpsView } = require(path.join(OUT, 'components/OpsDesk.js'));
   const drawn = (seen) => renderToStaticMarkup(React.createElement(OpsView, { seen }));
   const text = (html) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const whole = drawn({ kind: 'here', data: fixtures });
@@ -173,7 +176,202 @@ const ok = (value, what) => same(Boolean(value), true, what);
   ok(open.status === 200 && body.here === true && body.data.board.some((c) => c.title.startsWith('Example:')), 'a local drive reads the made-up files, never the real folders');
   same(open.headers.get('cache-control'), 'private, no-store', 'never kept');
 
+  /* ------------------------------------------------------------------ LIVE: who may ask */
+  const liveFormat = require(path.join(OUT, 'lib/ops/live-format.js'));
+  const prices = require(path.join(OUT, 'lib/ops/live-prices.js'));
+  const chats = require(path.join(OUT, 'lib/ops/live-chats.js'));
+  const readLive = require(path.join(OUT, 'lib/ops/read-live.js')).readLive;
+  const askLive = (headers = {}) => route.GET(new Request('http://site/api/admin/ops?view=live', { headers }));
+  process.env.NEXT_PUBLIC_AUTH_BACKEND = 'supabase';
+  process.env.NODE_ENV = 'development';
+  same((await askLive()).status, 403, 'LIVE refuses a stranger');
+  same((await askLive({ authorization: bearer('somebody-else-id') })).status, 403, 'and another account');
+  same((await askLive({ 'sec-fetch-site': 'cross-site' })).status, 403, "and another site's page");
+  same(Object.keys(await (await askLive()).json()), ['error'], 'with nothing in the refusal');
+  process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
+  process.env.NODE_ENV = 'production';
+  same((await askLive()).status, 403, 'and a production server with mock accounts');
+  process.env.NODE_ENV = 'development';
+  const liveOpen = await askLive();
+  const liveBody = await liveOpen.json();
+  ok(liveOpen.status === 200 && liveBody.here === true && liveBody.live.notes.pieces.every((piece) => piece.name.startsWith('Example:')), 'a local drive reads the made-up files');
+  same(liveOpen.headers.get('cache-control'), 'private, no-store', 'never kept');
+
+  /* ------------------------------------------------------------------ the price list */
+  const tokens = (input, write5, write1h, read, output) => ({ input, write5, write1h, read, output });
+  same(prices.spendOf('claude-opus-5-6', tokens(1000, 0, 1000, 1_000_000, 1000)), { again: 0.2, fresh: 0.012, wrote: 0.02 }, 'Opus 5.6, by the published prices');
+  same(prices.spendOf('claude-sonnet-5-6', tokens(1000, 1000, 0, 1_000_000, 1000)), { again: 0.1, fresh: 0.0045, wrote: 0.01 }, 'Sonnet 5.6');
+  same(prices.spendOf('claude-haiku-5-5', tokens(5000, 20000, 0, 10000, 4000)), { again: 0.0001, fresh: 0.003, wrote: 0.002 }, 'Haiku 5.5, a short question');
+  same(prices.spendOf('claude-haiku-5-5', tokens(5000, 20000, 0, 100000, 4000)).wrote, 0.01, 'Haiku 5.5 costs more over 100,000');
+  same(prices.spendOf('claude-fable-5-2', tokens(0, 0, 0, 1_000_000, 0)).again, 0.2, 'Fable 5.2 reads its cache cheap');
+  same(prices.spendOf('something-else', tokens(1, 1, 1, 1, 1)), null, 'a model with no price has none made up');
+
+  /* ------------------------------------------------------------------ counting the saved chats */
+  const chatRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-chats-'));
+  const NOW = Date.parse('2026-01-03T12:00:00Z');
+  const answer = (id, at, model, { input = 1000, write1h = 1000, read = 1_000_000, output = 1000, uuid } = {}) =>
+    JSON.stringify({ type: 'assistant', uuid: uuid || `u-${id}-${output}`, timestamp: at, message: { id, model, content: [{ type: 'text', text: 'words never looked at' }], usage: { input_tokens: input, cache_creation_input_tokens: write1h, cache_read_input_tokens: read, output_tokens: output, cache_creation: { ephemeral_1h_input_tokens: write1h } } } });
+  const write = (name, text) => {
+    const file = path.join(chatRoot, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  const person = JSON.stringify({ type: 'user', timestamp: '2026-01-03T11:00:00Z', message: { content: 'hello' } });
+  const first = write('C--made-up/aaaaaaaa-1.jsonl', [person, answer('msg1', '2026-01-03T11:00:00Z', 'claude-opus-5-6', { output: 10 }), answer('msg1', '2026-01-03T11:00:01Z', 'claude-opus-5-6', { output: 1000 }), answer('old', '2025-12-01T00:00:00Z', 'claude-opus-5-6'), ''].join('\n'));
+  write('C--made-up/aaaaaaaa-1/subagents/agent-x.jsonl', answer('helper', '2026-01-03T11:10:00Z', 'claude-opus-5-6') + '\n');
+  const counter = chats.newCounter();
+  const recount = async () => chats.count(counter, await chats.savedFiles(chatRoot), NOW);
+  await recount();
+  same([...counter.answers.keys()].sort(), ['helper', 'msg1'], 'an answer on two lines counts once; an old one not at all');
+  same(counter.answers.get('msg1').wrote, 0.02, "the last line of an answer is the one that counts");
+  same(counter.answers.get('helper').chat, 'aaaaaaaa', "a helper's file counts as its chat");
+  ok(!JSON.stringify([...counter.answers.values()]).includes('never looked at'), 'no word of a chat is kept');
+  const place = counter.places.get(first);
+  ok(place > 0, 'the place in the file is kept');
+  // A line half written waits; finished, it counts once.
+  const half = answer('msg2', '2026-01-03T11:30:00Z', 'claude-opus-5-6');
+  fs.appendFileSync(first, half.slice(0, 40));
+  await recount();
+  same(counter.answers.has('msg2'), false, 'half a line is left for next time');
+  same(counter.places.get(first), place, 'and the place stays before it');
+  fs.appendFileSync(first, half.slice(40) + '\n');
+  await recount();
+  same([counter.answers.has('msg2'), counter.answers.size], [true, 3], 'then it counts, once');
+  // A chat carried on from another repeats its answers: they stay with the first.
+  write('C--made-up/bbbbbbbb-1.jsonl', [answer('msg1', '2026-01-03T11:00:01Z', 'claude-opus-5-6'), answer('msg3', '2026-01-03T11:50:00Z', 'claude-sonnet-5-6'), ''].join('\n'));
+  await recount();
+  same([counter.answers.get('msg1').chat, counter.answers.get('msg3').chat, counter.answers.size], ['aaaaaaaa', 'bbbbbbbb', 4], 'a carried-on chat takes no answers of the old one');
+  write('C--made-up/cccccccc-1.jsonl', answer('m4', '2026-01-03T11:50:00Z', 'claude-nothing-9') + '\n');
+  await recount();
+  same([[...counter.leftOut], counter.answers.has('m4')], [['claude-nothing-9'], false], 'a model with no price is named, not guessed');
+  // Seconds: the file times say when a chat last wrote.
+  const written = chats.lastWritten(await chats.savedFiles(chatRoot));
+  ok(written.aaaaaaaa && written.bbbbbbbb && written.cccccccc, 'every chat has a time it was last written');
+  same(await chats.savedFiles(path.join(chatRoot, 'nowhere')), null, 'no folder is said, not counted as nothing');
+
+  /* ------------------------------------------------------------------ the notes file */
+  const sessions = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-notes-'));
+  const notesFile = path.join(sessions, 'live', 'now.json');
+  fs.mkdirSync(path.dirname(notesFile), { recursive: true });
+  const look = () => readLive({ sessions, chats: chatRoot, clock: '2026-01-03T12:00:00Z' }, { waitMs: 60_000 });
+  const noNotes = await look();
+  same([noNotes.notes, noNotes.notesOld], [null, false], 'a missing notes file is no notes');
+  same(liveFormat.verdict(noNotes).word, "CAN'T TELL", 'and the page says it cannot tell, never that all is well or quiet');
+  fs.writeFileSync(notesFile, '{ "version": 1, "pie');
+  same([(await look()).notes, liveFormat.verdict(await look()).word], [null, "CAN'T TELL"], 'half written is the same');
+  fs.writeFileSync(notesFile, JSON.stringify({ version: 2, pieces: [] }));
+  same((await look()).notes, null, 'a shape it does not know is not guessed at');
+  const piece = (over) => ({ id: 'p', name: 'A made-up piece', see: 'x', state: 'working', steps: [{ name: 'one', done: true }, { name: 'two', done: false }], now: 'n', startedAt: '2026-01-03T10:00:00Z', chats: ['aaaaaaaa'], ...over });
+  const notes = { version: 1, writtenAt: '2026-01-03T11:59:00Z', pieces: [piece({})], waitingOnYou: [], toLookAt: [], heldUpBy: [], coordinator: { chats: ['bbbbbbbb'] } };
+  fs.writeFileSync(notesFile, JSON.stringify(notes));
+  const good = await look();
+  same([good.notes.pieces[0].name, good.notesOld], ['A made-up piece', false], 'a good file is read');
+  fs.writeFileSync(notesFile, '{ half');
+  const kept = await look();
+  same([kept.notes.pieces[0].name, kept.notesOld], ['A made-up piece', true], 'while it is being written, the last good ones, and said to be old');
+  fs.writeFileSync(notesFile, JSON.stringify(notes));
+  const noChats = await readLive({ sessions, chats: path.join(chatRoot, 'nowhere'), clock: '2026-01-03T12:00:00Z' }, { waitMs: 60_000 });
+  same([noChats.chatsFound, noChats.shares, liveFormat.verdict(noChats).word], [false, null, "CAN'T TELL"], 'no chats folder: nothing is called quiet or 0');
+  same(liveFormat.notesFrom({ version: 1, pieces: [{ name: 'a', chats: ['nonsense', 'ABCDEF0123'] }] }).pieces[0].chats, ['abcdef01'], 'chat names are cut to 8 signs and only real ones kept');
+
+  /* ------------------------------------------------------------------ the one line */
+  const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
+  const live = (pieces, wrote, extra = {}) => ({ now: at(0), notes: liveFormat.notesFrom({ version: 1, writtenAt: at(1), pieces }), notesOld: false, wrote, shares: null, countedAt: at(0), chatsFound: true, leftOut: [], ...extra });
+  const two = [piece({ id: 'a', name: 'First', chats: ['aaaaaaaa'] }), piece({ id: 'b', name: 'Second', chats: ['bbbbbbbb'] })];
+  same(liveFormat.verdict(live(two, { aaaaaaaa: at(2), bbbbbbbb: at(3) })), { word: 'GOING WELL', why: '2 of 2 pieces are being worked on right now.' }, 'both writing');
+  same(liveFormat.verdict(live(two, { aaaaaaaa: at(2), bbbbbbbb: at(40) })).word, 'HELD UP', 'as many quiet as working');
+  same(liveFormat.verdict(live(two, { aaaaaaaa: at(40), bbbbbbbb: at(55) })), { word: 'NOTHING RUNNING', why: 'Nothing has been written for 40 min.' }, 'a quiet chat is never counted as working');
+  same(liveFormat.verdict(live([], {})).word, 'NOTHING RUNNING', 'no piece at all');
+  same(liveFormat.verdict(live([piece({ state: 'done' })], {})).word, 'NOTHING RUNNING', 'a finished piece is not being built');
+  same(liveFormat.verdict(live([piece({ chats: [] })], {})).word, "CAN'T TELL", 'a piece with no chat cannot be told');
+  same(liveFormat.verdict(live([piece({ state: 'blocked', name: 'Third' }), ...two], { aaaaaaaa: at(1), bbbbbbbb: at(1) })), { word: 'HELD UP', why: 'Third is stopped.' }, 'a stopped piece is said');
+
+  /* ------------------------------------------------------------------ the shares */
+  const thirds = [{ key: 'a', name: 'a', share: 1 / 3 }, { key: 'b', name: 'b', share: 1 / 3 }, { key: 'c', name: 'c', share: 1 / 3 }];
+  same(liveFormat.wholePercents(thirds).map((one) => one.percent), [34, 33, 33], 'whole per cents');
+  for (let n = 1; n < 40; n += 1) {
+    const slices = Array.from({ length: n }, (_, i) => ({ key: `${i}`, name: `${i}`, share: ((i * 7919) % 101) + 1 }));
+    assert.equal(liveFormat.wholePercents(slices).reduce((sum, one) => sum + one.percent, 0), 100, `${n} shares add up to 100`);
+  }
+  passed += 1;
+  const byChat = (chat, t, again, fresh, wrote, model = 'claude-opus-5-6', folder = 'C--made-up-site--claude-worktrees-side-errand-0a1b2c') => ({ t, chat, folder, model, again, fresh, wrote });
+  const mine = [byChat('aaaaaaaa', NOW, 6, 2, 2), byChat('bbbbbbbb', NOW, 0, 1, 1, 'claude-sonnet-5-6'), byChat('dddddddd', NOW, 0, 0, 2, 'claude-fable-5-2'), byChat('eeeeeeee', NOW, 0, 0, 1), byChat('ffffffff', NOW - 10 * 86_400_000, 99, 99, 99)];
+  const windowed = liveFormat.windowFrom(mine, NOW - 3_600_000, liveFormat.notesFrom({ version: 1, pieces: [piece({ chats: ['aaaaaaaa'] })], coordinator: { chats: ['bbbbbbbb'] } }));
+  const shown100 = (slices) => liveFormat.wholePercents(slices).reduce((sum, one) => sum + one.percent, 0);
+  same([shown100(windowed.pieces), shown100(windowed.models), shown100(windowed.kinds), shown100(windowed.spent)], [100, 100, 100, 100], 'every split is of the same whole');
+  same(windowed.pieces.map((s) => s.name), ['A made-up piece', 'The coordinator', 'Side errand (chat dddddddd)', 'Side errand (chat eeeeeeee)'], 'a chat in no piece is shown as itself, and nothing old is counted');
+  same(windowed.kinds.map((s) => s.name).sort(), ['Building', 'Coordinating', 'Other chats', 'Thinking'], 'the kinds of work');
+  same(windowed.again, { name: 'A made-up piece', part: 1 }, 'reading the same chat again is named when it is large');
+  same(liveFormat.windowFrom(mine.slice(1), NOW - 3_600_000, null).again, null, 'and not when it is small');
+  same(liveFormat.chatName('C--DRIVES-G-debaser-site', 'abcdef01'), 'Main folder (chat abcdef01)', 'the main folder');
+
+  /* ------------------------------------------------------------------ the made-up files, by hand */
+  const filled = await readLive({ sessions: reader.fixtureFolders(ROOT).sessions, chats: reader.fixtureFolders(ROOT).chats, clock: reader.fixtureFolders(ROOT).clock }, { waitMs: 60_000 });
+  same([filled.notes.pieces.length, filled.notes.waiting.length, filled.notes.toLookAt.length], [4, 2, 1], 'the fixtures have something in every part');
+  same([filled.shares.hour.answers, filled.shares.today.answers, filled.shares.week.answers], [5, 13, 16], 'counted by hand from the fixtures');
+  for (const span of ['hour', 'today', 'week']) same(shown100(filled.shares[span].pieces), 100, `the ${span} adds up`);
+  same(filled.shares.week.pieces.some((s) => s.name.includes('99999999')), false, 'a chat older than a week is not in it');
+
+  /* ------------------------------------------------------------------ what LIVE shows */
+  const { LiveBoard } = require(path.join(OUT, 'components/ops/LiveView.js'));
+  const board = (liveData, span = 'today', stale = 0) => renderToStaticMarkup(React.createElement(LiveBoard, { seen: { kind: 'here', live: liveData, at: 0 }, span, onSpan: () => {}, stale }));
+  const drawnLive = board(filled);
+  const words = text(drawnLive);
+  for (const heading of ['WAITING ON YOU', 'BEING BUILT', 'WHERE CLAUDE GOES']) ok(words.includes(heading), `LIVE shows ${heading}`);
+  ok(drawnLive.indexOf('WAITING ON YOU') < drawnLive.indexOf('BEING BUILT') && drawnLive.indexOf('BEING BUILT') < drawnLive.indexOf('WHERE CLAUDE GOES'), 'in that order');
+  ok(words.includes('A made-up question: fine dots, or solid lines?') && words.includes('Question, waiting 1 h 30') && words.includes('To look at, waiting 1 h 00'), 'the questions, with how long they have waited');
+  ok(words.includes('2 of 5 steps done') && words.includes('Next: Somebody looks at it') && words.includes('Time left: can&#x27;t say yet.'), 'a piece says its steps and no made-up time');
+  ok(words.includes('Quiet for 40 min'), 'a quiet chat is shown quiet');
+  ok(words.includes('Can&#x27;t tell if its chat is working.'), 'a piece with no chat says so');
+  const bars = (html, split) => {
+    const part = html.split('data-split="').find((one) => one.startsWith(`${split}"`)) || '';
+    return [...part.matchAll(/data-share="[^"]*"[\s\S]*?text-headline[^>]*>(\d+|under 1)%/g)].map((m) => (m[1] === 'under 1' ? 0 : Number(m[1])));
+  };
+  for (const span of ['hour', 'today', 'week']) {
+    const html = board(filled, span);
+    for (const split of ['By piece', 'By model', 'By kind of work', 'What it is spent on']) {
+      const shown = bars(html, split);
+      same([shown.length > 0, shown.reduce((sum, n) => sum + n, 0)], [true, 100], `${split}, ${span}: the numbers on the page add up to 100`);
+    }
+  }
+  ok(!/\bsaved chats in all\b|tokens in all|TOTAL/i.test(words), "no total of Claude's use is shown");
+  ok(text(board({ ...filled, notes: { ...filled.notes, waiting: [], toLookAt: [] } })).includes('Nothing waits on you.'), 'nothing waiting says so');
+  ok(text(board({ ...filled, shares: null })).includes('Still counting the saved chats.'), 'still counting is said, not shown as 0');
+  ok(text(board(noNotes)).includes('CAN&#x27;T TELL') && text(board(noNotes)).includes('Can&#x27;t tell right now.'), 'no notes: nothing is called empty');
+  ok(text(board(kept)).includes('These are the last good ones.'), 'old notes are said to be old');
+  ok(text(board(filled, 'today', 5)).includes('These are 5 min old.'), 'numbers that could not be refreshed say how old');
+  ok(/<summary[^>]*data-explain[^>]*>/.test(drawnLive) && /<button[^>]*aria-pressed="true"[^>]*data-explain/.test(drawnLive), 'every key says what it does');
+  same(['loading', 'refused', 'elsewhere', 'failed'].map((kind) => text(renderToStaticMarkup(React.createElement(LiveBoard, { seen: { kind }, span: 'today', onSpan: () => {} }))).trim()), ['LOADING...', 'NOT FOR THIS ACCOUNT.', 'NOT ON THIS HOST.', 'LIVE DIDN&#x27;T LOAD.'], 'every other answer in a few words');
+
   fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(chatRoot, { recursive: true, force: true });
+  fs.rmSync(sessions, { recursive: true, force: true });
+
+  /* ------------------------------------------------------------------ the faults, planted */
+  if (!process.env.OPS_PLANT) {
+    const PLANTS = [
+      ['shares that do not add up to 100', 'lib/ops/live-format.js', '.slice(0, spare)', '.slice(0, 0)'],
+      ['one answer counted twice', 'lib/ops/live-chats.js', 'entry.message?.id ?? entry.uuid', 'entry.uuid ?? entry.message?.id'],
+      ['a missing notes file read as an empty one', 'lib/ops/read-live.js', 'read ?? kept.good', 'read ?? kept.good ?? { pieces: [], waiting: [], toLookAt: [], heldUpBy: [], coordinator: [], thinking: [] }'],
+      ['a quiet chat shown as working', 'lib/ops/live-format.js', 'exports.QUIET_MINUTES = 20', 'exports.QUIET_MINUTES = 100000'],
+      ['a stranger let in', 'api/admin/ops/route.js', 'if (!(await', 'if (false && !(await'],
+    ];
+    const copy = path.join(__dirname, 'ops-page-plant');
+    for (const [fault, file, from, to] of PLANTS) {
+      fs.rmSync(copy, { recursive: true, force: true });
+      fs.cpSync(OUT, copy, { recursive: true });
+      const target = path.join(copy, file);
+      const before = fs.readFileSync(target, 'utf8');
+      ok(before.includes(from), `the plant for "${fault}" still finds its place`);
+      fs.writeFileSync(target, before.replace(from, to));
+      const run = spawnSync(process.execPath, [__filename], { env: { ...process.env, OPS_OUT: copy, OPS_PLANT: '1', NODE_ENV: 'test' }, encoding: 'utf8', timeout: 60_000 });
+      same([run.status === 1, /FAIL check-ops-page/.test(run.stdout)], [true, true], `planted: ${fault} turns the check red`);
+      console.log(`  planted ${fault}: red as it must be`);
+    }
+    fs.rmSync(copy, { recursive: true, force: true });
+  }
+
   console.log(`check-ops-page: PASS ${passed}`);
   process.exit(0);
 })().catch((error) => {

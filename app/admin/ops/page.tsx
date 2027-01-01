@@ -1,10 +1,19 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import OpsDesk from '../../components/OpsDesk';
 import SiteWindow from '../../components/SiteWindow';
 
+/**
+ * A phone shows this page at its own width, not the desktop zoomed out (the site's rule, `app/layout.tsx`): it is read on
+ * a phone by someone with poor eyesight, and LIVE (LiveView) is laid out for that. A computer is not affected.
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: 'DEBASER.SITE - Ops',
-  description: "The house's own desk: the board of requests and what the free models did. One account only.",
+  description: "The house's own desk: what is being built right now, and what the free models did. One account only.",
   robots: { index: false, follow: false },
 };
 
