@@ -276,7 +276,15 @@ const PARTS = {
     await look(page, 'room');
     await page.goBack().catch(() => null);
     ok("a room: the phone's back leads out to where one came from", (await until(async () => at(page) === '/app-icon-192.png', 8000)) === true, page.url());
-    // Said, not judged: the same link on the older phone screen, so that a fault of the room's own is not laid on the record.
+    // Said, not judged: what the room was when it did not play, the record a second time, and then the same link on the
+    // older phone screen, so that a fault of the room's own, or of its timing, is not laid on the record.
+    if (playing !== true) {
+      console.log(`ROOM  after the failure it holds ${await page.evaluate((id) => { const room = JSON.parse(localStorage.getItem('debaser.watch.v1')).rooms.find((each) => each.id === id); return JSON.stringify({ isPublic: room?.isPublic, privacy: room?.privacy, origin: room?.origin, host: room?.hostId ?? null, ended: room?.endedAt ?? null }); }, roomId)}`);
+      await open(page, `/forum?watch=${encodeURIComponent(String(roomId))}`);
+      await ready(page);
+      const again = await until(() => page.evaluate(() => { const video = document.querySelector('[data-phone-room] video[data-watch-video]'); return video !== null && video.currentTime > 1; }), 40000);
+      console.log(`ROOM  the record a second time: video on ${again === true}`);
+    }
     await context.addCookies(olderPhone(BASE).cookies);
     await open(page, `/forum?watch=${encodeURIComponent(String(roomId))}`);
     const beside = await until(() => page.evaluate(() => { const video = document.querySelector('[data-phone-room] video[data-watch-video]'); return video !== null && video.currentTime > 1; }), 40000);
