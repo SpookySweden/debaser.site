@@ -210,10 +210,10 @@ class WallEngine {
       }
     return best;
   }
-  nearest(x: number, y: number): Spot | null {
+  nearest(x: number, y: number, reach = 3): Spot | null {
     let best: Spot | null = null;
     let least = Infinity;
-    for (let row = Math.floor(y) - 3; row <= Math.floor(y) + 3; row += 1)
+    for (let row = Math.floor(y) - reach; row <= Math.floor(y) + reach; row += 1)
       for (const spot of this.wall.rows.get(row) ?? []) {
         const far = (spot.x - x) ** 2 + (spot.y - y) ** 2;
         if (far < least) {
@@ -227,7 +227,7 @@ class WallEngine {
     const wx = this.cam.x + (x - this.w / 2) / this.cam.z;
     const wy = this.cam.y + (y - this.midY) / this.cam.z;
     // From afar a thumb covers several, and a name or a gap means what lies beside it.
-    return this.nearest(wx, wy);
+    return this.nearest(wx, wy, 20);
   }
 
   wake() {
