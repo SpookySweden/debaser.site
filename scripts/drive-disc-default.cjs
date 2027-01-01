@@ -233,6 +233,24 @@ const PARTS = {
     ok('sign-in: a refusal is said on the record, in Google\'s own words', /DIDN.T FINISH/i.test(said ?? '') && /user denied/.test(said ?? ''), at(fresh.page));
   },
 
+  /** The desktop's moving background, fetched only where it is drawn (LazyBackdrops.tsx): still drawn on a computer, not on the record. */
+  async desk(browser) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.route(isOutside, (route) => route.abort());
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const drawn = await until(() => page.evaluate(() => { const canvas = document.querySelector('[data-backdrop-scene="cyclical"] canvas.backdrop-canvas'); return canvas !== null && canvas.clientWidth > 1000; }), 60000);
+    ok('a computer: the moving background is on the board', drawn === true, at(page));
+    await sleep(4000);
+    await look(page, 'desktop-board');
+    const { page: record } = await phone(browser);
+    await open(record, '/');
+    await ready(record);
+    await sleep(2000);
+    ok('a phone on the record: no moving background is mounted', (await record.locator('[data-backdrop-scene]').count()) === 0, at(record));
+  },
+
   /** A real room: played by a computer's page in this browser, then opened by its link on the phone's. */
   async room(browser) {
     const { context, page } = await phone(browser);
