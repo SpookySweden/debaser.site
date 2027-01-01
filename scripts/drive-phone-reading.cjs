@@ -249,7 +249,7 @@ async function waitForServer() {
 
 /** Where the server sends this address for this browser: the 307's target, or null when it answers the page itself. */
 async function forwardOf(address, userAgent) {
-  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent } });
+  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent, ...(userAgent === PHONE_UA ? { cookie: 'debaser-layout=phone-always' } : {}) } });
   if (response.status !== 307) return null;
   const to = new URL(response.headers.get('location'), BASE);
   return to.pathname + to.search;
@@ -273,7 +273,7 @@ async function phoneSteps(browser) {
   );
 
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   // Next's dev badge sits over bottom-left keys in dev; the live site has none.
   await phone.addInitScript(() => {
@@ -794,7 +794,7 @@ async function phoneSteps(browser) {
   /* 9g. DESKTOP carries the thing (R1205-04): on a book's page and on a comic page, the top line's DESKTOP opens that same
      book and that same page on the desktop, words kept, not its area. Its own phone, so the saved DESKTOP choice stays there. */
   const carry = {};
-  const other = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const other = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   try {
     const press = await other.newPage();
     for (const [phoneAt, desktopAt] of [[`/m/media/book/${RESOLVED_COPY}?show=readable`, `/media/book/${RESOLVED_COPY}?show=readable`], ['/m/comic/1/2?panel=' + COMIC_PANEL, '/comic/1/2?panel=' + COMIC_PANEL]]) {
@@ -899,7 +899,7 @@ const fyTitles = (page, id, key) => page.locator(`${fyLane(id)} li ${key}`).allT
 
 async function foryouSteps(browser) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   await phone.route('**/api/web/search?**', (route) => {
     const ask = new URL(route.request().url()).searchParams;

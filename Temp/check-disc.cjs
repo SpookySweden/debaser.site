@@ -156,8 +156,10 @@ check('a deeper address stays at its place, on the part it was opened from', () 
 
 check('addresses go onto the record and back', () => {
   assert.equal(discAddress('/m'), '/m/disc');
+  assert.equal(discAddress('/m?a=b'), '/m/disc?a=b');
+  assert.equal(discAddress('/m/queue'), '/m/disc/music?tab=queue');
   assert.equal(discAddress('/m/media?q=a#b'), '/m/disc/media?q=a#b');
-  for (const not of ['/m/switch?to=desktop', '/m/queue', '/m/disc/media', '/media', '/mx', '/']) assert.equal(discAddress(not), null, not);
+  for (const not of ['/m/switch?to=desktop', '/m/disc/media', '/m/nowhere', '/m/thread', '/media', '/mx', '/']) assert.equal(discAddress(not), null, not);
   assert.equal(underDisc('/m/disc'), '/');
   assert.equal(underDisc('/m/disc/thread/x'), '/thread/x');
   assert.ok(isDiscPath('/m/disc') && isDiscPath('/m/disc/a') && !isDiscPath('/m/discover') && !isDiscPath('/m'));

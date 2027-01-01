@@ -222,6 +222,7 @@ async function waitForServer() {
     await phone.setViewportSize({ width: 390, height: 700 });
     // A phone as the proxy reads one: its user agent and the mobile hint (headless Chrome sends `?0`, which wins over the agent).
     await phone.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
+    await context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]); // the older layout: AUTOMATIC is THE DISC
     if (RED) await phone.addInitScript(DEAF);
     await phone.goto(`${BASE}/stream`, { waitUntil: 'domcontentloaded' });
     ok('phone: /stream forwards to /m/stream', new URL(phone.url()).pathname === '/m/stream', phone.url());

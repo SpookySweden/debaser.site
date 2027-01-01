@@ -87,6 +87,7 @@ async function phoneSession(size) {
       document.head.appendChild(style);
     });
   });
+  await session.context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: base }]);
   await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
   await session.context.route('**/drive-audio/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: WAV }));
   // The four songs in this browser's mock catalogue, once (a reload keeps what the page has written since).
