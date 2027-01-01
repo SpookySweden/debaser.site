@@ -11,6 +11,7 @@
  *   Both together in one call: --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run build"
  *   Browser drives: --os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"  (Chrome is there; no graphics card)
  *   options: --os windows | linux (linux)   --minutes 25   --also Temp/x.cjs,app/new.ts   --keep Temp/shots
+ *            --result <file>   what ran, job by job (command, how it ended, its log), as one JSON file, for a program that reads it (the night shift)
  *            --learn   writes how long each check took into scripts/fleet-times.json, by which the checks are spread
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
@@ -56,6 +57,8 @@ const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Bo
 const PARTS = { 'check-omega-laws.cjs': 4 };
 /** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
 let atHome = [];
+/** The checks the runner really runs (its own plan): it leaves some out of every suite, whoever names them. */
+let suite = [];
 
 /** The checks, spread so that each computer gets about the same seconds (times from earlier runs where we have them). */
 function shards(want, count) {
@@ -63,6 +66,7 @@ function shards(want, count) {
   let asked = all;
   // The runner's own pick, and who shares what with whom, asked here (it reads files and git and runs nothing), so that it can be spread out.
   const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+  suite = [...new Set(said.match(/check-[\w.-]+\.cjs/g) || [])];
   if (want === 'changed') {
     const from = said.indexOf('alone, after the rest:');
     asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
@@ -123,6 +127,8 @@ if (!token) refuse('gh is not signed in here (gh auth token gave nothing)');
 const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
 const branch = `fleet/${group}-${Date.now().toString(36)}`;
 let sha;
+/** The tracked files that went changed from HEAD (and what --also named). */
+let changed = [];
 try {
   // (From your own index's copy, so that only touched files are read: scripts/fleet-index.cjs. FLEET_INDEX=slow reads the whole worktree, as before 2026-12-25.)
   const { env, why } = fill(git, index, { slow: process.env.FLEET_INDEX === 'slow' });
@@ -134,7 +140,8 @@ try {
   }
   const added = git(['diff', '--cached', '--unified=0', 'HEAD'], { env });
   if (/^\+.*(sk-ant-|sk-or-v1-|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[\w-]{20,}|SERVICE_ROLE_KEY\s*=\s*\S{20,}|POSTGRES_PASSWORD\s*=\s*\S{6,})/m.test(added)) refuse('a change looks like it holds a key');
-  if (git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
+  changed = git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').filter(Boolean);
+  if (changed.some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
   const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
   git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
   sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)\n\nfrom ${markOf(ROOT)}`]);
@@ -231,6 +238,8 @@ const claimsBefore = CLAIMS.table();
 const reds = new Map();
 let asked = 0;
 const heard = new Set();
+/** Job name -> where its log was kept. */
+const logOf = new Map();
 /** One job that has ended: its log kept, its steps told. */
 async function hear(job, last = false) {
   if (job.name === 'plan' || heard.has(job.id)) return;
@@ -250,6 +259,7 @@ function tell({ name: called, text, ok, seconds }, job) {
   // (Two steps may begin alike: neither writes over the other.)
   for (let n = 2; existsSync(file); n += 1) file = file.replace(/(-\d+)?\.log$/, `-${n}.log`);
   writeFileSync(file, text);
+  logOf.set(called, file);
   for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
   Object.assign(claims, CLAIMS.read(text));
   if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
@@ -275,7 +285,9 @@ const real = list.filter((job) => job.name !== 'plan');
 for (const job of real) await hear(job, true);
 bad += plan.length - real.length;
 asked += plan.length - real.length;
-if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
+const told = JSON.stringify({ url: run.html_url, sha, head: git(['rev-parse', 'HEAD']), changed, atHome, suite, jobs: plan.map((asked) => { const job = real.find((one) => one.name === asked.name); return { name: asked.name, command: asked.command, conclusion: job?.conclusion ?? 'none', seconds: job ? secs(job) : 0, log: logOf.get(asked.name) ?? null }; }) }, null, 1);
+if (existsSync(out)) writeFileSync(join(out, 'run.json'), told);
+if (opt('--result', '')) writeFileSync(resolve(opt('--result')), told);
 if (flags.includes('--learn') && Object.keys(took).length) {
   const file = join(__dirname, 'fleet-times.json');
   let known = {};
