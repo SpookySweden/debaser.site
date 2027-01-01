@@ -10,7 +10,7 @@
  *   feel    the disc under the finger, frame by frame, with the processor slowed four times
  *   film    one walk through it, as a film (the finger is drawn for the film only)
  *   scratch words and record (?alive=1): a swipe on the words is another record, a hand on the record scratches, a flick skips; `--asleep` to see it fail
- *   scratchvideo a YouTube video scratched in its own sound: a stand-in for its player and for the relay (and with --film, a film)
+ *   scratchvideo a YouTube video scratched in its own sound: a stand-in for its player and for the relay
  *   scratchfrom  every kind of source, the switch, no music, and nothing at all for everybody else
  *   scratchfilm  the same as a film with its sound; `feel --alive` is `feel` with a song on and the scratch awake
  *   sizes   360, 390, 412, 430 wide and held sideways; keys 44 px; reduced motion; keyboard
@@ -420,11 +420,8 @@ setInterval(say, 250);
 async function videoOn(browser, relay, { file = 'song-4.wav', seconds = 90, wait = 520, dpr = 2 } = {}) {
   const one = await phone(browser, { dpr });
   const { context, page, say, go } = one;
-  const id = 'DISCvideo01';
   const asked = [];
-  const item = { id: `youtube:${id}`, platform: 'youtube', externalId: id, title: 'A VIDEO WITH A SONG', kind: 'video', url: `https://youtu.be/${id}`, canonicalUrl: `https://youtu.be/${id}`, creator: 'A Channel', durationSeconds: seconds, embedUrl: `https://www.youtube-nocookie.com/embed/${id}`, publishedAt: now, fetchedAt: now };
   await context.addInitScript(hearStandIn);
-  await context.route('**/api/web/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/\/search\?/.test(route.request().url()) ? { items: /provider=(youtube|all)|provider=$/.test(route.request().url()) || !/provider=/.test(route.request().url()) ? [item] : [], statuses: [], nextCursor: null } : { items: [] }) }));
   await context.route(/^https:\/\/www\.youtube-nocookie\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: STAND_IN(seconds, wait) }));
   await context.route('**/api/audio/relay/**', (route) => {
     asked.push(route.request().headers().range ?? '');
@@ -435,10 +432,10 @@ async function videoOn(browser, relay, { file = 'song-4.wav', seconds = 90, wait
     return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'content-range': `bytes ${start}-${end}/${body.length}` }, body: body.subarray(start, end + 1) });
   });
   await go('/m/disc/media?alive=1');
-  const key = page.locator('li.phone-media-card button[data-play="frame"]').first();
+  const key = page.locator('li.phone-media-card button[data-play="frame"][aria-label*="real YouTube video"]').first();
   await key.waitFor({ timeout: 40000 });
   await key.click();
-  await until(() => page.evaluate(() => window.__video.runs && window.__heard.node !== null));
+  ok('a YouTube video plays', (await until(() => page.evaluate(() => window.__video.runs && window.__heard.node !== null))) === true);
   await page.evaluate((name) => window.__videoSound(`/drive-audio/${name}`), file);
   const before = asked.length;
   await page.locator('[data-disc-home]').evaluate((node) => node.click());
