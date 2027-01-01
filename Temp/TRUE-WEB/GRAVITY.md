@@ -20,3 +20,6 @@ A cell is one of 480 along the picture looked at. Middle of all universes and ro
 **If the rule picks another number than 4,** 4 is run on the fresh universes too and told beside it; the verdict goes by the rule's.
 
 **Counted beside it (`table.cjs`), no verdict:** how clear the threads and how empty the hollows are; the knot most threads lead to, and whether the map shows it; the table's size (eight moments, whole numbers of 1/65536 of a map) and what lies between two moments; the same mark on Linux and Windows.
+
+## The choice, frozen before any fresh universe was run
+Old universes, 18 ropes each, a quarter of the width, middle / nine in ten: 0.4: 0.9 / 1.7 (even matter only 0.56 as far) · 2: 1.4 / 3.3 · 4: 1.5 / 3.5 · 8: 1.7 / 4.1 · **16: 1.7 / 4.4** · none: 2.0 / 11.0. By the rule: **16**.
