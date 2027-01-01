@@ -235,7 +235,10 @@ const PARTS = {
       await page.locator('[data-rt-send]').tap();
       await keyboard(page, { width: 390, height: 844 }, false);
       const newest = '.rt-page > .rt-said li:first-child';
-      ok(`${which}: what one said stands first, right under the picture`, (await until(async () => /YOU at 21:03[\s\S]*Is that her dragon\?/.test(await page.locator(newest).innerText()), 3000)) === true, await page.locator(newest).innerText());
+      // (TESS says her one line nine seconds in: if that is just now, hers is the newer and stands above.)
+      const top = () => page.evaluate(() => [...document.querySelectorAll('.rt-page > .rt-said > li')].slice(0, 2).map((each) => each.innerText));
+      const mineFirst = (lines) => /YOU at 21:03[\s\S]*Is that her dragon\?/.test(/^(EARLIER\s*)?TESS at 21:04/.test(lines[0]) ? lines[1] : lines[0]);
+      ok(`${which}: what one said stands first, right under the picture`, (await until(async () => mineFirst(await top()), 3000)) === true, (await top()).join(' / '));
       // A remark: the same words, left at the moment one began to write them.
       await page.locator('[data-rt-say]').tap();
       ok(`${which}: nothing stands beside the field while nothing is written`, (await page.locator('[data-rt-pin], [data-rt-send]').count()) === 0);
