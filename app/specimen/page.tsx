@@ -94,6 +94,7 @@ const LAYERS = [
   ['z-menu', 'the start menu'],
   ['z-panel-stuck', "the side panel stuck outside the window's edge (just over the window)"],
   ['z-panel-float', 'the side panel floating as a window of its own, under the docked windows'],
+  ['z-disc-name', 'on the record: a small name beside the large one'],
   ['z-dock', 'a docked window'],
   ['z-banner', "the guest's alarm banner"],
   ['z-panel-menu', "the side panel's SETTINGS list, open over a docked window"],

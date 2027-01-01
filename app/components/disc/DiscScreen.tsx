@@ -5,6 +5,7 @@ import { comicNumber } from '../../lib/phone/comic-address';
 import { isReadable } from '../../lib/books/types';
 import { isDocId, titleFromSlug } from '../../lib/docs/rules';
 import PhoneLinks from '../phone/PhoneLinks';
+import MediaTry from '../phone/media/try/MediaTry';
 
 /**
  * The screen for an address on THE DISC (docs/disc.md). Every one is the phone layout's own, or the desktop inside that the
@@ -18,8 +19,7 @@ const DiscRooms = dynamic(() => import('./DiscRooms'));
 const DiscPerson = dynamic(() => import('./DiscPerson'));
 const DiscSettings = dynamic(() => import('./DiscSettings'));
 const PhoneRoom = dynamic(() => import('../phone/rooms/PhoneRoom'));
-const PhoneForum = dynamic(() => import('../phone/forum/PhoneForum'));
-const PhoneThread = dynamic(() => import('../phone/forum/PhoneThread'));
+const ForumPlace = dynamic(() => import('../phone/forum/page/ForumPlace'));
 const PhoneComms = dynamic(() => import('../phone/PhoneComms'));
 const PhoneUsers = dynamic(() => import('../phone/PhoneUsers'));
 const PhoneLetter = dynamic(() => import('../phone/PhoneLetter'));
@@ -71,7 +71,11 @@ export default function DiscScreen({ path }: { path: string }) {
             <BookPage key={read(third)} bookRef={read(third)} />
           </PhoneLinks>
         );
-      return <PhoneMedia />;
+      return (
+        <MediaTry>
+          <PhoneMedia />
+        </MediaTry>
+      );
     case 'music':
       return <DiscMusic />;
     case 'room':
@@ -87,9 +91,9 @@ export default function DiscScreen({ path }: { path: string }) {
     case 'account':
       return <PhoneAccount />;
     case 'forum':
-      return <PhoneForum />;
+      return <ForumPlace />;
     case 'thread':
-      return <PhoneThread threadId={id} />;
+      return <ForumPlace key={id} threadId={id} />;
     case 'comms':
       return <PhoneComms />;
     case 'users':

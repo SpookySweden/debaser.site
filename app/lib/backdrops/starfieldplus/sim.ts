@@ -44,7 +44,7 @@ import { landFiles } from './terrain/grown/switch';
  */
 
 // What the rest of the site reads from here, wherever it now lives.
-export { MOST_STARS, HYPER_SECONDS, MOST_DUST, REPEAT, TOP_SPEED, rushMode, warpOf, simTime } from './state';
+export { MOST_STARS, HYPER_SECONDS, MOST_DUST, REPEAT, TOP_SPEED, rushMode, warpOf, simTime, orbitTime } from './state';
 export type { StarDots, StarState, StarFeatures, StarWorld, Visit } from './state';
 export { newStars, AGE_COOL, AGE_DWARFS, AGE_HOLES, ageStars } from './new-stars';
 export { stepStars } from './step';

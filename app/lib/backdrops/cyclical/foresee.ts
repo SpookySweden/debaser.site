@@ -1,5 +1,6 @@
 import { addFree, newSandbox, ownStep, PLANET, stepSandbox, type Crash, type CrashEvent, type Free, type Sandbox, type Stepper } from '../starfieldplus/powers';
 import type { StarSystem } from '../starfieldplus/universe';
+import { EVERY_SUN, orbitAt } from '../starfieldplus/world-pace';
 import { candidateOf, describe, type Candidate, type CrashLog } from './crash-log';
 import { wreckage, WRECK_FROM } from './crowd/wreckage';
 import { DEBRIS_COUNT, shed } from './debris';
@@ -411,7 +412,7 @@ export function stepForesight(fs: Foresight, L: Look): void {
   let flown = 0;
   do {
     const t = L.t + (fs.k + stride - fs.real) * fs.tPer;
-    stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride, fs.pull, fs.random);
+    stepSandbox(s, L.systems, fs.count, fs.shown, orbitAt(t, EVERY_SUN), fs.dt * stride, fs.pull, fs.random);
     fs.k += stride;
     fs.flown += 1;
     put(fs, fs.k);

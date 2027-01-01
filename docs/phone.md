@@ -393,6 +393,31 @@ router) and tests what it draws, including that every key carries its words for 
   window's phone screen (R1201-18, "A window opened from an address"); a window the phone lacks, unknown tabs and sorts
   stay on the desktop board.
 
+## FORUM, one page (the record: `/m/disc/forum`, `/m/disc/thread/<id>`)
+What a phone shows for POSTS on THE DISC since January 2027. `/m/forum` and `/m/thread/<id>` (OLDER PHONE VIEW) are the screens above,
+untouched, and GALLERY, STREAMS, ACTIVITY and a stream's own address on the record are those screens still. **The way back is one
+line:** `ONE_PAGE` in `app/components/phone/forum/page/ForumPlace.tsx`.
+
+- **One page, newest first.** A cover says how much is new and names the first three, a quarter of the screen at most; under it every post lies whole, with its last three
+  answers and a line to answer on. What is new comes first, then the band THAT WAS EVERYTHING NEW, then the rest down to the first post
+  (40 lie open). The thumb only ever goes up; nothing opens.
+- **The rules are pure** (`app/lib/forum/one-page.ts`, held by `Temp/check-forum-one-page.cjs`, which plants a fault for each rule
+  and must see it). New: written after one's own mark on that post; on a post never read, after one was last here or within 30 days;
+  nothing, for somebody who was never here. Order: answers to one's own posts, a pinned one, then what was said last.
+- **Settled once** (`visit.ts`): order and NEW stay as they were when one came in. Reading is kept at once (the end of a post in sight
+  for 0.9 s) and moves nothing. What others write meanwhile waits on a key, "2 NEW", in the foot line; one's own words stand at once.
+  The look outlives the page, and after ten minutes away it is a new one.
+- **One post's address** shows that post first and the others under it; somebody without a name gets that post alone and THE REST OF
+  THE FORUM. `#comment-x` unfolds the answers and stops at that one. A `#tag` narrows the page (`?tags=`), SHOW ALL undoes it.
+- **A name is one touch to the person.** ANSWER, PUT IT IN A LETTER, COPY A LINK TO THIS, REPORT and a moderator's keys are behind the
+  three dots at the end of the name's line.
+- **Writing** (`ForumWriter.tsx`): the first line of a post is its name. Half-written words are kept in this browser at every letter
+  (`app/lib/forum/phone-drafts.ts`); sending without a name goes through `needName` (`app/lib/door/need-name.ts`) and loses nothing.
+  A picture is made smaller (2000 wide) and filed only when one sends.
+- **A long way is not flown through:** FIND and the cover's lines put one down a screen before the post and glide from there.
+- Not here, and on `/m/forum`: the sorts, FILE UNDER, faces and flags beside names, an answer's number, the exact date.
+- Proof: `node Temp/run-mock-drive.cjs scripts/drive-forum-one-page.cjs --part look|ways|write|rest|sizes`.
+
 ## SEARCH and NOTIFICATIONS (step 8b, `/m/search`, `/m/notifications`)
 - **SEARCH** (`PhoneSearch.tsx`): the desktop SEARCH window's own body (`SearchBody`), the same groups from the same
   stores, inside the phone links, so a post found opens on its phone screen and a place with no phone screen opens its
