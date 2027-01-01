@@ -42,7 +42,12 @@ async function phone(browser, which, theme, { query = '', still = false } = {}) 
   }, theme);
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  // (An outside player's own errors, in its own frame, are said and not counted.)
+  page.on('pageerror', (error) => {
+    const outside = /https?:\/\/(?!localhost|127\.0\.0\.1)/.exec(error.stack ?? '') !== null && !(error.stack ?? '').includes(BASE);
+    if (outside) console.log(`NOTE  an outside player's error: ${error.message.slice(0, 120)} ${/https?:\/\/[^\s/)]+/.exec(error.stack)?.[0]}`);
+    else errors.push(`${error.message} ${(error.stack ?? '').slice(0, 300)}`);
+  });
   const cdp = await context.newCDPSession(page);
   await page.goto(`${BASE}/m/disc/media?try=${which}${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('.try', { timeout: 60000 });
@@ -112,7 +117,7 @@ async function look(browser, which, theme) {
     const here = await title();
     await tapOn('.try-held');
     await sleep(500);
-    say('letting go keeps the thing', (await title()) === here && (await page.locator('.try-held').count()) === 0);
+    say('letting go keeps the thing', (await title()) === here && (await page.locator('.try-held').count()) === 0, `${here} > ${await title()}`);
   } else if (which === 'b') {
     await tap(mid - 90, 330);
     await sleep(2200);

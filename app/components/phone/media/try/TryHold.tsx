@@ -25,7 +25,7 @@ function wordsOf(thing: Thing): Held[][] {
   return [first, then].filter((line) => line.length > 0);
 }
 
-type Place = { list: Thing[]; at: number; held: string | null; before: { list: Thing[]; at: number } | null };
+type Place = { list: Thing[]; at: number; held: string | null; before: { list: Thing[]; at: number } | null; /** Counts up with every other list. */ n: number };
 
 /**
  * A. HOLD A WORD. One thing at a time, as large as the page; a flick brings the next, always of another sort. What it is
@@ -35,7 +35,7 @@ type Place = { list: Thing[]; at: number; held: string | null; before: { list: T
 export default function TryHold({ part }: { part: Part }) {
   const key = `a:${part}`;
   const among = useMemo(() => ALL.filter((thing) => inPart(thing, part)), [part]);
-  const [place, setPlace] = useState<Place>(() => (PLACES.get(key) as Place | undefined) ?? { list: mixed(among), at: 0, held: null, before: null });
+  const [place, setPlace] = useState<Place>(() => (PLACES.get(key) as Place | undefined) ?? { list: mixed(among), at: 0, held: null, before: null, n: 0 });
   const [near, setNear] = useState(place.at);
   const roll = useRef<HTMLDivElement>(null);
   const at = useRef(place.at);
@@ -62,7 +62,8 @@ export default function TryHold({ part }: { part: Part }) {
     setNear(next);
   };
 
-  const put = (next: Place) => {
+  const put = (to: Omit<Place, 'n'>) => {
+    const next = { ...to, n: place.n + 1 };
     PLACES.set(key, next);
     at.current = next.at;
     setNear(next.at);
@@ -104,7 +105,8 @@ export default function TryHold({ part }: { part: Part }) {
           </button>
         )}
       </Foot>
-      <div ref={roll} className="try-roll" onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
+      {/* (Another list is another roll: one that snaps goes back to what it last stood at when things are put in before it.) */}
+      <div key={place.n} ref={roll} className="try-roll" onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
         {place.list.slice(0, 400).map((thing, index) => (
           <article key={thing.id} className="try-one" aria-label={thing.title} inert={index !== near}>
             {Math.abs(index - near) > 2 ? null : (

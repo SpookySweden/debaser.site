@@ -117,7 +117,7 @@ export function Cover({ thing, eager = false, whole = false }: { thing: Thing; e
   return (
     // A hotlinked cover, as MEDIA's cards load them.
     // eslint-disable-next-line @next/next/no-img-element
-    <img className="try-cover" data-whole={whole || undefined} src={thing.pic} alt="" draggable={false} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" onError={() => setBroke(true)} />
+    <img className="try-cover" data-whole={whole || undefined} src={thing.pic} alt="" draggable={false} loading={eager ? 'eager' : 'lazy'} decoding={eager ? 'sync' : 'async'} referrerPolicy="no-referrer" onError={() => setBroke(true)} />
   );
 }
 

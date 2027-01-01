@@ -180,7 +180,10 @@ class WallEngine {
     if (level === 2) {
       // One thing at a time: on to the next in the way it was pushed.
       const ahead = { x: this.cam.x - (vx * 0.16) / this.cam.z, y: this.cam.y - (vy * 0.16) / this.cam.z };
-      const near = this.nearest(ahead.x, ahead.y);
+      const from = this.centre;
+      let near = this.nearest(ahead.x, ahead.y);
+      // Pushed over an empty stretch: on to the first thing beyond it.
+      if (from !== null && near === from && Math.hypot(vx, vy) > 250) near = this.toward(from, -vx, -vy) ?? near;
       if (near !== null) this.go({ x: near.x, y: near.y, z: this.levels[2] });
       return;
     }
@@ -192,6 +195,21 @@ class WallEngine {
     this.wake();
   }
 
+  /** The first thing from `from` the way (`dx`, `dy`) points, or null where the wall ends. */
+  toward(from: Spot, dx: number, dy: number): Spot | null {
+    const long = Math.hypot(dx, dy);
+    let best: Spot | null = null;
+    let least = Infinity;
+    for (let row = Math.floor(from.y) - 10; row <= Math.floor(from.y) + 10; row += 1)
+      for (const spot of this.wall.rows.get(row) ?? []) {
+        const on = ((spot.x - from.x) * dx + (spot.y - from.y) * dy) / long;
+        const aside = Math.abs((spot.x - from.x) * dy - (spot.y - from.y) * dx) / long;
+        if (on < 0.5 || on + aside * 2 >= least) continue;
+        least = on + aside * 2;
+        best = spot;
+      }
+    return best;
+  }
   nearest(x: number, y: number): Spot | null {
     let best: Spot | null = null;
     let least = Infinity;
