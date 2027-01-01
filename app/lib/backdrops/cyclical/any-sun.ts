@@ -64,7 +64,7 @@ export function tablesFor(field: Field): Tables {
   return TABLES.get(field) ?? (made(field, SIDE) as Tables);
 }
 /** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 70 ms.) */
-const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 2;
+const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 4;
 function made(field: Field, rows: number): Tables | null {
   let by = BEGUN.get(field);
   if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT)));
