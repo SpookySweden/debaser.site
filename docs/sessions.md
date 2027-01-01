@@ -378,6 +378,16 @@ the candidate; each builds its own throwaway lane, so none touches the live lock
 **The gaming PC has ffmpeg (2027-01-01, on the coordinator's word under Luke's standing install rule):** `Gyan.FFmpeg`
 9.0.2 from winget's own source, installed for his user only (`ffmpeg`, `ffprobe`, `ffplay`). To take it off, on the PC:
 `winget uninstall --id Gyan.FFmpeg`.
+**The live site is built on the gaming PC (2027-01-01, the coordinator's word).** `self-update.cjs` asks
+`G:\DEBASER-HOST\pc-build.cjs` first: the commit is built on the PC in the same folder path (`pc-site-build.cjs`, a lane
+job), only the finished `.next` without its cache comes back, and every file is checked by hash, with the commit, the Node
+version and the folder, before it goes into the spare copy. The switch, the after-check and the way back are as before.
+**SERVER builds it itself** when the PC is off, busy, in a game or measuring speed, when a game is on SERVER, when nothing
+is done in 8 minutes, or anything is not whole; `update.log` says which (`pc-build:` lines). No `.env` file and no key
+goes to the PC. **One setting of `site.env` goes along, `SCREENS_OWNER_ID`** (an account id the site already shows):
+every page carries its SHA-256, worked out while building, and without it REMOTE's "here I am" stops working. A new
+setting that is baked into pages at build time must be added to `BUILD_PUBLIC` in `pc-build.cjs`. Off: make
+`build-on-server.on` beside it; the file as it was: `self-update.before-pc-build.cjs`.
 **A job on the gaming PC ends itself (2027-01-01; not yet the laptop, phone or Google computer).** A run sent to the gaming PC lost its line, the order to stop never
 arrived, and it went on unseen for seven hours. So the job no longer waits to be told (`worker-slots.cjs` on the
 worker, "A JOB OF OURS ENDS ITSELF"): SERVER's lane writes a beat to the job's input every 20 s, and a job that has
