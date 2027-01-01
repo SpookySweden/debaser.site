@@ -4,12 +4,11 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-media-try.cjs --part <look|feel|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
  * look   every step of each, a picture of each, and what must hold (no sideways scroll, one tap plays, back at the same spot)
  * feel   frames while moving, the processor slowed four times
- * film   a thumb finding something, as an MP4 (the finger is drawn for the film only); needs --ffmpeg <path>
+ * film   a thumb finding something, as an MP4 (the finger is drawn for the film only)
  * The sketches run side by side, each in its own context. Throwaway with them.
  */
 const { chromium } = require('playwright-core');
-const { spawn } = require('node:child_process');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
 
@@ -240,7 +239,6 @@ async function feel(browser, which, theme) {
 }
 
 async function film(browser, which, theme) {
-  const ffmpeg = opt('--ffmpeg', 'ffmpeg');
   const p = await phone(browser, which, theme);
   const { page, cdp, swipe, tap, tapOn } = p;
   await page.evaluate(() => {
@@ -319,21 +317,56 @@ async function film(browser, which, theme) {
   }
   await sleep(4500);
   await cdp.send('Page.stopScreencast');
-  // Each picture stands as long as it stood, at 30 a second.
-  const FPS = 30;
-  const name = join(OUT, `${which}-${theme === 'default' ? 'light' : theme}.mp4`);
-  const run = spawn(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'fast', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', name], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const ended = new Promise((done) => run.on('close', done));
-  const from = frames[0].at;
-  const total = Math.ceil((frames[frames.length - 1].at - from) * FPS);
-  let on = 0;
-  for (let n = 0; n <= total; n += 1) {
-    while (on + 1 < frames.length && frames[on + 1].at - from <= n / FPS) on += 1;
-    if (!run.stdin.write(frames[on].data)) await new Promise((done) => run.stdin.once('drain', done));
-  }
-  run.stdin.end();
-  ok(`${which} ${theme}: film`, (await ended) === 0 && total / FPS < 30, `${(total / FPS).toFixed(1)} s, ${frames.length} pictures seen, ${name}`);
   await p.context.close();
+  // The browser itself makes the film: the pictures are drawn again at their own times and recorded (as in drive-disc.cjs).
+  const maker = await browser.newPage();
+  await maker.route('http://film.test/**', (route) => {
+    const name = route.request().url().split('/').pop();
+    if (name === 'page') return route.fulfill({ status: 200, contentType: 'text/html', body: '<canvas></canvas>' });
+    return route.fulfill({ status: 200, contentType: 'image/jpeg', body: frames[Number(name)].data });
+  });
+  await maker.goto('http://film.test/page');
+  const made = await maker.evaluate(async (times) => {
+    const canvas = document.querySelector('canvas');
+    const picture = async (i) => createImageBitmap(await (await fetch(`/${i}`)).blob());
+    const ahead = new Map();
+    for (let i = 0; i < 40 && i < times.length; i += 1) ahead.set(i, picture(i));
+    const firstOne = await ahead.get(0);
+    canvas.width = firstOne.width - (firstOne.width % 2);
+    canvas.height = firstOne.height - (firstOne.height % 2);
+    const draw = canvas.getContext('2d');
+    draw.drawImage(firstOne, 0, 0);
+    const type = ['video/mp4;codecs=avc1.64002A', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 5000000 });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const over = new Promise((done) => {
+      recorder.onstop = done;
+    });
+    recorder.start(1000);
+    const from = performance.now();
+    for (let i = 0; i < times.length; i += 1) {
+      if (i + 40 < times.length) ahead.set(i + 40, picture(i + 40));
+      const shot = await ahead.get(i);
+      ahead.delete(i);
+      const wait = times[i] * 1000 - (performance.now() - from);
+      if (wait > 2) await new Promise((done) => setTimeout(done, wait));
+      draw.drawImage(shot, 0, 0);
+      shot.close();
+    }
+    await new Promise((done) => setTimeout(done, 400));
+    recorder.stop();
+    await over;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let words = '';
+    for (let i = 0; i < bytes.length; i += 32768) words += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { type, data: btoa(words) };
+  }, frames.map((frame) => frame.at - frames[0].at));
+  await maker.close();
+  const seconds = frames[frames.length - 1].at - frames[0].at;
+  const name = join(OUT, `${which}-${theme === 'default' ? 'light' : theme}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
+  writeFileSync(name, Buffer.from(made.data, 'base64'));
+  ok(`${which} ${theme}: film`, seconds < 30 && frames.length > 150, `${seconds.toFixed(1)} s, ${frames.length} pictures, ${(made.data.length * 0.75 / 1e6).toFixed(1)} MB, ${name}`);
 }
 
 (async () => {
