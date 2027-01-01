@@ -2,6 +2,7 @@ import type { dye } from '../engine';
 import { ease } from './cycle';
 import { H, W } from './rails';
 import { waysOf, type Ways } from './slide';
+import { twinsByKernel, type Finder } from './twins';
 
 /**
  * THE WEB'S THREADS, LAID (`darkmatter.ts` draws them): the light along the dark matter on the whole map. A set is a sum of two things alone, the field it is laid from and the set before it, so it comes out the same wherever it is worked out:
@@ -225,6 +226,32 @@ function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
   return i;
 }
 
+/** The squares of each round: how far a twin is looked for. */
+const ROUNDS = [6, 18, 54] as const;
+/** The twins found one by one. */
+function plainly(now: Laid, was: Laid, wide: number, tall: number): Finder {
+  // (GL6c: the one before may be on another grid: read on this one.)
+  const [rx, ry] = [wide / was.wide, tall / was.tall];
+  const [wx, wy] = [new Float64Array(was.n), new Float64Array(was.n)];
+  for (let j = 0; j < was.n; j += 1) {
+    wx[j] = (was.x[j] + 0.5) * rx - 0.5;
+    wy[j] = (was.y[j] + 0.5) * ry - 0.5;
+  }
+  const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
+  let gone = 0;
+  return {
+    squares: (G) => twinSquares(t, G),
+    find(i, bite, spent) {
+      const at = twinsFrom(t, i, bite, spent);
+      gone = bitten;
+      return at;
+    },
+    bitten: () => gone,
+    left: () => t.left,
+    done: () => ({ pair: t.pair, taken: t.taken }),
+  };
+}
+
 /**
  * Which of the older set's cells each of the newer set's is the same speck as (-1: none): the nearest cell of the same dye, in
  * widening rounds (10, 30, 60 cells), each older cell taken once. So a set slides into the next rather than swapping.
@@ -236,26 +263,19 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1):
   now.taken = null;
   now.ways = null;
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
-  // (GL6c: the one before may be on another grid: read on this one.)
-  const [rx, ry] = [wide / was.wide, tall / was.tall];
-  const [wx, wy] = [new Float64Array(was.n), new Float64Array(was.n)];
-  for (let j = 0; j < was.n; j += 1) {
-    wx[j] = (was.x[j] + 0.5) * rx - 0.5;
-    wy[j] = (was.y[j] + 0.5) * ry - 0.5;
-  }
-  const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
+  // (By the kernel where there is one, else one by one: the same.)
+  const t = twinsByKernel(now, was, ROUNDS[0]) ?? plainly(now, was, wide, tall);
   const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each)) / finer;
   let spent = was.n;
-  for (const G of [6, 18, 54]) {
+  for (const G of ROUNDS) {
     // (Putting them in squares is as much work as looking at so many.)
-    twinSquares(t, G);
+    t.squares(G);
     spent += was.n;
-    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;
-    spent = bitten;
-    if (t.left * 50 < now.n) break;
+    for (let i = t.find(0, bite, spent); i < now.n; i = t.find(i, bite, 0)) yield;
+    spent = t.bitten();
+    if (t.left() * 50 < now.n) break;
   }
-  now.pair = t.pair;
-  now.taken = t.taken;
+  Object.assign(now, t.done());
   now.ways = waysOf(now, was);
 }
 

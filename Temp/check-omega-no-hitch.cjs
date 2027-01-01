@@ -7,6 +7,7 @@
  *   3 a dive never makes what is left of a galaxy in one picture: the web stands meanwhile, and then the very galaxy that was meant is gone into
  *   4 the warm-up goes on while he looks (no pointer), a stage at a time, never while the universe is paused or motion is off; a picture in pieces gives up when another sky is drawn
  *   5 the pieces of the warm-up are small
+ *   7 the same as 1, the twins found one by one, as where there is no kernel (`twins.ts`)
  *   6 a pair of galaxies is practised, small, before it is shown, and the practice changes no picture
  * @serial (2 and 5 read a clock: beside other checks on a shared machine they were red three times, alone green, the longest piece 1.6 ms of 3)
  * Run: node Temp/check-omega-no-hitch.cjs [--only 1,3]    node Temp/check-omega-no-hitch.cjs --plants (each planted fault must be caught)
@@ -21,8 +22,8 @@ const LAY = 'cyclical/threads-hand.ts';
 const DIVE = 'cyclical/dive.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  whole: [LAY, '    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;', '    twinsFrom(t, 0, Infinity, 0);', '1'],
-  near: [LAY, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '1'],
+  whole: [LAY, '    for (let i = t.find(0, bite, spent); i < now.n; i = t.find(i, bite, 0)) yield;', '    t.find(0, Infinity, 0);', '1'],
+  near: [LAY, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '7'],
   early: [LAY, '  for (; spent < pictures; spent += 1) yield;', '', '1'],
   lump: ['cyclical/grains.ts', 'const AT_A_TIME = 300;', 'const AT_A_TIME = 300_000;', '2'],
   forgets: ['cyclical/galaxies.ts', 'if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);', '', '2'],
@@ -43,9 +44,11 @@ const HAND = {
   grains: ['cyclical/pair-map.ts', 'function drawGrains(', '(globalThis as any).PRACTISED = 0;\nfunction drawGrains('],
 };
 
-const test = {
-  1() {
+/** Claim 1 (by the kernel) and 7 (one by one): the web's threads. */
+function twins(no, way) {
     const { me } = map([HAND.threads, HAND.laying]);
+    const { TWINNING } = me.L('cyclical/twins.ts');
+    TWINNING.kernel = way === 'kernel';
     for (let k = 0; k < 3; k += 1) me.picture();
     const [{ OWNS }, { pairLaid }] = [globalThis.THREADS, globalThis.LAYING];
     const own = OWNS.get(me.cosmos.cycle).threads;
@@ -62,22 +65,26 @@ const test = {
       since = -1;
       const [now, was] = [own.shown, shown];
       shown = own.shown;
-      assert.ok(now.pair !== null, '1 a set that takes the place of another has its twins');
+      assert.equal(TWINNING.last, way, `${no} the twins are found by the ${way}`);
+      assert.ok(now.pair !== null, `${no} a set that takes the place of another has its twins`);
       const { pair } = plain(now, was);
       let off = 0;
       for (let i = 0; i < now.n; i += 1) if (pair[i] !== now.pair[i]) off += 1;
-      assert.equal(off, 0, `1 the twins are the ones a plain search finds (${off} of ${now.n} are not)`);
+      assert.equal(off, 0, `${no} the twins are the ones a plain search finds (${off} of ${now.n} are not)`);
       pairs += now.n;
       const at = { ...now };
       let bites = 1;
       for (const _ of pairLaid(at, was, now.wide, now.tall)) bites += 1;
-      assert.ok(bites >= 4, `1 they are found over several pictures (${bites})`);
+      assert.ok(bites >= 4, `${no} they are found over several pictures (${bites})`);
     }
     // (Where the map gathers gently half as many specks again are laid, in so much smaller bites: `FINER` in darkmatter.ts.)
     const place = me.L('cyclical/rails.ts').gentleFrom(me.cosmos.cycle.n) ? 17 : 13;
-    assert.deepEqual(took, [place, place, place], `1 a new set takes the old one's place at picture ${place} (${took})`);
-    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at picture ${place}`);
-  },
+    assert.deepEqual(took, [place, place, place], `${no} a new set takes the old one's place at picture ${place} (${took})`);
+    console.log(`${no} the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at picture ${place}`);
+}
+const test = {
+  1() { twins(1, 'kernel'); },
+  7() { twins(7, 'plain'); },
   2() {
     const L = loader(ROOT, PLANTED);
     const [S, P, G] = [L('cyclical/structure.ts'), L('cyclical/places.ts'), L('cyclical/galaxies.ts')];
@@ -300,7 +307,7 @@ const child = (args) => new Promise((done) => { const c = spawn(process.execPath
     for (const n of opt('--only').split(',')) test[n]();
     return;
   }
-  const all = await Promise.all(['1,4', '2,3,5', '6'].map((n) => child(['--only', n])));
+  const all = await Promise.all(['1,4', '2,3,5', '6', '7'].map((n) => child(['--only', n])));
   for (const { out } of all) process.stdout.write(out);
   assert.ok(all.every(({ code }) => code === 0), 'a claim is red (above)');
   console.log('check-omega-no-hitch: passed');
