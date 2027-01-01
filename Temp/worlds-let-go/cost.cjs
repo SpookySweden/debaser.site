@@ -35,26 +35,29 @@ if (process.argv[2] === '--one') (async () => {
   process.stdout.write(JSON.stringify({ of, helpers: { ...helpers, alive: pool.alive() }, gone: p.g.terrain.gone?.size ?? 0 }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 else if (process.argv[2] === '--sum') {
-  const pairs = process.argv.slice(3).flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/PAIR (\{.*\})/g)].map((m) => JSON.parse(m[1])));
+  const said = process.argv.slice(3).flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/PAIR (\{.*\})/g)].map((m) => JSON.parse(m[1])));
+  // (A pair with a ride whose helpers died or never answered says nothing: left out, and counted.)
+  const lived = (r) => r.helpers.alive && r.helpers.failed === 0 && r.helpers.answers > 0, pairs = said.filter((p) => lived(p.was) && lived(p.now));
   const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, rows = [];
-  console.log(`${pairs.length} pairs; main / this, ms: middle, one in twenty, the time over 25 ms a ride, pictures over 35 a ride`);
-  const dead = pairs.flatMap((p) => [p.was, p.now]).filter((r) => !r.helpers.alive || r.helpers.failed > 0 || r.helpers.answers === 0).length;
+  console.log(`${pairs.length} pairs (${said.length - pairs.length} left out: helpers dead or silent); was / now, ms: middle, one in twenty, the time over 25 ms a ride, pictures over 35 a ride; in brackets the difference, and in per cent of was`);
   for (const part of ['the whole', ...Object.keys(pairs[0].was.of).filter((k) => k !== 'the whole')]) {
     const say = [];
     for (const k of ['middle', 'twenty', 'over25', 'over35']) {
       const was = pairs.map((p) => p.was.of[part][k]), now = pairs.map((p) => p.now.of[part][k]), may = k === 'middle' || k === 'twenty' ? 0.5 : 0.1 * mean(was), more = now.map((x, n) => x - was[n]);
-      rows.push({ part, k, more, may, by: mean(more) }); say.push(`${mean(was).toFixed(1)} / ${mean(now).toFixed(1)} (${mean(more) >= 0 ? '+' : ''}${mean(more).toFixed(2)})`);
+      rows.push({ part, k, more, may, by: mean(more) }); say.push(`${mean(was).toFixed(1)} / ${mean(now).toFixed(1)} (${mean(more) >= 0 ? '+' : ''}${mean(more).toFixed(2)}${mean(was) > 0.5 ? `, ${mean(more) >= 0 ? '+' : ''}${((100 * mean(more)) / mean(was)).toFixed(1)}%` : ''})`);
     }
     console.log(`${part.padEnd(13)} ${say.join('   ')}`);
   }
   // One count for all figures of the whole ride and of its legs together, each by its own wobble: how often would chance, turning each pair round or not, give so much over the allowance?
   const over = rows.filter((r) => r.by > r.may), wobble = (l) => { const m = mean(l); return Math.sqrt(l.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, l.length - 1) / l.length) || 1e-9; };
   const most = (turn) => Math.max(...rows.map((r) => { const l = r.more.map((x, n) => (x - r.may) * turn[n]); return mean(l) / wobble(l); }));
-  const seen = most(pairs.map(() => 1)), ways = 2 ** Math.min(12, pairs.length); let as = 0;
-  for (let w = 0; w < ways; w += 1) if (most(pairs.map((_, n) => ((w >> n) & 1 ? -1 : 1))) >= seen - 1e-9) as += 1;
+  const seen = most(pairs.map(() => 1)), ways = pairs.length <= 12 ? 2 ** pairs.length : 4096; let as = 0, seed = 7;
+  // (Up to 12 pairs every way of turning them round; above that, 4,096 ways by dice that are the same each time.)
+  const dice = () => ((seed = (seed * 16807) % 2147483647) % 2 === 0 ? -1 : 1);
+  for (let w = 0; w < ways; w += 1) if (most(pairs.map((_, n) => (pairs.length <= 12 ? ((w >> n) & 1 ? -1 : 1) : dice()))) >= seen - 1e-9) as += 1;
   const chance = as / ways, bar = pairs.length >= 12 ? 0.1 : 0.05, miss = over.length > 0 && chance < bar;
   console.log(`over the allowance: ${over.length === 0 ? 'none' : over.map((r) => `${r.part}, ${r.k} +${r.by.toFixed(2)} (${r.may.toFixed(2)} allowed)`).join('; ')}`);
-  console.log(`helpers dead or silent in ${dead} rides; ${dead > 0 ? 'VOID' : over.length === 0 ? 'PASS' : miss ? `MISS (chance ${(100 * chance).toFixed(0)} in 100)` : `NOT A MISS (chance gives as much ${(100 * chance).toFixed(0)} times in 100)`}`);
+  console.log(`${pairs.length < 6 ? 'TOO FEW PAIRS for a verdict' : over.length === 0 ? 'PASS' : miss ? `MISS (chance ${(100 * chance).toFixed(0)} in 100)` : `NOT A MISS (chance gives as much ${(100 * chance).toFixed(0)} times in 100)`}`);
 } else {
   const pairs = +arg('--pairs', 2), was = arg('--was', 'origin/main'), size = arg('--size', '600x323'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'let-go-cost-'));
   // (Main's own files whole, with these benches beside them, and the same packages.)
