@@ -357,6 +357,8 @@
 /* How high the row of parts is; a place of one part has none. */
 .disc-root {
   --disc-row: 0px;
+  /* How high the line at a place's foot is, the phone's own bar with it: for whoever ends something there. */
+  --disc-foot: calc(var(--spacing-tap) * 1.1 + var(--spacing) * 3 + var(--border-width-thick) + env(safe-area-inset-bottom));
 }
 
 .disc-root[data-row]:not([data-keyboard]) {
@@ -495,6 +497,8 @@
 /* The line at a place's foot (DiscFoot.tsx). It sticks to the foot of the page it is the last thing of, over that page's own
    margins, and is black as the head is: the record's edge again, in the thumb's reach. */
 .disc-foot {
+  box-sizing: border-box;
+  height: var(--disc-foot);
   position: sticky;
   bottom: calc((env(safe-area-inset-bottom) + var(--spacing) * 6) * -1);
   z-index: 1;

@@ -79,10 +79,7 @@ export default function ForumWriter({ thread, to, onDropTo, onSent }: { thread?:
 
   async function send() {
     const body = words.trim();
-    if (!named) {
-      needName(router);
-      return;
-    }
+    if (!(await needName(thread === undefined ? 'POST' : 'ANSWER', { named, go: router.push }))) return;
     setBusy(true);
     setSaid(null);
     try {
