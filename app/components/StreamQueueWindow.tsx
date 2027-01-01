@@ -71,6 +71,7 @@ import { ownRoomState } from '../lib/watch/own-room-client';
 import { MAX_PLAYLIST_NAME, playlistId, type Playlist } from '../lib/audio/library';
 import { playsInBar } from '../lib/web/web-audio';
 import { webTrackNow } from '../lib/web/web-track-lookup';
+import KinoSeriesAdd from './KinoSeriesAdd';
 import { KinoRow } from './WebMediaRow';
 import ArtMark from './ArtMark';
 import { useMusicLibrary } from './MusicLibraryProvider';
@@ -329,6 +330,17 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
       if (words !== null && note !== null) setProblem(note);
     } catch (failure) {
       fail('IT COULD NOT BE ADDED.')(failure);
+    }
+  }
+
+  /** A KINO show's season or whole series: every episode as one block. */
+  async function addKinoSeries(item: WebItem, seriesTitle: string, links: WatchLink[], straight: boolean) {
+    setProblem(null);
+    try {
+      const words = await putSeries(seriesTitle, links, straight);
+      if (words !== null) setJustAdded({ key: `web:${item.id}`, words });
+    } catch (failure) {
+      fail('THE SERIES COULD NOT BE ADDED.')(failure);
     }
   }
 
@@ -1224,6 +1236,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                   onAddFile={(id, straight) => void addFile(id, straight)}
                   onAddWeb={(item, straight) => void addWeb(item, straight)}
                   onAddServer={(item, serverId, straight) => void addServer(item, serverId, straight)}
+                  onAddKino={(item, seriesTitle, links, straight) => void addKinoSeries(item, seriesTitle, links, straight)}
                   onAddSeries={(item, links, straight) => void addSeriesResult(item, links, straight)}
                   onAddSong={(track, straight) => void addSong(track, straight)}
                   onMore={(words, cursor) => void find(words, cursor)}
@@ -1685,6 +1698,7 @@ function Results({
   onAddFile,
   onAddWeb,
   onAddServer,
+  onAddKino,
   onAddSeries,
   onAddSong,
   onMore,
@@ -1697,6 +1711,7 @@ function Results({
   onAddFile: (mediaItemId: string, straight: boolean) => void;
   onAddWeb: (item: WebItem, straight: boolean) => void;
   onAddServer: (item: WebItem, add: RoomAdd, straight: boolean) => void;
+  onAddKino: (item: WebItem, seriesTitle: string, links: WatchLink[], straight: boolean) => void;
   /** A series result's ticked episodes, or null for all of them (the fold never opened). */
   onAddSeries: (item: WebItem, links: WatchLink[] | null, straight: boolean) => void;
   /** One of the site's own songs. */
@@ -1775,6 +1790,15 @@ function Results({
                     <button type="button" className={PLATE} onClick={() => onFindToPlay(item.title)} aria-label={`Search for "${item.title}" among what a room can play`} data-imdb-find {...explain('Searches for this title among what a room can play.', 'This is a film\'s listing; this finds a copy the room can put on.')}>
                       [ FIND TO PLAY ]
                     </button>
+                    {media.type === 'tv' && media.tmdbId !== undefined && media.copies.length === 0 ? (
+                      <KinoSeriesAdd
+                        title={item.title}
+                        tmdbId={media.tmdbId}
+                        seasons={media.details?.seasons ?? []}
+                        lastAired={media.details?.lastAired}
+                        keys={(seriesTitle, links) => <AddKey crowned={crowned} added={added(`web:${item.id}`)} onAdd={(straight) => onAddKino(item, seriesTitle, links, straight)} label={`${links.length} episodes of ${item.title}`} />}
+                      />
+                    ) : null}
                   </>
                 }
               />

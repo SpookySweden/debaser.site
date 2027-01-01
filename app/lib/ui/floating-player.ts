@@ -1,3 +1,4 @@
+import type { TimeSource } from '../web/embed-time';
 import { fullscreenBox } from './whole-site-fullscreen';
 import type { WatchLink } from '../watch/types';
 import { createWindowSlot } from './window-slot';
@@ -25,7 +26,7 @@ export type FramePlayer = {
   sandbox: string | undefined;
   allow: string;
   allowFullScreen: boolean;
-  timeFrom: 'youtube' | 'vimeo' | null;
+  timeFrom: TimeSource | null;
 };
 
 /** Whether the site's own fullscreen can work in this browser (./site-fullscreen.ts, a file of its own for the room's players). */
@@ -50,7 +51,7 @@ export function withoutFullscreen(allow: string): string {
  * (`withoutFullscreen`). Any other player's address is left as it is.
  */
 export function withoutFullscreenKey(src: string, site: FramePlayer['timeFrom']): string {
-  if (site === null) return src;
+  if (site !== 'youtube' && site !== 'vimeo') return src;
   try {
     const url = new URL(src);
     url.searchParams.set(site === 'youtube' ? 'fs' : 'fullscreen', '0');
@@ -320,7 +321,7 @@ export function orderFloating(order: FloatingOrder): void {
 /** Whether this video's player can be paused and started from outside: our own files, and the two that answer messages. */
 export function takesOrders(entry: Pick<FloatingEntry, 'player'>): boolean {
   if (entry.player.kind === 'picture') return false;
-  return entry.player.kind === 'file' || entry.player.timeFrom !== null;
+  return entry.player.kind === 'file' || entry.player.timeFrom === 'youtube' || entry.player.timeFrom === 'vimeo';
 }
 
 /** The speeds the PERSONAL SCREEN's key goes round (SPEC-player-bars.md, step 5: "speed (where the player takes it)"). */

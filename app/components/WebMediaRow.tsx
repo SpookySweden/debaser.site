@@ -18,6 +18,7 @@ import { contentLanguage } from '../lib/web/language';
 import { burnedInSubtitles } from '../lib/web/subtitles';
 import AudioSubsFlags from './AudioSubsFlags';
 import { useKinoSources, WATCH_PLAYER_BOX, WATCH_PLAYING_LINE, WatchList, watchCount } from './KinoSources';
+import KinoSeriesAdd from './KinoSeriesAdd';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import WatchInRoomKey from './WatchInRoomKey';
 import FindInRoomKey from './FindInRoomKey';
@@ -419,6 +420,10 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
               onPickSeason={(s) => { setPickedSeason(s); setPickedEpisode(1); }}
               onPickEpisode={setPickedEpisode}
             />
+          ) : null}
+          {/* A season or the whole series into your room, as one block. */}
+          {action === undefined && title?.type === 'tv' ? (
+            <KinoSeriesAdd title={item.title} tmdbId={title.tmdbId} seasons={seasons} lastAired={details?.lastAired} />
           ) : null}
           <TmdbCredit />
         </div>
