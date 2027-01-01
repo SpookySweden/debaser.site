@@ -24,6 +24,7 @@ const PLANTS = {
   bysun: [WAY, 'const push = keep *', 'const push = 0 * keep *', 'glide'],
   flash: ['cyclical/survey.ts', 'if (pageTells(name))', 'if (false)', 'said'],
   ghosts: ['starfieldplus/picker.ts', "|| !pickerHas('names')", '', 'said'],
+  starved: ['starfieldplus/hands-picks.ts', 'if (best < 0 || s.system[best] !== NAMED.k) {', 'if (best < 0) {', 'names'],
   mute: [NAMES, 'it.big && it.p >= SUN) {', 'it.big && it.p >= 0) {', 'names'],
   chases: [NAMES, 'if (grown && it.p >= SUN)', 'if (false)', 'names'],
   chatter: [SAYS, 'if (sign !== it.sign)', 'if (true)', 'said'],
@@ -77,7 +78,7 @@ const test = {
       // (A hand that stays on a name as its world goes round: it is that world's in every picture, however its name grows.)
       const held = boxes.find(({ p }) => p >= 0);
       if (held !== undefined) { const [x, y] = [(held.b[0] + held.b[2]) / 2, (held.b[1] + held.b[3]) / 2]; const [x1, y1] = [g.pickX[held.p], g.pickY[held.p]], k0 = P.nameUnder(g, x, y), hand = () => { const q = [x + g.pickX[held.p] - x1, y + g.pickY[held.p] - y1]; me.env.pointer = { x: q[0], y: q[1], down: false }; return q; }; hand(); for (let n = 0; n < 20; n += 1) { me.step(); me.draw(); const now = P.nameUnder(g, ...hand()); const q0 = me.env.pointer, near2 = [-1, ...g.pickX.keys()].some((q) => { const [a, c, d] = body(q); return q !== held.p && (Math.hypot(a - q0.x, c - q0.y) < Math.max(5, d + 3) || Math.hypot(a - g.pickX[held.p], c - g.pickY[held.p]) < d + 2); }); if (near2 || !Number.isFinite(g.pickX[held.p]) || g.pickX[held.p] < 0 || g.pickX[held.p] >= 600 || g.pickY[held.p] < 0 || g.pickY[held.p] >= 323) break; // (It has gone behind something, or something else has come under the hand.)
-        assert.equal(now, k0, `names: a hand at rest on the name of ${k0} at sun ${k} is on ${now} ${n} pictures on`); rests += 1; } me.env.pointer = null; rest(me, 2); }
+        assert.equal(now, k0, `names: a hand at rest on the name of ${k0} at sun ${k} is on ${now} ${n} pictures on (there: ${JSON.stringify(H.bodyUnder(g, me.env.pointer.x, me.env.pointer.y))}, of system ${k})`); rests += 1; } me.env.pointer = null; rest(me, 2); }
       // (A click in the middle of a name, as a hand makes it.)
       const one = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })).find(({ p }) => p >= 0);
       if (one !== undefined && solids.length === 0) { const [x, y] = [(one.b[0] + one.b[2]) / 2, (one.b[1] + one.b[3]) / 2]; H.clickSky(g, x, y, me.values()); assert.equal(g.visit.planet, one.p, `names: a click on the name of ${one.p} went to ${g.visit.planet}`); clicks += 1; }

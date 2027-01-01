@@ -91,12 +91,14 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
       best = n;
     }
   }
+  // (THE PICKER: a name is its world, unless something of its own system is right there: no star that passes behind it takes the hand.)
+  if (best < 0 || s.system[best] !== NAMED.k) {
+    const name = nameUnder(state, x, y);
+    if (name > -2) return [NAMED.k, name];
+  }
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
-    // (THE PICKER: and before that, a name is its world.)
-    const name = nameUnder(state, x, y);
-    if (name > -2) return [NAMED.k, name];
     const star = farStarUnder(x, y);
     return star < 0 ? null : [star, -1];
   }
