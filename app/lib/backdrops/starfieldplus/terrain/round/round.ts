@@ -18,6 +18,7 @@ import { COUNTRY_ON } from './country-switch';
 import { COUNTRY, FLOOR, SHEETS, THROWERS, airWay, airsAt, brooks, daysAt } from './paper-country';
 import { Far, farStrength } from './far';
 import { LIVING_ON } from '../living/living-switch';
+import { WATER_ON, overOf } from './water-law';
 import { Crowns } from './crowns';
 import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
@@ -27,7 +28,7 @@ import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, comesIn, cornersOf, d
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
-export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; /** The country's two woods (paper-country.ts). */ woods: readonly number[]; ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; /** The country's two woods (paper-country.ts). */ woods: readonly number[]; ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; /** The sky overhead (water-law.ts), where whoever has the sky tells it. */ over?: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
@@ -355,7 +356,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const face = this.near?.face(eye) ?? null; if (face === null) gl.uniform4f(at.uFace, 0, 0, 0, 0); else gl.uniform4f(at.uFace, ...face);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), COUNTRY_ON ? eye.rest : eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); if (!COUNTRY_ON) gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));
-    gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
+    if (WATER_ON) { const o = look.over ?? overOf(look.there); gl.uniform3f(at.uOver, o[0], o[1], o[2]); } gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.depthMask(true); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     for (let m = kind * P; m < (kind + 1) * P; from += lots[m], m += 1) if (lots[m] > 0) { for (let k = 0; k < 5; k += 1) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, from * 80 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, MESHES[m % P].faces * 3, gl.UNSIGNED_SHORT, MESHES[m % P].from * 2, lots[m]); }
     }
