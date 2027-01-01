@@ -732,7 +732,6 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           // (A picture of a beat to come is rolled as far as that beat.)
           time: even ? (asked === null ? time : asked.due - behind) : undefined,
           due: asked?.due,
-          direct: asked?.direct,
         });
         sent = { values, palette, ground, solids: env.solids };
         env.trail = undefined;

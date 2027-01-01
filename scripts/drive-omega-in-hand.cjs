@@ -4,7 +4,8 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-in-hand.cjs --built [--at 3950:34] [--window 2400x1292] [--seconds 20] [--rounds 2] [--gpu]
  *
- * Counted in the page, for both ways alike: at each beat of the screen, whether a new picture had reached it since the last one (the thread that puts it on the canvas says so right after).
+ * Counted for both ways alike: the moment each picture is put on the canvas, taken in the thread that puts it there (a few lines of ours before the site's own scripts), beside the screen's own beats (`requestAnimationFrame`'s time). A beat has
+ * something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
  *   late      beats with nothing new, the whole map at rest       skipped   of today's, those where the thread was free and a picture was simply not asked for (the page's own clock: a beat a hair short)
  *   over      what handing a finished picture to the one who shows costs: from the worker's word that it is made to the word that it is on the canvas, for pictures shown at once (the putting on the canvas is in it)
  *   starts    a hand that moves for a while and rests for a while: beats with nothing new, and jumps (the moment that is seen goes on by less than half a beat or more than one and a half from one beat to the next)
@@ -28,26 +29,40 @@ setTimeout(() => {
 }, 12 * 60_000).unref();
 const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))] ?? NaN;
 
+/** In each thread, before the site's own scripts: when a picture was put on the sky's canvas. */
+function putter() {
+  if (typeof document !== 'undefined' || self.__puts) return;
+  self.__puts = new BroadcastChannel('in-hand-puts');
+  const kind = self.OffscreenCanvasRenderingContext2D, put = kind.prototype.putImageData;
+  kind.prototype.putImageData = function (...rest) {
+    const out = put.apply(this, rest);
+    self.__puts.postMessage({ at: performance.timeOrigin + performance.now(), w: this.canvas.width, h: this.canvas.height });
+    return out;
+  };
+}
 /** In the page, before its own scripts: every message to and from the sky's threads, and every beat. */
 function watcher({ by }) {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
-  const seen = (window.__hand = { beats: [], made: [], moves: 0, shown: [], steps: [], rolls: [], shower: false });
-  const beat = () => { seen.beats.push(performance.now()); requestAnimationFrame(beat); };
+  const seen = (window.__hand = { beats: [], made: [], puts: [], shown: [], steps: [], rolls: [], shower: false });
+  // (All times of the wall's clock in every thread: each has a start of its own.)
+  const wall = (ms) => performance.timeOrigin + ms, now = () => wall(performance.now());
+  const beat = (time) => { seen.beats.push(wall(time)); requestAnimationFrame(beat); };
+  new BroadcastChannel('in-hand-puts').onmessage = ({ data }) => { const c = document.querySelector('.backdrop-canvas'); if (c && data.w * 2 > c.width) seen.puts.push(data.at); };
   requestAnimationFrame(beat);
   const Real = window.Worker;
   window.Worker = class extends Real {
     constructor(...given) {
       super(...given);
       this.addEventListener('message', ({ data }) => {
-        if (data?.type === 'drawn') seen.shown.push({ at: performance.now(), due: data.due });
-        if (data?.type === 'made') { seen.shower = true; seen.made.push(performance.now()); }
-        if (data?.type === 'made' || data?.type === 'drawn') seen.free = performance.now();
+        if (data?.type === 'drawn') seen.shown.push({ at: now(), due: data.due });
+        if (data?.type === 'made') { seen.shower = true; seen.made.push(now()); }
+        if (data?.type === 'made' || data?.type === 'drawn') seen.free = now();
       });
     }
     postMessage(said, parcels) {
-      if (said?.type === 'step') seen.steps.push({ at: performance.now(), due: said.due, direct: said.direct, steps: said.steps });
-      if (said?.type === 'action') seen.rolls.push({ at: performance.now(), name: said.name });
+      if (said?.type === 'step') seen.steps.push({ at: now(), due: said.due, steps: said.steps });
+      if (said?.type === 'action') seen.rolls.push({ at: now(), name: said.name });
       return super.postMessage(said, parcels);
     }
   };
@@ -65,6 +80,7 @@ async function main() {
   const open = async (hand) => {
     const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
     await context.addInitScript(watcher, { by: MOMENT - Date.now() });
+    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})();\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
@@ -77,7 +93,7 @@ async function main() {
     return { context, page, errors, hand };
   };
   const ride = async ({ page, hand }) => {
-    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), made: s.made.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
+    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), made: s.made.splice(0), puts: s.puts.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
     await sleep(1000);
     await take();
     await sleep(SECONDS * 1000);
@@ -87,12 +103,12 @@ async function main() {
     const many = r.beats.length - 1;
     for (let k = 1; k < r.beats.length; k += 1) {
       let any = false;
-      while (i < r.shown.length && r.shown[i].at <= r.beats[k]) { any ||= r.shown[i].at > r.beats[k - 1]; i += 1; }
+      while (i < r.puts.length && r.puts[i] <= r.beats[k]) { any ||= r.puts[i] > r.beats[k - 1]; i += 1; }
       if (!any) late += 1;
       // (Nothing asked for at a beat though all that was asked for had been shown.)
       while (j < r.steps.length && r.steps[j].at <= r.beats[k - 1] + 3) j += 1;
       const asked = r.steps[j - 1]?.at ?? 0;
-      if (!hand && !any && asked < r.beats[k - 1] - 1 && r.shown.some((s) => s.at > asked && s.at <= r.beats[k - 1])) skipped += 1;
+      if (!hand && !any && asked < r.beats[k - 1] - 1 && r.puts.some((p) => p > asked && p <= r.beats[k - 1])) skipped += 1;
     }
     // A hand that stops and starts.
     await take();
@@ -107,30 +123,34 @@ async function main() {
     const s = await take();
     // (Each picture's moment: with one in hand it says so; without, it is that of the step it was asked with, in order.)
     if (!hand) s.shown.forEach((p, k) => { const first = s.steps.findIndex((one) => one.at <= p.at) >= 0 ? s.steps.filter((one) => one.at < p.at).pop() : undefined; p.due = first?.at ?? p.at; void k; });
+    // (The word of a picture follows its putting, one for one.)
+    const puts = s.puts.map((put) => ({ at: put, due: s.shown.find((p) => p.at >= put - 0.5)?.due })).filter((p) => p.due !== undefined);
     let empty = 0, jumps = 0, was = null, v = 0;
     for (let k = 1; k < s.beats.length; k += 1) {
       let now = null;
-      while (v < s.shown.length && s.shown[v].at <= s.beats[k]) { if (s.shown[v].at > s.beats[k - 1]) now = s.shown[v]; v += 1; }
+      while (v < puts.length && puts[v].at <= s.beats[k]) { if (puts[v].at > s.beats[k - 1]) now = puts[v]; v += 1; }
       if (now === null) { empty += 1; continue; }
       if (was !== null && Math.abs((now.due - was.due) / long - (k - was.k)) > 0.5) jumps += 1;
       was = { due: now.due, k };
     }
     const starts = { beats: s.beats.length - 1, empty, jumps };
-    if (hand) for (const made of s.made) { const p = s.shown.find((one) => one.at >= made), step = s.steps.filter((one) => one.at < made).pop(); if (p !== undefined && step?.direct && p.at - made < 8) over.push(p.at - made); }
+    if (hand) for (const made of s.made) { const p = s.puts.find((one) => one >= made - 1), step = s.steps.filter((one) => one.at < made).pop(); if (p !== undefined && p >= step?.due && p - made < 8 && made >= step.due) over.push(p - made); }
     // The hand: rolls at odd moments, each after a rest.
     const answers = [];
     for (let n = 0; n < 14; n += 1) {
       await sleep(620 + ((n * 7) % 17));
       await take();
       await page.mouse.wheel(0, n % 2 ? 100 : -100);
-      await sleep(220);
+      await sleep(260);
       const q = await take(), roll = q.rolls[0];
       if (roll === undefined) continue;
       const step = q.steps.find((s) => s.at >= roll.at);
       if (step === undefined) continue;
       // (Without one in hand pictures are shown in the order they are asked for; with it each says its moment.)
-      const shown = hand ? q.shown.find((s) => s.due !== undefined && s.due >= step.due) : q.shown.find((s) => s.at > step.at);
-      if (shown !== undefined) answers.push(shown.at - roll.at);
+      const told = hand ? q.shown.find((s) => s.at > step.at && s.due !== undefined && s.due >= step.due) : q.shown.find((s) => s.at > step.at), put = told === undefined ? undefined : q.puts.filter((p) => p <= told.at + 0.5).pop();
+      // (Seen from the next beat on.)
+      const seen = put === undefined ? undefined : q.beats.find((b) => b >= put);
+      if (seen !== undefined) answers.push(seen - roll.at);
     }
     return { late, many, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };

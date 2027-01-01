@@ -8,6 +8,7 @@ import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
 import { byCard } from './last-hand-switch';
+import { onward } from './in-hand';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
@@ -47,9 +48,8 @@ export type ToBackdropThread =
       loud?: number | null;
       /** EVEN WHEEL, only with its key: the picture's own time (`requestAnimationFrame`'s). */
       time?: number;
-      /** ONE PICTURE IN HAND: the moment the picture is of (ms of the wall clock), and whether it is shown as soon as it is made. */
+      /** ONE PICTURE IN HAND: the moment the picture is of (ms of the wall clock). */
       due?: number;
-      direct?: boolean;
     }
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
@@ -163,7 +163,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         hand.onmessage = (back: MessageEvent<{ buffer: ArrayBuffer }>) => void (rooms.length < 3 && rooms.push(back.data.buffer));
         canvas = new OffscreenCanvas(message.w, message.h);
         context = canvas.getContext('2d');
-        CYCLICAL_CLOCK.now = () => Math.max(Date.now(), told);
+        CYCLICAL_CLOCK.now = () => onward(told, Date.now());
       }
       if (message.canvas !== undefined) {
         canvas = message.canvas;
@@ -219,7 +219,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       const clock = CYCLICAL_CLOCK.now;
       if (hand !== null && message.due !== undefined) {
-        const due = (told = Math.max(told, message.due));
+        const due = (told = onward(told, message.due));
         CYCLICAL_CLOCK.now = () => due;
       }
       for (let n = 0; n < message.steps; n += 1) {
@@ -234,7 +234,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       else {
         CYCLICAL_CLOCK.now = clock;
         const buffer = pixels.buffer as ArrayBuffer;
-        hand.postMessage({ type: 'picture', buffer, w: env.w, h: env.h, due: message.due ?? Date.now(), direct: message.direct !== false, told: drawn }, [buffer]);
+        hand.postMessage({ type: 'picture', buffer, w: env.w, h: env.h, due: message.due ?? Date.now(), told: drawn }, [buffer]);
         newRoom();
         say({ type: 'made' });
       }

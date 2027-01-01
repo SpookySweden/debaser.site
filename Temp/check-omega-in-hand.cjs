@@ -4,6 +4,7 @@
  *   2 of long pictures now and then fewer than half as many beats pass with nothing new as today; with quick ones none
  *   3 the hand: wherever in a beat it acts, the first picture that knows of it is seen no later than today, and nothing made before it is seen after it
  *   5 a hand that stops and starts: nothing new at no beat, and the moment that is seen goes on by one beat each time, in hand or not
+ *   6 the computer's clock set back an hour: pictures go on within three beats
  *   4 the thread's own file, OMEGA's engine: asked for the same moments it makes the same cells with one in hand as without, and with each picture go the words and marks of that picture
  * Run: node Temp/check-omega-in-hand.cjs [--only 1,2] [--plants [names]] (each planted fault must be caught)
  */
@@ -12,16 +13,16 @@ const assert = require('node:assert/strict'), path = require('node:path'), { spa
 const L = require('./THE-VIEW/load.cjs');
 const RULES = 'in-hand.ts', WORK = 'backdrop.worker.ts';
 const PLANTS = {
-  early: ['1', RULES, 'waiting[0].due <= now + SLACK) {', 'waiting[0].due <= now + 1000) {'],
-  waits: ['3', RULES, 'picture.direct || picture.due <= now ||', 'picture.due <= now ||'],
   hair: ['1', RULES, 'picture.due <= now || picture.due <= heard + SLACK) {', 'picture.due <= now + SLACK) {'],
   fast: ['1', RULES, '(on(slot) < 0.25 ? 0 : Math.max(', '(on(slot) < -9 ? 0 : Math.max('],
   owing: ['3', RULES, 'if (pace.beat === beat) return null;', 'if (pace.slot > beat - pace.period / 2) return null;'],
   kept: ['3', RULES, '  if (!rest) {', '  if (Number.isNaN(beat)) {'],
-  farther: ['3', RULES, 'slot <= beat + STEP + SLACK; slot', 'slot <= beat + 4 * STEP + SLACK; slot'],
   today: ['2', RULES, 'slot <= beat + STEP + SLACK; slot', 'slot <= beat + SLACK; slot'],
-  skips: ['5', RULES, 'const slot = Math.max(beat, pace.slot);', 'const slot = Math.max(beat, pace.slot + pace.period);'],
-  clock: ['4', WORK, '(told = Math.max(told, message.due))', 'Date.now()'],
+  farther: ['3', RULES, 'slot <= beat + STEP + SLACK; slot', 'slot <= beat + 4 * STEP + SLACK; slot'],
+  skips: ['3', RULES, 'const slot = Math.max(beat, pace.slot);', 'const slot = Math.max(beat, pace.slot + pace.period);'],
+  back: ['6', RULES, 'pace.slot > beat + 1000', 'pace.slot > beat + 1e12'],
+  stands: ['6', RULES, 'told > now + 1000 ? now : ', ''],
+  clock: ['4', WORK, '(told = onward(told, message.due))', 'Date.now()'],
   words: ['4', WORK, 'told: drawn }', 'told: (globalThis as any).BEFORE ?? drawn }'],
 };
 const argv = process.argv.slice(2), arg = (n) => { const i = argv.indexOf(n); return i < 0 ? null : (argv[i + 1] ?? ''); }, plant = PLANTS[arg('--plant')] ?? null;
@@ -37,13 +38,13 @@ function ride({ R, hand, beats, every = STEP, jitter = 0, cost, hands = [], seed
   const pace = R.newPace(), todo = []; let free = 0, made = 0, owed = STEP, last = at[0], /* (Both ways begin with a picture at the first beat.) */ world = 0, lastHand = -1e9, count = 0, beatNow = at[0];
   const shower = R.makeShower((p) => seen.push({ ...p, shown: p.now(), beat: sight(p.now()) }), () => {}); let clock = 0; const now = () => clock;
   const put = (when, what) => { let i = todo.length; while (i > 0 && todo[i - 1].when > when) i -= 1; todo.splice(i, 0, { when, what }); };
-  const work = (asked) => { assert.ok(made < beats * 3, 'pictures without end'); const from = clock + 0.2, done = from + cost(made); made += 1; world += asked.steps; const one = { due: asked.due, direct: asked.direct, steps: asked.steps, world, from, knows: hands.filter((t) => t < clock).length, now }; free = done; count += 1; put(done, () => { count -= 1; if (hand) { put(clock + 0.2, () => shower.came(one, clock)); ask(true); } else seen.push({ ...one, shown: clock, beat: sight(clock) }); }); };
+  const work = (asked) => { assert.ok(made < beats * 3, 'pictures without end'); const from = clock + 0.2, done = from + cost(made); made += 1; world += asked.steps; const one = { due: asked.due, steps: asked.steps, world, from, knows: hands.filter((t) => t < clock).length, now }; free = done; count += 1; put(done, () => { count -= 1; if (hand) { put(clock + 0.2, () => shower.came(one, clock)); ask(true); } else seen.push({ ...one, shown: clock, beat: sight(clock) }); }); };
   for (let k = 0; hand && k < 12; k += 1) R.beatAt(pace, 0, every + (rnd() - 0.5) * jitter);
   const ask = (again) => { if (count > 0) return; const rest = clock - lastHand > R.REST_MS; if (again && !rest) return; const asked = R.nextPicture(pace, beatNow, rest); if (asked) work(asked); };
   for (const t of hands) put(t, () => { lastHand = t; });
   at.forEach((t) => put(t, () => {
     if (hand) { R.beatAt(pace, beatNow, t); beatNow = t; shower.beat(clock); ask(false); return; }
-    owed += Math.min(250, t - last); last = t; if (owed < STEP) return; if (count > 0) { owed = Math.min(owed, 3 * STEP); return; } const steps = Math.min(3, Math.floor(owed / STEP)); owed = Math.min(STEP, owed - steps * STEP); work({ due: t, steps, direct: true });
+    owed += Math.min(250, t - last); last = t; if (owed < STEP) return; if (count > 0) { owed = Math.min(owed, 3 * STEP); return; } const steps = Math.min(3, Math.floor(owed / STEP)); owed = Math.min(STEP, owed - steps * STEP); work({ due: t, steps });
   }));
   while (todo.length) { const next = todo.shift(); clock = Math.max(clock, next.when); next.what(); }
   return { seen, at };
@@ -56,7 +57,7 @@ const claims = {
     for (const [every, jitter, each] of [[1000 / 59.94, 0.4, 1], [STEP, 0, 1], [STEP, 1.5, 1], [1000 / 72, 0.3, 1]]) for (const ms of [3, 9, 13.5]) {
       const beats = each === 1 ? 1200 : 2800, r = ride({ R, hand: true, beats, every, jitter, cost: () => ms, seed: 5 }), { seen } = r, name = `${(1000 / every).toFixed(2)} beats a second, pictures of ${ms} ms`;
       /* (A world of 60 steps a second has nothing new at 12 beats of 72.) */ assert.ok(empty(r, beats, 60, each) <= (every > 16 ? 0 : beats * (1 - 60 / 72) * 1.03), `${name}: ${empty(r, beats, 60, each)} beats with nothing new`);
-      for (let i = 1; i < seen.length; i += 1) { assert.ok(seen[i].due >= seen[i - 1].due, `${name}: picture ${i} is of an older moment than the one before`); assert.ok(seen[i].shown >= seen[i].due - 4.5 || seen[i].direct, `${name}: picture ${i} was shown ${(seen[i].due - seen[i].shown).toFixed(1)} ms before its beat`); }
+      for (let i = 1; i < seen.length; i += 1) { assert.ok(seen[i].due >= seen[i - 1].due, `${name}: picture ${i} is of an older moment than the one before`); assert.ok(seen[i].shown >= seen[i].due - 4.5, `${name}: picture ${i} was shown ${(seen[i].due - seen[i].shown).toFixed(1)} ms before its beat`); }
       const way = seen[seen.length - 1].due - seen[60].due, steps = seen[seen.length - 1].world - seen[60].world; assert.ok(Math.abs(way / STEP - steps) <= Math.max(2, steps * 0.02), `${name}: the clock went ${(way / STEP).toFixed(1)} steps, the world ${steps}`);
       const pairs = new Map(); for (const p of seen.slice(60)) pairs.set(p.beat, (pairs.get(p.beat) ?? 0) + 1); assert.ok([...pairs.values()].filter((n) => n > 1).length <= 2, `${name}: ${[...pairs.values()].filter((n) => n > 1).length} beats with two pictures`); told.push(seen.length);
     }
@@ -83,6 +84,16 @@ const claims = {
     assert.ok(later === 0, `${later} of ${n} answers are seen later than today (${worst} beats at the most)`);
     // (Handing a picture to the one who shows takes some 0.2 ms: one that is done in just that moment misses its beat. At 72 beats, where pictures of 14 ms fill a beat, that happens.)
     assert.ok(edge <= (n / 5) * 0.1, `on a screen of 72 beats ${edge} of ${n / 5} answers are seen later than today`); return `${n} rolls anywhere in a beat: at 60 none answered later than today; on a screen of 72 beats ${edge} of ${n / 5}, by the handing over; ${sooner} sooner`;
+  },
+  6() {
+    // (Page and shower by hand: the wall's clock goes back between two beats, one picture waiting.)
+    const R = world().lib(RULES), pace = R.newPace(), shown = [], shower = R.makeShower((p) => shown.push(p), () => {}); let wall = 5e6, got = -1;
+    for (let k = 0; k < 60; k += 1) {
+      wall += STEP; if (k === 30) { got = shown.length; wall -= 3_600_000; } shower.beat(wall); let asked = R.nextPicture(pace, wall, true); for (let n = 0; asked && n < 2; n += 1) { shower.came({ due: asked.due }, wall + 8 + n); asked = n === 0 ? R.nextPicture(pace, wall, true) : null; }
+      if (k === 33) assert.ok(shown.length > got, 'the clock was set back: three beats with nothing new');
+    }
+    assert.ok(R.onward(1000, 990) === 1000 && R.onward(1000, 1010) === 1010, 'the sky\'s clock runs back by a beat'); assert.ok(R.onward(5e6, 5e6 - 3_600_000) === 5e6 - 3_600_000, 'the sky\'s clock stands still till the computer\'s has come to it again');
+    assert.ok(shown.length - got >= 26, `after the clock was set back ${shown.length - got} pictures in 30 beats`); return `set back an hour: ${shown.length - got} pictures in the 30 beats after`;
   },
   5() {
     const R = world().lib(RULES), said = [], sum = [0, 0], jumps = [0, 0]; let beatsIn = 0;
@@ -113,7 +124,7 @@ const claims = {
         thread({ type: 'init', engine: 'cyclical', ...(hand ? { hand: port } : { canvas }), w, h, values, solids: [], palette: mine.palette, ground: 0 }); if (!hand) sim.CYCLICAL_CLOCK.now = () => real;
         for (let k = 0; k < 150; k += 1) {
           const due = start + k * STEP; real = hand ? due - 14 : due; if (k === 60) thread({ type: 'action', name: 'wheel-in' }); if (k === 110) thread({ type: 'action', name: 'survey' });
-          thread({ type: 'step', steps: 1, pointer: null, meters: k % 5 === 0, due: hand ? due : undefined, direct: false }); const failed = replies.find((m) => m.type === 'failed'); assert.ok(!failed, `the thread gave up: ${failed?.message}`);
+          thread({ type: 'step', steps: 1, pointer: null, meters: k % 5 === 0, due: hand ? due : undefined }); const failed = replies.find((m) => m.type === 'failed'); assert.ok(!failed, `the thread gave up: ${failed?.message}`);
           if (!hand) { const drawn = replies.filter((m) => m.type === 'drawn').pop(); out.push({ cells: sha(Buffer.from(canvas.last, 'latin1')), told: JSON.stringify([drawn.meters, drawn.marks ?? null]) }); }
         }
       } finally { Date.now = dateNow; Math.random = rnd; }
