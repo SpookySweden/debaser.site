@@ -372,7 +372,7 @@ const PARTS = {
   },
 
   async film(browser) {
-    const { page, cdp, touch, swipe, say, go } = await phone(browser, { width: 390, height: 844, dpr: 2 });
+    const { page, cdp, touch, swipe, say, go } = await phone(browser, { width: 390, height: 844, dpr: 1 });
     await go('/m/disc/media');
     await sleep(6000);
     await go('/m/disc/music?tab=files');
@@ -534,7 +534,13 @@ const PARTS = {
     const opened = await until(async () => (await quiet.say.near()) === 'open', 3000);
     ok('by keyboard, and still under reduced motion', turned === true && opened === true, await quiet.say.address());
     const out = await phone(browser, { signedIn: false });
-    await out.go('/m/disc/profile');
+    await out.go('/m/disc');
+    await out.page.evaluate(() => window.localStorage.removeItem('debaser.disc.turned.v1'));
+    await out.go('/m/disc');
+    await sleep(700);
+    await look(out.page, 'first-visit');
+    await out.page.tap('[data-disc-sign-in]');
+    ok('SIGN IN on the record opens the account page', (await until(async () => (await out.say.near()) === 'open')) === true && (await out.say.address()) === '/m/disc/account', await out.say.address());
     await out.go('/m/disc/you');
     await sleep(1000);
     await look(out.page, 'signed-out-profile');

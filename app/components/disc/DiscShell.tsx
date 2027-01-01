@@ -443,7 +443,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
       <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-explain="The record: turn it with a finger, or press its left or right side to turn it one place.">
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
 
-        {!open && side === 0 ? <DiscWaiting here={place.key} onTurn={(key) => engine?.turnTo(SIDES[0].findIndex((each) => each.key === key))} /> : null}
+        {!open && side === 0 ? <DiscWaiting here={place.key} onTurn={(key) => engine?.turnTo(SIDES[0].findIndex((each) => each.key === key))} onSignIn={() => goDisc('/account')} /> : null}
         <DiscFace place={place} shown={!open && (hint || !turned.moving)} hint={hint} />
 
         <nav aria-label={`The record, side ${side === 0 ? 'A' : 'B'}`}>
@@ -534,7 +534,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         ) : (
           <button type="button" className="disc-key disc-key-left" onClick={() => engine?.turnOver()} data-disc-free data-disc-flip data-explain="Turns the record over: eight more places are on the other side.">
             {side === 0 ? 'SIDE B' : 'SIDE A'}
-            <span>8 MORE</span>
+            <span>MORE PLACES</span>
           </button>
         )}
         {player.track !== undefined && !onPlaying ? (

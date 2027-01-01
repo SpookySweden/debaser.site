@@ -253,7 +253,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
       </div>
       <div className="disc-transport">
         <button type="button" className="phone-key" aria-pressed={player.loop} onClick={() => player.setLoop(!player.loop)} data-explain={player.loop ? 'Stops playing this song over and over.' : 'Plays this song over and over until you turn it off.'}>
-          LOOP
+          LOOP: {player.loop ? 'ON' : 'OFF'}
         </button>
         {library.canWrite && song !== undefined ? (
           <button type="button" className="phone-key" aria-pressed={liked} aria-label={liked ? `Unlike ${song.title}` : `Like ${song.title}`} onClick={() => void library.toggleLike(song.id).catch(() => undefined)} data-explain={liked ? 'Takes this song out of what you liked.' : 'Likes this song: it goes into your music under what you liked.'}>

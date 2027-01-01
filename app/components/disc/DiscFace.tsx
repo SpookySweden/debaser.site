@@ -157,15 +157,24 @@ const FACES: Record<string, () => React.ReactNode> = {
 
 /**
  * What waits for the reader somewhere else on the record, at the top of the screen: new messages and alerts, each a key that
- * turns the record to it. Nothing waiting, nothing drawn.
+ * turns the record to it; to somebody not signed in, the way to sign in. Nothing waiting, nothing drawn.
  */
-export function DiscWaiting({ here, onTurn }: { here: string; onTurn: (key: string) => void }) {
+export function DiscWaiting({ here, onTurn, onSignIn }: { here: string; onTurn: (key: string) => void; onSignIn: () => void }) {
+  const auth = useOptionalAuth();
   const { unreadTotal } = useComms();
   const { unread } = useNotifications();
   const all = [
     { key: 'comms', count: unreadTotal, word: unreadTotal === 1 ? 'MESSAGE' : 'MESSAGES' },
     { key: 'alerts', count: unread, word: unread === 1 ? 'ALERT' : 'ALERTS' },
   ].filter((each) => each.count > 0 && each.key !== here);
+  if (auth?.status === 'anonymous')
+    return (
+      <div className="disc-waiting">
+        <button type="button" onClick={onSignIn} data-disc-free data-disc-sign-in data-explain="Opens the page to sign in or make an account.">
+          SIGN IN
+        </button>
+      </div>
+    );
   if (all.length === 0) return null;
   return (
     <div className="disc-waiting">
@@ -186,7 +195,7 @@ export default function DiscFace({ place, shown, hint = false }: { place: DiscPl
   const Live = FACES[place.key];
   return (
     <div className="disc-face" data-shown={shown || undefined} aria-live="polite">
-      {!shown ? null : hint ? <Lines first="TURN THE RECORD" then="Each click is another place. OPEN goes in." /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
+      {!shown ? null : hint ? <Lines first="WELCOME TO DEBASER" then="Turn the record with your thumb. OPEN goes in." /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
     </div>
   );
 }

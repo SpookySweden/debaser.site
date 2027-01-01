@@ -112,6 +112,13 @@ test('the whole record: eight names as links to eight places, the first marked, 
   assert.match(drawn, /aria-label="Open MEDIA"/);
   assert.doesNotMatch(drawn, /class="disc-page"/, 'no page on it yet');
   assert.deepEqual(wordless(drawn), []);
+  alerts = { ...alerts, unread: 3 };
+  assert.match(shell('/'), /data-disc-waiting="alerts"[^>]*>3 ALERTS</);
+  assert.doesNotMatch(shell('/'), /data-disc-sign-in/);
+  auth = { status: 'anonymous', user: null };
+  assert.match(shell('/'), /data-disc-sign-in/);
+  auth = { status: 'signed-in', user: { id: 'me', displayName: 'TEST ACCOUNT A' } };
+  alerts = { ...alerts, unread: 0 };
 });
 
 test("an address of the record's: its place, its part, its screen, and the other parts by name only", () => {

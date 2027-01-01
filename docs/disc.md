@@ -36,7 +36,7 @@ spot of it can be held under a finger all the way.
 
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
-top of the record; until someone has turned it once in a browser it says TURN THE RECORD and nudges itself; the dome's way home says HOME;
+top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the dome's way home says HOME;
 what can be pressed on the dome is underlined; the song's page has a plain bar beside the record one turns.
 
 ## Rules
