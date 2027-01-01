@@ -6,7 +6,7 @@ import numba as nb, look as L, shot as S
 DEALT = .8                                          # (galaxies for each original one, times a dot's weight)
 THICK, DEEP = .6, 3.                                # a cloth's dot stands for the wedge of the beginning that lies nearer to its cloth than to any other: the thicker the farther out it began. Against so thick a layer of even matter (picture widths)
 def weighs(r, deep=DEEP, much=1.): x = np.pi/3*much*r/THICK; return np.sqrt((1+x*x)/(1+(x/deep)**2)).astype('f4')      # (`deep`: no more than so many layers. Three was right for a thin slice; inside the rope nearly all there is fell in from far off, and was robbed of most of its weight)
-COMES = {2: (1., 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (4., 4.5), 6: (5., 5.5)}      # from which depth to which a finer cloth's dots glide from their places in the coarser one to their own. Here each dot has its own depth, by its own distance
+COMES = {2: (1., 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (4., 4.5), 6: (5., 5.5), 7: (5.5, 6.)}      # from which depth to which a finer cloth's dots glide from their places in the coarser one to their own. Here each dot has its own depth, by its own distance
 SWAP = .04                                          # over so much of a depth the finer cloth takes over from the coarser one; it lies in the same place then, so nothing is seen of it
 LAYER = .2                                          # the old slice: full light so far before and behind
 FIRST, FARTHEST = .08, 12.                          # W: the nearest and the farthest that is drawn
@@ -43,10 +43,10 @@ def bounds(A, B, many):
     return out
 class View:
     """Where the eye stands and what it looks at. `at`: the point one goes to, in W. K: how much gas lets half through (none: nothing covers). `fade`: the power by which light is thinned past that point."""
-    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8., much=1., points=1., skirt=1., only=None, all=0.):
-        """`much`: of the matter about the rope, how many thirds the cloths stand for. `points`: how many times brighter a galaxy may be for being near. `skirt`: the hot gas's glow. To ask with: `only` one cloth ('90'), at its full share, or two ('0+90'), each place in space belonging to the one whose plane lies nearer; `all`: no block left out."""
+    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8., much=1., points=1., skirt=1., only=None, all=0., ink=None):
+        """`much`: of the matter about the rope, how many thirds the cloths stand for. `points`: how many times brighter a galaxy may be for being near. `skirt`: the hot gas's glow. To ask with: `only` one cloth ('90'), at its full share, or two ('0+90'), each place in space belonging to the one whose plane lies nearer; `all`: no block left out. `ink`: the depth whose inks are used (none: its own)."""
         v.wide, v.lens, v.K, v.fade, v.few, v.shares, v.first = float(wide), lens, K, fade, few, shares, first; v.r, v.d, v.a, v.at = (np.asarray(x, 'f4') for x in (right, down, ahead, at))
-        v.much, v.points, v.skirt, v.only, v.every = much, points, skirt, None if only is None else str(only).split('+'), all
+        v.ink = ink; v.much, v.points, v.skirt, v.only, v.every = much, points, skirt, None if only is None else str(only).split('+'), all
         v.deep = DEEP if outside is not None else deep; v.outside = outside is not None; v.depth = float(outside) if v.outside else 1-np.log(v.wide)/np.log(4)
 def inside(eye, ahead, right, goal, **kw):
     """The eye at a place of the map (map widths), looking `ahead`; `goal`: how far off what it goes to lies."""
@@ -54,40 +54,38 @@ def inside(eye, ahead, right, goal, **kw):
     return View(wide, right, np.cross(ahead, right), ahead, at=(np.asarray(eye, float)+goal*ahead)/wide, **kw)
 def outside(depth, right, down, ahead, **kw): return View(4.**(1-depth), right, down, ahead, lens=1.7, outside=depth, **{'fade': None, **kw})      # the film of 25 December
 class Cloths:
-    def __init__(o, folder, angles=(0, 30, 60, 90, 120, 150, 'across'), levels=(1, 2, 3, 4, 5, 6)):
+    def __init__(o, folder, angles=(0, 30, 60, 90, 120, 150, 'across'), levels=(1, 2, 3, 4, 5, 6, 7)):
         o.all = []; last = {}; o.middle = 0.
         for k in levels:
             for a in angles:
                 f = f'{folder}/{k}-{a}.npz'
                 if not os.path.exists(f): continue
-                z = np.load(f); P = z['P']; gap = float(z['gap']); ny, nx = P.shape[:2]; one = 4.**(1-k)
+                z = np.load(f); P = z['P']; gap = float(z['gap']); ny, nx = P.shape[:2]; one = 4.**(1-min(k, 6)); aside = float(z['shift']) if 'shift' in z else 0.
                 if a == 0: o.es, o.et, o.en = z['es'], z['et'], z['en']
                 t, u = ((np.arange(n)+.5-n/2)*gap for n in (ny, nx)); A = np.concatenate([P*one, z['V']*one, z['hot'][..., None]*one*one], -1).astype('f4')      # (all in map widths from here on)
-                c = dict(k=k, a=a, n=np.cross(z['es'], z['et']), gap=gap*one, half=((nx-1)/2*gap*one, (ny-1)/2*gap*one), r=np.hypot(t[:, None], u[None]).astype('f4')*np.float32(one) if a == 'across' else np.broadcast_to((np.abs(t).astype('f4')*np.float32(one))[:, None], (ny, nx)), hole=None)
+                c = dict(k=k, a=a, n=np.cross(z['es'], z['et']), gap=gap*one, half=((nx-1)/2*gap*one, (ny-1)/2*gap*one), r=np.hypot(t[:, None], u[None]).astype('f4')*np.float32(one) if a == 'across' else np.broadcast_to((np.abs(t).astype('f4')*np.float32(one))[:, None], (ny, nx)), hole=None, beside=0.)
                 if a in last:                                  # gliding: each dot of a finer cloth has its place in the coarser one as well, and goes from there to its own. At its rim it stays there: so all is one cloth without a seam
-                    m = last[a]; h = m['A'].shape; C = sampled(m['A'], ny, nx, h[0]/2-.5-c['half'][1]/m['gap'], h[1]/2-.5-c['half'][0]/m['gap'], c['gap']/m['gap']); A = C+(A-C)*S.rim((ny, nx))[..., None]; c['from'] = C; m['hole'] = c['half']
+                    m = last[a]; h = m['A'].shape; C = sampled(m['A'], ny, nx, h[0]/2-.5-c['half'][1]/m['gap'], h[1]/2-.5+(aside-c['half'][0])/m['gap'], c['gap']/m['gap']); A = C+(A-C)*S.rim((ny, nx))[..., None]; c['from'] = C; m['hole'] = c['half']; m['beside'] = aside
                 c['A'] = A; last[a] = c; o.all.append(c)
                 many = tuple(-(-(n-1)//BLOCK) for n in (ny, nx)); b = bounds(A, BLOCK, many)
                 if 'from' in c:                                # (a ball round both its places)
                     e = bounds(c['from'], BLOCK, many); d = np.linalg.norm(e[..., :3]-b[..., :3], axis=-1); b[..., :3] = (b[..., :3]+e[..., :3])/2; b[..., 3] = d/2+np.maximum(b[..., 3], e[..., 3])
                 c['blocks'] = b
-                if k == 6:                                     # (the finest lies on the disk, and only what is looked at is read: all six take more than a computer holds)
-                    c['stars'] = o.deal(c, angles)
+                if k >= 6:                                     # (the finest lies on the disk, and only what is looked at is read: all six take more than a computer holds)
                     for n in ('A', 'from'):
                         if n in c: np.save(f'{f}-{n}.npy', c[n]); c[n] = np.asarray(np.load(f'{f}-{n}.npy', mmap_mode='r'))
                     del P, A, z, m; C = None
                     if os.environ.get('ROOM'): os.remove(f)
-        for c in o.all:
-            if 'stars' not in c: c['stars'] = o.deal(c, angles) if c['k'] >= 3 else None
+        for c in o.all: c['stars'] = o.deal(c, angles) if c['k'] >= 3 else None
         x = [c for c in o.all if c['a'] == 'across']
         if x and hasattr(o, 'es'): x = x[-1]['A']; ny, nx = x.shape[:2]; o.middle = float(np.median(x[ny*3//8:ny*5//8, nx*3//8:nx*5//8, :3]@np.asarray(o.es, 'f4')))      # where along the rope the cloth across it lies
     def deal(o, c, angles):
         """Its galaxies, once for all: by weight, each at its own place on the cloth, its own luck, how much it has left to burn."""
-        k = c['k']; rng = np.random.default_rng(100*k+angles.index(c['a'])); n = rng.poisson(c['gap']**2/(12/93000)**2*DEALT*weighs(c['r']*4.**(k-1))[:-1, :-1]); i, j = np.nonzero(n); r = np.repeat(np.arange(len(i)), n[i, j]); i, j = i[r], j[r]; u, v = rng.random((2, len(i), 1)).astype('f4')
+        k = c['k']; rng = np.random.default_rng(100*k+angles.index(c['a'])); n = rng.poisson(c['gap']**2/(12/93000)**2*DEALT*weighs(c['r']*4.**(min(k, 6)-1))[:-1, :-1]); i, j = np.nonzero(n); r = np.repeat(np.arange(len(i)), n[i, j]); i, j = i[r], j[r]; u, v = rng.random((2, len(i), 1)).astype('f4')
         on = lambda P: (P[i, j, :3]*(1-u)+P[i, j+1, :3]*u)*(1-v)+(P[i+1, j, :3]*(1-u)+P[i+1, j+1, :3]*u)*v
         P = c['A']; a, b, d = P[i, j, :3], P[i, j+1, :3], P[i+1, j, :3]; g2 = c['gap']**2; thick = g2/(np.linalg.norm(np.cross(b-a, d-a), axis=1)+g2/400)     # (how much its own piece has drawn together)
         x, y = ((q+w[:, 0]-(m-1)/2)*c['gap'] for q, w, m in ((j, u, P.shape[1]), (i, v, P.shape[0]))); hole = c['hole'] or (0, 0)
-        return np.column_stack([on(P), on(c['from']) if 'from' in c else on(P), np.maximum(1e-4, rng.random(len(i))), np.clip(.66-.045*np.log2(thick+.02), .32, .9), rng.random(len(i)), (np.abs(x) < hole[0]) & (np.abs(y) < hole[1])]).astype('f4')
+        return np.column_stack([on(P), on(c['from']) if 'from' in c else on(P), np.maximum(1e-4, rng.random(len(i))), np.clip(.66-.045*np.log2(thick+.02), .32, .9), rng.random(len(i)), (np.abs(x-c['beside']) < hole[0]) & (np.abs(y) < hole[1])]).astype('f4')
     def share(o, v, c, e, r, X):
         """How much a cloth counts at each dot: by how squarely it faces the line from the eye to that dot, all shares summing to one there.
         `as written`: seven alike. `by place`: the cloth across the rope stands for a layer about its own plane only, so farther along the rope it has no say and the six along it share all (else, looking along the rope, it takes 99 in 100 where it holds nothing)."""
@@ -134,7 +132,7 @@ class Cloths:
                     if C is not None and np.min(mine) < 1: A = C+(A-C)*mine
                     X = A[..., :3]/np.float32(wide)-v.at; z = X@v.a; area = np.outer(np.append(np.diff(I), 0), np.append(np.diff(J), 0)).astype('f4')
                     if np.max(nxt) > 0:                            # what the finer cloth holds is not drawn twice
-                        y, x1 = ((q-(n-1)/2)*c['gap'] for q, n in ((I, ny), (J, nx))); over = lambda e, h: np.append(np.clip(np.minimum(e[1:], h)-np.maximum(e[:-1], -h), 0, None)/np.diff(e), 0); area *= 1-np.outer(over(y, c['hole'][1]), over(x1, c['hole'][0])).astype('f4')*nxt
+                        y, x1 = ((q-(n-1)/2)*c['gap'] for q, n in ((I, ny), (J, nx))); over = lambda e, h: np.append(np.clip(np.minimum(e[1:], h)-np.maximum(e[:-1], -h), 0, None)/np.diff(e), 0); area *= 1-np.outer(over(y, c['hole'][1]), over(x1-c['beside'], c['hole'][0])).astype('f4')*nxt
                     if v.outside:
                         near = v.lens/np.maximum(z+v.lens, .25); lit = np.clip(2-np.abs(z)/LAYER, 0, 1); dist = np.maximum(z+v.lens, .25); left = 1.; here = weighs(c['r'][pick]/np.float32(wide))*lit*near*near*area*np.float32(turned[c['a']]*part)
                     else:
@@ -153,7 +151,7 @@ class Cloths:
         for X, Y, Z, A, here, left, weight in o.pieces(v, p): L.lay(X, Y, Z, A[..., 3:6], A[..., 6], (here*left).astype('f4'), p.w, p.h, weight, p.m, p.mv, p.mm, T, p.f); p.pieces += 1; close and L.lay(X, Y, Z, A[..., 3:6], A[..., 6], (here*left*(Z < at)).astype('f4'), p.w, p.h, weight, p.close, np.zeros_like(p.mv), np.zeros_like(p.mm), T, p.f)
         for c in o.all:
             if c['stars'] is not None: o.galaxies(v, c, p, T)
-        return L.paint(p, v.depth, stats=stats or scale(v.depth), tell=tell, skirts=v.skirt), p
+        ink = v.depth if v.ink is None else v.ink; return L.paint(p, ink, stats=stats or scale(ink), tell=tell, skirts=v.skirt), p
     def galaxies(o, v, c, p, T):
         """Each at its own place; its light thinned and covered like the cloth's. Four times as far is sixteen times fainter; from depth 3 and farther out they are the web's own light."""
         st, k = c['stars'], c['k']; wide = np.float32(v.wide); to = lambda P: P/wide-v.at
@@ -165,7 +163,7 @@ class Cloths:
             X = to(st[:, :3] if mine >= 1 else st[:, 3:6]+(st[:, :3]-st[:, 3:6])*np.float32(mine)); z = X@v.a; dist = np.maximum(z+v.lens, .25); near = v.lens/dist; lit = np.clip(2-np.abs(z)/LAYER, 0, 1); own = v.depth; ok = True; left = 1.
         else:
             own = lambda X: v.depth-np.log(np.maximum(np.linalg.norm(X+v.lens*v.a, axis=-1), v.first)/v.lens)/np.log(4); go = lambda d, k: ease(np.clip((d-COMES[k][0])/(COMES[k][1]-COMES[k][0]), 0, 1)).astype('f4')
-            d = own(to(st[:, 3:6])); mine = go(d, k) if 'from' in c else 1.; gone = np.clip((own(to(st[:, :3]))-COMES[k+1][0])/SWAP, 0, 1) if c['hole'] else 0.
+            d = own(to(st[:, 3:6])); mine = go(d, k) if 'from' in c else 1.; gone = go(own(to(st[:, :3])), k+1) if c['hole'] else 0.
             X = to(st[:, 3:6]+(st[:, :3]-st[:, 3:6])*(mine[:, None] if 'from' in c else 1)); e = X+v.lens*v.a; z = X@v.a; dist = np.linalg.norm(e, axis=-1); near = v.lens/np.maximum(z+v.lens, .02); ok = (z+v.lens > .3*dist) & (d > COMES[k][0] if 'from' in c else True)
             lit = np.clip(dist/v.first-1, 0, 1)*np.clip((FARTHEST-dist)/2, 0, 1); faces = o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.; own = d
         x = np.clip(own-3, 0, 1); shine = np.minimum(v.points, 16.**(own-4))*ease(x); x, y = (X@v.r)*near*p.w+p.w/2, (X@v.d)*near*p.w+p.h/2; lit = lit*np.clip((faces-st[:, 8])*8+.5, 0, 1)*mine*(1-st[:, 9]*gone)*shine*left; ok = ok & (x >= 0) & (y >= 0) & (x < p.w) & (y < p.h) & (lit > 0)

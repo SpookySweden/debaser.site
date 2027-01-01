@@ -65,6 +65,13 @@ jobs:
           run-id: ${{ matrix.take }}
           github-token: ${{ github.token }}
           path: /tmp/taken
+      - name: what a second earlier run kept
+        if: matrix.more != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.more }}
+          github-token: ${{ github.token }}
+          path: /tmp/more
       - name: the step
         env:
           FLEET_COMMAND: ${{ matrix.command }}
