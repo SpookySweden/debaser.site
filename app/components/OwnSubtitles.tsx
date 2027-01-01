@@ -126,17 +126,17 @@ export default function OwnSubtitles({ frame, url, shaped }: { frame: RefObject<
           </button>
           {kept === null ? null : (
             <>
-              <button type="button" className={PLATE} onClick={() => shift(-OFFSET_STEP)} aria-label="Subtitles half a second earlier">
+              <button type="button" className={PLATE} onClick={() => shift(-OFFSET_STEP)} aria-label="Subtitles half a second earlier" {...explain('Shows your subtitle file half a second earlier.', 'For a file that runs behind what is said.')}>
                 [ EARLIER ]
               </button>
               <span className="tabular-nums" data-own-offset>
                 {kept.offset > 0 ? '+' : ''}
                 {kept.offset.toFixed(1)}s
               </span>
-              <button type="button" className={PLATE} onClick={() => shift(OFFSET_STEP)} aria-label="Subtitles half a second later">
+              <button type="button" className={PLATE} onClick={() => shift(OFFSET_STEP)} aria-label="Subtitles half a second later" {...explain('Shows your subtitle file half a second later.', 'For a file that runs ahead of what is said.')}>
                 [ LATER ]
               </button>
-              <button type="button" className={PLATE} onClick={off} aria-label={`Take away the subtitle file ${kept.name}`}>
+              <button type="button" className={PLATE} onClick={off} aria-label={`Take away the subtitle file ${kept.name}`} {...explain('Takes your subtitle file away from this video.', 'It is forgotten by this browser; choose it again to have it back.')}>
                 [ OFF ]
               </button>
               <span className="min-w-0 truncate">{kept.name}</span>
