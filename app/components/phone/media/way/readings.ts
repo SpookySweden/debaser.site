@@ -73,6 +73,7 @@ export function paperName(title: string): string {
   const name = title
     .replace(/[([]?\b1[89]\d\d[- ](0?[1-9]|1[0-2])([- ]\d{1,2})?\b.*$/, '')
     .replace(/\s*[([].*$/, '')
+    .replace(/\s*~\s*1[89]\d\d\b.*$/, '')
     .replace(/\s+v\d+ ?n\d+.*$/i, '')
     .replace(/[\s:;,.~-]+$/, '')
     .trim();

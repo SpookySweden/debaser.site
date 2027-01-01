@@ -13,7 +13,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 
 const OUT = join(__dirname, '..', 'Temp', 'out-web-shelf', 'lib', 'web');
 const { BOOK_SORTS, isBookSort, isPaperDay } = require(join(OUT, 'shelf.js'));
-const { bookShelfUrl, firstWords, paperShelfUrl, readShelf } = require(join(OUT, 'shelf-read.js'));
+const { bookShelfUrl, firstWords, latinName, paperShelfUrl, readShelf } = require(join(OUT, 'shelf-read.js'));
 const asserts = makeAsserts('MEDIA shelves');
 const { ok, same } = asserts;
 const NOW = () => new Date('2027-01-02T12:00:00.000Z');
@@ -31,10 +31,12 @@ same(['1927-01-02', '1799-01-02', '2001-01-02', '1927-13-02', '1927-01-02" OR x'
 /* ---------------------------------------------------------------- books */
 ok(/ebook_access:public language:eng$/.test(q(bookShelfUrl('horror', 1))) && q(bookShelfUrl('horror', 1)).startsWith('subject:"horror tales"'), 'books that open here, in English, of one subject');
 ok(!/readinglog|rating|count/.test(new URL(bookShelfUrl('horror', 1)).searchParams.get('fields').replace('edition_count', '')), 'no count of people is asked back');
-same(firstWords(['Anna Karénine commence ainsi, et la suite est connue de tous.', 'ALL happy families are alike; each unhappy family is unhappy in its own way.'], 'Leo Tolstoy'), 'ALL happy families are alike; each unhappy family is unhappy in its own way.', 'the English sentence among the others');
+same(firstWords(['Anna Karénine commence ainsi, et la suite est connue de tous.', 'ALL happy families are alike; each unhappy family is unhappy in its own way.'], 'Leo Tolstoy'), 'All happy families are alike; each unhappy family is unhappy in its own way.', 'the English sentence among the others');
 same(firstWords(['Born in Dublin in November 1847, Abraham Stoker, known as Bram, was the contemporary of Thomas Hardy.', 'H. G. Wells was an astonishingly versatile and prolific writer.'], 'Bram Stoker'), null, 'never an introduction about the writer');
 same(firstWords(['Call me Ishmael.', 7, null], 'Herman Melville'), null, 'too short to choose by, or no sentence at all');
 same(firstWords('a string', 'y'), null, 'a wrong shape is no words');
+same([latinName('Jane Austen', []), latinName('孙武 (Sun Tzu)', []), latinName('Фёдор Достоевский', ['Fyodor Dosteovs']), latinName('Михаил Булгаков', ['Булгаков', 'Boulgakov', 'Mikhaïl Boulgakov', 'Mikhail Bulgakov']), latinName('魯迅', undefined)], ['Jane Austen', 'Sun Tzu', 'Fyodor Dostoyevsky', 'Mikhail Bulgakov', '魯迅'], "a writer's name in letters one can read");
+same(firstWords(['IT IS A truth universally acknowledged that a single man is in want of a wife.'], 'Jane Austen'), 'It is a truth universally acknowledged that a single man is in want of a wife.', 'a first line in capitals is read as words');
 
 (async () => {
   const asked = [];
