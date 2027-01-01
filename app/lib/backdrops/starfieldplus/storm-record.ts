@@ -181,7 +181,17 @@ function standing(book: Book, tick: number): Map<Who, Row> | null {
   for (const row of a) out.set(row.who, faint(row, 1 - w));
   for (const row of b) {
     const was = a.find((one) => one.who === row.who);
-    out.set(row.who, was === undefined ? faint(row, w) : { who: row.who, over: w < 0.5 ? was.over : row.over, into: w < 0.5 ? was.into : row.into, at: was.at.map((v, i) => v + (row.at[i] - v) * w) });
+    if (was === undefined) {
+      out.set(row.who, faint(row, w));
+      continue;
+    }
+    // (Each by how much of it shows: one run may have let it die, or not have it yet, while the other still has it, and it never leaps from the one to the other.)
+    const [p, q] = [(1 - w) * was.at[LIGHT], w * row.at[LIGHT]];
+    const by = p + q > 1e-9 ? q / (p + q) : w < 0.5 ? 0 : 1;
+    const at = was.at.map((v, i) => v + (row.at[i] - v) * by);
+    at[LIGHT] = p + q;
+    const more = by < 0.5 ? was : row;
+    out.set(row.who, { who: row.who, over: more.over, into: more.into, at });
   }
   return out;
 }
