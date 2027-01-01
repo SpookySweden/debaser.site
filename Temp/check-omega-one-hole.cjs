@@ -177,6 +177,8 @@ if (PART >= 1 && PART <= 4) {
 
 const e = site(true, true);
 const [O, M, X, D, R] = ['one-hole', 'one-hole-map', 'mass-draw', 'drawing-in', 'rails'].map((f) => e.lib(`cyclical/${f}.ts`));
+/** (The very one that `O` bends by.) */
+const { FAST_BEND: BENDS } = e.lib('cyclical/one-hole-bend.ts');
 const [W, H] = [480, 270];
 const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 
@@ -434,6 +436,8 @@ claim('BEHIND: two short arcs, then one dot again', () => {
 });
 
 claim('CIRCLE: no light goes evenly all round a hole', () => {
+  // (A fault planted in the plain way is seen only where that is the one that works: that the kernel does the same is STORE's, in the other half.)
+  if (plant !== undefined) BENDS.on = false;
   const size = 401;
   const mid = size / 2;
   let worst = 0;

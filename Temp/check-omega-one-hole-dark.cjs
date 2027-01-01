@@ -504,7 +504,7 @@ claim('STANDS: what stands from the picture before is right', () => {
   const [own, anew] = [false, true].map((anew) => engine((file, source) => {
     if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
     let text = plant !== undefined && !anew ? source.split(plant[1]).join(plant[2]) : source;
-    for (const [from, to] of [['for (const one of comes) addWays(sums, w, h, one);', 'for (const one of comes) { SUMS.count += 1; addWays(sums, w, h, one); }'], ['const SUMS = {', 'export const SUMS = { count: 0,'], ...(anew ? [['  const goes = [...was];', '  sums.of.fill(0);\n  was.length = 0;\n  const goes = [...was];']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    for (const [from, to] of [['for (const one of comes) addWays(sums, w, h, one);', 'for (const one of comes) { SUMS.count += 1; addWays(sums, w, h, one); }'], ['const SUMS = {', 'export const SUMS = { count: 0,'], ...(anew ? [['  const goes = [...was];', '  sums.of.fill(0);\n  sums.how.fill(0);\n  was.length = 0;\n  const goes = [...was];']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
     return text;
   }).lib('cyclical/one-hole.ts'));
   const luck = random(11);
