@@ -36,10 +36,10 @@ const WIDER: Readonly<Record<string, readonly string[]>> = {
 };
 const rowsOf = (letter: string): readonly string[] | undefined => WIDER[letter] ?? FACE[letter];
 const stepOf = (letter: string): number => (rowsOf(letter)?.[0].length ?? LETTER.w) + LETTER.gap;
-/** A ringed world's ring reaches so many of its radii: its name stands off the ring, and the dots that pick it go round it. (Not right beside it, its ball over so many cells: off the ring would be off the picture.) */
-const RINGED = 2.3, BESIDE = 30;
+/** A ringed world's ring reaches so many of its radii: its name stands off the ring, and the dots that pick it go round it. (Up to so many cells: right beside it, off the ring would be off the picture, and there it stands at the ball. Evenly, so that on the way there no name leaps.) */
+const RINGED = 2.3, RING_MOST = 46;
 /** How far a world drawn `rad` cells large reaches, its ring with it. */
-const reachOf = (rad: number, ring: boolean): number => (ring && rad > 1.2 && rad < BESIDE ? rad * RINGED : rad);
+const reachOf = (rad: number, ring: boolean): number => (ring && rad > 1.2 ? Math.max(rad, Math.min(rad * RINGED, RING_MOST)) : rad);
 
 type Item = { p: number; text: string; x: number; y: number; r: number; big: boolean; rank: number };
 const MOST = 24;
