@@ -2,6 +2,7 @@
  * OVER THE CROWNS (docs/lanes/over-the-crowns/BRIEF.md), the lists: which trees stand on a square of level 8, for whoever draws them from afar. They are METRE's own (`Stands.trees`), the very ones `things-made.ts` grows branch by branch close by:
  * the same place, height, width, kind and number. Nothing is strewn here, and nothing is left out but what lies on the ground.
  */
+import { LIVING_ON } from '../living/living-switch';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, type Square, type Three } from './squares';
 
 /** Numbers a tree: east and north in the frame (metres), the ground's height there, how high it is; how wide (its crown's half), its kind (4 more: dead and standing), its own number (24 bits), how high the crown begins (a share). */
@@ -20,7 +21,7 @@ export function crownsOf(S: Square, F: Frame): Crowns {
   const high = (u: number, v: number): number => { const x = Math.min(SIDE - 1.001, Math.max(0, u + EDGE)), y = Math.min(SIDE - 1.001, Math.max(0, v + EDGE)), c = x | 0, r = y | 0, s = x - c, t = y - r, k = r * SIDE + c; return (S.h[k] * (1 - s) + S.h[k + 1] * s) * (1 - t) + (S.h[k + SIDE] * (1 - s) + S.h[k + SIDE + 1] * s) * t; };
   if (T !== undefined) for (let k = 0; k < T.length; k += 10) {
     const u = T[k] - 16, v = T[k + 1] - 16; if (u < 0 || v < 0 || u >= CORE || v >= CORE || T[k + 7] === 2) continue; const [x, y] = at(u, v), z = high(u, v), o = n * EACH;
-    out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = T[k + 3]; out[o + 4] = T[k + 4]; out[o + 5] = T[k + 6] + (T[k + 7] > 0 ? 4 : 0); out[o + 6] = T[k + 9] % 16777213; out[o + 7] = FROM[T[k + 6]] ?? 0.3; n += 1; if (z < lo) lo = z; if (z + T[k + 3] > hi) hi = z + T[k + 3]; if (T[k + 4] > wide) wide = T[k + 4];
+    out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = T[k + 3]; out[o + 4] = LIVING_ON && T[k + 7] > 0 ? T[k + 4] * 0.3 : T[k + 4]; out[o + 5] = T[k + 6] + (T[k + 7] > 0 ? 4 : 0); out[o + 6] = T[k + 9] % 16777213; out[o + 7] = FROM[T[k + 6]] ?? 0.3; n += 1; if (z < lo) lo = z; if (z + T[k + 3] > hi) hi = z + T[k + 3]; if (T[k + 4] > wide) wide = T[k + 4];
   }
   const order = Array.from({ length: n }, (_, k) => k).sort((a, b) => out[b * EACH + 4] - out[a * EACH + 4] || a - b), rows = new Float32Array(n * EACH); order.forEach((from, k) => rows.set(out.subarray(from * EACH, (from + 1) * EACH), k * EACH));
   const [mx, my] = at(CORE / 2, CORE / 2), [cx, cy] = at(0, 0), [dx, dy] = at(CORE, 0); return { rows, wides: Float32Array.from(order, (k) => out[k * EACH + 4]), n, x: mx, y: my, r: Math.max(Math.hypot(cx - mx, cy - my), Math.hypot(dx - mx, dy - my)) + wide, lo, hi, wide };

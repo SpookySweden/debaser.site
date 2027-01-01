@@ -5,6 +5,7 @@ import { LAND } from '../round/finer';
 import { CORE, EDGE, SIDE } from '../round/squares';
 import { N } from '../alive/land';
 import { wave } from '../alive/marks';
+import { hash32 } from '../noise';
 import { LAWS } from '../alive/laws';
 import { MM } from './laws';
 import { open, type Maps } from './maps';
@@ -32,7 +33,7 @@ export function dress(m: Maps, S: Worn): boolean {
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
     if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.4) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
-    const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 900) { marks[k] = BARE; continue; } if (hooves > 420) marks[k] = PRESSED;
+    const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 2000) { marks[k] = BARE; continue; } if (hooves > 800) marks[k] = PRESSED;
     const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
     if (marks[k] === 0 && (dryMean * (1 - rim) + (isIn ? at(dry, u, v) * rim : 0)) / 100 + torn * 0.25 > 0.66) marks[k] = GOLD;
     const off = mean * (1 - rim) + (isIn ? at(pale, u, v) * rim : 0); S.wet[k] = Math.max(0, Math.min(255, S.wet[k] + Math.round(off))); if (S.layers !== undefined) S.layers.wet[k] = Math.max(0, Math.min(1, S.layers.wet[k] + off / 255));
@@ -54,7 +55,7 @@ function brooks(m: Maps, S: Worn, u0: number, v0: number, step: number): Uint8Ar
   return bed;
 }
 /** Does a tree still live (its place on the piece, and a number of its own)? Of a wood that burnt as many stand dead, bare stems, as the map says are gone. */
-export function lives(m: Maps, u: number, v: number, own: number): boolean { if (u < 0 || v < 0 || u >= N || v >= N) return true; const c = Math.floor(v) * N + Math.floor(u); return m.woodTo[c] === 0 || m.wood[c] === m.woodTo[c] ? !(m.ash[c] > 0 && m.ash[c] < 1500 && (own % 100) < 70) : (own % 100) >= (100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c]; }
+export function lives(m: Maps, u: number, v: number, own: number): boolean { if (u < 0 || v < 0 || u >= N || v >= N) return true; const c = Math.floor(v) * N + Math.floor(u), lot = hash32(own, 77) % 100; return m.woodTo[c] === 0 || m.wood[c] === m.woodTo[c] ? !(m.ash[c] > 0 && m.ash[c] < 1500 && lot < 70) : lot >= (100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c]; }
 const kept = new WeakMap<Maps, { day: number; had: Map<string, Int16Array> }>();
 function once(m: Maps, name: string, tell: (c: number) => number): Int16Array { let o = kept.get(m); if (o === undefined || o.day !== m.day) { o = { day: m.day, had: new Map() }; kept.set(m, o); } let a = o.had.get(name); if (a === undefined) { a = new Int16Array(N * N); for (let c = 0; c < N * N; c += 1) a[c] = tell(c); o.had.set(name, a); } return a; }
 const meanOf = (a: Int16Array): number => { let s = 0; for (let c = 0; c < a.length; c += 17) s += a[c]; return (s * 17) / a.length; };

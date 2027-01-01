@@ -3,6 +3,7 @@
  * over a stem. The inks and the shade are the country's (`paper-country.ts`), its shadows come from the sun's own look at the crowns (`crowns.ts`) and from the land (`shade-words.ts`).
  */
 import { VEIL_FOR_CARD } from '../one-air';
+import { LIVING_ON } from '../living/living-switch';
 import { COMES, CROWN_SUN } from './crown-sun';
 import { GREAT } from './great-switch';
 import { AIR, SHADE } from './paper-country';
@@ -42,7 +43,7 @@ const OUT = `out vec3 vR; flat out vec3 vNo; flat out float vWeight; flat out in
 `;
 const crownV = `${HEAD}${COMES}${TREE}${LENS}${CORNER}${SIZE}${OUT}uniform float uWhole; /* 0: only its upper faces */ uniform vec2 uSwap; /* nearer than this the grown tree stands there */
 void main() { gl_Position = vec4(0, 0, -9, 1); vec3 r0 = foot(); float cells = cellsOf(r0); int no = int(aB.z), kind = int(aB.y) & 7; vR = vNo = vMid = vec3(0); vWeight = vTone = vWide = vUp = 0.0; vKind = kind; vBall = vec3(0); vNo_ = no;
-  vWeight = comes(length(r0) / uPx) * knownAt(r0); if (vWeight <= 0.0 || cells >= clumpsAt(no) || length(r0.xy) < uSwap.x || kind > 3) return; int f = gl_VertexID / 3 * 3;
+  vWeight = comes(length(r0) / uPx) * knownAt(r0); if (vWeight <= 0.0 || cells >= clumpsAt(no) || length(r0.xy) < uSwap.x${LIVING_ON ? '' : ' || kind > 3'}) return; ${LIVING_ON ? 'if (kind > 3) vKind = 9; /* (LIVING: what died in a fire still stands, a bare stem.) */ ' : ''}int f = gl_VertexID / 3 * 3;
   vec3 a = coarse(cornerOf(f), no, kind, uWhole), b = coarse(cornerOf(f + 1), no, kind, uWhole), c = coarse(cornerOf(f + 2), no, kind, uWhole), p = coarse(cornerOf(gl_VertexID), no, kind, uWhole), n = normalize(cross(b - a, c - a)), mid = vec3(0, 0, mix(aB.w, 1.0, 0.45) * aA.w); if (dot(n, a - mid) < 0.0) n = -n;
   vNo = outOf(n); vTone = rnd(no, 5, 816); vMid = outOf(r0 + mid); vWide = aB.x; vUp = p.z / aA.w; vR = outOf(r0 + p); gl_Position = place(vR); }`;
 /** The clumped crown: lumps of leaves about a stem, the outer ones as far out as the coarse crown was and never farther. They begin drawn together, as that one was, and open as one comes nearer. */
