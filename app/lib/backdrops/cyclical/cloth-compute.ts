@@ -275,8 +275,8 @@ export class ClothCompute {
     const mod = (label: string, code: string) => on.createShaderModule({ label, code });
     const sum = (label: string, code: string) => on.createComputePipelineAsync({ label, layout: 'auto', compute: { module: mod(label, code) } });
     const drawn = (label: string, code: string, format: string, blend: object | null, topology: string, buffers: object[] = []) => {
-      const module = mod(label, code);
-      return on.createRenderPipelineAsync({ label, layout: 'auto', vertex: { module, buffers }, fragment: { module, targets: [{ format, ...(blend ? { blend: { color: blend, alpha: blend } } : {}) }] }, primitive: { topology } });
+      const text = mod(label, code);
+      return on.createRenderPipelineAsync({ label, layout: 'auto', vertex: { module: text, buffers }, fragment: { module: text, targets: [{ format, ...(blend ? { blend: { color: blend, alpha: blend } } : {}) }] }, primitive: { topology } });
     };
     const add = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
     const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
