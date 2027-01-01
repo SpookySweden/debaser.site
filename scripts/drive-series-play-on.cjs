@@ -20,6 +20,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const WIN = '[data-dock-window="media-medium"]';
 const ROOM = '[data-dock-window="stream"]';
 
+/** The page in hand, pictured when a part stops short. */
+let seen = null;
 let passed = 0;
 let failed = 0;
 const check = (ok, what, detail = '') => {
@@ -128,7 +130,11 @@ async function playThrough(page) {
   const url = (await room(page)).on;
   const frame = url === null ? null : await player(page, url);
   if (frame === null) return check(false, `a player is on the screen for ${short(url)}`);
-  await frame.evaluate(() => window.playThrough());
+  // Not waited for: the room moving on takes this frame away while it is still talking.
+  await frame.evaluate(() => {
+    void window.playThrough();
+  });
+  await sleep(1500);
 }
 
 async function openShow(page) {
@@ -165,6 +171,7 @@ const pressNext = (page) =>
 async function kino(browser) {
   const ctx = await context(browser);
   const page = await ctx.newPage();
+  seen = page;
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
 
@@ -187,6 +194,7 @@ async function kino(browser) {
   check(now.ok, 'your room starts on S1E1', now.now);
   const rows = (await room(page)).rows;
   check(rows.length === 4 && new Set(rows.map((row) => row.series?.id)).size === 1 && rows[0].series !== null, 'four rows, one series block', rows.map((row) => row.title).join());
+  const notInStep = () => page.evaluate((ROOM) => (document.querySelector(ROOM)?.textContent.match(/NOT IN STEP/g) ?? []).length, ROOM);
 
   console.log('3. the next one by itself');
   const first = await player(page, 'https://vidlink.pro/tv/900001/1/1');
@@ -200,6 +208,9 @@ async function kino(browser) {
   await playThrough(page);
   now = await waitOn(page, 'vidlink.pro 2/1');
   check(now.ok, "S1E2 ends: S2E1 starts, over the season's edge", now.now);
+  await sleep(500);
+  const said = await notInStep();
+  check(said === 1, 'the chat says NOT IN STEP once for the block, not once an episode', String(said));
   await page.screenshot({ path: `${SHOTS}/series-2-room.png` });
 
   console.log('4. PLAY ON, and the skip key');
@@ -250,11 +261,12 @@ async function broken(browser) {
   console.log('7. two episodes in a row that will not play');
   const ctx = await context(browser);
   const page = await ctx.newPage();
+  seen = page;
   await openShow(page);
   // Your room, with its window open: a series of four files that are not there, pasted as a link.
   await queueFromRow(page, 1, 'nontongo');
   await waitOn(page, 'nontongo.win 1/1');
-  await barKey(page, 'queue');
+  await page.locator('[data-stream-bar-queue]').filter({ visible: true }).first().click();
   await page.fill('input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]', 'https://archive.org/details/playon-broken');
   await page.press('input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]', 'Enter');
   const dialog = page.getByRole('dialog').filter({ hasText: 'PLAYON BROKEN' });
@@ -291,6 +303,7 @@ async function broken(browser) {
         await part(browser);
       } catch (error) {
         check(false, part.name, String(error.message ?? error).split('\n')[0]);
+        await seen?.screenshot({ path: `${SHOTS}/series-stopped-short-${part.name}.png` }).catch(() => undefined);
       }
     }
   } finally {

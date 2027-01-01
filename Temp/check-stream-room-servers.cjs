@@ -116,7 +116,7 @@ ok(/const allowed = server !== undefined \|\| knownEmbed \? 'autoplay; fullscree
 ok(/allow=\{siteFullscreenWorks\(\) \? withoutFullscreen\(allowed\) : allowed\}/.test(room), 'and has no fullscreen of its own where the room\'s works (an iPhone keeps it)');
 // Updated on purpose (list 4, ROOMUI): not while an Internet Archive item is being read, since it then plays in the room's own
 // player, in step (archive-room-file.ts); the note would be wrong and is never taken back.
-ok(/notInStep=\{live && officialOn && !archiveRead\.waiting && entryId !== null \? \{ entryId, text: notInStepNote\(serverOn\) \} : null\}/.test(room), 'the chat is told about a play the room can\'t keep in step');
+ok(/notInStep=\{live && officialOn && !archiveRead\.waiting && entryId !== null \? \{ entryId: entry\?\.series\?\.id \?\? entryId, text: notInStepNote\(serverOn\) \} : null\}/.test(room), 'the chat is told about a play the room can\'t keep in step');
 
 /* --- the chat's own lines -------------------------------------------------------------------------------- */
 ok(notes.UP_NEXT_EVERY_MS === 120000, 'UP NEXT every two minutes, not every minute');

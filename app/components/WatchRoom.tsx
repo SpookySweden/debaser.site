@@ -3021,7 +3021,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           videoRef={videoRef}
           live={live}
           nextTitle={live ? nextTitle : null}
-          notInStep={live && officialOn && !archiveRead.waiting && entryId !== null ? { entryId, text: notInStepNote(serverOn) } : null}
+          notInStep={live && officialOn && !archiveRead.waiting && entryId !== null ? { entryId: entry?.series?.id ?? entryId, text: notInStepNote(serverOn) } : null}
           folded={chatFolded}
         />
       )}
