@@ -114,7 +114,7 @@ export default function CyclicalReadout() {
   const [now, setNow] = useState<number | null>(null);
   // The real moment of the same tick, for the time scale (render reads no clock of its own).
   const [real, setReal] = useState(0);
-  const [slowed, setSlowed] = useState<{ words: string | null; speed: number } | null>(null);
+  const [slowed, setSlowed] = useState<{ words: string | null; speed: number } | undefined>(undefined);
   const minutes = ours && typeof values.minutes === 'number' ? values.minutes : CYCLE_MINUTES.default;
   // The naming line: the act's line being said, and when it began (real time); the moment the last tick saw (null: none yet).
   // Undefined, not null, when nothing is said: the readout's check tells its first paint by the clock's null.
@@ -131,7 +131,7 @@ export default function CyclicalReadout() {
       // (THE SHARED PACE: the universe's moment may run slower than the clock; why, and how fast it goes.)
       const at = universeMs(clock);
       const since = (clock - CYCLE_EPOCH) / 1000;
-      if (PACE.on) setSlowed(sandboxNow().clock.own ? null : { words: paceWords(since), speed: speedAt(since) });
+      if (PACE.on) setSlowed(sandboxNow().clock.own ? undefined : { words: paceWords(since), speed: speedAt(since) });
       const sim = simNow(sandboxNow().clock, at);
       setReal(at);
       setNow(sim);
@@ -255,7 +255,7 @@ export default function CyclicalReadout() {
         <div className="time-scale" data-time-scale="">
           {pace}
         </div>
-        {slowed === null || slowed.words === null ? null : <div data-cyclical-pace="">{slowed.words}</div>}
+        {slowed === undefined || slowed.words === null ? null : <div data-cyclical-pace="">{slowed.words}</div>}
         </>
         )}
         </div>
