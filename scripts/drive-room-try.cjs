@@ -1,14 +1,17 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The two sketches of a room on the phone (app/components/phone/rooms/try/), driven as a phone against a LOCAL mock dev server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-room-try.cjs --part <look|use|sizes|speed> [--which a|b] [--theme dark|default] [--film real]
+ *   node Temp/run-mock-drive.cjs scripts/drive-room-try.cjs --part <look|use|sizes|speed|film> [--which a|b] [--theme dark|default] [--film real]
  *   look    pictures of every evening, upright, on its side, with the keyboard, with each sheet
  *   use     play, hold, say, next, leave, the phone's back; the player is never made again, and nothing ever lies on the picture
  *   sizes   360, 390, 412, 430 upright and 640 to 932 on its side: nothing sideways, 44 px to touch, words 16 px and more
  *   speed   the processor slowed four times, the film going: late pictures while one reads, opens a sheet, is talked to by six, and turns (judge it on the gaming PC only)
+ *   film    under half a minute of one thumb in each: watch, read, back, leave a comment at a moment (with `--film real`, on the gaming PC)
  * The film is a stand-in that moves (GitHub's computers can't play YouTube); `--film real` leaves YouTube alone, for a picture at home.
  */
-const { phone, until, sleep, ok, look, sheetOf, sideways, results, errors, PART, args, findChrome, chromium } = require('./drive-disc.cjs');
+const { writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { phone, until, sleep, ok, look, sheetOf, sideways, results, errors, SHOTS, THEME, PART, args, findChrome, chromium } = require('./drive-disc.cjs');
 
 const WHICH = args.includes('--which') ? [args[args.indexOf('--which') + 1]] : ['a', 'b'];
 const REAL = args.includes('--film') && args[args.indexOf('--film') + 1] === 'real';
@@ -76,6 +79,55 @@ const onPicture = (page) => page.evaluate(() => {
 const read = async (page, to) => { await page.evaluate((top) => document.querySelector('.disc-page[data-up]').scrollTo({ top, behavior: 'instant' }), to); await sleep(350); };
 const made = (page) => page.evaluate(() => window.__made ?? 0);
 const playing = (page) => page.evaluate(() => document.querySelector('[data-room-try]').hasAttribute('data-rt-playing'));
+
+/** The pictures a page sent, as one film (as drive-disc.cjs makes its own). */
+async function filmFrom(browser, frames, name) {
+  const maker = await browser.newPage();
+  await maker.route('http://film.test/**', (route) => {
+    const name = route.request().url().split('/').pop();
+    if (name === 'page') return route.fulfill({ status: 200, contentType: 'text/html', body: '<canvas></canvas>' });
+    return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(frames[Number(name)].data, 'base64') });
+  });
+  await maker.goto('http://film.test/page');
+  const made = await maker.evaluate(async (times) => {
+    const canvas = document.querySelector('canvas');
+    const picture = async (i) => createImageBitmap(await (await fetch(`/${i}`)).blob());
+    const ahead = new Map();
+    for (let i = 0; i < 40 && i < times.length; i += 1) ahead.set(i, picture(i));
+    const firstOne = await ahead.get(0);
+    canvas.width = firstOne.width - (firstOne.width % 2);
+    canvas.height = firstOne.height - (firstOne.height % 2);
+    const draw = canvas.getContext('2d');
+    draw.drawImage(firstOne, 0, 0);
+    const type = ['video/mp4;codecs=avc1.64002A', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 3600000 });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const over = new Promise((done) => { recorder.onstop = done; });
+    recorder.start(1000);
+    const from = performance.now();
+    for (let i = 0; i < times.length; i += 1) {
+      if (i + 40 < times.length) ahead.set(i + 40, picture(i + 40));
+      const shot = await ahead.get(i);
+      ahead.delete(i);
+      const wait = times[i] * 1000 - (performance.now() - from);
+      if (wait > 2) await new Promise((done) => setTimeout(done, wait));
+      draw.drawImage(shot, 0, 0);
+      shot.close();
+    }
+    await new Promise((done) => setTimeout(done, 400));
+    recorder.stop();
+    await over;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { type, data: btoa(text) };
+  }, frames.map((frame) => frame.at - frames[0].at));
+  const file = join(SHOTS, `${name}-${THEME}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
+  writeFileSync(file, Buffer.from(made.data, 'base64'));
+  await maker.close();
+  ok(`a film: ${name}`, frames.length > 60 && made.data.length > 50000, `${file}, ${Math.round(frames.at(-1).at - frames[0].at)} s, ${Math.round((made.data.length * 0.75) / 1e5) / 10} MB`);
+}
 
 const PARTS = {
   async look(browser) {
@@ -236,6 +288,48 @@ const PARTS = {
       await guest.page.locator('[data-rt-leave]').tap();
       ok(`${which}: LEAVE is in sight and leaves`, (await until(async () => /\/m\/disc\/stream/.test(guest.page.url()), 5000)) === true, guest.page.url());
       await guest.context.close();
+    }
+  },
+
+  async film(browser) {
+    for (const which of WHICH) {
+      const { context, page, cdp, touch, swipe } = await ready(browser, which, 'two', { dpr: 1 });
+      await page.evaluate(() => {
+        const dot = document.createElement('div');
+        dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #000;z-index:9999;pointer-events:none;opacity:0';
+        document.body.appendChild(dot);
+        const put = (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.touches[0].clientX}px,${event.touches[0].clientY}px)`; };
+        for (const each of ['touchstart', 'touchmove']) addEventListener(each, put, { capture: true, passive: true });
+        for (const end of ['touchend', 'touchcancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 160), true);
+      });
+      const press = async (what) => { const box = await page.locator(what).first().boundingBox(); await touch('touchStart', box.x + box.width / 2, box.y + box.height / 2); await sleep(110); await touch('touchEnd'); };
+      const frames = [];
+      cdp.on('Page.screencastFrame', (shot) => { frames.push({ at: shot.metadata.timestamp, data: shot.data }); cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {}); });
+      await press('[data-rt-picture]');
+      await until(() => playing(page), 12000);
+      if (REAL) await sleep(5000);
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 585, maxHeight: 1266, everyNthFrame: 1 });
+      await sleep(3000);
+      await swipe([250, 690], [250, 330], 320);
+      await sleep(2200);
+      await swipe([250, 690], [250, 420], 320);
+      await sleep(1800);
+      if (which === 'b') await press('[data-rt-picture]');
+      else for (let i = 0; i < 2; i += 1) { await swipe([250, 440], [250, 720], 260); await sleep(350); }
+      await sleep(1700);
+      await press('[data-rt-say]');
+      await sleep(900);
+      await page.locator('[data-rt-field]').pressSequentially('Look at the snow', { delay: 110 });
+      await sleep(1300);
+      await press('[data-rt-pin]');
+      await sleep(2600);
+      await press('[data-rt-more]');
+      await sleep(1700);
+      await press('[data-rt-shut]');
+      await sleep(1800);
+      await cdp.send('Page.stopScreencast');
+      await context.close();
+      await filmFrom(browser, frames, `room-${which}`);
     }
   },
 
