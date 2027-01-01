@@ -595,7 +595,7 @@ S.AUTO.on = false;
   const gentlyNow = Object.fromEntries(Object.keys(GENTLY).map((id) => [id, fnv(gently[id].pixels)]));
   if (JSON.stringify(gentlyNow) !== JSON.stringify(GENTLY)) console.log('gathering gently, now:', JSON.stringify(gentlyNow));
   for (const id of Object.keys(GENTLY)) assert.equal(gentlyNow[id], GENTLY[id], `${id}: gathering gently, the picture is the one pinned`);
-  const ONES = { open: 'a9968816', pbh: 'e807ddd3', dark: 'a29d377f', friction: '', horizon: '', pointb: '' };
+  const ONES = { open: 'a9968816', pbh: 'e807ddd3', dark: 'a29d377f', friction: '182194a1', horizon: '67a95e61', pointb: '473dc5c5' };
   const [ones] = drawnBy(true, true);
   if (process.env.CYCLICAL_PNG) for (const id of ['friction', 'horizon', 'pointb']) for (const [name, shot] of [['older-holes', gently[id]], ['one-hole', ones[id]]]) {
     const raw = Buffer.alloc(cells * 3);
