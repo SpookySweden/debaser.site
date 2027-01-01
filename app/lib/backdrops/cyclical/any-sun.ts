@@ -33,7 +33,7 @@ export const ANY_SUN = {
   /** Nearer than so many light-years one goes out softly as it is passed. */
   near: 9,
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
-  passes: 0,
+  passes: 0.3,
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
