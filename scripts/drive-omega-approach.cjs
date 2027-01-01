@@ -159,9 +159,11 @@ const workers = (page) => page.workers().length;
     const fits = async () => page.evaluate(() => { const c = document.querySelector('[data-said] canvas').getBoundingClientRect(); return { c: [c.left, c.top, c.width, c.height], w: [innerWidth, innerHeight], side: document.documentElement.scrollWidth - innerWidth }; });
     for (const [width, height] of [[1800, 969], [900, 700], [390, 844]]) {
       await page.setViewportSize({ width, height });
-      await sleep(1500);
-      const f = await fits();
-      console.log(`     ${width} x ${height}: ${JSON.stringify(f)}`);
+      // (The browser says "resized" only with its next picture, and a card reckoned in software may take seconds for one.)
+      const t0 = Date.now();
+      let f = await fits();
+      while ((f.c[2] !== Math.ceil(width / 3) * 3 || f.c[3] !== Math.ceil(height / 3) * 3) && Date.now() - t0 < 15000) { await sleep(200); f = await fits(); }
+      console.log(`     ${width} x ${height}: ${JSON.stringify(f)} after ${Date.now() - t0} ms`);
       assert.ok(f.c[0] <= 0 && f.c[1] <= 0 && f.c[2] >= width && f.c[3] >= height, 'the picture does not fill the window');
       assert.ok(f.side <= 0, `it scrolls sideways by ${f.side}`);
     }
