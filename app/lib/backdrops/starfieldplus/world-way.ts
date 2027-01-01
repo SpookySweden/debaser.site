@@ -11,7 +11,7 @@ import { DAY_ASIDE, dayPitch, goTo, sunward } from './flights';
 import { rolled, worldRoll } from './long-roll';
 import { nearly } from './near-ways';
 import type { StarState, Visit } from './state';
-import { simTime } from './state';
+import { orbitTime } from './state';
 import type { Values } from '../knobs';
 import { levelOf } from './system-dust';
 import { type Vec, placeOnOrbit } from './universe';
@@ -46,7 +46,7 @@ export function setOff(state: StarState, planet: number, values: Values, x: numb
   goTo(state, was.system, values, planet, true);
   const visit = state.visit as Visit;
   const place: Vec = { x: 0, y: 0, z: 0 };
-  placeOnOrbit(state.systems[visit.system].planets[planet], simTime(state), place);
+  placeOnOrbit(state.systems[visit.system].planets[planet], orbitTime(state, visit.system), place);
   const way: WorldWay = { top: 1, sun, yaw: 0, pitch: 0, place, x, y };
   visit.way = way;
   visitTarget(state, visit, to);
@@ -76,7 +76,7 @@ export const meansAnother = (visit: Visit, x: number, y: number): boolean => vis
 export function wayBack(state: StarState, visit: Visit, values: Values): void {
   if (visit.way !== undefined) return;
   const place: Vec = { x: 0, y: 0, z: 0 };
-  placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), place);
+  placeOnOrbit(state.systems[visit.system].planets[visit.planet], orbitTime(state, visit.system), place);
   visit.way = { top: topOf(state, visit, values), yaw: visit.yaw, pitch: visit.pitch, place, x: -99, y: -99 };
 }
 
@@ -111,7 +111,7 @@ export function turnOnWay(state: StarState, visit: Visit, still: boolean): void 
   if (nearly('dust')) want = round(want, levelOf(state.systems[visit.system], visit.planet, want), 1 - smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
   const day = 1 - smooth(Math.log(DAY.whole), Math.log(DAY.from), Math.log(arrivals(visit)));
   if (day > 0) {
-    placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), sunward);
+    placeOnOrbit(state.systems[visit.system].planets[visit.planet], orbitTime(state, visit.system), sunward);
     const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
     want = round(want, line(Math.atan2(sunward.x, sunward.z) + (visit.aside ?? DAY_ASIDE), dayPitch(out)), day);
   }
@@ -142,7 +142,7 @@ export function standOnWay(state: StarState, visit: Visit, camera: Vec, target: 
   const out = Math.max(1e-9, Math.hypot(target.x - sun.x, target.y - sun.y, target.z - sun.z));
   const far = smooth(0.35, 1.8, distance / out);
   if (far <= 0) {
-    placeOnOrbit(planet, simTime(state), way.place);
+    placeOnOrbit(planet, orbitTime(state, visit.system), way.place);
     return;
   }
   stretched(state, system, planet, sun.x, sun.y, sun.z, way.place, NO_MOON, was);
@@ -169,7 +169,7 @@ function setOffFrom(state: StarState, visit: Visit): Vec {
   const { left } = visit;
   if (left === undefined) return visit.from;
   const sun = sunOf(state, visit), system = state.systems[visit.system], planet = system.planets[left.planet];
-  placeOnOrbit(planet, simTime(state), was);
+  placeOnOrbit(planet, orbitTime(state, visit.system), was);
   stretched(state, system, planet, sun.x, sun.y, sun.z, was, NO_MOON, was);
   [stood.x, stood.y, stood.z] = [was.x + left.x, was.y + left.y, was.z + left.z];
   return stood;
@@ -184,7 +184,7 @@ function legOf(state: StarState, visit: Visit, from: Vec, target: Vec, distance:
   const system = state.systems[visit.system];
   system.planets.forEach((planet, p) => {
     if (p === visit.planet || planet.gone === true || planet.lost === true) return;
-    placeOnOrbit(planet, simTime(state), was);
+    placeOnOrbit(planet, orbitTime(state, visit.system), was);
     stretched(state, system, planet, sun.x, sun.y, sun.z, was, NO_MOON, was);
     near = Math.min(near, Math.hypot(from.x - was.x, from.y - was.y, from.z - was.z));
   });

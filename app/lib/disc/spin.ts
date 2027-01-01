@@ -9,6 +9,8 @@ export const RECORD_FRICTION = 3.4;
 export const DIAL_FRICTION = 7;
 export const CAUGHT_BELOW = 2.4;
 export const LOOK_AHEAD = 0.2;
+/** So much of the way to the next record (with what the hand's speed adds) and it comes. */
+const ONE_AFTER = 0.2;
 const SPRING = 17;
 const DAMPING = 0.72;
 /** A turn asked for by a tap or a key, over several notches, goes a little slower so the eye can follow. */
@@ -101,6 +103,22 @@ export class Spin {
       return;
     }
     this.mode = 'free';
+  }
+
+  /** Let go of among records in a crate: on to the next, back to the last, or not far enough and it stays. Never more than one. */
+  releaseOne(now: number, still: boolean) {
+    if (this.mode !== 'held') return;
+    const from = this.target;
+    this.release(now, false);
+    const along = -(this.angle + this.speed * LOOK_AHEAD) / this.step - from;
+    this.target = from + (Math.abs(along) < ONE_AFTER ? 0 : Math.sign(along));
+    if (still) {
+      this.set(this.target);
+      return;
+    }
+    this.mode = 'caught';
+    this.sent = false;
+    this.landed = false;
   }
 
   /** Sent to a notch by a tap, a key or an address. */

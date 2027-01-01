@@ -74,6 +74,51 @@ its head.
 | Zoom | glued to the finger; past a fifth, or quick, it goes on; there within 300 ms of letting go or of a tap |
 | Reduced motion | names and pages change at once; nothing runs on or turns by itself |
 
+## The sky
+On trial: only in a tab opened at `/m/disc?sky=1`, or at `?alive=1`, which has it too (`?sky=0` ends it). The site's backgrounds behind and round the record, moving to the song.
+Its files: `app/lib/disc/sky*.ts`, `app/components/disc/sky/**`; proof `Temp/check-disc-sky.cjs`, `scripts/drive-disc-sky.cjs`. `DiscShell` mounts it
+by one line; what the two say to each other is written at the top of `sky.ts`. It reads the record and never moves it.
+- **The hand.** A finger that comes down over the record and goes up, goes up into the sky; the record sinks, its edge still to be turned at the
+  foot. Sideways: another sky. Down: the record. Keys do the same (SKY; LAST SKY, NEXT SKY, SKY OFF, BACK), and OFF is one touch from either; kept in the browser.
+- **The skies.** STARFIELD, MYSTIFY and FLUID run as they are (`app/lib/backdrops`), their knobs turned by loudness, bass and beat and by the hand on the
+  record, which is solid to them. Not offered: STARFIELDPLUS and the whole CYCLICAL OMEGA (megabytes of tables), AQUARIUM and SAND. In light they are black on the place's colour.
+- **OMEGA.** One black hole and we are inside it: OPEN is its dark, what circles lies on the grooves and is dragged round by the hand, and the record's
+  edge is the border of what can be made out; towards it all is pressed together, drawn along it and dims, and no line is drawn there (its matter is worked out every fourth picture and turned on in between). Up in the sky the border
+  lies farther out. Its laws are read from `cyclical/one-hole.ts` (that file alone: it is small); nothing of OMEGA is changed.
+- **What it hears** (`sky-ear.ts`): the one copy of the song's sound the site keeps (`audio-tap.ts`), against the last seconds' loudness. A player or browser
+  that lends no sound (YouTube, Vimeo, Safari, Firefox) leaves it to its own slow time, and it says so.
+- **A stranger's words for it** (2027-01-01): RECORD was taken for recording and PREV and NEXT for songs, so the keys name the sky and the way home is BACK; in light nothing is drawn behind the small words.
+- **Rest.** Still with reduced motion, out of sight, inside a place, and at a fifth of the battery or less where the browser says. 30 pictures a second beside
+  the record's 60; where one takes too long, 24, then 15 with half the detail, and it stays so.
+
+## Alive (`?alive=1`, off for everybody else)
+The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on for that tab (`?alive=0` off again, `alive.ts`); without it everything above holds.
+- **Words above, record below.** Every place is a record of its own in its own colour. A sideways swipe on the words brings the next one, one a
+  swipe (`releaseOne` in `spin.ts`), with its neighbours' names small beside it and the eight colours over it. The record never chooses a place:
+  it is for what is playing. OPEN is tapped, or pulled up. Up on the words is the sky. What the sky hears is the song's own element, which is silent
+  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round; the same for a YouTube video, until it is let go. OMEGA's hole goes by with its record.
+- **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
+  the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
+  second, quick and one way, it is a flick: to the left the next song, to the right the one before, as on the words. PREV and NEXT at the foot do it by a tap.
+  In somebody else's room or broadcast nothing is moved or skipped. MUSIC's own record has the same hand.
+
+### The scratch
+- `scratch.ts` stands between the hand, the site's one player and the needle (`public/disc-scratch.js`, an audio worklet). The song's element is
+  never paused or routed anew: while a hand has it, it is muted at speed 0 and the needle sounds; let go, the element is sent a little ahead, started,
+  brought into step and faded in. So the player, rooms and history never hear of a pause.
+- **What the needle reads:** `song`, the whole song's samples (a file whose host lets a page read it, up to 8 minutes and 30 MB, not on a metered
+  line); `ring`, the last 24 seconds heard (longer files, metered lines, until the samples are there); `plate`, a record of our own made from noise, for
+  players and hosts that give nobody their samples: the song waits under it, a video goes down to a fifth of its loudness.
+- **A YouTube video** has a `song` too (`video-song.ts`): its smallest sound, up to 8 minutes, through the site's relay
+  (`/api/audio/relay/<id>`), fetched once the whole record is on the screen while it plays, on a phone's line as well but not when the reader
+  asked to spare it; kept in memory for the one that plays. Its player can only be told, so it plays on in silence under the hand; let go, it is
+  sent to where the needle will be, sent again if it came out more than 0.16 s off (how long a frame takes is learnt), and the needle plays the
+  song until the two are one. In somebody else's room or broadcast it is never moved. Refused, live, longer or unreadable: the `plate`, and that
+  video is not asked for again. Vimeo, Twitch and KINO's players: always the `plate` or nothing.
+- A switch in SETTINGS on the record, beside the clicks' (`debaser.disc.scratch.v1`).
+- **Checks:** `Temp/check-disc-scratch.cjs` (the hand, the crate, and the needle itself run on a tone); `scripts/drive-disc.cjs --part
+  scratch | scratchfrom | scratchvideo | scratchfilm | scratchvideofilm`, `feel --alive`; `--part scratch --asleep` opens it as everybody does and must fail.
+
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
 top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the way home says HOME;

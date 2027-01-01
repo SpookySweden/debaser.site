@@ -282,6 +282,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `step.ts` | one step: the clocks and who moves | STORMS' one line |
 | `step-fly.ts` | RUSH and the fly-bys | |
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
+| `world-pace.ts` | ONE TIME (`ONE_TIME.on`: its one switch, off; `?onetime=1`): one calm day for each world, so nothing is slowed near its ground. What goes round on a rail asks `orbitTime`, what turns and its weather `dayTime` (`state.ts`); dates, ages, flights and gas keep `simTime`. Its proof, with the list of what may still ask `simTime`: `Temp/check-omega-one-time.cjs` | worlds with no ground (`giants.ts` `deckEase` still slows there); a quicker year (`YEAR_SCALE`) |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `terrain/let-go.ts` | WORLDS LET GO: which worlds' ground stays (`WORLDS_KEPT`: 40 MB), what goes when, and a world flown back to made again on the way; an edited one is put aside whole (`globe.ts` `asideOf`). Proof: `Temp/check-terrain-let-go.cjs` | |
