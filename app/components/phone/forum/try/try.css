@@ -1,0 +1,352 @@
+/* The two sketches of FORUM on the phone (ForumOrTry.tsx). Token names only (`npm run tokens`). --ft-edge is the page's own margin. */
+.ft-river,
+.ft-sleeves,
+.ft-sheet {
+  --ft-edge: calc(var(--spacing) * 4);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.ft-small {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.35;
+}
+
+.ft-words {
+  margin: calc(var(--spacing) * 2) 0 0;
+  font-size: var(--text-display);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.ft-title {
+  margin: calc(var(--spacing) * 1) 0 calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.2);
+  font-weight: inherit;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.ft-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--spacing) * 2.5);
+  margin: 0;
+}
+
+.ft-name,
+.ft-word {
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  text-align: left;
+  color: var(--color-ink);
+}
+
+.ft-word {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The one strong colour of the place: only on what one has not seen, and on the key that sends. */
+.ft-new {
+  padding: 0 calc(var(--spacing) * 1.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  font-weight: inherit;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.ft-first {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+}
+
+/* Pictures go from edge to edge; several stand side by side and are moved by the thumb. */
+.ft-pictures {
+  display: flex;
+  margin: 0 calc(var(--ft-edge) * -1);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  background: var(--dye-black);
+}
+
+.ft-pictures img {
+  flex: none;
+  width: 100%;
+  max-height: 62dvh;
+  object-fit: contain;
+  scroll-snap-align: center;
+}
+
+.ft-pictures img[data-cut] {
+  width: 86%;
+  aspect-ratio: 1;
+  object-fit: none;
+  border-right: calc(var(--border-width-thick) * 2) solid var(--color-paper);
+}
+
+.ft-song {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 4);
+  width: calc(100% + var(--ft-edge) * 2);
+  min-height: calc(var(--spacing-tap) * 1.7);
+  margin: 0 calc(var(--ft-edge) * -1);
+  padding: 0 var(--ft-edge);
+  text-align: left;
+  font-size: var(--text-display);
+  color: var(--dye-white);
+  background: repeating-linear-gradient(var(--dye-black) 0 6px, var(--dye-nigrosine) 6px 8px);
+}
+
+.ft-song strong {
+  font-family: var(--font-strong);
+  font-weight: inherit;
+  text-decoration: underline;
+}
+
+.ft-says {
+  list-style: none;
+  margin: calc(var(--spacing) * 4) 0 0;
+  padding: 0;
+}
+
+.ft-said {
+  padding: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
+  border-top: var(--border-width-thick) dotted var(--color-ink);
+}
+
+.ft-said .ft-words {
+  margin-top: 0;
+}
+
+.ft-line {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: calc(var(--spacing) * 2) 0;
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Where one writes. */
+.ft-writer {
+  border-top: var(--border-width-thick) solid var(--color-ink);
+}
+
+/* The field is as high as its words: the same words lie unseen under it. */
+.ft-field {
+  display: grid;
+  font-size: var(--text-display);
+  line-height: 1.5;
+}
+
+.ft-field::after {
+  content: attr(data-words);
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+
+.ft-field::after,
+.ft-field > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: calc(var(--spacing) * 3) 0;
+  font: inherit;
+}
+
+.ft-field > * {
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  color: var(--color-ink);
+  background: transparent;
+}
+
+.ft-field > ::placeholder {
+  color: var(--color-ink);
+  opacity: 0.85;
+}
+
+.ft-writer:focus-within,
+.ft-sheet .ft-field:focus-within {
+  border-top-color: var(--disc-dye);
+  outline: none;
+}
+
+.ft-writer-keys {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* A writer nobody is at is one line; its keys come with the first touch. */
+.ft-writer:not(:focus-within, [data-ready]) .ft-writer-keys {
+  display: none;
+}
+
+.ft-sheet .ft-writer .ft-writer-keys {
+  display: flex;
+}
+
+.ft-send {
+  min-width: calc(var(--spacing-tap) * 2.4);
+  min-height: calc(var(--spacing-tap) * 1.1);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.ft-send:disabled {
+  color: var(--color-ink);
+  background: transparent;
+  border: var(--border-width-line) dotted var(--color-ink);
+}
+
+.ft-say {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  font-size: var(--text-display);
+  text-align: left;
+  border-top: var(--border-width-thick) solid var(--color-ink);
+}
+
+/* ---- A, one page */
+.ft-talk {
+  margin: 0 calc(var(--ft-edge) * -1);
+  padding: calc(var(--spacing) * 5) var(--ft-edge) calc(var(--spacing) * 6);
+  /* Two grooves of the record between one post and the next. */
+  border-top: calc(var(--border-width-thick) * 3) double var(--color-ink);
+  scroll-margin-top: calc(var(--disc-head, 0px) + var(--disc-row, 0px));
+}
+
+.ft-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--spacing) * 28);
+  margin: 0 calc(var(--ft-edge) * -1);
+  background: radial-gradient(circle, var(--color-ink) 0 1.5px, transparent 1.5px) 0 0 / 8px 8px;
+}
+
+.ft-band span {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  background: var(--color-paper);
+}
+
+/* ---- B, one at a time */
+.ft-sleeves {
+  position: relative;
+  height: calc(100dvh - var(--disc-head, 0px) - var(--disc-row, 0px));
+  margin: calc(var(--spacing) * -4) calc(var(--spacing) * -4) calc((env(safe-area-inset-bottom) + var(--spacing) * 6) * -1);
+}
+
+.ft-track {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.ft-track:focus-visible {
+  outline: var(--border-width-thick) solid var(--disc-dye);
+  outline-offset: calc(var(--border-width-thick) * -1);
+}
+
+.ft-sleeve {
+  flex: none;
+  width: 100%;
+  padding: calc(var(--spacing) * 3) var(--ft-edge) calc(var(--spacing-tap) * 2.4 + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  border-right: var(--border-width-thick) solid var(--color-ink);
+}
+
+.ft-count {
+  text-align: right;
+}
+
+.ft-row,
+.ft-next {
+  display: block;
+  width: calc(100% + var(--ft-edge) * 2);
+  margin: 0 calc(var(--ft-edge) * -1);
+  padding: calc(var(--spacing) * 3.5) var(--ft-edge);
+  text-align: left;
+  border-top: var(--border-width-thick) solid var(--color-ink);
+}
+
+.ft-row strong,
+.ft-next strong {
+  display: block;
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+
+.ft-row[data-fresh] {
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.ft-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 var(--ft-edge) env(safe-area-inset-bottom);
+  background: var(--color-paper);
+}
+
+.ft-foot[data-away] {
+  transform: translateY(101%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ft-foot {
+    transition: transform 160ms ease-out;
+  }
+}
+
+/* Here sideways is the way to the next post: several pictures lie on one another instead, the first whole, the rest in halves. */
+.ft-sleeve .ft-pictures[data-many] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--border-width-thick);
+  overflow: visible;
+}
+
+.ft-sleeve .ft-pictures[data-many] img {
+  width: 100%;
+  border: 0;
+}
+
+.ft-sleeve .ft-pictures[data-many] img:first-child {
+  grid-column: 1 / -1;
+}
