@@ -137,8 +137,8 @@ export class ClothLive {
         const sx = 0.5 / view.lens;
         const ahead = px * view.a[0] + py * view.a[1] + pz * view.a[2];
         if (Math.abs(px * view.r[0] + py * view.r[1] + pz * view.r[2]) > ahead * sx + far * Math.sqrt(1 + sx * sx)) continue;
-        const x = Math.min(1, deep - 3);
-        const shine = Math.min(SHINE, 16 ** (deep - 4)) * x * x * (3 - 2 * x) * Math.min(1, view.lens / nearest) ** 2;
+        const up = Math.min(1, deep - 3);
+        const shine = Math.min(SHINE, 16 ** (deep - 4)) * up * up * (3 - 2 * up) * Math.min(1, view.lens / nearest) ** 2;
         out.push([starName(l.k, i, j), Math.min(65535, 65535 * ((0.055 * shine) / FAINT) ** 0.625)]);
       }
     });
