@@ -20,7 +20,7 @@ import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdro
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { beatAt, beatsTakeOne, IN_HAND, inHandAsked, newPace, nextPicture, REST_MS, screenTakesOne, type Asked } from '../../lib/backdrops/in-hand';
+import { beatAt, beatsTakeOne, EVEN_BEAT, evenBeatAsked, IN_HAND, inHandAsked, newPace, nextPicture, REST_MS, screenTakesOne, WANTING, type Asked } from '../../lib/backdrops/in-hand';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -177,6 +177,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // Sent with the first `init` only; a thread started again on its canvas already has it.
     let offscreen = kept === undefined ? (ownThread?.offscreen ?? null) : null;
     const shower = ownThread?.shower ?? null;
+    if (evenBeatAsked(window.location.search)) EVEN_BEAT.wanting = WANTING / 1000;
     const context = thread === null ? element.getContext('2d') : null;
     if (context !== null) drawnHere.add(element);
     if (thread === null && context === null) return;
@@ -667,13 +668,13 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (asked === null) return;
         owed = step;
       }
-      if (owed < step) return;
+      if (owed < step - EVEN_BEAT.wanting) return;
       if (working) {
         // The thread is still on the last step: what is owed waits for the next (never more than three steps' worth).
         owed = Math.min(owed, 3 * step);
         return;
       }
-      const steps = asked?.steps ?? Math.min(3, Math.floor(owed / step));
+      const steps = asked?.steps ?? Math.min(3, Math.floor((owed + EVEN_BEAT.wanting) / step));
       owed = Math.min(step, owed - steps * step);
       if (!again) ticks += 1;
       if (ticks % 20 === 1) covered = !stage && backgroundCovered();

@@ -14,6 +14,13 @@
 /** Off: everything as it was. An address with `?hand=1` turns it on for that tab, for OMEGA behind the page alone. */
 export const IN_HAND = { on: false as boolean };
 export const inHandAsked = (search: string): boolean => new URLSearchParams(search).get('hand') === '1';
+/**
+ * THE BEAT, by itself: a step is owed every 16.667 ms, and a beat of a screen of sixty is now a hair more, now a hair less: by a hair less none was owed, and that beat had nothing new (on a quick computer one in ten, 1 January 2027). So much (ms) may be wanting to it; what is
+ * taken too early is owed back, so the world goes no faster. Off: 0. An address with `?hand=beat` turns it on for that tab.
+ */
+export const EVEN_BEAT = { wanting: 0 };
+export const evenBeatAsked = (search: string): boolean => new URLSearchParams(search).get('hand') === 'beat';
+export const WANTING = 2;
 
 /**
  * WHICH SCREENS: those of up to some 75 beats a second. On quicker ones a beat is shorter than a picture, and the handing over (a fraction of a ms) would now and then cost an answer one: there it is not there at all, and no third thread.

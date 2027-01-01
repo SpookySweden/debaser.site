@@ -8,6 +8,7 @@
  * something new if a picture was put since the last one. (The page's own word of it comes a moment later, and with one in hand that falls right on a beat: counted by it, one beat was empty and the next had two.)
  *   late      beats with nothing new, the whole map at rest       skipped   of today's, those where the thread was free and a picture was simply not asked for (the page's own clock: a beat a hair short)
  *   over      what handing a finished picture to the one who shows costs: from the worker's word that it is made to the word that it is on the canvas, for pictures shown at once (the putting on the canvas is in it)
+ *   beat      the third way, `?hand=beat`: as today, but a beat a hair short is still a beat
  *   starts    a hand that moves for a while and rests for a while: beats with nothing new, and jumps (the moment that is seen goes on by less than half a beat or more than one and a half from one beat to the next)
  *   answer    from a roll of the wheel to the first picture that knows of it
  * RED: the page threw; no thread that shows; pictures stop; with one in hand more than half as many late beats as without (only where there are at least 30 to halve); the middle answer later than without by over 4 ms.
@@ -30,8 +31,11 @@ setTimeout(() => {
 const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))] ?? NaN;
 
 /** In each thread, before the site's own scripts: when a picture was put on the sky's canvas. */
-function putter() {
+function putter(by) {
   if (typeof document !== 'undefined' || self.__puts) return;
+  // (The same moment of the universe as the page's: with one in hand the three go by one clock.)
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + by;
   self.__puts = new BroadcastChannel('in-hand-puts');
   const kind = self.OffscreenCanvasRenderingContext2D, put = kind.prototype.putImageData;
   kind.prototype.putImageData = function (...rest) {
@@ -76,15 +80,17 @@ function watcher({ by }) {
 
 async function main() {
   const args = process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'];
-  const browser = await chromium.launch({ executablePath: findChrome(), args }), wrong = [], all = { off: [], on: [] };
-  const open = async (hand) => {
+  const browser = await chromium.launch({ executablePath: findChrome(), args }), wrong = [], all = { off: [], beat: [], on: [] };
+  const open = async (way) => {
+    const hand = way === 'on';
     const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
-    await context.addInitScript(watcher, { by: MOMENT - Date.now() });
-    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})();\n${await answer.text()}` }); });
+    const by = MOMENT - Date.now();
+    await context.addInitScript(watcher, { by });
+    await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})(${by});\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    await page.goto(`${BASE}/forum${hand ? '?hand=1' : ''}`, { waitUntil: 'load', timeout: 120_000 });
+    await page.goto(`${BASE}/forum${{ off: '', beat: '?hand=beat', on: '?hand=1' }[way]}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 30_000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
@@ -154,25 +160,26 @@ async function main() {
     }
     return { late, many, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
-  const pages = { off: await open(false), on: await open(true) };
+  const WAYS = ['off', 'beat', 'on'], pages = {};
+  for (const way of WAYS) pages[way] = await open(way);
   // (Each has the processor to itself: the other's page is behind, and a hidden page draws nothing.)
   for (let n = 0; n < ROUNDS; n += 1)
-    for (const way of n % 2 ? ['on', 'off'] : ['off', 'on']) {
+    for (const way of n % 2 ? [...WAYS].reverse() : WAYS) {
       await pages[way].page.bringToFront();
       const r = await ride(pages[way]);
       all[way].push(r);
-      console.log(`HAND ${way.padEnd(3)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms; ${r.late} of ${r.many} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'off' ? `, ${r.skipped} of them with the thread free` : ''}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
+      console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms; ${r.late} of ${r.many} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
-  const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, on] = ['off', 'on'].map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, b] = ['off', 'on'].map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
-  console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}: beats with nothing new ${off.toFixed(1)} in 100 without, ${on.toFixed(1)} with one in hand; of today's ${sum('off', 'late')}, ${sum('off', 'skipped')} with the thread free; the first answer ${a.toFixed(0)} ms, with one in hand ${b.toFixed(0)}`);
+  const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, beat, on] = WAYS.map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, mid, b] = WAYS.map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
+  console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}: beats with nothing new ${off.toFixed(1)} in 100 today, ${beat.toFixed(1)} with the beat mended, ${on.toFixed(1)} with one in hand; of today's ${sum('off', 'late')}, ${sum('off', 'skipped')} with the thread free; the first answer ${a.toFixed(0)}, ${mid.toFixed(0)}, ${b.toFixed(0)} ms; a hand that stops and starts, empty or jumped ${WAYS.map((way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0)).join(', ')}`);
   const bad = (way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0);
   if (bad('on') > bad('off') + 4) wrong.push(`a hand that stops and starts: ${bad('on')} beats empty or jumped, without one in hand ${bad('off')}`);
   if (!all.on[0].shower) wrong.push('with ?hand=1 there is no thread that shows');
   if (all.off[0].shower) wrong.push('without ?hand=1 there is one too');
   if (sum('off', 'late') >= 30 && on > off / 2) wrong.push(`late beats are not halved: ${off.toFixed(1)} to ${on.toFixed(1)} in 100`);
   if (b > a + 4) wrong.push(`the hand is answered later: ${a.toFixed(0)} to ${b.toFixed(0)} ms`);
-  for (const way of ['off', 'on']) if (pages[way].errors.length) wrong.push(`${way}: the page threw: ${[...new Set(pages[way].errors)].slice(0, 3).join(' | ')}`);
+  for (const way of WAYS) if (pages[way].errors.length) wrong.push(`${way}: the page threw: ${[...new Set(pages[way].errors)].slice(0, 3).join(' | ')}`);
   await browser.close();
   console.log(wrong.length ? `RED:\n  ${wrong.join('\n  ')}` : 'GREEN');
   process.exit(wrong.length ? 1 : 0);
