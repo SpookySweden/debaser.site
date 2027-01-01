@@ -170,10 +170,11 @@ export function playerMovesSeries(leads: boolean, live: boolean, entry: { series
   return leads && live && entry?.series != null;
 }
 
+type InSeries = { series: { id: string; title?: string } | null };
 /** Whether an episode's end leaves the room where it is: PLAY ON is off and the next row is the same series. */
-export function holdsAtEnd(ended: { series: { id: string } | null } | undefined, next: { series: { id: string } | null } | undefined, playOn: boolean): boolean {
+export function holdsAtEnd(ended: InSeries | undefined, next: InSeries | undefined, playOn: boolean): boolean {
   // By its name too: an episode tried on another source is a row of its own, and the rest of its block is still its series.
-  return !playOn && ended?.series != null && next?.series != null && (next.series.id === ended.series.id || next.series.title === ended.series.title);
+  return !playOn && ended?.series != null && next?.series != null && (next.series.id === ended.series.id || (ended.series.title !== undefined && next.series.title === ended.series.title));
 }
 
 /** `SERIES :: 13 EPISODES`: the mark beside a series' platform in search, and on /web rows. */
