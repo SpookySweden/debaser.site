@@ -131,13 +131,18 @@ export class Spin {
     return true;
   }
 
+  /** On its way still: held, running on, or not yet dropped into its notch (the last wobble in the notch no longer counts). */
+  get underWay(): boolean {
+    return this.mode === 'held' || this.mode === 'free' || (this.mode === 'caught' && !this.landed);
+  }
+
   get moving(): boolean {
     return this.mode !== 'rest';
   }
 
   /** Lets `seconds` pass. Returns what was felt on the way. */
   pass(seconds: number, felt: (event: SpinEvent, speed: number) => void) {
-    let left = Math.min(seconds, 0.1);
+    let left = Math.min(seconds, 0.3);
     while (left > 0 && (this.mode === 'free' || this.mode === 'caught')) {
       const dt = Math.min(SUBSTEP, left);
       left -= dt;

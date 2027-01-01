@@ -456,7 +456,7 @@ export class DiscEngine {
   }
 
   private step = (now: number) => {
-    const seconds = this.lastTime === 0 ? 1 / 60 : Math.min(0.1, (now - this.lastTime) / 1000);
+    const seconds = this.lastTime === 0 ? 1 / 60 : Math.min(0.3, (now - this.lastTime) / 1000);
     this.lastTime = now;
     this.odd = !this.odd;
 
@@ -526,13 +526,14 @@ export class DiscEngine {
   }
 
   private tell() {
-    const moving = this.ring.moving;
+    // Told at the drop into the notch, not when the last hair of wobble is over: the news and the page are there as it lands.
+    const moving = this.ring.underWay;
     if (this.place !== this.lastPlace || moving !== this.lastMoving) {
       this.lastPlace = this.place;
       this.lastMoving = moving;
       this.calls.onPlace(this.place, moving);
     }
-    if (!this.dial.moving && this.dial.notch !== this.lastPart) {
+    if (!this.dial.underWay && this.dial.notch !== this.lastPart) {
       this.lastPart = this.dial.notch;
       this.calls.onPart(this.dial.notch);
     }

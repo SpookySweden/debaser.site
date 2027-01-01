@@ -186,7 +186,7 @@ export default function DiscFace({ place, shown, hint = false }: { place: DiscPl
   const Live = FACES[place.key];
   return (
     <div className="disc-face" data-shown={shown || undefined} aria-live="polite">
-      {!shown ? null : hint ? <Lines first="TURN THE RECORD" then={`Each click is another place. This one is ${place.label}: ${place.words.toLowerCase()}.`} /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
+      {!shown ? null : hint ? <Lines first="TURN THE RECORD" then="Each click is another place. OPEN goes in." /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
     </div>
   );
 }
