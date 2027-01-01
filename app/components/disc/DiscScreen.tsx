@@ -18,7 +18,7 @@ const DiscRooms = dynamic(() => import('./DiscRooms'));
 const DiscPerson = dynamic(() => import('./DiscPerson'));
 const DiscSettings = dynamic(() => import('./DiscSettings'));
 const PhoneRoom = dynamic(() => import('../phone/rooms/PhoneRoom'));
-const PhoneForum = dynamic(() => import('../phone/forum/PhoneForum'));
+const PhoneForum = dynamic(() => import('../phone/forum/try/ForumOrTry'));
 const PhoneThread = dynamic(() => import('../phone/forum/PhoneThread'));
 const PhoneComms = dynamic(() => import('../phone/PhoneComms'));
 const PhoneUsers = dynamic(() => import('../phone/PhoneUsers'));
