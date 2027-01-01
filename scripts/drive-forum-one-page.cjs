@@ -45,19 +45,17 @@ const inPlace = (page) => page.evaluate(() => [document.querySelector('.disc-hea
 /** The foot line as an eye sees it: in sight, or gone under the edge. */
 const footIn = (page) => page.evaluate(() => { const r = document.querySelector('[data-disc-foot]').getBoundingClientRect(); return r.top < innerHeight - 30 && Math.abs(r.bottom - innerHeight) < 2; });
 
-async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]', pins = [], moderation = null, more = [], elsewhere = null, banned = [] } = {}) {
+async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]', pins = [], moderation = null, more = [], elsewhere = null } = {}) {
   const all = await phone(browser, size);
-  await all.context.addInitScript(([threads, read, me, pins, moderation, elsewhere, banned]) => {
+  await all.context.addInitScript(([threads, read, me, pins, moderation, elsewhere]) => {
     if (window.location.protocol !== 'http:' || window.localStorage.getItem('drive.forum') !== null) return;
     window.localStorage.setItem('drive.forum', '1');
     window.localStorage.setItem('debaser.disc.returned.v1', '1');
     window.localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 2, pins, threads }));
     window.localStorage.setItem('debaser.forum.read.v1', JSON.stringify({ version: 1, accounts: { [me]: read } }));
-    const signedIn = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1') ?? 'null');
-    if (signedIn !== null) window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...signedIn, bannedIds: banned }));
     if (moderation !== null) window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify(moderation));
     if (elsewhere !== null) window.localStorage.setItem('debaser.user-settings.mock.v1', JSON.stringify({ [me]: { settings: {}, read_marks: elsewhere } }));
-  }, [[...more, ...THREADS], marks, size.signedIn === false ? 'guest' : 'drive-c', pins, moderation, elsewhere, banned]);
+  }, [[...more, ...THREADS], marks, size.signedIn === false ? 'guest' : 'drive-c', pins, moderation, elsewhere]);
   await all.go(at);
   await all.page.waitForSelector(wait);
   await sleep(1200);
@@ -67,14 +65,26 @@ async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', 
 /** What comes in while one reads waits on a key; a video stands on the foot line. */
 async function waitsAndVideo(page) {
   const names = () => page.locator('[data-fp-post] .fp-title').allTextContents();
+  // Eleven minutes in another part: on coming back it is a new look, settled without the one who is kept out.
+  const part = (label) => page.locator('.disc-part', { hasText: new RegExp(`^${label}$`) }).tap();
+  const before = (await page.locator('[data-fp-row]').count());
+  await until(async () => (await far(page)) === 0, 2000);
+  await page.evaluate((each) => document.querySelector(each).scrollIntoView({ block: 'end', behavior: 'instant' }), `${post('mine')} .fp-writer`);
+  await sleep(1600);
+  await part('GALLERY');
+  await until(async () => /view=gallery/.test(page.url()), 5000);
+  await sleep(1200);
+  await page.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 11 * 60000; });
+  await part('POSTS');
+  await page.waitForSelector('[data-fp-row]');
+  await sleep(1500);
+  ok('after ten minutes away it is a new look, from the top: what one had read is no news', before === 3 && (await page.locator('[data-fp-row]').count()) < 3 && (await far(page)) < 3, `${before} then ${await page.locator('[data-fp-row]').count()}, at ${await far(page)}`);
   ok('(the one who wrote it is not there yet)', !(await names()).includes('Written while you read'));
   await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant', block: 'center' }), field('walk'));
   await page.fill(field('walk'), 'I come too, on Sunday.');
   await sleep(400);
   const spot = await far(page);
-  // One's own answer is what makes the mock board tell its news.
-  await page.evaluate(() => { const all = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1')); window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...all, bannedIds: [] })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.auth.mock.v1' })); });
-  await page.locator(`${post('walk')} .fp-send`).tap();
+  await page.evaluate(() => { window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ blocks: {} })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.moderation.mock.v1' })); });
   ok('what comes in while one reads waits on a key, and nothing moves', (await until(async () => (await page.locator('[data-fp-waiting]').textContent({ timeout: 500 })) === '1 NEW', 8000)) === true && Math.abs((await far(page)) - spot) < 3 && !(await names()).includes('Written while you read'), `${spot} ${await far(page)}`);
   await jump(page, 0);
   await sleep(400);
@@ -282,8 +292,8 @@ const PARTS = {
     await context.close();
     await rides(browser, KEEPER);
 
-    // Somebody kept out wrote, and is let in again while one reads: to the page that is a post that has just come.
-    await waitsAndVideo((await ready(browser, {}, { more: [SLY], banned: ['sly'] })).page);
+    // Somebody one has blocked wrote, and is let in again while one reads: to the page that is a post that has just come.
+    await waitsAndVideo((await ready(browser, {}, { more: [SLY], moderation: { blocks: { 'drive-c': ['sly'] } } })).page);
   },
 
   async sizes(browser) {
