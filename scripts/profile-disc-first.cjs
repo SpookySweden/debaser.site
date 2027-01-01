@@ -40,6 +40,7 @@ const LONG = 50000; // microseconds
 
 const maps = new Map();
 const mapFor = (url) => maps.get(url) ?? null;
+const codes = new Map();
 /** The source maps of every script in a trace, asked of the server that is being timed. */
 async function fetchMaps(trace) {
   const urls = new Set();
@@ -51,6 +52,10 @@ async function fetchMaps(trace) {
     const answer = /\/_next\/static\/.+\.js$/.test(script) ? await fetch(`${script}.map`).catch(() => null) : null;
     const words = answer !== null && answer.ok ? await answer.text() : '';
     maps.set(url, words.startsWith('{') ? new AnyMap(words) : null);
+    // The built code itself, to quote where a map says nothing.
+    const built = /\/_next\/static\/.+\.js$/.test(script) ? await fetch(script).then((each) => each.text()).catch(() => '') : '';
+    codes.set(url, built.split('\n'));
+    console.log(`script ${script.split('/').pop()}: ${built.length} characters; its map: ${answer === null ? 'not asked' : answer.status}${/sourceMappingURL=\S+/.exec(built)?.[0] ? ', names one' : ', names none'}`);
   }
 }
 const short = (source) => source.replace(/^.*?(?=(app|node_modules)\/)/, '').replace(/^node_modules\/next\/dist\/compiled\//, 'next:').replace(/^node_modules\//, 'pkg:');
@@ -67,6 +72,10 @@ function name(frame) {
       const text = (sourceContentFor(map, at.source)?.split('\n')[at.line - 1] ?? '').trim().slice(0, 90);
       said = { file: short(at.source), label: `${short(at.source)}:${at.line}  ${at.name ?? (frame.functionName || '')}  | ${text}` };
     }
+  }
+  if (said.file.endsWith('.js') && frame.lineNumber >= 0) {
+    const line = codes.get(frame.url)?.[frame.lineNumber] ?? '';
+    said = { file: said.file, label: `${said.file}:${frame.lineNumber + 1}:${frame.columnNumber}  ${frame.functionName}  | ${line.slice(Math.max(0, frame.columnNumber - 40), frame.columnNumber + 200)}` };
   }
   named.set(key, said);
   return said;
@@ -123,7 +132,7 @@ function read({ trace, usable }, title) {
     samples.sort((a, b) => a.at - b.at);
   }
 
-  const tasks = events.filter((e) => /RunTask$/.test(e.name) && e.dur >= LONG && e.ts >= start);
+  const tasks = events.filter((e) => /RunTask$/.test(e.name) && e.dur >= LONG && e.ts >= start).filter((e, i, list) => !list.slice(0, i).some((outer) => outer.ts <= e.ts && outer.ts + outer.dur >= e.ts + e.dur));
   const all = tasks.reduce((sum, e) => sum + e.dur - LONG, 0);
   console.log(`\n=================== ${title}: usable at ${Math.round(usable)} ms; ${tasks.length} long task(s), ${Math.round(all / 1000)} ms blocked; ${samples.length} samples`);
 
