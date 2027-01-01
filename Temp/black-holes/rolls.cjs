@@ -63,6 +63,9 @@ if (what === 'rest') {
   const change = [0, 0];
   let [n, d] = [0, 0];
   const shots = [];
+  // (The fullest two of the tiny rings well inside the picture as the roll begins: followed through it.)
+  let follow = [];
+  const places = [];
   // (The ride of `cost.cjs`: three seconds in, from the whole map to seven times as near.)
   for (let q = 0; q < 200; q += 1) {
     const way = soft((q / 60 - 0.2) / 3);
@@ -75,6 +78,13 @@ if (what === 'rest') {
       n += 1;
     }
     pics.forEach((px, side) => { was[side] = px.slice(); });
+    const { shown } = pages[0].map.LAST;
+    if (q === 24) {
+      const inside = ({ x, y }) => x > w * 0.25 && x < w * 0.75 && y > h * 0.25 && y < h * 0.75;
+      follow = shown.filter((o) => o.then !== undefined && inside(o.discs[0])).map((o) => [o.id, pages[0].map.tinyDots(pages[0].state.cosmos.cycle, o.id)?.n ?? 0]).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      console.log(`FLOWS strip follows ${follow.map(([id, dots]) => `ring ${id} (${dots} dots)`).join(', ')}`);
+    }
+    if ([28, 34, 40, 46, 52, 58].includes(q)) places.push(follow.map(([id]) => { const o = shown.find((one) => one.id === id); return o === undefined ? null : { ...o.discs[0], pics: pics.map((px) => px.slice()) }; }));
     if ([40, 55, 70, 80, 90, 100].includes(q)) { shots.push(pics.map((px) => px.slice())); console.log(`FLOWS strip picture ${q}: zoom ${cam.z.toFixed(2)}, ${apart(...pics)} cells are another, ${pages.map((p) => p.map.tiniesWorked(p.state.cosmos.cycle)).join(' and ')} rings worked out`); }
   }
   console.log(`FLOWS strip ${N}: ${n} pictures; from one to the next ${change.map((c) => (c / n).toFixed(0)).join(' cells change with the rings carried, ')} with every ring anew; the two are ${(d / n).toFixed(0)} apart`);
@@ -89,6 +99,23 @@ if (what === 'rest') {
     const [x0, y0] = [(s % 3) * (cw * by + 6), (Math.floor(s / 3) * 2 + row) * (ch * by + 6)];
     for (let y = 0; y < ch * by; y += 1) for (let x = 0; x < cw * by; x += 1) big[(y0 + y) * 3 * (cw * by + 6) + x0 + x] = px[(108 + Math.floor(y / by)) * w + 200 + Math.floor(x / by)] || pages[0].ground;
   }));
+  const [fw, fh, fb] = [60, 44, 5];
+  const line = 6 * (fw * fb + 4);
+  follow.forEach(([id], f) => {
+    const rings = new Uint32Array(line * 2 * (fh * fb + 4)).fill(0xff505050);
+    places.forEach((of, s) => {
+      if (of[f] === null) return;
+      const { x: cx, y: cy, r: half, pics } = of[f];
+      console.log(`FLOWS strip ring ${id}, picture ${s + 1}: half width ${half.toFixed(2)} at ${cx.toFixed(0)},${cy.toFixed(0)}`);
+      [1, 0].forEach((side, row) => {
+        for (let y = 0; y < fh * fb; y += 1) for (let x = 0; x < fw * fb; x += 1) {
+          const [a, b] = [Math.floor(cx) - fw / 2 + Math.floor(x / fb), Math.floor(cy) - fh / 2 + Math.floor(y / fb)];
+          rings[(row * (fh * fb + 4) + y) * line + s * (fw * fb + 4) + x] = a < 0 || b < 0 || a >= w || b >= h ? 0xff202020 : pics[side][b * w + a] || pages[0].ground;
+        }
+      });
+    });
+    png(path.join(out, `strip-${N}-ring-${f + 1}.png`), rings, line, 2 * (fh * fb + 4), 1);
+  });
   png(path.join(out, `strip-${N}.png`), all, wide, 2 * (h + 4), 1);
   png(path.join(out, `strip-${N}-near.png`), big, 3 * (cw * by + 6), 4 * (ch * by + 6), 1);
 }
