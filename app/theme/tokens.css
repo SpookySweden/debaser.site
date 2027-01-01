@@ -268,6 +268,9 @@
   --text-show-line: min(calc(48px * var(--scale-type)), 2.5vw);
   --text-show-corner: min(calc(40px * var(--scale-type)), 2.1vw);
   --text-show-card: min(calc(28px * var(--scale-type)), 1.45vw);
+  /* The list of a sun's worlds (globals.css, `system-list`): a card's name, and the line under it. */
+  --text-system-name: max(calc(16px * var(--scale-type)), 0.85vw);
+  --text-system-line: max(calc(13px * var(--scale-type)), 0.7vw);
   /* The words of a galaxy's map (globals.css, `post-name`): as much larger as the window is wider, so they read from a chair on any of them. */
   --text-map-name: max(calc(20px * var(--scale-type)), 1.5vw);
   /* The steps below carry their own line spacing (Tailwind's `text-sm` and friends): mostly the phone's
