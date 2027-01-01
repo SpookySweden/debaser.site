@@ -1,0 +1,150 @@
+/**
+ * THE SKY behind the record (docs/disc.md, "The sky"): what it means by a finger, where OMEGA's hole and border are, and that it takes
+ * nothing heavy onto a phone. Pure modules, no browser. (The hand, the keys and the stillness: scripts/drive-disc-sky.cjs.)
+ *
+ * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
+ *   npx tsc app/lib/disc/sky.ts app/lib/disc/sky-site.ts app/lib/disc/sky-omega.ts --rootDir app --outDir Temp/disc-sky-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck
+ *
+ * What it holds:
+ *   1. only a finger that comes down over the record and goes up is the sky's; up there sideways changes it and down comes back;
+ *   2. OMEGA: OPEN is black to its edge, nothing is lit past the record's edge, and it is one hole; up in the sky the border is farther out,
+ *      and there too nothing lies beyond it;
+ *   3. a hand on the record drags round what circles there; the same moment drawn twice is the same picture (it can stand still);
+ *   4. in light the site's own skies are black alone, over the place's colour; every sky draws something;
+ *   5. none of the megabytes of STARFIELDPLUS or CYCLICAL OMEGA is taken along, and the sky never tells the record anything;
+ *   6. the record mounts it by one line, and without ?sky=1 nothing of it is loaded.
+ */
+const assert = require('node:assert/strict');
+const { readdirSync, readFileSync } = require('node:fs');
+const path = require('node:path');
+const { discLayout } = require('./disc-sky-out/lib/disc/geometry.js');
+const { SKIES, sinkOf, skyBeside, skyMove } = require('./disc-sky-out/lib/disc/sky.js');
+const { dimmed, omegaScene, pressed } = require('./disc-sky-out/lib/disc/sky-omega.js');
+const { inkScene, linesScene, starsScene } = require('./disc-sky-out/lib/disc/sky-site.js');
+const { DYES, pixelFromHex } = require('./disc-sky-out/lib/backdrops/engine.js');
+
+const ROOT = path.join(__dirname, '..');
+let passed = 0;
+const failed = [];
+function check(name, run) {
+  try {
+    run();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    failed.push(name);
+    console.log(`  FAIL  ${name}\n        ${error.message}`);
+  }
+}
+
+const css = readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8');
+const palette = Object.fromEntries(DYES.map((name) => [name, pixelFromHex(new RegExp(`--dye-${name}:\\s*(#\\w+)`).exec(css)?.[1] ?? '#ffffff')]));
+const BLACK = 0xff000000;
+const PHONES = [[390, 844], [360, 640]];
+const quiet = { hears: true, loud: 0.5, bass: 0.5, beat: 0, struck: false };
+function view([w, h], more = {}) {
+  const at = discLayout(w, h);
+  const look = more.look ?? 0;
+  return { w, h, x: at.cx, y: at.cy + (more.sunk ? sinkOf(at) * look : 0), R: at.R, hub: at.hub, deckR: at.R, deckHub: at.hub, look, near: 0, turn: 0, speed: 0, light: false, ink: palette.daffodil, palette, share: 1, words: null, ...more };
+}
+function drawn(scene, seen, frames = 2, heard = quiet, last = 1 / 30) {
+  const [w, h] = [Math.ceil(seen.w / scene.cell), Math.ceil(seen.h / scene.cell)];
+  const pixels = new Uint32Array(w * h);
+  for (let n = 0; n < frames; n += 1) scene.draw(pixels, w, h, seen, heard, n === frames - 1 ? last : 1 / 30);
+  return { pixels, w, h, cell: scene.cell };
+}
+/** Every lit cell, by how far it is from the hole's middle in CSS pixels. */
+const litAt = ({ pixels, w, cell }, seen) => [...pixels].flatMap((p, n) => (p === 0 || p === BLACK ? [] : [Math.hypot((n % w) + 0.5 - seen.x / cell, Math.floor(n / w) + 0.5 - seen.y / cell) * cell]));
+
+check('only a finger over the record that goes up is the sky\'s', () => {
+  assert.equal(skyMove(false, false, 2, -12), 'raise');
+  for (const [over, dx, dy] of [[true, 0, -12], [false, 12, -2], [false, -12, 3], [false, 0, 12], [false, 10, -10]]) assert.equal(skyMove(false, over, dx, dy), null, `${over} ${dx} ${dy}`);
+});
+check('up there: sideways another, down the record, its edge still the record', () => {
+  assert.equal(skyMove(true, false, 12, 2), 'side');
+  assert.equal(skyMove(true, false, 1, 12), 'lower');
+  assert.equal(skyMove(true, true, 12, 2), 'record');
+  assert.equal(skyMove(true, true, 1, -12), 'lower');
+  let key = SKIES[0].key;
+  for (let n = 0; n < SKIES.length; n += 1) key = skyBeside(key, 1);
+  assert.equal(key, SKIES[0].key);
+  assert.equal(skyBeside(SKIES[0].key, -1), 'omega');
+});
+check('the sunk record leaves its edge to the hand', () => {
+  for (const [w, h] of PHONES) {
+    const at = discLayout(w, h);
+    const left = h - (at.cy - at.R + sinkOf(at));
+    assert.ok(left >= 60 && left <= h * 0.2, `${w}x${h}: ${left} px`);
+  }
+});
+check('the border: nothing is ever seen past it, all keeps its order, and the light is out before it', () => {
+  let last = 0;
+  for (let d = 1; d < 5000; d += 7) {
+    const seen = pressed(d, 120);
+    assert.ok(seen > last && seen < 120, `${d} at ${seen}`);
+    last = seen;
+  }
+  assert.ok(Math.abs(pressed(20, 120) - 20) < 0.1);
+  assert.equal(dimmed(120, 120), 0);
+  assert.equal(dimmed(40, 120), 1);
+});
+for (const size of PHONES) {
+  check(`OMEGA on the record, ${size.join('x')}: black in OPEN, lit on the grooves, nothing past the edge`, () => {
+    const seen = view(size);
+    const picture = drawn(omegaScene(), seen);
+    const lit = litAt(picture, seen);
+    assert.ok(lit.length > 400, `${lit.length} lit cells`);
+    assert.ok(Math.min(...lit) >= seen.hub - 1, `lit ${Math.min(...lit)} from the middle, the hole is ${seen.hub}`);
+    assert.ok(Math.max(...lit) <= seen.R, `lit ${Math.max(...lit)}, the edge is ${seen.R}`);
+    assert.ok(lit.filter((d) => d > seen.R * 0.83).length < lit.length * 0.12, 'the names\' own ring stays clear');
+    const { pixels, w, cell } = picture;
+    pixels.forEach((p, n) => {
+      const d = Math.hypot((n % w) + 0.5 - seen.x / cell, Math.floor(n / w) + 0.5 - seen.y / cell) * cell;
+      if (d < seen.hub - cell) assert.equal(p, BLACK);
+      if (d > seen.R + cell) assert.equal(p, 0);
+    });
+  });
+  check(`OMEGA up in the sky, ${size.join('x')}: far more to see, the same hole, and a border`, () => {
+    const seen = view(size, { look: 1 });
+    const lit = litAt(drawn(omegaScene(), seen), seen);
+    assert.ok(lit.filter((d) => d > seen.R).length > 500, `${lit.filter((d) => d > seen.R).length} lit cells beyond the record`);
+    assert.ok(Math.min(...lit) >= seen.hub - 1);
+    assert.ok(Math.max(...lit) <= Math.max(seen.R * 1.5, seen.y) + 2, 'nothing beyond the border');
+  });
+}
+check('a hand drags round what circles there, and the same moment is the same picture', () => {
+  const one = omegaScene();
+  const at = (turn) => drawn(one, view(PHONES[0], { turn }), 1, quiet, 0).pixels;
+  const [a, b, c] = [at(0), at(0.4), at(0)];
+  assert.deepEqual(a, c);
+  assert.notDeepEqual(a, b);
+});
+check('every sky draws, and in light the site\'s own are black alone', () => {
+  for (const [name, scene] of [['starfield', starsScene], ['mystify', linesScene], ['fluid', inkScene]]) {
+    assert.ok(litAt(drawn(scene(), view(PHONES[0], { look: 1, sunk: true }), 40), view(PHONES[0])).length > 60, name);
+    const light = drawn(scene(), view(PHONES[0], { look: 1, sunk: true, light: true }), 40).pixels;
+    assert.ok(light.some((p) => p === BLACK) && light.every((p) => p === 0 || p === BLACK), `${name} in light`);
+  }
+});
+
+const ours = [...readdirSync(path.join(ROOT, 'app/lib/disc')).filter((name) => name.startsWith('sky')).map((name) => `app/lib/disc/${name}`), ...readdirSync(path.join(ROOT, 'app/components/disc/sky')).filter((name) => name.endsWith('.tsx')).map((name) => `app/components/disc/sky/${name}`)];
+check('nothing heavy comes along', () => {
+  for (const file of ours)
+    for (const [, from] of readFileSync(path.join(ROOT, file), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g))
+      if (/backdrops\//.test(from)) assert.match(from, /backdrops\/(engine|knobs|(fluid|mystify|starfield)\/(def|sim)|cyclical\/one-hole)$/, `${file} takes ${from}`);
+  const hole = readFileSync(path.join(ROOT, 'app/lib/backdrops/cyclical/one-hole.ts'), 'utf8');
+  for (const [, from] of hole.matchAll(/^(?:import|export)[^;]*from '([^']+)'/gm)) assert.match(from, /^(\.\.\/engine|\.\/one-hole-[\w-]+)$/, `one-hole.ts now takes ${from}: is it still light enough for a phone?`);
+});
+check('the sky tells the record nothing', () => {
+  for (const file of ours) assert.doesNotMatch(readFileSync(path.join(ROOT, file), 'utf8'), /\b(?:engine|ask)\.(?:turnBy|turnTo|open|close|ring\.\w+\s*=|layout\s*=|o\s*=[^=])/, file);
+});
+check('one line mounts it, and it is loaded only when asked for', () => {
+  const shell = readFileSync(path.join(ROOT, 'app/components/disc/DiscShell.tsx'), 'utf8');
+  assert.equal(shell.match(/<DiscSky\b/g)?.length, 1);
+  const gate = readFileSync(path.join(ROOT, 'app/components/disc/sky/DiscSky.tsx'), 'utf8');
+  assert.match(gate, /dynamic\(\(\) => import\('\.\/SkyLayer'\)/);
+  assert.doesNotMatch(gate, /import (?!type)[^;]*'\.\/SkyLayer'/);
+});
+
+console.log(`${passed} passed, ${failed.length} failed`);
+process.exit(failed.length === 0 ? 0 : 1);

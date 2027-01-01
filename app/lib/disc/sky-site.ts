@@ -92,12 +92,13 @@ class SiteScene<State> implements Scene {
     const words = view.words === null || view.look >= 1 ? null : { x0: view.words.x0 / cell, x1: view.words.x1 / cell, y0: view.words.y0 / cell, y1: view.words.y1 / cell };
     const calm = 0.68 * (1 - view.look);
     for (let y = 0; y < h; y += 1) {
-      const inWords = words !== null && y >= words.y0 && y < words.y1;
+      // (Softly out of it: a line across the sky would be seen.)
+      const inWords = words === null ? 0 : Math.min(1, (y - words.y0) * 0.12 + 1, Math.max(0, (words.y1 + 4 - y) / 14));
       for (let x = 0; x < w; x += 1) {
         const n = y * w + x;
         const was = pixels[n];
         if (was === 0) continue;
-        const read = inWords && x >= words.x0 && x < words.x1 ? calm : 0;
+        const read = words !== null && x >= words.x0 && x < words.x1 ? calm * inWords : 0;
         if (view.light) pixels[n] = luma(was) * (1 - read) > 0.06 + grain(x, y) * 0.5 ? BLACK : 0;
         else if (read > 0) {
           const k = 1 - read;
@@ -154,9 +155,9 @@ const LINES: Part<ReturnType<typeof mystifyEngine.init>> = {
 
 const INK: Part<ReturnType<typeof fluidEngine.init>> = {
   engine: fluidEngine,
-  base: { ...FLUID_DEF.defaults, pointer: 'ignore', walls: true, splat: 4, cell: 8, fade: 72, dither: 60 },
-  cell: 8,
-  knobs: (_view, heard, base) => ({ ...base, auto: heard.hears ? 6 : 26, push: 40 + 40 * heard.loud, swirl: 30 + 40 * heard.loud }),
+  base: { ...FLUID_DEF.defaults, pointer: 'ignore', walls: true, splat: 4, cell: 7, fade: 90, dither: 70, steps: 4, thickness: 10 },
+  cell: 7,
+  knobs: (_view, heard, base) => ({ ...base, auto: heard.hears ? 16 : 40, push: 40 + 40 * heard.loud, swirl: 30 + 40 * heard.loud }),
   stir: (state, view, heard, turned, _seconds, cell) => {
     const [hx, hy, R] = [view.x / cell, view.y / cell, view.R / cell];
     const at = (angle: number, out: number) => [hx + Math.cos(angle) * (R + out), hy + Math.sin(angle) * (R + out)] as const;
@@ -166,7 +167,7 @@ const INK: Part<ReturnType<typeof fluidEngine.init>> = {
       const [x, y] = at(angle, 3);
       const force = 26 + 50 * heard.bass;
       state.turn = (state.turn + 1) % 3;
-      splat(state, x, y, Math.cos(angle) * force, Math.sin(angle) * force, 2.6 + 2.6 * heard.bass, 0.9, state.turn);
+      splat(state, x, y, Math.cos(angle) * force, Math.sin(angle) * force, 3.4 + 3.6 * heard.bass, 1.1, state.turn);
     }
     if (Math.abs(turned) > 0.004)
       // The record's edge takes the water along.

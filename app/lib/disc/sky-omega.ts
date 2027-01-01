@@ -18,10 +18,39 @@ import { grain, soft, type Scene, type SkyView } from './sky-scene';
 const ABOVE: Plane = { ax: 1, ay: 0, az: 0, bx: 0, by: 0.97, bz: 0.24 };
 const CELL = 2;
 /** Galaxies on their way in: how many at once, how long between two in one place, how long one falls (seconds of the sky's own time). */
-const GALAXIES = 12;
-const EVERY = 96;
+const GALAXIES = 16;
+const EVERY = 84;
 const FALL = 52;
-const STARS = 520;
+/** What stands still behind it all: stars, more of them along one band, and small far galaxies. Drawn once and kept. */
+const STARS = 5200;
+const AFAR = 16;
+type Star = { a: number; d: number; light: number; tone: number };
+/** As far out as 1, where the border is seen. */
+function universe(): Star[] {
+  const all: Star[] = [];
+  const at = (x: number, y: number, light: number, tone: number) => all.push({ a: Math.atan2(y, x), d: Math.sqrt(x * x + y * y), light, tone });
+  for (let n = 0; n < STARS; n += 1) {
+    const [x, off] = [luck(n, 1) * 2 - 1, luck(n, 2) + luck(n, 5) + luck(n, 6) - 1.5];
+    const band = n % 5 !== 0;
+    // (The band goes up over the record from left to right, thick and thin, with a dark lane in it.)
+    const thick = 0.2 + 0.16 * Math.sin(x * 4.3 + 1) + 0.1 * Math.sin(x * 11);
+    const y = band ? -1.02 - x * 0.7 + off * thick * 2 : luck(n, 2) * 5 - 3.2;
+    if (band && Math.abs(off + 0.16 * Math.sin(x * 12)) < 0.12 && luck(n, 7) < 0.8) continue;
+    at(x, y, band ? 0.2 + 0.45 * luck(n, 3) ** 3 : 0.18 + 0.8 * luck(n, 3) ** 5, luck(n, 4));
+  }
+  for (let k = 0; k < AFAR; k += 1) {
+    const [x, y, size, lean, flat] = [luck(k, 31) * 0.9 - 0.45, -0.35 - luck(k, 32) * 1.9, 0.05 + 0.1 * luck(k, 33) ** 2, luck(k, 34) * 3.14, 0.25 + 0.6 * luck(k, 35)];
+    const many = Math.round(50 + 900 * size);
+    for (let n = 0; n < many; n += 1) {
+      // Two arms, wound up, and a bright middle.
+      const out = luck(n, k, 36) ** 1.6;
+      const round = (n % 2) * Math.PI + out * 5 + (luck(n, k, 37) - 0.5) * 1.3;
+      const [u, v] = [Math.cos(round) * out * size, Math.sin(round) * out * size * flat];
+      at(x + u * Math.cos(lean) - v * Math.sin(lean), y + u * Math.sin(lean) + v * Math.cos(lean), 0.22 + 0.75 * (1 - out) ** 2, (luck(k, 38) + 0.3 * out) % 1);
+    }
+  }
+  return all;
+}
 /** The hand's pull on what goes round: so many bands out from the middle, each following the one within. */
 const BANDS = 28;
 const BLACK = pixel(0, 0, 0);
@@ -37,6 +66,30 @@ export function pressed(d: number, edge: number): number {
 /** How much light is left there. */
 export const dimmed = (seen: number, edge: number): number => 1 - soft((seen / edge - 0.66) / 0.33);
 
+/** Dots worked out for a while to come: how far out, where round, ink and light. */
+class Kept {
+  n = 0;
+  d = new Float32Array(1024);
+  a = new Float32Array(1024);
+  ink = new Uint32Array(1024);
+  light = new Float32Array(1024);
+  /** Takes over what OMEGA has laid in `DOTS`, `scale` times as large. */
+  take(scale: number): void {
+    if (this.d.length < DOTS.n) {
+      const room = DOTS.n + 1024;
+      [this.d, this.a, this.ink, this.light] = [new Float32Array(room), new Float32Array(room), new Uint32Array(room), new Float32Array(room)];
+    }
+    for (let n = 0; n < DOTS.n; n += 1) {
+      const [x, y] = [DOTS.x[n], DOTS.y[n]];
+      this.d[n] = Math.sqrt(x * x + y * y) * scale;
+      this.a[n] = Math.atan2(y, x);
+      this.ink[n] = DOTS.ink[n];
+      this.light[n] = DOTS.light[n];
+    }
+    this.n = DOTS.n;
+  }
+}
+
 class OmegaScene implements Scene {
   readonly cell = CELL;
   readonly settles = 0.1;
@@ -44,10 +97,16 @@ class OmegaScene implements Scene {
   private clock = 20_000;
   private bands: Float64Array | null = null;
   private waves: number[] = [];
-  private sky = Array.from({ length: STARS }, (_, n) => ({ a: luck(n, 1) * Math.PI * 2, d: Math.sqrt(luck(n, 2)), light: 0.25 + 0.75 * luck(n, 3) ** 2, tone: luck(n, 4) }));
+  /** The gas and the galaxies, worked out by turns: what circles goes slowly, and the hand and the beat are laid on afterwards. */
+  private gas = new Kept();
+  private galaxies = new Kept();
+  private turnOf = 0;
+  private lookWas = -1;
+  /** The dark under it all, kept for as long as nothing about it changes. */
+  private under = { of: '', cells: new Uint32Array(0) };
+  private sky: Star[] | null = null;
 
   draw(pixels: Uint32Array, w: number, h: number, view: SkyView, heard: Heard, seconds: number): void {
-    pixels.fill(0);
     const { look, near, share } = view;
     // Inside a place its page lies over everything; on the way there the dark has swallowed all there is.
     const gone = soft((near - 0.52) / 0.3);
@@ -56,7 +115,7 @@ class OmegaScene implements Scene {
     const r = view.deckHub / CELL;
     const R = view.deckR / CELL;
     // The dark comes up faster than the record does: one falls into it, and the place is what is found there.
-    const dark = r * grown * (1 + 5 * soft(near / 0.42));
+    const dark = r * grown * (1.03 + 5 * soft(near / 0.42));
 
     this.clock += seconds * (heard.hears ? 0.5 + 1.9 * heard.loud : 0.7);
     this.follow(view.turn, seconds);
@@ -65,21 +124,18 @@ class OmegaScene implements Scene {
 
     // The border: the record's own edge, or, up in the sky, as far as the top of the screen.
     const edge = (R + (Math.max(R * 1.5, hy * 0.985) - R) * soft(look)) * grown;
-    this.ground(pixels, w, h, hx, hy, edge, dark, look, gone);
-    if (near > 0.5) return;
-
     const white = dye(view.palette, 'white');
     const inks = [white, view.ink, dye(view.palette, 'light-blue')] as const;
-    const hole: Hole = { x: 0, y: 0, r, plane: ABOVE, feast: heard.hears ? 0.22 + 0.5 * heard.loud + 0.5 * heard.bass * heard.beat : 0.42 };
+    // (A smaller ring has room for fewer dots: a phone that cannot follow is given one, drawn as large.)
+    const fine = 0.62 + 0.3 * share;
+    const hole: Hole = { x: 0, y: 0, r: r * fine, plane: ABOVE, feast: heard.hears ? 0.22 + 0.5 * heard.loud + 0.5 * heard.bass * heard.beat : 0.42 };
 
-    const put = (x: number, y: number, ink: number, light: number) => {
-      const d = Math.hypot(x, y);
+    const lay = (d: number, a: number, ink: number, light: number, into = pixels, still = false) => {
       if (d < r) return;
-      const turn = this.turnAt(d / r);
-      const at = Math.atan2(y, x) + turn;
+      const at = still ? a : a + this.turnAt(d / r);
       let far = d;
       let lit = light;
-      for (const each of this.waves) {
+      if (!still) for (const each of this.waves) {
         // A beat runs out through it: what it passes is moved a little and lights up.
         const off = (d - r - each * WAVE) / WIDE;
         if (off < -1 || off > 1) continue;
@@ -99,22 +155,40 @@ class OmegaScene implements Scene {
         const py = Math.floor(hy + Math.sin(a) * seen);
         if (px < 0 || py < 0 || px >= w || py >= h) continue;
         const n = py * w + px;
-        if (brighter(own, pixels[n])) pixels[n] = own;
+        if (brighter(own, into[n])) into[n] = own;
       }
     };
 
-    if (look > 0.02) this.stars(put, r, edge / grown, look, heard, inks, share);
-    this.rings(hole, view, inks, look, share);
-    for (let n = 0; n < DOTS.n; n += 1) {
-      if (share < 1 && (n * 0.618) % 1 > share) continue;
-      put(DOTS.x[n], DOTS.y[n], DOTS.ink[n], DOTS.light[n]);
+    const of = [w, h, hx, hy, edge, dark, look, gone, view.ink].join();
+    if (this.under.of !== of) {
+      if (this.under.cells.length !== w * h) this.under.cells = new Uint32Array(w * h);
+      const { cells } = this.under;
+      cells.fill(0);
+      this.ground(cells, w, h, hx, hy, edge, dark, look, gone);
+      if (look > 0.02 && near < 0.5) this.stars((x, y, ink, light) => lay(Math.sqrt(x * x + y * y), Math.atan2(y, x), ink, light, cells, true), r, edge / grown, look, [white, view.ink, dye(view.palette, 'light-blue'), dye(view.palette, 'salmon')]);
+      this.under.of = of;
     }
+    pixels.set(this.under.cells);
+    if (near > 0.5) return;
+
+    const all = seconds === 0 || this.gas.n === 0 || Math.abs(look - this.lookWas) > 0.02;
+    this.lookWas = look;
+    this.turnOf += 1;
+    if (all || this.turnOf % 2 === 0) {
+      DOTS.n = 0;
+      gasInto(hole, 5, this.clock, inks);
+      this.gas.take(1 / fine);
+    }
+    if (all || this.turnOf % 2 === 1) {
+      this.fallen(hole, view, inks, look, share);
+      this.galaxies.take(1 / fine);
+    }
+    for (const kept of [this.gas, this.galaxies]) for (let n = 0; n < kept.n; n += 1) lay(kept.d[n], kept.a[n], kept.ink[n], kept.light[n]);
   }
 
-  /** OMEGA's own dots: gas that always falls, and galaxies that come in from far off. */
-  private rings(hole: Hole, view: SkyView, inks: readonly [number, number, number], look: number, share: number): void {
+  /** Galaxies that come in from far off. */
+  private fallen(hole: Hole, view: SkyView, inks: readonly [number, number, number], look: number, share: number): void {
     DOTS.n = 0;
-    gasInto(hole, 5, this.clock, inks);
     for (let k = 0; k < Math.round(GALAXIES * (0.5 + 0.5 * share)); k += 1) {
       const shifted = this.clock + luck(k, 21) * EVERY;
       const turn = Math.floor(shifted / EVERY);
@@ -124,30 +198,29 @@ class OmegaScene implements Scene {
       const id = 40_000 + k * 977 + (turn % 311) * 13;
       // (Most of what there is to see lies above the record.)
       const a = -Math.PI / 2 + (luck(id, 2) - 0.5) * (k % 3 === 0 ? 6 : 1.5);
-      const far = hole.r * (5 + 9 * luck(id, 3));
+      const far = hole.r * (4.5 + 8 * luck(id, 3));
       const own = [[inks[0], inks[1], inks[2]], [dye(view.palette, 'vellum'), dye(view.palette, 'salmon'), inks[1]], [inks[0], dye(view.palette, 'orchid'), dye(view.palette, 'light-blue')]][Math.floor(luck(id, 4) * 3)] as [number, number, number];
-      starsOf(hole, { id, at: this.clock - into + FALL, fall: FALL, dx: Math.cos(a) * far, dy: Math.sin(a) * far, size: hole.r * (0.45 + 0.9 * luck(id, 5)), flat: 0.35 + 0.6 * luck(id, 6), inks: own, stars: Math.round(130 * share), stay: 16, beam: 0, comes: Math.min(1, into / 7) }, this.clock, GAS.life);
+      starsOf(hole, { id, at: this.clock - into + FALL, fall: FALL, dx: Math.cos(a) * far, dy: Math.sin(a) * far, size: hole.r * (0.5 + 1.1 * luck(id, 5)), flat: 0.35 + 0.6 * luck(id, 6), inks: own, stars: Math.round((look < 0.02 ? 70 : 170) * share), stay: 16, beam: 0, comes: Math.min(1, into / 7) }, this.clock, GAS.life);
     }
   }
 
   /** What stands still and far behind, its light bent round the hole. */
-  private stars(put: (x: number, y: number, ink: number, light: number) => void, r: number, edge: number, look: number, heard: Heard, inks: readonly [number, number, number], share: number): void {
+  private stars(put: (x: number, y: number, ink: number, light: number) => void, r: number, edge: number, look: number, inks: readonly number[]): void {
+    this.sky ??= universe();
     const lens = [{ x: 0, y: 0, r }];
-    for (let n = 0; n < STARS * share; n += 1) {
-      const { a, d, light, tone } = this.sky[n];
-      const far = r + d * edge * 2.3;
+    for (const { a, d, light, tone } of this.sky) {
+      const far = d * edge;
       const [x, y] = [Math.cos(a) * far, Math.sin(a) * far];
-      const ink = tone < 0.62 ? inks[0] : tone < 0.84 ? inks[2] : inks[1];
-      const lit = light * look * (0.75 + 0.5 * heard.loud * (tone > 0.5 ? 1 : 0.3));
-      if (far < BENDS * r) behind(x, y, lens, 1, (bx, by, part) => put(bx, by, ink, lit * part));
-      else put(x, y, ink, lit);
+      const ink = tone < 0.5 ? inks[0] : tone < 0.74 ? inks[2] : tone < 0.9 ? inks[3] : inks[1];
+      if (far < BENDS * r) behind(x, y, lens, 1, (bx, by, part) => put(bx, by, ink, light * look * part));
+      else put(x, y, ink, light * look);
     }
   }
 
   /** The dark itself, and what no light comes from. */
   private ground(pixels: Uint32Array, w: number, h: number, hx: number, hy: number, edge: number, dark: number, look: number, gone: number): void {
     if (gone >= 1) return;
-    const from = edge * (1 - 0.13 * (1 - look));
+    const from = edge * (1 - 0.07 * (1 - look));
     for (let y = 0; y < h; y += 1) {
       const dy = y + 0.5 - hy;
       for (let x = 0; x < w; x += 1) {
