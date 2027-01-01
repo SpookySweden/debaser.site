@@ -124,6 +124,7 @@ const PARTS = {
       if (few.length > 0) less.push(`${name}: ${few.join(', ')}`);
       if ((await sideways(page)) > 0) less.push(`${name}: sideways`);
       if (name === '2-face') {
+        if (TRY === 'b') ok('the sleeve that lies in the middle is taken without a touch', (await page.locator('[data-door-go]').last().innerText()) === 'THIS IS ME');
         for (const width of [360, 430]) {
           await page.setViewportSize({ width, height: 800 });
           await sleep(300);

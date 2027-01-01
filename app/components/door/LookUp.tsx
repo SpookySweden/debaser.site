@@ -182,7 +182,7 @@ function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTa
     onTake(things[near]);
   };
   const settled = useRef(settle);
-  useEffect(() => {
+  useLayoutEffect(() => {
     settled.current = settle;
   });
   // New things begin at their beginning. In a riffle the first lies in the middle, so it is the one taken.
