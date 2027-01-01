@@ -6,7 +6,8 @@
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawn, spawnSync } = require('node:child_process');
 const argv = process.argv.slice(2); const opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv.splice(i, 2)[1]; };
 const HOST = 'laptop', LAPTOP = 'C:\\debaser-worker', OWN = /^web-approach-[a-z0-9]+$/;
-const sizes = opt('--sizes', '384x216,600x323'), bys = opt('--by', 'card'), seconds = Number(opt('--seconds', 60)), near = Number(opt('--near', 1.5)), here = opt('--here', ''), split = argv.includes('--split');
+const sizes = opt('--sizes', '384x216,600x323'), bys = opt('--by', 'card'), seconds = Number(opt('--seconds', 60)), near = Number(opt('--near', 1.5)), here = opt('--here', ''), split = argv.includes('--split'), tries = opt('--tries', '');
+/* --tries <file.json>: { name: [[from, to], ...] }: words swapped in cloth-card.ts; each is only split, not flown (to learn what costs what). */
 const mid = (a, q = 0.5) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : NaN; };
 
 async function fly(dir) {
@@ -22,6 +23,14 @@ async function fly(dir) {
     const { server, at } = await serve(require(require.resolve('typescript', { paths: [process.env.NODE_PATH] })), dir, path.join(dir, 'cloth'));
     const exe = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => fs.existsSync(f));
     console.log(`${os.cpus()[0].model.trim()}, ${os.cpus().length} threads`);
+    if (tries) {
+      const list = JSON.parse(fs.readFileSync(path.join(dir, 'tries.json'), 'utf8')); browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-first-run', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] });
+      for (const round of [1, 2]) for (const [name, swaps] of Object.entries(list)) { const one = await serve(require(require.resolve('typescript', { paths: [process.env.NODE_PATH] })), dir, path.join(dir, 'cloth'), (file, text) => { if (file === 'cloth-card') for (const [a, b] of swaps) { if (!text.includes(a)) throw new Error(`nothing to try: ${a}`); text = text.split(a).join(b); } return text; });
+        const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); await page.goto(one.at); const [c, h] = sizes.split(',')[0].split('x').map(Number);
+        try { await page.evaluate(([a, b]) => window.begin(a, b, 'card'), [c, h]); const s = await page.evaluate(() => window.ask({ kind: 'split', seconds: [0, 5.5, 9.5] }, 'split')); for (const r of s.rows) console.log(`TRY ${round} ${name.padEnd(22)} ${r.second} s: ${r.steps.map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')}`); } catch (e) { console.log(`TRY ${name}: ${e.message.slice(0, 300)}`); }
+        await page.close(); one.server.close(); }
+      await browser.close(); browser = null; server.close(); slots.releaseSlot(taken.slot); return gone(0);
+    }
     for (const size of sizes.split(',')) for (const by of bys.split(',')) {
       const [cells, high] = size.split('x').map(Number);
       browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] });
@@ -56,11 +65,12 @@ async function send(cloth) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'web-approach-')); fs.mkdirSync(path.join(box, 'app/lib/backdrops/cyclical'), { recursive: true });
   for (const f of fs.readdirSync(path.join(ROOT, 'app/lib/backdrops/cyclical')).filter((n) => /^cloth/.test(n))) fs.copyFileSync(path.join(ROOT, 'app/lib/backdrops/cyclical', f), path.join(box, 'app/lib/backdrops/cyclical', f));
   for (const f of ['bundle.cjs', 'fly.cjs']) fs.copyFileSync(path.join(__dirname, f), path.join(box, f));
+  if (tries) fs.copyFileSync(tries, path.join(box, 'tries.json'));
   const tar = `${box}.tar`; const TAR = 'C:\\Windows\\System32\\tar.exe', SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe'; /* (Git's own read C: as a computer's name.) */ spawnSync(TAR, ['-cf', tar, '-C', box, '.'], { stdio: 'inherit' }); spawnSync(TAR, ['-rf', tar, '-C', path.dirname(cloth), path.basename(cloth)], { stdio: 'inherit' });
   try {
     if (ssh(`mkdir "${dir}"`, { timeout: 30000 }).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); return 3; }
     if (spawnSync(SCP, ['-q', tar, `${HOST}:/${dir.replace(/\\/g, '/')}/all.tar`], { timeout: 300000, windowsHide: true }).status !== 0) throw new Error('could not send');
-    const cmd = `cd /d "${dir}" & tar -xf all.tar & ren "${path.basename(cloth)}" cloth & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\fly.cjs" --here "${dir}" --sizes ${sizes} --by ${bys} --seconds ${seconds} --near ${near}${split ? ' --split' : ''}`;
+    const cmd = `cd /d "${dir}" & tar -xf all.tar & ren "${path.basename(cloth)}" cloth & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\fly.cjs" --here "${dir}" --sizes ${sizes} --by ${bys} --seconds ${seconds} --near ${near}${split ? ' --split' : ''}${tries ? ' --tries yes' : ''}`;
     return await new Promise((done) => { const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }); c.on('close', (code) => done(code ?? 1)); });
   } finally { fs.rmSync(tar, { force: true }); fs.rmSync(box, { recursive: true, force: true }); if (OWN.test(id)) for (let n = 0; n < 3 && ssh(`if exist "${dir}" echo there`, { timeout: 30000 }).stdout.includes('there'); n += 1) ssh(`if exist "${dir}" rmdir /s /q "${dir}"`, { timeout: 60000 }); }
 }

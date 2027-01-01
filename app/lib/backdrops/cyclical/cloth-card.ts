@@ -24,8 +24,8 @@ const LAYERS_ACROSS = 5;
 const SLOTS_ACROSS = 31;
 /** Pieces a side of the patches that are laid, the largest first. */
 const SIDES = [PATCH, 8, 4, 2];
-/** The cover is so much coarser than the picture that every second dot of a patch will do for it. */
-const EVERY_COVER = 2;
+/** The cover is so much coarser than the picture that every fourth dot of a patch will do for it. */
+const EVERY_COVER = 4;
 /** Numbers a part of a block carries to the card. */
 const EACH = 14;
 
@@ -84,8 +84,8 @@ void main() {
 
 /** One piece of cloth between four dots, as a card lays it. `COVER`: only how thick, into its step of distance. */
 const piece = (cover: boolean) => `${ALL}
-/* the film's own soft square (one square to either side, a third of a cell), as a spread; and up to which length a piece is small, in cells */
-const float SOFT = ${cover ? '0.01' : '0.0185'}, SMALL = ${cover ? '1.0' : '0.8'};
+/* how soft a piece's edge is, as a spread (the film's own square to either side would be .0185; but at half its fineness a piece is already a little too straight and wide, and .005 is nearest to its picture); and up to which length a piece is small, in cells */
+const float SOFT = ${cover ? '0.01' : '0.005'}, SMALL = ${cover ? '1.0' : '0.8'};
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
 uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
 flat out vec3 lies; flat out vec4 ends; flat out vec4 what;
@@ -119,7 +119,7 @@ ${cover ? `
     // Thin: a line down its longer way, its matter dealt evenly along it.
     vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
     vec2 run = k - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
+    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide * 0.6) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
     kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + (float(corner >> 1) * 2.0 - 1.0) * (h + 0.5)); if (!lying) at2 = at2.yx;
   } else {
     // (One corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
@@ -572,9 +572,10 @@ export class ClothCard {
       const many = firsts[s + 1] - firsts[s];
       if (many === 0) continue;
       this.from(firsts[s]);
-      const side = SIDES[s] / every;
+      const apart = Math.min(every, SIDES[s]);
+      const side = SIDES[s] / apart;
       gl.uniform1i(p.at('side'), side);
-      gl.uniform1i(p.at('every'), every);
+      gl.uniform1i(p.at('every'), apart);
       gl.drawElementsInstanced(gl.TRIANGLES, side ** 2 * 6, gl.UNSIGNED_SHORT, 0, many);
     }
   }
