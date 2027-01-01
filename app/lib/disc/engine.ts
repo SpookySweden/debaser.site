@@ -22,6 +22,8 @@ export type DiscCalls = {
   onEdge(): void;
   feel(event: SpinEvent, speed: number): void;
   wake(): void;
+  /** The hand on the whole record, for the scratch (`scratch.ts`): its own angle, unwound, and when. Left out, nobody listens. */
+  hand?: { down(angle: number, at: number): void; move(angle: number, at: number): void; up(at: number): void };
 };
 
 type Grip = {
@@ -42,6 +44,8 @@ type Grip = {
   trail: { at: number; o: number }[];
   /** A touch that stopped a turning record is not a tap. */
   stopped: boolean;
+  /** It turns the whole record, and the scratch is told of it. */
+  heard: boolean;
 };
 
 const RINGS = 8;
@@ -316,7 +320,7 @@ export class DiscEngine {
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
     const stopped = dial.moving;
-    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, trail: [], stopped };
+    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, trail: [], stopped, heard: false };
     // A hand laid on a turning record stops it there and then.
     if (stopped) this.takeTurn(event.timeStamp);
     else if (this.o !== this.oTo) this.takeZoom(event.timeStamp);
@@ -340,6 +344,10 @@ export class DiscEngine {
     grip.lastAngle = Math.atan2(startY - grip.pivotY, startX - grip.pivotX);
     grip.angle = grip.lastAngle;
     (this.o > 0.5 ? this.dial : this.ring).hold(grip.angle, now);
+    if (this.o <= 0.5 && this.calls.hand !== undefined) {
+      grip.heard = true;
+      this.calls.hand.down(grip.angle, now);
+    }
     this.keep(grip.id);
   }
 
@@ -376,7 +384,11 @@ export class DiscEngine {
       else this.takeTurn(grip.startAt);
       this.swallowClick = true;
     } else if (Math.hypot(grip.x - grip.startX, grip.y - grip.startY) >= SLOP) this.swallowClick = true;
-    if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).move(this.fingerAngle(grip), event.timeStamp);
+    if (grip.doing === 'turn') {
+      const angle = this.fingerAngle(grip);
+      (this.o > 0.5 ? this.dial : this.ring).move(angle, event.timeStamp);
+      if (grip.heard) this.calls.hand?.move(angle, event.timeStamp);
+    }
     if (grip.doing === 'zoom') {
       const travel = zoomTravel(this.layout, grip.zoomFrom, grip.zoomY);
       let o = grip.zoomFrom + (grip.y - grip.zoomY) / travel;
@@ -412,6 +424,7 @@ export class DiscEngine {
     this.grip = null;
     if (grip.stopped) this.swallowClick = true;
     if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).release(event.timeStamp, this.still);
+    if (grip.heard) this.calls.hand?.up(event.timeStamp);
     if (grip.doing === 'zoom') {
       const first = grip.trail[0];
       const last = grip.trail[grip.trail.length - 1];
@@ -434,6 +447,7 @@ export class DiscEngine {
     if (grip === null || event.pointerId !== grip.id) return;
     this.grip = null;
     if (grip.doing === 'turn') (this.o > 0.5 ? this.dial : this.ring).release(event.timeStamp + 1000, this.still);
+    if (grip.heard) this.calls.hand?.up(event.timeStamp);
     if (grip.doing === 'zoom') this.zoomTo(this.told === 'open' ? 1 : 0, false);
     this.wakeUp();
   };
@@ -494,7 +508,9 @@ export class DiscEngine {
 
     // The platter takes a moment to come up to speed and to stop, as a platter does.
     const wanted = this.music && !this.still ? RECORD_SPEED : 0;
-    this.recordSpeed += (wanted - this.recordSpeed) * Math.min(1, seconds * 3.2);
+    // (A hand that is heard holds the platter: nothing of the record moves but with it.)
+    if (this.grip?.heard === true) this.recordSpeed = 0;
+    else this.recordSpeed += (wanted - this.recordSpeed) * Math.min(1, seconds * 3.2);
     if (wanted === 0 && this.recordSpeed < 0.02) this.recordSpeed = 0;
     this.record = (this.record + this.recordSpeed * seconds) % (Math.PI * 2);
 

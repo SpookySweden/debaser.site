@@ -1,0 +1,231 @@
+/**
+ * THE DISC's scratch (docs/disc.md, "The scratch"): what a hand means to the song, and what the needle makes of it. No browser, no sound card.
+ *
+ * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
+ *   npx tsc app/lib/disc/hand.ts --rootDir app --outDir Temp/disc-scratch-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *
+ * What it holds:
+ *   1. choosing a place calmly never takes hold of the song, it only bends it; a quick hand or one going back and forth does; a shaking finger does not;
+ *   2. on the song's own record the hand has it at once, back and forth is one turn of the record a turn, on and on the same way runs through the song;
+ *   3. the needle, the real file the site serves, run on a tone: at the record's own speed it sounds as the song does, backwards it goes back through
+ *      it, held still it is silent, let go it comes back to speed from there; it never jumps, and it is where the finger is;
+ *   4. the ring gives back what was heard; the plate of our own sounds only under a hand;
+ *   5. it is off unless the tab was opened with ?alive=1.
+ */
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { Hand, PLATTER_SPEED, QUICK, songPlace, TURN_SECONDS } = require('./disc-scratch-out/lib/disc/hand.js');
+
+const ROOT = path.join(__dirname, '..');
+let passed = 0;
+const failed = [];
+function check(name, run) {
+  try {
+    run();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    failed.push(name);
+    console.log(`  FAIL  ${name}\n        ${error.message}`);
+  }
+}
+
+/** A hand on `on` that follows `angleAt(ms)` for `ms`, a move every 8 ms. */
+function moved(on, angleAt, ms, seen = () => undefined) {
+  const hand = new Hand(on, angleAt(0), 0);
+  for (let t = 8; t <= ms; t += 8) {
+    hand.move(angleAt(t), t);
+    seen(hand, t);
+  }
+  return hand;
+}
+
+check('a swipe that chooses a place only bends the song', () => {
+  for (const px of [300, 500, 800, 1200]) for (const way of [1, -1]) {
+    let most = 1;
+    const hand = moved('deck', (t) => (way * (px / 252) * t) / 1000, 220, (now) => { if (Math.abs(now.bend - 1) > Math.abs(most - 1)) most = now.bend; });
+    assert.equal(hand.gripped, false, `${px} px/s`);
+    assert.equal(hand.by, 0);
+    assert.ok(Math.sign(most - 1) === way && Math.abs(most - 1) < 0.5, `${px} px/s: ${most}`);
+  }
+});
+
+check('a quick hand, and one going back and forth, takes hold of it', () => {
+  assert.equal(moved('deck', (t) => (QUICK * 1.4 * t) / 1000, 120).gripped, true, 'quick');
+  const rub = moved('deck', (t) => 0.35 * Math.sin((t / 1000) * Math.PI * 2 * 2), 900);
+  assert.equal(rub.gripped, true, 'back and forth');
+  assert.ok(rub.turns >= 3, `${rub.turns} turns round`);
+});
+
+check('a shaking finger, and a turn set right slowly, do not', () => {
+  assert.equal(moved('deck', (t) => (1.5 * t) / 1000 + 0.02 * Math.sin(t / 9), 600).gripped, false, 'shaking');
+  assert.equal(moved('deck', (t) => 0.15 * Math.sin((t / 1000) * Math.PI * 2 * 0.7), 1500).gripped, false, 'slowly back');
+});
+
+check("on the song's own record the hand has it at once", () => {
+  const hand = new Hand('song', 0, 0);
+  assert.equal(hand.gripped, true);
+  const back = moved('song', (t) => -Math.PI * Math.min(1, t / 400), 500);
+  assert.ok(Math.abs(back.by + TURN_SECONDS / 2) < 1e-6, `half a turn back: ${back.by}`);
+  const rub = moved('song', (t) => 0.6 * Math.sin((t / 1000) * Math.PI * 4), 1000);
+  assert.ok(Math.abs(rub.by) < 1e-6, `to and fro ends where it began: ${rub.by}`);
+});
+
+check('on and on the same way runs through the song, at most fifteen seconds a turn', () => {
+  const turns = (many) => moved('song', (t) => (Math.PI * 2 * t) / 1000, many * 1000).by;
+  assert.ok(turns(0.75) < TURN_SECONDS, `${turns(0.75)}`);
+  const late = turns(4) - turns(3);
+  assert.ok(late > 14 && late <= 15.01, `a later turn: ${late}`);
+  assert.ok(moved('deck', (t) => (Math.PI * 2 * 1.4 * t) / 1000, 3000).by < 3 * 1.4 * TURN_SECONDS + 0.01, 'never on the whole record');
+});
+
+check('the song goes on inside itself', () => {
+  assert.equal(songPlace(2, -9, 100), 0);
+  assert.equal(songPlace(98, 9, 100), 99.5);
+  assert.equal(songPlace(10, 2, 0), 12);
+});
+
+// ---------------------------------------------------------------------------------------------- the needle
+
+const RATE = 48000;
+const BLOCK = 128;
+function needle() {
+  let Made = null;
+  const box = {
+    sampleRate: RATE,
+    currentTime: 0,
+    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: (word) => box.said.push(word), onmessage: null }; } },
+    registerProcessor: (_, made) => { Made = made; },
+    said: [],
+    Float32Array, Math,
+  };
+  vm.runInNewContext(readFileSync(path.join(ROOT, 'public/disc-scratch.js'), 'utf8'), box);
+  const one = new Made();
+  const tell = (word) => one.port.onmessage({ data: word });
+  /** `ms` of sound; `input(i)` is what the element plays meanwhile, `each(ms)` is called at every block. */
+  const run = (ms, each = () => undefined, input = null) => {
+    const blocks = Math.round((ms / 1000) * RATE / BLOCK);
+    const out = new Float32Array(blocks * BLOCK);
+    for (let b = 0; b < blocks; b += 1) {
+      each((b * BLOCK * 1000) / RATE);
+      const made = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+      const given = input === null ? [] : [Float32Array.from({ length: BLOCK }, (_, i) => input(b * BLOCK + i))];
+      one.process([given], [made]);
+      box.currentTime += BLOCK / RATE;
+      out.set(made[0], b * BLOCK);
+    }
+    return out;
+  };
+  return { one, tell, run, said: box.said };
+}
+/** A song whose pitch says where in it one is: 300 Hz at its start, 100 Hz more every second. */
+const KEPT = 32000;
+const pitchAt = (seconds) => 300 + 100 * seconds;
+const SONG = Int16Array.from({ length: KEPT * 12 }, (_, i) => { const t = i / KEPT; return 16000 * Math.sin(2 * Math.PI * (300 * t + 50 * t * t)); });
+const rms = (data) => Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length);
+/** The pitch of a piece of sound, by how often it crosses nothing upwards. */
+function pitch(data) {
+  let first = -1;
+  let last = -1;
+  let many = 0;
+  for (let i = 1; i < data.length; i += 1) if (data[i - 1] < 0 && data[i] >= 0) {
+    const at = i - 1 + data[i - 1] / (data[i - 1] - data[i]);
+    if (first < 0) first = at;
+    else many += 1;
+    last = at;
+  }
+  return many === 0 ? 0 : (many * RATE) / (last - first);
+}
+const jump = (data) => data.reduce((most, x, i) => (i === 0 ? 0 : Math.max(most, Math.abs(x - data[i - 1]))), 0);
+/** The hand's seconds of song at each time, told 60 times a second as a browser does. */
+function hold(from, byAt, ms, source = 'song') {
+  const made = needle();
+  made.tell({ do: 'song', data: SONG, rate: KEPT });
+  made.tell({ do: 'take', from: source, at: from, gain: 1 });
+  const lead = made.run(60);
+  made.tell({ do: 'grip', at: from + 0.06 });
+  let told = -1;
+  const sound = made.run(ms, (t) => {
+    const n = Math.floor(t / 16.67);
+    if (n !== told) { told = n; made.tell({ do: 'to', by: byAt(t), over: 0.0167 }); }
+  });
+  return { ...made, lead, sound };
+}
+
+check("at the record's own speed it sounds as the song does", () => {
+  const { sound, lead } = hold(4, (t) => t / 1000, 600);
+  const heard = pitch(sound.subarray(RATE * 0.3, RATE * 0.5));
+  assert.ok(Math.abs(heard - pitchAt(4.46)) < 12, `${heard.toFixed(1)} Hz, the song has ${pitchAt(4.46)}`);
+  assert.ok(rms(lead.subarray(RATE * 0.03)) > 0.3, 'taken over from the element at once');
+  assert.ok(Math.abs(PLATTER_SPEED * TURN_SECONDS - Math.PI * 2) < 1e-9);
+});
+
+check('backwards it goes back through the song, twice as quick it is twice as high', () => {
+  const back = hold(6, (t) => -t / 1000, 1000).sound;
+  const early = pitch(back.subarray(RATE * 0.2, RATE * 0.3));
+  const later = pitch(back.subarray(RATE * 0.8, RATE * 0.9));
+  assert.ok(early - later > 45 && early - later < 75, `falls from ${early.toFixed(0)} to ${later.toFixed(0)}`);
+  const twice = pitch(hold(4, (t) => t / 500, 500).sound.subarray(RATE * 0.3, RATE * 0.4));
+  assert.ok(Math.abs(twice - 2 * pitchAt(4.76)) < 40, `${twice.toFixed(0)}`);
+});
+
+check('it is where the finger is, and never jumps', () => {
+  const at = (t) => 0.3 * Math.sin((t / 1000) * Math.PI * 2 * 3);
+  const made = hold(5, at, 1500);
+  const off = made.said.filter((word) => word.at > 0.2).map((word) => Math.min(...[20, 25, 30, 35].map((late) => Math.abs(word.pos - 5.06 - at((word.at - 0.06) * 1000 - late)))));
+  assert.ok(off.length > 50 && Math.max(...off) < 0.02, `${(Math.max(...off) * 1000).toFixed(1)} ms of the song`);
+  // The song itself, a little louder when quick, moves by no more than this from one sample to the next at the quickest the needle went.
+  const fastest = Math.max(...made.said.map((word) => Math.abs(word.rate)));
+  const most = 0.5 * 1.2 * 2 * Math.PI * ((pitchAt(5.4) * fastest) / RATE) + 0.04;
+  assert.ok(fastest < 7.5 && jump(made.sound) < most, `${jump(made.sound)} against ${most}, at ${fastest} times`);
+});
+
+check('held still it is silent; let go it comes back to speed from there', () => {
+  const made = hold(3, () => 0, 400);
+  assert.ok(rms(made.sound.subarray(RATE * 0.2)) < 0.004, `${rms(made.sound.subarray(RATE * 0.2))}`);
+  made.tell({ do: 'go', rate: -3 });
+  const after = made.run(1200);
+  const end = made.said[made.said.length - 1];
+  // Four of its own speed away, taken up in 0.11 s: so much less song has gone by.
+  assert.ok(Math.abs(end.pos - (3.06 + 1.2 - 4 * 0.11)) < 0.03 && Math.abs(end.rate - 1) < 0.001, JSON.stringify(end));
+  assert.ok(Math.abs(pitch(after.subarray(RATE * 1.0)) - pitchAt(end.pos - 0.1)) < 15);
+  made.tell({ do: 'up', fade: 0.03 });
+  made.run(400);
+  assert.equal(rms(made.run(50)), 0, 'and then it is out of the way');
+});
+
+check('the ring gives back what was heard', () => {
+  const made = needle();
+  made.tell({ do: 'ring', keep: true });
+  const plays = (from) => (i) => { const t = from + i / RATE; return 0.5 * Math.sin(2 * Math.PI * (300 * t + 50 * t * t)); };
+  made.run(3000, undefined, plays(0));
+  made.tell({ do: 'take', from: 'ring', at: 3, gain: 1 });
+  made.tell({ do: 'grip', at: 3 });
+  let n = -1;
+  const sound = made.run(1000, (t) => { const k = Math.floor(t / 16.67); if (k !== n) { n = k; made.tell({ do: 'to', by: -t / 1000, over: 0.0167 }); } }, plays(3));
+  assert.ok(Math.abs(pitch(sound.subarray(RATE * 0.8, RATE * 0.9)) - pitchAt(2.17)) < 15, `${pitch(sound.subarray(RATE * 0.8, RATE * 0.9))}`);
+});
+
+check('our own record sounds only under a hand, and the same each time', () => {
+  const rub = (t) => 0.25 * Math.sin((t / 1000) * Math.PI * 2 * 3);
+  const a = hold(5, rub, 800, 'plate');
+  const b = hold(5, rub, 800, 'plate');
+  assert.ok(rms(a.lead) < 0.002, 'silent before');
+  assert.ok(rms(a.sound) > 0.04, `${rms(a.sound)}`);
+  assert.deepEqual(a.sound, b.sound);
+  a.tell({ do: 'go', rate: 1 });
+  a.run(100);
+  assert.ok(rms(a.run(100)) < 0.002, 'silent after');
+});
+
+check('off unless the tab was opened with ?alive=1', () => {
+  const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
+  assert.match(read('app/components/disc/DiscShell.tsx'), /\.\.\.\(discAlive\(\) \? \{ hand:/);
+  assert.match(read('app/components/disc/DiscPlaying.tsx'), /heard: discAlive\(\) && scratch\.hold\(/);
+  assert.equal((read('app/components/disc/use-scratch.ts').match(/if \(!alive\) return;/g) ?? []).length, 2);
+});
+
+console.log(`${passed} passed${failed.length > 0 ? `, ${failed.length} FAILED: ${failed.join('; ')}` : ''}`);
+process.exit(failed.length > 0 ? 1 : 0);

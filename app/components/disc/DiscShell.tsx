@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { discAddress, DISC_ROOT, isDiscPath } from '../../lib/disc/address';
 import { DiscEngine, type DiscInks } from '../../lib/disc/engine';
-import { feelNotch, wakeFeel } from '../../lib/disc/feel';
+import { aliveNever, discAlive } from '../../lib/disc/alive';
+import { buzz, feelNotch, wakeFeel } from '../../lib/disc/feel';
 import { SIDES, spotOf, type DiscSpot } from '../../lib/disc/places';
 import { discRoute, followDiscRoute, goBack, goDeck, goDisc, subscribeToDiscRoute } from '../../lib/disc/route';
+import { scratch } from '../../lib/disc/scratch';
 import type { Ink } from '../../lib/disc/vinyl';
 import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guard';
 import { phoneHref } from '../../lib/phone/phone-href';
@@ -20,6 +22,7 @@ import PhoneVideoDock from '../phone/PhoneVideoDock';
 import PhoneWindowBridge from '../phone/PhoneWindowBridge';
 import DiscFace, { DiscWaiting } from './DiscFace';
 import DiscPage, { DiscScreenFrame } from './DiscPage';
+import { useScratch } from './use-scratch';
 import { useSongCover } from './use-song-cover';
 
 /** Set once somebody has turned the record in this browser: it need not show them any more that it turns. */
@@ -139,6 +142,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const [engine, setEngine] = useState<DiscEngine | null>(null);
   const [hint, setHint] = useState(false);
   const keyboard = useKeyboard();
+  const alive = useSyncExternalStore(aliveNever, discAlive, () => false);
   const firstKey = `${first.path}${first.search}`;
   const places = SIDES[side];
   const place = places[turned.place];
@@ -242,8 +246,9 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         onOpened: () => calls.current.opened(),
         onClosed: () => calls.current.closed(),
         onEdge: () => calls.current.edge(),
-        feel: feelNotch,
+        feel: (event, speed) => feelNotch(event, speed, scratch.gripped),
         wake: wakeFeel,
+        ...(discAlive() ? { hand: { down: (angle: number, at: number) => void scratch.hold('deck', angle, at), move: (angle: number, at: number) => scratch.turn(angle, at), up: (at: number) => scratch.letGo(at) } } : {}),
       },
       stillNow(),
       { place: from.turnedPlace, part: from.laid?.spot.part ?? 0, parts: from.laid === null ? 1 : SIDES[from.laid.spot.side][from.laid.spot.place].parts.length, open: window.location.pathname !== DISC_ROOT },
@@ -365,6 +370,12 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const player = useMusicPlayer();
   const cover = useSongCover(player.track);
   useEffect(() => engine?.setMusic(player.playing), [engine, player.playing]);
+  const onScratch = useCallback((state: string, from: string | null) => {
+    if (root.current === null) return;
+    root.current.dataset.scratch = state;
+    if (from !== null) root.current.dataset.scratchFrom = from;
+  }, []);
+  useScratch(alive, onScratch, buzz);
 
   // ---------------------------------------------------------------------------------- presses
 
