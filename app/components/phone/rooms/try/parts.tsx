@@ -207,7 +207,8 @@ export const useLeave = () => {
 export function People({ evening }: { evening: Evening }) {
   const { host } = evening;
   const others = evening.others.filter((name) => name !== host);
-  const shown = others.length > 2 ? 2 : others.length;
+  // (More than two: one name and a number, or a small phone would cut the line off.)
+  const shown = others.length > 2 ? 1 : others.length;
   const rest = others.length - shown;
   const person = (name: string, more = '') => (
     <button type="button" className="rt-name" data-explain="Goes to this person's page.">
@@ -218,10 +219,10 @@ export function People({ evening }: { evening: Evening }) {
   return (
     <p className="rt-people" data-rt-people>
       {host === null ? 'YOUR ROOM' : person(host, '’S ROOM')}
-      {others.length === 0 ? (host === null ? ', only you' : '') : ', with '}
+      {others.length === 0 ? (host === null ? ', only you' : '') : rest > 0 ? ': ' : ', with '}
       {others.slice(0, shown).map((name, n) => (
         <Fragment key={name}>
-          {n === 0 ? '' : rest > 0 ? ', ' : ' and '}
+          {n === 0 ? '' : ' and '}
           {person(name)}
         </Fragment>
       ))}

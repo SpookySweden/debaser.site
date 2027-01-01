@@ -375,8 +375,10 @@ const PARTS = {
           const row = box.querySelector('.rt-at > span:last-child');
           const bar = box.querySelector('.rt-at');
           if (row !== null && seen(row) && (row.offsetHeight > 26 || row.scrollWidth > bar.clientWidth + 1)) words.push(row);
+          const here = box.querySelector('[data-rt-people]');
+          if (here !== null && seen(here) && here.scrollWidth > here.clientWidth + 1) keys.push(here);
           const foot = box.querySelector('.disc-foot').getBoundingClientRect();
-          return { small: keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className} ${each.offsetWidth}x${each.offsetHeight}`), words: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 16 || each === row && (row.offsetHeight > 26 || row.scrollWidth > bar.clientWidth + 1)).map((each) => `${each.className} ${getComputedStyle(each).fontSize}`), foot: Math.round(window.innerHeight - foot.bottom) };
+          return { small: keys.filter((each) => each === here && here.scrollWidth > here.clientWidth + 1 || each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className} ${each.offsetWidth}x${each.offsetHeight}`), words: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 16 || each === row && (row.offsetHeight > 26 || row.scrollWidth > bar.clientWidth + 1)).map((each) => `${each.className} ${getComputedStyle(each).fontSize}`), foot: Math.round(window.innerHeight - foot.bottom) };
         });
         const wide = await sideways(page);
         const there = await onPicture(page);
