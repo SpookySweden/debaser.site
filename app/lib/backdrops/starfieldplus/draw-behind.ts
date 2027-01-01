@@ -37,6 +37,7 @@ import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
 import { hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
+import { crowdShare, drawCrowd } from '../cyclical/any-sun';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -279,15 +280,15 @@ const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
 type FarStars = {
   readonly state: StarState; readonly pixels: Uint32Array; readonly w: number; readonly h: number; readonly camera: Camera; readonly focal: number; readonly chosen: string; readonly black: number; readonly white: number;
   readonly fromSet: (tone: number) => number; readonly nightInk: (heat: number, tint: number) => number; readonly skyOn: boolean; readonly sky: Sky | null; readonly twinkle: number; readonly gasTwinkle: number;
-  readonly along: number; readonly picked: string; readonly seen: Uint32Array;
+  readonly along: number; readonly picked: string; readonly seen: Uint32Array; /** How much of them is left as a crowd of suns comes in their place (1: all). */ readonly left: number;
 };
 /** The far stars of `seen`'s words `from` to `to`, `drawn` of them drawn already; says how many are now. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
 function someStars(now: FarStars, from: number, to: number, drawn: number): number {
-  const { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen } = now;
+  const { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen, left } = now;
   let skyDrawn = drawn;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
-    const lit = skyOn ? lightOf(sky as Sky, n) : 1;
+    const lit = (skyOn ? lightOf(sky as Sky, n) : 1) * left;
     if (lit <= 0) continue;
     let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
     let spread = 1;
@@ -514,6 +515,8 @@ export function* drawBehind(f: OpenFrame) {
     asked?.last();
   }
 
+  // EVERY SPECK A SUN (`../cyclical/any-sun.ts`; off: 0): a crowd of suns one can go to, and as it comes the far stars go, which are no places.
+  const crowd = shut || rush || SEEING.layer !== 'natural' ? 0 : crowdShare(state, camera, hearth);
   yield;
   // The far stars: directions only, so they turn with the camera and never come nearer.
   // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
@@ -531,7 +534,7 @@ export function* drawBehind(f: OpenFrame) {
   const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   // NIGHT SKY: close to a star every other is the colour its heat gives it, as the suns you visit are (MIX's; RAINBOW keeps its own).
   const nightInk = (heat: number, tint: number): number => heatDyes[Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tint * (STAR_HEAT.length - 1))))];
-  if (galaxy > 0 && !shut) {
+  if (galaxy > 0 && !shut && crowd < 1) {
     // With the galaxy: each star its heat's colour (COLOURS SKY), most faint and a few bright, the brightest with a small glint.
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     const seen = looking();
@@ -540,16 +543,16 @@ export function* drawBehind(f: OpenFrame) {
     const ways = waysOf(state.stars, starCount);
     if (grand.on) seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, grand.view, grand.ex, grand.ey, grand.ez, twinWithin());
     else seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, Math.cos(Math.atan(Math.hypot(w / 2, h / 2) / focal) + 0.001), 0, 0, 0, 2);
-    const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen };
+    const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen, left: 1 - crowd };
     for (let word = 0; word < ways.seen.length; word += 16) skyDrawn = someStars(now, word, Math.min(ways.seen.length, word + 16), skyDrawn);
   }
   yield;
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
-  if (along > 0 && skyOn && !starless && !shut) {
+  if (along > 0 && skyOn && !starless && !shut && crowd < 1) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     const seen = looking();
     if (seen !== null) starInks(seen, palette, heatDyes);
-    drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), keep: state.gov.night, sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
+    drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: (1 - crowd) * along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), keep: state.gov.night, sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
     const lit = skyOn ? lightOf(sky, n) : 1;
@@ -570,6 +573,8 @@ export function* drawBehind(f: OpenFrame) {
     const base = chosen === 'sky' ? (tone < 0.8 ? white : dye(palette, SUN_HEAT[Math.floor(tone * 37) % SUN_HEAT.length])) : fromSet(tone);
     pixels[Math.floor(sy) * w + Math.floor(sx)] = overPage(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
+
+  if (crowd > 0) drawCrowd(state, pixels, w, h, camera, palette, farGround, crowd);
 
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 
