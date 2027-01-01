@@ -11,7 +11,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANE_WORDS } from '../lib/leaguebot/advice';
-import { lookUpLive, lookUpMatchup, LookupError } from '../lib/leaguebot/client';
+import { firstLineAsk, firstLineWords, opggClause, type FirstLine } from '../lib/leaguebot/brain/line';
+import { lookUpFirstLine, lookUpLive, lookUpMatchup, LookupError } from '../lib/leaguebot/client';
 import { clockText, findMe, gameSeconds, laneOpponentOf, liveAdvice, RIFT_SPAWNS } from '../lib/leaguebot/live-advice';
 import { isRiftGame, queueName, type LiveAnswer, type LivePlayer, type MatchupGuide } from '../lib/leaguebot/live-types';
 import type { RegionId } from '../lib/leaguebot/regions';
@@ -216,6 +217,8 @@ export default function LeagueLive({
   const [ended, setEnded] = useState(false);
   const [guide, setGuide] = useState<MatchupGuide | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
+  /** The patch brain's answer, with the matchup it was asked for, so that a last game's line is never shown. */
+  const [first, setFirst] = useState<{ key: string; line: FirstLine } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
   const hadGame = useRef(false);
@@ -302,6 +305,27 @@ export default function LeagueLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guideKey]);
 
+  const ask = game ? firstLineAsk(game, me, opponent) : null;
+  const askKey = ask ? `${ask.lane}:${ask.mine}:${ask.theirs}` : null;
+  useEffect(() => {
+    if (askKey === null || !ask) return;
+    let gone = false;
+    lookUpFirstLine(ask.lane, ask.mine, ask.theirs).then(
+      (line) => {
+        if (!gone) setFirst({ key: askKey, line });
+      },
+      // No line and no fault: LIVE stands as it did before.
+      () => {
+        if (!gone) setFirst({ key: askKey, line: { kind: 'none' } });
+      },
+    );
+    return () => {
+      gone = true;
+    };
+    // Only a new matchup asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askKey]);
+
   const name = (championId: number) => championName(data, championId);
   const advice = game ? liveAdvice(game, me, name) : [];
   const rift = game ? isRiftGame(game) : false;
@@ -374,10 +398,10 @@ export default function LeagueLive({
       value: theirs.rate === null ? '—' : `${Math.round(theirs.rate)}%`,
       sample: theirs.rate === null ? theirs.sample : `WON · ${theirs.sample}`,
     });
+  const line = first && first.key === askKey ? first.line : undefined;
+  const words = line ? firstLineWords(line, name) : null;
   const headline = me
-    ? `You on ${name(me.championId)}${me.lane ? `, ${LANE_WORDS[me.lane]}` : ''}${opponent ? `, against ${name(opponent.championId)}` : ''}${
-        opponent && guide?.laneAdvantage ? (guide.laneAdvantage === 'EVEN' ? '; OP.GG calls the lane even.' : `; OP.GG says the lane favours ${guide.laneAdvantage}.`) : '.'
-      }`
+    ? `You on ${name(me.championId)}${me.lane ? `, ${LANE_WORDS[me.lane]}` : ''}${opponent ? `, against ${name(opponent.championId)}` : ''}${opggClause(opponent ? guide?.laneAdvantage : null, askKey !== null, line)}`
     : "This player isn't on either team yet: press [ CHECK NOW ] in a moment.";
   // Your own champion is picked first; a pick whose player has left the answer falls back to it.
   const pickedPlayer = game.players.find((p) => pickOf(p) === picked) ?? me ?? game.players[0] ?? null;
@@ -416,7 +440,13 @@ export default function LeagueLive({
         <p className="text-heading text-ink" data-headline="live">
           {headline}
         </p>
-        {cells.length > 0 ? <Figures id="lb-live-numbers" cells={cells} /> : null}
+        {words ? (
+          <div data-first-line {...explain('How often your champion wins against your lane opponent, counted over every patch we have.', 'Old patches count for as much as they still hold; "give or take" says how sure it is.', 'THE PER CENT IS FOR EMERALD GAMES; THE MEETINGS OF ALL RANKS STAND BEHIND IT.')}>
+            <p className="text-prose text-ink">{words[0]}</p>
+            <p className="text-label text-ink">{words[1]}</p>
+          </div>
+        ) : null}
+        {cells.length > 0 ?<Figures id="lb-live-numbers" cells={cells} /> : null}
         <div className="flex flex-wrap items-center gap-2">
           {rift ? (
             <button

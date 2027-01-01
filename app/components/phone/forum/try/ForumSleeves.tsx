@@ -89,7 +89,7 @@ export default function ForumSleeves() {
             </button>
           </div>
           {talks.map((each, index) => (
-            <button key={each.id} type="button" className="ft-row" data-fresh={isFresh(each) || undefined} onClick={() => slide(index + 1)} data-explain="Opens this post.">
+            <button key={each.id} type="button" className="ft-row" data-fresh={isFresh(each) || undefined} onClick={() => slide(index + 1)} data-explain="Opens this post on its own page.">
               <strong>{each.title}</strong>
               <span className="ft-small">{lastOf(each)}</span>
             </button>

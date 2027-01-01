@@ -17,7 +17,8 @@
  *   ... submit --retry         the answers the checks refused, asked once more
  *   ... collect                gathers ended batches into <patch>\tags.json
  *   ... index                  <patch>\index.json, the one file the site reads: the model's tags plus the number tags
- *   ... daily                  fetch, collect (if a batch waits), index: what SERVER's daily task runs; sends nothing
+ *   ... daily                  fetch, collect (if a batch waits), index, the patch brain's total (leaguebot-brain.mjs):
+ *                              what SERVER's daily task runs; sends nothing
  *
  * `notes` writes `<out>\<patch>\notes.json` for the patch latest.json points at: Riot's notes page for that patch
  * (www.leagueoflegends.com; its Summoner's Rift change lines, never its prose) and Data Dragon's champions, items and runes
@@ -259,6 +260,14 @@ async function daily() {
     console.log(`collect: ${error instanceof Error ? error.message : error}`);
   }
   await steps.index(ctx);
+  // Last: the patch brain's total, from counts already on the disk (nothing is asked of anyone).
+  try {
+    const { runBrain } = await import('./leaguebot-brain.mjs');
+    await runBrain({ out: OUT });
+  } catch (error) {
+    failed = true;
+    console.log(`brain: ${error instanceof Error ? error.message : error} (yesterday's total stays)`);
+  }
   if (failed || process.exitCode) process.exitCode = 1;
 }
 
