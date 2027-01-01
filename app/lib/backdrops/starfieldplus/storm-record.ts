@@ -91,15 +91,15 @@ function step(book: Book, ch: Chapter): void {
   }
   eye.list = live;
   ch.going = ch.going.filter((s) => { const keep = tick - (own.get(s)?.ended ?? -Infinity) <= GONE; if (!keep) own.delete(s); return keep; });
-  if (tick === handed(ch.n)) inherit(book, ch);
+  if (tick >= handed(ch.n) && tick < handed(ch.n) + RUN.mix) inherit(book, ch);
   if (tick < handed(ch.n)) return;
   const [c, d] = [Math.cos(head.sunAt), Math.sin(head.sunAt)];
   const rows: Row[] = [];
   for (const s of [...eye.list, ...ch.going]) {
     const mine = own.get(s);
-    if (mine === undefined || tick - mine.who.born < LASTS) continue;
+    if (mine === undefined) continue;
     const at = new Float64Array(WIDE);
-    at.set([s.x * c + s.z * d, s.y, s.z * c - s.x * d, s.size, s.top, Math.min(1, ((tick - mine.who.born - LASTS) * STEP_S) / COMES) * (Number.isNaN(mine.ended) ? 1 : Math.max(0, 1 - ((tick - mine.ended) * STEP_S) / GOES))]);
+    at.set([s.x * c + s.z * d, s.y, s.z * c - s.x * d, s.size, s.top, Math.min(1, Math.max(0, ((tick - mine.who.born - LASTS) * STEP_S) / COMES)) * (Number.isNaN(mine.ended) ? 1 : Math.max(0, 1 - ((tick - mine.ended) * STEP_S) / GOES))]);
     at.set(mine.way, WAY);
     at.set(mine.blown, BLOWN);
     rows.push({ who: mine.who, over: !Number.isNaN(mine.ended), into: mine.into, at });
@@ -107,12 +107,16 @@ function step(book: Book, ch: Chapter): void {
   ch.rows.set(tick, rows);
 }
 
-/** The hand-over: each storm of the new run that stands where one of the last does takes up its past. */
+/** The hand-over, and for as long as the two runs are mixed: each storm of the new run that stands where one of the last does takes up its past, be it too young yet to have been named. */
 function inherit(book: Book, ch: Chapter): void {
   if (ch.n % ANEW === 0) return;
-  const before = (book.chapters.get(ch.n - 1)?.rows.get(ch.head.tick) ?? []).filter((row) => !row.over);
+  const known = new Set([...ch.own.values()].map((mine) => mine.who));
+  const before = (book.chapters.get(ch.n - 1)?.rows.get(ch.head.tick) ?? []).filter((row) => !row.over && !known.has(row.who));
+  if (before.length === 0) return;
   const [c, d] = [Math.cos(ch.head.sunAt), Math.sin(ch.head.sunAt)];
-  const taken = new Set<Storm>();
+  // (Not one that is an old one already.)
+  const last = new Set((book.chapters.get(ch.n - 1)?.rows.get(ch.head.tick) ?? []).map((row) => row.who));
+  const taken = new Set<Storm>(ch.eye.list.filter((s) => last.has(ch.own.get(s)?.who as Who)));
   for (const row of before) {
     const [x, y, z] = [row.at[0] * c - row.at[2] * d, row.at[1], row.at[2] * c + row.at[0] * d];
     let [best, near] = [null as Storm | null, Math.cos(SAME)];
@@ -136,7 +140,8 @@ function write(book: Book, tick: number, most: number): boolean {
   const first = Math.floor((last % ANEW === 0 && last > n ? n : last) / ANEW) * ANEW;
   let left = most;
   for (let k = first; k <= last; k += 1) {
-    const to = k < last ? Math.max(handed(k + 1), k === n ? tick : -Infinity) : tick;
+    // (Of an older run all that it is mixed with the next.)
+    const to = k < n ? handed(k + 1) + RUN.mix - 1 : tick;
     let ch = book.chapters.get(k);
     if (ch?.rows.has(to)) continue;
     // (Time has gone back over what is no longer kept: from its beginning again.)
@@ -149,7 +154,7 @@ function write(book: Book, tick: number, most: number): boolean {
     }
   }
   // (Kept whole: this stretch and the one before it, for time run back; of the older ones, the hand-over.)
-  for (const [k, ch] of book.chapters) if (k > n + 1) book.chapters.delete(k); else if (k < n - 1 && ch.rows.size > 1) for (const t of ch.rows.keys()) if (t !== handed(k + 1)) ch.rows.delete(t);
+  for (const [k, ch] of book.chapters) if (k > n + 1) book.chapters.delete(k); else if (k < n - 1 && ch.rows.size > RUN.mix) for (const t of ch.rows.keys()) if (t < handed(k + 1)) ch.rows.delete(t);
   // (The next run got ready in its own time, so that its storms are there when it comes in.)
   const coming = book.chapters.get(n + 1);
   if (last === n && tick > (n + 1) * RUN.serves - RUN.warm) {

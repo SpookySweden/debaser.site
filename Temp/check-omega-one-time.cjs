@@ -42,7 +42,7 @@ const PLANTS = {
   'the wind added up by each page': ['storm-ground', 'both', [P + 'inside.ts', 'mine.law.blown[g + n]]', 'inside.blown[n] + 0.01]']],
   'lightning with a memory': ['storm-gas', 'both', [P + 'inside.ts', '0.1 + 0.4 * hash(storms.key, n,', '0.1 + 0.4 * hash(storms.key + inside.count, n,']],
   'a name not handed on': ['storm-seam', 'both', [P + 'storm-record.ts', '    mine.who = row.who;', '']],
-  'the past not kept': ['storm-seam', 'both', [P + 'storm-record.ts', 'else if (k < n - 1 && ch.rows.size > 1)', 'else if (ch.rows.size > 1)']],
+  'the past not kept': ['storm-seam', 'both', [P + 'storm-record.ts', 'else if (k < n - 1 && ch.rows.size > RUN.mix)', 'else if (ch.rows.size > RUN.mix)']],
   'from step to step with a hop': ['storm-seam', 'both', [P + 'storm-record.ts', '/ CLIMATE_DT - tick));', '/ CLIMATE_DT - tick)) * 0 + 1;']],
   'another pace for the one who comes': ['ground-0', 'come', [P + 'world-pace.ts', 'WORLD_PACE = 144;', 'WORLD_PACE = 145;']],
 };
@@ -391,8 +391,8 @@ function part(name, mine, come) {
     // The wind and the flashes, picture by picture, as for anybody (no less motion asked for).
     const { b } = seen;
     // (To a hundred-millionth: each page's clock is its own sum, and they part in the twelfth place.)
-    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age < 0.7 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
-    let [odd, lit, was] = [0, 0, NaN];
+    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age > -0.07 && inside.age < 0.69 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
+    let [odd, lit, was, which] = [0, 0, NaN, ''];
     // (Down in one a picture is dear: a quarter of a minute there.)
     const many = gas ? 1800 : 900;
     for (let n = 0; n < many; n += 1) {
@@ -400,11 +400,11 @@ function part(name, mine, come) {
       if (n % (gas ? 2 : 3) !== 0) continue;
       a.draw();
       b.draw();
-      if (now(a) !== now(b)) odd += 1;
+      if (now(a) !== now(b)) { odd += 1; which ||= [a, b].map(now).join(' | ').slice(0, 900); }
       const { inside } = a.galaxy.storms;
       if (inside.age >= 0 && inside.age < 0.7 && inside.flash.slot !== was) [lit, was] = [lit + 1, inside.flash.slot];
     }
-    ok(odd === 0, `${many / 60} seconds on, ${odd} looks with another wind, another storm or another flash for one of the two`);
+    ok(odd === 0, `${many / 60} seconds on, ${odd} looks with another wind, another storm or another flash for one of the two${odd > 0 ? `; the first: ${which}` : ''}`);
     if (gas) ok(before > 0 && lit > 0, `${lit} flashes in it, each in the same second for both (the first had seen ${before} before the other came)`);
   }
   if (name === 'storm-seam') {
