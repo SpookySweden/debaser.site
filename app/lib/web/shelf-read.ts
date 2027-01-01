@@ -7,6 +7,8 @@
  * - `day`: the newspapers and weeklies the Internet Archive holds of one day (their names say the day), `magazines`: those of a decade,
  *   `papers`: either, by the words of a name. Never an access-restricted item.
  *
+ * - `songs`, `aloud`, `radio`: what the Archive holds to hear, by sort, or by words of a name or of who made it.
+ *
  * Read live and stored nowhere but in the day-long answer cache. An item's date is the day or year the thing came out (an Archive
  * row elsewhere on the site wears the day it was put up).
  */
@@ -14,12 +16,12 @@ import { toWebItem as archiveItem, IA_FIELDS } from './adapters/internet-archive
 import { safeFetchJson, type FetchLike } from './safe-fetch';
 import { plausibleIsoDate, sanitiseText } from './sanitise';
 import { BOOKS_FIELDS, toBookItem } from './search/providers/books';
-import { BOOK_SORTS, type BookSort, type ShelfAnswer, type ShelfName } from './shelf';
+import { BOOK_SORTS, isSoundShelf, SOUND_ALL, SOUND_SORTS, type ShelfAnswer, type ShelfName, type SoundShelf } from './shelf';
 import type { WebItem } from './types';
 import { buildUrl } from './urls';
 
 /** `words`: letters and digits only (`searchText`); `day` and `decade` are checked by the route. */
-export type ShelfAsk = { of: ShelfName; sort: BookSort; day: string; decade: number; words: string; page: number };
+export type ShelfAsk = { of: ShelfName; sort: string; day: string; decade: number; words: string; page: number };
 export type ShelfDeps = { fetch: FetchLike; now?: () => Date };
 
 const LIBRARY = 'openlibrary.org';
@@ -30,7 +32,7 @@ const TIMEOUT_MS = 15_000;
 
 /* ---------------------------------------------------------------- books */
 
-export function bookShelfUrl(sort: BookSort, page: number): string {
+export function bookShelfUrl(sort: string, page: number): string {
   const subject = (BOOK_SORTS.find((each) => each.id === sort) ?? BOOK_SORTS[0]).subject;
   return buildUrl(LIBRARY, ['search.json'], [
     ['q', `subject:"${subject}" ebook_access:public language:eng`],
@@ -155,10 +157,52 @@ async function papers(ask: ShelfAsk, deps: ShelfDeps): Promise<ShelfAnswer> {
   return { items, next: found > ask.page * ROWS && ask.page < SHELF_PAGES ? String(ask.page + 1) : null, problem: null };
 }
 
+/* ---------------------------------------------------------------- what one hears */
+
+export function soundShelfUrl({ of, sort, words, page }: { of: SoundShelf; sort: string; words: string; page: number }): string {
+  const all = words.split(' ').join(' AND ');
+  const wanted = words === '' ? (SOUND_SORTS[of].find((each) => each.id === sort) ?? SOUND_SORTS[of][0]).wanted : `${SOUND_ALL[of]} AND (title:(${all}) OR creator:(${all}))`;
+  return buildUrl(ARCHIVE, ['advancedsearch.php'], [
+    ['q', `${wanted} AND NOT access-restricted-item:true`],
+    ...[...IA_FIELDS, 'runtime'].map((field) => ['fl[]', field] as const),
+    // (The count decides the order and is never read.)
+    ['sort[]', 'downloads desc'],
+    ['rows', String(ROWS)],
+    ['page', String(page)],
+    ['output', 'json'],
+  ]);
+}
+
+/** "0:17:31" or "29:50" in seconds; what is written any other way is not known. */
+function runtimeOf(value: unknown): number | undefined {
+  const text = String([value].flat()[0] ?? '');
+  if (!/^\d{1,3}(:\d{2}){1,2}$/.test(text)) return undefined;
+  const seconds = text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+  return seconds > 0 ? seconds : undefined;
+}
+
+async function sounds(ask: ShelfAsk & { of: SoundShelf }, deps: ShelfDeps): Promise<ShelfAnswer> {
+  const body = (await safeFetchJson(soundShelfUrl(ask), { allowedHosts: [ARCHIVE], fetchImpl: deps.fetch, timeoutMs: TIMEOUT_MS })) as { response?: { docs?: unknown; numFound?: unknown } } | null;
+  const docs = body?.response?.docs;
+  if (!Array.isArray(docs)) return { items: [], next: null, problem: 'COULD NOT READ' };
+  const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
+  const items: WebItem[] = [];
+  for (const doc of docs) {
+    const item = archiveItem(doc, fetchedAt);
+    if (item === null || item.kind !== 'audio' || items.some((seen) => seen.id === item.id)) continue;
+    const seconds = runtimeOf((doc as { runtime?: unknown }).runtime);
+    // (1000 is how a shelf says: nobody knows. A radio show and a book read aloud wear the day they were put up, so theirs is not said.)
+    const made = ask.of === 'songs' ? plausibleIsoDate([(doc as { date?: unknown }).date].flat()[0], fetchedAt) : undefined;
+    items.push({ ...item, publishedAt: made ?? '1000-01-01T00:00:00.000Z', ...(seconds === undefined ? {} : { durationSeconds: seconds }) });
+  }
+  const found = typeof body?.response?.numFound === 'number' ? body.response.numFound : 0;
+  return { items, next: found > ask.page * ROWS && ask.page < SHELF_PAGES ? String(ask.page + 1) : null, problem: null };
+}
+
 /** One page of one shelf. Never throws: a failure is one line, with nothing of the error in it. */
 export async function readShelf(ask: ShelfAsk, deps: ShelfDeps): Promise<ShelfAnswer> {
   try {
-    return await (ask.of === 'books' ? books(ask, deps) : papers(ask, deps));
+    return await (ask.of === 'books' ? books(ask, deps) : isSoundShelf(ask.of) ? sounds({ ...ask, of: ask.of }, deps) : papers(ask, deps));
   } catch {
     return { items: [], next: null, problem: 'NO ANSWER' };
   }
