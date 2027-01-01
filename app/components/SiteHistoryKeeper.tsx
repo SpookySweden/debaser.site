@@ -10,6 +10,7 @@ import {
   paneNamed,
   placeFor,
   savePlace,
+  sheetOnTop,
   WINDOW_PANE,
   writePlaces,
   type PanePlaces,
@@ -106,6 +107,8 @@ export default function SiteHistoryKeeper() {
 
     const onTraverse = () => {
       restoring?.();
+      // Shutting a sheet is a step back too, but to the page it lies on: what was chosen in it may have moved that page on purpose.
+      if (sheetOnTop()) return;
       const place = placeFor(currentEntryKey());
       if (place !== null) restore({ ...place });
     };
