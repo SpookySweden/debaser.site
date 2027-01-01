@@ -227,6 +227,7 @@ const PARTS = {
       await walkIn(page, async () => {}, 200, 120);
       await page.click('[data-door-google]');
       await inside(page);
+      await stir(page);
       await sleep(1300);
       await page.tap('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]');
@@ -249,6 +250,7 @@ const PARTS = {
       await walkIn(page, async () => {}, 200, 120);
       await page.click('[data-door-google]');
       await inside(page);
+      await stir(page);
       await sleep(1300);
       await page.click('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
@@ -363,6 +365,15 @@ async function drawDot(page) {
     addEventListener('pointerdown', (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.clientX}px,${event.clientY}px)`; setTimeout(() => { dot.style.opacity = '0'; }, 380); }, { capture: true, passive: true });
   });
 }
+
+/** A film gets a picture only when something moves, and may miss the last one: one dot moves in a corner until it has it. */
+const stir = (page) => page.evaluate(() => {
+  const speck = document.createElement('div');
+  speck.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;z-index:9999;background:#000';
+  document.body.appendChild(speck);
+  let n = 0;
+  const timer = setInterval(() => { speck.style.opacity = n % 2 === 0 ? '0.5' : '1'; n += 1; if (n > 12) { clearInterval(timer); speck.remove(); } }, 90);
+});
 
 async function filmed(browser, page, cdp, size, act) {
   const frames = [];
