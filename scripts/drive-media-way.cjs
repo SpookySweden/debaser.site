@@ -103,6 +103,8 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       for (const each of list.getEntries()) {
         // (What goes away because another list was asked for has not jumped.)
         if (each.hadRecentInput || (each.sources ?? []).every((one) => one.currentRect.width === 0)) continue;
+        // (The reader is a page of its own: its keys move as a book comes, and are not what is held here.)
+        if (/\/read\//.test(window.location.pathname)) continue;
         window.__moved += each.value;
         // What moved, from where to where, and when: a red line that says nothing helps nobody.
         for (const { node, previousRect: a, currentRect: b } of (each.sources ?? []).slice(0, 2)) window.__what.push(`${Math.round(each.startTime)} ms ${each.value.toFixed(3)} ${node?.nodeName}.${String(node?.className ?? '').slice(0, 24)} in ${document.querySelector('.disc-root')?.dataset.near} ${Math.round(a.x)},${Math.round(a.y)} > ${Math.round(b.x)},${Math.round(b.y)}`);
