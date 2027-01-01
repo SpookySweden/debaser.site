@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @serial: a stopwatch on a REAL graphics card. The new land (?land=1), main beside this tree, by the page's own camera over the prepared landing: one fall from orbit to the ground, each picture timed, and stills at ten heights side by side.
-//   node Temp/land-rides/card.cjs [--was origin/main] [--pictures 900] --shots Temp/land-rides/card-out      Nothing beside it.
+//   node Temp/land-rides/card.cjs --player Temp/fly-the-land/on.js [--was origin/main] [--pictures 900] --shots Temp/land-rides/card-out      Nothing beside it.
 //   ... --cost 3 [--legs fall,15000,3000,700,160,1.7] [--each 240] [--any-card]     WHAT IT COSTS: both trees by turns, so many pairs, a browser of its own for each ride; a fall from 40 km to 40 m and a whole turn at each height. Each picture timed twice: the page's
 //   own thread, and till the card has done it (one cell read back). --any-card: a software card too, for old against new alone.
 'use strict';
@@ -13,7 +13,7 @@ async function serve(trees) {
   const asked = {}; const server = http.createServer((q, a) => {
     const [, tree, ...rest] = q.url.split('?')[0].split('/'), name = rest.join('/'); let body = null, type = 'text/javascript';
     if (tree === '') { body = '<!doctype html><title>fly</title>'; type = 'text/html'; } else if (tree === 'land') { const f = path.join(ROOT, 'public/land', name); body = fs.existsSync(f) ? fs.readFileSync(f) : null; type = 'application/octet-stream'; (asked.land ??= []).push(name); }
-    else if (name === 'thread.js' || name === 'on.js') body = fs.readFileSync(path.join(ROOT, 'Temp/fly-the-land', name)); else { (asked[tree] ??= []).push(name); body = code(trees[tree] ?? ROOT, name); }
+    else if (name === 'on.js') body = fs.readFileSync(path.resolve(arg('--player'))); else { (asked[tree] ??= []).push(name); body = code(trees[tree] ?? ROOT, name); }
     a.writeHead(body === null ? 404 : 200, { 'content-type': type }); a.end(body ?? ''); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${server.address().port}/`, asked, close: () => server.close() };
 }
