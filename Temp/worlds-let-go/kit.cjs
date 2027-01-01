@@ -27,7 +27,9 @@ async function open({ which = 'new', plants = [], W = 480, H = 270, at = null, f
   S.AUTO.on = false;
   const pace = { now: 0 };
   // (`at`: a moment of the real clock, to know a page's worlds beforehand.)
-  S.CYCLICAL_CLOCK.now = () => Math.round((at ?? C.CYCLE_EPOCH + 24.3 * 3_600_000) + pace.now);
+  // (THE SHARED PACE: the universe's moment by its own sum of this clock; a tree without it goes by the clock itself.)
+  S.CYCLICAL_CLOCK.real = () => Math.round((at ?? C.CYCLE_EPOCH + 24.3 * 3_600_000) + pace.now);
+  S.CYCLICAL_CLOCK.now = () => (C.universeMs === undefined ? S.CYCLICAL_CLOCK.real() : C.universeMs(S.CYCLICAL_CLOCK.real()));
   let seed = 7;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   Math.random = random;
