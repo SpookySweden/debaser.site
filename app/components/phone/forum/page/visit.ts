@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { newestOf, settle, type Settled } from '../../../../lib/forum/one-page';
+import { newestOf, settle, withPins, type Settled } from '../../../../lib/forum/one-page';
 import { accountOf, GUEST_ACCOUNT, loadMarks, subscribeToMergedMarks } from '../../../../lib/forum/read-state';
-import type { ForumComment, ForumThread } from '../../../../lib/forum/types';
+import type { ForumComment, ForumThread, ThreadPin } from '../../../../lib/forum/types';
 import { useAuth } from '../../../AuthProvider';
 import { forgetKeptScroll } from '../../../disc/use-kept-scroll';
 import { useForum } from '../../../ForumProvider';
@@ -18,6 +18,8 @@ type Visit = {
   settled: Settled;
   /** Settled from the board kept in this browser, before the fresh one was read. */
   early: boolean;
+  /** The pins it was settled with. */
+  pins: readonly ThreadPin[];
   /** Posts whose answers one unfolded. */
   whole: readonly string[];
   /** How many of the older posts lie open. */
@@ -62,7 +64,7 @@ export function useVisit(openAt: number) {
   const me = account === GUEST_ACCOUNT ? null : account;
   const now = useSyncExternalStore(subscribe, () => visit, () => null);
 
-  const fresh = (early: boolean) => put({ account, settled: settle(threads, pins, loadMarks(account), me, Date.now()), early, whole: [], open: openAt, sentPosts: [], sentAnswers: [] });
+  const fresh = (early: boolean) => put({ account, settled: settle(threads, pins, loadMarks(account), me, Date.now()), early, pins, whole: [], open: openAt, sentPosts: [], sentAnswers: [] });
 
   useEffect(() => {
     if (left !== null && Date.now() - left > AWAY_MS) {
@@ -80,6 +82,8 @@ export function useVisit(openAt: number) {
     // The fresh board takes the kept one's place, unless somebody is already reading: then what it brings waits.
     if (visit === null || visit.account !== account || (visit.early && ready && pageTop() < 8)) fresh(!ready);
     else if (visit.early && ready) changeVisit(() => ({ early: false }));
+    // Under somebody who is already reading nothing moves.
+    if (visit !== null && visit.pins !== pins) changeVisit((old) => ({ pins, ...(pageTop() < 8 ? { settled: withPins(old.settled, threads, pins, me, Date.now()) } : {}) }));
   });
 
   // What one has read on another machine is told a moment after one comes in: settled anew with it, unless one is already reading.

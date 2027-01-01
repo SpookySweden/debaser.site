@@ -24,7 +24,7 @@ import {
 import { drawWorlds } from './draw-worlds';
 import { pickLines } from './draw-orbits';
 import { farNow, ownSun } from './faraway';
-import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
+import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, orbitTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
@@ -296,7 +296,7 @@ export function drawSystems(f: DrawGas) {
           for (let c = 0; c < others.length; c += 1) {
             const comp = others[c];
             if (pair === null && comp.shows === undefined) continue;
-            placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+            placeOnOrbit(comp.orbit, orbitTime(state, k), TWO_AT);
             const ex = ((TWO_AT.x * camera.rx + TWO_AT.y * camera.ry + TWO_AT.z * camera.rz) * focal) / depth;
             const ey = (-(TWO_AT.x * camera.ux + TWO_AT.y * camera.uy + TWO_AT.z * camera.uz) * focal) / depth;
             let [dx, dy] = [Math.round(ex), Math.round(ey)];
@@ -369,7 +369,7 @@ export function drawSystems(f: DrawGas) {
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
         const planet = system.planets[p];
         if (planet.lost === true) continue;
-        placeOnOrbit(planet, simTime(state), at);
+        placeOnOrbit(planet, orbitTime(state, k), at);
         const hp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
         project(camera, hp.x, hp.y, hp.z, w, h, haloAt);
         if (haloAt.depth < NEAR_PLANE) continue;
@@ -415,7 +415,7 @@ export function drawSystems(f: DrawGas) {
       for (let c = 0; c < others.length && drawn < MOST_DRAWN; c += 1) {
         const comp = others[c];
         if (pair === null && comp.shows === undefined) continue;
-        placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+        placeOnOrbit(comp.orbit, orbitTime(state, k), TWO_AT);
         const cp = stretched(state, system, null, bx, by, bz, TWO_AT, NO_MOON, drawnAt);
         project(camera, cp.x, cp.y, cp.z, w, h, where);
         if (where.depth <= NEAR_PLANE || where.depth / gearG > farSys) continue;

@@ -27,6 +27,8 @@ export type VinylLook = {
   face: number;
   /** How hard it is pushed, 0 to 1: the light widens with speed. */
   rush: number;
+  /** Each place a record of its own (`?alive=1`): where the next one lies from this one, in CSS pixels; its light is `lightB`. */
+  next?: { x: number; y: number };
 };
 
 const VERTEX = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -36,7 +38,8 @@ precision highp float;
 uniform vec2 uSize;
 uniform float uCell;
 uniform vec3 uDisc;
-uniform float uRim, uRecord, uMix, uPage, uFace, uRush;
+uniform float uRim, uRecord, uMix, uPage, uFace, uRush, uOwn;
+uniform vec2 uNext;
 uniform vec3 uFieldA, uFieldB, uLightA, uLightB, uPaper, uVinyl, uHot;
 
 float b2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
@@ -49,16 +52,20 @@ void main(){
   vec2 cell = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) - .5;
   float d = b8(cell) + 1. / 128.;
   vec2 q = (cell + .5) * uCell - uDisc.xy;
+  // Of two records side by side, the nearer one is the one that is seen here.
+  float other = uOwn * step(length(q - uNext), length(q));
+  vec2 whole = q;
+  q -= uNext * other;
   float flat_ = max(uFace, .02);
   vec2 v = vec2(q.x / flat_, q.y);
   float r = length(v) / uDisc.z;
   float a = atan(v.y, v.x);
 
   // The field: the next place's ink sweeps in round the record, both ways at once, from the foot up.
-  float round_ = abs(a + 1.5708); round_ = min(round_, 6.2832 - round_) / 3.1416;
+  float round_ = abs(mix(a, atan(whole.y, whole.x), uOwn) + 1.5708); round_ = min(round_, 6.2832 - round_) / 3.1416;
   float come = clamp(uMix * 1.7 - (1. - round_) * .7, 0., 1.);
   vec3 field = come > d ? uFieldB : uFieldA;
-  vec3 light = uMix > d ? uLightB : uLightA;
+  vec3 light = mix(uMix, other, uOwn) > d ? uLightB : uLightA;
 
   if (r > 1.) { gl_FragColor = vec4(field, 1.); return; }
 
@@ -73,6 +80,8 @@ void main(){
   shine *= mix(.55, 1.05, warp) * mix(.45, 1., ring) * mix(.2, 1., song);
   shine += .01 + .2 * smoothstep(.78, 1., ring) * (.55 + .45 * warp);
   shine *= smoothstep(.27, .34, r) * .35 + .65;
+  // A record of its own is pressed in its own colour.
+  shine += uOwn * (.06 + .34 * smoothstep(.35, .9, ring)) * mix(.35, 1., song);
 
   vec3 ink = shine > d ? light : uVinyl;
   if (shine > .8 + d * .55) ink = uHot;
@@ -92,7 +101,7 @@ void main(){
   gl_FragColor = vec4(ink, 1.);
 }`;
 
-const NAMES = ['uSize', 'uCell', 'uDisc', 'uRim', 'uRecord', 'uMix', 'uPage', 'uFace', 'uRush', 'uFieldA', 'uFieldB', 'uLightA', 'uLightB', 'uPaper', 'uVinyl', 'uHot'] as const;
+const NAMES = ['uSize', 'uCell', 'uDisc', 'uRim', 'uRecord', 'uMix', 'uPage', 'uFace', 'uRush', 'uFieldA', 'uFieldB', 'uLightA', 'uLightB', 'uPaper', 'uVinyl', 'uHot', 'uOwn', 'uNext'] as const;
 
 export class Vinyl {
   private gl: WebGLRenderingContext;
@@ -165,6 +174,8 @@ export class Vinyl {
     gl.uniform1f(at.uPage, look.page);
     gl.uniform1f(at.uFace, look.face);
     gl.uniform1f(at.uRush, look.rush);
+    gl.uniform1f(at.uOwn, look.next === undefined ? 0 : 1);
+    gl.uniform2f(at.uNext, look.next?.x ?? 0, look.next?.y ?? 0);
     gl.uniform3fv(at.uFieldA, look.fieldA);
     gl.uniform3fv(at.uFieldB, look.fieldB);
     gl.uniform3fv(at.uLightA, look.lightA);

@@ -173,7 +173,7 @@ const PLANTS = {
   LOWS: [['terrain/globe.ts', 'const slant = 0.35 + 1.5 * u(4);', 'const slant = 1;'], ['terrain/globe.ts', 'const bend = -0.6 + 2.4 * u(5);', 'const bend = 0;']],
   ONE_EYE: [['terrain/globe.ts', '(WALL + 0.6) * Math.sqrt(body)', '0 * body'], ['terrain/globe.ts', 'const ARMS = 0.78;', 'const ARMS = 0.4;']],
   COVER: [['terrain/climate-first.ts', 'clamp((0.24 + 1.2 * Math.sqrt', 'clamp(0.35 * (0.24 + 1.2 * Math.sqrt']],
-  SIDES: [['climate.ts', '=> 1 / (1 + Math.abs(c.spin - c.orbit.n) * (FEELS_THIN + FEELS_THICK * c.thick));', '=> 1;']],
+  SIDES: [['climate.ts', '=> 1 / (1 + Math.abs(sunGoes(c)) * (FEELS_THIN + FEELS_THICK * c.thick));', '=> 1;']],
   CRUMBS: [['terrain/rivers.ts', 'const DRIES = 0.86;', 'const DRIES = 0;'], ['terrain/rivers.ts', 'const LAKE_SEEN = 14;', 'const LAKE_SEEN = 0;']],
   GIVEN: [['climate.ts', 'Math.min(1, cover * (c.gives ?? 1))', 'cover']],
   GREAT: [['climate.ts', 'Math.cos((i + 0.5) * D_LON - eye.lon)', 'Math.cos((i + 0.5) * D_LON - eye.lon - 2)']],

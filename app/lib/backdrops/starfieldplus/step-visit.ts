@@ -15,7 +15,7 @@ import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './un
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { isBanded } from './edits';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
-import { type Pose, type StarState, type Visit, num, simTime, skyNow } from './state';
+import { type Pose, type StarState, type Visit, num, orbitTime, skyNow } from './state';
 import {
   TERRAIN_FLOOR, angleOf, newBasis, placeFromTerrain, planetTurn, slowing, sunOver, terrainCanFollow, terrainStep, toPlanet,
 } from './step-ground';
@@ -383,7 +383,7 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
   // held back (to the most it may go) that frame. (The hop past a planet: 4.27 to 3.38 away in a frame.)
   // (Nearer as it is drawn: by its depth along the view (the way the camera looked last frame), for one off to the side grows
   // as its depth closes, passed by; one behind or level with the camera, by how far it is.)
-  const time = simTime(state);
+  const time = orbitTime(state, visit.system);
   const [lx, ly, lz] = [camera.fx, camera.fy, camera.fz];
   const nearer = (p: Vec, q: Vec, bx: number, by: number, bz: number): boolean => {
     const [was, now] = [(bx - p.x) * lx + (by - p.y) * ly + (bz - p.z) * lz, (bx - q.x) * lx + (by - q.y) * ly + (bz - q.z) * lz];

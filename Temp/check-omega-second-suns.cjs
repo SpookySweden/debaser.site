@@ -93,7 +93,7 @@ const PLANTS = {
   'opposite-ones-put-each-other-out': [LISTS, 's.lit2[n] = litShare(best / most);', 's.lit2[n] = litShare(best / most) * (1 - part);'],
   'its-colour-changes-in-one-step': [LISTS, 's.part3[n] > 0 ? mix(', 'false ? mix('],
   'the-third-one-left-out-of-the-sky': [LISTS, 'if (c < 0 || c >= pair.length) continue;', 'if (c !== 0) continue;'],
-  'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);', ''],
+  'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, orbitTime(state, k), drawn, camera);', ''],
   'ring-dark-in-the-firsts-shadow': [GIANTS, 'if (two === undefined) continue;', 'continue;'],
   'ring-lit-where-neither-reaches': [GIANTS, 'if (other < 0 && reach * reach - other * other < 1) continue;', ''],
   'the-view-flips': [GO, 'go.stand += (far - go.stand) * STAND_EASE;', 'go.stand = far;'],

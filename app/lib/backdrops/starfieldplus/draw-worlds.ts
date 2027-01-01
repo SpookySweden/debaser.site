@@ -19,7 +19,7 @@ import { beaconed } from './draw-marks';
 import { drawMoons, drawRails } from './draw-moons';
 import { drawOrbit } from './draw-orbits';
 import { LIMB_FROM } from './framing';
-import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, simTime, worldClock } from './state';
+import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, dayTime, orbitTime } from './state';
 import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched, sunIn } from './whereabouts';
 import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
@@ -95,7 +95,7 @@ export function drawWorlds({
       state, pixels, w, h, gearG, camera, black, planetInk, size, readable, orbitsShown, focal, staged, farSys, airy, k, system, bx, by, bz,
       depth, bentX, bentY, gearHere, near, sunCol, fade, p, planet,
     });
-    placeOnOrbit(planet, simTime(state), at);
+    placeOnOrbit(planet, orbitTime(state, k), at);
     const pp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
     const px = pp.x, py = pp.y, pz = pp.z;
     // The planet followed is placed however near it is (SKYLINE brings a small one nearer than NEAR_PLANE).
@@ -178,12 +178,12 @@ export function drawWorlds({
       s.cap[drawn] = Math.PI / 2;
     }
     // TWO SUNS: a world of a pair is lit by its brightest other sun too (two lit sides, two shadows; `two-suns.ts`).
-    if (pair !== null) twoLight(system, pair, at, simTime(state), drawn, away < LIMB_FROM ? face : camera);
+    if (pair !== null) twoLight(system, pair, at, orbitTime(state, k), drawn, away < LIMB_FROM ? face : camera);
     s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
     s.which[drawn] = k * 16 + p + 1;
     s.bands[drawn] = isBanded(planet) ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
     // TURNS (T1): its own axis and turning (turns.ts), in the frame its light is in; the lean across the screen from it.
-    s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, worldClock(state), simTime(state), away < LIMB_FROM ? face : camera, PLANET_SPIN);
+    s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, dayTime(state, k), orbitTime(state, k), away < LIMB_FROM ? face : camera, PLANET_SPIN);
     s.tilt[drawn] = poleRoll(s.frame, drawn * 9);
     s.air[drawn] = skyAir(planet);
     s.system[drawn] = k;

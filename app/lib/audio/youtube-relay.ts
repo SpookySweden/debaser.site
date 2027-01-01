@@ -6,7 +6,8 @@ import { buildUrl } from '../web/urls';
  * YouTube's sound, relayed through the site so the sound graph can measure it (Luke, 2026-11-16: "both", the fallback to
  * listening to the tab). Server only. The graph's hidden player asks `/api/audio/relay/<id>` for a slice at a time; this
  * finds the video's smallest audio file through InnerTube's player answer (the JSON YouTube's own apps ask for) and
- * passes that slice through. The sound is played by nobody: the page only measures it.
+ * passes that slice through. The graph only measures it. THE DISC's scratch (`app/lib/disc/video-song.ts`, behind `?alive=1`) has the
+ * page play it: while a hand is on the record, and until YouTube's own player has caught up, in place of that player's sound.
  *
  * The risks, said once:
  * - **double data**: the reader's browser fetches the sound twice, once in YouTube's player and once here (the smallest

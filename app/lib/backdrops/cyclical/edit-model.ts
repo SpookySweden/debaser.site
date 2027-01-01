@@ -5,6 +5,7 @@ import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
 import { mixedWords } from '../starfieldplus/terrain/climate-first';
 import { firstFacts, type WorldKind } from '../starfieldplus/terrain/planet';
+import { DAY_SCALE, ONE_TIME } from '../starfieldplus/world-pace';
 import { addBody, newWorld, substep, type World } from './nbody';
 
 /**
@@ -588,6 +589,8 @@ function named<K extends string>(table: Record<K, number>, what: Record<K, strin
 const LENGTH_UNITS = units([['AU', 1, 'ONE AU IS THE EARTH\'S DISTANCE FROM THE SUN'], ['MILLION KM', 149.597_870_7, 'MILLIONS OF KILOMETRES'], ["SUN'S", 215.03, "THE SUN'S OWN SIZE, FROM ITS MIDDLE TO ITS EDGE"]]);
 const SPEED_UNITS = units([['KM/S', 1, 'KILOMETRES A SECOND'], ['MILES/S', 0.621_371, 'MILES A SECOND'], ['AU/YEAR', 1 / 4.740_47, 'THE EARTH\'S DISTANCE FROM THE SUN, A YEAR']]);
 const HEAT_UNITS = units([['K', 1, 'KELVIN: DEGREES ABOVE THE COLDEST THERE IS'], ['°C', 1, 'CELSIUS: WATER FREEZES AT 0', -273.15]]);
+/** ONE TIME: a turning is counted by the world's own hours (one second of `TURNS/MIN`'s minute stands for `DAY_SCALE` seconds of them), not as you watch. */
+const SPIN_A_DAY = units([['TURNS/DAY', 86_400 / (60 * DAY_SCALE), 'TURNS IN 24 HOURS']]);
 const UNITS_OF: Partial<Record<RowKey, readonly Unit[]>> = {
   density: units([['G/CM3', 1, 'GRAMS A CUBIC CENTIMETRE: WATER IS 1'], ['EARTHS', 1 / 5.51, 'TIMES THE EARTH\'S DENSITY']]),
   gravity: units([['G', 1, "TIMES THE EARTH'S PULL AT ITS SURFACE"], ['M/S2', 9.81, 'METRES A SECOND, EVERY SECOND']]),
@@ -945,9 +948,9 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
   }
   if (b.role === 'planet' || b.role === 'moon' || (b.role === 'added' && !big)) {
-    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS AS YOU WATCH, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS A MINUTE', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
-    // Its day by the same clock as its YEAR (about 11.3 seconds a year at TIME 1), so the two read together.
-    if (b.spin !== 0) rows.push(worked('day', 'DAY', 'WORKED OUT: ONCE ROUND ITS OWN AXIS, BY THE CLOCK ITS YEAR IS COUNTED IN', 'EARTH DAYS', ((2 * Math.PI) / Math.abs(b.spin)) * UNITS.yearsPerSecond * 365.25));
+    rows.push(range('spin', 'SPIN', ONE_TIME.on ? 'HOW OFTEN IT TURNS IN 24 HOURS (UNDER 0: BACKWARDS)' : 'HOW FAST IT TURNS AS YOU WATCH, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS A MINUTE', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
+    // Its day by the same clock as its YEAR (about 11.3 seconds a year at TIME 1), so the two read together. (ONE TIME: a second of turning stands for `DAY_SCALE`, a second of its rail for `YEAR_SCALE`, which is the same 11.3 seconds a year.)
+    if (b.spin !== 0) rows.push(worked('day', 'DAY', 'WORKED OUT: ONCE ROUND ITS OWN AXIS, BY THE CLOCK ITS YEAR IS COUNTED IN', 'EARTH DAYS', ((2 * Math.PI) / Math.abs(b.spin)) * (ONE_TIME.on ? DAY_SCALE / 86_400 : UNITS.yearsPerSecond * 365.25)));
     rows.push(range('axis', 'AXIS', 'HOW FAR ITS AXIS LEANS', 'DEG', b.axis * DEG, -90, 90, 1));
   }
   const aim = aimOf(state, b);
@@ -989,7 +992,7 @@ function dress(state: EditState, b: EditBody, rows: Row[]): Row[] {
   for (const row of rows) {
     if (row.key === 'mass') row.units = sun ? named(MASS_IN_EARTHS, MASS_WHAT, 'SUNS') : named(MASS_IN_EARTHS, MASS_WHAT, 'EARTHS');
     else if (row.key === 'radius') row.units = sun ? named(SIZE_IN_EARTHS, SIZE_WHAT, "SUN'S") : named(SIZE_IN_EARTHS, SIZE_WHAT, 'EARTHS');
-    else if (UNITS_OF[row.key]) row.units = UNITS_OF[row.key];
+    else if (UNITS_OF[row.key]) row.units = row.key === 'spin' && ONE_TIME.on ? SPIN_A_DAY : UNITS_OF[row.key];
     if (linked && LINKED.has(row.key)) {
       row.held = !rule && held === row.key;
       if (row.held) row.locked = HELD_WHY;
