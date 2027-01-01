@@ -222,7 +222,22 @@ function TopBarWindowKeys({ hover }: { hover: CSSProperties }) {
         ⌕ SEARCH
       </button>
       <ReportsKey hover={hover} />
+      <OpsKey hover={hover} />
     </>
+  );
+}
+
+/**
+ * OPS, for the site's owner only (Luke, 2027-01-01): the way to /admin/ops from inside the installed app, which has no address
+ * bar. Drawn by the same rule as REMOTE; the page's numbers are refused by the server to everybody else anyway.
+ */
+function OpsKey({ hover }: { hover: CSSProperties }) {
+  const { role } = useModeration();
+  if (!role.owner) return null;
+  return (
+    <Link href="/admin/ops" prefetch={false} className={`${wordClass(false)} module-key`} style={hover} data-ops-key {...explain('Opens OPS: what is being built, what waits on you, what is done and where Claude goes.', 'Only your account has this key, and only your account can read the page.')}>
+      OPS
+    </Link>
   );
 }
 
