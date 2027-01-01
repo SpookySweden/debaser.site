@@ -96,7 +96,7 @@ The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on fo
 - **Words above, record below.** Every place is a record of its own in its own colour. A sideways swipe on the words brings the next one, one a
   swipe (`releaseOne` in `spin.ts`), with its neighbours' names small beside it and the eight colours over it. The record never chooses a place:
   it is for what is playing. OPEN is tapped, or pulled up. Up on the words is the sky. What the sky hears is the song's own element, which is silent
-  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round. OMEGA's hole goes by with its record.
+  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round; the same for a YouTube video, until it is let go. OMEGA's hole goes by with its record.
 - **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
   the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
   second, quick and one way, it is a flick: to the left the next song, to the right the one before, as on the words. PREV and NEXT at the foot do it by a tap.
@@ -109,9 +109,15 @@ The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on fo
 - **What the needle reads:** `song`, the whole song's samples (a file whose host lets a page read it, up to 8 minutes and 30 MB, not on a metered
   line); `ring`, the last 24 seconds heard (longer files, metered lines, until the samples are there); `plate`, a record of our own made from noise, for
   players and hosts that give nobody their samples: the song waits under it, a video goes down to a fifth of its loudness.
+- **A YouTube video** has a `song` too (`video-song.ts`): its smallest sound, up to 8 minutes, through the site's relay
+  (`/api/audio/relay/<id>`), fetched once the whole record is on the screen while it plays, on a phone's line as well but not when the reader
+  asked to spare it; kept in memory for the one that plays. Its player can only be told, so it plays on in silence under the hand; let go, it is
+  sent to where the needle will be, sent again if it came out more than 0.16 s off (how long a frame takes is learnt), and the needle plays the
+  song until the two are one. In somebody else's room or broadcast it is never moved. Refused, live, longer or unreadable: the `plate`, and that
+  video is not asked for again. Vimeo, Twitch and KINO's players: always the `plate` or nothing.
 - A switch in SETTINGS on the record, beside the clicks' (`debaser.disc.scratch.v1`).
 - **Checks:** `Temp/check-disc-scratch.cjs` (the hand, the crate, and the needle itself run on a tone); `scripts/drive-disc.cjs --part
-  scratch | scratchfrom | scratchfilm`, `feel --alive`; `--part scratch --asleep` opens it as everybody does and must fail.
+  scratch | scratchfrom | scratchvideo | scratchfilm | scratchvideofilm`, `feel --alive`; `--part scratch --asleep` opens it as everybody does and must fail.
 
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the

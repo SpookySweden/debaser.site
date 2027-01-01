@@ -16,7 +16,9 @@ working sessions' status notes.
   self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
   runs. The update.lock is stale only when its run has ended. About 2 min a build since (it was 11+ min starved at below
-  normal, and once a second run reset a live build's folder).
+  normal, and once a second run reset a live build's folder). **Since 2027-01-01 the site is built on the gaming PC**
+  (`pc-build.cjs` beside `self-update.cjs`; SERVER builds when the PC is off, busy, gaming or anything is not whole; way
+  back `build-on-server.on`; `docs/sessions.md`).
 - Since 2026-12-06 20:41Z the task `DebaserAnimateDisk` (Luke, 2026-12-06: "A: OK all of it", PIXEL push 5) writes I:'s
   free space into `public.animate_disk` every 5 minutes (`G:\DEBASER-HOST\animate-disk.cjs`, no window, priority 7, log
   `G:\DEBASER-HOST\logs\animate-disk.log`); ANIMATE's uploads need 50 GB free by a reading under 30 minutes old. I:
@@ -207,6 +209,11 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
+  the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
+  NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
+  Found, not mended, older than this work: the dock's MEDIA window on a screen under 640 wide has no scrollbar, so what
+  is below its foot cannot be reached (`DockWindow.tsx`: a `max-h-full` box inside a parent with only a max height).
 - SERIES PLAY ON (LIVE 2027-01-01, be9815e2; SPEC-stream-series.md "Built (2027-01-01)"): a KINO season or whole series
   queues as one folded block; VidLink moves on by itself (seen once on the live site, signed out), VidSrc too but each
   episode waits for a press on play, NontonGo says nothing (skip key; it never played in a trial); PLAY ON stops it; a

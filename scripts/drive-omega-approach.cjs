@@ -6,7 +6,7 @@
  *   hand   the wheel goes in, the same way out again ends on the first picture; a drag and the arrow keys go round
  *   size   a larger window is filled; nothing scrolls sideways, at 390 wide either
  *   larger a card that doesn't hold an even thirty in a large window: larger dots, once, the window still filled; the next visit begins with them;
- *          a small window keeps its fine ones (--forgets: the plant, nothing is kept)
+ *          kept in the browser only when they came under the hand; a small window keeps its fine ones
  *   slow   over a slow line (8 Mbit, 80 ms) the web stands there early and coarse, and becomes the whole picture
  *   lost   the cloth doesn't answer: it says so, in words
  *   door   the address gives the cloth's own files to this site only
@@ -177,7 +177,7 @@ const workers = (page) => page.workers().length;
   await part('larger', async () => {
     const page = await visit({ width: 1800, height: 969 });
     await page.waitForFunction(() => document.querySelector('[data-said]')?.dataset.dots);
-    await page.evaluate(() => { const box = document.querySelector('[data-said]'); window.dots = [box.dataset.dots]; new MutationObserver(() => { if (box.dataset.dots !== window.dots.at(-1)) window.dots.push(box.dataset.dots); }).observe(box, { attributes: true }); });
+    await page.evaluate(() => { const box = document.querySelector('[data-said]'); window.dots = [box.dataset.dots]; new MutationObserver(() => { if (box.dataset.dots !== window.dots.at(-1)) { window.dots.push(box.dataset.dots); window.when = box.dataset.said; } }).observe(box, { attributes: true }); });
     await opened(page);
     await page.mouse.move(900, 484);
     const roll = async (ms) => { const t0 = Date.now(); for (let n = 0; Date.now() - t0 < ms && !(ms > 20000 && (await page.evaluate(() => window.dots.length)) > 1); n += 1) { await page.mouse.wheel(0, n % 60 < 30 ? -100 : 100); await sleep(120); } };
@@ -191,11 +191,15 @@ const workers = (page) => page.workers().length;
     console.log(`     dots ${dots.join(', then ')} after ${took} ms; the picture against the window: ${filled}`);
     assert.deepEqual(dots, ['3', '5'], 'not once from 3 to 5');
     assert.ok(filled[0] === 0 && filled[1] === 0 && filled[2] >= 0 && filled[2] < 5 && filled[3] >= 0 && filled[3] < 5, 'the larger dots do not fill the window');
-    if (args.includes('--forgets')) await page.evaluate(() => localStorage.removeItem('debaser.site.approach.larger-dots.v1'));
+    const [when, kept] = await page.evaluate(() => [window.when, localStorage.getItem('debaser.site.approach.larger-dots.v1') !== null]);
+    console.log(`     they came while the page said "${when}"; kept: ${kept}`);
+    assert.equal(kept, when !== 'coming', 'kept though found before the web was seen, or the other way round');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('[data-said]')?.dataset.dots);
-    assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'the next visit did not begin with the larger dots');
+    // (Kept: from its first moment. Not kept: the card is asked anew, and they are there when the web is seen.)
+    if (kept) assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'the next visit did not begin with the larger dots');
     await opened(page);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-said]').dataset.dots), '5', 'on the next visit the web was seen without the larger dots');
     await page.setViewportSize({ width: 900, height: 700 });
     await page.waitForFunction(() => document.querySelector('[data-said]').dataset.dots === '3', null, { timeout: 15000 });
     await page.context().close();

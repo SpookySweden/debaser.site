@@ -212,7 +212,7 @@ export function youtubeIdFromPlayer(src: string): string | null {
   return match ? match[1] : null;
 }
 
-/** The site's relay of a YouTube video's sound (`/api/audio/relay/<id>`), for the graph only. */
+/** The site's relay of a YouTube video's sound (`/api/audio/relay/<id>`), for the graph and for THE DISC's scratch. */
 export function relayPath(videoId: string): string {
   return `/api/audio/relay/${videoId}`;
 }

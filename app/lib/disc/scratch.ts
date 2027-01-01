@@ -2,6 +2,7 @@ import { isFollowing } from '../audio/follow';
 import { sharedAudioContext } from '../audio/shared-audio';
 import { soundTrack, tapSound } from '../watch/audio-tap';
 import { Hand, songPlace } from './hand';
+import { fetchVideoSong, VideoClock } from './video-song';
 
 /**
  * The scratch (docs/disc.md): what a hand on the record does to what is playing. `hand.ts` says what the hand means, the needle
@@ -15,6 +16,10 @@ import { Hand, songPlace } from './hand';
  *   song   the whole song's samples: a file whose host lets the page read it, up to `LONGEST` seconds, not on a metered line;
  *   ring   the last seconds heard, copied as they play: longer files, metered lines, and until the samples have come;
  *   plate  our own record of noise: a player or a host that gives nobody its samples. The song waits meanwhile; a video goes low.
+ *
+ * A YouTube video has a `song` too, its sound fetched through the site's relay (`video-song.ts`), and never a ring: its frame gives
+ * no sound to a page. It can't be held still without showing it paused, so it plays on in silence under the hand and is sent to
+ * where the hand let go; the needle plays the song until the video is there.
  */
 export type ScratchState = 'off' | 'scratch' | 'settle';
 /** The whole record, which is for whatever plays, or the song's own in MUSIC. */
@@ -32,8 +37,8 @@ export type Playing = {
   seek: (seconds: number) => void;
 };
 
-/** A video that is on and takes orders, with its sound now. */
-export type VideoSound = { volume: number; muted: boolean; order: (volume: number, muted: boolean) => void };
+/** A video that is on and takes orders, with its sound now. `play`: which PLAY it is; `relay`: where its sound may be fetched, for YouTube's. */
+export type VideoSound = { play: number; relay: string | null; length: number; volume: number; muted: boolean; order: (volume: number, muted: boolean) => void; seek: (seconds: number) => void };
 
 const KEY = 'debaser.disc.scratch.v1';
 const NEEDLE = '/disc-scratch.js';
@@ -56,6 +61,14 @@ const SETTLE_LONGEST_MS = 2600;
 const RING_AHEAD_MS = 1600;
 const RESTS_AFTER_MS = 70;
 const VIDEO_LOW = 0.2;
+/** A video's frame needs about this long to play on from another place; what it took is remembered for the next time. */
+const VIDEO_REACH = 0.7;
+const VIDEO_SETTLE_MS = 40;
+const VIDEO_SETTLE_LONGEST_MS = 9000;
+/** Nearer than this the two are brought together by ear; farther, the video is sent again. */
+const VIDEO_NEAR = 0.16;
+const VIDEO_TOGETHER = 0.05;
+const VIDEO_TRIES = 3;
 /** Flicked away, the song is heard running out for about this long; if no other has come by then, it goes on itself. */
 const AWAY_FADE = 0.1;
 const AWAY_MS = 320;
@@ -95,6 +108,9 @@ function metered(): boolean {
   return line?.saveData === true || line?.type === 'cellular' || (line?.effectiveType !== undefined && line.effectiveType !== '4g');
 }
 
+/** The reader asked their phone to spare the line. */
+const sparing = () => (navigator as Navigator & { connection?: Line }).connection?.saveData === true;
+
 const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 class Scratch {
@@ -114,7 +130,8 @@ class Scratch {
 
   private samplesOf: string | null = null;
   private refusedOf: string | null = null;
-  private asking: { src: string; stop: AbortController } | null = null;
+  private refusedVideo: string | null = null;
+  private asking: { src: string; stop: AbortController; video?: boolean } | null = null;
   private askTimer = 0;
   private tap: { node: MediaStreamAudioSourceNode; track: string; since: number } | null = null;
 
@@ -132,12 +149,16 @@ class Scratch {
   private held: HTMLAudioElement | null = null;
   private ours = 0;
   private lowered: VideoSound | null = null;
+  private readonly clock = new VideoClock();
+  private reach = VIDEO_REACH;
+  /** The record is what one looks at: a video's sound is fetched for nothing else. */
+  private seen = false;
 
   /** What is playing now; called at every change of it. */
   follow(now: Playing, video: VideoSound | null) {
     const before = this.now;
     this.now = now;
-    this.video = video;
+    this.followVideo(video);
     if (this.state !== 'off' && (before.src !== now.src || (before.playing && !now.playing))) this.drop();
     if (before.src !== now.src) this.forget();
     if (now.playing && scratchOn()) this.prepare();
@@ -145,9 +166,62 @@ class Scratch {
     if (video !== null && scratchOn()) void this.make();
   }
 
+  /** Whether the whole record is on the screen. */
+  look(seen: boolean) {
+    this.seen = seen;
+    this.askVideo();
+  }
+
+  /** The video's player said where it is (seconds), at this moment of the page's clock (ms). */
+  hearVideo(seconds: number, at: number) {
+    this.clock.hear(seconds, at / 1000);
+  }
+
+  private followVideo(video: VideoSound | null) {
+    const before = this.video;
+    this.video = video;
+    if (before?.play !== video?.play) {
+      // Another video, none, or this one paused or ended.
+      if (this.lowered !== null && this.from === 'song') this.drop();
+      if (video !== null) this.clock.forget();
+    }
+    const { asking } = this;
+    if (asking !== null && asking.video && asking.src !== video?.relay) {
+      asking.stop.abort();
+      this.asking = null;
+    }
+    this.askVideo();
+  }
+
+  /** The video's whole sound, once its length is known. It is small, and there is no ring for it: fetched on a phone's line too. */
+  private askVideo() {
+    const { video } = this;
+    if (video === null || video.relay === null || !this.seen || this.now.playing || !scratchOn() || sparing()) return;
+    if (!(video.length > 0) || video.length > LONGEST || this.samplesOf === video.relay || this.refusedVideo === video.relay || this.asking !== null) return;
+    const src = video.relay;
+    const stop = new AbortController();
+    this.asking = { src, stop, video: true };
+    void fetchVideoSong(src, stop.signal)
+      .then(async (bytes) => {
+        if (bytes === null) this.refusedVideo = src;
+        else await this.keep(src, bytes, stop.signal);
+      })
+      .catch(() => {
+        if (!stop.signal.aborted) this.refusedVideo = src;
+      })
+      .finally(() => {
+        if (this.asking?.stop === stop) this.asking = null;
+      });
+  }
+
+  /** How long what the hand has is. */
+  private get length(): number {
+    return this.lowered !== null ? this.lowered.length : this.now.length;
+  }
+
   /** Where in the song the hand is, while it has it. */
   get place(): number | null {
-    return this.hand !== null && this.from !== null ? songPlace(this.base, this.hand.by, this.now.length) : null;
+    return this.hand !== null && this.from !== null ? songPlace(this.base, this.hand.by, this.length) : null;
   }
 
   // ------------------------------------------------------------------------------------------ made ready
@@ -226,6 +300,8 @@ class Scratch {
 
   private async ask(src: string) {
     const { audio, length } = this.now;
+    // (A song takes the record from a video.)
+    if (this.asking?.video) this.asking.stop.abort();
     if (audio === null || metered() || !(length > 0) || length > LONGEST) return;
     // Its host was asked already, and lets no page read it.
     if (audio.getAttribute('crossorigin') === null && !audio.currentSrc.startsWith('blob:')) return;
@@ -240,28 +316,33 @@ class Scratch {
       }
       const bytes = await answer.arrayBuffer();
       if (stop.signal.aborted || bytes.byteLength > LARGEST) return;
-      const heard = await new OfflineAudioContext(1, 1, KEPT_RATE).decodeAudioData(bytes);
-      const left = heard.getChannelData(0);
-      const right = heard.numberOfChannels > 1 ? heard.getChannelData(1) : left;
-      const data = new Int16Array(left.length);
-      // In slices, with a breath between them, so that the record never misses a picture for it.
-      for (let at = 0; at < data.length; at += SLICE) {
-        const end = Math.min(data.length, at + SLICE);
-        for (let i = at; i < end; i += 1) data[i] = Math.max(-32767, Math.min(32767, (left[i] + right[i]) * 16383.5));
-        await new Promise((done) => window.setTimeout(done, 0));
-        if (stop.signal.aborted) return;
-      }
-      await this.make();
-      if (this.needle === null || this.now.src !== src) return;
-      this.needle.port.postMessage({ do: 'song', data, rate: heard.sampleRate }, [data.buffer]);
-      this.samplesOf = src;
-      this.untap();
+      await this.keep(src, bytes, stop.signal);
     } catch {
       // Its host gives a page nothing to read, or it is no file at all: the ring or the plate does for it.
       if (!stop.signal.aborted) this.refusedOf = src;
     } finally {
       if (this.asking?.stop === stop) this.asking = null;
     }
+  }
+
+  /** A file's samples, handed to the needle. */
+  private async keep(src: string, bytes: ArrayBuffer, stop: AbortSignal) {
+    const heard = await new OfflineAudioContext(1, 1, KEPT_RATE).decodeAudioData(bytes);
+    const left = heard.getChannelData(0);
+    const right = heard.numberOfChannels > 1 ? heard.getChannelData(1) : left;
+    const data = new Int16Array(left.length);
+    // In slices, with a breath between them, so that the record never misses a picture for it.
+    for (let at = 0; at < data.length; at += SLICE) {
+      const end = Math.min(data.length, at + SLICE);
+      for (let i = at; i < end; i += 1) data[i] = Math.max(-32767, Math.min(32767, (left[i] + right[i]) * 16383.5));
+      await new Promise((done) => window.setTimeout(done, 0));
+      if (stop.aborted) return;
+    }
+    await this.make();
+    if (this.needle === null || stop.aborted || this.state !== 'off' || (this.now.src !== src && this.video?.relay !== src)) return;
+    this.needle.port.postMessage({ do: 'song', data, rate: heard.sampleRate }, [data.buffer]);
+    this.samplesOf = src;
+    this.untap();
   }
 
   private best(): ScratchFrom {
@@ -277,7 +358,7 @@ class Scratch {
     const { context, needle, now } = this;
     if (!scratchOn()) return false;
     const song = now.playing && now.audio !== null && !now.audio.paused && (!now.audio.muted || this.held === now.audio);
-    if (!song && (this.video === null || this.video.muted || hand === 'song')) return false;
+    if (!song && (this.video === null || (this.video.muted && this.lowered === null) || hand === 'song')) return false;
     if (context === null || needle === null) return false;
     if (context.state !== 'running') {
       void context.resume().catch(() => undefined);
@@ -289,8 +370,7 @@ class Scratch {
     this.rounds = 0;
     this.lastMove = at;
     if (!song) {
-      this.from = 'plate';
-      this.grip();
+      this.holdVideo(at);
       return true;
     }
     const audio = now.audio as HTMLAudioElement;
@@ -302,6 +382,22 @@ class Scratch {
     }
     this.grip();
     return true;
+  }
+
+  /** The needle reads the video's own song if it has it and the video has said where it is; otherwise the noise, over the video gone low. */
+  private holdVideo(at: number) {
+    const again = this.lowered !== null && this.from === 'song';
+    if (!again) {
+      const place = this.clock.runs ? this.clock.now(performance.now() / 1000) : null;
+      this.from = place !== null && this.samplesOf !== null && this.samplesOf === this.video?.relay ? 'song' : 'plate';
+      if (place !== null && this.from === 'song' && this.video !== null) {
+        this.lowered = this.video;
+        this.take(place + this.late, this.video.volume);
+        this.video.order(this.video.volume, true);
+      }
+    }
+    this.lastMove = at;
+    this.grip();
   }
 
   turn(angle: number, at: number) {
@@ -327,6 +423,15 @@ class Scratch {
     window.clearTimeout(this.aheadTimer);
     this.hand = null;
     const audio = this.held;
+    if (audio === null && from === 'song' && this.lowered !== null && !away && !this.slips) {
+      const rate = clamp(hand.rate, 12);
+      const place = songPlace(this.base, hand.by, this.length);
+      this.tell({ do: 'go', rate });
+      this.word = { pos: place, rate, at: this.context?.currentTime ?? 0 };
+      this.say('settle');
+      this.settleVideo(this.lowered, place + (rate - 1) * PICK_UP);
+      return;
+    }
     if (audio === null) {
       // A video: its sound comes up again and our own record falls silent.
       this.raiseVideo();
@@ -443,8 +548,8 @@ class Scratch {
     audio.playbackRate = rate;
   }
 
-  private take(at: number) {
-    this.tell({ do: 'take', from: this.from, at, gain: this.now.volume });
+  private take(at: number, gain = this.now.volume) {
+    this.tell({ do: 'take', from: this.from, at, gain });
     this.word = { pos: at, rate: 1, at: this.context?.currentTime ?? 0 };
     if (this.held !== null) this.held.muted = true;
   }
@@ -512,6 +617,52 @@ class Scratch {
       if (good >= 3 || Math.abs(off) > 1.2) this.meet(audio);
       else this.tell({ do: 'bend', rate: 1 + clamp(off * 3.2, 0.14) });
     }, SETTLE_MS);
+  }
+
+  /**
+   * The video is sent to where the needle will be once it plays there, and the needle plays the song meanwhile. How long a frame takes
+   * is known only afterwards: too far off, it is sent again with what was learnt; near enough, the needle leans until the two are one.
+   */
+  private settleVideo(video: VideoSound, place: number) {
+    window.clearInterval(this.settleTimer);
+    const began = performance.now();
+    let tries = 0;
+    let good = 0;
+    let to = 0;
+    const send = (from: number) => {
+      tries += 1;
+      good = 0;
+      this.clock.forget();
+      to = Math.max(0, Math.min(video.length - 0.5, from + this.reach));
+      video.seek(to);
+    };
+    send(place);
+    this.settleTimer = window.setInterval(() => {
+      const time = performance.now();
+      const heard = this.needleAt - this.late;
+      const at = this.clock.runs ? this.clock.now(time / 1000) : null;
+      const late = time - began > VIDEO_SETTLE_LONGEST_MS;
+      // (At the song's end there is nothing left to bring together.)
+      if (!late && heard < video.length - 1) {
+        // (A word still on its way when the video was sent is from where it was before.)
+        if (at === null || at < to - 0.3 || at > to + (time - began) / 1000 + 0.5) return;
+        const off = at - heard;
+        if (Math.abs(off) > VIDEO_NEAR && tries < VIDEO_TRIES) {
+          this.reach = Math.max(0, Math.min(3, this.reach - off));
+          send(heard);
+          return;
+        }
+        good = Math.abs(off) < VIDEO_TOGETHER ? good + 1 : 0;
+        if (good < 3 && Math.abs(off) < 1) {
+          this.tell({ do: 'bend', rate: 1 + clamp(off * 0.8, 0.05) });
+          return;
+        }
+      }
+      window.clearInterval(this.settleTimer);
+      this.raiseVideo();
+      this.tell({ do: 'up', fade: 0.06 });
+      this.end();
+    }, VIDEO_SETTLE_MS);
   }
 
   private meet(audio: HTMLAudioElement) {

@@ -5305,3 +5305,9 @@ html[data-theme='observatory'] section[data-media-density] .media-shelf:has(> li
   grid-row: auto / 4;
   bottom: --spacing(-2);
 }
+
+/* A viewer's own subtitles over a player (OwnSubtitles.tsx); the pair is in app/theme/tokens.css. */
+.own-words {
+  color: var(--caption-ink);
+  background: var(--caption-box);
+}

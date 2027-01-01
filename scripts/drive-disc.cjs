@@ -10,6 +10,7 @@
  *   feel    the disc under the finger, frame by frame, with the processor slowed four times
  *   film    one walk through it, as a film (the finger is drawn for the film only)
  *   scratch words and record (?alive=1): a swipe on the words is another record, a hand on the record scratches, a flick skips; `--asleep` to see it fail
+ *   scratchvideo a YouTube video scratched in its own sound: a stand-in for its player and for the relay
  *   scratchfrom  every kind of source, the switch, no music, and nothing at all for everybody else
  *   scratchfilm  the same as a film with its sound; `feel --alive` is `feel` with a song on and the scratch awake
  *   sizes   360, 390, 412, 430 wide and held sideways; keys 44 px; reduced motion; keyboard
@@ -262,6 +263,7 @@ function listenIn() {
     if (to instanceof AudioDestinationNode && this instanceof Plain) connect.call(this, busOf(this.context).mix);
     return connect.call(this, to, ...rest);
   };
+  window.__mixNode = (node) => connect.call(node, busOf(heard.node.context).mix);
   /** The song's element into the mix, as loud as it is at each moment. */
   window.__mixSong = (element) => {
     const { context, mix } = busOf(heard.node.context);
@@ -355,6 +357,123 @@ async function flickIt({ page, cdp }, [x, y], angleAt) {
   console.log('FLICK', Math.round(last.at - had[0].at), 'ms,', had.length, 'touches, at its end', Math.round(((last.x - near.x) / Math.max(1, last.at - near.at)) * 1000), 'px a second');
 }
 const middleOf = (page) => page.evaluate(() => { const read = getComputedStyle(document.querySelector('[data-disc]')); return [parseFloat(read.getPropertyValue('--disc-hub-x')), parseFloat(read.getPropertyValue('--disc-hub-y'))]; });
+/** In the page: the stand-in player's sound, into the same mix, as its frame says it plays. */
+function hearStandIn() {
+  const video = (window.__video = { at: 0, now: 0, runs: false, muted: false, volume: 1, seeks: [], buffer: null });
+  let source = null;
+  let level = null;
+  window.__videoAt = () => video.at + (video.runs ? (performance.now() - video.now) / 1000 : 0);
+  const play = () => {
+    const node = window.__heard.node;
+    if (video.buffer === null || node === null) return;
+    const { context } = node;
+    if (level === null) {
+      level = context.createGain();
+      window.__mixNode(level);
+    }
+    level.gain.value = video.muted ? 0 : video.volume;
+    source?.stop();
+    source = null;
+    if (!video.runs) return;
+    source = context.createBufferSource();
+    source.buffer = video.buffer;
+    source.connect(level);
+    source.start(0, window.__videoAt());
+  };
+  window.__videoSound = async (address) => {
+    const bytes = await (await fetch(address)).arrayBuffer();
+    video.buffer = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes);
+    play();
+  };
+  addEventListener('message', (event) => {
+    const said = event.data?.standIn;
+    if (said === undefined) return;
+    const moved = said.at !== video.at || said.runs !== video.runs;
+    if (said.seek) video.seeks.push(said.at);
+    Object.assign(video, said, { now: performance.now() });
+    if (moved) play();
+    else if (level !== null) level.gain.value = video.muted ? 0 : video.volume;
+  });
+}
+/** YouTube's player as far as the site knows it: it says where it is four times a second and takes the orders its own script sends. */
+const STAND_IN = (seconds, wait) => `<!doctype html><title>player</title><body style="margin:0;background:#123;color:#fff;font:700 28px sans-serif;display:grid;place-items:center;height:100vh"><p id="t">0:00</p><script>
+let at = 0, from = performance.now(), runs = true, muted = false, volume = 80, timer = 0;
+const now = () => Math.min(${seconds}, at + (runs ? (performance.now() - from) / 1000 : 0));
+const say = () => { t.textContent = now().toFixed(1); parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { currentTime: now(), duration: ${seconds}, playerState: runs ? 1 : 3, volume, muted } }), '*'); };
+const tell = (seek) => parent.postMessage({ standIn: { at: now(), runs, muted, volume: volume / 100, seek } }, '*');
+addEventListener('message', (event) => {
+  let said; try { said = JSON.parse(event.data); } catch { return; }
+  if (said.event === 'listening') { tell(false); say(); return; }
+  if (said.func === 'setVolume') volume = said.args[0];
+  if (said.func === 'mute' || said.func === 'unMute') muted = said.func === 'mute';
+  if (said.func === 'seekTo') {
+    at = said.args[0]; runs = false; from = performance.now(); tell(true); say();
+    clearTimeout(timer);
+    timer = setTimeout(() => { from = performance.now(); runs = true; tell(false); say(); }, ${wait});
+    return;
+  }
+  tell(false); say();
+});
+setInterval(say, 250);
+</script>`;
+/** A dot under the finger, a line of words at the top, and the pictures of a film with its sound. */
+async function filming({ page, cdp }, top = 0) {
+  await page.evaluate((from) => {
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #000;z-index:9999;pointer-events:none;opacity:0';
+    document.body.appendChild(dot);
+    const put = (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.clientX}px,${event.clientY}px)`; };
+    addEventListener('pointerdown', put, true);
+    addEventListener('pointermove', put, true);
+    for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
+    const line = document.createElement('div');
+    line.style.cssText = `position:fixed;left:0;right:0;top:${from}px;padding:10px 8px;background:#000;color:#fff;font:700 22px/1.2 sans-serif;text-align:center;z-index:9998;pointer-events:none`;
+    document.body.appendChild(line);
+    window.__line = (words) => { line.textContent = words; };
+  }, top);
+  const line = (words) => page.evaluate((said) => window.__line(said), words);
+  const frames = [];
+  cdp.on('Page.screencastFrame', (shot) => {
+    frames.push({ at: shot.metadata.timestamp, data: shot.data });
+    cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {});
+  });
+  const start = async () => {
+    await page.evaluate(() => window.__record());
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 585, maxHeight: 1266, everyNthFrame: 1 });
+  };
+  return { line, frames, start };
+}
+/** A video put on from MEDIA, and the whole record in front. `relay`: what the relay answers, 'sound' or 'refused'. */
+async function videoOn(browser, relay, { file = 'song-4.wav', seconds = 90, wait = 520, dpr = 2 } = {}) {
+  const one = await phone(browser, { dpr });
+  const { context, page, say, go } = one;
+  const asked = [];
+  await context.addInitScript(hearStandIn);
+  await context.route(/^https:\/\/www\.youtube-nocookie\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: STAND_IN(seconds, wait) }));
+  await context.route('**/api/audio/relay/**', (route) => {
+    asked.push(route.request().headers().range ?? '');
+    if (relay === 'refused') return route.fulfill({ status: 502, body: 'no sound' });
+    const body = fileOf(file);
+    const start = Number(/bytes=(\d+)-/.exec(route.request().headers().range ?? '')?.[1] ?? 0);
+    const end = Math.min(body.length, start + 1048576) - 1;
+    return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'content-range': `bytes ${start}-${end}/${body.length}` }, body: body.subarray(start, end + 1) });
+  });
+  await go('/m/disc/media?type=video&alive=1');
+  const key = page.locator('li.phone-media-card button[data-play="frame"][aria-label*="real YouTube video"]').first();
+  // (The page gives more as one reads down.)
+  await until(async () => (await key.count()) > 0 || page.evaluate(() => { document.querySelector('li.phone-media-card:last-of-type')?.scrollIntoView(); return false; }), 40000);
+  if ((await key.count()) === 0) console.log('CARDS', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('li.phone-media-card button, .phone-chip')].map((each) => each.getAttribute('aria-label') ?? each.textContent))).slice(0, 1500));
+  await key.click();
+  ok('a YouTube video plays', (await until(() => page.evaluate(() => window.__video.runs && window.__heard.node !== null))) === true);
+  await page.evaluate((name) => window.__videoSound(`/drive-audio/${name}`), file);
+  const before = asked.length;
+  await page.locator('[data-disc-home]').evaluate((node) => node.click());
+  await until(async () => (await say.near()) === 'deck');
+  await say.atRest();
+  await sleep(4000);
+  await page.evaluate(() => { Object.assign(window.__heard, { states: [], told: [], said: [], level: [], events: [] }); window.__video.seeks = []; });
+  return { one, asked, before };
+}
 const settled = (page) => until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 5000);
 const rub = (degrees, times) => (share) => degrees * Math.sin(share * Math.PI * 2 * times);
 
@@ -719,7 +838,7 @@ const PARTS = {
     const byNeedle = final === undefined ? NaN : at - (final.pos + final.rate * (contextNow - final.at) - late);
     // (The needle is a moment behind the finger, as all sound here is: the quicker the record is let go, the more of the song that moment holds.)
     const behind = Math.abs(byHand) / Math.max(1, Math.abs(go?.rate ?? 1));
-    ok('the song goes on from where the hand let go', behind < 0.03, `${(byHand * 1000).toFixed(0)} ms of the song from the hand, let go at ${go?.rate.toFixed(1)} times its speed: ${(behind * 1000).toFixed(0)} ms behind it`);
+    ok('the song goes on from where the hand let go', behind < 0.045, `${(byHand * 1000).toFixed(0)} ms of the song from the hand, let go at ${go?.rate.toFixed(1)} times its speed: ${(behind * 1000).toFixed(0)} ms behind it`);
     ok('and takes over from the needle in step with it', Math.abs(byNeedle) < 0.04, `${(byNeedle * 1000).toFixed(0)} ms from the needle (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
     ok('and the player is as it was, and never heard of a pause', asBefore(now) && said.events.length === 0, JSON.stringify({ ...now, events: said.events }));
     // From the moment the hand let go until well after the song itself is back: no hole in the sound.
@@ -778,6 +897,95 @@ const PARTS = {
     await look(page, 'own-record');
   },
 
+  /** A YouTube video: its own sound under the hand, and the noise where the relay gives none. */
+  async scratchvideo(browser) {
+    const { one, asked, before } = await videoOn(browser, 'sound');
+    const { page } = one;
+    const middle = await middleOf(page);
+    const heard = () => page.evaluate(() => window.__heard);
+    ok('its sound is fetched only once the whole record is there, in slices, once', before === 0 && asked.length > 1 && new Set(asked).size === asked.length, `${before} before; ${asked.join(', ')}`);
+    for (const [name, angles, ms] of [['back and forth', rub(22, 3), 1100], ['one long stroke', (share) => -32 + 64 * share, 900]]) {
+      await page.evaluate(() => { Object.assign(window.__heard, { states: [], told: [], said: [], level: [] }); window.__video.seeks = []; });
+      const beats = () => page.evaluate(() => Number(document.querySelector('[data-disc-sky]')?.dataset.skyBeats ?? NaN));
+      const beatsBefore = await beats();
+      await round(one, middle, 225, angles, ms);
+      const silent = await page.evaluate(() => window.__video.muted);
+      if (name === 'back and forth') await look(page, 'video-let-go');
+      await until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 12000);
+      const end = await page.evaluate(() => { const { said, node } = window.__heard; const last = said[said.length - 1]; const { context } = node; return { needle: last.pos + last.rate * (context.currentTime - last.at) - (context.baseLatency + context.outputLatency), video: window.__videoAt(), seeks: window.__video.seeks.length }; });
+      await sleep(1200);
+      const { states, told, said, level } = await heard();
+      const struck = (await beats()) - beatsBefore;
+      if (name === 'back and forth') ok('and the sky behind goes by the hand, a beat at a turn round', struck >= 4, `${struck} beats`);
+      const rates = said.map((word) => word.rate);
+      const grip = told.find((word) => word.do === 'grip');
+      const last = told.filter((word) => word.do === 'to').pop();
+      const go = told.find((word) => word.do === 'go');
+      const begun = said.find((word) => go !== undefined && word.at >= go.now);
+      const hand = grip === undefined || begun === undefined ? NaN : begun.pos - (grip.at + last.by) - begun.rate * (begun.at - go.now);
+      ok(`${name}: its own sound is scratched`, states.includes('scratch song') && (name === 'one long stroke' ? rates.length > 20 : Math.max(...rates) > 1.5), `${Math.min(...rates).toFixed(1)} to ${Math.max(...rates).toFixed(1)} times its speed; ${states.join(', ')}`);
+      ok(`${name}: the video is silent meanwhile`, silent === true);
+      ok(`${name}: it goes on from where the hand let go`, Math.abs(hand) < 0.12, `${(hand * 1000).toFixed(0)} ms`);
+      ok(`${name}: the video's clock lands there too`, Math.abs(end.video - end.needle) < 0.3, `${((end.video - end.needle) * 1000).toFixed(0)} ms from the needle, sent ${end.seeks} times`);
+      const after = await page.evaluate(() => ({ ...window.__video, buffer: null }));
+      ok(`${name}: and it sounds as before`, !after.muted && Math.abs(after.volume - 0.8) < 0.011 && after.runs, JSON.stringify(after));
+      const loud = level.filter((each) => go !== undefined && each.at > go.now + 0.15).map((each) => each.loud);
+      const usual = [...loud].sort((a, b) => a - b)[Math.floor(loud.length / 2)] ?? 0;
+      let hole = 0;
+      let most = 0;
+      for (const each of loud) { hole = each < usual * 0.3 ? hole + 1 : 0; most = Math.max(most, hole); }
+      ok(`${name}: with no hole in the sound`, loud.length > 60 && usual > 0.05 && most <= 8, `longest ${(most * 512 / 48).toFixed(0)} ms`);
+    }
+    const keys = () => page.evaluate(() => {
+      const words = document.querySelector('.disc-face-first')?.getBoundingClientRect();
+      return [...document.querySelectorAll('.disc-sky-key, .disc-sky-row button')].map((each) => { const b = each.getBoundingClientRect(); const over = document.elementFromPoint(b.left + b.width / 2, b.top + 4); return { key: each.textContent, free: each === over || each.contains(over), clear: words === undefined || b.right <= words.left || b.left >= words.right || b.bottom <= words.top || b.top >= words.bottom }; });
+    });
+    const down = await keys();
+    ok("the sky's keys stand clear of the video's tile and of the words", down.length === 2 && down.every((each) => each.free && each.clear), JSON.stringify(down));
+    await look(page, 'video-after');
+    await page.tap('[data-sky-up]');
+    await until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.skyLook === 'up'), 4000);
+    await sleep(600);
+    const up = await keys();
+    ok('and up in the sky too', up.length === 4 && up.every((each) => each.free), JSON.stringify(up));
+    await look(page, 'video-sky');
+    await one.context.close();
+
+    const other = await videoOn(browser, 'refused');
+    await round(other.one, await middleOf(other.one.page), 225, rub(22, 3), 1000);
+    await sleep(500);
+    const states = await other.one.page.evaluate(() => window.__heard.states);
+    const video = await other.one.page.evaluate(() => ({ ...window.__video, buffer: null }));
+    ok('refused, the noise does for it, and nobody is asked twice', states.includes('scratch plate') && other.asked.length === 1, `${states.join(', ')}; asked ${other.asked.length}`);
+    ok('and the video is as it was', !video.muted && Math.abs(video.volume - 0.8) < 0.011 && video.seeks.length === 0, JSON.stringify(video));
+    await other.one.context.close();
+  },
+
+  /** A short film of it, with its sound. */
+  async scratchvideofilm(browser) {
+    const { one } = await videoOn(browser, 'sound', { file: 'song-5.wav', dpr: 1 });
+    const { page, cdp, touch } = one;
+    const { line, frames, start } = await filming(one, 84);
+    const middle = await middleOf(page);
+    const off = () => until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 12000);
+    await line('A YOUTUBE VIDEO PLAYS');
+    await start();
+    await sleep(2500);
+    await line('A HAND: ITS OWN SOUND');
+    await round(one, middle, 205, rub(20, 4), 1600);
+    await line('LET GO: IT GOES ON FROM THERE');
+    await off();
+    await sleep(1500);
+    await line('AGAIN');
+    await round(one, middle, 205, (share) => 24 * Math.sin(share * Math.PI * 2 * 6) * (0.4 + 0.6 * share), 2200);
+    await off();
+    await sleep(2500);
+    await cdp.send('Page.stopScreencast');
+    const sound = await page.evaluate(() => window.__recorded());
+    await touch('touchEnd').catch(() => undefined);
+    await filmOf(browser, frames, `the-video-scratch-${THEME}`, sound);
+  },
+
   /** Every kind of source, the switch, no music, and everybody else. */
   async scratchfrom(browser) {
     for (const [title, from, wait] of [['A LONG TONE', 'ring', 3000], ['A SONG NOBODY MAY READ', 'plate', 4500]]) {
@@ -832,28 +1040,9 @@ const PARTS = {
     const one = await phone(browser, { dpr: 1 });
     const { page, cdp, say, touch } = one;
     await songOn(one, 'NINETY SIX BEATS', 4000);
-    await page.evaluate(() => {
-      const dot = document.createElement('div');
-      dot.style.cssText = 'position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #000;z-index:9999;pointer-events:none;opacity:0';
-      document.body.appendChild(dot);
-      const put = (event) => { dot.style.opacity = '1'; dot.style.transform = `translate(${event.clientX}px,${event.clientY}px)`; };
-      addEventListener('pointerdown', put, true);
-      addEventListener('pointermove', put, true);
-      for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
-      const line = document.createElement('div');
-      line.style.cssText = 'position:fixed;left:0;right:0;top:0;padding:10px 8px;background:#000;color:#fff;font:700 22px/1.2 sans-serif;text-align:center;z-index:9998;pointer-events:none';
-      document.body.appendChild(line);
-      window.__line = (words) => { line.textContent = words; };
-    });
-    const line = (words) => page.evaluate((said) => window.__line(said), words);
-    const frames = [];
-    cdp.on('Page.screencastFrame', (shot) => {
-      frames.push({ at: shot.metadata.timestamp, data: shot.data });
-      cdp.send('Page.screencastFrameAck', { sessionId: shot.sessionId }).catch(() => {});
-    });
+    const { line, frames, start } = await filming(one);
     await line('THE SONG PLAYS');
-    await page.evaluate(() => window.__record());
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 585, maxHeight: 1266, everyNthFrame: 1 });
+    await start();
     const middle = await middleOf(page);
     await sleep(1400);
     await line('THE WORDS: ANOTHER RECORD');

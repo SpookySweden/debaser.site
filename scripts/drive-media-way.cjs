@@ -1,0 +1,396 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+/*
+ * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ * look   a picture of each state
+ * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
+ * feel   frames while it moves, the processor slowed four times (on a built site: --built)
+ * play   the first film for real, muted: how many touches on its picture until its clock runs (at home only)
+ * The lists are the site's own recorded answers where a folder Temp/way-answers holds them, else made up here (always for `hold`).
+ */
+const { chromium } = require('playwright-core');
+const { existsSync, mkdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = opt('--base', 'http://localhost:3371').replace(/\/$/, '');
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('local servers only');
+const PART = opt('--part', 'hold');
+const THEME = opt('--theme', 'dark');
+const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
+// (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
+const KEPT = join(__dirname, '..', 'Temp/way-answers');
+const ANSWERS = PART !== 'hold' && existsSync(KEPT) ? KEPT : '';
+const OUT = join(__dirname, '..', 'Temp/shots/media-way');
+mkdirSync(OUT, { recursive: true });
+const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let bad = 0;
+const ok = (name, pass, detail = '') => {
+  if (!pass) bad += 1;
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${THEME} ${WIDTH}: ${name}${detail === '' ? '' : `  -- ${detail}`}`);
+};
+
+// ------------------------------------------------------------------------------------------------ the answers
+const GENRES = ['Crime', 'Comedy', 'Drama', 'Science Fiction', 'Horror', 'Family'];
+const film = (n, type = 'movie') => ({
+  id: `media:tmdb-${type}-${n}`, platform: 'kino', externalId: `tmdb-${type}-${n}`, kind: 'video', url: `https://www.themoviedb.org/${type}/${n}`, canonicalUrl: `https://www.themoviedb.org/${type}/${n}`,
+  title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}${n % 5 === 0 ? ' with a name so long that it needs two lines and more' : ''}`, publishedAt: `${1960 + ((n * 7) % 66)}-05-01T00:00:00.000Z`, fetchedAt: '2027-01-01T00:00:00.000Z',
+  thumbnailUrl: `https://image.tmdb.org/t/p/w342/${type}${n}.jpg`,
+  media: { type, tmdbId: n, copies: [], details: { title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}`, date: `${1960 + ((n * 7) % 66)}-05-01`, overview: 'Somebody wants something, somebody else does not want them to have it, and by the end neither is who they were. '.repeat(1 + (n % 3)), genres: [GENRES[n % 6], GENRES[(n + 2) % 6]], ...(type === 'movie' ? { runtimeMinutes: 80 + (n % 70) } : { seasons: [{ season: 1, episodes: n % 20 === 1 ? 900 : 8 }, { season: 2, episodes: 10 }] }) } },
+});
+const clip = (n, place = 'youtube') => ({
+  id: `${place}:clip${n}`, platform: place, externalId: `clip${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=clip${n}`, canonicalUrl: `https://www.youtube.com/watch?v=clip${n}`,
+  title: n % 3 === 0 ? `The Singers - Song ${n} (Official Music Video)` : n % 3 === 1 ? `How to mend a bicycle, part ${n}` : `Trains ${n}`, creator: n % 3 === 0 ? 'The Singers' : 'A Channel', durationSeconds: 60 * (3 + (n % 60)),
+  thumbnailUrl: `https://i.ytimg.com/vi/clip${n}/hqdefault.jpg`, embedUrl: `https://www.youtube-nocookie.com/embed/clip${n}`, publishedAt: '2026-12-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z',
+});
+const range = (from, count, make) => Array.from({ length: count }, (_, n) => make(from + n));
+const recorded = (name) => (ANSWERS !== '' && existsSync(join(ANSWERS, `${name}.json`)) ? readFileSync(join(ANSWERS, `${name}.json`), 'utf8') : null);
+/** What a list answers, and after how long. */
+function answerOf(url) {
+  const words = url.searchParams.get('q') ?? '';
+  const page = url.searchParams.get('page');
+  if (url.pathname.endsWith('/films')) {
+    const shows = url.searchParams.get('part') === 'shows';
+    const source = url.searchParams.get('source');
+    if (source !== 'tmdb') return recorded(`films-${source}`) ?? JSON.stringify({ items: range(500, 12, (n) => clip(n)), next: null });
+    if (words !== '') return recorded('films-find') ?? JSON.stringify({ items: range(shows ? 900 : 800, 6, (n) => film(n, shows ? 'tv' : 'movie')), next: null });
+    return recorded(shows ? 'films-shows' : page === null ? 'films-movies' : 'films-movies-2') ?? JSON.stringify({ items: range((page === null ? 1 : 1 + 20 * (Number(page) - 1)) + (shows ? 300 : 0), 20, (n) => film(n, shows ? 'tv' : 'movie')), next: page === null ? '2' : null });
+  }
+  const place = url.searchParams.get('provider') ?? 'youtube';
+  return recorded(place === 'youtube' ? 'yt-daft' : 'pt-trains') ?? JSON.stringify({ items: range(place === 'youtube' ? 600 : 700, 20, (n) => clip(n, place)), statuses: [], nextCursor: null });
+}
+const COLOURS = ['#7a3b2e', '#2e5a7a', '#5a7a2e', '#7a2e6b', '#2e7a6a', '#8a7a2e'];
+const cover = (address) => `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"><rect width="342" height="513" fill="${COLOURS[[...address].reduce((sum, each) => sum + each.charCodeAt(0), 0) % 6]}"/></svg>`;
+
+async function phone(browser, { query = '', still = false, before = null } = {}) {
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: PART === 'play' ? 1 : 2, userAgent: UA, isMobile: true, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' });
+  await context.addInitScript(([worn, kept]) => {
+    if (window.location.protocol !== 'http:') return;
+    window.localStorage.setItem('debaser.tour.v2', 'skipped');
+    window.localStorage.setItem('debaser.disc.turned.v1', '1');
+    window.localStorage.setItem('debaser.disc.returned.v1', '1');
+    window.localStorage.setItem('debaser.site.theme.v3', worn);
+    if (kept !== null && window.localStorage.getItem('debaser.media.way.v1') === null) window.localStorage.setItem('debaser.media.way.v1', kept);
+    // How far things already drawn are pushed about.
+    window.__moved = 0;
+    window.__what = [];
+    new PerformanceObserver((list) => {
+      for (const each of list.getEntries()) {
+        // (What goes away because another list was asked for has not jumped.)
+        if (each.hadRecentInput || (each.sources ?? []).every((one) => one.currentRect.width === 0)) continue;
+        window.__moved += each.value;
+        // What moved, from where to where, and when: a red line that says nothing helps nobody.
+        for (const { node, previousRect: a, currentRect: b } of (each.sources ?? []).slice(0, 2)) window.__what.push(`${Math.round(each.startTime)} ms ${each.value.toFixed(3)} ${node?.nodeName}.${String(node?.className ?? '').slice(0, 24)} in ${document.querySelector('.disc-root')?.dataset.near} ${Math.round(a.x)},${Math.round(a.y)} > ${Math.round(b.x)},${Math.round(b.y)}`);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  }, [THEME, before === null ? null : JSON.stringify(before)]);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => {
+    if (/https?:\/\/(?!localhost|127\.0\.0\.1)/.test(error.stack ?? '') && !(error.stack ?? '').includes(BASE)) return;
+    errors.push(`${error.message} ${(error.stack ?? '').slice(0, 300)}`);
+  });
+  const asked = [];
+  {
+    const wait = Number(opt('--late', '150'));
+    await page.route(/\/api\/web\/(films|search)\?/, async (route) => {
+      const url = new URL(route.request().url());
+      asked.push(`${url.pathname}${url.search}`);
+      // (They come apart, as they do in life: series after films, PeerTube and the free films after YouTube.)
+      const apart = url.searchParams.get('part') === 'shows' ? 2 : url.searchParams.get('provider') === 'peertube' || ['youtube', 'archive'].includes(url.searchParams.get('source')) ? 3 : 1;
+      await sleep(wait * apart);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: answerOf(url) }).catch(() => undefined);
+    });
+    if (ANSWERS === '') await page.route(/^https:\/\/(image\.tmdb\.org|i\.ytimg\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
+    // No outside player is opened for a drive but `play`: an empty page stands for it.
+    if (PART !== 'play') await page.route(/^https:\/\/(vidsrc\.sh|vidlink\.pro|www\.nontongo\.win|www\.youtube-nocookie\.com|archive\.org)\//, (route) => (route.request().resourceType() === 'document' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#123">' }) : route.continue()));
+  }
+  const cdp = await context.newCDPSession(page);
+  await page.goto(`${BASE}/m/disc/media?try=m${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('.way', { timeout: 60000 });
+  await page.waitForSelector('.disc-root[data-ready]', { timeout: 30000 });
+  await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
+  const touch = (type, x, y, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }], ...(at === undefined ? {} : { timestamp: at / 1000 }) });
+  const swipe = async (x0, y0, x1, y1, ms = 140) => {
+    const from = Date.now();
+    await touch('touchStart', x0, y0, from);
+    for (let t = 0; t < 1; ) {
+      await sleep(8);
+      t = Math.min(1, (Date.now() - from) / ms);
+      await touch('touchMove', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, from + ms * t);
+    }
+    await touch('touchEnd', x1, y1, from + ms + 4);
+  };
+  const shot = (name) => page.screenshot({ path: join(OUT, `${THEME === 'default' ? 'light' : THEME}-${WIDTH}-${name}.png`) });
+  const scrolled = () => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]')?.scrollTop ?? -1));
+  return { context, page, cdp, errors, swipe, shot, scrolled, asked };
+}
+const has = (page, selector) => page.locator(selector).count().then((n) => n > 0);
+
+async function look(browser) {
+  const p = await phone(browser);
+  const { page, swipe, shot } = p;
+  await sleep(1800);
+  await shot('1-doors');
+  await page.locator('.way-doors button').first().tap();
+  await sleep(2500);
+  await shot('2-kino');
+  await swipe(WIDTH * 0.8, HEIGHT * 0.5, WIDTH * 0.25, HEIGHT * 0.5);
+  await sleep(1200);
+  await shot('3-flipped');
+  await swipe(WIDTH / 2, HEIGHT * 0.75, WIDTH / 2, HEIGHT * 0.1, 220);
+  await sleep(1500);
+  await shot('4-list');
+  await page.locator('.way-film > button').nth(2).tap();
+  await sleep(1200);
+  await shot('5-film');
+  await sleep(7500);
+  await shot('6-film-stands');
+  await page.goBack();
+  await sleep(600);
+  await page.locator('.way-line button', { hasText: 'Series' }).tap();
+  await sleep(1500);
+  await page.locator('.way-flip button').first().tap();
+  await sleep(1000);
+  await shot('7-series');
+  await page.goBack();
+  await sleep(500);
+  await page.locator('.disc-page[data-up]').evaluate((each) => each.scrollTo(0, 0));
+  await sleep(500);
+  await shot('8-go-on');
+  await page.locator('.way-line button', { hasText: 'By year' }).tap();
+  await sleep(1200);
+  await shot('9-years');
+  await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap();
+  await sleep(2500);
+  await shot('a-youtube');
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('daft punk', { delay: 30 });
+  await sleep(1800);
+  await shot('b-find');
+  await page.goBack();
+  await sleep(500);
+  await page.locator('.way-parts button', { hasText: 'ALL' }).tap();
+  await sleep(2200);
+  await shot('c-all');
+  ok('no page errors', p.errors.length === 0, p.errors.slice(0, 2).join(' | ').slice(0, 400));
+  await p.context.close();
+}
+
+async function hold(browser) {
+  const p = await phone(browser);
+  const { page, swipe, scrolled, errors, asked } = p;
+  await sleep(1500);
+  ok('first it asks what one wants to do', (await page.locator('.way-doors button').count()) === 3);
+  await page.locator('.way-doors button').first().tap();
+  await page.waitForSelector('.way-flip button', { timeout: 5000 });
+  await sleep(600);
+  // (Two touches: WATCH, and the film.)
+  await page.locator('.way-flip button').first().tap();
+  await sleep(700);
+  ok('a film plays at the second touch of a first visit', await has(page, '.way-show'));
+  ok('the player has its picture', await has(page, 'iframe[src^="https://vidsrc.sh/embed/movie/"], iframe[src^="https://vidlink.pro/movie/"]'));
+  await sleep(1400);
+  ok('a film that stands says what to press, at once', (await page.locator('.way-show-says').textContent())?.includes('Press ▶') === true);
+  await page.goBack();
+  await sleep(500);
+  ok("the phone's back leads to the list", !(await has(page, '.way-show')) && (await has(page, '.way-flip, .way-film')));
+  ok('what was begun can be gone on with', (await page.locator('.way-goon button').count()) === 1);
+  // Further down, a film, and back: the same spot.
+  for (let n = 0; n < 3; n += 1) {
+    await swipe(WIDTH / 2, HEIGHT * 0.7, WIDTH / 2, HEIGHT * 0.3);
+    await sleep(900);
+  }
+  // (Until it stands: a touch on a rolling list only stops it.)
+  for (let last = -1; last !== (await scrolled()); ) {
+    last = await scrolled();
+    await sleep(300);
+  }
+  const at = await scrolled();
+  const foot = await page.locator('.disc-foot').boundingBox();
+  ok('far down the list the way out is still there', at > 600 && foot !== null && foot.y < HEIGHT - 20, `${at}, ${Math.round(foot?.y ?? -1)}`);
+  // The one in the middle of the screen, where a thumb is.
+  const middle = await page.evaluate((y) => {
+    const all = [...document.querySelectorAll('.way-film > button')];
+    return all.findIndex((each) => each.getBoundingClientRect().top < y && each.getBoundingClientRect().bottom > y);
+  }, HEIGHT * 0.45);
+  await page.touchscreen.tap(WIDTH / 2, HEIGHT * 0.45);
+  await sleep(700);
+  const up = await has(page, '.way-show');
+  if (up) await page.locator('.disc-foot button', { hasText: 'BACK' }).tap();
+  await sleep(600);
+  ok('a film far down, and back at the same spot', middle >= 0 && up && !(await has(page, '.way-show')) && Math.abs((await scrolled()) - at) <= 2, `${up ? 'opened' : 'NO FILM OPENED'}, ${at} > ${await scrolled()}`);
+  // HOME and in again.
+  await page.locator('.disc-page[data-up]').evaluate((each) => each.scrollTo(0, 0));
+  await sleep(700);
+  await page.locator('[data-disc-foot-home]').tap();
+  const home = await page.waitForSelector('.disc-root[data-near="deck"]', { timeout: 5000 }).then(() => true, () => false);
+  await sleep(500);
+  await page.locator('.disc-name', { hasText: /^media$/i }).evaluate((each) => each.click());
+  await page.waitForSelector('.disc-root[data-near="open"]', { timeout: 5000 }).catch(() => undefined);
+  await sleep(1200);
+  ok('HOME, and in again: still WATCH, no doors', home && (await has(page, '.way-parts')) && !(await has(page, '.way-doors')));
+  // A series of 900 episodes: some of them stand there, the rest one turn away; season 2, episode 3.
+  await page.locator('.way-line button', { hasText: 'Series' }).tap();
+  await page.waitForFunction(() => document.querySelector('.way-flip button')?.textContent?.startsWith('Series'), null, { timeout: 5000 });
+  await sleep(300);
+  await page.locator('.way-flip button').first().tap();
+  await sleep(700);
+  const many = await page.locator('.way-numbers button').count();
+  await page.locator('.way-episodes .way-words button', { hasText: 'Later' }).tap();
+  await sleep(200);
+  const turned = await page.locator('.way-numbers button').first().textContent();
+  await page.locator('.way-episodes button', { hasText: 'Season 2' }).tap();
+  await sleep(200);
+  await page.locator('.way-numbers button').nth(2).tap();
+  await sleep(500);
+  ok('a long series, and any episode of it', many === 24 && turned === '25' && (await page.locator('.way-facts').first().textContent())?.startsWith('Season 2, episode 3') === true && (await has(page, 'iframe[src*="/2/3"]')), `${many}, ${turned}, ${await page.locator('.way-facts').first().textContent()}`);
+  await page.goBack();
+  await sleep(500);
+  await page.locator('.way-line button', { hasText: 'Films' }).tap();
+  await sleep(600);
+  // FIND: its name and one touch.
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('number 8', { delay: 25 });
+  await page.waitForSelector('.way-find .way-film', { timeout: 5000 }).catch(() => undefined);
+  await sleep(500);
+  await page.locator('.way-find .way-film > button').first().tap();
+  await sleep(600);
+  ok('a name and one touch, and it plays', await has(page, '.way-show'));
+  await page.goBack();
+  await sleep(500);
+  ok('back to what was found, with its words', (await has(page, '.way-find')) && (await page.locator('.way-find input').inputValue()) === 'number 8');
+  await page.goBack();
+  await sleep(500);
+  ok('and back to the list', !(await has(page, '.way-find')));
+  // Videos, and only music videos.
+  await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap();
+  await page.waitForSelector('.way-tube', { timeout: 5000 });
+  await sleep(800);
+  await page.locator('.way-slide button', { hasText: 'Music videos' }).tap();
+  await sleep(400);
+  const marks = await page.evaluate(() => [...document.querySelectorAll('.way-tube')].map((each) => each.querySelector('em') !== null));
+  ok('MUSIC VIDEOS shows only what is marked as one', marks.length > 0 && marks.every(Boolean), `${marks.length}`);
+  await page.locator('.way-parts button', { hasText: 'ALL' }).tap();
+  await sleep(1500);
+  ok('ALL holds films, series and videos', (await has(page, '.way-film')) && (await has(page, '.way-tube')));
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth));
+  ok('nothing sideways', wide.every((each) => each <= 0), wide.join(','));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
+  ok('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
+  const moved = await page.evaluate(() => window.__moved);
+  ok('nothing jumps as covers and lists arrive', moved < 0.05, `${moved.toFixed(3)} ${(await page.evaluate(() => window.__what)).slice(0, 8).join(' | ')}`);
+  ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+  ok('few questions asked', asked.length < 16, `${asked.length}`);
+  await p.context.close();
+}
+
+async function feel(browser) {
+  const p = await phone(browser, { before: { kind: 'watch', parts: {}, begun: [] } });
+  const { page, cdp, swipe } = p;
+  await sleep(4000);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.evaluate(() => {
+    window.__frames = [];
+    let last = performance.now();
+    const tick = (now) => {
+      window.__frames.push(now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  let late = 0;
+  let all = 0;
+  const measured = async (name, act, times = 3) => {
+    await page.evaluate(() => void (window.__frames.length = 0));
+    for (let n = 0; n < times; n += 1) await act(n);
+    const frames = (await page.evaluate(() => window.__frames.slice(1))).sort((a, b) => a - b);
+    const over = frames.filter((each) => each > 34).length;
+    late += over;
+    all += frames.length;
+    console.log(`FEEL  ${name}: ${frames.length} pictures, ${over} late, 95th ${frames[Math.floor(frames.length * 0.95)]?.toFixed(1)} ms, longest ${frames.at(-1)?.toFixed(0)} ms`);
+  };
+  const flip = async () => {
+    await swipe(WIDTH * 0.8, HEIGHT * 0.45, WIDTH * 0.25, HEIGHT * 0.45);
+    await sleep(700);
+  };
+  const scroll = async () => {
+    await swipe(WIDTH / 2, HEIGHT * 0.75, WIDTH / 2, HEIGHT * 0.25);
+    await sleep(900);
+  };
+  await measured('flipping', flip, 5);
+  await measured('scrolling films', scroll, 5);
+  // How long until something answers a touch.
+  const answers = async (name, select, want) => {
+    const took = await page.evaluate(
+      ([from, to]) =>
+        new Promise((done) => {
+          const started = performance.now();
+          const look = () => (document.querySelector(to) !== null ? requestAnimationFrame(() => done(performance.now() - started)) : performance.now() - started > 3000 ? done(-1) : requestAnimationFrame(look));
+          const all = [...document.querySelectorAll(from)];
+          (all.find((each) => each.getBoundingClientRect().top > 60 && each.getBoundingClientRect().top < 500) ?? all[0]).click();
+          look();
+        }),
+      [select, want],
+    );
+    console.log(`FEEL  ${name}: seen after ${took.toFixed(0)} ms`);
+    return took;
+  };
+  await measured('opening a film', async () => {
+    await answers('a touch on a film', '.way-film > button', '.way-show');
+    await sleep(900);
+    await page.evaluate(() => document.querySelector('.disc-foot button').click());
+    await sleep(600);
+  });
+  await answers('YOUTUBE', '.way-parts button:nth-child(2)', '.way-tube, .way-waiting');
+  await sleep(2500);
+  await measured('scrolling videos', scroll, 5);
+  ok('at most 1 late picture in 100', late / all <= 0.01, `${late} of ${all}`);
+  await p.context.close();
+}
+
+async function play(browser) {
+  const p = await phone(browser, { before: { kind: 'watch', parts: {}, begun: [] } });
+  const { page } = p;
+  const clock = async () => Math.max(-1, ...(await Promise.all(page.frames().map((frame) => Promise.race([frame.evaluate(() => [...document.querySelectorAll('video')].map((each) => each.currentTime)).catch(() => []), sleep(1200).then(() => [])])))).flat());
+  let adverts = 0;
+  p.context.on('page', (other) => {
+    adverts += 1;
+    other.close().catch(() => undefined);
+  });
+  await page.waitForSelector('.way-film > button', { timeout: 15000 });
+  await sleep(1500);
+  await page.locator('.way-film > button').nth(1).tap();
+  await page.waitForSelector('.way-show', { timeout: 4000 });
+  const title = await page.locator('.way-show h2').textContent();
+  await sleep(6000);
+  const said = await page.locator('.way-show-says').textContent();
+  let touches = 0;
+  while ((await clock()) < 0.5 && touches < 4) {
+    const box = await page.locator('.way-show-box').boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    touches += 1;
+    await sleep(5000);
+  }
+  const first = await clock();
+  await sleep(4000);
+  const second = await clock();
+  ok('a film really runs in WATCH', second > first + 2, `"${title}": ${touches} touch(es) on its picture, ${adverts} advert(s), ${first.toFixed(1)} s > ${second.toFixed(1)} s; before it said "${said}", now "${await page.locator('.way-show-says').textContent()}"`);
+  await p.shot('p-playing');
+  await page.goBack();
+  await sleep(1200);
+  ok('and it can be gone on with, as far as it was', (await page.locator('.way-goon button').count()) >= 1, await page.evaluate(() => JSON.stringify(JSON.parse(window.localStorage.getItem('debaser.media.way.v1')).begun.map((each) => [each.thing.title, Math.round(each.at), Math.round(each.length ?? 0)]))));
+  await p.context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
+  await { look, hold, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await browser.close();
+  console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
+  process.exit(bad === 0 ? 0 : 1);
+})();

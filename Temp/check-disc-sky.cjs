@@ -172,6 +172,8 @@ check('while a hand has the song the sky goes by the hand', () => {
   assert.ok(most > 0.8, String(most));
   for (let n = 0; n < 30; n += 1) ear.byHand(0, 1 / 30);
   assert.ok(ear.heard.loud < 0.02, 'a hand that lies still is silence');
+  const { goesByHand } = require('./disc-sky-out/lib/disc/sky-ear.js');
+  assert.deepEqual([['scratch', true], ['settle', true], ['scratch', false], ['settle', false], ['off', true], [undefined, true]].map(([state, song]) => goesByHand(state, song)), [true, true, true, false, false, false], 'a video let go no longer has the sky');
 });
 check('two records going by, and painted over neither', () => {
   const at = view(PHONES[0]);

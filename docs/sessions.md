@@ -289,6 +289,12 @@ There are two kinds of speed question, and each has its machines:
   laptop's slot itself. No check holds a speed limit on SERVER: check-cyclical-dive and check-starfieldplus-grand by
   their own switches, the other 41 through `Temp/speed.cjs` (`inTime(...)` round the limit; `CHECK_SPEED=off` leaves it out
   anywhere). A new speed claim goes through it too. A clock that proves what the code does (it gives up after 5 s) stays held.
+- **The gaming PC: 15 minutes at most, and waiting work goes next** (the coordinator, 2027-01-01). A speed step still
+  running on it after 15 minutes is ended there (exit 3, `CUT`), and `--max-min` over 15 is refused for one: cut a longer
+  ride into pieces, each with its own line against itself. Between two rides a waiting build or job goes first, and the
+  live site's build waits for the ride that is running (17 minutes at most) and never for the next. So a ride's queue may
+  hear "goes first" and ask again; that is the rule, not a fault.
+- **A verdict whose bar is the laptop rides on the laptop** (`--on laptop`), not on both.
 - **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
   nothing left behind, no setting changed.
 - **GitHub's computers** are good enough for an old-against-new run in turns on one job when the difference you expect is
