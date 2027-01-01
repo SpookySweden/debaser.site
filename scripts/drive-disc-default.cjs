@@ -163,7 +163,7 @@ const PARTS = {
       const empty = /NOTHING HERE|THIS PAGE BROKE/.test(record) || record.trim() === '';
       const pass = steps === 1 && same && !empty && (anew === undefined ? share >= 0.7 : anew.test(record));
       // A red row keeps the older screen's picture beside the record's, so that the two can be looked at.
-      if (!pass) await other.page.screenshot({ path: join(SHOTS, `${TAG}-${address.replace(/[^a-z0-9]+/gi, '-')}-older.png`) });
+      if (!pass) await other.page.screenshot({ path: join(SHOTS, `${TAG}-${address.replace(/[^a-z0-9]+/gi, '-')}-older.png`), timeout: 10000 }).catch(() => console.log(`(no picture of the older screen for ${address})`));
       ok(address, pass, `${landed}, sent on ${steps} time, ${Math.round(share * 100)}% of ${wanted.length} lines of ${there}${missing.length > 0 ? `; not there: ${missing.slice(0, 5).map((line) => line.slice(0, 40)).join(' / ')}` : ''}`);
       await look(one.page, address.replace(/[^a-z0-9]+/gi, '-'));
     }
@@ -234,6 +234,22 @@ const PARTS = {
     await ready(fresh.page);
     const said = await until(() => fresh.page.textContent('[data-sign-in-unfinished]'), 20000);
     ok('sign-in: a refusal is said on the record, in Google\'s own words', /DIDN.T FINISH/i.test(said ?? '') && /user denied/.test(said ?? ''), at(fresh.page));
+  },
+
+  /** A lore page a signed-in member may write on: may they on the record too, as on the older screen? Said at 3 s and 15 s. */
+  async lore(browser) {
+    const saved = (each) => each.evaluate(() => document.querySelector('[data-doc-saved]')?.getAttribute('data-doc-saved') ?? 'no editor');
+    for (const older of [false, true]) {
+      const { page } = await phone(browser, older);
+      await open(page, '/lore/the-glass-corridor');
+      if (!older) await ready(page);
+      await sleep(3000);
+      const early = await saved(page);
+      await sleep(12000);
+      const late = await saved(page);
+      ok(`${older ? 'the older screen' : 'the record'}: a signed-in member may write on a lore page`, late !== 'reading' && late !== 'no editor', `at 3 s ${early}, at 15 s ${late}`);
+      await look(page, older ? 'lore-older' : 'lore-record');
+    }
   },
 
   /** The desktop's moving background, fetched only where it is drawn (LazyBackdrops.tsx): still drawn on a computer, not on the record. */
