@@ -33,7 +33,8 @@ function bandOf(thing: Thing): { label: string; at: number } {
 
 function build(part: Part): Wall {
   const bands = new Map<number, { label: string; piles: Record<(typeof COLUMNS)[number], Thing[]> }>();
-  for (const thing of shuffled(ALL.filter((each) => part !== 'youtube' || inPart(each, part)))) {
+  // (Only what has a picture: from afar a name can't be read, and a grey square says nothing. FIND still has the rest.)
+  for (const thing of shuffled(ALL.filter((each) => each.pic !== undefined && (part !== 'youtube' || inPart(each, part))))) {
     const { label, at } = bandOf(thing);
     const band = bands.get(at) ?? { label, piles: { watch: [], hear: [], read: [] } };
     bands.set(at, band);
