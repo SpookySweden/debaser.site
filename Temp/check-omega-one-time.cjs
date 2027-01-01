@@ -76,7 +76,7 @@ function open(dir, on) {
   const PACE = need('starfieldplus/world-pace.js');
   PACE.ONE_TIME.on = on;
   const [O, S, C, K, E] = ['cyclical/dive.js', 'cyclical/sim.js', 'cyclical/cycle.js', 'knobs.js', 'engine.js'].map(need);
-  const M = Object.fromEntries(['state', 'flights', 'climate', 'turns', 'universe', 'edits', 'step-ground', 'whereabouts', 'draw-lists', 'terrain/index', 'grand', 'inside', 'storms'].map((name) => [name, need(`starfieldplus/${name}.js`)]));
+  const M = Object.fromEntries(['state', 'flights', 'climate', 'turns', 'universe', 'edits', 'step-ground', 'whereabouts', 'draw-lists', 'terrain/index', 'grand', 'inside', 'storms', 'nightsky', 'galaxy', 'heartveil'].map((name) => [name, need(`starfieldplus/${name}.js`)]));
   M.grand.CARE.on = false;
   S.AUTO.on = false;
   S.CYCLICAL_CLOCK.now = () => clock.real;
@@ -131,8 +131,6 @@ function given(a, b) {
   to.outer.visit = to.visit;
   // (A galaxy's age is read once a second, on a beat each page counts for itself (`PHASE_EVERY`): between two beats the glow of its far gas is up to a second older for one. Here they keep one beat.)
   a.state.phase.tick = b.state.phase.tick = 0;
-  // (KNOWN, and not this piece's: the other galaxies in the night sky stand where the map had them as each came in, `state.sky`; here both have the first's.)
-  b.state.sky = a.state.sky;
 }
 /** Cells that differ, of all. */
 const differ = (one, two) => one.reduce((sum, v, i) => sum + (v === two[i] ? 0 : 1), 0);
@@ -172,23 +170,30 @@ function beside(a, dir, on, dot, where) {
   pass([a, b], 30);
   given(a, b);
   pass([a, b], 4);
-  // (Each picture standing alone, all of it made and in its place before it is shown, as for who asks for less motion; the first three after a gap are not looked at: the other galaxies come up to date in them. Otherwise the land of one just come is worked out over its first
+  // (Each picture standing alone, all of it made and in its place before it is shown, as for who asks for less motion. Otherwise the land of one just come is worked out over its first
   // pictures, a piece at a time, and the faint stars ease to where they belong over some sixty.)
-  const FOLLOWED = [a, b].flatMap((p) => [p.M.inside.INSIDE, p.M.storms.STORMS]);
-  let [cells, storms, one, two] = [0, 0, null, null];
-  for (let n = 0; n < 7; n += 1) {
+  // KNOWN, and not this piece's, so left out of the claim, and only of it (the last picture has them, and how many cells they change is said):
+  //   - which storms are followed, their dotted rings and what one sees of them from inside, hang on when one came (2026-12-23, check-omega-world-clock);
+  //   - the other galaxies in the night sky stand where the map had them as each came in (`OmegaState.sky`), in inks each page brings up to date on a beat of its own;
+  //   - the gas falling round the galaxy's great hole is moved on picture by picture from when each page first drew it (`heartveil.ts`).
+  const followed = [a, b].flatMap((p) => [p.M.inside.INSIDE, p.M.storms.STORMS]);
+  const others = [a, b].flatMap((p) => [[p.M.nightsky, 'drawSmall', p.M.nightsky.drawSmall], [p.M.galaxy, 'drawGalaxy', p.M.galaxy.drawGalaxy], [p.M.heartveil, 'drawVeils', p.M.heartveil.drawVeils]]);
+  let [cells, all, one, two] = [0, 0, null, null];
+  for (let n = 0; n < 5; n += 1) {
     pass([a, b], 1 / 3);
+    const whole = n === 4;
     for (const p of [a, b]) p.env.still = p.galaxy.terrain.whole = true;
-    // (KNOWN, 2026-12-23, and not this piece's: which storms are followed, and so their dotted rings and what one sees of them from inside, hangs on when one came: check-omega-world-clock. Left out of the
-    // claim, and only out of it: the last picture has them, and how many cells they change is said.)
-    for (const each of FOLLOWED) each.on = n === 6;
+    for (const each of followed) each.on = whole;
+    for (const [from, name, was] of others) from[name] = whole ? was : () => 0;
     [one, two] = [a.draw(), b.draw()];
-    for (const each of FOLLOWED) each.on = true;
+    for (const each of followed) each.on = true;
+    for (const [from, name, was] of others) from[name] = was;
     for (const p of [a, b]) p.env.still = false;
-    if (n === 6) storms = differ(one, two);
-    else if (n > 2) cells = Math.max(cells, differ(one, two));
+    // (The first is the first after a gap.)
+    if (whole) all = differ(one, two);
+    else if (n > 0) cells = Math.max(cells, differ(one, two));
   }
-  return { cells, storms, inks: new Set(one).size, ...apart(a, b) };
+  return { cells, all, inks: new Set(one).size, ...apart(a, b) };
 }
 
 /* ------------------------------------------------------------------ the parts */
@@ -222,7 +227,7 @@ function part(name, mine, come) {
       pass([a], minutes * 60, n === 0 && stood === 0 ? 60 : 10);
       stood += minutes;
       const seen = beside(a, come, on, dot, where);
-      ok(seen.cells === 0 && seen.one && seen.inks > 20, `galaxy ${n + 1}, world ${where}, ${stood} minutes on the ground and one just come: ${seen.cells} of ${W * H} cells differ (${seen.inks} inks), ${seen.words}; with the storms as each follows them ${seen.storms}`);
+      ok(seen.cells === 0 && seen.one && seen.inks > 20, `galaxy ${n + 1}, world ${where}, ${stood} minutes on the ground and one just come: ${seen.cells} of ${W * H} cells differ (${seen.inks} inks), ${seen.words}; with each one's own storms, far galaxies and falling gas ${seen.all}`);
     }
   }
   if (name === 'tossed') {
@@ -235,7 +240,7 @@ function part(name, mine, come) {
     pass([a], 5);
     for (let n = 0; n < 3600; n += 1) { clock.real += FRAME; if (n % 3 !== 2) a.step(); }
     const seen = beside(a, come, on, dot, where);
-    ok(seen.cells === 0 && seen.one, `down and up twice, two minutes asleep, every third frame lost: ${seen.cells} cells differ from one just come, ${seen.words}; with the storms as each follows them ${seen.storms}`);
+    ok(seen.cells === 0 && seen.one, `down and up twice, two minutes asleep, every third frame lost: ${seen.cells} cells differ from one just come, ${seen.words}; with each one's own storms, far galaxies and falling gas ${seen.all}`);
   }
   if (name === 'orbit') {
     const a = first(1400);
