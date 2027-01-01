@@ -184,7 +184,7 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   left: calc(var(--spacing) * 3);
   bottom: calc(var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) + var(--spacing) * 2);
   width: calc(24 * var(--text-system-name) * 0.62);
-  max-height: calc(100vh - var(--top-bar, 0px) - var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) - var(--spacing) * 6);
+  max-height: calc(100vh - var(--system-head, var(--top-bar, 0px)) - var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) - var(--spacing) * 6);
   overflow: hidden auto;
   scrollbar-width: thin;
   color: var(--color-ink-bar);

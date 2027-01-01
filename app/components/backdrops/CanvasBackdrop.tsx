@@ -11,6 +11,7 @@ import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
 import { setBackdropMarks } from '../../lib/backdrops/marks';
+import { pickerWanted } from '../../lib/backdrops/system-away';
 import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
@@ -338,6 +339,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // The page is told its readings, and its moment for the words. (Not by a stage's copy: the page has its own.)
       if (!stills || state === null || stage) return;
       report();
+      // (OMEGA's list of worlds goes with the marks; of those, with motion off, it alone.)
+      if (engine.id === 'cyclical' && (values.worlds === 'on' || pickerWanted())) {
+        const marks = engine.marks?.(state, values, env) as { system?: unknown } | undefined;
+        if (marks?.system !== undefined) setBackdropMarks({ mode: 'smart', rate: 1, marks: [], system: marks.system }, cell);
+      }
       setBackdropMeters(engine.meters?.(state, values, env) ?? []);
       setPictureAt(Date.now());
     };
@@ -532,6 +538,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         setPictureAt(null);
         setBackdropMeters([]);
         setBackdropCard(null);
+        setBackdropMarks(null, cell);
       };
     }
 

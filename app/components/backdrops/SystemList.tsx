@@ -30,7 +30,7 @@ const cardsIn = (box: HTMLElement): HTMLElement[] => keysIn(box).filter((key) =>
  * (`../../lib/backdrops/cyclical/system-says.ts`); a press goes there, pointing at one rings it in the sky. Its room is kept from the moment a sun is followed, before it is seen, so that the view settles once.
  * Short of room its second lines go first (the picked one keeps its own), then it scrolls. L goes into it from the bare page; up, down and Enter there; L or ESC gives the keys back.
  */
-export default function SystemList({ hidden }: { hidden: boolean }) {
+export default function SystemList({ hidden, words: worded }: { hidden: boolean; /** Whether the corner's words are there, which it stands over. */ words: boolean }) {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
   const away = useSyncExternalStore(subscribeToWorldsAway, worldsAway, () => false);
   const box = useRef<HTMLElement>(null);
@@ -59,6 +59,9 @@ export default function SystemList({ hidden }: { hidden: boolean }) {
       const words = document.querySelector('[data-cyclical-readout]')?.getBoundingClientRect();
       if (words !== undefined && words.height > 0) list.style.setProperty('--system-foot', `${Math.round(window.innerHeight - words.top)}px`);
       else list.style.removeProperty('--system-foot');
+      const home = document.querySelector('[data-home-arrival]')?.getBoundingClientRect();
+      if (home !== undefined && home.height > 0) list.style.setProperty('--system-head', `${Math.round(home.bottom)}px`);
+      else list.style.removeProperty('--system-head');
       list.dataset.tight = 'no';
       if (list.scrollHeight > list.clientHeight + 1) list.dataset.tight = 'yes';
       if (list.scrollHeight > list.clientHeight + 1) list.dataset.scrolls = '';
@@ -73,7 +76,7 @@ export default function SystemList({ hidden }: { hidden: boolean }) {
       watch.disconnect();
       window.removeEventListener('resize', lay);
     };
-  }, [says]);
+  }, [says, worded]);
   useEffect(() => {
     if (!up) return;
     const key = (event: KeyboardEvent) => {

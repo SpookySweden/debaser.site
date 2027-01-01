@@ -29,7 +29,8 @@ export function named(p: number, x0: number, y0: number, x1: number, y1: number)
 }
 /** Whose name is under a spot of sky `of`: a world's number, -1 the sun's, -2 none. */
 export function nameUnder(of: object, x: number, y: number): number {
-  if (NAMED.of !== of) return -2;
+  // (Switched off, no name is there, whatever the last picture wrote.)
+  if (NAMED.of !== of || !pickerHas('names')) return -2;
   for (let n = 0; n < NAMED.n; n += 1) {
     const at = n * 4;
     if (x >= NAMED.at[at] - 1 && x < NAMED.at[at + 2] + 1 && y >= NAMED.at[at + 1] - 1 && y < NAMED.at[at + 3] + 1) return NAMED.p[n];

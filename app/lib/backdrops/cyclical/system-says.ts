@@ -24,6 +24,7 @@ export const COMES = { after: 0.4, over: 0.4 };
 const CLEAR_OF_GROUND = 2.4;
 
 /** What a sky's picker stands at. `shown`: from -1 (not yet waited) over 0 (waited) to 1 (all there). `over`: pointed at in the list (-2: nothing). */
+export type Homed = { system: number; planet: number; name: string };
 export type Picker = { k: number; visit: Visit | null; clock: number; shown: number; over: number; moon: number; sign: string; says: SystemSays; told: string };
 const OF = new WeakMap<StarState, Picker>();
 export function pickerOf(galaxy: StarState): Picker {
@@ -61,14 +62,14 @@ const heatOf = (galaxy: StarState, k: number, dealt: number, share = 0): number 
 const classOf = (heat: number): string => classOfKelvin(kelvinOf(heat));
 
 /** What the list would say differently for: said as one word, compared and no more. (Its sun's heat by its class: it cools by a hair each moment.) */
-function signOf(galaxy: StarState, k: number, values: Values, edits: number): string {
+function signOf(galaxy: StarState, k: number, values: Values, edits: number, home: Homed | null): string {
   const { sb } = galaxy, most = Math.round(num(values, 'planets')), swallows = swallowedTo(galaxy, k), { planets } = galaxy.systems[k];
   let worlds = '';
   for (let p = 0; p < planets.length; p += 1) {
     worlds += worldDrawn(galaxy, k, p, most, swallows) ? (canVisit(sb, k, p) ? '1' : 's') : '0';
     for (const moon of planets[p].moons) if (moon.lost === true) worlds += 'l';
   }
-  return `${k}|${worlds}|${sb.how[k]}|${Math.round(sb.grown[k] * 100)}|${lookOf(galaxy, k)}|${classOf(heatOf(galaxy, k, galaxy.systems[k].heat))}|${values.moons === true}|${edits}`;
+  return `${k}|${worlds}|${sb.how[k]}|${Math.round(sb.grown[k] * 100)}|${lookOf(galaxy, k)}|${classOf(heatOf(galaxy, k, galaxy.systems[k].heat))}|${values.moons === true}|${edits}|${home?.system === k ? `${home.planet} ${home.name}` : ''}`;
 }
 
 const FACTS: readonly (readonly [string, string, string])[] = [['distance', 'OUT', 'AU'], ['warmth', 'WARMTH', '°C'], ['year', 'YEAR', 'YEARS']];
@@ -84,7 +85,7 @@ function factsOf(card: Card): ListedWorld['facts'] {
   return out;
 }
 
-function sayAll(galaxy: StarState, k: number, values: Values): SystemSays {
+function sayAll(galaxy: StarState, k: number, values: Values, home: Homed | null): SystemSays {
   const system = galaxy.systems[k], { sb } = galaxy;
   const state = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, simTime(galaxy), { m: massOf(sb, system, k) / system.mass, r: sunRadiusOf(sb, system, k) / system.radius });
   const most = Math.round(num(values, 'planets')), swallows = swallowedTo(galaxy, k);
@@ -94,7 +95,9 @@ function sayAll(galaxy: StarState, k: number, values: Values): SystemSays {
     const card = cardOf(state, `s${k}p${p}`);
     if (card === null) return;
     const moons = values.moons === true ? planet.moons.flatMap((moon, m) => (moon.lost === true || m >= 12 ? [] : [{ m, letter: MOON_LETTERS[m] }])) : [];
-    worlds.push({ p, name: card.name, line: plainLine(card.line), facts: factsOf(card), moons, still: !canVisit(sb, k, p) });
+    // (The world somebody has made their home carries its own name.)
+    const name = home !== null && home.system === k && home.planet === p && home.name !== '' ? home.name : card.name;
+    worlds.push({ p, name, line: plainLine(card.line), facts: factsOf(card), moons, still: !canVisit(sb, k, p) });
   });
   const look = lookOf(galaxy, k);
   const other = companionsOf(system)?.find((c) => c.shows !== undefined);
@@ -103,7 +106,7 @@ function sayAll(galaxy: StarState, k: number, values: Values): SystemSays {
 }
 
 /** Once a picture, before its names: what is read, and how far it has come. `near`: in the system or at a world of it (`scaleOf` 2 or 3); `edits`: the EDIT card's count of changes. */
-export function pickerStep(galaxy: StarState, values: Values, near: boolean, still: boolean, edits: number): Picker {
+export function pickerStep(galaxy: StarState, values: Values, near: boolean, still: boolean, edits: number, home: Homed | null = null): Picker {
   const it = pickerOf(galaxy), k = PICKER_SET.hushed ? -1 : readHere(galaxy, values);
   const dt = Math.max(0, galaxy.clock - it.clock);
   it.clock = galaxy.clock;
@@ -120,8 +123,8 @@ export function pickerStep(galaxy: StarState, values: Values, near: boolean, sti
     else if (it.says.up) it.says = { ...it.says, up: false };
     return it;
   }
-  const sign = signOf(galaxy, k, values, edits);
-  if (sign !== it.sign) [it.sign, it.says] = [sign, sayAll(galaxy, k, values)];
+  const sign = signOf(galaxy, k, values, edits, home);
+  if (sign !== it.sign) [it.sign, it.says] = [sign, sayAll(galaxy, k, values, home)];
   const picked = galaxy.visit?.planet ?? -1, up = wanted && it.shown >= 0;
   if (it.says.picked !== picked || it.says.moon !== it.moon || it.says.up !== up) it.says = { ...it.says, picked, moon: it.moon, up };
   return it;

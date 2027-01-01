@@ -171,7 +171,7 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
-      {picking && <Contained name="OMEGA's list of worlds"><SystemList hidden={showing || meters.some((meter) => meter.id === 'survey' && meter.value === 1)} /></Contained>}
+      {picking && <Contained name="OMEGA's list of worlds"><SystemList words={shown} hidden={showing || meters.some((meter) => meter.id === 'survey' && meter.value === 1)} /></Contained>}
     </>
   );
   const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actOf(cycleAt(now, minutes)) : null} /></Contained>;

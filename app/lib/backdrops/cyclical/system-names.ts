@@ -68,6 +68,15 @@ function boxAt(it: Item, s: number, wide: number, high: number): void {
   box.y1 = box.y0 + high;
 }
 const wideOf = (text: string, size: number): number => (text.length * (LETTER.w + LETTER.gap) - LETTER.gap) * size;
+/** The first side of `it`, from the one it had, where `text` has room (-1: none): `box` is there then. */
+function sideFor(it: Item, text: string, size: number, had: number, env: EngineEnv): number {
+  for (let n = 0; n < SIDES.length; n += 1) {
+    const s = (n + had) % SIDES.length;
+    boxAt(it, s, wideOf(text, size), LETTER.h * size);
+    if (free(it, box.x0, box.y0, box.x1, box.y1, env)) return s;
+  }
+  return -1;
+}
 
 const cells = new Set<number>();
 function letters(text: string, x0: number, y0: number, size: number, w: number, h: number): void {
@@ -133,26 +142,27 @@ export function drawNames(galaxy: StarState, picker: Picker, pixels: Uint32Array
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground, moonInk = dye(palette, 'moon-ink');
   const least = Math.max(1, Math.ceil(NAMES.high / (LETTER.h * Math.max(1, cell)) - 0.01));
   for (const it of ORDER) {
-    const size = least * (it.big ? 2 : 1), wide = wideOf(it.text, size), high = LETTER.h * size, had = kept.side[it.p + 4];
-    let side = -1;
-    for (let n = 0; n < SIDES.length && side < 0; n += 1) {
-      const s = (n + had) % SIDES.length;
-      boxAt(it, s, wide, high);
-      if (free(it, box.x0, box.y0, box.x1, box.y1, env)) side = s;
+    const had = kept.side[it.p + 4], grown = it.p === over && it.p !== picked;
+    let text = it.text, size = least * (it.big ? 2 : 1), side = sideFor(it, text, size, had, env);
+    // (No room for its whole name: its numeral, then, rather than nothing.)
+    if (side < 0 && it.big && it.p >= 0) {
+      [text, size] = [numeral(it.p), least];
+      side = sideFor(it, text, size, had, env);
     }
     cells.clear();
     if (it.big && it.r <= NAMES.ball) ring(it.x, it.y, Math.max(1, it.r) + NAMES.ring, w, h);
     if (side >= 0) {
-      kept.side[it.p + 4] = side;
+      // (One only pointed at keeps the side it had before: it goes back there as the hand goes.)
+      if (!grown) kept.side[it.p + 4] = side;
       PUT.set([box.x0, box.y0, box.x1, box.y1], put * 4);
       put += 1;
       if (it.p >= SUN) named(it.p, box.x0, box.y0, box.x1, box.y1);
-      letters(it.text, box.x0, box.y0, size, w, h);
-      // (Pointed at by its numeral it grows: where the numeral was stays its own, or hand and name would chase each other.)
-      if (it.p >= 0 && it.p === over && it.p !== picked) {
-        boxAt(it, had, wideOf(numeral(it.p), least), LETTER.h * least);
-        named(it.p, box.x0, box.y0, box.x1, box.y1);
-      }
+      letters(text, box.x0, box.y0, size, w, h);
+    }
+    // (Pointed at by its numeral it grows: where the numeral was stays its own, or hand and name would chase each other.)
+    if (grown && it.p >= SUN) {
+      boxAt(it, had, wideOf(it.p < 0 ? it.text : numeral(it.p), least), LETTER.h * least);
+      named(it.p, box.x0, box.y0, box.x1, box.y1);
     }
     if (cells.size === 0) continue;
     thin(picker.shown, w);

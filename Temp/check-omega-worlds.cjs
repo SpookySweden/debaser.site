@@ -21,6 +21,9 @@ const PLANTS = {
   ease: [STEP, "(nearly('way') || pickerHas('glide'))", "(nearly('way'))", 'glide'],
   outward: [STEP, "visit.spot === undefined && pickerHas('glide')", "visit.spot === undefined && false", 'glide'],
   bysun: [WAY, 'const push = keep *', 'const push = 0 * keep *', 'glide'],
+  flash: ['cyclical/survey.ts', 'if (pageTells(name))', 'if (false)', 'said'],
+  ghosts: ['starfieldplus/picker.ts', "|| !pickerHas('names')", '', 'said'],
+  chases: [NAMES, 'if (grown && it.p >= SUN)', 'if (false)', 'names'],
   chatter: [SAYS, 'if (sign !== it.sign)', 'if (true)', 'said'],
   waits: [SAYS, 'if (still) it.shown = wanted ? 1 : -1;\n  else if', 'if', 'still'],
 };
@@ -51,11 +54,11 @@ const test = {
     say(`ok listed  ${n} suns, ${worlds} worlds, ${gone} of them fallen in: listed = drawn, in the EDIT card's words`);
   },
   names() {
-    const me = start0({ w: 600, h: 323 }), P = me.L('starfieldplus/picker.ts'), H = me.L('starfieldplus/hands-picks.ts'), g = me.g; let all = 0, had = 0, clicks = 0;
+    const me = start0({ w: 600, h: 323 }), P = me.L('starfieldplus/picker.ts'), H = me.L('starfieldplus/hands-picks.ts'), g = me.g; let all = 0, had = 0, clicks = 0, rests = 0; const rooms = [[0, 0], [0, 0], [0, 0]];
     const windows = [[], [{ x0: 0, y0: 40, x1: 110, y1: 250 }], [{ x0: 180, y0: 10, x1: 600, y1: 300 }]];
     for (const k of suns(me, 24)) for (const solids of windows) {
       me.env.solids = solids; at(me, k, -1, 2); rest(me, 60);
-      const N = P.NAMED, boxes = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })); had += boxes.length; g.pickX.forEach((x) => { if (Number.isFinite(x)) all += 1; }); all += 1;
+      const N = P.NAMED, boxes = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })); had += boxes.length; let here = 1; g.pickX.forEach((x) => { if (Number.isFinite(x)) here += 1; }); all += here; const room = rooms[windows.indexOf(solids)]; room[0] += boxes.length; room[1] += here;
       const off = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])), body = (p) => (p < 0 ? [g.lastX[k], g.lastY[k], g.sunR] : [g.pickX[p], g.pickY[p], g.pickR[p]]);
       const bodies = [-1, ...[...g.pickX.keys()].filter((p) => Number.isFinite(g.pickX[p]))];
       boxes.forEach(({ p, b }, i) => {
@@ -63,12 +66,15 @@ const test = {
         boxes.forEach((o, j) => { if (j > i) assert.ok(b[0] >= o.b[2] || b[2] <= o.b[0] || b[1] >= o.b[3] || b[3] <= o.b[1], `names: two names at sun ${k} lie on each other`); });
         const [x, y, r] = body(p), own = off(b, x, y) - r; for (const q of bodies) if (q !== p) { const [a, c, d] = body(q); assert.ok(off(b, a, c) - d > own - 1, `names: the name of ${p} at sun ${k} stands nearer ${q}`); }
       });
+      // (A hand that rests on a name: it is that world's in every picture, however its name grows.)
+      const held = boxes.find(({ p }) => p >= 0);
+      if (held !== undefined) { const [x, y] = [(held.b[0] + held.b[2]) / 2, (held.b[1] + held.b[3]) / 2]; me.env.pointer = { x, y, down: false }; const k0 = P.nameUnder(g, x, y); for (let n = 0; n < 20; n += 1) { const was = [...g.pickX.slice(held.p, held.p + 1), ...g.pickY.slice(held.p, held.p + 1)]; me.step(); me.draw(); if (Math.hypot(g.pickX[held.p] - was[0], g.pickY[held.p] - was[1]) > 0.5) break; const now = P.nameUnder(g, x, y); assert.equal(now, k0, `names: a hand at rest on the name of ${k0} at sun ${k} is on ${now} ${n} pictures on`); rests += 1; } me.env.pointer = null; rest(me, 2); }
       // (A click in the middle of a name, as a hand makes it.)
-      const one = boxes.find(({ p }) => p >= 0);
+      const one = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })).find(({ p }) => p >= 0);
       if (one !== undefined && solids.length === 0) { const [x, y] = [(one.b[0] + one.b[2]) / 2, (one.b[1] + one.b[3]) / 2]; H.clickSky(g, x, y, me.values()); assert.equal(g.visit.planet, one.p, `names: a click on the name of ${one.p} went to ${g.visit.planet}`); clicks += 1; }
     }
-    assert.ok(had / all > 0.9, `names: ${had} of ${all} have room`); assert.ok(clicks > 15, 'names: clicks made');
-    say(`ok names   ${had} of ${all} names have room, each beside its own; ${clicks} clicks on one went there`);
+    assert.ok(rooms[0][0] / rooms[0][1] > 0.97 && rooms[1][0] / rooms[1][1] > 0.9 && rooms[2][0] / rooms[2][1] > 0.6, `names: of those on a bare sky, beside the list, and beside a window that leaves a strip, ${rooms.map((r) => r.join(' of ')).join(', ')} have room`); assert.ok(clicks > 15, 'names: clicks made');
+    say(`ok names   ${had} of ${all} names have room, each beside its own; ${clicks} clicks on one went there; ${rests} pictures with a hand at rest on one`);
   },
   glide() {
     const me = start0(), G = me.L('starfieldplus/whereabouts.ts'), g = me.g, o = { x: 0, y: 0, z: 0 }; let worst = 0, flights = 0, close = Infinity, by = '';
@@ -91,7 +97,10 @@ const test = {
     me.act('world-hush:1'); rest(me, 40); assert.equal(me.system.k, -1, 'said: put away, it is told so'); assert.equal(me.L('starfieldplus/picker.ts').NAMED.n, 0, 'said: and no name is left'); me.act('world-hush:0'); rest(me, 60); assert.ok(me.system.k === k && me.system.up, 'said: and back');
     const p = g.systems[k].planets.findIndex((q) => q.gone !== true && q.lost !== true); g.systems[k].planets[p].lost = true; rest(me, 2); assert.ok(!me.system.worlds.some((w) => w.p === p), 'said: a world that is lost leaves the list'); g.systems[k].planets[p].lost = false; rest(me, 2);
     me.act(`world-pick:${p}`); rest(me, 700); assert.equal(me.system.picked, p, 'said: what is picked'); for (let n = 0; n < 26; n += 1) { me.act('wheel-in'); rest(me, 14); } assert.ok((g.visit.terrain ?? null) !== null || g.visit.deck < 2.4, 'said: come down to it'); assert.equal(me.system.k, -1, 'said: by the ground there is no list');
-    me.v = { ...me.v, worlds: 'off' }; rest(me, 3); assert.equal(me.L('starfieldplus/picker.ts').pickerHas('list'), false, 'said: switched off it is off at once'); say('ok said    nothing new at rest; away and back; a lost world goes; none by the ground; off at once');
+    // (W: the whole universe comes, and stays, though the page then says that its list is hidden.)
+    const V = me.L('cyclical/survey.ts'), W = V.surveyEngine; W.action(me.state, 'survey', me.v, me.env); for (let n = 0; n < 200; n += 1) { me.now += 1000 / 60; W.step(me.state, me.v, me.env); if (n === 40) W.action(me.state, 'world-hush:1', me.v, me.env); } assert.ok(V.surveying(me.state), 'said: the whole universe stays though the list says it is hidden'); W.action(me.state, 'world-hush:0', me.v, me.env); W.action(me.state, 'survey', me.v, me.env); for (let n = 0; n < 200; n += 1) { me.now += 1000 / 60; W.step(me.state, me.v, me.env); }
+    at(me, k, -1, 60); const P = me.L('starfieldplus/picker.ts'), [x0, y0, x1, y1] = P.NAMED.at, [nx, ny] = [(x0 + x1) / 2, (y0 + y1) / 2]; assert.ok(P.NAMED.n > 0 && P.nameUnder(g, nx, ny) > -2, 'said: a name is there');
+    me.v = { ...me.v, worlds: 'off' }; rest(me, 3); assert.equal(P.nameUnder(g, nx, ny), -2, 'said: switched off no name is left to click'); assert.equal(me.L('starfieldplus/picker.ts').pickerHas('list'), false, 'said: switched off it is off at once'); say('ok said    nothing new at rest; away and back; a lost world goes; none by the ground; off at once');
   },
   still() {
     const me = start0(), [k] = suns(me, 1, 3); me.env.still = true; at(me, k, -1, 1); rest(me, 1); assert.ok(me.system.up && me.L('cyclical/system-says.ts').pickerOf(me.g).shown === 1, 'still: all there in the first picture'); const p = me.system.worlds[1].p; me.act(`world-pick:${p}`); rest(me, 1); assert.ok(me.g.visit.planet === p && me.g.visit.arrive >= 1, 'still: a pick is there at once'); say('ok still   with less motion: there in the first picture');

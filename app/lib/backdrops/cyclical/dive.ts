@@ -1737,7 +1737,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
   if (pickerHas('names') || pickerHas('list')) {
     // THE PICKER: what is read here, and its names (`system-says.ts`, `system-names.ts`).
-    const read = pickerStep(galaxy, gv, !state.dark && scaleOf(state) >= 2, env.still === true, state.edit?.version ?? 0);
+    const read = pickerStep(galaxy, gv, !state.dark && scaleOf(state) >= 2, env.still === true, state.edit?.version ?? 0, state.seed === HOME_SEED ? (state.home ?? null) : null);
     if (pickerHas('names')) drawNames(galaxy, read, pixels, palette, env, omegaEngine.cell(values));
   }
   if (LOOK_BACK.on) handOnSky(galaxy, pixels, env);

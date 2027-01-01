@@ -28,6 +28,8 @@ export const WORLD_MOON = 'world-moon:';
 export const WORLD_HUSH = 'world-hush:';
 /** `?picker=1`: all of it for this tab, told to the sky so. */
 export const PICKER_ON = 'world-picker-on';
+/** What the page tells of itself, and no hand did: it ends nothing that is going on. */
+export const pageTells = (action: string): boolean => action === PICKER_ON || action.startsWith(WORLD_OVER) || action.startsWith(WORLD_HUSH);
 export const pickerAsked = (search: string): boolean => new URLSearchParams(search).get('picker') === '1';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const;

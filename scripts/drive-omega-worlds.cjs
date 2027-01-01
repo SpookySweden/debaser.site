@@ -87,6 +87,8 @@ const OUT = 'Temp/shots/worlds';
     await page.click('[data-omega-worlds-key]'); ask('[ WORLDS ] puts it away', (await wait((l) => l === null || !l.up, 5000)) !== undefined && !(await list())?.up); await sleep(900); await shot('away');
     await page.click('[data-omega-worlds-key]'); ask('and has it back', (await wait((l) => l?.up === true, 8000)) !== null);
     await page.keyboard.press('s'); await sleep(1800); ask('set out for a room there is none', (await list())?.up !== true); await page.keyboard.press('Escape'); ask('and after it there is', (await wait((l) => l?.up === true, 8000)) !== null);
+    // The whole universe comes, and stays, with the list out of its way; and back.
+    await page.keyboard.press('w'); await sleep(5000); ask('W: the whole universe stands', (await page.locator('[data-cyclical-survey]').count()) === 1 && (await list())?.up !== true); await shot('whole'); await page.keyboard.press('w'); ask('and the list is there again after it', (await wait((l) => l?.up === true, 15000)) !== null);
     // The site's own window lies over it.
     await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden')); await sleep(1500); await shot('window');
     const over = await page.evaluate(() => { const box = document.querySelector('[data-system-list]')?.getBoundingClientRect(), frame = document.querySelector('[data-site-window="frame"]')?.getBoundingClientRect(); if (!box || !frame) return 'none'; const [x, y] = [Math.max(box.left, frame.left) + 4, Math.max(box.top, frame.top) + 20]; if (x > Math.min(box.right, frame.right) || y > Math.min(box.bottom, frame.bottom)) return 'apart'; return document.elementFromPoint(x, y)?.closest('[data-system-list]') ? 'under it' : 'over it'; });
