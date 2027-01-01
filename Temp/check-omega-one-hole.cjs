@@ -466,16 +466,6 @@ claim('CIRCLE: no light goes evenly all round a hole', () => {
 });
 
 claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
-  // (Without the rim: that is all of the ring's light a second time, whatever its heat, in the cells beside the disc.)
-  const rim = O.RIM.light;
-  O.RIM.light = 0;
-  try {
-    return heat();
-  } finally {
-    O.RIM.light = rim;
-  }
-});
-function heat() {
   const at = (feast, near) => {
     const r = 40;
     const hole = { x: 0, y: 0, r, plane: { ax: 1, ay: 0, az: 0, bx: 0, by: 1, bz: 0 }, feast };
@@ -483,7 +473,9 @@ function heat() {
     for (const meal of mealsFor(240, r, 8)) O.starsOf(hole, { ...meal, inks: [0xffff8060, 0xffff8060, 0xffff8060] }, -4, CYCLE);
     let [red, green, blue, n] = [0, 0, 0, 0];
     for (let k = 0; k < O.DOTS.n; k += 1) {
-      const far = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);
+      // (Its light is bent outward on its way: where it is seen, b, back to where it is, beta: b (b - beta) = 0.1925 beta for what stands beside the hole, `bendOf`.)
+      const seen = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);
+      const far = (seen * seen) / (seen + 0.1925);
       if (far < near[0] || far > near[1]) continue;
       const p = O.DOTS.ink[k];
       [red, green, blue, n] = [red + (p & 255), green + ((p >>> 8) & 255), blue + ((p >>> 16) & 255), n + 1];
@@ -496,7 +488,7 @@ function heat() {
   assert.ok(dull[1] < middle[1] - 25, `dull where little falls: ${dull} against ${middle}`);
   assert.ok(outer[2] > outer[0], `far out its own blue: ${outer}`);
   return `inner edge ${inner}, middle ${middle}, where little falls ${dull}, far out ${outer}`;
-}
+});
 
 claim('SHORT WAY: the same dots', () => {
   let n = 0;
