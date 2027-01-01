@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "writtenAt": "2026-01-03T11:52:00Z",
+  "writtenBy": "a made-up writer",
+  "pieces": [
+    {
+      "id": "example-film",
+      "name": "Example: a made-up film",
+      "see": "A short film of nothing real",
+      "state": "working",
+      "steps": [
+        {
+          "name": "Find out why the old one looked wrong",
+          "done": true
+        },
+        {
+          "name": "One still picture",
+          "done": true
+        },
+        {
+          "name": "Somebody looks at it",
+          "done": false
+        },
+        {
+          "name": "The film",
+          "done": false
+        },
+        {
+          "name": "You look",
+          "done": false
+        }
+      ],
+      "now": "Making the still picture",
+      "startedAt": "2026-01-03T09:00:00Z",
+      "chats": [
+        "a1a1a1a1",
+        "a2a2a2a2"
+      ]
+    },
+    {
+      "id": "example-law",
+      "name": "Example: a made-up rule",
+      "see": "A picture of the rule at work",
+      "state": "working",
+      "steps": [
+        {
+          "name": "The rule",
+          "done": true
+        },
+        {
+          "name": "The picture",
+          "done": false
+        },
+        {
+          "name": "You look",
+          "done": false
+        }
+      ],
+      "now": "A second try at the picture",
+      "startedAt": "2026-01-03T09:30:00Z",
+      "chats": [
+        "b1b1b1b1"
+      ]
+    },
+    {
+      "id": "example-landing",
+      "name": "Example: putting finished work live",
+      "see": "Old finished work going live",
+      "state": "working",
+      "steps": [
+        {
+          "name": "Timing tests",
+          "done": false
+        },
+        {
+          "name": "Put it live",
+          "done": false
+        }
+      ],
+      "now": "Timing tests are waiting in line",
+      "startedAt": "2026-01-03T10:00:00Z",
+      "chats": [
+        "c1c1c1c1"
+      ]
+    },
+    {
+      "id": "example-new",
+      "name": "Example: a piece just started",
+      "see": "One page that does not exist yet",
+      "state": "working",
+      "steps": [
+        {
+          "name": "Find out what is wanted",
+          "done": true
+        },
+        {
+          "name": "Build it",
+          "done": false
+        }
+      ],
+      "now": "Being started",
+      "startedAt": "2026-01-03T11:45:00Z",
+      "chats": []
+    }
+  ],
+  "waitingOnYou": [
+    {
+      "id": "example-question",
+      "kind": "question",
+      "text": "A made-up question: fine dots, or solid lines?",
+      "since": "2026-01-03T10:30:00Z"
+    },
+    {
+      "id": "example-answer",
+      "kind": "question",
+      "text": "A second made-up question about a colour",
+      "since": "2026-01-02T18:00:00Z"
+    }
+  ],
+  "toLookAt": [
+    {
+      "id": "example-look",
+      "kind": "look",
+      "text": "A made-up film to look at",
+      "since": "2026-01-03T11:00:00Z"
+    }
+  ],
+  "heldUpBy": [
+    {
+      "text": "A made-up thing that is slow",
+      "since": "2026-01-03T09:00:00Z"
+    }
+  ],
+  "done": [
+    {
+      "text": "A made-up finished thing, out this morning",
+      "at": "2026-01-03T08:00:00Z"
+    },
+    {
+      "text": "A made-up finished thing from yesterday evening",
+      "at": "2026-01-02T20:00:00Z"
+    },
+    {
+      "text": "A made-up finished thing from earlier in the week",
+      "at": "2025-12-30T10:00:00Z"
+    },
+    {
+      "text": "A made-up finished thing too old to show",
+      "at": "2025-12-01T10:00:00Z"
+    }
+  ],
+  "coordinator": {
+    "chats": [
+      "d1d1d1d1"
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+{"type":"user","uuid":"u0","timestamp":"2026-01-03T09:00:00Z","message":{"role":"user","content":"made up"}}
+{"type":"assistant","uuid":"u14","timestamp":"2026-01-03T10:45:00Z","message":{"id":"msg_made_up_14","model":"claude-haiku-5-5","usage":{"input_tokens":2000,"cache_creation_input_tokens":5000,"cache_read_input_tokens":5000,"output_tokens":500,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":5000}}}}
