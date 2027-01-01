@@ -2098,7 +2098,7 @@ function ServerWatch({ item, crowned, added, onAdd }: { item: WebItem & { media:
           <span className="font-bold">NO SERVER HAS THIS PICK</span>
         )}
         {add !== null && server !== undefined ? (
-          <AddKey crowned={crowned} added={added} onAdd={(straight) => onAdd(add, straight)} label={`${add.kind === 'one' ? add.link.title : `every episode of ${item.title}`} on ${PLATFORM_LABELS[server]}`} />
+          <AddKey crowned={crowned} added={added} onAdd={(straight) => onAdd(add, straight)} label={`${add.kind === 'one' ? add.link.title : `every episode of ${add.title}`} on ${PLATFORM_LABELS[server]}`} />
         ) : null}
       </span>
     </div>
