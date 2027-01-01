@@ -40,10 +40,10 @@ const PLANTS = {
   'a small ring on its disc': ['one-hole.ts', 'RING.inner + 0.3 * tiny(r)', '0.6', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
-  'light made out of nothing': ['one-hole.ts', '(part < 1 && lucks[j] >= part * 0x100000000) || ', '', /CIRCLE/],
+  'light made out of nothing': ['one-hole.ts', '(part < 1 && luck32(x, y, 71) >= part) || ', '', /CIRCLE/],
   'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - inner))', 'hot = c01(0.9)', /HEAT/],
   'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5];\n    const p0', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5] * 0.999;\n    const p0', /SHORT WAY/],
-  'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],
+  'all rings alike': ['one-hole-map.ts', 'return Math.min(1, FEEDS.most * v * Math.sqrt(v));', 'return 0.7;', /DIFFER/],
   'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],
   'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
@@ -466,6 +466,16 @@ claim('CIRCLE: no light goes evenly all round a hole', () => {
 });
 
 claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
+  // (Without the rim: that is all of the ring's light a second time, whatever its heat, in the cells beside the disc.)
+  const rim = O.RIM.light;
+  O.RIM.light = 0;
+  try {
+    return heat();
+  } finally {
+    O.RIM.light = rim;
+  }
+});
+function heat() {
   const at = (feast, near) => {
     const r = 40;
     const hole = { x: 0, y: 0, r, plane: { ax: 1, ay: 0, az: 0, bx: 0, by: 1, bz: 0 }, feast };
@@ -486,7 +496,7 @@ claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
   assert.ok(dull[1] < middle[1] - 25, `dull where little falls: ${dull} against ${middle}`);
   assert.ok(outer[2] > outer[0], `far out its own blue: ${outer}`);
   return `inner edge ${inner}, middle ${middle}, where little falls ${dull}, far out ${outer}`;
-});
+}
 
 claim('SHORT WAY: the same dots', () => {
   let n = 0;

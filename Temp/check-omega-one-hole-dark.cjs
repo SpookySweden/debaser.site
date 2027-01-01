@@ -14,7 +14,7 @@
  *   NO TICK: at rest, 60 pictures a second, no tiny ring changes more than 40 in 100 of its light from one picture to the next, and none stands still for two, also where the map spreads by a step (28:40, 30:00, 33:00);
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
- *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives;
+ *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives: the kernel's against the plain way's;
  *   STANDS: what stood from the picture before gives the very cells that working all of it out anew gives, however holes come, go, grow, move and overlap, and at rest nothing is worked out;
  *   BEHIND: what stands behind the holes, kept at rest, is what working all of it out gives, for a page that has been there and for one that has just come, and in the very next picture of another view; no galaxy twice, none missing;
  *   FOR NOTHING: near by, a copy of a ring that leaves no dot on the picture is passed over, but for a few, and every picture is the one with all of them worked out;
@@ -46,8 +46,8 @@ const PLANTS = {
   'a box too small': ['one-hole.ts', 'thins, a0, a1, b0, b1 });', 'thins, a0, a1: a1 - 1, b0, b1 });', /BOXES/],
   'the neighbour is not laid anew': ['one-hole.ts', '    comes.push(stands[k]);\n', '', /STANDS/],
   'a hole that moved still stands': ['one-hole.ts', 'a.mx === b.mx && a.my', 'Math.abs(a.mx - b.mx) < 2 && a.my', /STANDS/],
-  'a luck rounded': ['one-hole.ts', 'CELLS, { luck: new Uint32Array(', 'CELLS, { luck: new Float32Array(', /STORE/],
-  'a wisp from the next row': ['one-hole.ts', 'const row = at[y + half] * wide;', 'const row = (at[y + half] + 1) * wide;', /STORE/],
+  'a luck rounded': ['one-hole.ts', 'luck32(x, y, 71) >= part', 'Math.round(luck32(x, y, 71) * 256) / 256 >= part', /STORE/],
+  'a wisp from the next row': ['one-hole.ts', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6)];', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6) + 1];', /STORE/],
   'tiles that keep their holes over a change of view': ['one-hole-map.ts', 'if (was === undefined || !alike) kept', 'if (was === undefined) kept', /BEHIND/],
   'arcs that forget their hole': ['one-hole-map.ts', 'if (arcs.mark[q] !== mark || arcs.x[q]', 'if (arcs.mark[q] === 0 || arcs.x[q]', /BEHIND/],
   'one in a meeting taken along': ['sim.ts', ' && (pairs === null || pairs.flags[i] === 0)) addBehind(', ') addBehind(', /BEHIND/],
@@ -105,6 +105,8 @@ const ring = (hole, meals, t) => { O.DOTS.n = 0; for (const meal of meals) O.sta
 
 claim('TURNS: the ring is seen to turn, and is full', () => {
   const said = [];
+  // (Without the rim: a thin line all the way round that stands where it is, whatever goes round.)
+  O.RIM.light = 0;
   for (const [r, stay, least, full] of [[30, 240, 0.47, 2300], [9, roomFor(9), 0.48, 200]]) {
     const [meals, plane, rows] = [steady(r, stay), O.planeOf(11), []];
     let lit = 0;
@@ -469,35 +471,32 @@ claim('BOXES: the same picture', () => {
   return `${cells} cells alike`;
 });
 
-claim('STORE: nothing is kept of the bend but two lists', () => {
+claim('STORE: nothing is kept of the bend, and the kernel says what the plain way says', () => {
   const [w, h] = [600, 323];
-  const [own, plain] = [false, true].map((plain) => engine((file, source) => {
-    if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
-    let text = plant !== undefined && !plain ? source.split(plant[1]).join(plant[2]) : source;
-    for (const [from, to] of [['const CELLS = {', 'export const CELLS = {'], ...(plain ? [['const kept = Math.abs(y) <= half;', 'const kept = false;']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
-    return text;
-  }).lib('cyclical/one-hole.ts'));
+  const [own, plain] = [true, false].map((fast) => {
+    const e = engine((file, source) => (plant !== undefined && !fast && /cyclical[\\/]one-hole\.ts$/.test(file) ? source.split(plant[1]).join(plant[2]) : source));
+    const B = e.lib('cyclical/one-hole-bend.ts');
+    B.FAST_BEND.on = fast;
+    return { O: e.lib('cyclical/one-hole.ts'), B };
+  });
   const dots = random(5);
   const sky = Uint32Array.from({ length: w * h }, () => (0xff000000 | (dots() * 0xffffff)) >>> 0);
-  const room = () => Object.values(own.CELLS).reduce((sum, v) => sum + (v.byteLength ?? 0), 0);
-  let [first, pictures, largest] = [0, 0, 0];
+  let [room, pictures, largest] = [null, 0, 0];
   // (Past three holes, one of them off the picture; in to each and out again, till it is far larger than the picture.)
   for (const [cx, cy] of [[300.4, 160.7], [40.2, 300.1], [-210, 100]]) for (let k = 0; k < 60; k += 1) {
     const ring = 1.2 * 700 ** ((k < 30 ? k : 59 - k) / 29);
-    const [a, b] = [own, plain].map((o) => { const px = sky.slice(); o.bendCells(px, w, h, cx, cy, ring, k % 2 === 0); return px; });
+    const [a, b] = [own, plain].map(({ O: o }) => { const px = sky.slice(); o.bendCells(px, w, h, cx, cy, ring, k % 2 === 0); return px; });
     assert.equal(apart(a, b), 0, `a ring of ${ring.toFixed(1)} cells at ${cx}, ${cy}: ${apart(a, b)} cells differ`);
-    if (first === 0) first = room();
-    assert.equal(room(), first, 'what is kept grows');
+    // (One room, of the picture's size, from the first to the last.)
+    const now = own.B.bendRoom(w, h, new Float32Array(0), new Float32Array(0));
+    assert.ok(now !== null, 'there is no kernel');
+    if (room === null) room = now.of.buffer;
+    assert.ok(now.of.buffer === room, 'what is kept grows');
     largest = Math.max(largest, ring);
     pictures += 1;
   }
-  assert.ok(first > 0 && first < 2.7e6, `${(first / 1e6).toFixed(1)} MB kept`);
-  // (Every luck that is kept is the very one.)
-  const { half, luck, far } = own.CELLS;
-  let lucks = 0;
-  for (let y = -half; y <= half; y += 1) for (let x = -far[y + half]; x <= far[y + half]; x += 1, lucks += 1) assert.equal(luck[(y + half) * (half * 2 + 1) + x + half], own.luck(x, y, 71) * 2 ** 32, `the luck at ${x}, ${y}`);
-  assert.ok(lucks > 100000, `${lucks} lucks`);
-  return `${pictures} pictures, rings of 1.2 to ${largest.toFixed(0)} cells past three holes: the same as cell by cell; ${(first / 1e6).toFixed(1)} MB kept from the first to the last, ${lucks} lucks, none rounded`;
+  assert.ok(room.byteLength < 5.2e6, `${(room.byteLength / 1e6).toFixed(1)} MB kept`);
+  return `${pictures} pictures, rings of 1.2 to ${largest.toFixed(0)} cells past three holes: the same as cell by cell; ${(room.byteLength / 1e6).toFixed(1)} MB from the first to the last`;
 });
 
 claim('STANDS: what stands from the picture before is right', () => {
@@ -505,7 +504,7 @@ claim('STANDS: what stands from the picture before is right', () => {
   const [own, anew] = [false, true].map((anew) => engine((file, source) => {
     if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
     let text = plant !== undefined && !anew ? source.split(plant[1]).join(plant[2]) : source;
-    for (const [from, to] of [['for (const one of comes) addWays(sums.of, w, one);', 'for (const one of comes) { SUMS.count += 1; addWays(sums.of, w, one); }'], ['const SUMS = {', 'export const SUMS = { count: 0,'], ...(anew ? [['  const goes = [...was];', '  sums.of.fill(0);\n  was.length = 0;\n  const goes = [...was];']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    for (const [from, to] of [['for (const one of comes) addWays(sums, w, h, one);', 'for (const one of comes) { SUMS.count += 1; addWays(sums, w, h, one); }'], ['const SUMS = {', 'export const SUMS = { count: 0,'], ...(anew ? [['  const goes = [...was];', '  sums.of.fill(0);\n  was.length = 0;\n  const goes = [...was];']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
     return text;
   }).lib('cyclical/one-hole.ts'));
   const luck = random(11);
@@ -528,7 +527,8 @@ claim('STANDS: what stands from the picture before is right', () => {
     const side = sky.slice(0, 200 * 100);
     own.bendOne(200, 100, 90, 50, 12, true);
     own.bendAll(side, 200, 100, other);
-    if (k > 0) assert.equal(own.SUMS.count, at, 'the other pane stands too');
+    // (There is one room for all: it takes it for the first picture and the one its list is made in.)
+    if (k > 1) assert.equal(own.SUMS.count, at, 'the other pane stands too');
     own.SUMS.count = at;
     if (k % 30 > 24) { assert.equal(own.SUMS.count, before, `picture ${k}: at rest ${own.SUMS.count - before} were worked out`); same += 1; }
   }
