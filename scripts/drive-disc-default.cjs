@@ -124,7 +124,7 @@ async function wordsOf(page, selector) {
   const end = Date.now() + 15000;
   while (Date.now() < end) {
     const text = await page.evaluate((each) => document.querySelector(each)?.innerText ?? '', selector).catch(() => '');
-    same = text === before && text.trim() !== '' && !/(^|\n)\s*(LOADING|CHECKING YOUR SIGN IN|READING THE )/.test(text) ? same + 1 : 0;
+    same = text === before && text.trim() !== '' && !/(^|\n)\s*(LOADING|CHECKING YOUR SIGN IN|READING THE |ASKING THE )/.test(text) ? same + 1 : 0;
     before = text;
     if (same >= 4) break;
     await sleep(250);
@@ -161,7 +161,10 @@ const PARTS = {
       const share = wanted.length === 0 ? 0 : 1 - missing.length / wanted.length;
       const same = landed === there.replace(/^\/m/, '/m/disc');
       const empty = /NOTHING HERE|THIS PAGE BROKE/.test(record) || record.trim() === '';
-      ok(address, steps === 1 && same && !empty && (anew === undefined ? share >= 0.7 : anew.test(record)), `${landed}, sent on ${steps} time, ${Math.round(share * 100)}% of ${wanted.length} lines of ${there}${missing.length > 0 ? `; not there: ${missing.slice(0, 5).map((line) => line.slice(0, 40)).join(' / ')}` : ''}`);
+      const pass = steps === 1 && same && !empty && (anew === undefined ? share >= 0.7 : anew.test(record));
+      // A red row keeps the older screen's picture beside the record's, so that the two can be looked at.
+      if (!pass) await other.page.screenshot({ path: join(SHOTS, `${TAG}-${address.replace(/[^a-z0-9]+/gi, '-')}-older.png`) });
+      ok(address, pass, `${landed}, sent on ${steps} time, ${Math.round(share * 100)}% of ${wanted.length} lines of ${there}${missing.length > 0 ? `; not there: ${missing.slice(0, 5).map((line) => line.slice(0, 40)).join(' / ')}` : ''}`);
       await look(one.page, address.replace(/[^a-z0-9]+/gi, '-'));
     }
   },
