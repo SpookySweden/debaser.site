@@ -372,6 +372,13 @@ Otherwise nothing runs, and it says which files would become public: `-- --send`
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
 `worker-files\` holds the master copies of what the workers run.
+**A job on a worker ends itself (2027-01-01).** A run sent to the gaming PC lost its line, the order to stop never
+arrived, and it went on unseen for seven hours. So the job no longer waits to be told (`worker-slots.cjs` on the
+worker, "A JOB OF OURS ENDS ITSELF"): SERVER's lane writes a beat to the job's input every 20 s, and a job that has
+heard one and then none for 2 minutes ends; so does one past its time (the whole check suite 60 minutes, everything
+else 30), and any job when a game starts (SERVER runs it instead). Ended means the whole tree and every test browser
+of it, found by the job's own temporary folder and working folder, never by a program's name: Luke's own Chrome runs
+there. The planted faults: `ends/test-ends.cjs` in the lane tests.
 **Several jobs per worker, ask again, alone (2026-11-30, card R1130-36; Luke: "cpu utilization is low, look into a way to
 fix this and implement it on every device"):** a worker (the gaming PC; later the laptop) takes up to 3 jobs at once, one per
 copy (the clean clone, each group's lane copy), one browser drive on the graphics card at a time, never in a League match.
