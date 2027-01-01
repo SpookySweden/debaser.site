@@ -20,6 +20,7 @@ import PhoneShellHookups from '../phone/PhoneShellHookups';
 import PhoneVideoDock from '../phone/PhoneVideoDock';
 import PhoneWindowBridge from '../phone/PhoneWindowBridge';
 import DiscFace, { DiscWaiting } from './DiscFace';
+import { DiscHomeContext } from './DiscFoot';
 import DiscHead from './DiscHead';
 import DiscPage, { DiscScreenFrame } from './DiscPage';
 import { useSongCover } from './use-song-cover';
@@ -476,6 +477,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     return () => window.removeEventListener('keydown', pressed, { capture: true });
   }, [engine, open]);
 
+  const goHome = useCallback(() => engine?.close(), [engine]);
   // The song's own page has its own PLAY and PAUSE.
   const onPlaying = open && shownPlace.key === 'music' && spot?.part === 0;
   // While the record is only being pulled near, the page lying on it may still be another place's: that one stays out of sight.
@@ -530,9 +532,10 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           song={song}
           onPart={pressPart}
           onBack={route?.pageBehind === true ? () => guardedBack(router) : null}
-          onHome={() => engine?.close()}
+          onHome={goHome}
         />
 
+        <DiscHomeContext.Provider value={goHome}>
         <main className="disc-pages" data-other={!lies || undefined} inert={!open} aria-label={shownPlace.label}>
           {laid !== null
             ? labelsOf.parts.map((part, index) => (
@@ -542,6 +545,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
               ))
             : null}
         </main>
+        </DiscHomeContext.Provider>
 
         <div ref={hub} className="disc-dome" inert={open}>
           <div ref={turning} className="disc-turning" aria-hidden="true">
