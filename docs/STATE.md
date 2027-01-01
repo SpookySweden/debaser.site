@@ -207,6 +207,9 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- THE WHOLE MAP AT REST (pushed 2027-01-01, for the next build): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before.
+  The laptop, 600x323, CYCLE 10, same pictures: 19 in 20 under 32.7 before, 20.4 now (again: 26.4, 17.8) in 3950:34; 31.0 and 19.7 in 3927:31. The bar there is 18.5: missed by a little, landed as the
+  coordinator's own exception. Open: the slow pictures that are left (`Temp/map-at-rest/why.cjs`), then the black holes (`ONE_HOLE.on`, still off). On the real page: `scripts/drive-omega-map-at-rest.cjs`.
 - SERIES PLAY ON (LIVE 2027-01-01, be9815e2; SPEC-stream-series.md "Built (2027-01-01)"): a KINO season or whole series
   queues as one folded block; VidLink moves on by itself (seen once on the live site, signed out), VidSrc too but each
   episode waits for a press on play, NontonGo says nothing (skip key; it never played in a trial); PLAY ON stops it; a
