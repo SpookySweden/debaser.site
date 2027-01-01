@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { WebItem } from '../web/types';
 import { webReaderHeaders } from '../web/web-session';
 import { readSeriesAnswer, seriesQuery, type SeriesRead, type SeriesTarget } from './series';
@@ -27,6 +27,41 @@ export async function fetchSeries(target: SeriesTarget): Promise<SeriesRead> {
   const read = readSeriesAnswer(target, body);
   if (read === null) throw new Error('THE SERIES COULD NOT BE READ.');
   return read;
+}
+
+/* --- PLAY ON: whether the next episode starts by itself, as this browser has it (on until turned off) --------- */
+
+const PLAY_ON_KEY = 'debaser.series.play-on';
+const playOnListeners = new Set<() => void>();
+
+export function seriesPlaysOn(): boolean {
+  try {
+    return window.localStorage.getItem(PLAY_ON_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setSeriesPlaysOn(on: boolean): void {
+  try {
+    window.localStorage.setItem(PLAY_ON_KEY, on ? 'on' : 'off');
+  } catch {
+    return;
+  }
+  for (const listener of playOnListeners) listener();
+}
+
+export function useSeriesPlaysOn(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      playOnListeners.add(listener);
+      return () => {
+        playOnListeners.delete(listener);
+      };
+    },
+    seriesPlaysOn,
+    () => true,
+  );
 }
 
 /* --- how many episodes an Archive row holds: the SERIES mark ----------------------------------------- */

@@ -1,7 +1,7 @@
 'use client';
 
 import { floatingState, placeOf, subscribeToFloating } from '../ui/floating-player';
-import { readTimeMessage, timeSourceOf } from '../web/embed-time';
+import { FRAME_ORIGINS, readTimeMessage, timeSourceOf } from '../web/embed-time';
 import { SKIP_SECONDS, type HistoryNote } from './types';
 
 /**
@@ -20,10 +20,6 @@ type Write = (note: HistoryNote) => void;
 /** What was played this visit, by its history address, so the end of it can be written with its title and maker. */
 const played = new Map<string, HistoryNote>();
 const MAX_REMEMBERED = 50;
-const FRAME_ORIGINS: Readonly<Record<'youtube' | 'vimeo', readonly string[]>> = {
-  youtube: ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
-  vimeo: ['https://player.vimeo.com'],
-};
 
 let started = false;
 let write: Write | null = null;
