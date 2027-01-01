@@ -9,6 +9,7 @@ const near = (d, span) => d - span * Math.round(d / span);
 const rows = { old: [], new: [] };
 const rest = { old: [], new: [] };
 const steps = new Map();
+const counts = [];
 /** A function of a file, timed: what it calls of the others here is not counted twice. */
 let inside = [];
 function timed(module, name, as = name) {
@@ -56,6 +57,7 @@ for (const which of process.argv.slice(2).filter((v) => /^\d+:/.test(v))) {
       p.go(M + s / 10, cam);
       const ms = now() - t;
       if (q >= 6 && keep !== null && s < 1) rest[keep === rows.old ? 'old' : 'new'].push({ ms, z: cam.z, s, steps: Object.fromEntries(steps) });
+      if (q >= 6 && keep === rows.new && s < 1) { const { shown } = MAP.LAST; counts.push([MAP.tiniesWorked(cycle), shown.filter((o) => o.then !== undefined).length, shown.filter((o) => o.then === undefined).length]); }
       if (q >= 6 && keep !== null && !(s < 1) && !(s >= 4.1 && s < 5.5)) keep.push({ ms, z: cam.z, s, steps: Object.fromEntries(steps) });
     }
   };
@@ -63,6 +65,12 @@ for (const which of process.argv.slice(2).filter((v) => /^\d+:/.test(v))) {
   ride(sides[1], null);
   for (const name of ['shownNow', 'behindsOf', 'gatherBehind', 'glassesInto', 'givingWay', 'fallingAt', 'bendRound', 'layBehinds', 'drawBodies', 'bodiesAhead']) timed(MAP, name);
   timed(DEEP, 'layHeld', 'layHeld (galaxies near by, each bent by itself)');
+  // (--fine: what the rings' own step is made of. Each call is timed, so go by the shares.)
+  if (process.argv.includes('--fine')) {
+    const [ONE, FAST] = [own.lib('cyclical/one-hole.ts'), own.lib('cyclical/one-hole-fast.ts')];
+    for (const name of ['onlySeen', 'layList', 'layDots', 'layDiscs']) timed(ONE, name);
+    for (const name of ['begin', 'lay', 'done']) timed(FAST, name, `kernel ${name}`);
+  }
   for (let n = 0; n < 2; n += 1) for (const q of n === 0 ? [0, 1] : [1, 0]) ride(sides[q], rows[q === 0 ? 'old' : 'new']);
 }
 const at = (list, u) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(u * list.length))];
@@ -76,6 +84,7 @@ const ms = (list) => list.map((r) => r.ms);
 const [oldTop, newTop] = [at(ms(rows.old), 0.95), at(ms(rows.new), 0.95)];
 console.log(`STEPS rolling${ANEW ? ' (every ring anew)' : ''}: in the middle old ${at(ms(rows.old), 0.5).toFixed(2)}, new ${at(ms(rows.new), 0.5).toFixed(2)}; one in twenty old ${oldTop.toFixed(2)}, new ${newTop.toFixed(2)}`);
 say('the map at rest', rest.new, rest.old);
+console.log(`STEPS the map at rest: ${[0, 1, 2].map((n) => mean(counts.map((c) => c[n])).toFixed(1)).join(', ')}: small rings worked out in a picture, small rings there are, large ones`);
 say('the map at rest, its dearest twentieth', rest.new.filter((r) => r.ms >= at(ms(rest.new), 0.95)), rest.old.filter((r) => r.ms >= at(ms(rest.old), 0.95)));
 console.log(`STEPS the map at rest: in the middle old ${at(ms(rest.old), 0.5).toFixed(2)}, new ${at(ms(rest.new), 0.5).toFixed(2)}; one in twenty old ${at(ms(rest.old), 0.95).toFixed(2)}, new ${at(ms(rest.new), 0.95).toFixed(2)}`);
 say('all rolling pictures', rows.new, rows.old);
