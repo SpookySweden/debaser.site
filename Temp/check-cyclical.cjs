@@ -885,7 +885,10 @@ S.AUTO.on = false;
     {
       const target = base + 0.62 * minutes * 60_000;
       const pulseAt = C.CYCLE_EPOCH + S.realmStart(Math.floor((target - C.CYCLE_EPOCH) / S.REALM.slot));
-      for (const parallel of ['4', 'off']) {
+      // (ONE BLACK HOLE, 1 January 2027: the pulse was in the glow round the older holes. The new ones have no light of their own, so with them nothing pulses in any pane, and that is asked too.)
+      const { ONE_HOLE } = require(path.join(OUT, 'cyclical/one-hole.js'));
+      for (const [parallel, one] of [['4', false], ['off', false], ['4', true], ['off', true]]) {
+        ONE_HOLE.on = one;
         const v = { ...low, parallel };
         const state = at(v, pulseAt - 10);
         const before = new Uint32Array(w * h);
@@ -910,13 +913,14 @@ S.AUTO.on = false;
           // The rails give a hole its mass from about a quarter of the way in: before that a pane has none to light.
           const holes = Array.from(pane.rails.holeMass).some((m) => m > 0);
           if (still) assert.equal(changed, 0, `PARALLEL ${parallel}: the pane at POINT B (${pane.rails.f.toFixed(3)}) does not pulse`);
+          else if (one) assert.equal(changed, 0, `PARALLEL ${parallel}: pane ${i}, with one black hole: nothing of a hole's own shines, so nothing pulses (${changed} squares)`);
           else if (!holes) assert.equal(changed, 0, `PARALLEL ${parallel}: pane ${i} has no black hole yet (${pane.rails.f.toFixed(3)}): nothing to light`);
           else {
             assert.ok(changed > 0, `PARALLEL ${parallel}: pane ${i} (${C.phaseAt(pane.rails.f).word}) pulses on the frame the others do (${changed} squares)`);
             lit += 1;
           }
         });
-        assert.equal(lit, parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
+        assert.equal(lit, one ? 0 : parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
         assert.ok(before.every((p, j) => p === after[j]), `PARALLEL ${parallel}: after the pulse the sky is as it was (light only, nothing left behind)`);
         // Under reduced motion (the page's one still frame, env.still) there is no pulse: drawn at the pulse's middle, the
         // rings stay at their resting light, every pane as before it.
@@ -925,6 +929,7 @@ S.AUTO.on = false;
         S.cyclicalEngine.render(state, v, quiet, PALETTE, { ...env, still: true });
         assert.ok(before.every((p, j) => p === quiet[j]), `PARALLEL ${parallel}: under reduced motion the realm does not pulse (the still frame drawn at a pulse's middle is the resting sky)`);
       }
+      ONE_HOLE.on = true;
     }
 
     DW.DWARFS.on = true;
