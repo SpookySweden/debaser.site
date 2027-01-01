@@ -95,10 +95,7 @@ export class DiscEngine {
   private oTo: number;
   private oSpeed = 0;
   private told: 'open' | 'deck';
-  private vinyl: Vinyl | null = null;
-  private vinylOff: () => void = () => undefined;
-  /** The flat record stands in for the drawn one. */
-  private flat = true;
+  private vinyl: Vinyl | null;
   private inks: DiscInks | null = null;
   private names: HTMLElement[] = [];
   private nameSize: number[] = [];
@@ -139,7 +136,8 @@ export class DiscEngine {
     this.dial.set(start.part);
     this.lastPart = start.part;
     this.layout = this.measure();
-    this.press();
+    this.vinyl = Vinyl.on(canvas);
+    root.toggleAttribute('data-no-vinyl', this.vinyl === null);
 
     const on = <K extends keyof HTMLElementEventMap>(name: K, heard: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
       root.addEventListener(name, heard, options);
@@ -170,11 +168,12 @@ export class DiscEngine {
     this.off.push(() => resize.disconnect());
     const lost = (event: Event) => {
       event.preventDefault();
-      this.vinylOff();
       this.vinyl = null;
     };
     const back = () => {
-      this.press();
+      this.vinyl = Vinyl.on(canvas);
+      this.sizeCanvas();
+      this.wakeUp();
     };
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', back);
@@ -185,22 +184,9 @@ export class DiscEngine {
     this.wakeUp();
   }
 
-  /** The drawn record comes when the card has it ready; until then, and where it can't be drawn, the flat one stands in its place. */
-  private press() {
-    this.root.setAttribute('data-no-vinyl', '');
-    this.flat = true;
-    this.vinylOff = Vinyl.on(this.canvas, (vinyl) => {
-      this.vinyl = vinyl;
-      if (vinyl === null) return;
-      this.sizeCanvas();
-      this.wakeUp();
-    });
-  }
-
   stop() {
     window.cancelAnimationFrame(this.frame);
     this.frame = 0;
-    this.vinylOff();
     this.vinyl?.release();
     this.off.forEach((each) => each());
     this.off = [];
@@ -793,9 +779,6 @@ export class DiscEngine {
         face,
         rush: clamp01(Math.abs(this.alive ? this.recordSpeed : this.ring.speed) / 14),
       });
-      // (Only now: before its first picture the canvas is black from edge to edge.)
-      if (this.flat) this.root.removeAttribute('data-no-vinyl');
-      this.flat = false;
     }
   }
 

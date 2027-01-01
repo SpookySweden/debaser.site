@@ -63,7 +63,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     const element = plate.current;
     const sheet = canvas.current;
     if (!hasTrack || element === null || sheet === null) return;
-    let vinyl: Vinyl | null = null;
+    const vinyl = Vinyl.on(sheet);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let size = 0;
     let angle = 0;
@@ -103,16 +103,11 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
       before = 0;
       frame = window.requestAnimationFrame(step);
     };
-    const lay = () => {
+    const fit = new ResizeObserver(() => {
       size = element.clientWidth;
       vinyl?.size(size, size, 2, inkOf('--dye-black', [0, 0, 0]), inkOf('--dye-white', [1, 1, 1]));
       draw();
-    };
-    const vinylOff = Vinyl.on(sheet, (made) => {
-      vinyl = made;
-      lay();
     });
-    const fit = new ResizeObserver(lay);
     fit.observe(element);
     const look = new IntersectionObserver((entries) => {
       seen = entries[entries.length - 1]?.isIntersecting ?? true;
@@ -178,7 +173,6 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     go();
     return () => {
       window.cancelAnimationFrame(frame);
-      vinylOff();
       vinyl?.release();
       window.clearInterval(wake);
       fit.disconnect();

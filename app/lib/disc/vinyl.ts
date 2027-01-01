@@ -117,43 +117,26 @@ export class Vinyl {
     this.at = Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Vinyl['at'];
   }
 
-  /**
-   * The record on this canvas, told once the card has it ready; null where the browser cannot draw it. Asked for its result at once,
-   * the browser stands still until the card has made the picture's program, in the middle of the page's start. Returns how to call it off.
-   */
-  static on(canvas: HTMLCanvasElement, tell: (vinyl: Vinyl | null) => void): () => void {
+  /** The record on this canvas, or null where the browser cannot draw it. */
+  static on(canvas: HTMLCanvasElement): Vinyl | null {
     const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
-    const none = () => {
-      tell(null);
-      return () => undefined;
-    };
-    if (gl === null) return none();
+    if (gl === null) return null;
     const shader = (kind: number, text: string) => {
       const made = gl.createShader(kind);
       if (made === null) return null;
       gl.shaderSource(made, text);
       gl.compileShader(made);
-      return made;
+      return gl.getShaderParameter(made, gl.COMPILE_STATUS) ? made : null;
     };
     const vertex = shader(gl.VERTEX_SHADER, VERTEX);
     const fragment = shader(gl.FRAGMENT_SHADER, FRAGMENT);
     const program = gl.createProgram();
-    if (vertex === null || fragment === null || program === null) return none();
+    if (vertex === null || fragment === null || program === null) return null;
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.bindAttribLocation(program, 0, 'p');
     gl.linkProgram(program);
-    const side = gl.getExtension('KHR_parallel_shader_compile');
-    let timer = 0;
-    const look = () => {
-      if (!gl.isContextLost() && side !== null && gl.getProgramParameter(program, side.COMPLETION_STATUS_KHR) === false) timer = window.setTimeout(look, 16);
-      else tell(gl.getProgramParameter(program, gl.LINK_STATUS) ? Vinyl.made(canvas, gl, program) : null);
-    };
-    timer = window.setTimeout(look, 0);
-    return () => window.clearTimeout(timer);
-  }
-
-  private static made(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: WebGLProgram): Vinyl {
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
