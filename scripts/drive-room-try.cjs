@@ -145,6 +145,10 @@ const PARTS = {
       const { context, page } = await ready(browser, which, 'two');
       await page.locator('.rt-time [data-rt-play]').tap();
       ok(`${which}: one touch plays`, (await until(() => playing(page), 4000)) === true);
+      await page.locator('.rt-time [data-rt-play]').tap();
+      ok(`${which}: held, it says for whom`, (await until(async () => /HELD FOR EVERYBODY/.test(await page.locator('.rt-at').innerText()), 4000)) === true);
+      await page.locator('.rt-time [data-rt-play]').tap();
+      await until(() => playing(page), 4000);
       const clear = async (when) => { const there = await onPicture(page); ok(`${which}: nothing lies on the picture, ${when}`, there.on === '', `${there.w}x${there.h} at ${there.top} ${there.on}`); return there; };
       const still = await clear('as one comes in');
       if (which === 'a') {
@@ -274,8 +278,11 @@ const PARTS = {
           const seen = (each) => each.offsetParent !== null && getComputedStyle(each).visibility !== 'hidden';
           const keys = [...box.querySelectorAll('button')].filter(seen);
           const words = [...box.querySelectorAll('p, span, strong, small, em, h2, h3, button, input')].filter((each) => seen(each) && !each.classList.contains('sr-only') && each.textContent.trim() !== '');
+          const row = box.querySelector('.rt-at > span:last-child');
+          const bar = box.querySelector('.rt-at');
+          if (row !== null && seen(row) && (row.offsetHeight > 26 || row.scrollWidth > bar.clientWidth + 1)) words.push(row);
           const foot = box.querySelector('.disc-foot').getBoundingClientRect();
-          return { small: keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className} ${each.offsetWidth}x${each.offsetHeight}`), words: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 16).map((each) => `${each.className} ${getComputedStyle(each).fontSize}`), foot: Math.round(window.innerHeight - foot.bottom) };
+          return { small: keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className} ${each.offsetWidth}x${each.offsetHeight}`), words: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 16 || each === row && (row.offsetHeight > 26 || row.scrollWidth > bar.clientWidth + 1)).map((each) => `${each.className} ${getComputedStyle(each).fontSize}`), foot: Math.round(window.innerHeight - foot.bottom) };
         });
         const wide = await sideways(page);
         const there = await onPicture(page);

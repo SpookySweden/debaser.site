@@ -176,7 +176,7 @@ export function TimeRow({ player, playing, evening, onPlay, box }: { player: You
       <label className="rt-at">
         <span className="sr-only">Where it is</span>
         <input type="range" disabled={!mine} min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { const to = Number(event.target.value); if (player !== null) goTo(player, to); setAt((old) => ({ ...old, now: to })); }} />
-        <span aria-hidden="true">{at.of === 0 ? '' : `${clock(at.now)} of ${clock(at.of)}${evening.others.length > 0 ? ', together' : ''}`}</span>
+        <span aria-hidden="true">{at.of === 0 ? '' : !playing && at.now > 0 && evening.others.length > 0 ? 'HELD FOR EVERYBODY' : `${clock(at.now)} of ${clock(at.of)}`}</span>
       </label>
       <button type="button" className="rt-word" onClick={() => void box.current?.requestFullscreen?.().catch(() => undefined)} data-explain="Fills the whole screen with the picture.">
         FULL

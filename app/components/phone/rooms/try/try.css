@@ -104,6 +104,7 @@
   font-size: var(--text-title);
   line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
   pointer-events: none;
 }
 
