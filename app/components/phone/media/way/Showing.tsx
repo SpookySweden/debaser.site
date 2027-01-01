@@ -96,7 +96,7 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
             <h3>Like this</h3>
             <div className={thing.kind === 'video' ? 'way-tubes' : 'way-posters'}>
               {near.slice(0, 9).map((each) => (
-                <button key={each.id} type="button" onClick={() => onChange(firstOf(each, now.player))} aria-label={`Play ${each.title}`} data-explain="Plays this one.">
+                <button key={each.id} type="button" onClick={() => onChange(firstOf(each, now.player))} aria-label={`Play ${each.title}`} data-explain="Plays this one instead of what is on.">
                   <Pic thing={each} />
                   {thing.kind === 'video' ? <b>{each.title}</b> : null}
                 </button>

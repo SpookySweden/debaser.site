@@ -11,7 +11,7 @@ export default function Row({ thing, today, told, onPlay, first = false }: { thi
   if (thing.kind !== 'video')
     return (
       <li className="way-film">
-        <button type="button" onClick={onPlay} data-explain="Plays this.">
+        <button type="button" onClick={onPlay} data-explain="Plays this at once, at the top of the screen.">
           <Pic thing={thing} first={first} />
           <span>
             <b>{thing.title}</b>
@@ -23,7 +23,7 @@ export default function Row({ thing, today, told, onPlay, first = false }: { thi
     );
   return (
     <li className="way-tube">
-      <button type="button" onClick={onPlay} data-explain="Plays this.">
+      <button type="button" onClick={onPlay} data-explain="Plays this at once, at the top of the screen.">
         <Pic thing={thing} first={first} />
         <b>{thing.title}</b>
         <i>

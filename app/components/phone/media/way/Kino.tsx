@@ -44,7 +44,7 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
       <GoOn kinds={['film', 'show']} today={today} play={play} />
       <p className="way-words way-line" role="group" aria-label="Films or series, and in what order">
         {(['movies', 'shows'] as const).map((each) => (
-          <button key={each} type="button" aria-pressed={part === each} onClick={() => setPart(each)} data-explain={`Shows ${KINDS[each].toLowerCase()} only.`}>
+          <button key={each} type="button" aria-pressed={part === each} onClick={() => setPart(each)} data-explain={each === 'movies' ? 'Shows only films in this list.' : 'Shows only series in this list.'}>
             {KINDS[each]}
           </button>
         ))}
@@ -74,7 +74,7 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
             <h3>{decade === 0 ? 'Who knows when' : `${decade}s`}</h3>
             <div className="way-posters">
               {those.map((thing) => (
-                <button key={thing.id} type="button" onClick={() => start(thing)} aria-label={`Play ${thing.title}`} data-explain="Plays this.">
+                <button key={thing.id} type="button" onClick={() => start(thing)} aria-label={`Play ${thing.title}`} data-explain="Plays this at once, at the top of the screen.">
                   <Pic thing={thing} />
                 </button>
               ))}
@@ -86,7 +86,7 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
           {word === null ? (
             <div className="way-flip" role="group" aria-label="What many watch now">
               {things.slice(0, 10).map((thing, index) => (
-                <button key={thing.id} type="button" onClick={() => start(thing)} aria-label={`Play ${thing.title}. ${factsOf(thing, today)}`} data-explain="Plays this.">
+                <button key={thing.id} type="button" onClick={() => start(thing)} aria-label={`Play ${thing.title}. ${factsOf(thing, today)}`} data-explain="Plays this at once, at the top of the screen.">
                   <Pic thing={thing} width={342} first={index < 2} />
                   <b>{thing.title}</b>
                   <i>{factsOf(thing, today)}</i>
