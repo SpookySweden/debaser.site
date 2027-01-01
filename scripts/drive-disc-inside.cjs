@@ -366,11 +366,13 @@ const PARTS = {
     await sleep(600);
     await page.locator('[data-disc-hub]').boundingBox().then((box) => tap(box.x + box.width / 2, box.y + box.height / 2));
     await near(page, 'open');
-    await sleep(1300);
+    // (The record shows itself once, 1.4 s after the first opening.)
+    await sleep(2500);
     await press('GALLERY');
-    await sleep(1000);
+    const turned = await until(async () => /view=gallery/.test(page.url()), 3000);
+    await sleep(700);
     await press('POSTS');
-    await sleep(1000);
+    await sleep(900);
     // Halfway, and let go of: it stays.
     await hold(touch, [120, 30], [120, 190], 700);
     await sleep(300);
@@ -394,7 +396,7 @@ const PARTS = {
     const made = await filmOf(browser, frames);
     const film = join(SHOTS, `disc-inside-${THEME}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
     writeFileSync(film, Buffer.from(made.data, 'base64'));
-    ok('a film of it', frames.length > 60 && made.data.length > 50000, film);
+    ok('a film of it, its parts in it', turned === true && frames.length > 60 && made.data.length > 50000, film);
   },
 };
 
