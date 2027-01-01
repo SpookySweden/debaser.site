@@ -5922,7 +5922,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (HOLD THE DRAWER: every function of this scope, or the one left out is slow again after a clearing. `check-terrain-held-drawer` counts them.)
   if (!warming) {
     held = { ts, key: w.key, drawer: [
-      topOf, highEye, highLight, highInk, skyHue, lowOf, duskAt, dayAt, highDay, toneOf, secondPath, gridRay, sampleRow, sunMix, nearSun, sunCell,
+      topOf, highEye, highLight, highInk, skyHue, lowOf, duskAt, dayAt, highDay, toneOf, secondPath, gridRay, sampleRow, sunMix, nearSun, sunCell, glints2,
       skyK, skyVis, skyInk, skyCell, hazeAt, otherSuns, skyBlock, netAt, netRow, coresIn, glowEdge, upOf, clouded, glowRow, sunBlock, skyPlain, skyRun,
       auroraOf, auroraBlock, deckBlock, deckCell, edge, airBlock, rimCell, nightOn, lightsOn, duskOn, glintBlock, glintOn, glintOf, turnedAt, sideAt,
       twoCell, twoRow, skyToward, skySeen, skyInto, seaSample, seaRow, seaRun, cloudHere, darkCell, darkRow, warmOf, warmRow, cloudInOne, general,

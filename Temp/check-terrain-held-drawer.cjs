@@ -6,7 +6,7 @@
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process');
-const SLOWEST = 3; // (A picture after a clearing takes under so many times its neighbours'. Nothing held: five to ten times.)
+const SLOWEST = 2.3; // (A picture after a clearing takes under so many times its neighbours'. Held: 1.5. Nothing held: 4, sampleRow alone left out: 3.)
 const FILL = '    held = { ts, key: w.key, drawer: [\n', LET = 'let-go.ts';
 const PLANTS = {
   never: ['slow', 'the drawer is never held', [['globe.ts', FILL, '    void { ts, key: w.key, drawer: [\n']]],
