@@ -465,7 +465,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
 export const GAS = { every: 1.5, life: 600, falls: 6, from: 6.5 };
 /**
  * The ring of a hole that eats gas alone, at `clock` seconds, into `DOTS`. `since`: when it came to be there (seconds of the same clock; none: it was always there): all the gas round it begins to fall then, and the nearest comes first, from as far
- * off as it falls in that time (which goes by the way to the power of three halves).
+ * off as it falls in that time (the time goes by the way to the power of three halves; here the way by the time to five eighths: near enough to two thirds, and made of roots alone).
  */
 export function gasInto(hole: Hole, id: number, clock: number, inks: readonly [number, number, number], since = -Infinity): void {
   const { r, plane } = hole;
@@ -479,7 +479,8 @@ export function gasInto(hole: Hole, id: number, clock: number, inks: readonly [n
     const own = id * 100003 + k;
     const stay = mean * weightOf(own);
     const turn = luck(own, 1);
-    const far = GAS.from * r * (0.8 + 0.4 * luck(own, 2)) * (fall < GAS.falls ? Math.cbrt((fall / GAS.falls) * (fall / GAS.falls)) : 1);
+    const root = Math.sqrt(fall / GAS.falls);
+    const far = GAS.from * r * (0.8 + 0.4 * luck(own, 2)) * root * Math.sqrt(Math.sqrt(root));
     // (It comes along the ring's own plane: here nothing lies on a sheet.)
     starsOf(hole, { id: own, at, fall, dx: far * cosTurn(turn), dy: far * sinTurn(turn), size: r * 0.35, flat: 0.6, inks, stars: Math.max(8, Math.ceil(stay) + 4), stay, beam: 0, own: true }, clock, GAS.life);
   }

@@ -520,7 +520,7 @@ function straight(sim, v = low) {
   const foreign = s.pixels.reduce((sum, p, i) => sum + (own.has(p) || blue.has(p) || byHole(i) || falls.has(i) ? 0 : 1), 0);
   assert.ok(falls.size < w * h * 0.15, `(what falls to a hole is a small part of the picture: ${falls.size} cells)`);
   assert.ok(many > 0 && many < s.state.cycle.matter.n * 0.05, `(a few galaxies have just met: ${many})`);
-  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
+  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not: ${[...s.pixels].map((p, i) => [p, i]).filter(([p, i]) => !(own.has(p) || blue.has(p) || byHole(i) || falls.has(i))).slice(0, 6).map(([p, i]) => `${i % w}, ${Math.floor(i / w)} ${(p >>> 0).toString(16)}, nearest hole ${Math.min(...lit.map((t) => Math.hypot((i % w) - t.x, Math.floor(i / w) - t.y) / t.r)).toFixed(1)} discs off`).join('; ')}; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
   // A minute on it is fading; past its fade it is gone from the timeline: the picture is as it was. (At moments between the
   // realm's pulses, so only the poke changes the picture.)
   const minute = quietAfter(real + S.POKE.fade / 3);

@@ -548,9 +548,12 @@ S.AUTO.on = false;
   // (Friction once more, the same day: HOME's several dots live one life.)
   // THE MAP GATHERS GENTLY (2026-12-24, `rails.ts` GENTLE): these are the pins of the map as it was till GENTLE.from, drawn with it off whichever this hour is of; GENTLY's are
   // the same six moments on the map that gathers gently, first pinned that day (looked at as stills: docs/lanes/gentle-map/stills).
-  const drawnBy = (on) => {
+  // ONE BLACK HOLE (1 January 2027): all of those were drawn with the older holes, and are held to that still, so that it is seen that nothing else has moved; the same six moments with the new ones are ONES, looked at as stills the same day.
+  const { ONE_HOLE } = require(path.join(OUT, 'cyclical/one-hole.js'));
+  const drawnBy = (on, one = false) => {
     const was = { ...R.GENTLE };
     Object.assign(R.GENTLE, { on, from: 0 });
+    ONE_HOLE.on = one;
     const [met, alone, bare] = [{}, {}, {}];
     for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
       met[id] = picture(f);
@@ -562,6 +565,7 @@ S.AUTO.on = false;
       PM.MEET.on = true;
     }
     Object.assign(R.GENTLE, was);
+    ONE_HOLE.on = true;
     return [met, alone, bare];
   };
   {
@@ -591,6 +595,17 @@ S.AUTO.on = false;
   const gentlyNow = Object.fromEntries(Object.keys(GENTLY).map((id) => [id, fnv(gently[id].pixels)]));
   if (JSON.stringify(gentlyNow) !== JSON.stringify(GENTLY)) console.log('gathering gently, now:', JSON.stringify(gentlyNow));
   for (const id of Object.keys(GENTLY)) assert.equal(gentlyNow[id], GENTLY[id], `${id}: gathering gently, the picture is the one pinned`);
+  const ONES = { open: 'a9968816', pbh: 'e807ddd3', dark: 'a29d377f', friction: '', horizon: '', pointb: '' };
+  const [ones] = drawnBy(true, true);
+  if (process.env.CYCLICAL_PNG) for (const id of ['friction', 'horizon', 'pointb']) for (const [name, shot] of [['older-holes', gently[id]], ['one-hole', ones[id]]]) {
+    const raw = Buffer.alloc(cells * 3);
+    shot.pixels.forEach((p, i) => { raw[i * 3] = p & 255; raw[i * 3 + 1] = (p >>> 8) & 255; raw[i * 3 + 2] = (p >>> 16) & 255; });
+    require('sharp')(raw, { raw: { width: w, height: h, channels: 3 } }).resize(w * 4, h * 4, { kernel: 'nearest' }).png().toFile(path.join(process.env.CYCLICAL_PNG, `cyclical-${id}-${name}.png`));
+  }
+  const onesNow = Object.fromEntries(Object.keys(ONES).map((id) => [id, fnv(ones[id].pixels)]));
+  if (JSON.stringify(onesNow) !== JSON.stringify(ONES)) console.log('COST with one black hole, now:', JSON.stringify(onesNow));
+  for (const id of ['open', 'pbh', 'dark']) assert.equal(onesNow[id], gentlyNow[id], `${id}: before there is a hole the picture is the same with the older ones`);
+  for (const id of Object.keys(ONES)) assert.equal(onesNow[id], ONES[id], `${id}: with one black hole, the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
   // on SERVER) is measured by the drive; this holds a looser line so a busy machine doesn't turn it red.

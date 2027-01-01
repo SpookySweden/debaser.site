@@ -151,7 +151,7 @@ claim('one just born takes no other hole\'s bend away', () => {
     m.go(at);
     rings = [];
     m.draw();
-    const holes = M.LAST.shown.flatMap(({ discs }) => discs).filter(({ r }) => r >= 1);
+    const holes = M.LAST.shown.flatMap(({ discs }) => discs).filter(({ x, y, r }) => r >= 1 && x >= 0 && x < m.w && y >= 0 && y < m.h);
     for (const { x, y } of holes) assert.ok(rings.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 2), `minute ${at.toFixed(2)}: the hole at ${x.toFixed(0)}, ${y.toFixed(0)} bends nothing (${rings.length} bends, ${holes.length} holes)`);
     return rings.length;
   };
