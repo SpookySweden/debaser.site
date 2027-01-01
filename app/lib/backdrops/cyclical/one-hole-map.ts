@@ -1011,8 +1011,8 @@ export function stepsIn(t: number, id: number, long: boolean): [number, number] 
 }
 type Dots = { n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
 /** One step of a tiny ring: when it is, how the hole stands then (null: it isn't there), and its ring once it is worked out. */
-type Step = { at: number; shown: Shown | null; dots?: Dots; from?: From; carried?: true };
-/** `carried`: with its hole, from another view (`carried`). What a step's dots were worked out for: where the hole's middle was, its half width, how wide the map. `part`: not all of its ring was on the picture, so some of it may not have been asked for. */
+type Step = { at: number; shown: Shown | null; dots?: Dots; from?: From; whole?: Dots; carried?: true };
+/** `whole`: every dot where it truly is, not the one that is seen in each cell: those widened would leave whole rows and columns empty. `carried`: with its hole, from another view (`carried`). What a step's dots were worked out for: where the hole's middle was, its half width, how wide the map. `part`: not all of its ring was on the picture, so some of it may not have been asked for. */
 type From = { x: number; y: number; r: number; s: number; part: boolean };
 /** `is`, `next`: this step and the next (null: not asked for yet); `goes`: how far from one to the other the universe is, 0 to 1; `leaves`, `comes`: when each dot of this one goes and each of the next one comes. `laid`: all of it in the picture's cells (null: not known yet). `long`: from when to when it is known how long its steps are, and that. */
 type Tiny = { is: Step; next: Step | null; goes: number; leaves: Float32Array; comes: Float32Array; laid: TinyLaid | null; long: { from: number; is: boolean } };
@@ -1075,13 +1075,13 @@ function tinyNow(tinies: Tinies, ask: HolesAsk, body: Body, still: boolean, stan
 /** While the view moves: the ring of the last picture with its hole as it is in this one, for as long as its step lasts. Undefined: it is to be worked out. */
 function carried(tinies: Tinies, ask: HolesAsk, body: Body, t: number, stepAt: (at: number) => Step): Tiny | undefined {
   const was = tinies.before?.get(body.id);
-  if (was?.is.from === undefined || was.is.from.part || stepsIn(t, body.id, true)[0] !== was.long.from || stepsIn(t, body.id, was.long.is)[0] !== was.is.at) return undefined;
-  const { dots, from } = was.is;
+  if (was?.is.from === undefined || was.is.whole === undefined || was.is.from.part || stepsIn(t, body.id, true)[0] !== was.long.from || stepsIn(t, body.id, was.long.is)[0] !== was.is.at) return undefined;
+  const { dots, from, whole } = was.is;
   const is = stepAt(was.is.at);
   const wider = is.shown === null ? 0 : (is.shown.then as HolesAsk).s / from.s;
   // (Never by much: a leap is another view.)
   if (!(wider > 0.75 && wider < 1.3)) return undefined;
-  const kept: Tiny = { is: { ...is, dots, from, carried: true }, next: null, goes: 0, leaves: NONE, comes: NONE, laid: null, long: was.long };
+  const kept: Tiny = { is: { ...is, dots, from, whole, carried: true }, next: null, goes: 0, leaves: NONE, comes: NONE, laid: null, long: was.long };
   tinies.all.set(body.id, kept);
   return kept;
 }
@@ -1104,6 +1104,7 @@ function worked(cycle: Cycle & HolePlaces, tinies: Tinies, step: Step): Dots {
     Object.assign(CLIP, then.ws === 0 && then.hs === 0 ? { w: then.w, h: then.h } : { w: 0, h: 0 });
     for (const ring of step.shown.rings) ringOf(cycle, then, ring);
     CLIP.w = 0;
+    if (TINY.rolls && tinies.moved) step.whole = dotsNow();
     onlySeen(then.ground);
     tinies.worked += 1;
     const [{ x, y, r }] = step.shown.discs;
@@ -1269,8 +1270,8 @@ const OVER = { round: 0, most: 3000, at: new Int32Array(4096), name: new Float64
 function bothInto({ is, next, goes, leaves, comes }: Tiny): void {
   DOTS.n = 0;
   const put = (from: Dots, n: number): void => putDot(from.x[n], from.y[n], from.z[n], from.ink[n], from.light[n], from.who[n]);
-  if (is.carried === true && is.dots !== undefined && is.from !== undefined && is.shown !== null) {
-    const { dots, from, shown: { discs: [{ x, y }] } } = is;
+  if (is.carried === true && is.whole !== undefined && is.from !== undefined && is.shown !== null) {
+    const { whole: dots, from, shown: { discs: [{ x, y }] } } = is;
     const by = widens(is, from);
     for (let n = 0; n < dots.n; n += 1) {
       const [dx, dy] = [dots.x[n] - from.x, dots.y[n] - from.y];
