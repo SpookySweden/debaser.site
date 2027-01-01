@@ -15,8 +15,8 @@ export type RecordThread = { postMessage(m: ToRecord, give?: Transferable[]): vo
 const BYTES = 60e6;
 /** Nothing has been wanted of the helpers for so long (ms): they end, and begin again when something is. Each holds over 100 MB of the land it has grown. */
 const SLEEPS = 30_000;
-/** Squares are asked for and none has come for so long (ms, of pictures drawn): one helper is started afresh. Twice as long each time until one comes, and longer while a helper still makes its coarse world. */
-const STILL = 5000, WORLD_TAKES = 6;
+/** Squares are asked for, none has come and no helper has said that it is at work for so long (ms, of pictures drawn): one helper is started afresh. (By squares alone one hard at work was taken for a silent one and began its world again, and again: on a busy machine a fall stood still for that. One step of its work can't be broken off to say so; the longest, telling a square of the ball, takes over a second with nothing beside it, so silence has to last much longer than that.) Twice as long each time until one comes, and longer while a helper still makes its coarse world. */
+const STILL = 15_000, WORLD_TAKES = 2;
 /** The coarsest level made here where the two over it are a file of the site's own. (Of any other world they are told from above, by the helpers too.) */
 const FROM = 2;
 /** ...and the finest: under it whoever draws makes them finer (`round/finer.ts`). */
@@ -96,6 +96,7 @@ export class RecordLand implements Source {
   private hear(m: FromRecord, hand: number): void {
     this.heard[hand] = this.lived;
     if (m.type === 'record-failed') { this.lose(hand, m.why); return; }
+    if (m.type === 'record-lives') return;
     if (m.type === 'record-ready') { this.told.ready.push(m.ms); this.stands[hand] = true; return; }
     this.news = true; this.patience = STILL; this.got[hand] = m.no; this.told.came += 1; this.told.ms += m.ms; this.told.grown[hand] = m.grown; this.held.set(m.name, m.square);
   }

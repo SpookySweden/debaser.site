@@ -1,0 +1,2 @@
+# What lies on the kept squares told anew on both worlds, after the record's laws have changed (their heights stay). First delete out/squares/<world>/ball-*.sum.
+for w in temperate:3 temperate:2; do ROUND_WORLD=$w node -e "(async()=>{const W=require('./Temp/round-ground/world.cjs');await require('./Temp/land-record/ball.cjs').ready(W);W.rest();process.exit(0)})()"; ROUND_WORLD=$w node Temp/round-ground/world.cjs --kinds; done; echo ANEW
