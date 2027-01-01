@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const FILES = ['cloth-file', 'cloth-laws', 'cloth-hand', 'cloth-sight', 'cloth-card', 'cloth-kernel-code', 'cloth-kernel', 'cloth-post', 'cloth-live', 'cloth.worker', 'cloth-post.worker'];
+const FILES = ['cloth-file', 'cloth-laws', 'cloth-hand', 'cloth-sight', 'cloth-card', 'cloth-kernel-code', 'cloth-kernel', 'cloth-post', 'cloth-pace', 'cloth-live', 'cloth.worker', 'cloth-post.worker'];
 function modules(ts, root, change = (name, text) => text) {
   const out = {};
   for (const name of FILES) out[name] = ts.transpileModule(change(name, fs.readFileSync(path.join(root, 'app/lib/backdrops/cyclical', `${name}.ts`), 'utf8')), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

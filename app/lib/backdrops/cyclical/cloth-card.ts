@@ -238,7 +238,7 @@ export class ClothCard {
   /** Asked for by a bench: what each step took, in ms (the card is waited for after each, so the whole is a little dearer). */
   steps: [string, number][] | null = null;
   private since = 0;
-  /** What each picture took the card, in ms, where the browser tells (a bench's: `timed` switches it on). */
+  /** What each picture took the card, in ms, where the browser tells (`timed` switches it on). */
   timed = false;
   readonly took: number[] = [];
   private clock: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null | undefined;

@@ -7,9 +7,11 @@
  *     picture to the next, as finer tiles come, no block goes over faster than the law allows;
  *  4. floor: the plain kernel lays all the matter there is, at half the fineness as at the whole, in pieces broad and thinner than a square;
  *     a thread stands out; where the eye turns away nothing lies;
- *  5. apart: no other part of the site loads it; its address hands out the cloth's own files and nothing else.
+ *  5. pace:  on a card that can't hold sixty webs a second they come an even thirty, on screens of 60, 75 and 144 beats; it doesn't go to and fro
+ *     between the two, and goes back when there is room to spare; a quick card never leaves sixty;
+ *  6. apart: no other part of the site loads it; its address hands out the cloth's own files and nothing else.
  * The pictures themselves are held against the film's by Temp/WEB-LIVE/proof.cjs, where the real cloth is.
- *   --only file,hand    --plants    --plant <name>: signs, rim, still, rate, behind, leap, twice, thin, door
+ *   --only file,hand    --plants    --plant <name>: signs, rim, still, rate, behind, leap, twice, thin, uneven, flaps, door
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -30,12 +32,14 @@ const PLANTS = {
   leap: ['sight', 'cloth-sight', 'now = Math.max(goal, now - GLIDE * seconds);', 'now = goal;'],
   twice: ['sight', 'cloth-sight', 'this.add(shelf, level, one, i, j, 1 - f);', 'this.add(shelf, level, one, i, j, 1);'],
   thin: ['floor', 'cloth-laws', 'export const HIDDEN = 2e-5;', 'export const HIDDEN = 5;'],
+  uneven: ['pace', 'cloth-pace', 'since >= this.goal - Math.min(this.beat, this.goal) / 2', 'since >= QUICK / 2'],
+  flaps: ['pace', 'cloth-pace', 'const ROOM = 9.5;', 'const ROOM = 99;'],
   door: ['apart', 'cloth-shelf', 'CLOTH.test(cloth) && FILE.test(name)', 'CLOTH.test(cloth)'],
 };
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const plant = opt('--plant');
-const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,apart').split(',');
+const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,pace,apart').split(',');
 
 if (args.includes('--plants')) {
   let blind = 0;
@@ -123,12 +127,12 @@ const TOLD = {
     const hand = new ClothHand(index);
     for (const t of [0, 3, 5.5, 8, 9.5]) { hand.put(t); assert.ok(length(hand.view.eye.map((v, c) => v - viewAt(index, t).eye[c])) < 1e-6 * R + 1e-7, `second ${t}: not where the film has it`); }
     const ride = (rate) => {
-      const h = new ClothHand(index); const moved = []; const seconds = []; let was = h.view;
+      const h = new ClothHand(index); const moved = []; const under = []; let was = h.view;
       for (let n = 0, sent = 0; n < rate * 6; n += 1) {
         for (; sent < 90 && sent * 0.05 <= n / rate; sent += 1) h.wheel(-100);
-        h.go(1 / rate); const now = h.view; moved.push((length(now.eye.map((v, c) => v - was.eye[c])) / now.wide) * rate); seconds.push(h.second); was = now;
+        h.go(1 / rate); const now = h.view; moved.push((length(now.eye.map((v, c) => v - was.eye[c])) / now.wide) * rate); under.push(n > rate * 0.8 && h.along.goal < h.far.at(-1)); was = now;
       }
-      return { h, moved: moved.filter((_, n) => seconds[n] > 0.5 && seconds[n] < END - 0.5) };
+      return { h, moved: moved.filter((_, n) => under[n]) }; // (once under way, and while the wheel still has way to go: it sets out and lands softly, as it should)
     };
     const slow = ride(30); const quick = ride(144);
     assert.ok(Math.abs(slow.h.second - END) < 1e-3, `90 notches end at ${slow.h.second.toFixed(2)} s, not at the end`);
@@ -190,6 +194,31 @@ const TOLD = {
       const sorted = [...half.much].sort((p, q) => p - q); const thread = sorted[Math.floor(sorted.length * 0.995)]; const middle = sorted[sorted.length >> 1]; assert.ok(thread > 4 * middle, 'no thread stands out'); notes.push((100 * b / a).toFixed(1));
     }
     return `of the matter at the whole fineness, at half of it: ${notes.join(', ')} in 100`;
+  },
+  pace() {
+    const { ClothPace } = cloth('cloth-pace');
+    /** A screen of so many beats a second and a card that needs cost(second) ms a web, as the worker runs them: when each web came. */
+    const run = (hz, cost, long, tells = true) => {
+      const pace = new ClothPace(); const beat = 1000 / hz; const webs = []; let last = -1; let before = -1; let busy = 0; let turns = 0; let goal = pace.goal;
+      for (let n = 0; n * beat < long * 1000; n += 1) {
+        const now = n * beat; if (busy > now + 0.01) continue;
+        if (before >= 0) pace.tick(now - before); before = now;
+        if (last >= 0 && !pace.due(now - last)) continue;
+        const ms = cost(now / 1000); busy = now + ms; if (tells) pace.took([ms]); if (last >= 0) { pace.came(now - last); webs.push({ now, since: now - last }); } last = now;
+        if (pace.goal !== goal) { turns += 1; goal = pace.goal; }
+      }
+      return { webs: webs.filter((w) => w.now > 1500).map((w) => w.since), turns, goal };
+    };
+    const spread = (a) => Math.max(...a) - Math.min(...a);
+    for (const hz of [60, 75, 144]) for (const tells of [true, false]) {
+      const quick = run(hz, () => 5, 10, tells); assert.ok(quick.turns === 0 && spread(quick.webs) < 0.1, `${hz} beats, a quick card: it left the quick pace`);
+      const slow = run(hz, (t) => (Math.sin(t * 40) > 0 ? 12 : 22), 20, tells);
+      assert.ok(spread(slow.webs) < 0.1, `${hz} beats, a slow card${tells ? '' : ' that does not tell'}: from web to web between ${Math.min(...slow.webs).toFixed(1)} and ${Math.max(...slow.webs).toFixed(1)} ms`);
+      assert.ok(slow.webs[0] > 24 && slow.webs[0] < 42, `${hz} beats: a web every ${slow.webs[0].toFixed(1)} ms`);
+    }
+    const edge = run(60, (t) => (Math.floor(t) % 2 ? 11 : 16), 40); assert.ok(edge.turns === 1, `a card at the edge: the pace changed ${edge.turns} times in 40 s`);
+    const eased = run(60, (t) => (t < 5 ? 20 : 6), 20); assert.ok(eased.turns === 2 && eased.goal < 17, 'with room to spare it did not go back to sixty');
+    return 'even at 60, 75 and 144 beats';
   },
   apart() {
     const files = execFileSync('git', ['-C', ROOT, 'ls-files', 'app'], { encoding: 'utf8' }).split('\n').filter((f) => /\.tsx?$/.test(f) && fs.existsSync(path.join(ROOT, f)));

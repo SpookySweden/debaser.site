@@ -1,6 +1,7 @@
 import type { ClothIndex } from './cloth-file';
 import { cardGood } from './cloth-card';
 import { ClothLive, openStart, type By } from './cloth-live';
+import { ClothPace } from './cloth-pace';
 import type { PostAsked, PostSent } from './cloth-post';
 
 /**
@@ -35,8 +36,12 @@ let canvas: OffscreenCanvas | null = null;
 let paper: OffscreenCanvasRenderingContext2D | null = null;
 let resting = false;
 let running = false;
+/** When the last web was made, when the screen last beat, and whether the last web moved. */
 let last = -1;
-const tell: { between: number[]; took: number[]; missing: number[]; pieces: number[] } = { between: [], took: [], missing: [], pieces: [] };
+let beat = -1;
+let moved = false;
+const pace = new ClothPace();
+const tell: { between: number[]; card: number[]; took: number[]; missing: number[]; pieces: number[] } = { between: [], card: [], took: [], missing: [], pieces: [] };
 let came: (() => void) | null = null;
 /** What the floor needs to begin anew, should the card be lost. */
 let again: (() => Promise<void>) | null = null;
@@ -76,17 +81,24 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   start_();
 }
 
-function start_(): void { if (!running && !resting && live !== null) { running = true; last = -1; next(frame); } }
+function start_(): void { if (!running && !resting && live !== null) { running = true; last = -1; beat = -1; moved = false; next(frame); } }
 
 function frame(now: number): void {
   if (resting || live === null) { running = false; return; }
-  const seconds = last < 0 ? 0.016 : Math.min(0.1, (now - last) / 1000);
   if (live.lost) { running = false; void again?.(); return; }
+  if (beat >= 0) pace.tick(now - beat);
+  beat = now;
+  if (last >= 0 && !pace.due(now - last)) { next(frame); return; }
+  const seconds = last < 0 ? 0.016 : Math.min(0.1, (now - last) / 1000);
   const began = performance.now();
   const said = live.picture(seconds);
+  const card = live.cardTook();
+  pace.took(card);
+  if (said !== null && moved) pace.came(now - last);
+  moved = said !== null;
   if (said !== null) {
     if (paper !== null) paper.putImageData(new ImageData(live.read() as Uint8ClampedArray<ArrayBuffer>, width(), height()), 0, 0);
-    if (tell.between.length < 20000) { if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
+    if (tell.between.length < 20000) { tell.card.push(...card); if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
   }
   last = now;
   next(frame);
@@ -110,7 +122,7 @@ scope.onmessage = (e) => {
     case 'near': if (live !== null) { live.near = asked.near; live.again(); } break;
     case 'still': void still(asked.second, asked.round); break;
     case 'split': void split(asked.seconds); break;
-    case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), card: live.cardTook(), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
+    case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), card: tell.card.splice(0), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
   }
 };
 
