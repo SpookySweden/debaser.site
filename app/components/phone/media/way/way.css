@@ -96,6 +96,47 @@
   background: var(--dye-flavine);
 }
 
+/* What one was in the middle of stands over the doors: small, so that all three are still seen. */
+.way-all {
+  flex: none;
+  padding: 0 var(--way-side) calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-thick) solid currentColor;
+}
+
+.way-all h3 {
+  margin: calc(var(--spacing) * 2) 0;
+  font-size: var(--text-heading);
+}
+
+.way-all .way-goon {
+  padding-block: 0;
+  list-style: none;
+}
+
+.way-all .way-goon :is(button, .way-opens) {
+  display: block;
+  width: 27vw;
+}
+
+.way-all li {
+  flex: none;
+}
+
+.way-all .way-pic {
+  aspect-ratio: 1;
+}
+
+.way-all .way-goon :is(button, .way-opens) > :is(b, i) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-all ~ button .way-door-pics {
+  height: 38%;
+}
+
 /* ------------------------------------------------------------------------------------------ words one can touch */
 .way-parts {
   display: flex;

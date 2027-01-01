@@ -1,20 +1,23 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
-import { keepKind, keptNow, keptOnServer, subscribeKept, type Kind } from './kept';
+import { keepKind, keepPart, keptNow, keptOnServer, subscribeKept, type Begun, type Kind } from './kept';
+import AllGoOn from './AllGoOn';
+import { useHearing } from './hear';
 import ListenView from './ListenView';
 import type { Reading } from './readings';
 import ReadView from './ReadView';
 import { askFilms, askShelf, askSounds, useList } from './use-lists';
 import Pic from './Pic';
-import type { Sound } from './sounds';
+import { PLAYERS, type Now } from './player';
+import type { Heard, Sound } from './sounds';
 import WatchView from './WatchView';
 import './way.css';
 
 const DOORS: readonly { kind: Kind; label: string; holds: string}[] = [
   { kind: 'watch', label: 'WATCH', holds: 'Films, series, YouTube' },
-  { kind: 'read', label: 'READ', holds: 'News, essays, books, old papers' },
-  { kind: 'listen', label: 'LISTEN', holds: 'Music, radio, books read aloud' },
+  { kind: 'read', label: 'READ', holds: 'News, books, old papers' },
+  { kind: 'listen', label: 'LISTEN', holds: 'Music, radio, read aloud' },
 ];
 
 /**
@@ -25,6 +28,10 @@ export default function MediaWay() {
   const kept = useSyncExternalStore(subscribeKept, keptNow, keptOnServer);
   const [doors, setDoors] = useState(false);
   const [chosen, setChosen] = useState(false);
+  /** What was touched to go on with, for the view that opens with it. */
+  const [goes, setGoes] = useState<{ watch?: Now; hear?: Sound }>({});
+  // (Here, so that the place in what one hears is kept behind every door.)
+  const hearing = useHearing();
   const kind = doors ? null : kept.kind;
   // (What WATCH shows first is on its way while one still chooses.)
   const films = useList('kino:movies', (page, signal) => askFilms('movies', '', page, signal), true);
@@ -36,17 +43,30 @@ export default function MediaWay() {
     keepKind(door.kind);
     setChosen(true);
     setDoors(false);
+    setGoes({});
+  };
+  const watchOn = ({ thing, season, episode, at, player }: Begun) => {
+    choose(DOORS[0]);
+    setGoes({ watch: { thing, from: at, player: PLAYERS.find((each) => each.id === player)?.id ?? PLAYERS[0].id, ...(thing.kind === 'show' ? { season: season ?? 1, episode: episode ?? 1 } : {}) } });
+  };
+  const hearOn = ({ thing, index, at }: Heard) => {
+    // (By the touch itself: a browser lets nothing sound that nobody touched.)
+    if (hearing.onId !== thing.id || !hearing.playing) void hearing.press(thing, [], hearing.onId === thing.id ? undefined : { index, at });
+    keepPart('listen', thing.kind === 'song' ? 'music' : thing.kind);
+    choose(DOORS[2]);
+    setGoes({ hear: thing });
   };
   const again = () => {
     setDoors(true);
     setChosen(false);
   };
 
-  if (kind === 'watch') return <WatchView chosen={chosen} onDoors={again} />;
+  if (kind === 'watch') return <WatchView chosen={chosen} onDoors={again} goes={goes.watch} />;
   if (kind === 'read') return <ReadView chosen={chosen} onDoors={again} />;
-  if (kind === 'listen') return <ListenView chosen={chosen} onDoors={again} />;
+  if (kind === 'listen') return <ListenView chosen={chosen} onDoors={again} hearing={hearing} goes={goes.hear} />;
   return (
     <div className="way way-doors" role="group" aria-label="What would you like to do?">
+      <AllGoOn onWatch={watchOn} onHear={hearOn} />
       {DOORS.map((door) => (
         <button key={door.kind} type="button" onClick={() => choose(door)} data-explain={`Opens what there is to ${door.label.toLowerCase()}: ${door.holds.toLowerCase()}.`}>
           <b>{door.label}</b>
