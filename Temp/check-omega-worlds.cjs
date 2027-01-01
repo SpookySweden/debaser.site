@@ -61,7 +61,7 @@ const test = {
     say(`ok listed  ${n} suns (and ${none} places where none is drawn, with no list), ${worlds} worlds, ${gone} of them fallen in: listed = drawn, in the EDIT card's words`);
   },
   names() {
-    const me = start0({ w: 600, h: 323 }), P = me.L('starfieldplus/picker.ts'), H = me.L('starfieldplus/hands-picks.ts'), g = me.g; let all = 0, had = 0, clicks = 0, rests = 0; const rooms = [[0, 0], [0, 0], [0, 0]];
+    const me = start0({ w: 600, h: 323 }), P = me.L('starfieldplus/picker.ts'), H = me.L('starfieldplus/hands-picks.ts'), g = me.g; let all = 0, had = 0, clicks = 0, rests = 0, passed = 0; const rooms = [[0, 0], [0, 0], [0, 0]];
     const windows = [[], [{ x0: 0, y0: 40, x1: 110, y1: 250 }], [{ x0: 180, y0: 10, x1: 600, y1: 300 }]];
     for (const k of suns(me, 50)) for (const solids of windows) {
       me.env.solids = solids; at(me, k, -1, 2); if (Number.isNaN(g.lastX[k])) break; rest(me, 60);
@@ -76,14 +76,17 @@ const test = {
       // (Pointed at, the sun keeps a name, large or as it was.)
       if (boxes.some(({ p }) => p === -1)) { me.env.pointer = { x: g.lastX[k], y: g.lastY[k], down: false }; me.step(); me.draw(); me.step(); me.draw(); assert.ok(Array.from({ length: N.n }, (_, n) => N.p[n]).includes(-1), `names: pointed at, sun ${k} loses its name`); me.env.pointer = null; rest(me, 2); }
       // (A hand that stays on a name as its world goes round: it is that world's in every picture, however its name grows.)
-      const held = boxes.find(({ p }) => p >= 0);
+      const held = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })).find(({ p }) => p >= 0); // (As they stand now: some pictures have gone by.)
       if (held !== undefined) { const [x, y] = [(held.b[0] + held.b[2]) / 2, (held.b[1] + held.b[3]) / 2]; const [x1, y1] = [g.pickX[held.p], g.pickY[held.p]], k0 = P.nameUnder(g, x, y), hand = () => { const q = [x + g.pickX[held.p] - x1, y + g.pickY[held.p] - y1]; me.env.pointer = { x: q[0], y: q[1], down: false }; return q; }; hand(); for (let n = 0; n < 20; n += 1) { me.step(); me.draw(); const now = P.nameUnder(g, ...hand()); const q0 = me.env.pointer, near2 = [-1, ...g.pickX.keys()].some((q) => { const [a, c, d] = body(q); return q !== held.p && (Math.hypot(a - q0.x, c - q0.y) < Math.max(5, d + 3) || Math.hypot(a - g.pickX[held.p], c - g.pickY[held.p]) < d + 2); }); if (near2 || !Number.isFinite(g.pickX[held.p]) || g.pickX[held.p] < 0 || g.pickX[held.p] >= 600 || g.pickY[held.p] < 0 || g.pickY[held.p] >= 323) break; // (It has gone behind something, or something else has come under the hand.)
         assert.equal(now, k0, `names: a hand at rest on the name of ${k0} at sun ${k} is on ${now} ${n} pictures on (there: ${JSON.stringify(H.bodyUnder(g, me.env.pointer.x, me.env.pointer.y))}, of system ${k})`); rests += 1; } me.env.pointer = null; rest(me, 2); }
+      // (A star of another system that passes behind a name doesn't take the hand from it.)
+      const named1 = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })).find(({ p }) => p >= 0), Q = me.L('starfieldplus/draw-lists.ts'), at1 = Q.drawnLast.is;
+      if (named1 !== undefined) { const [x, y] = [(named1.b[0] + named1.b[2]) / 2, (named1.b[1] + named1.b[3]) / 2], before = H.bodyUnder(g, x, y); if (before !== null && before[0] === k && before[1] === named1.p) { Object.assign(Q.scratch.kind, { [at1]: 0 }); Q.scratch.system[at1] = k + 1; Q.scratch.sx[at1] = x; Q.scratch.sy[at1] = y; Q.scratch.rad[at1] = 0.1; Q.scratch.depth[at1] = 1; Q.drawnLast.is = at1 + 1; const behind = H.bodyUnder(g, x, y); Q.drawnLast.is = at1; assert.deepEqual([...behind], [k, named1.p], `names: a star behind the name of ${named1.p} at sun ${k} takes the hand`); passed += 1; } }
       // (A click in the middle of a name, as a hand makes it.)
       const one = Array.from({ length: N.n }, (_, n) => ({ p: N.p[n], b: [...N.at.slice(n * 4, n * 4 + 4)] })).find(({ p }) => p >= 0);
       if (one !== undefined && solids.length === 0) { const [x, y] = [(one.b[0] + one.b[2]) / 2, (one.b[1] + one.b[3]) / 2]; H.clickSky(g, x, y, me.values()); assert.equal(g.visit.planet, one.p, `names: a click on the name of ${one.p} went to ${g.visit.planet}`); clicks += 1; }
     }
-    assert.ok(rooms[0][0] / rooms[0][1] > 0.97 && rooms[1][0] / rooms[1][1] > 0.9 && rooms[2][0] / rooms[2][1] > 0.6, `names: of those on a bare sky, beside the list, and beside a window that leaves a strip, ${rooms.map((r) => r.join(' of ')).join(', ')} have room`); assert.ok(clicks > 15, 'names: clicks made');
+    assert.ok(rooms[0][0] / rooms[0][1] > 0.97 && rooms[1][0] / rooms[1][1] > 0.9 && rooms[2][0] / rooms[2][1] > 0.6, `names: of those on a bare sky, beside the list, and beside a window that leaves a strip, ${rooms.map((r) => r.join(' of ')).join(', ')} have room`); assert.ok(clicks > 15, 'names: clicks made'); assert.ok(passed > 15, `names: stars put behind names (${passed})`);
     say(`ok names   ${had} of ${all} names have room, each beside its own; ${clicks} clicks on one went there; ${rests} pictures with a hand at rest on one`);
   },
   glide() {
