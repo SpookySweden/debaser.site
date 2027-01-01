@@ -375,8 +375,7 @@ Otherwise nothing runs, and it says which files would become public: `-- --send`
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
 `worker-files\` holds the master copies of what the workers run.
-**A job on a worker ends itself (2027-01-01). NOT LIVE YET:** written and proved with planted faults, waiting for the
-lane's tests and the swap of the lane's and the worker's files. A run sent to the gaming PC lost its line, the order to stop never
+**A job on the gaming PC ends itself (2027-01-01; not yet the laptop, phone or Google computer).** A run sent to the gaming PC lost its line, the order to stop never
 arrived, and it went on unseen for seven hours. So the job no longer waits to be told (`worker-slots.cjs` on the
 worker, "A JOB OF OURS ENDS ITSELF"): SERVER's lane writes a beat to the job's input every 20 s, and a job that has
 heard one and then none for 2 minutes ends; so does one past its time (the whole check suite 60 minutes, everything
