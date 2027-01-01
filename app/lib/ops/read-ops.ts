@@ -10,7 +10,7 @@ import path from 'node:path';
 import { cardDaysFrom, cardFrom, DAYS_SHOWN, listFrom, mapFrom, nightFrom, usageFrom, type OpsData, type OpsList, type OpsNight } from './ops-format';
 
 /** `chats` and `clock` are LIVE's (`read-live.ts`): the saved chats, and a made-up time for the made-up files. */
-export type OpsFolders = { models: string; sessions: string; chats?: string; clock?: string };
+export type OpsFolders = { models: string; sessions: string; chats?: string; clock?: string; steps?: string; githubFile?: string };
 
 export const SERVER_FOLDERS: OpsFolders = { models: 'I:\\DEBASER\\free-models', sessions: 'I:\\DEBASER\\sessions' };
 
@@ -23,6 +23,8 @@ export function fixtureFolders(root: string): OpsFolders {
     models: path.join(/* turbopackIgnore: true */ base, 'free-models'),
     sessions: path.join(/* turbopackIgnore: true */ base, 'sessions'),
     chats: path.join(/* turbopackIgnore: true */ base, 'chats'),
+    steps: path.join(/* turbopackIgnore: true */ base, 'steps'),
+    githubFile: path.join(/* turbopackIgnore: true */ base, 'github.json'),
     // The made-up chats are all from that morning.
     clock: '2026-01-03T12:00:00Z',
   };

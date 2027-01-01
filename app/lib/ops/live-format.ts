@@ -4,6 +4,7 @@
  * a word of them). Pure: no file is read here (`read-live.ts` and `live-chats.ts` do that, on the server), so a browser
  * may import it and the check can try every case.
  */
+import type { DoneView, LiveDone, Machines } from './live-more';
 import { familyOf } from './live-prices';
 import { spanWords } from './ops-format';
 
@@ -25,6 +26,7 @@ export type LiveNotes = {
   thinking: string[];
   /** Plain names for chats that belong to no piece (optional: `"names": { "1a2b3c4d": "..." }`). */
   names: Record<string, string>;
+  done: LiveDone[];
 };
 
 /** One answer of one chat: when, whose, and what it spent (in the price list's money, only ever shown as shares). */
@@ -62,6 +64,10 @@ export type LiveData = {
   chatsFound: boolean;
   /** Models that answered but have no price here: their part is left out, and the page says so. */
   leftOut: string[];
+  done: DoneView;
+  machines: Machines;
+  /** Of the last 7 days' Claude, the part that went into pieces now live; null while there is too little to count. */
+  liveShare: number | null;
 };
 
 /* ---------------------------------------------------------------- the notes file */
@@ -118,6 +124,11 @@ export function notesFrom(raw: unknown): LiveNotes | null {
       const held = record(entry);
       const said = text(held?.text, 300);
       return said === '' ? [] : [{ text: said, since: text(held?.since, 40) }];
+    }),
+    done: list(notes.done, 100).flatMap((entry) => {
+      const one = record(entry);
+      const said = text(one?.text, 300);
+      return said === '' ? [] : [{ text: said, at: text(one?.at, 40) }];
     }),
     coordinator: chats(record(notes.coordinator)?.chats),
     thinking: chats(record(notes.thinking)?.chats),
@@ -244,7 +255,11 @@ export function windowFrom(answers: Iterable<LiveAnswer>, since: number, notes: 
 
   const ownerOf = (answer: LiveAnswer): Owner => {
     const piece = notes?.pieces.find((one) => one.chats.includes(answer.chat));
-    if (notes?.coordinator.includes(answer.chat)) return { key: 'coordinator', name: 'The coordinator', kind: 'Coordinating' };
+    if (notes?.coordinator.includes(answer.chat)) {
+      // One the notes name is shown by itself; the others are one line.
+      const named = notes.names[answer.chat];
+      return named === undefined ? { key: 'coordinator', name: 'The coordinator', kind: 'Coordinating' } : { key: `chat:${answer.chat}`, name: named, kind: 'Coordinating' };
+    }
     const thinker = notes?.thinking.includes(answer.chat) || (fable.get(answer.chat) ?? 0) * 2 > (all.get(answer.chat) ?? 0);
     if (piece !== undefined) return { key: `piece:${piece.id}`, name: piece.name, kind: thinker ? 'Thinking' : 'Building' };
     return { key: `chat:${answer.chat}`, name: notes?.names[answer.chat] ?? chatName(answer.folder, answer.chat), kind: thinker ? 'Thinking' : 'Other chats' };

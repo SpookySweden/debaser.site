@@ -292,7 +292,8 @@ for (const file of files.filter((entry) => /^app\/(.*\/)?page\.tsx$/.test(entry)
   if (file.startsWith('app/m/')) {
     const framed = (source) => /<PhoneScreen|<PhoneHome/.test(source);
     const drawsFrame = (edges.get(file) ?? []).some((target) => target.startsWith('app/components/phone/') && target !== 'app/components/phone/PhoneScreen.tsx' && /<PhoneTitleLine/.test(sources.get(target)));
-    if (!framed(text) && !drawsFrame) fail(file, 'does not render through PhoneScreen (the phone frame)');
+    // (2027-01-01) THE DISC (docs/disc.md) is a frame of its own round the phone's screens.
+    if (!framed(text) && !drawsFrame && !/<DiscShell/.test(text)) fail(file, 'does not render through PhoneScreen (the phone frame)');
   } else if (!/<SiteWindow/.test(text) && !redirects) fail(file, 'does not render through SiteWindow');
   if (!/export const metadata|export async function generateMetadata|export function generateMetadata/.test(text)) {
     fail(file, 'has no metadata');

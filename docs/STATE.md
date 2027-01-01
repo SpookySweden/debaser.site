@@ -175,7 +175,9 @@ working sessions' status notes.
 - OPS, `https://debaser.site/admin/ops` (Luke's account only: the one in SCREENS_OWNER_ID; Luke, 2026-11-30: "Admin page on
   the site (Recommended)"). It opens with LIVE (1 January): one line of verdict, what waits on him, the pieces being built
   and the shares of Claude, from `I:\DEBASER\sessions\live\now.json` (the coordinator writes it) and the token counts in the
-  saved chats; DONE, MACHINES, HELD UP BY and the wishes are still to come. The rest is folded below it: THE BOARD of requests (the cards `npm run board` writes), what the free models did by day, the
+  saved chats; then DONE, MACHINES (the heavy-step tool's files, the card's record, GitHub's public run list), HELD UP BY and
+  the list of wishes (`sessions\live\wishes.json`). The rest is folded below it: THE BOARD of requests (the cards `npm run
+  board` writes), what the free models did by day, the
   graphics card's working / free / gaming hours, and three lists the filler writes: CHANGELOG (after each deploy), BUG
   HUNT (nightly; the last day's changed code, a few files at a time; the local model takes a second look at each claim and
   most are still only suspicions) and LORE (nightly when it changed; contradictions only,
@@ -1231,6 +1233,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (BEATBOX song files, ANIMATE's SAVE FILE, the sky's PHOTO) go to the phone's Downloads in the app (up to 32 MiB,
   Android 10 and later; a browser downloads as before). Luke signs and installs with one double-click,
   `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
+- THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record, by its address only;
+  `/m` is unchanged and nothing links to it yet. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
+  record, whose label becomes a small dial for its parts. The screens on it are the phone's own (`app/m/**`), so it has no data of its
+  own: no database change. Proof: `check-disc`, `check-disc-render`, `scripts/drive-disc.cjs` (six parts, side by side).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the

@@ -7,6 +7,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { count, KEPT_MS, lastWritten, newCounter, savedFiles, type Counter } from './live-chats';
 import { notesFrom, windowFrom, type LiveAnswer, type LiveData, type LiveNotes } from './live-format';
+import { doneFrom, liveShare, wishesFrom, type Wishes } from './live-more';
+import { readMachines, type Fetcher } from './read-machines';
 
 export type LiveFolders = {
   sessions: string;
@@ -14,6 +16,11 @@ export type LiveFolders = {
   chats: string;
   /** Made-up files only: the time they are read at, so that "last hour" has something in it. */
   clock?: string;
+  /** The free models' folder: the graphics card's day, the answers given. */
+  models: string;
+  /** The heavy-step tool's folder (found by itself when not given) and a made-up GitHub answer. */
+  steps?: string | null;
+  githubFile?: string;
 };
 
 /** How long a look waits for the first count before it says "still counting" and asks to be asked again. */
@@ -77,10 +84,24 @@ function newestAnswers(answers: LiveAnswer[]): Record<string, string> {
   return Object.fromEntries([...newest].map(([chat, at]) => [chat, new Date(at).toISOString()]));
 }
 
+const wishesKept = new Map<string, Wishes>();
+
+/** `live/wishes.json`: the last good list while it is missing or half written; null when there never was one. */
+export async function readWishes(sessions: string): Promise<Wishes | null> {
+  const file = path.join(/* turbopackIgnore: true */ sessions, 'live', 'wishes.json');
+  try {
+    const read = wishesFrom(JSON.parse(await readFile(/* turbopackIgnore: true */ file, 'utf8')));
+    if (read !== null) wishesKept.set(file, read);
+  } catch {
+    // the last good one stands
+  }
+  return wishesKept.get(file) ?? null;
+}
+
 /** Midnight this morning, by this computer's clock. */
 const midnight = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
-export async function readLive(folders: LiveFolders, options: { now?: number; waitMs?: number } = {}): Promise<LiveData> {
+export async function readLive(folders: LiveFolders, options: { now?: number; waitMs?: number; fetcher?: Fetcher } = {}): Promise<LiveData> {
   const now = options.now ?? (folders.clock === undefined ? Date.now() : Date.parse(folders.clock));
   const kept = keptFor(folders.chats);
   const looking = look(folders.chats, kept, now);
@@ -93,7 +114,11 @@ export async function readLive(folders: LiveFolders, options: { now?: number; wa
   }
   const { notes, old } = await readNotes(folders.sessions);
   const all = [...kept.counter.answers.values()];
+  const machines = await readMachines(folders, now, options.fetcher);
   return {
+    done: doneFrom(notes?.done ?? [], now),
+    machines,
+    liveShare: kept.ready ? liveShare(all, now - KEPT_MS, notes) : null,
     now: new Date(now).toISOString(),
     notes,
     notesOld: old,

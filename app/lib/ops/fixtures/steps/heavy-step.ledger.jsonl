@@ -1,0 +1,5 @@
+{"who":"EXAMPLE","what":"npm run example","asked":"2026-01-03T08:00:00Z","started":"2026-01-03T08:00:00Z","ended":"2026-01-03T09:00:00Z","machine":"SERVER","code":0}
+{"who":"EXAMPLE","what":"npm run example","asked":"2026-01-03T08:30:00Z","started":"2026-01-03T08:30:00Z","ended":"2026-01-03T09:30:00Z","machine":"SERVER-2","code":0}
+{"who":"EXAMPLE","what":"npm run example","asked":"2026-01-03T11:30:00Z","started":"2026-01-03T11:30:00Z","ended":"2026-01-03T11:50:00Z","machine":"laptop","code":0}
+{"who":"EXAMPLE","what":"npm run example","asked":"2026-01-03T07:00:00Z","started":"2026-01-03T07:00:00Z","ended":"2026-01-03T09:00:00Z","machine":"gaming-pc","code":0}
+{"who":"EXAMPLE","what":"npm run example","asked":"2026-01-02T10:00:00Z","started":"2026-01-02T10:00:00Z","ended":"2026-01-02T11:00:00Z","machine":"google","code":0}

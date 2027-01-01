@@ -86,7 +86,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-animate-ui.md` | Animator interface overhaul (Luke, 2026-11-06) | 1621 |
+| `SPEC-animate-ui.md` | Animator interface overhaul (Luke, 2026-11-06) | 2419 |
 | `SPEC-animator.md` | ANIMATE (SPEC-animator.md) | 977 |
 | `SPEC-character-everywhere.md` | your character everywhere (R1130-68) | 2300 |
 | `SPEC-character-speech.md` | characters speak (Luke, 2026-11-14) | 4088 |
@@ -96,7 +96,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-simple-figures.md` | Simple figures (5-shape characters, node-anchored placement, sag) | 1883 |
 | `SPEC.md` | Character creator overhaul ("canvas window") | 1265 |
 | `docs/animate-credits.md` | ANIMATE: credits | 1112 |
-| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1576 |
+| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1613 |
 | `docs/character-figures.md` | Character workbench: simple figures | 1497 |
 | `docs/character-render.md` | Character workbench: the live pixel render | 1065 |
 | `docs/companion.md` | The companion | 5327 |
@@ -161,11 +161,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 72640 |
+| `docs/STATE.md` | State of the site (the one current picture) | 75262 |
 | `docs/commands.md` | Commands | 5896 |
 | `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 21223 |
+| `docs/sessions.md` | How sessions are run | 21518 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -197,9 +197,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5768 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
+| `docs/disc.md` | THE DISC (`/m/disc`) | 993 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 936 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 9426 |
+| `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 962 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 11768 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3726 |
 
