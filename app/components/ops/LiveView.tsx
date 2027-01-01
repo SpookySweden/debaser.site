@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isOpen,
   longWords,
@@ -19,6 +19,9 @@ import {
 import { sessionHeaders } from '../../lib/screens/host-client';
 import { KEY_FOCUS } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
+import { Done, HeldUp, Machines, Worth } from './LiveMore';
+import LiveWishes from './LiveWishes';
+import { Fault, Part, Plain } from './parts';
 
 /** LIVE, the first thing on /admin/ops: big, plain, and read on a phone. It asks again while it is in front. */
 const EVERY_MS = 15_000;
@@ -42,21 +45,6 @@ async function ask(): Promise<Seen> {
   } catch {
     return { kind: 'failed' };
   }
-}
-
-const Fault = ({ children }: { children: ReactNode }) => <p className="w-fit bg-bubble-pale px-1 text-display text-ink-bar">{children}</p>;
-const Plain = ({ children }: { children: ReactNode }) => <p className="p-3 text-display text-ink">{children}</p>;
-
-function Part({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
-  return (
-    <section className="mt-6">
-      <div className="title-line text-headline text-accent-ink">
-        <span>{title}</span>
-        {count === undefined ? null : <span className="text-ink">{count}</span>}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 /* ---------------------------------------------------------------- waiting */
@@ -269,9 +257,13 @@ export function LiveBoard({ seen, span, onSpan, stale = 0 }: { seen: Seen; span:
       <Part title="BEING BUILT">
         <Building live={live} nowMs={nowMs} />
       </Part>
+      <Done live={live} nowMs={nowMs} />
       <Part title="WHERE CLAUDE GOES">
         <Claude live={live} span={span} onSpan={onSpan} />
       </Part>
+      <Machines live={live} />
+      <HeldUp live={live} nowMs={nowMs} />
+      <Worth live={live} />
     </section>
   );
 }
@@ -314,5 +306,10 @@ export default function LiveView() {
     };
   }, [look]);
 
-  return <LiveBoard seen={seen} span={span} onSpan={setSpan} stale={stale} />;
+  return (
+    <>
+      <LiveBoard seen={seen} span={span} onSpan={setSpan} stale={stale} />
+      {seen.kind === 'here' ? <LiveWishes /> : null}
+    </>
+  );
 }
