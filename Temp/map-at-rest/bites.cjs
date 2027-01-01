@@ -30,9 +30,9 @@ globalThis.BITE = (next) => { const was = site; globalThis.SITE = site; const [f
 const own = L.engine((file, text) => {
   const name = path.basename(file);
   if (name === 'dive.ts' && file.includes('cyclical')) {
-    const line = /\(warm \?\?= warming\(values, env, cosmos\)\)\.next\(\)/;
+    const line = /\(warm \?\?= warming\(values, env, cosmos\)\)[.]next\(\)/;
     if (!line.test(text)) throw new Error('the warm-up is no longer asked for where it was');
-    text = text.replace(line, '(globalThis as any).BITE(() => (warm ??= warming(values, env, cosmos)).next())');
+    text = text.replace(line, "(globalThis as any).BITE(() => (warm ??= warming(values, env, cosmos))['next']())");
   }
   return text.split('\n').map((l, i) => l.replace(/\byield;/g, `yield void ((globalThis as any).SITE = '${name}:${i + 1}');`)).join('\n');
 });
