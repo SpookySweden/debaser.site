@@ -33,7 +33,6 @@ const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp isampler2D;
 `;
 const ALL = `${HEAD}
-const int SIDE = ${SIDE};
 const float FIRST = ${f(FIRST)}, LOG_EVERY = ${f(Math.log(EVERY))}, LAST = ${f(STEPS - 1.001)};
 float ease(float x) { return x * x * (3.0 - 2.0 * x); }
 float stepOf(float dist) { return log(max(dist, FIRST) / FIRST) / LOG_EVERY; }
@@ -218,6 +217,11 @@ export class ClothCard {
   /** Asked for by a bench: what each step took, in ms (the card is waited for after each, so the whole is a little dearer). */
   steps: [string, number][] | null = null;
   private since = 0;
+  /** What each picture took the card, in ms, where the browser tells (a bench's: `timed` switches it on). */
+  timed = false;
+  readonly took: number[] = [];
+  private clock: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null | undefined;
+  private readonly asked: WebGLQuery[] = [];
 
   /** Throws where there is no card good enough: WebGL2, drawing into 32-bit pictures and adding up in them. */
   constructor(private readonly canvas: OffscreenCanvas | HTMLCanvasElement, private readonly index: ClothIndex, private readonly half = false) {
@@ -427,6 +431,7 @@ export class ClothCard {
     firsts.push(at);
     const turn = new Float32Array([r[0], d[0], a[0], r[1], d[1], a[1], r[2], d[2], a[2]]);
 
+    const clock = this.timed ? this.tick() : null;
     this.step('');
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.partsArray);
@@ -536,7 +541,20 @@ export class ClothCard {
       gl.uniform1f(p.at('high'), high);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    if (clock !== null) gl.endQuery(clock);
     return { parts: at, pieces, galaxies };
+  }
+
+  private tick(): number | null {
+    const gl = this.gl;
+    if (this.clock === undefined) this.clock = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+    if (this.clock === null) return null;
+    while (this.asked.length > 0 && gl.getQueryParameter(this.asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = this.asked.shift() as WebGLQuery; if (!gl.getParameter(this.clock.GPU_DISJOINT_EXT)) this.took.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+    const q = gl.createQuery();
+    if (q === null) return null;
+    this.asked.push(q);
+    gl.beginQuery(this.clock.TIME_ELAPSED_EXT, q);
+    return this.clock.TIME_ELAPSED_EXT;
   }
 
   private step(name: string): void { if (this.steps === null) return; this.finish(); const now = performance.now(); if (name !== '') this.steps.push([name, now - this.since]); this.since = now; }

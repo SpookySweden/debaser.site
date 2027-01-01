@@ -216,6 +216,9 @@ export class ClothLive {
     return { px: this.drawer.read(), cells: this.cells, high: this.high, said };
   }
 
+  /** What each picture took the card since asked last, in ms (a bench's). */
+  cardTook(): number[] { if (!(this.drawer instanceof ClothCard)) return []; this.drawer.timed = true; return this.drawer.took.splice(0); }
+
   /** What each step of the picture at hand takes the card, in ms: the middle of so many (a bench's). */
   split(many: number): [string, number][] {
     if (!(this.drawer instanceof ClothCard)) return [];

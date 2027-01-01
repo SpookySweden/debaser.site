@@ -24,7 +24,7 @@ export type ClothSaid =
   | { kind: 'still'; second: number; round: number; px: Uint8Array | Uint8ClampedArray; cells: number; high: number; pieces: number; parts: number; galaxies: number }
   | { kind: 'split'; rows: { second: number; pieces: number; steps: [string, number][] }[] }
   /** Since asked last: from picture to picture, and what each took this thread, in ms. */
-  | { kind: 'times'; between: number[]; took: number[]; missing: number[]; pieces: number[]; second: number; round: number };
+  | { kind: 'times'; between: number[]; took: number[]; card: number[]; missing: number[]; pieces: number[]; second: number; round: number };
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<ClothAsked>) => void) | null; postMessage(said: ClothSaid): void; requestAnimationFrame?: (f: (t: number) => void) => number };
 const next = (f: (t: number) => void) => { if (scope.requestAnimationFrame) scope.requestAnimationFrame(f); else setTimeout(() => f(performance.now()), 16); };
@@ -110,7 +110,7 @@ scope.onmessage = (e) => {
     case 'near': if (live !== null) { live.near = asked.near; live.again(); } break;
     case 'still': void still(asked.second, asked.round); break;
     case 'split': void split(asked.seconds); break;
-    case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
+    case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), card: live.cardTook(), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
   }
 };
 

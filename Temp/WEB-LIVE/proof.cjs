@@ -1,0 +1,18 @@
+/* THE APPROACH beside the film: node proof.cjs <cloth folder> <folder of the film's own pictures> <out> [card,kernel] [plant]
+ * Five seconds of the film (0, 3, 5.5, 8, 9.5) at 384 x 216 in a real browser: at most 4 cells in 100 off by over 16 of 255 and 0.2 by over 48; and no thread lost: by the
+ * ruler (../WAY-IN/ruler-a.cjs) the threads of the five pictures together within 5 in 100 of the film's. With a plant it must be red:
+ *   thin: what is thinner than a square is left out (the card's) · quarter: a quarter of the film's fineness · cover: nothing covers what lies behind it */
+'use strict';
+const path = require('node:path'); const { read, apart } = require('./png.cjs'); const { pictures } = require('./stills.cjs'); const { woven } = require('../WAY-IN/ruler-a.cjs');
+const [cloth, film, out, bys = 'card,kernel', plant = ''] = process.argv.slice(2); const SECONDS = [0, 3, 5.5, 8, 9.5];
+const swap = (file, from, to) => (name, text) => { if (name !== file) return text; if (!text.includes(from)) throw new Error('the plant no longer fits'); return text.split(from).join(to); };
+const PLANTS = { thin: swap('cloth-card', 'if (L <= 1.3) {', 'if (L <= 1.3 || s < L * 1.2) { nothing(); return; } else if (L <= 1.3) {'), cover: swap('cloth-card', 'into = exp(-max(upTo, 0.0));', 'into = vec4(1.0);'), quarter: undefined };
+(async () => {
+  const got = await pictures(cloth, out, '384x216', bys.split(','), SECONDS, plant === 'quarter' ? 3 : 1.5, PLANTS[plant]); let red = 0;
+  for (const by of bys.split(',')) { const sums = [0, 0];
+    for (const t of SECONDS) { const f = read(path.join(film, `${t}-film-384.png`)); const p = got[`${t}-${by}-384${plant === 'quarter' ? '-n3' : ''}`]; const d = new Uint8Array(p.w * p.h * 3); for (let i = 0; i < p.w * p.h; i += 1) for (let c = 0; c < 3; c += 1) d[i * 3 + c] = p.px[i * 4 + c];
+      const a = apart(d, f.d, p.w * p.h); const ours = woven({ w: p.w, h: p.h, d }); const theirs = woven(f); const r = [ours, theirs].map((q) => (10 * q.threads) / q.across); sums[0] += r[0]; sums[1] += r[1]; const ok = a.over16 <= 4 && a.over48 <= 0.2; red += !ok;
+      console.log(`${ok ? 'ok  ' : 'RED '} ${by} at ${t} s: ${a.over16.toFixed(2)} cells in 100 off by over 16, ${a.over48.toFixed(3)} by over 48; light ${a.light.map((v) => v.toFixed(1)).join(' / ')}; threads in ten cells ${r.map((v) => v.toFixed(2)).join(' / ')}, width ${ours.width.toFixed(2)} / ${theirs.width.toFixed(2)}, followed ${ours.along.toFixed(1)} / ${theirs.along.toFixed(1)}`); }
+    const ok = Math.abs(sums[0] / sums[1] - 1) <= 0.05; red += !ok; console.log(`${ok ? 'ok  ' : 'RED '} ${by}: threads of all five ${(100 * sums[0] / sums[1]).toFixed(1)} in 100 of the film's`); }
+  if (plant) { console.log(red ? `ok   the fault '${plant}' was seen (${red} red)` : `FAIL the fault '${plant}' was NOT seen`); process.exit(red ? 0 : 1); } process.exit(red ? 1 : 0);
+})().catch((e) => { console.log('FAIL', e.message); process.exit(1); });
