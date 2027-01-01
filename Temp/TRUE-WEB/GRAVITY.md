@@ -23,3 +23,7 @@ A cell is one of 480 along the picture looked at. Middle of all universes and ro
 
 ## The choice, frozen before any fresh universe was run
 Old universes, 18 ropes each, a quarter of the width, middle / nine in ten: 0.4: 0.9 / 1.7 (even matter only 0.56 as far) · 2: 1.4 / 3.3 · 4: 1.5 / 3.5 · 8: 1.7 / 4.1 · **16: 1.7 / 4.4** · none: 2.0 / 11.0. By the rule: **16**.
+
+## The test repaired, after the first run on the fresh universes
+By the letter all four limits held there (A 2.5 / 4.9, B 1.8 / 4.2, T1 97, T2 96.5). But in 17 of the 18 ropes the near run at a quarter had the SAME dots as the far web (`r` 1: 256 along the map), on a finer mesh only, and so none of the finer ripples a near web is there for. B and T2 were hollow. In the one rope where it was twice as fine, B missed (5.0 / 10.2); so did every such rope of the old universes.
+So B and T2 are run again on the same fresh universes and ropes, with a near run at least TWICE as fine (`--finer 2`). The limits and the squeeze (16) stay. **The verdict goes by this run.** A and T1 were sound: the block there did have twice the dots and their ripples.
