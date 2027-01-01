@@ -12,6 +12,7 @@ import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
 import { ONE_TIME } from './starfieldplus/world-pace';
+import { SUNS } from './cyclical/suns-switch';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
@@ -31,7 +32,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
   | {
       type: 'step';
       steps: number;
@@ -134,6 +135,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
       if (message.lookback === true) LOOK_BACK.on = true;
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
+      SUNS.on = message.engine === 'cyclical' && message.suns === true;
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');

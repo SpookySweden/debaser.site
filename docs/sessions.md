@@ -238,6 +238,12 @@ typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three br
   the `--shards`. A name in both lists, or a name that has left the repo, stops the call. A check that asks the database
   keeps only those claims: what it reads from files or a mock store goes in a second file (`check-<name>-code.cjs`) that
   counts its claims with `Temp/claims.cjs` and fails at none.
+- **A waiter that ends does not lose its run** (2027-01-01: the app restarted, every waiter ended at once, and the next send
+  cancelled hours of work). The run is held 45 minutes: `node scripts/fleet.cjs --adopt <branch | run number | run address>`
+  takes it over, with the same waiting, answer and `--keep` (the branch is printed when it is sent, and stands on the
+  Actions page). After a restart, adopt before sending anything again: a new send of the same steps still cancels the old
+  one. Past 45 minutes with nobody, the next send lets it go; a waiter stopped by Ctrl+C goes at the next send. To cancel
+  one at once: `gh run cancel <number>`. A worktree has this rule once its branch holds it (rebase on `main`).
 - **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed tests (never
   on SERVER: below), the graphics card. Nothing else waits in the home queue.
 - 40 jobs is the account's limit: a lane asks for 6 shards, not 24, and only the train runs everything.
