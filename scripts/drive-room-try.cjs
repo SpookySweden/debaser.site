@@ -73,6 +73,7 @@ const onPicture = (page) => page.evaluate(() => {
   }
   return { on: [...found].join(', '), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) };
 });
+const read = async (page, to) => { await page.evaluate((top) => document.querySelector('.disc-page[data-up]').scrollTo({ top, behavior: 'instant' }), to); await sleep(350); };
 const made = (page) => page.evaluate(() => window.__made ?? 0);
 const playing = (page) => page.evaluate(() => document.querySelector('[data-rt-play]')?.textContent === 'PAUSE');
 
@@ -106,15 +107,24 @@ const PARTS = {
           }
           await page.locator('[data-rt-say]').tap();
           await keyboard(page, { width: 390, height: 844 }, true);
+          await page.fill('[data-rt-field]', 'Look at the snow');
+          await sleep(200);
           await look(page, `${which}-two-writing`);
+          await page.locator('[data-rt-pin]').tap();
+          await sleep(300);
           await keyboard(page, { width: 390, height: 844 }, false);
+          await look(page, `${which}-two-pinned`);
         }
         if (evening === 'six' && which === 'b') {
-          await page.locator('[data-rt-talk]').tap();
-          await sleep(500);
-          await look(page, 'b-six-talk');
-          await page.goBack();
-          await sleep(300);
+          await read(page, 500);
+          await look(page, 'b-six-reading');
+          await page.setViewportSize(SIDE);
+          await sleep(900);
+          await read(page, 330);
+          await look(page, 'b-six-side-reading');
+          await read(page, 0);
+          await page.setViewportSize({ width: 390, height: 844 });
+          await sleep(600);
         }
         if (['two', 'six', 'nothing'].includes(evening)) {
           await page.setViewportSize(SIDE);
@@ -160,14 +170,51 @@ const PARTS = {
       await page.fill('[data-rt-field]', 'Is that her dragon?');
       await page.locator('[data-rt-send]').tap();
       await keyboard(page, { width: 390, height: 844 }, false);
-      const newest = which === 'a' ? '.rt-page > .rt-said li:first-child' : '.rt-under > span:first-child';
+      const newest = '.rt-page > .rt-said li:first-child';
       ok(`${which}: what one said stands first, right under the picture`, (await until(async () => /YOU[\s\S]*Is that her dragon\?/.test(await page.locator(newest).innerText()), 3000)) === true, await page.locator(newest).innerText());
+      // A remark: the same words, left at the moment one began to write them.
+      await page.locator('[data-rt-say]').tap();
+      ok(`${which}: nothing stands beside the field while nothing is written`, (await page.locator('[data-rt-pin], [data-rt-send]').count()) === 0);
+      await page.fill('[data-rt-field]', 'L');
+      const pin = await page.locator('[data-rt-pin]').innerText();
+      await sleep(2500);
+      await page.fill('[data-rt-field]', 'Look at the snow');
+      ok(`${which}: the moment is the one at which one began, and the film goes on`, /^PIN TO \d+:\d\d$/.test(pin) && (await page.locator('[data-rt-pin]').innerText()) === pin && (await playing(page)), pin);
+      const row = await page.evaluate(() => ['[data-rt-back]', '[data-rt-pin]', '[data-rt-send]'].map((each) => Math.round(document.querySelector(each).getBoundingClientRect().top + document.querySelector(each).offsetHeight / 2)));
+      ok(`${which}: BACK, the moment and SEND stand in one row`, Math.max(...row) - Math.min(...row) < 3, row.join(' '));
+      await page.locator('[data-rt-pin]').tap();
+      const at = Number(/(\d+):(\d\d)/.exec(pin)[1]) * 60 + Number(/(\d+):(\d\d)/.exec(pin)[2]);
+      ok(`${which}: the remark stands in the talk with its moment in front`, (await until(async () => (await page.locator(newest).getAttribute('data-rt-remark')) === String(at), 3000)) === true, await page.locator(newest).innerText());
+      ok(`${which}: what somebody left here another evening comes again at its moment`, (await until(async () => (await page.locator('[data-rt-remark="12"]').count()) === 1, 15000)) === true);
+      await sleep(800);
+      await page.locator(`[data-rt-remark="${at}"] [data-rt-moment]`).tap();
+      const now = () => page.evaluate(() => Number(document.querySelector('.rt-at input').value));
+      ok(`${which}: touching a moment goes there`, (await until(async () => Math.abs((await now()) - at) < 4, 3000)) === true, `${at}, now ${await now()}`);
+      if (which === 'b') {
+        await read(page, 0);
+        const large = await onPicture(page);
+        // Enough said to be read: the page must be longer than the phone.
+        await page.evaluate(() => { document.querySelector('.rt-page').style.minHeight = '1400px'; });
+        const steps = [];
+        for (const top of [60, 120, 180, 240, 400]) { await read(page, top); const there = await onPicture(page); steps.push(`${there.w}x${there.h}`); if (there.on !== '') ok(`b: nothing lies on the picture ${top} px down`, false, there.on); }
+        const less = await onPicture(page);
+        ok('b: reading, the picture gives way, half as large, at the top and in sight', Math.abs(less.h - large.h / 2) < 2 && less.top > 50 && less.top < 64, `${large.w}x${large.h}, then ${steps.join(', ')} at ${less.top}`);
+        await read(page, 0);
+        ok('b: turned back, it is large again', (await onPicture(page)).h === large.h);
+      }
       const before = await made(page);
       await page.setViewportSize(SIDE);
       await sleep(700);
       const turned = await clear('on its side');
       ok(`${which}: on its side the picture is larger than upright`, turned.h > still.h, `${still.w}x${still.h} then ${turned.w}x${turned.h}`);
       ok(`${which}: nothing sideways on its side`, (await sideways(page)) <= 1);
+      if (which === 'b') {
+        await read(page, 330);
+        const beside = await clear('on its side, reading');
+        const words = await page.evaluate(() => Math.round(document.querySelector('.rt-page .rt-said').getBoundingClientRect().left));
+        ok('b: on its side the talk stands beside the picture', words >= beside.w && beside.w > 250, `the picture ${beside.w}x${beside.h}, the words from ${words}`);
+        await read(page, 0);
+      }
       await page.setViewportSize({ width: 390, height: 844 });
       await sleep(700);
       ok(`${which}: turning, writing and sheets never made the player again, and it plays on`, (await made(page)) === before && before === 1 && (await playing(page)), `${before} then ${await made(page)}`);
@@ -210,9 +257,8 @@ const PARTS = {
         ok(`${which}, slowed four times, ${name}`, late / Math.max(1, gaps.length) < 0.1 && longest < 120, `${late} of ${gaps.length} pictures late, the longest wait ${Math.round(longest)} ms`);
       };
       await during('sitting while six talk', () => sleep(6000));
-      if (which === 'a') await during('reading down and up', async () => { for (let i = 0; i < 4; i += 1) { await swipe([200, 740], [200, 420], 160); await sleep(350); } for (let i = 0; i < 4; i += 1) { await swipe([200, 420], [200, 740], 160); await sleep(350); } });
+      await during('reading down and up', async () => { for (let i = 0; i < 4; i += 1) { await swipe([200, 740], [200, 420], 160); await sleep(350); } for (let i = 0; i < 4; i += 1) { await swipe([200, 420], [200, 740], 160); await sleep(350); } });
       await during('opening MORE and back', async () => { for (let i = 0; i < 3; i += 1) { await page.locator('[data-rt-more]').tap(); await sleep(450); await page.goBack(); await sleep(450); } });
-      if (which === 'b') await during('opening all that was said, and back', async () => { for (let i = 0; i < 3; i += 1) { await page.locator('[data-rt-talk]').tap(); await sleep(450); await page.goBack(); await sleep(450); } });
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       await context.close();
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { YouTubePlayable } from '../../../../lib/watch/youtube-player';
 import { usePhoneSheet } from '../../PhoneSheet';
@@ -32,8 +32,10 @@ export function useEvening(given: Evening) {
     setNext((old) => old.filter((each) => each.id !== film.id));
     setOn({ film, by: 'YOU' });
   };
-  const say = (words: string) => setSaid((old) => [...old, { id: `me-${old.length}-${words.length}`, who: 'YOU', words, when: 'now' }]);
-  return { on, next, before, said, play, say, mine: given.host === null };
+  /** `at`: left at that second of the film instead of only said. */
+  const say = (words: string, at?: number) => setSaid((old) => [...old, { id: `me-${old.length}-${words.length}`, who: 'YOU', words, when: 'now', ...(at === undefined ? {} : { at }) }]);
+  const hear = useCallback((line: Line) => setSaid((old) => (old.some((each) => each.id === line.id) ? old : [...old, line])), []);
+  return { on, next, before, said, play, say, hear, mine: given.host === null };
 }
 
 /** (Said to the player outside of a component: it is a thing of its own, not a value of ours.) */
@@ -73,10 +75,56 @@ export function usePlayer(box: RefObject<HTMLDivElement | null>, tube: string | 
   return { player, playing };
 }
 
+/** The remarks left in this film come again, each as its moment goes by. */
+export function useLeft(player: YouTubePlayable | null, left: readonly Line[], hear: (line: Line) => void) {
+  useEffect(() => {
+    if (player === null) return;
+    let was = player.currentTime;
+    const timer = window.setInterval(() => {
+      const now = player.currentTime;
+      for (const each of left) if (each.at !== undefined && each.at > was && each.at <= now && now - was < 5) hear(each);
+      was = now;
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [player, left, hear]);
+}
+
+/**
+ * The picture gives way to the talk: `seat` sticks to the top and is as high as the small picture; `gap` is what the large one needs
+ * more, and goes by as one reads. The picture fills what is left between the two at every moment, so it shrinks and grows under the
+ * thumb and never lies on a word. Only its transform changes, so the player never hears of it.
+ */
+export function useGivingWay(room: RefObject<HTMLElement | null>, box: RefObject<HTMLDivElement | null>, small: boolean) {
+  useEffect(() => {
+    const page = room.current?.closest('.disc-page');
+    const seat = box.current?.parentElement;
+    const gap = seat?.nextElementSibling;
+    const picture = box.current;
+    if (page === null || page === undefined || seat === null || seat === undefined || gap === null || gap === undefined || picture === null) return;
+    const look = () => {
+      const least = seat.offsetHeight / picture.offsetHeight;
+      const free = gap.getBoundingClientRect().bottom - seat.getBoundingClientRect().top;
+      // (A sheet stands beside the picture only when the phone lies on its side.)
+      const scale = small && page.clientWidth > page.clientHeight ? least : Math.min(1, Math.max(least, free / picture.offsetHeight));
+      const aside = ((seat.offsetWidth - picture.offsetWidth) / 2) * (least >= 1 ? 1 : (scale - least) / (1 - least));
+      picture.style.transform = `translateX(${aside}px) scale(${scale})`;
+      room.current?.toggleAttribute('data-rt-small', scale < least + 0.02);
+    };
+    look();
+    page.addEventListener('scroll', look, { passive: true });
+    const sizes = new ResizeObserver(look);
+    sizes.observe(page);
+    return () => {
+      page.removeEventListener('scroll', look);
+      sizes.disconnect();
+    };
+  }, [room, box, small]);
+}
+
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** Under the picture, never on it: PLAY or PAUSE, where it is, and the whole screen. It alone is drawn again as the time goes. */
-export function TimeRow({ player, playing, box }: { player: YouTubePlayable | null; playing: boolean; box: RefObject<HTMLDivElement | null> }) {
+export function TimeRow({ player, playing, onPlay, box }: { player: YouTubePlayable | null; playing: boolean; onPlay: () => void; box: RefObject<HTMLDivElement | null> }) {
   const [at, setAt] = useState({ now: 0, of: 0 });
   useEffect(() => {
     if (player === null) return;
@@ -86,7 +134,7 @@ export function TimeRow({ player, playing, box }: { player: YouTubePlayable | nu
   }, [player]);
   return (
     <div className="rt-time">
-      <button type="button" className="rt-word" onClick={() => playOrHold(player, playing)} data-rt-play data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
+      <button type="button" className="rt-word" onClick={onPlay} data-rt-play data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
         {playing ? 'PAUSE' : 'PLAY'}
       </button>
       <label className="rt-at">
@@ -136,12 +184,18 @@ export function People({ evening }: { evening: Evening }) {
   );
 }
 
-export function Said({ lines }: { lines: readonly Line[] }) {
+/** All that was said, the newest first. A remark has its moment in front; touched, the film goes there. */
+export function Said({ lines, player }: { lines: readonly Line[]; player: YouTubePlayable | null }) {
   return (
     <ul className="rt-said">
       {lines.map((each) => (
-        <li key={each.id}>
+        <li key={each.id} data-rt-remark={each.at === undefined ? undefined : each.at}>
           <p className="rt-who">
+            {each.at === undefined ? null : (
+              <button type="button" className="rt-moment" onClick={() => (player === null || each.at === undefined ? undefined : goTo(player, each.at))} data-rt-moment data-explain="A remark left at this moment of the film. Goes there.">
+                {clock(each.at)}
+              </button>
+            )}
             <strong>{each.who}</strong> {each.when}
           </p>
           <p className="rt-words">{each.words}</p>
@@ -175,8 +229,14 @@ export function Next({ next, mine, onPlay }: { next: readonly Film[]; mine: bool
 /** A sheet from the foot, over everything but the picture; the phone's own back shuts it. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (shut: (then?: () => void) => void) => ReactNode }) {
   const shut = usePhoneSheet(true, onClose);
+  const sheet = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // Right under the picture, wherever that stands just now. (On its side a sheet stands beside it instead: the style sheet.)
+    const picture = document.querySelector('[data-rt-picture]');
+    if (sheet.current !== null && picture !== null) sheet.current.style.setProperty('--rt-below', `${Math.round(picture.getBoundingClientRect().bottom)}px`);
+  }, []);
   return (
-    <section className="rt-sheet" role="dialog" aria-label={label} data-rt-sheet>
+    <section ref={sheet} className="rt-sheet" role="dialog" aria-label={label} data-rt-sheet>
       <header>
         <h2>{label}</h2>
         <button type="button" className="rt-word" onClick={() => shut()} data-rt-shut data-explain="Shuts this.">
@@ -228,36 +288,72 @@ export function More({ evening, player, onLeave }: { evening: Evening; player: Y
   );
 }
 
-/** Where one writes: at the foot, over the keyboard. */
-export function Writer({ evening, onSay, onDone }: { evening: Evening; onSay: (words: string) => void; onDone: () => void }) {
+/**
+ * Where one writes: at the foot, over the keyboard. SEND says it to who is here. Beside it, as soon as there is a word, stands the
+ * moment of the film at which one began: touched, the same words are left there, for whoever watches that moment later.
+ */
+export function Writer({ evening, player, onSay, onDone }: { evening: Evening; player: YouTubePlayable | null; onSay: (words: string, at?: number) => void; onDone: () => void }) {
   const [words, setWords] = useState('');
+  const [began, setBegan] = useState<number | null>(null);
   const [asked, setAsked] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
+  const written = words.trim() !== '';
+  const send = (at?: number) => {
+    if (!written) return;
+    if (evening.me === null) {
+      setAsked(true);
+      return;
+    }
+    onSay(words.trim(), at);
+    onDone();
+  };
   return (
     <form
       className="rt-writer"
       onSubmit={(event) => {
         event.preventDefault();
-        if (words.trim() === '') return;
-        if (evening.me === null) {
-          setAsked(true);
-          return;
-        }
-        onSay(words.trim());
-        onDone();
+        send();
       }}
     >
       {asked ? <p role="status">WHAT SHALL THE OTHERS CALL YOU? YOUR WORDS ARE KEPT.</p> : null}
       <div>
-        <input ref={field} value={words} onChange={(event) => setWords(event.target.value)} placeholder="Say something" aria-label="Say something" enterKeyHint="send" data-rt-field />
-        <button type={words.trim() === '' ? 'button' : 'submit'} className="rt-send" onClick={() => (words.trim() === '' ? onDone() : undefined)} data-rt-send data-explain="Says it to everybody in the room, or puts the keyboard away.">
-          {words.trim() === '' ? 'BACK' : 'SEND'}
-        </button>
+        <input
+          ref={field}
+          value={words}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next.trim() === '') setBegan(null);
+            else if (began === null && player !== null) setBegan(Math.floor(player.currentTime));
+            setWords(next);
+          }}
+          placeholder="Say something"
+          aria-label="Say something"
+          enterKeyHint="send"
+          data-rt-field
+        />
+        <div className="rt-keys">
+          <button type="button" className="rt-word" onClick={onDone} data-rt-back data-explain="Puts the keyboard away.">
+            BACK
+          </button>
+          {written && began !== null ? (
+            <button type="button" className="rt-pin" onClick={() => send(began)} data-rt-pin data-explain="Leaves these words at this moment of the film, for whoever watches it later.">
+              PIN TO {clock(began)}
+            </button>
+          ) : null}
+          {written ? (
+            <button type="submit" className="rt-send" data-rt-send data-explain="Says it to everybody in the room.">
+              SEND
+            </button>
+          ) : null}
+        </div>
       </div>
     </form>
   );
 }
+
+/** Before the first touch a phone plays nothing, and the player is black: it says what to do. */
+export const Begin = ({ begun }: { begun: boolean }) => (begun ? null : <p className="rt-begin">TOUCH TO PLAY</p>);
 
 /** What stands where the picture would be: a song's name, or that nothing is on. */
 export function NoPicture({ film }: { film: Film | null }) {
