@@ -7,6 +7,7 @@ const mean = (v) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 const soft = (v) => { const u = Math.min(1, Math.max(0, v)); return u * u * (3 - 2 * u); };
 const near = (d, span) => d - span * Math.round(d / span);
 const rows = { old: [], new: [] };
+const rest = { old: [], new: [] };
 const steps = new Map();
 /** A function of a file, timed: what it calls of the others here is not counted twice. */
 let inside = [];
@@ -54,6 +55,7 @@ for (const which of process.argv.slice(2).filter((v) => /^\d+:/.test(v))) {
       const t = now();
       p.go(M + s / 10, cam);
       const ms = now() - t;
+      if (q >= 6 && keep !== null && s < 1) rest[keep === rows.old ? 'old' : 'new'].push({ ms, z: cam.z, s, steps: Object.fromEntries(steps) });
       if (q >= 6 && keep !== null && !(s < 1) && !(s >= 4.1 && s < 5.5)) keep.push({ ms, z: cam.z, s, steps: Object.fromEntries(steps) });
     }
   };
@@ -73,6 +75,9 @@ const say = (name, from, was) => {
 const ms = (list) => list.map((r) => r.ms);
 const [oldTop, newTop] = [at(ms(rows.old), 0.95), at(ms(rows.new), 0.95)];
 console.log(`STEPS rolling${ANEW ? ' (every ring anew)' : ''}: in the middle old ${at(ms(rows.old), 0.5).toFixed(2)}, new ${at(ms(rows.new), 0.5).toFixed(2)}; one in twenty old ${oldTop.toFixed(2)}, new ${newTop.toFixed(2)}`);
+say('the map at rest', rest.new, rest.old);
+say('the map at rest, its dearest twentieth', rest.new.filter((r) => r.ms >= at(ms(rest.new), 0.95)), rest.old.filter((r) => r.ms >= at(ms(rest.old), 0.95)));
+console.log(`STEPS the map at rest: in the middle old ${at(ms(rest.old), 0.5).toFixed(2)}, new ${at(ms(rest.new), 0.5).toFixed(2)}; one in twenty old ${at(ms(rest.old), 0.95).toFixed(2)}, new ${at(ms(rest.new), 0.95).toFixed(2)}`);
 say('all rolling pictures', rows.new, rows.old);
 say('the dearest twentieth', rows.new.filter((r) => r.ms >= newTop), rows.old.filter((r) => r.ms >= oldTop));
 for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5.5], [5.5, 9]]) {
