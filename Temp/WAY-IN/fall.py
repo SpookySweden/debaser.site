@@ -5,7 +5,7 @@ import os, numpy as np
 import numba as nb, look as L, shot as S
 DEALT = .8                                          # (galaxies for each original one, times a dot's weight)
 THICK, DEEP = .6, 3.                                # a cloth's dot stands for the wedge of the beginning that lies nearer to its cloth than to any other: the thicker the farther out it began. Against so thick a layer of even matter (picture widths)
-def weighs(r): x = np.pi/3*r/THICK; return np.sqrt((1+x*x)/(1+(x/DEEP)**2)).astype('f4')
+def weighs(r, deep=DEEP): x = np.pi/3*r/THICK; return np.sqrt((1+x*x)/(1+(x/deep)**2)).astype('f4')      # (`deep`: no more than so many layers. Three was right for a thin slice; inside the rope nearly all there is fell in from far off, and was robbed of most of its weight)
 COMES = {2: (1., 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (4., 4.5), 6: (5., 5.5)}      # from which depth to which a finer cloth's dots glide from their places in the coarser one to their own. Here each dot has its own depth, by its own distance
 SWAP = .04                                          # over so much of a depth the finer cloth takes over from the coarser one; it lies in the same place then, so nothing is seen of it
 LAYER = .2                                          # the old slice: full light so far before and behind
@@ -42,9 +42,9 @@ def bounds(A, B, many):
     return out
 class View:
     """Where the eye stands and what it looks at. `at`: the point one goes to, in W. K: how much gas lets half through (none: nothing covers). `fade`: the power by which light is thinned past that point."""
-    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST):
+    def __init__(v, wide, right, down, ahead, at=(0, 0, 0), lens=.8, K=.5, fade=4., few=10, shares='by place', outside=None, first=FIRST, deep=8.):
         v.wide, v.lens, v.K, v.fade, v.few, v.shares, v.first = float(wide), lens, K, fade, few, shares, first; v.r, v.d, v.a, v.at = (np.asarray(x, 'f4') for x in (right, down, ahead, at))
-        v.outside = outside is not None; v.depth = float(outside) if v.outside else 1-np.log(v.wide)/np.log(4)
+        v.deep = DEEP if outside is not None else deep; v.outside = outside is not None; v.depth = float(outside) if v.outside else 1-np.log(v.wide)/np.log(4)
 def inside(eye, ahead, right, goal, **kw):
     """The eye at a place of the map (map widths), looking `ahead`; `goal`: how far off what it goes to lies."""
     ahead = np.asarray(ahead, float)/np.linalg.norm(ahead); right = np.asarray(right, float); right = right-(right@ahead)*ahead; right /= np.linalg.norm(right); lens = kw.get('lens', .8); wide = goal/lens
@@ -125,7 +125,7 @@ class Cloths:
                         near = v.lens/np.maximum(z+v.lens, .25); lit = np.clip(2-np.abs(z)/LAYER, 0, 1); dist = np.maximum(z+v.lens, .25); left = 1.; here = weighs(c['r'][pick]/np.float32(wide))*lit*near*near*area*np.float32(turned[c['a']]*part)
                     else:
                         e = X+v.lens*v.a; dist = np.linalg.norm(e, axis=-1); before = z+v.lens; near = v.lens/np.maximum(before, .02); lit = np.clip(dist/v.first-1, 0, 1)*np.clip((FARTHEST-dist)/2, 0, 1)
-                        here = weighs(c['r'][pick]/np.maximum(dist*np.float32(wide/v.lens), 1e-12))*lit*near*near*area*np.float32(part)*there*o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.
+                        here = weighs(c['r'][pick]/np.maximum(dist*np.float32(wide/v.lens), np.float32(wide)), v.deep)*lit*near*near*area*np.float32(part)*there*o.share(v, c, e, dist, X); left = np.minimum(1, v.lens/np.maximum(dist, 1e-9))**v.fade if v.fade else 1.
                         bad = before < .3*dist                     # (beside or behind the eye: no piece with such a corner can be laid down)
                         if bad.any(): bad = bad[:-1, :-1] | bad[1:, :-1] | bad[:-1, 1:] | bad[1:, 1:]; here[:-1, :-1][bad] = 0
                     if here.max() <= 1e-9: continue
