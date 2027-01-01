@@ -1,5 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { useSketch } from '../../lib/door/try-store';
 import { displayCrop } from '../../lib/profile/avatar-crop';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion } from '../../lib/profile/visibility';
@@ -7,6 +9,9 @@ import { useAuth } from '../AuthProvider';
 import PhoneAccount from '../phone/PhoneAccount';
 import PhoneProfile from '../phone/PhoneProfile';
 import ProfileAvatar from '../ProfileAvatar';
+
+/** The door's sketches (`?try=`) have a person's page of their own; nobody else fetches it. */
+const PersonTry = dynamic(() => import('../door/PersonTry'), { ssr: false });
 
 /** The sleeve's picture, in pixels. */
 const PICTURE = 176;
@@ -33,7 +38,9 @@ function Sleeve({ userId }: { userId: string }) {
  */
 export default function DiscPerson({ userId }: { userId: string | null }) {
   const { user, status } = useAuth();
+  const { which } = useSketch();
   const who = userId ?? user?.id ?? null;
+  if (which !== null) return <PersonTry userId={userId} />;
   if (who === null) return status === 'loading' ? null : <PhoneAccount />;
   return (
     <>
