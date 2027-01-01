@@ -211,7 +211,8 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
   /** To a post wherever it lies, also among the folded ones. */
   const show = (id: string) => {
     const at = before.findIndex((each) => each.id === id);
-    if (at >= visit.open) changeVisit(() => ({ open: at + 1 }));
+    // With a few after it, so that it can come up to the head.
+    if (at >= visit.open) changeVisit(() => ({ open: at + 5 }));
     if (id !== postId && stranger) router.push(phoneThreadHref(id));
     else glideTo(threadDomId(id));
   };
