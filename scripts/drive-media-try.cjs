@@ -142,6 +142,18 @@ async function look(browser, which, theme) {
       levels.push(await stands());
     }
     say('STEP BACK goes one level at a time', levels.join(' > ') === 'level 2, steps 2 > level 1, steps 1 > level 0, steps 0', levels.join(' > '));
+    // A finger on a wall that still glides: fast, it only stops it; slow, it means what it touches.
+    await swipe(mid, HEIGHT * 0.7, mid, HEIGHT * 0.35, 150);
+    await sleep(200);
+    await tap(mid, HEIGHT * 0.45);
+    await sleep(900);
+    const stopped = await stands();
+    await swipe(mid, HEIGHT * 0.7, mid, HEIGHT * 0.35, 150);
+    await sleep(1550);
+    await tap(mid, HEIGHT * 0.45);
+    await sleep(1400);
+    const touched = await stands();
+    say('a touch stops a fast wall, and comes nearer on a slow one', stopped.startsWith('level 0') && touched.startsWith('level 1'), `${stopped} > ${touched}`);
   } else {
     const first = await title();
     await swipe(mid, HEIGHT * 0.66, mid, HEIGHT * 0.36, 180);
@@ -292,24 +304,46 @@ async function film(browser, which, theme) {
     await sleep(1800);
     await tapOn('.try-one:not([inert]) .try-one-pic');
   } else if (which === 'b') {
+    let at = 0;
+    // (Where the wall stands after each touch: a film that stops says where.)
+    const stood = async (step) => console.log(`WALL  ${theme} ${step}: ${await page.evaluate(() => `level ${document.querySelector('.try-wall')?.dataset.level ?? 'no wall'}, steps ${window.history.state?.tryDepth ?? 0}, ${document.querySelector('.try-under h2')?.textContent ?? '-'}${document.querySelector('.try-screen') === null ? '' : ', playing'}, ${window.location.pathname}`)}`);
+    at = 1;
     await swipe(mid, 620, mid, 260, 200);
     await sleep(1900);
+    await stood(at);
+    at = 2;
     await tap(mid - 110, 380);
     await sleep(2000);
+    await stood(at);
+    at = 3;
     await swipe(mid, 620, mid, 280, 200);
     await sleep(2100);
+    await stood(at);
+    at = 4;
     await tap(mid, 380);
     await sleep(1900);
+    await stood(at);
+    at = 5;
     await swipe(310, 400, 70, 400, 200);
     await sleep(1700);
+    await stood(at);
+    at = 6;
     await tapOn('.try-further');
     await sleep(1400);
+    await stood(at);
+    at = 7;
     await tapOn('.try-further');
     await sleep(1700);
+    await stood(at);
+    at = 8;
     await tap(mid - 110, 520);
     await sleep(1600);
+    await stood(at);
+    at = 9;
     await tap(mid - 40, 420);
     await sleep(1900);
+    await stood(at);
+    at = 10;
     await tap(mid, 400);
   } else {
     await swipe(mid, 620, mid, 420, 260);

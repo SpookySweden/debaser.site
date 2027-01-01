@@ -152,9 +152,12 @@ class WallEngine {
     this.wake();
   }
 
-  hold() {
+  /** A finger laid on it stops it. Whether it was going so fast that this is all the finger meant. */
+  hold(): boolean {
+    const fast = Math.hypot(this.speed.x, this.speed.y) > 150;
     this.to = null;
     this.speed = { x: 0, y: 0 };
+    return fast;
   }
 
   drag(dx: number, dy: number) {
@@ -429,18 +432,23 @@ export default function TryWall({ part }: { part: Part }) {
     if (engine.current !== null) engine.current.still = still;
   }, [still, wall]);
 
+  // (The hand below stays on the wall while the page is drawn anew: a finger that stops a glide causes just that.)
+  const opens = useRef(open);
+  useEffect(() => {
+    opens.current = open;
+  });
   const nearer = useCallback((spot: Spot) => {
     const made = engine.current;
     if (made === null) return;
     const { level } = made;
     if (level === 2) {
-      if (Math.hypot(spot.x - made.cam.x, spot.y - made.cam.y) < 0.3) open(spot.thing);
+      if (Math.hypot(spot.x - made.cam.x, spot.y - made.cam.y) < 0.3) opens.current(spot.thing);
       else made.go({ x: spot.x, y: spot.y });
       return;
     }
     feelNotch('land', 5);
     made.go({ x: spot.x, y: spot.y, z: made.levels[level === 0 ? 1 : 2] });
-  }, [open]);
+  }, []);
   const further = useCallback(() => {
     const made = engine.current;
     if (made === null || made.level === 0) return;
@@ -471,9 +479,8 @@ export default function TryWall({ part }: { part: Part }) {
       if (fingers.size === 1) {
         start = at;
         moved = false;
-        wasMoving = false;
         trail = [{ at: event.timeStamp, ...at }];
-        engine.current?.hold();
+        wasMoving = engine.current?.hold() ?? false;
       } else {
         moved = true;
         const [a, b] = [...fingers.values()];
