@@ -51,7 +51,8 @@ const STAND_IN = `(() => {
 const SIDE = { width: 844, height: 390 };
 const room = (which, evening) => `/m/disc/room?try=${which}&with=${evening}`;
 async function ready(browser, which, evening, size = {}) {
-  const all = await phone(browser, size);
+  // (At double sharpness a headless Chrome draws a foreign player at a quarter of its place: with the real film, single.)
+  const all = await phone(browser, { ...(REAL ? { dpr: 1 } : {}), ...size });
   if (!REAL) {
     await all.context.route('**/*youtube*/**', (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ status: 200, contentType: 'text/javascript', body: STAND_IN }) : route.abort()));
   }
