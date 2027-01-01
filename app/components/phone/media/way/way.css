@@ -87,6 +87,7 @@
 }
 
 .way-door-pics .way-pic {
+  flex: none;
   width: auto;
   height: 100%;
 }

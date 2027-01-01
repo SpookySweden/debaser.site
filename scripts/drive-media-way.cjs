@@ -540,8 +540,8 @@ async function listen(browser) {
   await sleep(1200);
   const over = await page.evaluate(() => ({ goes: [...document.querySelectorAll('.way-all li i')].map((each) => each.textContent), doors: [...document.querySelectorAll('.way-doors > button')].every((each) => each.getBoundingClientRect().bottom <= window.innerHeight + 1) }));
   await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-doors-goon.png`) });
-  ok('over the three doors stands what one was in, a film, a clip or a book read aloud', over.goes.includes('Listen on') && over.goes.includes('Watch on') && over.doors, JSON.stringify(over));
-  await page.locator('.way-all li', { hasText: 'Listen on' }).locator('button').tap();
+  ok('over the three doors stands what one was in, a film, a clip or a book read aloud', over.goes.includes('Listen') && over.goes.includes('Watch') && over.doors, JSON.stringify(over));
+  await page.locator('.way-all li', { hasText: 'Listen' }).locator('button').tap();
   await sleep(1800);
   ok('one touch there, and it reads on', (await has(page, '.way-hear')) && (await playing(page))?.runs === true, JSON.stringify(await playing(page)));
   await page.goBack();

@@ -29,17 +29,17 @@ export default function AllGoOn({ onWatch, onHear }: { onWatch: (begun: Begun) =
       when: each.when,
       drawn: (
         <button type="button" onClick={() => onWatch(each)} aria-label={`Go on watching ${each.thing.title}`} data-explain="Goes on with this where you stopped.">
-          {inside(each.thing, 'Watch on')}
+          {inside(each.thing, 'Watch')}
         </button>
       ),
     })),
-    ...reading.map((each) => ({ id: each.id, when: each.when, drawn: <Opens reading={each} label={`Go on reading ${each.title}`}>{inside(each, 'Read on')}</Opens> })),
+    ...reading.map((each) => ({ id: each.id, when: each.when, drawn: <Opens reading={each} label={`Go on reading ${each.title}`}>{inside(each, 'Read')}</Opens> })),
     ...heard.map((each) => ({
       id: each.thing.id,
       when: each.when,
       drawn: (
         <button type="button" onClick={() => onHear(each)} aria-label={`Go on listening to ${each.thing.title}`} data-explain="Goes on with this where you stopped.">
-          {inside(each.thing, 'Listen on')}
+          {inside(each.thing, 'Listen')}
         </button>
       ),
     })),
