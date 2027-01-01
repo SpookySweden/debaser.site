@@ -2,7 +2,7 @@
  * THE DISC's scratch (docs/disc.md, "The scratch"): what a hand means to the song, and what the needle makes of it. No browser, no sound card.
  *
  * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
- *   npx tsc app/lib/disc/hand.ts app/lib/disc/spin.ts app/lib/disc/geometry.ts --rootDir app --outDir Temp/disc-scratch-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/disc/hand.ts app/lib/disc/video-song.ts app/lib/disc/spin.ts app/lib/disc/geometry.ts --rootDir app --outDir Temp/disc-scratch-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
  * What it holds:
  *   1. the record: back and forth is one turn of the record a turn, on and on the same way runs through the song; a flick is told from a scratch;
@@ -10,7 +10,8 @@
  *   3. the needle, the real file the site serves, run on a tone: at the record's own speed it sounds as the song does, backwards it goes back through
  *      it, held still it is silent, let go it comes back to speed from there; it never jumps, and it is where the finger is;
  *   4. the ring gives back what was heard; the plate of our own sounds only under a hand;
- *   5. it is off unless the tab was opened with ?alive=1.
+ *   5. a video's sound comes in slices and is joined as it was, or not at all; its player's clock is right between two of its words;
+ *   6. it is off unless the tab was opened with ?alive=1.
  */
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -18,6 +19,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { MODULE_STEP } = require('./disc-scratch-out/lib/disc/geometry.js');
 const { Hand, PLATTER_SPEED, songPlace, TURN_SECONDS } = require('./disc-scratch-out/lib/disc/hand.js');
+const { fetchVideoSong, VideoClock } = require('./disc-scratch-out/lib/disc/video-song.js');
 const { RECORD_FRICTION, Spin } = require('./disc-scratch-out/lib/disc/spin.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -239,6 +241,25 @@ check('our own record sounds only under a hand, and the same each time', () => {
   assert.ok(rms(a.run(100)) < 0.002, 'silent after');
 });
 
+check("a video's clock is right between two of its words, and starts anew when the video is sent elsewhere", () => {
+  const clock = new VideoClock();
+  assert.equal(clock.now(1), null);
+  // Said every quarter of a second, and 10 to 60 ms on its way.
+  const late = [0.03, 0.06, 0.01, 0.05, 0.04, 0.02];
+  late.forEach((by, i) => clock.hear(20 + i * 0.25, 100 + i * 0.25 + by));
+  assert.ok(clock.runs);
+  assert.ok(Math.abs(clock.now(102) - (22 - 0.01)) < 0.001, `${clock.now(102)}`);
+  clock.hear(60, 102);
+  assert.ok(!clock.runs, 'one word from elsewhere is a place, not a clock');
+  clock.hear(60, 102.2);
+  clock.hear(60.02, 102.5);
+  assert.ok(!clock.runs, 'it waits there for more of the video');
+  clock.hear(60.27, 102.75);
+  assert.ok(clock.runs && Math.abs(clock.now(103) - 60.52) < 0.03, `${clock.now(103)}`);
+  clock.forget();
+  assert.equal(clock.now(103), null);
+});
+
 check('off unless the tab was opened with ?alive=1', () => {
   const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
   assert.match(read('app/components/disc/DiscShell.tsx'), /\.\.\.\(discAlive\(\) \? \{ hand:/);
@@ -246,5 +267,45 @@ check('off unless the tab was opened with ?alive=1', () => {
   assert.equal((read('app/components/disc/use-scratch.ts').match(/if \(!alive\) return;/g) ?? []).length, 2);
 });
 
-console.log(`${passed} passed${failed.length > 0 ? `, ${failed.length} FAILED: ${failed.join('; ')}` : ''}`);
-process.exit(failed.length > 0 ? 1 : 0);
+/** A relay that gives `file` in slices of `size`; `odd` may change any of its answers. */
+const relayOf = (file, size, odd = () => undefined) => {
+  const asked = [];
+  const ask = (address, given) => {
+    const start = Number(/^bytes=(\d+)-$/.exec(given.headers.Range)[1]);
+    asked.push(start);
+    const end = Math.min(file.length, start + size) - 1;
+    return Promise.resolve(odd(asked.length, start) ?? new Response(file.slice(start, end + 1), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${file.length}` } }));
+  };
+  return { asked, ask };
+};
+async function slices() {
+  const file = Uint8Array.from({ length: 2500 }, (_, i) => (i * 7) % 251);
+  const stop = new AbortController().signal;
+  const get = async (size, odd) => {
+    const relay = relayOf(file, size, odd);
+    return { got: await fetchVideoSong('/relay', stop, relay.ask), asked: relay.asked };
+  };
+  const whole = await get(1000);
+  const even = await get(1250);
+  const no = (status) => () => new Response('no', { status });
+  const refused = await get(1000, no(502));
+  const halfway = await get(1000, (n) => (n === 2 ? no(429)() : undefined));
+  const other = await get(1000, (n, start) => (n === 2 ? new Response(file.slice(start, start + 1000), { status: 206, headers: { 'Content-Range': `bytes ${start}-${start + 999}/2600` } }) : undefined));
+  const huge = await get(1000, () => new Response(file.slice(0, 1000), { status: 206, headers: { 'Content-Range': 'bytes 0-999/90000000' } }));
+  const empty = await get(1000, (n) => (n === 2 ? new Response(null, { status: 206, headers: { 'Content-Range': 'bytes 1000-1999/2500' } }) : undefined));
+  check("a video's slices are joined as they were", () => {
+    assert.deepEqual(new Uint8Array(whole.got), file);
+    assert.deepEqual(whole.asked, [0, 1000, 2000]);
+    assert.deepEqual(new Uint8Array(even.got), file);
+    assert.deepEqual(even.asked, [0, 1250], 'and nothing is asked past the end');
+  });
+  check('refused, broken off, of another file, far too large or empty: nothing at all, and not asked again', () => {
+    for (const each of [refused, halfway, other, huge, empty]) assert.equal(each.got, null);
+    assert.deepEqual([refused, halfway, other, huge, empty].map((each) => each.asked.length), [1, 2, 2, 1, 2]);
+  });
+}
+
+slices().then(() => {
+  console.log(`${passed} passed${failed.length > 0 ? `, ${failed.length} FAILED: ${failed.join('; ')}` : ''}`);
+  process.exit(failed.length > 0 ? 1 : 0);
+});
