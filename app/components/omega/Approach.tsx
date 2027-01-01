@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import type { By } from '../../lib/backdrops/cyclical/cloth-live';
 import type { ClothAsked, ClothSaid } from '../../lib/backdrops/cyclical/cloth.worker';
 import { PLATE_ON_BLACK } from '../../lib/ui/controls';
 import { wearBackdrop } from '../../lib/ui/backdrop-slot';
@@ -25,8 +26,8 @@ function sized(): { cell: number; cells: number; high: number } {
 export default function Approach() {
   const box = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<'coming' | 'open' | 'floor' | 'failed'>('coming');
-  /** Counted up when it must begin anew (a card that was taken away): then on the floor. */
-  const [floor, setFloor] = useState(false);
+  /** What drew until it was taken away (a card can be): it begins anew with the next way. */
+  const [after, setAfter] = useState<By | null>(null);
 
   // The moving background rests while this is open (worn, never saved): it lies hidden under the picture and would only cost.
   useEffect(() => { wearBackdrop('tile'); return () => wearBackdrop(null); }, []);
@@ -52,15 +53,15 @@ export default function Approach() {
     post.postMessage({ port: pipe.port2 }, [pipe.port2]);
     draw.onerror = fail;
     post.onerror = fail;
-    let open = false;
+    let open: By | null = null;
     draw.onmessage = (e: MessageEvent<ClothSaid>) => {
       if (gone) return;
-      if (e.data.kind === 'open') { open = true; setSaid(e.data.by === 'card' ? 'open' : 'floor'); holder.dataset.by = e.data.by; }
-      else if (e.data.kind === 'failed') { if (open && !floor) { setSaid('coming'); setFloor(true); } else fail(); }
+      if (e.data.kind === 'open') { open = e.data.by; setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; }
+      else if (e.data.kind === 'failed') { if (open !== null && open !== 'kernel') { setSaid('coming'); setAfter(open); } else fail(); }
     };
     const off = canvas.transferControlToOffscreen();
     const asks = new URLSearchParams(window.location.search).get('by');
-    tell({ kind: 'open', canvas: off, base: new URL(CLOTH, window.location.href).href, post: pipe.port1, cells: size.cells, high: size.high, by: floor || asks === 'kernel' ? 'kernel' : asks === 'card' ? 'card' : null }, [off, pipe.port1]);
+    tell({ kind: 'open', canvas: off, base: new URL(CLOTH, window.location.href).href, post: pipe.port1, cells: size.cells, high: size.high, by: after === null && (asks === 'compute' || asks === 'card' || asks === 'kernel') ? asks : null, after }, [off, pipe.port1]);
 
     const wheel = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); tell({ kind: 'wheel', by: e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY }); };
     const at = (e: PointerEvent) => ({ x: e.clientX / window.innerHeight, y: e.clientY / window.innerHeight, when: e.timeStamp });
@@ -95,7 +96,7 @@ export default function Approach() {
       post.terminate();
       canvas.remove();
     };
-  }, [floor]);
+  }, [after]);
 
   return (
     <div ref={box} className="fixed inset-0 z-overlay overflow-hidden bg-hardware select-none" role="application" aria-label="The approach to a great rope of the web. Wheel or up and down: in and out. Drag or left and right: round the rope." data-said={said}>

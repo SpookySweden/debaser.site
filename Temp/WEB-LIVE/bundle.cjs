@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const FILES = ['cloth-file', 'cloth-laws', 'cloth-hand', 'cloth-sight', 'cloth-card', 'cloth-kernel-code', 'cloth-kernel', 'cloth-post', 'cloth-pace', 'cloth-live', 'cloth.worker', 'cloth-post.worker'];
+const FILES = ['cloth-file', 'cloth-laws', 'cloth-hand', 'cloth-sight', 'cloth-card', 'cloth-compute', 'cloth-kernel-code', 'cloth-kernel', 'cloth-post', 'cloth-pace', 'cloth-live', 'cloth.worker', 'cloth-post.worker'];
 function modules(ts, root, change = (name, text) => text) {
   const out = {};
   for (const name of FILES) out[name] = ts.transpileModule(change(name, fs.readFileSync(path.join(root, 'app/lib/backdrops/cyclical', `${name}.ts`), 'utf8')), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -19,7 +19,7 @@ window.begin = (cells, high, by) => new Promise((done, no) => {
   draw.onerror = (e) => no(new Error(e.message)); draw.onmessage = (e) => { if (heard) heard(e.data); };
   window.ask = (msg, kind) => new Promise((ok, bad) => { heard = (d) => { if (d.kind === 'failed') bad(new Error(d.why)); else if (d.kind === kind) ok(d); }; draw.postMessage(msg); });
   heard = (d) => (d.kind === 'open' ? done(d) : d.kind === 'failed' ? no(new Error(d.why)) : null);
-  draw.postMessage({ kind: 'open', canvas: off, base: location.origin + '/cloth', post: pipe.port1, cells, high, by }, [off, pipe.port1]);
+  draw.postMessage({ kind: 'open', canvas: off, base: location.origin + '/cloth', post: pipe.port1, cells, high, by, after: null }, [off, pipe.port1]);
 });
 window.still = async (second, round) => { const s = await window.ask({ kind: 'still', second, round }, 'still'); let text = ''; for (let n = 0; n < s.px.length; n += 30000) text += String.fromCharCode(...s.px.subarray(n, n + 30000)); return { px: btoa(text), cells: s.cells, high: s.high, pieces: s.pieces, parts: s.parts, galaxies: s.galaxies }; };
 </script>`;

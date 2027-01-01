@@ -1,4 +1,5 @@
 import { ClothCard, type CardSaid } from './cloth-card';
+import { ClothCompute } from './cloth-compute';
 import { readTile, starName, tileName, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import { ClothHand, END, viewAt, type ClothView } from './cloth-hand';
 import { ClothKernel } from './cloth-kernel';
@@ -7,9 +8,9 @@ import { ClothSight, PART, type Shelf } from './cloth-sight';
 
 /**
  * THE APPROACH, all of it together: the hand says where the eye is, the sight which tiles that asks for, the shelf keeps what has
- * come, and the card (or the floor) lays it. Runs in `cloth.worker.ts`; a bench or a check can run it anywhere.
+ * come, and the card (by plain sums or by triangles) or the floor lays it. Runs in `cloth.worker.ts`; a bench or a check can run it anywhere.
  */
-export type By = 'card' | 'kernel';
+export type By = 'compute' | 'card' | 'kernel';
 export type Picture = { px: Uint8Array | Uint8ClampedArray; cells: number; high: number; said: CardSaid };
 
 /** At most so many tiles go to the card for one picture: a tile is some .15 ms. */
@@ -30,7 +31,7 @@ export class ClothLive {
   readonly sight: ClothSight;
   /** Looks a little ahead of the hand, so that what comes next is asked for before it is seen. */
   private readonly ahead: ClothSight;
-  private readonly drawer: ClothCard | ClothKernel;
+  private readonly drawer: ClothCompute | ClothCard | ClothKernel;
   private readonly slotOf: Int32Array;
   private readonly tileIn: number[] = [];
   /** Only where a tile lies and its step: its numbers are with the drawer. */
@@ -55,9 +56,9 @@ export class ClothLive {
   wantsTiles = 0;
   wantsStars = 0;
 
-  constructor(readonly index: ClothIndex, balls: Float32Array, canvas: OffscreenCanvas | HTMLCanvasElement | null, by: By, private readonly ask: (names: string[]) => void, private readonly room = 31 * 31) {
+  constructor(readonly index: ClothIndex, balls: Float32Array, on: ClothCompute | OffscreenCanvas | HTMLCanvasElement | null, by: By, private readonly ask: (names: string[]) => void, private readonly room = 31 * 31) {
     this.by = by;
-    this.drawer = by === 'card' && canvas !== null ? new ClothCard(canvas, index) : new ClothKernel(index);
+    this.drawer = on instanceof ClothCompute ? on : by === 'card' && on !== null ? new ClothCard(on, index) : new ClothKernel(index);
     this.hand = new ClothHand(index);
     this.sight = new ClothSight(index, balls);
     this.ahead = new ClothSight(index, balls);
@@ -213,23 +214,35 @@ export class ClothLive {
       await wait();
     }
     if (said === null || this.wantsTiles + this.wantsStars > 0) throw new Error(`the picture is not whole: ${this.wantsTiles} tiles and ${this.wantsStars} of galaxies never came`);
-    return { px: this.drawer.read(), cells: this.cells, high: this.high, said };
+    return { px: await this.drawer.read(), cells: this.cells, high: this.high, said };
   }
 
   /** What each picture took the card since asked last, in ms, where the browser tells. */
-  cardTook(): number[] { if (!(this.drawer instanceof ClothCard)) return []; this.drawer.timed = true; return this.drawer.took.splice(0); }
+  cardTook(): number[] { if (this.drawer instanceof ClothKernel) return []; this.drawer.timed = true; return this.drawer.took.splice(0); }
 
   /** What each step of the picture at hand takes the card, in ms: the middle of so many (a bench's). */
-  split(many: number): [string, number][] {
-    if (!(this.drawer instanceof ClothCard)) return [];
+  async split(many: number): Promise<[string, number][]> {
+    if (this.drawer instanceof ClothKernel) return [];
     const all = new Map<string, number[]>();
+    if (this.drawer instanceof ClothCompute) {
+      const drawer = this.drawer;
+      drawer.timed = true;
+      for (let n = 0; n < many; n += 1) {
+        this.fresh = true;
+        this.picture(0, true, true);
+        await drawer.finish();
+        for (let k = 0; k < 20 && drawer.took.length === 0; k += 1) await new Promise((done) => setTimeout(done, 1));
+        for (const [name, ms] of [...drawer.passes, ['ALL', drawer.took.splice(0)[0] ?? NaN] as const]) all.set(name, [...(all.get(name) ?? []), ms]);
+      }
+      return [...all].map(([name, ms]) => [name, ms.sort((a, b) => a - b)[ms.length >> 1]]);
+    }
     for (let n = 0; n < many; n += 1) { this.drawer.steps = []; this.fresh = true; this.picture(0, true, true); for (const [name, ms] of this.drawer.steps) all.set(name, [...(all.get(name) ?? []), ms]); }
     this.drawer.steps = null;
     return [...all].map(([name, ms]) => [name, ms.sort((a, b) => a - b)[ms.length >> 1]]);
   }
 
-  read(): Uint8Array | Uint8ClampedArray { return this.drawer.read(); }
-  finish(): void { this.drawer.finish(); }
+  /** The floor's last picture (a card has put its own on the canvas already). */
+  paint(): Uint8ClampedArray<ArrayBuffer> | null { return this.drawer instanceof ClothKernel ? (this.drawer.read() as Uint8ClampedArray<ArrayBuffer>) : null; }
   dispose(): void { this.drawer.dispose(); }
 }
 const NOTHING = new Int16Array(0);

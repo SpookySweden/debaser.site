@@ -5,7 +5,7 @@ const { serve } = require('./bundle.cjs'); const { write } = require('./png.cjs'
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find((f) => f && fs.existsSync(f));
 async function pictures(cloth, out, size, bys, seconds, near = 1.5, change) {
   const { chromium } = require('playwright-core'); const { server, at } = await serve(require('typescript'), ROOT, cloth, change); const [cells, high] = size.split('x').map(Number); fs.mkdirSync(out, { recursive: true }); const made = {};
-  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', ...(bys.includes('compute') && process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'] : [])] });
   try { for (const by of bys) {
     const page = await browser.newPage(); page.on('console', (m) => console.log('   page:', m.text().slice(0, 400))); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 400))); await page.goto(at);
     const t0 = Date.now(); const open = await page.evaluate(([c, h, b]) => window.begin(c, h, b), [cells, high, by]); await page.evaluate((n) => window.draw.postMessage({ kind: 'near', near: n }), near); console.log(`OPEN by ${open.by} ${open.why} in ${Date.now() - t0} ms`);

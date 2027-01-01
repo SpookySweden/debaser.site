@@ -1,15 +1,16 @@
 import type { ClothIndex } from './cloth-file';
 import { cardGood } from './cloth-card';
+import { ClothCompute } from './cloth-compute';
 import { ClothLive, openStart, type By } from './cloth-live';
 import { ClothPace } from './cloth-pace';
 import type { PostAsked, PostSent } from './cloth-post';
 
 /**
- * THE APPROACH on a thread of its own: draws into the page's canvas, by the card or by the floor, as the hand tells it. The page
+ * THE APPROACH on a thread of its own: draws into the page's canvas, by the card or by the floor (`ORDER`), as the hand tells it. The page
  * (`app/components/omega/Approach.tsx`) only passes on the wheel and the drag.
  */
 export type ClothAsked =
-  | { kind: 'open'; canvas: OffscreenCanvas; base: string; post: MessagePort; cells: number; high: number; by: By | null }
+  | { kind: 'open'; canvas: OffscreenCanvas; base: string; post: MessagePort; cells: number; high: number; /** This way and no other. */ by: By | null; /** Or: what comes after this one, which was taken away. */ after: By | null }
   | { kind: 'size'; cells: number; high: number }
   | { kind: 'wheel' | 'round'; by: number }
   | { kind: 'press' | 'drag'; x: number; y: number; when: number }
@@ -43,8 +44,10 @@ let moved = false;
 const pace = new ClothPace();
 const tell: { between: number[]; card: number[]; took: number[]; missing: number[]; pieces: number[] } = { between: [], card: [], took: [], missing: [], pieces: [] };
 let came: (() => void) | null = null;
-/** What the floor needs to begin anew, should the card be lost. */
-let again: (() => Promise<void>) | null = null;
+/** The quickest first. */
+const ORDER: readonly By[] = ['compute', 'card', 'kernel'];
+/** So many tiles lie ready: by compute a tile takes 99 kB, by the card 165. (Under 1,600 a wide picture round the rope is never whole.) */
+const ROOM: Readonly<Record<By, number>> = { compute: 31 * 52, card: 31 * 31, kernel: 31 * 20 };
 
 async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void> {
   const get = async (name: string) => { const r = await fetch(`${asked.base}/${name}`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; };
@@ -61,23 +64,23 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   post.postMessage(from);
   const ask = (names: string[]) => { const want: PostAsked = { kind: 'want', names }; post?.postMessage(want); };
   canvas = asked.canvas;
-  let why = '';
-  const make = async (by: By) => {
-    const made = new ClothLive(index, new Float32Array(balls), by === 'card' ? canvas : null, by, ask, by === 'card' ? undefined : 31 * 20);
-    made.size(asked.cells, asked.high);
-    made.begin(await openStart(index, new Uint8Array(start)));
-    if (by === 'kernel' && canvas !== null) { paper = canvas.getContext('2d', { alpha: false }); canvas.width = asked.cells; canvas.height = asked.high; }
-    live = made;
-  };
-  let by: By = asked.by ?? 'card';
-  if (by === 'card') {
-    why = asked.by === 'card' ? '' : cardGood();
-    if (why !== '') by = 'kernel';
+  const whys: string[] = [];
+  let by: By = 'kernel';
+  let compute: ClothCompute | null = null;
+  for (const one of asked.by !== null ? [asked.by] : ORDER.slice(asked.after === null ? 0 : ORDER.indexOf(asked.after) + 1)) {
+    by = one;
+    if (one === 'compute') {
+      try { compute = await ClothCompute.make(index, asked.by !== null); compute.onto(canvas); break; } catch (err) { compute?.dispose(); compute = null; const why = err instanceof Error ? err.message : String(err); if (asked.by !== null) throw new Error(why); whys.push(why); }
+    } else if (one === 'card') { const why = asked.by !== null ? '' : cardGood(); if (why === '') break; whys.push(why); }
   }
-  await make(by);
-  // (A card that is taken away can't give its canvas back: the page is told, and begins anew on the floor.)
-  again = by === 'card' ? async () => { live = null; scope.postMessage({ kind: 'failed', why: 'the graphics card was taken away' }); } : null;
-  scope.postMessage({ kind: 'open', by, why });
+  const made = new ClothLive(index, new Float32Array(balls), compute ?? (by === 'card' ? canvas : null), by, ask, ROOM[by]);
+  made.size(cells, high);
+  made.begin(await openStart(index, new Uint8Array(start)));
+  made.size(cells, high);
+  if (by === 'kernel') { paper = canvas.getContext('2d', { alpha: false }); canvas.width = cells; canvas.height = high; }
+  pace.size(cells, high);
+  live = made;
+  scope.postMessage({ kind: 'open', by, why: whys.join('; ') });
   start_();
 }
 
@@ -85,34 +88,36 @@ function start_(): void { if (!running && !resting && live !== null) { running =
 
 function frame(now: number): void {
   if (resting || live === null) { running = false; return; }
-  if (live.lost) { running = false; void again?.(); return; }
+  // (A card that is taken away can't give its canvas back: the page is told, and begins anew with what comes after it.)
+  if (live.lost) { running = false; live = null; scope.postMessage({ kind: 'failed', why: 'the graphics card was taken away' }); return; }
   if (beat >= 0) pace.tick(now - beat);
   beat = now;
   if (last >= 0 && !pace.due(now - last)) { next(frame); return; }
   const seconds = last < 0 ? 0.016 : Math.min(0.1, (now - last) / 1000);
   const began = performance.now();
   const said = live.picture(seconds);
-  const card = live.cardTook();
-  pace.took(card);
-  if (said !== null && moved) pace.came(now - last);
+  const card = told ? live.cardTook() : NOTHING;
+  if (said === null) pace.still(now); else if (moved) pace.came(now, now - last);
   moved = said !== null;
   if (said !== null) {
-    if (paper !== null) paper.putImageData(new ImageData(live.read() as Uint8ClampedArray<ArrayBuffer>, width(), height()), 0, 0);
-    if (tell.between.length < 20000) { tell.card.push(...card); if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
+    const painted = paper === null ? null : live.paint();
+    if (painted !== null) paper?.putImageData(new ImageData(painted, cells, high), 0, 0);
+    if (told && tell.between.length < 20000) { tell.card.push(...card); if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
   }
   last = now;
   next(frame);
 }
 let cells = 0;
 let high = 0;
-const width = () => cells;
-const height = () => high;
+/** A bench has asked for times once: from then on they are kept. */
+let told = false;
+const NOTHING: number[] = [];
 
 scope.onmessage = (e) => {
   const asked = e.data;
   switch (asked.kind) {
     case 'open': cells = asked.cells; high = asked.high; open(asked).catch((err: unknown) => scope.postMessage({ kind: 'failed', why: err instanceof Error ? err.message : String(err) })); break;
-    case 'size': cells = asked.cells; high = asked.high; live?.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } break;
+    case 'size': cells = asked.cells; high = asked.high; live?.size(cells, high); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } break;
     case 'wheel': live?.hand.wheel(asked.by); break;
     case 'round': live?.hand.turn(asked.by); break;
     case 'press': live?.hand.press(asked.x, asked.y, asked.when); break;
@@ -122,7 +127,7 @@ scope.onmessage = (e) => {
     case 'near': if (live !== null) { live.near = asked.near; live.again(); } break;
     case 'still': void still(asked.second, asked.round); break;
     case 'split': void split(asked.seconds); break;
-    case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), card: tell.card.splice(0), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
+    case 'times': told = true; if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), card: tell.card.splice(0), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
   }
 };
 
@@ -131,7 +136,7 @@ async function split(seconds: number[]): Promise<void> {
   if (live === null) return;
   resting = true;
   const rows: { second: number; pieces: number; steps: [string, number][] }[] = [];
-  for (const second of seconds) { const got = await live.still(second, 0, came_); rows.push({ second, pieces: got.said.pieces, steps: live.split(15) }); }
+  for (const second of seconds) { const got = await live.still(second, 0, came_); rows.push({ second, pieces: got.said.pieces, steps: await live.split(15) }); }
   live.hand.put(0);
   live.again();
   resting = false;

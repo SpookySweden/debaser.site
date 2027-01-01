@@ -8,10 +8,10 @@
  *  4. floor: the plain kernel lays all the matter there is, at half the fineness as at the whole, in pieces broad and thinner than a square;
  *     a thread stands out; where the eye turns away nothing lies;
  *  5. pace:  on a card that can't hold sixty webs a second they come an even thirty, on screens of 60, 75 and 144 beats; it doesn't go to and fro
- *     between the two, and goes back when there is room to spare; a quick card never leaves sixty;
+ *     between the two; sixty is tried again at rest only, less and less often, and what was found is kept for each size; a quick card never leaves sixty;
  *  6. apart: no other part of the site loads it; its address hands out the cloth's own files and nothing else.
  * The pictures themselves are held against the film's by Temp/WEB-LIVE/proof.cjs, where the real cloth is.
- *   --only file,hand    --plants    --plant <name>: signs, rim, still, rate, behind, leap, twice, thin, uneven, flaps, door
+ *   --only file,hand    --plants    --plant <name>: signs, rim, still, rate, behind, leap, twice, thin, uneven, flaps, held, forgets, door
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -33,7 +33,9 @@ const PLANTS = {
   twice: ['sight', 'cloth-sight', 'this.add(shelf, level, one, i, j, 1 - f);', 'this.add(shelf, level, one, i, j, 1);'],
   thin: ['floor', 'cloth-laws', 'export const HIDDEN = 2e-5;', 'export const HIDDEN = 5;'],
   uneven: ['pace', 'cloth-pace', 'since >= this.goal - Math.min(this.beat, this.goal) / 2', 'since >= QUICK / 2'],
-  flaps: ['pace', 'cloth-pace', 'const ROOM = 9.5;', 'const ROOM = 99;'],
+  flaps: ['pace', 'cloth-pace', 'now - v.since < WAIT * LONGER ** (v.failed - 1)', 'false'],
+  held: ['pace', 'cloth-pace', 'v.slow = false;', 'return;'],
+  forgets: ['pace', 'cloth-pace', 'this.goal = known.slow ? EVEN : QUICK;', ''],
   door: ['apart', 'cloth-shelf', 'CLOTH.test(cloth) && FILE.test(name)', 'CLOTH.test(cloth)'],
 };
 const args = process.argv.slice(2);
@@ -196,29 +198,38 @@ const TOLD = {
     return `of the matter at the whole fineness, at half of it: ${notes.join(', ')} in 100`;
   },
   pace() {
-    const { ClothPace } = cloth('cloth-pace');
-    /** A screen of so many beats a second and a card that needs cost(second) ms a web, as the worker runs them: when each web came. */
-    const run = (hz, cost, long, tells = true) => {
-      const pace = new ClothPace(); const beat = 1000 / hz; const webs = []; let last = -1; let before = -1; let busy = 0; let turns = 0; let goal = pace.goal;
+    const { ClothPace, EVEN, QUICK } = cloth('cloth-pace');
+    /** A screen of so many beats a second and a computer that needs cost(second, goal) ms a web, as the worker runs them; moves(second): whether the eye is under way. Each web, and when the pace changed. */
+    const run = (hz, cost, long, moves = () => true, size = () => 600) => {
+      const pace = new ClothPace(); const beat = 1000 / hz; const webs = []; const turns = []; let last = -1; let before = -1; let busy = 0; let moved = false; let wide = 0; let goal = pace.goal;
       for (let n = 0; n * beat < long * 1000; n += 1) {
-        const now = n * beat; if (busy > now + 0.01) continue;
+        const now = n * beat; const s = now / 1000; if (size(s) !== wide) { wide = size(s); pace.size(wide, 323); goal = pace.goal; }
+        if (busy > now + 0.01) continue;
         if (before >= 0) pace.tick(now - before); before = now;
         if (last >= 0 && !pace.due(now - last)) continue;
-        const ms = cost(now / 1000); busy = now + ms; if (tells) pace.took([ms]); if (last >= 0) { pace.came(now - last); webs.push({ now, since: now - last }); } last = now;
-        if (pace.goal !== goal) { turns += 1; goal = pace.goal; }
+        if (moves(s)) { busy = now + cost(s, pace.goal); if (moved) { pace.came(now, now - last); webs.push({ s, since: now - last }); } moved = true; } else { pace.still(now); moved = false; }
+        last = now; if (pace.goal !== goal) { turns.push(s); goal = pace.goal; }
       }
-      return { webs: webs.filter((w) => w.now > 1500).map((w) => w.since), turns, goal };
+      return { webs, turns, goal };
     };
-    const spread = (a) => Math.max(...a) - Math.min(...a);
-    for (const hz of [60, 75, 144]) for (const tells of [true, false]) {
-      const quick = run(hz, () => 5, 10, tells); assert.ok(quick.turns === 0 && spread(quick.webs) < 0.1, `${hz} beats, a quick card: it left the quick pace`);
-      const slow = run(hz, (t) => (Math.sin(t * 40) > 0 ? 12 : 22), 20, tells);
-      assert.ok(spread(slow.webs) < 0.1, `${hz} beats, a slow card${tells ? '' : ' that does not tell'}: from web to web between ${Math.min(...slow.webs).toFixed(1)} and ${Math.max(...slow.webs).toFixed(1)} ms`);
-      assert.ok(slow.webs[0] > 24 && slow.webs[0] < 42, `${hz} beats: a web every ${slow.webs[0].toFixed(1)} ms`);
+    const spread = (a) => Math.max(...a) - Math.min(...a); const after = (r, from, to = 1e9) => r.webs.filter((w) => w.s > from && w.s < to).map((w) => w.since);
+    const wave = (t) => (Math.sin(t * 40) > 0 ? 12 : 22);
+    for (const hz of [60, 75, 144]) {
+      const quick = run(hz, () => 5, 10); assert.ok(quick.turns.length === 0 && spread(after(quick, 1)) < 0.1, `${hz} beats, a quick card: it left the quick pace`);
+      const webs = after(run(hz, wave, 20), 1.5);
+      assert.ok(spread(webs) < 0.1, `${hz} beats, a slow card: from web to web between ${Math.min(...webs).toFixed(1)} and ${Math.max(...webs).toFixed(1)} ms`);
+      assert.ok(webs[0] > 24 && webs[0] < 42, `${hz} beats: a web every ${webs[0].toFixed(1)} ms`);
     }
-    const edge = run(60, (t) => (Math.floor(t) % 2 ? 11 : 16), 40); assert.ok(edge.turns === 1, `a card at the edge: the pace changed ${edge.turns} times in 40 s`);
-    const eased = run(60, (t) => (t < 5 ? 20 : 6), 20); assert.ok(eased.turns === 2 && eased.goal < 17, 'with room to spare it did not go back to sixty');
-    return 'even at 60, 75 and 144 beats';
+    const edge = run(60, (t) => (Math.floor(t) % 2 ? 11 : 20), 60); assert.ok(edge.turns.length === 1, `a card at the edge: in one long move the pace changed ${edge.turns.length} times`);
+    // Too slow only at first (tiles coming in); and a chip that slows its own clock at thirty must not be held there for it.
+    const eased = run(60, (t, goal) => (t < 2 ? 24 : goal > 20 ? 19 : 11), 40, (t) => t % 8 < 6); assert.ok(eased.turns.length === 2 && eased.goal === QUICK, `with room to spare it did not go back to sixty at his next rest (${eased.turns.map((s) => s.toFixed(1))})`);
+    assert.ok(eased.turns[1] % 8 > 6, `it went back to sixty in the middle of a move, at ${eased.turns[1].toFixed(2)} s`);
+    // One that can't is asked less and less, and each time the uneven stretch is short.
+    const slow = run(60, wave, 300, (t) => t % 4 < 3); const tried = slow.turns.length; assert.ok(tried <= 7 && slow.goal === EVEN, `a slow card: sixty was tried ${(tried - 1) / 2} times in five minutes`);
+    // What was found for a size is kept for that size.
+    const sizes = run(60, (t) => (t < 4 || t > 8 ? 22 : 8), 9, () => true, (t) => (t < 4 || t > 8 ? 600 : 384)); const small = after(sizes, 4.1, 7.9); const large = after(sizes, 8.1);
+    assert.ok(Math.max(...small) < 20 && Math.min(...large) > 30, `the small picture every ${Math.max(...small).toFixed(0)} ms, the large one again every ${Math.min(...large).toFixed(0)}`);
+    return `even at 60, 75 and 144 beats; a slow card was tried at sixty ${(tried - 1) / 2} times in five minutes`;
   },
   apart() {
     const files = execFileSync('git', ['-C', ROOT, 'ls-files', 'app'], { encoding: 'utf8' }).split('\n').filter((f) => /\.tsx?$/.test(f) && fs.existsSync(path.join(ROOT, f)));
