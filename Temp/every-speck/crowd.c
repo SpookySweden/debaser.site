@@ -29,6 +29,13 @@ static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM, *SU, *SV; static f64 *D, *
 #ifndef PLANT
 #define PLANT 0
 #endif
+/* (-DCOUNT: how much there is to go through, for the bench: clusters met, kept after the dust, fours of suns, fours in the picture, listed before the dust, over one dot, lines.) */
+#ifdef COUNT
+static i32 C_[8];
+#define TELL(n, v) C_[n] += (v)
+#else
+#define TELL(n, v)
+#endif
 #define RING 2600000
 #define SLOTS 200000
 #define GROUPS 32768
@@ -43,8 +50,16 @@ __attribute__((export_name("open"))) i32 open_(void) {
   P = (f32 *)p; D = (f64 *)d; KI = (f64 *)k; INKS = (f32 *)i; LIES = (u16 *)l; DUST = (u8 *)u; GL = (f32 *)g; UPTO = (f32 *)t; SX = (f32 *)a; SY = (f32 *)b; SD = (f32 *)c; SM = (f32 *)e; SI = (u32 *)s; ADR = (f64 *)r; SC = (u32 *)sc; GROUP = (i32(*)[2])gr; SLOT = (u32 *)sl; R_ = (u32 *)ri; SU = (f32 *)su; SV = (f32 *)sv; base_ = top_; return 1; }
 __attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64); if (!grown()) return 0; PIX = (u32 *)a; LIGHT = (short *)b; __builtin_memset(LIGHT, 0, (unsigned long)cells * 8 + 64); return 1; }
 __attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, D, KI, INKS, LIES, DUST, PIX, SX, SY, SD, SM, SI, ADR, GL, SU, SV }; return (i32)of[w]; }
-__attribute__((export_name("begin"))) void begin(void) { many = asked = boxes = groups = anew = 0; heldFor = -1; GW = 0; }
-__attribute__((export_name("told"))) i32 told(i32 w) { return w == 0 ? many : w == 1 ? asked : w == 2 ? boxes : anew; }
+__attribute__((export_name("begin"))) void begin(void) {
+#ifdef COUNT
+  for (i32 n = 0; n < 8; n += 1) C_[n] = 0;
+#endif
+  many = asked = boxes = groups = anew = 0; heldFor = -1; GW = 0; }
+__attribute__((export_name("told"))) i32 told(i32 w) {
+#ifdef COUNT
+  if (w > 3) return w < 12 ? C_[w - 4] : 0;
+#endif
+  return w == 0 ? many : w == 1 ? asked : w == 2 ? boxes : anew; }
 
 /* What is thrown once and kept (see KEPT): of the hills round the eye, and of a sun's own dice what does not hang on its box. */
 typedef struct { i32 n, low, high; f64 wide, inY; u32 salt; i32 *tags; f32 *f; f64 *d; } Kept;
@@ -188,15 +203,15 @@ __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
     for (i32 bb = 0; bb < L->high; bb += 1) { const i32 b = bb + L->low; const f64 up0 = (b + 0.5) * size, over = up0 < 0 ? -up0 : up0, dy = up0 - D[1]; if (over > top) continue; if (flat + dy * dy > reach) continue; const f64 front = dx * D[3] + dy * D[4] + dz * D[5]; if (front < -round) continue; const f64 r = dx * D[6] + dy * D[7] + dz * D[8], u = dx * D[9] + dy * D[10] + dz * D[11]; if ((r < 0 ? -r : r) - front * tx > round * nx || (u < 0 ? -u : u) - front * ty > round * ny) continue;
       /* (How much of its light can come through the dust at the most, anywhere in this cluster: so much brighter must a sun of it be; and where not even the brightest would show, none is asked. Light goes by one over the way to the 1.25,
          so the way by the light's 0.8; its square's 1.6 is taken as 1.5, which asks less.) */
-      V LEAST2 = LEAST; if (GW && front > round * 1.25) { const f64 zn = front - round, zf = front + round, a0 = r - round, b0 = r + round, c0 = -u - round, d0 = -u + round, to = __builtin_sqrt(flat + dy * dy) - round; const f32 T = most_(1e-4f, least(1, mostThrough(w * 0.5 + D[12] * a0 / (a0 < 0 ? zn : zf), w * 0.5 + D[12] * b0 / (b0 > 0 ? zn : zf), h * 0.5 + D[12] * c0 / (c0 < 0 ? zn : zf), h * 0.5 + D[12] * d0 / (d0 > 0 ? zn : zf), (f32)to) * 1.001f)), by15 = T * rootOf(T); if (to * to > most2 * by15) continue; LEAST2 = F(P[27] * P[27] * 0.9998f / by15); }
-      const i32 slots = L->first + (((a & m) * L->m + (c & m)) * L->high + bb) * 3; const V of = F(front), or = F(r), ou = F(u);
+      TELL(0, 1); V LEAST2 = LEAST; if (GW && front > round * 1.25) { const f64 zn = front - round, zf = front + round, a0 = r - round, b0 = r + round, c0 = -u - round, d0 = -u + round, to = __builtin_sqrt(flat + dy * dy) - round; const f32 T = most_(1e-4f, least(1, mostThrough(w * 0.5 + D[12] * a0 / (a0 < 0 ? zn : zf), w * 0.5 + D[12] * b0 / (b0 > 0 ? zn : zf), h * 0.5 + D[12] * c0 / (c0 < 0 ? zn : zf), h * 0.5 + D[12] * d0 / (d0 > 0 ? zn : zf), (f32)to) * 1.001f)), by15 = T * rootOf(T); if (to * to > most2 * by15) continue; LEAST2 = F(P[27] * P[27] * 0.9998f / by15); }
+      TELL(1, 1); const i32 slots = L->first + (((a & m) * L->m + (c & m)) * L->high + bb) * 3; const V of = F(front), or = F(r), ou = F(u);
       for (i32 life = 0; life < 3; life += 1) { const i32 e = e1 - 1 + life; if (e < 0 || over > tops[life]) continue; if (life == 2 && (!soon || ahead <= 0)) continue; const i32 slot = slots + e % 3; const u32 *p = SLOT[slot] ? R_ + SLOT[slot] - 1 : 0; const i32 is = PLANT == 2 ? p != 0 : p && (i32)p[3] == a && (i32)p[4] == b && (i32)p[5] == c && (i32)p[6] == e;
         /* (The life to come is dealt a few clusters a picture, so that they aren't all asked for at once when it begins.) */
         if (life == 2) { if (!is) { ahead -= 1; dealt(k, a, b, c, e, slot, seed, far); } continue; }
         if (!is) p = dealt(k, a, b, c, e, slot, seed, far); if (!p) continue; const i32 wide = (i32)p[2]; if (!wide) continue; boxes += 1; asked += (i32)p[7]; const f32 *fx = (const f32 *)(p + 24), *fy = fx + wide, *fz = fy + wide, *ft = fz + wide, *fd = ft + wide; const V since0 = F(e * lasts - now); const i32 first = many; if (many + wide + 4 > LIST || groups >= GROUPS) continue; const V mine = I(groups);
-        const i32 n0 = life ? 0 : (i32)p[8 + part] & ~3, n1 = life && part < 15 ? (i32)p[9 + part] : wide; for (i32 n = n0; n < n1; n += 4) { const V X = wasm_v128_load(fx + n), Y = wasm_v128_load(fy + n), Z = wasm_v128_load(fz + n), depth = ADD(ADD(ADD(MUL(X, fw[0]), MUL(Y, fw[1])), MUL(Z, fw[2])), of), R = ADD(ADD(ADD(MUL(X, rt[0]), MUL(Y, rt[1])), MUL(Z, rt[2])), or), U = ADD(ADD(ADD(MUL(X, upw[0]), MUL(Y, upw[1])), MUL(Z, upw[2])), ou), d2 = ADD(ADD(MUL(depth, depth), MUL(R, R)), MUL(U, U));
+        const i32 n0 = life ? 0 : (i32)p[8 + part] & ~3, n1 = life && part < 15 ? (i32)p[9 + part] : wide; TELL(2, (n1 - n0 + 3) / 4); for (i32 n = n0; n < n1; n += 4) { const V X = wasm_v128_load(fx + n), Y = wasm_v128_load(fy + n), Z = wasm_v128_load(fz + n), depth = ADD(ADD(ADD(MUL(X, fw[0]), MUL(Y, fw[1])), MUL(Z, fw[2])), of), R = ADD(ADD(ADD(MUL(X, rt[0]), MUL(Y, rt[1])), MUL(Z, rt[2])), or), U = ADD(ADD(ADD(MUL(X, upw[0]), MUL(Y, upw[1])), MUL(Z, upw[2])), ou), d2 = ADD(ADD(MUL(depth, depth), MUL(R, R)), MUL(U, U));
           /* (In the picture, and near enough for its own light: asked first, for most are not.) */
-          const V dice = wasm_v128_load(fd + n), own = MUL(S, ADD(F(0.8f), MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(dice, 14), I(255))), F(0.45f / 256)))), seen = wasm_v128_and(wasm_v128_and(wasm_f32x4_gt(depth, close), wasm_f32x4_ge(MUL(own, own), MUL(d2, LEAST2))), wasm_v128_and(wasm_f32x4_le(wasm_f32x4_abs(R), MUL(depth, TX)), wasm_f32x4_le(wasm_f32x4_abs(U), MUL(depth, TY)))); if (!wasm_v128_any_true(seen)) continue;
+          const V dice = wasm_v128_load(fd + n), own = MUL(S, ADD(F(0.8f), MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(dice, 14), I(255))), F(0.45f / 256)))), seen = wasm_v128_and(wasm_v128_and(wasm_f32x4_gt(depth, close), wasm_f32x4_ge(MUL(own, own), MUL(d2, LEAST2))), wasm_v128_and(wasm_f32x4_le(wasm_f32x4_abs(R), MUL(depth, TX)), wasm_f32x4_le(wasm_f32x4_abs(U), MUL(depth, TY)))); if (!wasm_v128_any_true(seen)) continue; TELL(3, 1);
           const V since = SUB(F(0), ADD(since0, MUL(wasm_v128_load(ft + n), LASTS))), up = wasm_f32x4_pmin(since, SUB(LASTS, since)); V on = wasm_v128_and(seen, wasm_f32x4_gt(up, F(0))); if (!wasm_v128_any_true(on)) continue;
           const V d = wasm_f32x4_sqrt(d2), bare = wasm_f32x4_div(own, d), l = MUL(MUL(MUL(MUL(bare, wasm_f32x4_sqrt(wasm_f32x4_sqrt(bare))), wasm_f32x4_pmin(one, MUL(up, FADE))), SHARE), wasm_f32x4_pmin(one, MUL(d, NEAR))); on = wasm_v128_and(on, wasm_f32x4_ge(l, DIM)); if (!wasm_v128_any_true(on)) continue;
           const V by = wasm_f32x4_div(FOC, depth); V du = F(0), dv = du;
@@ -209,7 +224,7 @@ __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
           PUT(SX, ADD(HW, MUL(R, by))) PUT(SY, SUB(HH, MUL(U, by))) PUT(SD, d) PUT(SM, l) PUT(SI, dice) if (moves) { PUT(SU, du) PUT(SV, dv) } wasm_v128_store(SC + many, mine); many += __builtin_popcount(bits); }
         if (many > first) { GROUP[groups][0] = (i32)((u32)a << 16 | ((u32)c & 0xffffu)); GROUP[groups][1] = (i32)((u32)k << 24 | (u32)(b & 255) << 8 | (u32)e << 16); groups += 1; } } } } }
   /* (And the dust before each.) */
-  i32 to = before; for (i32 n = before; n < many; n += 1) { f32 l = SM[n] * throughTo(SX[n], SY[n], SD[n]) - P[19]; if (l < 0.02f) continue; if (l > 30) l = 30;
+  TELL(4, many - before); i32 to = before; for (i32 n = before; n < many; n += 1) { f32 l = SM[n] * throughTo(SX[n], SY[n], SD[n]) - P[19]; if (l < 0.02f) continue; if (l > 30) l = 30;
     if (moves) { const f32 x = SU[n], y = SV[n], q = x * x + y * y; if (q > 1) { l = (l + P[19]) / rootOf(q) - P[19]; if (l < 0.02f) continue; } SU[to] = PLANT == 3 ? -x : x; SV[to] = PLANT == 3 ? -y : y; } else SU[to] = SV[to] = 0;
     SX[to] = SX[n]; SY[to] = SY[n]; SD[to] = SD[n]; SM[to] = l; SI[to] = SI[n]; SC[to] = SC[n]; to += 1; } many = to; }
 /** The addresses of what was listed (asked for only by a click, and by the checks). */
@@ -242,7 +257,7 @@ static inline void sunAt(i32 w, i32 h, i32 which, f32 m, f32 sx, f32 sy) {
     for (i32 v = y0; v <= y1; v += 1) { const f32 dy = v - sy, ady = dy < 0 ? -dy : dy; for (i32 u = x0; u <= x1; u += 1) { const f32 dx = u - sx, d2 = dx * dx + dy * dy, adx = dx < 0 ? -dx : dx; if (d2 >= far2 && (adx >= 1 || ady >= 1)) continue; const f32 q = rootOf(d2), cw = rc <= 0.5f ? cl(1 - adx) * cl(1 - ady) : cl(rc + 0.5f - q); f32 hw = 0; if (q < far) { const f32 t = 1 - q * ifar, line = most_(cl(1 - adx), cl(1 - ady)), l = t * t * (0.68f + 0.77f * line); hw = cl((l - 0.05f) * 3.1f) * least(1, l + 0.12f) * (1 - cw) * 0.93f; } if (cw + hw < 0.004f) continue; one_(LIGHT + (v * w + u) * 4, twice(ADD(MUL(core, F(cw)), MUL(ink, F(hw)))), 1); } } }
 __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
   const i32 cells = w * h;
-  for (i32 n = 0; n < many; n += 1) { const f32 m = SM[n], sx = SX[n] - 0.5f, sy = SY[n] - 0.5f, dx = SU[n], dy = SV[n], q = dx * dx + dy * dy; const i32 which = SI[n] & 31; if (q <= 1) { sunAt(w, h, which, m, sx, sy); continue; }
+  for (i32 n = 0; n < many; n += 1) { const f32 m = SM[n], sx = SX[n] - 0.5f, sy = SY[n] - 0.5f, dx = SU[n], dy = SV[n], q = dx * dx + dy * dy; const i32 which = SI[n] & 31; TELL(5, m > 1); TELL(6, q > 1); if (q <= 1) { sunAt(w, h, which, m, sx, sy); continue; }
     /* (A quick one: a place a dot, from where it was to where it is.) */
     const i32 steps = (i32)__builtin_ceilf(rootOf(q)); const f32 one = 1.0f / steps; for (i32 k = 0; k < steps; k += 1) { const f32 back = 1 - (k + 0.5f) * one; sunAt(w, h, which, m, sx - dx * back, sy - dy * back); } }
   /* The brighter of the two in every dot and colour. (Nothing is there yet where a dot is 0: the page's own colour. What is read is cleared for the next picture.) */
