@@ -12,7 +12,7 @@ async function place(name, whole = false) {
   const plain = Object.fromEntries(Object.entries(P).filter(([, v]) => !ArrayBuffer.isView(v))), head = Buffer.from(JSON.stringify({ P: plain, lines })), long = Buffer.alloc(4), high = Buffer.alloc(262144); long.writeUInt32LE(head.length); for (let c = 0, h = 0; c < 65536; c += 1) { high.writeInt32LE(P.high[c] - h, c * 4); h = P.high[c]; } fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(file, zlib.gzipSync(Buffer.concat([long, head, high, ...BYTES.map((k) => Buffer.from(P[k]))]), { level: 9 })); return { A, l, P, of };
 }
 /** The maps' fingerprint: one number for all of them. */
-function print(m) { let h = 7; for (const a of [m.earth, m.run, m.soil, m.table, m.snow, m.green, m.straw, m.wood, m.litter, m.rich, m.damp, m.floor, m.ash, m.burntBy, m.worn]) for (let i = 0; i < a.length; i += 1) h = Math.imul(h ^ a[i], 16777619); return h >>> 0; }
+function print(m) { let h = 7; for (const a of [m.earth, Int32Array.from(m.run), m.soil, m.table, m.snow, m.green, m.straw, m.wood, m.litter, m.rich, m.damp, m.floor, m.ash, m.burntBy, m.worn]) for (let i = 0; i < a.length; i += 1) h = Math.imul(h ^ a[i], 16777619); return h >>> 0; }
 const sum = (a) => { let s = 0; for (const v of a) s += v; return s; };
 /** Every drop: what lies in the maps and is on its way from beyond, less what came, and what went. 0. */
 const water = (m) => sum(m.run) + sum(m.soil) + sum(m.table) + sum(m.snow) - m.tally.rain - m.tally.given + m.tally.drunk + m.tally.gone;
