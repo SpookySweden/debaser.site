@@ -168,6 +168,8 @@ async function phone(browser, { width = 390, height = 844, signedIn = true, stil
   });
   await context.route('**/drive-audio/**', (route) => {
     const address = new URL(route.request().url());
+    // (Playwright lets every page read what it answers with: a host that lets nobody read has to turn the asking away itself.)
+    if (address.hostname.startsWith('refusing') && (route.request().resourceType() === 'fetch' || route.request().headers().origin !== undefined)) return route.abort();
     const body = fileOf(address.pathname.split('/').pop());
     const from = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? '');
     if (from === null || !ALIVE) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body });
@@ -304,6 +306,7 @@ function listenIn() {
 async function songOn({ page, say, go }, title, wait = 4500) {
   await go(`/m/disc/music?tab=files${ASLEEP ? '' : '&alive=1'}`);
   await page.click(`button[aria-label="Play ${title}"]`);
+  for (const other of ALIVE && !ASLEEP ? SONGS.filter((each) => each.title !== title).slice(0, 2) : []) await page.click(`button[aria-label="Queue ${other.title}"]`);
   await until(() => page.evaluate(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.3)));
   await until(() => page.evaluate(() => window.__heard.node !== null), ASLEEP ? 1500 : 8000);
   await page.evaluate(() => window.__heard.node !== null && window.__mixSong(window.__sounds.find((each) => !each.paused)));
@@ -818,7 +821,7 @@ const PARTS = {
     const middle = await middleOf(page);
     await sleep(2400);
     await line('THE WORDS: ANOTHER RECORD');
-    for (const ms of [260, 200, 200]) { await one.swipe([310, 335], [130, 330], ms); await sleep(950); }
+    for (const ms of [260, 200]) { await one.swipe([310, 335], [130, 330], ms); await sleep(950); }
     await one.swipe([90, 335], [280, 330], 200);
     await sleep(1000);
     await line('THE RECORD: BACK AND FORTH');
@@ -828,10 +831,10 @@ const PARTS = {
     await sleep(1500);
     await line('A FLICK: THE NEXT SONG');
     await round(one, middle, 205, (share) => -30 + 62 * share ** 1.4, 140);
-    await sleep(2600);
+    await sleep(2200);
     await line('THE OTHER WAY: THE ONE BEFORE');
     await round(one, middle, 205, (share) => 30 - 62 * share ** 1.4, 140);
-    await sleep(3200);
+    await sleep(2300);
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
     await until(async () => (await say.title()) === 'MUSIC');
     await say.atRest();
@@ -846,8 +849,8 @@ const PARTS = {
     await round(one, plate, 105, (share) => 60 + 38 * Math.sin(share * Math.PI * 2 * 5), 2000);
     await sleep(900);
     await line('ON AND ON: THROUGH THE SONG');
-    await round(one, plate, 105, (share) => 60 + 900 * share, 2200);
-    await sleep(1600);
+    await round(one, plate, 105, (share) => 60 + 900 * share, 1900);
+    await sleep(1000);
     await cdp.send('Page.stopScreencast');
     const sound = await page.evaluate(() => window.__recorded());
     await touch('touchEnd').catch(() => undefined);
@@ -987,7 +990,7 @@ const PARTS = {
   },
 };
 
-module.exports = { phone, until, sleep, ok, look, sheet, sheetOf, sideways, results, errors, SHOTS, PART, THEME, SIDE_A, SIDE_B, args, findChrome, chromium };
+module.exports = { phone, until, sleep, ok, look, sheet, sheetOf, sideways, songOn, songNow, results, errors, SHOTS, PART, THEME, SIDE_A, SIDE_B, args, findChrome, chromium };
 
 if (require.main === module) (async () => {
   if (PARTS[PART] === undefined) {

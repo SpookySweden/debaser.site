@@ -47,7 +47,12 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
   const at = held ?? player.elapsed;
   const share = length > 0 ? Math.min(1, at / length) : 0;
 
-  const skip = (way: -1 | 1) => (way === 1 ? player.next : player.previous)();
+  /** False: there is no other song to go to. */
+  const skip = (way: -1 | 1): boolean => {
+    if (scratch.slips || (player.queue.length < 2 && player.upNext.length === 0)) return false;
+    (way === 1 ? player.next : player.previous)();
+    return true;
+  };
   const live = useRef({ playing: player.playing, elapsed: player.elapsed, length, seek: player.seek, skip });
   useEffect(() => {
     live.current = { playing: player.playing, elapsed: player.elapsed, length, seek: player.seek, skip };
@@ -150,10 +155,10 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     const up = (event: PointerEvent) => {
       if (grip === null || event.pointerId !== grip.id) return;
       grip.hand?.lift(event.timeStamp);
-      const flick = event.type === 'pointerup' && !scratch.slips ? (grip.hand?.flick ?? 0) : 0;
-      if (grip.heard) scratch.letGo(event.timeStamp, flick !== 0);
-      else if (flick === 0) live.current.seek(grip.at);
-      if (flick !== 0) live.current.skip(flick);
+      const flick = event.type === 'pointerup' ? (grip.hand?.flick ?? 0) : 0;
+      const gone = flick !== 0 && live.current.skip(flick);
+      if (grip.heard) scratch.letGo(event.timeStamp, gone);
+      else if (!gone) live.current.seek(grip.at);
       grip = null;
       setHeld(null);
       go();

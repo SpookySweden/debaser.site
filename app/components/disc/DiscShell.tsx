@@ -150,8 +150,8 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const [laid, setLaid] = useState<Laid | null>(() => (first.path === '/' ? null : laidAt(first.path, first.search, null)));
   const [engine, setEngine] = useState<DiscEngine | null>(null);
   const [hint, setHint] = useState(false);
-  /** A flick has just gone on (1), back (-1), or could not (0). */
-  const [skipped, setSkipped] = useState<{ way: -1 | 0 | 1 } | null>(null);
+  /** A flick has just gone on (1), back (-1), or why it could not. */
+  const [skipped, setSkipped] = useState<{ way: -1 | 1 | 'theirs' | 'alone' } | null>(null);
   const keyboard = useKeyboard();
   const alive = useSyncExternalStore(aliveNever, discAlive, () => false);
   const firstKey = `${first.path}${first.search}`;
@@ -217,13 +217,16 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   // ---------------------------------------------------------------------------------- the engine
 
-  const calls = useRef({ flick: (_: -1 | 1) => {}, place: (_: number, __: boolean) => {}, part: (_: number) => {}, opened: () => {}, closed: () => {}, edge: () => {} });
+  const calls = useRef({ flick: (_: -1 | 1): boolean => false, place: (_: number, __: boolean) => {}, part: (_: number) => {}, opened: () => {}, closed: () => {}, edge: () => {} });
   useIsomorphicLayoutEffect(() => {
     calls.current = {
       flick: (way) => {
-        if (player.track === undefined) return;
-        if (!scratch.slips) (way === 1 ? player.next : player.previous)();
-        setSkipped({ way: scratch.slips ? 0 : way });
+        if (player.track === undefined) return false;
+        const why = scratch.slips ? 'theirs' : player.queue.length < 2 && player.upNext.length === 0 ? 'alone' : way;
+        setSkipped({ way: why });
+        if (typeof why === 'string') return false;
+        (way === 1 ? player.next : player.previous)();
+        return true;
       },
       place: (index, moving) => {
         now.current.turnedPlace = index;
@@ -271,7 +274,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         onEdge: () => calls.current.edge(),
         feel: feelNotch,
         wake: wakeFeel,
-        ...(discAlive() ? { hand: { down: (angle: number, at: number) => void scratch.hold('deck', angle, at), move: (angle: number, at: number) => scratch.turn(angle, at), up: (at: number, flick: -1 | 0 | 1) => { const goes = flick !== 0 && !scratch.slips; scratch.letGo(at, goes); if (flick !== 0) calls.current.flick(flick); } } } : {}),
+        ...(discAlive() ? { hand: { down: (angle: number, at: number) => void scratch.hold('deck', angle, at), move: (angle: number, at: number) => scratch.turn(angle, at), up: (at: number, flick: -1 | 0 | 1) => scratch.letGo(at, flick !== 0 && calls.current.flick(flick)) } } : {}),
       },
       stillNow(),
       { place: from.turnedPlace, part: from.laid?.spot.part ?? 0, parts: from.laid === null ? 1 : SIDES[from.laid.spot.side][from.laid.spot.place].parts.length, open: window.location.pathname !== DISC_ROOT },
@@ -606,7 +609,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         )}
         {alive && !open && skipped !== null && player.track !== undefined ? (
           <p className="disc-skipped" role="status" data-disc-skipped={skipped.way}>
-            {skipped.way === 0 ? 'THEIR MUSIC: ONLY THEY CAN SKIP IT' : `${skipped.way === 1 ? 'NEXT' : 'BEFORE'}: ${player.track.title}`}
+            {skipped.way === 'theirs' ? 'THEIR MUSIC: ONLY THEY CAN SKIP IT' : skipped.way === 'alone' ? 'NO OTHER SONG IS WAITING' : `${skipped.way === 1 ? 'NEXT' : 'BEFORE'}: ${player.track.title}`}
           </p>
         ) : null}
         {alive && song !== null && !open ? (

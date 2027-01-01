@@ -67,6 +67,27 @@ spot of it can be held under a finger all the way.
 | Zoom | glued to the finger; past a fifth, or quick, it goes on; there within 300 ms of letting go or of a tap |
 | Reduced motion | names and pages change at once; nothing runs on or turns by itself |
 
+## Alive (`?alive=1`, off for everybody else)
+The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on for that tab (`?alive=0` off again, `alive.ts`); without it everything above holds.
+- **Words above, record below.** Every place is a record of its own in its own colour. A sideways swipe on the words brings the next one, one a
+  swipe (`releaseOne` in `spin.ts`), with its neighbours' names small beside it and the eight colours over it. The record never chooses a place:
+  it is for what is playing. OPEN is tapped, or pulled up. Up on the words is kept for the sky.
+- **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
+  the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
+  second, quick and one way, it is a flick: clockwise the next song, the other way the one before. PREV and NEXT at the foot do it by a tap.
+  In somebody else's room or broadcast nothing is moved or skipped. MUSIC's own record has the same hand.
+
+### The scratch
+- `scratch.ts` stands between the hand, the site's one player and the needle (`public/disc-scratch.js`, an audio worklet). The song's element is
+  never paused or routed anew: while a hand has it, it is muted at speed 0 and the needle sounds; let go, the element is sent a little ahead, started,
+  brought into step and faded in. So the player, rooms and history never hear of a pause.
+- **What the needle reads:** `song`, the whole song's samples (a file whose host lets a page read it, up to 8 minutes and 30 MB, not on a metered
+  line); `ring`, the last 24 seconds heard (longer files, metered lines, until the samples are there); `plate`, a record of our own made from noise, for
+  players and hosts that give nobody their samples: the song waits under it, a video goes down to a fifth of its loudness.
+- A switch in SETTINGS on the record, beside the clicks' (`debaser.disc.scratch.v1`).
+- **Checks:** `Temp/check-disc-scratch.cjs` (the hand, the crate, and the needle itself run on a tone); `scripts/drive-disc.cjs --part
+  scratch | scratchfrom | scratchfilm`, `feel --alive`; `--part scratch --asleep` opens it as everybody does and must fail.
+
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
 top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the way home says HOME;
