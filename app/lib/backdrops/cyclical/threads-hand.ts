@@ -6,7 +6,7 @@ import { twinsByKernel, type Finder } from './twins';
 
 /**
  * THE WEB'S THREADS, LAID (`darkmatter.ts` draws them): the light along the dark matter on the whole map. A set is a sum of two things alone, the field it is laid from and the set before it, so it comes out the same wherever it is worked out:
- * on the page, a piece a picture, or beside it. By itself: nothing here may lead to what draws, or to what starts a thread.
+ * on the page, a piece a picture, or beside it, by a helper thread (`threads-helper.ts`; what that one does: `threadsHand`, below). By itself: nothing here may lead to what draws, or to what starts a thread.
  */
 
 /** Specks on a screen of `area` cells, light against a young galaxy's, shift (cells a slope) and its most, the longest arc, sparks, the share of the voids' specks shown. */
@@ -384,4 +384,29 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number, finer 
     k += 1;
   }
   yield;
+}
+
+/* ---------------------------------------------------------------- what the helper thread does */
+
+/** What is asked of it: the set to be laid from `field` after the one before, which is `was`, or the one it laid as `after` (neither: the first of a sky). */
+export type ThreadsAsked = { readonly id: number; readonly field: Field; readonly was: { readonly bucket: number; readonly n: number; readonly wide: number; readonly tall: number; readonly x: Int16Array; readonly y: Int16Array; readonly ink: Uint8Array } | null; readonly after: number; readonly wide: number; readonly tall: number; readonly finer: number };
+/** The set, and after how many pictures the page would have had it (`spent`); `laid` null: it has not the one before. */
+export type ThreadsMade = { readonly id: number; readonly spent: number; readonly laid: Pick<Laid, 'ways' | 'pair' | 'taken' | 'bucket' | 'n' | 'wide' | 'tall' | 'x' | 'y' | 'ink' | 'luck'> | null };
+export function threadsHand(): (asked: ThreadsAsked) => ThreadsMade {
+  // (Its own last set, and the one it lays into: by turns, so nothing large is made anew.)
+  let [last, next, known] = [newLaid(), newLaid(), 0];
+  return ({ id, field, was: given, after, wide, tall, finer }) => {
+    if (given === null && after !== known && after !== 0) return { id, spent: 0, laid: null };
+    const was: Laid = given !== null ? { ...newLaid(), ...given } : after === 0 ? newLaid() : last;
+    let spent = 0;
+    for (const _ of nextThreads(next, was, field, wide, tall, finer)) spent += 1;
+    [last, next, known] = [next, last, id];
+    const { n, bucket, ways, pair, taken } = last;
+    return { id, spent, laid: { ways, pair, taken, bucket, n, wide, tall, x: last.x.slice(0, n), y: last.y.slice(0, n), ink: last.ink.slice(0, n), luck: last.luck.slice(0, n) } };
+  };
+}
+/** The lists of an answer that go over whole, uncopied. */
+export function threadsParcels({ laid }: ThreadsMade): Transferable[] {
+  if (laid === null) return [];
+  return [laid.x, laid.y, laid.ink, laid.luck, laid.pair, laid.taken, ...Object.values(laid.ways ?? {})].filter((list) => list !== null).map((list) => list.buffer as ArrayBuffer);
 }

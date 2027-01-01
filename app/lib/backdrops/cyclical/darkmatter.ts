@@ -7,7 +7,8 @@ import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
 import { slideAll, standing } from './slide';
-import { copyField, dealt, FAR_DYES, FELT, FH, fold, FW, gather, grownBy, HOW, newField, newLaid, nextThreads, SIZE, slopeAt, TONES, WIDE, type Field, type Laid } from './threads-hand';
+import { copyField, dealt, FAR_DYES, FELT, FH, fold, FW, gather, grownBy, HOW, newField, newLaid, SIZE, slopeAt, TONES, WIDE, type Field, type Laid } from './threads-hand';
+import { threadsBeside } from './threads-helper';
 
 export { BENDS, HOW, TWINS, WIDE } from './threads-hand';
 
@@ -875,7 +876,7 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
       // From a copy: the live field is rebuilt from its next moment while this is still being laid (a sixth a frame), into the buffer being read.
       copyField(own.snap, field);
-      own.making = nextThreads(own.next, own.shown, own.snap, wide, tall, finer);
+      own.making = threadsBeside(own.next, own.shown, own.snap, wide, tall, finer);
     }
     // At once the first time; then a piece a frame.
     while (own.making !== null) {
