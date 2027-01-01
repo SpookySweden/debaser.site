@@ -56,6 +56,8 @@ const at = (f) => require(path.join(K.OUT, `${f}.js`));
 const { S, C, D, R, F, G, P, palette, ground } = K;
 const { OMEGA_DEFAULT } = at('cyclical/looks');
 const BLUE = at('cyclical/last-blue');
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+at('cyclical/one-hole').ONE_HOLE.on = true;
 const READ = at('cyclical/readout');
 const SKY = at('starfieldplus/sim');
 const values = { ...OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore', twinkle: 0, moments: 0, crowd: 0 };
