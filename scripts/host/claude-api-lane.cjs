@@ -16,8 +16,8 @@
  * Everything the CLI prints passes through a redactor before it reaches the screen or the log; a hit is counted and the
  * run ends with exit 3.
  *
- * Spend: the CLI's own --max-budget-usd gets min(--cap, credit left - --keep), credit left being $131.75 (CLAUDE_CREDIT in
- * scripts/free-models/state.mjs) minus every `usd` in the free-models ledger. A watchdog also counts the tokens of each
+ * Spend: the CLI's own --max-budget-usd gets min(--cap, credit left - --keep), credit left being CLAUDE_CREDIT (in
+ * scripts/free-models/state.mjs) minus every `usd` in the free-models ledger since that credit began. A watchdog also counts the tokens of each
  * answer (claudeCost, the rung's price list) and ends the run past 1.25 x that figure (the CLI's cap can be passed by one
  * answer). Each run is one ledger line: kind api-lane, caller API-LANE, usd = the CLI's total_cost_usd (the watchdog's
  * count when the CLI gave none), so `npm run ask -- ledger` shows it.
@@ -48,7 +48,7 @@ const say = (line) => process.stdout.write(`${line}\n`);
 async function load() {
   const providers = await import(pathToFileURL(path.join(REPO, 'scripts', 'free-models', 'providers.mjs')).href);
   const state = await import(pathToFileURL(path.join(REPO, 'scripts', 'free-models', 'state.mjs')).href);
-  return { readClaudeKey: providers.readClaudeKey, claudeCost: providers.claudeCost, CLAUDE_ENV_FILE: providers.CLAUDE_ENV_FILE, makeState: state.makeState, CLAUDE_CREDIT: state.CLAUDE_CREDIT };
+  return { readClaudeKey: providers.readClaudeKey, claudeCost: providers.claudeCost, CLAUDE_ENV_FILE: providers.CLAUDE_ENV_FILE, makeState: state.makeState, CLAUDE_CREDIT: state.CLAUDE_CREDIT, onThisCredit: state.onThisCredit };
 }
 
 // Counts the key in a text and replaces it. A key shorter than 8 characters is no key (nothing to look for).
@@ -159,7 +159,7 @@ async function main() {
   if (!key) return refuse(`no ANTHROPIC_API_KEY in ${process.env.FM_CLAUDE_ENV || lib.CLAUDE_ENV_FILE}`);
 
   const state = lib.makeState();
-  const spent = state.ledger().reduce((sum, l) => sum + (Number(l.usd) > 0 ? Number(l.usd) : 0), 0);
+  const spent = lib.onThisCredit(state.ledger()).reduce((sum, l) => sum + Number(l.usd), 0);
   const left = lib.CLAUDE_CREDIT.usd - spent;
   const allowed = Math.floor(Math.min(cap, left - keep) * 100) / 100;
   if (!(allowed >= 0.01)) return refuse(`the credit has $${left.toFixed(2)} left by the ledger and $${keep.toFixed(2)} stays untouched: nothing to spend`);
