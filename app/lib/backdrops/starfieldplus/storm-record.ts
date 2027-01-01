@@ -114,9 +114,10 @@ function inherit(book: Book, ch: Chapter): void {
   const before = (book.chapters.get(ch.n - 1)?.rows.get(ch.head.tick) ?? []).filter((row) => !row.over && !known.has(row.who));
   if (before.length === 0) return;
   const [c, d] = [Math.cos(ch.head.sunAt), Math.sin(ch.head.sunAt)];
-  // (Not one that is an old one already.)
+  // (Not one that is an old one already, nor, once the mixing has begun, one that is in sight: its cloud would leap.)
+  const late = ch.head.tick > handed(ch.n);
   const last = new Set((book.chapters.get(ch.n - 1)?.rows.get(ch.head.tick) ?? []).map((row) => row.who));
-  const taken = new Set<Storm>(ch.eye.list.filter((s) => last.has(ch.own.get(s)?.who as Who)));
+  const taken = new Set<Storm>(ch.eye.list.filter((s) => { const who = ch.own.get(s)?.who; return who === undefined || last.has(who) || (late && ch.head.tick - who.born >= LASTS); }));
   for (const row of before) {
     const [x, y, z] = [row.at[0] * c - row.at[2] * d, row.at[1], row.at[2] * c + row.at[0] * d];
     let [best, near] = [null as Storm | null, Math.cos(SAME)];

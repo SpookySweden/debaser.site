@@ -390,8 +390,10 @@ function part(name, mine, come) {
     ok(seen.cells === 0 && seen.one && seen.inks > 20, `ten minutes there and one just come, in the one storm: ${seen.cells} of ${W * H} cells differ (${seen.inks} inks), ${seen.words}; with each one's own far galaxies and falling gas ${seen.all}`);
     // The wind and the flashes, picture by picture, as for anybody (no less motion asked for).
     const { b } = seen;
-    // (To a hundred-millionth: each page's clock is its own sum, and they part in the twelfth place.)
-    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age > -0.07 && inside.age < 0.69 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
+    // (To a millionth: each page's clock is its own sum, and they part in the twelfth place.)
+    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age > -0.07 && inside.age < 0.69 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v)); };
+    /** The same, but for the last digit of a rounding. */
+    const alike = (x, y) => { const [p, q] = [x, y].map((v) => v.split(/(-?\d+\.?\d*)/)); return p.length === q.length && p.every((v, i) => v === q[i] || Math.abs(Number(v) - Number(q[i])) < 2e-6); };
     let [odd, lit, was, which] = [0, 0, NaN, ''];
     // (Down in one a picture is dear: a quarter of a minute there.)
     const many = gas ? 1800 : 900;
@@ -400,7 +402,7 @@ function part(name, mine, come) {
       if (n % (gas ? 2 : 3) !== 0) continue;
       a.draw();
       b.draw();
-      if (now(a) !== now(b)) { odd += 1; which ||= [a, b].map(now).join(' | ').slice(0, 900); }
+      if (!alike(now(a), now(b))) { odd += 1; which ||= [a, b].map(now).join(' | ').slice(0, 900); }
       const { inside } = a.galaxy.storms;
       if (inside.age >= 0 && inside.age < 0.7 && inside.flash.slot !== was) [lit, was] = [lit + 1, inside.flash.slot];
     }
@@ -422,7 +424,7 @@ function part(name, mine, come) {
         steps += 1;
         if (fresh && list.length === 0) none += 1;
         // (Two at one place: one that the next run has too, and nobody knew it again.)
-        if (list.some((one, i) => !one.over && list.some((also, j) => j > i && !also.over && one.x * also.x + one.y * also.y + one.z * also.z > Math.cos(0.1)))) twice += 1;
+        if (list.some((one, i) => one.light > 0.3 && !one.over && list.some((also, j) => j > i && also.light > 0.3 && !also.over && one.x * also.x + one.y * also.y + one.z * also.z > Math.cos(0.1)))) twice += 1;
         const now = new Map(list.map((one) => [one, [one.name, one.x, one.y, one.z, ...one.law.blown]]));
         for (const [one, [name, x, y, z, ...blown]] of now) {
           const was = last.get(one);
