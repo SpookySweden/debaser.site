@@ -36,8 +36,10 @@ const WIDER: Readonly<Record<string, readonly string[]>> = {
 };
 const rowsOf = (letter: string): readonly string[] | undefined => WIDER[letter] ?? FACE[letter];
 const stepOf = (letter: string): number => (rowsOf(letter)?.[0].length ?? LETTER.w) + LETTER.gap;
-/** A ringed world's ring reaches so many of its radii: its name stands off the ring, and the dots that pick it go round it. */
-const RINGED = 2.3;
+/** A ringed world's ring reaches so many of its radii: its name stands off the ring, and the dots that pick it go round it. (Not right beside it, its ball over so many cells: off the ring would be off the picture.) */
+const RINGED = 2.3, BESIDE = 30;
+/** How far a world drawn `rad` cells large reaches, its ring with it. */
+const reachOf = (rad: number, ring: boolean): number => (ring && rad > 1.2 && rad < BESIDE ? rad * RINGED : rad);
 
 type Item = { p: number; text: string; x: number; y: number; r: number; big: boolean; rank: number };
 const MOST = 24;
@@ -146,7 +148,7 @@ export function drawNames(galaxy: StarState, picker: Picker, pixels: Uint32Array
   if (!Number.isNaN(sunX) && sunX >= 0 && sunX < w && sunY >= 0 && sunY < h) item(SUN, says.name, sunX, sunY, galaxy.sunR, over === SUN, over === SUN ? 1 : 2);
   for (let n = 0; n < pairPick.n; n += 1) if (pairPick.k[n] === k && pairPick.sx[n] >= 0 && pairPick.sx[n] < w && pairPick.sy[n] >= 0 && pairPick.sy[n] < h) item(PARTNER, `${says.name} B`, pairPick.sx[n], pairPick.sy[n], 2, false, 20);
   for (const world of says.worlds) {
-    const x = galaxy.pickX[world.p], y = galaxy.pickY[world.p], r = galaxy.pickR[world.p] * (galaxy.systems[k].planets[world.p].ring && galaxy.pickR[world.p] > 1.2 ? RINGED : 1);
+    const x = galaxy.pickX[world.p], y = galaxy.pickY[world.p], r = reachOf(galaxy.pickR[world.p], galaxy.systems[k].planets[world.p].ring);
     // (A ball as large as the picture needs its name still: where it stands beside it.)
     if (!(x >= 0 && x < w && y >= 0 && y < h) || (world.p !== picked && covered(k, world.p, x, y))) continue;
     const big = world.p === picked || world.p === over;

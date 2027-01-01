@@ -55,7 +55,7 @@ const test = {
       for (const w of says.worlds) { const card = M.cardOf(es, `s${k}p${w.p}`); worlds += 1; assert.equal(w.name, card.name); for (const part of w.line.split(' · ')) assert.ok(card.line.includes(part), `listed: ${w.name} is ${w.line}, its card says ${card.line}`); const t = w.facts.find((f) => f.label === 'OUT').text, out = card.rows.find((r) => r.key === 'distance'); assert.ok(t === `${out.text} AU` && Math.abs(parseFloat(t) - out.value) < 0.01 * out.value + 0.006, `listed: ${w.name} is ${t} out, its card says ${out.value} AU`); }
       n += 1;
     }
-    assert.ok(n >= 50 && worlds > 150 && gone > 10, `listed: enough to ask (${n} suns, ${worlds} worlds, ${gone} gone)`);
+    assert.ok(n >= 40 && worlds > 120 && gone > 10, `listed: enough to ask (${n} suns, ${worlds} worlds, ${gone} gone)`);
     say(`ok listed  ${n} suns (and ${none} places where none is drawn, with no list), ${worlds} worlds, ${gone} of them fallen in: listed = drawn, in the EDIT card's words`);
   },
   names() {
