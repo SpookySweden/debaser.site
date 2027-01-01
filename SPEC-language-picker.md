@@ -18,7 +18,17 @@ the KINO embed sources specifically, with a full fallback chain so something alw
   forbid keeping a copy on the server to serve to other users. So the shared cache described below is NOT allowed.
 - **Wyzie** (a possible second source): free keys give 1000 requests a day, but its terms forbid one key for many users and
   re-hosting files.
-- Which way to take is the owner's decision, not yet made. The subtitle route is not built.
+- **VidSrc** takes `ds_lang` in its address (seen: French drawn on the picture), and `sub_url` for an outside file
+  (its docs, not tried). `ds_lang=off` does nothing: it starts in English.
+- **NontonGo** documents no language, file or messages, and did not start a film in three tries.
+- **Decided (Luke, 2027-01-01):** VidLink's own subtitles, no OpenSubtitles, nothing paid, and a free way for the rest.
+
+## Built (2027-01-01)
+
+A SUBTITLES picker under WATCH, kept in the browser; VidSrc is opened with that language, in a room too, each viewer
+their own (`app/lib/web/embed-language.ts`); VidLink is listed above VidSrc when English subtitles are wanted. Not built:
+badges, sound and auto settings (no source can be told them), any subtitle route, a viewer's own file. Proof:
+`scripts/check-web-language-prefs.cjs`, `scripts/drive-kino-language.cjs`.
 
 ## Settled (Luke's answers, 2026-12-28)
 
