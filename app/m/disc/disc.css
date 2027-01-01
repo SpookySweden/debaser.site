@@ -428,6 +428,13 @@
   padding: 0 calc(var(--spacing) * 1.5);
 }
 
+/* The way home stands apart from the other words: a key, as the keys on the whole record are. */
+.disc-word-home {
+  margin-left: calc(var(--spacing) * 1);
+  text-decoration: none;
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
 .disc-parts {
   position: relative;
   display: flex;

@@ -72,7 +72,7 @@ const PARTS = {
 
   /** What somebody new to it is shown, one picture at a time, and asked what he would do. */
   async reader(browser) {
-    const { page, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
+    const { page, touch, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
     await go('/m/disc/music?tab=files');
     await page.click('button[aria-label="Play DRIVE SONG 1"]');
     await page.tap('[data-disc-home]');
@@ -82,6 +82,12 @@ const PARTS = {
     await page.waitForSelector('.phone-forum-list article');
     await sleep(1200);
     await look(page, '1-open');
+    // As far as the head dips by itself.
+    await hold(touch, [110, 30], [110, 52], 120);
+    await sleep(150);
+    await look(page, '1b-dip');
+    await touch('touchEnd');
+    await sleep(500);
     await page.locator('.disc-page[data-up]').evaluate((node) => node.scrollTo(0, 700));
     await sleep(400);
     await look(page, '2-far-down');

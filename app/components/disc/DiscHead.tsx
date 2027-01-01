@@ -52,7 +52,7 @@ export default function DiscHead({
             BACK
           </button>
         ) : null}
-        <button type="button" className="disc-word" onClick={onHome} aria-label="Home: back to the whole record" data-disc-home data-explain="Goes back to the whole record. Pulling this line down does the same.">
+        <button type="button" className="disc-word disc-word-home" onClick={onHome} aria-label="Home: back to the whole record" data-disc-home data-explain="Goes back to the whole record. Pulling this line down does the same.">
           HOME
         </button>
       </div>
