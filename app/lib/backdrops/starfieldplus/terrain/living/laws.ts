@@ -20,8 +20,8 @@ export const LIVE = {
   takes: { meadow: 30, wood: 70, stone: 8, reed: 10, worn: 5, black: 6 }, healed: 900,
   /** It is open sky's own again after: a share a day of what is more than `keeps` percent of its room sinks down to the water table, and of that so much a day comes out at the spring below (a slow store of some 45 days: the usual for hill country). */
   keeps: 60, sinks: 10, springs: 45,
-  /** What a warm day drinks (sixteenths of mm for each tenth of a degree, over 12 hours of light: 4.5 mm at 20 degrees). */
-  drinks: 0.36,
+  /** What a warm day drinks (sixteenths of mm for each tenth of a degree, over 12 hours of light: 3.2 mm at 20 degrees, some 750 mm a year in a land of 13 degrees). */
+  drinks: 0.26,
   /** How fast water goes: down a hillside, in a brook (m a second). A brook begins where so many cells drain to it. */
   overland: 0.08, brook: 1.2, begins: 80,
   /** GRASS: the most it makes on a good day (kg a hectare), what never goes (roots and foot), the most that stands; withers so much of a day (in 1,000) when thirsty, when cold, by age; straw rots so much of a day when warm and wet. */

@@ -17,7 +17,7 @@ export function greenDay(m: Maps, w: Weather, T: Int16Array): void {
     const out = Math.floor(dies + dice), gone = Math.floor(rot + dice); green[c] = clamp(g + Math.floor(up + dice) - out, 40, G.most); straw[c] = clamp(straw[c] + out - gone, 0, G.most);
     if (m.wood[c] > 0) { const f = LIVE.litter, more = (f.falls * m.wood[c]) / 100, less = (litter[c] * f.rots * clamp(t, 0, 200) * (30 + floor[c])) / 100000 / 200 / 50; litter[c] = clamp(litter[c] + Math.floor(more + dice) - Math.floor(less + dice), 0, f.most); }
     // HOW WET the fuel is: soaked by rain, then day by day nearer to what the air gives it.
-    const fell = w.rain > 0 && T[c] >= LIVE.snows && w.storm === null ? w.rain : m.wetted[c]; const air = clamp(whole(30 - t / 14), 6, 30);
+    const fell = w.rain > 0 && T[c] >= LIVE.snows && w.storm === null ? w.rain : m.wetted[c]; const air = clamp(whole(28 - t / 11), 6, 28);
     if (fell > 2 * MM || snow[c] > 0) { damp[c] = 100; floor[c] = Math.min(100, floor[c] + whole(fell / MM) * 6 + (snow[c] > 0 ? 20 : 0)); } else { damp[c] = air + Math.floor(Math.max(0, damp[c] - air) * 0.55); floor[c] = air + Math.floor(Math.max(0, floor[c] - air) * 0.86); }
     if (ash[c] > 0 && ash[c] < 20000) ash[c] += 1;
     if (ash[c] > 700 && m.wood[c] < m.woodTo[c] && (c + turn) % 180 === 0) m.wood[c] += 1;

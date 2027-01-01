@@ -13,6 +13,7 @@ export type Flow = {
   gathers: Int32Array; brook: Uint8Array; /** The brook a cell's water reaches first, and decimetres over it. */ at: Int32Array; over: Int32Array;
   /** Where land beyond the edge sends its water in: the cell, how many cells of land. */
   inlets: readonly (readonly [number, number])[];
+  /** Square metres its greatest river drains. */ great: number;
   /** Metres from bank to bank and decimetres from bed to bank. */
   wide: Float32Array; bank: Float32Array;
   /** Shelter from a wind from each of eight sides: how much new snow lies there, 1,000 the mean. */
@@ -34,8 +35,16 @@ export function flowOf(P: Piece, of: (i: number, j: number) => Square): Flow {
   for (let c = 0; c < M; c += 1) { const x = c % N, y = (c - x) / N; let best = 0; for (let d = 0; d < 8; d += 1) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const q = Y * N + X, fall = ((level[c] - level[q]) * 1000) / far[d]; if (fall > best) { best = fall; to[c] = q; } } }
   const keys = new Float64Array(M); for (let c = 0; c < M; c += 1) keys[c] = (LOW * 4 - level[c]) * 65536 + c; keys.sort(); const order = Int32Array.from(keys, (k) => k % 65536);
   // HOW MUCH LAND. Where a river the land knows comes in over the edge with more than the piece itself has given it, the rest comes from beyond.
-  const gathers = new Int32Array(M).fill(1), inlets: [number, number][] = [];
-  for (const c of order) { const x = c % N, y = (c - x) / N, all = drains[c] / area; if (drains[c] > 0 && (x < 3 || y < 3 || x > N - 4 || y > N - 4) && to[c] >= 0 && gathers[c] < all * 0.7) { const more = whole(all - gathers[c]); inlets.push([c, more]); gathers[c] += more; } if (to[c] >= 0) gathers[to[c]] += gathers[c]; }
+  const gathers = new Int32Array(M).fill(1), inlets: [number, number][] = [], told = new Uint8Array(M), rim = (c: number): boolean => { const x = c % N, y = (c - x) / N; return x < 4 || y < 4 || x > N - 5 || y > N - 5; };
+  for (const c of order) {
+    const all = drains[c] / area;
+    if (told[c] === 0 && all > 300 && rim(c) && to[c] >= 0 && gathers[c] < all * 0.7) {
+      const more = whole(all - gathers[c]); inlets.push([c, more]); gathers[c] += more;
+      // (The same river's other cells along the edge, and it where it goes on or leaves again, are not another one.)
+      const walk = [c]; told[c] = 1; for (const e of walk) { const x = e % N, y = (e - x) / N; for (let d = 0; d < 8; d += 1) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const q = Y * N + X; if (told[q] === 0 && drains[q] > drains[c] * 0.6) { told[q] = 1; walk.push(q); } } }
+    }
+    if (to[c] >= 0) gathers[to[c]] += gathers[c];
+  }
   const brook = new Uint8Array(M), at = new Int32Array(M).fill(-1), over = new Int32Array(M), wide = new Float32Array(M), bank = new Float32Array(M);
   for (let c = 0; c < M; c += 1) { if (deep[c] === 255 || gathers[c] >= LIVE.begins) brook[c] = 1; const half = 0.00105 * Math.sqrt(gathers[c] * area); wide[c] = 2 * half; bank[c] = 10 * (0.16 + 0.13 * half); }
   for (let k = M - 1; k >= 0; k -= 1) { const c = order[k]; at[c] = brook[c] === 1 ? c : to[c] >= 0 ? at[to[c]] : -1; over[c] = at[c] < 0 ? 9999 : Math.max(0, high[c] - high[at[c]]); }
@@ -43,5 +52,5 @@ export function flowOf(P: Piece, of: (i: number, j: number) => Square): Flow {
   const had = new Map<number, Uint16Array>(), shelter = (wind: number): Uint16Array => { const was = had.get(wind); if (was !== undefined) return was; const out = new Uint16Array(M), f = new Float64Array(M); let sum = 0;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; let up = 0, down = 0; for (let k = 2; k <= 12; k += 2) { const a = x - DX[wind] * k, b = y - DY[wind] * k, u = x + DX[wind] * k, v = y + DY[wind] * k; if (a >= 0 && b >= 0 && a < N && b < N) up = Math.max(up, ((high[b * N + a] - high[c]) * 100) / (far[wind] * k)); if (u >= 0 && v >= 0 && u < N && v < N) down = Math.max(down, ((high[v * N + u] - high[c]) * 100) / (far[wind] * k)); } const s = Math.max(-1, Math.min(1, (up - down) / 25)); f[c] = s > 0 ? 1 + (LIVE.lee - 1) * s : 1 + (1 - LIVE.bare) * s; sum += f[c]; }
     for (let c = 0; c < M; c += 1) out[c] = whole((f[c] * 1000 * M) / sum); had.set(wind, out); return out; };
-  return { order, to, gathers, brook, at, over, inlets, wide, bank, shelter };
+  return { order, to, gathers, brook, at, over, inlets, great: drains.reduce((a, b) => Math.max(a, b), 0), wide, bank, shelter };
 }

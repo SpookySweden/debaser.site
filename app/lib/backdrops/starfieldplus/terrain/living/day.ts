@@ -16,9 +16,11 @@ export function nextDay(m: Maps): Weather {
   const w = weatherOf(m.P, m.sky, m.day); let live = lives.get(m); if (live === undefined) { live = new Map(); lives.set(m, live); }
   for (let c = 0; c < 65536; c += 1) { T[c] = w.warm + m.off[c]; m.wetted[c] = w.storm === null ? 0 : Math.min(30000, whole((w.rain * 2 * inStorm(w.storm, c)) / 256)); }
   waterDay(m, w, T); floods(m); drought(m); fireDay(m, w, live); greenDay(m, w, T); if (m.herds.length > 0) herdsDay(m);
-  m.day += 1; if (m.day % YEAR === 0) { m.years.push(m.most.slice()); if (m.years.length > LIVE.years) m.years.shift(); m.most.fill(0); if (m.years.length === LIVE.years) for (let c = 0; c < 65536; c += 1) { if (m.F.brook[c] === 0) continue; const v = m.years.map((y) => y[c]).sort((a, b) => a - b); m.usual[c] = v[LIVE.years >> 1]; } }
+  m.day += 1; if (m.day % YEAR === 0) { m.years.push(m.most.slice()); if (m.years.length > LIVE.years) m.years.shift(); m.most.fill(0); if (m.years.length === LIVE.years) for (let c = 0; c < 65536; c += 1) { if (m.F.brook[c] === 0) continue; const v = m.years.map((y) => y[c]).sort((a, b) => a - b); m.usual[c] = v[LIVE.years >> 1]; } usualOf(m); }
   return w;
 }
+/** (A brook on which no storm fell in those years has made its bed in the years before them: none is narrower than the valley's brooks are for as much land.) */
+function usualOf(m: Maps): void { const by: number[] = []; for (let c = 0; c < 65536; c += 7) if (m.F.brook[c] === 1 && m.holds[c] > 0) by.push(m.usual[c] / m.F.gathers[c]); by.sort((a, b) => a - b); const mid = by[by.length >> 1] ?? 0; for (let c = 0; c < 65536; c += 1) if (m.F.brook[c] === 1) m.usual[c] = Math.max(m.usual[c], mid * m.F.gathers[c], 1); }
 /** A DRY TIME is on when the meadows' ground holds under a third of what it can for three weeks; it is over when that is half again. */
 function drought(m: Maps): void {
   let s = 0, n = 0; for (let c = 3; c < 65536; c += 53) if (m.P.meadow[c] > 50 && m.holds[c] > 0) { s += m.soil[c] / m.holds[c]; n += 1; } const has = n === 0 ? 1 : s / n; m.dryDays = has < 0.33 ? m.dryDays + 1 : has > 0.5 ? 0 : m.dryDays;

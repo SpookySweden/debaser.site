@@ -10,7 +10,7 @@ import { YEAR } from './weather';
 
 const KILO = 1000000;
 /** Kilos a mouth can get on a cell. */
-export function kilos(m: Maps, c: number): number { if (m.snow[c] > 50 * MM || m.flood[c] > 0) return 0; const v = m.green[c] + m.straw[c] - LAWS.foot; return v <= 0 ? 0 : Math.floor((v * m.P.area * open(m, c)) / KILO); }
+export function kilos(m: Maps, c: number): number { if (m.snow[c] > 120 * MM || m.flood[c] > 0) return 0; const v = m.green[c] + m.straw[c] - LAWS.foot; return v <= 0 ? 0 : Math.floor((v * m.P.area * open(m, c)) / KILO); }
 export function herdsDay(m: Maps): void {
   const { L, P } = m, doy = m.day % YEAR, key = P.seed + 977;
   for (const H of m.herds) {
@@ -23,11 +23,11 @@ export function herdsDay(m: Maps): void {
       if (want <= 0) break; const t = Math.min(want, k), ha = Math.ceil((t * KILO) / (P.area * open(m, c))), a = Math.min(m.green[c], Math.ceil((ha * (m.green[c] + 400)) / (m.green[c] + m.straw[c] + 400))); want -= t; m.green[c] -= a; m.straw[c] = Math.max(0, m.straw[c] - (ha - a)); m.eaten[c] = Math.min(30000, m.eaten[c] + ha); m.eater[c] = H.no; m.worn[c] += H.many >> 1; if (first < 0) { first = c; H.x = x; H.y = y; }
     }
     if (first >= 0) { H.at = first; for (const way of [wayDown(L.water, first), wayDown(L.night, first)]) for (const c of way) m.worn[c] += H.many * 2; }
-    const short = Math.max(0, want); H.short += short; H.hungry = short > need / 4 ? H.hungry + 1 : Math.max(0, H.hungry - 1);
+    const short = Math.max(0, want); H.short += short; H.hungry = short > need / 4 ? H.hungry + 1 : 0;
     /* BIRTHS in the second month of grass, by how the year before fed them; DEATHS all year, more when there are more than the land feeds well, and by hunger. */
     if (doy === 45) { const fed = Math.max(0, 1 - (H.short * 4) / (need * YEAR)); H.many += Math.floor((H.many * LIVE.calves * fed) / 100 + pick(100, key, m.day, H.no) / 100); H.short = 0; }
-    if (m.day % 10 === 3) { const crowd = H.many / own.many, rate = (LIVE.dies * crowd * 10) / YEAR / 100 + (H.hungry > 15 ? 0.03 : 0); H.many -= Math.min(H.many, Math.floor(H.many * rate + pick(100, key + 5, m.day, H.no) / 100)); }
-    if (H.hungry === 30) { const c = L.grounds[own.home].seed, b = burntShare(m, own.grounds); m.book.push({ no: m.book.length, day: m.day, what: 'hunger', at: c, size: H.many, because: b.no >= 0 && b.share >= 15 ? [[b.no, b.share]] : m.dry >= 0 ? [[m.dry, 100]] : [], says: { herd: H.no, snow: m.snow[H.at] > 50 * MM ? 1 : 0 } }); }
+    if (m.day % 10 === 3) { const crowd = H.many / own.many, rate = (LIVE.dies * crowd * 10) / YEAR / 100 + (H.hungry > 25 ? 0.03 : 0); H.many -= Math.min(H.many, Math.floor(H.many * rate + pick(100, key + 5, m.day, H.no) / 100)); }
+    if (H.hungry === 30) { const c = L.grounds[own.home].seed, b = burntShare(m, own.grounds); m.book.push({ no: m.book.length, day: m.day, what: 'hunger', at: c, size: H.many, because: b.no >= 0 && b.share >= 15 ? [[b.no, b.share]] : m.dry >= 0 ? [[m.dry, 100]] : [], says: { herd: H.no, snow: m.snow[H.at] > 120 * MM ? 1 : 0 } }); }
   }
 }
 function burntShare(m: Maps, grounds: readonly number[]): { no: number; share: number } { const by = new Map<number, number>(); let all = 0; for (const g of grounds) for (const c of m.L.grounds[g].cells) { all += 1; if (m.ash[c] > 0 && m.ash[c] < 150 && m.burntBy[c] >= 0) by.set(m.burntBy[c], (by.get(m.burntBy[c]) ?? 0) + 1); } let no = -1, n = 0; for (const [k, v] of by) if (v > n) { no = k; n = v; } return { no, share: all === 0 ? 0 : Math.floor((n * 100) / all) }; }
