@@ -39,7 +39,7 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
       <div className="way-show-under">
         {/* (Its room is there from the start: what comes or goes here moves nothing.) */}
         <p className="way-show-says" role="status" data-stands={state === 'stands' || undefined}>
-          {state === 'stands' ? 'Press ▶ in the picture to start it.' : state === 'runs' ? '' : 'It is starting…'}
+          {state === 'stands' ? 'Press ▶ in the picture.' : state === 'runs' ? '' : 'It is starting…'}
         </p>
         <h2>{thing.title}</h2>
         <p className="way-facts">
@@ -48,7 +48,7 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
         </p>
         {film ? (
           <p className="way-words" role="group" aria-label="Does it not play? Another player">
-            <span>Does it not play?</span>
+            <span>Not playing?</span>
             {PLAYERS.map((each, index) => (
               <button key={each.id} type="button" aria-pressed={now.player === each.id} aria-label={`Player ${index + 1}`} onClick={() => onChange({ ...now, player: each.id })} data-explain="Plays the same thing in another player.">
                 {index === 0 || now.player === each.id ? each.label : index + 1}

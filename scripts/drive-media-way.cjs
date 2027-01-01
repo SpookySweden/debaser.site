@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|feel> [--theme dark|default] [--size 390x844] [--answers <folder>] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|feel> [--theme dark|default] [--size 390x844] [--gpu]
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * feel   frames while it moves, the processor slowed four times (on a built site: --built)
- * Without --answers the lists are made up here; with it they are a folder of the site's own recorded answers.
+ * The lists are the site's own recorded answers where a folder Temp/way-answers holds them, else made up here (always for `hold`).
  */
 const { chromium } = require('playwright-core');
 const { existsSync, mkdirSync, readFileSync } = require('node:fs');
@@ -19,7 +19,9 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('l
 const PART = opt('--part', 'hold');
 const THEME = opt('--theme', 'dark');
 const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
-const ANSWERS = opt('--answers', '');
+// (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
+const KEPT = join(__dirname, '..', 'Temp/way-answers');
+const ANSWERS = PART !== 'hold' && existsSync(KEPT) ? KEPT : '';
 const OUT = join(__dirname, '..', 'Temp/shots/media-way');
 mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';

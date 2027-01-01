@@ -346,6 +346,7 @@
 /* ------------------------------------------------------------------------------------------ go on with */
 .way-goon {
   display: flex;
+  align-items: flex-start;
   gap: calc(var(--spacing) * 3);
   margin: 0 calc(var(--way-side) * -1);
   padding: 0 var(--way-side);
@@ -359,7 +360,7 @@
   text-align: left;
 }
 
-.way-goon[data-wide] button {
+.way-goon button[data-wide] {
   width: 58vw;
 }
 
