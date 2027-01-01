@@ -90,9 +90,9 @@ fs.rmSync(PLANT, { recursive: true, force: true });
 fs.cpSync(OUT, PLANT, { recursive: true });
 const file = path.join(PLANT, 'backdrops', 'cyclical', 'darkmatter.js');
 const text = fs.readFileSync(file, 'utf8');
-const from = 'nextThreads(own.next, own.shown, own.snap, wide, tall, finer)';
+const from = '(own.next, own.shown, own.snap, wide, tall, finer)';
 assert.ok(text.includes(from), 'the plant has something to break');
-fs.writeFileSync(file, text.replace(from, 'nextThreads(own.next, own.shown, field, wide, tall, finer)'));
+fs.writeFileSync(file, text.replace(from, '(own.next, own.shown, field, wide, tall, finer)'));
 // (a fresh process: the engine keeps state)
 const { execFileSync } = require('node:child_process');
 const planted = Number(execFileSync(process.execPath, [__filename, '--plant', PLANT], { encoding: 'utf8' }).trim().split('\n').pop());
