@@ -18,8 +18,8 @@ export const LIGHT = 1.25;
 export const ANY_SUN = {
   on: false as boolean,
   /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
-  shines: 600,
-  faint: 0.16,
+  shines: 850,
+  faint: 0.26,
   /** The widest one spills over its dot (in dots), and how hard its edge is. */
   spill: 13,
   crisp: 1.15,
@@ -29,7 +29,7 @@ export const ANY_SUN = {
   dust: 6,
   most: 130,
   /** So faint a glow (of 255) is none. */
-  none: 5,
+  none: 3,
   /** Nearer than so many light-years one goes out softly as it is passed. */
   near: 9,
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */

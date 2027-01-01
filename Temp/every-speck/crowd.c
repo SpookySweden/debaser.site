@@ -39,7 +39,7 @@ static inline u32 num(i32 a, i32 b, i32 c, u32 s) { return mix((u32)a * 0x9e3779
 static inline f64 hills(f64 x, f64 y, f64 z, f64 wide, u32 s) {
   const f64 X = __builtin_floor(x / wide), Y = __builtin_floor(y / wide), Z = __builtin_floor(z / wide), u = x / wide - X, v = y / wide - Y, w = z / wide - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w); const i32 i = (i32)X, j = (i32)Y, k = (i32)Z; f64 g[4];
   for (i32 n = 0; n < 4; n += 1) { const f64 p = num(i, j + (n & 1), k + (n >> 1), s) * PART, q = num(i + 1, j + (n & 1), k + (n >> 1), s) * PART; g[n] = p + (q - p) * a; } const f64 lo = g[0] + (g[1] - g[0]) * b, hi = g[2] + (g[3] - g[2]) * b; return lo + (hi - lo) * c; }
-static f64 cloudAt(u32 seed, f64 x, f64 y, f64 z) { const f64 s = hills(x, y, z, 1400, seed ^ 0x51ed270bu) * 0.56 + hills(x, y, z, 460, seed ^ 0x2c1b3c6du) * 0.44, t = s < 0.3 ? 0 : s > 0.78 ? 1 : (s - 0.3) / 0.48; return 0.1 + 5.2 * t * t * t; }
+static f64 cloudAt(u32 seed, f64 x, f64 y, f64 z) { const f64 s = hills(x, y, z, 1400, seed ^ 0x51ed270bu) * 0.56 + hills(x, y, z, 460, seed ^ 0x2c1b3c6du) * 0.44, t = s < 0.3 ? 0 : s > 0.78 ? 1 : (s - 0.3) / 0.48; return 0.25 + 4.8 * t * t * t; }
 static inline f64 upOf(f64 up, f64 high) { const f64 v = up / high, q = 1 / (1 + 0.5 * v * v); return q * q; }
 static inline f32 floorOf(f32 v) { return __builtin_floorf(v); }
 static inline f32 rootOf(f32 v) { return __builtin_sqrtf(v); }

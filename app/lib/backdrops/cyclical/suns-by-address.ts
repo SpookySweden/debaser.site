@@ -81,11 +81,11 @@ function hills(x: number, y: number, z: number, wide: number, s: number): number
   const p = row(0, 0), q = row(1, 0), r = row(0, 1), t = row(1, 1), lo = p + (q - p) * b, hi = r + (t - r) * b;
   return lo + (hi - lo) * c;
 }
-/** How many times thicker than the mean they lie at a place: a tenth in a gap, some five times in a cloud. */
+/** How many times thicker than the mean they lie at a place: a quarter in a gap, some five times in a cloud. */
 export function cloudAt(seed: number, x: number, y: number, z: number): number {
   const s = hills(x, y, z, 1400, seed ^ 0x51ed270b) * 0.56 + hills(x, y, z, 460, seed ^ 0x2c1b3c6d) * 0.44;
   const t = s < 0.3 ? 0 : s > 0.78 ? 1 : (s - 0.3) / 0.48;
-  return 0.1 + 5.2 * t * t * t;
+  return 0.25 + 4.8 * t * t * t;
 }
 /** How thick they lie `up` light-years out of the disc's middle, for a kind that lies `high`. */
 export const upOf = (up: number, high: number): number => { const v = up / high, q = 1 / (1 + 0.5 * v * v); return q * q; };
