@@ -77,13 +77,13 @@
   font-size: var(--text-heading);
 }
 
+/* (They take what the words leave, so they never lie over them.) */
 .way-door-pics {
-  position: absolute;
-  left: var(--way-side);
-  bottom: calc(var(--spacing) * 3);
+  flex: 1;
+  min-height: 0;
   display: flex;
   gap: calc(var(--spacing) * 2);
-  height: 42%;
+  margin: calc(var(--spacing) * 3) 0;
 }
 
 .way-door-pics .way-pic {
@@ -115,14 +115,14 @@
 
 .way-all .way-goon :is(button, .way-opens) {
   display: block;
-  width: 27vw;
+  width: 21vw;
 }
 
 .way-all li {
   flex: none;
 }
 
-.way-all .way-pic {
+.way-all .way-goon .way-pic {
   aspect-ratio: 1;
 }
 
@@ -133,8 +133,12 @@
   white-space: nowrap;
 }
 
+.way-doors > .way-all ~ button {
+  padding-top: calc(var(--spacing) * 3);
+}
+
 .way-all ~ button .way-door-pics {
-  height: 38%;
+  margin-block: calc(var(--spacing) * 2);
 }
 
 /* ------------------------------------------------------------------------------------------ words one can touch */
