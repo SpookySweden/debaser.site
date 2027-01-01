@@ -224,6 +224,8 @@ const put = (path, content) => {
   writeFileSync(join(post, 'match-guard.beat'), '1');
   ok('match guard: a fresh beat, Windows is not even asked', !guardWanted(post, Date.now(), () => { throw new Error('asked'); }));
   ok('match guard: silent for three minutes and none running, replaced', guardWanted(post, Date.now() + 180_000, none));
+  ok('match guard: what is looked for is this very script, so that another copy of it never counts', guardWanted(post, Date.now() + 180_000, (script) => script === join(post, 'tools', 'match-guard.ps1')) === false);
+  ok('match guard: silent for ninety seconds is already old (a new one within two minutes of the old one going)', guardWanted(post, Date.now() + 90_000, none));
   writeFileSync(join(post, 'match-guard.off'), '');
   ok('match guard: switched off, none', !guardWanted(post, Date.now() + 180_000, none));
   rmSync(post, { recursive: true, force: true });
