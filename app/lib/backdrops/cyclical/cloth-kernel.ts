@@ -1,5 +1,5 @@
 import { DOTS, NUMBERS, type ClothIndex, type StarTile, type Tile } from './cloth-file';
-import type { CardSaid } from './cloth-card';
+import type { CardSaid, Shown } from './cloth-card';
 import type { ClothView, V3 } from './cloth-hand';
 import { aboutWeights, BAYER, DEEP, depthOf, EVERY, FARTHEST, FIRST, GROUND, HIDDEN, inkScale, levelsNow, NEAREST, SCALE, SHINE, STAR_INKS, STEPS, SWAP, THICK, TONES, type LevelNow } from './cloth-laws';
 import { KERNEL } from './cloth-kernel-code';
@@ -76,7 +76,7 @@ export class ClothKernel {
 
   get lost(): boolean { return false; }
 
-  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly (readonly [string, number])[] = []): CardSaid {
+  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly Shown[] = []): CardSaid {
     const x = this.x;
     const s = this.sized;
     if (s === null || this.tiles === 0) throw new Error('no room made');
@@ -144,7 +144,7 @@ export class ClothKernel {
     }
   }
 
-  private stars(view: ClothView, depth: number, levels: readonly LevelNow[], shown: readonly (readonly [string, number])[]): number {
+  private stars(view: ClothView, depth: number, levels: readonly LevelNow[], shown: readonly Shown[]): number {
     const s = this.sized;
     if (s === null) return 0;
     const { cells, high, gw, gh, picture } = s;
@@ -153,7 +153,7 @@ export class ClothKernel {
     const N = gw * gh;
     const own = (far: number) => depth - Math.log(Math.max(far, NEAREST) / lens) / Math.log(4);
     let lit = 0;
-    for (const [name, many] of shown) {
+    for (const [name, many, here] of shown) {
       const held = this.galaxies.get(name);
       if (!held) continue;
       const { level, tile } = held;
@@ -186,7 +186,7 @@ export class ClothKernel {
         const left = Math.min(1, lens / dist);
         const root = (q[at + 6] & 0xffff) / 65535;
         const gone = q[at + 9] !== 0 ? ease(clip((own(Math.sqrt(tx * tx + ty * ty + tz * tz)) - l.next) / 0.5)) : 0;
-        let shine = clip(dist / NEAREST - 1) * clip((FARTHEST - dist) / 2) * clip((1 - (q[at + 7 + 1] & 0xffff) / 65535) * 8 + 0.5) * glide * (1 - gone) * Math.min(SHINE, 16 ** (deep - 4)) * ease(clip(deep - 3)) * left * left;
+        let shine = clip(dist / NEAREST - 1) * clip((FARTHEST - dist) / 2) * clip((1 - (q[at + 7 + 1] & 0xffff) / 65535) * 8 + 0.5) * glide * (1 - gone) * Math.min(SHINE, 16 ** (deep - 4)) * ease(clip(deep - 3)) * left * left * here;
         shine *= Math.min(1, 0.055 * Math.max(root, 0.0001) ** -1.6);
         if (shine < 0.0015) continue;
         const z = Math.max(0, Math.min(STEPS - 1.001, Math.log(Math.max(dist, FIRST) / FIRST) / Math.log(EVERY)));

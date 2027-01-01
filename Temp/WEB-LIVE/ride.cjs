@@ -21,17 +21,17 @@ function memory(pid) {
     const [cells, high] = size.split('x').map(Number);
     const server = await chromium.launchServer({ executablePath: exe, headless: true, args: ['--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] }); const browser = await chromium.connect(server.wsEndpoint());
     try {
-      const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log') console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
-      const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
+      const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log' && !/Failed to load/.test(m.text())) console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('response', (r) => { if (r.status() >= 400) bad[`${r.status()} ${r.url().replace(/^.*?\/\/[^/]*/, '').slice(0, 60)}`] = 1; }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
+      const bad = {}; const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
       if (args.includes('--memory')) { await page.goto(`${BASE}/forum`); await sleep(6000); note('the site as it is'); }
       if (args.includes('--slow')) { const c = await page.context().newCDPSession(page); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 30e6 / 8, uploadThroughput: 10e6 / 8 }); }
       const t0 = Date.now(); await page.goto(`${BASE}/omega/approach${by === 'own' ? '' : `?by=${by}`}`); await page.waitForFunction(() => ['open', 'floor', 'failed'].includes(document.querySelector('[data-said]')?.getAttribute('data-said')), null, { timeout: 60000 });
-      console.log(`${size} asked for ${by}: ${await page.locator('[data-said]').getAttribute('data-said')}, by ${await page.locator('[data-said]').getAttribute('data-by')}, after ${Date.now() - t0} ms; canvas ${await page.evaluate(() => { const c = document.querySelector('[data-said] canvas'); return `${c.width} x ${c.height} shown ${c.clientWidth} x ${c.clientHeight}`; })}`);
+      console.log(`${size} asked for ${by}: ${await page.locator('[data-said]').getAttribute('data-said')} ${await page.locator('[data-said]').getAttribute('data-why')}, by ${await page.locator('[data-said]').getAttribute('data-by')}, after ${Date.now() - t0} ms; canvas ${await page.evaluate(() => { const c = document.querySelector('[data-said] canvas'); return `${c.width} x ${c.height} shown ${c.clientWidth} x ${c.clientHeight}`; })}`);
       let draw = null; for (const w of page.workers()) if (await w.evaluate(() => String(self.onmessage).includes('wheel'))) draw = w; if (!draw) throw new Error('its drawing thread was not found');
       await draw.evaluate(() => { const post = self.postMessage.bind(self); self.postMessage = (m, ...r) => { if (m.kind === 'times') self.told = m; else post(m, ...r); }; self.onmessage({ data: { kind: 'times' } }); });
       const times = () => draw.evaluate(() => { self.onmessage({ data: { kind: 'times' } }); return self.told; });
       const mx = cells * 1.5, my = high * 1.5; await page.mouse.move(mx, my); const rows = [];
-      if (NEAR) { for (let n = 0; n < 110; n += 1) { await page.mouse.wheel(0, -100); await sleep(25); } await sleep(4000); await times(); }
+      if (NEAR) { for (let n = 0; n < 110; n += 1) { await page.mouse.wheel(0, -100); await sleep(25); } const t1 = Date.now(); let left = -1; for (let quiet = 0; quiet < 3 && Date.now() - t1 < 40000;) { await sleep(700); const t = await times(); if (t.between.length) { quiet = 0; left = t.missing.at(-1); } else quiet += 1; } console.log(`     every tile by the rope: ${left} still missing after ${Date.now() - t1} ms, at ${(await times()).second.toFixed(2)} s`); }
       // The same hand as fly.cjs's: notches in bursts, in and out and in again, drags between and during. (Near: to and fro over the last 1.5 s of the film.)
       const began = Date.now(); let n = 0, way = NEAR ? 1 : -1; const turns = NEAR ? 14 : 62;
       while (Date.now() - began < LONG * 1000) {
@@ -45,7 +45,7 @@ function memory(pid) {
         const off = b.filter((v, i) => i && Math.abs(v - b[i - 1]) > 10).length;
         console.log(`RIDE ${size} ${by} ${name}: ${b.length} pictures; the card ${at(k, 0.5).toFixed(1)} / one in twenty ${at(k, 0.95).toFixed(1)} / one in a hundred ${at(k, 0.99).toFixed(1)} / worst ${at(k, 1).toFixed(0)} ms (${k.length}); from one to the next ${at(b, 0.5).toFixed(1)} / ${at(b, 0.95).toFixed(1)} / ${at(b, 0.99).toFixed(1)} / worst ${at(b, 1).toFixed(0)}; over 20 ms ${(100 * b.filter((v) => v > 20).length / b.length).toFixed(0)} in 100; off the beat ${off}; this thread ${at(t, 0.5).toFixed(1)} / ${at(t, 0.95).toFixed(1)}; tiles waited for ${at(some.flatMap((r) => r.missing), 0.95)}; pieces at most ${(Math.max(...some.flatMap((r) => r.pieces)) / 1e6).toFixed(2)} M`);
       };
-      say('whole', () => true); for (const [a, b] of [[0, 3], [3, 5.5], [5.5, 8], [8, 9.6]]) say(`${a} to ${b} s`, (r) => r.second >= a && r.second < b);
+      console.log(`     refused: ${Object.keys(bad).join(', ') || 'nothing'}`); say('whole', () => true); for (const [a, b] of [[0, 3], [3, 5.5], [5.5, 8], [8, 9.6]]) say(`${a} to ${b} s`, (r) => r.second >= a && r.second < b);
       if (args.includes('--memory')) { note('after the ride'); console.log(`MEMORY ${size} ${by}, the whole browser in MB: ${held.join(', ')}`); }
     } catch (e) { red = 1; console.log(`RED ${size} ${by}: ${e.message.slice(0, 500)}`); } finally { await browser.close(); await server.close(); }
   }

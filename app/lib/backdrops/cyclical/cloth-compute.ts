@@ -1,4 +1,4 @@
-import type { CardSaid } from './cloth-card';
+import type { CardSaid, Shown } from './cloth-card';
 import { DOTS, NUMBERS, PATCH, PATCHES, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import type { ClothView, V3 } from './cloth-hand';
 import { aboutWeights, BAYER, DEEP, depthOf, EVERY, FARTHEST, FIRST, GROUND, HIDDEN, inkScale, levelsNow, NEAREST, SCALE, SHINE, STAR_INKS, STEPS, SWAP, THICK, TONES, type LevelNow } from './cloth-laws';
@@ -214,10 +214,10 @@ struct O { @builtin(position) at: vec4f, @location(0) @interpolate(flat, either)
 @vertex fn v(@location(0) to: vec4i, @location(1) fro: vec4i, @location(2) its: vec4f, @location(3) middle: vec4f, @location(4) range: vec4f) -> O {
   let none = O(vec4f(2.0, 2.0, 2.0, 1.0), vec4f(0.0)); let turn = mat3x3f(u.turn[0].xyz, u.turn[1].xyz, u.turn[2].xyz); let T = middle.xyz + turn * vec3f(to.xyz) * middle.w; let Q = middle.xyz + turn * vec3f(fro.xyz) * middle.w;
   let d = u.lens.y - log(max(length(Q), ${f(NEAREST)}) / u.lens.x) / LOG4; if (d <= max(3.0, range.x)) { return none; }
-  let glide = ease(clamp01((d - range.x) / (range.y - range.x))); let gone = ease(clamp01((u.lens.y - log(max(length(T), ${f(NEAREST)}) / u.lens.x) / LOG4 - range.z) / (range.w - range.z)));
+  let glide = ease(clamp01((d - range.x) / (range.y - range.x))); let gone = ease(clamp01((u.lens.y - log(max(length(T), ${f(NEAREST)}) / u.lens.x) / LOG4 - range.z) / 0.5));
   let e = mix(Q, T, glide); let dist = length(e); if (e.z <= 0.3 * dist) { return none; }
   let near = u.lens.x / max(e.z, 0.02); let left = min(1.0, u.lens.x / dist); var lit = clamp01(dist / ${f(NEAREST)} - 1.0) * clamp01((${f(FARTHEST)} - dist) / 2.0);
-  lit *= clamp01((1.0 - its.z) * 8.0 + 0.5) * glide * (1.0 - step(0.00001, its.w) * gone) * min(${f(SHINE)}, pow(16.0, d - 4.0)) * ease(clamp01(d - 3.0)) * left * left;
+  lit *= clamp01((1.0 - its.z) * 8.0 + 0.5) * glide * (1.0 - step(0.00001, its.w) * gone) * min(${f(SHINE)}, pow(16.0, d - 4.0)) * ease(clamp01(d - 3.0)) * left * left * range.w;
   let at = floor(e.xy * near * u.size.x + u.size * 0.5); if (lit <= 0.0 || at.x < 0.0 || at.y < 0.0 || at.x >= u.size.x || at.y >= u.size.y) { return none; }
   lit = min(1.0, 0.055 * pow(max(its.x, 0.0001), -1.6)) * lit * comes(stepOf(dist), (at + 0.5) / u.size * u.thick); if (lit < 0.0015) { return none; }
   let old = 1.0 - clamp01(its.y / 0.9); var c = mix(INKS[2], INKS[3], (old - 0.7) / 0.3); if (old < 0.35) { c = mix(INKS[0], INKS[1], old / 0.35); } else if (old < 0.7) { c = mix(INKS[1], INKS[2], (old - 0.35) / 0.35); }
@@ -408,7 +408,7 @@ export class ClothCompute {
   }
 
   /** One picture: the parts `ClothSight` found. `middles`: where each part's tile lies (by slot). */
-  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly (readonly [string, number])[] = [], show = true): CardSaid {
+  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly Shown[] = [], show = true): CardSaid {
     const s = this.sized;
     if (s === null || this.tiles === null) throw new Error('no room made');
     const { r, d, a, wide, lens } = view;
@@ -458,14 +458,14 @@ export class ClothCompute {
     this.shown.length = 0;
     this.many.length = 0;
     let galaxies = 0;
-    for (const [name, many] of stars) {
+    for (const [name, many, here] of stars) {
       const g = this.galaxies.get(name);
       if (!g || this.shown.length >= STARS) continue;
       const l = levels[g.level];
       const mid = this.seen(view, g.mid);
       const o = this.shown.length * STAR;
       const S = this.starCarry;
-      S[o] = mid[0]; S[o + 1] = mid[1]; S[o + 2] = mid[2]; S[o + 3] = g.step / wide; S[o + 4] = l.comes[0]; S[o + 5] = l.comes[1]; S[o + 6] = l.next; S[o + 7] = l.next + 0.5;
+      S[o] = mid[0]; S[o + 1] = mid[1]; S[o + 2] = mid[2]; S[o + 3] = g.step / wide; S[o + 4] = l.comes[0]; S[o + 5] = l.comes[1]; S[o + 6] = l.next; S[o + 7] = here;
       this.shown.push(g);
       this.many.push(Math.min(many, g.count));
       galaxies += Math.min(many, g.count);

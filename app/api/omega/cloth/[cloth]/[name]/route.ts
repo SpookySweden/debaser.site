@@ -7,12 +7,12 @@ import { clientAddress, makeRateLimiter } from '../../../../../lib/web/search/ra
  *
  *   GET /api/omega/cloth/<cloth>-<version>/<file>
  *     -> 200 with the file, kept by the browser for a year (the version is in the address); 404 for anything else;
- *        429 past 1,500 a minute from one address (a whole approach asks for some hundreds).
+ *        429 past 6,000 a minute from one address (the whole cloth is some 4,700 files, and a large window on a quick line asks for most of them).
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const perMinute = makeRateLimiter(1500, 60_000);
+const perMinute = makeRateLimiter(6000, 60_000);
 
 const words = (status: number, text: string) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 

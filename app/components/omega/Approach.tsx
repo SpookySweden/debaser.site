@@ -56,8 +56,10 @@ export default function Approach() {
     let open: By | null = null;
     draw.onmessage = (e: MessageEvent<ClothSaid>) => {
       if (gone) return;
-      if (e.data.kind === 'open') { open = e.data.by; setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; }
-      else if (e.data.kind === 'failed') { if (open !== null && open !== 'kernel') { setSaid('coming'); setAfter(open); } else fail(); }
+      if (e.data.kind === 'open') { open = e.data.by; setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
+      else if (e.data.kind === 'failed') {
+        holder.dataset.why = e.data.why;
+        if (open !== null && open !== 'kernel') { setSaid('coming'); setAfter(open); } else fail(); }
     };
     const off = canvas.transferControlToOffscreen();
     const asks = new URLSearchParams(window.location.search).get('by');

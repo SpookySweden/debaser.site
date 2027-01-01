@@ -197,7 +197,7 @@ void main() {
 }`;
 const STARS_V = `${ALL}
 layout(location = 0) in ivec3 to; layout(location = 1) in ivec3 from; layout(location = 2) in vec4 its; /* root of its luck, what it has left, its number, whether it lies under the finer cloth (in 65535ths) */
-uniform vec4 middle; uniform mat3 turn; uniform vec4 lens; uniform vec4 comes; /* from, to, the next's from, to */ uniform vec2 size; ${THROUGH}
+uniform vec4 middle; uniform mat3 turn; uniform vec4 lens; uniform vec4 comes; /* from, to, the next's from; how much of the tile has come in */ uniform vec2 size; ${THROUGH}
 flat out vec4 ink;
 const float LOG4 = ${f(Math.log(4))};
 const vec3 INKS[4] = vec3[4](${STAR_INKS.map((c) => `vec3(${c.map((v) => f(v)).join(', ')})`).join(', ')});
@@ -205,10 +205,10 @@ void main() {
   /* (Without a size of its own a point is no cell at all on Windows.) */ gl_PointSize = 1.0; ink = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vec3 T = middle.xyz + turn * vec3(to) * middle.w, F = middle.xyz + turn * vec3(from) * middle.w;
   float d = lens.y - log(max(length(F), ${f(NEAREST)}) / lens.x) / LOG4; if (d <= max(3.0, comes.x)) return;
-  float glide = ease(clamp((d - comes.x) / (comes.y - comes.x), 0.0, 1.0)), gone = ease(clamp((lens.y - log(max(length(T), ${f(NEAREST)}) / lens.x) / LOG4 - comes.z) / (comes.w - comes.z), 0.0, 1.0));
+  float glide = ease(clamp((d - comes.x) / (comes.y - comes.x), 0.0, 1.0)), gone = ease(clamp((lens.y - log(max(length(T), ${f(NEAREST)}) / lens.x) / LOG4 - comes.z) / 0.5, 0.0, 1.0));
   vec3 e = mix(F, T, glide); float dist = length(e); if (e.z <= 0.3 * dist) return;
   float near = lens.x / max(e.z, 0.02), left = min(1.0, lens.x / dist), lit = clamp(dist / ${f(NEAREST)} - 1.0, 0.0, 1.0) * clamp((${f(FARTHEST)} - dist) / 2.0, 0.0, 1.0);
-  lit *= clamp((1.0 - its.z) * 8.0 + 0.5, 0.0, 1.0) * glide * (1.0 - step(0.00001, its.w) * gone) * min(${f(SHINE)}, pow(16.0, d - 4.0)) * ease(clamp(d - 3.0, 0.0, 1.0)) * left * left;
+  lit *= clamp((1.0 - its.z) * 8.0 + 0.5, 0.0, 1.0) * glide * (1.0 - step(0.00001, its.w) * gone) * min(${f(SHINE)}, pow(16.0, d - 4.0)) * ease(clamp(d - 3.0, 0.0, 1.0)) * left * left * comes.w;
   vec2 at = floor(e.xy * near * size.x + size * 0.5); if (lit <= 0.0 || at.x < 0.0 || at.y < 0.0 || at.x >= size.x || at.y >= size.y) return;
   lit = min(1.0, 0.055 * pow(max(its.x, 0.0001), -1.6)) * lit * comes(stepOf(dist), (at + 0.5) / size * vec2(thick)); if (lit < 0.0015) return;
   float old = 1.0 - clamp(its.y / 0.9, 0.0, 1.0); vec3 c = old < 0.35 ? mix(INKS[0], INKS[1], old / 0.35) : old < 0.7 ? mix(INKS[1], INKS[2], (old - 0.35) / 0.35) : mix(INKS[2], INKS[3], (old - 0.7) / 0.3);
@@ -220,6 +220,8 @@ const SHOW_F = `${HEAD} uniform sampler2D picture; uniform float high; out vec4 
 type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
 type Picture = { id: WebGLTexture; w: number; h: number };
 type Galaxies = { array: WebGLVertexArrayObject; buffer: WebGLBuffer; count: number; mid: [number, number, number]; step: number; level: number };
+/** A tile of galaxies: its name, how many of them (the brightest first), and how much of it has come in (0 to 1). */
+export type Shown = readonly [name: string, many: number, here: number];
 export type CardSaid = { parts: number; pieces: number; galaxies: number };
 
 export class ClothCard {
@@ -394,7 +396,7 @@ export class ClothCard {
   get lost(): boolean { return this.gl.isContextLost(); }
 
   /** One picture: the parts `ClothSight` found. `middles`: where each part's tile lies (by slot). */
-  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly (readonly [string, number])[] = [], show = true): CardSaid {
+  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly Shown[] = [], show = true): CardSaid {
     const gl = this.gl;
     const store = this.store;
     const sized = this.sized;
@@ -534,7 +536,7 @@ export class ClothCard {
       gl.uniform4f(p.at('lens'), lens, depth, wide, 0);
       gl.uniform2f(p.at('size'), cells, high);
       gl.uniform2i(p.at('thick'), thick[0], thick[1]);
-      for (const [name, many] of stars) {
+      for (const [name, many, here] of stars) {
         const g = this.galaxies.get(name);
         if (!g) continue;
         const l = levels[g.level];
@@ -542,7 +544,7 @@ export class ClothCard {
         const y = (g.mid[1] - eye[1]) / wide;
         const z = (g.mid[2] - eye[2]) / wide;
         gl.uniform4f(p.at('middle'), x * r[0] + y * r[1] + z * r[2], x * d[0] + y * d[1] + z * d[2], x * a[0] + y * a[1] + z * a[2], g.step / wide);
-        gl.uniform4f(p.at('range'), l.comes[0], l.comes[1], l.next, l.next + 0.5);
+        gl.uniform4f(p.at('range'), l.comes[0], l.comes[1], l.next, here);
         gl.bindVertexArray(g.array);
         gl.drawArrays(gl.POINTS, 0, Math.min(many, g.count));
         galaxies += Math.min(many, g.count);

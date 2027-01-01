@@ -1,4 +1,4 @@
-import { ClothCard, type CardSaid } from './cloth-card';
+import { ClothCard, type CardSaid, type Shown } from './cloth-card';
 import { ClothCompute } from './cloth-compute';
 import { readTile, starName, tileName, type ClothIndex, type StarTile, type Tile } from './cloth-file';
 import { ClothHand, END, viewAt, type ClothView } from './cloth-hand';
@@ -13,8 +13,11 @@ import { ClothSight, PART, type Shelf } from './cloth-sight';
 export type By = 'compute' | 'card' | 'kernel';
 export type Picture = { px: Uint8Array | Uint8ClampedArray; cells: number; high: number; said: CardSaid };
 
-/** At most so many tiles go to the card for one picture: a tile is some .15 ms. */
-const PUTS = 6;
+/** So many tiles a second go to the card, and at most so many for one picture: a tile is some .15 ms. */
+const PUTS = 360;
+const PUTS_AT_ONCE = 12;
+/** Galaxies come in so softly (seconds), a tile a picture: the largest hold 100,000. */
+const COME_IN = 0.5;
 /** Unpacked tiles that come may wait; more than so many are not asked for at once. */
 const ASKS = 60;
 
@@ -40,8 +43,9 @@ export class ClothLive {
   private readonly kept: boolean[] = [];
   private readonly names = new Map<string, number>();
   private readonly waiting = new Map<number, Tile>();
-  /** The galaxies at hand: of each tile the roots of their lucks, the brightest first. */
-  private readonly starsHeld = new Map<string, Uint16Array>();
+  /** The galaxies at hand: of each tile the roots of their lucks, the brightest first, and how much of it has come in. */
+  private readonly starsHeld = new Map<string, { roots: Uint16Array; here: number }>();
+  private readonly starsWaiting = new Map<string, StarTile>();
   private readonly starsUsed = new Map<string, number>();
   private frame = 0;
   private moving = true;
@@ -106,12 +110,15 @@ export class ClothLive {
   }
 
   arrived(name: string, tile: Tile): void { const id = this.idOf(name); if (id >= 0 && this.slotOf[id] < 0) this.waiting.set(id, tile); }
-  arrivedStars(name: string, stars: StarTile): void {
+  arrivedStars(name: string, stars: StarTile): void { if (!this.starsHeld.has(name)) this.starsWaiting.set(name, stars); }
+  private shelveStars(name: string, stars: StarTile, here: number): void {
     const k = Number(name.split('-')[0]);
     const level = this.index.levels.findIndex((l) => l.k === k);
     if (level < 0) return;
     this.drawer.putStars(name, level, stars);
-    this.starsHeld.set(name, Uint16Array.from({ length: stars.count }, (_, n) => stars.numbers[n * 10 + 6] & 0xffff));
+    const roots = new Uint16Array(stars.count);
+    for (let n = 0, at = 6; n < roots.length; n += 1, at += 10) roots[n] = stars.numbers[at];
+    this.starsHeld.set(name, { roots, here });
     this.starsUsed.set(name, this.frame);
     this.fresh = true;
   }
@@ -155,9 +162,10 @@ export class ClothLive {
     const begun = moves && !this.moving;
     const stopped = !moves && this.moving;
     this.moving = moves;
-    let puts = settle ? Infinity : begun ? 2 : PUTS;
+    let puts = settle ? Infinity : begun ? 2 : Math.max(2, Math.min(PUTS_AT_ONCE, Math.round(PUTS * seconds)));
     for (const [id, tile] of this.waiting) { if (puts <= 0) break; this.waiting.delete(id); this.shelve(id, tile); puts -= 1; }
-    if (!moves && !stopped && !this.fresh && !this.sight.gliding) return null;
+    for (const [name, stars] of this.starsWaiting) { this.starsWaiting.delete(name); this.shelveStars(name, stars, settle ? 1 : 0); if (!settle) break; }
+    if (!moves && !stopped && !this.fresh && !this.sight.gliding && this.waiting.size === 0) return null;
     this.fresh = false;
     this.frame += 1;
     const view = this.hand.view;
@@ -167,8 +175,16 @@ export class ClothLive {
     const p = this.sight.parts;
     for (let n = 0; n < this.sight.count; n += 1) this.used[p[n * PART]] = this.frame;
     const stars = this.starsWanted(view);
-    const shown: [string, number][] = [];
-    for (const [name, least] of stars) { this.starsUsed.set(name, this.frame); const roots = this.starsHeld.get(name); if (roots) { const many = upTo(roots, least); if (many > 0) shown.push([name, many]); } }
+    const shown: Shown[] = [];
+    for (const [name, least] of stars) {
+      this.starsUsed.set(name, this.frame);
+      const held = this.starsHeld.get(name);
+      if (held === undefined) continue;
+      if (held.here < 1) { held.here = settle ? 1 : Math.min(1, held.here + seconds / COME_IN); this.fresh = true; }
+      const many = upTo(held.roots, least);
+      if (many > 0) shown.push([name, many, held.here]);
+    }
+    if (this.starsWaiting.size > 0) this.fresh = true;
     for (const name of this.starsHeld.keys()) if ((this.starsUsed.get(name) ?? 0) < this.frame - 600) { this.drawer.dropStars(name); this.starsHeld.delete(name); }
     this.want(view, near, stars.filter(([, least]) => least > 655).map(([name]) => name), settle);
     if (whole && this.wantsTiles + this.wantsStars > 0) return null;
@@ -179,9 +195,9 @@ export class ClothLive {
   private want(view: ClothView, near: number, stars: string[], settle: boolean): void {
     const name = (id: number) => { const [level, s, i, j] = this.sight.name(id); return tileName(this.index.levels[level].k, s, i, j); };
     const tiles = this.sight.wants.filter((id) => !this.waiting.has(id));
-    const galaxies = stars.filter((n) => !this.starsHeld.has(n));
+    const galaxies = stars.filter((n) => !this.starsHeld.has(n) && !this.starsWaiting.has(n));
     this.wantsTiles = tiles.length + this.waiting.size;
-    this.wantsStars = galaxies.length;
+    this.wantsStars = galaxies.length + this.starsWaiting.size;
     const names = [...tiles.slice(0, ASKS).map(name), ...galaxies];
     if (!settle && names.length < 8) {
       if (this.frame % 8 === 0 || !this.moving) {
