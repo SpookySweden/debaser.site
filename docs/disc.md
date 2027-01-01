@@ -1,0 +1,47 @@
+# THE DISC (`/m/disc`)
+
+A phone version of the site that one plays like a record, opened by its address only (2027-01-01). `/m` stays the phone's start
+page. It owns `app/m/disc/**`, `app/components/disc/**`, `app/lib/disc/**`, `Temp/check-disc.cjs` and `scripts/drive-disc.cjs`.
+
+## The idea
+The whole site is one record. Turn it to choose; opening a place *comes nearer to the record*: the rim runs off the screen, the
+grooves become the page, and the label grows into a dome at the foot, a smaller dial that turns through that place's parts. Deck
+and page are one object at two distances (`geometry.ts`: one enlargement about one still point), so nothing ever cuts and any
+spot of it can be held under a finger all the way.
+
+## How it fits together
+- **`places.ts`**: the two sides, eight places each, their parts, colours and words. A new place or part is a line here; a side
+  always holds eight. Each part's address is the phone layout's own without its `/m`.
+- **`address.ts`, `route.ts`**: `/m/disc/<x>` is the phone screen `/m/<x>` on the record. Moving about writes the browser's history
+  and asks the server nothing. A screen that writes its own `/m/...` address has it land under `/m/disc`.
+- **`engine.ts`** (outside React): the hand, the time and the transforms. `spin.ts`: how a dial turns (pure). `vinyl.ts`: the
+  shader (two or three flat inks, 8x8 ordered dither, pixels of 2). `feel.ts`: the click and the buzz.
+- **`DiscShell.tsx`**: what the record shows; `DiscPage.tsx`: a screen laid on it, in Next's own router and address contexts so that
+  it believes it is on `/m/...`; `DiscScreen.tsx`: which screen an address has. `DiscFace.tsx`: the live lines over a name.
+- **Drawn for the record:** MUSIC's PLAYING (`DiscPlaying.tsx`, a record to turn by hand: 15 seconds of the song a turn), the live
+  rooms (`DiscRooms.tsx`), a person as a record in its sleeve (`DiscPerson.tsx`). Every other screen is the phone's own, larger
+  (`disc.css`, "the phone's screens, as they lie on the record").
+- **The shell steps aside** in `PhoneFrame.tsx` (used by `app/m/layout.tsx`). A computer may open `/m/disc` too (`desktopForward`).
+
+## Laws of motion
+| What | How |
+|---|---|
+| Held | the angle is the finger's about the centre; nothing smoothed or geared; near the middle it turns as if held at the rim |
+| Turn or pull | settled once after 7 px, in the record's own directions: along the rim turns, across it near the top (or from the label) zooms |
+| Let go | speed of the last 80 ms; friction 3.4/s (small dial 7/s); under 2.4 rad/s caught by the notch nearest to where it would be in 0.2 s; spring 17, damping 0.72 |
+| Each notch | a dry click and a 6 ms buzz; landing lower, 12 ms (PROFILE, SETTINGS turns both off) |
+| Pages | one notch of the small dial is one page; they meet at a seam that sweeps across |
+| Zoom | glued to the finger; past a fifth, or quick, it goes on |
+| Reduced motion | names and pages change at once; nothing runs on or turns by itself |
+
+## What a stranger taught it
+Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
+top of the record; until someone has turned it once in a browser it says TURN THE RECORD and nudges itself; the dome's way home says HOME;
+what can be pressed on the dome is underlined; the song's page has a plain bar beside the record one turns.
+
+## Rules
+- A page's scroll never turns anything: only the dome listens there. Turning never opens; a tap or a pull does.
+- A page at rest has no transform (a sheet inside it is pinned to the screen). On the whole record pages lie off to the side, not
+  hidden, so a playing video moves to its tile and a room keeps playing.
+- A room is never made ready beforehand (being in it is seen by others); other places with `warm` are, after 260 ms of rest.
+- No artwork: the record, its grooves, dots and dome are the interface's own shapes; pictures are the site's.
