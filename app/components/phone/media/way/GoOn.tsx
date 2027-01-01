@@ -25,7 +25,7 @@ export default function GoOn({ kinds, play }: { kinds: readonly Watch['kind'][];
               <Pic thing={thing} />
               <em aria-hidden="true" style={{ '--way-done': length === undefined ? 0 : Math.min(1, at / length) } as React.CSSProperties} />
               <b>{thing.title}</b>
-              <i>{thing.kind === 'show' ? `Season ${season ?? 1}, episode ${episode ?? 1}` : left === null ? 'Begun' : `${lengthWords(left)} left`}</i>
+              <i>{thing.kind === 'show' ? `Season ${season ?? 1}, episode ${episode ?? 1}` : left === null ? 'Just begun' : `${lengthWords(left)} left`}</i>
             </button>
           );
         })}

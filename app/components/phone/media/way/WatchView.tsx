@@ -99,8 +99,8 @@ export default function WatchView({ chosen, onDoors }: { /** Come in by the thre
         />
       ) : null}
       <DiscFoot
-        key={now !== null || finding ? 'over' : 'list'}
-        stays={now !== null || finding}
+        // (Always there: in a long list one would not know the way out. It lies over covers, not over what one reads.)
+        stays
         left={
           <button type="button" className="disc-foot-word disc-foot-line disc-foot-left" onClick={() => (now !== null ? close() : finding ? setFinding(false) : onDoors())} data-explain={now !== null || finding ? 'Goes back to the list, where you were.' : 'Watch, read or listen: choose again.'}>
             {now !== null || finding ? '‹ BACK' : 'WATCH ▾'}

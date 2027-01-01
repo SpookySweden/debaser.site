@@ -195,6 +195,8 @@ async function hold(browser) {
     await sleep(900);
   }
   const at = await scrolled();
+  const foot = await page.locator('.disc-foot').boundingBox();
+  ok('far down the list the way out is still there', at > 600 && foot !== null && foot.y < HEIGHT - 20, `${at}, ${Math.round(foot?.y ?? -1)}`);
   // The one in the middle of the screen, where a thumb is.
   const middle = await page.evaluate((y) => {
     const all = [...document.querySelectorAll('.way-film > button')];

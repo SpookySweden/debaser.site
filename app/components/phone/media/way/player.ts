@@ -11,9 +11,9 @@ import type { Watch } from './things';
 
 /** KINO's players, the one that starts most surely first (ten films each, tried at home 2027-01-01). */
 export const PLAYERS = [
-  { id: 'vidsrc', label: 'Player 1' },
-  { id: 'vidlink', label: 'Player 2' },
-  { id: 'nontongo', label: 'Player 3' },
+  { id: 'vidsrc', label: '1' },
+  { id: 'vidlink', label: '2' },
+  { id: 'nontongo', label: '3' },
 ] as const;
 export type PlayerId = (typeof PLAYERS)[number]['id'];
 

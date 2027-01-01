@@ -52,11 +52,11 @@ export default function Showing({ now, near, today, onChange, onWord }: { now: N
           {factsOf(thing, today)}
         </p>
         {film ? (
-          <p className="way-words" role="group" aria-label="Does it not play? Another player">
-            <span>Not playing?</span>
-            {PLAYERS.map((each, index) => (
-              <button key={each.id} type="button" aria-pressed={now.player === each.id} aria-label={`Player ${index + 1}`} onClick={() => onChange({ ...now, player: each.id })} data-explain="Plays the same thing in another player.">
-                {index === 0 || now.player === each.id ? each.label : index + 1}
+          <p className="way-players" role="group" aria-label="Which player">
+            <span>{state === 'stands' ? 'Not playing? Try player' : 'Player'}</span>
+            {PLAYERS.map((each) => (
+              <button key={each.id} type="button" aria-pressed={now.player === each.id} aria-label={`Player ${each.label}`} onClick={() => onChange({ ...now, player: each.id })} data-explain="Plays the same thing in another player.">
+                {each.label}
               </button>
             ))}
           </p>
