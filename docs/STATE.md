@@ -207,6 +207,11 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
+  the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
+  NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
+  Found, not mended, older than this work: the dock's MEDIA window on a screen under 640 wide has no scrollbar, so what
+  is below its foot cannot be reached (`DockWindow.tsx`: a `max-h-full` box inside a parent with only a max height).
 - SERIES PLAY ON (LIVE 2027-01-01, be9815e2; SPEC-stream-series.md "Built (2027-01-01)"): a KINO season or whole series
   queues as one folded block; VidLink moves on by itself (seen once on the live site, signed out), VidSrc too but each
   episode waits for a press on play, NontonGo says nothing (skip key; it never played in a trial); PLAY ON stops it; a
