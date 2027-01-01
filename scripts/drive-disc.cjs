@@ -685,10 +685,10 @@ const PARTS = {
     const grip = said.told.find((word) => word.do === 'grip');
     const last = said.told.filter((word) => word.do === 'to').pop();
     const go = said.told.find((word) => word.do === 'go');
-    const contextNow = await page.evaluate(() => window.__heard.node?.context.currentTime ?? 0);
-    const due = grip === undefined ? NaN : grip.at + last.by + (contextNow - go.now) + (go.rate - 1) * 0.11;
-    const at = (await songNow(page))?.at ?? NaN;
-    ok('the song goes on from where the hand let go', Math.abs(at - due) < 0.12, `${((at - due) * 1000).toFixed(0)} ms from it`);
+    // Read in one breath; what is heard is that much behind the engine's clock, and the song is set to what is heard.
+    const { at, contextNow, late } = await page.evaluate(() => { const { context } = window.__heard.node ?? {}; return { at: window.__sounds.find((each) => !each.paused)?.currentTime ?? NaN, contextNow: context?.currentTime ?? 0, late: (context?.baseLatency ?? 0) + (context?.outputLatency ?? 0) }; });
+    const due = grip === undefined ? NaN : grip.at + last.by + (contextNow - go.now) + (go.rate - 1) * 0.11 - late;
+    ok('the song goes on from where the hand let go', Math.abs(at - due) < 0.06, `${((at - due) * 1000).toFixed(0)} ms from it (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
     ok('and the player is as it was, and never heard of a pause', asBefore(now) && said.events.length === 0, JSON.stringify({ ...now, events: said.events }));
     // From the moment the hand let go until well after the song itself is back: no hole in the sound.
     const after = said.level.filter((each) => go !== undefined && each.at > go.now + 0.12 && each.at < go.now + 2.5).map((each) => each.loud);
@@ -823,7 +823,7 @@ const PARTS = {
     await page.evaluate(() => window.__record());
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 585, maxHeight: 1266, everyNthFrame: 1 });
     const middle = await middleOf(page);
-    await sleep(2400);
+    await sleep(1400);
     await line('THE WORDS: ANOTHER RECORD');
     for (const ms of [260, 200]) { await one.swipe([310, 335], [130, 330], ms); await sleep(950); }
     await one.swipe([90, 335], [280, 330], 200);

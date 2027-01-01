@@ -195,7 +195,7 @@ export default function DiscFace({ place, shown, hint = false, alive = false }: 
   const Live = FACES[place.key];
   return (
     <div className="disc-face" data-shown={shown || undefined} aria-live="polite">
-      {!shown ? null : hint ? <Lines first="WELCOME TO DEBASER" then={alive ? 'Swipe these words sideways for the next record. Turn the record to scratch it. OPEN goes in.' : 'Turn the record with your thumb. OPEN goes in.'} /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
+      {!shown ? null : hint ? <Lines first="WELCOME TO DEBASER" then={alive ? 'Swipe here for the next record. OPEN goes in.' : 'Turn the record with your thumb. OPEN goes in.'} /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
     </div>
   );
 }
