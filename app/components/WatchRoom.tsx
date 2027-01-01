@@ -135,6 +135,7 @@ import { HiddenNote, HideControl, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { isVidsrcEmbedUrl } from '../lib/web/vidsrc-embeds';
+import { addressForViewer } from '../lib/web/embed-language';
 import { isKnownEmbedUrl } from '../lib/web/embed-sources';
 import { embedTimeSource, listenForTime } from '../lib/web/embed-time';
 import { holdsAtEnd, noteEpisodeFailed, playerMovesSeries, type FailRun } from '../lib/watch/series';
@@ -3808,7 +3809,9 @@ function OfficialEmbedStage({
   const checked = server !== undefined ? link.url : officialEmbedUrl(link.url) ?? (knownEmbed ? link.url : null);
   // A PeerTube player is asked to start with English subtitles on foreign audio (SPEC-subtitles.md): its own
   // menu is the way to change them, since the room cannot drive this player. Added after the check, never stored.
-  const url = checked !== null && server === undefined && new URL(checked).pathname.startsWith('/videos/embed/') ? quietPeerTube(withEnglishSubtitles(checked, 'peertube', detectLanguage(link.title))) : checked;
+  const shown = checked !== null && server === undefined && new URL(checked).pathname.startsWith('/videos/embed/') ? quietPeerTube(withEnglishSubtitles(checked, 'peertube', detectLanguage(link.title))) : checked;
+  // A KINO source starts in this viewer's subtitle language, as it was when the frame was made (embed-language.ts).
+  const url = useMemo(() => (shown === null ? null : addressForViewer(shown)), [shown]);
 
   if (url === null) {
     return (
