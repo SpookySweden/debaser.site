@@ -1,4 +1,5 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { tableOf } from './terrain/by-cause';
 import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
@@ -690,4 +691,4 @@ export function* drawBodies(f: AddBodies) {
   return { camera, groundNear, groundMs };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawBodies = AddBodies & ReturnType<typeof drawBodies>;
+export type DrawBodies = AddBodies & Made<typeof drawBodies>;

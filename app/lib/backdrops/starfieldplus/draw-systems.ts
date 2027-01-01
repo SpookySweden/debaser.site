@@ -1,4 +1,5 @@
 /* OMEGA's picture, 5, THE SUNS: each system in view, from a far cell to an open system: its spark, its glare, its halo, its place in the list of bodies. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { mix } from '../engine';
 import { line } from '../starfield/sim';
 import { bloomSun } from './bloom';
@@ -459,4 +460,4 @@ export function* drawSystems(f: DrawGas) {
   return { camera, drawn, systemsInView, bodiesInView, followedAway, bracketX, bracketY, rulerSun, rf };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawSystems = DrawGas & ReturnType<typeof drawSystems>;
+export type DrawSystems = DrawGas & Made<typeof drawSystems>;
