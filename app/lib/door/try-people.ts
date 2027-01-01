@@ -1,0 +1,93 @@
+/** Made-up people for the door's sketches (`try-store.ts`). None of them is anybody. */
+export type Said = { who: string; words: string };
+export type Person = {
+  id: string;
+  name: string;
+  dye: string;
+  picture: string | null;
+  words: string;
+  song: number | null;
+  /** What they were last seen doing, for the door. */
+  lately: string;
+  about: string;
+  posts: readonly { title: string; replies: number }[];
+  said: readonly Said[];
+};
+
+/** The colours one can have, each readable under black letters. */
+export const DYES = ['daffodil', 'brilliant-pink', 'emerald', 'tangerine', 'light-blue', 'candy', 'flavine', 'light-red', 'mint', 'cyan', 'peach', 'white'] as const;
+
+export const SONGS = [
+  { title: 'Trams at Four in the Morning', credit: 'The Night Staff' },
+  { title: 'Salt on the Window', credit: 'Ferry Weather' },
+  { title: 'Eleven Lamps', credit: 'Odd Harbour' },
+  { title: 'Slow Lift', credit: 'Basement Choir' },
+] as const;
+
+export const PEOPLE: readonly Person[] = [
+  {
+    id: 'sol',
+    name: 'SOL',
+    dye: 'tangerine',
+    picture: null,
+    words: 'up too late, as usual',
+    song: 0,
+    lately: 'Has anybody read chapter three backwards?',
+    about: 'I draw maps of places that are not there. Ask me about the tram lines.',
+    posts: [
+      { title: 'Has anybody read chapter three backwards?', replies: 7 },
+      { title: 'A map of the harbour, second try', replies: 3 },
+    ],
+    said: [
+      { who: 'NOVA', words: 'The map with the two harbours is still my favourite.' },
+      { who: 'PIM', words: 'Come to the room on Friday!' },
+    ],
+  },
+  {
+    id: 'nova',
+    name: 'NOVA',
+    dye: 'light-blue',
+    picture: '/assets/concepts/concept-sheet-01.png',
+    words: 'watching old films in my room',
+    song: 1,
+    lately: 'is watching a film. Three people are there.',
+    about: 'Films, mostly. My room is open when the light is on.',
+    posts: [{ title: 'Friday: something with a lighthouse in it', replies: 5 }],
+    said: [{ who: 'SOL', words: 'Best seat in the house is the floor.' }],
+  },
+  {
+    id: 'pim',
+    name: 'PIM',
+    dye: 'brilliant-pink',
+    picture: null,
+    words: 'new here too',
+    song: null,
+    lately: 'put on a song: Eleven Lamps',
+    about: '',
+    posts: [{ title: 'Hello from a very small town', replies: 9 }],
+    said: [{ who: 'SOL', words: 'Hello PIM!' }],
+  },
+  {
+    id: 'oda-marie',
+    name: 'ODA MARIE',
+    dye: 'emerald',
+    picture: null,
+    words: 'reading it all again from the start',
+    song: 3,
+    lately: 'The keeper knew. Look at page nine.',
+    about: 'I read slowly and write long answers. Sorry in advance.',
+    posts: [
+      { title: 'The keeper knew. Look at page nine.', replies: 12 },
+      { title: 'What is the smallest thing you noticed?', replies: 4 },
+    ],
+    said: [],
+  },
+];
+
+/** Two names are one when they differ only in capitals, spaces and signs. */
+export const nameKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const personCalled = (name: string) => PEOPLE.find((each) => nameKey(each.name) === nameKey(name)) ?? null;
+export const personOf = (id: string) => PEOPLE.find((each) => each.id === id) ?? null;
+
+export const NAME_MAX = 24;
+export const tidyName = (name: string) => name.replace(/\s+/g, ' ').trim();

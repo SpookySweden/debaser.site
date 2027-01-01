@@ -1,0 +1,1084 @@
+/* THE DOOR, two sketches (`?try=a|b`): the way in and a person's page. Every rule is under a door- class; token names only. */
+
+/* While a sketch is up, the site's own asking steps aside. */
+:root[data-door-try] :is(.disc-waiting, [data-top-bar]) {
+  display: none;
+}
+
+:root[data-door-try='out'] body {
+  overflow: hidden;
+}
+
+.door-root {
+  font-family: var(--font-body);
+}
+
+.door,
+.door-desk {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  overflow: hidden;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+  line-height: 1.35;
+}
+
+.door {
+  height: 100dvh;
+  bottom: auto;
+  transition: height 160ms steps(6, end);
+}
+
+/* Words to press. */
+.door-root button,
+.door-person button,
+.door-file {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.door-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  color: var(--dye-black);
+  background: var(--who, var(--dye-daffodil));
+  border: var(--border-width-thick) solid var(--dye-black);
+  outline: var(--border-width-line) solid var(--dye-white);
+}
+
+.door-go[aria-disabled='true'] {
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-go:active {
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-word {
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.door :is(.door-go, .door-word, input):focus-visible,
+.door-sheet :is(button, input, .door-file:focus-within):focus-visible,
+.door-person :is(button, a, input, textarea):focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-line);
+}
+
+.door-small {
+  font-size: var(--text-title);
+}
+
+.door-note {
+  font-size: var(--text-display);
+  font-weight: bold;
+}
+
+.door-title h1 {
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-5xl) * 1.15);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.door-title p {
+  font-size: var(--text-display);
+}
+
+.door-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------------------------- A: the label of the record */
+
+.door-vinyl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+.door-record,
+.door-label-at {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.door-rim {
+  position: absolute;
+  opacity: var(--door-out, 1);
+  transform: rotate(var(--door-turn, 0rad));
+  font-family: var(--font-strong);
+  font-size: calc(var(--door-R, 300px) * 0.115);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--dye-white);
+}
+
+.door-rim span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.door-label {
+  position: absolute;
+  left: calc(var(--door-R, 300px) * -0.43);
+  top: calc(var(--door-R, 300px) * -0.43);
+  width: calc(var(--door-R, 300px) * 0.86);
+  height: calc(var(--door-R, 300px) * 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
+  border-radius: 50%;
+  background: var(--who);
+  color: var(--dye-black);
+  border: var(--border-width-thick) solid var(--dye-black);
+}
+
+/* The hole in the middle of every record, here under the line one writes on. */
+.door-label::after {
+  content: '';
+  width: calc(var(--spacing) * 3);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dye-black);
+}
+
+.door-label label {
+  font-size: var(--text-display);
+  font-weight: bold;
+}
+
+.door-label input,
+.door-sleeve input {
+  text-align: center;
+  text-transform: uppercase;
+  font-family: var(--font-strong);
+  letter-spacing: -0.02em;
+  border-radius: 0;
+  outline: none;
+}
+
+.door-label input {
+  width: 84%;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  font-size: calc(var(--text-5xl) * 0.85);
+  line-height: 1;
+  color: var(--dye-black);
+  caret-color: var(--dye-black);
+  background: transparent;
+  border-bottom: var(--border-width-thick) dotted var(--dye-black);
+}
+
+.door-label input[data-long] {
+  font-size: var(--text-headline);
+}
+
+.door-a-form {
+  position: absolute;
+  inset: 0;
+}
+
+.door-a .door-title {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 4);
+  left: 0;
+  right: 0;
+  padding: 0 calc(var(--spacing) * 4);
+  text-align: center;
+  pointer-events: none;
+}
+
+.door-a .door-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4) calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
+  background: var(--color-paper);
+  border-top: var(--border-width-thick) solid var(--dye-black);
+}
+
+:root[data-scheme='light'] .door-a .door-title {
+  color: var(--dye-black);
+}
+
+.door-lately {
+  min-height: 2.7em;
+  font-size: var(--text-display);
+}
+
+/* With the keyboard up only what one is doing stays. */
+.door[data-low] :is(.door-title, .door-lately, .door-small, .door-foot > .door-word) {
+  display: none;
+}
+
+.door-a[data-going] :is(.door-title, .door-foot) {
+  visibility: hidden;
+}
+
+.door-a[data-going] {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------------------------------- B: the crate */
+
+.door-b-form {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(env(safe-area-inset-top) + var(--spacing) * 3) 0 calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
+}
+
+.door-b :is(.door-title, .door-foot) {
+  padding: 0 calc(var(--spacing) * 4);
+  text-align: center;
+}
+
+.door-crate {
+  flex: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.door-crate ul {
+  display: flex;
+  width: max-content;
+  gap: calc(var(--spacing) * 5);
+  padding: calc(var(--spacing) * 2) 50vw;
+}
+
+.door-sleeve {
+  flex: none;
+  width: min(68vw, 42dvh, 24rem);
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+  text-align: center;
+}
+
+.door-b[data-low] .door-sleeve {
+  width: min(48vw, 26dvh);
+}
+
+.door-sleeve-cover {
+  position: relative;
+  aspect-ratio: 1;
+  border: var(--border-width-thick) solid var(--dye-black);
+  outline: var(--border-width-line) solid var(--color-ink);
+}
+
+.door-sleeve[data-empty] .door-sleeve-cover {
+  border: var(--border-width-thick) dotted var(--color-ink);
+  outline: none;
+}
+
+.door-sleeve[data-empty] .door-face {
+  background: transparent;
+}
+
+.door-sleeve-yours {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-5xl) * 1.5);
+}
+
+.door-sleeve strong {
+  font-family: var(--font-strong);
+  font-size: var(--text-4xl);
+  line-height: 1.1;
+}
+
+.door-sleeve > span {
+  min-height: 2.7em;
+  font-size: var(--text-heading);
+}
+
+.door-sleeve input {
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  font-size: var(--text-4xl);
+  color: var(--color-ink);
+  caret-color: var(--color-ink);
+  background: transparent;
+  border-bottom: var(--border-width-thick) dotted var(--color-ink);
+}
+
+.door-sleeve input[data-long] {
+  font-size: var(--text-headline);
+}
+
+.door-sleeve input::placeholder {
+  color: var(--color-ink);
+}
+
+/* Coming in: the crate slides under, one's own sleeve rises out of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .door-b[data-going] .door-sleeve:not([data-mine]),
+  .door-b[data-going] :is(.door-title, .door-foot, .door-dyes, input) {
+    opacity: 0;
+    transition: opacity 160ms steps(4, end);
+  }
+
+  .door-b[data-going] .door-sleeve[data-mine] .door-sleeve-cover {
+    transform: translateY(-40dvh) scale(0.18);
+    transition: transform 560ms cubic-bezier(0.5, 0, 0.2, 1) 60ms;
+  }
+
+  .door-b[data-going] .door-crate {
+    overflow: visible;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------- a face, and colours */
+
+.door-face {
+  --door-side: 100cqw;
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--who);
+  color: var(--dye-black);
+}
+
+/* A dither in the lower half, as everywhere else on the site: the colour and black, nothing between. */
+.door-face:not([data-picture])::before {
+  content: '';
+  position: absolute;
+  inset: 55% 0 0;
+  background: repeating-conic-gradient(var(--dye-black) 0 25%, transparent 0 50%) 0 0 / calc(var(--spacing) * 2) calc(var(--spacing) * 2);
+  mask-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--spacing) * 6), var(--dye-black) 0 calc(var(--spacing) * 7));
+}
+
+.door-face > span {
+  position: relative;
+  font-family: var(--font-strong);
+  font-size: calc(var(--door-side) * 0.86);
+  line-height: 1;
+  user-select: none;
+}
+
+.door-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.door-dyes {
+  flex: none;
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+}
+
+.door-dyes button {
+  flex: none;
+  width: calc(var(--spacing-tap) * 1.1);
+  aspect-ratio: 1;
+  background: var(--who);
+  border: var(--border-width-thick) solid var(--dye-black);
+  outline: var(--border-width-line) solid var(--color-ink);
+  cursor: pointer;
+}
+
+.door-dyes button[aria-pressed='true'] {
+  border-radius: 50%;
+  outline-width: var(--border-width-thick);
+}
+
+/* ------------------------------------------------------------------------------------------- once one is in */
+
+.door-me {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 2);
+  right: calc(var(--spacing) * 3);
+  z-index: var(--z-index-popout);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  max-width: 60vw;
+  padding-right: calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+  cursor: pointer;
+}
+
+.door-me > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.door-me .door-face {
+  flex: none;
+  width: calc(var(--spacing-tap) * 1.1);
+  height: calc(var(--spacing-tap) * 1.1);
+}
+
+.door-folded {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-index-popout);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 3);
+  min-height: calc(var(--spacing-tap) * 1.4 + env(safe-area-inset-bottom));
+  padding: 0 calc(var(--spacing) * 3) env(safe-area-inset-bottom);
+  color: var(--dye-black);
+  background: var(--dye-daffodil);
+  border-top: var(--border-width-thick) solid var(--dye-black);
+  cursor: pointer;
+}
+
+.door-folded strong {
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+}
+
+.door-folded span {
+  font-size: var(--text-heading);
+}
+
+.door-again {
+  position: fixed;
+  left: 0;
+  bottom: env(safe-area-inset-bottom);
+  z-index: var(--z-index-overlay);
+  min-height: var(--spacing-hit);
+  padding: 0 calc(var(--spacing) * 2);
+  font-size: var(--text-key);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------------------------------- the sheet */
+
+.door-shade {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dye-black) 60%, transparent);
+}
+
+.door-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  width: min(100%, 34rem);
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4) calc(var(--spacing) * 5 + env(safe-area-inset-bottom));
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+  text-align: left;
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border-top: var(--border-width-thick) solid var(--who, var(--dye-daffodil));
+  outline: none;
+}
+
+@media (min-width: 48rem) {
+  .door-shade {
+    align-items: center;
+  }
+
+  .door-sheet {
+    border: var(--border-width-thick) solid var(--who, var(--dye-daffodil));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .door-sheet {
+    animation: door-up 180ms ease-out;
+  }
+}
+
+@keyframes door-up {
+  from {
+    transform: translateY(60%);
+  }
+}
+
+.door-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.door-sheet-head h2 {
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.15);
+}
+
+.door-sheet .door-dyes {
+  margin: 0 calc(var(--spacing) * -4);
+}
+
+.door-sheet .door-dyes button {
+  outline-color: var(--dye-white);
+}
+
+.door-sheet-face {
+  align-self: center;
+  width: min(48vw, 12rem);
+  aspect-ratio: 1;
+}
+
+.door-sheet .door-word {
+  align-self: center;
+}
+
+.door-ways {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 4);
+}
+
+.door-field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  font-size: var(--text-display);
+}
+
+.door-field input,
+.door-say input {
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: 0 calc(var(--spacing) * 3);
+  font-size: var(--text-display);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--dye-white);
+  border-radius: 0;
+}
+
+.door-songs button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.4);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  justify-content: center;
+  text-align: left;
+  border-bottom: var(--border-width-line) dotted var(--dye-white);
+  cursor: pointer;
+}
+
+.door-songs strong {
+  font-size: var(--text-display);
+}
+
+.door-songs button[aria-pressed='true'] {
+  color: var(--dye-black);
+  background: var(--who);
+}
+
+/* ------------------------------------------------------------------------------------------- a person */
+
+.door-person {
+  position: relative;
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+.door-read {
+  font-size: var(--text-display);
+  line-height: 1.45;
+}
+
+.door-nobody {
+  padding: calc(var(--spacing) * 6);
+}
+
+.door-name {
+  display: block;
+  width: 100%;
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-5xl) * 1.1);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.door-words {
+  display: block;
+  width: 100%;
+  font-size: var(--text-headline);
+  line-height: 1.3;
+}
+
+.door-in-place {
+  overflow: hidden;
+  resize: none;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-line) dotted currentColor;
+  border-radius: 0;
+  min-height: var(--spacing-tap);
+  padding: calc(var(--spacing) * 1) 0;
+}
+
+.door-in-place::placeholder {
+  color: inherit;
+}
+
+.door-person .door-in-place:focus-visible {
+  outline: none;
+  border-bottom: var(--border-width-line) solid var(--who);
+}
+
+.door-dotted {
+  align-self: flex-start;
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  border-bottom: var(--border-width-line) dotted currentColor;
+  cursor: pointer;
+}
+
+.door-person-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: inherit;
+}
+
+button.door-person-face {
+  cursor: pointer;
+}
+
+.door-touch {
+  position: absolute;
+  left: calc(var(--spacing) * 3);
+  bottom: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-person-then {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 4) calc(var(--spacing) * 16);
+}
+
+.door-song {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  text-align: left;
+}
+
+.door-song strong,
+.door-song span {
+  display: block;
+}
+
+.door-play {
+  flex: none;
+  min-width: calc(var(--spacing-tap) * 1.9);
+  min-height: calc(var(--spacing-tap) * 1.2);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: var(--dye-black);
+  background: var(--who);
+  border: var(--border-width-line) solid var(--dye-black);
+  cursor: pointer;
+}
+
+.door-keep {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  text-align: left;
+  color: var(--dye-black);
+  background: var(--who);
+  border: var(--border-width-thick) solid var(--dye-black);
+  cursor: pointer;
+}
+
+.door-keep strong {
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  line-height: 1.2;
+}
+
+.door-lower {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 6);
+  padding-top: calc(var(--spacing) * 3);
+}
+
+.door-lower h2 {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  border-bottom: var(--border-width-thick) solid var(--who);
+}
+
+.door-lower li {
+  padding: calc(var(--spacing) * 3) 0;
+  border-bottom: var(--border-width-line) dotted currentColor;
+}
+
+.door-lower li > * {
+  display: block;
+}
+
+.door-lower :is(li strong, li a) {
+  font-size: var(--text-display);
+  font-weight: bold;
+}
+
+.door-said a {
+  width: fit-content;
+  min-height: var(--spacing-tap);
+  line-height: var(--spacing-tap);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.door-say {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  padding-top: calc(var(--spacing) * 3);
+}
+
+.door-say input {
+  flex: 1;
+  min-width: 0;
+  border-color: currentColor;
+}
+
+.door-say .door-word {
+  flex: none;
+}
+
+.door-kept {
+  position: sticky;
+  bottom: calc(var(--spacing) * 4);
+  height: 0;
+  pointer-events: none;
+}
+
+.door-kept p {
+  position: absolute;
+  right: calc(var(--spacing) * 3);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--spacing) * 3);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+  pointer-events: auto;
+}
+
+/* B's people: one sleeve a page, side by side. */
+.door-people-at {
+  position: relative;
+}
+
+.door-people {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.door-person-b {
+  flex: none;
+  width: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.door-front {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--spacing) * 28);
+  background: var(--dye-black);
+}
+
+.door-front > .door-face {
+  flex: 1;
+  min-height: 38dvh;
+  height: auto;
+  --door-side: min(100cqw, 100cqh);
+}
+
+.door-plate {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4) calc(var(--spacing) * 4);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-person-b > .door-lower {
+  padding: calc(var(--spacing) * 5) calc(var(--spacing) * 4) calc(var(--spacing) * 16);
+}
+
+.door-wear-words {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.door-wear-words [aria-pressed='true'] {
+  color: var(--dye-black);
+  background: var(--who);
+  text-decoration: none;
+}
+
+.door-wear-words .door-file {
+  width: auto;
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 2);
+  font-size: var(--text-heading);
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.door-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  margin: 0 calc(var(--spacing) * -4);
+  padding: calc(var(--spacing) * 2) 50%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.door-strip button {
+  flex: none;
+  scroll-snap-align: center;
+  min-height: calc(var(--spacing-tap) * 1.3);
+  border: var(--border-width-thick) solid var(--dye-black);
+  cursor: pointer;
+}
+
+.door-strip button[aria-pressed='true'] {
+  border-color: var(--dye-white);
+}
+
+.door-wear-dye {
+  display: block;
+  width: calc(var(--spacing-tap) * 1.2);
+  aspect-ratio: 1;
+  background: var(--who);
+}
+
+.door-wear-song {
+  display: block;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  white-space: nowrap;
+  font-size: var(--text-display);
+}
+
+/* A mouse has no thumb: it gets two words. */
+.door-steps {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------------------------- on a desktop */
+
+.door-desk {
+  display: flex;
+  flex-direction: column;
+}
+
+.door-desk-head {
+  flex: none;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
+.door-desk-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (min-width: 64rem) {
+  .door-a .door-title {
+    right: auto;
+    top: 14dvh;
+    width: 38vw;
+    padding-left: 5vw;
+    text-align: left;
+  }
+
+  .door-title h1 {
+    font-size: calc(var(--text-5xl) * 2.1);
+  }
+
+  .door-title p {
+    font-size: var(--text-headline);
+  }
+
+  .door-a .door-foot {
+    right: auto;
+    bottom: 12dvh;
+    width: 38vw;
+    padding-left: 5vw;
+    align-items: flex-start;
+    text-align: left;
+    background: none;
+    border: 0;
+  }
+
+  .door-b .door-foot {
+    align-self: center;
+    width: 34rem;
+  }
+
+  .door-b .door-dyes {
+    justify-content: center;
+  }
+
+  .door-person-a {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+    max-width: 90rem;
+    margin: 0 auto;
+  }
+
+  .door-person-a .door-person-first {
+    position: sticky;
+    top: 0;
+  }
+
+  .door-person-a .door-person-face {
+    max-height: 90dvh;
+    aspect-ratio: auto;
+    height: 90dvh;
+  }
+
+  .door-person-a .door-face {
+    --door-side: min(100cqw, 100cqh);
+  }
+
+  .door-person-a .door-person-then {
+    padding: calc(var(--spacing) * 10);
+  }
+
+  .door-person-a .door-name {
+    font-size: calc(var(--text-5xl) * 1.7);
+  }
+
+  .door-people {
+    gap: calc(var(--spacing) * 10);
+    padding: calc(var(--spacing) * 4) calc((100% - 38rem) / 2);
+  }
+
+  .door-person-b {
+    width: 38rem;
+  }
+
+  .door-front {
+    min-height: 82dvh;
+  }
+
+  .door-steps {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 50%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 calc(var(--spacing) * 6);
+    pointer-events: none;
+  }
+
+  .door-steps .door-word {
+    pointer-events: auto;
+    color: var(--dye-white);
+    background: var(--dye-black);
+  }
+}
