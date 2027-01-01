@@ -243,7 +243,7 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   }
   ok(wide <= 2 * S.DISC.most * h + 2 && wide > h * 0.4, `at 48 on the biggest hole the drawn disc is ${wide} cells across (at most ${2 * S.DISC.most * h}; ${there})`);
   // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
-  const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
+  const share = (Math.PI * (wide / 2) ** 2) / pixels.length;
   ok(share < 0.3, 'and the screen is not all disc (' + (share * 100).toFixed(0) + '% of it)');
   ok(lit() > 0 && pixels.some((p) => (p & 0xffffff) !== 0), 'with something lit round it');
 }

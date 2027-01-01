@@ -510,6 +510,8 @@ part('let', () => {
   };
   const hold = (run, what) => {
     const { cam } = run.state.cosmos.root;
+    // (Once before: the first picture of a view is not yet the one it settles to, as in `turn`.)
+    run.draw();
     const [stand, cut, map] = [{ ...cam }, run.b.cut, run.draw()];
     // (The map alone, without what lies under it.)
     const bare = new Uint32Array(map.length);

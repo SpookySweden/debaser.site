@@ -196,9 +196,12 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2
   const ONE = at('cyclical/one-hole');
   const { layDots } = ONE;
   const stars = new Set();
+  const calls = { n: 0, who: new Set() };
   ONE.layDots = (onto, W, H, ground, front, size = 1, mx = 0, my = 0, seen) => {
     const { DOTS } = ONE;
+    calls.n += 1;
     for (let n = 0; n < DOTS.n; n += 1) {
+      calls.who.add(DOTS.who[n]);
       const [x, y] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
       if (DOTS.who[n] === home + 1 && DOTS.light[n] > 0.1 && x >= 0 && y >= 0 && x < W && y < H) stars.add(y * W + x);
     }
@@ -210,12 +213,12 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2
     const c = cosmos.cycle;
     const hole = c.owner[home];
     const meals = M.mealsOf(c);
-    return { f: cosmos.rails.f, taken: c.swallow[home], lit: c.ignite[home], by: c.by[home], falls: M.fallingAt(c, cosmos.rails.f)[home], eaten: meals.who[hole]?.includes(home), hole, born: c.holes[hole]?.born, mass: cosmos.rails.holeMass[hole], shown: M.LAST.shown.length, its: M.LAST.shown.filter(({ rings }) => rings.some(({ body }) => body.holes.includes(hole))).map(({ discs }) => discs.map((d) => [d.x, d.y, d.r].map(Math.round))), one: M.LAST.ask?.one(home), near: M.LAST.ask?.near, same: c === cosmos.cycle, asked: M.LAST.ask?.of === c };
+    return { one: M.LAST.ask?.one(home), near: M.LAST.ask?.near, its: M.LAST.shown.filter(({ rings }) => rings.some(({ body }) => body.holes.includes(hole))).map(({ discs }) => discs.map((d) => [d.x, d.y, d.r].map(Math.round))), falls: M.fallingAt(c, cosmos.rails.f)[home], eaten: meals.who[hole]?.includes(home), asked: M.LAST.ask?.of === c, calls: calls.n, who: [...calls.who].slice(0, 8), home };
   };
   ONE.layDots = layDots;
   const lit = [...stars].filter((i) => withIt[i] !== 0 && (withIt[i] & 0xffffff) !== 0).length;
   ok(at('cyclical/one-hole-map').fallingAt(cosmos.cycle, cosmos.rails.f)[home] === 1 && lit >= 3, `HOME about to be taken has its stream (${stars.size} cells of its stars, ${lit} of them lit${stars.size > 0 ? '' : `; ${JSON.stringify(why())}`})`);
-  if (process.env.SAY) console.log('stream', cells, still);
+  if (process.env.SAY) console.log('stream', stars.size, lit);
 }
 
 /* 4. The last blue ones. */
