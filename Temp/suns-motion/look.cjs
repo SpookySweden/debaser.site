@@ -10,7 +10,8 @@ const FROM = num('from', 6000), SECS = num('secs', 12), N = Math.round(SECS * 60
 fs.mkdirSync(OUT, { recursive: true });
 const LAY = [...(is('held') ? [['cyclical/any-sun.ts', 'lived.f * STEPS', '((globalThis as any).__life ??= lived.f * STEPS)']] : [])];
 const T = stand(which, { on: !is('today'), lay: LAY, dials: is('noglow') ? { afterglow: 0 } : {} }), law = T.K.at('cyclical/suns-by-address'), tables = T.A.tablesFor(T.g.portrait.field), goal = num('to', 0) || T.far();
-if (is('point')) T.K.at('starfieldplus/whereabouts').bloomStretch = () => 1;
+// (`point`: a glow keeps its size on the screen only as far as the crowd is not there; among the crowd it is as large as it is from there.)
+let crowd = 0; if (is('point')) { const W0 = T.K.at('starfieldplus/whereabouts'), was0 = W0.bloomStretch, share = T.A.crowdShare; T.A.crowdShare = (...a) => (crowd = share(...a)); W0.bloomStretch = (...a) => was0(...a) ** (1 - crowd); }
 if (rest.some((r) => r.startsWith('pass='))) T.A.ANY_SUN.passes = num('pass', 0.3);
 const way = (n) => { const run = N - 1 - EASE, at = n < EASE ? (n * n) / (2 * EASE) : n < N - 1 - EASE ? n - EASE / 2 : run - (N - 1 - n) ** 2 / (2 * EASE); return FROM * (goal / FROM) ** (at / run); };
 /* ---- the crowd laid here, for the tries: the kernel's list, its looks, and where each dot was a picture ago (by its place, from the last eye) */
@@ -35,6 +36,8 @@ function lay(s, cam, pixels) {
 }
 const own = is('along') || is('glide'); let alone = null;
 { const draw = T.A.drawCrowd, idle = new Uint32Array(W * H); T.A.drawCrowd = (state, pixels, w, h, cam, ...more) => { alone = new Uint32Array(W * H); draw(state, own ? idle : pixels, w, h, cam, ...more); const s = T.A.crowdSeen(); if (s === null) return; listed = lay(s, cam, own ? pixels : null); if (own) lay(s, cam, alone); else draw(state, alone, w, h, cam, ...more); last = { ...cam }; }; }
+/* ---- flashes and leaps, as GALAXY SUNS counts them (film.cjs): squares of 8 dots; a flash goes up and back by over 4 in 100 within two pictures, a leap is over 8 in one */
+let qa = null, qb = null; function flicker(b) { const S = 8, cols = Math.floor(W / S), rows = Math.floor(H / S), c = new Float32Array(cols * rows); let light = 0; for (let y = 0; y < rows * S; y += 1) for (let x = 0; x < cols * S; x += 1) { const i = (y * W + x) * 4, l = 0.3 * b[i] + 0.5 * b[i + 1] + 0.2 * b[i + 2]; light += l; c[(y >> 3) * cols + (x >> 3)] += l / 64 / 2.55; } let f = 0, l = 0; if (qa) for (let i = 0; i < c.length; i += 1) { const p = qb[i] - qa[i], q = c[i] - qb[i]; if (Math.abs(p) > 4 && Math.abs(q) > 4 && p * q < 0) f += 1; else if (Math.abs(p) > 8) l += 1; } qa = qb; qb = c; return { flash: f, leap: l, light: light / (c.length * 64) }; }
 /* ---- what an eye can follow */
 const median = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 function follow(was, now) {
@@ -47,7 +50,7 @@ function follow(was, now) {
 }
 const raw = path.join(OUT, `${name}.raw`), fd = fs.openSync(raw, 'w'), told = [], keep = []; T.off(FROM, 150); let was = listed; const H0 = H * 2, box = (t) => Buffer.from(`<svg width="${W * 2}" height="44"><rect width="100%" height="100%" fill="#2a2a2a"/><text x="10" y="33" font-family="DejaVu Sans Mono,monospace" font-size="30" font-weight="bold" fill="#ffd070">${t}</text></svg>`), ring = [], jobs = [];
 for (let n = 0; n < N; n += 1) {
-  const ly = way(n); T.hold(ly); T.step(); listed = null; alone = null; T.draw(); fs.writeSync(fd, T.shown()); const row = { n, ly, pace: n > 0 ? (way(n - 1) - ly) * 60 : 0 };
+  const ly = way(n); T.hold(ly); T.step(); listed = null; alone = null; T.draw(); const seen = T.shown(); fs.writeSync(fd, seen); const row = { n, ly, pace: n > 0 ? (way(n - 1) - ly) * 60 : 0, ...flicker(seen) };
   if (listed !== null) { if (was !== null) Object.assign(row, follow(was, listed)); ring.push(alone); if (ring.length > 12) ring.shift(); } was = listed;
   if (n % 60 === 30 && listed !== null) { const F = T.K.at('starfieldplus/sun-now').livedBy(T.g).f * law.STEPS, per = 60 * (row.life = F - (told[n - 1]?.at ?? F)); let young = 0; for (const a of listed) { const s = law.sunAt(tables, a.name); if (s !== null && (F - s.born < per || s.dies - F < per)) young += 1; } row.turned = young; }
   if (listed !== null && n % 60 === 29) row.at = T.K.at('starfieldplus/sun-now').livedBy(T.g).f * law.STEPS;
@@ -56,9 +59,11 @@ for (let n = 0; n < N; n += 1) {
     if (ring.length === 12) { const sum = Buffer.alloc(W * H * 3); ring.forEach((p, t) => { const q = t / 11, c = [60 + 195 * q, 90 + 130 * q, 255 - 215 * q]; for (let i = 0; i < p.length; i += 1) { const v = p[i]; if (v === 0) continue; const l = Math.max(v & 255, (v >>> 8) & 255, (v >>> 16) & 255) / 255; for (let b = 0; b < 3; b += 1) sum[i * 3 + b] = Math.max(sum[i * 3 + b], Math.min(255, c[b] * (0.35 + 0.65 * l))); } }); jobs.push(sharp(sum, { raw: { width: W, height: H, channels: 3 } }).resize(W * 2, H0, { kernel: 'nearest' }).png().toFile(path.join(OUT, `${name}-ways-${k}.png`))); } }
 }
 fs.closeSync(fd);
-void Promise.all(jobs).then(() => {
+void Promise.all(jobs).then(async () => {
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(told));
+  { let d = 0; for (let n = 1; n < N; n += 1) d = Math.max(d, Math.abs(told[n].light - told[n - 1].light)); console.log(`FLICKER ${name}: flashes ${told.reduce((s, r) => s + r.flash, 0)}, leaps ${told.reduce((s, r) => s + r.leap, 0)}, by seconds ${Array.from({ length: SECS }, (_, k) => told.slice(k * 60, k * 60 + 60).reduce((s, r) => s + r.flash, 0)).join(' ')}; greatest step of the mean light ${d.toFixed(2)} of 255`); }
   console.log(`LOOK ${name}: second | ly, ly a second | suns | step in the middle, dots a picture | quicker than a dot a picture, in 100 | taken for a neighbour, in 100 | hops a picture, degrees aside | light-years off: those that move, those that hardly do | lit or went out within a second`);
   for (let k = 0; k < SECS; k += 1) { const l = told.slice(k * 60, k * 60 + 60).filter((r) => r.asked > 0), mean = (f) => (l.length ? l.reduce((s, r) => s + f(r), 0) / l.length : 0), r = told[k * 60 + 30]; console.log(`ROW ${k + 0.5} | ${r.ly.toFixed(0)}, ${r.pace.toFixed(0)} | ${Math.round(mean((v) => v.many))} | ${mean((v) => v.speed).toFixed(2)} | ${mean((v) => (100 * v.quick) / v.asked).toFixed(1)} | ${mean((v) => (100 * v.wrong) / v.asked).toFixed(1)} | ${Math.round(mean((v) => v.hops))}, ${mean((v) => v.aside).toFixed(0)} | ${Math.round(r.movers ?? 0)}, ${Math.round(r.slow ?? 0)} | ${r.turned ?? '-'}`); }
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '60', '-i', raw, '-vf', `scale=${W * 2}:${H * 2}:flags=neighbor,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '17M', '-bufsize', '20M', '-movflags', '+faststart', path.join(OUT, `${name}.mp4`)], { stdio: 'inherit' }); fs.rmSync(raw);
+  const bar = path.join(OUT, `${name}-bar.png`); fs.writeFileSync(bar, await sharp(box((rest.find((r) => r.startsWith('say=')) ?? `say=${name}`).slice(4).replace(/_/g, ' ').toUpperCase())).png().toBuffer());
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '60', '-i', raw, '-loop', '1', '-r', '60', '-i', bar, '-filter_complex', `[0]scale=${W * 2}:${H * 2}:flags=neighbor,format=yuv444p[a];[1]format=yuv444p[b];[b][a]vstack=2:shortest=1,format=yuv420p`, '-frames:v', String(N), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '17M', '-bufsize', '20M', '-movflags', '+faststart', path.join(OUT, `${name}.mp4`)], { stdio: 'inherit' }); fs.rmSync(raw);
 });
