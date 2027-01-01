@@ -17,12 +17,13 @@ const { side, loader } = require('./no-hitch/kit.cjs');
 const ROOT = require('node:path').join(__dirname, '..');
 
 const DARK = 'cyclical/darkmatter.ts';
+const LAY = 'cyclical/threads-hand.ts';
 const DIVE = 'cyclical/dive.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  whole: [DARK, '    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;', '    twinsFrom(t, 0, Infinity, 0);', '1'],
-  near: [DARK, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '1'],
-  early: [DARK, '  for (; spent < pictures; spent += 1) yield;', '', '1'],
+  whole: [LAY, '    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;', '    twinsFrom(t, 0, Infinity, 0);', '1'],
+  near: [LAY, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '1'],
+  early: [LAY, '  for (; spent < pictures; spent += 1) yield;', '', '1'],
   lump: ['cyclical/grains.ts', 'const AT_A_TIME = 300;', 'const AT_A_TIME = 300_000;', '2'],
   forgets: ['cyclical/galaxies.ts', 'if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);', '', '2'],
   waits: [DIVE, '    if (n >= WAITED_LEAST && CYCLICAL_CLOCK.perf() >= until) return false;\n', '', '3'],
@@ -36,16 +37,17 @@ const PLANTS = {
 };
 const HAND = {
   /** What a check asks of files that keep it to themselves. */
-  threads: [DARK, 'const newThreads = (): Threads', '(globalThis as any).THREADS = { pairLaid, nextThreads, newLaid, OWNS };\nconst newThreads = (): Threads'],
+  threads: [DARK, 'const newThreads = (): Threads', '(globalThis as any).THREADS = { OWNS };\nconst newThreads = (): Threads'],
+  laying: [LAY, 'const rowsOf = ', '(globalThis as any).LAYING = { pairLaid };\nconst rowsOf = '],
   warm: [DIVE, 'function warmUp(', '(globalThis as any).WARMING = (v: any, e: any, c: any) => warming(v, e, c);\nfunction warmUp('],
   grains: ['cyclical/pair-map.ts', 'function drawGrains(', '(globalThis as any).PRACTISED = 0;\nfunction drawGrains('],
 };
 
 const test = {
   1() {
-    const { me } = map([HAND.threads]);
+    const { me } = map([HAND.threads, HAND.laying]);
     for (let k = 0; k < 3; k += 1) me.picture();
-    const { pairLaid, OWNS } = globalThis.THREADS;
+    const [{ OWNS }, { pairLaid }] = [globalThis.THREADS, globalThis.LAYING];
     const own = OWNS.get(me.cosmos.cycle).threads;
     let shown = own.shown;
     let since = -1;
