@@ -15,6 +15,38 @@
 export const IN_HAND = { on: false as boolean };
 export const inHandAsked = (search: string): boolean => new URLSearchParams(search).get('hand') === '1';
 
+/**
+ * WHICH SCREENS: those of up to some 75 beats a second. On quicker ones a beat is shorter than a picture, and the handing over (a fraction of a ms) would now and then cost an answer one: there it is not there at all, and no third thread.
+ * The screen is measured as the page opens and remembered, for a canvas can be handed over once only, before the first picture. Not measured and nothing remembered (the first visit of all): not there.
+ */
+const QUICKEST = 1000 / 76;
+const KEPT = 'debaser.site.screen-beat';
+let screen: number | null = null;
+export function measureScreen(): void {
+  const gaps: number[] = [];
+  let was = 0;
+  const one = (time: number): void => {
+    if (was > 0 && !document.hidden) gaps.push(time - was);
+    was = document.hidden ? 0 : time;
+    if (gaps.length < 24) return void requestAnimationFrame(one);
+    // (A page that opens has long gaps among them: a beat is what the short ones are.)
+    screen = gaps.sort((a, b) => a - b)[6];
+    try {
+      localStorage.setItem(KEPT, screen.toFixed(2));
+    } catch { /* (not remembered, then) */ }
+  };
+  requestAnimationFrame(one);
+}
+export function screenTakesOne(): boolean {
+  let beat = screen;
+  try {
+    beat ??= Number(localStorage.getItem(KEPT) ?? 'none');
+  } catch { /* (nothing kept) */ }
+  return beat !== null && beat >= QUICKEST && beat < 40;
+}
+/** The same of the beats heard since: a window carried to a quick screen. */
+export const beatsTakeOne = (pace: Pace): boolean => pace.period >= QUICKEST;
+
 /** A step of the world. */
 const STEP = 1000 / 60;
 /** Beats come a little early and late: so much is still the same beat. */

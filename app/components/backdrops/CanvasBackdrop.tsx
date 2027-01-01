@@ -20,7 +20,7 @@ import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdro
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { beatAt, IN_HAND, inHandAsked, newPace, nextPicture, REST_MS, type Asked } from '../../lib/backdrops/in-hand';
+import { beatAt, beatsTakeOne, IN_HAND, inHandAsked, newPace, nextPicture, REST_MS, screenTakesOne, type Asked } from '../../lib/backdrops/in-hand';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -160,7 +160,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         try {
           // ONE PICTURE IN HAND, by `?hand=1` (once asked for it stays): for OMEGA behind the page, and not over FLY THE LAND's world.
           if (inHandAsked(window.location.search)) IN_HAND.on = true;
-          const shower = IN_HAND.on && engine.id === 'cyclical' && !stage && landAsked(window.location.search) === null ? backdropThread('in-hand', element) : null;
+          const shower = IN_HAND.on && screenTakesOne() && engine.id === 'cyclical' && !stage && landAsked(window.location.search) === null ? backdropThread('in-hand', element) : null;
           handedOver.set(element, { worker: made, offscreen: element.transferControlToOffscreen(), shower, stop: null });
         } catch {
           made.terminate();
@@ -608,7 +608,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let reported = last;
     let looked = 0;
     /** Nobody holds, rolls, presses or moves anything, and has not for a moment. */
-    const atRest = () => shower !== null && !held && !pressing && performance.now() - stirred > REST_MS;
+    const atRest = () => shower !== null && beatsTakeOne(pace) && !held && !pressing && performance.now() - stirred > REST_MS;
     /** Where the real pointer was last, GHOST aside. */
     let hand: PointerNow | null = null;
     /**

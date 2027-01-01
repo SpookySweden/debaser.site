@@ -6,6 +6,8 @@
  *
  * Counted in the page, for both ways alike: at each beat of the screen, whether a new picture had reached it since the last one (the thread that puts it on the canvas says so right after).
  *   late      beats with nothing new, the whole map at rest       skipped   of today's, those where the thread was free and a picture was simply not asked for (the page's own clock: a beat a hair short)
+ *   over      what handing a finished picture to the one who shows costs: from the worker's word that it is made to the word that it is on the canvas, for pictures shown at once (the putting on the canvas is in it)
+ *   starts    a hand that moves for a while and rests for a while: beats with nothing new, and jumps (the moment that is seen goes on by less than half a beat or more than one and a half from one beat to the next)
  *   answer    from a roll of the wheel to the first picture that knows of it
  * RED: the page threw; no thread that shows; pictures stop; with one in hand more than half as many late beats as without (only where there are at least 30 to halve); the middle answer later than without by over 4 ms.
  */
@@ -30,7 +32,7 @@ const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.fl
 function watcher({ by }) {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
-  const seen = (window.__hand = { beats: [], shown: [], steps: [], rolls: [], shower: false });
+  const seen = (window.__hand = { beats: [], made: [], moves: 0, shown: [], steps: [], rolls: [], shower: false });
   const beat = () => { seen.beats.push(performance.now()); requestAnimationFrame(beat); };
   requestAnimationFrame(beat);
   const Real = window.Worker;
@@ -39,7 +41,7 @@ function watcher({ by }) {
       super(...given);
       this.addEventListener('message', ({ data }) => {
         if (data?.type === 'drawn') seen.shown.push({ at: performance.now(), due: data.due });
-        if (data?.type === 'made') seen.shower = true;
+        if (data?.type === 'made') { seen.shower = true; seen.made.push(performance.now()); }
         if (data?.type === 'made' || data?.type === 'drawn') seen.free = performance.now();
       });
     }
@@ -49,6 +51,8 @@ function watcher({ by }) {
       return super.postMessage(said, parcels);
     }
   };
+  // (A screen of sixty, as if measured at the visit before.)
+  localStorage.setItem('debaser.site.screen-beat', '16.67');
   localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
   localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4, colours: 'true' }));
   localStorage.setItem('debaser.site.theme.v3', 'signal');
@@ -73,7 +77,7 @@ async function main() {
     return { context, page, errors, hand };
   };
   const ride = async ({ page, hand }) => {
-    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
+    const take = () => page.evaluate(() => { const s = window.__hand, out = { beats: s.beats.splice(0), shown: s.shown.splice(0), steps: s.steps.splice(0), made: s.made.splice(0), rolls: s.rolls.splice(0), shower: s.shower }; return out; });
     await sleep(1000);
     await take();
     await sleep(SECONDS * 1000);
@@ -90,6 +94,29 @@ async function main() {
       const asked = r.steps[j - 1]?.at ?? 0;
       if (!hand && !any && asked < r.beats[k - 1] - 1 && r.shown.some((s) => s.at > asked && s.at <= r.beats[k - 1])) skipped += 1;
     }
+    // A hand that stops and starts.
+    await take();
+    const over = [];
+    for (let n = 0; n < 8; n += 1) {
+      for (let m = 0; m < 14; m += 1) {
+        await page.mouse.move(WIDE / 2 + 30 * Math.sin(n + m / 3), TALL / 2 + 20 * Math.cos(n + m / 4));
+        await sleep(18);
+      }
+      await sleep(430 + 40 * n);
+    }
+    const s = await take();
+    // (Each picture's moment: with one in hand it says so; without, it is that of the step it was asked with, in order.)
+    if (!hand) s.shown.forEach((p, k) => { const first = s.steps.findIndex((one) => one.at <= p.at) >= 0 ? s.steps.filter((one) => one.at < p.at).pop() : undefined; p.due = first?.at ?? p.at; void k; });
+    let empty = 0, jumps = 0, was = null, v = 0;
+    for (let k = 1; k < s.beats.length; k += 1) {
+      let now = null;
+      while (v < s.shown.length && s.shown[v].at <= s.beats[k]) { if (s.shown[v].at > s.beats[k - 1]) now = s.shown[v]; v += 1; }
+      if (now === null) { empty += 1; continue; }
+      if (was !== null && Math.abs((now.due - was.due) / long - (k - was.k)) > 0.5) jumps += 1;
+      was = { due: now.due, k };
+    }
+    const starts = { beats: s.beats.length - 1, empty, jumps };
+    if (hand) for (const made of s.made) { const p = s.shown.find((one) => one.at >= made), step = s.steps.filter((one) => one.at < made).pop(); if (p !== undefined && step?.direct && p.at - made < 8) over.push(p.at - made); }
     // The hand: rolls at odd moments, each after a rest.
     const answers = [];
     for (let n = 0; n < 14; n += 1) {
@@ -105,7 +132,7 @@ async function main() {
       const shown = hand ? q.shown.find((s) => s.due !== undefined && s.due >= step.due) : q.shown.find((s) => s.at > step.at);
       if (shown !== undefined) answers.push(shown.at - roll.at);
     }
-    return { late, many, skipped, long, pictures: r.shown.length, answers, shower: r.shower };
+    return { late, many, skipped, long, pictures: r.shown.length, starts, over, answers, shower: r.shower };
   };
   const pages = { off: await open(false), on: await open(true) };
   // (Each has the processor to itself: the other's page is behind, and a hidden page draws nothing.)
@@ -114,11 +141,13 @@ async function main() {
       await pages[way].page.bringToFront();
       const r = await ride(pages[way]);
       all[way].push(r);
-      console.log(`HAND ${way.padEnd(3)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms; ${r.late} of ${r.many} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'off' ? `, ${r.skipped} of them with the thread free` : ''}; ${r.pictures} pictures; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
+      console.log(`HAND ${way.padEnd(3)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms; ${r.late} of ${r.many} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'off' ? `, ${r.skipped} of them with the thread free` : ''}; ${r.pictures} pictures; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
       if (r.pictures < 20) wrong.push(`${way}: only ${r.pictures} pictures in ${SECONDS} s`);
     }
   const sum = (way, key) => all[way].reduce((t, r) => t + r[key], 0), [off, on] = ['off', 'on'].map((way) => (100 * sum(way, 'late')) / sum(way, 'many')), [a, b] = ['off', 'on'].map((way) => at(all[way].flatMap((r) => r.answers), 0.5));
   console.log(`HAND ${CYCLE}:${MINUTE}, a window of ${WIDE} x ${TALL}: beats with nothing new ${off.toFixed(1)} in 100 without, ${on.toFixed(1)} with one in hand; of today's ${sum('off', 'late')}, ${sum('off', 'skipped')} with the thread free; the first answer ${a.toFixed(0)} ms, with one in hand ${b.toFixed(0)}`);
+  const bad = (way) => all[way].reduce((t, r) => t + r.starts.empty + r.starts.jumps, 0);
+  if (bad('on') > bad('off') + 4) wrong.push(`a hand that stops and starts: ${bad('on')} beats empty or jumped, without one in hand ${bad('off')}`);
   if (!all.on[0].shower) wrong.push('with ?hand=1 there is no thread that shows');
   if (all.off[0].shower) wrong.push('without ?hand=1 there is one too');
   if (sum('off', 'late') >= 30 && on > off / 2) wrong.push(`late beats are not halved: ${off.toFixed(1)} to ${on.toFixed(1)} in 100`);
