@@ -11,9 +11,35 @@ const os = require('node:os');
 const path = require('node:path');
 const L = require('../THE-VIEW/load.cjs');
 const fs = require('node:fs');
+function tell(ride, log) {
+  const { shots, over, mark } = ride, args = process.argv.slice(2), OVER = args.includes('--over') ? Number(args[args.indexOf('--over') + 1]) : 4, [N, M] = args.slice(0, 2).map(Number), at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))] ?? 0;
+  const bites = ride.bites, twice = bites.filter((c) => c.turn === 2);
+  // function,<what>,<script>,<from>,<to>,<ms>,<time us>,<name>
+  const events = log.split('\n').map((l) => l.split(',')).filter((p) => p[0] === 'function' && Number(p[5]) > 0).map((p) => ({ what: p[1], ms: Number(p[5]), time: Number(p[6]) / 1000, name: p[7] }));
+  const marked = log.split('\n').map((l) => l.split(',')).find((p) => p[0] === 'function' && p[7] === 'markOfTheRide');
+  const zero = marked ? Number(marked[6]) / 1000 - mark : null;
+  // (Done on another thread it costs us nothing: only what is done as it is needed.)
+  for (const c of bites) c.code = zero === null ? NaN : events.filter((e) => !/optimi[sz]e|concurrent|background|stream/.test(e.what) && e.time - zero >= c.a && e.time - zero <= c.a + c.ms + 0.05).reduce((t, e) => t + e.ms, 0);
+  const tag = `BITES ${N}:${M}`, warm = shots.filter((s) => s.bites > 0 && s.q <= over), plain = shots.filter((s) => s.q > 20 && s.bites === 0);
+  console.log(`${tag} on ${os.cpus()[0].model}, node ${process.version}: ${bites.length - twice.length} bites, ${bites.filter((c) => c.turn === 1).reduce((a, c) => a + c.ms, 0).toFixed(0)} ms in all (of it reading and translating code ${bites.filter((c) => c.turn === 1).reduce((a, c) => a + c.code, 0).toFixed(0)}; all of it a second time ${twice.reduce((a, c) => a + c.ms, 0).toFixed(0)} in ${twice.length} bites), over at picture ${over}; a bite: middle ${at(bites.filter((c) => c.turn === 1).map((c) => c.ms), 0.5).toFixed(2)}, 19 in 20 under ${at(bites.filter((c) => c.turn === 1).map((c) => c.ms), 0.95).toFixed(1)}, longest ${Math.max(...bites.filter((c) => c.turn === 1).map((c) => c.ms)).toFixed(1)}; over ${OVER} ms: ${bites.filter((c) => c.turn === 1 && c.ms > OVER).length}`);
+  console.log(`${tag} a picture with a bite: middle ${at(warm.map((s) => s.ms), 0.5).toFixed(1)}, 19 in 20 under ${at(warm.map((s) => s.ms), 0.95).toFixed(1)}, over 18.5 ${warm.filter((s) => s.ms > 18.5).length} of ${warm.length}; without: middle ${at(plain.map((s) => s.ms), 0.5).toFixed(1)}, 19 in 20 under ${at(plain.map((s) => s.ms), 0.95).toFixed(1)}, over 18.5 ${plain.filter((s) => s.ms > 18.5).length} of ${plain.length}`);
+  const dull = new Set(['(root)', '(program)', 'step', 'stepOmega', 'lookAhead', 'aheadNow', 'warmUp', 'warming', 'BITE', '(anonymous)']);
+  const ways = new Map(), later = new Map();
+  for (const c of twice) { const key = `${c.was} > ${c.is}`; later.set(key, [...(later.get(key) ?? []), c.ms]); }
+  for (const c of bites.filter((one) => one.turn === 1)) { const key = `${c.was} > ${c.is}`; if (!ways.has(key)) ways.set(key, []); ways.get(key).push(c); }
+  console.log(`${tag} by the two pauses it lies between, the longest first: times, ms each, and in the longest the functions that took it`);
+  for (const [key, list] of [...ways].sort((x, y) => Math.max(...y[1].map((c) => c.ms)) - Math.max(...x[1].map((c) => c.ms)))) {
+    const top = list.reduce((x, y) => (y.ms > x.ms ? y : x));
+    if (top.ms <= OVER) continue;
+    console.log(`  ${key}: ${list.slice(0, 9).map((c) => c.ms.toFixed(1)).join(' ')}${list.length > 9 ? ` (${list.length} times)` : ''} | code ${top.code.toFixed(1)}, the same the second time at most ${Math.max(0, ...(later.get(key) ?? [])).toFixed(1)} | ${[...top.did].filter(([f]) => !dull.has(f)).sort((x, y) => y[1] - x[1]).slice(0, 9).map(([f, d]) => `${f} ${d.toFixed(1)}`).join(', ')}`);
+  }
+  if (args.includes('--list')) for (const [k, c] of bites.entries()) console.log(`  bite ${k} q ${c.q} ${c.ms.toFixed(1)} ${c.was} > ${c.is}`);
+}
 if (!process.env.BITES_LOG) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bites-')), log = path.join(dir, 'v8.log');
-  const run = require('node:child_process').spawnSync(process.execPath, ['--log-function-events', '--no-logfile-per-isolate', `--logfile=${log}`, __filename, ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, BITES_LOG: log } });
+  const run = require('node:child_process').spawnSync(process.execPath, ['--log-function-events', '--no-logfile-per-isolate', `--logfile=${log}`, __filename, ...process.argv.slice(2)], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, BITES_LOG: log } });
+  // (Read once the ride is over: Windows holds the log shut while it runs.)
+  if (run.status === 0) tell(JSON.parse(fs.readFileSync(`${log}.ride.json`, 'utf8')), fs.readFileSync(log, 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(run.status ?? 1);
 }
@@ -70,14 +96,7 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
   const { profile } = await post('Profiler.stop');
   const nodes = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
   for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
-  const bites = globalThis.BITES, twice = bites.filter((c) => c.turn === 2);
-  // function,<what>,<script>,<from>,<to>,<ms>,<time us>,<name>
-  await new Promise((go) => setTimeout(go, 300));
-  const events = fs.readFileSync(process.env.BITES_LOG, 'utf8').split('\n').map((l) => l.split(',')).filter((p) => p[0] === 'function' && Number(p[5]) > 0).map((p) => ({ what: p[1], ms: Number(p[5]), time: Number(p[6]) / 1000, name: p[7] }));
-  const marked = fs.readFileSync(process.env.BITES_LOG, 'utf8').split('\n').map((l) => l.split(',')).find((p) => p[0] === 'function' && p[7] === 'markOfTheRide');
-  const zero = marked ? Number(marked[6]) / 1000 - mark : null;
-  // (Done on another thread it costs us nothing: only what is done as it is needed.)
-  for (const c of bites) c.code = zero === null ? NaN : events.filter((e) => !/optimi[sz]e|concurrent|background|stream/.test(e.what) && e.time - zero >= c.a && e.time - zero <= c.a + c.ms + 0.05).reduce((t, e) => t + e.ms, 0);
+  const bites = globalThis.BITES;
   let t = profile.startTime, b = 0;
   for (const one of bites) one.did = new Map();
   profile.samples.forEach((id, k) => {
@@ -89,19 +108,6 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
     for (let n = id; n !== undefined; n = up.get(n)) { const f = nodes.get(n).callFrame.functionName; if (f) names.add(f); }
     for (const f of names) bites[b].did.set(f, (bites[b].did.get(f) ?? 0) + d / 1000);
   });
-  const tag = `BITES ${N}:${M}`, warm = shots.filter((s) => s.bites > 0 && s.q <= over), plain = shots.filter((s) => s.q > 20 && s.bites === 0);
-  console.log(`${tag} on ${os.cpus()[0].model}, node ${process.version}: ${bites.length - twice.length} bites, ${bites.filter((c) => c.turn === 1).reduce((a, c) => a + c.ms, 0).toFixed(0)} ms in all (of it reading and translating code ${bites.filter((c) => c.turn === 1).reduce((a, c) => a + c.code, 0).toFixed(0)}; all of it a second time ${twice.reduce((a, c) => a + c.ms, 0).toFixed(0)} in ${twice.length} bites), over at picture ${over}; a bite: middle ${at(bites.filter((c) => c.turn === 1).map((c) => c.ms), 0.5).toFixed(2)}, 19 in 20 under ${at(bites.filter((c) => c.turn === 1).map((c) => c.ms), 0.95).toFixed(1)}, longest ${Math.max(...bites.filter((c) => c.turn === 1).map((c) => c.ms)).toFixed(1)}; over ${OVER} ms: ${bites.filter((c) => c.turn === 1 && c.ms > OVER).length}`);
-  console.log(`${tag} a picture with a bite: middle ${at(warm.map((s) => s.ms), 0.5).toFixed(1)}, 19 in 20 under ${at(warm.map((s) => s.ms), 0.95).toFixed(1)}, over 18.5 ${warm.filter((s) => s.ms > 18.5).length} of ${warm.length}; without: middle ${at(plain.map((s) => s.ms), 0.5).toFixed(1)}, 19 in 20 under ${at(plain.map((s) => s.ms), 0.95).toFixed(1)}, over 18.5 ${plain.filter((s) => s.ms > 18.5).length} of ${plain.length}`);
-  const dull = new Set(['(root)', '(program)', 'step', 'stepOmega', 'lookAhead', 'aheadNow', 'warmUp', 'warming', 'BITE', '(anonymous)']);
-  const ways = new Map(), later = new Map();
-  for (const c of twice) { const key = `${c.was} > ${c.is}`; later.set(key, [...(later.get(key) ?? []), c.ms]); }
-  for (const c of bites.filter((one) => one.turn === 1)) { const key = `${c.was} > ${c.is}`; if (!ways.has(key)) ways.set(key, []); ways.get(key).push(c); }
-  console.log(`${tag} by the two pauses it lies between, the longest first: times, ms each, and in the longest the functions that took it`);
-  for (const [key, list] of [...ways].sort((x, y) => Math.max(...y[1].map((c) => c.ms)) - Math.max(...x[1].map((c) => c.ms)))) {
-    const top = list.reduce((x, y) => (y.ms > x.ms ? y : x));
-    if (top.ms <= OVER) continue;
-    console.log(`  ${key}: ${list.slice(0, 9).map((c) => c.ms.toFixed(1)).join(' ')}${list.length > 9 ? ` (${list.length} times)` : ''} | code ${top.code.toFixed(1)}, the same the second time at most ${Math.max(0, ...(later.get(key) ?? [])).toFixed(1)} | ${[...top.did].filter(([f]) => !dull.has(f)).sort((x, y) => y[1] - x[1]).slice(0, 9).map(([f, d]) => `${f} ${d.toFixed(1)}`).join(', ')}`);
-  }
-  if (args.includes('--list')) for (const [k, c] of bites.entries()) console.log(`  bite ${k} q ${c.q} ${c.ms.toFixed(1)} ${c.was} > ${c.is}`);
+  fs.writeFileSync(`${process.env.BITES_LOG}.ride.json`, JSON.stringify({ bites: bites.map((one) => ({ ...one, did: [...one.did] })), shots, over, mark }));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
