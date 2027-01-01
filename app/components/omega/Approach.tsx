@@ -60,7 +60,7 @@ export default function Approach() {
     };
     const off = canvas.transferControlToOffscreen();
     const asks = new URLSearchParams(window.location.search).get('by');
-    tell({ kind: 'open', canvas: off, base: new URL(CLOTH, window.location.href).href, post: pipe.port1, cells: size.cells, high: size.high, by: floor || asks === 'kernel' ? 'kernel' : null }, [off, pipe.port1]);
+    tell({ kind: 'open', canvas: off, base: new URL(CLOTH, window.location.href).href, post: pipe.port1, cells: size.cells, high: size.high, by: floor || asks === 'kernel' ? 'kernel' : asks === 'card' ? 'card' : null }, [off, pipe.port1]);
 
     const wheel = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); tell({ kind: 'wheel', by: e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY }); };
     const at = (e: PointerEvent) => ({ x: e.clientX / window.innerHeight, y: e.clientY / window.innerHeight, when: e.timeStamp });
