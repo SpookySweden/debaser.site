@@ -4,6 +4,9 @@
  * webs are counted, never the card's own milliseconds: at thirty a small chip slows its clock down and looks too slow for sixty
  * though it is not. Sixty is tried again when the eye has come to rest, never in the middle of a move; each time that fails, for a
  * picture of this size, it waits longer before the next. The hand is heavy by time, not by pictures, so it moves the same at both.
+ * (A try lost while the web's tiles were still coming in isn't held against it, once.)
+ *
+ * Where even the thirty isn't held at this size, `tooFine` says so: the page then takes larger dots, once.
  */
 export const QUICK = 1000 / 60;
 export const EVEN = 1000 / 30;
@@ -15,7 +18,12 @@ const REST = 400;
 const WAIT = 10000;
 const LONGER = 6;
 
-type Verdict = { slow: boolean; failed: number; since: number };
+/** At thirty: a late web weighs one, and every so many that came in time take one away; with so many it isn't held. (One late in two hundred is borne.) */
+const FORGIVES = 100;
+const BORNE = 4;
+
+type Verdict = { slow: boolean; failed: number; since: number; /** A try was lost while tiles came, and forgiven. */ spared: boolean };
+const fresh = (): Verdict => ({ slow: false, failed: 0, since: 0, spared: false });
 
 export class ClothPace {
   /** ms from one web to the next. */
@@ -24,19 +32,27 @@ export class ClothPace {
   private beat = QUICK;
   private readonly beats: number[] = [];
   private readonly late: boolean[] = [];
+  /** The webs judged so far had tiles coming in beside them. */
+  private beside = 0;
+  private weight = 0;
+  /** An even thirty is not held at this size. */
+  tooFine = false;
   private restsFrom = -1;
   /** What was found for each size of the picture. */
   private readonly verdicts = new Map<string, Verdict>();
-  private verdict: Verdict = { slow: false, failed: 0, since: 0 };
+  private verdict: Verdict = fresh();
 
   /** The picture's size from now on. */
   size(cells: number, high: number): void {
     const key = `${cells}x${high}`;
-    const known = this.verdicts.get(key) ?? { slow: false, failed: 0, since: 0 };
+    const known = this.verdicts.get(key) ?? fresh();
     this.verdicts.set(key, known);
     this.verdict = known;
     this.goal = known.slow ? EVEN : QUICK;
     this.late.length = 0;
+    this.beside = 0;
+    this.weight = 0;
+    this.tooFine = false;
   }
 
   /** The screen beat `since` ms after the one before. */
@@ -52,10 +68,16 @@ export class ClothPace {
   /** Whether a web is due, so many ms after the last one. */
   due(since: number): boolean { return since >= this.goal - Math.min(this.beat, this.goal) / 2; }
 
-  /** A web came now, so many ms after the last, while it moved. */
-  came(now: number, since: number): void {
+  /** A web came now, so many ms after the last, while it moved. `held`: the card still had the one before when it was due; `coming`: tiles are still on their way. */
+  came(now: number, since: number, held = false, coming = false): void {
     this.restsFrom = -1;
-    if (this.goal !== QUICK) return;
+    if (this.goal !== QUICK) {
+      // (Held at thirty: the one before took the card longer than an even thirty has.)
+      this.weight = held || since > Math.max(EVEN, this.beat) * 1.4 ? this.weight + 1 : Math.max(0, this.weight - 1 / FORGIVES);
+      if (this.weight >= BORNE) this.tooFine = true;
+      return;
+    }
+    if (coming) this.beside += 1;
     const over = this.verdict.failed > 0 ? AGAIN : JUDGED;
     this.late.push(since > Math.max(QUICK, this.beat) * 1.4);
     while (this.late.length > over) this.late.shift();
@@ -66,7 +88,8 @@ export class ClothPace {
     this.goal = EVEN;
     this.late.length = 0;
     this.verdict.slow = true;
-    this.verdict.failed += 1;
+    if (this.beside > 0 && !this.verdict.spared) this.verdict.spared = true; else this.verdict.failed += 1;
+    this.beside = 0;
     this.verdict.since = now;
   }
 
@@ -76,6 +99,7 @@ export class ClothPace {
     const v = this.verdict;
     if (!v.slow || now - this.restsFrom < REST || now - v.since < WAIT * LONGER ** (v.failed - 1)) return;
     v.slow = false;
+    this.beside = 0;
     this.goal = QUICK;
   }
 }

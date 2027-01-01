@@ -12,11 +12,21 @@ const CLOTH = '/api/omega/cloth/90-1';
 /** Screen dots a cell, as OMEGA's own picture on a large window; never more cells across than this. */
 const CELL = 3;
 const MOST = 640;
+/** Where a computer doesn't hold that evenly: larger dots, up to so large, until the picture has no more cells than this. */
+const LARGEST = 6;
+const ENOUGH = 384 * 216;
+/** That it takes them is kept for the next visit, and tried anew after so long: something else may have been at work on the computer that day. */
+const KEPT = 'debaser.site.approach.larger-dots.v1';
+const KEPT_FOR = 30 * 24 * 3600 * 1000;
+function larger(): boolean { try { const since = Date.now() - Number(window.localStorage.getItem(KEPT) ?? NaN); return since >= 0 && since < KEPT_FOR; } catch { return false; } }
+function keepLarger(): void { try { window.localStorage.setItem(KEPT, String(Date.now())); } catch { /* a browser that keeps nothing: it will find out again */ } }
 
 /** The picture's size for this window: whole screen dots a cell, so that no cell is squeezed. */
-function sized(): { cell: number; cells: number; high: number } {
-  const cell = Math.max(CELL, Math.ceil(window.innerWidth / MOST));
-  return { cell, cells: Math.ceil(window.innerWidth / cell), high: Math.ceil(window.innerHeight / cell) };
+function sized(large: boolean): { cell: number; cells: number; high: number } {
+  const at = (cell: number) => ({ cell, cells: Math.ceil(window.innerWidth / cell), high: Math.ceil(window.innerHeight / cell) });
+  let now = at(Math.max(CELL, Math.ceil(window.innerWidth / MOST)));
+  while (large && now.cell < LARGEST && now.cells * now.high > ENOUGH) now = at(now.cell + 1);
+  return now;
 }
 
 /**
@@ -42,8 +52,9 @@ export default function Approach() {
     holder.prepend(canvas);
     let gone = false;
     const fail = () => { if (!gone) setSaid('failed'); };
-    let size = sized();
-    const fit = () => { canvas.style.width = `${size.cells * size.cell}px`; canvas.style.height = `${size.high * size.cell}px`; };
+    let large = larger();
+    let size = sized(large);
+    const fit = () => { holder.dataset.dots = String(size.cell); canvas.style.width = `${size.cells * size.cell}px`; canvas.style.height = `${size.high * size.cell}px`; };
     fit();
     if (typeof canvas.transferControlToOffscreen !== 'function') { queueMicrotask(fail); return () => { gone = true; canvas.remove(); }; }
     const draw = new Worker(new URL('../../lib/backdrops/cyclical/cloth.worker.ts', import.meta.url));
@@ -54,8 +65,11 @@ export default function Approach() {
     draw.onerror = fail;
     post.onerror = fail;
     let open: By | null = null;
+    const resize = () => { size = sized(large); fit(); tell({ kind: 'size', cells: size.cells, high: size.high }); };
     draw.onmessage = (e: MessageEvent<ClothSaid>) => {
       if (gone) return;
+      // (Once: with the larger dots it stays, and a window so small that they change nothing is left as it is.)
+      if (e.data.kind === 'larger') { if (!large && sized(true).cell > size.cell) { large = true; keepLarger(); resize(); } return; }
       if (e.data.kind === 'open') { open = e.data.by; setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
       else if (e.data.kind === 'failed') {
         holder.dataset.why = e.data.why;
@@ -78,7 +92,6 @@ export default function Approach() {
       if (by !== 0) tell({ kind: 'wheel', by }); else if (round !== 0) tell({ kind: 'round', by: round * 6 }); else return;
       e.preventDefault();
     };
-    const resize = () => { size = sized(); fit(); tell({ kind: 'size', cells: size.cells, high: size.high }); };
     const seen = () => tell({ kind: 'rest', on: document.hidden });
     holder.addEventListener('wheel', wheel, { passive: false });
     canvas.addEventListener('pointerdown', press);

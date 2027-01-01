@@ -621,6 +621,15 @@ export class ClothCard {
     return px;
   }
 
+  /** Until the card has done the last picture (or is gone): asked every few ms, for WebGL gives no word of its own. */
+  done(): Promise<void> {
+    const gl = this.gl;
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (mark === null) return Promise.resolve();
+    gl.flush();
+    return new Promise((word) => { const ask = () => { if (!gl.isContextLost() && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(ask, 2); return; } gl.deleteSync(mark); word(); }; setTimeout(ask, 2); });
+  }
+
   /** Waits until the card has done what was asked (timing). */
   finish(): void { const gl = this.gl; if (this.sized) { this.into('picture', this.sized.picture); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } }
 

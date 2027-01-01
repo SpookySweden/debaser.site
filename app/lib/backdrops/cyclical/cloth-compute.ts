@@ -544,6 +544,8 @@ export class ClothCompute {
     return out;
   }
 
+  /** Until the card has done the last picture. */
+  done(): Promise<void> { return this.on.queue.onSubmittedWorkDone(); }
   /** Until the card has done what was asked. */
   finish(): Promise<void> { return this.on.queue.onSubmittedWorkDone(); }
 

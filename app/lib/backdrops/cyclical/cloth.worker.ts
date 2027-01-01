@@ -23,6 +23,8 @@ export type ClothAsked =
 export type ClothSaid =
   | { kind: 'open'; by: By; why: string }
   | { kind: 'failed'; why: string }
+  /** An even thirty isn't held at this size: larger dots, please. */
+  | { kind: 'larger' }
   | { kind: 'still'; second: number; round: number; px: Uint8Array | Uint8ClampedArray; cells: number; high: number; pieces: number; parts: number; galaxies: number }
   | { kind: 'split'; rows: { second: number; pieces: number; steps: [string, number][] }[] }
   /** Since asked last: from picture to picture, and what each took this thread, in ms. */
@@ -41,6 +43,14 @@ let running = false;
 let last = -1;
 let beat = -1;
 let moved = false;
+/**
+ * At most one picture is on its way to the card: whatever is handed over while the card has one waits behind it, and then the hand is
+ * answered late though nothing stutters. One that is due is held back (`held`) and made the moment the card says it is done.
+ */
+let atCard = false;
+let held = false;
+/** A new size waits for the next picture, so that no empty one is shown. */
+let sizes = false;
 const pace = new ClothPace();
 const tell: { between: number[]; card: number[]; took: number[]; missing: number[]; pieces: number[] } = { between: [], card: [], took: [], missing: [], pieces: [] };
 let came: (() => void) | null = null;
@@ -84,7 +94,7 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   start_();
 }
 
-function start_(): void { if (!running && !resting && live !== null) { running = true; last = -1; beat = -1; moved = false; next(frame); } }
+function start_(): void { if (!running && !resting && live !== null) { running = true; last = -1; beat = -1; moved = false; held = false; next(frame); } }
 
 function frame(now: number): void {
   if (resting || live === null) { running = false; return; }
@@ -92,20 +102,35 @@ function frame(now: number): void {
   if (live.lost) { running = false; live = null; scope.postMessage({ kind: 'failed', why: 'the graphics card was taken away' }); return; }
   if (beat >= 0) pace.tick(now - beat);
   beat = now;
-  if (last >= 0 && !pace.due(now - last)) { next(frame); return; }
+  if (last < 0 || pace.due(now - last)) { if (atCard) held = true; else make(now); }
+  next(frame);
+}
+
+/** The card is done with its picture. */
+function word(): void { atCard = false; if (held && running && !resting && live !== null && !live.lost) make(beat); }
+
+function resize(): void { sizes = false; live?.size(cells, high); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } }
+
+/** One picture, for this beat of the screen. */
+function make(now: number): void {
+  if (live === null) return;
+  const late = held;
+  held = false;
+  if (sizes) resize();
   const seconds = last < 0 ? 0.016 : Math.min(0.1, (now - last) / 1000);
   const began = performance.now();
   const said = live.picture(seconds);
   const card = told ? live.cardTook() : NOTHING;
-  if (said === null) pace.still(now); else if (moved) pace.came(now, now - last);
+  if (said === null) pace.still(now); else if (moved) { const was = pace.tooFine; pace.came(now, now - last, late, live.wantsTiles > 0); if (pace.tooFine && !was) scope.postMessage({ kind: 'larger' }); }
   moved = said !== null;
   if (said !== null) {
+    const done = live.done();
+    if (done !== null) { atCard = true; void done.then(word, word); }
     const painted = paper === null ? null : live.paint();
     if (painted !== null) paper?.putImageData(new ImageData(painted, cells, high), 0, 0);
     if (told && tell.between.length < 20000) { tell.card.push(...card); if (last >= 0) { tell.between.push(now - last); tell.took.push(performance.now() - began); tell.missing.push(live.wantsTiles); tell.pieces.push(said.pieces); } }
   }
   last = now;
-  next(frame);
 }
 let cells = 0;
 let high = 0;
@@ -117,7 +142,7 @@ scope.onmessage = (e) => {
   const asked = e.data;
   switch (asked.kind) {
     case 'open': cells = asked.cells; high = asked.high; open(asked).catch((err: unknown) => scope.postMessage({ kind: 'failed', why: err instanceof Error ? err.message : String(err) })); break;
-    case 'size': cells = asked.cells; high = asked.high; live?.size(cells, high); pace.size(cells, high); if (paper !== null && canvas !== null) { canvas.width = cells; canvas.height = high; } break;
+    case 'size': cells = asked.cells; high = asked.high; if (running) sizes = true; else resize(); break;
     case 'wheel': live?.hand.wheel(asked.by); break;
     case 'round': live?.hand.turn(asked.by); break;
     case 'press': live?.hand.press(asked.x, asked.y, asked.when); break;

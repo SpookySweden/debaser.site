@@ -127,6 +127,9 @@ export class ClothLive {
 
   get lost(): boolean { return this.drawer.lost; }
 
+  /** Until the last picture is done: the floor's is as soon as it is made. */
+  done(): Promise<void> | null { return this.drawer instanceof ClothKernel ? null : this.drawer.done(); }
+
   /** Galaxies near enough to shine: their tiles by name, and down to which luck one sees anything of them there. */
   private starsWanted(view: ClothView): [string, number][] {
     const out: [string, number][] = [];

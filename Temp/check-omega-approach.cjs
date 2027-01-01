@@ -7,6 +7,8 @@
  *     picture to the next, as finer tiles come, no block goes over faster than the law allows;
  *  4. floor: the plain kernel lays all the matter there is, at half the fineness as at the whole, in pieces broad and thinner than a square;
  *     a thread stands out; where the eye turns away nothing lies;
+ *  5b. card: the drawing thread itself, with a card of made-up speed and a clock of our own: never two pictures at the card, his hand answered in
+ *     time, sixty kept where a picture now and then takes longer than a beat; larger dots asked for once where thirty isn't held, and only there
  *  5. pace:  on a card that can't hold sixty webs a second they come an even thirty, on screens of 60, 75 and 144 beats; it doesn't go to and fro
  *     between the two; sixty is tried again at rest only, less and less often, and what was found is kept for each size; a quick card never leaves sixty;
  *  6. apart: no other part of the site loads it; its address hands out the cloth's own files and nothing else.
@@ -36,12 +38,18 @@ const PLANTS = {
   flaps: ['pace', 'cloth-pace', 'now - v.since < WAIT * LONGER ** (v.failed - 1)', 'false'],
   held: ['pace', 'cloth-pace', 'v.slow = false;', 'return;'],
   forgets: ['pace', 'cloth-pace', 'this.goal = known.slow ? EVEN : QUICK;', ''],
+  queues: ['card', 'cloth.worker', 'if (atCard) held = true; else make(now);', 'make(now);'],
+  tardy: ['card', 'cloth.worker', 'if (held && running', 'if (false && held && running'],
+  blames: ['card', 'cloth-pace', 'if (this.beside > 0 && !this.verdict.spared)', 'if (false)'],
+  never: ['card', 'cloth-pace', 'const BORNE = 4;', 'const BORNE = 1e9;'],
+  touchy: ['card', 'cloth-pace', 'const FORGIVES = 100;', 'const FORGIVES = 1e9;'],
+  nags: ['card', 'cloth.worker', 'pace.tooFine && !was', 'pace.tooFine'],
   door: ['apart', 'cloth-shelf', 'CLOTH.test(cloth) && FILE.test(name)', 'CLOTH.test(cloth)'],
 };
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const plant = opt('--plant');
-const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,pace,apart').split(',');
+const only = plant ? [PLANTS[plant][0]] : (opt('--only') ?? 'file,hand,sight,floor,pace,card,apart').split(',');
 
 if (args.includes('--plants')) {
   let blind = 0;
@@ -230,6 +238,44 @@ const TOLD = {
     const sizes = run(60, (t) => (t < 4 || t > 8 ? 22 : 8), 9, () => true, (t) => (t < 4 || t > 8 ? 600 : 384)); const small = after(sizes, 4.1, 7.9); const large = after(sizes, 8.1);
     assert.ok(Math.max(...small) < 20 && Math.min(...large) > 30, `the small picture every ${Math.max(...small).toFixed(0)} ms, the large one again every ${Math.min(...large).toFixed(0)}`);
     return `even at 60, 75 and 144 beats; a slow card was tried at sixty ${(tried - 1) / 2} times in five minutes`;
+  },
+  async card() {
+    /** The drawing thread as it is, on a screen of 60 beats; cost(second, n): what the card needs for its n-th picture; tiles(second): on their way; moves(second). */
+    const run = async (long, cost, { tiles = () => 0, moves = () => true } = {}) => {
+      let now = 0; const V = 1000 / 60; const coming = []; const pics = []; const asks = []; const said = []; let frames = []; let size = 600; let two = 0; let live = null;
+      const self = { onmessage: null, postMessage: (m) => said.push({ ...m, at: now }), requestAnimationFrame: (f) => frames.push(f) };
+      class ClothLive {
+        constructor() { live = this; this.hand = { wheel: () => { for (const a of asks) if (a.at === now) a.seen = true; }, second: 0, round: 0 }; this.wantsTiles = 0; this.lost = false; this.sizes = []; }
+        begin() {} size(c) { this.sizes.push(c); } cardTook() { return []; } paint() { return null; }
+        picture() { this.wantsTiles = tiles(now / 1000); if (!moves(now / 1000)) return null; if (coming.length) two += 1; const from = Math.max(now, coming.at(-1)?.at ?? 0); const p = { at: from + cost(now / 1000, pics.length, size), made: now }; coming.push(p); pics.push(p); for (const a of asks) if (a.done === undefined) a.done = p.at; return { parts: 0, pieces: 0, galaxies: 0 }; }
+        done() { const p = coming.at(-1); return new Promise((word) => { p.word = word; }); }
+      }
+      const pace = cloth('cloth-pace'); const given = { './cloth-live': { ClothLive, openStart: async () => new Map() }, './cloth-compute': { ClothCompute: { make: async () => ({ onto() {}, dispose() {} }) } }, './cloth-card': { cardGood: () => '' }, './cloth-pace': pace };
+      let text = fs.readFileSync(path.join(CYCLICAL, 'cloth.worker.ts'), 'utf8'); const p = PLANTS[plant]; if (p && p[1] === 'cloth.worker') { assert.equal(text.split(p[2]).length, 2, `the plant ${plant} no longer fits`); text = text.replace(p[2], () => p[3]); }
+      new Function('exports', 'require', 'self', 'performance', 'fetch', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)({}, (n) => given[n], self, { now: () => now }, async () => ({ ok: true, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(8) }));
+      const settle = async () => { for (let k = 0; k < 12; k += 1) await null; };
+      self.onmessage({ data: { kind: 'open', canvas: {}, base: 'x', post: { postMessage() {} }, cells: 600, high: 323, by: 'compute', after: null } }); await settle(); assert.ok(live, 'the thread did not open');
+      for (let n = 1; n * V < long * 1000; n += 1) {
+        const beat = n * V;
+        while (coming.length && coming[0].at <= beat) { const c = coming.shift(); now = Math.max(now, c.at); c.word(); await settle(); }
+        now = beat; const f = frames; frames = []; for (const one of f) one(now); await settle();
+        if (n % 5 === 0) { now = beat + 3; if (!(coming.length && coming[0].at <= now)) { asks.push({ at: now }); self.onmessage({ data: { kind: 'wheel', by: 1 } }); } }
+      }
+      const on = pics.map((q) => Math.ceil(q.at / V)); const gaps = (from, to = 1e9) => pics.slice(1).map((q, k) => [q.made / 1000, Math.floor(q.made / V + 1e-6) - Math.floor(pics[k].made / V + 1e-6)]).filter(([s]) => s > from && s < to).map(([, g]) => g);
+      return { two, pics, gaps, on, said, live, hand: asks.filter((a) => a.done !== undefined).map((a) => a.done - a.at).sort((a, b) => a - b), larger: said.filter((m) => m.kind === 'larger') };
+    };
+    const at = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
+    // (As the laptop's card did at 600 x 323 by the rope: 19 ms in the middle, one in eight over 33, in rows of up to thirty.)
+    const laptop = (s, n) => (n % 240 > 210 ? 37 : n % 50 === 49 ? 51 : 19);
+    const tired = await run(20, laptop); assert.equal(tired.two, 0, `${tired.two} of ${tired.pics.length} pictures were handed over while the card had one`);
+    assert.ok(at(tired.hand, 0.95) < 84, `from hand to the card's being done one in twenty took ${at(tired.hand, 0.95).toFixed(0)} ms`);
+    assert.equal(tired.larger.length, 1, `on a card that doesn't hold thirty larger dots were asked for ${tired.larger.length} times`);
+    const brisk = await run(20, (s, n) => (n % 10 === 9 ? 19 : 12)); const missed = brisk.gaps(1).filter((g) => g !== 1).length; assert.ok(missed < brisk.gaps(1).length / 200, `a picture in ten of 19 ms, and sixty was missed ${missed} times of ${brisk.gaps(1).length}`); assert.equal(brisk.two, 0);
+    const even = await run(60, () => 26); assert.equal(even.larger.length, 0, 'larger dots were asked for though thirty was held');
+    const hiccup = await run(120, (s, n) => (n % 200 === 199 ? 60 : 26)); assert.equal(hiccup.larger.length, 0, 'one late in two hundred, and larger dots were asked for');
+    // Tiles came in while sixty was tried: at his next rest it is tried again, not ten seconds later.
+    const coming = await run(13, (s) => (s < 1.5 ? 24 : 10), { tiles: (s) => (s < 1.5 ? 9 : 0), moves: (s) => s % 4 < 3 }); const back = coming.gaps(4.1, 6.9); assert.ok(back.length > 100, `sixty was lost to tiles coming, and after his next rest it still had ${back.length} pictures in 2.8 s`);
+    return `hand to card ${at(tired.hand, 0.5).toFixed(0)} / one in twenty ${at(tired.hand, 0.95).toFixed(0)} / worst ${at(tired.hand, 1).toFixed(0)} ms on the laptop's card; larger dots after ${(tired.larger[0].at / 1000).toFixed(1)} s`;
   },
   apart() {
     const files = execFileSync('git', ['-C', ROOT, 'ls-files', 'app'], { encoding: 'utf8' }).split('\n').filter((f) => /\.tsx?$/.test(f) && fs.existsSync(path.join(ROOT, f)));
