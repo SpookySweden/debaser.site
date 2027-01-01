@@ -2,7 +2,8 @@
  * THE LAW OF ADDRESSES (`cyclical/suns-by-address.ts`) holds. node Temp/every-speck/check.cjs [--plants]
  *   1 ten thousand addresses read forwards, backwards and shuffled: none differs, and each is the sun its box holds   2 an address opens and closes to itself, and no two suns share one   3 a number nobody was given is no sun
  *   4 the kernel's suns are the law's: the same ones, each where its address says   5 how many there are, and how near the next one is
- *   6 a picture hangs on the place and the moment alone: one that has been about (two galaxies, far and back, turned round, hours on) has the same dots and the same suns as one that only ever saw this place   `--plants`: a fault laid in for each, and the check must turn red
+ *   6 a picture hangs on the place and the moment alone: one that has been about (two galaxies, far and back, turned round, hours on) has the same dots and the same suns as one that only ever saw this place
+ *   7 a quick sun's light lies along the way it went since the last picture: as long as its true place asks, no light lost or won, nothing after a leap or for a turn of the view   `--plants`: a fault laid in for each, and the check must turn red
  */
 const { load } = require('../SPARKLE/kit.cjs'), { spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), LAW = 'cyclical/suns-by-address.ts', KERNEL = 'cyclical/suns-by-address-kernel.ts', wrong = (n) => () => { const t = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', KERNEL), 'utf8').replace(/\r\n/g, '\n'); return [KERNEL, t, `export const CROWD = '${fs.readFileSync(path.join(__dirname, 'out', `plant-${n}.txt`), 'utf8')}';`]; }, PLANTS = {
@@ -14,6 +15,9 @@ const fs = require('node:fs'), path = require('node:path'), LAW = 'cyclical/suns
   /* (Two laid into the kernel itself: build.sh --plants.) */
   hills: wrong(1),
   clusters: wrong(2),
+  streak: wrong(3),
+  turn: ['cyclical/any-sun.ts', 'D[20] = turned * e[12] > 0.05 ? 2 : 1;', 'D[20] = 1;'],
+  leap: ['cyclical/any-sun.ts', 'far > LEAP * LEAP', 'far < 0'],
 };
 if (process.argv.includes('--plants')) {
   let bad = 0; for (const name of [null, ...Object.keys(PLANTS)]) { const r = spawnSync(process.execPath, [__filename, ...(name ? ['--plant', name] : [])], { encoding: 'utf8' }), red = r.status !== 0; if (red !== (name !== null)) bad += 1; console.log(`${name ?? 'nothing planted'}: ${red ? 'RED' : 'green'}${red ? ` (${(r.stdout.match(/^RED.*$/m) ?? [r.stderr.slice(-300)])[0]})` : ''}`); }
@@ -45,4 +49,16 @@ const nobody = list.filter((n) => { const o = L.opened(n), i = L.many(t, o.k, o.
   let v = { g: 0, x: 1100, y: 8, z: -300, yaw: 2.1, step: 560.3 }; for (let n = 0; n < 60; n += 1) { if (n % 10 === 9) v = { ...v, x: (die() - 0.5) * 2600, z: (die() - 0.5) * 2600, y: (die() - 0.5) * 60 }; else v = { ...v, x: v.x + die() * 6, z: v.z - die() * 6, yaw: v.yaw + (n % 7 === 3 ? 3 : 0.02) }; if (n % 20 === 15) v = { ...v, g: 1 - v.g }; v = { ...v, step: v.step + (n % 12 === 5 ? 90 : 0.03) }; visits.push(v); } visits.push(visits[3], visits[30], visits[3]);
   let dots = 0, suns = 0, held = 0, asked = 0; visits.forEach((at, n) => { const was = one(K, at); if (n % 4 !== 3 && n < 60) return; const now = one(fresh(), at); asked += 1; held += was.anew < now.anew ? 1 : 0; dots += was.px.filter((p, i) => p !== now.px[i]).length; suns += was.suns.length !== now.suns.length ? Math.abs(was.suns.length - now.suns.length) : was.suns.filter((s, i) => s !== now.suns[i]).length; });
   say(dots === 0 && suns === 0 && held > asked / 4, `6 ${visits.length} places one after another; ${asked} of them seen by one that was never elsewhere: ${dots} dots and ${suns} suns differ (in ${held} the first had less to deal)`); }
+{ const w = 600, h = 323, px = new Uint32Array(w * h), base = { x: 1100, y: 8, z: -300 }, eyeAt = (x, y, z, yaw) => ({ x, y, z, fx: Math.sin(yaw), fy: 0, fz: Math.cos(yaw), rx: Math.cos(yaw), ry: 0, rz: -Math.sin(yaw), ux: 0, uy: 1, uz: 0, focal: 330 }), fresh7 = () => { const s = { systems: [], features: { omega: true }, portrait: { field }, t: 0, heldT: 0 }; N.livesIn(s, {}, 560.3 / L.STEPS); return s; };
+  A.ANY_SUN.dust = 0; A.ANY_SUN.on = true; const draw = (s, c) => { px.fill(0); A.drawCrowd(s, px, w, h, c, K.palette, 0xff050703, 1); const q = A.crowdSeen(); return new Map([...q.address].map((a, n) => [a, { x: q.x[n], y: q.y[n], m: q.light[n], dx: q.dx[n], dy: q.dy[n] }])); };
+  const see = (c, s, by = c) => { const X = s.x / LY_PER_UNIT - c.x, Y = s.y / LY_PER_UNIT - c.y, Z = s.z / LY_PER_UNIT - c.z, d = X * by.fx + Z * by.fz; return [w / 2 + ((X * by.rx + Z * by.rz) * by.focal) / d, h / 2 - (Y * by.focal) / d, d]; }, words = []; let wrong7 = 0;
+  /* (Straight on at 40 and 4 light-years a picture; round a place 600 ahead; the view turned alone; a leap.) */
+  const R = 600 / LY_PER_UNIT, yaw = 2.1, round = (b) => eyeAt(base.x + R * (Math.sin(yaw) - Math.sin(yaw + b)), base.y, base.z + R * (Math.cos(yaw) - Math.cos(yaw + b)), yaw + b), on = (ly) => eyeAt(base.x + (Math.sin(yaw) * ly) / LY_PER_UNIT, base.y + (0.2 * ly) / LY_PER_UNIT, base.z + (Math.cos(yaw) * ly) / LY_PER_UNIT, yaw);
+  for (const [name, c, still] of [['straight on, 40 a picture', on(40)], ['straight on, 4', on(4)], ['round a place', round(0.02)], ['the view turned alone', eyeAt(base.x, base.y, base.z, yaw + 0.1), true], ['a leap', on(900), true]]) {
+    const was = eyeAt(base.x, base.y, base.z, yaw), dots = draw(fresh7(), c), s = fresh7(); draw(s, was); s.t += 1 / 60; const got = draw(s, c), lit = px.slice(); let off = 0, lost = 0, lines = 0, unlit = 0, asked = 0;
+    for (const [a, o] of dots) { const sun = L.sunAt(t, a), now = see(c, sun), p = see(was, sun, c), q = see(was, sun); let dx = now[0] - p[0], dy = now[1] - p[1], len = Math.hypot(dx, dy); if (still) dx = dy = len = 0; else if (p[2] <= 0) len = Infinity; else if (q[2] > 0) { const part = Math.min(1, Math.hypot(now[0] - q[0], now[1] - q[1]) / Math.max(1e-6, len)); dx *= part; dy *= part; len *= part; }
+      const m = len > 1 ? (o.m + A.ANY_SUN.faint) / len - A.ANY_SUN.faint : o.m, g = got.get(a); if (g === undefined) { if (m > 0.021) lost += 1; continue; } if (Math.abs(g.m - m) > 0.002 * Math.max(1, len) + 0.001 * m) lost += 1; if (Math.hypot(g.dx - dx, g.dy - dy) > 0.02 + 0.001 * len) off += 1;
+      if (len > 3 && m > 0.1) { lines += 1; for (let k = 0.5; k < Math.ceil(len); k += 1) { const back = 1 - k / Math.ceil(len), x = Math.floor(now[0] - dx * back), y = Math.floor(now[1] - dy * back); if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; asked += 1; let near = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (lit[(y + j) * w + x + i] !== 0) near = 1; if (near === 0) unlit += 1; } } }
+    const more = [...got.keys()].filter((a) => !dots.has(a)).length; if (off + lost + more + unlit > 0 || got.size < 500 || (!still && name.includes('40') && lines < 50)) wrong7 += 1; words.push(`${name}: ${got.size} of ${dots.size} show, ${lines} lines${off + lost + more + unlit > 0 ? ` (${off} lie wrong, ${lost} of the wrong light, ${more} too many, ${unlit} of ${asked} places unlit)` : ''}`); }
+  say(wrong7 === 0, `7 along the way they went: ${words.join('; ')}`); }
 console.log(red === 0 ? 'THE LAW HOLDS' : `${red} RED`); process.exit(red === 0 ? 0 : 1);

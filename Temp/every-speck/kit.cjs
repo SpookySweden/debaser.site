@@ -5,19 +5,19 @@
  */
 const fs = require('node:fs'), path = require('node:path'), { load } = require('../SPARKLE/kit.cjs');
 const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, LY = 23, [W, H] = [600, 323];
-function stand(which, { on = false, root, w = W, h = H, minutes = 10, turn = 0.35, pitch = -0.1, times = false } = {}) {
+function stand(which, { on = false, root, w = W, h = H, minutes = 10, turn = 0.35, pitch = -0.1, times = false, lay = [], dials = {} } = {}) {
   let tick = 1e6, r = 1; const real = process.hrtime.bigint.bind(process.hrtime);
   performance.now = () => (tick += 0.001); Date.now = () => Math.round(tick); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
   globalThis.__ms = () => Number(real()) / 1e6; globalThis.__crowd = [];
   // (`times`: where the crowd's own time goes: the dust, the dealing, the laying down, and carrying the picture there and back.)
   const TIMED = times ? [['cyclical/any-sun.ts', '  k.begin();\n  k.sky(w, h);\n', '  const __t = [globalThis.__ms()];\n  k.begin();\n  k.sky(w, h);\n  __t.push(globalThis.__ms());\n', '  const picture = new Uint32Array(k', '  __t.push(globalThis.__ms());\n  const picture = new Uint32Array(k', '  k.lay(w, h);\n  pixels.set(picture);\n', '  __t.push(globalThis.__ms());\n  k.lay(w, h);\n  __t.push(globalThis.__ms());\n  pixels.set(picture);\n  __t.push(globalThis.__ms());\n  globalThis.__crowd.push([__t[1] - __t[0], __t[2] - __t[1], __t[4] - __t[3], __t[3] - __t[2] + __t[5] - __t[4]]);\n']] : [];
-  const K = load(root, 'now', null, TIMED), { S, C, D, E } = K;
+  const K = load(root, 'now', null, [...TIMED, ...lay]), { S, C, D, E } = K;
   let A = null; try { A = K.at('cyclical/any-sun'); A.ANY_SUN.on = on; } catch (e) { if (on) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
   globalThis.__debaserDriveSeen = {};
   let now = C.CYCLE_EPOCH + (CYCLE + MINUTE[which] / 60) * minutes * 60_000, seed = 7;
   S.CYCLICAL_CLOCK.now = () => now;
-  const ground = E.pixel(3, 7, 5), values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes, detail: 'high', cell: 4 };
+  const ground = E.pixel(3, 7, 5), values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes, detail: 'high', cell: 4, ...dials };
   const env = { w, h, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground, still: false };
   const HL = K.at('starfieldplus/nebula/helper'), said = [], heard = []; let it = null, hand = null;
   HL.nebulaThread.start = () => { hand = HL.makeHelper((m) => heard.push(m), () => (tick += 0.001)); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => said.push(structuredClone(m)), terminate: () => { said.length = 0; it = null; } }); };

@@ -435,7 +435,7 @@ export function* drawBehind(f: OpenFrame) {
     }
   };
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
-  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft };
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft, crowd };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
   // (Nor under the tops of a gas world: `gas/live.ts`.)
   const shut = farSkyShut(state) || gasCovers(state);
@@ -594,7 +594,7 @@ export function* drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth, cloudsLeft };
+  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth, cloudsLeft, crowd };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & Made<typeof drawBehind>;
