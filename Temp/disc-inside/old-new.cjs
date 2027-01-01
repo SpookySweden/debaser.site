@@ -4,6 +4,7 @@
  * back whatever happens.
  *   node Temp/disc-inside/old-new.cjs <OLD commit> speed    the way in and back, NEW, OLD, NEW again, on a built site
  *   node Temp/disc-inside/old-new.cjs <OLD commit> red      the claims of `inside`, `back` and `scroll` against OLD: they must fail
+ *   node Temp/disc-inside/old-new.cjs <OLD commit> first    the first screen, 25 openings of each
  *   node Temp/disc-inside/old-new.cjs <any commit> plant  the rule that a page must have lain still is taken out: `scroll` must fail
  */
 const { spawnSync, execFileSync } = require('node:child_process');
@@ -30,6 +31,13 @@ try {
       const lines = said.filter((line) => /^(BACK|IN|PULLED|FAIL)/.test(line));
       console.log(`=== ${name}\n${lines.join('\n')}`);
       if (lines.length < 2) { wrong += 1; console.log(said.slice(-25).join('\n')); }
+    }
+  } else if (what === 'first') {
+    for (const [name, set] of [['NEW', now], ['OLD', before]]) {
+      lay(set);
+      const run = spawnSync(process.execPath, ['Temp/run-mock-drive.cjs', 'scripts/time-disc-default.cjs', '--built'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TIME_ROUNDS: '25', TIME_LINES: 'plain' } });
+      console.log(`=== ${name}\n${`${run.stdout ?? ''}`.split('\n').filter((line) => /^(plain|FAIL)/.test(line)).join('\n')}`);
+      if (run.status !== 0) wrong += 1;
     }
   } else if (what === 'plant') {
     const rule = join(ROOT, 'app/lib/disc/way-back.ts');
