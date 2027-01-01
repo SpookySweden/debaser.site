@@ -23,6 +23,8 @@ export type LiveNotes = {
   heldUpBy: { text: string; since: string }[];
   coordinator: string[];
   thinking: string[];
+  /** Plain names for chats that belong to no piece (optional: `"names": { "1a2b3c4d": "..." }`). */
+  names: Record<string, string>;
 };
 
 /** One answer of one chat: when, whose, and what it spent (in the price list's money, only ever shown as shares). */
@@ -119,6 +121,11 @@ export function notesFrom(raw: unknown): LiveNotes | null {
     }),
     coordinator: chats(record(notes.coordinator)?.chats),
     thinking: chats(record(notes.thinking)?.chats),
+    names: Object.fromEntries(
+      Object.entries(record(notes.names) ?? {})
+        .slice(0, 200)
+        .flatMap(([chat, name]) => (chatId(chat) !== '' && text(name, 80) !== '' ? [[chatId(chat), text(name, 80)]] : [])),
+    ),
   };
 }
 
@@ -174,7 +181,9 @@ export function verdict(data: LiveData): Verdict {
   }
   if (stopped.length > 0) return { word: 'HELD UP', why: `${stopped[0].name} is stopped.` };
   if (quiet >= active) return { word: 'HELD UP', why: `${pieces(quiet)} ${quiet === 1 ? 'has' : 'have'} gone quiet, ${active} still working.` };
-  return { word: 'GOING WELL', why: `${active} of ${pieces(open.length)} ${active === 1 ? 'is' : 'are'} being worked on right now.` };
+  // A piece that names no chat can't be counted either way, so it is not counted against the others.
+  const said = known.length === open.length - stopped.length ? `${active} of ${pieces(open.length)}` : pieces(active);
+  return { word: 'GOING WELL', why: `${said} ${active === 1 ? 'is' : 'are'} being worked on right now.` };
 }
 
 /* ---------------------------------------------------------------- the shares */
@@ -238,7 +247,7 @@ export function windowFrom(answers: Iterable<LiveAnswer>, since: number, notes: 
     if (notes?.coordinator.includes(answer.chat)) return { key: 'coordinator', name: 'The coordinator', kind: 'Coordinating' };
     const thinker = notes?.thinking.includes(answer.chat) || (fable.get(answer.chat) ?? 0) * 2 > (all.get(answer.chat) ?? 0);
     if (piece !== undefined) return { key: `piece:${piece.id}`, name: piece.name, kind: thinker ? 'Thinking' : 'Building' };
-    return { key: `chat:${answer.chat}`, name: chatName(answer.folder, answer.chat), kind: thinker ? 'Thinking' : 'Other chats' };
+    return { key: `chat:${answer.chat}`, name: notes?.names[answer.chat] ?? chatName(answer.folder, answer.chat), kind: thinker ? 'Thinking' : 'Other chats' };
   };
 
   const by = { pieces: new Map<string, LiveSlice>(), models: new Map<string, LiveSlice>(), kinds: new Map<string, LiveSlice>(), again: new Map<string, LiveSlice>() };

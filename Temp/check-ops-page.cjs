@@ -305,6 +305,9 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(windowed.again, { name: 'A made-up piece', part: 1 }, 'reading the same chat again is named when it is large');
   same(liveFormat.windowFrom(mine.slice(1), NOW - 3_600_000, null).again, null, 'and not when it is small');
   same(liveFormat.chatName('C--DRIVES-G-debaser-site', 'abcdef01'), 'Main folder (chat abcdef01)', 'the main folder');
+  const named = liveFormat.windowFrom(mine, NOW - 3_600_000, liveFormat.notesFrom({ version: 1, pieces: [], names: { dddddddd: 'A made-up thinker', nonsense: 'x' } }));
+  ok(named.pieces.some((s) => s.name === 'A made-up thinker') && named.pieces.length === 4, 'a chat the notes name is shown by that name');
+  same(liveFormat.verdict(live([...two, piece({ id: 'c', chats: [] })], { aaaaaaaa: at(1), bbbbbbbb: at(1) })).why, '2 pieces are being worked on right now.', 'a piece nobody can tell about is not counted as idle');
 
   /* ------------------------------------------------------------------ the made-up files, by hand */
   const filled = await readLive({ sessions: reader.fixtureFolders(ROOT).sessions, chats: reader.fixtureFolders(ROOT).chats, clock: reader.fixtureFolders(ROOT).clock }, { waitMs: 60_000 });

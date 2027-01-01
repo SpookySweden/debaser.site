@@ -15,7 +15,7 @@ const SHOTS = path.join(__dirname, '..', 'Temp', 'shots');
 
 const SIZES = [
   { name: '1280', viewport: { width: 1280, height: 900 }, phone: false },
-  { name: '390', viewport: { width: 390, height: 844 }, phone: true },
+  { name: '390', viewport: { width: 390, height: 760 }, phone: true },
 ];
 
 (async () => {
@@ -24,12 +24,22 @@ const SIZES = [
   let failed = 0;
   for (const size of SIZES) {
     const context = await browser.newContext({ viewport: size.viewport, isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: 1 });
+    // Signed in (a made-up mock account), as the page is read: no guest strip, nothing to dismiss.
+    await context.addInitScript(() => {
+      const at = new Date().toISOString();
+      localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [{ id: 'drive-ops-a', email: 'drive-ops-a@debaser.site', displayName: 'DRIVE OPS', createdAt: at, salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-ops-a' }));
+      for (const key of ['debaser.tour.v2', 'debaser.lost-account.never.v1']) localStorage.setItem(key, key.includes('tour') ? 'skipped' : '1');
+    });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto(`${BASE}/admin/ops`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-verdict]', { timeout: 60_000 });
     await page.waitForSelector('[data-share]', { timeout: 60_000 });
+    // A signed-in account's first visit shows the PRIVACY first look over the page: shut it.
+    const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+    await page.waitForTimeout(2_000);
+    if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
     // The page scrolls inside its window: the whole of LIVE is taken by making the screen as tall as it.
     const tall = await page.evaluate(() => {
       const pane = document.querySelector('[data-scroll-pane="page"]');
@@ -45,7 +55,7 @@ const SIZES = [
       });
     const first = await measure();
     await page.screenshot({ path: path.join(SHOTS, `ops-live-${size.name}-top.png`) });
-    await page.setViewportSize({ width: size.viewport.width, height: Math.min(9000, size.viewport.height + tall + 40) });
+    await page.setViewportSize({ width: size.viewport.width, height: Math.min(12000, Math.ceil((size.viewport.height + tall) / 0.8) + 300) });
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(SHOTS, `ops-live-${size.name}-whole.png`) });
     const seen = await measure();
