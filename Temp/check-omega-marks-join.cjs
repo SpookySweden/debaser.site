@@ -40,6 +40,8 @@ if (plant) {
   src = src.replace(from, to);
 }
 src = src.replace(/^import .*time-scale.*$/m, 'const YEAR_S = 31557600;');
+// (Its one switch stands as it is shipped: off.)
+src = src.replace(/^import .*world-pace.*$/m, 'const ONE_TIME = { on: false }, WORLD_PACE = 144;');
 const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const mod = { exports: {} };
 new Function('module', 'exports', out)(mod, mod.exports);

@@ -21,10 +21,11 @@ import { outerStep, viewOut } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
-import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, timeStands, warpOf, worldClock, airClock } from './state';
+import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, dayTime, num, orbitTime, rushMode, sunTop, timeStands, warpOf, airClock } from './state';
 import { fly } from './step-fly';
 import { groundEase, terrainAway, terrainCanFollow } from './step-ground';
 import { visitStep } from './step-visit';
+import { EVERY_SUN, ONE_TIME } from './world-pace';
 import { galaxyCamera, setGalaxyCamera, syncRuler, visitTarget } from './whereabouts';
 
 /**
@@ -38,7 +39,7 @@ const dayAt: Vec = { x: 0, y: 0, z: 0 };
 const dayOrbit: Vec = { x: 0, y: 0, z: 0 };
 function dayFrom(state: StarState, visit: Visit): number {
   const target = visitTarget(state, visit, dayAt);
-  placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), dayOrbit);
+  placeOnOrbit(state.systems[visit.system].planets[visit.planet], orbitTime(state, visit.system), dayOrbit);
   const [cx, cy, cz] = [state.camera.x - target.x, state.camera.y - target.y, state.camera.z - target.z];
   const lc = Math.hypot(cx, cy, cz) || 1;
   const ls = Math.hypot(dayOrbit.x, dayOrbit.y, dayOrbit.z) || 1;
@@ -80,10 +81,11 @@ const visitedAt: Vec = { x: 0, y: 0, z: 0 };
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
-/** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
+/** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out (ONE TIME: and over any ground). */
 function easeNow(state: StarState): number {
   const terrain = state.visit?.terrain ?? null;
   // (Over a world with no ground, `giants.ts`: its own slowing, from SKYLINE down.)
+  if (ONE_TIME.on && terrain !== null) return 1;
   return terrain === null ? deckEase(state.visit?.deck) : groundEase(terrain, awayOf(terrain.c));
 }
 
@@ -136,16 +138,16 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     state.heldClock += 1 / 60 - stop(sandboxStep, state.clock - 1 / 60 - state.heldClock);
     if (back && airClock(state) < 0) state.heldAir += airClock(state);
     // (One at a time: the build takes an object written to only by `[a, b] =` for one that never changes, and the bundle breaks.)
-    TURNING.day = worldClock(state);
-    TURNING.orbit = simTime(state);
+    TURNING.day = dayTime(state, state.visit?.system ?? EVERY_SUN);
+    TURNING.orbit = orbitTime(state, state.visit?.system ?? EVERY_SUN);
   }
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) {
     const [k, p] = state.visit === null ? [-1, -1] : [state.visit.system, state.visit.planet];
-    if (state.features.omega) stepSharedWeather(state.weather, state.systems, k, p, worldClock(state), STEPS_A_FRAME_OMEGA, back);
-    else stepWeather(state.weather, state.systems, k, p, worldClock(state));
+    if (state.features.omega) stepSharedWeather(state.weather, state.systems, k, p, dayTime(state, k), STEPS_A_FRAME_OMEGA, back);
+    else stepWeather(state.weather, state.systems, k, p, dayTime(state, k));
   }
-  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state), state.systems);
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, dayTime(state, state.visit?.system ?? EVERY_SUN), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;
@@ -204,7 +206,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   // BODY EDITOR B6: what is visited off its rails moves now, after the camera was put by it: the camera goes with it.
   const on = state.visit !== null && sb.loose?.has(state.visit.system) === true ? visitTarget(state, state.visit, visitedAt) : null;
-  stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random, rate !== undefined && rate < 1 ? dt : sandboxStep);
+  stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), orbitTime(state, EVERY_SUN), sandboxStep, num(values, 'pull'), env.random, rate !== undefined && rate < 1 ? dt : sandboxStep);
   settleLoose(state);
   if (on !== null && state.visit !== null && canVisit(sb, state.visit.system, state.visit.planet)) {
     const { x, y, z } = on;

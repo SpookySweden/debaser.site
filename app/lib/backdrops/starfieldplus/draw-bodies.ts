@@ -37,7 +37,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, orbitTime } from './state';
 import { terrainAway } from './step-ground';
 import { skyAir } from './edits';
 import { gone } from './loose';
@@ -60,11 +60,11 @@ const ruled: { grid: Climate | undefined } = { grid: undefined };
  */
 function weatherOf(state: StarState, system: number, planet: number): Climate | null {
   const grid = state.weather.system === system ? state.weather.grids.get(system * 16 + planet) : undefined;
-  if (ready(grid, worldClock(state), planet)) return grid;
+  if (ready(grid, dayTime(state, system), planet)) return grid;
   const conditions = conditionsOf(state.systems, system, planet);
   if (conditions === null) return null;
   // (CLIMATE FIRST: with what is known of it already.)
-  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, worldClock(state), ruled.grid);
+  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, dayTime(state, system), ruled.grid);
   return ruled.grid;
 }
 /** CLIMATE FIRST: where the world's one great storm stands in this weather (none: undefined, as on most). */
@@ -171,7 +171,7 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
 export function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
   const system = state.systems[k];
   const planet = system.planets[p];
-  const time = simTime(state);
+  const time = orbitTime(state, k);
   const lights: NightLight[] = [];
   const own = { ...placeOnOrbit(planet, time, NIGHT_AT) };
   // (Where the drawing has it and them: worlds and moons stand farther out there than their plain rails, `stretched`.)
@@ -255,7 +255,7 @@ const PARTNER = { x: 0, y: 0, z: 0 };
 function towardPartner(state: StarState, k: number, camera: Camera): number {
   const close = companionsOf(state.systems[k])?.find((c) => c.role === 'close');
   if (close === undefined) return Number.NaN;
-  placeOnOrbit(close.orbit, simTime(state), PARTNER);
+  placeOnOrbit(close.orbit, orbitTime(state, k), PARTNER);
   const { x, y, z } = PARTNER;
   return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
 }
@@ -485,7 +485,7 @@ export function drawBodies(f: AddBodies) {
     // TURNS (turns.ts): a planet on its rails has its own frame and turning; a moon or a loose body turns as before.
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
-    const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
+    const spun = own ? s.spun[n] : dayTime(state, s.system[n]) * PLANET_SPIN;
     // (Both suns' heats as they are seen, for the light on its land: only where suns have the colour of their heat, not one from a set or a layer.)
     const heatsHere = (at: number, dealt: number): { heats?: readonly [number, number] } => {
       const k = s.system[at];
@@ -554,7 +554,7 @@ export function drawBodies(f: AddBodies) {
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], orbitTime(state, s.system[n]), HERE), orbitTime(state, s.system[n]), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, orbitTime(state, s.system[n]), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           lived: state.age,
           palette: landPalette(palette),
