@@ -39,7 +39,7 @@ else if (process.argv[2] === '--sum') {
   const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, rows = [];
   console.log(`${pairs.length} pairs; main / this, ms: middle, one in twenty, the time over 25 ms a ride, pictures over 35 a ride`);
   const dead = pairs.flatMap((p) => [p.was, p.now]).filter((r) => !r.helpers.alive || r.helpers.failed > 0 || r.helpers.answers === 0).length;
-  for (const part of ['the whole', ...LEGS]) {
+  for (const part of ['the whole', ...Object.keys(pairs[0].was.of).filter((k) => k !== 'the whole')]) {
     const say = [];
     for (const k of ['middle', 'twenty', 'over25', 'over35']) {
       const was = pairs.map((p) => p.was.of[part][k]), now = pairs.map((p) => p.now.of[part][k]), may = k === 'middle' || k === 'twenty' ? 0.5 : 0.1 * mean(was), more = now.map((x, n) => x - was[n]);
