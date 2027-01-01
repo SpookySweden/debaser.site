@@ -176,7 +176,11 @@ const PARTS = {
       window.__near = [];
       window.__far = 0;
       const root = document.querySelector('[data-disc]');
-      new MutationObserver(() => window.__near.push(root.dataset.near)).observe(root, { attributes: true, attributeFilter: ['data-near'] });
+      window.__log = [];
+      const say = (what) => window.__log.push(`${Math.round(performance.now())} ${what} at ${Math.round(document.querySelector('.disc-page[data-up]').scrollTop)}`);
+      new MutationObserver(() => { window.__near.push(root.dataset.near); say(root.dataset.near); }).observe(root, { attributes: true, attributeFilter: ['data-near'] });
+      new MutationObserver((all) => all.forEach((each) => say(each.target.hasAttribute('data-disc-top') ? 'marked' : 'unmarked'))).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-disc-top'] });
+      for (const each of ['pointerdown', 'pointercancel', 'pointerup', 'touchend']) root.addEventListener(each, () => say(each), true);
       document.querySelector('.disc-page[data-up]').addEventListener('scroll', (event) => { window.__far = Math.max(window.__far, event.target.scrollTop); });
     });
     for (let i = 0; i < 10; i += 1) {
@@ -190,6 +194,7 @@ const PARTS = {
       await sleep(140);
     }
     await sleep(600);
+    if (args.includes('--log')) console.log((await page.evaluate(() => window.__log)).join('\n'));
     const seen = await page.evaluate(() => ({ near: window.__near, far: Math.round(window.__far) }));
     ok('ten times up and down, fast: the record never comes', seen.near.length === 0 && seen.far > 300 && (await say.near()) === 'open', `${seen.far} px down, ${seen.near.length} changes`);
     await armed(page);
@@ -220,17 +225,25 @@ const PARTS = {
       window.__took = (want, start) => new Promise((done) => {
         const from = performance.now();
         start();
-        const still = () => (root.dataset.near === want && (want === 'deck' ? document.querySelector('.disc-head').style.visibility === 'hidden' : document.querySelector('.disc-head').style.transform === '') ? done(performance.now() - from) : requestAnimationFrame(still));
+        // Over when the place's name has come to rest: the last time it moved (the same question for any version of the page).
+        const name = document.querySelector('.disc-name[aria-current]');
+        let at = '';
+        let moved = from;
+        const still = (now) => {
+          if (name.style.transform !== at) { at = name.style.transform; moved = now; }
+          if (root.dataset.near === want && now - moved > 150) done(moved - from);
+          else requestAnimationFrame(still);
+        };
         requestAnimationFrame(still);
       });
     });
     const took = { back: [], in: [] };
     const gaps = { back: [], in: [] };
     for (let i = 0; i < 7; i += 1) {
-      for (const [way, want, key] of [['back', 'deck', '[data-disc-home]'], ['in', 'open', '[data-disc-hub]']]) {
+      for (const [way, want] of [['back', 'deck'], ['in', 'open']]) {
         await sleep(500);
         await page.evaluate(() => { window.__gaps = []; });
-        took[way].push(await page.evaluate(([to, press]) => window.__took(to, () => document.querySelector(press).click()), [want, key]));
+        took[way].push(await page.evaluate((to) => window.__took(to, () => (document.querySelector(to === 'deck' ? '[data-disc-home]' : '[data-disc-hub]') ?? document.querySelector('[data-disc-hub]')).click()), want));
         gaps[way].push(...(await page.evaluate(() => window.__gaps)));
       }
     }
@@ -369,7 +382,7 @@ async function filmOf(browser, frames) {
     console.error(`drive-disc-inside: no part ${PART}`);
     process.exit(2);
   }
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...(args.includes('--gpu') ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--autoplay-policy=no-user-gesture-required'] });
   try {
     await PARTS[PART](browser);
   } catch (error) {

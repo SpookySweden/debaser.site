@@ -389,7 +389,7 @@
   height: calc(var(--disc-far, 0px) * 2);
   border-radius: 50%;
   background: var(--dye-black);
-  clip-path: inset(0 calc(50% - 100vw) calc(100% - var(--disc-over, 0px) - var(--disc-head, 0px) - var(--disc-row)));
+  clip-path: inset(0 calc(50% - 100vw) calc(100% - var(--disc-over, 0px) - var(--disc-head, 0px) - var(--disc-row) + var(--border-width-line)));
   pointer-events: none;
 }
 
