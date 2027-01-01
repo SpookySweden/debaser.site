@@ -289,6 +289,10 @@ const PARTS = {
     await open(page, `/forum?watch=${encodeURIComponent(String(roomId))}`);
     const beside = await until(() => page.evaluate(() => { const video = document.querySelector('[data-phone-room] video[data-watch-video]'); return video !== null && video.currentTime > 1; }), 40000);
     console.log(`BESIDE  ${at(page)}: video on ${beside === true}; says ${JSON.stringify((await page.evaluate(() => document.querySelector('[data-phone-room]')?.innerText ?? '')).slice(0, 120))}`);
+    // And the desktop's own window for the same link, in this same browser.
+    await open(desk, `/forum?watch=${encodeURIComponent(String(roomId))}&layout=desktop`);
+    const onDesk = await until(() => desk.evaluate(() => [...document.querySelectorAll('video[data-watch-video]')].some((video) => video.currentTime > 1)), 40000);
+    console.log(`BESIDE  the desktop: video on ${onDesk === true}${(await desk.evaluate(() => document.body.innerText)).includes('NO SUCH STREAM') ? '; it says NO SUCH STREAM' : ''}`);
   },
 };
 
