@@ -392,6 +392,8 @@ A file that makes a thing never asks which layer is on: it fills the description
 | `cyclical/clearing.ts` | its end: when each place clears, the bright lip, the light that flies off, the web coming out of the dark |
 | `cyclical/soup-grid.ts` | the squares it is worked out on; where each cell looks: on the map a row at a time, from inside on coarse nets (`aimRound`, `readRound`, `rowRound`; how coarse: `stepOf`); `WORKED` counts it (`Temp/SOUP-FAST/work.cjs`); what GASES makes of its light |
 | `cyclical/darkmatter.ts` | `drawUnseen` lays it on the map, `soupSky` on a galaxy's own sky (`dive.ts` hands it to `draw-last.ts`); making it, and coming up after a jump |
+| `cyclical/threads-hand.ts`, `-helper.ts`, `-boot.ts`, `threads.worker.ts` | the web's threads, laid anew every 97 pictures of the map: the laying itself (`nextThreads`, one hand for page and helper), and the helper thread that lays the next set beside the picture (`threadsBeside`; switch `threadsThread.on`). No thread, or one that fails or is silent: the page lays them, a piece a picture |
+| `cyclical/twins.ts`, `twins-kernel.ts` | which specks of a set lie too near another, eight at a time; the kernel is made from `Temp/map-at-rest/twins.c` by `build.sh` beside it, never written by hand |
 
 The opening before it (0:00 to 3:00) seen from inside, and who is taken in at the turn: `cyclical/opening-inside.ts` (`OPENING_INSIDE.on`, its one switch; what glides on after 0:14: `COAST` in `darkmatter.ts`) with `stayStep` and `waitStep` in `dive.ts`; its proof `Temp/check-omega-opening-inside.cjs`.
 
@@ -400,10 +402,11 @@ Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `co
 ## No hitch: work over many pictures (2026-12-24)
 
 What takes long is written once as steps with a pause between (`shared/slices.ts`: `...Steps`, a generator), and used two ways: a few steps a picture ahead of time, or all at once by
-whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`darkmatter.ts` `nextThreads`,
+whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`threads-hand.ts` `nextThreads`,
 its bites counted, not timed) and the warm-up (`dive.ts` `warming`; one small picture a stage at a time: `sim.ts` `renderSteps`, which is why `drawBehind` and `drawGas` have pauses).
 Who is worked for, and how much a picture: `dive.ts` `lookAhead`, `aheadNow`, `madeFor` (a galaxy is never made whole in the picture of the dive). A new long piece of work goes the same way.
 Its proof: `Temp/check-omega-no-hitch.cjs`; its times, old beside new: `Temp/no-hitch/laptop.cjs`; which function a long picture is: `Temp/no-hitch/prof.cjs`.
+The map at rest: `Temp/check-omega-threads-helper.cjs`, `check-omega-twins.cjs`; its times `Temp/map-at-rest/ride.cjs`; on the real page, and with a thread that fails, `scripts/drive-omega-map-at-rest.cjs`.
 
 ## Rules that keep it working
 
