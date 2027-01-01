@@ -170,7 +170,7 @@ export function Foot({ up, setUp, onPick, children }: { up: boolean; setUp: (up:
                     setUp(false);
                     onPick(thing);
                   }}
-                  data-explain={`Goes to ${thing.title}.`}
+                  data-explain={`Closes this list and takes you to ${thing.title}.`}
                 >
                   <span className="try-find-pic">
                     <Cover thing={thing} />

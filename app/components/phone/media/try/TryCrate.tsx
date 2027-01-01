@@ -100,7 +100,7 @@ const Standing = memo(function Standing({ card, index, near, onPress, refer }: {
       aria-hidden={!near && thing !== null ? true : undefined}
       aria-label={thing === null ? `Go to ${card.label}` : near ? `${actOf(thing)} ${thing.title}` : thing.title}
       onClick={() => onPress(index)}
-      data-explain={thing === null ? `Brings ${card.label} to the front.` : near ? `${actOf(thing)}: one tap.` : 'Brings this to the front.'}
+      data-explain={thing === null ? `Brings ${card.label} to the front.` : near ? 'Plays or opens this. The crate stays where it is.' : 'Brings this to the front.'}
     >
       {thing === null ? (
         <span className="try-tab">{card.label}</span>

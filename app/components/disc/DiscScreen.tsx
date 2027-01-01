@@ -5,13 +5,14 @@ import { comicNumber } from '../../lib/phone/comic-address';
 import { isReadable } from '../../lib/books/types';
 import { isDocId, titleFromSlug } from '../../lib/docs/rules';
 import PhoneLinks from '../phone/PhoneLinks';
+import MediaTry from '../phone/media/try/MediaTry';
 
 /**
  * The screen for an address on THE DISC (docs/disc.md). Every one is the phone layout's own, or the desktop inside that the
  * phone layout mounts (`app/m/**`), loaded when it is first wanted; the four that matter most (MUSIC's record, MEDIA, the
  * ROOM and a person) have a face of their own around the same working parts.
  */
-const MediaScreen = dynamic(() => import('../phone/media/try/MediaScreen'));
+const PhoneMedia = dynamic(() => import('../phone/media/PhoneMedia'));
 const DiscMusic = dynamic(() => import('./DiscMusic'));
 const DiscMyRoom = dynamic(() => import('./DiscMyRoom'));
 const DiscRooms = dynamic(() => import('./DiscRooms'));
@@ -71,7 +72,11 @@ export default function DiscScreen({ path }: { path: string }) {
             <BookPage key={read(third)} bookRef={read(third)} />
           </PhoneLinks>
         );
-      return <MediaScreen />;
+      return (
+        <MediaTry>
+          <PhoneMedia />
+        </MediaTry>
+      );
     case 'music':
       return <DiscMusic />;
     case 'room':

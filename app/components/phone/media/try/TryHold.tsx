@@ -111,7 +111,7 @@ export default function TryHold({ part }: { part: Part }) {
           <article key={thing.id} className="try-one" aria-label={thing.title} inert={index !== near}>
             {Math.abs(index - near) > 2 ? null : (
               <>
-                <button type="button" className="try-one-pic" onClick={() => open(thing)} aria-label={`${actOf(thing)} ${thing.title}`} data-explain={`${actOf(thing)}: one tap.`} data-tall={thing.h !== undefined && thing.w !== undefined && thing.h > thing.w * 1.15 ? true : undefined}>
+                <button type="button" className="try-one-pic" onClick={() => open(thing)} aria-label={`${actOf(thing)} ${thing.title}`} data-explain="Plays or opens this. What you were looking at stays where it is." data-tall={thing.h !== undefined && thing.w !== undefined && thing.h > thing.w * 1.15 ? true : undefined}>
                   {thing.pic === undefined ? null : (
                     <span className="try-one-field" aria-hidden="true">
                       <Cover thing={thing} eager />
