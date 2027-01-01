@@ -5,7 +5,7 @@
 // Says what the page's own state was all the while (how far the sun went, whether time is slowed, the corner's words) and every error.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), { execFileSync } = require('node:child_process'), { open } = require('../gas-way/page-open.cjs');
-const [folder, to, what = 'ride'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [960, 540];
+const [folder, to, what = 'ride'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [1280, 720];
 const SEC = what === 'gas' ? { orbit: 14 } : { orbit: 10, ground: 16, after: 6 };
 fs.mkdirSync(to, { recursive: true });
 
@@ -16,9 +16,12 @@ async function choose() {
     const s = await K.open({ at: Date.now() + (m - (Date.now() / 60_000) % 60) * 60_000, from }).catch(() => null);
     if (s === null) continue;
     let list;
-    if (what === 'gas') { const bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems); list = s.g.systems.flatMap((sun, k) => (s.lit(k) && !(sun.companions?.length > 0) ? sun.planets.flatMap((w, p) => (bodies[k]?.bodies.find((b) => b.planet === p && b.moon === -1)?.kind === 'gas' && !w.gone ? [[k, p]] : [])) : [])); } else list = K.worldsOf(s, 20);
+    if (what === 'gas') { const bodies = s.L('starfieldplus/layers.ts').bodiesOf(s.g.systems); list = s.g.systems.flatMap((sun, k) => (s.lit(k) && !(sun.companions?.length > 0) ? sun.planets.flatMap((w, p) => (bodies[k]?.bodies.find((b) => b.planet === p && b.moon === -1)?.kind === 'gas' && !w.gone ? [[k, p]] : [])) : [])); } else list = K.worldsOf(s, 60, true);
     s.later(300_000);
     list = list.filter(([k]) => s.lit(k));
+    // (The one whose day is nearest the middling one: 0.09 radians a second of its own, ten minutes with the switch on.)
+    const spin = ([k, p]) => { const b = s.L('starfieldplus/turns.ts').turnBody(s.g.systems, k, p); return b.locked ? 99 : Math.abs(Math.log(Math.abs(b.spin) / 0.09)); };
+    if (what === 'ride') { list.sort((a, b) => spin(a) - spin(b)); if (list.length > 0 && spin(list[0]) > 0.15) list = []; }
     if (list.length > 0) return { minute: m, dot: s.dot, world: list[0] };
   }
   throw new Error('no world in the light');
@@ -69,7 +72,7 @@ async function ticks(r) {
 /** One page's pictures as a film in the time they came in. */
 function reel(r, from, until, out) {
   const at = r.shots, lines = []; for (let i = 0; i < at.length; i += 1) { if (at[i] < from || at[i] > until) continue; const next = Math.min(at[i + 1] ?? until, until); lines.push(`file '${path.resolve(r.dir, `${String(i).padStart(5, '0')}.jpg`)}'`, `duration ${Math.max(0.001, next - at[i]).toFixed(4)}`); }
-  fs.writeFileSync(`${out}.txt`, lines.join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${out}.txt`, '-vf', `fps=30,scale=${WIDE}:${TALL}`, '-c:v', 'libx264', '-crf', '12', '-preset', 'veryfast', out]); fs.rmSync(`${out}.txt`);
+  fs.writeFileSync(`${out}.txt`, lines.join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${out}.txt`, '-vf', `fps=30,scale=960:540`, '-c:v', 'libx264', '-crf', '12', '-preset', 'veryfast', out]); fs.rmSync(`${out}.txt`);
 }
 
 (async () => {
@@ -78,7 +81,7 @@ function reel(r, from, until, out) {
   if (what === 'gas') for (const r of all) await ticks(r);
   // Each part of the way begins at the same moment in both halves.
   const words = { today: 'TODAY', onetime: 'ONE TIME' }, parts = what === 'gas' ? [['orbit', 'orbit-end']] : [['orbit', 'orbit-end'], ['orbit-end', 'ground'], ['ground', 'ground-end'], ['ground-end', 'up-end']];
-  for (const r of all) await sharp(Buffer.from(`<svg width="${WIDE}" height="44"><rect width="100%" height="100%" fill="#222"/><text x="12" y="32" font-family="DejaVu Sans Mono,monospace" font-size="26" font-weight="bold" fill="#ffd070">${words[r.name]}</text></svg>`)).png().toFile(path.join(to, `bar-${r.name}.png`));
+  for (const r of all) await sharp(Buffer.from(`<svg width="960" height="44"><rect width="100%" height="100%" fill="#222"/><text x="12" y="32" font-family="DejaVu Sans Mono,monospace" font-size="26" font-weight="bold" fill="#ffd070">${words[r.name]}</text></svg>`)).png().toFile(path.join(to, `bar-${r.name}.png`));
   const cuts = [];
   for (const [n, [a, b]] of parts.entries()) { const made = all.map((r) => { const m = (w) => r.marks.find((x) => x.word === w).at, out = path.join(to, `part-${n}-${r.name}.mp4`); reel(r, m(a), m(b), out); return { out, long: m(b) - m(a) }; }), long = Math.max(...made.map((x) => x.long)), cut = path.join(to, `part-${n}.mp4`); cuts.push(cut);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', made[0].out, '-i', made[1].out, '-i', path.join(to, 'bar-today.png'), '-i', path.join(to, 'bar-onetime.png'), '-filter_complex', `[0]tpad=stop_mode=clone:stop_duration=${long}[a];[1]tpad=stop_mode=clone:stop_duration=${long}[b];[a][b]hstack[v];[2][3]hstack,format=yuv420p,loop=-1:1,fps=30[w];[w][v]vstack,format=yuv420p`, '-t', long.toFixed(2), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', cut]); for (const x of made) fs.rmSync(x.out); }
