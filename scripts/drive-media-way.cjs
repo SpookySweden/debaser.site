@@ -489,7 +489,8 @@ async function listen(browser) {
   await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
   const first = await playing(page);
   ok('a song plays at a touch', first?.runs === true && first.src.startsWith('internet_archive/songs-11/0'), `${JSON.stringify(first)}, the row answered after ${answered} ms`);
-  await sleep(6500);
+  // (By itself, whenever the first is over: a slow computer may have heard most of it already.)
+  await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentSrc.includes('songs-12/0') && each.currentTime > 0.2), null, { timeout: 12000 }).catch(() => undefined);
   const second = await playing(page);
   ok('and the next one plays by itself', second?.runs === true && second.src.startsWith('internet_archive/songs-12/0'), JSON.stringify(second));
   ok('the row that is on says so', (await page.locator('.way-sound[data-on] em').textContent()) === 'Playing');
