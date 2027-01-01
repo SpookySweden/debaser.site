@@ -34,7 +34,7 @@ const path = require('node:path'), fs = require('node:fs'), B = require('./lib.c
       // (Which trees have burnt since: told by the place, each tree by its own number.)
       { const dead = []; for (const s of changed) if (s[0] === '8') { const Q = dressed(s); let T = stood.get(s); if (T === undefined) { T = await S.page.evaluate((n2) => { const q = kept.get(n2)?.stands?.trees; return q ? [...q] : null; }, s); stood.set(s, T); } if (!T) continue; const gone = []; for (let k = 0; k < T.length; k += TREE) if (T[k + 7] === 0 && !globalThis.LIVING_TREE(Q, T[k], T[k + 1], T[k + 9])) { gone.push(k); T[k + 7] = 1; } if (gone.length) dead.push([s, gone]); } if (dead.length) { await S.page.evaluate((d2) => { for (const [n2, g] of d2) { const q = kept.get(n2).stands.trees; for (const k of g) q[k + 7] = 1; } const c = round.crowns; for (const [n2] of d2) { const l2 = c.here.get(n2); if (l2) c.leave(l2); } }, dead); await stageOf.crowns(S, eye); } } }
     first = false;
-    for (let b = 0; b < 5; b += 1) await S.picture(eye, { sky, blind: true }); png(path.join(OUT, `${String(no).padStart(4, '0')}.png`), look.paint((await S.picture(eye, { sky })).px, shown, dim), 600, 323); say('PIC', no, 'day', day, hour2 ?? '', round2 ?? '', S.wrong.slice(0, 2));
+    const [red, green] = await stageOf.twice(S, eye, sky, 4); png(path.join(OUT, `${String(no).padStart(4, '0')}.png`), look.paint(red, green, shown, dim), 600, 323); say('PIC', no, 'day', day, hour2 ?? '', round2 ?? '', S.wrong.slice(0, 2));
   }
   await S.close(); fs.rmSync(W.OUT, { recursive: true }); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
