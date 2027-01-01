@@ -23,12 +23,12 @@ export function dress(m: Maps, S: Worn): boolean {
     // (Past the piece's edge the land does as the piece does in the middle; the last 300 m go over into it.)
     const rim = Math.max(0, Math.min(1, Math.min(u, v, N - u, N - v) / 10)), isIn = rim > 0;
     // (X and Y run two to a cell: some 15 m.)
-    const b = isIn ? (at(black, u, v) / 100) * rim + torn * 0.8 : 0;
+    const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 3.4 * near * (1 - near);
     if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
-    if (b > 0.5) { marks[k] = BURNT; continue; } if (b > 0.36) { marks[k] = SCORCHED; continue; }
+    if (b > 0.5) { marks[k] = BURNT; continue; } if (b > 0.4) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
-    if (isIn && at(short, u, v) / 100 + torn * 0.9 > 0.5) marks[k] = 2;
+    const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
     const off = mean * (1 - rim) + (isIn ? at(pale, u, v) * rim : 0); S.wet[k] = Math.max(0, Math.min(255, S.wet[k] + Math.round(off))); if (S.layers !== undefined) S.layers.wet[k] = Math.max(0, Math.min(1, S.layers.wet[k] + off / 255));
   }
   S.alive = marks; return true;
@@ -37,8 +37,12 @@ const kept = new WeakMap<Maps, { day: number; had: Map<string, Int16Array> }>();
 function once(m: Maps, name: string, tell: (c: number) => number): Int16Array { let o = kept.get(m); if (o === undefined || o.day !== m.day) { o = { day: m.day, had: new Map() }; kept.set(m, o); } let a = o.had.get(name); if (a === undefined) { a = new Int16Array(N * N); for (let c = 0; c < N * N; c += 1) a[c] = tell(c); o.had.set(name, a); } return a; }
 const meanOf = (a: Int16Array): number => { let s = 0; for (let c = 0; c < a.length; c += 17) s += a[c]; return (s * 17) / a.length; };
 /** Black until grass stands over it again. */
-const blackOf = (m: Maps): Int16Array => once(m, 'black', (c) => (m.ash[c] === 0 || m.ash[c] > 500 ? 0 : Math.max(0, Math.min(100, Math.round(100 - ((m.green[c] + m.straw[c] - 150) * open(m, c)) / 900)))));
+const blackOf = (m: Maps): Int16Array => once(m, 'black wide', (c) => wide(blackAt(m), c));
+/** The mean of the nine places round one: an edge is then some 90 m wide, room enough to be torn in; the middle stays whole. */
+const wide = (a: Int16Array, c: number): number => { const x = c % N, y = (c - x) / N; let s = 0, n = 0; for (let j = Math.max(0, y - 1); j <= Math.min(N - 1, y + 1); j += 1) for (let i = Math.max(0, x - 1); i <= Math.min(N - 1, x + 1); i += 1) { const w = (i === x ? 2 : 1) * (j === y ? 2 : 1); s += a[j * N + i] * w; n += w; } return Math.round(s / n); };
+const blackAt = (m: Maps): Int16Array => once(m, 'black', (c) => (m.ash[c] === 0 || m.ash[c] > 500 ? 0 : Math.max(0, Math.min(100, Math.round(100 - ((m.green[c] + m.straw[c] - 150) * open(m, c)) / 900)))));
 const goneOf = (m: Maps): Int16Array => once(m, 'gone', (c) => (m.woodTo[c] === 0 ? 0 : Math.round((100 * (m.woodTo[c] - m.wood[c])) / m.woodTo[c])));
-const shortOf = (m: Maps): Int16Array => once(m, 'short', (c) => (m.eaten[c] > 120 && m.green[c] + m.straw[c] < LAWS.foot + 450 ? 100 : 0));
+const shortOf = (m: Maps): Int16Array => once(m, 'short wide', (c) => wide(shortAt(m), c));
+const shortAt = (m: Maps): Int16Array => once(m, 'short', (c) => (m.eaten[c] > 120 && m.green[c] + m.straw[c] < LAWS.foot + 450 ? 100 : 0));
 /** How far a meadow's own wetness, by which its ink goes from lush to straw, is off the usual: by how much of its grass is straw. */
 const paleOf = (m: Maps): Int16Array => once(m, 'pale', (c) => { const all = m.green[c] + m.straw[c]; return all === 0 ? 0 : Math.round(50 - (130 * m.straw[c]) / all); });
