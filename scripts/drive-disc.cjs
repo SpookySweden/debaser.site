@@ -849,13 +849,13 @@ const PARTS = {
     await round(one, middle, 205, rub(20, 4), 1500);
     await sleep(1300);
     await round(one, middle, 205, (share) => 24 * Math.sin(share * Math.PI * 2 * 5) * (0.4 + 0.6 * share), 1700);
-    await sleep(1500);
+    await sleep(1100);
     await line('A FLICK LEFT: THE NEXT SONG');
-    await round(one, middle, 205, (share) => 30 - 62 * share ** 1.4, 140);
-    await sleep(2200);
+    await flickIt(one, middle, (share) => 30 - 62 * share ** 1.4);
+    await sleep(1900);
     await line('RIGHT: THE ONE BEFORE');
-    await round(one, middle, 205, (share) => -30 + 62 * share ** 1.4, 140);
-    await sleep(2300);
+    await flickIt(one, middle, (share) => -30 + 62 * share ** 1.4);
+    await sleep(1700);
     await page.evaluate(() => [...document.querySelectorAll('.disc-name')].find((each) => each.textContent === 'MUSIC').click());
     await until(async () => (await say.title()) === 'MUSIC');
     await say.atRest();

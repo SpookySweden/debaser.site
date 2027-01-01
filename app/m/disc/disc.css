@@ -938,12 +938,15 @@
   left: 0;
   right: 0;
   bottom: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-key);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  line-height: 1.2;
   color: var(--dye-black);
   background: var(--disc-rim-dye);
 }
