@@ -216,7 +216,7 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
       ) : null}
       {open && vidsrc ? (
         <p className="text-label text-ink" data-kino-languages>
-          {`${audio ? `MADE IN ${languageName(audio).toUpperCase()}. ` : ''}NO SOURCE SAYS WHICH DUBS OR SUBTITLES IT HAS FOR THIS TITLE, AND NONE CAN BE ASKED FOR A SOUND LANGUAGE.`}
+          {`${audio ? `MADE IN ${languageName(audio).toUpperCase()}. ` : ''}NO SOURCE CAN BE ASKED FOR A SOUND LANGUAGE.`}
         </p>
       ) : null}
       {vidsrc && first.length > 0 ? (

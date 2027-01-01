@@ -2484,7 +2484,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const playerBar = !keysOnMusicBar && !remoteFull && (hasTransport || hostKeys || remoteOn || floatKey !== null || exitKey !== null) ? (
     // `relative`: on a phone the SUBS list opens as a sheet across the bar, just above it.
     // Fullscreen it lies over the picture's foot, except over a player with a bar of its own there (its subtitles are often
-    // only on it): then it stands under the picture, and never on it (Luke, 2026-12-25: "sometimes both bottom bars appear").
+    // only on it): then it stands under the picture, and never on it: two bars must not be stacked.
     <div
       ref={barRef}
       className={`${ROOM_BAR} ${fullscreen && !ownBarOnPicture ? ROOM_BAR_OVER : ''} ${barAwake ? '' : ROOM_BAR_ASLEEP}`}

@@ -38,9 +38,8 @@ export function addressForViewer(url: string, prefs: LanguagePrefs = readLanguag
 }
 
 /**
- * What a source honestly says about languages BEFORE one presses it (Luke, 2026-12-28: "being sure beforehand what
- * languages are available on each source"). None of the three says which a title has, or takes a sound language, so the
- * words say that. VidSrc alone takes the subtitle picked.
+ * What a source honestly says about languages BEFORE one presses it, so a viewer can choose between them. None of the
+ * three says which a title has, or takes a sound language, so the words say that. VidSrc alone takes the subtitle picked.
  */
 export function sourceLanguageNote(source: string, subtitle: LanguageTag | null): string {
   const picked = SUBTITLE_CHOICES.find((choice) => choice.code === subtitle?.split('-')[0]);

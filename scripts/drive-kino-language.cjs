@@ -125,7 +125,7 @@ async function openShowOnPage(page) {
     const notes = () => page.evaluate(() => ({ each: [...document.querySelectorAll('[data-source-languages]')].map((node) => node.textContent), title: document.querySelector('[data-kino-languages]')?.textContent ?? '' }));
     const before = await notes();
     check(before.each.length === 3 && before.each.every((words) => /NOT SAID/.test(words)), 'before a press, each source says what it does and does not tell', JSON.stringify(before.each));
-    check(/^MADE IN JAPANESE\./.test(before.title), "the title's own language is said, and that no source lists its dubs", before.title);
+    check(/^MADE IN JAPANESE\./.test(before.title), "the title's own language is said, and that no sound language can be asked for", before.title);
     const start = await order(page);
     check(start === 'VIDLINK,VIDSRC,NONTONGO', 'Japanese sound, nothing chosen: VIDLINK first', start);
     const plain = await play(page, 'VIDSRC');
