@@ -783,7 +783,7 @@ export type Run = { n: number; head: Climate; c: Conditions; spin: number; axis:
 
 const copyOf = (g: Climate): Climate => ({ tick: g.tick, heat: g.heat.slice(), east: g.east.slice(), north: g.north.slice(), wet: g.wet.slice(), cloud: g.cloud.slice(), storm: g.storm.slice(), sunAt: g.sunAt, sunNorth: g.sunNorth });
 
-function newRun(c: Conditions, n: number, offset: number): Run {
+export function newRun(c: Conditions, n: number, offset: number): Run {
   const from = n * RUN.serves - RUN.warm;
   const head = ruleGrid(c, from * CLIMATE_DT - offset);
   head.tick = from;

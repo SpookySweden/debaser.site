@@ -1,0 +1,7 @@
+/* eslint-disable */
+// How many suns one must call at to find a warm world with land, sea and clouds, in some galaxies of the next hour. node Temp/one-time/warm.cjs [minute, 25]
+const K = require('../worlds-let-go/kit.cjs'), minute = Number(process.argv[2] ?? 25);
+(async () => { const at = (Math.floor(Date.now() / 3.6e6) + (new Date().getUTCMinutes() > 45 ? 1 : 0)) * 3.6e6 + minute * 60000;
+  for (const from of [0.2, 0.5]) { const s = await K.open({ at, from }), { terrainWorld } = s.L('starfieldplus/terrain/index.ts'), { turnBody } = s.L('starfieldplus/turns.ts'), C = s.L('starfieldplus/climate.ts'); let suns = 0, withOne = 0, worlds = 0; const kinds = {}, days = [];
+    for (let k = 0; k < s.g.systems.length && suns < 25; k += 1) { if (!s.lit(k)) continue; suns += 1; let here = false; s.g.systems[k].planets.forEach((_, p) => { const w = terrainWorld(s.g.terrain, s.g.systems, k, p), c = C.conditionsOf(s.g.systems, k, p); worlds += 1; if (!w) { kinds.gas = (kinds.gas ?? 0) + 1; return; } kinds[w.kind] = (kinds[w.kind] ?? 0) + 1; if (['temperate', 'ocean'].includes(w.kind) && c !== null && c.thick > 0.3) { here = true; days.push(Math.abs(2 * Math.PI / turnBody(s.g.systems, k, p).spin) * 1238 / 144 / 60); } }); if (here) withOne += 1; }
+    days.sort((a, b) => a - b); console.log(`galaxy from ${from}: ${suns} suns looked at, ${withOne} with a warm world of sea and air; ${worlds} worlds: ${JSON.stringify(kinds)}; their days ${days[0]?.toFixed(0)} / ${days[days.length >> 1]?.toFixed(0)} / ${days.at(-1)?.toFixed(0)} minutes`); } })();
