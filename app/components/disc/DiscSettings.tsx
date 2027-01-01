@@ -30,7 +30,7 @@ export default function DiscSettings() {
           CLICKS AND BUZZES: {clicks ? 'ON' : 'OFF'}
         </button>
         {alive ? (
-          <button type="button" className="phone-key" aria-pressed={scratches} onClick={() => setScratch(!scratches)} data-disc-scratch data-explain="With music on, a quick or back-and-forth hand on the record scratches the song. Off, the record only turns. Kept in this browser only.">
+          <button type="button" className="phone-key" aria-pressed={scratches} onClick={() => setScratch(!scratches)} data-disc-scratch data-explain="With music on, a hand on the record scratches the song. Off, the record only turns, and a flick still goes to the next song. Kept in this browser only.">
             SCRATCH THE MUSIC: {scratches ? 'ON' : 'OFF'}
           </button>
         ) : null}

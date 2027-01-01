@@ -80,18 +80,13 @@ export function buzz(ms: number) {
   }
 }
 
-/** `quiet`: felt but not heard, while the hand scratches. */
-export function feelNotch(kind: 'tick' | 'land', speed: number, quiet = false) {
+export function feelNotch(kind: 'tick' | 'land', speed: number) {
   if (!clicksOn()) return;
   const now = performance.now();
   // A fast spin is a purr, not a hundred clicks at once.
   if (now - last < 24) return;
   last = now;
   const hard = Math.min(1, Math.abs(speed) / 12);
-  if (quiet) {
-    buzz(kind === 'tick' ? 6 : 12);
-    return;
-  }
   if (kind === 'tick') click(2600 + 1400 * hard, 0.1 + 0.08 * hard);
   else click(900, 0.22);
   try {

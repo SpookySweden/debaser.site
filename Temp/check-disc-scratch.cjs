@@ -2,11 +2,11 @@
  * THE DISC's scratch (docs/disc.md, "The scratch"): what a hand means to the song, and what the needle makes of it. No browser, no sound card.
  *
  * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
- *   npx tsc app/lib/disc/hand.ts --rootDir app --outDir Temp/disc-scratch-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/disc/hand.ts app/lib/disc/spin.ts app/lib/disc/geometry.ts --rootDir app --outDir Temp/disc-scratch-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
  * What it holds:
- *   1. choosing a place calmly never takes hold of the song, it only bends it; a quick hand or one going back and forth does; a shaking finger does not;
- *   2. on the song's own record the hand has it at once, back and forth is one turn of the record a turn, on and on the same way runs through the song;
+ *   1. the record: back and forth is one turn of the record a turn, on and on the same way runs through the song; a flick is told from a scratch;
+ *   2. the words: one swipe changes one record, always at rest on one;
  *   3. the needle, the real file the site serves, run on a tone: at the record's own speed it sounds as the song does, backwards it goes back through
  *      it, held still it is silent, let go it comes back to speed from there; it never jumps, and it is where the finger is;
  *   4. the ring gives back what was heard; the plate of our own sounds only under a hand;
@@ -16,7 +16,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { Hand, PLATTER_SPEED, QUICK, songPlace, TURN_SECONDS } = require('./disc-scratch-out/lib/disc/hand.js');
+const { MODULE_STEP } = require('./disc-scratch-out/lib/disc/geometry.js');
+const { Hand, PLATTER_SPEED, songPlace, TURN_SECONDS } = require('./disc-scratch-out/lib/disc/hand.js');
+const { RECORD_FRICTION, Spin } = require('./disc-scratch-out/lib/disc/spin.js');
 
 const ROOT = path.join(__dirname, '..');
 let passed = 0;
@@ -32,53 +34,68 @@ function check(name, run) {
   }
 }
 
-/** A hand on `on` that follows `angleAt(ms)` for `ms`, a move every 8 ms. */
-function moved(on, angleAt, ms, seen = () => undefined) {
-  const hand = new Hand(on, angleAt(0), 0);
-  for (let t = 8; t <= ms; t += 8) {
-    hand.move(angleAt(t), t);
-    seen(hand, t);
-  }
+/** A hand that follows `angleAt(ms)` for `ms`, a move every 8 ms, lifted `rest` ms after the last. */
+function moved(angleAt, ms, rest = 0) {
+  const hand = new Hand(angleAt(0), 0);
+  let t = 8;
+  for (; t <= ms; t += 8) hand.move(angleAt(t), t);
+  hand.lift(t - 8 + rest);
   return hand;
 }
 
-check('a swipe that chooses a place only bends the song', () => {
-  for (const px of [300, 500, 800, 1200]) for (const way of [1, -1]) {
-    let most = 1;
-    const hand = moved('deck', (t) => (way * (px / 252) * t) / 1000, 220, (now) => { if (Math.abs(now.bend - 1) > Math.abs(most - 1)) most = now.bend; });
-    assert.equal(hand.gripped, false, `${px} px/s`);
-    assert.equal(hand.by, 0);
-    assert.ok(Math.sign(most - 1) === way && Math.abs(most - 1) < 0.5, `${px} px/s: ${most}`);
-  }
-});
-
-check('a quick hand, and one going back and forth, takes hold of it', () => {
-  assert.equal(moved('deck', (t) => (QUICK * 1.4 * t) / 1000, 120).gripped, true, 'quick');
-  const rub = moved('deck', (t) => 0.35 * Math.sin((t / 1000) * Math.PI * 2 * 2), 900);
-  assert.equal(rub.gripped, true, 'back and forth');
-  assert.ok(rub.turns >= 3, `${rub.turns} turns round`);
-});
-
-check('a shaking finger, and a turn set right slowly, do not', () => {
-  assert.equal(moved('deck', (t) => (1.5 * t) / 1000 + 0.02 * Math.sin(t / 9), 600).gripped, false, 'shaking');
-  assert.equal(moved('deck', (t) => 0.15 * Math.sin((t / 1000) * Math.PI * 2 * 0.7), 1500).gripped, false, 'slowly back');
-});
-
-check("on the song's own record the hand has it at once", () => {
-  const hand = new Hand('song', 0, 0);
-  assert.equal(hand.gripped, true);
-  const back = moved('song', (t) => -Math.PI * Math.min(1, t / 400), 500);
+check('the hand has the song from its first move: back and forth ends where it began, half a turn back is nine tenths of a second', () => {
+  const back = moved((t) => -Math.PI * Math.min(1, t / 400), 500);
   assert.ok(Math.abs(back.by + TURN_SECONDS / 2) < 1e-6, `half a turn back: ${back.by}`);
-  const rub = moved('song', (t) => 0.6 * Math.sin((t / 1000) * Math.PI * 4), 1000);
-  assert.ok(Math.abs(rub.by) < 1e-6, `to and fro ends where it began: ${rub.by}`);
+  const rub = moved((t) => 0.6 * Math.sin((t / 1000) * Math.PI * 4), 1000);
+  assert.ok(Math.abs(rub.by) < 1e-6, `to and fro: ${rub.by}`);
+  assert.ok(rub.turns >= 3, `${rub.turns} turns round`);
+  assert.equal(moved((t) => (1.5 * t) / 1000 + 0.02 * Math.sin(t / 9), 600).turns, 0, 'a shaking finger turns nothing round');
+});
+
+check('a flick is quick, short and one way: clockwise on, the other way back', () => {
+  for (const px of [1200, 1800, 3000]) for (const way of [1, -1]) assert.equal(moved((t) => (way * (px / 225) * t) / 1000, 120).flick, way, `${px} px/s`);
+  // As a thumb does it: slowly off, quickest at the end.
+  assert.equal(moved((t) => 0.9 * (t / 200) ** 2, 200).flick, 1, 'gathering speed');
+});
+
+check('and a scratch is none of these', () => {
+  const none = (name, hand) => assert.equal(hand.flick, 0, name);
+  none('back and forth, lifted at full speed', moved((t) => 0.35 * Math.sin((t / 1000) * Math.PI * 2 * 4), 250));
+  none('a stroke that stays on the record', moved((t) => (8 * t) / 1000, 480));
+  none('a quick stroke, held at its end', moved((t) => 0.9 * Math.min(1, t / 120), 120, 90));
+  none('a calm turn', moved((t) => (2 * t) / 1000, 300));
+  none('a twitch', moved((t) => (6 * t) / 1000, 32));
 });
 
 check('on and on the same way runs through the song, at most fifteen seconds a turn', () => {
-  const turns = (many) => moved('song', (t) => (Math.PI * 2 * t) / 1000, many * 1000).by;
+  const turns = (many) => moved((t) => (Math.PI * 2 * t) / 1000, many * 1000).by;
   assert.ok(turns(0.75) < TURN_SECONDS, `${turns(0.75)}`);
   const late = turns(4) - turns(3);
   assert.ok(late > 14 && late <= 15.01, `a later turn: ${late}`);
-  assert.ok(moved('deck', (t) => (Math.PI * 2 * 1.4 * t) / 1000, 3000).by < 3 * 1.4 * TURN_SECONDS + 0.01, 'never on the whole record');
+});
+
+check('the records of the crate: one swipe, one record; a short slow one stays', () => {
+  /** A finger on the words at `px` a second for `ms`; a record is 526 pixels from the next on a phone 390 wide. */
+  const swiped = (px, ms, start = 0) => {
+    const spin = new Spin(MODULE_STEP, RECORD_FRICTION, null, start);
+    spin.hold(0, 0);
+    let t = 0;
+    for (; t <= ms; t += 8) spin.move((((px * t) / 1000) / 526) * MODULE_STEP, t);
+    spin.releaseOne(t - 8, false);
+    const felt = [];
+    let frames = 0;
+    for (; spin.moving && frames < 600; frames += 1) spin.pass(1 / 60, (event) => felt.push(event));
+    assert.ok(spin.mode === 'rest' && frames < 75 && Math.abs(spin.angle + spin.target * MODULE_STEP) < 1e-9, `${px}: ${frames} pictures`);
+    assert.equal(felt.filter((each) => each === 'land').length, 1, `${px}: lands once`);
+    return spin.target;
+  };
+  for (const px of [700, 1500, 4000]) {
+    assert.equal(swiped(-px, 120), 1, `${px} to the left`);
+    assert.equal(swiped(px, 120), -1, `${px} to the right`);
+  }
+  assert.equal(swiped(-3000, 120, 7), 8, 'round and round');
+  assert.equal(swiped(-250, 800), 1, 'pulled over slowly');
+  assert.equal(swiped(-60, 400), 0, 'hardly moved');
 });
 
 check('the song goes on inside itself', () => {

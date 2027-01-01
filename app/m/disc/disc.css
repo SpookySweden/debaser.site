@@ -861,3 +861,89 @@
     radial-gradient(circle, var(--disc-dye) 0 30%, transparent 30%),
     repeating-radial-gradient(circle, var(--dye-black) 0 4%, var(--dye-ash) 4% 5%);
 }
+
+/* Each place a record of its own (`?alive=1`): its neighbours' names stand small at either side, and the eight colours over its name. */
+.disc-root[data-alive] .disc-name[data-pose='rim'] {
+  color: var(--disc-on);
+}
+
+:root[data-scheme='light'] .disc-root[data-alive] .disc-name[data-pose='rim'] {
+  color: var(--disc-on-dye);
+}
+
+/* A small name is still a thumb wide. Its lengths are the large name's. */
+.disc-root[data-alive] .disc-name[data-pose='rim']::after {
+  content: '';
+  position: absolute;
+  inset: -55% -25%;
+}
+
+.disc-crate {
+  position: absolute;
+  left: 0;
+  width: var(--disc-left, 100%);
+  top: calc(var(--disc-rim-top, 40dvh) - var(--disc-name, 20dvh) - var(--spacing) * 5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  height: calc(var(--spacing) * 4);
+  pointer-events: none;
+}
+
+.disc-root[data-sideways] .disc-crate {
+  top: calc(50dvh + var(--disc-name, 20dvh) / 2 + var(--spacing) * 14);
+}
+
+.disc-root:not([data-near='deck']) .disc-crate {
+  visibility: hidden;
+}
+
+.disc-crate i {
+  width: calc(var(--spacing) * 2.5);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--disc-on);
+  border: var(--border-width-line) solid var(--dye-black);
+}
+
+.disc-crate i[data-here] {
+  width: calc(var(--spacing) * 4);
+  border: var(--border-width-thick) solid var(--color-ink);
+}
+
+/* What plays has its keys where the thumb is. */
+.disc-keys {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 3);
+  z-index: var(--z-index-dock);
+  display: flex;
+}
+
+.disc-keys .disc-key {
+  position: static;
+  min-width: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 1.5);
+}
+
+.disc-keys .disc-key + .disc-key {
+  border-left: 0;
+}
+
+.disc-skipped {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 5 + var(--spacing-tap) * 1.1);
+  z-index: var(--z-index-dock);
+  padding: calc(var(--spacing) * 2);
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  pointer-events: none;
+}

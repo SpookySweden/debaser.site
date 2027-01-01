@@ -191,11 +191,11 @@ export function DiscWaiting({ here, onTurn, onSignIn }: { here: string; onTurn: 
  * What is going on in the place at the top of the record, in large words over its name (docs/disc.md). It steps aside while
  * the record turns. To somebody who has never turned it, it says that it turns (`hint`). Words only to be read: the place opens by its name, its label or a pull.
  */
-export default function DiscFace({ place, shown, hint = false }: { place: DiscPlace; shown: boolean; hint?: boolean }) {
+export default function DiscFace({ place, shown, hint = false, alive = false }: { place: DiscPlace; shown: boolean; hint?: boolean; alive?: boolean }) {
   const Live = FACES[place.key];
   return (
     <div className="disc-face" data-shown={shown || undefined} aria-live="polite">
-      {!shown ? null : hint ? <Lines first="WELCOME TO DEBASER" then="Turn the record with your thumb. OPEN goes in." /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
+      {!shown ? null : hint ? <Lines first="WELCOME TO DEBASER" then={alive ? 'Swipe these words sideways for the next record. Turn the record to scratch it. OPEN goes in.' : 'Turn the record with your thumb. OPEN goes in.'} /> : place.key === 'media' ? <MediaFace words={place.words} /> : Live === undefined ? <Lines first={place.words.toUpperCase()} /> : <Live key={place.key} />}
     </div>
   );
 }

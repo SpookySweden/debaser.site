@@ -1,7 +1,7 @@
 import { isFollowing } from '../audio/follow';
 import { sharedAudioContext } from '../audio/shared-audio';
 import { soundTrack, tapSound } from '../watch/audio-tap';
-import { Hand, songPlace, type HandOn } from './hand';
+import { Hand, songPlace } from './hand';
 
 /**
  * The scratch (docs/disc.md): what a hand on the record does to what is playing. `hand.ts` says what the hand means, the needle
@@ -16,7 +16,9 @@ import { Hand, songPlace, type HandOn } from './hand';
  *   ring   the last seconds heard, copied as they play: longer files, metered lines, and until the samples have come;
  *   plate  our own record of noise: a player or a host that gives nobody its samples. The song waits meanwhile; a video goes low.
  */
-export type ScratchState = 'off' | 'bend' | 'scratch' | 'settle';
+export type ScratchState = 'off' | 'scratch' | 'settle';
+/** The whole record, which is for whatever plays, or the song's own in MUSIC. */
+export type HandOn = 'deck' | 'song';
 export type ScratchFrom = 'song' | 'ring' | 'plate';
 
 export type Playing = {
@@ -54,6 +56,9 @@ const SETTLE_LONGEST_MS = 2600;
 const RING_AHEAD_MS = 1600;
 const RESTS_AFTER_MS = 70;
 const VIDEO_LOW = 0.2;
+/** Flicked away, the song is heard running out for about this long; if no other has come by then, it goes on itself. */
+const AWAY_FADE = 0.1;
+const AWAY_MS = 320;
 
 let on: boolean | null = null;
 const hearing = new Set<() => void>();
@@ -121,6 +126,7 @@ class Scratch {
   private restTimer = 0;
   private aheadTimer = 0;
   private settleTimer = 0;
+  private awayTimer = 0;
   private fadeTimer = 0;
   private sent: { to: number; arrived: boolean } | null = null;
   private held: HTMLAudioElement | null = null;
@@ -139,13 +145,9 @@ class Scratch {
     if (video !== null && scratchOn()) void this.make();
   }
 
-  get gripped(): boolean {
-    return this.hand?.gripped === true;
-  }
-
   /** Where in the song the hand is, while it has it. */
   get place(): number | null {
-    return this.hand?.gripped === true && this.from !== null ? songPlace(this.base, this.hand.by, this.now.length) : null;
+    return this.hand !== null && this.from !== null ? songPlace(this.base, this.hand.by, this.now.length) : null;
   }
 
   // ------------------------------------------------------------------------------------------ made ready
@@ -270,7 +272,7 @@ class Scratch {
 
   // ------------------------------------------------------------------------------------------ the hand
 
-  /** A hand has begun to turn the record. False: there is nothing to scratch, and the record only turns. */
+  /** A hand has begun to turn the record, and has what plays. False: there is nothing to scratch, and the record only turns. */
   hold(hand: HandOn, angle: number, at: number): boolean {
     const { context, needle, now } = this;
     if (!scratchOn()) return false;
@@ -282,12 +284,13 @@ class Scratch {
       return false;
     }
     window.clearInterval(this.settleTimer);
-    this.hand = new Hand(hand, angle, at);
+    this.stopAway();
+    this.hand = new Hand(angle, at);
     this.rounds = 0;
     this.lastMove = at;
     if (!song) {
       this.from = 'plate';
-      this.say('bend');
+      this.grip();
       return true;
     }
     const audio = now.audio as HTMLAudioElement;
@@ -297,8 +300,7 @@ class Scratch {
       this.hear(audio);
       if (this.from !== 'plate') this.take(audio.currentTime + this.late);
     }
-    this.say('bend');
-    if (this.hand.gripped) this.grip();
+    this.grip();
     return true;
   }
 
@@ -308,19 +310,16 @@ class Scratch {
     const ms = at - this.lastMove;
     if (ms > 0) this.gap += (Math.max(0.006, Math.min(0.034, ms / 1000)) - this.gap) * 0.3;
     this.lastMove = at;
-    if (hand.move(angle, at)) this.grip();
-    else if (hand.gripped) this.tell({ do: 'to', by: hand.by, over: this.gap });
-    else this.bend(hand.bend);
-    if (hand.gripped && hand.turns !== this.rounds) this.onRound();
+    hand.move(angle, at);
+    this.tell({ do: 'to', by: hand.by, over: this.gap });
+    if (hand.turns !== this.rounds) this.onRound();
     this.rounds = hand.turns;
     window.clearTimeout(this.restTimer);
-    this.restTimer = window.setTimeout(() => {
-      hand.rest();
-      if (!hand.gripped && this.hand === hand) this.bend(1);
-    }, RESTS_AFTER_MS);
+    this.restTimer = window.setTimeout(() => hand.rest(), RESTS_AFTER_MS);
   }
 
-  letGo(at: number) {
+  /** The hand is off. `away`: it was a flick, and another song is about to come. */
+  letGo(at: number, away = false) {
     const { hand, now, from } = this;
     if (hand === null) return;
     if (at - this.lastMove > RESTS_AFTER_MS) hand.rest();
@@ -335,29 +334,37 @@ class Scratch {
       this.end();
       return;
     }
+    if (away) {
+      // The needle runs out as the hand threw it, and the element stays silent until the next song is in it.
+      if (from !== 'plate') this.tell({ do: 'go', rate: clamp(hand.rate, 12) });
+      this.tell({ do: 'up', fade: AWAY_FADE });
+      this.say('settle');
+      this.awayTimer = window.setTimeout(() => {
+        this.awayTimer = 0;
+        if (this.held === audio) this.back(audio);
+      }, AWAY_MS);
+      return;
+    }
     if (from === 'plate') {
-      if (hand.gripped && !this.slips) now.seek(songPlace(this.base, hand.by, now.length));
+      if (!this.slips) now.seek(songPlace(this.base, hand.by, now.length));
       this.tell({ do: 'up', fade: 0.03 });
       this.back(audio);
       return;
     }
-    if (!hand.gripped) this.bend(1);
-    else {
-      const rate = clamp(hand.rate, 12);
-      const place = songPlace(this.base, hand.by, now.length);
-      this.tell({ do: 'go', rate });
-      // The needle's last word is from before the hand let go.
-      this.word = { pos: place, rate, at: this.context?.currentTime ?? 0 };
-      const known = from === 'song' || place + LEAD * 2 < this.base;
-      if (this.slips || !known) {
-        // Somebody else's song goes on where theirs is; and past what the ring has heard there is nothing to read: the song itself takes over.
-        if (!this.slips) now.seek(place);
-        this.tell({ do: 'up', fade: 0.05 });
-        this.back(audio);
-        return;
-      }
-      this.send(place + LEAD + (rate - 1) * PICK_UP);
+    const rate = clamp(hand.rate, 12);
+    const place = songPlace(this.base, hand.by, now.length);
+    this.tell({ do: 'go', rate });
+    // The needle's last word is from before the hand let go.
+    this.word = { pos: place, rate, at: this.context?.currentTime ?? 0 };
+    const known = from === 'song' || place + LEAD * 2 < this.base;
+    if (this.slips || !known) {
+      // Somebody else's song goes on where theirs is; and past what the ring has heard there is nothing to read: the song itself takes over.
+      if (!this.slips) now.seek(place);
+      this.tell({ do: 'up', fade: 0.05 });
+      this.back(audio);
+      return;
     }
+    this.send(place + LEAD + (rate - 1) * PICK_UP);
     this.say('settle');
     this.settle(audio);
   }
@@ -370,7 +377,8 @@ class Scratch {
     this.hand = null;
     this.raiseVideo();
     if (this.state === 'off') return;
-    this.tell({ do: 'up', fade: 0.02 });
+    // (Flicked away it is running out already.)
+    if (!this.stopAway()) this.tell({ do: 'up', fade: 0.02 });
     if (this.held !== null) this.back(this.held);
     else this.end();
   }
@@ -382,8 +390,16 @@ class Scratch {
     return (this.context?.baseLatency ?? 0) + (this.context?.outputLatency ?? 0);
   }
 
+  /** True when a song was on its way out. */
+  private stopAway(): boolean {
+    const was = this.awayTimer !== 0;
+    window.clearTimeout(this.awayTimer);
+    this.awayTimer = 0;
+    return was;
+  }
+
   /** Another's broadcast or room: the song is not ours to move. */
-  private get slips(): boolean {
+  get slips(): boolean {
     return this.now.guest || isFollowing();
   }
 
@@ -433,12 +449,6 @@ class Scratch {
     if (this.held !== null) this.held.muted = true;
   }
 
-  private bend(rate: number) {
-    if (this.from === 'plate') {
-      if (this.held !== null) this.speed(this.held, Math.round(rate * 50) / 50);
-    } else this.tell({ do: 'bend', rate });
-  }
-
   /** From here on the sound is the finger's. */
   private grip() {
     const audio = this.held;
@@ -482,8 +492,6 @@ class Scratch {
     const began = performance.now();
     let running = 0;
     let good = 0;
-    // (Held again before it had come up, then only bent: it is sent ahead anew.)
-    if (audio.playbackRate === 0 && this.sent === null) this.send(this.needleAt + LEAD);
     this.settleTimer = window.setInterval(() => {
       const time = performance.now();
       const heard = this.needleAt - this.late;
