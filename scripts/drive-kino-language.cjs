@@ -53,7 +53,8 @@ async function openShow(page) {
   const watch = page.locator('[data-watch] button[aria-expanded]').first();
   await watch.waitFor({ timeout: 30000 });
   if ((await watch.getAttribute('aria-expanded')) !== 'true') await watch.click();
-  await page.waitForSelector('[data-embed-source] button', { timeout: 30000 });
+  // VidSrc's key comes once it has said it has the title.
+  await page.locator('[data-embed-source]').getByRole('button', { name: /on VIDSRC$/ }).waitFor({ timeout: 30000 });
 }
 
 /** The source keys, top to bottom as drawn. */
@@ -94,7 +95,7 @@ async function play(page, label) {
       return json(route, { items: url.searchParams.get('provider') === 'kino' ? [SHOW] : [], statuses: [], nextCursor: null });
     });
     await ctx.route('**/api/web/kino/sources?*', (route) => json(route, { sources: {} }));
-    await ctx.route('**/api/web/kino/vidsrc?*', (route) => json(route, { available: true }));
+    await ctx.route('**/api/web/kino/vidsrc?*', (route) => json(route, { vidsrc: { 'tv-900002': { available: true } } }));
 
     const page = await ctx.newPage();
     const errors = [];
