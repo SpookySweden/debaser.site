@@ -66,23 +66,29 @@ export function pressed(d: number, edge: number): number {
 /** How much light is left there. */
 export const dimmed = (seen: number, edge: number): number => 1 - soft((seen / edge - 0.66) / 0.33);
 
-/** Dots worked out for a while to come: how far out, where round, ink and light. */
+/** Half cells out from the middle that anything is laid in. */
+const RULED = 1400;
+
+/** Dots worked out for a while to come: how far out, which way, ink and light. */
 class Kept {
   n = 0;
   d = new Float32Array(1024);
-  a = new Float32Array(1024);
+  ux = new Float32Array(1024);
+  uy = new Float32Array(1024);
   ink = new Uint32Array(1024);
   light = new Float32Array(1024);
   /** Takes over what OMEGA has laid in `DOTS`, `scale` times as large. */
   take(scale: number): void {
     if (this.d.length < DOTS.n) {
       const room = DOTS.n + 1024;
-      [this.d, this.a, this.ink, this.light] = [new Float32Array(room), new Float32Array(room), new Uint32Array(room), new Float32Array(room)];
+      [this.d, this.ux, this.uy, this.ink, this.light] = [new Float32Array(room), new Float32Array(room), new Float32Array(room), new Uint32Array(room), new Float32Array(room)];
     }
     for (let n = 0; n < DOTS.n; n += 1) {
       const [x, y] = [DOTS.x[n], DOTS.y[n]];
-      this.d[n] = Math.sqrt(x * x + y * y) * scale;
-      this.a[n] = Math.atan2(y, x);
+      const d = Math.sqrt(x * x + y * y);
+      this.d[n] = d * scale;
+      this.ux[n] = x / Math.max(1e-6, d);
+      this.uy[n] = y / Math.max(1e-6, d);
       this.ink[n] = DOTS.ink[n];
       this.light[n] = DOTS.light[n];
     }
@@ -100,6 +106,7 @@ class OmegaScene implements Scene {
   /** The gas and the galaxies, worked out by turns: what circles goes slowly, and the hand and the beat are laid on afterwards. */
   private gas = new Kept();
   private galaxies = new Kept();
+  private ruler = { seen: new Float32Array(RULED), cos: new Float32Array(RULED), sin: new Float32Array(RULED), left: new Float32Array(RULED), swell: new Float32Array(RULED), long: new Uint8Array(RULED) };
   private turnOf = 0;
   private lookWas = -1;
   /** The dark under it all, kept for as long as nothing about it changes. */
@@ -127,27 +134,16 @@ class OmegaScene implements Scene {
     const white = dye(view.palette, 'white');
     const inks = [white, view.ink, dye(view.palette, 'light-blue')] as const;
     // (A smaller ring has room for fewer dots: a phone that cannot follow is given one, drawn as large.)
-    const fine = 0.62 + 0.3 * share;
+    const fine = 0.56 + 0.3 * share;
     const hole: Hole = { x: 0, y: 0, r: r * fine, plane: ABOVE, feast: heard.hears ? 0.22 + 0.5 * heard.loud + 0.5 * heard.bass * heard.beat : 0.42 };
 
-    const lay = (d: number, a: number, ink: number, light: number, into = pixels, still = false) => {
+    const lay = (d: number, at: number, ink: number, light: number, into: Uint32Array) => {
       if (d < r) return;
-      const at = still ? a : a + this.turnAt(d / r);
-      let far = d;
-      let lit = light;
-      if (!still) for (const each of this.waves) {
-        // A beat runs out through it: what it passes is moved a little and lights up.
-        const off = (d - r - each * WAVE) / WIDE;
-        if (off < -1 || off > 1) continue;
-        const swell = (1 - off * off) ** 2;
-        far += swell * 3.2;
-        lit += swell * 0.3;
-      }
-      const seen = pressed(far * grown, edge);
-      lit *= dimmed(seen, edge);
+      const seen = pressed(d * grown, edge);
+      const lit = light * dimmed(seen, edge);
       if (lit < 0.1 || seen < dark) return;
       // Drawn out along the border, the more the nearer to it.
-      const long = Math.min(5, Math.round((far * grown) / seen - 0.85) + 1);
+      const long = Math.min(5, Math.round((d * grown) / seen - 0.85) + 1);
       const own = mix(BLACK, ink, Math.min(1, 0.3 + 1.1 * lit));
       for (let k = 0; k < Math.max(1, long); k += 1) {
         const a = at + (k - (long - 1) / 2) / seen;
@@ -165,7 +161,7 @@ class OmegaScene implements Scene {
       const { cells } = this.under;
       cells.fill(0);
       this.ground(cells, w, h, hx, hy, edge, dark, look, gone);
-      if (look > 0.02 && near < 0.5) this.stars((x, y, ink, light) => lay(Math.sqrt(x * x + y * y), Math.atan2(y, x), ink, light, cells, true), r, edge / grown, look, [white, view.ink, dye(view.palette, 'light-blue'), dye(view.palette, 'salmon')]);
+      if (look > 0.02 && near < 0.5) this.stars((x, y, ink, light) => lay(Math.sqrt(x * x + y * y), Math.atan2(y, x), ink, light, cells), r, edge / grown, look, [white, view.ink, dye(view.palette, 'light-blue'), dye(view.palette, 'salmon')]);
       this.under.of = of;
     }
     pixels.set(this.under.cells);
@@ -183,7 +179,56 @@ class OmegaScene implements Scene {
       this.fallen(hole, view, inks, look, share);
       this.galaxies.take(1 / fine);
     }
-    for (const kept of [this.gas, this.galaxies]) for (let n = 0; n < kept.n; n += 1) lay(kept.d[n], kept.a[n], kept.ink[n], kept.light[n]);
+    this.rule(r, grown, edge, dark);
+    for (const kept of [this.gas, this.galaxies]) this.cast(kept, pixels, w, h, hx, hy, r);
+  }
+
+  /** For every half cell out from the middle: where it is seen, how far round it is turned, how much light is left and how far it is drawn out. */
+  private rule(r: number, grown: number, edge: number, dark: number): void {
+    const { seen, cos, sin, left, swell, long } = this.ruler;
+    for (let n = 0; n < RULED; n += 1) {
+      const d = n / 2;
+      let far = d;
+      swell[n] = 0;
+      for (const each of this.waves) {
+        // A beat runs out through it: what it passes is moved a little and lights up.
+        const off = (d - r - each * WAVE) / WIDE;
+        if (off < -1 || off > 1) continue;
+        const much = (1 - off * off) ** 2;
+        far += much * 3.2;
+        swell[n] += much * 0.3;
+      }
+      seen[n] = pressed(far * grown, edge);
+      left[n] = seen[n] < dark ? 0 : dimmed(seen[n], edge);
+      long[n] = d === 0 ? 1 : Math.max(1, Math.min(5, Math.round((far * grown) / seen[n] - 0.85) + 1));
+      const turn = this.turnAt(d / r);
+      cos[n] = Math.cos(turn);
+      sin[n] = Math.sin(turn);
+    }
+  }
+
+  /** The dots laid by that ruler: thousands of them every picture, so nothing is worked out here that the ruler knows. */
+  private cast(kept: Kept, into: Uint32Array, w: number, h: number, hx: number, hy: number, r: number): void {
+    const { seen, cos, sin, left, swell, long } = this.ruler;
+    for (let n = 0; n < kept.n; n += 1) {
+      const d = kept.d[n];
+      if (d < r || d * 2 >= RULED - 1) continue;
+      const i = Math.floor(d * 2);
+      const lit = (kept.light[n] + swell[i]) * left[i];
+      if (lit < 0.1) continue;
+      const out = seen[i] + (seen[i + 1] - seen[i]) * (d * 2 - i);
+      const ux = kept.ux[n] * cos[i] - kept.uy[n] * sin[i];
+      const uy = kept.ux[n] * sin[i] + kept.uy[n] * cos[i];
+      const own = mix(BLACK, kept.ink[n], Math.min(1, 0.3 + 1.1 * lit));
+      for (let k = 0; k < long[i]; k += 1) {
+        const along = k - (long[i] - 1) / 2;
+        const px = Math.floor(hx + ux * out - uy * along);
+        const py = Math.floor(hy + uy * out + ux * along);
+        if (px < 0 || py < 0 || px >= w || py >= h) continue;
+        const at = py * w + px;
+        if (brighter(own, into[at])) into[at] = own;
+      }
+    }
   }
 
   /** Galaxies that come in from far off. */
