@@ -3,7 +3,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 /** The page's side; the measuring page has the same. */
 const PAGE = `
 const canvas = document.getElementById('c'), W = 600, H = 323, rad = Math.PI / 180, gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true }), next = () => new Promise(requestAnimationFrame);
-let land = null, grown = null; const LOOKS = { ...LOOK, ink: Float32Array.from(LOOK.ink), grown: Float32Array.from(LOOK.grown), matters: Float32Array.from(LOOK.matters) };
+let land = null, grown = null; const LOOKS = { woods: ${JSON.stringify(L.WOODS)}, ...LOOK, ink: Float32Array.from(LOOK.ink), grown: Float32Array.from(LOOK.grown), matters: Float32Array.from(LOOK.matters) };
 const at = (yaw, back, up = 1.7, pitch = -5) => ROUND.eyeAt(PLACE.at, PLACE.height, up, PLACE.yaw + yaw * rad, pitch * rad, 74, W, H, back);
 /** A helper's thread: the drawer's own files and land-helper.worker.ts. */
 const startLand = () => new Worker(URL.createObjectURL(new Blob([CODE + WORKER], { type: 'text/javascript' })));

@@ -17,6 +17,9 @@ import { clearOwnRoom, ownRoomState, patchOwnRoom, setOwnRoom, sharedRoomStore, 
 import { floatingForLink } from '../lib/watch/own-screen';
 import { getWatchRepository, registerBrowserRoom } from '../lib/watch/repository';
 import { currentEntry, hostPosition, upcoming } from '../lib/watch/rules';
+import { holdsAtEnd } from '../lib/watch/series';
+import { seriesPlaysOn } from '../lib/watch/series-client';
+import { embedTimeSource } from '../lib/web/embed-time';
 import { isSongLink, songLink, trackForSong } from '../lib/watch/songs';
 import type { WatchRoom, WatchRoomRead } from '../lib/watch/types';
 import { keepOwnCopy, useWatchRoom } from '../lib/watch/use-watch-room';
@@ -494,6 +497,11 @@ export default function MusicRoomKeeper() {
       if (id === personalVideoId) return;
       if (now.current.room !== null || now.current.playing) return;
       if (waitForLead()) return;
+      // A series: PLAY ON off stays on the episode that ended. A KINO source's frame moves your queue on only inside a series.
+      const queue = session.read()?.queue ?? [];
+      const ended = queue.find((entry) => `own:${entry.id}` === id);
+      if (holdsAtEnd(ended, upcoming([...queue])[0], seriesPlaysOn())) return;
+      if (ended?.series == null && ended?.link?.kind === 'embed' && embedTimeSource(ended.link.url) !== null) return;
       const next = takeNext();
       if (next === null) session.stopped();
       else if (next !== 'other') now.current.cue(next.track);

@@ -97,6 +97,10 @@ export function toDetails(doc: unknown, type: 'movie' | 'tv'): MediaDetails | nu
     // Only its length: the episode's own votes sit beside it and are never read.
     const lastMinutes = whole((d.last_episode_to_air as { runtime?: unknown } | null | undefined)?.runtime, 1, 6000);
     if (lastMinutes !== undefined) details.lastEpisodeMinutes = lastMinutes;
+    const last = d.last_episode_to_air as { season_number?: unknown; episode_number?: unknown } | null | undefined;
+    const lastSeason = whole(last?.season_number, 1, 999);
+    const lastNumber = whole(last?.episode_number, 1, 9999);
+    if (lastSeason !== undefined && lastNumber !== undefined) details.lastAired = [lastSeason, lastNumber];
   }
   return details;
 }

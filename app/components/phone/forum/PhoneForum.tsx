@@ -187,7 +187,7 @@ export default function PhoneForum() {
             </button>
           ))}
         </div>
-        <div className="phone-media-chips" role="group" aria-label="Sort">
+        <div className="phone-media-chips" role="group" aria-label="Sort" data-disc-shows>
           {SORTS.map((one) => (
             <button key={one} type="button" className="phone-key phone-chip" aria-pressed={sort === one} onClick={() => chooseSort(one)} data-explain="Sorts the board: HOT is busy lately, NEW is newest first, TOP is the most liked, MOST REPLIES the most answered, TITLE A to Z, BY TAG the most of your tags.">
               {sortLabel(one)}
@@ -195,7 +195,7 @@ export default function PhoneForum() {
           ))}
         </div>
         {sort === 'top' ? (
-          <div className="phone-media-chips" role="group" aria-label="Top of">
+          <div className="phone-media-chips" role="group" aria-label="Top of" data-disc-shows>
             {FRAMES.map((one) => (
               <button key={one} type="button" className="phone-key phone-chip" aria-pressed={frame === one} onClick={() => chooseSort('top', one)} data-explain="How far back TOP looks: the most liked posts of this stretch of time.">
                 {frameLabel(one)}

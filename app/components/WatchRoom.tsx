@@ -79,7 +79,7 @@ import { pictureStyle, shapeFrom, stageStyle, videoShape, WIDE } from '../lib/wa
 import { stageBkgOn, stageBkgOnServer, subscribeToStageBkg } from '../lib/ui/stage-bkg';
 import { fullscreenBox } from '../lib/ui/whole-site-fullscreen';
 import { siteFullscreenWorks, withoutFullscreen } from '../lib/ui/floating-player';
-import { StageBackdrop } from './backdrops/Backdrops';
+import { StageBackdrop } from './backdrops/LazyBackdrops';
 import StageKey from './StageKey';
 import { noteRoomStart, roomStartFor } from '../lib/watch/room-start';
 import { streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
@@ -136,6 +136,9 @@ import { useModeration } from './ModerationProvider';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { isVidsrcEmbedUrl } from '../lib/web/vidsrc-embeds';
 import { isKnownEmbedUrl } from '../lib/web/embed-sources';
+import { embedTimeSource, listenForTime } from '../lib/web/embed-time';
+import { holdsAtEnd, noteEpisodeFailed, playerMovesSeries, type FailRun } from '../lib/watch/series';
+import { seriesPlaysOn, setSeriesPlaysOn, useSeriesPlaysOn } from '../lib/watch/series-client';
 import { useArchiveRoomFile } from '../lib/watch/archive-room-file';
 import { setRoomPicture } from '../lib/watch/room-fit';
 import { mediaServerForUrl, playerSandbox } from '../lib/web/media-servers';
@@ -920,13 +923,30 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     onNow.current = { amHost: false, entryId: null };
   }, []);
   const stillNames = (entryId: string | null) => onNow.current.amHost && onNow.current.entryId === entryId;
-  const fileEnded = useEffectEvent(() => {
+  /** Episodes of one series in a row that would not play: at two the series stops (series.ts). */
+  const failRun = useRef<FailRun | null>(null);
+  /** Whether a dead episode is the second in a row: the room stays on it and says so, instead of running on. */
+  const seriesStopped = (): boolean => {
+    if (entry?.series == null) return false;
+    const heard = noteEpisodeFailed(failRun.current, entry.series.id);
+    failRun.current = heard.run;
+    if (heard.stop) setNotice("TWO EPISODES IN A ROW WOULDN'T PLAY: THE SERIES STOPPED HERE. [ ▶▶ ] TRIES THE NEXT.");
+    return heard.stop;
+  };
+  /** What is on reached its end: noted, and the room moves on. */
+  function playedToEnd() {
     // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
     if (entry !== undefined) notePlayEnded(entry.id);
     // WATCH LATER: a saved video played to its end moves to DONE (nothing happens for one that is not on the list).
     if (entry?.link) noteLinkFinished(entry.link.url);
+    // It played to its end, so the run of episodes that would not play is over.
+    failRun.current = null;
+    // PLAY ON off: a series stays on the episode that ended, until NEXT.
+    const after = afterFile(read.queue);
+    if (holdsAtEnd(entry, after.kind === 'black' ? undefined : after.entry, seriesPlaysOn())) return;
     moveOn(false);
-  });
+  }
+  const fileEnded = useEffectEvent(playedToEnd);
 
   /** What is on starts again from the top, for everybody: the room's loop, or the back arrow with nothing before it. */
   function fromTheTop() {
@@ -1737,6 +1757,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   }, [fallingBack, waitingNow]);
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
+    if (seriesStopped()) return;
     setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
     moveOn(true);
   });
@@ -2273,6 +2294,22 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         [ ▶▶ ]
       </button>
   ) : null;
+  const playOn = useSeriesPlaysOn();
+  /** On an episode of a series: stops (or starts again) the next one coming by itself. */
+  const playOnKey = movesRoom && entry?.series != null ? (
+      <button
+        type="button"
+        className={`${playOn ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} shrink-0`}
+        data-bar-key="play-on"
+        aria-pressed={playOn}
+        aria-label="Play the next episode by itself"
+        title={playOn ? 'The next episode starts by itself' : 'Stays on this episode when it ends'}
+        {...explain(playOn ? 'Stops the next episode starting by itself.' : 'Lets the next episode start by itself again.', 'Filled while it is on. NEXT always works.')}
+        onClick={() => setSeriesPlaysOn(!playOn)}
+      >
+        [ PLAY ON ]
+      </button>
+  ) : null;
   const loopKey = movesRoom ? (
       <button
         type="button"
@@ -2293,6 +2330,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       {backKey}
       {nextKey}
       {loopKey}
+      {playOnKey}
     </>
   ) : null;
   const floatKey =
@@ -2614,6 +2652,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             fit={videoFit}
             shaped={dressed}
             autoPlay={amHost && live && room.isPlaying}
+            // VidLink and VidSrc say when they end: the host's player moves a series on, as its own <video> does.
+            onSourceEnded={playerMovesSeries(amHost, live, entry) ? playedToEnd : undefined}
             onRemote={(player) => {
               if (entryId === null) return;
               setRemoteEntry({ entryId, restarts: serverOn ? serverSeen.restarts : 0 });
@@ -2630,6 +2670,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setNeedsPress(false);
               // It plays, so it was no pick that would not (up-next-auto.ts).
               if (entry !== undefined) autoPlayed(entry);
+              failRun.current = null;
             }}
           />
         ) : link !== null && isEmbedKind(link.kind) ? (
@@ -2648,6 +2689,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             onPlaying={(player) => {
               setNeedsPress(false);
               if (entry !== undefined) autoPlayed(entry);
+              failRun.current = null;
               setLiveEntry(player.isLive ? entryId : null);
               // It plays after all (the site's own RELOAD, a slow start): the room no longer calls it dead, so nothing skips it.
               setDeadEntry((dead) => (dead === entryId ? null : dead));
@@ -2689,6 +2731,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setNeedsPress(false);
               // It plays, so it was no pick that would not (up-next-auto.ts).
               if (entry !== undefined) autoPlayed(entry);
+              failRun.current = null;
             }}
             onError={(event) => {
               // A host that turned down being asked so the sound could be heard: load it again plainly, and on, before
@@ -2860,6 +2903,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
                   {playKey}
                   {nextKey}
                   {loopKey}
+                  {playOnKey}
                   {devicesHold}
                 </>
               }
@@ -2979,7 +3023,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           videoRef={videoRef}
           live={live}
           nextTitle={live ? nextTitle : null}
-          notInStep={live && officialOn && !archiveRead.waiting && entryId !== null ? { entryId, text: notInStepNote(serverOn) } : null}
+          notInStep={live && officialOn && !archiveRead.waiting && entryId !== null ? { entryId: entry?.series?.id ?? entryId, text: notInStepNote(serverOn) } : null}
           folded={chatFolded}
         />
       )}
@@ -3690,9 +3734,12 @@ function OfficialEmbedStage({
   onTime,
   onBlocked,
   onPlaying,
+  onSourceEnded,
 }: {
   link: WatchLink;
   fit: string;
+  /** A KINO source's player (VidLink, VidSrc) said it reached the end. */
+  onSourceEnded?: () => void;
   /** Fullscreen: a 16:9 box with the background round it (this player never says its video's shape). */
   shaped: boolean;
   /** A server's player that can be driven starts playing when it is handed over (the room plays, and this device leads). */
@@ -3745,6 +3792,19 @@ function OfficialEmbedStage({
     };
   }, [serverOrigin]);
   const knownEmbed = isVidsrcEmbedUrl(link.url) || isKnownEmbedUrl(link.url);
+  const sourceSays = knownEmbed ? embedTimeSource(link.url) : null;
+  const sourceEnded = useEffectEvent(() => onSourceEnded?.());
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (frame === null || sourceSays === null) return;
+    // VidLink says its end every second for as long as it sits there: heard once for this frame.
+    let said = false;
+    return listenForTime(frame, sourceSays, (seconds) => {
+      if (seconds !== null || said) return;
+      said = true;
+      sourceEnded();
+    });
+  }, [sourceSays, link.url]);
   const checked = server !== undefined ? link.url : officialEmbedUrl(link.url) ?? (knownEmbed ? link.url : null);
   // A PeerTube player is asked to start with English subtitles on foreign audio (SPEC-subtitles.md): its own
   // menu is the way to change them, since the room cannot drive this player. Added after the check, never stored.

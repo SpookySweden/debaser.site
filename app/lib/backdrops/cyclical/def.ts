@@ -28,6 +28,7 @@ const DEFAULTS: Values = {
   readout: 'on',
   // GALAXY MAP (Luke, 2026-12-26: "Off, with a key"): the names, roads and ruler over a galaxy come only where asked for.
   galaxymap: 'off',
+  worlds: 'off',
   parallel: 'off',
   spread: 'spread',
   pbh: 'middle',
@@ -130,6 +131,17 @@ const OWN: BackdropDef = {
       options: [
         { value: 'off', label: 'OFF', tip: 'THE SKY ALONE, AS IT COMES' },
         { value: 'on', label: 'ON', tip: 'A GALAXY RESTED OVER SAYS WHAT IS IN IT' },
+      ],
+    },
+    {
+      kind: 'choice',
+      key: 'worlds',
+      tab: 'look',
+      label: 'WORLDS',
+      tip: 'AT A SUN, ITS WORLDS WEAR THEIR NUMERALS AND STAND IN A LIST AT THE LEFT: PRESS ONE TO GO THERE',
+      options: [
+        { value: 'off', label: 'OFF', tip: 'THE SKY ALONE, AS IT COMES' },
+        { value: 'on', label: 'ON', tip: 'A SUN ONE IS AT LISTS ITS WORLDS' },
       ],
     },
     {

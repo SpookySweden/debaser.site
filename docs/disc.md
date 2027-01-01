@@ -1,7 +1,8 @@
 # THE DISC (`/m/disc`)
 
-A phone version of the site that one plays like a record, opened by its address only (2027-01-01). `/m` stays the phone's start
-page. It owns `app/m/disc/**`, `app/components/disc/**`, `app/lib/disc/**`, `Temp/check-disc.cjs` and `scripts/drive-disc.cjs`.
+A phone version of the site that one plays like a record. Since 2027-01-01 it is what a phone gets by default ("The default",
+below); the older layout stays whole at `/m` (`docs/phone.md`) for who chooses it. It owns `app/m/disc/**`, `app/components/disc/**`, `app/lib/disc/**`, `Temp/check-disc.cjs`,
+`Temp/check-disc-default.cjs`, `scripts/drive-disc.cjs`, `scripts/drive-disc-default.cjs` and `scripts/time-disc-default.cjs`.
 
 ## The idea
 The whole site is one record. Turn it to choose; opening a place *comes nearer to the record*: the rim runs off the screen, the
@@ -22,6 +23,25 @@ spot of it can be held under a finger all the way.
   rooms (`DiscRooms.tsx`), a person as a record in its sleeve (`DiscPerson.tsx`). Every other screen is the phone's own, larger
   (`disc.css`, "the phone's screens, as they lie on the record").
 - **The shell steps aside** in `PhoneFrame.tsx` (used by `app/m/layout.tsx`). A computer may open `/m/disc` too (`desktopForward`).
+
+## The default
+- **The way back is one line:** `AUTOMATIC_OPENS` in `app/lib/phone/layout-choice.ts`. `'disc'`: AUTOMATIC on a phone is the record;
+  `'m'`: it is `/m` again, and the words of the LAYOUT choice follow. `check-disc-default` is then red, as it should be.
+- **Who gets it:** a phone on AUTOMATIC (no cookie), at every address that used to forward to `/m`, with the same parts and words, in
+  one step (`layoutForward`, `app/lib/phone/forward.ts`). Such a phone opening an `/m/...` address (an alert, a shared link, a
+  bookmark, the Android app's start) gets that same page on the record. OLDER PHONE VIEW keeps `/m`; DESKTOP VIEW, a computer, a
+  tablet and a bot are as they were.
+- **What the record lacks goes to its `/m` screen**, never to an empty record: `DISC_SCREENS` in `address.ts` lists what it has, and
+  `discAddress` answers null for the rest. The check holds that list equal to what `DiscScreen.tsx` draws and to `/m`'s own pages:
+  a new `/m` screen is a line in both.
+- **`offDisc`** turns a record address into its phone address: for anything that reads the browser's address outside `DiscPage`.
+- **A sign-in's answer** (`#access_token`, `?code=`, `#error`) is read once when the site loads (`app/lib/phone/sign-in-landing.ts`),
+  because the record brings its screens in later than `/m` does.
+- **How long until it can be used** (2027-01-01, gaming PC alone, built mock site, processor slowed 4x, middle of 7, twice):
+  the record 1.6 to 1.7 s against `/m`'s 1.0 s on the line as it is, 4.6 to 4.7 s against 4.3 to 4.4 s on 4G. Before it was 3.2 s
+  and 6.7 s: every phone loaded and ran the desktop's moving backgrounds. **Import those from
+  `components/backdrops/LazyBackdrops.tsx`, never from `Backdrops.tsx`.** Timing: `scripts/time-disc-default.cjs`, old against
+  new `scripts/time-disc-old-new.cjs`, what holds the processor `scripts/profile-disc-first.cjs`.
 
 ## Laws of motion
 | What | How |

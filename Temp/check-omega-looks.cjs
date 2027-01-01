@@ -47,7 +47,7 @@ assert.ok(def, 'CYCLICAL OMEGA is registered');
 // THEME is not in it: whether the backgrounds wear the site's theme is one preference (theme-pref.ts), not part of a look or a default.
 // D5 (Luke, 2026-12-18): DETAIL comes AUTO again (it steps down by itself on a slow machine); from ONE LOOK until then it came HIGH.
 const ONE = {
-  detail: 'auto', cell: 4, readout: 'on', galaxymap: 'off', skysound: 0, spacesound: 0, music: 50,
+  detail: 'auto', cell: 4, readout: 'on', galaxymap: 'off', worlds: 'off', skysound: 0, spacesound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
   systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'true',
   sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,

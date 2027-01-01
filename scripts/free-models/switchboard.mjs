@@ -511,7 +511,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = (kind === 'review' && claude ? CLAUDE_REVIEW_MS - REVIEW_MS : 0) + (secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000), race = false, plan = false, localFirst = false } = {}) {
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = (kind === 'review' && claude ? CLAUDE_REVIEW_MS - REVIEW_MS : 0) + (secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000), race = false, plan = false, localFirst = false, without = [] } = {}) {
       // `review` asks Claude first; `gemini` (the named second opinion) stays Gemini's.
       const own = OPINION_CHAINS[kind] ?? (kind === 'prereview' ? (localFirst ? PREREVIEW_CHUNK_CHAIN : PREREVIEW_CHAIN) : undefined);
       const chain = own ?? (kind === 'review' ? reviewChain : secondLook(kind) ? reviewChain.filter((name) => name !== 'claude') : CHAINS[kind]);
@@ -546,6 +546,10 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const order = own || !claude || kind === 'review' || kind === 'why' || secondLook(kind) ? free : CLAUDE_FIRST.includes(kind) ? ['claude', ...free] : [...free, 'claude'];
       /** The provider if it may be asked now; else null, with the reason put in `tried`. */
       const usable = (name) => {
+        if (without.includes(name)) {
+          tried.push({ provider: name, why: 'the caller left it out' });
+          return null;
+        }
         const provider = secondLook(kind) && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
         if (!provider) return null;
         // R1204-27: Cloudflare's small day is for sessions' own questions; the idle filler's code map would spend it by noon.

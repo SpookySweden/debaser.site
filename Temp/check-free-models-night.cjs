@@ -1,7 +1,7 @@
 /*
  * The night shift (SPEC-free-models.md; Luke, 2026-11-30: "Yes, nightly when due (Recommended)"): the whole suite runs
- * on the gaming PC once a night when owed, and the morning gets a short result. Everything outside is pretended here:
- * no PC, no model, no git, nothing outside a temporary folder.
+ * on GitHub's computers once a night when owed (never the gaming PC, 2027-01-01), and the morning gets a short result.
+ * Everything outside is pretended here: no GitHub, no model, no git, nothing outside a temporary folder.
  *   node Temp/check-free-models-night.cjs
  */
 const assert = require('node:assert/strict');
@@ -35,175 +35,157 @@ const ok = (value, what) => same(Boolean(value), true, what);
   ok(night.owed({ ...base, last: run(1, []), changed: ['app/page.tsx', 'package.json'] }), 'a push that moves every check is owed');
   ok(night.owed({ ...base, last: run(1, []), changed: null }), 'not knowing what changed is owed');
 
-  /* ------------------------------------------------------------------ reading a run */
-  const log = [
-    'worker (gaming PC) at abc1234: some commit',
-    'ok   check-a.cjs                        fine',
-    'FAIL check-red.cjs                      AssertionError: locked',
-    'FAIL check-b.cjs                        AssertionError: the key is missing',
-    '',
-    '1/3 checks passed',
-    'CHECKS FAILED on the gaming PC at abc1234 in 10s.',
-  ].join('\n');
-  same(night.readRun(log), { passed: 1, total: 3, commit: 'abc1234', failed: [{ name: 'check-red.cjs', said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }], notJudged: [] }, 'the pass and fail lines');
-  // R1201-08: a check that could not judge (a stale build) is its own count, never a pass or a failure.
-  const stale = night.readRun('ok   check-a.cjs  fine\nn/j  check-build-trace.cjs  NOT JUDGED: stale build: next.config.ts is newer than the build\n\n1/2 checks passed; 1 not judged: check-build-trace.cjs (stale build)\n');
-  same([stale.passed, stale.total, stale.failed, stale.notJudged.map((n) => n.name)], [1, 2, [], ['check-build-trace.cjs']], 'a not-judged line is counted apart');
-  same(night.readRun('ssh: connection reset'), null, 'a run that never reached its total is not a result');
-  // Since the lane took several workers (2026-12-01 00:33Z) it prints "(the gaming PC)"; the first real night's stamp lost its commit to that.
-  same(night.readRun('worker (the gaming PC) at 4067595: STATE: x\n\n302/302 checks passed\n').commit, '4067595', 'the commit, with the lane label of several workers');
-  same(night.readRun('302/302 checks passed\nCHECKS PASSED on the gaming PC at def5678 in 9s.\n').commit, 'def5678', 'the commit from the last line when the first is missing');
+  /* ------------------------------------------------------------------ what GitHub's computers said */
+  const red = require(path.join(ROOT, 'scripts/known-red-checks.cjs'))[0].check;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fm-night-'));
+  const logFile = (name, lines) => {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, lines.join('\n'));
+    return file;
+  };
+  const one = logFile('one.log', ['ok   check-a.cjs                        fine', `FAIL ${red.padEnd(34)} AssertionError: locked`, 'FAIL check-b.cjs                        AssertionError: the key is missing', 'n/j  check-c.cjs                        NOT JUDGED: stale build']);
+  const two = logFile('two.log', ['ok   check-a-long.cjs                   fine']);
+  const job = (command, conclusion, log) => ({ name: command.slice(0, 20), command, conclusion, log });
+  const checks = (names) => `npm run -s checks -- --jobs 3 --names ${names}`;
+  const answer = (over = {}) => ({
+    url: 'https://github.com/o/r/actions/runs/1',
+    head: 'abc1234',
+    changed: [],
+    atHome: ['check-db.cjs'],
+    jobs: [job(checks(`check-a.cjs,${red},check-b.cjs,check-c.cjs`), 'failure', one), job(checks('check-a-long.cjs'), 'success', two), job('node Temp/check-big.cjs --shard 1/2', 'success', null), job('node Temp/check-big.cjs --shard 2/2', 'success', null)],
+    ...over,
+  });
+  const read1 = night.readFleet(answer(), { home: { 'check-db.cjs': 'the real database' } });
+  same([read1.passed, read1.total, read1.missing], [3, 7, []], 'two ok and the check in parts; the total counts every check, home ones too');
+  same(read1.failed, [{ name: red, said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }], 'the red ones, with what they said');
+  same(read1.notJudged.map((n) => n.name), ['check-c.cjs', 'check-db.cjs'], "a check's own NOT JUDGED and the home ones, never passed");
+  ok(read1.notJudged[1].said.includes('the real database'), 'a home one says why it stayed home');
+  // The runner leaves a few checks out of every suite: named to a computer, they are no part of it and owe no line.
+  const left = night.readFleet(answer({ suite: ['check-a-long.cjs'], jobs: [job(checks('check-a-long.cjs,check-by-hand.cjs'), 'success', two)], atHome: ['check-by-hand.cjs'] }));
+  same([left.passed, left.total, left.missing, left.notJudged], [1, 1, [], []], 'a check no suite runs is not counted at all');
+  // Planted: a computer that was let go gave no log. Its checks are missing, not passed.
+  const gone = night.readFleet(answer({ jobs: [job(checks('check-a.cjs,check-a-long.cjs'), 'cancelled', two), job('node Temp/check-big.cjs --shard 1/2', 'success', null), job('node Temp/check-big.cjs --shard 2/2', 'cancelled', null)] }));
+  same([gone.passed, gone.missing], [1, ['check-a.cjs', 'check-big.cjs']], 'no line, or a part with no answer: missing (and a name that only starts another is not taken for it)');
+  same(night.readFleet(answer({ jobs: [job('node Temp/check-big.cjs --shard 1/2', 'failure', one)], atHome: [] })).failed.map((f) => f.name), ['check-big.cjs'], 'one red part: the check is red');
 
   /* ------------------------------------------------------------------ one night */
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fm-night-'));
   const sessions = path.join(dir, 'sessions');
   let clock = new Date(2026, 0, 10, 14, 0, 0);
-  let free = false;
   let head = 'aaaa111';
   let finish = null;
   const runs = [];
   const asked = [];
+  const said = [];
+  let busy = 0;
   const board = { ask: async (kind, request) => (asked.push({ kind, ...request }), { ok: true, text: 'It looked for a key\nand it was gone.' }) };
-  const left = [];
   const options = {
     board,
     root: ROOT,
     sessions,
     now: () => clock,
-    free: async () => free,
     log: (root, ...args) => (args[0] === 'rev-parse' ? head : args[0] === 'diff' ? 'app/page.tsx' : ''),
-    run: (run) => (runs.push(run), new Promise((done) => (finish = done))),
-    say: () => {},
-    pc: { nightStamp: async (stamp) => (left.push(stamp), true) },
+    run: (run) => (runs.push(run), new Promise((done) => (finish = (fleet, said = '') => (fs.writeFileSync(run.log, said), fleet && fs.writeFileSync(run.result, JSON.stringify(fleet)), done())))),
+    say: (line) => said.push(line),
+    free: async () => ({ ok: busy !== null && busy + night.TAKES <= night.COMPUTERS, busy }),
   };
   const turn = night.nightShift(options);
   const folder = path.join(sessions, 'night');
+  const settled = () => new Promise((done) => setImmediate(done));
 
   same(await turn(), false, 'not by day');
   clock = new Date(2026, 0, 10, 2, 0, 0);
-  same(await turn(), false, 'not while the PC is taken or a game runs');
-  ok(!fs.existsSync(path.join(folder, 'tried.json')), 'and that does not use up the night');
-  free = true;
-  same(await turn(), true, 'owed, at night, PC free: it starts');
-  same([runs.length, runs[0].sha], [1, 'aaaa111'], 'on main as pushed');
-  same(await turn(), false, 'still running: the card goes to other jobs');
-  const red = require(path.join(ROOT, 'scripts/known-red-checks.cjs'))[0].check;
-  finish(log.replace('check-red.cjs', red));
-  await new Promise((done) => setImmediate(done));
+  // The lanes go first: with too few computers left, or no answer, nothing is sent and the night is not used up.
+  busy = 25;
+  same([await turn(), await turn()], [false, false], 'the lanes have the computers: it waits');
+  busy = null;
+  same(await turn(), false, 'GitHub cannot be asked: it waits');
+  ok(runs.length === 0 && !fs.existsSync(path.join(folder, 'tried.json')) && said.filter((l) => /waiting for room/.test(l)).length === 1, 'nothing sent, the night not used up, said once');
+  busy = 24;
+  same(await turn(), true, 'owed, at night, room for 16: it starts');
+  same([runs.length, path.basename(runs[0].result)], [1, '2026-01-10.fleet.json'], 'one send');
+  same(await turn(), false, 'still at GitHub: nothing to do');
+  finish(answer());
+  await settled();
   clock = new Date(2026, 0, 10, 2, 25, 0);
   same(await turn(), true, 'finished: it writes the result');
   const result = read(path.join(folder, '2026-01-10.json'));
-  same([result.finished, result.commit, result.passed, result.total, result.minutes], [true, 'abc1234', 1, 3, 25], 'the morning result');
+  same([result.finished, result.on, result.commit, result.passed, result.total, result.minutes], [true, 'GitHub', 'abc1234', 3, 7, 25], 'the morning result');
   same(result.failed, [{ name: 'check-b.cjs', said: 'AssertionError: the key is missing', why: 'It looked for a key and it was gone.' }], 'real failures, each explained');
   same(result.knownRed, [red], 'red on purpose listed apart');
-  same([asked.length, asked[0].privacy], [1, 'local-only'], 'explained by the local model only, known reds not at all');
+  same(result.notJudged.map((n) => n.name), ['check-c.cjs', 'check-db.cjs'], 'named as not judged');
+  same([asked.length, asked[0].without], [1, ['local', 'claude']], "asked once, never of the gaming PC's model or a paid one");
   const stamp = read(path.join(folder, 'last-full.json'));
-  same([stamp.total, stamp.failed, stamp.failedChecks], [3, 2, [red, 'check-b.cjs']], 'the stamp checks:changed reads');
-  same(left, [stamp], 'and a copy of it left on the PC');
+  same([stamp.total, stamp.failed, stamp.failedChecks, stamp.notJudged], [7, 2, [red, 'check-b.cjs'], ['check-c.cjs', 'check-db.cjs']], 'the stamp checks:changed reads');
   same(await turn(), false, 'once a night, even though a failure still owes one');
 
   clock = new Date(2026, 0, 11, 2, 0, 0);
   same(await turn(), true, 'the next night it goes again for the failure');
-  finish('ssh: connection reset');
-  await new Promise((done) => setImmediate(done));
-  same(await turn(), true, 'a run that broke off is written as such');
-  same(read(path.join(folder, '2026-01-11.json')).finished, false, 'not finished');
-  same(read(path.join(folder, 'last-full.json')).total, 3, 'and the stamp is left alone');
+  finish(null, 'fleet: NOT RUN: GitHub could not be reached\n');
+  await settled();
+  same(await turn(), true, 'a run that gave nothing back is written as such');
+  const nothing = read(path.join(folder, '2026-01-11.json'));
+  same([nothing.finished, nothing.stopped], [false, 'GitHub could not be reached'], 'not finished, with why');
+  same(read(path.join(folder, 'last-full.json')).total, 7, 'and the stamp is left alone');
 
+  // Planted: one computer lost. No stamp, and the lost checks are named.
   clock = new Date(2026, 0, 12, 2, 0, 0);
-  fs.writeFileSync(path.join(folder, 'last-full.json'), JSON.stringify({ at: new Date(2026, 0, 11, 3).toISOString(), commit: 'aaaa111', total: 3, failed: 0, failedChecks: [] }));
+  same(await turn(), true, 'and again');
+  finish(answer({ head: 'ffff999', jobs: [job(checks('check-a.cjs,check-a-long.cjs'), 'cancelled', two)] }));
+  await settled();
+  same(await turn(), true, 'written');
+  const lost = read(path.join(folder, '2026-01-12.json'));
+  same([lost.finished, lost.missing, lost.stopped], [false, ['check-a.cjs'], '1 checks gave no answer'], 'unfinished, naming what gave no answer');
+  same(read(path.join(folder, 'last-full.json')).commit, 'abc1234', 'and the stamp still names the last whole run');
+
+  clock = new Date(2026, 0, 13, 2, 0, 0);
+  same(await turn(), true, 'again');
+  finish(answer({ changed: ['app/page.tsx'] }));
+  await settled();
+  await turn();
+  same(read(path.join(folder, '2026-01-13.json')).finished, false, 'sent from a folder with changes of its own: no stamp for a commit that did not run');
+
+  clock = new Date(2026, 0, 14, 2, 0, 0);
+  fs.writeFileSync(path.join(folder, 'last-full.json'), JSON.stringify({ at: new Date(2026, 0, 13, 3).toISOString(), commit: 'aaaa111', total: 7, failed: 0, failedChecks: [] }));
   same(await turn(), false, 'green and nothing that moves every check: no run');
-  same(runs.length, 2, 'two runs in all');
-
-  /* ------------------------------------------------------------------ a game starts part way through */
-  const watching = require(path.join(ROOT, 'scripts/free-models/pc-guard/night-watch.cjs'));
-  const lock = { kind: 'checks', sha: 'abc1234', pid: 77, started: new Date(5000).toISOString() };
-  const looked = (over) => watching.look({ lock, sha: 'abc1234', since: 4000, game: 'Steam game 480', seen: false, ...over });
-  same(looked({}), { do: 'stop', pid: 77 }, "a game ends the night's job");
-  same(looked({ game: '' }), { do: 'wait', seen: true, missed: false }, 'no game: it goes on');
-  same(looked({ lock: null }), { do: 'wait', seen: false, missed: false }, 'the job not begun yet');
-  same(looked({ lock: null, seen: true }), { do: 'wait', seen: true, missed: true }, 'one look without the lock is not the end');
-  same(looked({ lock: null, seen: true, missed: true }), { do: 'over' }, 'gone twice: the job ended, the watch leaves');
-  same(
-    [{ kind: 'verify' }, { sha: 'def5678' }, { pid: 'x' }, { started: new Date(1000).toISOString() }].map((over) => looked({ lock: { ...lock, ...over } }).do),
-    ['wait', 'wait', 'wait', 'wait'],
-    "never another session's job: another kind or commit, or one begun before the night's",
-  );
-
-  // The run itself, with a pretend lane and watch.
-  const lane = path.join(dir, 'heavy');
-  fs.mkdirSync(lane);
-  const laneRuns = (body) => fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), `exports.runOnPc = ${body};\n`);
-  const pretendWatch = (why, ended = Promise.resolve(true)) => ({ ended, why: () => why, close: () => {} });
-  const asked2 = [];
-  const pretendPc = (over) => ({ nightWatch: async (sha) => (asked2.push(sha), pretendWatch('')), nightStop: async () => true, nightStamp: async () => true, ...over });
-  const log2 = path.join(dir, 'run.log');
-  laneRuns("async () => { console.log('worker (gaming PC) at abc1234: x'); console.log('ok   check-a.cjs  fine'); return null; }");
-  const plain = await night.startRun({ root: ROOT, sha: 'abc1234', log: log2, heavy: lane, pc: pretendPc() });
-  ok(asked2[0] === 'abc1234' && plain.includes('worker') && !plain.includes('stopped for a game'), 'the watch is started with the run; no game, nothing said of one');
-  const stoppedText = await night.startRun({ root: ROOT, sha: 'abc1234', log: log2, heavy: lane, pc: pretendPc({ nightWatch: async () => pretendWatch('Steam game 480') }) });
-  ok(stoppedText.includes('stopped for a game (Steam game 480)'), 'a run the watch ended says so');
-  const where = path.join(dir, 'stopped');
-  await night.report({ board, root: ROOT, sessions: where, text: stoppedText, now: new Date(2026, 0, 12, 7), started: new Date(2026, 0, 12, 2).getTime(), knownRed: [], pc: pretendPc() });
-  const gamed = read(path.join(where, 'night', '2026-01-12.json'));
-  same([gamed.finished, gamed.stopped, gamed.failed], [false, 'a game started', []], 'stopped, not red');
-  ok(!fs.existsSync(path.join(where, 'night', 'last-full.json')), 'no stamp: still owed for another night');
-  const unwatched = await night.startRun({ root: ROOT, sha: 'abc1234', log: log2, heavy: lane, pc: pretendPc({ nightWatch: async () => null }) });
-  ok(unwatched.includes('nothing was run') && !unwatched.includes('worker'), 'no run without a watch on it');
-
-  // Far too long: the job on the PC is ended too, not only the process here. The same when the line to the watch breaks.
-  laneRuns('() => new Promise(() => setInterval(() => {}, 1000))');
-  const ended = [];
-  const stopping = { nightStop: async (sha) => (ended.push(sha), true) };
-  await night.startRun({ root: ROOT, sha: 'abc1234', log: log2, heavy: lane, mostMs: 500, pc: pretendPc({ ...stopping, nightWatch: async () => pretendWatch('', new Promise((done) => setTimeout(() => done(true), 3000))) }) });
-  same(ended, ['abc1234'], 'the PC is told to end it');
-  const broke = await night.startRun({ root: ROOT, sha: 'abc1234', log: log2, heavy: lane, pc: pretendPc({ ...stopping, nightWatch: async () => pretendWatch('', new Promise((done) => setTimeout(() => done(false), 300))) }) });
-  same([ended.length, broke.includes('watch on the PC was lost')], [2, true], 'a lost watch ends the run');
-
-  /* ------------------------------------------------------------------ only a free PC */
-  fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'pc' });\n");
-  const probe = (over) => night.pcFree({ heavy: lane, pc: { probe: async () => over && { steam: 0, league: false, ...over } } });
-  same(await Promise.all([probe({}), probe(null), probe({ steam: 480 }), probe({ league: true }), probe({ crimson: true })]), [true, false, true, false, false], 'on, and no game on it');
-  fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'server' });\n");
-  same(await probe({}), false, "not while the lane would not send it there (another session's job)");
-  fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'pc' });\n");
-  fs.writeFileSync(path.join(lane, 'live-drives.off'), '');
-  same(await probe({}), false, 'nor with live-drives.off set');
+  same(runs.length, 4, 'four sends in all');
 
   /* ------------------------------------------------------------------ the filler restarted under a run */
   const again = path.join(dir, 'again');
   const nightOf = path.join(again, 'night');
   fs.mkdirSync(nightOf, { recursive: true });
-  clock = new Date(2026, 0, 13, 2, 30);
-  fs.writeFileSync(path.join(nightOf, 'tried.json'), JSON.stringify({ date: '2026-01-13', started: new Date(2026, 0, 13, 2).getTime() }));
+  clock = new Date(2026, 0, 15, 2, 30);
+  fs.writeFileSync(path.join(nightOf, 'tried.json'), JSON.stringify({ date: '2026-01-15', started: new Date(2026, 0, 15, 2).getTime(), commit: 'cccc333' }));
   const restarted = night.nightShift({ ...options, sessions: again });
-  same([await restarted(), runs.length], [false, 2], 'no log yet: it waits, and starts no second run');
-  fs.writeFileSync(path.join(nightOf, '2026-01-13.log'), log);
-  same(await restarted(), true, 'the log is whole: the result is written from it');
-  same(read(path.join(nightOf, '2026-01-13.json')).finished, true, 'finished');
+  same([await restarted(), runs.length], [false, 4], 'no answer yet: it waits, and starts no second run');
+  fs.writeFileSync(path.join(nightOf, '2026-01-15.fleet.json'), JSON.stringify(answer({ head: '' })));
+  same(await restarted(), true, 'the answer is there: the result is written from it');
+  same([read(path.join(nightOf, '2026-01-15.json')).finished, read(path.join(nightOf, 'last-full.json')).commit], [true, 'cccc333'], 'finished, on the commit asked for when the answer names none');
 
-  /* ------------------------------------------------------------------ a log that names no commit (R1204-18) */
-  // The 12-02 and 12-03 stamps said commit "" (a filler loaded before the label fix), so nobody could tell what they were
-  // of. The commit the night asked for is known before the run starts: with no line naming one, the stamp says that.
-  const unnamed = '\n> node scripts/run-checks.cjs\n\nok   check-a.cjs  fine\n\n1/1 checks passed\n';
-  const blank = path.join(dir, 'blank');
-  const blankNight = path.join(blank, 'night');
-  head = 'bbbb222';
-  clock = new Date(2026, 0, 14, 2, 0, 0);
-  const unnamedNight = night.nightShift({ ...options, sessions: blank, log: (root, ...args) => (args[0] === 'rev-parse' ? head : '') });
-  same(await unnamedNight(), true, 'no stamp yet: it starts');
-  finish(unnamed);
-  await new Promise((done) => setImmediate(done));
-  same(await unnamedNight(), true, 'and writes the result');
-  same([read(path.join(blankNight, '2026-01-14.json')).commit, read(path.join(blankNight, 'last-full.json')).commit], ['bbbb222', 'bbbb222'], 'a log naming no commit: the commit the night asked for, in the result and the stamp');
-  const late = path.join(dir, 'late');
-  const lateNight = path.join(late, 'night');
-  fs.mkdirSync(lateNight, { recursive: true });
-  fs.writeFileSync(path.join(lateNight, 'tried.json'), JSON.stringify({ date: '2026-01-14', started: new Date(2026, 0, 14, 2).getTime(), commit: 'cccc333' }));
-  fs.writeFileSync(path.join(lateNight, '2026-01-14.log'), unnamed);
-  same(await night.nightShift({ ...options, sessions: late })(), true, 'a restarted filler writes it up from the log');
-  same(read(path.join(lateNight, 'last-full.json')).commit, 'cccc333', "and takes the commit from tried.json when the log names none");
-  head = 'aaaa111';
+  /* ------------------------------------------------------------------ counting GitHub's jobs */
+  const answers = {
+    'actions/runs?status=in_progress&per_page=100': { workflow_runs: [{ id: 1 }, { id: 2 }] },
+    'actions/runs?status=queued&per_page=100': { workflow_runs: [{ id: 3 }] },
+    'actions/runs?status=waiting&per_page=100': { workflow_runs: [] },
+    'actions/runs?status=pending&per_page=100': { workflow_runs: [] },
+    'actions/runs/1/jobs?per_page=100': { jobs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'completed' }] },
+    'actions/runs/2/jobs?per_page=100': { jobs: [{ status: 'in_progress' }] },
+    'actions/runs/3/jobs?per_page=100': { jobs: [] },
+  };
+  same(await night.busyJobs(async (p) => answers[p] ?? null), 4, 'running and waiting jobs, finished ones not; a run with none laid out counts one');
+  same(await night.busyJobs(async (p) => (p.includes('runs/2/') ? null : answers[p])), null, 'half an answer is no answer');
+
+  /* ------------------------------------------------------------------ the send itself, with a pretend fleet */
+  const pretend = path.join(dir, 'root');
+  fs.mkdirSync(path.join(pretend, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(pretend, 'scripts/fleet.cjs'), "const a = process.argv.slice(2); require('fs').writeFileSync(a[a.indexOf('--result') + 1], JSON.stringify({ args: a })); console.log('sent');\n");
+  const out = { log: path.join(dir, 'send', 'x.log'), result: path.join(dir, 'send', 'x.fleet.json') };
+  await night.startRun({ root: pretend, ...out });
+  same(read(out.result).args.slice(0, 9), ['NIGHT-SHIFT', '--checks', 'all', '--shards', '24', '--minutes', '60', '--no-main', '--result'], 'the whole suite, over 24 computers');
+  same(fs.readFileSync(out.log, 'utf8').trim(), 'sent', 'its words kept');
+  fs.writeFileSync(path.join(pretend, 'scripts/fleet.cjs'), 'setInterval(() => {}, 1000);\n');
+  const began = Date.now();
+  await night.startRun({ root: pretend, ...out, mostMs: 300 });
+  ok(Date.now() - began < 20_000 && !fs.existsSync(out.result), 'a wait that never ends is given up, and no older answer is left to be read');
 
   /* ------------------------------------------------------------------ the lists are read as they are now */
   const copy = path.join(dir, 'copy');
@@ -220,12 +202,12 @@ const ok = (value, what) => same(Boolean(value), true, what);
   const own = path.join(dir, 'own.json');
   const theirs = path.join(folder, 'last-full.json');
   fs.writeFileSync(own, JSON.stringify({ at: '2026-01-01T00:00:00Z', total: 1 }));
-  same(newestStamp([own, theirs]).total, 3, "the night's newer run wins over the folder's older one");
+  same(newestStamp([own, theirs]).total, 7, "the night's newer run wins over the folder's older one");
   fs.writeFileSync(own, JSON.stringify({ at: '2027-01-01T00:00:00Z', total: 1 }));
   same(newestStamp([own, theirs]).total, 1, "a newer run of the folder's own wins");
   same(newestStamp([theirs, own]).total, 1, 'whichever order');
   fs.writeFileSync(own, '{ half');
-  same(newestStamp([own, theirs]).total, 3, 'an unreadable stamp is passed over');
+  same(newestStamp([own, theirs]).total, 7, 'an unreadable stamp is passed over');
   same(newestStamp([own, path.join(dir, 'none.json')]), null, 'none at all');
 
   fs.rmSync(dir, { recursive: true, force: true });

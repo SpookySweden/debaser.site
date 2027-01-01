@@ -42,7 +42,7 @@ import { pictureStyle, shapeFrom, stageStyle, videoShape, WIDE } from '../lib/wa
 import { DOUBLE_PRESS_MS, listenForTime } from '../lib/web/embed-time';
 import { useAuth } from './AuthProvider';
 import QueuedPicture from './QueuedPicture';
-import { StageBackdrop } from './backdrops/Backdrops';
+import { StageBackdrop } from './backdrops/LazyBackdrops';
 import FloatingStageBar from './FloatingStageBar';
 import StageKey from './StageKey';
 import { explain } from '../lib/ui/explain';
@@ -308,7 +308,8 @@ export default function FloatingPlayer() {
           return;
         }
         const element = frame.current;
-        if (element === null || frameSource === null) return;
+        // VidLink and VidSrc are only listened to.
+        if (element === null || (frameSource !== 'youtube' && frameSource !== 'vimeo')) return;
         let origin: string;
         try {
           origin = new URL(element.src).origin;

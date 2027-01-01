@@ -177,6 +177,102 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: none;
 }
 
+/* THE PICKER (SystemList.tsx): a sun and its worlds, over the corner's words and as they are: on the player's own black field, behind every window. A card is a key; the picked one opens. Short of room
+   (`data-tight`) the second lines go, but for the picked one's. Its room is there before it is seen. */
+.system-list {
+  position: fixed;
+  left: calc(var(--spacing) * 3);
+  bottom: calc(var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) + var(--spacing) * 2);
+  width: calc(28 * var(--text-system-name) * 0.62);
+  max-height: calc(100vh - var(--system-head, var(--top-bar, 0px)) - var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) - var(--spacing) * 6);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  color: var(--color-ink-bar);
+  user-select: none;
+  opacity: 0;
+  transition: opacity 400ms linear;
+}
+.system-list[data-up='yes'] {
+  opacity: 1;
+}
+.system-list[data-up='no'] {
+  pointer-events: none;
+}
+.system-key {
+  display: block;
+  width: 100%;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  text-align: left;
+  cursor: pointer;
+}
+.system-key:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.system-name,
+.system-line {
+  display: block;
+}
+.system-name {
+  font-size: var(--text-system-name);
+  line-height: 1.2;
+  color: var(--color-sun);
+}
+.system-line,
+.system-more {
+  font-size: var(--text-system-line);
+  line-height: 1.35;
+}
+.system-list[data-tight='yes'] .system-key:not([aria-current='true']) .system-line {
+  display: none;
+}
+.system-key:hover:not(:disabled) .system-name,
+.system-key:focus-visible .system-name {
+  text-decoration: underline;
+}
+.system-key[aria-current='true'] {
+  background: var(--color-ink-bar);
+  color: var(--color-hardware);
+}
+.system-key[aria-current='true'] .system-name {
+  color: var(--color-hardware);
+}
+/* (Two facts, and where any world here has moons their line and its rows of letters: the room is there whatever is picked.) */
+.system-more {
+  box-sizing: content-box;
+  min-height: calc(2 * 1.35 * var(--text-system-line) + min(var(--moon-rows, 0), 1) * 1.35 * var(--text-system-line) + var(--moon-rows, 0) * var(--spacing) * 7);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  border-top: var(--border-width-line) solid var(--color-ink-bar);
+}
+.system-fact {
+  display: flex;
+  justify-content: space-between;
+  column-gap: calc(var(--spacing) * 3);
+}
+.system-moons {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.system-moon {
+  height: calc(var(--spacing) * 7);
+  font-size: var(--text-system-name);
+  color: var(--color-sun);
+  cursor: pointer;
+}
+.system-moon:hover,
+.system-moon:focus-visible {
+  text-decoration: underline;
+}
+.system-moon[aria-pressed='true'] {
+  background: var(--color-sun);
+  color: var(--color-hardware);
+}
+@media (prefers-reduced-motion: reduce) {
+  .system-list {
+    transition: none;
+  }
+}
+
 /* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
    underlined under the pointer or the keyboard. Larger than the words over it, in the ink of a key on black, with room to press. */
 .corner-keys {
@@ -4639,8 +4735,8 @@ html[data-foot-up] .foot-edge {
 /* VISITOR (SPEC-visitor-operator.md; Luke, 2026-12-05: "Same desktop, pared down"). The server draws the full desktop for
    everyone; a newcomer's browser says so on <html> before the first paint (app/lib/ui/visitor-mode-store.ts), and these take
    away what VISITOR does not show. Hidden, never removed: every address still opens. A regular has no mark and none of this.
-   The top bar keeps VISITOR's own keys, SEARCH and REPORTS; the panel keeps who you are and the bell. */
-html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key]),
+   The top bar keeps VISITOR's own keys, SEARCH, REPORTS and the owner's OPS; the panel keeps who you are and the bell. */
+html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key], [data-ops-key]),
 html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'],
 /* The directory: the one block after the shelf that is not COMMS' own section. */
 html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'] ~ div,
