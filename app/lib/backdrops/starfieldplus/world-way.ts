@@ -163,9 +163,20 @@ const SUN = { share: 0.25, radii: 8, most: 0.6 };
 type Leg = { start: number; near: number; end: number; side: Line | null };
 const LEGS = new WeakMap<Visit, Leg>();
 
+const stood: Vec = { x: 0, y: 0, z: 0 };
+/** Where a flight set off from, as it is now: along with the world it leaves (its place left in `was`), or the place itself. */
+function setOffFrom(state: StarState, visit: Visit): Vec {
+  const { left } = visit;
+  if (left === undefined) return visit.from;
+  const sun = sunOf(state, visit), system = state.systems[visit.system], planet = system.planets[left.planet];
+  placeOnOrbit(planet, simTime(state), was);
+  stretched(state, system, planet, sun.x, sun.y, sun.z, was, NO_MOON, was);
+  [stood.x, stood.y, stood.z] = [was.x + left.x, was.y + left.y, was.z + left.z];
+  return stood;
+}
+
 /** Where a flight sets off and ends: by the logarithm of how far on it is over how far it has to go (`near` under 0: it sets off right beside something, and leaves that as gently as it comes to the world). */
-function legOf(state: StarState, visit: Visit, target: Vec, distance: number): Leg {
-  const { from } = visit;
+function legOf(state: StarState, visit: Visit, from: Vec, target: Vec, distance: number): Leg {
   const start = Math.max(distance * 0.2, 1e-9, Math.hypot(from.x - target.x, from.y - target.y, from.z - target.z));
   let near = start;
   const sun = sunOf(state, visit);
@@ -187,13 +198,13 @@ function gone(arrive: number): number {
 }
 /** The camera on a flight to a world, ending `distance` from it and looking along `f`. */
 export function flyToWorld(state: StarState, visit: Visit, camera: Vec, target: Vec, f: Line, distance: number): void {
+  const from = setOffFrom(state, visit);
   let leg = LEGS.get(visit);
   if (leg === undefined) {
-    LEGS.set(visit, (leg = legOf(state, visit, target, distance)));
+    LEGS.set(visit, (leg = legOf(state, visit, from, target, distance)));
     // (As long as it takes to go no faster than that.)
     visit.seconds = Math.max(visit.seconds, (leg.end - leg.near) / (1 - FLIGHT.ramp) / FLIGHT.rate);
   }
-  const { from } = visit;
   const sun = sunOf(state, visit);
   const out: Line = [target.x - sun.x, target.y - sun.y, target.z - sun.z];
   const wide = Math.max(1e-9, Math.hypot(...out));
@@ -210,7 +221,36 @@ export function flyToWorld(state: StarState, visit: Visit, camera: Vec, target: 
   };
   const t = gone(visit.arrive);
   let p = at(t);
-  // Never by its sun: pushed off it, to the side it passes on, by less and less as it is farther off.
+  p = clearSun(state, visit, leg, at, t, p, wide);
+  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+}
+
+/**
+ * Back out from a world to its whole system: farther from that world by the same share every moment, round its sun and never by it, and at the end just where the system is looked at from, `distance` from the sun along `f`.
+ */
+export function flyFromWorld(state: StarState, visit: Visit, camera: Vec, target: Vec, f: Line, distance: number): void {
+  setOffFrom(state, visit);
+  const sun = sunOf(state, visit), { left } = visit, off: Line = left === undefined ? [1, 0, 0] : [left.x, left.y, left.z], away = Math.max(1e-9, Math.hypot(...off));
+  let leg = LEGS.get(visit);
+  if (leg === undefined) {
+    LEGS.set(visit, (leg = { start: 0, near: 0, end: 0, side: null }));
+    const ends = Math.hypot(target.x - f[0] * distance - was.x, target.y - f[1] * distance - was.y, target.z - f[2] * distance - was.z);
+    visit.seconds = Math.max(visit.seconds, Math.log(Math.max(1, ends / away)) / (1 - FLIGHT.ramp) / FLIGHT.rate);
+  }
+  const out: Line = [was.x - sun.x, was.y - sun.y, was.z - sun.z];
+  const to: Line = [target.x - f[0] * distance - was.x, target.y - f[1] * distance - was.y, target.z - f[2] * distance - was.z];
+  const long = Math.max(1e-9, Math.hypot(...to));
+  const a: Line = [off[0] / away, off[1] / away, off[2] / away], b: Line = [to[0] / long, to[1] / long, to[2] / long];
+  const at = (t: number): Line => {
+    const by = Math.exp(Math.log(away) * (1 - t) + Math.log(long) * t), [x, y, z] = round(a, b, smooth(0, 1, t));
+    return [out[0] + x * by, out[1] + y * by, out[2] + z * by];
+  };
+  const t = gone(visit.arrive), p = clearSun(state, visit, leg, at, t, at(t), Math.max(1e-9, Math.hypot(...out)));
+  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+}
+
+/** Never by its sun: `p`, `t` of the way along `at`, pushed off it to the side it passes on, by less and less as it is farther off. `wide`: how far out the world is. */
+function clearSun(state: StarState, visit: Visit, leg: Leg, at: (t: number) => Line, t: number, p: Line, wide: number): Line {
   const radius = state.systems[visit.system].radius * state.drawnSize;
   const ends = Math.min(Math.hypot(...at(0)), Math.hypot(...at(1)));
   const keep = Math.min(SUN.most * ends, Math.max(SUN.share * wide, SUN.radii * radius));
@@ -229,7 +269,7 @@ export function flyToWorld(state: StarState, visit: Visit, camera: Vec, target: 
   const off = Math.hypot(...p);
   if (off < reach) {
     const push = keep * (1 - smooth(0, reach, off));
-    p = [p[0] + leg.side[0] * push, p[1] + leg.side[1] * push, p[2] + leg.side[2] * push];
+    return [p[0] + leg.side[0] * push, p[1] + leg.side[1] * push, p[2] + leg.side[2] * push];
   }
-  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+  return p;
 }

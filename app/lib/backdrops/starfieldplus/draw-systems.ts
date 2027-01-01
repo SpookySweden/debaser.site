@@ -22,6 +22,7 @@ import {
   BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
+import { pickLines } from './draw-orbits';
 import { farNow, ownSun } from './faraway';
 import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
@@ -109,6 +110,7 @@ export function drawSystems(f: DrawGas) {
   const lastCam = rf === null || rulerSun >= 0 ? L : { ...L, x: rf.x + (L.x - rf.x) * gearG, y: rf.y + (L.y - rf.y) * gearG, z: rf.z + (L.z - rf.z) * gearG };
   IN_FRAME.on = true;
   if (SUNS_LIVE.on) noEnds(state);
+  pickLines(state, still);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];

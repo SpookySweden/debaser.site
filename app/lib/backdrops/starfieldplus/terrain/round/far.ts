@@ -14,6 +14,7 @@
  * While the sun stands and nobody goes far it costs nothing. When it runs, some steps are made each picture, and the edge glides from the last told to the new.
  */
 import { Opening, squareAt } from './air-lit';
+import { COUNTRY_ON } from './country-switch';
 import { Programs } from './programs';
 import { CORE, EDGE, RADIUS, SIDE, dot, facePoint, type Square, type Three } from './squares';
 
@@ -35,10 +36,10 @@ const WHOLE = 9_000, OUT = 40_000, SPARED = [900, 4000] as const;
 export const farStrength = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(OUT / Math.max(1, up)) / Math.log(OUT / WHOLE))); return t * t * (3 - 2 * t); };
 const HIGH = '#version 300 es\nprecision highp float; precision highp sampler2D;\n';
 const PUTV = `${HIGH}layout(location = 0) in vec4 aP; out vec2 vS; out vec2 vP; uniform vec3 uNet; void main() { vS = aP.zw; vP = aP.xy; gl_Position = vec4((aP.xy - uNet.xy) * uNet.z, 0, 1); }`;
-const PUTF = `${HIGH}in vec2 vS; in vec2 vP; uniform sampler2D uH; uniform highp usampler2D uC; uniform ivec3 uWhere; uniform vec2 uBare; uniform float uBase; out vec4 oC;
-/* uC: how much wood stands there; uWhere: the square's first sample on the whole face, and how much the crowns differ, in 100; uBare: from how far off the frame's middle there are crowns. */
+const PUTF = `${HIGH}in vec2 vS; in vec2 vP; uniform sampler2D uH; uniform highp usampler2D uC; uniform ivec3 uWhere; uniform vec4 uBare; uniform float uBase; out vec4 oC;
+/* uC: how much wood stands there; uWhere: the square's first sample on the whole face, and how much the crowns differ, in 100; uBare: from how far off there are crowns, and off where: the frame's middle, or the eye where single trees go along with it (along). */
 float crown(ivec2 i) { int c = int(texelFetch(uC, i, 0).r); bool needles = c >= 128; float all = smoothstep(${num(CROWN.from)}, ${num(CROWN.whole)}, float(c & 127) / 127.0) * (needles ? ${num(CROWN.needles)} : ${num(CROWN.leaves)}); if (all <= 0.0) return 0.0; ivec2 g = i + uWhere.xy; uint h = (uint(g.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(g.y)) * 0xc2b2ae35u; h ^= h >> 16; return all * (1.0 + float(uWhere.z) * 0.01 * (float(h & 1023u) / 511.5 - 1.0)); }
-void main() { vec2 p = vS + ${EDGE}.0, f = floor(p), t = p - f; ivec2 i = clamp(ivec2(f), ivec2(0), ivec2(${SIDE - 2})); vec4 h = vec4(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r); vec4 k = vec4(crown(i), crown(i + ivec2(1, 0)), crown(i + ivec2(0, 1)), crown(i + ivec2(1, 1))); float wood = mix(mix(k.x, k.y, t.x), mix(k.z, k.w, t.x), t.y) * (uBare.y > 0.0 ? smoothstep(uBare.x, uBare.y, length(vP)) : 1.0); oC = vec4(mix(mix(h.x, h.y, t.x), mix(h.z, h.w, t.x), t.y) + wood - uBase - dot(vP, vP) / ${2 * RADIUS}.0, wood, 0, 1); }`;
+void main() { vec2 p = vS + ${EDGE}.0, f = floor(p), t = p - f; ivec2 i = clamp(ivec2(f), ivec2(0), ivec2(${SIDE - 2})); vec4 h = vec4(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r); vec4 k = vec4(crown(i), crown(i + ivec2(1, 0)), crown(i + ivec2(0, 1)), crown(i + ivec2(1, 1))); float wood = mix(mix(k.x, k.y, t.x), mix(k.z, k.w, t.x), t.y) * (uBare.y > 0.0 ? smoothstep(uBare.x, uBare.y, length(vP - uBare.zw)) : 1.0); oC = vec4(mix(mix(h.x, h.y, t.x), mix(h.z, h.w, t.x), t.y) + wood - uBase - dot(vP, vP) / ${2 * RADIUS}.0, wood, 0, 1); }`;
 /** x: the edge's height over the frame's own nought; y: how far off what throws it stands; z: how much of the sky the land leaves the place; w: how high the crowns stand over the ground there. */
 const FULLV = `${HIGH}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
 const WALKF = `${HIGH}uniform sampler2D uFrom, uMore, uOpen, uWood, uWoods; uniform vec2 uAside, uMet; uniform vec4 uTeeth; uniform vec4 uGo; uniform vec3 uOn; uniform int uHow; out vec4 oC;
@@ -83,6 +84,8 @@ export class Far {
   private looked = 0; private eye: [number, number] = [0, 0];
   /** Where it stands now, and the landing made ready, if there is one (`Shade` says it). */
   frame: Frame | null = null; home: Frame | null = null;
+  /** The single trees stand round the eye, wherever it goes (`things-held.ts`), and not round the middle of `home`. (A net is told anew once the eye has gone 40 of its samples: as far aside its round of single trees may lie.) */
+  along = false;
   /** How far the eye opens to the shade (`air-lit.ts`), and seconds since the last picture. */
   readonly opening = new Opening(); dt = 1 / 60;
   /** How much there is of the land's shade, so high up as the eye was last. */
@@ -125,8 +128,8 @@ export class Far {
     return [...names];
   }
   /** One square's heights into a net: a small sheet of 8 by 8, bent as the ball is. */
-  private lay(c: Card, S: Square, F: Frame['F']): void {
-    const { gl } = c, n = 8, side = 2 / 4 ** S.l, P: Three = [0, 0, 0], at = (a: number, b: number): number[] => { facePoint(S.f, -1 + (S.i + a / n) * side, -1 + (S.j + b / n) * side, P); const up = dot(P, F[2]); return [(dot(P, F[0]) / up) * RADIUS, (dot(P, F[1]) / up) * RADIUS, (a / n) * CORE, (b / n) * CORE]; }, V: number[] = [];
+  private lay(c: Card, S: Square, { F, base }: Frame): void { // (Laid out as wide as the ground lies high, `base`: a place's way from the frame's middle is counted there too. Laid out by the sea, the nets stood 0.85 m aside of their ground 8 km off on land 700 m high, and it shaded itself.)
+    const { gl } = c, n = 8, side = 2 / 4 ** S.l, wide = COUNTRY_ON ? RADIUS + base : RADIUS, P: Three = [0, 0, 0], at = (a: number, b: number): number[] => { facePoint(S.f, -1 + (S.i + a / n) * side, -1 + (S.j + b / n) * side, P); const up = dot(P, F[2]); return [(dot(P, F[0]) / up) * wide, (dot(P, F[1]) / up) * wide, (a / n) * CORE, (b / n) * CORE]; }, V: number[] = [];
     for (let b = 0; b < n; b += 1) for (let a = 0; a < n; a += 1) V.push(...at(a, b), ...at(a + 1, b), ...at(a, b + 1), ...at(a + 1, b), ...at(a + 1, b + 1), ...at(a, b + 1));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.c); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RED_INTEGER, gl.UNSIGNED_BYTE, S.cover); gl.uniform3i(c.at.uWhere, (S.i * CORE) % 1048576, (S.j * CORE) % 1048576, S.l < 5 ? 0 : S.l === 5 ? CROWN.teeth * 50 : CROWN.teeth * 100); gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, c.h); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RED, gl.FLOAT, S.h); gl.bindBuffer(gl.ARRAY_BUFFER, c.corners); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(V), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n * n * 6); this.told.squares += 1;
@@ -136,7 +139,7 @@ export class Far {
     const net = this.nets[k], { step, levels } = NETS[k], every = step * 32, far = Math.max(Math.abs(x - net.x), Math.abs(y - net.y)); let nx = net.x, ny = net.y; if (net.heights === null || far > step * 40) { nx = Math.round(x / every) * every; ny = Math.round(y / every) * every; }
     const there: Square[] = [], lack: string[] = []; for (const l of levels) for (const name of this.over(g.F, l, nx, ny, (N / 2) * step)) { const [a, f, i, j] = name.split('/').map(Number), s = this.get(a, f, i, j); if (s !== null) there.push(s); else if (l === levels[levels.length - 1] || l === levels[0]) lack.push(name); }
     if (lack.length > 0) this.ask(lack); const name = `${nx},${ny},${there.map((s) => `${s.l}/${s.f}/${s.i}/${s.j}`).join()}`; if (name === net.name || there.length === 0) return false;
-    const { gl } = c; gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.clearColor(-30000, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(c.put); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uH, 0); gl.uniform1i(c.at.uC, 1); gl.uniform2f(c.at.uBare, g === this.home ? SINGLE[0] : 0, g === this.home ? SINGLE[1] : 0); gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step)); gl.uniform1f(c.at.uBase, g.base); gl.bindVertexArray(c.quad); for (const s of there) this.lay(c, s, g.F); gl.bindVertexArray(null);
+    const { gl } = c; gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.clearColor(-30000, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(c.put); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uH, 0); gl.uniform1i(c.at.uC, 1); { const single = this.along || g === this.home; gl.uniform4f(c.at.uBare, single ? SINGLE[0] : 0, single ? SINGLE[1] : 0, this.along ? x : 0, this.along ? y : 0); } gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step)); gl.uniform1f(c.at.uBase, g.base); gl.bindVertexArray(c.quad); for (const s of there) this.lay(c, s, g); gl.bindVertexArray(null);
     net.x = nx; net.y = ny; net.name = name; net.heights = c.heights[k]; return true;
   }
 
