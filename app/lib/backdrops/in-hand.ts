@@ -19,24 +19,20 @@ export const inHandAsked = (search: string): boolean => new URLSearchParams(sear
 const STEP = 1000 / 60;
 /** Beats come a little early and late: so much is still the same beat. */
 const SLACK = 4;
-/** A screen whose beats are shorter than this (ms) is a quick one: nothing is begun ahead on it, for the thread would not be free again at the next. */
-const QUICK = 12;
 /** Nobody has touched anything for so long: at rest. */
 export const REST_MS = 300;
 
 /** What the page has asked for so far: the moment of the last picture, how far the world is by its own steps, and the beat it was last asked at; and how long a beat is. */
-export type Pace = { last: number; world: number; beat: number; period: number; beats: number };
-export const newPace = (): Pace => ({ last: Number.NaN, world: Number.NaN, beat: Number.NaN, period: STEP, beats: 0 });
+export type Pace = { last: number; world: number; beat: number; period: number };
+export const newPace = (): Pace => ({ last: Number.NaN, world: Number.NaN, beat: Number.NaN, period: STEP });
 /** What to ask the thread for: a picture of `due`, `steps` of the world on, `direct`: to be shown the moment it is made. */
 export type Asked = { due: number; steps: number; direct: boolean };
 
 /** A beat of the screen: how long they are is learnt from them (a stall is none). */
 export function beatAt(pace: Pace, before: number, beat: number): void {
   const long = beat - before;
-  if (long <= 3 || long >= 40) return;
-  pace.beats += 1;
-  // (The first few say at once what kind of screen it is; later on one that is far off hardly counts.)
-  pace.period += (long - pace.period) * (pace.beats < 10 ? 1 / pace.beats : Math.abs(long - pace.period) > 3 ? 0.02 : 0.1);
+  // (One that is far off the others hardly counts.)
+  if (long > 3 && long < 40) pace.period += (long - pace.period) * (Math.abs(long - pace.period) > 3 ? 0.02 : 0.1);
 }
 
 /**
@@ -59,14 +55,6 @@ export function nextPicture(pace: Pace, beat: number, rest: boolean, news = fals
   if (Number.isNaN(pace.last) || pace.last > beat + 1000) {
     Object.assign(pace, { last: beat, world: beat, beat });
     return { due: beat, steps: 1, direct: true };
-  }
-  // (A quick screen: as it is without one in hand, a picture whenever a whole step is owed.)
-  if (pace.period < QUICK) {
-    const owed = (beat - pace.world) / STEP;
-    if (owed < 1) return null;
-    const steps = Math.floor(owed);
-    Object.assign(pace, { last: beat, beat, world: steps > 3 ? beat : pace.world + steps * STEP });
-    return { due: beat, steps: Math.min(3, steps), direct: true };
   }
   // The hand: one a beat, by when it was last asked and not by the moment asked for: the one in hand is of this very beat, and knows nothing of the hand. And never an older moment than that one's.
   // (A step each time, though the world be a little ahead for it, two steps at the most: it is not to wait till the clock has come to the picture in hand.)

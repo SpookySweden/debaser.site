@@ -12,10 +12,9 @@ const L = require('./THE-VIEW/load.cjs');
 const RULES = 'in-hand.ts', WORK = 'backdrop.worker.ts';
 const PLANTS = {
   early: ['1', RULES, 'waiting[0].due <= now + SLACK) {', 'waiting[0].due <= now + 1000) {'],
-  slow: ['1', RULES, 'beat : pace.world + steps * STEP });', 'beat : beat });'],
+  fast: ['1', RULES, 'on < 0.25 ? 0 : ', ''],
   lost: ['1', RULES, 'pace.world = steps > 3 ? due : pace.world + steps * STEP;', 'pace.world = due - STEP;'],
   farther: ['3', RULES, 'due <= beat + STEP + SLACK; due', 'due <= beat + 4 * STEP + SLACK; due'],
-  quick: ['3', RULES, 'if (pace.period < QUICK) {', 'if (pace.period < 0) {'],
   kept: ['3', RULES, '  if (!rest) return (', '  if (Number.isNaN(beat)) return ('],
   waits: ['3', RULES, 'picture.direct || picture.due <= now ||', 'picture.due <= now ||'],
   hair: ['1', RULES, 'picture.due <= now || picture.due <= heard + SLACK) {', 'picture.due <= now + SLACK) {'],

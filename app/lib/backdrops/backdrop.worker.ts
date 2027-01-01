@@ -63,7 +63,7 @@ export type ToBackdropThread =
  */
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
-  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
+  | { type: 'drawn'; /** ONE PICTURE IN HAND: the moment it is of. */ due?: number; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
   /** ONE PICTURE IN HAND: a picture is made, and the thread is free; `drawn` comes from the one who shows it, when it does. */
   | { type: 'made' }
   | { type: 'failed'; message: string }
@@ -229,7 +229,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       }
       if (hand === null) draw();
       else paint();
-      const drawn: FromBackdropThread = { type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) };
+      const drawn: FromBackdropThread = { type: 'drawn', due: message.due, meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) };
       if (hand === null) say(drawn);
       else {
         CYCLICAL_CLOCK.now = clock;
