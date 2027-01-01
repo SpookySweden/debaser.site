@@ -222,14 +222,13 @@ export function stepRecord(storms: Storms, weather: Weather, visit: Follows | nu
   const there = write(book, before, most) && write(book, Math.max(0, tick), most);
   if (visit.arrive < 1) return;
   // (A past that has to be worked out again, time run far back: what was there goes, and comes again when it is known.)
-  if (!there) {
+  const [a, b] = there ? [standing(book, before), standing(book, Math.max(0, tick))] : [null, null];
+  if (a === null || b === null) {
     book.known = Math.max(0, book.known - 1 / 60 / COMES);
     for (const s of storms.list) s.light = Math.min(s.light, book.known);
     storms.list = storms.list.filter((s) => s.light > 0);
   }
-  if (!there || grid === undefined || !ready(grid, clock, visit.planet)) return;
-  const [a, b] = [standing(book, before), standing(book, Math.max(0, tick))];
-  if (a === null || b === null) return;
+  if (a === null || b === null || grid === undefined || !ready(grid, clock, visit.planet)) return;
   book.known = Math.min(1, book.known + 1 / 60 / COMES);
   const part = Math.min(1, Math.max(0, (clock + book.offset) / CLIMATE_DT - tick));
   const now = new Map<Who, Row>();

@@ -412,7 +412,7 @@ function part(name, mine, come) {
   if (name === 'storm-seam') {
     const C = require(path.join(mine, 'backdrops/starfieldplus/climate.js')), R = require(path.join(mine, 'backdrops/starfieldplus/storm-record.js'));
     const seam = C.RUN.serves * R.STEP_S;
-    let [stood, other, twice, leaps, most, none, steps, where, out] = [0, 0, 0, 0, 0, 0, 0, '', 0];
+    let [stood, other, twice, leaps, most, none, steps, where, out, stuck] = [0, 0, 0, 0, 0, 0, 0, '', 0, 0];
     for (const [n, gas] of [[0, false], [1, true], [2, true], [3, false]]) {
       const a = first(2 * seam - 200);
       go(a, dotOf(a, n), null, gas);
@@ -438,6 +438,7 @@ function part(name, mine, come) {
           }
           const by = Math.max(...blown.map((v, i) => Math.abs(v - was[i + 4])));
           most = Math.max(most, by);
+          if (by === 0) stuck += 1;
           if (by > 0.3 || x * was[1] + y * was[2] + z * was[3] < Math.cos(0.05)) { leaps += 1; where ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(a.M.state.dayTime(a.galaxy, 0) / C.CLIMATE_DT).toFixed(1)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, wind blown by ${blown.map((v, i) => (v - was[i + 4]).toFixed(2)).join(' ')}, of ${blown.map((v) => v.toFixed(0)).join(' ')}, moved ${Math.acos(Math.min(1, x * was[1] + y * was[2] + z * was[3])).toFixed(3)}`; }
         }
         last = now;
@@ -460,7 +461,7 @@ function part(name, mine, come) {
     }
     ok(stood >= 4, `four worlds, each over a hand-over of the weather's runs: ${stood} storms stood before it and after it, by the same names`);
     ok(other === 0 && twice === 0, `none took another name where it stood (${other}), nor stood there twice (${twice} looks)`);
-    ok(out === 0, `none went out before its time (${out} looks)`);
+    ok(out === 0 && stuck === 0, `none went out before its time (${out} looks), and the wind never stood still in one (${stuck})`);
     ok(leaps === 0, `in ${steps} looks no storm and no cloud leapt: the wind blew it ${most.toFixed(3)} at the most in a tenth of a second${leaps > 0 ? `; ${leaps} did, the first: ${where}` : ''}`);
     ok(none < 12, `time run back half a minute: the same storms, at once (${none} moments otherwise, where one comes or goes)`);
   }
