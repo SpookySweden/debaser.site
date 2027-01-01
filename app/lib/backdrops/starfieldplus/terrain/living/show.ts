@@ -11,7 +11,7 @@ import { MM } from './laws';
 import { open, type Maps } from './maps';
 
 /** What a sample has been through (alive/ask.ts, MARK), and burnt since. */
-export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10, EMBER = 11;
+export const PRESSED = 3, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10, EMBER = 11;
 type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
 /** Changes the square in place. False: nothing of the valley lies in it. */
 export function dress(m: Maps, S: Worn): boolean {
@@ -36,7 +36,7 @@ export function dress(m: Maps, S: Worn): boolean {
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
     if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.46) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
-    const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 2000) { marks[k] = BARE; continue; } if (hooves > 800) marks[k] = PRESSED;
+    const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 800) marks[k] = PRESSED; /* (Bare ground by a whole cell would be a field, not a way: the ways themselves are `alive/marks.ts`'s.) */
     const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
     if (marks[k] === 0 && (dryMean * (1 - rim) + (isIn ? at(dry, u, v) * rim : 0)) / 100 + torn * 0.25 > 0.66) marks[k] = GOLD;
     const off = mean * (1 - rim) + (isIn ? at(pale, u, v) * rim : 0); S.wet[k] = Math.max(0, Math.min(255, S.wet[k] + Math.round(off))); if (S.layers !== undefined) S.layers.wet[k] = Math.max(0, Math.min(1, S.layers.wet[k] + off / 255));
