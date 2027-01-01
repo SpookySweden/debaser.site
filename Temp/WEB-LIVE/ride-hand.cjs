@@ -50,7 +50,8 @@ exports.room = async (browser, base, window_, out) => {
     await page.getByRole('button', { name: /GO LIVE|BACK TO YOUR ROOM/ }).first().click(); await sleep(500);
     const start = page.locator('[data-go-live-start]'); if ((await start.count()) > 0) await start.click();
     await page.waitForSelector('[data-room-picture]'); has = 'the room'; await sleep(1000);
-    await page.getByRole('button', { name: '[ QUEUE ]' }).last().click(); await sleep(400);
+    const shut = page.getByRole('dialog').getByRole('button', { name: /^Close/ }); if ((await shut.count()) > 0) await shut.last().click({ timeout: 2000 }).catch(() => undefined); else await page.keyboard.press('Escape'); await sleep(400);
+    await page.locator('#stream-queue-search').count() || await page.getByRole('button', { name: '[ QUEUE ]' }).last().click(); await sleep(400);
     const field = page.locator('#stream-queue-search'); await field.fill('https://www.youtube.com/watch?v=aqz-KE-bpKQ'); await field.press('Enter');
     await page.waitForSelector('[data-room-picture] iframe', { state: 'attached' }); await sleep(3000); has = 'the room with its video';
   } catch (e) { console.log(`     (his room: ${e.message.split('\n')[0].slice(0, 160)})`); }
