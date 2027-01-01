@@ -717,7 +717,9 @@ const PARTS = {
     const final = said.said[said.said.length - 1];
     const byHand = grip === undefined || begun === undefined ? NaN : begun.pos - (grip.at + last.by) - begun.rate * (begun.at - go.now);
     const byNeedle = final === undefined ? NaN : at - (final.pos + final.rate * (contextNow - final.at) - late);
-    ok('the song goes on from where the hand let go', Math.abs(byHand) < 0.06, `${(byHand * 1000).toFixed(0)} ms from the hand`);
+    // (The needle is a moment behind the finger, as all sound here is: the quicker the record is let go, the more of the song that moment holds.)
+    const behind = Math.abs(byHand) / Math.max(1, Math.abs(go?.rate ?? 1));
+    ok('the song goes on from where the hand let go', behind < 0.03, `${(byHand * 1000).toFixed(0)} ms of the song from the hand, let go at ${go?.rate.toFixed(1)} times its speed: ${(behind * 1000).toFixed(0)} ms behind it`);
     ok('and takes over from the needle in step with it', Math.abs(byNeedle) < 0.04, `${(byNeedle * 1000).toFixed(0)} ms from the needle (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
     ok('and the player is as it was, and never heard of a pause', asBefore(now) && said.events.length === 0, JSON.stringify({ ...now, events: said.events }));
     // From the moment the hand let go until well after the song itself is back: no hole in the sound.
