@@ -202,7 +202,7 @@ flat out vec4 ink;
 const float LOG4 = ${f(Math.log(4))};
 const vec3 INKS[4] = vec3[4](${STAR_INKS.map((c) => `vec3(${c.map((v) => f(v)).join(', ')})`).join(', ')});
 void main() {
-  ink = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  /* (Without a size of its own a point is no cell at all on Windows.) */ gl_PointSize = 1.0; ink = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vec3 T = middle.xyz + turn * vec3(to) * middle.w, F = middle.xyz + turn * vec3(from) * middle.w;
   float d = lens.y - log(max(length(F), ${f(NEAREST)}) / lens.x) / LOG4; if (d <= max(3.0, comes.x)) return;
   float glide = ease(clamp((d - comes.x) / (comes.y - comes.x), 0.0, 1.0)), gone = ease(clamp((lens.y - log(max(length(T), ${f(NEAREST)}) / lens.x) / LOG4 - comes.z) / (comes.w - comes.z), 0.0, 1.0));
