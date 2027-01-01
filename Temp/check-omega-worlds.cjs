@@ -17,7 +17,7 @@ const PLANTS = {
   words: [SAYS, "readOff(card, 'distance', 'AU')", "readOff(card, 'distance', 'MILLION KM')", 'listed'],
   shifted: [NAMES, 'named(it.p, box.x0, box.y0, box.x1, box.y1);\n      letters', 'named((it.p + 1) % 3, box.x0, box.y0, box.x1, box.y1);\n      letters', 'names'],
   onwindow: [NAMES, 'for (const s of env.solids) if', 'for (const s of env.solids) if (false) if', 'names'],
-  anybody: [NAMES, 'if (off < 1 || (off <= own', 'if (off < 1 || (false', 'names'],
+  anybody: [NAMES, 'if (off < 1 || (off <= own', 'if (off < 0 || (false', 'names'],
   lags: [WAY, 'if (left === undefined) return visit.from;', 'if (left === undefined || visit.planet >= 0) return visit.from;', 'glide'],
   ease: [STEP, "(nearly('way') || pickerHas('glide'))", "(nearly('way'))", 'glide'],
   outward: [STEP, "visit.spot === undefined && pickerHas('glide')", "visit.spot === undefined && false", 'glide'],
@@ -71,7 +71,7 @@ const test = {
       boxes.forEach(({ p, b }, i) => {
         for (const s of solids) assert.ok(b[0] >= s.x1 || b[2] <= s.x0 || b[1] >= s.y1 || b[3] <= s.y0, `names: a name at sun ${k} lies on a window`);
         boxes.forEach((o, j) => { if (j > i) assert.ok(b[0] >= o.b[2] || b[2] <= o.b[0] || b[1] >= o.b[3] || b[3] <= o.b[1], `names: two names at sun ${k} lie on each other`); });
-        const [x, y, r] = body(p), own = off(b, x, y) - r; for (const q of bodies) if (q !== p) { const [a, c, d] = body(q); assert.ok(off(b, a, c) - d > own - 1, `names: the name of ${p} at sun ${k} stands nearer ${q}`); }
+        const [x, y, r] = body(p), own = off(b, x, y) - r; for (const q of bodies) if (q !== p) { const [a, c, d] = body(q); assert.ok(off(b, a, c) - d > (p < 0 ? 0 : own - 1), `names: the name of ${p} at sun ${k} stands nearer ${q}`); }
       });
       // (Pointed at, the sun keeps a name, large or as it was.)
       if (boxes.some(({ p }) => p === -1)) { me.env.pointer = { x: g.lastX[k], y: g.lastY[k], down: false }; me.step(); me.draw(); me.step(); me.draw(); assert.ok(Array.from({ length: N.n }, (_, n) => N.p[n]).includes(-1), `names: pointed at, sun ${k} loses its name`); me.env.pointer = null; rest(me, 2); }

@@ -70,8 +70,8 @@ function free(it: Item, x0: number, y0: number, x1: number, y1: number, env: Eng
     const other = ITEMS[n];
     if (other === it) continue;
     const off = offBox(x0, y0, x1, y1, other.x, other.y) - other.r;
-    // (On no other ball, and nearer its own than any. A world's moon may have it both ways: they are one family.)
-    if (off < 1 || (off <= own && it.p !== MOON && other.p !== MOON)) return false;
+    // (On no other ball, and nearer its own than any. A world's moon may have it both ways: they are one family. And the sun: where its worlds are all about it, its whole name is still nobody else's.)
+    if (off < 1 || (off <= own && it.p !== SUN && it.p !== MOON && other.p !== MOON)) return false;
   }
   return true;
 }
