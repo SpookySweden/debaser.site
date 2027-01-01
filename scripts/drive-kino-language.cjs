@@ -1,0 +1,140 @@
+/*
+ * KINO's subtitle language, in a real browser on mock data (SPEC-language-picker.md):
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-kino-language.cjs
+ *
+ * The show, VidSrc's and VidLink's players are stand-ins answered by this drive. So it proves what the site does (the
+ * picker, the order, the address each player is opened at), never what the services then draw. Nothing leaves the machine.
+ */
+const { chromium } = require('playwright-core');
+const { mkdirSync } = require('node:fs');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const PORT = 3363;
+const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : `http://localhost:${PORT}`;
+const SHOTS = 'Temp/shots';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const WIN = '[data-dock-window="media-medium"]';
+
+let passed = 0;
+let failed = 0;
+const check = (ok, what, detail = '') => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` :: ${detail}` : ''}`);
+};
+
+const AT = '2027-01-01T00:00:00.000Z';
+const SHOW = {
+  id: 'media:tmdb-tv-900002', platform: 'kino', externalId: 'tv-900002', kind: 'video', url: 'https://www.themoviedb.org/tv/900002', canonicalUrl: 'https://www.themoviedb.org/tv/900002',
+  title: 'Subbed Show', creator: 'Drive Maker', publishedAt: AT, fetchedAt: AT, description: 'A drive show.', language: 'ja',
+  media: { type: 'tv', tmdbId: 900002, copies: [], details: { title: 'Subbed Show', date: '2020-01-01', genres: ['Animation'], seasons: [{ season: 1, episodes: 3 }], lastAired: [1, 3] } },
+};
+
+function seed() {
+  window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+  window.localStorage.setItem('debaser.tour.v2', 'skipped');
+}
+
+async function openShow(page) {
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('[data-dock-key][aria-label^="MEDIA"]', { timeout: 120000 });
+  for (let attempt = 0; attempt < 8 && (await page.$(WIN)) === null; attempt += 1) {
+    await page.click('[data-dock-key][aria-label^="MEDIA"]').catch(() => undefined);
+    await sleep(1500);
+  }
+  const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+  await page.fill(`${WIN} [data-media-window-search] input`, 'in:kino subbed');
+  await page.press(`${WIN} [data-media-window-search] input`, 'Enter');
+  await page.waitForSelector(`${WIN} [data-media-card="${SHOW.id}"]`, { timeout: 60000 });
+  await page.click(`${WIN} [data-media-card="${SHOW.id}"] [data-media-card-press]`);
+  const watch = page.locator('[data-watch] button[aria-expanded]').first();
+  await watch.waitFor({ timeout: 30000 });
+  if ((await watch.getAttribute('aria-expanded')) !== 'true') await watch.click();
+  await page.waitForSelector('[data-embed-source] button', { timeout: 30000 });
+}
+
+/** The source keys, top to bottom as drawn. */
+const order = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-embed-source] button')]
+      .filter((button) => button.textContent.includes('▶'))
+      .map((button) => ({ top: button.getBoundingClientRect().top, name: button.textContent.replace(/[[\]▶]/g, '').trim().split(' ')[0] }))
+      .sort((a, b) => a.top - b.top)
+      .map((each) => each.name)
+      .join(),
+  );
+
+/** Plays a source and gives back the address its frame was opened at. */
+async function play(page, label) {
+  await page.locator('[data-embed-source]').getByRole('button', { name: new RegExp(`on ${label}$`) }).click();
+  const host = label === 'VIDSRC' ? 'vidsrc.sh' : 'vidlink.pro';
+  const frame = page.locator(`iframe[src*="${host}"]`).first();
+  await frame.waitFor({ state: 'attached', timeout: 30000 });
+  const src = await frame.getAttribute('src');
+  await page.locator('[data-embed-source]').getByRole('button', { name: /^Close the player/ }).click();
+  return src;
+}
+
+(async () => {
+  mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await ctx.addInitScript(seed);
+    const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    // Registered first, so the routes below win over it: nothing else leaves the machine.
+    await ctx.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
+    await ctx.route(/^https:\/\/(vidlink\.pro|vidsrc\.sh)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>player</title>' }));
+    await ctx.route('**/api/web/search?*', (route) => {
+      const url = new URL(route.request().url());
+      if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('subbed')) return route.continue();
+      return json(route, { items: url.searchParams.get('provider') === 'kino' ? [SHOW] : [], statuses: [], nextCursor: null });
+    });
+    await ctx.route('**/api/web/kino/sources?*', (route) => json(route, { sources: {} }));
+    await ctx.route('**/api/web/kino/vidsrc?*', (route) => json(route, { available: true }));
+
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+    await openShow(page);
+
+    const start = await order(page);
+    check(start === 'VIDLINK,VIDSRC,NONTONGO', 'Japanese sound, nothing chosen: VIDLINK first', start);
+    const plain = await play(page, 'VIDSRC');
+    check(plain !== null && !plain.includes('ds_lang'), 'nothing chosen: VidSrc is opened as before', plain);
+
+    await page.selectOption('[data-kino-subtitles] select', 'fr');
+    await sleep(500);
+    const french = await order(page);
+    check(french === 'VIDSRC,VIDLINK,NONTONGO', 'French chosen: VIDSRC first', french);
+    const asked = await play(page, 'VIDSRC');
+    check(asked !== null && asked.endsWith('?ds_lang=fr'), 'French chosen: VidSrc is opened in French', asked);
+    const other = await play(page, 'VIDLINK');
+    check(other !== null && !other.includes('ds_lang'), 'VidLink is given no language', other);
+    await page.screenshot({ path: `${SHOTS}/kino-language-1.png` });
+
+    await openShow(page);
+    const kept = await page.inputValue('[data-kino-subtitles] select');
+    check(kept === 'fr', 'after a reload the choice is still there', kept);
+
+    const picker = await page.evaluate(() => {
+      const box = document.querySelector('[data-kino-subtitles] select').getBoundingClientRect();
+      return { height: Math.round(box.height) };
+    });
+    check(picker.height >= 44, 'the picker is a full tap high', JSON.stringify(picker));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(1500);
+    const narrow = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(narrow <= 390, 'at 390 wide nothing scrolls sideways', String(narrow));
+    check(errors.length === 0, 'no page errors', errors.join(' | '));
+  } catch (error) {
+    check(false, 'the drive ran to its end', error.message.split('\n')[0]);
+  } finally {
+    await browser.close();
+  }
+  console.log(`${failed === 0 ? 'PASS' : 'FAIL'} drive-kino-language: ${passed} ok, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+})();
