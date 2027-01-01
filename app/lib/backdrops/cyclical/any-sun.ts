@@ -12,6 +12,7 @@ import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
 import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
+import { SUNS } from './suns-switch';
 
 /** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
 export const LIGHT = 1.25;
@@ -21,7 +22,9 @@ export const LIGHT = 1.25;
  */
 export const CARRIED = 0.06;
 export const ANY_SUN = {
-  on: false as boolean,
+  /** (`suns-switch.ts`; `?suns=1`.) */
+  get on(): boolean { return SUNS.on; },
+  set on(v: boolean) { SUNS.on = v; },
   /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
   shines: 850,
   faint: 0.26,

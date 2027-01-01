@@ -21,6 +21,8 @@ extern u8 __heap_base;
 /* STIRRED UP (suns-by-address.ts highOf, topOf): how high a kind lies in its life `e`, and how high it ever can. */
 #define TOP(q) ((q)[2] * 4.5 * ((q)[5] > 0.5 ? 1 : 2))
 static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - 300) / (630 - 300); return q[5] > 0.5 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
+/* ...and how many in 256 of it are swollen (swollenOf). */
+static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - 630) / q[3]; return q[5] > 0.5 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
 #define ALL (SIDE * SIDE + SIDE * SIDE / 4 + SIDE * SIDE / 16)
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows. */
 /* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256. */
@@ -165,7 +167,7 @@ static u32 *take(u32 words) {
 static void forget(void) { for (i32 n = 0; n < SLOTS; n += 1) SLOT[n] = 0; for (i32 n = 0; n < 8; n += 1) laidFor[n] = 0; head = 0; edge = oldEnd = 0; }
 /** One cluster's suns of life `e`, by the law. */
 static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed, f64 far) {
-  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536), high = highOf(q, e); const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = (i32)q[6]; const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
+  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536), high = highOf(q, e); const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = swollenOf(q, e); const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
   const f64 reach = far + L->size * 1.8660254; if (heldFor != k) { heldFor = k; held = clouds && q[2] * 4.5 <= 4100 && hold(&CLOUD_A, D[0], D[2], reach, seed) && hold(&CLOUD_B, D[0], D[2], reach, seed); } const i32 near = held; const u32 life = mix(seed ^ (u32)(k + 1) * 0x9e3779b1u ^ (u32)(e + 1) * 0x27d4eb2fu);
   static u16 have[512]; static u32 owns[512]; u32 all = 0; i32 at = 0; anew += 1;
   for (i32 i = 0; i < per; i += 1) for (i32 l = 0; l < per; l += 1) { const i32 a = ca * per + i, c = cc * per + l; const f64 x = (a + 0.5) * box, z = (c + 0.5) * box; const i32 u = (i32)__builtin_floor((x + MIDDLE) / square), v = (i32)__builtin_floor((z + MIDDLE) / square); const u32 how = u < 0 || v < 0 || u >= side || v >= side ? 0 : lies[v * side + u];

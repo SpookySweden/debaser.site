@@ -156,6 +156,14 @@ export type FarSun = {
 /** So many in 256 stand in knots, the crowds they were born in; and how many in 256 of each kind are swollen old ones. */
 const KNOTTED = 110;
 export const SWOLLEN = [150, 118, 90, 70, 60, 50, 40] as const;
+/**
+ * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, from the step on from which an old
+ * disc thickens (`highOf`). (The brighter kinds should then mostly be gone altogether; they are not yet: that asks the galaxy's own age.)
+ */
+export function swollenOf(k: number, e: number): number {
+  const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - HALF_WAY) / lasts;
+  return k >= YOUNG_FROM || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
+}
 /** Sun `i` of a box whose own number is `h`. */
 function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number, i: number): FarSun {
   const { box, shines, lasts } = KINDS[k], h = boxOf(t, k, a, b, c, e), dice = num(h, i, 4, 17), when = num(h, i, 5, 19);
@@ -171,7 +179,7 @@ function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number,
   return {
     address: addressOf(k, a, b, c, e, i), k, x: (a + u) * box, y: (b + v) * box, z: (c + w) * box,
     shines: shines * (0.8 + 0.45 * (((dice >>> 8) & 255) / 256)),
-    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < SWOLLEN[k] ? 16 : 0),
+    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < swollenOf(k, e) ? 16 : 0),
     born, dies: born + lasts, seeds: [num(h, i, 6, 23), num(h, i, 7, 29)],
   };
 }
