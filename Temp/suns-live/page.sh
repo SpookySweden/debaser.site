@@ -10,6 +10,10 @@ const fs=require('fs'),f='app/lib/backdrops/cyclical/any-sun.ts';let t=fs.readFi
 put('/** How much of the crowd is there:','const LAST_FOR_THE_DRIVE = { at: 0, ly: null as number | null };\n/** How much of the crowd is there:');
 put('export function crowdShare(state: StarState, camera: Camera, outside: number): number {\n','export function crowdShare(state: StarState, camera: Camera, outside: number): number {\n  LAST_FOR_THE_DRIVE.ly = state.systems.length === 0 ? null : nearestLy(state, camera);\n');
 put('  k.lay(w, h);\n','  k.lay(w, h);\n  LAST_FOR_THE_DRIVE.at = Date.now();\n');fs.writeFileSync(f,t)"
+# (...and which dots of the map are spirals.)
+cat >> app/lib/backdrops/cyclical/dive.ts <<'TS'
+(globalThis as unknown as { __spirals?: unknown }).__spirals = (state: OmegaState, many: number) => { const { cosmos } = state, out: number[] = []; for (let dot = 5; dot < cosmos.cycle.matter.n && out.length < many; dot += 37) if (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral') out.push(dot); return out; };
+TS
 bash Temp/every-speck/build.sh
 git -c user.name=drive -c user.email=drive@localhost commit -qam "a copy for the drive"
 node Temp/gas-way/built.cjs ../page HEAD | tail -3

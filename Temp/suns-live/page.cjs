@@ -9,11 +9,11 @@ const fs = require('node:fs'), path = require('node:path'), { open, nap } = requ
 fs.mkdirSync(to, { recursive: true }); let red = 0; const say = (ok, w) => { console.log(`${ok ? 'green' : 'RED'} ${w}`); if (!ok) red += 1; };
 async function fly(name, address) {
   const it = await open(folder, { wide: WIDE, tall: TALL, minute: Number(minute), address }), { page, sky } = it, told = [];
-  const now = () => sky(() => { const s = globalThis.__gas.state, v = s.galaxy?.visit, c = s.galaxy?.camera; return { rung: s.rung, kind: s.galaxy?.portrait?.field?.kind ?? null, lit: s.galaxy?.systems?.length ?? 0, shown: v?.shown ?? null, arrive: v?.arrive ?? null, yaw: v?.yaw ?? null, ...globalThis.__suns() }; }), shot = (w) => page.screenshot({ path: path.join(to, `${minute}-${name}-${w}.png`) }), note = async (leg) => { const s = await now(); told.push({ leg, ...s }); return s; };
+  const now = () => sky(() => { const s = globalThis.__gas.state, v = s.galaxy?.visit, c = s.galaxy?.camera; return { rung: s.rung, kind: s.galaxy?.portrait?.field?.kind ?? null, lit: s.galaxy?.systems?.length ?? 0, age: s.galaxy?.age ?? null, shown: v?.shown ?? null, arrive: v?.arrive ?? null, yaw: v?.yaw ?? null, ...globalThis.__suns() }; }), shot = (w) => page.screenshot({ path: path.join(to, `${minute}-${name}-${w}.png`) }), note = async (leg) => { const s = await now(); told.push({ leg, ...s }); return s; };
   try {
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await page.mouse.move(WIDE / 2, TALL * 0.42);
-    let s = await now(); for (let n = 0, dot = 11; n < 120; n += 1) { s = await now(); if (s.rung === 'galaxy' && s.kind === 'spiral' && s.lit > 50) break; if (s.rung === 'galaxy') { await page.keyboard.press('Escape').catch(() => {}); await page.mouse.wheel(0, 600); } else if (n % 5 === 0) await sky((d) => globalThis.__gas.dive(d), (dot = (dot * 31 + 7) % 3000)); await nap(400); }
-    if (s.kind !== 'spiral') throw new Error(`no spiral galaxy found: ${JSON.stringify(s)}`);
+    let s = await now(); const dots = await sky(() => globalThis.__spirals(globalThis.__gas.state, 40)), good = (v) => v.rung === 'galaxy' && v.kind === 'spiral' && v.lit > 50 && v.age !== null && v.age > 0.05; for (const dot of dots) { await sky((d) => globalThis.__gas.dive(d), dot); for (let n = 0; n < 40 && (s = await now()).rung !== 'galaxy'; n += 1) await nap(250); await nap(600); s = await now(); if (good(s)) { console.log(`  ${name}: dot ${dot}, age ${s.age.toFixed(2)}, ${s.lit} of today's suns`); break; } }
+    if (!good(s)) throw new Error(`no spiral galaxy found: ${JSON.stringify(s)}`);
     await nap(1500); await sky(() => globalThis.__gas.go(Math.min(40, globalThis.__gas.state.galaxy.systems.length - 1), -1)); for (let n = 0; n < 80 && ((await now()).arrive ?? 0) < 1; n += 1) await nap(250); await nap(1500); await note('there'); await shot('1-there');
     // the way out, a roll at a time, till the web is back or ninety rolls
     let most = 0, mid = null; for (let n = 0; n < 110; n += 1) { await page.mouse.wheel(0, 100); await nap(110); s = await note('out'); if (s.many > most) most = s.many; if (mid === null && s.ly > 500 && s.rung === 'galaxy') { mid = n; await nap(900); await note('held'); await shot('2-held-500ly'); } if (s.rung !== 'galaxy') break; }
@@ -33,7 +33,7 @@ async function fly(name, address) {
     for (const e of r.errors) console.log(`  ${e}`);
     say(r.errors.length === 0, `${name}: no error`);
     if (name === 'suns') { say(r.told.every((s) => s.on), 'suns: the switch is on in this tab'); say(top(out, 'many') > 300, 'suns: there are suns on the way out'); say((of('over')[0]?.many ?? 1) === 0 || of('over')[0].rung !== 'galaxy', 'suns: over the galaxy the way out ends'); say(turn.length > 20 && Math.min(...turn.map((s) => s.many)) > 0.5 * (of('before the turn')[0]?.many ?? 1e9) && Math.abs(turn.at(-1).yaw - turn[0].yaw) > 0.2, 'suns: the view turns, and the sky does not empty'); }
-    else say(r.told.length > 0 && r.told.every((s) => !s.on && s.many === 0), 'plain: no address, never a sun of these');
+    else say(r.told.length > 100 && r.told.every((s) => !s.on && s.many === 0), 'plain: no address, never a sun of these');
   }
   console.log(red === 0 ? 'THE PAGE FLIES' : `${red} RED`); process.exit(red === 0 ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
