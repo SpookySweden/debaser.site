@@ -48,3 +48,5 @@ database change A pushed 2026-12-24 on Luke's OK and projects switched on.
 
 ## Open
 - Each database change (A, B, C, D) waits for Luke's typed OK, with the finished file and its dry run.
+
+**P8 is on (2027-01-01, Luke: "OK both").** `20261225120000_docs_two_faults.sql` and `20261225124232_project_documents.sql` are in the live database (backup taken first; all 14 documents the same before and after), and `.env.production` sets `NEXT_PUBLIC_PROJECT_DOCS=on`. Asked of the live database: `scripts/drive-project-docs-live.cjs`. Way back: take the line away (the shelves go, the documents stay); the database's undo is `supabase/cleanup/20261225-undo-project-documents.sql`, then `20261225-undo-docs-two-faults.sql`, and the first refuses once a project document exists.
