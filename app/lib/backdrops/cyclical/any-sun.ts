@@ -1,6 +1,6 @@
 /**
  * EVERY SPECK A SUN, step 1: the crowd of suns on the way to one sun of a spiral galaxy. Each dot of it is a sun of its own, with an address (`suns-by-address.ts` is the law), none is kept, and the light of those too faint to be told
- * apart lies behind them, with the dust before it (the kernel's `sky`, made of the same map). Switched OFF: every picture is as it was, cell for cell.
+ * apart is the galaxy's own body behind them, as it always was, less what these carry of it (`CARRIED`). Switched OFF: every picture is as it was, cell for cell.
  *
  * It is there where one is among a galaxy's suns, and not from outside: `HEARTH` is its picture there. As it comes, the old far stars go, which were no places.
  */
@@ -15,6 +15,11 @@ import { CROWD } from './suns-by-address-kernel';
 
 /** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
 export const LIGHT = 1.25;
+/**
+ * POINT OR GLOW, NEVER BOTH: how much of the body's light is in suns that stand here by themselves. Its grains begin some 5,750 light-years off (`body.ts` BODY_NEAR); so far off only the four greatest kinds still show one by one, and by
+ * Allen's table they give 6 in 100 of a disc's light. (Nearer there is no body, and all the light is these suns'.)
+ */
+export const CARRIED = 0.06;
 export const ANY_SUN = {
   on: false as boolean,
   /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
@@ -23,13 +28,8 @@ export const ANY_SUN = {
   /** The widest one spills over its dot (in dots), and how hard its edge is. */
   spill: 13,
   crisp: 1.15,
-  /** The glow: of the old suns, of the young, how thick the dust before it is, and the most it comes to (of 255). */
-  old: 0.035,
-  young: 0.045,
+  /** How thick the dust is that lies before them. */
   dust: 6,
-  most: 130,
-  /** So faint a glow (of 255) is none. */
-  none: 3,
   /** Nearer than so many light-years one goes out softly as it is passed. */
   near: 9,
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
@@ -64,7 +64,7 @@ export function tablesFor(field: Field): Tables {
   return t;
 }
 
-/** The inks, each mixed of the page's own dyes: sixteen hot ones, sixteen swollen ones, and the glow's two. */
+/** The inks, each mixed of the page's own dyes: sixteen hot ones, sixteen swollen ones. */
 const HOT = [['light-blue', 'white', 0.35], ['white', 'light-blue', 0.2], ['light-blue', 'white', 0.1], ['white', 'vellum', 0.3], ['light-blue', 'white', 0.6], ['white', 'white', 0], ['vellum', 'white', 0.5], ['light-blue', 'royal-blue', 0.25]] as const;
 const COOL = [['tangerine', 'vellum', 0.35], ['tangerine', 'sepia-paper', 0.4], ['light-red', 'tangerine', 0.5], ['vellum', 'tangerine', 0.3], ['tangerine', 'white', 0.25], ['coral', 'tangerine', 0.6], ['sepia-paper', 'tangerine', 0.3], ['light-red', 'tangerine', 0.2]] as const;
 const now = { room: 0, of: null as Tables | null, inked: '' };
@@ -78,8 +78,6 @@ function inked(k: Kernel, palette: Palette): void {
     for (let c = 0; c < 3; c += 1) out[n * 4 + c] = ((p >>> (8 * c)) & 255) * (1 - much) + ((q >>> (8 * c)) & 255) * much;
   };
   for (let n = 0; n < 16; n += 1) { put(n, HOT[n % 8]); put(16 + n, COOL[n % 8]); }
-  put(60, ['tangerine', 'vellum', 0.45]);
-  put(61, ['light-blue', 'white', 0.3]);
 }
 
 /** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. */
@@ -120,11 +118,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[18] = ANY_SUN.spill;
   P[19] = ANY_SUN.faint;
   P[21] = ANY_SUN.crisp;
-  P[22] = ANY_SUN.old;
-  P[23] = ANY_SUN.young;
   P[24] = ANY_SUN.dust;
-  P[25] = ANY_SUN.most;
-  P[26] = ANY_SUN.none;
   P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
   longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, ANY_SUN.near]);
