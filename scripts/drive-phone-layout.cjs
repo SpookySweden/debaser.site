@@ -1,4 +1,4 @@
-// Phone view by default (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices default, they can still acess
+// What a phone gets by default: THE DISC on AUTOMATIC since 2027-01-01 (docs/disc.md), /m with OLDER PHONE VIEW (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices default, they can still acess
 // desktop view through browser settings, make it an option in preferances too tho"), against a LOCAL dev server only
 // (mock data sources, mock sign-in):
 //   node Temp/run-mock-drive.cjs scripts/drive-phone-layout.cjs [--only=<section>]   (or give a running server's address)
@@ -7,7 +7,7 @@
 // What it drives, in a real browser at 390x700 with touch:
 // 1. The browser's own report: a phone (phone user agent, Sec-CH-UA-Mobile ?1) lands on HOME from `/`; "Desktop site"
 //    (a desktop user agent and ?0, as Chrome sends with the box ticked) keeps the desktop, even after an old saved
-//    `phone`; a saved PHONE (`phone-always`) sends even a desktop user agent to HOME.
+//    `phone`; a saved PHONE (`phone-always`) sends even a desktop user agent to the older HOME at /m.
 // 2. Google's sign-in coming back, both shapes (the live site's client is Supabase's default, the implicit flow:
 //    `/account#access_token=...`; PKCE's `?code=` is driven too): a phone lands on /m/account with the `#` or `?` kept.
 //    Signed in (mock), the account card shows and no warning. Not signed in after a return, or a return carrying
@@ -91,7 +91,9 @@ const where = (page) => {
   return { path: url.pathname, search: url.search, hash: url.hash };
 };
 const layoutCookie = async (session) => (await session.context.cookies(base)).find((c) => c.name === 'debaser-layout')?.value ?? null;
-const isPhoneScreen = (page) => page.evaluate(() => document.querySelector('main.phone-screen, [data-phone-home]') !== null);
+const isPhoneScreen = (page) => page.evaluate(() => document.querySelector('main.phone-screen, [data-phone-home], [data-disc]') !== null);
+/** Where AUTOMATIC's phone stands for a phone address: the same one on the record. */
+const onRecord = (address) => address.replace(/^\/m/, '/m/disc');
 const text = (page, selector) => page.evaluate((s) => document.querySelector(s)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, selector);
 
 async function waitFor(page, fn, ms = 15000) {
@@ -106,12 +108,12 @@ async function waitFor(page, fn, ms = 15000) {
 /* --- 1. the browser's own report ------------------------------------------------------------------------ */
 async function reportRuns() {
   const cases = [
-    { name: 'a phone, AUTOMATIC (no cookie): / lands on HOME', headers: PHONE, cookie: null, phone: true },
+    { name: 'a phone, AUTOMATIC (no cookie): / lands on THE DISC', headers: PHONE, cookie: null, phone: '/m/disc' },
     { name: 'a phone with "Desktop site" ticked: / stays on the desktop', headers: DESKTOP_SITE, cookie: null, phone: false },
     { name: 'an old saved "phone" with "Desktop site" ticked: the desktop (nobody stuck)', headers: DESKTOP_SITE, cookie: 'phone', phone: false },
-    { name: 'an old saved "phone" without the box: HOME (it is AUTOMATIC now)', headers: PHONE, cookie: 'phone', phone: true },
+    { name: 'an old saved "phone" without the box: THE DISC (it is AUTOMATIC now)', headers: PHONE, cookie: 'phone', phone: '/m/disc' },
     { name: 'a phone with DESKTOP saved: the desktop', headers: PHONE, cookie: 'desktop', phone: false },
-    { name: 'PHONE saved (phone-always) with "Desktop site" ticked: HOME', headers: DESKTOP_SITE, cookie: 'phone-always', phone: true },
+    { name: 'PHONE saved (phone-always) with "Desktop site" ticked: the older HOME', headers: DESKTOP_SITE, cookie: 'phone-always', phone: '/m' },
   ];
   for (const one of cases) {
     const session = await phoneSession(one.headers, one.cookie);
@@ -119,7 +121,7 @@ async function reportRuns() {
       await goto(session.page, `${base}/`, { settle: 1500 });
       const at = where(session.page);
       const onPhone = at.path.startsWith('/m') && (await isPhoneScreen(session.page));
-      ok(one.name, onPhone === one.phone, `at ${at.path}; sent ${session.sent}`);
+      ok(one.name, one.phone === false ? !onPhone : onPhone && at.path === one.phone, `at ${at.path}; sent ${session.sent}`);
     } finally {
       await close(session);
     }
@@ -149,7 +151,7 @@ async function returnRuns() {
       const signedIn = await signInMock(session.page);
       await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
       const at = where(session.page);
-      ok(`sign-in return, ${shape.name}, signed in: lands on /m/account, return kept`, at.path === '/m/account' && shape.keeps(at), `${at.path}${at.search}${at.hash.slice(0, 20)}; mock sign-in ${signedIn}; sent ${session.sent}`);
+      ok(`sign-in return, ${shape.name}, signed in: lands on ACCOUNT on the record, return kept`, at.path === '/m/disc/account' && shape.keeps(at), `${at.path}${at.search}${at.hash.slice(0, 20)}; mock sign-in ${signedIn}; sent ${session.sent}`);
       const card = await waitFor(session.page, () => document.body.textContent.includes('SIGN OUT'));
       const warned = await session.page.$(UNFINISHED);
       ok(`sign-in return, ${shape.name}, signed in: the account card, no warning`, card && warned === null);
@@ -168,7 +170,7 @@ async function returnRuns() {
     try {
       await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
       const at = where(session.page);
-      ok(`sign-in that did not finish, ${shape.name}: lands on /m/account`, at.path === '/m/account' && shape.keeps(at), `${at.path}${at.search.slice(0, 30)}${at.hash.slice(0, 20)}`);
+      ok(`sign-in that did not finish, ${shape.name}: lands on ACCOUNT on the record`, at.path === '/m/disc/account' && shape.keeps(at), `${at.path}${at.search.slice(0, 30)}${at.hash.slice(0, 20)}`);
       const shown = await waitFor(session.page, () => document.querySelector('[data-sign-in-unfinished]') !== null, 12000);
       const words = shown ? await text(session.page, UNFINISHED) : null;
       ok(`sign-in that did not finish, ${shape.name}: the screen says so in plain words`, shown && /DIDN.T FINISH/i.test(words ?? '') && (shape.words === null || (words ?? '').includes(shape.words)), words ?? 'no warning on the screen');
@@ -182,7 +184,7 @@ async function returnRuns() {
         const there = where(session.page);
         ok('TRY ON THE DESKTOP PAGE opens the desktop /account for this visit, saving nothing', there.path === '/account' && !(await isPhoneScreen(session.page)) && (await layoutCookie(session)) === null, `${there.path}${there.search}; cookie ${await layoutCookie(session)}`);
         await goto(session.page, `${base}/`, { settle: 1500 });
-        ok('...and the next front door is the phone again (nothing was saved)', where(session.page).path === '/m', where(session.page).path);
+        ok('...and the next front door is the phone again (nothing was saved)', where(session.page).path === '/m/disc', where(session.page).path);
         await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
         await waitFor(session.page, () => document.querySelector('[data-sign-in-unfinished]') !== null, 12000);
         const savedKey = await session.page.$(`${UNFINISHED} a[href^="/m/switch?to=desktop"]`);
@@ -200,8 +202,8 @@ async function returnRuns() {
 /* --- 3. PHONE VIEW on the desktop title bar -------------------------------------------------------------- */
 async function phoneViewRuns() {
   const runs = [
-    { name: 'a phone with DESKTOP saved', headers: PHONE, cookie: 'desktop', expect: null },
-    { name: 'a touch browser that does not report a phone ("Desktop site", a tablet)', headers: DESKTOP_SITE, cookie: null, expect: 'phone-always' },
+    { name: 'a phone with DESKTOP saved', headers: PHONE, cookie: 'desktop', expect: null, home: '/m/disc' },
+    { name: 'a touch browser that does not report a phone ("Desktop site", a tablet)', headers: DESKTOP_SITE, cookie: null, expect: 'phone-always', home: '/m' },
   ];
   for (const run of runs) {
     const session = await phoneSession(run.headers, run.cookie);
@@ -213,9 +215,9 @@ async function phoneViewRuns() {
       await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), key.click()]);
       await sleep(2000);
       const cookie = await layoutCookie(session);
-      ok(`PHONE VIEW for ${run.name}: opens HOME and saves ${run.expect === null ? 'AUTOMATIC (no cookie)' : 'PHONE'}`, where(session.page).path === '/m' && cookie === run.expect, `${where(session.page).path}; cookie ${cookie}`);
+      ok(`PHONE VIEW for ${run.name}: opens ${run.home} and saves ${run.expect === null ? 'AUTOMATIC (no cookie)' : 'PHONE'}`, where(session.page).path === run.home && cookie === run.expect, `${where(session.page).path}; cookie ${cookie}`);
       await goto(session.page, `${base}/`, { settle: 1500 });
-      ok(`...and / goes on to HOME after it (${run.name})`, where(session.page).path === '/m', where(session.page).path);
+      ok(`...and / goes on to ${run.home} after it (${run.name})`, where(session.page).path === run.home, where(session.page).path);
     } finally {
       await close(session);
     }
@@ -226,7 +228,7 @@ async function phoneViewRuns() {
 async function desktopKeyRuns() {
   // The round trip the coordinator asked for (B): DESKTOP on a phone screen saves DESKTOP for good, its words say the way
   // back, and the desktop title bar's PHONE VIEW is there on that phone and brings it back.
-  const session = await phoneSession(PHONE);
+  const session = await phoneSession(PHONE, 'phone-always'); // DESKTOP is a key of the older layout's top line
   try {
     // A cold dev server can take longer than one load's wait to make MEDIA with a search the first time: one more try.
     await goto(session.page, `${base}/m/media?q=moon`, { settle: 3000 }).catch(() => goto(session.page, `${base}/m/media?q=moon`, { settle: 3000 }));
@@ -254,7 +256,7 @@ async function desktopKeyRuns() {
       if (back !== null) {
         await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), back.click()]);
         await sleep(2000);
-        ok('...and PHONE VIEW brings it back to HOME on AUTOMATIC', where(session.page).path === '/m' && (await layoutCookie(session)) === null, `${where(session.page).path}; cookie ${await layoutCookie(session)}`);
+        ok('...and PHONE VIEW brings it back to AUTOMATIC, which is THE DISC', where(session.page).path === '/m/disc' && (await layoutCookie(session)) === null, `${where(session.page).path}; cookie ${await layoutCookie(session)}`);
       }
     }
   } finally {
@@ -271,7 +273,7 @@ async function desktopKeyRuns() {
     await goto(settings.page, `${base}/m/settings`, { settle: 3000 });
     const count = await settings.page.evaluate(() => document.querySelectorAll('[data-layout-row] [data-layout-choice]').length);
     ok('SETTINGS: LAYOUT has its three choices, AUTOMATIC on and said in words', count === 3 && (await waitFor(settings.page, () => document.querySelector('[data-layout-row] [aria-current="true"]') !== null)) && (await marked()) === 'auto says ON', `${count} choices; on: ${await marked()}`);
-    for (const [choice, cookie, path] of [['phone', 'phone-always', '/m/settings'], ['auto', null, '/m/settings'], ['desktop', 'desktop', '/forum']]) {
+    for (const [choice, cookie, path] of [['phone', 'phone-always', '/m/settings'], ['auto', null, onRecord('/m/settings')], ['desktop', 'desktop', '/forum']]) {
       const key = await settings.page.waitForSelector(`[data-layout-row] a[data-layout-choice="${choice}"]`, { state: 'visible', timeout: 30000 }).catch(() => null);
       if (key === null) {
         ok(`SETTINGS: ${choice} is there`, false);
@@ -279,10 +281,10 @@ async function desktopKeyRuns() {
       }
       await Promise.all([settings.page.waitForNavigation({ timeout: 30000 }).catch(() => null), key.click()]);
       await sleep(2000);
-      if (path === '/m/settings') await waitFor(settings.page, () => document.querySelector('[data-layout-row] [aria-current="true"]') !== null);
+      if (path !== '/forum') await waitFor(settings.page, () => document.querySelector('[data-layout-row] [aria-current="true"]') !== null);
       const saved = await layoutCookie(settings);
-      const on = path === '/m/settings' ? await marked() : 'desktop page';
-      ok(`SETTINGS: ${choice} saves ${cookie ?? 'no cookie'} and lands on ${path}${path === '/m/settings' ? ', marked' : ''}`, where(settings.page).path === path && saved === cookie && (path !== '/m/settings' || on === `${choice} says ON`), `${where(settings.page).path}; cookie ${saved}; ${on}`);
+      const on = path !== '/forum' ? await marked() : 'desktop page';
+      ok(`SETTINGS: ${choice} saves ${cookie ?? 'no cookie'} and lands on ${path}${path !== '/forum' ? ', marked' : ''}`, where(settings.page).path === path && saved === cookie && (path === '/forum' || on === `${choice} says ON`), `${where(settings.page).path}; cookie ${saved}; ${on}`);
     }
   } finally {
     await close(settings);
@@ -360,7 +362,7 @@ async function preferencesRuns() {
     }, ROW);
     const added = m.after - m.before;
     console.log(`      PREFERENCES at 1366 x 768: window ${m.window}px, its body shows ${m.bodyView}px; contents ${m.before}px before the row, ${m.after}px after (+${added}px: the row ${m.row}px and its ${m.margin}px margin); ${m.widths}`);
-    ok('the row reads LAYOUT [ AUTO ] [ PHONE ] [ DESKTOP ], each key named in full', m.labels.join(' ') === '[ AUTO ] [ PHONE ] [ DESKTOP ]' && m.names.join(',') === 'AUTOMATIC,PHONE VIEW,DESKTOP VIEW', `${m.labels.join(' ')} / ${m.names.join(',')}`);
+    ok('the row reads LAYOUT [ AUTO ] [ PHONE ] [ DESKTOP ], each key named in full', m.labels.join(' ') === '[ AUTO ] [ PHONE ] [ DESKTOP ]' && m.names.join(',') === 'AUTOMATIC,OLDER PHONE VIEW,DESKTOP VIEW', `${m.labels.join(' ')} / ${m.names.join(',')}`);
     ok('one line: the word and the three keys share a top, inside the window', Math.max(...m.tops) - Math.min(...m.tops) <= 4 && m.insideWidth, m.tops.join(','));
     ok('directly under BACKGROUND and above CURSOR', m.belowBackground && m.aboveCursor);
     ok('PREFERENCES grows by no more than 36px', added > 0 && added <= 36, `+${added}px`);
@@ -415,7 +417,10 @@ async function computerRuns() {
   const appHome = await asks('/m', ANDROID_APP);
   // A phone user agent with the hint saying ?0: what Chrome sends when it re-asks a forwarded request (seen in this drive).
   const mixed = await asks('/m/forum', { ...PHONE, 'sec-ch-ua-mobile': '?0' });
-  ok('6 a phone, a phone whose hint says ?0, and the ANDROID app\'s own web view stay on /m', phone.status === 200 && app.status === 200 && appHome.status === 200 && mixed.status === 200, JSON.stringify({ phone: phone.status, app: app.status, appHome: appHome.status, phoneUaHintSaysNo: mixed.status }));
+  ok('6 a phone and the ANDROID app\'s own web view on /m are sent to the record\'s same page; a phone whose hint says ?0 stays', phone.to === '/m/disc/forum' && app.to === '/m/disc/forum' && appHome.to === '/m/disc' && mixed.status === 200, JSON.stringify({ phone: phone.to, app: app.to, appHome: appHome.to, phoneUaHintSaysNo: mixed.status }));
+  const again = await asks('/m/disc/forum', PHONE);
+  const computerThere = await asks('/m/disc/forum', COMPUTER);
+  ok('6 the record itself is never forwarded, a phone\'s or a computer\'s', again.status === 200 && computerThere.status === 200, JSON.stringify({ phone: again.status, computer: computerThere.status }));
   const saved = await asks('/m/forum', { ...COMPUTER, cookie: 'debaser-layout=phone-always' });
   const savedDesktopPhone = await asks('/m/forum', { ...PHONE, cookie: 'debaser-layout=desktop' });
   ok('6 a computer with PHONE saved stays; a phone with DESKTOP saved that opens /m itself stays', saved.status === 200 && savedDesktopPhone.status === 200, JSON.stringify({ saved: saved.status, savedDesktopPhone: savedDesktopPhone.status }));
@@ -431,9 +436,9 @@ async function windowRuns() {
   const session = await phoneSession(PHONE);
   try {
     await goto(session.page, `${base}/forum?letter=${LETTER}&utm_source=whatsapp`, { settle: 1500 });
-    const landed = await waitFor(session.page, () => location.pathname.startsWith('/m/letters/') && document.querySelector('main.phone-screen') !== null, 30000);
+    const landed = await waitFor(session.page, () => location.pathname.startsWith('/m/disc/letters/') && document.querySelector('[data-disc]') !== null, 30000);
     const at = where(session.page);
-    ok('7 a phone opening a shared letter link (/forum?letter=<id>&utm_source=x) lands on /m/letters/<id>, the junk word dropped, on a phone screen', landed && at.path === `/m/letters/${LETTER}` && at.search === '', `at ${at.path}${at.search}; sent ${session.sent}`);
+    ok('7 a phone opening a shared letter link (/forum?letter=<id>&utm_source=x) lands on /m/disc/letters/<id>, the junk word dropped, on the record', landed && at.path === `/m/disc/letters/${LETTER}` && at.search === '', `at ${at.path}${at.search}; sent ${session.sent}`);
   } finally {
     await close(session);
   }

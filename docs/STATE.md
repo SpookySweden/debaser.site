@@ -1236,8 +1236,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (BEATBOX song files, ANIMATE's SAVE FILE, the sky's PHOTO) go to the phone's Downloads in the app (up to 32 MiB,
   Android 10 and later; a browser downloads as before). Luke signs and installs with one double-click,
   `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
-- THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record, by its address only;
-  `/m` is unchanged and nothing links to it yet. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
+- THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record; what a phone gets by default (AUTOMATIC; one line puts `/m` back: `AUTOMATIC_OPENS`, `check-disc-default`), `/m` stays with OLDER PHONE VIEW;
+  `/m` is unchanged. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
   record, whose label becomes a small dial for its parts. The screens on it are the phone's own (`app/m/**`), so it has no data of its
   own: no database change. Proof: `check-disc`, `check-disc-render`, `scripts/drive-disc.cjs` (six parts, side by side).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
@@ -1246,7 +1246,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   PRIVACY first look and SETTINGS (themes). Step 3 and R1201-18 (2026-12-01, live 2f8b8ffb): the phone view is the
   default on phones (`proxy.ts` reads the browser's own phone report, never the width): `/`, `/account` and `/media`
   forward to `/m`; `/forum` forwards to `/m/forum` since a4e4ef65 and every other address stays the desktop page; Chrome's "Desktop site" box gets the
-  desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / PHONE VIEW / DESKTOP VIEW) in the
+  desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / OLDER PHONE VIEW / DESKTOP VIEW) in the
   phone's SETTINGS, [ PHONE VIEW ] in the desktop's title bar; a sign-in that does not finish shows a screen with ways
   on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3, live 0807315b, 2026-12-02): one
   line under BACKGROUND, [ AUTO ] [ PHONE ] [ DESKTOP ], kept in this browser only. A shared link that opens a desktop window

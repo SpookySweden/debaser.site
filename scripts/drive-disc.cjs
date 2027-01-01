@@ -301,9 +301,10 @@ const PARTS = {
     await look(page, 'post');
     await page.tap('[data-disc-back]');
     ok('BACK leads to the board again', (await until(async () => (await say.address()) === '/m/disc/forum')) === true, await say.address());
+    await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
     const other = await page.context().newPage();
     await other.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
-    ok('/m itself is as it was', (await until(() => other.evaluate(() => document.querySelector('.phone-thumb-bar') !== null && document.querySelector('[data-disc]') === null))) === true);
+    ok('the older layout (OLDER PHONE VIEW) is as it was', (await until(() => other.evaluate(() => document.querySelector('.phone-thumb-bar') !== null && document.querySelector('[data-disc]') === null))) === true);
     await look(other, 'm-unchanged');
   },
 

@@ -11,6 +11,7 @@ import { discRoute, followDiscRoute, goBack, goDeck, goDisc, subscribeToDiscRout
 import type { Ink } from '../../lib/disc/vinyl';
 import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guard';
 import { phoneHref } from '../../lib/phone/phone-href';
+import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
@@ -168,7 +169,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
       return true;
     }
     const phone = phoneHref(href, here) ?? `${url.pathname}${url.search}${url.hash}`;
-    const to = phone === '/m/queue' ? `${DISC_ROOT}/music?tab=queue` : discAddress(phone);
+    const to = discAddress(phone);
     if (to === null) return false;
     goDisc(to.slice(DISC_ROOT.length) || '/', kind);
     return true;

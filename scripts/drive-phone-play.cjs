@@ -177,7 +177,7 @@ async function waitForServer() {
 
 async function deskSteps(browser) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   await phone.addInitScript(seed, { me: ME, other: OTHER });
   const page = await phone.newPage();
@@ -295,7 +295,7 @@ async function deskSteps(browser) {
 
 async function arcadeSteps(browser) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   await phone.addInitScript(seed, { me: ME, other: OTHER, arcade: true });
   const page = await phone.newPage();
@@ -456,7 +456,7 @@ async function arcadeSteps(browser) {
 
 /** Where the server sends this address for this browser: the 307's target, or null when it answers the page itself. */
 async function forwardOf(address, userAgent) {
-  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent } });
+  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent, ...(userAgent === PHONE_UA ? { cookie: 'debaser-layout=phone-always' } : {}) } });
   if (response.status !== 307) return null;
   const to = new URL(response.headers.get('location'), BASE);
   return to.pathname + to.search;
@@ -467,7 +467,7 @@ async function leaguebotSteps(browser) {
   // names, items: FIND A BUILD waits for them); every other outside host is stopped. LEAGUEBOT's own data is on mock.
   const riot = /^(ddragon\.leagueoflegends\.com|raw\.communitydragon\.org)$/;
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && !riot.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   await phone.addInitScript(seed, { me: ME, other: OTHER });
   const page = await phone.newPage();
@@ -580,7 +580,7 @@ async function leaguebotSteps(browser) {
 
 async function honestSteps(browser) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const phone = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await phone.route(outside, (route) => route.abort());
   await phone.addInitScript(seed, { me: ME, other: OTHER });
   const page = await phone.newPage();
