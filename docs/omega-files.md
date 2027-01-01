@@ -297,6 +297,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
 | `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
+| `storm-record.ts` | ONE TIME, THE SAME STORM FOR EVERYBODY (behind `ONE_TIME.on`): a world's storms worked out from its weather since the cycle began, never from a reader's coming: where each stands, its name, its wind, its dice for lightning. `step.ts` asks it instead of `stepStorms`; `inside.ts` draws by it (`Storm.law`) | |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 | `inside.ts` | INSIDE A STORM (`INSIDE.on`: its one switch): what you see through a storm's cloud, its decks, rain and lightning, over the planet just drawn; from orbit its flashes by night. Reads `storms.ts` and TERRAIN's last rays, changes neither (`docs/lanes/storm-inside/REPORT.md`) | how a storm looks |
 | `veil.ts` | which squares of a giant's disc lie under a storm's thick cloud: a row in eight of them is drawn and copied down. `inside.ts` writes it, `closeup.ts` and `ground.ts` read it | |
