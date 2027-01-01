@@ -273,7 +273,7 @@ export default function TryCrate({ part }: { part: Part }) {
         ) : (
           <button type="button" className="try-held" onClick={back} aria-label={`Like ${crate.name}. Back to the crate before`} data-explain="Goes back to the crate you came from.">
             <span>Like {crate.name}</span>
-            <i>put it back</i>
+            <i>back</i>
           </button>
         )}
       </Foot>

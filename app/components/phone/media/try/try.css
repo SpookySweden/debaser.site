@@ -554,6 +554,12 @@
   gap: calc(var(--spacing) * 0.25);
 }
 
+/* (In the crate it stands right under the sleeve, and the room that is left is below it.) */
+.try-crate .try-under {
+  top: calc(var(--try-front) + var(--try-side) + var(--spacing) * 3);
+  bottom: auto;
+}
+
 .try-under {
   position: absolute;
   left: 0;

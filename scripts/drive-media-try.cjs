@@ -48,21 +48,23 @@ async function phone(browser, which, theme, { query = '', still = false } = {}) 
   await page.goto(`${BASE}/m/disc/media?try=${which}${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('.try', { timeout: 60000 });
   await page.waitForSelector('.disc-root[data-ready]', { timeout: 30000 });
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const finger = async (type, x, y) => {
+  await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
+  const touch = (type, x, y, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }], ...(at === undefined ? {} : { timestamp: at / 1000 }) });
+  const finger = async (type, x, y, at) => {
     if (PART === 'film') await page.evaluate(([t, a, b]) => window.__finger?.(t, a, b), [type, x, y]).catch(() => undefined);
-    await touch(type, x, y);
+    await touch(type, x, y, at);
   };
   const swipe = async (x0, y0, x1, y1, ms = 220, hold = 0) => {
-    await finger('touchStart', x0, y0);
+    // Each touch says when a finger would have made it: a busy computer must not turn a flick into a finger that stands still.
     const from = Date.now();
+    await finger('touchStart', x0, y0, from);
     for (let t = 0; t < 1; ) {
       await sleep(8);
       t = Math.min(1, (Date.now() - from) / ms);
-      await finger('touchMove', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+      await finger('touchMove', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, from + ms * t);
     }
     if (hold > 0) await sleep(hold);
-    await finger('touchEnd', x1, y1);
+    await finger('touchEnd', x1, y1, from + ms + hold + 4);
   };
   const tap = async (x, y) => {
     await finger('touchStart', x, y);
@@ -94,7 +96,7 @@ async function look(browser, which, theme) {
   const mid = WIDTH / 2;
   if (which === 'a') {
     const first = await title();
-    await swipe(mid, 560, mid, 220);
+    await swipe(mid, HEIGHT * 0.6, mid, HEIGHT * 0.3, 130);
     await sleep(900);
     const second = await title();
     say('a flick brings the next', first !== second && second !== '', `${first} > ${second}`);
@@ -104,7 +106,7 @@ async function look(browser, which, theme) {
     await sleep(700);
     say('holding a word keeps the thing', (await title()) === second);
     await shot('3-held');
-    await swipe(mid, 560, mid, 220);
+    await swipe(mid, HEIGHT * 0.6, mid, HEIGHT * 0.3, 130);
     await sleep(900);
     await covers(page);
     await shot('4-held-next');
@@ -130,7 +132,7 @@ async function look(browser, which, theme) {
     await shot('5-neighbour');
   } else {
     const first = await title();
-    await swipe(mid, 600, mid, 330, 180);
+    await swipe(mid, HEIGHT * 0.66, mid, HEIGHT * 0.36, 180);
     await sleep(1600);
     await covers(page);
     const second = await title();
@@ -146,7 +148,7 @@ async function look(browser, which, theme) {
     await covers(page);
     say('pulled out, it stands first in its own crate', (await page.locator('.try-held').count()) === 1 && (await title()) === here);
     await shot('4-like');
-    await swipe(mid, 600, mid, 400, 200);
+    await swipe(mid, HEIGHT * 0.66, mid, HEIGHT * 0.45, 200);
     await sleep(1200);
     await covers(page);
     await shot('5-like-on');
@@ -160,7 +162,7 @@ async function look(browser, which, theme) {
   say('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
   // FIND, and one tap to what is found; then play, close, and the same spot.
   await tapOn('.try-find-key');
-  await page.keyboard.type('samurai', { delay: 30 });
+  await page.keyboard.type('space', { delay: 30 });
   await sleep(1500);
   await shot('6-find');
   const rows = await page.locator('.try-find li button').count();
@@ -262,18 +264,18 @@ async function film(browser, which, theme) {
   await sleep(1500);
   if (which === 'a') {
     for (let n = 0; n < 3; n += 1) {
-      await swipe(mid, 600, mid, 240, 240);
+      await swipe(mid, 560, mid, 300, 150);
       await sleep(1700);
     }
     await tapOn('.try-one:not([inert]) .try-words p:last-child button');
     await sleep(1800);
     for (let n = 0; n < 2; n += 1) {
-      await swipe(mid, 600, mid, 240, 240);
+      await swipe(mid, 560, mid, 300, 150);
       await sleep(1700);
     }
     await tapOn('.try-one:not([inert]) .try-words p:first-child button:nth-child(2)').catch(() => undefined);
     await sleep(1700);
-    await swipe(mid, 600, mid, 240, 240);
+    await swipe(mid, 560, mid, 300, 150);
     await sleep(1800);
     await tapOn('.try-one:not([inert]) .try-one-pic');
   } else if (which === 'b') {

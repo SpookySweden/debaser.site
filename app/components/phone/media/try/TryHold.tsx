@@ -96,11 +96,11 @@ export default function TryHold({ part }: { part: Part }) {
     <div className="try try-hold">
       <Foot up={finding} setUp={setFinding} onPick={pick}>
         {place.held === null ? (
-          <p className="try-where">Touch a word: more like that</p>
+          <p className="try-where">Touch a word for more</p>
         ) : (
           <button type="button" className="try-held" onClick={letGo} aria-label={`Only ${place.held}. Let go of it`} data-explain="Lets go of this word: everything comes back.">
             <span>{place.held}</span>
-            <i>{place.list.length - 1 < 2 ? 'the last one' : `${place.list.length} of them`} · let go</i>
+            <i>let go</i>
           </button>
         )}
       </Foot>

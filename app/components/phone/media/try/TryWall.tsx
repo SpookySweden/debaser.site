@@ -208,8 +208,8 @@ class WallEngine {
   at(x: number, y: number): Spot | null {
     const wx = this.cam.x + (x - this.w / 2) / this.cam.z;
     const wy = this.cam.y + (y - this.midY) / this.cam.z;
-    const spot = this.nearest(wx, wy);
-    return spot !== null && Math.abs(spot.x - wx) < 0.75 && Math.abs(spot.y - wy) < 0.75 ? spot : null;
+    // From afar a thumb covers several, and a name or a gap means what lies beside it.
+    return this.nearest(wx, wy);
   }
 
   wake() {
@@ -546,7 +546,7 @@ export default function TryWall({ part }: { part: Part }) {
       <canvas ref={canvas} tabIndex={0} role="application" aria-label="Everything on one wall: arrows move, Enter comes nearer and plays, Escape goes further away" onKeyDown={keys} data-explain="The wall: push it about with a finger, tap to come nearer." />
       <Foot up={finding} setUp={setFinding} onPick={pick}>
         {level === 0 ? (
-          <p className="try-where">Touch a spot to come nearer</p>
+          <p className="try-where">Touch to come nearer</p>
         ) : (
           <button type="button" className="try-further" onClick={further} data-explain="Steps back, to see more at once.">
             STEP BACK

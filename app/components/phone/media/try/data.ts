@@ -27,7 +27,8 @@ export type Thing = {
   language?: string;
 };
 
-export const ALL = raw as unknown as readonly Thing[];
+/** (A live channel's picture is of that minute: kept in a snapshot it is a grey stand-in, so here it goes by its name, in type.) */
+export const ALL: readonly Thing[] = (raw as unknown as readonly Thing[]).map((thing) => (thing.kind === 'live' ? { ...thing, pic: undefined } : thing));
 export const BY_ID: ReadonlyMap<string, Thing> = new Map(ALL.map((thing) => [thing.id, thing]));
 
 /** What one calls it, and what a tap on it does. */
