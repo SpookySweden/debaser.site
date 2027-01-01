@@ -37,11 +37,11 @@ const SIZES = [
     await page.waitForSelector('[data-verdict]', { timeout: 60_000 });
     await page.waitForSelector('[data-share]', { timeout: 60_000 });
     await page.waitForSelector('[data-state]', { timeout: 60_000 });
-    // One part of the wishes opened, as a reader would.
-    await page.locator('[data-area] summary').first().click();
     // A made-up account's first visit shows the PRIVACY first look over the page: taken off the page for the picture.
     await page.waitForTimeout(2_000);
     await page.evaluate(() => document.querySelector('[data-dock-window="privacy-first-look"]')?.remove());
+    // One part of the wishes opened, as a reader would.
+    await page.locator('[data-area] summary').first().click();
     // The page scrolls inside its window: the whole of LIVE is taken by making the screen as tall as it.
     const tall = await page.evaluate(() => {
       const pane = document.querySelector('[data-scroll-pane="page"]');
