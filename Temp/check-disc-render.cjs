@@ -162,7 +162,7 @@ test('side B from its own address', () => {
 
 test('which screen an address has', () => {
   const which = (at) => [...html(DiscScreen, { path: at }).matchAll(/data-screen="([^"]+)"/g)].map((each) => each[1]).join(' ');
-  for (const [at, screen] of [['/media', 'PhoneMedia'], ['/music', 'DiscMusic'], ['/room', 'DiscMyRoom'], ['/room/r1', 'PhoneRoom'], ['/stream', 'DiscRooms'], ['/you', 'DiscPerson'], ['/profile/p', 'DiscPerson'], ['/thread/t', 'PhoneThread'], ['/comms', 'PhoneComms'], ['/letters/l', 'PhoneLetter'], ['/search', 'PhoneSearch'], ['/comic', 'ComicHome'], ['/comic/1/2', 'ComicChapter'], ['/projects/debaser', 'DebaserProjectBody']]) assert.equal(which(at), screen, at);
+  for (const [at, screen] of [['/media', 'PhoneMedia'], ['/music', 'DiscMusic'], ['/room', 'DiscMyRoom'], ['/room/r1', 'PhoneRoom'], ['/stream', 'DiscRooms'], ['/you', 'DiscPerson'], ['/profile/p', 'DiscPerson'], ['/forum', 'ForumPlace'], ['/thread/t', 'ForumPlace'], ['/comms', 'PhoneComms'], ['/letters/l', 'PhoneLetter'], ['/search', 'PhoneSearch'], ['/comic', 'ComicHome'], ['/comic/1/2', 'ComicChapter'], ['/projects/debaser', 'DebaserProjectBody']]) assert.equal(which(at), screen, at);
   assert.match(html(DiscScreen, { path: '/comic/x' }), /THIS CHAPTER/);
   assert.match(html(DiscScreen, { path: '/nowhere' }), /NOTHING HERE/);
 });

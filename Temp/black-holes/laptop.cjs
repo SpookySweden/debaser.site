@@ -1,11 +1,13 @@
-// The ride of `cost.cjs` on ONE computer, one universe after another, and the sum: node Temp/black-holes/laptop.cjs 1|2 [--control]
+// The ride of `cost.cjs` on ONE computer, one universe after another, and the sum: node Temp/black-holes/laptop.cjs 1|2|3 [--control] --watch
 // Two rides of six universes each, the twelve that `time.sh` sends to GitHub.
 'use strict';
 const { spawnSync } = require('node:child_process');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const RIDES = { 1: [[3901, 30], [3915, 33], [3927, 31], [3939, 29], [3950, 34], [3963, 32]], 2: [[3908, 36], [3921, 38], [3933, 35], [3944, 41], [3956, 37], [3970, 39]] };
+const RIDES = { 1: [[3901, 30], [3915, 33], [3927, 31], [3939, 29], [3950, 34], [3963, 32]], 2: [[3908, 36], [3921, 38], [3933, 35], [3944, 41], [3956, 37], [3970, 39]],
+  // (The third, where the two disagree: the first, third and fifth of each, chosen before it was ridden.)
+  3: [[3901, 30], [3908, 36], [3927, 31], [3933, 35], [3950, 34], [3956, 37]] };
 const [which, ...more] = process.argv.slice(2);
 const COST = path.join(__dirname, 'cost.cjs');
 const folder = mkdtempSync(path.join(os.tmpdir(), 'bh-ride-'));

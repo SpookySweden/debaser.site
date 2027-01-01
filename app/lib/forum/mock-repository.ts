@@ -379,7 +379,9 @@ class MockForumRepository implements ForumRepository {
     };
   }
 
+  /** A moment after the board, as on the real store: a page that settles its order before the pins are there is seen to do so. */
   async listPins(): Promise<ThreadPin[]> {
+    await new Promise((done) => setTimeout(done, 300));
     return pinSnapshot();
   }
 
