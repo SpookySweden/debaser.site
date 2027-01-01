@@ -70,6 +70,16 @@ function click(pitch: number, loud: number) {
 
 let last = 0;
 
+/** A buzz alone, for a hand that turns round while it scratches. */
+export function buzz(ms: number) {
+  if (!clicksOn()) return;
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // A browser that refuses simply does not buzz.
+  }
+}
+
 export function feelNotch(kind: 'tick' | 'land', speed: number) {
   if (!clicksOn()) return;
   const now = performance.now();

@@ -1,6 +1,6 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { galaxyCameraOf, goTo, inFrameDrawn, moonDrawn, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
+import { galaxyCameraOf, goTo, inFrameDrawn, moonDrawn, orbitTime, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import { GONE, type Free } from '../starfieldplus/powers';
 import { ARM_MOST, GLARE_CELLS, glareCross, glareOf, ownCrossWeight } from '../starfieldplus/beacons';
 import { drawnBy, drawnLast, hiddenByFollowed, pairPick, scratch } from '../starfieldplus/draw-lists';
@@ -8,6 +8,7 @@ import { BAYER } from '../starfieldplus/draw-marks';
 import { onPage } from '../starfieldplus/on-page';
 import { gearOfSystem, sunIn } from '../starfieldplus/whereabouts';
 import { RATIOS } from '../starfieldplus/stretch';
+import { EVERY_SUN } from '../starfieldplus/world-pace';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { AFTER_S, WANDER_AT, WANDER_KEY } from './crash-go';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
@@ -48,7 +49,9 @@ export function fatedSky(galaxy: StarState): FatedSky {
     sky = {
       get systems() { return galaxy.systems; },
       get sb() { return galaxy.sb; },
-      time: () => simTime(galaxy),
+      // (ONE TIME: where its worlds and moons are, and the date a crash is written down with.)
+      time: () => orbitTime(galaxy, EVERY_SUN),
+      date: () => simTime(galaxy),
       // (SECTION 24: through the gear too, where the picture draws the world: `inFrameDrawn`.)
       frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); },
       moon: (world, moon, k, p) => { moonDrawn(galaxy, world, moon, k, p, moon); },

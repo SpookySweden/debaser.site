@@ -9,7 +9,7 @@ import {
   at, backAt, backCol, glintAt, glintCol, glintDepth, glintInk, glintOver, hiddenByFollowed, laterAt, laterCol, laterDepth, layerAt,
   layerWhere, lensX, ringDepth, ringX, ringY, where,
 } from './draw-lists';
-import { type StarState, simTime } from './state';
+import { type StarState, orbitTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
 import { type Piece, type Ring, cellsAlong, orbitPieces, ringReach } from './orbit-dots';
@@ -321,10 +321,10 @@ export function drawOrbit({
     const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
     const orbitCol = overPage(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
     if (readable) {
-      placeOnOrbit(planet, simTime(state), at);
+      placeOnOrbit(planet, orbitTime(state, k), at);
       const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
       const off = Math.hypot(body.x - camera.x, body.y - camera.y, body.z - camera.z);
-      onRing.m = planet.m0 + planet.n * simTime(state);
+      onRing.m = planet.m0 + planet.n * orbitTime(state, k);
       onRing.e = planet.e;
       onRing.ink = planetInk(k, p);
       onRing.light = shownFor * Math.min(1, fade);

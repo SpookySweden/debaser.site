@@ -1,7 +1,8 @@
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
-import { inFrameOf, planetPlace, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { inFrameOf, orbitTime, planetPlace, type StarDots, type StarState } from '../../starfieldplus/sim';
 import { RATIOS, sunRamp } from '../../starfieldplus/stretch';
+import { EVERY_SUN } from '../../starfieldplus/world-pace';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
 import type { Heart } from '../live-step';
@@ -288,7 +289,7 @@ export function crowdBefore(c: CrowdSky, galaxy: StarState, values: Values, hear
   c.touched = true;
   if (galaxy.rushing) return;
   c.live = true;
-  const t = simTime(galaxy);
+  const t = orbitTime(galaxy, EVERY_SUN);
   keepSuns(c, galaxy, t);
   fillPullers(c, galaxy, values, hearts);
   wakeNear(c.light, c.list, c.pullers, t);
@@ -302,7 +303,7 @@ export function crowdSub(c: CrowdSky, galaxy: StarState, h: number): void {
   c.seconds += Math.abs(h);
   if (c.light.count === 0) return;
   movePullers(c, galaxy);
-  const t = simTime(galaxy) - h * left;
+  const t = orbitTime(galaxy, EVERY_SUN, -h * left);
   keepSuns(c, galaxy, t);
   stepLight(c.light, c.pullers, h, t);
 }
@@ -337,7 +338,7 @@ export function crowdCrash(c: CrowdSky, galaxy: StarState): Crash {
     for (const lump of wreck.lumps) addFree(sb, PLANET, lump, { x: lump.vx ?? 0, y: lump.vy ?? 0, z: lump.vz ?? 0 }, lump.m, lump.r ?? 0.05, small.tone, 0);
     if (home === null || perLump === 0) return true;
     movePullers(c, galaxy);
-    const t = simTime(galaxy);
+    const t = orbitTime(galaxy, EVERY_SUN);
     const g = wreck.grains;
     for (let i = 0; i < g.count; i += 1) {
       addGrain(c.light, home, { x: g.x[i], y: g.y[i], z: g.z[i], vx: g.vx[i], vy: g.vy[i], vz: g.vz[i], mass: g.mass[i], tone: g.tone[i], threshold: g.tone[i] * 0.5, kind: WRECK }, c.pullers, t);
@@ -365,7 +366,7 @@ export function crowdGrains(c: CrowdSky, galaxy: StarState): (left: Shed) => voi
     if (home === null || perLump === 0) return;
     const g = wreckage(left, { perLump }).grains;
     movePullers(c, galaxy);
-    const t = simTime(galaxy);
+    const t = orbitTime(galaxy, EVERY_SUN);
     for (let i = 0; i < g.count; i += 1) {
       addGrain(c.light, home, { x: g.x[i], y: g.y[i], z: g.z[i], vx: g.vx[i], vy: g.vy[i], vz: g.vz[i], mass: g.mass[i], tone: g.tone[i], threshold: g.tone[i] * 0.5, kind: WRECK }, c.pullers, t);
     }
@@ -374,7 +375,7 @@ export function crowdGrains(c: CrowdSky, galaxy: StarState): (left: Shed) => voi
 
 /** After the galaxy's step: the grains that have settled sleep, what was eaten is whose it is, and this frame's dots are placed. */
 export function crowdAfter(c: CrowdSky, galaxy: StarState, values: Values, room: { dots: number; light: number }, dt: number): void {
-  const t = simTime(galaxy);
+  const t = orbitTime(galaxy, EVERY_SUN);
   if (c.live) {
     c.live = false;
     movePullers(c, galaxy);
@@ -518,7 +519,7 @@ export function crowdBack(c: CrowdSky, galaxy: StarState, seconds: number): void
     else c.tied.set(k, best);
   }
   rehome(c, galaxy);
-  keepSuns(c, galaxy, simTime(galaxy));
+  keepSuns(c, galaxy, orbitTime(galaxy, EVERY_SUN));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

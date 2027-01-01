@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { formatClock } from '../../lib/audio/format';
 import { keepableSong } from '../../lib/audio/up-next';
+import { discAlive } from '../../lib/disc/alive';
 import { shortTurn } from '../../lib/disc/geometry';
+import { Hand } from '../../lib/disc/hand';
+import { scratch } from '../../lib/disc/scratch';
 import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import type { MusicTab } from '../../lib/phone/music/tabs';
 import { useMusicLibrary } from '../MusicLibraryProvider';
@@ -44,9 +47,15 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
   const at = held ?? player.elapsed;
   const share = length > 0 ? Math.min(1, at / length) : 0;
 
-  const live = useRef({ playing: player.playing, elapsed: player.elapsed, length, seek: player.seek });
+  /** False: there is no other song to go to. */
+  const skip = (way: -1 | 1): boolean => {
+    if (scratch.slips || (player.queue.length < 2 && player.upNext.length === 0)) return false;
+    (way === 1 ? player.next : player.previous)();
+    return true;
+  };
+  const live = useRef({ playing: player.playing, elapsed: player.elapsed, length, seek: player.seek, skip });
   useEffect(() => {
-    live.current = { playing: player.playing, elapsed: player.elapsed, length, seek: player.seek };
+    live.current = { playing: player.playing, elapsed: player.elapsed, length, seek: player.seek, skip };
   });
 
   const hasTrack = track !== undefined;
@@ -63,7 +72,8 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     let before = 0;
     let seen = true;
     let odd = false;
-    let grip: { id: number; last: number; at: number; asked: number } | null = null;
+    // `heard`: the hand has the song itself (the scratch), and the song is moved once, when it lets go.
+    let grip: { id: number; last: number; at: number; asked: number; heard: boolean; hand: Hand | null; x: number; y: number } | null = null;
 
     const inks = () => {
       const paper = inkOf('--color-paper', [0, 0, 0]);
@@ -116,7 +126,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     };
     const down = (event: PointerEvent) => {
       if (grip !== null || live.current.length === 0 || (event.pointerType === 'mouse' && event.button !== 0)) return;
-      grip = { id: event.pointerId, last: fingerAngle(event), at: live.current.elapsed, asked: 0 };
+      grip = { id: event.pointerId, last: fingerAngle(event), at: live.current.elapsed, asked: 0, heard: discAlive() && scratch.hold('song', angle, event.timeStamp), hand: discAlive() ? new Hand(angle, event.timeStamp) : null, x: event.clientX, y: event.clientY };
       speed = 0;
       element.setPointerCapture(event.pointerId);
       setHeld(grip.at);
@@ -128,6 +138,13 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
       const by = shortTurn(grip.last, now);
       grip.last = now;
       angle += by;
+      grip.hand?.move(angle, event.timeStamp);
+      if (grip.heard) {
+        scratch.turn(angle, event.timeStamp);
+        grip.at = scratch.place ?? grip.at;
+        setHeld(grip.at);
+        return;
+      }
       grip.at = Math.max(0, Math.min(live.current.length - 0.5, grip.at + (by / TURN) * SECONDS_A_TURN));
       setHeld(grip.at);
       if (event.timeStamp - grip.asked > SEEK_EVERY_MS) {
@@ -137,7 +154,11 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     };
     const up = (event: PointerEvent) => {
       if (grip === null || event.pointerId !== grip.id) return;
-      live.current.seek(grip.at);
+      grip.hand?.lift(event.timeStamp, event.clientX - grip.x, event.clientY - grip.y);
+      const flick = event.type === 'pointerup' ? (grip.hand?.flick ?? 0) : 0;
+      const gone = flick !== 0 && live.current.skip(flick);
+      if (grip.heard) scratch.letGo(event.timeStamp, gone);
+      else if (!gone) live.current.seek(grip.at);
       grip = null;
       setHeld(null);
       go();

@@ -1,0 +1,135 @@
+/* THE SKY behind the record (docs/disc.md, "The sky"), only in a tab opened at ?sky=1. Its layer lies right over the record's canvas and
+   under everything else. `--sky-look` (0 on the record, 1 up in it) and `--sky-sink` come from `sky-run.ts`. */
+
+.disc-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.disc-sky canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+/* In light the field round the record is the place's colour; what the record leaves free as it sinks is too. */
+:root[data-scheme='light'] .disc-root[data-sky]:not([data-sky-look='down']) {
+  background: var(--disc-dye);
+}
+
+/* The record goes down out of the way, seen only: where it lies for the hand is the engine's. */
+.disc-root[data-sky] :is(.disc-vinyl, .disc-dome, .disc-names) {
+  translate: 0 var(--sky-sink, 0);
+}
+
+/* (What waits for the reader stands between the sky's two keys, in a row as wide as the screen.) */
+.disc-root[data-sky] .disc-waiting {
+  pointer-events: none;
+}
+
+.disc-root[data-sky] .disc-waiting button {
+  pointer-events: auto;
+}
+
+/* The words step aside in the first third of the way. */
+.disc-root[data-sky] :is(.disc-face, .disc-names, .disc-waiting, .disc-key, .disc-keys, .disc-crate, .disc-sky-key) {
+  opacity: calc(1 - var(--sky-look, 0) * 3);
+}
+
+.disc-root[data-sky-look='up'] :is(.disc-face, .disc-names, .disc-name, .disc-waiting, .disc-key, .disc-keys, .disc-crate, .disc-sky-key) {
+  visibility: hidden !important;
+}
+
+/* OPEN is OMEGA's hole: black, its word in light, nothing round it but what falls in. */
+.disc-root[data-sky='omega'] .disc-dome {
+  background: var(--dye-black);
+  border-color: transparent;
+  color: var(--dye-white);
+}
+
+.disc-root[data-sky='omega'] .disc-hub-open {
+  color: var(--dye-white);
+  background: none;
+}
+
+.disc-root[data-sky='omega'] .disc-turning {
+  visibility: hidden;
+}
+
+.disc-sky-key,
+.disc-sky-row button {
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  padding: 0 var(--spacing);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+  touch-action: manipulation;
+}
+
+.disc-sky-key {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 2);
+  left: calc(env(safe-area-inset-left) + var(--spacing) * 2);
+  z-index: var(--z-index-dock);
+}
+
+.disc-sky-key span {
+  display: block;
+  font-size: var(--text-key);
+  line-height: 1.2;
+}
+
+.disc-sky-key[data-right] {
+  left: auto;
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+}
+
+:is(.disc-sky-key, .disc-sky-row button):active {
+  color: var(--dye-black);
+  background: var(--dye-white);
+}
+
+.disc-sky-up {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 2);
+  left: calc(env(safe-area-inset-left) + var(--spacing) * 2);
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+  z-index: var(--z-index-dock);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--dye-white);
+  pointer-events: none;
+}
+
+.disc-sky-up p {
+  margin: 0;
+  background: var(--dye-black);
+}
+
+.disc-sky-name {
+  padding: var(--spacing) calc(var(--spacing) * 2) 0;
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.2);
+  line-height: 1.2;
+}
+
+.disc-sky-words {
+  padding: 0 calc(var(--spacing) * 2) var(--spacing);
+  font-size: var(--text-heading);
+}
+
+.disc-sky-row {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  order: 1;
+  margin-top: calc(var(--spacing) * 2);
+  pointer-events: auto;
+}

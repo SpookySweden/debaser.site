@@ -1,4 +1,5 @@
 import { discAt, discLayout, MODULE_STEP, PART_STEP, pullTravel, shortTurn, zoomTravel, type DiscLayout } from './geometry';
+import { Hand, type Flick } from './hand';
 import { DIAL_FRICTION, RECORD_FRICTION, Spin, type SpinEvent } from './spin';
 import { Vinyl, type Ink } from './vinyl';
 import { bringsRecord, isPullBack, keepFromBrowser, pullFrom, watchTop, type PullFrom } from './way-back';
@@ -23,6 +24,11 @@ export type DiscCalls = {
   onEdge(): void;
   feel(event: SpinEvent, speed: number): void;
   wake(): void;
+  /**
+   * Given (`?alive=1`): every place is a record of its own, changed by a swipe on the words, and the record is for what is playing.
+   * This hears the hand on it: its angle, unwound, and when; and at the end whether it was a flick, on (1) or back (-1).
+   */
+  hand?: { down(angle: number, at: number): void; move(angle: number, at: number): void; up(at: number, flick: Flick): void };
 };
 
 type Grip = {
@@ -32,7 +38,10 @@ type Grip = {
   startAt: number;
   x: number;
   y: number;
-  doing: 'waiting' | 'turn' | 'zoom';
+  doing: 'waiting' | 'turn' | 'zoom' | 'crate' | 'play';
+  /** On the record for what is playing: what the hand does, and the record's angle under it. */
+  hand: Hand | null;
+  under: number;
   /** What the finger's angle is measured about, and its last angle, unwound. */
   pivotX: number;
   pivotY: number;
@@ -60,7 +69,11 @@ const TITLE_TEXT = 32;
 const RECORD_SPEED = (100 / 3 / 60) * Math.PI * 2;
 /** From a tap, or let go of halfway: there within 300 ms. */
 const ZOOM_SPRING = 28;
+const FASTEST = 26;
 const FLIP_MS = 420;
+/** A record of its own has its neighbours' names beside its own, this large, this far from the screen's edge. */
+const BESIDE_TEXT = 22;
+const BESIDE_EDGE = 10;
 /** Down to here an open place is one whole thing on the record, its name lying on its head; from there the name flies and the page goes. */
 const WHOLE = 0.5;
 const GONE = 0.34;
@@ -97,6 +110,8 @@ export class DiscEngine {
   private lastTime = 0;
   private odd = false;
   private record = 0;
+  /** How far a hand has turned the record for what plays, radians, and how far it then ran on: the platter's own turning is not in it. (For the sky.) */
+  handed = 0;
   private recordSpeed = 0;
   private music = false;
   private flip = 0;
@@ -358,21 +373,68 @@ export class DiscEngine {
     const box = this.root.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
-    const stopped = !near && this.ring.moving;
-    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, from, trail: [], stopped };
+    const stopped = !near && this.ring.moving && !(this.alive && this.onRecord(x, y));
+    this.grip = { id: event.pointerId, startX: x, startY: y, startAt: event.timeStamp, x, y, doing: 'waiting', pivotX: 0, pivotY: 0, lastAngle: 0, angle: 0, zoomFrom: this.o, zoomY: y, from, trail: [], stopped, hand: null, under: 0 };
     // A hand laid on a turning record stops it there and then.
-    if (stopped) this.takeTurn(event.timeStamp);
+    if (stopped) this.take(event.timeStamp);
     else if (this.o !== this.oTo) this.takeZoom(event.timeStamp);
   };
+
+  get alive(): boolean {
+    return this.calls.hand !== undefined;
+  }
+
+  private onRecord(x: number, y: number): boolean {
+    const at = discAt(this.layout, this.o);
+    return Math.hypot(x - at.x, y - at.y) <= this.layout.R * at.z;
+  }
+
+  private take(now: number) {
+    if (this.alive) this.takeCrate(now);
+    else this.takeTurn(now);
+  }
+
+  /** The words: the records go by under the finger, as in a crate. */
+  private takeCrate(now: number) {
+    const grip = this.grip;
+    if (grip === null) return;
+    grip.doing = 'crate';
+    this.ring.hold(0, now);
+    this.keep(grip.id);
+  }
+
+  /** The record: what is playing is in the hand. */
+  private takePlay(now: number) {
+    const grip = this.grip;
+    if (grip === null) return;
+    this.pivot(grip);
+    grip.doing = 'play';
+    grip.hand = new Hand(grip.angle, now);
+    grip.under = this.record - grip.angle;
+    this.calls.hand?.down(grip.angle, now);
+    this.keep(grip.id);
+  }
+
+  /** From one record to the next, in CSS pixels: never two in sight at once whole, and the label just out of it halfway. */
+  private get apart(): number {
+    const { w, h, hub, R, sideways } = this.layout;
+    return Math.max((sideways ? h : w) + hub * 2, R * 2.04);
+  }
 
   /** Taken hold of where the finger came down, not where it has got to: on a busy phone the first move may be a long one. */
   private takeTurn(now: number) {
     const grip = this.grip;
     if (grip === null) return;
+    this.pivot(grip);
+    grip.doing = 'turn';
+    this.ring.hold(grip.angle, now);
+    this.keep(grip.id);
+  }
+
+  private pivot(grip: Grip) {
     const { startX, startY } = grip;
     const at = discAt(this.layout, this.o);
     const radius = this.layout.R * at.z;
-    grip.doing = 'turn';
     grip.pivotX = at.x;
     grip.pivotY = at.y;
     // Near the middle a hair's move would be half a turn: there the hand turns it as if it held the rim.
@@ -382,8 +444,6 @@ export class DiscEngine {
     }
     grip.lastAngle = Math.atan2(startY - grip.pivotY, startX - grip.pivotX);
     grip.angle = grip.lastAngle;
-    this.ring.hold(grip.angle, now);
-    this.keep(grip.id);
   }
 
   private takeZoom(now: number) {
@@ -423,10 +483,29 @@ export class DiscEngine {
         }
         this.takeZoom(grip.startAt);
       } else if (this.isPull(grip, dx, dy)) this.takeZoom(grip.startAt);
+      else if (this.alive && this.onRecord(grip.startX, grip.startY)) this.takePlay(grip.startAt);
+      else if (this.alive) {
+        // (Up over the words is the sky's, `sky-run.ts`; down is nobody's.)
+        if (Math.abs(dx) < Math.abs(dy)) {
+          this.grip = null;
+          this.swallowClick = true;
+          return;
+        }
+        this.takeCrate(grip.startAt);
+      }
       else this.takeTurn(grip.startAt);
       this.swallowClick = true;
     } else if (Math.hypot(grip.x - grip.startX, grip.y - grip.startY) >= SLOP) this.swallowClick = true;
     if (grip.doing === 'turn') this.ring.move(this.fingerAngle(grip), event.timeStamp);
+    if (grip.doing === 'crate') this.ring.move(((grip.x - grip.startX) / this.apart) * MODULE_STEP, event.timeStamp);
+    if (grip.hand !== null) {
+      const was = grip.angle;
+      const angle = this.fingerAngle(grip);
+      this.handed += angle - was;
+      grip.hand.move(angle, event.timeStamp);
+      this.record = grip.under + angle;
+      this.calls.hand?.move(angle, event.timeStamp);
+    }
     if (grip.doing === 'zoom') {
       const travel = (grip.from === 'deck' ? zoomTravel : pullTravel)(this.layout, grip.zoomFrom, grip.zoomY);
       let o = grip.zoomFrom + (grip.y - grip.zoomY) / travel;
@@ -449,6 +528,7 @@ export class DiscEngine {
     const far = Math.hypot(px, py);
     const label = this.layout.hub * 1.15 * at.z;
     if (far < label) return Math.abs(dy) > Math.abs(dx);
+    if (this.alive) return false;
     const off = Math.abs(shortTurn(this.layout.up, Math.atan2(py, px)));
     if (off > 1.05) return false;
     const across = Math.abs((dx * px + dy * py) / far);
@@ -462,6 +542,8 @@ export class DiscEngine {
     this.grip = null;
     if (grip.stopped) this.swallowClick = true;
     if (grip.doing === 'turn') this.ring.release(event.timeStamp, this.still);
+    if (grip.doing === 'crate') this.ring.releaseOne(event.timeStamp, this.still);
+    this.endPlay(grip, event.timeStamp, true);
     if (grip.doing === 'zoom') {
       const first = grip.trail[0];
       const last = grip.trail[grip.trail.length - 1];
@@ -478,11 +560,22 @@ export class DiscEngine {
     this.wakeUp();
   };
 
+  /** The record runs on as the hand left it, until the platter has it again. */
+  private endPlay(grip: Grip, now: number, lifted: boolean) {
+    const { hand } = grip;
+    if (hand === null) return;
+    hand.lift(now, grip.x - grip.startX, grip.y - grip.startY);
+    this.recordSpeed = this.still ? 0 : Math.max(-FASTEST, Math.min(FASTEST, hand.speed));
+    this.calls.hand?.up(now, lifted ? hand.flick : 0);
+  }
+
   private onCancel = (event: PointerEvent) => {
     const grip = this.grip;
     if (grip === null || event.pointerId !== grip.id) return;
     this.grip = null;
     if (grip.doing === 'turn') this.ring.release(event.timeStamp + 1000, this.still);
+    if (grip.doing === 'crate') this.ring.releaseOne(event.timeStamp + 1000, this.still);
+    this.endPlay(grip, event.timeStamp, false);
     if (grip.doing === 'zoom') this.zoomTo(this.told === 'open' ? 1 : 0, false);
     this.wakeUp();
   };
@@ -544,16 +637,19 @@ export class DiscEngine {
 
     // The platter takes a moment to come up to speed and to stop, as a platter does.
     const wanted = this.music && !this.still ? RECORD_SPEED : 0;
-    this.recordSpeed += (wanted - this.recordSpeed) * Math.min(1, seconds * 3.2);
-    if (wanted === 0 && this.recordSpeed < 0.02) this.recordSpeed = 0;
+    // (A hand on the record holds the platter: nothing of it moves but with the hand.)
+    if (this.grip?.doing === 'play') this.recordSpeed = 0;
+    else this.recordSpeed += (wanted - this.recordSpeed) * Math.min(1, seconds * 3.2);
+    if (wanted === 0 && Math.abs(this.recordSpeed) < 0.02) this.recordSpeed = 0;
     this.record = (this.record + this.recordSpeed * seconds) % (Math.PI * 2);
+    this.handed += (this.recordSpeed - Math.min(RECORD_SPEED, Math.max(0, this.recordSpeed))) * seconds;
 
     const moved = this.dirty || wasMoving || zooming || this.ring.moving || this.dial.moving;
-    if (moved || (this.recordSpeed > 0 && this.odd)) this.paint(moved);
+    if (moved || (this.recordSpeed !== 0 && (this.odd || Math.abs(this.recordSpeed) > RECORD_SPEED * 1.2))) this.paint(moved);
     this.dirty = false;
     this.tell();
 
-    const more = this.ring.moving || this.dial.moving || this.o !== this.oTo || this.flip > 0 || this.recordSpeed > 0 || wanted > 0;
+    const more = this.ring.moving || this.dial.moving || this.o !== this.oTo || this.flip > 0 || this.recordSpeed !== 0 || wanted > 0;
     this.frame = more ? window.requestAnimationFrame(this.step) : 0;
   };
 
@@ -653,13 +749,14 @@ export class DiscEngine {
     const at = discAt(layout, o);
     const near = clamp01(o);
     const face = this.flip > 0 ? Math.abs(Math.cos(Math.PI * this.flip)) : 1;
+    const turned = this.alive ? this.record : this.ring.angle + this.record;
 
     if (moved) {
       this.paintNames(at, near, face);
       this.paintDial(at, near, face);
       this.root.dataset.near = near > 0.98 ? 'open' : near < 0.02 ? 'deck' : 'between';
     }
-    if (this.turning !== null) this.turning.style.transform = `rotate(${this.ring.angle + this.record}rad)`;
+    if (this.turning !== null) this.turning.style.transform = `rotate(${turned}rad)`;
 
     if (this.vinyl !== null && this.inks !== null && (near < 1 || moved)) {
       const along = -this.ring.angle / MODULE_STEP;
@@ -668,12 +765,15 @@ export class DiscEngine {
       const places = this.inks.places;
       const a = places[((whole % RINGS) + RINGS) % RINGS];
       const b = places[(((whole + 1) % RINGS) + RINGS) % RINGS];
+      const gone = this.beside(-part, at.z);
+      const next = this.beside(1, at.z);
       this.vinyl.draw({
-        x: at.x,
-        y: at.y,
+        x: at.x + gone.x,
+        y: at.y + gone.y,
+        ...(this.alive ? { next } : {}),
         radius: layout.R * at.z,
-        rim: this.ring.angle,
-        record: this.ring.angle + this.record,
+        rim: this.alive ? turned : this.ring.angle,
+        record: turned,
         fieldA: a.field,
         fieldB: b.field,
         lightA: a.light,
@@ -682,9 +782,45 @@ export class DiscEngine {
         paper: this.inks.paper,
         page: ease(clamp01((near - WHOLE) / 0.36)),
         face,
-        rush: clamp01(Math.abs(this.ring.speed) / 14),
+        rush: clamp01(Math.abs(this.alive ? this.recordSpeed : this.ring.speed) / 14),
       });
     }
+  }
+
+  /** How far from the middle the records in sight lie, the nearest first. (For the sky.) */
+  get records(): { x: number; y: number }[] {
+    const { z } = discAt(this.layout, this.o);
+    const along = -this.ring.angle / MODULE_STEP;
+    const part = along - Math.floor(along);
+    if (!this.alive || part < 1e-4 || part > 1 - 1e-4) return [{ x: 0, y: 0 }];
+    const both = [this.beside(-part, z), this.beside(1 - part, z)];
+    return part > 0.5 ? both.reverse() : both;
+  }
+
+  /** How far a record `along` notches from the chosen place lies from the middle: nowhere, unless each place is a record of its own. */
+  private beside(along: number, z: number): { x: number; y: number } {
+    if (!this.alive) return { x: 0, y: 0 };
+    const far = along * this.apart * z;
+    return this.layout.sideways ? { x: 0, y: far } : { x: far, y: 0 };
+  }
+
+  /** Where a name stands that is `along` notches from the chosen place: large over its record, or small at the screen's edge beside it. */
+  private nameBeside(i: number, along: number): { x: number; y: number; s: number; up: number } {
+    const { layout } = this;
+    const size = this.nameSize[i] ?? BESIDE_TEXT;
+    const small = BESIDE_TEXT / size;
+    const half = ((this.nameWidth[i] ?? 0) * small) / 2;
+    const room = layout.sideways ? layout.cx - layout.R : layout.w;
+    const edge = Math.max(1, room / 2 - BESIDE_EDGE - half);
+    // (The two cross halfway, each half its size: a swipe never leaves the words' place empty.)
+    const gone = clamp01(Math.abs(along));
+    const top = layout.sideways ? layout.cy : layout.cy - layout.R;
+    return {
+      x: room / 2 + Math.sign(along) * (gone * edge + Math.max(0, Math.abs(along) - 1) * this.apart),
+      y: mixOf(layout.sideways ? top : top - size * 0.4 - 16, layout.sideways ? top + size * 0.5 + 34 : top + 2, ease(gone)),
+      s: mixOf(small, 1, (1 - gone) ** 1.8),
+      up: 1 - gone,
+    };
   }
 
   private paintNames(at: { x: number; y: number; z: number }, near: number, face: number) {
@@ -694,7 +830,7 @@ export class DiscEngine {
     this.names.forEach((each, i) => {
       const a = shortTurn(0, i * MODULE_STEP + this.ring.angle);
       const size = this.nameSize[i] ?? RIM_TEXT;
-      if (Math.abs(a) > 1.95 || (near > 0.6 && i !== chosen)) {
+      if (Math.abs(a) > (this.alive ? MODULE_STEP * 1.9 : 1.95) || (near > 0.6 && i !== chosen)) {
         each.style.visibility = 'hidden';
         return;
       }
@@ -711,23 +847,32 @@ export class DiscEngine {
       let y = at.y + Math.sin(angle) * out * at.z;
       let s = scale * (i === chosen ? 1 : at.z);
       let spin = a;
+      let high = up;
+      const own = this.alive ? this.nameBeside(i, a / MODULE_STEP) : null;
+      if (own !== null) {
+        x = at.x + (own.x - layout.cx) * at.z * face;
+        y = at.y + (own.y - layout.cy) * at.z;
+        s = own.s * (i === chosen ? 1 : at.z);
+        spin = 0;
+        high = own.up;
+      }
       if (i === chosen && near > 0) {
         // The chosen name comes along as the page's title.
         const t = ease(clamp01(near / WHOLE));
         const end = TITLE_TEXT / size;
         // It lies on the place's head, which is a piece of the record and moves as the record does.
         const nearer = at.z / layout.near;
-        const startX = layout.cx + Math.cos(layout.up + a) * out * face;
-        const startY = layout.cy + Math.sin(layout.up + a) * out;
+        const startX = own?.x ?? layout.cx + Math.cos(layout.up + a) * out * face;
+        const startY = own?.y ?? layout.cy + Math.sin(layout.up + a) * out;
         x = mixOf(startX, at.x + (16 + ((this.nameWidth[i] ?? 0) * end) / 2 - layout.ox) * nearer, t);
         y = mixOf(startY, at.y + (layout.safeTop + layout.head / 2 - layout.oy) * nearer, t);
-        s = mixOf(scale, end * nearer, t);
-        spin = a * (1 - t);
+        s = mixOf(own?.s ?? scale, end * nearer, t);
+        spin = own === null ? a * (1 - t) : 0;
       }
       each.style.visibility = 'visible';
       each.style.opacity = i === chosen || near === 0 ? '1' : String(Math.round(clamp01(1 - near * 3) * 4) / 4);
       each.style.transform = `translate(-50%, -50%) translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${spin.toFixed(4)}rad) scale(${(s * (face < 1 ? Math.max(0.05, face) : 1)).toFixed(4)}, ${s.toFixed(4)})`;
-      const pose = near > 0 && i === chosen && Math.hypot(x - at.x, y - at.y) < layout.R * at.z ? 'page' : up > 0.3 ? 'up' : 'rim';
+      const pose = near > 0 && i === chosen && Math.hypot(x - at.x, y - at.y) < layout.R * at.z ? 'page' : high > 0.3 ? 'up' : 'rim';
       if (each.dataset.pose !== pose) each.dataset.pose = pose;
     });
   }
@@ -736,7 +881,9 @@ export class DiscEngine {
     const { layout, hub } = this;
     if (hub !== null) {
       const s = at.z / layout.near;
-      hub.style.transform = `translate(${(at.x - layout.dial).toFixed(2)}px, ${(at.y - layout.dial).toFixed(2)}px) scale(${(s * Math.max(0.02, face)).toFixed(4)}, ${s.toFixed(4)})`;
+      // (Halfway between two records the label is off the screen: there it changes sides, and its colour.)
+      const on = this.beside(shortTurn(0, this.place * MODULE_STEP + this.ring.angle) / MODULE_STEP, at.z);
+      hub.style.transform = `translate(${(at.x + on.x - layout.dial).toFixed(2)}px, ${(at.y + on.y - layout.dial).toFixed(2)}px) scale(${(s * Math.max(0.02, face)).toFixed(4)}, ${s.toFixed(4)})`;
     }
     const turned = this.dial.angle;
 
