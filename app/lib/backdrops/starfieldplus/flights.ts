@@ -70,6 +70,7 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     // (A flight from another system by how far it is in the galaxy; one inside the system by the system's own numbers.)
     const far = Math.hypot(visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z) / (same ? 1 : state.ruler.g);
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
+    if (same && planet < 0 && was.planet >= 0) state.visit.left = was.planet;
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
   // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's

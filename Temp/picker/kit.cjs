@@ -43,4 +43,10 @@ function find(me, worlds, good, { nth = 0, hottest = false } = {}) {
   }
   throw new Error(`no such system: ${JSON.stringify(all)}, worlds a sun: ${me.g.systems.map((s) => s.planets.length).join('')}`);
 }
-module.exports = { open, find, png, ROOT };
+/** Suns that shine now and have so many worlds, the first `n`. */
+function suns(me, n, least = 2) {
+  const { g } = me, { sunHere } = me.L('starfieldplus/sun-now.ts'), { sunOn } = me.L('starfieldplus/state.ts'), count = Number(me.values().systems), out = [];
+  for (let k = 0; k < g.systems.length && out.length < n; k += 1) { const sun = sunHere(g, k); if (sunOn(g, k, count) && g.sb.how[k] === 0 && (sun === null || (sun.state === 'shining' && sun.size <= 1.5)) && g.systems[k].planets.length >= least) out.push(k); }
+  return out;
+}
+module.exports = { open, find, suns, png, ROOT };

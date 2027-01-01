@@ -177,6 +177,101 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: none;
 }
 
+/* THE PICKER (SystemList.tsx): a sun and its worlds, over the corner's words and as they are: on the player's own black field, behind every window. A card is a key; the picked one opens. Short of room
+   (`data-tight`) the second lines go, but for the picked one's. Its room is there before it is seen. */
+.system-list {
+  position: fixed;
+  left: calc(var(--spacing) * 3);
+  bottom: calc(var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) + var(--spacing) * 2);
+  width: calc(24 * var(--text-system-name) * 0.62);
+  max-height: calc(100vh - var(--top-bar, 0px) - var(--system-foot, calc(var(--bottom-bar, 3.5rem) + var(--spacing))) - var(--spacing) * 6);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  color: var(--color-ink-bar);
+  user-select: none;
+  opacity: 0;
+  transition: opacity 400ms linear;
+}
+.system-list[data-up='yes'] {
+  opacity: 1;
+}
+.system-list[data-up='no'] {
+  pointer-events: none;
+}
+.system-key {
+  display: block;
+  width: 100%;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  text-align: left;
+  cursor: pointer;
+}
+.system-key:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.system-name,
+.system-line {
+  display: block;
+}
+.system-name {
+  font-size: var(--text-system-name);
+  line-height: 1.2;
+  color: var(--color-sun);
+}
+.system-line,
+.system-more {
+  font-size: var(--text-system-line);
+  line-height: 1.35;
+}
+.system-list[data-tight='yes'] .system-key:not([aria-current='true']) .system-line {
+  display: none;
+}
+.system-key:hover:not(:disabled) .system-name,
+.system-key:focus-visible .system-name {
+  text-decoration: underline;
+}
+.system-key[aria-current='true'] {
+  background: var(--color-ink-bar);
+  color: var(--color-hardware);
+}
+.system-key[aria-current='true'] .system-name {
+  color: var(--color-hardware);
+}
+.system-more {
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+}
+.system-fact {
+  display: flex;
+  justify-content: space-between;
+  column-gap: calc(var(--spacing) * 3);
+}
+.system-moons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--spacing);
+}
+.system-moon {
+  min-width: calc(var(--spacing) * 7);
+  min-height: calc(var(--spacing) * 7);
+  font-size: var(--text-system-name);
+  color: var(--color-sun);
+  cursor: pointer;
+}
+.system-moon:hover,
+.system-moon:focus-visible {
+  text-decoration: underline;
+}
+.system-moon[aria-pressed='true'] {
+  background: var(--color-sun);
+  color: var(--color-hardware);
+}
+@media (prefers-reduced-motion: reduce) {
+  .system-list {
+    transition: none;
+  }
+}
+
 /* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
    underlined under the pointer or the keyboard. Larger than the words over it, in the ink of a key on black, with room to press. */
 .corner-keys {

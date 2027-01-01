@@ -101,7 +101,7 @@ export function lineOf(state: StarState, k: number, p: number): { least: number;
   const it = PICKS.get(state)?.of.get(k), own = it?.own[p] ?? 0, solid = PICKER.solid ? 1 : own;
   line.least = FINE.least + (UNBROKEN.least - FINE.least) * solid;
   line.most = FINE.most + (UNBROKEN.most - FINE.most) * solid;
-  line.light = 1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own);
+  line.light = (1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own)) * (1 + (PICKER.bright - 1) * own);
   return line;
 }
 
@@ -290,7 +290,7 @@ export function drawOrbit({
           if (away / gearG > farSys) return;
           const i = Math.floor(sy) * w + Math.floor(sx);
           // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)
-          const lit = ringLight(own, angle, away) * come * much;
+          const lit = Math.min(1, ringLight(own, angle, away) * come * much);
           const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
           if (lensX.length > 0 && beforeALens(sx, sy, away)) {
             laterAt.push(i);

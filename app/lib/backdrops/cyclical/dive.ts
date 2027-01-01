@@ -40,6 +40,10 @@ import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from
 import { CHART } from './chart';
 import { drawPostMap, MAP_SET, mapOn, postAfter, postBefore, postPutAway, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
+import { PICKER, PICKER_SET, pickerHas } from '../starfieldplus/picker';
+import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, type SystemSays } from '../system-list';
+import { drawNames } from './system-names';
+import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld } from './system-says';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
@@ -234,6 +238,8 @@ export type OmegaState = {
   stormsNamed?: { named: boolean };
   /** THE GALAXY'S MAP (`post-map.ts`): what the page was last told of a galaxy's map. */
   postTold?: { told: string };
+  /** THE PICKER: what its list was last told. */
+  systemTold?: { told: SystemSays | null };
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };
   aimIn?: number;
@@ -1622,7 +1628,8 @@ function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole:
 const DEAD: ReadonlySet<string> = new Set(['unlit', 'spent', 'swallowed']);
 function postAsked(state: OmegaState, values: Values): Asked | null {
   const { galaxy } = state;
-  // GALAXY MAP, as the settings have it now: at once, both ways.
+  // GALAXY MAP, as the settings have it now: at once, both ways. And WORLDS.
+  PICKER_SET.on = values.worlds === 'on';
   MAP_SET.on = values.galaxymap === 'on';
   if (galaxy !== null && !mapOn()) postPutAway(galaxy);
   const structure = !mapOn() || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
@@ -1728,6 +1735,11 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const post = there >= 1 ? postAsked(state, gv) : null;
   if (post !== null) drawPostMap(post, pixels, palette, env.ground ?? 0, env.still === true);
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
+  if (pickerHas('names') || pickerHas('list')) {
+    // THE PICKER: what is read here, and its names (`system-says.ts`, `system-names.ts`).
+    const read = pickerStep(galaxy, gv, !state.dark && scaleOf(state) >= 2, env.still === true, state.edit?.version ?? 0);
+    if (pickerHas('names')) drawNames(galaxy, read, pixels, palette, env, omegaEngine.cell(values));
+  }
   if (LOOK_BACK.on) handOnSky(galaxy, pixels, env);
   roomWatch(state, galaxy);
 }
@@ -1997,6 +2009,20 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     GALAXY_MAP.on = true;
     return;
   }
+  // THE PICKER: pointed at in its list, or the page set out for a room: no touch either.
+  if (action === PICKER_ON) {
+    if (!PICKER.on || state.systemTold === undefined) state.systemTold = { told: { ...NOWHERE } };
+    PICKER.on = true;
+    return;
+  }
+  if (action.startsWith(WORLD_OVER)) {
+    if (state.galaxy !== null) overSaid(state.galaxy, Number(action.slice(WORLD_OVER.length)));
+    return;
+  }
+  if (action.startsWith(WORLD_HUSH)) {
+    PICKER_SET.hushed = action.slice(WORLD_HUSH.length) === '1';
+    return;
+  }
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) {
@@ -2123,6 +2149,13 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   const gv = galaxyValues(state, values);
+  // THE PICKER: a card of its list pressed, or a moon's key. The big card of another body goes with it.
+  if (action.startsWith(WORLD_PICK) || action.startsWith(WORLD_MOON)) {
+    const moon = action.startsWith(WORLD_MOON), which = Number(action.slice((moon ? WORLD_MOON : WORLD_PICK).length));
+    if (!(moon ? pickMoon(galaxy, which, gv) : pickWorld(galaxy, which, gv)) || moon) return;
+    if (state.edit !== null && state.edit !== undefined) actEdit(state, EDIT_CLOSE, values);
+    return;
+  }
   // THE GALAXY'S MAP: a great sun's name clicked is that sun clicked; any other touch puts the map out.
   const post = postAsked(state, gv);
   if (post !== null && action.startsWith(POST_ACTION)) {
@@ -3012,6 +3045,13 @@ function withPosts(state: OmegaState, base: unknown): unknown {
   return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };
 }
 
+/** THE PICKER: and what its list says, when that changes (`system-says.ts`). */
+function withSystem(state: OmegaState, base: unknown): unknown {
+  if (!pickerHas('list') && state.systemTold === undefined) return base;
+  const system = pickerSays(state.rung === 'galaxy' && !state.dark ? state.galaxy : null, (state.systemTold ??= { told: null }));
+  return system === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), system };
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   keeps: true,
   id: 'cyclical',
@@ -3069,7 +3109,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, off its rung, or the picture going dark: said once, none.)
-  marks: (state, values, env) => withPosts(state, stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy' && !state.dark, (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values))),
+  marks: (state, values, env) => withSystem(state, withPosts(state, stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy' && !state.dark, (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)))),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

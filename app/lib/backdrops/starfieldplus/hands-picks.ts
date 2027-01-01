@@ -9,6 +9,7 @@ import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
 import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, topOf, waysOut, zoomLeast, zoomMost } from './framing';
 import { gulfRolled } from './long-roll';
 import { nearly } from './near-ways';
+import { NAMED, nameUnder } from './picker';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
 import { stormUnder } from './storms';
@@ -93,6 +94,9 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
+    // (THE PICKER: and before that, a name is its world.)
+    const name = nameUnder(state, x, y);
+    if (name > -2) return [NAMED.k, name];
     const star = farStarUnder(x, y);
     return star < 0 ? null : [star, -1];
   }
@@ -246,7 +250,7 @@ function pickedInVisit(state: StarState, visit: Visit, x: number, y: number): nu
     const gap = Math.hypot(state.pickX[p] - x, state.pickY[p] - y);
     if (gap < Math.max(3.5, state.pickR[p] + 2) && gap < bestGap) [best, bestGap] = [p, gap];
   }
-  return best;
+  return best === -2 && NAMED.k === visit.system ? nameUnder(state, x, y) : best;
 }
 
 /**

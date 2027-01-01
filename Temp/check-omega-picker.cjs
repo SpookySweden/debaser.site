@@ -11,7 +11,7 @@
 'use strict';
 const assert = require('node:assert/strict'), { spawn } = require('node:child_process');
 const { open, find, ROOT } = require('./picker/kit.cjs'), { loader } = require('./no-hitch/kit.cjs');
-const BASE = '509f2164a', argv = process.argv.slice(2), opt = (n) => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
+const BASE = '7788e6d21', argv = process.argv.slice(2), opt = (n) => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
 const LAW = 'starfieldplus/orbit-dots.ts', DRAW = 'starfieldplus/draw-orbits.ts', SWITCH = 'starfieldplus/picker.ts';
 const PLANTS = {
   fewer: [LAW, 'const DEEPEST = 31;', 'const DEEPEST = 4;', 'gaps'],
@@ -116,13 +116,15 @@ const test = {
   pick() {
     const L = loader(ROOT, plants), D = L(DRAW), P = L(SWITCH); P.PICKER.lines = true;
     const state = { features: { omega: true }, rushing: false, clock: 0, visit: null }, go = (still) => { state.clock += still ? 0 : 1 / 60; D.pickLines(state, still); return [0, 1, 2].map((p) => { const l = D.lineOf(state, 7, p); return [l.least, l.light]; }); };
-    let was = go(false), worst = 0, n = 0; const to = (visit, still, pictures) => { state.visit = visit; for (let q = 0; q < pictures; q += 1) { const now = go(still); now.forEach(([a, b], i) => { worst = Math.max(worst, Math.abs(a - was[i][0]) / 1.3, Math.abs(b - was[i][1]) / 0.4); }); was = now; n += 1; } return was; };
+    const B0 = P.PICKER.bright; let was = go(false), worst = 0, n = 0; const to = (visit, still, pictures) => { state.visit = visit; for (let q = 0; q < pictures; q += 1) { const now = go(still); now.forEach(([a, b], i) => { worst = Math.max(worst, Math.abs(a - was[i][0]) / 1.3, Math.abs(b - was[i][1]) / (B0 - 0.6)); }); was = now; n += 1; } return was; };
     const at = (planet) => ({ system: 7, planet });
     assert.deepEqual(to(null, false, 5), [[2, 1], [2, 1], [2, 1]], 'pick: none picked');
+    // (The picked one is so much brighter than its orbit's own light.)
+    const B = P.PICKER.bright; assert.ok(B > 1, 'pick: the picked line is the brighter');
     const near = (list, want, what) => list.forEach((l, i) => l.forEach((x, j) => assert.ok(Math.abs(x - want[i][j]) < 1e-6, `pick: ${what}: ${JSON.stringify(list)}`)));
-    near(to(at(1), false, 40), [[2, 0.6], [0.7, 1], [2, 0.6]], 'one picked'); near(to(at(2), false, 40), [[2, 0.6], [2, 0.6], [0.7, 1]], 'another'); near(to({ system: 3, planet: -1 }, false, 40), [[2, 1], [2, 1], [2, 1]], 'gone from there');
+    near(to(at(1), false, 40), [[2, 0.6], [0.7, B], [2, 0.6]], 'one picked'); near(to(at(2), false, 40), [[2, 0.6], [2, 0.6], [0.7, B]], 'another'); near(to({ system: 3, planet: -1 }, false, 40), [[2, 1], [2, 1], [2, 1]], 'gone from there');
     assert.ok(worst <= 0.1, `pick: a line comes over by ${(100 * worst).toFixed(0)} of 100 of its way in one picture`);
-    state.visit = at(0); near(go(true), [[0.7, 1], [2, 0.6], [2, 0.6]], 'less motion: at once');
+    state.visit = at(0); near(go(true), [[0.7, B], [2, 0.6], [2, 0.6]], 'less motion: at once');
     say(`ok pick   ${n} pictures: a line comes over by at most ${(100 * worst).toFixed(1)} of 100 a picture; with less motion at once`);
   },
   air() {

@@ -160,7 +160,7 @@ export function standOnWay(state: StarState, visit: Visit, camera: Vec, target: 
 const FLIGHT = { rate: 2.1, ramp: 0.16 };
 /** How near its sun a flight may come: this share of the way from it to the world, or so many of its radii where that is more, but never past `most` of that way. */
 const SUN = { share: 0.25, radii: 8, most: 0.6 };
-type Leg = { start: number; near: number; end: number; side: Line | null };
+type Leg = { start: number; near: number; end: number; side: Line | null; off?: Line };
 const LEGS = new WeakMap<Visit, Leg>();
 
 /** Where a flight sets off and ends: by the logarithm of how far on it is over how far it has to go (`near` under 0: it sets off right beside something, and leaves that as gently as it comes to the world). */
@@ -210,7 +210,40 @@ export function flyToWorld(state: StarState, visit: Visit, camera: Vec, target: 
   };
   const t = gone(visit.arrive);
   let p = at(t);
-  // Never by its sun: pushed off it, to the side it passes on, by less and less as it is farther off.
+  p = clearSun(state, visit, leg, at, t, p, wide);
+  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+}
+
+/**
+ * Back out from a world to its whole system: farther from that world by the same share every moment, round its sun and never by it, and at the end just where the system is looked at from, `distance` from the sun along `f`.
+ */
+export function flyFromWorld(state: StarState, visit: Visit, camera: Vec, target: Vec, f: Line, distance: number): void {
+  const { from } = visit;
+  const sun = sunOf(state, visit), system = state.systems[visit.system], planet = system.planets[visit.left as number];
+  placeOnOrbit(planet, simTime(state), was);
+  stretched(state, system, planet, sun.x, sun.y, sun.z, was, NO_MOON, was);
+  let leg = LEGS.get(visit);
+  if (leg === undefined) {
+    // (Where it stood from that world as it set off: kept, for the world goes on round its sun meanwhile, and the view with it.)
+    LEGS.set(visit, (leg = { start: 0, near: 0, end: 0, side: null, off: [from.x - was.x, from.y - was.y, from.z - was.z] }));
+    const ends = Math.hypot(target.x - f[0] * distance - was.x, target.y - f[1] * distance - was.y, target.z - f[2] * distance - was.z);
+    visit.seconds = Math.max(visit.seconds, Math.log(Math.max(1, ends / Math.max(1e-9, Math.hypot(...(leg.off as Line))))) / (1 - FLIGHT.ramp) / FLIGHT.rate);
+  }
+  const off = leg.off as Line, away = Math.max(1e-9, Math.hypot(...off));
+  const out: Line = [was.x - sun.x, was.y - sun.y, was.z - sun.z];
+  const to: Line = [target.x - f[0] * distance - was.x, target.y - f[1] * distance - was.y, target.z - f[2] * distance - was.z];
+  const long = Math.max(1e-9, Math.hypot(...to));
+  const a: Line = [off[0] / away, off[1] / away, off[2] / away], b: Line = [to[0] / long, to[1] / long, to[2] / long];
+  const at = (t: number): Line => {
+    const by = Math.exp(Math.log(away) * (1 - t) + Math.log(long) * t), [x, y, z] = round(a, b, smooth(0, 1, t));
+    return [out[0] + x * by, out[1] + y * by, out[2] + z * by];
+  };
+  const t = gone(visit.arrive), p = clearSun(state, visit, leg, at, t, at(t), Math.max(1e-9, Math.hypot(...out)));
+  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+}
+
+/** Never by its sun: `p`, `t` of the way along `at`, pushed off it to the side it passes on, by less and less as it is farther off. `wide`: how far out the world is. */
+function clearSun(state: StarState, visit: Visit, leg: Leg, at: (t: number) => Line, t: number, p: Line, wide: number): Line {
   const radius = state.systems[visit.system].radius * state.drawnSize;
   const ends = Math.min(Math.hypot(...at(0)), Math.hypot(...at(1)));
   const keep = Math.min(SUN.most * ends, Math.max(SUN.share * wide, SUN.radii * radius));
@@ -229,7 +262,7 @@ export function flyToWorld(state: StarState, visit: Visit, camera: Vec, target: 
   const off = Math.hypot(...p);
   if (off < reach) {
     const push = keep * (1 - smooth(0, reach, off));
-    p = [p[0] + leg.side[0] * push, p[1] + leg.side[1] * push, p[2] + leg.side[2] * push];
+    return [p[0] + leg.side[0] * push, p[1] + leg.side[1] * push, p[2] + leg.side[2] * push];
   }
-  [camera.x, camera.y, camera.z] = [sun.x + p[0], sun.y + p[1], sun.z + p[2]];
+  return p;
 }

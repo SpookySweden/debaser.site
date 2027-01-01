@@ -67,7 +67,7 @@ function readPalette(): Palette {
 }
 
 /**
- * What is solid just now, in cells. Behind the page: the site window, the docked windows, and the strips along the top and
+ * What is solid just now, in cells. Behind the page: the site window, the docked windows, OMEGA's list of worlds, and the strips along the top and
  * bottom. On a stage (round a fullscreen video): whatever in the fullscreen box is marked `data-backdrop-solid`, the picture.
  */
 function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
@@ -76,7 +76,7 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
     const box = { x0: Math.max(0, Math.floor(left / cell)), y0: Math.max(0, Math.floor(top / cell)), x1: Math.min(w, Math.ceil(right / cell)), y1: Math.min(h, Math.ceil(bottom / cell)) };
     if (box.x1 > box.x0 && box.y1 > box.y0) boxes.push(box);
   };
-  for (const element of document.querySelectorAll(stage ? '[data-backdrop-solid]' : '[data-site-window="frame"], [data-dock-window]')) {
+  for (const element of document.querySelectorAll(stage ? '[data-backdrop-solid]' : '[data-site-window="frame"], [data-dock-window], [data-system-list][data-room]')) {
     // A window folded away keeps its box, only unseen (your room's X folds it so its video plays on: `invisible` in
     // DockWindow.tsx): what can't be seen is not solid. The water used to keep going round a room that was closed until
     // the page was loaded again (list 4, Luke: "fluid seems to obey a closed room winodw sometimes").
@@ -416,7 +416,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const wheelOver = (event: WheelEvent) => {
       // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
       // (A storm's name, StormTags, the same: through the one roller, or a trackpad's every few pixels would be a notch.)
-      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags], [data-post-names]') !== null);
+      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags], [data-post-names], [data-system-list]:not([data-scrolls])') !== null);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
