@@ -618,7 +618,7 @@ export function* matterSteps(): Steps<Float32Array> {
     return seed / 4294967296;
   };
   for (let b = 0; b < BANDS; b += 1) {
-    if (b % 10 === 9) yield;
+    if (b % 4 === 3) yield;
     const whole = 0.45 + 0.55 * random();
     const waves = Array.from({ length: 7 }, (_, n) => ({ many: Math.round(1 + n * n * 0.9 + random() * 3), at: random() * 6.283, much: 1 / (1 + n * 0.55) }));
     for (let a = 0; a < ROUND; a += 1) {
@@ -627,11 +627,13 @@ export function* matterSteps(): Steps<Float32Array> {
       out[b * ROUND + a] = whole * clamp01(0.55 + v * 0.22);
     }
   }
+  yield;
   // Each band a little of its neighbours, so they run into one another.
   for (let b = BANDS - 1; b > 0; b -= 1) for (let a = 0; a < ROUND; a += 1) out[b * ROUND + a] = out[b * ROUND + a] * 0.65 + out[(b - 1) * ROUND + a] * 0.35;
   yield;
   // And all of it grains and streaks, not a glow: lit ones, and gaps.
   for (let b = 0; b < BANDS; b += 1) {
+    if (b % 16 === 15) yield;
     let g = random();
     const row = out.subarray(b * ROUND, (b + 1) * ROUND);
     const rough = 0.4 + 0.5 * clamp01((bandRadius(b) - 3) / 5);
@@ -661,9 +663,25 @@ let armsFor = '';
 /** Those of the last holes drawn. */
 const waves = new Map<string, [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]>();
 const MOST_WAVES = 6;
+const armsKey = (arms: readonly number[]): string => arms.map((a) => a.toFixed(3)).join();
+/** What `setArms` would make for these, made ahead a few bands at a time (NO HITCH): in lists of its own, which are put with the kept ones only once they are whole. */
+export function* armsSteps(arms: readonly number[]): Steps<void> {
+  const key = armsKey(arms);
+  if (waves.has(key)) return;
+  const [made, roof] = [new Float32Array(BANDS * WAVES), new Float32Array(BANDS * WAVES)];
+  for (let b = 0; b < BANDS; b += 1) {
+    armsBand(made, b, arms);
+    if (b % 12 === 11) yield;
+  }
+  yield;
+  mostAbout(made.map((v, n) => v * fallen[(n / WAVES) | 0]), roof, WAVES, 2, 2);
+  if (waves.has(key)) return;
+  if (waves.size >= MOST_WAVES) waves.clear();
+  waves.set(key, [made, roof]);
+}
 /** The arms: how far round each would be at one radius off. */
 export function setArms(arms: readonly number[]): void {
-  const key = arms.map((a) => a.toFixed(3)).join();
+  const key = armsKey(arms);
   if (key === armsFor) return;
   armsFor = key;
   const kept = waves.get(key);

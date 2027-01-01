@@ -18,7 +18,7 @@ import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../sta
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { matterSteps, setArms } from '../starfieldplus/grand';
+import { matterSteps, armsSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
 import { farLaid, farShown } from '../starfieldplus/draw-behind';
@@ -445,9 +445,11 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   }
   if (air !== null) {
     const grid = startClimate(air, 0, 0);
+    yield;
     for (let n = 0; n < 48; n += 1) {
       stepClimate(grid, air, 0);
-      if (n % 4 === 3) yield;
+      // (The first few are the slow ones.)
+      if (n < 4 || n % 4 === 3) yield;
     }
     // (That one alone, taken as caught up with the clock, or every step after would work out a frame's most of it.)
     grid.tick = tickAt(sky.clock, 0);
@@ -462,6 +464,8 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   yield* waySteps(sky.stars, FARSKY.stars);
   yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
   if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
+  yield;
+  yield* armsSteps([0, 2, 4]);
   setArms([0, 2, 4]);
   yield;
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
