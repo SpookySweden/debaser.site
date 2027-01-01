@@ -605,7 +605,7 @@ S.AUTO.on = false;
   const onesNow = Object.fromEntries(Object.keys(ONES).map((id) => [id, fnv(ones[id].pixels)]));
   if (JSON.stringify(onesNow) !== JSON.stringify(ONES)) console.log('COST with one black hole, now:', JSON.stringify(onesNow));
   for (const id of ['open', 'pbh', 'dark']) assert.equal(onesNow[id], gentlyNow[id], `${id}: before there is a hole the picture is the same with the older ones`);
-  for (const id of Object.keys(ONES)) assert.equal(onesNow[id], ONES[id], `${id}: with one black hole, the picture is the one pinned`);
+  for (const id of Object.keys(ONES)) assert.equal(onesNow[id], ONES[id], `${id}: with one black hole, the picture is the one pinned (now ${JSON.stringify(onesNow)})`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
   // on SERVER) is measured by the drive; this holds a looser line so a busy machine doesn't turn it red.
