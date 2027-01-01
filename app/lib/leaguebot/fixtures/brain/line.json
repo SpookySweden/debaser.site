@@ -1,0 +1,13 @@
+{
+  "madeUp": true,
+  "pct": 53.2,
+  "half": 1.1,
+  "sure": "fairly sure",
+  "meetings": 1234,
+  "patches": 3,
+  "changes": [
+    { "who": "mine", "patch": "26.23", "way": "stronger" },
+    { "who": "theirs", "patch": "26.24", "way": "weaker" }
+  ],
+  "countedTo": "2027-01-01"
+}

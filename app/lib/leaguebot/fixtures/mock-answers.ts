@@ -33,6 +33,8 @@ import lpUgg from './lp-ugg.json';
 import matchReview from './match-review.json';
 import matchReviewWhole from './match-review-whole.json';
 import matchupGuide from './matchup-guide.json';
+import brainLine from './brain/line.json';
+import type { FirstLine, Sure } from '../brain/line';
 import matches from './player-matches.json';
 
 /** OP.GG's app server's few LP points (what the server had before U.GG's snapshots, 2026-11-17). */
@@ -137,6 +139,13 @@ export async function mockDamageSplit(id: RiotId, target: SplitTarget): Promise<
 export async function mockMatchup(lane: Lane, mine: number, theirs: number): Promise<MatchupGuide> {
   await new Promise((resolve) => setTimeout(resolve, 200));
   return { ...(matchupGuide as MatchupGuide), lane, myChampionId: mine, opponentChampionId: theirs };
+}
+
+/** The patch brain's first line, made up (no count of U.GG's is ever in the repo), said for any matchup on the mock site. */
+export async function mockFirstLine(mine: number, theirs: number): Promise<FirstLine> {
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const { pct, half, sure, meetings, patches, countedTo, changes } = brainLine;
+  return { kind: 'said', mine, theirs, pct, half, sure: sure as Sure, meetings, patches, countedTo, changes: changes.map((c) => ({ championId: c.who === 'mine' ? mine : theirs, patch: c.patch, way: c.way as 'stronger' | 'weaker' })) };
 }
 
 /**
