@@ -9,7 +9,7 @@
  */
 import { LAND } from '../../fly-the-land';
 import type { StarSystem } from '../universe';
-import { BAKE_MS, type TerrainState, terrainWorld } from './globe';
+import { BAKE_MS, type TerrainState, dropDrawer, terrainWorld } from './globe';
 import type { World } from './planet';
 import { TILE, type WorldTiles, bakeSome } from './tiles';
 
@@ -62,6 +62,7 @@ function letGo(ts: TerrainState, key: string, w: World): void {
     ts.relook?.delete(key);
   }
   if (ts.rest !== undefined && ts.rest.seen === ts.seen.get(w.key)) ts.rest = undefined;
+  dropDrawer(ts, w.key);
   ts.worlds.delete(key);
   ts.seen.delete(w.key);
   ts.made?.delete(w.key);
@@ -101,8 +102,10 @@ export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to:
   if (old !== null && rests) {
     old.learns = old.retune = undefined;
     const goes = nextOf(old, '');
-    if (goes === null) moved.delete(old);
-    else letGo(old, ...goes);
+    if (goes === null) {
+      moved.delete(old);
+      dropDrawer(old);
+    } else letGo(old, ...goes);
     return;
   }
   let all = 0;

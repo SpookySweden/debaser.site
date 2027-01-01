@@ -2285,6 +2285,17 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
 }
 
+/**
+ * HOLD THE DRAWER. `drawOnce` makes its own functions anew for every picture, and the engine keeps the fast form of a function only as long as somebody holds one of them. Between two pictures
+ * nobody did: whenever a great clearing of memory fell there, the next picture was drawn by the slow forms, ten times slower (40 to 80 ms among ones of 12, once or twice on every way down).
+ * So the last picture's are held until the next one's are there. They hold that picture's world with them: whoever lets that world go drops them (`let-go.ts`).
+ */
+let held: { ts: TerrainState; key: string; drawer: readonly unknown[] } | null = null;
+/** The drawer let go, if it holds this sky's world `key` (not given: any world of that sky). */
+export function dropDrawer(ts: TerrainState, key?: string): void {
+  if (held !== null && held.ts === ts && (key === undefined || held.key === key)) held = null;
+}
+
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
@@ -5908,6 +5919,16 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   }
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);
+  // (HOLD THE DRAWER: every function of this scope, or the one left out is slow again after a clearing. `check-terrain-held-drawer` counts them.)
+  if (!warming) {
+    held = { ts, key: w.key, drawer: [
+      topOf, highEye, highLight, highInk, skyHue, lowOf, duskAt, dayAt, highDay, toneOf, secondPath, gridRay, sampleRow, sunMix, nearSun, sunCell,
+      skyK, skyVis, skyInk, skyCell, hazeAt, otherSuns, skyBlock, netAt, netRow, coresIn, glowEdge, upOf, clouded, glowRow, sunBlock, skyPlain, skyRun,
+      auroraOf, auroraBlock, deckBlock, deckCell, edge, airBlock, rimCell, nightOn, lightsOn, duskOn, glintBlock, glintOn, glintOf, turnedAt, sideAt,
+      twoCell, twoRow, skyToward, skySeen, skyInto, seaSample, seaRow, seaRun, cloudHere, darkCell, darkRow, warmOf, warmRow, cloudInOne, general,
+      lightFp, generalBlock, dim, cloudInk, cloudWas, cloudCell, cloudRow, stormAt, qOf, rayGround, crispBlock, bandsFor, blockRow, glintRow,
+    ] };
+  }
   return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };
 }
 
