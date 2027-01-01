@@ -1,0 +1,226 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+/*
+ * The two sketches of a room on the phone (app/components/phone/rooms/try/), driven as a phone against a LOCAL mock dev server only:
+ *   node Temp/run-mock-drive.cjs scripts/drive-room-try.cjs --part <look|use|sizes> [--which a|b] [--theme dark|default] [--film real]
+ *   look    pictures of every evening, upright, on its side, with the keyboard, with each sheet
+ *   use     play, hold, say, next, leave, the phone's back; the player is never made again, and nothing ever lies on the picture
+ *   sizes   360, 390, 412, 430 upright and 640 to 932 on its side: nothing sideways, 44 px to touch, words 16 px and more
+ * The film is a stand-in that moves (GitHub's computers can't play YouTube); `--film real` leaves YouTube alone, for a picture at home.
+ */
+const { phone, until, sleep, ok, look, sheetOf, sideways, results, errors, PART, args, findChrome, chromium } = require('./drive-disc.cjs');
+
+const WHICH = args.includes('--which') ? [args[args.indexOf('--which') + 1]] : ['a', 'b'];
+const REAL = args.includes('--film') && args[args.indexOf('--film') + 1] === 'real';
+const EVENINGS = ['two', 'alone', 'six', 'nothing', 'song', 'guest'];
+
+/** YouTube's player as the site asks for it, with a film of our own: plain fields that move. */
+const STAND_IN = `(() => {
+  const film = '<style>html,body{margin:0;height:100%;overflow:hidden;background:#123}i{position:absolute;inset:0;background:linear-gradient(90deg,#234 50%,#465 50%);background-size:120px 100%;animation:m 2s linear infinite}b{position:absolute;left:40%;top:30%;width:20%;height:40%;background:#db8;animation:n 3s ease-in-out infinite alternate}@keyframes m{to{background-position:120px 0}}@keyframes n{to{transform:translateX(120%)}}body.held *{animation-play-state:paused}</style><i></i><b></b>';
+  class Player {
+    constructor(mount, options) {
+      window.__made = (window.__made ?? 0) + 1;
+      this.options = options; this.at = 0; this.since = 0; this.state = -1; this.quiet = false; this.loud = 100;
+      this.frame = document.createElement('iframe');
+      this.frame.srcdoc = film; this.frame.width = options.width; this.frame.height = options.height; this.frame.style.border = '0';
+      mount.replaceWith(this.frame);
+      this.frame.addEventListener('load', () => this.held(this.state !== 1));
+      setTimeout(() => { options.events.onReady?.({ target: this }); if (options.playerVars.autoplay) this.playVideo(); }, 60);
+    }
+    held(yes) { this.frame.contentDocument?.body?.classList.toggle('held', yes); }
+    say(state) { this.state = state; this.held(state !== 1); this.options.events.onStateChange?.({ data: state, target: this }); }
+    playVideo() { this.since = performance.now(); this.say(1); }
+    pauseVideo() { this.at = this.getCurrentTime(); this.say(2); }
+    stopVideo() { this.pauseVideo(); }
+    getCurrentTime() { return this.state === 1 ? this.at + (performance.now() - this.since) / 1000 : this.at; }
+    seekTo(to) { this.at = to; this.since = performance.now(); }
+    getDuration() { return 888; } getPlayerState() { return this.state; } getIframe() { return this.frame; }
+    mute() { this.quiet = true; } unMute() { this.quiet = false; } isMuted() { return this.quiet; }
+    setVolume(to) { this.loud = to; } getVolume() { return this.loud; }
+    setPlaybackRate() {} getPlaybackRate() { return 1; } getVideoData() { return { isLive: false }; } setSize() {}
+    getOption() { return undefined; } setOption() {} loadModule() {} unloadModule() {} getAvailableQualityLevels() { return []; } getPlaybackQuality() { return 'auto'; } getVideoLoadedFraction() { return 1; }
+    destroy() { this.frame.remove(); }
+  }
+  window.YT = { Player, PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 }, ready: (then) => then() };
+  window.onYouTubeIframeAPIReady?.();
+})();`;
+
+const SIDE = { width: 844, height: 390 };
+const room = (which, evening) => `/m/disc/room?try=${which}&with=${evening}`;
+async function ready(browser, which, evening, size = {}) {
+  const all = await phone(browser, size);
+  if (!REAL) {
+    await all.context.route('**/*youtube*/**', (route) => (/iframe_api/.test(route.request().url()) ? route.fulfill({ status: 200, contentType: 'text/javascript', body: STAND_IN }) : route.abort()));
+  }
+  await all.context.addInitScript(() => {
+    if (window.location.protocol === 'http:') window.localStorage.setItem('debaser.disc.returned.v1', '1');
+  });
+  await all.go(room(which, evening));
+  await all.page.waitForSelector(`[data-room-try="${which}"]`);
+  await sleep(1500);
+  return all;
+}
+/** The keyboard, as far as a browser without one can show it: the screen is that much lower while a field is written in. */
+const keyboard = async (page, size, up) => { await page.setViewportSize({ width: size.width, height: up ? size.height - 300 : size.height }); await sleep(500); };
+/** Whatever an eye would see lying on the picture: at nine spots of it, what is on top there. */
+const onPicture = (page) => page.evaluate(() => {
+  const box = document.querySelector('[data-rt-picture]');
+  const r = box.getBoundingClientRect();
+  const found = new Set();
+  for (const x of [0.06, 0.5, 0.94]) for (const y of [0.06, 0.5, 0.94]) {
+    const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+    if (top === null || !box.contains(top)) found.add(top === null ? 'off the screen' : `${top.tagName} ${top.className}`);
+  }
+  return { on: [...found].join(', '), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) };
+});
+const made = (page) => page.evaluate(() => window.__made ?? 0);
+const playing = (page) => page.evaluate(() => document.querySelector('[data-rt-play]')?.textContent === 'PAUSE');
+
+const PARTS = {
+  async look(browser) {
+    for (const which of WHICH) {
+      for (const evening of EVENINGS) {
+        const { context, page } = await ready(browser, which, evening);
+        if (!['nothing', 'song'].includes(evening)) await page.locator('[data-rt-play]').tap();
+        await sleep(REAL ? 9000 : 600);
+        await look(page, `${which}-${evening}`);
+        if (evening === 'two') {
+          if (which === 'a') {
+            await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 620, behavior: 'instant' }));
+            await sleep(400);
+            await look(page, 'a-two-further-down');
+            await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 0, behavior: 'instant' }));
+          }
+          await page.locator('[data-rt-more]').tap();
+          await sleep(500);
+          await look(page, `${which}-two-more`);
+          await page.goBack();
+          await sleep(400);
+          if (which === 'b') {
+            await page.locator('[data-rt-then]').tap();
+            await sleep(500);
+            await look(page, 'b-two-next');
+            await page.goBack();
+            await sleep(400);
+          }
+          await page.locator('[data-rt-say]').tap();
+          await keyboard(page, { width: 390, height: 844 }, true);
+          await look(page, `${which}-two-writing`);
+          await keyboard(page, { width: 390, height: 844 }, false);
+        }
+        if (evening === 'six' && which === 'b') {
+          await page.locator('[data-rt-talk]').tap();
+          await sleep(500);
+          await look(page, 'b-six-talk');
+          await page.goBack();
+          await sleep(300);
+        }
+        if (['two', 'six', 'nothing'].includes(evening)) {
+          await page.setViewportSize(SIDE);
+          await sleep(900);
+          await look(page, `${which}-${evening}-side`);
+          if (evening === 'two') {
+            const more = page.locator('[data-rt-more]');
+            if ((await more.count()) > 0) { await more.tap(); await sleep(500); await look(page, `${which}-two-side-more`); }
+          }
+        }
+        await context.close();
+      }
+    }
+  },
+
+  async use(browser) {
+    for (const which of WHICH) {
+      const { context, page } = await ready(browser, which, 'two');
+      await page.locator('[data-rt-play]').tap();
+      ok(`${which}: one touch plays`, (await until(() => playing(page), 4000)) === true);
+      const clear = async (when) => { const there = await onPicture(page); ok(`${which}: nothing lies on the picture, ${when}`, there.on === '', `${there.w}x${there.h} at ${there.top} ${there.on}`); return there; };
+      const still = await clear('as one comes in');
+      if (which === 'a') {
+        await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 700, behavior: 'instant' }));
+        await sleep(300);
+        const down = await clear('far down the page');
+        ok('a: the picture stands still while one reads', down.top === still.top, `${still.top} then ${down.top}`);
+        await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 0, behavior: 'instant' }));
+      }
+      await page.locator('[data-rt-more]').tap();
+      await page.waitForSelector('[data-rt-sheet]');
+      await sleep(400);
+      const under = await clear('with MORE open');
+      ok(`${which}: the picture stands still as MORE opens`, under.top === still.top && under.h === still.h);
+      await page.goBack();
+      ok(`${which}: the phone's back shuts MORE and stays in the room`, (await until(async () => (await page.locator('[data-rt-sheet]').count()) === 0, 3000)) === true && /\/m\/disc\/room/.test(page.url()), page.url());
+      await page.locator('[data-rt-say]').tap();
+      ok(`${which}: one touch and one can write`, (await until(() => page.evaluate(() => document.activeElement?.hasAttribute('data-rt-field')), 3000)) === true);
+      await keyboard(page, { width: 390, height: 844 }, true);
+      await clear('with the keyboard up');
+      const line = await page.evaluate(() => { const r = document.querySelector('.rt-writer').getBoundingClientRect(); return [Math.round(r.bottom), window.innerHeight]; });
+      ok(`${which}: the line one writes on stands on the keyboard`, Math.abs(line[0] - line[1]) < 2, line.join(' of '));
+      await page.fill('[data-rt-field]', 'Is that her dragon?');
+      await page.locator('[data-rt-send]').tap();
+      await keyboard(page, { width: 390, height: 844 }, false);
+      const newest = which === 'a' ? '.rt-page > .rt-said li:first-child' : '.rt-under > span:first-child';
+      ok(`${which}: what one said stands first, right under the picture`, (await until(async () => /YOU[\s\S]*Is that her dragon\?/.test(await page.locator(newest).innerText()), 3000)) === true, await page.locator(newest).innerText());
+      const before = await made(page);
+      await page.setViewportSize(SIDE);
+      await sleep(700);
+      const turned = await clear('on its side');
+      ok(`${which}: on its side the picture is larger than upright`, turned.h > still.h, `${still.w}x${still.h} then ${turned.w}x${turned.h}`);
+      ok(`${which}: nothing sideways on its side`, (await sideways(page)) <= 1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await sleep(700);
+      ok(`${which}: turning, writing and sheets never made the player again, and it plays on`, (await made(page)) === before && before === 1 && (await playing(page)), `${before} then ${await made(page)}`);
+      if (which === 'b') await page.locator('[data-rt-then]').tap();
+      await page.locator('[data-rt-next]').first().tap();
+      ok(`${which}: what comes next plays at a touch in one's own room`, (await until(async () => /Tears of Steel/.test(await page.locator('[data-room-try] .rt-title').first().innerText()) && (await playing(page)), 6000)) === true);
+      await context.close();
+
+      const guest = await ready(browser, which, 'guest');
+      await guest.page.locator('[data-rt-say]').tap();
+      await guest.page.fill('[data-rt-field]', 'Hello');
+      await guest.page.locator('[data-rt-send]').tap();
+      ok(`${which}: somebody without a name is asked for one, the words kept`, /CALL YOU/.test(await guest.page.locator('.rt-writer').innerText()) && (await guest.page.inputValue('[data-rt-field]')) === 'Hello');
+      await guest.page.locator('[data-rt-leave]').tap();
+      ok(`${which}: LEAVE is in sight and leaves`, (await until(async () => /\/m\/disc\/stream/.test(guest.page.url()), 5000)) === true, guest.page.url());
+      await guest.context.close();
+    }
+  },
+
+  async sizes(browser) {
+    for (const which of WHICH) {
+      for (const [width, height] of [[360, 640], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [932, 430]]) {
+        const { context, page } = await ready(browser, which, 'six', { width, height });
+        const found = await page.evaluate(() => {
+          const box = document.querySelector('[data-room-try]');
+          const seen = (each) => each.offsetParent !== null && getComputedStyle(each).visibility !== 'hidden';
+          const keys = [...box.querySelectorAll('button')].filter(seen);
+          const words = [...box.querySelectorAll('p, span, strong, small, em, h2, h3, button, input')].filter((each) => seen(each) && !each.classList.contains('sr-only') && each.textContent.trim() !== '');
+          const foot = box.querySelector('.disc-foot').getBoundingClientRect();
+          return { small: keys.filter((each) => each.offsetHeight < 44 || each.offsetWidth < 44).map((each) => `${each.className} ${each.offsetWidth}x${each.offsetHeight}`), words: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 16).map((each) => `${each.className} ${getComputedStyle(each).fontSize}`), foot: Math.round(window.innerHeight - foot.bottom) };
+        });
+        const wide = await sideways(page);
+        const there = await onPicture(page);
+        ok(`${which} ${width}x${height}: nothing sideways, 44 px to touch, words 16 px, the foot line at the foot, the picture free`, wide <= 1 && found.small.length === 0 && found.words.length === 0 && Math.abs(found.foot) < 2 && there.on === '', `${wide} ${[...new Set([...found.small, ...found.words])].slice(0, 4).join('; ')} foot ${found.foot} picture ${there.w}x${there.h} ${there.on}`);
+        if (width === 360 || width === 640) await look(page, `${which}-${width}`);
+        await context.close();
+      }
+    }
+  },
+};
+
+(async () => {
+  if (PARTS[PART] === undefined) {
+    console.error(`drive-room-try: no part ${PART}`);
+    process.exit(2);
+  }
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    await PARTS[PART](browser);
+  } catch (error) {
+    ok('the run came to its end', false, String(error.stack ?? error.message).split('\n').slice(0, 4).join(' '));
+  }
+  ok('no page errors', errors.length === 0, `${errors.length}`);
+  await sheetOf(browser).catch((error) => console.log(`no sheet: ${error.message}`));
+  await browser.close();
+  console.log(`${results.filter(Boolean).length} of ${results.length}`);
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();
