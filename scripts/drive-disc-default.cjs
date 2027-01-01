@@ -252,6 +252,25 @@ const PARTS = {
     }
   },
 
+  /** FORUM's sort keys on the record: every one in sight, TOP pressed and how far back it looks; the tabs stay on the dial. */
+  async sort(browser) {
+    const { page } = await phone(browser);
+    await open(page, '/forum');
+    await ready(page);
+    const row = (label) => page.locator(`.disc-page[data-up] [role="group"][aria-label="${label}"] button`);
+    const seen = (label) => row(label).evaluateAll((keys) => keys.filter((key) => { const box = key.getBoundingClientRect(); return box.width > 0 && box.left >= 0 && box.right <= window.innerWidth; }).map((key) => key.textContent.trim()));
+    await until(async () => (await row('Sort').count()) > 0);
+    const sorts = await seen('Sort');
+    ok('forum: all six sort keys are in sight on the record', sorts.length === 6, sorts.join(' / '));
+    await row('Sort').filter({ hasText: /^TOP$/ }).click({ timeout: 10000 });
+    await until(async () => /sort=top/.test(at(page)));
+    const frames = await seen('Top of');
+    ok('forum: TOP is pressed, and how far back it looks is in sight', (await row('Sort').filter({ hasText: /^TOP$/ }).getAttribute('aria-pressed')) === 'true' && frames.length >= 5, `${at(page)}; ${frames.join(' / ')}`);
+    await sleep(600);
+    await look(page, 'forum-top');
+    ok('forum: the tabs stay on the dial, not in the page', (await seen('Board')).length === 0, 'Board');
+  },
+
   /** The desktop's moving background, fetched only where it is drawn (LazyBackdrops.tsx): still drawn on a computer, not on the record. */
   async desk(browser) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

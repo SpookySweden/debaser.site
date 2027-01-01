@@ -495,8 +495,15 @@
 }
 
 .disc-page :is(.phone-title-line, .phone-music-tabs),
-.disc-page .phone-media-chips > button:not([aria-haspopup]) {
+.disc-page .phone-media-chips:not([data-disc-shows]) > button:not([aria-haspopup]) {
   display: none;
+}
+
+/* A row the dial doesn't carry (FORUM's sort, and how far back TOP looks) is on the page, all of it in sight: here a
+   sideways swipe turns the record, so it wraps and does not scroll. */
+.disc-page [data-disc-shows] {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 /* What is pressed, and a post's title, in the heavier letters. */
