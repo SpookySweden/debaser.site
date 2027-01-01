@@ -143,7 +143,7 @@ const PARTS = {
   async use(browser) {
     for (const which of WHICH) {
       const { context, page } = await ready(browser, which, 'two');
-      await page.locator('[data-rt-play]').tap();
+      await page.locator('.rt-time [data-rt-play]').tap();
       ok(`${which}: one touch plays`, (await until(() => playing(page), 4000)) === true);
       const clear = async (when) => { const there = await onPicture(page); ok(`${which}: nothing lies on the picture, ${when}`, there.on === '', `${there.w}x${there.h} at ${there.top} ${there.on}`); return there; };
       const still = await clear('as one comes in');
@@ -238,7 +238,7 @@ const PARTS = {
   async speed(browser) {
     for (const which of WHICH) {
       const { context, page, cdp, swipe } = await ready(browser, which, 'six');
-      await page.locator('[data-rt-play]').tap();
+      await page.locator('.rt-time [data-rt-play]').tap();
       await until(() => playing(page), 4000);
       await sleep(1500);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
