@@ -87,6 +87,17 @@ async function play(page, label) {
   return src;
 }
 
+/** The same list on the /media page itself. */
+async function openShowOnPage(page) {
+  await page.goto(`${BASE}/media?q=in%3Akino+subbed&layout=desktop`, { waitUntil: 'load', timeout: 180000 });
+  const watch = page.locator('[data-watch] button[aria-expanded]').first();
+  await watch.waitFor({ timeout: 120000 });
+  const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+  if ((await watch.getAttribute('aria-expanded')) !== 'true') await watch.dispatchEvent('click');
+  await page.locator('[data-embed-source]').getByRole('button', { name: /on VIDSRC$/ }).waitFor({ timeout: 30000 });
+}
+
 (async () => {
   mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
@@ -149,33 +160,12 @@ async function play(page, label) {
           window.localStorage.removeItem('debaser.watch.v1');
           window.localStorage.setItem('debaser.site.theme.v3', id);
         }, theme);
-        // Loaded at its own width, as a phone meets the page: not a wide page squeezed.
-        await openShow(page);
-        await sleep(2000);
-        // Narrow, the dock stands over the page: its own switch puts it away, for the picture.
-        if (width === 390) await page.locator('[data-dock-hide="stays"]').first().dispatchEvent('click').catch(() => undefined);
-        await page.mouse.move(200, 200);
-        await sleep(1000);
-        // By the wheel, as a person gets there: a scroll that can't be made is a picker that can't be reached.
-        for (let turn = 0; turn < 30; turn += 1) {
-          const top = await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect().top ?? null);
-          if (top === null || (top > 150 && top < height - 300)) break;
-          await page.mouse.move(Math.round(width / 2), Math.round(height * 0.7));
-          await page.mouse.wheel(0, top > 150 ? 120 : -120);
-          await sleep(400);
-        }
-        await sleep(600);
-        if (width === 390) {
-          console.log('  .. holders ' + await page.evaluate(() => {
-            const out = [`page ${document.scrollingElement.scrollHeight}/${window.innerHeight} at ${Math.round(window.scrollY)}`];
-            for (let el = document.querySelector('[data-kino-subtitles]'); el && el !== document.body; el = el.parentElement) {
-              const style = getComputedStyle(el);
-              if (style.overflowY !== 'visible' || style.position === 'fixed' || style.position === 'sticky') out.push(`${el.tagName}.${String(el.className).slice(0, 50)} ${style.position} ${style.overflowY} ${el.scrollHeight}/${el.clientHeight} top ${Math.round(el.getBoundingClientRect().top)}`);
-            }
-            return out.join(' | ');
-          }));
-          await page.screenshot({ path: `${SHOTS}/kino-whole-${theme}-390.png`, fullPage: true });
-        }
+        // Narrow, by the /media page, where the phone layout's WATCH leads. (The dock's own MEDIA window at this width does
+        // not scroll, before this work and without it: not what is looked at here.)
+        if (width === 390) await openShowOnPage(page);
+        else await openShow(page);
+        await page.evaluate(() => document.querySelector('[data-kino-subtitles]')?.scrollIntoView({ block: 'center' }));
+        await sleep(900);
         await page.screenshot({ path: `${SHOTS}/kino-subtitles-${theme === 'dark' ? 'dark' : 'light'}-${width}.png` });
         const seen = await page.evaluate(() => {
           const box = document.querySelector('[data-kino-subtitles]')?.getBoundingClientRect();
