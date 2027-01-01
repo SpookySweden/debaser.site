@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FIELD_TIGHT, PLATE_MAIN } from '../lib/ui/controls';
 import { GUEST_NAME_MAX, guestNameLooksRight } from '../lib/watch/rules';
 import type { RoomGuest } from '../lib/watch/types';
+import { askWho, useSketch } from '../lib/door/try-store';
 import { nameRoomGuest } from '../lib/watch/use-room-guest';
 import AccountForms from './AccountForms';
 import PopoutWindow from './PopoutWindow';
@@ -15,6 +16,7 @@ import { explain, NOTE } from '../lib/ui/explain';
  * account has landed; a phone stacks the two, left side first.
  */
 export default function GuestWindow({ onNamed, onClose }: { onNamed: (guest: RoomGuest) => void; onClose: () => void }) {
+  const { which } = useSketch();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
@@ -45,7 +47,23 @@ export default function GuestWindow({ onNamed, onClose }: { onNamed: (guest: Roo
       <div className="grid gap-3 p-2 text-label text-ink sm:grid-cols-2" data-guest-window>
         <section className="min-w-0" data-guest-window-account>
           <h2 className="text-title font-bold">LOG IN OR CREATE AN ACCOUNT</h2>
-          <AccountForms stacked />
+          {which === null ? (
+            <AccountForms stacked />
+          ) : (
+            // The door's sketches (`?try=`, app/lib/door/try-store.ts): the walk comes up over the room, and the room is there after it.
+            <button
+              type="button"
+              className={PLATE_MAIN}
+              onClick={() => {
+                onClose();
+                void askWho('TALKING HERE');
+              }}
+              data-guest-door
+              data-explain="Opens the walk in, and brings you back to this room."
+            >
+              [ COME IN ]
+            </button>
+          )}
         </section>
         <section className="flex min-w-0 flex-col gap-2" data-guest-window-guest>
           <h2 className="text-title font-bold">OR BE A GUEST</h2>

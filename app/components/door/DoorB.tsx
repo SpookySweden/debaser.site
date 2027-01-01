@@ -8,7 +8,7 @@ import Face, { dyeOf } from './Face';
 import BackSheet from './BackSheet';
 import { FaceLookUp, SongLookUp } from './LookUp';
 import { stillAsked, useSeenHeight } from './use-door';
-import { ASKS, Keys, useWalk, WalkHead, WalkKey } from './walk';
+import { ASKS, Keys, NotNow, useStepBack, useWalk, Waits, WalkHead, WalkKey } from './walk';
 
 /**
  * Sketch B, THE CRATE. Everybody here is a sleeve in one crate, and one sleeve is empty. One writes one's name on it, then riffles
@@ -16,8 +16,9 @@ import { ASKS, Keys, useWalk, WalkHead, WalkKey } from './walk';
  */
 const IN_MS = 620;
 
-export default function DoorB({ phone }: { phone: boolean }) {
+export default function DoorB({ phone, onAway }: { phone: boolean; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
   const { draft, step, name, taken, ready, at, on } = useWalk();
+  const over = useStepBack(at, onAway !== undefined);
   const seen = useSeenHeight();
   const [back, setBack] = useState(false);
   const [going, setGoing] = useState(false);
@@ -43,6 +44,7 @@ export default function DoorB({ phone }: { phone: boolean }) {
 
   const goIn = () => {
     hush();
+    over();
     setGoing(true);
     window.setTimeout(() => comeIn(), stillAsked() ? 20 : IN_MS);
   };
@@ -108,11 +110,20 @@ export default function DoorB({ phone }: { phone: boolean }) {
           </div>
         ) : null}
         <div className="door-foot">
+          <Waits />
           {step === 'key' ? <Keys way="new" onDone={goIn} /> : <WalkKey step={step} name={name} taken={taken?.name ?? null} ready={ready} onOn={on} onBack={() => setBack(true)} />}
           {step === 'name' ? (
             <button type="button" className="door-word" onClick={() => setBack(true)} data-door-before data-explain="For somebody who already has a name here.">
               I HAVE BEEN HERE BEFORE
             </button>
+          ) : null}
+          {step === 'name' && onAway !== undefined ? (
+            <NotNow
+              onAway={() => {
+                over();
+                onAway();
+              }}
+            />
           ) : null}
         </div>
       </div>

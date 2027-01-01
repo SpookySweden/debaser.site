@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { goDisc } from '../../lib/disc/route';
-import { useSketch } from '../../lib/door/try-store';
+import { answerWho, askWho, forgetThen, offerName, useDoor, useSketch } from '../../lib/door/try-store';
+import { useRoomGuest } from '../../lib/watch/use-room-guest';
 import { belongsTo, endOf, type Way } from '../../lib/door/ways';
 import DoorA from './DoorA';
 import DoorB from './DoorB';
@@ -15,13 +16,29 @@ import './door.css';
 /** The sketches, put together: the door, the small face that leads to one's own page, and on a desktop a person's page. */
 export default function DoorStage({ pathname, way }: { pathname: string; way: Way }) {
   const { which, me } = useSketch();
+  const { what, then } = useDoor();
+  const guest = useRoomGuest();
   const router = useRouter();
   const phone = pathname.startsWith('/m');
   // The page somebody was sent, as they came: the door stays folded while they are on it.
   const [sent] = useState(way === 'peek' ? pathname : null);
-  const [asked, setAsked] = useState(false);
-  const stands = me === null && way !== 'open' && (asked || way === 'door' || sent === null || !belongsTo(sent, pathname));
+  // Whether the page can be read without a name: then one may also turn back to it from the walk.
+  const free = way === 'open' || (way === 'peek' && sent !== null && belongsTo(sent, pathname));
+  const stands = me === null && (what !== null || !free);
   const folded = me === null && !stands && way === 'peek';
+  const onAway = free ? () => answerWho(false) : undefined;
+
+  // Somebody who has talked in a room as a guest is that name here too.
+  const called = guest !== null && guest.named ? guest.label.replace(/ \[GUEST\]$/, '') : '';
+  useEffect(() => {
+    if (called !== '') offerName(called);
+  }, [called]);
+
+  useEffect(() => {
+    if (then === null) return;
+    const timer = window.setTimeout(forgetThen, 9000);
+    return () => window.clearTimeout(timer);
+  }, [then]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -49,8 +66,13 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
 
   return (
     <div ref={box} className="door-root" data-door-try={which ?? undefined} data-door-phone={phone || undefined}>
-      {stands ? which === 'a' ? <DoorA phone={phone} /> : <DoorB phone={phone} /> : null}
-      {folded ? <Folded end={endOf(pathname)} onAsk={() => setAsked(true)} /> : null}
+      {stands ? which === 'a' ? <DoorA phone={phone} onAway={onAway} /> : <DoorB phone={phone} onAway={onAway} /> : null}
+      {folded ? <Folded end={endOf(pathname)} onAsk={() => void askWho('')} /> : null}
+      {me !== null && then !== null ? (
+        <p className="door-then" role="status" data-door-then>
+          <strong>You are {me.name} now, back where you were.</strong> A sketch sends nothing; what you wrote is still there.
+        </p>
+      ) : null}
       {me !== null && !onOwn && (!phone || deck) ? (
         <button type="button" className="door-me" onClick={() => (phone ? goDisc('/you') : router.push(own))} data-door-me data-explain="Opens your own page.">
           <Face of={me} />

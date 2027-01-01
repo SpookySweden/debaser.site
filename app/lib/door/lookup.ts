@@ -1,8 +1,10 @@
 import type { ImageResult } from '../watch/chat-images';
-import { webSessionHeaders } from '../web/web-session';
 import type { Picture, Song } from './try-store';
 import { SONGS } from './try-people';
 import { MOVING, STILL, type FreePicture } from './try-pictures';
+import { mayAsk } from './words';
+
+export { mayAsk };
 
 /**
  * Looking up a face or a song by a word, for the door's sketches. Each asks its sources in turn and takes the first that answers;
@@ -11,10 +13,6 @@ import { MOVING, STILL, type FreePicture } from './try-pictures';
 export type Look = 'picture' | 'moving';
 export type Found<Thing> = { things: Thing[]; /** Where they are from, as it must be said beside them. */ from: string };
 
-/** Words that are not looked up at all, whatever a source would answer. (For the site itself: one list, kept on the server.) */
-const NOT_ASKED = /\b(sex\w*|porn\w*|nud(e|es|ity)|naked|xxx|hentai|nsfw|gore)\b/i;
-export const mayAsk = (words: string) => !NOT_ASKED.test(words);
-
 const WAIT_MS = 7000;
 const ask = async (address: string, init?: RequestInit) => {
   const answer = await fetch(address, { ...init, signal: AbortSignal.timeout(WAIT_MS) });
@@ -22,13 +20,21 @@ const ask = async (address: string, init?: RequestInit) => {
   return (await answer.json()) as unknown;
 };
 
-/** The site's own picture search: GIPHY for what moves, Wikimedia Commons for what does not. For people with an account. */
-async function ours(words: string, look: Look): Promise<Found<Picture>> {
-  const headers = await webSessionHeaders();
-  if (headers === null) throw new Error('no account');
-  const answer = (await ask(`/api/watch/images?kind=${look === 'moving' ? 'gif' : 'image'}&q=${encodeURIComponent(words)}`, { headers })) as { results?: ImageResult[] };
-  const things = (answer.results ?? []).map((each) => ({ src: each.url, small: each.thumb, moves: look === 'moving', title: each.title, by: '' }));
-  return { things, from: look === 'moving' ? 'Powered by GIPHY' : 'Wikimedia Commons' };
+/** What moves: GIPHY at its strictest, through the site (`app/api/door/gifs`), for somebody who has no account yet. */
+async function gifs(words: string): Promise<Found<Picture>> {
+  const answer = (await ask(`/api/door/gifs?q=${encodeURIComponent(words)}`)) as { results?: ImageResult[] };
+  return { things: (answer.results ?? []).map((each) => ({ src: each.url, small: each.thumb, moves: true, title: each.title, by: '' })), from: 'Powered by GIPHY' };
+}
+
+type ClevelandAnswer = { data?: { title?: string; creators?: { description?: string }[]; images?: { web?: { url?: string } } }[] };
+/** A museum's own open pictures (CC0), asked with no key: paintings, prints and things, when Openverse has had its ten questions of the day. */
+async function museum(words: string): Promise<Found<Picture>> {
+  const answer = (await ask(`https://openaccess-api.clevelandart.org/api/artworks/?q=${encodeURIComponent(words)}&cc0=1&has_image=1&limit=12&fields=title,creators,images`)) as ClevelandAnswer;
+  const things = (answer.data ?? []).flatMap((each) => {
+    const url = each.images?.web?.url;
+    return url === undefined || !url.startsWith('https://openaccess-cdn.clevelandart.org/') ? [] : [{ src: url, small: url, moves: false, title: each.title ?? '', by: each.creators?.[0]?.description ?? '' }];
+  });
+  return { things, from: 'Free pictures, by the Cleveland Museum of Art' };
 }
 
 type OpenverseAnswer = { results?: { title?: string; creator?: string; thumbnail?: string }[] };
@@ -47,9 +53,9 @@ function free(words: string, look: Look): Found<Picture> {
 }
 
 export async function lookUpPictures(words: string, look: Look): Promise<Found<Picture>> {
-  // (Openverse first for what stands still: it can leave out what is for adults, and Commons can't.)
-  for (const source of [...(look === 'picture' ? [() => openverse(words)] : []), () => ours(words, look)]) {
-    const found = await source().catch(() => null);
+  // (Never Wikimedia Commons' own search here: it can't leave out what is for adults.)
+  for (const source of look === 'moving' ? [gifs] : [openverse, museum]) {
+    const found = await source(words).catch(() => null);
     if (found !== null && found.things.length > 3) return found;
   }
   return free(words, look);

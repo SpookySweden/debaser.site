@@ -10,7 +10,7 @@ import Face, { dyeOf } from './Face';
 import BackSheet from './BackSheet';
 import { FaceLookUp, SongLookUp } from './LookUp';
 import { stillAsked, useLately, useSeenHeight } from './use-door';
-import { ASKS, Keys, useWalk, WalkHead, WalkKey } from './walk';
+import { ASKS, Keys, NotNow, useStepBack, useWalk, Waits, WalkHead, WalkKey } from './walk';
 
 /**
  * Sketch A, THE LABEL. The site's record lies there turning, the places going by on its rim, and its label is blank. One makes it
@@ -43,8 +43,9 @@ function restOf(step: Step, w: number, h: number, panel: number): Lies {
   return low ? { x: w / 2, y: -90, R: 80 } : { x: w / 2, y: HEAD + 90, R: 80 };
 }
 
-export default function DoorA({ phone }: { phone: boolean }) {
+export default function DoorA({ phone, onAway }: { phone: boolean; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
   const { draft, step, name, taken, ready, at, on } = useWalk();
+  const over = useStepBack(at, onAway !== undefined);
   const lately = useLately();
   const heard = useHeard();
   const seen = useSeenHeight();
@@ -127,6 +128,7 @@ export default function DoorA({ phone }: { phone: boolean }) {
 
   const goIn = () => {
     hush();
+    over();
     setGoing(true);
     gone.current = performance.now();
     window.setTimeout(() => comeIn(), stillAsked() ? 20 : IN_MS);
@@ -178,7 +180,8 @@ export default function DoorA({ phone }: { phone: boolean }) {
         {step === 'face' ? <FaceLookUp how="grid" taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
         {step === 'song' ? <SongLookUp how="grid" taken={draft.song} onTake={(song) => walk({ song })} /> : null}
         <div className="door-foot">
-          {step === 'name' ? (
+          <Waits />
+          {step === 'name' && onAway === undefined ? (
             <p className="door-lately" aria-live="off">
               <strong>{lately.who}</strong> {lately.words}
             </p>
@@ -188,6 +191,14 @@ export default function DoorA({ phone }: { phone: boolean }) {
             <button type="button" className="door-word" onClick={() => setBack(true)} data-door-before data-explain="For somebody who already has a name here.">
               I HAVE BEEN HERE BEFORE
             </button>
+          ) : null}
+          {step === 'name' && onAway !== undefined ? (
+            <NotNow
+              onAway={() => {
+                over();
+                onAway();
+              }}
+            />
           ) : null}
         </div>
       </div>

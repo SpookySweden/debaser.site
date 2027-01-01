@@ -2,11 +2,12 @@
 /*
  * THE DOOR's two sketches (`?try=a|b`, app/components/door/**), driven as a stranger against a LOCAL mock dev server only. Each part
  * is its own run, so that they can go side by side:
- *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps> [--theme dark|default]
  *
  *   phone     a stranger comes in on a phone and makes the page their own: every step looked at, 360 to 430 wide, the keyboard up
  *   desk      the same on a desktop
  *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
+ *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
@@ -53,7 +54,7 @@ const door = (page) => page.waitForSelector('.door [data-door-name]', { timeout:
 /** In a film the pictures are the sketch's own free ones, so that no search is asked again and again for a film. */
 const filming = PART === 'film' || PART === 'deskfilm';
 async function ownPictures(page) {
-  for (const search of ['**/api.openverse.org/**', '**/api/watch/images**']) await page.route(search, (route) => route.abort());
+  for (const search of ['**/api.openverse.org/**', '**/openaccess-api.clevelandart.org/**', '**/api/door/gifs**']) await page.route(search, (route) => route.abort());
 }
 
 /** What was found, once it is there. */
@@ -164,6 +165,12 @@ const PARTS = {
     await page.evaluate(() => document.querySelector('.disc-page[data-up]')?.scrollTo(0, 0));
     await sleep(400);
     await look(page, 'own-changed');
+    await page.click('[data-door-eyes]');
+    await sleep(400);
+    ok('one’s own page as others see it: nothing to change on it, a letter to write', (await page.locator('.door-person [data-door-change]').count()) === 0 && (await page.locator('[data-door-person="me"] [data-door-letter]').count()) === 1);
+    await look(page, 'own-as-others');
+    await page.click('[data-door-eyes]');
+    await page.waitForSelector('[data-door-change="face"]');
     ok('nothing sideways on one’s own page', (await sideways(page)) <= 0);
     const face = () => page.locator('[data-door-person="me"] .door-face img').first().getAttribute('src');
     const before = await face();
@@ -291,17 +298,103 @@ const PARTS = {
     }
   },
 
+  async keeps(browser) {
+    const { page, go } = await phone(browser, { signedIn: false });
+    await ownPictures(page);
+    const step = () => page.getAttribute('.door', 'data-step');
+    const comesIn = async () => {
+      for (let i = 0; i < 2; i += 1) {
+        await press(page, '[data-door-go]');
+        await found(page);
+        await press(page, '[data-door-thing="1"]');
+      }
+      await press(page, '[data-door-go]');
+      await page.waitForSelector('[data-door-google]');
+    };
+    // Somebody who was sent a thread, and answers it.
+    await go(`/m/disc/thread/disc-post-1?try=${TRY}`);
+    const field = page.locator('[data-fp-field="disc-post-1"]');
+    await field.waitFor({ timeout: 90000 });
+    ok('a thread somebody was sent can be read', !(await standing(page)));
+    await field.fill('I saw it too, from the harbour.');
+    const send = () => page.locator('form:has([data-fp-field="disc-post-1"]) .fp-send').click();
+    await send();
+    await door(page);
+    ok('answering it asks who one is, and says what waits', (await page.locator('[data-door-waits]').innerText()).includes('ANSWER'));
+    await look(page, 'asked');
+    await page.click('[data-door-not-now]');
+    ok('NOT NOW leads back to the thread, the words still there', (await inside(page)) === true && (await field.inputValue()).startsWith('I saw it too') && page.url().includes('/thread/disc-post-1'), page.url());
+    await sleep(400);
+    await send();
+    await door(page);
+    await page.goBack();
+    ok('so does the phone’s back', (await inside(page)) === true && page.url().includes('/thread/disc-post-1'), page.url());
+    await sleep(400);
+    await send();
+    await door(page);
+    await page.fill('[data-door-name]', 'mara');
+    await comesIn();
+    await page.goBack();
+    ok('on the walk the phone’s back is one step back', (await until(async () => (await step()) === 'song', 3000)) === true && page.url().includes('/thread/disc-post-1'), page.url());
+    await found(page);
+    await press(page, '[data-door-go]');
+    await page.click('[data-door-by-mail]');
+    await page.click('[data-door-another]');
+    ok('from the e-mail one can go back to the other ways', await page.locator('[data-door-google]').isVisible());
+    await page.click('[data-door-google]');
+    await page.waitForSelector('[data-door-then]');
+    ok('once in, they are back at the thread with their words', !(await standing(page)) && (await field.inputValue()).startsWith('I saw it too') && page.url().includes('/thread/disc-post-1'));
+    await look(page, 'back-at-the-thread');
+    // The record's own MEDIA, in the same tab: the door's word opens no sketch there.
+    await go(`/m/disc?try=${TRY}`);
+    await sleep(2500);
+    await page.click('[data-disc-hub]');
+    await until(async () => page.url().includes('/m/disc/'), 5000);
+    await sleep(2500);
+    ok('the door’s word in the address opens no sketch of MEDIA’s', await page.evaluate(() => sessionStorage.getItem('debaser.media.try') === null), page.url());
+    // Somebody who is really on the site, in the sketch's clothes.
+    await go('/m/disc/profile/drive-b');
+    await page.waitForSelector('[data-door-person="drive-b"]', { timeout: 60000 });
+    ok('a person who is really here is shown as themselves, and nothing can be said to them from a sketch', (await page.locator('[data-door-person="drive-b"] .door-name').innerText()) === 'DRIVE B' && (await page.locator('[data-door-say]').count()) === 0);
+    await sleep(900);
+    await look(page, 'really-here');
+    // A guest of a room, in a browser of their own.
+    const guest = await phone(browser, { signedIn: false });
+    await ownPictures(guest.page);
+    await guest.context.addInitScript(() => {
+      if (!window.location.protocol.startsWith('http')) return;
+      window.localStorage.setItem('debaser-mock-guest', JSON.stringify({ id: 'guest-1', label: 'PENNY [GUEST]', named: true }));
+      window.localStorage.setItem('debaser.own-room.visitor.v1', 'visitor:00000000-0000-4000-8000-000000000001');
+    });
+    await guest.go(`/m/disc?try=${TRY}`);
+    await door(guest.page);
+    ok('a guest’s name lies ready', (await until(async () => (await guest.page.inputValue('[data-door-name]')) === 'PENNY', 8000)) === true, await guest.page.inputValue('[data-door-name]'));
+    await guest.page.evaluate(() => { const on = JSON.parse(sessionStorage.getItem('debaser.door.try.v2')); on.draft.step = 'key'; sessionStorage.setItem('debaser.door.try.v2', JSON.stringify(on)); });
+    await guest.page.reload({ waitUntil: 'domcontentloaded' });
+    await guest.page.waitForSelector('[data-door-along]', { timeout: 60000 });
+    const along = await guest.page.locator('[data-door-along]').innerText();
+    ok('and at the key it says what comes with them', along.includes('your name in the rooms') && along.includes('your own room'), along);
+    await sleep(900);
+    await look(guest.page, 'guest-key');
+    for (const height of [844, 667]) {
+      await guest.page.setViewportSize({ width: 375, height });
+      await sleep(500);
+      const last = await guest.page.locator('[data-door-by-mail]').boundingBox();
+      ok(`both keys are on a screen ${height} high`, last.y + last.height <= height && (await guest.page.locator('[data-door-google]').boundingBox()).y > 60);
+    }
+  },
+
   async ways(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     await go('/m/disc');
     await sleep(1500);
     ok('without the word in the address nobody meets a door', (await page.locator('.door-root, .door').count()) === 0);
-    for (const sibling of ['forum', 'media']) {
+    for (const sibling of ['forum', 'media', 'room']) {
       await go(`/m/disc/${sibling}?try=${TRY}`);
       await sleep(1200);
       ok(`${sibling}’s own sketches are left alone`, (await page.locator('.door-root').count()) === 0);
     }
-    await go(`/m/disc/profile/debaser-site?try=${TRY}`);
+    await go(`/m/disc/profile/sol?try=${TRY}`);
     await page.waitForSelector('[data-door-folded]', { timeout: 60000 });
     await sleep(1500);
     ok('a page somebody was sent can be read', !(await standing(page)));

@@ -165,6 +165,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           </ul>
         </section>
       )}
+      {person.real ? null : (
       <section>
         <h2>SAID TO {own ? 'YOU' : person.name}</h2>
         <ul className="door-said">
@@ -187,6 +188,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           </form>
         )}
       </section>
+      )}
       {own ? null : (
         <div className="door-reach">
           <button type="button" className="door-word" onClick={() => setReached('A letter is written here.')} data-door-letter data-explain="Writes a letter to this person.">

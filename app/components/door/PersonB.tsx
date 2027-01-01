@@ -13,8 +13,9 @@ import { InPlace, Lately, NAME_MAX, SongOf, WORDS_MAX } from './parts';
  * wrote. One's own sleeve is dressed by trying on: a strip of colours runs under the thumb and the middle one is worn at once; faces
  * and songs are riffled through as on the way in.
  */
-export default function PersonB({ person, mine }: { person: Person; mine: Person | null }) {
-  const all = mine === null ? PEOPLE : [...PEOPLE.slice(0, 2), mine, ...PEOPLE.slice(2)];
+export default function PersonB({ person, mine, others = false }: { person: Person; mine: Person | null; /** One's own page as everybody else sees it. */ others?: boolean }) {
+  // (Somebody who is really here lies alone: the made-up people are no neighbours of theirs.)
+  const all = person.real ? [person] : mine === null ? PEOPLE : [...PEOPLE.slice(0, 2), mine, ...PEOPLE.slice(2)];
   const crate = useRef<HTMLDivElement>(null);
   const [first] = useState(person.id);
   useLayoutEffect(() => {
@@ -26,7 +27,7 @@ export default function PersonB({ person, mine }: { person: Person; mine: Person
   return (
     <div className="door-people-at">
       <div ref={crate} className="door-people" data-door-people>
-        {all.map((each) => (each.id === 'me' ? <Mine key="me" person={each} /> : <Sleeve key={each.id} person={each} />))}
+        {all.map((each) => (each.id === 'me' && !others ? <Mine key="me" person={each} /> : <Sleeve key={each.id} person={each} />))}
       </div>
       <div className="door-steps">
         <button type="button" className="door-word" onClick={() => step(-1)} data-explain="Goes to the person before.">

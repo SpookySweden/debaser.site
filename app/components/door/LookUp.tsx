@@ -114,8 +114,8 @@ export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | 
         <button type="button" className="door-word" aria-pressed={look === 'picture'} onClick={() => setLook('picture')} data-door-kind="picture" data-explain="Looks for pictures that stand still.">
           PICTURES
         </button>
-        <button type="button" className="door-word" aria-pressed={look === 'moving'} onClick={() => setLook('moving')} data-door-kind="moving" data-explain="Looks for moving pictures.">
-          MOVING
+        <button type="button" className="door-word" aria-pressed={look === 'moving'} onClick={() => setLook('moving')} data-door-kind="moving" data-explain="Looks for GIFs, pictures that move.">
+          GIFS
         </button>
         <OwnPicture onPicture={take} />
       </div>

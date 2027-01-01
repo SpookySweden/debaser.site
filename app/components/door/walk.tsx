@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { comesAlong } from '../../lib/door/comes-along';
 import { personCalled, tidyName } from '../../lib/door/try-people';
-import { STEPS, useSketch, walk, type Step } from '../../lib/door/try-store';
+import { answerWho, STEPS, useDoor, useSketch, walk, type Step } from '../../lib/door/try-store';
+import { useRoomGuest } from '../../lib/watch/use-room-guest';
 
 /** What each step is called on the way, and what it asks. */
 export const ASKS: Record<Step, { word: string; asks: string }> = {
@@ -20,6 +22,59 @@ export function useWalk() {
   const ready: Record<Step, boolean> = { name: [...name].length >= 2 && taken === null, face: draft.picture !== null, song: draft.song !== null, key: true };
   const at = STEPS.indexOf(draft.step);
   return { draft, step: draft.step, name, taken, ready: ready[draft.step], at, on: () => (ready[draft.step] && at < STEPS.length - 1 ? walk({ step: STEPS[at + 1] }) : undefined) };
+}
+
+const stepHere = () => (window.history.state as { doorStep?: boolean } | null)?.doorStep === true;
+
+/**
+ * The phone's own back, on the walk: one step back, never out of the site; on the first step back to the page one was reading, where
+ * there is one (`away`). It keeps one history step with no address of its own on top, as the phone's sheets do, and answers how to
+ * take that away again when the walk is over.
+ */
+export function useStepBack(at: number, away: boolean): () => void {
+  const over = useRef(false);
+  const back = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    back.current = () => (at > 0 ? walk({ step: STEPS[at - 1] }) : away ? answerWho(false) : undefined);
+  });
+  const can = at > 0 || away;
+  useEffect(() => {
+    if (can && !over.current && !stepHere()) window.history.pushState({ doorStep: true }, '');
+  }, [can, at]);
+  useEffect(() => {
+    // (A sheet over the walk takes its own step away and leaves this one: then nothing is asked of the walk.)
+    const popped = () => (over.current || stepHere() ? undefined : back.current());
+    window.addEventListener('popstate', popped);
+    return () => window.removeEventListener('popstate', popped);
+  }, []);
+  return useCallback(() => {
+    over.current = true;
+    if (stepHere()) window.history.back();
+  }, []);
+}
+
+/** At the foot of the first step, for somebody who was reading something: what they were about to do, and the way back to it. */
+export function NotNow({ onAway }: { onAway: () => void }) {
+  return (
+    <button type="button" className="door-word" onClick={onAway} data-door-not-now data-explain="Goes back to the page you were on.">
+      NOT NOW, BACK TO THE PAGE
+    </button>
+  );
+}
+export function Waits() {
+  const { what } = useDoor();
+  return what === null || what === '' ? null : <p className="door-note" data-door-waits>First your name. Then: {what}.</p>;
+}
+
+/** What somebody had here without an account, said where they make one: none of it is lost. */
+function ComesAlong() {
+  const guest = useRoomGuest();
+  const things = comesAlong(guest !== null && guest.named);
+  return things.length === 0 ? null : (
+    <p className="door-note" data-door-along>
+      Comes with you: {things.join(', ')}.
+    </p>
+  );
 }
 
 /** How far one is: the four words, the done ones to go back to. */
@@ -72,6 +127,7 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
   const asked = ask === null ? null : FIELDS[ask];
   return (
     <>
+      {way === 'new' && asked === null ? <ComesAlong /> : null}
       {asked !== null ? (
         <form
           className="door-ways"
@@ -87,6 +143,9 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
           </label>
           <button type="submit" className="door-go" data-door-ask-go data-explain="Goes on with what you wrote above.">
             {asked.go}
+          </button>
+          <button type="button" className="door-word" onClick={() => setAsk(null)} data-door-another data-explain="Shows all the ways again.">
+            ANOTHER WAY
           </button>
         </form>
       ) : (

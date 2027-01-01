@@ -14,6 +14,8 @@ export type Person = {
   about: string;
   posts: readonly { title: string; replies: number }[];
   said: readonly Said[];
+  /** Somebody who is really here, shown in the sketch's clothes: nothing can be said to them from a sketch. */
+  real?: boolean;
 };
 
 /** Made-up songs: on the made-up people, and offered while no search answers, so that nobody is stuck on a step. */
