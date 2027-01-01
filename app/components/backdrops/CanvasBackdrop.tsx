@@ -258,7 +258,6 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // ONE PICTURE IN HAND: what was asked for so far, when anybody last touched anything, and what the performance clock is behind the wall's.
     const pace = newPace();
     let stirred = performance.now();
-    let askedAt = stirred;
     let behind = Date.now() - stirred;
     const stir = () => {
       stirred = performance.now();
@@ -288,9 +287,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           return;
         }
         if (reply.type === 'made') {
-          // (At rest the next is begun at once, if it may be; and so is the first that knows of a hand that acted while this one was made.)
+          // (At rest the next is begun at once, if it may be.)
           working = false;
-          if (atRest() || stirred > askedAt) goOn(last, true);
+          if (atRest()) goOn(last, true);
           return;
         }
         // (With one in hand the thread was free before this was shown.)
@@ -664,9 +663,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       let asked: Asked | null = null;
       if (shower !== null) {
         if (working) return;
-        asked = nextPicture(pace, time + behind, atRest(), stirred > askedAt);
+        asked = nextPicture(pace, time + behind, atRest());
         if (asked === null) return;
-        askedAt = performance.now();
         owed = step;
       }
       if (owed < step) return;
