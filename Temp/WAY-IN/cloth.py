@@ -109,7 +109,7 @@ def gather(web, q0, es, et, wide, gap=1/500, mesh=.0014, strip=.5, calm=0., say=
     many = max(1, int(round(wide[1]/strip))); step = nt/many; strips = []
     for j in range(many+1):
         r0, r1 = int(max(0, np.floor((j-1)*step))), int(min(nt, np.ceil((j+1)*step))); row = np.arange(r0, r1)+.5; w = np.cos(np.pi/2*np.clip(np.abs(row/step-j), 0, 1)); strips.append((r0*ns, r1*ns, np.repeat(w, ns).astype(np.float32)))
-    gs = web.gs; X = (Q+gs[0]*V).astype(np.float32); t0 = time.time(); e1, e2, e3 = es.astype(np.float32), et.astype(np.float32), np.cross(es, et).astype(np.float32); pool = ThreadPoolExecutor(nb.get_num_threads())
+    gs = web.gs; X = (Q+gs[0]*V).astype(np.float32); del Q, T, Sx, A; t0 = time.time(); e1, e2, e3 = es.astype(np.float32), et.astype(np.float32), np.cross(es, et).astype(np.float32); pool = ThreadPoolExecutor(nb.get_num_threads())
     for i in range(len(gs)-1):
         g, to = gs[i], gs[i+1]; mid = (g*to)**.5; keep = (g/to)**1.5; by = (1-keep)/mid; over = np.log(to/g)
         X += np.float32(mid-g)*V; A = np.zeros_like(V); p, fl, o, c, rnd = web.low(-1, i); ok = cubic(p, X[:, 0], X[:, 1], X[:, 2], *o, 1/c, A, 1., rnd)
@@ -126,7 +126,10 @@ def gather(web, q0, es, et, wide, gap=1/500, mesh=.0014, strip=.5, calm=0., say=
             m, f = laid(x, V[a:b], w, e1, e2, e3, os, ot, 1/mesh, ny, nx, (gap/mesh)**2); pa, pb = pulled(m, mesh, wide2, tame); dV, dA, dh = np.zeros_like(x), np.zeros_like(x), np.zeros(len(x), np.float32)
             told(x, V[a:b], w, e1, e2, e3, os, ot, 1/mesh, m, f, pa, pb, over, 1.5, 4.5, dV, dA, dh, 2*c, .4/(to-g)/by); return j, dV, dA, dh, nx*ny
         cells = 0
-        for j, dV, dA, dh, m in list(pool.map(one, range(len(strips)))): a, b, _ = strips[j]; V[a:b] += dV; A[a:b] += dA; hot[a:b] += dh; cells += m
+        sV, sh = np.zeros_like(V), np.zeros_like(hot)          # (four strips at a time, and summed apart: no strip may see what another has just done; all at once took more room than a computer has)
+        for g0 in range(0, len(strips), 4):
+            for j, dV, dA, dh, m in list(pool.map(one, range(g0, min(len(strips), g0+4)))): a, b, _ = strips[j]; sV[a:b] += dV; A[a:b] += dA; sh[a:b] += dh; cells += m
+        V += sV; hot += sh; del sV, sh
         V *= np.float32(keep); V += np.float32(by)*A; X += np.float32(to-mid)*V
         if say and i % 6 == 5: print(f'  step {i+1}: {time.time()-t0:.1f} s, {len(strips)} strips, {cells/1e6:.1f} million squares', flush=True)
     pool.shutdown(); return X.reshape(nt, ns, 3), V.reshape(nt, ns, 3), hot.reshape(nt, ns)

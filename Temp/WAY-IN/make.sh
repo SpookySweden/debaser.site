@@ -9,6 +9,7 @@ python3 measure.py "$W"
 for k in $2; do for a in $3; do echo "$k $a"; done; done | grep -v '6 across' > "$W/todo"
 one() { NUMBA_NUM_THREADS=$1 xargs -r -P $2 -L 1 python3 nested.py "$W" "$W/nest"; }
 if grep -q '^[1-5]' "$W/todo"; then grep '^[1-5]' "$W/todo" > "$W/small"; head -1 "$W/small" | one 4 1; tail -n +2 "$W/small" | one 2 3; fi      # (the first alone: it compiles for the others)
+if grep -q '^7' "$W/todo"; then sudo fallocate -l 14G /more && sudo chmod 600 /more && sudo mkswap /more > /dev/null && sudo swapon /more; free -g | tail -2; fi
 if grep -q '^[67]' "$W/todo"; then rm -f "$W/n4/"low-*; grep '^[67]' "$W/todo" | one 4 1; fi      # (the sixth is large: one at a time)
 free -g | head -2; df -h /tmp | tail -1; du -sh "$W"
 if [ -n "$5" ]; then mkdir -p out; mv "$W/nest" "$W/rope.json" out/; fi      # (to be kept: node scripts/fleet.cjs ... --keep Temp/WAY-IN/out --days 7)

@@ -14,5 +14,5 @@ def goal():
     q0, sv, V, far = K.frame(W+'/n4', 4, .5); at = K.frame(W+'/n5', 5, .3)[0]/256; return at, V          # where the innermost piece began, in map widths from the place
 if __name__ == '__main__':
     at, V = goal(); n = min(k, 6); P = 4.**(1-n); es, (et, en) = (V[1], (V[2], V[0])) if ang == 'across' else (V[0], S.turn(V[1], V[2], float(ang))); web = C.Web(f'{W}/n{n}', P); place = np.array(json.load(open(PLACE))['places'][3]); q0 = (at+place-web.mid+V[0]*SHIFT.get(k, 0.))/P; ws, wt, gap = (ACROSS if ang == 'across' else SIZE)[k]; t = time.time()
-    p, v, hot = C.gather(web, q0, es, et, (ws, wt), gap, calm=float(sys.argv[5]) if len(sys.argv) > 5 else CALM[k], mesh=MESH.get(k, .0014), **K.LAW)
+    p, v, hot = C.gather(web, q0, es, et, (ws, wt), gap, calm=float(sys.argv[5]) if len(sys.argv) > 5 else CALM[k], mesh=MESH.get(k, .0014), say=k == 7, **K.LAW)
     np.savez(f'{out}/{k}-{ang}.npz', P=(p+((web.mid-place)/P).astype('f4')), V=v, hot=hot, gap=gap, es=es, et=et, en=en, shift=SHIFT.get(k, 0.)); print(k, ang, p.shape, round(time.time()-t, 1), 's', flush=True)
