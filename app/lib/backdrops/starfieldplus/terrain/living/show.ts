@@ -11,7 +11,7 @@ import { MM } from './laws';
 import { open, type Maps } from './maps';
 
 /** What a sample has been through (alive/ask.ts, MARK), and burnt since. */
-export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10;
+export const PRESSED = 3, BARE = 4, BURNT = 5, SCORCHED = 6, FLOOD = 7, BED = 8, ASH = 9, GOLD = 10, EMBER = 11;
 type Worn = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; alive?: Uint8Array; layers?: { wet: Float32Array } };
 /** Changes the square in place. False: nothing of the valley lies in it. */
 export function dress(m: Maps, S: Worn): boolean {
@@ -28,6 +28,8 @@ export function dress(m: Maps, S: Worn): boolean {
     // UNDER WATER: whatever of the ground itself lies lower than the flood stands there. So its edge is the land's own.
     if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; soft(k); S.cover[k] = 0; continue; }
     if (beds !== null && beds[k] === 1) { marks[k] = BED; soft(k); S.cover[k] = 0; continue; }
+    // BURNING now: the front, a ragged line of some metres; it goes on by the next hour.
+    if (isIn && m.fire[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))] === 1 && wave(X / 0.35, Y / 0.35, 78) + 0.6 * wave(X / 0.12, Y / 0.12, 79) > 0.1) { marks[k] = EMBER; soft(k); continue; }
     const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 3.4 * near * (1 - near);
     if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
@@ -47,8 +49,8 @@ function brooks(m: Maps, S: Worn, u0: number, v0: number, step: number): Uint8Ar
   if (S.lines.length === 0) return null; const L = S.lines, metre = (step * m.P.far[0]) / 10; let bed: Uint8Array | null = null;
   for (let k = 0; k < L.length; k += 6) {
     const u = u0 + ((L[k] + L[k + 2]) / 2) * step, v = v0 + ((L[k + 1] + L[k + 3]) / 2) * step; if (u < 2 || v < 2 || u >= N - 2 || v >= N - 2) continue;
-    // (The brook this stretch is: the cell near it that gathers most.)
-    let c = -1; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) { const q = (Math.floor(v) + j) * N + Math.floor(u) + i; if (m.F.brook[q] === 1 && (c < 0 || m.F.gathers[q] > m.F.gathers[c])) c = q; } if (c < 0) continue;
+    // (The brook this stretch is: the cell beside it that gathers most; where none there has a quarter of its water, one a little farther off.)
+    let c = -1; for (const r of [1, 4]) { for (let j = -r; j <= r; j += 1) for (let i = -r; i <= r; i += 1) { const x = Math.floor(u) + i, y = Math.floor(v) + j, q = y * N + x; if (x >= 0 && y >= 0 && x < N && y < N && m.F.brook[q] === 1 && (c < 0 || m.F.gathers[q] > m.F.gathers[c])) c = q; } if (c >= 0 && m.F.gathers[c] * m.P.area > 0.25 * L[k + 5]) break; } if (c < 0) continue;
     const half = L[k + 4], { wide, brown } = flowing(m, c); L[k + 4] = brown ? -half * Math.max(1, wide) : half * wide;
     if (wide < 0.8 && half > 0.3 * metre) { bed ??= new Uint8Array(SIDE * SIDE); const r = Math.max(0.5, half / metre), x0 = L[k] + EDGE, y0 = L[k + 1] + EDGE, dx = L[k + 2] - L[k], dy = L[k + 3] - L[k + 1], n = dx * dx + dy * dy || 1e-9; for (let y = Math.max(0, Math.floor(Math.min(y0, y0 + dy) - r)); y <= Math.min(SIDE - 1, Math.ceil(Math.max(y0, y0 + dy) + r)); y += 1) for (let x = Math.max(0, Math.floor(Math.min(x0, x0 + dx) - r)); x <= Math.min(SIDE - 1, Math.ceil(Math.max(x0, x0 + dx) + r)); x += 1) { const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / n)), a = x - x0 - t * dx, b = y - y0 - t * dy; if (a * a + b * b <= r * r) bed[y * SIDE + x] = 1; } }
   }

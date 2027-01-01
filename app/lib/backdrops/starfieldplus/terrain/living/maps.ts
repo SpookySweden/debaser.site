@@ -32,6 +32,7 @@ export type Maps = {
   /** Water of the black ground and of melting, on its way. */ runB: Float64Array; runM: Float64Array; /** Water still on its way from beyond the edge. */ beyond: number[];
   /** Earth on its way in each brook today (sixteenths of mm over a cell). */ mud: Int32Array;
   /** Told what runs in each brook at the end of each hour of a wet day, for whoever wants to watch a flood come (a film); null: nobody does. */ hour: ((hour: number, flow: Float64Array) => void) | null;
+  /** Told every ten rounds of a fire's day, for the same. */ blaze: ((round: number) => void) | null;
   herds: Beasts[]; book: Line[]; /** The dry time that is on now, if it is (a line of the book). */ dry: number; dryDays: number;
   /** Every drop and every grain: what came, what went. */ tally: { rain: number; given: number; drunk: number; gone: number; worn: number; laid: number };
 };
@@ -39,7 +40,7 @@ export function mapsOf(P: Piece, data: SkyData, of: (i: number, j: number) => Sq
   const M = N * N, I = () => new Int32Array(M), m: Maps = {
     P, F, L, sky: skyOf(P, data), cut, day: 0, earth: I(), holds: I(), run: new Float64Array(M), soil: I(), table: I(), snow: I(), off: new Int16Array(M), green: new Int16Array(M), straw: new Int16Array(M), wood: P.wood.slice(), woodTo: P.wood.slice(), litter: new Int16Array(M), rich: new Int16Array(M), damp: new Uint8Array(M).fill(100), floor: new Uint8Array(M).fill(100), wetted: new Int16Array(M), use: new Uint8Array(M),
     fire: new Uint8Array(M), ash: new Int16Array(M), burntBy: I().fill(-1), worn: I(), eaten: new Int16Array(M), eater: new Int8Array(M).fill(-1), peak: new Float64Array(M), when: new Uint8Array(M), black: new Uint8Array(M), melt: new Uint8Array(M), most: new Float64Array(M), least: new Float64Array(M).fill(1e12), lasts: new Float64Array(M), years: [], usual: new Float64Array(M), flood: new Uint8Array(M), runB: new Float64Array(M), runM: new Float64Array(M), beyond: F.inlets.map(() => 0),
-    mud: I(), hour: null, herds: cut.herds === false ? [] : L.herds.map((h) => ({ no: h.no, many: h.many, ground: h.home, x: L.grounds[h.home].seed % N, y: Math.floor(L.grounds[h.home].seed / N), at: L.grounds[h.home].seed, short: 0, hungry: 0 })), book: [], dry: -1, dryDays: 0, tally: { rain: 0, given: 0, drunk: 0, gone: 0, worn: 0, laid: 0 } };
+    mud: I(), hour: null, blaze: null, herds: cut.herds === false ? [] : L.herds.map((h) => ({ no: h.no, many: h.many, ground: h.home, x: L.grounds[h.home].seed % N, y: Math.floor(L.grounds[h.home].seed / N), at: L.grounds[h.home].seed, short: 0, hungry: 0 })), book: [], dry: -1, dryDays: 0, tally: { rain: 0, given: 0, drunk: 0, gone: 0, worn: 0, laid: 0 } };
   const { holds } = LIVE, sunny = P.lat < 0 ? -1 : 1;
   for (let c = 0; c < M; c += 1) {
     const x = c % N, y = (c - x) / N, v0 = Math.max(0, y - 1), v1 = Math.min(N - 1, y + 1);
