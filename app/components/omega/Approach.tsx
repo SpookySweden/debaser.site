@@ -48,6 +48,7 @@ export default function Approach() {
     const canvas = document.createElement('canvas');
     canvas.className = 'block max-w-none cursor-grab touch-none active:cursor-grabbing';
     canvas.style.imageRendering = 'pixelated';
+    canvas.style.visibility = 'hidden'; // (until its dots are the right ones for this computer)
     canvas.setAttribute('aria-hidden', 'true');
     holder.prepend(canvas);
     let gone = false;
@@ -70,7 +71,7 @@ export default function Approach() {
       if (gone) return;
       // (Once: with the larger dots it stays, and a window so small that they change nothing is left as it is.)
       if (e.data.kind === 'larger') { if (!large && sized(true).cell > size.cell) { large = true; keepLarger(); resize(); } return; }
-      if (e.data.kind === 'open') { open = e.data.by; setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
+      if (e.data.kind === 'open') { open = e.data.by; canvas.style.visibility = ''; holder.dataset.first = e.data.first.toFixed(1); setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
       else if (e.data.kind === 'failed') {
         holder.dataset.why = e.data.why;
         if (open !== null && open !== 'kernel') { setSaid('coming'); setAfter(open); } else fail(); }
