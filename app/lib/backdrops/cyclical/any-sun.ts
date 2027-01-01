@@ -41,7 +41,7 @@ export const ANY_SUN = {
 
 type Kernel = {
   readonly memory: WebAssembly.Memory;
-  open(): number; window(cells: number): number; at(what: number): number; begin(): void; told(what: number): number;
+  open(): number; window(cells: number): number; at(what: number): number; begin(): void; galaxy(): void; told(what: number): number;
   sky(w: number, h: number): void; deal(kind: number, w: number, h: number): void; lay(w: number, h: number): void;
 };
 let kernel: Kernel | null | undefined;
@@ -127,6 +127,8 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
     new Uint16Array(k.memory.buffer, k.at(4), t.lies.length).set(t.lies);
     new Uint8Array(k.memory.buffer, k.at(5), t.dust.length).set(t.dust);
     KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], 0], n * 8));
+    // (Nothing the kernel keeps from one picture to the next is from another galaxy.)
+    k.galaxy();
     now.of = t;
   }
   inked(k, palette);
