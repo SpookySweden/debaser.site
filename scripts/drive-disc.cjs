@@ -687,8 +687,13 @@ const PARTS = {
     const go = said.told.find((word) => word.do === 'go');
     // Read in one breath; what is heard is that much behind the engine's clock, and the song is set to what is heard.
     const { at, contextNow, late } = await page.evaluate(() => { const { context } = window.__heard.node ?? {}; return { at: window.__sounds.find((each) => !each.paused)?.currentTime ?? NaN, contextNow: context?.currentTime ?? 0, late: (context?.baseLatency ?? 0) + (context?.outputLatency ?? 0) }; });
-    const due = grip === undefined ? NaN : grip.at + last.by + (contextNow - go.now) + (go.rate - 1) * 0.11 - late;
-    ok('the song goes on from where the hand let go', Math.abs(at - due) < 0.06, `${((at - due) * 1000).toFixed(0)} ms from it (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
+    // In two steps, each told by the needle itself: it goes on from where the hand left it, and the song takes over where it then is.
+    const begun = said.said.find((word) => go !== undefined && word.at >= go.now);
+    const final = said.said[said.said.length - 1];
+    const byHand = grip === undefined || begun === undefined ? NaN : begun.pos - (grip.at + last.by) - begun.rate * (begun.at - go.now);
+    const byNeedle = final === undefined ? NaN : at - (final.pos + final.rate * (contextNow - final.at) - late);
+    ok('the song goes on from where the hand let go', Math.abs(byHand) < 0.06, `${(byHand * 1000).toFixed(0)} ms from the hand`);
+    ok('and takes over from the needle in step with it', Math.abs(byNeedle) < 0.04, `${(byNeedle * 1000).toFixed(0)} ms from the needle (the loudspeaker is ${(late * 1000).toFixed(0)} ms behind)`);
     ok('and the player is as it was, and never heard of a pause', asBefore(now) && said.events.length === 0, JSON.stringify({ ...now, events: said.events }));
     // From the moment the hand let go until well after the song itself is back: no hole in the sound.
     const after = said.level.filter((each) => go !== undefined && each.at > go.now + 0.12 && each.at < go.now + 2.5).map((each) => each.loud);
