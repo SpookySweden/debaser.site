@@ -1,0 +1,784 @@
+/* THE DISC (docs/disc.md): the phone version one plays like a record, `/m/disc` only. Every rule is under a disc- class.
+   Token names only (`npm run tokens`). Sizes that follow the record's shape come from the engine as --disc-* lengths. */
+
+.disc-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* The engine reads the phone's own bars from here. */
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* On the whole record every touch is the record's; on a page only the dome's are. */
+.disc-root[data-near='deck'],
+.disc-dome {
+  touch-action: none;
+}
+
+.disc-vinyl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The names on the rim. */
+.disc-names {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.disc-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--font-strong);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--dye-white);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  will-change: transform;
+}
+
+.disc-name[data-pose='up'] {
+  color: var(--disc-on);
+}
+
+.disc-name[data-pose='page'] {
+  color: var(--color-ink);
+}
+
+/* The label: small in the middle of the whole record, the dome at the foot of an open page. */
+.disc-dome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--disc-dial, 0px) * 2);
+  height: calc(var(--disc-dial, 0px) * 2);
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  background: var(--disc-dye);
+  color: var(--disc-on-dye);
+  /* Its edge, so that a white label shows on a white page. */
+  border: var(--border-width-thick) solid var(--dye-black);
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* No stacking context of its own: a playing video's layer (FloatingPlayer, z 1 in a card) lies over a page and under the
+   dome, as it lies under the thumb bar on /m. */
+.disc-root {
+  position: relative;
+  height: 100dvh;
+  outline: none;
+}
+
+.disc-names {
+  z-index: var(--z-index-banner);
+}
+
+.disc-dome {
+  z-index: var(--z-index-dock);
+}
+
+/* Where the browser cannot draw the vinyl, and before the page wakes: the same record in flat ink. */
+.disc-root:is([data-no-vinyl], :not([data-ready]))[data-near='deck']::before {
+  content: '';
+  position: absolute;
+  left: var(--disc-hub-x, 50%);
+  top: var(--disc-hub-y, 77%);
+  width: min(129vw, 80dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: repeating-radial-gradient(circle, var(--dye-black) 0 2%, var(--dye-nigrosine) 2% 3%);
+}
+
+.disc-root:not([data-ready]) .disc-name {
+  visibility: hidden;
+}
+
+.disc-root:not([data-ready])[data-near='deck'] .disc-name[data-first] {
+  visibility: visible;
+  top: 41%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: var(--text-5xl);
+  color: var(--disc-on);
+}
+
+.disc-root:not([data-ready]) :is(.disc-dome, .disc-key) {
+  visibility: hidden;
+}
+
+/* The line of news over a name. It stands on the name, so short news and long end at the same place. */
+.disc-face {
+  position: absolute;
+  left: calc(var(--spacing) * 4);
+  right: calc(var(--spacing) * 4);
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 3);
+  height: calc(var(--disc-rim-top, 40dvh) - var(--disc-name, 20dvh) - var(--spacing) * 9);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
+  overflow: hidden;
+  text-align: center;
+  color: var(--color-ink);
+  pointer-events: none;
+}
+
+:root[data-scheme='light'] .disc-face {
+  color: var(--disc-on-dye);
+}
+
+.disc-root:not([data-near='deck']) .disc-face {
+  visibility: hidden;
+}
+
+.disc-face-first {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.2);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.disc-face-then {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-heading);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.disc-face-pictures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 1.5);
+  min-height: 0;
+}
+
+.disc-face-pictures img {
+  width: 100%;
+  height: 100%;
+  max-height: 16dvh;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: var(--border-width-line) solid currentColor;
+}
+
+.disc-root[data-sideways] .disc-face {
+  right: auto;
+  width: calc(var(--disc-left, 50%) - var(--spacing) * 6);
+  height: calc(50dvh - var(--disc-name, 20dvh) / 2 - var(--spacing) * 4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disc-face[data-shown] > * {
+    animation: disc-news 180ms steps(4, end);
+  }
+}
+
+@keyframes disc-news {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The label's own things. Its lengths are the dome's (the whole record shows it about 4.25 times smaller). */
+.disc-turning {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.disc-cover {
+  position: absolute;
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.disc-root[data-near='open'] .disc-cover {
+  display: none;
+}
+
+.disc-hub {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  color: var(--disc-on-dye);
+}
+
+.disc-hub:focus-visible {
+  outline: calc(var(--border-width-thick) * 3) solid var(--disc-on-dye);
+  outline-offset: calc(var(--border-width-thick) * -6);
+}
+
+.disc-hub-open,
+.disc-hub-back {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-strong);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.disc-hub-open {
+  top: 50%;
+  font-size: calc(var(--text-headline) * 4.2);
+  padding: 0.18em 0.3em;
+  background: var(--disc-dye);
+}
+
+.disc-hub-back {
+  top: calc(var(--spacing-tap) * 1.48);
+  font-size: var(--text-heading);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.disc-root[data-near='open'] .disc-hub-open,
+.disc-root:not([data-near='open']) .disc-hub-back {
+  visibility: hidden;
+}
+
+.disc-part {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--spacing-tap) * 1.6);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  color: var(--disc-on-dye);
+  /* Underlined is pressable, as everywhere on the record; the part one is on is not. */
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+  visibility: hidden;
+  -webkit-touch-callout: none;
+}
+
+.disc-part[data-on='yes'] {
+  font-size: var(--text-xl);
+  text-decoration: none;
+}
+
+/* The two keys at the foot, where a thumb rests, the same place on the whole record and on a page. */
+.disc-key {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-tap) * 1.5);
+  z-index: var(--z-index-dock);
+  min-width: calc(var(--spacing-tap) * 1.5);
+  min-height: calc(var(--spacing-tap) * 1.1);
+  padding: 0 calc(var(--spacing) * 2.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+  touch-action: manipulation;
+}
+
+.disc-key span {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-key);
+}
+
+/* New messages and alerts, from any place on the record. */
+.disc-waiting {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 2);
+  left: 0;
+  right: 0;
+  z-index: var(--z-index-dock);
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
+}
+
+.disc-waiting button {
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
+.disc-root:has(.disc-waiting) .disc-face {
+  top: calc(env(safe-area-inset-top) + var(--spacing) * 3 + var(--spacing-tap));
+  height: calc(var(--disc-rim-top, 40dvh) - var(--disc-name, 20dvh) - var(--spacing) * 9 - var(--spacing-tap));
+}
+
+.disc-root[data-sideways]:has(.disc-waiting) .disc-face {
+  height: calc(50dvh - var(--disc-name, 20dvh) / 2 - var(--spacing) * 4 - var(--spacing-tap));
+}
+
+.disc-root[data-sideways] .disc-waiting {
+  right: auto;
+  width: var(--disc-left, 50%);
+}
+
+.disc-key:active {
+  color: var(--dye-black);
+  background: var(--disc-dye);
+}
+
+.disc-key-left {
+  left: calc(env(safe-area-inset-left) + var(--spacing) * 2);
+}
+
+.disc-key-right {
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+}
+
+.disc-root[data-near='deck'] .disc-key {
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 3);
+}
+
+/* The keyboard is up: the page has the whole of what is left. */
+.disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video) {
+  display: none;
+}
+
+.disc-root[data-keyboard] .disc-page {
+  padding-bottom: calc(var(--spacing) * 4);
+}
+
+/* The title line of an open page: the name flies here; the page scrolls under it. */
+.disc-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--disc-head, 0px);
+  z-index: var(--z-index-dock);
+  background: var(--color-paper);
+  border-bottom: var(--border-width-thick) solid var(--disc-dye);
+  visibility: hidden;
+}
+
+.disc-root[data-near='open'] .disc-head {
+  visibility: visible;
+}
+
+.disc-page {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--disc-head, 0px) + var(--spacing) * 4) calc(var(--spacing) * 4) calc(var(--disc-dome, 0px) + var(--spacing-tap) * 1.5);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  visibility: hidden;
+}
+
+.disc-page:not([data-up]) {
+  overflow: hidden;
+}
+
+.disc-passing {
+  font-family: var(--font-strong);
+  font-size: var(--text-5xl);
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+/* A playing video whose card is out of sight: over the dome on a page, at the top on the whole record. */
+.disc-video {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--disc-dome, 0px) + var(--spacing-tap) * 0.9);
+  z-index: var(--z-index-dock);
+  background: var(--color-paper);
+}
+
+.disc-root[data-near='deck'] .disc-video {
+  top: env(safe-area-inset-top);
+  bottom: auto;
+}
+
+/* Words on a page. */
+.disc-big {
+  margin-bottom: calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.disc-line {
+  margin-bottom: calc(var(--spacing) * 4);
+  font-size: var(--text-heading);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------------- the phone's screens, as they lie on the record */
+
+/* Every word on a page a fifth larger than the site's own size of it, whatever screen lies there: the names of the sizes are
+   given larger values on the page (read off the root first: a name cannot be made from itself). */
+.disc-root {
+  --disc-label: var(--text-label);
+  --disc-text-key: var(--text-key);
+  --disc-prose: var(--text-prose);
+  --disc-title: var(--text-title);
+  --disc-heading: var(--text-heading);
+}
+
+.disc-page {
+  --text-label: calc(var(--disc-label) * 1.25);
+  --text-key: calc(var(--disc-text-key) * 1.22);
+  --text-prose: calc(var(--disc-prose) * 1.25);
+  --text-title: calc(var(--disc-title) * 1.12);
+  --text-heading: calc(var(--disc-heading) * 1.1);
+}
+
+/* A room has its own close drawing (its rows are made to fit a phone as they are). */
+.disc-page .phone-room {
+  --text-label: calc(var(--disc-label) * 1.05);
+  --text-key: calc(var(--disc-text-key) * 1.05);
+}
+
+.disc-my-room .phone-room-keys {
+  display: none;
+}
+
+/* Larger keys than /m, and the dial in place of their rows of tabs. */
+.disc-page :is(.phone-key, .phone-chip) {
+  min-height: calc(var(--spacing-tap) * 1.1);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+}
+
+.disc-page .phone-key-main {
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.disc-page :is(.phone-title-line, .phone-music-tabs),
+.disc-page .phone-media-chips > button:not([aria-haspopup]) {
+  display: none;
+}
+
+/* What is pressed, and a post's title, in the heavier letters. */
+.disc-page :is(.key, summary) {
+  font-family: var(--font-strong);
+}
+
+/* A page scrolls as one piece, its search with it. */
+.disc-page :is(.phone-media, .phone-media-list) {
+  display: block;
+  overflow: visible;
+  min-height: 0;
+  padding: 0;
+}
+
+.disc-page .phone-media-head {
+  padding: 0 0 calc(var(--spacing) * 4);
+  border-bottom: 0;
+}
+
+.disc-page .phone-screen {
+  padding: 0;
+}
+
+.disc-page .phone-media-pic {
+  width: calc(100% + var(--spacing) * 8);
+  margin: 0 calc(var(--spacing) * -4);
+}
+
+.disc-page .phone-media-title {
+  font-family: var(--font-strong);
+  font-size: var(--text-xl);
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+
+.disc-page :is(.phone-media-facts, .phone-media-why, .phone-media-note, .phone-media-line) {
+  font-size: var(--text-title);
+  line-height: 1.4;
+}
+
+.disc-page .phone-media-creator {
+  font-size: var(--text-heading);
+}
+
+.disc-page .phone-media-card {
+  gap: calc(var(--spacing) * 2);
+  border-bottom: 0;
+}
+
+.disc-page .phone-field {
+  min-height: calc(var(--spacing-tap) * 1.15);
+  font-size: var(--text-heading);
+}
+
+/* The box's own words whole at 360 wide. */
+.disc-page .phone-media-field {
+  font-size: var(--text-title);
+}
+
+/* The reader fills the page between the title line and the dome. */
+.disc-page .disc-reader {
+  height: calc(100dvh - var(--disc-head, 0px) - var(--disc-dome, 0px) - var(--spacing) * 8);
+  min-height: calc(var(--spacing-tap) * 6);
+}
+
+/* ------------------------------------------------------------------------- MUSIC: the song as a record */
+
+.disc-deck {
+  position: relative;
+  width: min(100%, 40dvh);
+  margin: 0 auto calc(var(--spacing) * 4);
+}
+
+.disc-plate {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--dye-black);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.disc-plate:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+}
+
+.disc-plate-vinyl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+.disc-plate-label {
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--disc-dye);
+}
+
+.disc-plate-label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The arm stands over the groove: from the first (the start) in to the label (the end). */
+.disc-arm {
+  position: absolute;
+  right: calc(var(--spacing) * -4);
+  top: 50%;
+  width: calc(var(--spacing) * 4 + 9% + var(--disc-share, 0) * 23%);
+  height: calc(var(--border-width-thick) * 2);
+  margin-top: calc(var(--border-width-thick) * -1);
+  background: var(--color-ink);
+  outline: var(--border-width-line) solid var(--color-paper);
+  pointer-events: none;
+}
+
+/* Its head, over the groove the song has come to. */
+.disc-arm::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: calc(var(--spacing) * 6);
+  height: calc(var(--spacing) * 4);
+  transform: translateY(-50%);
+  background: var(--color-ink);
+  border: var(--border-width-line) solid var(--color-paper);
+}
+
+/* The song's bar: thick enough to see, its handle large enough for a thumb. */
+.disc-page .phone-now-seek {
+  appearance: none;
+  display: block;
+  background: transparent;
+}
+
+.disc-page .phone-now-seek::-webkit-slider-runnable-track {
+  height: calc(var(--spacing) * 3);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.disc-page .phone-now-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(var(--spacing) * 7);
+  height: calc(var(--spacing) * 9);
+  margin-top: calc(var(--spacing) * -3.5);
+  background: var(--disc-dye);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.disc-page .phone-now-seek::-moz-range-track {
+  height: calc(var(--spacing) * 2);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.disc-page .phone-now-seek::-moz-range-thumb {
+  width: calc(var(--spacing) * 7);
+  height: calc(var(--spacing) * 8);
+  background: var(--disc-dye);
+  border: var(--border-width-line) solid var(--color-ink);
+  border-radius: 0;
+}
+
+.disc-clock {
+  margin-bottom: calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-4xl);
+  line-height: 1;
+  text-align: center;
+}
+
+.disc-clock span {
+  font-size: var(--text-heading);
+}
+
+.disc-playing {
+  text-align: center;
+}
+
+.disc-playing > .phone-key {
+  width: 100%;
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.disc-transport {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 2);
+}
+
+.disc-transport > * {
+  flex: 1;
+}
+
+.disc-transport .phone-now-play {
+  flex: 1.6;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+/* ------------------------------------------------------------------------- ROOM: the live rooms */
+
+.disc-rooms {
+  list-style: none;
+  margin: 0 0 calc(var(--spacing) * 5);
+  padding: 0;
+}
+
+.disc-room {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 4);
+  min-height: calc(var(--spacing-tap) * 2);
+  padding: calc(var(--spacing) * 3) 0;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.disc-room-record {
+  flex-shrink: 0;
+  width: calc(var(--spacing-tap) * 1.9);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--disc-dye) 0 30%, transparent 30%),
+    repeating-radial-gradient(circle, var(--dye-black) 0 6%, var(--dye-ash) 6% 7%);
+}
+
+.disc-room-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-title);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.disc-room-words strong {
+  font-family: var(--font-strong);
+  font-size: var(--text-xl);
+  font-weight: inherit;
+}
+
+.disc-room-words em {
+  font-family: var(--font-strong);
+  font-style: normal;
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------------- a person: a record in its sleeve */
+
+.disc-sleeve {
+  margin-bottom: calc(var(--spacing) * 5);
+}
+
+.disc-sleeve-cover {
+  position: relative;
+  width: fit-content;
+  margin-bottom: calc(var(--spacing) * 4);
+}
+
+.disc-sleeve-picture {
+  position: relative;
+  display: block;
+}
+
+.disc-sleeve-record {
+  position: absolute;
+  top: 3%;
+  left: 42%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--disc-dye) 0 30%, transparent 30%),
+    repeating-radial-gradient(circle, var(--dye-black) 0 4%, var(--dye-ash) 4% 5%);
+}

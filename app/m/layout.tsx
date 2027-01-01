@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import PhoneShell from '../components/phone/PhoneShell';
+import PhoneFrame from '../components/disc/PhoneFrame';
 import './phone.css';
 
 /**
@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 export default function PhoneLayout({ children }: LayoutProps<'/m'>) {
   return (
     <div className="phone-root">
-      <PhoneShell>{children}</PhoneShell>
+      <PhoneFrame>{children}</PhoneFrame>
     </div>
   );
 }

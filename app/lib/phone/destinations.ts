@@ -1,3 +1,4 @@
+import { isDiscPath } from '../disc/address';
 import { MODULES, type ModuleKey } from '../ui/modules';
 import { desktopRuleFor, PHONE_QUERY, type ForwardAsk } from './forward';
 import { PHONE_ROOT } from './paths';
@@ -128,6 +129,8 @@ export function desktopForward({ pathname, search, choice, mobile, bot, phoneSig
   if (pathname !== PHONE_ROOT && !pathname.startsWith(`${PHONE_ROOT}/`)) return null;
   // Not a screen: the LAYOUT switch (it saves the choice a computer asks for, then sends it on) and the queue's answer.
   if (PHONE_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return null;
+  // THE DISC (docs/disc.md) has no desktop page to send a computer to: it opens by its address wherever one is.
+  if (isDiscPath(pathname)) return null;
   if (choice === 'phone') return null;
   // Any sign of a phone keeps /m: the hint and the user agent can disagree (Chrome re-asks a forwarded request with ?0).
   if ((mobile || (phoneSign ?? mobile)) && !bot) return null;
