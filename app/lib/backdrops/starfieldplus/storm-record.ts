@@ -21,8 +21,8 @@ import { DAY_SCALE, WORLD_PACE } from './world-pace';
 
 /** Real seconds in one step of the weather, at TIME 1. */
 export const STEP_S = (CLIMATE_DT * DAY_SCALE) / WORLD_PACE;
-/** Steps of a past worked out in one step of the sky, while it is not all there yet. */
-export const PAST = { most: 6 };
+/** Steps of a past worked out in one step of the sky, while it is not all there yet (some 0.08 ms each): few where a picture is dear, on the flight there and near the ground, most in orbit. */
+export const PAST = { flight: 2, orbit: 8, low: 4 };
 /** A chapter that is a multiple of this begins anew and is handed nothing (a cycle of an hour has five, 0 to 4: none of its storms is ever cut short). */
 const ANEW = 6;
 /** A storm of the next run this near one of the last (radians) is that one. */
@@ -196,7 +196,7 @@ function standing(book: Book, tick: number): Map<Who, Row> | null {
   return out;
 }
 
-type Follows = { system: number; planet: number; arrive: number };
+type Follows = { system: number; planet: number; arrive: number; terrain?: object | null };
 
 /** `storms.ts` stepStorms with the switch on: a step of the sky (a sixtieth of a second). */
 export function stepRecord(storms: Storms, weather: Weather, visit: Follows | null, clock: number, systems: readonly StarSystem[]): void {
@@ -218,7 +218,8 @@ export function stepRecord(storms: Storms, weather: Weather, visit: Follows | nu
   const tick = tickAt(clock, book.offset);
   // (The cycle's own first step has none before it.)
   const before = Math.max(0, tick - 1);
-  const there = write(book, before, PAST.most) && write(book, Math.max(0, tick), PAST.most);
+  const most = visit.arrive < 1 ? PAST.flight : visit.terrain ? PAST.low : PAST.orbit;
+  const there = write(book, before, most) && write(book, Math.max(0, tick), most);
   if (visit.arrive < 1) return;
   // (A past that has to be worked out again, time run far back: what was there goes, and comes again when it is known.)
   if (!there) {
