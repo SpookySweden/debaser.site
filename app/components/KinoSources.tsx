@@ -16,6 +16,8 @@ import { startingEmbed } from '../lib/web/row-addresses';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import { FallbackEmbedKeys, VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
 import { FALLBACK_EMBED_SOURCES } from '../lib/web/embed-sources';
+import { SUBTITLE_CHOICES, vidlinkFirst } from '../lib/web/embed-language';
+import { useLanguagePrefs } from '../lib/web/use-language-prefs';
 
 /**
  * A title's `[ WATCH ]` list (SPEC-kino-sources.md, Luke 2026-11-06): one key that opens every way to watch it. Friends' servers
@@ -176,6 +178,7 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
     if (copies.some((copy) => floatingState().entry?.id === freeCopyPlayId(copy))) setOpen(true);
   }
   const services = offeredServices(sources?.watch);
+  const [language, setLanguage] = useLanguagePrefs();
   const vidsrcState = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
   const vidsrcCount = vidsrcState === 'available' ? 1 : 0;
   const fallbackCount = vidsrc ? FALLBACK_EMBED_SOURCES.length : 0;
@@ -183,6 +186,9 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
   // Fallback sources are always listed (no availability check) so there is always something to try.
   const total = serverCount + copies.length + services.length + vidsrcCount + fallbackCount;
   const none = vidsrc && vidsrcState === 'unavailable' && fallbackCount === 0 ? <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p> : null;
+  // VidLink moves above VidSrc when English subtitles are wanted (embed-language.ts); the rest keep their order.
+  const first = vidlinkFirst(language, audio) ? FALLBACK_EMBED_SOURCES.filter((source) => source.id === 'vidlink') : [];
+  const rest = FALLBACK_EMBED_SOURCES.filter((source) => !first.includes(source));
   if (total === 0) return beside || none ? <div className="mt-2 flex flex-wrap items-center gap-2">{none}{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
@@ -194,11 +200,27 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
       </div>
       {notice ? <div className="-order-3">{notice}</div> : null}
       {open && !serversLast ? servers : null}
+      {open && vidsrc ? (
+        <label className="flex flex-wrap items-center gap-2 text-label font-bold text-ink" data-kino-subtitles {...explain('The subtitle language VidSrc starts in, here and on the next episode.', 'In VidLink and NontonGo, pick subtitles inside their player.', 'Kept in this browser.')}>
+          SUBTITLES
+          <select value={language.subtitle ?? ''} onChange={(event) => setLanguage({ subtitle: event.target.value || null })} className="min-h-tap border border-ink-plate bg-paper px-1 font-bold">
+            <option value="">NOT SET</option>
+            {SUBTITLE_CHOICES.map((choice) => (
+              <option key={choice.code} value={choice.code}>
+                {choice.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {vidsrc && first.length > 0 ? (
+        <FallbackEmbedKeys sources={first} kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+      ) : null}
       {vidsrcState === 'available' && vidsrc ? (
         <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
       ) : null}
       {vidsrc && fallbackCount > 0 ? (
-        <FallbackEmbedKeys kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+        <FallbackEmbedKeys sources={rest} kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
       ) : null}
       {open && serversLast ? servers : null}
       {copies.map((copy) => (

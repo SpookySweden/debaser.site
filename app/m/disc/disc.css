@@ -5,6 +5,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Not only hidden: a browser that brings a field or an answer into sight would push the whole record up and off the screen. */
+  overflow: clip;
   /* The engine reads the phone's own bars from here. */
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: var(--color-paper);
@@ -354,9 +356,16 @@
   opacity: 0;
 }
 
+/* While the records go by, the page lying ready behind them is left out of every change of colour. */
+.disc-pages[data-passing] {
+  content-visibility: hidden;
+}
+
 /* How high the row of parts is; a place of one part has none. */
 .disc-root {
   --disc-row: 0px;
+  /* How high the line at a place's foot is, the phone's own bar with it: for whoever ends something there. */
+  --disc-foot: calc(var(--spacing-tap) * 1.1 + var(--spacing) * 3 + var(--border-width-thick) + env(safe-area-inset-bottom));
 }
 
 .disc-root[data-row]:not([data-keyboard]) {
@@ -440,6 +449,11 @@
   border: var(--border-width-line) solid var(--dye-white);
 }
 
+/* A place with a line at its foot has HOME there, under the thumb, and not twice. */
+.disc-root:has(.disc-page[data-up] .disc-foot) .disc-word-home {
+  display: none;
+}
+
 .disc-parts {
   position: relative;
   display: flex;
@@ -492,6 +506,71 @@
   overflow: hidden;
 }
 
+/* The line at a place's foot (DiscFoot.tsx). It sticks to the foot of the page it is the last thing of, over that page's own
+   margins, and is black as the head is: the record's edge again, in the thumb's reach. */
+.disc-foot {
+  box-sizing: border-box;
+  height: var(--disc-foot);
+  position: sticky;
+  bottom: calc((env(safe-area-inset-bottom) + var(--spacing) * 6) * -1);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  margin: 0 calc(var(--spacing) * -4) calc((env(safe-area-inset-bottom) + var(--spacing) * 6) * -1);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3) calc(var(--spacing) * 1.5 + env(safe-area-inset-bottom));
+  color: var(--dye-white);
+  background: var(--dye-black);
+  border-top: var(--border-width-thick) solid var(--disc-dye);
+}
+
+.disc-foot[data-away] {
+  transform: translateY(102%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disc-foot {
+    transition: transform 160ms ease-out;
+  }
+}
+
+/* While one types there is room for the words only. */
+.disc-root[data-keyboard] .disc-foot {
+  display: none;
+}
+
+.disc-foot-word {
+  flex: none;
+  min-width: var(--spacing-tap);
+  min-height: calc(var(--spacing-tap) * 1.1);
+  padding: 0 calc(var(--spacing) * 2.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  white-space: nowrap;
+  color: var(--dye-white);
+}
+
+.disc-foot-wide {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  border-bottom: var(--border-width-thick) solid var(--dye-white);
+}
+
+.disc-foot-line {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.disc-foot-home {
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
+.disc-foot-word:focus-visible {
+  outline: var(--border-width-thick) solid var(--disc-dye);
+}
+
 .disc-passing {
   font-family: var(--font-strong);
   font-size: var(--text-5xl);
@@ -507,6 +586,11 @@
   bottom: env(safe-area-inset-bottom);
   z-index: var(--z-index-dock);
   background: var(--color-paper);
+}
+
+/* It stands on the line at the page's foot, and comes down when that goes. */
+.disc-root[data-near='open']:has(.disc-page[data-up] .disc-foot:not([data-away])) .disc-video {
+  bottom: var(--disc-foot);
 }
 
 .disc-root[data-near='deck'] .disc-video {
@@ -860,4 +944,93 @@
   background:
     radial-gradient(circle, var(--disc-dye) 0 30%, transparent 30%),
     repeating-radial-gradient(circle, var(--dye-black) 0 4%, var(--dye-ash) 4% 5%);
+}
+
+/* Each place a record of its own (`?alive=1`): its neighbours' names stand small at either side, and the eight colours over its name. */
+/* (Over the large name, whose letters' own box reaches down to them.) */
+.disc-root[data-alive] .disc-name[data-pose='rim'] {
+  z-index: var(--z-index-disc-name);
+  color: var(--disc-on);
+}
+
+:root[data-scheme='light'] .disc-root[data-alive] .disc-name[data-pose='rim'] {
+  color: var(--disc-on-dye);
+}
+
+/* A small name is still a thumb wide. Its lengths are the large name's. */
+.disc-root[data-alive] .disc-name[data-pose='rim']::after {
+  content: '';
+  position: absolute;
+  inset: -55% -25%;
+}
+
+.disc-crate {
+  position: absolute;
+  left: 0;
+  width: var(--disc-left, 100%);
+  top: calc(var(--disc-rim-top, 40dvh) - var(--disc-name, 20dvh) - var(--spacing) * 5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  height: calc(var(--spacing) * 4);
+  pointer-events: none;
+}
+
+.disc-root[data-sideways] .disc-crate {
+  top: calc(50dvh + var(--disc-name, 20dvh) / 2 + var(--spacing) * 14);
+}
+
+.disc-root:not([data-near='deck']) .disc-crate {
+  visibility: hidden;
+}
+
+.disc-crate i {
+  width: calc(var(--spacing) * 2.5);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--disc-on);
+  border: var(--border-width-line) solid var(--dye-black);
+}
+
+.disc-crate i[data-here] {
+  width: calc(var(--spacing) * 4);
+  border: var(--border-width-thick) solid var(--color-ink);
+}
+
+/* What plays has its keys where the thumb is. */
+.disc-keys {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 3);
+  z-index: var(--z-index-dock);
+  display: flex;
+}
+
+.disc-keys .disc-key {
+  position: static;
+  min-width: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 1.5);
+}
+
+.disc-keys .disc-key + .disc-key {
+  border-left: 0;
+}
+
+/* And says what it is. */
+.disc-keys p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  text-align: center;
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  line-height: 1.2;
+  color: var(--dye-black);
+  background: var(--disc-rim-dye);
 }

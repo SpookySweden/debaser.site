@@ -199,6 +199,35 @@ const put = (path, content) => {
   ok('a failing local model is still stopped', (await skipWhy(localProvider({ pc: pcWith({}), stateDir }))) !== '' && pcDid.join() === 'start,close,stop');
   ok('too long a job is not given to the local model', /too long/.test(await skipWhy(localProvider({ pc: pcWith({}), stateDir }), { estTokens: 50_000 })));
 
+  // The gaming PC's standing guest is kept alive (2027-01-01, guest-keep.mjs): only with a list, no off file, no beat.
+  const { guestWanted, guardWanted } = await load('guest-keep.mjs');
+  const desk = mkdtempSync(join(tmpdir(), 'guest-'));
+  ok('guest: no list, none is started', !guestWanted(desk));
+  writeFileSync(join(desk, 'pc-list.txt'), '# a remark\n');
+  ok('guest: a list with nothing to count, none', !guestWanted(desk));
+  writeFileSync(join(desk, 'pc-list.txt'), 'a | tree |  | node x.cjs {n} | 1..2 | out\n');
+  ok('guest: a line and none running, one is started', guestWanted(desk));
+  writeFileSync(join(desk, 'pc-guest.pid'), '1');
+  ok('guest: one that beats is left alone, one silent for three minutes is replaced', !guestWanted(desk) && guestWanted(desk, Date.now() + 180_000));
+  writeFileSync(join(desk, 'pc-guest.off'), '');
+  ok('guest: switched off, none', !guestWanted(desk, Date.now() + 180_000));
+  rmSync(desk, { recursive: true, force: true });
+
+  // The match guard is kept alive the same way (2027-01-01), never a second beside one that runs.
+  const post = mkdtempSync(join(tmpdir(), 'guard-'));
+  mkdirSync(join(post, 'tools'), { recursive: true });
+  const none = () => false;
+  ok('match guard: no script there, none is started', !guardWanted(post, Date.now(), none));
+  writeFileSync(join(post, 'tools', 'match-guard.ps1'), '');
+  ok('match guard: no beat and none running, one is started', guardWanted(post, Date.now(), none));
+  ok('match guard: none beside one that runs, though it never beat', !guardWanted(post, Date.now(), () => true));
+  writeFileSync(join(post, 'match-guard.beat'), '1');
+  ok('match guard: a fresh beat, Windows is not even asked', !guardWanted(post, Date.now(), () => { throw new Error('asked'); }));
+  ok('match guard: silent for three minutes and none running, replaced', guardWanted(post, Date.now() + 180_000, none));
+  writeFileSync(join(post, 'match-guard.off'), '');
+  ok('match guard: switched off, none', !guardWanted(post, Date.now() + 180_000, none));
+  rmSync(post, { recursive: true, force: true });
+
   // The GPU guard (step 2): what it decides, how the provider and the idle filler obey it.
   const { decide } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
   const { cardFree, taggingRound } = await load('filler.mjs');
@@ -358,7 +387,16 @@ const put = (path, content) => {
 
   const { makeJobs, mapRound } = await load('filler.mjs');
   const jobs = makeJobs({ pc: roundPc('lent'), state, board: { state }, root: repo });
-  ok('the filler does drafts, the night checks and lists, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,night checks:false,changelog:false,bug hunt:false,lore:false,code map:false,tagging:true');
+  ok('the filler does drafts, the night checks, the look for strays on the PC and the lists, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,night checks:false,pc strays:false,changelog:false,bug hunt:false,lore:false,code map:false,tagging:true');
+  {
+    const { strayRound } = await load('strays.mjs');
+    const sessions = join(base, 'strays');
+    const quiet = [{ ended: [] }, null, { ended: ['chrome.exe:41', 'node.exe:7'] }];
+    const got = [];
+    for (let n = 0; n < 3; n += 1) got.push(await strayRound({ pc: { strays: async () => quiet[n] }, sessions, say: () => {} }));
+    const log = require('node:fs').readFileSync(join(sessions, 'night', 'pc-strays.log'), 'utf8').trim().split('\n');
+    ok('what the PC ended is written down, one line; nothing ended or no answer writes nothing; never due at once again', log.length === 1 && /chrome\.exe:41, node\.exe:7$/.test(log[0]) && got.join() === 'false,false,false', `${log} ${got}`);
+  }
   const tried = [];
   const missed = new Map();
   const pile = [{ path: 'a.ts', hash: '1' }, { path: 'b.ts', hash: '2' }];
@@ -381,7 +419,7 @@ const put = (path, content) => {
     const night = [];
     const other = [];
     const two = [
-      { name: 'night checks', holdsCard: false, withoutPc: true, restMinutes: 1, run: async () => (night.push(1), true) },
+      { name: 'night checks', holdsCard: false, anyCard: true, restMinutes: 1, run: async () => (night.push(1), true) },
       { name: 'j', holdsCard: false, restMinutes: 1, run: async () => (other.push(1), true) },
     ];
     await fill({ state: makeState(join(base, 'state-nopc')), pc: { probe: async () => null }, jobs: two, rounds: 3, pause: async () => {}, say: () => {} });

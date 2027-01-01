@@ -43,7 +43,7 @@ const PLANTS = [
   { name: 'wreckage with CROWD at 0', file: HOOK, from: '    if (!fast || !c.on || ', to: '    if (!fast || ' },
   { name: 'the crash hook never set', file: DIVE, from: '  galaxy.sb.crash = crowdCrash(crowd, galaxy);\n', to: '' },
   { name: 'the rewind leaves the crowd', file: DIVE, from: 'if (crowd !== undefined) crowdBack(crowd, galaxy, REWIND_S);', to: '' },
-  { name: 'the rewind leaves what came into view since', file: HOOK, from: "  rehome(c, galaxy);\n  keepSuns(c, galaxy, simTime(galaxy));\n}", to: '}' },
+  { name: 'the rewind leaves what came into view since', file: HOOK, from: "  rehome(c, galaxy);\n  keepSuns(c, galaxy, orbitTime(galaxy, EVERY_SUN));\n}", to: '}' },
   { name: 'the still has the crowd\'s first moment', file: DIVE, from: ', 60);\n    crowdDots(', to: ', 1 / 60);\n    crowdDots(' },
   { name: 'the reading is the dots', file: DIVE, from: "label: 'GRAINS', value: light.count", to: "label: 'GRAINS', value: 1 + light.count" },
   { name: 'the label says no grains', file: 'cyclical/readout.ts', from: "const grains = Math.round(of('galaxy-grains') ?? 0);", to: 'const grains = 0;' },

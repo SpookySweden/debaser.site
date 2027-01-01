@@ -24,7 +24,7 @@ import {
 import { drawWorlds } from './draw-worlds';
 import { pickLines } from './draw-orbits';
 import { farNow, ownSun } from './faraway';
-import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
+import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, orbitTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
@@ -96,7 +96,7 @@ export function drawSystems(f: DrawGas) {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
     twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, cool, streak, trail, count, most,
     moons, visiting, followedPlanet, terrainNow, airy, bracket, stageDt, stageWatching, halfDiagonal, gearRoom, gearFrameMoons, sb, quiet,
-    blooming, clouded,
+    blooming, clouded, crowd,
   } = f;
   let { camera, drawn, systemsInView, bodiesInView, followedAway, bracketX, bracketY } = f;
   const s = scratch;
@@ -186,8 +186,9 @@ export function drawSystems(f: DrawGas) {
     // (G1: its glow by how far it truly is, whichever ruler: today's round a sun the camera is near, today's galaxy glow far off,
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
     // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
+    // (EVERY SPECK A SUN: among the crowd it is as large as it is from there, a point from afar that grows as one comes: one that keeps its size on the screen looks as if it went away.)
     const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
-    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
+    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG) ** (1 - crowd);
     // FOUR WAYS OF SEEING: the dust in front of a sun hides it, in the layers dust stops.
     // (NEBULAE: with its clouds in place of the old ones, by theirs, in every layer.)
     const hidden = k !== visiting && depth > NEAR_PLANE && (clouded || looking() !== null);
@@ -296,7 +297,7 @@ export function drawSystems(f: DrawGas) {
           for (let c = 0; c < others.length; c += 1) {
             const comp = others[c];
             if (pair === null && comp.shows === undefined) continue;
-            placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+            placeOnOrbit(comp.orbit, orbitTime(state, k), TWO_AT);
             const ex = ((TWO_AT.x * camera.rx + TWO_AT.y * camera.ry + TWO_AT.z * camera.rz) * focal) / depth;
             const ey = (-(TWO_AT.x * camera.ux + TWO_AT.y * camera.uy + TWO_AT.z * camera.uz) * focal) / depth;
             let [dx, dy] = [Math.round(ex), Math.round(ey)];
@@ -369,7 +370,7 @@ export function drawSystems(f: DrawGas) {
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
         const planet = system.planets[p];
         if (planet.lost === true) continue;
-        placeOnOrbit(planet, simTime(state), at);
+        placeOnOrbit(planet, orbitTime(state, k), at);
         const hp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
         project(camera, hp.x, hp.y, hp.z, w, h, haloAt);
         if (haloAt.depth < NEAR_PLANE) continue;
@@ -415,7 +416,7 @@ export function drawSystems(f: DrawGas) {
       for (let c = 0; c < others.length && drawn < MOST_DRAWN; c += 1) {
         const comp = others[c];
         if (pair === null && comp.shows === undefined) continue;
-        placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+        placeOnOrbit(comp.orbit, orbitTime(state, k), TWO_AT);
         const cp = stretched(state, system, null, bx, by, bz, TWO_AT, NO_MOON, drawnAt);
         project(camera, cp.x, cp.y, cp.z, w, h, where);
         if (where.depth <= NEAR_PLANE || where.depth / gearG > farSys) continue;

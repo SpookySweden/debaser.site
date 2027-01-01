@@ -78,7 +78,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-screens.md` | SCREENS — sharing a screen in a room and controlling your own devices, on our own engine | 14402 |
 | `SPEC-stream-art.md` | the room canvas ("magma mode") and STREAM ART in the archive (2026-11-03) | 1494 |
 | `SPEC-stream-queue.md` | stream queue window, people's additions and crowns (2026-11-02) | 1795 |
-| `SPEC-stream-series.md` | series in the stream room (2026-11-02) | 2157 |
+| `SPEC-stream-series.md` | series in the stream room (2026-11-02) | 2459 |
 | `SPEC-watch-links.md` | Watch together: links in the queue | 1265 |
 | `SPEC-watch-together.md` | watch together (stream rooms) | 3245 |
 
@@ -161,11 +161,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 75262 |
-| `docs/commands.md` | Commands | 5896 |
+| `docs/STATE.md` | State of the site (the one current picture) | 76359 |
+| `docs/commands.md` | Commands | 5971 |
 | `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 21518 |
+| `docs/sessions.md` | How sessions are run | 22192 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -181,9 +181,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5517 |
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6132 |
+| `SPEC-language-picker.md` | "just works" language system for KINO streaming | 4257 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
-| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 884 |
+| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 1162 |
 | `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8854 |
 | `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 3137 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
@@ -197,10 +198,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5768 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
-| `docs/disc.md` | THE DISC (`/m/disc`) | 993 |
+| `docs/disc.md` | THE DISC (`/m/disc`) | 1931 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
 | `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 962 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 11768 |
-| `docs/phone.md` | The phone layout (`/m`) | 25486 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 12173 |
+| `docs/phone.md` | The phone layout (`/m`) | 25645 |
 | `docs/theming.md` | Theming: how the look is changed | 3726 |
 

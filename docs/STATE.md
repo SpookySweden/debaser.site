@@ -16,7 +16,9 @@ working sessions' status notes.
   self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
   runs. The update.lock is stale only when its run has ended. About 2 min a build since (it was 11+ min starved at below
-  normal, and once a second run reset a live build's folder).
+  normal, and once a second run reset a live build's folder). **Since 2027-01-01 the site is built on the gaming PC**
+  (`pc-build.cjs` beside `self-update.cjs`; SERVER builds when the PC is off, busy, gaming or anything is not whole; way
+  back `build-on-server.on`; `docs/sessions.md`).
 - Since 2026-12-06 20:41Z the task `DebaserAnimateDisk` (Luke, 2026-12-06: "A: OK all of it", PIXEL push 5) writes I:'s
   free space into `public.animate_disk` every 5 minutes (`G:\DEBASER-HOST\animate-disk.cjs`, no window, priority 7, log
   `G:\DEBASER-HOST\logs\animate-disk.log`); ANIMATE's uploads need 50 GB free by a reading under 30 minutes old. I:
@@ -207,6 +209,14 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- THE WHOLE MAP AT REST (pushed 2027-01-01, for the next build): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before.
+  The laptop, 600x323, CYCLE 10, same pictures: 19 in 20 under 32.7 before, 20.4 now (again: 26.4, 17.8) in 3950:34; 31.0 and 19.7 in 3927:31. The bar there is 18.5: missed by a little, landed as the
+  coordinator's own exception. Open: the slow pictures that are left (`Temp/map-at-rest/why.cjs`), then the black holes (`ONE_HOLE.on`, still off). On the real page: `scripts/drive-omega-map-at-rest.cjs`.
+- KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
+  the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
+  NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
+  Found, not mended, older than this work: the dock's MEDIA window on a screen under 640 wide has no scrollbar, so what
+  is below its foot cannot be reached (`DockWindow.tsx`: a `max-h-full` box inside a parent with only a max height).
 - SERIES PLAY ON (LIVE 2027-01-01, be9815e2; SPEC-stream-series.md "Built (2027-01-01)"): a KINO season or whole series
   queues as one folded block; VidLink moves on by itself (seen once on the live site, signed out), VidSrc too but each
   episode waits for a press on play, NontonGo says nothing (skip key; it never played in a trial); PLAY ON stops it; a
@@ -523,6 +533,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   EVEN WHEEL (ON since 2026-12-26; Luke, having tried it: "Good, turn it on"; `EVEN_WHEEL.on` in `even-wheel.ts`): many rolls of the wheel are one glide, from the web of galaxies down to the ground. Known: a firm stop for a slow hand (`LAW.over`), and a galaxy not made yet stops the eye at its door. Check: `check-even-wheel` (it judges the switch off too).
   ORBIT TO GROUND (for everybody, no switch; joined 2026-12-27; `step-visit.ts` `highLeft`, `handOver`; `step-ground.ts`): rolled down to a world and up again the ball no longer drops or is thrown aside where the ground's camera takes over: it glides by its size; rolled in while the view still comes round, the camera waits; a roll no longer moves the land on the ball. Known: up to 9 degrees a picture for half a second for whoever rolls hard as he arrives; not timed on the laptop. Checks: `check-orbit-to-ground`, `-day-side`, `-land-still`, `-poles` (`--plants`).
   WORLDS LET GO (for everybody, no switch; joined 2026-12-27; `starfieldplus/terrain/let-go.ts`): the ground of the last few worlds looked at stays (40 MB, `WORLDS_KEPT`), the others' goes and is made again on the way back, the same to the last cell; an edit is never lost. 24 worlds held +219 MB in the page's threads, now +24. Known: the way back is a little dearer (one picture in twenty +0.9 ms); not timed on the laptop. Check: `check-terrain-let-go` (`--plants`).
+  ONE TIME (OFF; `ONE_TIME.on` in `starfieldplus/world-pace.ts`, `?onetime=1` for one tab; 2027-01-01): one calm day for each world, the same from space and from its ground: ten minutes for a middling one, nothing slowed down there, and the corner says 1 S = 2.4 MIN. Quicker to draw than today. Open: a storm seen from inside still differs between two visitors.
   LOOK BACK (OFF; `LOOK_BACK.on` in `look-back-key.ts`, `?lookback=1` for one tab; 2026-12-27): each faint far galaxy of a galaxy's night sky is seen as it was when its light set off, and says so when pointed at. Hardly to be seen in the picture itself, on purpose. Open: what the sky does after THE TURN. `docs/lanes/look-back/REPORT.md`.
   ON MAIN, SWITCHED OFF, each waiting for its times and Luke's yes (25 to 26 December 2026; off = every picture as it was, cell for cell):
   - ONE LIGHT (on for everybody since 27 December 2026, `ONE_LIGHT.on` in `terrain/one-light.ts`): a world from space is lit in four flat steps over land, sea and cloud alike, with dotted air outside its edge; near the ground today's light. On costs up to 4 in 100 more than off, off 2 to 6 more than before it. Check: `check-terrain-one-light`. `docs/lanes/one-light/REPORT.md`.
@@ -1241,11 +1252,17 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (BEATBOX song files, ANIMATE's SAVE FILE, the sky's PHOTO) go to the phone's Downloads in the app (up to 32 MiB,
   Android 10 and later; a browser downloads as before). Luke signs and installs with one double-click,
   `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
+- THE APPROACH (`/omega/approach`, 2027-01-01): CYCLICAL OMEGA's first step of the live web, at an address of its own that no other page links to: a great rope of the web, the wheel goes in and out, a drag
+  (or the arrow keys) goes round it, `[ BACK ]` goes to the front page. Drawn on a thread of its own by WebGPU, else WebGL, else plain sums (`?by=compute|card|kernel` forces one): `cloth-*.ts` and `cloth.worker.ts`
+  in `app/lib/backdrops/cyclical`. The woven cloth lies on SERVER in `I:\DEBASER\web-cloths\90-1` (4,734 files, 112 MB; never delete it) and comes through `/api/omega/cloth`: 3,000 files a minute and 15,000 a day
+  for one address. Sixty a second where the computer holds it, else an even thirty; where not even that, larger dots (up to 6 px), once, kept for 30 days. Measured on Luke's laptop in a window: 5 px, sixty, 2 late of 3,608.
+  It takes some 390 MB more than the site. `check-omega-approach` with its plants, `scripts/drive-omega-approach.cjs` (needs the cloth in `OMEGA_CLOTH_DIR`).
 - THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record; what a phone gets by default (AUTOMATIC; one line puts `/m` back: `AUTOMATIC_OPENS`, `check-disc-default`), `/m` stays with OLDER PHONE VIEW;
   `/m` is unchanged. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
   record, which then is gone: the place has the screen, its parts and HOME in its head, and the head pulled down brings the record back. The screens on it are the phone's own (`app/m/**`), so it has no data of its
   own: no database change. Proof: `check-disc`, `check-disc-inside`, `check-disc-render`,
   `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs` (each part a run, side by side).
+  On trial behind `?sky=1`: THE SKY, the site's light backgrounds and OMEGA's hole round the record (`check-disc-sky`, `scripts/drive-disc-sky.cjs`).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
@@ -1467,6 +1484,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the 25 unplaced (SPEC-leaguebot-builds, "Measured with the real keys"). WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
+- LEAGUEBOT's FIRST LINE from the patch brain is live (2027-01-01, 1a258a68): under LIVE's headline, how often your
+  champion wins against your lane opponent, from every counted patch, with how sure. SERVER remakes its file each day
+  (`scripts/leaguebot-brain.mjs`, the last step of the 05:30 task) from THE HARVEST's counts; a count over 3 days old
+  says "NOT SINCE" and writes to `I:\DEBASER\sessions\FOR-COORDINATOR.md`. Hand-over `handovers\brain-first-line.md`.
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
   three pushes live. 6a live 2026-12-06, a7fe2852 (Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the
   stat display. A big number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`); LATELY's CHANGE says

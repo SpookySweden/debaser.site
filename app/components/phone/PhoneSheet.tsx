@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
+import { setSheetOnTop } from '../../lib/ui/site-history';
 
 /**
  * A sheet that rises from the foot (SPEC-android-app.md, BACK): Android's back gesture closes it first, then the screen.
@@ -22,8 +23,10 @@ export function usePhoneSheet(open: boolean, onClosed: () => void) {
     if (!open) return;
     window.history.pushState({ phoneSheet: true }, '');
     pushed.current = true;
+    setSheetOnTop(true);
     const onPop = () => {
       pushed.current = false;
+      setSheetOnTop(false);
       closed.current();
       const then = after.current;
       after.current = null;
@@ -32,6 +35,7 @@ export function usePhoneSheet(open: boolean, onClosed: () => void) {
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
+      setSheetOnTop(false);
       // Closed by the screen going (a link out): the step is left; back from the next screen passes over it harmlessly.
       pushed.current = false;
     };

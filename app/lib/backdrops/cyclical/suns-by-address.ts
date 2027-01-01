@@ -15,7 +15,7 @@
  */
 import type { FieldAt } from './field';
 
-export const LAW_VERSION = 1;
+export const LAW_VERSION = 2;
 
 /** One brightness. `bright`: its absolute magnitude; `box`: how wide its boxes are; `each`: how many one holds where suns lie as thick as 26,000 light-years out (in 65,536ths); `high`: how far they lie out of the disc's middle; `lasts`: how long one shines, in steps of the book (`book.ts` STEPS, by its 'root' law: the one that leaves time to see them); `shines`: its light as the eye has it from one distance (the faintest kind: 1). */
 export type Kind = { readonly bright: number; readonly box: number; readonly each: number; readonly high: number; readonly lasts: number; readonly shines: number };
@@ -101,9 +101,21 @@ export function cloudAt(seed: number, x: number, y: number, z: number): number {
 /** How thick they lie `up` light-years out of the disc's middle, for a kind that lies `high`. */
 export const upOf = (up: number, high: number): number => { const v = up / high, q = 1 / (1 + 0.5 * v * v); return q * q; };
 
+/**
+ * STIRRED UP: an old disc is a thicker one. Passing clouds and arms stir its suns, and with the years they swing higher, in step with their age (so it is measured in ours: some 300 light-years high the young ones, 1,000 the old). The young
+ * kinds don't live to see it. The two faintest are the old swollen ones: `high` is how they lie till a little past the middle of a cycle, from then on they lie higher as the disc's age has grown since (the first suns of a cycle light at step `LIT`: `rails.ts` IGNITE).
+ */
+const LIT = 300, HALF_WAY = 630, MOST_STIRRED = 2;
+export function highOf(k: number, e: number): number {
+  const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - LIT) / (HALF_WAY - LIT);
+  return k >= YOUNG_FROM || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
+}
+/** How far out of the disc's middle a kind can ever be found. */
+export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM ? 1 : MOST_STIRRED);
+
 /** How many suns box (a, b, c) of a kind holds of life `e`. */
 export function many(t: Tables, k: number, a: number, b: number, c: number, e: number): number {
-  const { box, each, high } = KINDS[k], x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
+  const { box, each } = KINDS[k], high = highOf(k, e), x = (a + 0.5) * box, y = (b + 0.5) * box, z = (c + 0.5) * box;
   const g = box <= 512 ? 0 : box === 1024 ? 1 : 2, side = SIDE >> g, square = SQUARE << g, i = Math.floor((x + MIDDLE) / square), j = Math.floor((z + MIDDLE) / square);
   if (i < 0 || j < 0 || i >= side || j >= side || y > high * FLAT || y < -high * FLAT) return 0;
   const lies = t.lies[(k >= YOUNG_FROM ? GRAINS_ALL : 0) + GRAINS[g] + j * side + i];
@@ -144,6 +156,14 @@ export type FarSun = {
 /** So many in 256 stand in knots, the crowds they were born in; and how many in 256 of each kind are swollen old ones. */
 const KNOTTED = 110;
 export const SWOLLEN = [150, 118, 90, 70, 60, 50, 40] as const;
+/**
+ * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, from the step on from which an old
+ * disc thickens (`highOf`). (The brighter kinds should then mostly be gone altogether; they are not yet: that asks the galaxy's own age.)
+ */
+export function swollenOf(k: number, e: number): number {
+  const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - HALF_WAY) / lasts;
+  return k >= YOUNG_FROM || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
+}
 /** Sun `i` of a box whose own number is `h`. */
 function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number, i: number): FarSun {
   const { box, shines, lasts } = KINDS[k], h = boxOf(t, k, a, b, c, e), dice = num(h, i, 4, 17), when = num(h, i, 5, 19);
@@ -159,7 +179,7 @@ function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number,
   return {
     address: addressOf(k, a, b, c, e, i), k, x: (a + u) * box, y: (b + v) * box, z: (c + w) * box,
     shines: shines * (0.8 + 0.45 * (((dice >>> 8) & 255) / 256)),
-    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < SWOLLEN[k] ? 16 : 0),
+    ink: ((dice >>> 16) & 15) + (((dice >>> 20) & 255) < swollenOf(k, e) ? 16 : 0),
     born, dies: born + lasts, seeds: [num(h, i, 6, 23), num(h, i, 7, 29)],
   };
 }

@@ -238,6 +238,12 @@ typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three br
   the `--shards`. A name in both lists, or a name that has left the repo, stops the call. A check that asks the database
   keeps only those claims: what it reads from files or a mock store goes in a second file (`check-<name>-code.cjs`) that
   counts its claims with `Temp/claims.cjs` and fails at none.
+- **A waiter that ends does not lose its run** (2027-01-01: the app restarted, every waiter ended at once, and the next send
+  cancelled hours of work). The run is held 45 minutes: `node scripts/fleet.cjs --adopt <branch | run number | run address>`
+  takes it over, with the same waiting, answer and `--keep` (the branch is printed when it is sent, and stands on the
+  Actions page). After a restart, adopt before sending anything again: a new send of the same steps still cancels the old
+  one. Past 45 minutes with nobody, the next send lets it go; a waiter stopped by Ctrl+C goes at the next send. To cancel
+  one at once: `gh run cancel <number>`. A worktree has this rule once its branch holds it (rebase on `main`).
 - **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed tests (never
   on SERVER: below), the graphics card. Nothing else waits in the home queue.
 - 40 jobs is the account's limit: a lane asks for 6 shards, not 24, and only the train runs everything.
@@ -289,6 +295,12 @@ There are two kinds of speed question, and each has its machines:
   laptop's slot itself. No check holds a speed limit on SERVER: check-cyclical-dive and check-starfieldplus-grand by
   their own switches, the other 41 through `Temp/speed.cjs` (`inTime(...)` round the limit; `CHECK_SPEED=off` leaves it out
   anywhere). A new speed claim goes through it too. A clock that proves what the code does (it gives up after 5 s) stays held.
+- **The gaming PC: 15 minutes at most, and waiting work goes next** (the coordinator, 2027-01-01). A speed step still
+  running on it after 15 minutes is ended there (exit 3, `CUT`), and `--max-min` over 15 is refused for one: cut a longer
+  ride into pieces, each with its own line against itself. Between two rides a waiting build or job goes first, and the
+  live site's build waits for the ride that is running (17 minutes at most) and never for the next. So a ride's queue may
+  hear "goes first" and ask again; that is the rule, not a fault.
+- **A verdict whose bar is the laptop rides on the laptop** (`--on laptop`), not on both.
 - **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
   nothing left behind, no setting changed.
 - **GitHub's computers** are good enough for an old-against-new run in turns on one job when the difference you expect is
@@ -374,7 +386,24 @@ Otherwise nothing runs, and it says which files would become public: `-- --send`
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
-`worker-files\` holds the master copies of what the workers run.
+`worker-files\` holds the master copies of what the workers run. **Never the full run on SERVER** (2027-01-01, the
+coordinator: they start some four programs a second and Defender watches each): GitHub on a Windows computer, or the
+gaming PC (`lane-tests\on-pc\README.txt`); what truly can't, on SERVER one file at a time, lowest priority, and not
+while Luke is at it.
+**The lane asks a worker, and takes big folders (2027-01-01).** A script or drive that starts `tar`, Git's `sh`,
+PowerShell, `ffmpeg` and the like goes to a worker that says it has it (`worker-tools.json`, asked over SSH, beside
+heavy-step); one that reads the built site (`.next`) gets a build there first, on mock data; `--jobs N` may stand before
+`--names`; the mock-drive wrapper may run a session's own `Temp/` script. **A step that needs a folder lying only on
+SERVER** names it: `heavy-step.cjs <GROUP> --with OMEGA_CLOTH_DIR=I:\DEBASER\web-cloths\90-1 -- <step>`. It is copied to
+the worker once, kept there by its hash, checked whole, and the setting names the folder that holds it. Only folders
+listed in `big-roots.json` beside heavy-step, never a key, an env or a database file.
+**The standing guest (2027-01-01; Luke: "i want to see the usage on cpu way higher").** `I:\DEBASER\sessions\tools\pc-guest`
+keeps the gaming PC on long counts from `I:\DEBASER\sessions\pc-list.txt` (one line: name | worktree | `Temp/` files |
+`node x.cjs {n}` | first..last | results folder), as many at once as the PC's threads less two, at the lowest priority
+and holding no slot, while 1.5 GB of memory stays free. It gives way: within a second to a speed test or a game; and
+when the lane finds the PC short of memory for a real job or the site's build, it asks the guest to go (the file
+`G:\debaser-worker\guest\go`), waits up to 15 s, and asks the PC again. The filler on SERVER starts it when it is gone
+(`scripts/free-models/guest-keep.mjs`). Off: make `pc-guest.off` beside the list.
 **The gaming PC has ffmpeg (2027-01-01, on the coordinator's word under Luke's standing install rule):** `Gyan.FFmpeg`
 9.0.2 from winget's own source, installed for his user only (`ffmpeg`, `ffprobe`, `ffplay`). To take it off, on the PC:
 `winget uninstall --id Gyan.FFmpeg`.

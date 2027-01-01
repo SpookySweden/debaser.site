@@ -18,7 +18,7 @@
  */
 import { type Look, keepMade, looksNow, setLook } from './edits';
 import { type Free, G, GONE, PLANET, SUN, type Sandbox, centreOf } from './powers';
-import { type StarState, simTime } from './state';
+import { type StarState, orbitTime } from './state';
 import type { Moon, Orbit, Planet, StarSystem, Vec } from './universe';
 import { bodiesOf } from './layers';
 
@@ -221,14 +221,13 @@ export function settleLoose(state: StarState): void {
   if (sb.loose !== undefined) for (const k of [...sb.loose.keys()]) if (!found.has(k)) dropLoose(state, k);
   dropLooks(state);
   if (found.size === 0) return;
-  const time = simTime(state);
   sb.loose ??= new Map();
   for (const [k, parts] of found) {
     let one = sb.loose.get(k);
     if (one === undefined) sb.loose.set(k, (one = keep(state, k)));
     one.parts = parts;
     settleLooks(state, k, parts);
-    writeSystem(sb, systems[k], k, one, time);
+    writeSystem(sb, systems[k], k, one, orbitTime(state, k));
   }
 }
 
