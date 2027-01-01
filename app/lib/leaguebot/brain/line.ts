@@ -11,14 +11,16 @@ import { LANE_NAMES, pairAt, pairsIn, type Change, type Total } from './reckon';
 export const MIN_MEETINGS = 100;
 /** An edge smaller than this, in points, is called even. */
 const EVEN_WITHIN = 0.7;
+/** A count more than this many days old says so itself. */
+export const STALE_AFTER_DAYS = 3;
 
 export type Sure = 'sure' | 'fairly sure' | 'not sure';
 export type Named = { championId: number; patch: string; way: Change['way'] };
 
 export type FirstLine =
   | { kind: 'none' }
-  | { kind: 'said'; mine: number; theirs: number; pct: number; half: number; sure: Sure; meetings: number; patches: number; changes: Named[]; countedTo: string }
-  | { kind: 'few'; mine: number; theirs: number; meetings: number; alone: 'even' | 'ahead' | 'behind' | null; changes: Named[]; countedTo: string };
+  | { kind: 'said'; mine: number; theirs: number; pct: number; half: number; sure: Sure; meetings: number; patches: number; changes: Named[]; countedTo: string; stale: boolean }
+  | { kind: 'few'; mine: number; theirs: number; meetings: number; alone: 'even' | 'ahead' | 'behind' | null; changes: Named[]; countedTo: string; stale: boolean };
 
 export type Counted = { total: Total; countedTo: string };
 
@@ -31,8 +33,14 @@ export function sureness(edge: number, half: number): Sure {
   return size > 2 * half ? 'sure' : 'fairly sure';
 }
 
+/** True when the count's last day lies more than `STALE_AFTER_DAYS` before `now`. */
+export function isStale(countedTo: string, now: Date): boolean {
+  const days = (Date.parse(now.toISOString().slice(0, 10)) - Date.parse(countedTo.slice(0, 10))) / 86_400_000;
+  return days > STALE_AFTER_DAYS;
+}
+
 /** What the total says of `mine` against `theirs` in one lane. A champion it doesn't know: nothing. */
-export function lineFor({ total, countedTo }: Counted, lane: Lane, mine: number, theirs: number): FirstLine {
+export function lineFor({ total, countedTo }: Counted, lane: Lane, mine: number, theirs: number, now: Date = new Date()): FirstLine {
   const C = total.champions.length;
   const a = total.champions.indexOf(mine);
   const b = total.champions.indexOf(theirs);
@@ -40,6 +48,7 @@ export function lineFor({ total, countedTo }: Counted, lane: Lane, mine: number,
   if (a < 0 || b < 0 || a === b || r < 0) return NONE;
   const at = r * pairsIn(C) + pairAt(C, Math.min(a, b), Math.max(a, b));
   const meetings = total.games[at];
+  const stale = isStale(countedTo, now);
   const changes: Named[] = [mine, theirs].flatMap((championId) => {
     const c = total.changes[championId];
     return c ? [{ championId, patch: c.patch, way: c.way }] : [];
@@ -47,11 +56,11 @@ export function lineFor({ total, countedTo }: Counted, lane: Lane, mine: number,
   if (meetings < MIN_MEETINGS) {
     const played = total.laneGames[r * C + a] > 0 && total.laneGames[r * C + b] > 0;
     const edge = played ? 100 / (1 + Math.exp(total.strength[r * C + b] - total.strength[r * C + a])) - 50 : 0;
-    return { kind: 'few', mine, theirs, meetings, alone: !played ? null : Math.abs(edge) < EVEN_WITHIN ? 'even' : edge > 0 ? 'ahead' : 'behind', changes, countedTo };
+    return { kind: 'few', mine, theirs, meetings, alone: !played ? null : Math.abs(edge) < EVEN_WITHIN ? 'even' : edge > 0 ? 'ahead' : 'behind', changes, countedTo, stale };
   }
   const edge = ((a < b ? 1 : -1) * total.edge[at]) / 10;
   const half = total.half[at] / 10;
-  return { kind: 'said', mine, theirs, pct: 50 + edge, half, sure: sureness(edge, half), meetings, patches: total.met[at], changes, countedTo };
+  return { kind: 'said', mine, theirs, pct: 50 + edge, half, sure: sureness(edge, half), meetings, patches: total.met[at], changes, countedTo, stale };
 }
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -67,7 +76,7 @@ const thousands = (n: number) => n.toLocaleString('en-GB');
 /** The two lines, or null when there is nothing to say. The second may be empty. */
 export function firstLineWords(line: FirstLine, name: (championId: number) => string): [string, string] | null {
   if (line.kind === 'none') return null;
-  const tail = [...line.changes.map((c) => `${name(c.championId).toUpperCase()} ${c.way === 'stronger' ? 'STRENGTHENED' : 'WEAKENED'} IN ${c.patch}`), `U.GG, COUNTED TO ${dayWords(line.countedTo)}`];
+  const tail = [...line.changes.map((c) => `${name(c.championId).toUpperCase()} ${c.way === 'stronger' ? 'STRENGTHENED' : 'WEAKENED'} IN ${c.patch}`), `U.GG, COUNTED TO ${dayWords(line.countedTo)}${line.stale ? ', NOT SINCE' : ''}`];
   if (line.kind === 'few') {
     const alone = line.alone === null ? '' : ` BY THE TWO CHAMPIONS ALONE: ${line.alone === 'even' ? 'ABOUT EVEN' : line.alone.toUpperCase()}.`;
     return [`TOO FEW MEETINGS TO SAY (${thousands(line.meetings)}).${alone}`, tail.join(' · ')];

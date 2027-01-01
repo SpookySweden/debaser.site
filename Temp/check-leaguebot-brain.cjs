@@ -13,6 +13,7 @@
  *    patch without counts still turns the brain, and no counts leaves yesterday's file alone
  * H. ARAM and Arena never get the line
  * I. the fixtures are made up
+ * J. a count more than three days old says so, and the daily step tells the coordinator once
  */
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -207,7 +208,7 @@ const counted = (total) => ({ total, countedTo: '2027-01-01' });
     assert.equal(meta.countedTo, '2027-01-01');
     const got = await readTotal(built);
     assert.ok(got, 'G the store reads what the step wrote');
-    const line = lineFor(got, 'MID', 1, 13);
+    const line = lineFor(got, 'MID', 1, 13, new Date('2027-01-04T23:00:00Z'));
     assert.equal(line.kind, 'said');
     assert.equal(line.meetings, 5804, 'G each meeting once, though both sides stand in the file');
     assert.equal(line.patches, 3);
@@ -230,6 +231,26 @@ const counted = (total) => ({ total, countedTo: '2027-01-01' });
     const total = got.total;
     assert.equal(fromBytes(toBytes(total).slice(1), total.champions, total.changes), null);
     ok('G no counts leaves yesterday\'s file, and a torn file is never read');
+  }
+
+  // J. the count has stopped
+  {
+    const total = reckon([1, 13], [patch('26.24', [[MID, EMERALD, 1, 13, 5000, 2600]])]);
+    const words = (day) => firstLineWords(lineFor(counted(total), 'MID', 1, 13, new Date(day)), String)[1];
+    assert.ok(words('2027-01-04T23:59:00Z').endsWith('U.GG, COUNTED TO 1 JAN'), 'J three days old: as usual');
+    assert.ok(words('2027-01-05T00:01:00Z').endsWith('U.GG, COUNTED TO 1 JAN, NOT SINCE'), 'J more than three days old: it says so');
+    const stale = path.join(temp, 'stale');
+    const source = path.join(stale, 'game-data');
+    fs.mkdirSync(path.join(stale, 'sessions'), { recursive: true });
+    fs.cpSync(path.join(data, 'counts', 'lol', 'ugg', '16.9'), path.join(source, 'counts', 'lol', 'ugg', '16.9'), { recursive: true });
+    const dir = path.join(source, 'counts', 'lol', 'ugg', '16.9');
+    fs.renameSync(path.join(dir, fs.readdirSync(dir)[0]), path.join(dir, '2026-12-01.matchups.ranked-solo.sqlite'));
+    const told = () => fs.readFileSync(path.join(stale, 'sessions', 'FOR-COORDINATOR.md'), 'utf8').trim().split('\n');
+    for (let i = 0; i < 2; i += 1) assert.equal(spawnSync(process.execPath, ['--no-warnings', path.join(ROOT, 'scripts/leaguebot-brain.mjs'), '--out', path.join(stale, 'out'), '--data', source], { encoding: 'utf8' }).status, 0);
+    assert.equal(told().length, 1, 'J one line, once for the day the count stopped at');
+    assert.match(told()[0], /LEAGUEBOT's count stands at 2026-12-01/);
+    assert.equal(fs.existsSync(path.join(temp, 'sessions', 'FOR-COORDINATOR.md')), false);
+    ok('J a count that has stopped says so, and tells the coordinator once');
   }
   fs.rmSync(temp, { recursive: true, force: true });
 

@@ -145,7 +145,7 @@ export async function mockMatchup(lane: Lane, mine: number, theirs: number): Pro
 export async function mockFirstLine(mine: number, theirs: number): Promise<FirstLine> {
   await new Promise((resolve) => setTimeout(resolve, 200));
   const { pct, half, sure, meetings, patches, countedTo, changes } = brainLine;
-  return { kind: 'said', mine, theirs, pct, half, sure: sure as Sure, meetings, patches, countedTo, changes: changes.map((c) => ({ championId: c.who === 'mine' ? mine : theirs, patch: c.patch, way: c.way as 'stronger' | 'weaker' })) };
+  return { kind: 'said', mine, theirs, pct, half, sure: sure as Sure, meetings, patches, countedTo, stale: false, changes: changes.map((c) => ({ championId: c.who === 'mine' ? mine : theirs, patch: c.patch, way: c.way as 'stronger' | 'weaker' })) };
 }
 
 /**

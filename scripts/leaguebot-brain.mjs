@@ -10,13 +10,15 @@
  * CONTRACT.md there), oldest patch first, with what Riot changed (`<data>\changes\lol\<patch>.jsonl`), and writes
  * `<out>\brain\total.bin.gz` and `total.json`, each written aside and renamed. A live patch whose changes are known but
  * whose games aren't counted yet still turns the brain. It asks no site for anything. No counts: yesterday's file stays.
+ * When the count is more than three days old (THE HARVEST has stopped), LIVE's line says so and one line goes to
+ * `<data>\..\sessions\FOR-COORDINATOR.md`, once for each day the count stopped at.
  * Each patch's rows are kept in `<out>\brain\rows\` so that a count file is read out of the database only once.
  *
  * U.GG's counts may only be counted, averaged and weighed (their `use` line): nothing here fits or trains.
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -116,14 +118,27 @@ function calendar(data) {
   }
 }
 
+/** The one line for the coordinator when the count has stopped; written once for the day it stopped at. */
+function tellIfStale(data, countedTo, now, isStale) {
+  const dir = path.join(data, '..', 'sessions');
+  if (!countedTo || !isStale(countedTo, now) || !existsSync(dir)) return;
+  const file = path.join(dir, 'FOR-COORDINATOR.md');
+  const mark = `LEAGUEBOT's count stands at ${countedTo}`;
+  if (existsSync(file) && readFileSync(file, 'utf8').includes(mark)) return;
+  appendFileSync(file, `${now.toISOString().slice(0, 16)}Z ${mark}, more than three days old: LIVE's line says so. Look at the task "DEBASER game data" and ${path.join(data, 'tools', 'logs')}.\n`);
+}
+
 export async function runBrain({ out, data, now = new Date(), say = console.log } = {}) {
   out = out || process.env.LEAGUEBOT_BUILDS_DIR || 'I:\\DEBASER\\leaguebot-builds';
   data = data || 'I:\\DEBASER\\game-data';
   const { LANE_NAMES, RANK_NAMES, reckon, toBytes } = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/brain/reckon.ts')).href);
+  const { isStale } = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/brain/line.ts')).href);
 
   const files = counted(data);
   if (files.length === 0) {
     say(`brain: no lane counts under ${data}: yesterday's total stays`);
+    const sheet = path.join(out, 'brain', 'total.json');
+    if (existsSync(sheet)) tellIfStale(data, JSON.parse(readFileSync(sheet, 'utf8')).countedTo, now, isStale);
     return null;
   }
 
@@ -175,6 +190,7 @@ export async function runBrain({ out, data, now = new Date(), say = console.log 
   writeAside(path.join(out, 'brain', 'total.bin.gz'), packed);
   writeAside(path.join(out, 'brain', 'total.json'), JSON.stringify(meta) + '\n');
   say(`brain: ${patches.length} patches (${meta.patches[0]} to ${meta.patches.at(-1)}), ${total.champions.length} champions, counted to ${meta.countedTo}, file ${Math.round(packed.length / 1024)} KB`);
+  tellIfStale(data, meta.countedTo, now, isStale);
   return meta;
 }
 
