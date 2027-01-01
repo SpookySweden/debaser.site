@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * read   the same for READ: news, essays, books, old papers, FIND, the reader and back
  * lookread  a picture of each state of READ; books and papers come from the libraries themselves, through this site's own route
+ * listen  the same for LISTEN: a touch plays, it plays on by itself, music videos and their filter, chapters, go on, FIND
+ * looklisten  a picture of each state of LISTEN; the lists come from the Internet Archive, through this site's own route
  * feel   frames while it moves, the processor slowed four times (on a built site: --built)
  * play   the first film for real, muted: how many touches on its picture until its clock runs (at home only)
  * The lists are the site's own recorded answers where a folder Temp/way-answers holds them, else made up here (always for `hold`).
@@ -24,7 +26,7 @@ const THEME = opt('--theme', 'dark');
 const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
 // (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
 const KEPT = join(__dirname, '..', 'Temp/way-answers');
-const ANSWERS = !['hold', 'read'].includes(PART) && existsSync(KEPT) ? KEPT : '';
+const ANSWERS = !['hold', 'read', 'listen'].includes(PART) && existsSync(KEPT) ? KEPT : '';
 const OUT = join(__dirname, '..', 'Temp/shots/media-way');
 mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -52,8 +54,17 @@ const range = (from, count, make) => Array.from({ length: count }, (_, n) => mak
 const recorded = (name) => (ANSWERS !== '' && existsSync(join(ANSWERS, `${name}.json`)) ? readFileSync(join(ANSWERS, `${name}.json`), 'utf8') : null);
 const book = (n) => ({ id: `books:OL${n}W`, platform: 'books', externalId: `OL${n}W`, kind: 'text', url: `https://openlibrary.org/works/OL${n}W`, canonicalUrl: `https://openlibrary.org/works/OL${n}W`, title: `Book number ${n}${n % 5 === 0 ? ', or what happened to everybody who was there at the time' : ''}`, creator: 'A. Writer', description: n % 4 === 0 ? undefined : 'It was late when they came to the house, and nobody had lit a lamp.', publishedAt: `${n % 7 === 0 ? '1000' : 1800 + ((n * 13) % 125)}-01-01T00:00:00.000Z`, fetchedAt: '2027-01-01T00:00:00.000Z', thumbnailUrl: `https://covers.openlibrary.org/b/id/${n}-M.jpg` });
 const paper = (n, day) => ({ id: `internet_archive:paper-${n}`, platform: 'internet_archive', externalId: `paper-${n}`, kind: 'text', url: `https://archive.org/details/paper-${n}`, canonicalUrl: `https://archive.org/details/paper-${n}`, title: `The Daily Number ${n} ${day}: Vol 7 Iss ${n}`, publishedAt: `${day}T00:00:00.000Z`, fetchedAt: '2027-01-01T00:00:00.000Z', thumbnailUrl: `https://archive.org/services/img/paper-${n}` });
+const sound = (n, of) => ({ id: `internet_archive:${of}-${n}`, platform: 'internet_archive', externalId: `${of}-${n}`, kind: 'audio', url: `https://archive.org/details/${of}-${n}`, canonicalUrl: `https://archive.org/details/${of}-${n}`, title: of === 'songs' ? `SONG NUMBER ${n}` : of === 'radio' ? `The Show ${n} - Single Episodes` : `Book ${n}, by A. Writer`, creator: of === 'songs' ? 'The Band, Somebody' : of === 'radio' ? 'Old Time Radio Researchers Group' : 'A. Writer', durationSeconds: of === 'songs' ? 189 : undefined, publishedAt: of === 'songs' ? '1942-01-01T00:00:00.000Z' : '1000-01-01T00:00:00.000Z', fetchedAt: '2027-01-01T00:00:00.000Z', thumbnailUrl: `https://archive.org/services/img/${of}-${n}` });
+/** Silence, as long as is asked. */
+function silence(seconds) {
+  const size = seconds * 8000;
+  const wav = Buffer.alloc(44 + size, 128);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + size, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(size, 40);
+  return wav;
+}
 function shelfOf(url) {
   const of = url.searchParams.get('of');
+  if (['songs', 'radio', 'aloud'].includes(of)) return JSON.stringify({ items: range(10 * Number(url.searchParams.get('page') ?? 1), 24, (n) => sound(n, of)), next: '2', problem: null });
   const page = Number(url.searchParams.get('page') ?? 1);
   const from = 100 * page + [...(url.searchParams.get('sort') ?? '')].length;
   return JSON.stringify({ items: of === 'books' ? range(from, 24, book) : range(from, 11, (n) => paper(n, url.searchParams.get('day') ?? '1935-03-01')), next: of !== 'day' && page < 3 ? String(page + 1) : null, problem: null });
@@ -115,7 +126,7 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       await sleep(wait * apart);
       await route.fulfill({ status: 200, contentType: 'application/json', body: answerOf(url) }).catch(() => undefined);
     });
-    if (PART !== 'lookread') {
+    if (!['lookread', 'looklisten'].includes(PART)) {
       await page.route(/\/api\/web\/shelf\?/, async (route) => {
         const url = new URL(route.request().url());
         asked.push(`${url.pathname}${url.search}`);
@@ -124,6 +135,15 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       });
       await page.route(/^https:\/\/(covers\.openlibrary\.org\/|archive\.org\/services\/img\/)/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
     }
+    if (PART === 'listen')
+      await page.route(/\/api\/web\/audio\//, async (route) => {
+        const [, , , , , id, n] = new URL(route.request().url()).pathname.split('/');
+        const song = id.startsWith('songs');
+        await sleep(wait);
+        // (A song is over in four seconds, so that one sees what comes after it.)
+        if (n !== undefined) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body: silence(song ? 4 : 120) }).catch(() => undefined);
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ title: id, creator: 'The Band', files: song ? [{ title: '', seconds: 189 }] : range(1, 5, (each) => ({ title: `Part ${each}`, seconds: 120 })) }) }).catch(() => undefined);
+      });
     if (ANSWERS === '') await page.route(/^https:\/\/(image\.tmdb\.org|i\.ytimg\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
     // No outside player is opened for a drive but `play`: an empty page stands for it.
     if (PART !== 'play') await page.route(/^https:\/\/(vidsrc\.sh|vidlink\.pro|www\.nontongo\.win|www\.youtube-nocookie\.com|archive\.org)\//, (route) => (route.request().resourceType() === 'document' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#123">' }) : route.continue()));
@@ -433,6 +453,123 @@ async function lookread(browser) {
   await p.context.close();
 }
 
+const playing = (page) => page.evaluate(() => [...document.querySelectorAll('audio')].map((each) => ({ src: each.currentSrc.split('/audio/')[1] ?? '', at: each.currentTime, runs: !each.paused })).find((each) => each.src !== '') ?? null);
+
+async function listen(browser) {
+  const p = await phone(browser);
+  const { page, errors } = p;
+  await sleep(1500);
+  await page.locator('.way-doors button').nth(2).tap();
+  await page.waitForSelector('.way-sound', { timeout: 5000 });
+  await sleep(900);
+  ok('LISTEN opens with songs, a music video after every third', (await page.evaluate(() => [...document.querySelectorAll('.way-sounds > li')].slice(0, 5).map((each) => each.className).join(' '))) === 'way-sound way-sound way-sound way-tube way-sound');
+  ok('a name all in capitals is read as words', (await page.locator('.way-sound b').nth(0).textContent())?.includes('Song Number') === true);
+  const t0 = Date.now();
+  await page.locator('.way-sound > button').nth(1).tap();
+  await page.waitForSelector('.way-sound[data-on]', { timeout: 3000 });
+  const answered = Date.now() - t0;
+  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
+  const first = await playing(page);
+  ok('a song plays at a touch', first?.runs === true && first.src.startsWith('internet_archive/songs-11/0'), `${JSON.stringify(first)}, the row answered after ${answered} ms`);
+  await sleep(6500);
+  const second = await playing(page);
+  ok('and the next one plays by itself', second?.runs === true && second.src.startsWith('internet_archive/songs-12/0'), JSON.stringify(second));
+  ok('the row that is on says so', (await page.locator('.way-sound[data-on] em').textContent()) === 'Playing');
+  await page.locator('.way-now button[aria-label="Pause"]').tap();
+  await sleep(300);
+  ok('the line above the foot pauses', (await playing(page))?.runs === false);
+  await page.locator('.way-line button', { hasText: 'Music videos' }).tap();
+  await sleep(900);
+  const marks = await page.evaluate(() => [...document.querySelectorAll('.way-sounds > li')].map((each) => each.querySelector('em')?.textContent === 'Music video'));
+  ok('the filter leaves music videos only', marks.length > 0 && marks.every(Boolean), `${marks.length}`);
+  await page.locator('.way-tube button').first().tap();
+  await sleep(800);
+  ok('a music video plays at a touch', (await has(page, '.way-show-box')) && (await has(page, 'iframe[src*="youtube-nocookie.com"]')));
+  await page.goBack();
+  await sleep(500);
+  // A book: a touch plays it and shows its chapters; then one is gone, and it goes on where it was.
+  await part(page, 'READ ALOUD');
+  await page.waitForSelector('.way-sound', { timeout: 5000 });
+  await sleep(400);
+  ok('a book read aloud bears its own name', (await page.locator('.way-sound span > b').first().textContent()) === 'Book 10');
+  await page.locator('.way-sound > button').first().tap();
+  await page.waitForSelector('.way-hear-parts button', { timeout: 6000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
+  await page.locator('.way-hear-parts button').nth(2).tap();
+  await sleep(1500);
+  await page.locator('.way-hear-keys button', { hasText: '+30' }).tap();
+  await sleep(700);
+  const chapter = await playing(page);
+  ok('its third chapter, half a minute on', chapter?.runs === true && chapter.src === 'internet_archive/aloud-10/2' && chapter.at > 29, JSON.stringify(chapter));
+  await sleep(5200);
+  await page.goBack();
+  await sleep(600);
+  ok("the phone's back leads to the list, and it plays on", !(await has(page, '.way-hear')) && (await playing(page))?.runs === true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.way-goon-sounds button', { timeout: 60000 }).catch(() => undefined);
+  await sleep(1500);
+  ok('another day: READ ALOUD again, and the book to go on with', (await page.locator('.way-goon-sounds i').first().textContent())?.startsWith('Part 3, at 0:3') === true, await page.locator('.way-goon-sounds i').first().textContent().catch(() => 'nothing'));
+  await page.locator('.way-goon-sounds button').first().tap();
+  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((each) => !each.paused && each.currentTime > 29), null, { timeout: 8000 }).catch(() => undefined);
+  const again = await playing(page);
+  ok('one touch, and it reads on where it was', again?.src === 'internet_archive/aloud-10/2' && again.at > 29 && again.runs, JSON.stringify(again));
+  await page.goBack();
+  await sleep(500);
+  await part(page, 'MUSIC');
+  await sleep(600);
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('number 1', { delay: 25 });
+  await page.waitForSelector('.way-find .way-sound', { timeout: 8000 }).catch(() => undefined);
+  await sleep(900);
+  ok('FIND: songs and music videos, books read aloud under them', (await has(page, '.way-find .way-sound')) && (await page.locator('.way-find .way-line button').count()) === 3 && (await page.locator('.way-find h3').allTextContents()).join() === 'Read aloud,Radio', (await page.locator('.way-find h3').allTextContents()).join());
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up], .way-parts, .way-find-found')].map((each) => each.scrollWidth - each.clientWidth));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .way a, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
+  ok('nothing sideways, every key 44 px', wide.every((each) => each <= 0) && small.length === 0, `${wide.join(',')} ${JSON.stringify(small.slice(0, 4))}`);
+  const moved = await page.evaluate(() => window.__moved);
+  ok('nothing jumps as lists arrive', moved < 0.05, `${moved.toFixed(3)} ${(await page.evaluate(() => window.__what)).slice(0, 8).join(' | ')}`);
+  ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+  await p.context.close();
+}
+
+async function looklisten(browser) {
+  const p = await phone(browser);
+  const { page, shot } = p;
+  await sleep(8000);
+  await shot('l1-doors');
+  await page.locator('.way-doors button').nth(2).tap();
+  await sleep(7000);
+  await shot('l2-music');
+  await page.locator('.way-sound > button').nth(1).tap();
+  await sleep(6000);
+  await shot('l3-playing');
+  await page.locator('.way-now-name').tap();
+  await sleep(1500);
+  await shot('l4-song');
+  await page.goBack();
+  await sleep(400);
+  await part(page, 'RADIO');
+  await sleep(6000);
+  await shot('l5-radio');
+  await page.locator('.way-sound > button').first().tap();
+  await sleep(7000);
+  await shot('l6-show');
+  await page.goBack();
+  await sleep(400);
+  await part(page, 'READ ALOUD');
+  await sleep(6000);
+  await shot('l7-aloud');
+  await part(page, 'MUSIC');
+  await page.locator('.way-slide button', { hasText: 'Hip hop' }).tap();
+  await sleep(6000);
+  await shot('l8-hiphop');
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('louis armstrong', { delay: 30 });
+  await sleep(7000);
+  await shot('l9-find');
+  ok('no page errors', p.errors.length === 0, p.errors.slice(0, 2).join(' | ').slice(0, 400));
+  await p.context.close();
+}
+
 async function feel(browser) {
   const p = await phone(browser, { before: { kind: 'watch', parts: {}, begun: [] } });
   const { page, cdp, swipe } = p;
@@ -534,7 +671,7 @@ async function play(browser) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
-  await { look, hold, read, lookread, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await { look, hold, read, lookread, listen, looklisten, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
   await browser.close();
   console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);

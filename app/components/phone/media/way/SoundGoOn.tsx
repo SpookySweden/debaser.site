@@ -17,7 +17,7 @@ export default function SoundGoOn({ kinds, title, hearing, onPressed }: { kinds:
             key={thing.id}
             type="button"
             onClick={() => {
-              void hearing.press(thing, [], hearing.onId === thing.id ? undefined : thing.kind === 'song' ? { index: 0, at: 0 } : { index, at });
+              void hearing.press(thing, mine.map((each) => each.thing), hearing.onId === thing.id ? undefined : thing.kind === 'song' ? { index: 0, at: 0 } : { index, at });
               onPressed?.(thing);
             }}
             aria-label={`Go on with ${thing.title}`}
