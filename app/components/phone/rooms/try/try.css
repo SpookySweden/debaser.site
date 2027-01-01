@@ -252,6 +252,8 @@
 }
 
 .rt-choice {
+  padding: calc(var(--spacing) * 2) 0;
+  line-height: 1.35;
   text-decoration: none;
 }
 
@@ -570,7 +572,7 @@
 }
 
 /* ======================================================================== the keyboard is up: the picture, the last words, the field */
-.disc-root[data-keyboard] :is(.rt-time, .rt-b .rt-top, .rt-then) {
+.disc-root[data-keyboard] :is(.rt-time, .rt-b .rt-top, .rt-then, .rt-a .rt-page > section:first-child, .rt-a .rt-people) {
   display: none;
 }
 

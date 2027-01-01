@@ -64,7 +64,7 @@ function TheEvening({ evening }: { evening: Evening }) {
         <p className="rt-band">
           <span>{film === null ? 'GO ON WITH' : 'WHAT COMES NEXT'}</span>
         </p>
-        <Next next={room.next} mine={room.mine} onPlay={room.play} />
+        <Next next={room.next} mine={room.mine} empty={film === null} onPlay={room.play} />
         {room.before.map((each) => (
           <section key={`${each.film.id}-${each.at}`} className="rt-past" aria-label={`Before: ${each.film.name}`}>
             <p className="rt-facts">BEFORE, {each.at}</p>
@@ -132,7 +132,7 @@ function TheSeat({ evening }: { evening: Evening }) {
         {film === null ? (
           <>
             <p className="rt-facts">GO ON WITH</p>
-            <Next next={room.next} mine={room.mine} onPlay={room.play} />
+            <Next next={room.next} mine={room.mine} empty={film === null} onPlay={room.play} />
           </>
         ) : (
           <Said lines={[...room.said].reverse()} player={player} />

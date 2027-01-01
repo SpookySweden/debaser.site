@@ -218,7 +218,7 @@ export function Said({ lines, player }: { lines: readonly Line[]; player: YouTub
 }
 
 /** What comes next (or, with nothing on, what one could go on with); in one's own room one touch plays it. */
-export function Next({ next, mine, onPlay }: { next: readonly Film[]; mine: boolean; onPlay: (film: Film) => void }) {
+export function Next({ next, mine, empty = false, onPlay }: { next: readonly Film[]; mine: boolean; /** Nothing is on: where the picture would be it says PUT SOMETHING ON already. */ empty?: boolean; onPlay: (film: Film) => void }) {
   const router = useRouter();
   return (
     <>
@@ -231,9 +231,11 @@ export function Next({ next, mine, onPlay }: { next: readonly Film[]; mine: bool
           {mine ? <em>PLAY</em> : null}
         </button>
       ))}
-      <button type="button" className="rt-line" onClick={() => router.push('/m/media?type=video')} data-rt-put data-explain="Goes to MEDIA, to put a film, a video or a song on here.">
-        PUT SOMETHING ON
-      </button>
+      {empty ? null : (
+        <button type="button" className="rt-line" onClick={() => router.push('/m/media?type=video')} data-rt-put data-explain="Goes to MEDIA, to put a film, a video or a song on here.">
+          PUT SOMETHING ON
+        </button>
+      )}
     </>
   );
 }
@@ -275,8 +277,8 @@ export function More({ evening, player, onLeave }: { evening: Evening; player: Y
       <button type="button" className="rt-line rt-choice" onClick={() => { if (player !== null) hush(player, !quiet); setQuiet(!quiet); }} data-explain="Takes the sound away on this phone only, or brings it back.">
         SOUND <strong>{quiet ? 'OFF' : 'ON'}</strong>
       </button>
-      {turn('WORDS UNDER IT', ['NONE', 'ENGLISH', 'GERMAN'])}
-      {turn('PICTURE', ['AS GOOD AS IT GETS', 'SAVES DATA'])}
+      {turn('SUBTITLES', ['OFF', 'ENGLISH', 'GERMAN'])}
+      {turn('PICTURE', ['BEST', 'SAVES DATA'])}
       <button type="button" className="rt-line" data-explain="Makes a link that lets somebody in.">
         ASK SOMEBODY IN
       </button>
