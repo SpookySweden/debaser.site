@@ -155,7 +155,9 @@ const PARTS = {
     await page.waitForSelector('[data-door-person="me"]');
     // (Measured once the page lies still: while it comes near it is smaller.)
     await until(async () => (await page.getAttribute('[data-disc]', 'data-near')) === 'open', 8000);
-    await sleep(1600);
+    const still = await until(() => page.evaluate(() => { const on = document.querySelector('[data-door-person="me"]'); return Math.abs(on.getBoundingClientRect().width - on.offsetWidth) < 0.5; }), 15000);
+    ok('the page has come near and lies still', still === true);
+    await sleep(400);
     await look(page, 'own');
     ok('the name is written as it was at the door', (await page.locator('[data-door-person="me"] textarea').first().inputValue()) === 'MARA');
     ok('the moving face has a still one for among others, and it is small', await page.evaluate(() => { const still = JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).me.picture.still; return still !== null && still.length * 0.75 < 20000 ? Math.round(still.length * 0.75) : 0; }) > 0, `${await page.evaluate(() => Math.round(JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).me.picture.still.length * 0.75))} bytes`);

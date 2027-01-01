@@ -66,7 +66,7 @@ export function InPlace({ value, empty, label, max, className, big = false, onKe
       }}
       data-door-words={label}
     />
-      <span aria-hidden="true">CHANGE</span>
+      {big ? <span aria-hidden="true">CHANGE</span> : null}
     </label>
   );
 }
