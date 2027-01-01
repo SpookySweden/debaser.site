@@ -46,8 +46,11 @@ async function fetchMaps(trace) {
   for (const e of trace) if (e.name === 'ProfileChunk') for (const node of e.args.data.cpuProfile?.nodes ?? []) if (node.callFrame.url?.startsWith(BASE)) urls.add(node.callFrame.url);
   for (const url of urls) {
     if (maps.has(url)) continue;
-    const answer = await fetch(`${url.split('?')[0]}.map`).catch(() => null);
-    maps.set(url, answer !== null && answer.ok ? new AnyMap(await answer.text()) : null);
+    // (An inline script carries the page's own address: only built scripts have a map, and only a map is read.)
+    const script = url.split('?')[0];
+    const answer = /\/_next\/static\/.+\.js$/.test(script) ? await fetch(`${script}.map`).catch(() => null) : null;
+    const words = answer !== null && answer.ok ? await answer.text() : '';
+    maps.set(url, words.startsWith('{') ? new AnyMap(words) : null);
   }
 }
 const short = (source) => source.replace(/^.*?(?=(app|node_modules)\/)/, '').replace(/^node_modules\/next\/dist\/compiled\//, 'next:').replace(/^node_modules\//, 'pkg:');
