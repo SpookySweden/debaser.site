@@ -56,7 +56,8 @@ const OUT = 'Temp/shots/worlds';
   for (const [px, py] of [[0.4, 0.4], [0.62, 0.42], [0.33, 0.62], [0.55, 0.65], [0.7, 0.3], [0.25, 0.3], [0.5, 0.5]]) {
     await page.mouse.move(WIDE * px, TALL * py);
     for (let n = 0; n < 40 && !inside(await title()); n += 1, rolls += 1) { if (n < 6) await page.mouse.wheel(0, -100); else await page.keyboard.press('+'); await sleep(150); }
-    if (inside(await title())) {
+    // (One that is not lit yet, or is burnt out, has no suns to read: out again.)
+    if (inside(await title()) && !/GALAXY · (UNLIT|SPENT|SWALLOWED)/.test(await corner())) {
       await page.mouse.move(WIDE / 2, TALL / 2);
       for (let n = 0; n < 90 && !has(now) && !/ PLANET$/.test(await title()); n += 1, rolls += 1) { await page.mouse.wheel(0, -100); await sleep(250); now = await list(); }
       now = await wait(has, 4000) ?? (await list());
@@ -65,6 +66,8 @@ const OUT = 'Temp/shots/worlds';
     if (!has(now)) console.log(`  the corner: ${await corner()}`);
     if (has(now)) break;
     for (let n = 0; n < 9 && inside(await title()); n += 1) { await page.keyboard.press('Escape'); await sleep(900); }
+    // (Once more, and the whole web is in view again.)
+    await page.keyboard.press('Escape'); await sleep(900);
   }
   if (!has(now)) await shot('never');
   ask('at a sun the list comes', now?.up === true);
