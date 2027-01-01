@@ -127,7 +127,7 @@ claim('RINGS: each view reads the heat of a ring in its own way', () => {
       orange += counts(dots, plain) + counts(it.px, plain);
       seen += counts(it.px, own);
     }
-    assert.ok(theirs > 100 && seen > 20, `${layer}: only ${theirs} dots in its own run, ${seen} cells of the picture at their full light`);
+    assert.ok(theirs > 1000 && seen > 20, `${layer}: only ${theirs} dots in its own run, ${seen} cells of the picture at their full light`);
     assert.equal(orange, 0, `${layer}: ${orange} cells in the plain run`);
     said.push(`${layer} ${theirs} cells`);
   }
