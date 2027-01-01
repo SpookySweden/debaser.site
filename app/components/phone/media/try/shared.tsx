@@ -44,6 +44,36 @@ export function useOpen(): { on: Thing | null; open: (thing: Thing) => void; clo
   return { on, open, close };
 }
 
+type Stepped = { tryDepth?: number } | null;
+const depthBehind = () => (window.history.state as Stepped)?.tryDepth ?? 0;
+
+/**
+ * The phone's own back steps out of a sketch one level at a time (what plays, FIND, a word held, a crate) before it leaves MEDIA.
+ * `depth` is how many levels in one is, `out` leaves the innermost.
+ */
+export function useSteps(depth: number, out: () => void) {
+  const now = useRef({ depth, out });
+  const was = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    now.current = { depth, out };
+  });
+  useEffect(() => {
+    const before = was.current;
+    was.current = depth;
+    const behind = depthBehind();
+    // (Deeper only by a touch: a step nobody made would be skipped by the browser. Less deep by our own keys: the address follows.)
+    if (before !== null && depth > before) for (let n = behind + 1; n <= depth; n += 1) window.history.pushState({ tryDepth: n }, '');
+    else if (behind > depth) window.history.go(depth - behind);
+  }, [depth]);
+  useEffect(() => {
+    const popped = () => {
+      if (window.location.pathname.endsWith('/media') && depthBehind() < now.current.depth) now.current.out();
+    };
+    window.addEventListener('popstate', popped);
+    return () => window.removeEventListener('popstate', popped);
+  }, []);
+}
+
 /** What is playing, at the top of the page; what one was looking at stays where it is under it. */
 export function Screen({ thing, onClose }: { thing: Thing; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -91,9 +121,11 @@ export function Cover({ thing, eager = false, whole = false }: { thing: Thing; e
   );
 }
 
-/** The one word one reaches for: names, makers, "60s", "samurai". What is found comes while one types. */
-export function Find({ onPick, children }: { onPick: (thing: Thing) => void; children?: ReactNode }) {
-  const [up, setUp] = useState(false);
+/**
+ * The one line under the thumb. On the left where one is, or what one holds (a tap steps out of it); on the right the one word
+ * one reaches for, FIND: names, makers, "60s", "samurai". What is found comes while one types.
+ */
+export function Foot({ up, setUp, onPick, children }: { up: boolean; setUp: (up: boolean) => void; onPick: (thing: Thing) => void; children?: ReactNode }) {
   const [typed, setTyped] = useState('');
   const key = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -107,8 +139,8 @@ export function Find({ onPick, children }: { onPick: (thing: Thing) => void; chi
   };
   return (
     <>
-      <div className="try-top">
-        <div className="try-top-words">{children}</div>
+      <div className="try-foot">
+        <div className="try-foot-words">{children}</div>
         <button ref={key} type="button" className="try-find-key" onClick={() => setUp(true)} data-explain="Finds something by its name, its maker, a year or a word.">
           FIND
         </button>

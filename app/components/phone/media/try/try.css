@@ -5,9 +5,19 @@
   padding: 0;
 }
 
+/* B and C hold MEDIA's parts themselves (the wall's columns, the crate's dividers): the head needs no row for them. */
+.disc-root[data-row]:not([data-keyboard]):has(.disc-page[data-up] > :is(.try-wall, .try-crate)) {
+  --disc-row: 0px;
+}
+
+.disc-root:has(.disc-page[data-up] > :is(.try-wall, .try-crate)) .disc-parts {
+  display: none;
+}
+
 .try {
+  --try-foot: calc(var(--spacing-tap) * 1.15 + env(safe-area-inset-bottom));
   position: absolute;
-  inset: var(--disc-head, 0px) 0 0;
+  inset: calc(var(--disc-head, 0px) + var(--disc-row, 0px)) 0 0;
   overflow: hidden;
   background: var(--color-paper);
   color: var(--color-ink);
@@ -27,26 +37,34 @@
 }
 
 /* ------------------------------------------------------------------------------------------------ what they share */
-.try-top {
+.try-foot {
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
   right: 0;
   z-index: var(--z-index-dock);
   display: flex;
   align-items: stretch;
-  height: calc(var(--spacing-tap) * 1.1);
-  pointer-events: none;
+  height: var(--try-foot);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-paper);
+  border-top: var(--border-width-line) solid currentColor;
 }
 
-.try-top > * {
-  pointer-events: auto;
-}
-
-.try-top-words {
+.try-foot-words {
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: stretch;
+}
+
+.try-where {
+  align-self: center;
+  padding: 0 calc(var(--spacing) * 4);
+  font-size: var(--text-title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .try-find-key {
@@ -57,7 +75,6 @@
   font-size: var(--text-heading);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  background: var(--color-paper);
 }
 
 .try-held {
@@ -129,7 +146,7 @@
   flex: 1;
   overflow-y: auto;
   margin: 0;
-  padding: 0 0 calc(var(--disc-dome, 0px) + var(--spacing-tap));
+  padding: 0 0 calc(env(safe-area-inset-bottom) + var(--spacing-tap));
   list-style: none;
 }
 
@@ -246,10 +263,6 @@
   border-bottom: var(--border-width-thick) solid var(--disc-dye);
 }
 
-.try:has(.try-screen) .try-top {
-  visibility: hidden;
-}
-
 .try-screen-box {
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -283,13 +296,9 @@
 }
 
 /* ------------------------------------------------------------------------------------------------ A. hold a word */
-.try-hold {
-  --try-one: calc(100% - var(--disc-dome, 88px) - var(--spacing-tap) * 0.5);
-}
-
 .try-roll {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--try-foot);
   isolation: isolate;
   overflow-y: auto;
   overflow-x: hidden;
@@ -300,17 +309,13 @@
 }
 
 .try-one {
-  height: var(--try-one);
+  height: 100%;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   display: flex;
   flex-direction: column;
   gap: calc(var(--spacing) * 2);
   overflow: hidden;
-}
-
-.try-one:last-child {
-  margin-bottom: calc(var(--disc-dome, 88px) + var(--spacing-tap) * 0.5);
 }
 
 .try-one-pic {
@@ -324,10 +329,6 @@
 
 .try-one-pic > .try-cover {
   position: relative;
-}
-
-.try-one-pic > .try-sleeve {
-  padding-top: calc(var(--spacing-tap) * 1.4);
 }
 
 .try-one-pic > .try-sleeve b {
@@ -412,20 +413,12 @@
 
 .try-columns {
   position: absolute;
-  top: calc(var(--spacing-tap) * 1.1);
+  top: 0;
   left: 0;
   right: 0;
   height: var(--spacing-tap);
   background: var(--color-paper);
   overflow: hidden;
-}
-
-.try-wall .try-top {
-  background: var(--color-paper);
-}
-
-.try-wall[data-level='2'] .try-top {
-  background: transparent;
 }
 
 .try-columns[data-hidden] {
@@ -453,28 +446,23 @@
 }
 
 .try-further {
-  position: absolute;
-  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-tap) * 1.5);
-  z-index: var(--z-index-dock);
-  min-height: calc(var(--spacing-tap) * 1.1);
-  padding: 0 calc(var(--spacing) * 2.5);
+  padding: 0 calc(var(--spacing) * 4);
   font-family: var(--font-strong);
-  font-size: var(--text-title);
-  color: var(--dye-white);
-  background: var(--dye-black);
-  border: var(--border-width-line) solid var(--dye-white);
+  font-size: var(--text-heading);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* ------------------------------------------------------------------------------------------------ C. the crate */
 .try-crate {
-  --try-side: min(76vw, calc(100dvh - var(--disc-head, 60px) - var(--disc-dome, 88px) - var(--spacing-tap) * 9));
-  --try-front: calc(var(--spacing-tap) * 6.1);
+  --try-tall: calc(100dvh - var(--disc-head, 60px) - var(--try-foot));
+  --try-front: calc(min(232px, var(--try-tall) * 0.29) + var(--spacing) * 5);
+  --try-side: min(82vw, calc(var(--try-tall) - var(--try-front) - var(--spacing-tap) * 2.9));
 }
 
 .try-riffle {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--try-foot);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -488,7 +476,7 @@
   position: sticky;
   top: 0;
   height: 100%;
-  margin-bottom: calc((100dvh - var(--disc-head, 60px)) * -1);
+  margin-bottom: calc(var(--try-tall) * -1);
   isolation: isolate;
   overflow: hidden;
 }
@@ -498,7 +486,7 @@
 }
 
 .try-riffle > div:last-child {
-  padding-bottom: calc(100dvh - var(--disc-head, 60px) - 92px);
+  padding-bottom: calc(var(--try-tall) - 92px);
 }
 
 .try-stand,
@@ -558,7 +546,7 @@
 
 .try-far {
   position: absolute;
-  top: calc(var(--spacing-tap) * 1.1);
+  top: 0;
   left: calc(50% - var(--try-side) * 0.4);
   width: calc(var(--try-side) * 0.8);
   display: flex;
@@ -570,7 +558,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(var(--disc-dome, 88px) + var(--spacing-tap) * 0.35);
+  bottom: calc(var(--try-foot) + var(--spacing) * 1.5);
   padding: 0 calc(var(--spacing) * 4);
   pointer-events: none;
 }

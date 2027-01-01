@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { feelNotch } from '../../../../lib/disc/feel';
 import { ALL, factsOf, inPart, like, openedBefore, PLACES, shuffled, type Part, type Thing } from './data';
-import { actOf, Cover, Find, Screen, useOpen, useStill } from './shared';
+import { actOf, Cover, Foot, Screen, useOpen, useSteps, useStill } from './shared';
 
 /** One thing standing in the crate: a sleeve, or the divider before a run of them. */
 type Card = { key: string; section: number; label: string; thing: Thing | null };
@@ -77,10 +77,12 @@ function crateLike(thing: Thing): Crate {
   return stood([{ label: 'Nearest', things: [thing, ...nearest] }, ...runs.filter((run) => run.things.length > 1)], thing.title, true);
 }
 
+/** How high the sleeves behind rise over the front one: less on a low screen (`--try-front` in try.css is the same rule). */
+const rise = (tall: number) => Math.min(232, tall * 0.29);
 /** Where a card stands that is `d` cards behind the front one: up, back, smaller, ever closer together. */
-const lift = (d: number) => -232 * (1 - Math.exp(-d / 4.6));
-function pose(d: number): { transform: string; opacity: string } {
-  if (d >= 0) return { transform: `translate3d(0, ${lift(d).toFixed(2)}px, 0) scale(${(1 - 0.2 * (1 - Math.exp(-d / 6))).toFixed(4)})`, opacity: '1' };
+const lift = (d: number, high: number) => -high * (1 - Math.exp(-d / 4.6));
+function pose(d: number, high: number): { transform: string; opacity: string } {
+  if (d >= 0) return { transform: `translate3d(0, ${lift(d, high).toFixed(2)}px, 0) scale(${(1 - 0.2 * (1 - Math.exp(-d / 6))).toFixed(4)})`, opacity: '1' };
   const gone = Math.min(1, -d);
   return { transform: `perspective(900px) translate3d(0, ${(gone * 210).toFixed(2)}px, 0) rotateX(${(-gone * 74).toFixed(2)}deg)`, opacity: gone > 0.8 ? String(((1 - gone) * 5).toFixed(3)) : '1' };
 }
@@ -129,12 +131,14 @@ export default function TryCrate({ part }: { part: Part }) {
   const drag = useRef<{ id: number; x: number; y: number; dx: number; side: boolean } | null>(null);
   const swallow = useRef(false);
   const { on, open, close } = useOpen();
+  const [finding, setFinding] = useState(false);
+  const high = useRef(232);
   const count = crate.cards.length;
 
   const lay = useCallback(() => {
     for (const [index, element] of stood_.current) {
       const d = index - at.current;
-      const { transform, opacity } = pose(d);
+      const { transform, opacity } = pose(d, high.current);
       const dx = drag.current?.side === true && Math.abs(d) < 0.5 ? drag.current.dx : 0;
       element.style.transform = dx === 0 ? transform : `translate3d(${dx}px, 0, 0) rotate(${(dx / 40).toFixed(2)}deg) ${transform}`;
       element.style.opacity = opacity;
@@ -146,6 +150,18 @@ export default function TryCrate({ part }: { part: Part }) {
     else stood_.current.set(index, element);
   }, []);
   useLayoutEffect(lay);
+  useLayoutEffect(() => {
+    const element = roll.current;
+    if (element === null) return;
+    const size = () => {
+      high.current = rise(element.clientHeight);
+      lay();
+    };
+    size();
+    const resize = new ResizeObserver(size);
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [lay]);
 
   useLayoutEffect(() => {
     roll.current?.scrollTo({ top: place.at[place.at.length - 1] * STEP, behavior: 'instant' });
@@ -196,6 +212,7 @@ export default function TryCrate({ part }: { part: Part }) {
     feelNotch('tick', 6);
     put({ crates: place.crates.slice(0, -1), at: place.at.slice(0, -1) });
   }, [place, put]);
+  useSteps(place.crates.length - 1 + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : back()));
   const pick = (found: Thing) => {
     const index = crate.cards.findIndex((each) => each.thing?.id === found.id);
     if (index >= 0) put({ ...place, at: [...place.at.slice(0, -1), index] });
@@ -250,14 +267,16 @@ export default function TryCrate({ part }: { part: Part }) {
 
   return (
     <div className="try try-crate">
-      <Find onPick={pick}>
-        {crate.name === null ? null : (
+      <Foot up={finding} setUp={setFinding} onPick={pick}>
+        {crate.name === null ? (
+          <p className="try-where">{card.label}</p>
+        ) : (
           <button type="button" className="try-held" onClick={back} aria-label={`Like ${crate.name}. Back to the crate before`} data-explain="Goes back to the crate you came from.">
             <span>Like {crate.name}</span>
             <i>put it back</i>
           </button>
         )}
-      </Find>
+      </Foot>
       <nav className="try-far" aria-label="Further back in the crate">
         {[...shown.far].reverse().map((index) => (
           <button key={crate.cards[index].key} type="button" data-tab={crate.cards[index].section % 3} onClick={() => goTo(index + 1)} data-explain={`Brings ${crate.cards[index].label} to the front.`}>

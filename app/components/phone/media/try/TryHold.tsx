@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { feelNotch } from '../../../../lib/disc/feel';
 import { ALL, inPart, KIND_WORDS, lengthWords, like, mixed, PLACES, type Part, type Thing } from './data';
-import { actOf, Cover, Find, Screen, useOpen } from './shared';
+import { actOf, Cover, Foot, Screen, useOpen, useSteps } from './shared';
 
 /** A word of a thing that can be held: everything after it then has it too. */
 type Held = { label: string; fits: (thing: Thing) => boolean };
@@ -40,6 +40,7 @@ export default function TryHold({ part }: { part: Part }) {
   const roll = useRef<HTMLDivElement>(null);
   const at = useRef(place.at);
   const { on, open, close } = useOpen();
+  const [finding, setFinding] = useState(false);
 
   // (The list changed under the thing one looks at: it stays exactly where it is.)
   useLayoutEffect(() => {
@@ -84,6 +85,7 @@ export default function TryHold({ part }: { part: Part }) {
     const to = Math.min(list.length, before.at + (before.list[before.at]?.id === here.id ? 0 : 1));
     put({ list: [...list.slice(0, to), here, ...list.slice(to)], at: to, held: null, before: null });
   };
+  useSteps((place.held === null ? 0 : 1) + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : letGo()));
   const pick = (thing: Thing) => {
     const list = place.list.filter((each) => each.id !== thing.id);
     const to = Math.min(at.current + 1, list.length);
@@ -92,14 +94,16 @@ export default function TryHold({ part }: { part: Part }) {
 
   return (
     <div className="try try-hold">
-      <Find onPick={pick}>
-        {place.held === null ? null : (
+      <Foot up={finding} setUp={setFinding} onPick={pick}>
+        {place.held === null ? (
+          <p className="try-where">Touch a word: more like that</p>
+        ) : (
           <button type="button" className="try-held" onClick={letGo} aria-label={`Only ${place.held}. Let go of it`} data-explain="Lets go of this word: everything comes back.">
             <span>{place.held}</span>
             <i>{place.list.length - 1 < 2 ? 'the last one' : `${place.list.length} of them`} · let go</i>
           </button>
         )}
-      </Find>
+      </Foot>
       <div ref={roll} className="try-roll" onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
         {place.list.slice(0, 400).map((thing, index) => (
           <article key={thing.id} className="try-one" aria-label={thing.title} inert={index !== near}>

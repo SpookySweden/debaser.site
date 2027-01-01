@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { feelNotch } from '../../../../lib/disc/feel';
 import { ALL, COLUMN_OF, factsOf, inPart, KIND_WORDS, PLACES, shuffled, smallPic, type Part, type Thing } from './data';
-import { Find, Screen, useOpen, useStill } from './shared';
+import { Foot, Screen, useOpen, useSteps, useStill } from './shared';
 
 /*
  * B. NEAR AND FAR. All of it on one wall: what one watches, hears and reads side by side, today at the top and older the
@@ -64,8 +64,9 @@ function build(part: Part): Wall {
 type Cam = { x: number; y: number; z: number };
 type Pic = { image: ImageBitmap | null; asked: boolean; failed: boolean };
 
-const TOP = 92;
-const FOOT = 190;
+/** The names of the columns above it; the one line under the thumb, and room for what one stands before, below. */
+const TOP = 48;
+const FOOT = 196;
 
 class WallEngine {
   cam: Cam = { x: WORLD / 2, y: 0, z: 30 };
@@ -125,7 +126,7 @@ class WallEngine {
     const z = this.to?.z ?? this.cam.z;
     return z > Math.sqrt(mid * near) ? 2 : z > Math.sqrt(far * mid) ? 1 : 0;
   }
-  /** The middle of what shows between the top line and the dome. */
+  /** The middle of what shows between the names and the foot. */
   private get midY() {
     return TOP + (this.h - TOP - FOOT) / 2;
   }
@@ -365,6 +366,7 @@ export default function TryWall({ part }: { part: Part }) {
   const [view, setView] = useState<{ level: number; centre: Spot | null; resting: boolean }>({ level: 0, centre: null, resting: true });
   const still = useStill();
   const { on, open, close } = useOpen();
+  const [finding, setFinding] = useState(false);
 
   useEffect(() => {
     if (canvas.current === null) return;
@@ -425,6 +427,8 @@ export default function TryWall({ part }: { part: Part }) {
     feelNotch('tick', 5);
     made.go({ z: made.levels[made.level === 2 ? 1 : 0] });
   }, []);
+
+  useSteps(view.level + (on === null ? 0 : 1) + (finding ? 1 : 0), () => (finding ? setFinding(false) : on !== null ? close() : further()));
 
   // The hand.
   useEffect(() => {
@@ -540,7 +544,15 @@ export default function TryWall({ part }: { part: Part }) {
   return (
     <div className="try try-wall" data-level={level}>
       <canvas ref={canvas} tabIndex={0} role="application" aria-label="Everything on one wall: arrows move, Enter comes nearer and plays, Escape goes further away" onKeyDown={keys} data-explain="The wall: push it about with a finger, tap to come nearer." />
-      <Find onPick={pick}>{null}</Find>
+      <Foot up={finding} setUp={setFinding} onPick={pick}>
+        {level === 0 ? (
+          <p className="try-where">Touch a spot to come nearer</p>
+        ) : (
+          <button type="button" className="try-further" onClick={further} data-explain="Steps back, to see more at once.">
+            STEP BACK
+          </button>
+        )}
+      </Foot>
       <div className="try-columns" data-hidden={level === 2 || undefined}>
         {COLUMNS.map((name, column) => (
           <button
@@ -567,11 +579,6 @@ export default function TryWall({ part }: { part: Part }) {
       <p role="status" className="sr-only">
         {view.resting && centre !== null ? `${centre.thing.title}. ${factsOf(centre.thing)}` : ''}
       </p>
-      {level === 0 ? null : (
-        <button type="button" className="try-further" onClick={further} data-explain="Steps back, to see more at once.">
-          STEP BACK
-        </button>
-      )}
       {on === null ? null : <Screen thing={on} onClose={close} />}
     </div>
   );

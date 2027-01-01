@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The three MEDIA sketches (`/m/disc/media?try=a|b|c`), driven as a phone against a LOCAL mock dev server only:
- *   node scripts/drive-media-try.cjs --base http://localhost:3371 --part <look|feel|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-try.cjs --part <look|feel|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
  * look   every step of each, a picture of each, and what must hold (no sideways scroll, one tap plays, back at the same spot)
  * feel   frames while moving, the processor slowed four times
  * film   a thumb finding something, as an MP4 (the finger is drawn for the film only); needs --ffmpeg <path>
@@ -37,6 +38,7 @@ async function phone(browser, which, theme, { query = '', still = false } = {}) 
     if (window.location.protocol !== 'http:') return;
     window.localStorage.setItem('debaser.tour.v2', 'skipped');
     window.localStorage.setItem('debaser.disc.turned.v1', '1');
+    window.localStorage.setItem('debaser.disc.returned.v1', '1');
     window.localStorage.setItem('debaser.site.theme.v3', worn);
   }, theme);
   const page = await context.newPage();
@@ -172,17 +174,26 @@ async function look(browser, which, theme) {
   await sleep(2500);
   say('one tap plays', (await page.locator('.try-screen').count()) === 1, at);
   await shot('8-playing');
-  await tapOn('.try-screen-line button');
-  await sleep(400);
-  say('closed, at the same spot', (await title()) === at && (await page.locator('.try-screen').count()) === 0);
-  // The dome: another part, and back to the same spot.
-  await page.locator('.disc-part', { hasText: 'MUSIC' }).evaluate((element) => element.click());
-  await sleep(2200);
-  await shot('9-music');
-  const music = await page.locator('.disc-page[data-up] .try').count();
-  await page.locator('.disc-part', { hasText: 'FOR YOU' }).evaluate((element) => element.click());
-  await sleep(1800);
-  say('the dome turns to MUSIC and back, to the same spot', music === 1 && (await title()) === at, `${at} / ${await title()}`);
+  await page.goBack();
+  await sleep(700);
+  say("the phone's back closes it, at the same spot", (await title()) === at && (await page.locator('.try-screen').count()) === 0 && (await page.locator('.disc-page[data-up] .try').count()) === 1);
+  // Home to the whole record, and in again: the same spot.
+  await page.tap('[data-disc-home]');
+  const home = await page.waitForSelector('.disc-root[data-near="deck"]', { timeout: 5000 }).then(() => true, () => false);
+  await sleep(500);
+  await page.locator('.disc-name', { hasText: /^media$/i }).evaluate((element) => element.click());
+  await page.waitForSelector('.disc-root[data-near="open"]', { timeout: 5000 }).catch(() => undefined);
+  await sleep(1500);
+  say('HOME and in again, at the same spot', home && (await title()) === at, `${at} / ${await title()}`);
+  if (which === 'a') {
+    await page.locator('.disc-part', { hasText: 'MUSIC' }).evaluate((element) => element.click());
+    await sleep(2200);
+    await covers(page);
+    await shot('9-music');
+    await page.locator('.disc-part', { hasText: 'FOR YOU' }).evaluate((element) => element.click());
+    await sleep(1800);
+    say('over to MUSIC and back, at the same spot', (await title()) === at, `${at} / ${await title()}`);
+  }
   say('no page errors', p.errors.length === 0, p.errors.slice(0, 2).join(' | ').slice(0, 300));
   await p.context.close();
 }

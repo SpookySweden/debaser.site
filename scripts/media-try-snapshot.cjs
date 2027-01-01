@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The real things the three MEDIA sketches show (`/m/disc/media?try=a|b|c`, app/components/phone/media/try/): one snapshot of
  * public catalogue rows (title, maker, year, picture address, words), so that a sketch has covers at once and asks nobody.
