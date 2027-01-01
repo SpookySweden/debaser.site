@@ -19,7 +19,7 @@ const planted = (file, s) => {
   if (put != null) { let m = 0; for (let n = 0; n < placed.n; n += 1) if (placed.dot[n] === put.dot) m = n; placed.dot[m] = put.dot; placed.x[m] = put.x; placed.y[m] = put.y; placed.zoom[m] = put.zoom; placed.light[m] = 1; }`);
 };
 const rows = [['today', false, 1], ['new, behind', true, 1], ['new, before', true, -1], ['new, its catch', true, 1, true]];
-const [S, G, BY] = [150, 3, 2];
+const [S, G, BY] = [opt('crop', 150), 3, 2];
 const sheet = new Uint32Array((OFF.length * (S + G)) * (rows.length * (S + G))).fill(0xff505050);
 const wide = OFF.length * (S + G);
 rows.forEach(([name, on, side, mine], r) => {
@@ -59,7 +59,7 @@ rows.forEach(([name, on, side, mine], r) => {
       const { liftsOf, heightOf, openAt } = p.own.lib('cyclical/lift.ts');
       const high = heightOf(ZOOM, 0);
       const off0 = Math.max(high - openAt(high) * liftsOf(cycle).holes[lone], side < 0 ? opt('depth', 6) * p.disc + 0.03 : 0);
-      globalThis.PLANT = { dot: p.gal, x: w / 2 + off * cells * 0.94, y: h / 2 + off * cells * 0.34, zoom: 1 / (off0 + side * opt('depth', 6) * p.disc) };
+      globalThis.PLANT = { dot: p.gal, x: w / 2 + off * cells * 0.5, y: h / 2 - off * cells * 0.87, zoom: 1 / (off0 + side * opt('depth', 6) * p.disc) };
       p.px.fill(0);
       p.own.V.surveyEngine.render(p.state, p.values, p.px, p.own.palette, p.env);
     }

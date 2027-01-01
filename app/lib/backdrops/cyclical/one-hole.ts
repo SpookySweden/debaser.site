@@ -1,5 +1,6 @@
 import { mix, pixel } from '../engine';
 import { behindOf, bendOf, LIGHT, otherOf } from './one-hole-light';
+import { ROUND, roundBoth, seenAt, turnOf, type Pair } from './one-hole-pair';
 
 /**
  * ONE BLACK HOLE, EVERYWHERE (docs/lanes/one-hole/BRIEF.md): what a black hole looks like, by one law, at every size. `ONE_HOLE.on` is its one switch.
@@ -118,7 +119,7 @@ export function bent(beta: number, behind: number): [near: number, other: number
 /** A ring's plane: two directions square to each other on it, each with its way toward us (`z`). Things run from `a` to `b`. */
 export type Plane = { ax: number; ay: number; az: number; bx: number; by: number; bz: number };
 /** The sheet everything lies on, as seen: run the way `p` runs. */
-const sheetOf = (p: Plane): Plane => ({ ax: 1, ay: 0, az: 0, bx: 0, by: p.by < 0 ? -1 : 1, bz: 0 });
+export const sheetOf = (p: Plane): Plane => ({ ax: 1, ay: 0, az: 0, bx: 0, by: p.by < 0 ? -1 : 1, bz: 0 });
 /** Hole `id`'s own: how it leans, how flat we see it, and which way round it runs. */
 export function planeOf(id: number): Plane {
   const lean = (luck(id, 7001) - 0.5) * 0.42;
@@ -161,8 +162,8 @@ export function putDot(x: number, y: number, z: number, ink: number, light: numb
 
 /** A pull on every dot of a hole, in cells: another hole near by, or the edge of the great dark. Gives back how much light is left. */
 export type Pull = (at: { x: number; y: number }) => number;
-/** One hole on the picture: middle and half width in cells, its ring's plane; `pull`, if something pulls at its ring; `still`: that moves none of its dots, it only puts out light; `shown`: how much of its ring shows (0 to 1); `hx`, `hy`: how far off its middle (cells) the hole stands that the galaxy was falling to, if that has become one with it; `feast`: how much falls into it these minutes for its weight (0 to 1): what makes its ring hot, and wide; `off`: its ring is off the picture, only its beams may reach it. */
-export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; still?: boolean; shown?: number; hx?: number; hy?: number; feast?: number; off?: boolean };
+/** One hole on the picture: middle and half width in cells, its ring's plane; `pull`, if something pulls at its ring; `still`: that moves none of its dots, it only puts out light; `shown`: how much of its ring shows (0 to 1); `hx`, `hy`: how far off its middle (cells) the hole stands that the galaxy was falling to, if that has become one with it; `feast`: how much falls into it these minutes for its weight (0 to 1): what makes its ring hot, and wide; `off`: its ring is off the picture, only its beams may reach it; `pair`: another hole so near that what goes round this one goes by both (`one-hole-pair.ts`). */
+export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; still?: boolean; shown?: number; hx?: number; hy?: number; feast?: number; off?: boolean; pair?: Pair | null };
 /**
  * A galaxy going in: which; when it is taken, and how long it falls before (seconds); where it stood as its fall began (cells from the hole's middle); how
  * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again. `comes`: how many of its stars have taken over from the web's drawing of it (0 to 1). `own`: it comes along the ring's own plane out of nothing (a galaxy's gas), and not off the map's sheet. `mx`, `my`: how far off that place it was seen then, for it stands at a depth of its own (cells): as it comes in, that goes.
@@ -264,6 +265,7 @@ export function sameInto(where: Float32Array | null, id = 0): void {
 }
 
 const SPOT = { x: 0, y: 0 };
+const OTHER = { x: 0, y: 0, r: 1 };
 /** How hot the inner edge gets (over 1: nearly white well before it), and how far the ring reaches out from there, by how much falls in: a hungry one is dull red and a little narrower, one that has just taken much nearly white and wide. */
 export const glowOf = (feast: number): number => 0.22 + 0.86 * feast;
 export const widthOf = (feast: number): number => 0.85 + 0.3 * feast;
@@ -334,6 +336,8 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     for (let k = 1; k <= STEPS; k += 1) ANGLE[k] *= scale;
   }
   const [hx, hy] = [(hole.hx ?? 0) / r, (hole.hy ?? 0) / r];
+  const pair = hole.pair ?? null;
+  const t0 = pair === null ? 0 : turnOf(c0, s0);
   const [mx, my] = [meal.mx ?? 0, meal.my ?? 0];
   const lean = luck(meal.id, 77);
   const table = meal.id < SAME.ids && all <= SAME.each ? sameOf(meal.id) : null;
@@ -402,7 +406,22 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       const [cv, sv] = [1 - v * v * (0.5 - (v * v) / 24), v * (1 - (v * v) / 6)];
       light = e === 0 ? own1 : thin * (e > 2 ? two : one);
       const [c, s] = [c1 * cv - s1 * sv, s1 * cv + c1 * sv];
-      const [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
+      let [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
+      let at: { x: number; y: number; r: number } = hole;
+      if (pair !== null && on > 0) {
+        // (By the pull of both: where it goes round the other one, it is seen as that one bends it.)
+        roundBoth(rho, a / rho, b / rho, turns + t0, pair.dx / (r * room), (pair.dy / (r * room)) * sheet.by, pair.faces, pair.r / r, pair.pulls * on * on, pair.settles);
+        light *= ROUND.light;
+        let as = 1;
+        if (ROUND.other) {
+          OTHER.x = hole.x + pair.dx;
+          OTHER.y = hole.y + pair.dy;
+          OTHER.r = pair.r;
+          at = OTHER;
+          as = (r * room) / (pair.r * roomAt(pair.r));
+        }
+        [a, b] = [ROUND.a * as, ROUND.b * as];
+      }
       const f = on >= 1 ? plane : on <= 0 ? sheet : between(sheet, plane, on);
       // (Not quite flat: a little above the plane or under it.)
       const lift = RING.thick * (l3 - 0.5) * rho * on;
@@ -414,18 +433,18 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       const R = Math.sqrt(beta * beta + z * z);
       const t = 0.5 - (0.5 * z) / R;
       const [ex, ey] = [x / beta, y / beta];
-      const far = ((beta + Math.sqrt(beta * beta + 4 * on * bendOf(t, R))) / 2) * (1 + (room - 1) * on);
+      const far = ((beta + Math.sqrt(beta * beta + 4 * on * bendOf(t, R))) / 2) * (1 + ((at === hole ? room : roomAt(at.r)) - 1) * on);
       x = ex * far;
       y = ey * far;
       // The side that comes toward us is brighter.
-      const toward = -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az));
+      const toward = pair === null ? -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az)) : (b * f.az - a * f.bz) / Math.max(1e-6, Math.sqrt(a * a + b * b));
       light *= Math.min(1, meal.stars - q);
-      if (rim > 0 && e === 0 && on >= 1) rimDot(hole, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, l1, l3);
+      if (rim > 0 && e === 0 && on >= 1) rimDot(at, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, l1, l3);
       // (Coming toward us, a touch hotter to see as well as brighter.)
       const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
       light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
-      SPOT.x = hole.x + x * r;
-      SPOT.y = hole.y + y * r;
+      SPOT.x = at.x + x * at.r;
+      SPOT.y = at.y + y * at.r;
       if (hole.pull != null) light *= hole.pull(SPOT);
       const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
       const ink = l1 < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
@@ -440,7 +459,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
  */
 export const RIM = { from: 4, full: 8, light: 0.9 };
 export const rimAt = (r: number): number => RIM.light * soft((r - RIM.from) / (RIM.full - RIM.from));
-function rimDot({ x, y, r }: Hole, ex: number, ey: number, t: number, R: number, light: number, toward: number, away: number, hot: number, feast: number, meal: Meal, l1: number, l3: number): void {
+function rimDot({ x, y, r }: { x: number; y: number; r: number }, ex: number, ey: number, t: number, R: number, light: number, toward: number, away: number, hot: number, feast: number, meal: Meal, l1: number, l3: number): void {
   // (Never on the disc, which is laid over it: where it is thinner than a cell it is a cell.)
   const far = Math.max(r * otherOf(t, R), r + 0.7);
   // (That light set off the other way: what comes toward us goes from it.)
@@ -462,7 +481,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
   const inner = innerAt(r);
   const stay = meal.stay ?? meal.stars;
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > 1.1 * RING.turn ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
-  if ((hole.shown ?? 1) < 1 || (meal.comes ?? 1) < 1 || meal.own === true || meal.id >= SAME.ids || all > SAME.each) return false;
+  if (hole.pair != null || (hole.shown ?? 1) < 1 || (meal.comes ?? 1) < 1 || meal.own === true || meal.id >= SAME.ids || all > SAME.each) return false;
   const least = sinceAll(u, meal.fall, meal.beam);
   if (least > (RING.life + RING.longer) * cycle) return true;
   const D = Math.max(0.3, Math.sqrt(meal.dx * meal.dx + meal.dy * meal.dy) / r);
@@ -575,7 +594,9 @@ export function thrown(hole: Hole, meal: Meal, q: number, from: number, now: num
   // The axis: square to both of the plane's ways.
   const [nx, ny, nz] = [p.ay * p.bz - p.az * p.by, p.az * p.bx - p.ax * p.bz, p.ax * p.by - p.ay * p.bx];
   const side = luck(meal.id, q, 13) < 0.5 ? -1 : 1;
-  const all = 1.5 * (1 - u) * (1 - u) * (nz * side > 0 ? 1 : 0.6);
+  // (It lights up as it comes clear of the ring: nearer in it is a fleck beside the disc.)
+  const all = 1.5 * (1 - u) * (1 - u) * (nz * side > 0 ? 1 : 0.6) * soft((along - 1.2) / 1.6);
+  if (!(all > 0.03)) return;
   // (Come so near, a star is torn into grains.)
   for (let e = 0; e < BEAM.grains; e += 1) {
     const at = along + 0.5 * (luck(meal.id, q, 20 + e) - 0.5) * (1 + along * 0.12);
@@ -1067,7 +1088,7 @@ export const MEET_HOLES = { circle: 5, flow: 1.4, settle: 3, turns: 1.6, near: 1
 /** A meeting: the two as it began, `left`: seconds until they flow together; `whole`: the one they make, its half width in cells. `pace`: how many times as long everything takes; `share`: how much of their weight is `b`'s (by their discs, if not said). */
 export type Meeting = { a: Hole; b: Hole; whole: number; left: number; pace: number; share?: number };
 /** The two at that moment, each with its ring; the discs to draw, and the neck. When it is over: the one hole, still settling. */
-export type Met = { a: Hole; b: Hole; discs: Disc[]; neck: number; lenses: [Lens, Lens] };
+export type Met = { a: Hole; b: Hole; discs: Disc[]; neck: number; lenses: [Lens, Lens]; settles: number };
 /**
  * Two holes that become one. `a` and `b`: where each is, of itself (they may go on moving); `gx`, `gy`: how `b` stood from `a` as it began. They circle their common
  * middle, nearer by the fourth root of the time left and quicker by the law of the ring; then the discs flow together and are one.
@@ -1084,7 +1105,7 @@ export function meet({ a, b, whole, left, pace, share = (b.r * b.r) / Math.max(1
   const l8 = Math.sqrt(Math.sqrt(Math.sqrt(e / (T + e))));
   const five = (v: number): number => v * v * v * v * v;
   const all = 1 - five(l8);
-  const way = a.plane.by < 0 ? -1 : 1;
+  const way = (ma >= mb ? a : b).plane.by < 0 ? -1 : 1;
   let turns = (MEET_HOLES.turns * (1 - five(x8))) / Math.max(1e-6, all);
   let far = start * x8 * x8;
   // Flowing together: from the last pace, slower and slower.
@@ -1096,41 +1117,32 @@ export function meet({ a, b, whole, left, pace, share = (b.r * b.r) / Math.max(1
     far = end * (1 - soft(u));
   }
   const [c, s] = [cosTurn(turns * way), sinTurn(turns * way)];
-  const [dx, dy] = [((gx * c - gy * s) / start) * far, ((gx * s + gy * c) / start) * far];
+  const [lc, ls] = [(gx * c - gy * s) / start, (gx * s + gy * c) / start];
+  const [dx, dy] = [lc * far, ls * far];
   const grown = soft(u * 1.1);
   const [ra, rb] = [a.r + (whole - a.r) * grown, b.r + (whole - b.r) * grown];
   const [ax, ay, bx, by] = [mx - dx * share, my - dy * share, mx + dx * (1 - share), my + dy * (1 - share)];
-  // The rings settle on one plane: the heavier's.
+  // The rings lie in the plane the two circle in, and then settle on the heavier's.
   const settled = soft((-left / pace - 0.3) / MEET_HOLES.settle);
-  const plane = ma >= mb ? a.plane : b.plane;
+  const heavy = ma >= mb ? a.plane : b.plane;
+  const flat = sheetOf(heavy);
   // Out of round for a moment, along the line they came by.
   const after = c01((-left - flow * 0.55) / (MEET_HOLES.settle * pace));
   const rings = u > 0.5 ? 1 + MEET_HOLES.out * soft((u - 0.5) * 2) * (1 - after) * (1 - after) * (after === 0 ? 1 : cosTurn(after * 2)) : 1;
-  const [lc, ls] = [(gx * c - gy * s) / start, (gx * s + gy * c) / start];
   const discs: Disc[] = u >= 1 ? [{ x: mx, y: my, r: whole, long: rings, c: lc, s: ls }] : [{ x: ax, y: ay, r: ra, long: rings, c: lc, s: ls }, { x: bx, y: by, r: rb, long: rings, c: lc, s: ls }];
   const neck = Math.max(0.01, Math.min(a.r, b.r) * 1.5 * soft(1 - (far - end) / (0.8 * (a.r + b.r))) * (1 - soft(u)) * soft((T - left) / (0.3 * T)));
-  // (The pull comes on as they begin to circle, and goes as they are one.)
-  const tug = (1 - soft(u)) * soft((T - left) / (0.4 * T));
+  // (Small ones, of which nothing was seen before, feel each other as they begin to circle.)
+  const comes = soft((T - left) / (0.5 * T));
+  const [pa, pb] = [Math.max(comes, seenAt(a.r)), Math.max(comes, seenAt(b.r))];
+  // (Which way they stood last is kept when they are one.)
+  const [ex, ey] = [lc * Math.max(far, 0.01), ls * Math.max(far, 0.01)];
+  const settles = soft((-left / pace - MEET_HOLES.flow) / (MEET_HOLES.settle * 0.95));
+  const faces = turnOf(gx, gy * flat.by);
+  const planeOf1 = (own: Plane, p: number): Plane => (settled > 0 ? between(flat, heavy, settled) : between(own, flat, p));
   return {
-    a: { ...a, x: ax, y: ay, r: ra, plane: settled > 0 ? between(a.plane, plane, settled) : a.plane, still: tug > 0 ? false : a.still, pull: tug > 0 ? tugged(ax, ay, bx, by, ra, mb, tug, a.pull) : a.pull },
-    b: { ...b, x: bx, y: by, r: rb, plane: settled > 0 ? between(b.plane, plane, settled) : b.plane, still: tug > 0 ? false : b.still, pull: tug > 0 ? tugged(bx, by, ax, ay, rb, ma, tug, b.pull) : b.pull },
+    a: { ...a, x: ax, y: ay, r: ra, plane: planeOf1(a.plane, pa), pair: { dx: ex, dy: ey, r: rb, pulls: pa, faces: faces + turns, settles } },
+    b: { ...b, x: bx, y: by, r: rb, plane: planeOf1(b.plane, pb), pair: { dx: -ex, dy: -ey, r: ra, pulls: pb, faces: faces + 0.5 + turns, settles } },
     // (The heavier's bend grows to the whole one's as the lighter's goes into it.)
-    discs, neck, lenses: [{ x: ax, y: ay, r: a.r + ((ma >= mb ? whole : 0) - a.r) * soft(u) }, { x: bx, y: by, r: b.r + ((ma >= mb ? 0 : whole) - b.r) * soft(u) }],
-  };
-}
-/** The pull of a hole at (`ox`, `oy`) on the ring round one at (`x`, `y`): the side that faces it is drawn over to it, the other side out. */
-function tugged(x: number, y: number, ox: number, oy: number, r: number, weight: number, how: number, more: Pull | null | undefined): Pull {
-  const [dx, dy] = [ox - x, oy - y];
-  const d = Math.max(1e-6, Math.sqrt(dx * dx + dy * dy));
-  return (at) => {
-    const [qx, qy] = [at.x - x, at.y - y];
-    const q = Math.sqrt(qx * qx + qy * qy);
-    const near = q / (d + 0.6 * r);
-    const g = Math.min(0.85, near * near * near * 2.2 * weight) * how;
-    const facing = q > 0 ? (qx * dx + qy * dy) / (q * d) : 0;
-    const f = facing > 0 ? g * facing * facing : 0;
-    at.x += (dx * 0.9 - qx) * f * 0.7 + qx * g * 0.25 * (facing < 0 ? -facing : 0);
-    at.y += (dy * 0.9 - qy) * f * 0.7 + qy * g * 0.25 * (facing < 0 ? -facing : 0);
-    return more != null ? more(at) : 1;
+    settles, discs, neck, lenses: [{ x: ax, y: ay, r: a.r + ((ma >= mb ? whole : 0) - a.r) * soft(u) }, { x: bx, y: by, r: b.r + ((ma >= mb ? 0 : whole) - b.r) * soft(u) }],
   };
 }

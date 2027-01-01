@@ -44,7 +44,7 @@ let [now, n, used] = [0, 0, 0];
 /** `like`: a meal with what all of them share (how long it falls, how big, how many stars, how many stay). */
 export function begin(of: Hole, like: Meal, at: number, seconds: number, w: number, h: number): boolean {
   const stay = like.stay ?? like.stars;
-  if (!FAST.on || (of.shown ?? 1) < 1 || like.own === true || (like.comes ?? 1) < 1 || !(of.r > 0)) return false;
+  if (!FAST.on || of.pair != null || (of.shown ?? 1) < 1 || like.own === true || (like.comes ?? 1) < 1 || !(of.r > 0)) return false;
   const k = roomNow();
   if (k === null) return false;
   hole = of;

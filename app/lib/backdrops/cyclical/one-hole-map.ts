@@ -6,8 +6,9 @@ import { FALL, fallFrom, H, LAST_SWALLOW, movesAt, W, type Cycle, type HolePlace
 import { discAcross } from './rim-look';
 import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
+import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
-import { brightOf, layList, type Laid, putDot, cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { brightOf, layList, type Laid, putDot, cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -341,8 +342,10 @@ export type HolesAsk = {
 /** So many cells a hole is brought in, on a map that is shown once: by its own count it may stand past the map's border. */
 export type Fold = { dx: number; dy: number };
 const NO_FOLD: Fold = { dx: 0, dy: 0 };
+/** A hole with what is round it: whose galaxies (`body`); `into`: what it is becoming one with another as, and how far it is that already (0 to 1): by that many its ring is as full and as hot as that one's will be. */
+export type Ring = { hole: Hole; body: Body; fold: Fold; into?: { body: Body; part: number } };
 /** One hole on the picture, or two becoming one: its rings (with whose galaxies are in each), its discs, what bends. */
-export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body; fold: Fold }[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number;
+export type Shown = { id: number; mass: number; rings: Ring[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number;
   /** A TINY RING (`TINY`): what to ask for it, at its own moment. */
   then?: HolesAsk };
 
@@ -411,10 +414,48 @@ export function shownNow(cycle: Cycle & HolePlaces, now: HolesAsk): Shown[] {
     const share = b.at.mass / mass;
     const [g0, g1] = [ask.cell(0, 0), ask.cell(union.gx, union.gy)];
     const met = meet({ a: a.hole, b: b.hole, whole: ask.disc(mass, a.at.grown * (1 - share) + b.at.grown * share), left: (CIRCLES - (f - union.at)) * 600, pace: 1, share }, g1.x - g0.x, g1.y - g0.y);
-    out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a, fold: a.fold }, { hole: met.b, body: union.b, fold: b.fold }], discs: met.discs, neck: met.neck, lenses: met.lenses.map((l) => lensOf(l, Math.min(a.bend, b.bend))), near: Math.max(a.near, b.near) });
+    out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a, fold: a.fold, into: { body: union.whole, part: met.settles } }, { hole: met.b, body: union.b, fold: b.fold, into: { body: union.whole, part: met.settles } }], discs: met.discs, neck: met.neck, lenses: met.lenses.map((l) => lensOf(l, Math.min(a.bend, b.bend))), near: Math.max(a.near, b.near) });
   }
+  if (flat === null && ask.near === true) pairUp(ask, all, out);
   Object.assign(LAST, { ask, shown: out });
   return out;
+}
+/** Two that are near each other, each alone yet: what goes round them goes by both (`one-hole-pair.ts`). Each goes by the one that is nearest for its size, and the less by it the nearer a third one is. */
+function pairUp({ ws, hs, cell }: HolesAsk, all: Bodies, shown: readonly Shown[]): void {
+  const alone = shown.filter((one) => one.rings.length === 1 && one.lenses.length === 1 && one.discs.length === 1);
+  const holes = alone.map((one) => one.rings[0].hole);
+  const planes = holes.map((hole) => hole.plane);
+  const zero = cell(0, 0);
+  holes.forEach((hole, n) => {
+    const sees = seenAt(hole.r);
+    if (sees <= 0) return;
+    let [best, apart, next, dx, dy] = [-1, Infinity, Infinity, 0, 0];
+    holes.forEach((other, q) => {
+      if (q === n) return;
+      const [x, y] = [ws > 0 ? nearBy(other.x - hole.x, ws) : other.x - hole.x, hs > 0 ? nearBy(other.y - hole.y, hs) : other.y - hole.y];
+      const far = Math.sqrt(x * x + y * y) / (other.r + hole.r);
+      if (far < apart) [best, apart, next, dx, dy] = [q, far, apart, x, y];
+      else if (far < next) next = far;
+    });
+    if (best < 0) return;
+    const sure = sees * seenAt(holes[best].r) * soft((next / apart - 1) * 2.5);
+    const opens = opensAt(apart) * sure;
+    if (!(opens > 0)) return;
+    const mine = alone[n].mass > alone[best].mass || (alone[n].mass === alone[best].mass && alone[n].id < alone[best].id);
+    const flat = sheetOf(mine ? planes[n] : planes[best]);
+    // (Counted on from how they stand when they begin to circle, if they ever do.)
+    const [a, b] = [alone[n].rings[0].body, alone[best].rings[0].body];
+    const union = all.unions.find((u) => (u.a === a && u.b === b) || (u.a === b && u.b === a));
+    hole.plane = between(planes[n], flat, opens);
+    const way = hole.plane.by < 0 ? -1 : 1;
+    let faces = turnOf(dx, dy * way);
+    if (union !== undefined) {
+      const at = cell(union.gx, union.gy);
+      const was = turnOf(at.x - zero.x, (at.y - zero.y) * way) + (union.a === a ? 0 : 0.5);
+      faces -= Math.round(faces - was);
+    }
+    hole.pair = { dx, dy, r: holes[best].r, pulls: pullsAt(apart) * sure, faces, settles: 0 };
+  });
 }
 
 /**
@@ -437,6 +478,12 @@ function feastOf(now: Moment, meals: Meals, body: Body, f: number): number {
   const v = Math.sqrt(Math.min(1, sum / Math.max(1e-6, mass * FEEDS.full)));
   return v * Math.sqrt(v);
 }
+/** How many galaxies a body has in its ring. */
+function takenBy(meals: Meals, body: Body, f: number): number {
+  let taken = 0;
+  for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer));
+  return taken;
+}
 /** The galaxy being laid: one of these for all of them, thousands a picture. */
 const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5, mx: 0.5, my: 0.5 };
 /** (And what all of a ring's have in common, for the quick way.) */
@@ -446,7 +493,7 @@ const likeInks = (): readonly [number, number, number] => inksNow(LIKE.id - 1);
 const WEIGHS = new Float64Array(SAME.ids);
 const weighs = (id: number): number => (id >= SAME.ids ? weightOf(id) : WEIGHS[id] > 0 ? WEIGHS[id] : (WEIGHS[id] = weightOf(id)));
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. `copy`: of this one copy of it on a map that goes round, so many cells off, and what of it is off the picture is not worked out. */
-export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, body, fold = NO_FOLD }: { hole: Hole; body: Body; fold?: Fold }, copy: { dx: number; dy: number } | null = null): void {
+export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, body, fold = NO_FOLD, into }: Omit<Ring, 'fold'> & { fold?: Fold }, copy: { dx: number; dy: number } | null = null): void {
   const { f, flat } = ask;
   const before = DOTS.n;
   const now = holesAside(cycle, f, flat !== null, body.holes);
@@ -465,10 +512,13 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
   const { away, wide, off, dark } = offPicture(hole, ask, ws === 0 && hs === 0);
   // As many dots as a ring of its size has room for once it feeds well, and by what it has taken: little, a few; nothing for long, none.
   // (Counted over the longest a dot goes round: or, once it takes no more, each of the last ones would be given more and more dots.)
-  let taken = 0;
-  for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer));
+  let taken = takenBy(meals, body, f);
   // (Room by the cells it covers on the picture: the flatter it is seen, the fewer; and a thin ring has less than a wide one.)
-  const feast = feastOf(now, meals, body, f);
+  let feast = feastOf(now, meals, body, f);
+  if (into !== undefined && into.part > 0) {
+    taken += (takenBy(meals, into.body, f) - taken) * into.part;
+    feast += (feastOf(holesAside(cycle, f, flat !== null, into.body.holes), meals, into.body, f) - feast) * into.part;
+  }
   const share = shareAt(hole.r);
   // (As many whether it is hungry or fed: a hungry one is darker, not thinner.)
   const stay = roomIn(hole.r, hole.plane, soft(ask.s / ask.w - 1.1)) / (taken + STARS.few);
@@ -546,7 +596,9 @@ function offPicture(hole: Hole, { w, h }: HolesAsk, once: boolean): { away: numb
   const wide = hole.r * 3.8 * roomAt(hole.r);
   // (As far as the ring goes across and up, by how it leans and how flat it is seen; its far half is lifted a little.)
   const { ax, ay, bx, by } = hole.plane;
-  const [ringX, ringY] = [Math.sqrt(ax * ax + bx * bx), Math.sqrt(ay * ay + by * by)].map((v) => hole.r * roomAt(hole.r) * Math.max(2.4, 3.6 * v));
+  // (And round the other of a pair.)
+  const more = hole.pair == null ? 0 : Math.max(Math.abs(hole.pair.dx), Math.abs(hole.pair.dy)) + 4 * hole.pair.r;
+  const [ringX, ringY] = [Math.sqrt(ax * ax + bx * bx), Math.sqrt(ay * ay + by * by)].map((v) => hole.r * roomAt(hole.r) * Math.max(2.4, 3.6 * v) + more);
   const off = away > 0 && (-hole.x > ringX || hole.x - w > ringX || -hole.y > ringY || hole.y - h > ringY);
   // (Its beams go out along its axis alone: is their strip off the picture too, nothing it threw out can be on it.)
   const dark = off && (away > hole.r * 9.5 || ((hole.pull == null || hole.still === true) && !beamsReach(hole, w, h)));
