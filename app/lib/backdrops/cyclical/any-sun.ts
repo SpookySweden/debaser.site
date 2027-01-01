@@ -41,7 +41,7 @@ export const ANY_SUN = {
 
 type Kernel = {
   readonly memory: WebAssembly.Memory;
-  open(): number; window(cells: number): number; at(what: number): number; begin(): void; galaxy(): void; told(what: number): number;
+  open(): number; window(cells: number): number; at(what: number): number; begin(): void; galaxy(): void; named(): void; told(what: number): number;
   sky(w: number, h: number): void; deal(kind: number, w: number, h: number): void; lay(w: number, h: number): void;
 };
 let kernel: Kernel | null | undefined;
@@ -100,12 +100,13 @@ export function crowdShare(state: StarState, camera: Camera, outside: number): n
   return t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
 }
 
-/** What the last picture had, for the checks: how many suns, how many were dealt and how many boxes asked; where each stands, how far off, how bright, in which ink, and its address. */
-export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly address: Float64Array } | null {
+/** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, and its address. */
+export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly anew: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly address: Float64Array } | null {
   const k = open();
   if (k === null) return null;
   const many = k.told(0);
-  return { many, dealt: k.told(1), boxes: k.told(2), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many), address: longs(k, 12, many) };
+  k.named();
+  return { many, dealt: k.told(1), boxes: k.told(2), anew: k.told(3), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many).map((n) => n & 31), address: longs(k, 12, many) };
 }
 
 /** The inks as the kernel has them, four numbers each: 32, and 32 deeper (the checks). */
@@ -149,6 +150,3 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   k.lay(w, h);
   pixels.set(picture);
 }
-
-/** The kernel itself (the benches). */
-export const kernelNow = (): Kernel | null => open();
