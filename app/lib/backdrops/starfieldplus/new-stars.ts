@@ -1,4 +1,5 @@
 /* OMEGA, A NEW SKY: makes a state (`newStars`), ages its suns, and loads and keeps which systems have been found. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { allOf, type Steps } from '../shared/slices';
 import { ownSystems } from './loose';
 import { type AtlasStore, atlasStore } from './atlas';
 import { makeWeather } from './climate';
@@ -22,7 +23,9 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 
 /** The far stars' ways and tones, and where the dust begins: the same in every sky, so dealt once (NO HITCH: 5 ms of every way in; and `in-view.ts` keeps their lumps by them). Never written to. */
 let far: { stars: Float32Array; starTone: Float32Array; dust: Float32Array } | null = null;
-function theFar(): NonNullable<typeof far> {
+const theFar = (): NonNullable<typeof far> => far ?? allOf(farSteps());
+/** The same a few hundred at a time, ahead of the first sky (NO HITCH). */
+export function* farSteps(): Steps<NonNullable<typeof far>> {
   if (far !== null) return far;
   const random = seeded(77);
   const stars = new Float32Array(MOST_STARS * 3);
@@ -35,8 +38,10 @@ function theFar(): NonNullable<typeof far> {
     stars[n * 3 + 1] = z;
     stars[n * 3 + 2] = r * Math.sin(turn);
     starTone[n] = random();
+    if (n % 2000 === 1999) yield;
   }
-  return (far = { stars, starTone, dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX) });
+  yield;
+  return (far ??= { stars, starTone, dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX) });
 }
 
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
