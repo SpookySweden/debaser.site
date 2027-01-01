@@ -1246,6 +1246,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   record, which then is gone: the place has the screen, its parts and HOME in its head, and the head pulled down brings the record back. The screens on it are the phone's own (`app/m/**`), so it has no data of its
   own: no database change. Proof: `check-disc`, `check-disc-inside`, `check-disc-render`,
   `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs` (each part a run, side by side).
+  On trial behind `?sky=1`: THE SKY, the site's light backgrounds and OMEGA's hole round the record (`check-disc-sky`, `scripts/drive-disc-sky.cjs`).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the

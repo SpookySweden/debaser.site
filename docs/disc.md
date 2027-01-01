@@ -67,6 +67,22 @@ spot of it can be held under a finger all the way.
 | Zoom | glued to the finger; past a fifth, or quick, it goes on; there within 300 ms of letting go or of a tap |
 | Reduced motion | names and pages change at once; nothing runs on or turns by itself |
 
+## The sky
+On trial: only in a tab opened at `/m/disc?sky=1` (`?sky=0` ends it). The site's backgrounds behind and round the record, moving to the song.
+Its files: `app/lib/disc/sky*.ts`, `app/components/disc/sky/**`; proof `Temp/check-disc-sky.cjs`, `scripts/drive-disc-sky.cjs`. `DiscShell` mounts it
+by one line; what the two say to each other is written at the top of `sky.ts`. It reads the record and never moves it.
+- **The hand.** A finger that comes down over the record and goes up, goes up into the sky; the record sinks, its edge still to be turned at the
+  foot. Sideways: another sky. Down: the record. Keys do the same (SKY; PREV, RECORD, OFF, NEXT), and OFF is one touch from either; kept in the browser.
+- **The skies.** STARFIELD, MYSTIFY and FLUID run as they are (`app/lib/backdrops`), their knobs turned by loudness, bass and beat and by the hand on the
+  record, which is solid to them. Not offered: STARFIELDPLUS and the whole CYCLICAL OMEGA (megabytes of tables), AQUARIUM and SAND. In light they are black on the place's colour.
+- **OMEGA.** One black hole and we are inside it: OPEN is its dark, what circles lies on the grooves and is dragged round by the hand, and the record's
+  edge is the border of what can be made out; towards it all is pressed together, drawn along it and dims, and no line is drawn there. Up in the sky the border
+  lies farther out. Its laws are read from `cyclical/one-hole.ts` (that file alone: it is small); nothing of OMEGA is changed.
+- **What it hears** (`sky-ear.ts`): the one copy of the song's sound the site keeps (`audio-tap.ts`), against the last seconds' loudness. A player or browser
+  that lends no sound (YouTube, Vimeo, Safari, Firefox) leaves it to its own slow time, and it says so.
+- **Rest.** Still with reduced motion, out of sight, inside a place, and at a fifth of the battery or less where the browser says. 30 pictures a second beside
+  the record's 60; where one takes too long, 24, then 15 with half the detail, and it stays so.
+
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
 top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the way home says HOME;
