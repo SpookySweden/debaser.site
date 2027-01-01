@@ -179,15 +179,17 @@ class WallEngine {
     this.wake();
   }
 
-  letGo(vx: number, vy: number) {
+  /** Let go with this speed (a second), after this way from where the finger came down. */
+  letGo(vx: number, vy: number, dx = 0, dy = 0) {
     const { level } = this;
     if (level === 2) {
       // One thing at a time: on to the next in the way it was pushed.
       const ahead = { x: this.cam.x - (vx * 0.16) / this.cam.z, y: this.cam.y - (vy * 0.16) / this.cam.z };
       const from = this.centre;
       let near = this.nearest(ahead.x, ahead.y);
-      // Pushed over an empty stretch: on to the first thing beyond it.
-      if (from !== null && near === from && Math.hypot(vx, vy) > 250) near = this.toward(from, -vx, -vy) ?? near;
+      // Pushed over an empty stretch: on to the first thing beyond it. Quickly or far, either is a push.
+      const quick = Math.hypot(vx, vy) > 250;
+      if (from !== null && near === from && (quick || Math.hypot(dx, dy) > this.w * 0.2)) near = (quick ? this.toward(from, -vx, -vy) : this.toward(from, -dx, -dy)) ?? near;
       if (near !== null) this.go({ x: near.x, y: near.y, z: this.levels[2] });
       return;
     }
@@ -526,7 +528,7 @@ export default function TryWall({ part }: { part: Part }) {
       const first = trail[0];
       const end = trail[trail.length - 1];
       const span = first === undefined ? 0 : (end.at - first.at) / 1000;
-      made.letGo(span > 0.01 ? (end.x - first.x) / span : 0, span > 0.01 ? (end.y - first.y) / span : 0);
+      made.letGo(span > 0.01 ? (end.x - first.x) / span : 0, span > 0.01 ? (end.y - first.y) / span : 0, end === undefined ? 0 : end.x - start.x, end === undefined ? 0 : end.y - start.y);
     };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
