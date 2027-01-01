@@ -252,23 +252,42 @@ const PARTS = {
     }
   },
 
-  /** FORUM's sort keys on the record: every one in sight, TOP pressed and how far back it looks; the tabs stay on the dial. */
+  /** FORUM's sort keys on the record: there, swiped by a finger without the record turning, TOP pressed and how far back it looks; the tabs stay on the dial. */
   async sort(browser) {
-    const { page } = await phone(browser);
+    const { context, page } = await phone(browser);
     await open(page, '/forum');
     await ready(page);
-    const row = (label) => page.locator(`.disc-page[data-up] [role="group"][aria-label="${label}"] button`);
-    const seen = (label) => row(label).evaluateAll((keys) => keys.filter((key) => { const box = key.getBoundingClientRect(); return box.width > 0 && box.left >= 0 && box.right <= window.innerWidth; }).map((key) => key.textContent.trim()));
+    const group = (label) => page.locator(`.disc-page[data-up] [role="group"][aria-label="${label}"]`);
+    const row = (label) => group(label).locator('button');
+    /** The keys that are drawn, and of those the ones wholly on the screen. */
+    const drawn = (label) => row(label).evaluateAll((keys) => keys.filter((key) => key.getBoundingClientRect().width > 0).map((key) => key.textContent.trim()));
+    const inView = (key) => key.evaluate((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.left >= 0 && box.right <= window.innerWidth; });
     await until(async () => (await row('Sort').count()) > 0);
-    const sorts = await seen('Sort');
-    ok('forum: all six sort keys are in sight on the record', sorts.length === 6, sorts.join(' / '));
-    await row('Sort').filter({ hasText: /^TOP$/ }).click({ timeout: 10000 });
-    await until(async () => /sort=top/.test(at(page)));
-    const frames = await seen('Top of');
-    ok('forum: TOP is pressed, and how far back it looks is in sight', (await row('Sort').filter({ hasText: /^TOP$/ }).getAttribute('aria-pressed')) === 'true' && frames.length >= 5, `${at(page)}; ${frames.join(' / ')}`);
+    await sleep(800);
+    const sorts = await drawn('Sort');
+    ok('forum: all six sort keys are on the record', sorts.length === 6, sorts.join(' / '));
+
+    // A finger along the row: the row scrolls, the record stays where it is.
+    const box = await group('Sort').boundingBox();
+    const cdp = await context.newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await touch('touchStart', WIDTH - 40);
+    for (let step = 1; step <= 10; step += 1) { await touch('touchMove', WIDTH - 40 - (step * (WIDTH - 80)) / 10); await sleep(20); }
+    await touch('touchEnd', 0);
+    await sleep(800);
+    const moved = await group('Sort').evaluate((node) => node.scrollLeft);
+    ok('forum: a finger along the sort row scrolls it, and the record does not turn', moved > 20 && at(page) === '/m/disc/forum', `scrolled ${moved}px, at ${at(page)}`);
+
+    const top = row('Sort').filter({ hasText: /^TOP$/ });
+    await top.click({ timeout: 10000 });
+    await until(async () => (await drawn('Top of').catch(() => [])).length >= 6);
     await sleep(600);
+    const frames = await drawn('Top of');
+    const pressed = row('Top of').and(page.locator('[aria-pressed="true"]'));
+    ok('forum: TOP is pressed and in sight, and how far back it looks is there with its choice in sight', (await top.getAttribute('aria-pressed')) === 'true' && (await inView(top)) && frames.length === 6 && (await inView(pressed)), `${at(page)}; ${frames.join(' / ')}`);
     await look(page, 'forum-top');
-    ok('forum: the tabs stay on the dial, not in the page', (await seen('Board')).length === 0, 'Board');
+    ok('forum: the tabs stay on the dial, not in the page', (await drawn('Board')).length === 0, 'Board');
   },
 
   /** The desktop's moving background, fetched only where it is drawn (LazyBackdrops.tsx): still drawn on a computer, not on the record. */
