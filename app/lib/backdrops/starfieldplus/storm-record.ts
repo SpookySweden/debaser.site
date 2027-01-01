@@ -61,7 +61,8 @@ function step(book: Book, ch: Chapter): void {
   const tick = head.tick;
   watch(eye, book.eyed ? { tick, storm: eyeSky({ cloud: head.cloud, storm: head.storm, rows: LAT, cols: LON, sunAt: head.sunAt }).storm } : head);
   eye.tick = tick;
-  for (const s of eye.list) {
+  // (One that is over too: its cloud blows on while it goes.)
+  for (const s of [...eye.list, ...ch.going]) {
     let mine = own.get(s);
     if (mine === undefined) own.set(s, (mine = { who: { name: s.name, born: tick, dice: [...s.name].reduce((a, l) => a * 31 + l.charCodeAt(0), tick) % 100_003, home: [...placed(s, head, 0), ...placed(s, head, 1)] }, way: [0, 0, 0, 0, 0, 0], blown: [0, 0, 0, 0, 0, 0], ended: NaN, into: null }));
     for (const g of [0, 1]) {
