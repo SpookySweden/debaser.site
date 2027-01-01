@@ -1,10 +1,13 @@
-/* THE PICKER: at each of the first suns, what is listed and what is drawn, 3, 30 and 120 pictures after one is put there; and by a flight. node Temp/picker/asked.cjs */
+/* THE PICKER: rolled in and in at a sun, a hand at the middle, as on the page: at each tenth roll what one is at, whether it is drawn, and whether the list is up. node Temp/picker/asked.cjs */
 'use strict';
-const { open, suns } = require('./kit.cjs'), me = open({ w: 384, h: 216, over: { worlds: 'on' } }), g = me.g, F = me.L('starfieldplus/flights.ts'), P = me.L('cyclical/system-says.ts');
-const now = () => { const d = []; g.pickX.forEach((x, p) => { if (Number.isFinite(x)) d.push(p); }); return `drawn ${d.join('') || '-'}`; };
-for (const k of suns(me, 24)) {
-  const out = []; g.visit = null; F.goTo(g, k, me.values(), -1); g.visit.arrive = 1; let n = 0;
-  for (const to of [3, 30, 120]) { for (; n < to; n += 1) { me.step(); me.draw(); } out.push(`${to}: ${now()} sun ${Number.isNaN(g.lastX[k]) ? 'not seen' : `${g.lastX[k].toFixed(0)},${g.lastY[k].toFixed(0)}`} stage ${Number(g.stageShown[k]).toFixed(1)} gear ${Number(g.gear[k]).toFixed(2)}`); }
-  console.log(k, g.systems[k].name, `listed ${P.pickerOf(g).says.worlds.map((w) => w.p).join('')}`, out.join(' | '), `zoom ${g.visit.shown.toFixed(2)} of ${g.visit.zoom.toFixed(2)}`);
+const { open, suns } = require('./kit.cjs'), me = open({ w: 480, h: 270, over: { worlds: 'on', cell: 4 } }), g = me.g, P = me.L('cyclical/system-says.ts'); let n = 0;
+for (const k of suns(me, 60, 1)) {
+  if (n >= 6) break; me.env.pointer = null; me.sun(k); if (Number.isNaN(g.lastX[k]) || g.systems[k].planets.length > 3) continue; n += 1;
+  const out = []; me.env.pointer = { x: 240, y: 135, down: false }; let was = '';
+  for (let r = 0; r <= 90; r += 1) {
+    const v = g.visit, it = P.pickerOf(g), now = `${v === null ? 'none' : `${v.system}:${v.planet}`} ${it.says.up ? 'UP' : 'down'}`;
+    if (now !== was) out.push(`roll ${r}: at ${now}, scale ${me.O.scaleOf(me.state)}, zoom ${v?.shown.toFixed(4)}, sun ${Number.isNaN(g.lastX[v?.system ?? k]) ? 'not drawn' : 'drawn'} ${g.sunR.toFixed(1)}, world ${v !== null && v.planet >= 0 ? g.pickX[v.planet].toFixed(0) : '-'}, deck ${v?.deck?.toFixed(2)}, terrain ${(v?.terrain ?? null) !== null}, arrive ${v?.arrive.toFixed(2)}, k ${it.says.k}, shown ${it.shown.toFixed(2)}`); was = now;
+    me.act('wheel-in'); for (let q = 0; q < 15; q += 1) { me.step(); me.draw(); }
+  }
+  console.log(`${g.systems[k].name}, ${g.systems[k].planets.length} worlds\n  ${out.join('\n  ')}`);
 }
-for (const k of suns(me, 5)) { me.sun(k); console.log('flown', k, now(), `listed ${P.pickerOf(g).says.worlds.map((w) => w.p).join('')}`); }
