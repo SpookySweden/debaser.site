@@ -228,8 +228,7 @@ ${GREAT ? `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z
 ${COUNTRY_ON ? `  ${SHADE_OVER}
 ` : ''}${WATER_ON ? `  /* THE WATER (water-law.ts): over what the cell was else, by how much of it is water. */
   if (wetNow > 0.0) { int j = clamp(int(ceil(log2(px * 1.3))), -9, 6); vec3 own = wets.x > wets.y ? ${LIVING_ON ? `mix(${CLEAR}, ${SILT}, muddy)` : CLEAR} : mix(mix(uShallow, uSea, 0.92 * vHow.y), ${CLEAR}, 0.35); c = mix(c, waterInk(clamp(-vDown, 0.0, 1.0), own, a.a, vSun.z, patches(local * vec2(0.3, 1.0), j, 2 * vSquare.z - j + 77, vec2(4.0)) * 2.0 - 1.0), wetNow); }
-` : ''}  float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
-  ${LIVING_ON && !WATER_ON ? 'oC.rgb = mix(oC.rgb, uKeyed, wetNow); /* (LIVING, a bench: all water is left as one pure colour, and gets its light after: Temp/living/water-look.cjs.) */' : ''}
+` : ''}  float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);${LIVING_ON && !WATER_ON ? '\n  oC.rgb = mix(oC.rgb, uKeyed, wetNow); /* (LIVING, a bench: all water is left as one pure colour, and gets its light after: Temp/living/water-look.cjs.) */' : ''}
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
 /** THE LAND INTO THE SUN'S SQUARE, as it is drawn close by (`shade.ts`): so a cut bank shades the stones at its foot. It lies `uAway` deeper than it is, for it mustn't shade itself: its skins and heights do that. */
