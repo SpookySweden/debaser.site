@@ -56,7 +56,7 @@ const SEED = {
   'debaser.tour.v2': 'skipped',
   'debaser.disc.turned.v1': '1',
   'debaser.lost-account.never.v1': '1',
-  'debaser.forum.ugc.v2': { version: 2, pins: [], threads: [post(1, [{ id: 'default-reply-1', body: 'A reply with its own address.', author: { id: 'drive-b', displayName: 'DRIVE B' }, createdAt: now }]), post(2), post(3)] },
+  'debaser.forum.ugc.v2': { version: 2, pins: [], threads: [post(1, [{ id: 'default-reply-1', threadId: 'default-post-1', body: 'A reply with its own address.', author: { id: 'drive-b', displayName: 'DRIVE B' }, createdAt: now, tags: [] }]), post(2), post(3)] },
   'debaser.profile.mock.v1': { version: 1, profiles: Object.fromEntries([['drive-b', 'DRIVE B'], [ME, 'DRIVE C'], ['debaser-site', 'DEBASER']].map(([userId, displayName]) => [userId, { userId, displayName, bio: `The line of ${displayName}.`, tags: [], comments: [], updatedAt: now, privacySeen: true }])) },
 };
 const BOOK = 'books:OL1W-pg345';

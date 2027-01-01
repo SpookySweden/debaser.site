@@ -13,7 +13,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
 
-const base = process.argv[2] || 'http://localhost:3371';
+// (`--base <url>` too, as Temp/run-mock-drive.cjs hands it over.)
+const base = process.argv[process.argv[2] === '--base' ? 3 : 2] || 'http://localhost:3371';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
   console.error('drive-phone-music: local dev servers only');
   process.exit(2);
