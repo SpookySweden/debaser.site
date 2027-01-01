@@ -80,7 +80,7 @@ exports.begin = async (browser, page, draw) => {
   const marked = await mark();
   return {
     async end() {
-      await sleep(500); const hand = await page.evaluate(() => window.__hand); const steps = (await page.evaluate(() => window.__steps ?? [])).slice(1).map((s) => s[1]); const all = await page.evaluate(() => window.__all ?? null); const { came, pics } = await draw.evaluate(() => self.__hand); const raw = await browser.stopTracing();
+      await sleep(500); const hand = await page.evaluate(() => window.__hand); const steps = (await page.evaluate(() => window.__steps ?? [])).slice(1).map((s) => s[1]); const whole = await page.evaluate(() => window.__all ?? null); const { came, pics } = await draw.evaluate(() => self.__hand); const raw = await browser.stopTracing();
       const said = [`trace of ${(raw.length / 1e6).toFixed(0)} MB`]; const all = JSON.parse(raw.toString()); const events = all.traceEvents ?? all;
       const tsOf = (name) => events.find((e) => e.name === name)?.ts / 1000; const offPage = tsOf('ride-page') - marked[0], offDraw = tsOf('ride-draw') - marked[1];
       const shown = events.filter((e) => /FrameDisplayed/.test(e.name)).map((e) => e.ts / 1000).sort((a, b) => a - b);
@@ -93,7 +93,7 @@ exports.begin = async (browser, page, draw) => {
       let more = 0; chains.forEach((c, n) => { const stop = chains[n + 1]?.[0].s ?? Infinity; let j = shown.filter((t) => t < stop && t < c.at(-1).s + 400).length - 1; const seen = shown.filter((t) => t >= c[0].s && t < stop && t < c.at(-1).s + 400).length; more += Math.abs(seen - c.length); for (let i = c.length - 1; i >= 0 && j >= 0; i -= 1, j -= 1) c[i].late = shown[j]; });
       const moves = came.map(([t, pic, ticks], n) => ({ hand: hand[n] + offPage, got: t + offDraw, p: P[pic], ticks })).filter((m) => m.p); const real = moves.filter((m) => m.ticks <= 6);
       said.push(`${hand.length} moves of the hand in the page, ${came.length} in the drawing thread${hand.length === came.length ? '' : ' (NOT THE SAME: the times below can not be trusted)'}; ${came.length - real.length} that moved nothing (at the way's end); ${P.length} pictures, ${shown.length} on the screen, ${more} of them without their fellow`);
-      const edges = [-Infinity, ...steps.map((s) => s + offPage), Infinity]; const stays = all !== null && all > (steps.at(-1) ?? 0) ? all + offPage : null; if (stays !== null) edges.splice(edges.length - 1, 0, stays);
+      const edges = [-Infinity, ...steps.map((s) => s + offPage), Infinity]; const stays = whole !== null && whole > (steps.at(-1) ?? 0) ? whole + offPage : null; if (stays !== null) edges.splice(edges.length - 1, 0, stays);
       // Each picture's own pace: what its neighbours came at. Late: on the screen (or, where no word of the screen is, at the card) over a third longer after the last than that.
       for (const c of chains) c.forEach((p, n) => { const g = []; for (let k = Math.max(1, n - 6); k <= Math.min(c.length - 1, n + 6); k += 1) g.push(c[k].s - c[k - 1].s); p.pace = at(g, 0.5) > 25 ? 1000 / 30 : 1000 / 60; });
       for (let e = 1; e < edges.length; e += 1) { const lo = edges[e - 1] + (e > 1 ? 500 : 0), hi = edges[e]; const inside = (t) => t >= lo && t < hi; const some = real.filter((m) => inside(m.hand)); const mine = new Set(P.filter((p) => inside(p.s))); if (!some.length) continue; said.push(stays !== null && edges[e - 1] === stays ? 'AS IT STAYS (every tile there):' : e === 1 ? 'AT FIRST:' : 'AFTER THE STEP (from half a second on):');
