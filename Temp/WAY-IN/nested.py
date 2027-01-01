@@ -3,11 +3,11 @@ python3 nested.py <folder of webs n1..n5> <out folder> <depth> <angle>"""
 import sys, time, json, numpy as np
 import cloth as C, shot as S, cloths as K
 W, out, k, ang = (sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]) if __name__ == '__main__' else ('', '', 0, 0)
-SIZE = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (2.6, 3.6, .002), 4: (2.6, 5., .0022), 5: (3.0, 6., .0025), 6: (9., 6., .003)}      # (the sixth is long along the rope, for the way inside is some two half widths of it)
+SIZE = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (2.6, 3.6, .002), 4: (2.6, 5., .0022), 5: (3.6, 9.4, .0025), 6: (6., 34., .003)}      # AS WIDE AS THEY MUST BE for an eye inside the rope: what lies there began up to 0.017 of a map to either side of it, and some 0.003 before and behind (maps.py). With 6 across for the sixth hardly a thread near the eye was in it: smooth sheets
 PLACE = (W or '.')+'/place.json'
 if not __import__('os').path.exists(PLACE): PLACE = 'one-place.json'      # (a folder of webs may have a place of its own)
 CALM = {1: .003, 2: .003, 3: 0., 4: 0., 5: 0., 6: 0.}           # (the two widest: no ripple too small to be seen from there)
-ACROSS = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (3.4, 3.4, .0021), 4: (4.6, 4.6, .0027), 5: (5., 5., .003), 6: (5., 5., .003)}      # the fourth, straight across the rope (angle 'across')
+ACROSS = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (3.4, 3.4, .0021), 4: (4.6, 4.6, .0027), 5: (8., 8., .003)}      # the fourth, straight across the rope (angle 'across')
 def goal(): 
     q0, sv, V, far = K.frame(W+'/n4', 4, .5); at = K.frame(W+'/n5', 5, .3)[0]/256; return at, V          # where the innermost piece began, in map widths from the place
 if __name__ == '__main__':

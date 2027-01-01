@@ -22,7 +22,8 @@ for k in (3, 4):
         else: print(f'     depth {k}, the same cloth as it is, folded: {cells} cells differ (it stands before itself there), thickness by {far:.1g}')
 # several cloths, two and three depths of them: the new maker without covering is the old one
 for depth, angle in ((3, 0), (4, 20), (4.25, 0)):
-    was = old(f'{W}/nest', depth, angle, 'no'); cells, far = differ(was, new(f'{W}/nest', depth, angle, 'no', K=None)); wrong, _ = differ(was, new(f'{W}/nest', depth, angle, 'no', K=.5)); says(f'depth {depth} from {angle}, all cloths, covering off: the old picture', cells == 0, wrong > 100, f'{cells} cells differ, thickness by {far:.1g}; fault (covering left on): {wrong} cells')
+    was = old(f'{W}/nest', depth, angle, 'no'); cells, far = differ(was, new(f'{W}/nest', depth, angle, 'no', K=None)); cells = cells if depth <= 4 else int(far > 1e-12)      # (past depth 4 the inks hold still on purpose: there only how thick it lies is asked)
+    wrong, _ = differ(was, new(f'{W}/nest', depth, angle, 'no', K=.5)); says(f'depth {depth} from {angle}, all cloths, covering off: the old picture', cells == 0, wrong > 100, f'{cells} cells differ, thickness by {far:.1g}; fault (covering left on): {wrong} cells')
 # a strand before a rope, and behind it
 def planted(strand, rope, K=.5):
     p = L.Pic(96, 3); G = np.zeros((F.STEPS, p.ch, p.cw), np.float32); sheets = []

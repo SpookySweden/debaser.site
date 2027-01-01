@@ -60,7 +60,7 @@ class Cloths:
                 z = np.load(f); P = z['P']; gap = float(z['gap']); ny, nx = P.shape[:2]; one = 4.**(1-k)
                 if a == 0: o.es, o.et, o.en = z['es'], z['et'], z['en']
                 t, u = ((np.arange(n)+.5-n/2)*gap for n in (ny, nx)); A = np.concatenate([P*one, z['V']*one, z['hot'][..., None]*one*one], -1).astype('f4')      # (all in map widths from here on)
-                c = dict(k=k, a=a, n=np.cross(z['es'], z['et']), gap=gap*one, half=((nx-1)/2*gap*one, (ny-1)/2*gap*one), r=(np.hypot(t[:, None], u[None]) if a == 'across' else np.broadcast_to(np.abs(t)[:, None], (ny, nx))).astype('f4')*np.float32(one), hole=None)
+                c = dict(k=k, a=a, n=np.cross(z['es'], z['et']), gap=gap*one, half=((nx-1)/2*gap*one, (ny-1)/2*gap*one), r=np.hypot(t[:, None], u[None]).astype('f4')*np.float32(one) if a == 'across' else np.broadcast_to((np.abs(t).astype('f4')*np.float32(one))[:, None], (ny, nx)), hole=None)
                 if a in last:                                  # gliding: each dot of a finer cloth has its place in the coarser one as well, and goes from there to its own. At its rim it stays there: so all is one cloth without a seam
                     m = last[a]; h = m['A'].shape; C = sampled(m['A'], ny, nx, h[0]/2-.5-c['half'][1]/m['gap'], h[1]/2-.5-c['half'][0]/m['gap'], c['gap']/m['gap']); A = C+(A-C)*S.rim((ny, nx))[..., None]; c['from'] = C; m['hole'] = c['half']
                 c['A'] = A; last[a] = c; o.all.append(c)
@@ -68,7 +68,14 @@ class Cloths:
                 if 'from' in c:                                # (a ball round both its places)
                     e = bounds(c['from'], BLOCK, many); d = np.linalg.norm(e[..., :3]-b[..., :3], axis=-1); b[..., :3] = (b[..., :3]+e[..., :3])/2; b[..., 3] = d/2+np.maximum(b[..., 3], e[..., 3])
                 c['blocks'] = b
-        for c in o.all: c['stars'] = o.deal(c, angles) if c['k'] >= 3 else None
+                if k == 6:                                     # (the finest lies on the disk, and only what is looked at is read: all six take more than a computer holds)
+                    c['stars'] = o.deal(c, angles)
+                    for n in ('A', 'from'):
+                        if n in c: np.save(f'{f}-{n}.npy', c[n]); c[n] = np.asarray(np.load(f'{f}-{n}.npy', mmap_mode='r'))
+                    del P, A, z, m; C = None
+                    if os.environ.get('ROOM'): os.remove(f)
+        for c in o.all:
+            if 'stars' not in c: c['stars'] = o.deal(c, angles) if c['k'] >= 3 else None
         x = [c for c in o.all if c['a'] == 'across']
         if x and hasattr(o, 'es'): x = x[-1]['A']; ny, nx = x.shape[:2]; o.middle = float(np.median(x[ny*3//8:ny*5//8, nx*3//8:nx*5//8, :3]@np.asarray(o.es, 'f4')))      # where along the rope the cloth across it lies
     def deal(o, c, angles):

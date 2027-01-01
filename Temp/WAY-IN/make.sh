@@ -9,5 +9,7 @@ python3 measure.py "$W"
 export NUMBA_NUM_THREADS=2
 for k in $2; do for a in $3; do echo "$k $a"; done; done > "$W/todo"
 xargs -L 1 python3 nested.py "$W" "$W/nest" < <(head -1 "$W/todo")      # (the first alone: it compiles for the others)
-tail -n +2 "$W/todo" | xargs -P 3 -L 1 python3 nested.py "$W" "$W/nest"
-free -g | head -2; du -sh "$W"
+tail -n +2 "$W/todo" | grep -v '^6' | xargs -r -P 3 -L 1 python3 nested.py "$W" "$W/nest"
+rm -rf "$W/n4/"low-*                                                 # (room)
+NUMBA_NUM_THREADS=4 xargs -r -L 1 python3 nested.py "$W" "$W/nest" < <(grep '^6' "$W/todo" | grep -v across)      # (the sixth is large: one at a time)
+free -g | head -2; df -h /tmp | tail -1; du -sh "$W"
