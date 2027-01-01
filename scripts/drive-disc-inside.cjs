@@ -197,6 +197,21 @@ const PARTS = {
   async scroll(browser) {
     const { page, swipe, say, go } = await phone(browser, { width: WIDTH, height: HEIGHT });
     await go('/m/disc/forum');
+    // The first time in a browser the head dips once by itself, and only then.
+    const dips = () => page.evaluate(() => new Promise((done) => {
+      let seen = 0;
+      const root = document.querySelector('[data-disc]');
+      const watch = new MutationObserver(() => { if (root.dataset.near === 'between') seen += 1; });
+      watch.observe(root, { attributes: true, attributeFilter: ['data-near'] });
+      setTimeout(() => { watch.disconnect(); done(seen > 0); }, 2600);
+    }));
+    const first = await dips();
+    await page.tap('[data-disc-home]');
+    await near(page, 'deck');
+    await page.tap('[data-disc-hub]');
+    await near(page, 'open');
+    await sleep(400);
+    ok('the head dips once, for somebody new, and never again', first === true && (await dips()) === false, `${first}`);
     await page.waitForSelector('.phone-forum-list article');
     await armed(page);
     await page.evaluate(() => {
