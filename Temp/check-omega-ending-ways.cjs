@@ -103,24 +103,31 @@ claim('RINGS: each view reads the heat of a ring in its own way', () => {
     const table = e.lib('cyclical/ring-inks.ts').heatsOf(layer, e.palette);
     const plain = [...HEATED.natural].filter((p) => !table.includes(p));
     const own = [...table].filter((p) => !HEATED.natural.includes(p));
-    // (A ring is as bright as its hole eats, since 1 January 2027: on the picture most of its cells are its heat's colour dimmed. So the colours are asked of the rings' own dots, before that; and of the picture that not one cell has the plain run's.)
+    // (A ring is as bright as its hole eats, since 1 January 2027: most of its dots are their heat's colour dimmed toward the page. So a dot is of a run if it lies on the way from the page to a colour of it, within three steps of 255, and not as near to the other run.)
     const M = e.lib('cyclical/one-hole-map.ts');
-    const O = e.lib('cyclical/one-hole.ts');
-    const { layDots } = O;
-    // (The larger ones as they are laid, the tiny ones from what is kept of them.)
-    let larger = [];
-    O.layDots = (...a) => { if (a[4] === false) larger.push(...O.DOTS.ink.slice(0, O.DOTS.n)); return layDots(...a); };
-    const inks = (it) => [...larger, ...M.LAST.shown.flatMap((one) => [...(M.tinyDots(it.state.cosmos.cycle, one.id)?.ink ?? [])])];
+    const inks = (it) => M.LAST.shown.flatMap((one) => [...(M.tinyDots(it.state.cosmos.cycle, one.id)?.ink ?? [])]);
+    const parts = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+    const offRun = (ink, run, page) => {
+      const [c, g] = [parts(ink), parts(page)];
+      let least = Infinity;
+      for (const p of run) {
+        const way = parts(p).map((v, k) => v - g[k]);
+        const t = Math.min(1, Math.max(0, way.reduce((sum, v, k) => sum + v * (c[k] - g[k]), 0) / Math.max(1e-9, way.reduce((sum, v) => sum + v * v, 0))));
+        least = Math.min(least, Math.hypot(...way.map((v, k) => c[k] - g[k] - v * t)));
+      }
+      return least;
+    };
+    const ofRun = (list, run, other, page) => list.filter((ink) => offRun(ink, run, page) < 3 && offRun(ink, other, page) > 6).length;
     let [theirs, orange, seen] = [0, 0, 0];
     for (const whole of [false, true]) {
       const it = sky(e, 456, 33, { layer, whole, w: 600, h: 338 });
-      for (let k = 1; k <= 4; k += 1) { larger = []; it.go(33 + k / 300); }
-      theirs += counts(inks(it), own);
-      orange += counts(inks(it), plain) + counts(it.px, plain);
+      for (let k = 1; k <= 4; k += 1) it.go(33 + k / 300);
+      const dots = inks(it);
+      theirs += ofRun(dots, [...table], [...HEATED.natural], it.env.ground);
+      orange += counts(dots, plain) + counts(it.px, plain);
       seen += counts(it.px, own);
     }
     assert.ok(theirs > 100 && seen > 20, `${layer}: only ${theirs} dots in its own run, ${seen} cells of the picture at their full light`);
-    O.layDots = layDots;
     assert.equal(orange, 0, `${layer}: ${orange} cells in the plain run`);
     said.push(`${layer} ${theirs} cells`);
   }
