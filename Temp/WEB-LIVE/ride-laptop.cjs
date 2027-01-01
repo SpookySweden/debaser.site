@@ -8,9 +8,9 @@ const fs = require('node:fs'); const os = require('node:os'); const path = requi
 const HOST = 'laptop', LAPTOP = 'C:\\debaser-worker', argv = process.argv.slice(2);
 async function there(dir, rest) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
-  const rules = path.join(LAPTOP, 'worker-slots.cjs'); const t0 = Date.now(); let taken = null, site = null, ride = null; const link = path.join(dir, 'node_modules');
+  const rules = path.join(LAPTOP, 'worker-slots.cjs'); const t0 = Date.now(); let taken = null, site = null, ride = null, ended = false; const link = path.join(dir, 'node_modules');
   const kill = (c) => { if (c && c.exitCode === null) spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); };
-  const end = (code) => { kill(ride); kill(site); try { fs.rmdirSync(link); } catch { /* only the link */ } if (taken?.slot) require(rules).releaseSlot(taken.slot); process.exit(code); };
+  const end = (code) => { if (ended) return; ended = true; if (rest[0] === '--window') away(dir, 3391); kill(ride); kill(site); try { fs.rmdirSync(link); } catch { /* only the link */ } if (taken?.slot) require(rules).releaseSlot(taken.slot); process.exit(code); };
   process.stdin.on('end', () => end(4)); process.stdin.on('error', () => end(4)); process.stdin.resume(); setTimeout(() => { console.log('(stopped at 12 minutes: the laptop is shared)'); end(4); }, 12 * 60000).unref();
   for (;;) { delete require.cache[require.resolve(rules)]; taken = require(rules).takeSlot({ kind: 'speed', group: 'WEB-APPROACH', alone: true, resources: ['here:omega-fast'], needGB: 2 }, { id: path.basename(dir) }); if (taken.slot) break; console.log(`waiting for the laptop (${taken.why})`); if (Date.now() - t0 > 8 * 60000) { console.log('NOT MEASURED: not free for 8 minutes'); end(3); } await new Promise((r) => setTimeout(r, 30000)); }
   const packages = process.env.NODE_PATH; fs.symlinkSync(packages, link, 'junction'); const port = 3391;
@@ -22,6 +22,12 @@ async function there(dir, rest) {
 }
 const TASK = 'web-approach-ride'; const say = (...a) => spawnSync(a[0], a.slice(1), { encoding: 'utf8', windowsHide: true }).stdout ?? '';
 const list = () => `tasks of ours: ${say('schtasks', '/query', '/fo', 'csv', '/nh').split('\n').filter((l) => l.includes(TASK)).length}; Edge programs: ${say('tasklist', '/fo', 'csv', '/nh', '/fi', 'IMAGENAME eq msedge.exe').split('\n').filter((l) => l.includes('msedge')).length}`;
+/** Whatever is left of the window's ride: its task, and its own programs by number. */
+function away(dir, port) {
+  fs.writeFileSync(path.join(dir, 'stop'), ''); say('schtasks', '/End', '/TN', TASK);
+  for (const l of say('powershell', '-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*ride.cjs --window --base http://localhost:${port}*' } | ForEach-Object { $_.ProcessId }`).split(/\s+/).filter(Boolean)) say('taskkill', '/PID', l, '/T', '/F');
+  say('schtasks', '/Delete', '/F', '/TN', TASK);
+}
 async function window_(dir, port, packages, rides, end) {
   const log = path.join(dir, 'ride.log'), over = path.join(dir, 'over'); const t0 = Date.now(); let read = 0; const tell = () => { if (!fs.existsSync(log)) return; const text = fs.readFileSync(log, 'utf8'); process.stdout.write(text.slice(read)); read = text.length; };
   console.log(`BEFORE: ${list()}`);
@@ -29,16 +35,16 @@ async function window_(dir, port, packages, rides, end) {
   fs.writeFileSync(path.join(dir, 'ride.vbs'), `CreateObject("WScript.Shell").Run "cmd /c ""${path.join(dir, 'ride.cmd')}""", 0, True\r\n`);
   const made = spawnSync('schtasks', ['/Create', '/F', '/TN', TASK, '/SC', 'ONCE', '/ST', '00:00', '/IT', '/TR', `wscript.exe //B "${path.join(dir, 'ride.vbs')}"`], { encoding: 'utf8', windowsHide: true }); if (made.status !== 0) { console.log('no task:', made.stderr); end(2); }
   say('schtasks', '/Run', '/TN', TASK);
-  while (!fs.existsSync(over) && Date.now() - t0 < 6 * 60000) { await new Promise((r) => setTimeout(r, 1000)); tell(); }
-  if (!fs.existsSync(over)) { console.log('(stopped at 6 minutes)'); fs.writeFileSync(path.join(dir, 'stop'), ''); say('schtasks', '/End', '/TN', TASK); for (const l of say('powershell', '-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*ride.cjs --window --base http://localhost:${port}*' } | ForEach-Object { $_.ProcessId }`).split(/\s+/).filter(Boolean)) say('taskkill', '/PID', l, '/T', '/F'); }
-  tell(); say('schtasks', '/Delete', '/F', '/TN', TASK); await new Promise((r) => setTimeout(r, 2000)); console.log(`AFTER: ${list()}`); end(0);
+  while (!fs.existsSync(over) && Date.now() - t0 < 5.8 * 60000) { await new Promise((r) => setTimeout(r, 1000)); tell(); }
+  if (!fs.existsSync(over)) console.log('(stopped at 6 minutes)');
+  tell(); away(dir, port); await new Promise((r) => setTimeout(r, 2000)); console.log(`AFTER: ${list()}`); end(0);
 }
 function send([made, out, ...rest]) {
   if (rest[0] === '--window') { const yes = rest.indexOf('--yes'); if (yes < 0 || !rest[yes + 1]) { console.log('NOT BEGUN: a window on his desktop needs his own yes (--yes "<when he said it>")'); return; } console.log(`his yes: ${rest[yes + 1]}`); rest.splice(yes, 2); rest = ['--window', Buffer.from(rest.slice(1).join(' ')).toString('base64')]; }
   if (fs.existsSync('I:/DEBASER/sessions/MATCH-ON')) { console.log('MATCH-ON: not now'); return; }
   const dir = `${LAPTOP}\\speed\\web-approach-${Date.now().toString(36)}`; const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { encoding: 'utf8', windowsHide: true, timeout: 120000 }); const SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe'; const to = `${HOST}:/${dir.replace(/\\/g, '/')}`;
   if (ssh(`mkdir "${dir}\\Temp\\WEB-LIVE" & if not exist "${LAPTOP}\\speed\\web-approach-cloths\\90-1" (mkdir "${LAPTOP}\\speed\\web-approach-cloths" & mklink /J "${LAPTOP}\\speed\\web-approach-cloths\\90-1" "${LAPTOP}\\speed\\web-approach-cloth")`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); return; }
-  spawnSync(SCP, ['-q', made, `${to}/next.tgz`], { windowsHide: true, timeout: 300000 }); spawnSync(SCP, ['-q', path.join(__dirname, 'ride.cjs'), __filename, `${to}/Temp/WEB-LIVE/`], { windowsHide: true, timeout: 60000 });
+  spawnSync(SCP, ['-q', made, `${to}/next.tgz`], { windowsHide: true, timeout: 300000 }); spawnSync(SCP, ['-q', path.join(__dirname, 'ride.cjs'), path.join(__dirname, 'ride-hand.cjs'), __filename, `${to}/Temp/WEB-LIVE/`], { windowsHide: true, timeout: 60000 });
   const cmd = `cd /d "${dir}" & tar -xf next.tgz & del next.tgz & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\playwright-core\\package.json if exist %d\\node_modules\\next\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node Temp\\WEB-LIVE\\ride-laptop.cjs --there "${dir}" ${rest.join(' ')}`;
   const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
   c.on('close', (code) => { fs.mkdirSync(out, { recursive: true }); spawnSync(SCP, ['-q', '-r', `${to}/Temp/shots/.`, out], { windowsHide: true }); ssh(`if exist "${dir}\\node_modules" rmdir "${dir}\\node_modules"`); ssh(`if not exist "${dir}\\node_modules" rmdir /s /q "${dir}"`); console.log(`left there: ${ssh(`dir /b "${LAPTOP}\\speed"`).stdout.trim().split(/\s+/).join(', ')}`); process.exitCode = code ?? 1; });
