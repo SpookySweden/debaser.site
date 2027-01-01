@@ -138,6 +138,9 @@ const SONGS = [1, 2, 3].map((n) => ({
 }));
 
 if (ALIVE) for (const [n, title, length] of [[4, 'A TONE', '1:30'], [5, 'NINETY SIX BEATS', '1:30'], [6, 'A LONG TONE', '8:40'], [7, 'A SONG NOBODY MAY READ', '1:30']]) SONGS.push({ ...SONGS[0], id: `drive-song-${n}`, path: `drive/song-${n}.wav`, src: n === 7 ? 'http://refusing.localhost:9/drive-audio/song-7.wav' : `/drive-audio/song-${n}.wav`, sha256: `drive-sha-${n}`, length, title, createdAt: `2026-12-02T00:0${n}:00.000Z` });
+// (Made before anybody waits for them: a song that is late is a hole in the film.)
+if (ALIVE) for (const song of SONGS) fileOf(song.src.split('/').pop());
+if (PART === 'scratchfilm') for (const name of ['song-8.wav', 'song-9.wav']) fileOf(name);
 if (PART === 'scratchfilm') SONGS.splice(0, SONGS.length, ...[[8, 'SEVENTY SEVEN BEATS'], [5, 'NINETY SIX BEATS'], [9, 'A HUNDRED AND TWENTY BEATS']].map(([n, title], i) => ({ ...SONGS[0], id: `drive-song-${n}`, path: `drive/song-${n}.wav`, src: `/drive-audio/song-${n}.wav`, sha256: `drive-sha-${n}`, length: '1:00', title, createdAt: `2026-12-03T00:0${i}:00.000Z` })));
 
 // -------------------------------------------------------------------------------------------------- one phone
