@@ -996,8 +996,10 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
  * and from one step to the next its cells go over one after another, each at a moment of its own (`goesOver`): never all of it at once, and nothing in between.
  * Everybody sees the same at the same moment: the steps go by the universe's own time, never by how many pictures a page has drawn; each is the ring, all of it and its disc, as it is at that moment (`HolesAsk.at`), also for who comes in the middle of one;
  * and it is kept on the very same view alone. In the first picture of a view there is only this step, not the next. The rings begin their steps one after another, `turns` of them to a step, so that they are not all due in one picture.
+ * WHILE THE VIEW MOVES (`rolls`) every picture is another view, and nothing would be kept. So from its second picture on a ring is carried along by its hole (`carried`) till its step is over: its dots as they lay round the hole, wider or narrower by as much as the map is,
+ * its place and its disc as they are in this picture. When each was worked out goes by when a page began to roll, so that is a single page's own, by a cell here and there. Nothing of it is left once the view stands: then both steps are worked out for that very view.
  */
-export const TINY = { on: true, under: 3.2, step: 0.1, small: 2, calm: 0.25, turns: 6 };
+export const TINY = { on: true, under: 3.2, step: 0.1, small: 2, calm: 0.25, turns: 6, rolls: true };
 /** Which steps ring `id` goes from and to at `t` seconds into the universe, in steps' lengths: `long`, one of two. (Every second beginning of the short ones is one of the long.) */
 export function stepsIn(t: number, id: number, long: boolean): [number, number] {
   const part = (id % (2 * TINY.turns)) / TINY.turns;
@@ -1007,13 +1009,18 @@ export function stepsIn(t: number, id: number, long: boolean): [number, number] 
 }
 type Dots = { n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
 /** One step of a tiny ring: when it is, how the hole stands then (null: it isn't there), and its ring once it is worked out. */
-type Step = { at: number; shown: Shown | null; dots?: Dots };
+type Step = { at: number; shown: Shown | null; dots?: Dots; from?: From; carried?: true };
+/** `carried`: with its hole, from another view (`carried`). What a step's dots were worked out for: where the hole's middle was, its half width, how wide the map. `part`: not all of its ring was on the picture, so some of it may not have been asked for. */
+type From = { x: number; y: number; r: number; s: number; part: boolean };
 /** `is`, `next`: this step and the next (null: not asked for yet); `goes`: how far from one to the other the universe is, 0 to 1; `leaves`, `comes`: when each dot of this one goes and each of the next one comes. `laid`: all of it in the picture's cells (null: not known yet). `long`: from when to when it is known how long its steps are, and that. */
 type Tiny = { is: Step; next: Step | null; goes: number; leaves: Float32Array; comes: Float32Array; laid: TinyLaid | null; long: { from: number; is: boolean } };
 /** Both steps' dots at every copy of the hole that shows: of each copy those behind its disc from `a` to `b`, those before it on to `c`; the discs between. */
 type TinyLaid = { dots: Laid; copies: { a: number; b: number; c: number; discs: Disc[] }[] };
 /** `worked`: how many tiny rings were worked out in the last picture (for the check). */
-type Tinies = { worked: number; look: readonly unknown[]; all: Map<number, Tiny> };
+/** `moved`: the last picture's view was another than the one's before it, a little earlier; `before`: what that one had of them, where this one's is another again (else null). */
+type Tinies = { worked: number; look: readonly unknown[]; all: Map<number, Tiny>; f: number; moved: boolean; before: Map<number, Tiny> | null };
+/** What of `HolesAsk.look` is the camera's (its zoom, its place, its height). */
+const CAMERA = { from: 2, to: 5 };
 const TINIES = new WeakMap<Cycle, Tinies>();
 export const tiniesWorked = (cycle: Cycle): number => TINIES.get(cycle)?.worked ?? 0;
 /** What is laid of tiny ring `id` now (for the check). */
@@ -1025,12 +1032,16 @@ export function tinyDots(cycle: Cycle, id: number): Dots | undefined {
 }
 const isTiny = (ask: HolesAsk, hole: Hole): boolean => TINY.on && ask.flat === null && ask.near !== true && hole.r < TINY.under && hole.pull == null;
 /** What is kept of the tiny rings, once a picture: on another view than the last picture's, nothing. And whether it is the same. */
-function tiniesNow(cycle: Cycle, { look, at, flat }: HolesAsk): [Tinies | null, boolean] {
+function tiniesNow(cycle: Cycle, { look, at, flat, f }: HolesAsk): [Tinies | null, boolean] {
   if (look === undefined || at === undefined || flat !== null) return [null, false];
   const kept = TINIES.get(cycle);
   const still = kept !== undefined && kept.look.length === look.length && kept.look.every((v, k) => v === look[k]);
-  const tinies = kept !== undefined && still ? kept : { worked: 0, look, all: new Map<number, Tiny>() };
-  tinies.worked = 0;
+  // (Twice in one moment: two views of one universe, and none that moves.)
+  const moves = kept !== undefined && !still && f > kept.f;
+  const rolls = TINY.rolls && moves && kept.moved && kept.look.length === look.length && kept.look.every((v, k) => (k >= CAMERA.from && k <= CAMERA.to) || v === look[k]);
+  // (It stands again: what was carried along is another view's.)
+  const tinies: Tinies = kept !== undefined && still && kept.before === null ? kept : { worked: 0, look, all: new Map<number, Tiny>(), f, moved: moves, before: rolls ? kept.all : null };
+  Object.assign(tinies, { worked: 0, f, moved: moves });
   TINIES.set(cycle, tinies);
   return [tinies, still];
 }
@@ -1040,7 +1051,7 @@ function tinyNow(tinies: Tinies, ask: HolesAsk, body: Body, still: boolean, stan
   const t = ask.f * seconds;
   // (Not before it was there: two have just become it.)
   const stepAt = (at: number): Step => ({ at, shown: stands((ask.at as (f: number) => HolesAsk)(Math.max(body.from, (at * TINY.step) / seconds))) });
-  let kept = tinies.all.get(body.id);
+  let kept = tinies.all.get(body.id) ?? carried(tinies, ask, body, t, stepAt);
   // How long its steps are goes by how large it is as a long one begins: so it never goes back, whenever it grows over the limit.
   const [from] = stepsIn(t, body.id, true);
   let [first, second]: (Step | null)[] = [null, null];
@@ -1059,6 +1070,27 @@ function tinyNow(tinies: Tinies, ask: HolesAsk, body: Body, still: boolean, stan
   if (kept.next === null && still) kept.next = second?.at === next ? second : stepAt(next);
   return kept;
 }
+/** While the view moves: the ring of the last picture with its hole as it is in this one, for as long as its step lasts. Undefined: it is to be worked out. */
+function carried(tinies: Tinies, ask: HolesAsk, body: Body, t: number, stepAt: (at: number) => Step): Tiny | undefined {
+  const was = tinies.before?.get(body.id);
+  if (was?.is.from === undefined || was.is.from.part || stepsIn(t, body.id, true)[0] !== was.long.from || stepsIn(t, body.id, was.long.is)[0] !== was.is.at) return undefined;
+  const { dots, from } = was.is;
+  const is = stepAt(was.is.at);
+  const wider = is.shown === null ? 0 : (is.shown.then as HolesAsk).s / from.s;
+  // (Never by much: a leap is another view.)
+  if (!(wider > 0.75 && wider < 1.3)) return undefined;
+  const kept: Tiny = { is: { ...is, dots, from, carried: true }, next: null, goes: 0, leaves: NONE, comes: NONE, laid: null, long: was.long };
+  tinies.all.set(body.id, kept);
+  return kept;
+}
+/** So many times as far from its hole's middle a dot of a carried ring lies: the ring by the ring (a small hole's stands farther out, `roomAt`), what is on its way to it from far off by the map, and evenly over between. */
+function widens({ shown }: Step, from: From): (away: number) => number {
+  const [{ r }] = (shown as Shown).discs;
+  const edge = from.r * roomAt(from.r) * 3.8;
+  const ring = (r * roomAt(r)) / (from.r * roomAt(from.r));
+  const map = ((shown as Shown).then as HolesAsk).s / from.s;
+  return (away) => ring + (map - ring) * Math.min(1, Math.max(0, (away - edge) / (2 * edge)));
+}
 const NONE = new Float32Array(0);
 const dotsNow = (): Dots => { const { n } = DOTS; return { n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) }; };
 /** A step's ring, a dot for each cell one sees of it. */
@@ -1072,6 +1104,9 @@ function worked(cycle: Cycle & HolePlaces, tinies: Tinies, step: Step): Dots {
     CLIP.w = 0;
     onlySeen(then.ground);
     tinies.worked += 1;
+    const [{ x, y, r }] = step.shown.discs;
+    const wide = r * roomAt(r) * 3.8;
+    step.from = { x, y, r, s: then.s, part: !(x > wide && y > wide && x < then.w - wide && y < then.h - wide) && !(then.ws > 0 && then.hs > 0) };
   }
   return (step.dots = dotsNow());
 }
@@ -1232,6 +1267,16 @@ const OVER = { round: 0, most: 3000, at: new Int32Array(4096), name: new Float64
 function bothInto({ is, next, goes, leaves, comes }: Tiny): void {
   DOTS.n = 0;
   const put = (from: Dots, n: number): void => putDot(from.x[n], from.y[n], from.z[n], from.ink[n], from.light[n], from.who[n]);
+  if (is.carried === true && is.dots !== undefined && is.from !== undefined && is.shown !== null) {
+    const { dots, from, shown: { discs: [{ x, y }] } } = is;
+    const by = widens(is, from);
+    for (let n = 0; n < dots.n; n += 1) {
+      const [dx, dy] = [dots.x[n] - from.x, dots.y[n] - from.y];
+      const wider = by(Math.sqrt(dx * dx + dy * dy));
+      putDot(x + dx * wider, y + dy * wider, dots.z[n], dots.ink[n], dots.light[n], dots.who[n]);
+    }
+    return;
+  }
   if (is.dots !== undefined) for (let n = 0; n < is.dots.n; n += 1) if (next?.dots === undefined || leaves[n] > goes) put(is.dots, n);
   if (next?.dots !== undefined) for (let n = 0; n < next.dots.n; n += 1) if (comes[n] <= goes) put(next.dots, n);
 }
