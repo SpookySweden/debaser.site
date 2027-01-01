@@ -86,7 +86,8 @@ const test = {
       for (const to of [live[1], live[2], live[0], -1]) {
         const from = g.visit.planet, asked = to < 0 ? from : to; me.act(`world-pick:${to}`); assert.equal(g.visit.planet, to, `glide: pressed ${to} and went to ${g.visit.planet}`); let was = far(place(k, asked)), n = 0; const size = g.systems[k].radius * g.drawnSize;
         for (; n < 1500 && g.visit.arrive < 1; n += 1) { me.step(); me.draw(); told(me); const now = far(place(k, asked)), by1 = Math.abs(Math.log(now / was)); if (by1 > worst) [worst, by] = [by1, `sun ${k}, ${from} to ${to}, picture ${n}`]; was = now; close = Math.min(close, far(place(k, -1)) / size); }
-        assert.ok(n < 1500, 'glide: it arrives'); const end = { ...g.camera }; me.step(); const jump = Math.hypot(g.camera.x - end.x, g.camera.y - end.y, g.camera.z - end.z) / far(place(k, asked)); assert.ok(jump < 0.05, `glide: ${jump.toFixed(3)} of the way off as it arrives`); rest(me, 30); flights += 1;
+        assert.ok(n < 1500, 'glide: it arrives'); const from1 = () => { const v = place(k, to); return [g.camera.x - v.x, g.camera.y - v.y, g.camera.z - v.z]; }, end = from1(); me.step(); const next = from1(), jump = Math.hypot(...next.map((x, i) => x - end[i])) / Math.hypot(...end); // (From what it has come to: that goes round its sun, and the view with it.)
+        assert.ok(jump < 0.05, `glide: ${jump.toFixed(3)} of the way off as it arrives`); rest(me, 30); flights += 1;
       }
     }
     assert.ok(flights >= 16, `glide: enough flights (${flights})`); assert.ok(Math.exp(worst) - 1 <= 0.0385, `glide: ${(100 * (Math.exp(worst) - 1)).toFixed(1)} in 100 nearer or farther in one picture (${by})`); assert.ok(close > 1.6, `glide: ${close.toFixed(2)} of its radii from the sun's middle`);
