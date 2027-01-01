@@ -22,6 +22,8 @@ if (args[0] === '--sum') {
   }
   process.exit(0);
 }
+// (The real stopwatch, as a visitor's page has it: `THE-VIEW/watch.cjs`. Till 1 January 2027 this went by the pretend one, and every "one in twenty" it gave was another page's.)
+process.env.WATCH ??= 'real';
 const { page, fold } = require('./kit.cjs');
 const opt = (name, or) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : or);
 const [N, M] = args.slice(0, 2).map(Number);

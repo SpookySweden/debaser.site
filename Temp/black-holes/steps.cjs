@@ -1,5 +1,6 @@
 // Which step of the new holes costs what, rolling: each timed by itself in every picture of `cost.cjs`'s ride; the middle picture, the dearest twentieth, and by how near one is. node Temp/black-holes/steps.cjs <universe:minute> [...]
 'use strict';
+process.env.WATCH ??= 'real';
 const { page, fold } = require('./kit.cjs');
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 const mean = (v) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
