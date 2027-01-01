@@ -288,7 +288,7 @@ function someStars(now: FarStars, from: number, to: number, drawn: number): numb
   let skyDrawn = drawn;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
-    const lit = (skyOn ? lightOf(sky as Sky, n) : 1) * left;
+    const lit = skyOn ? lightOf(sky as Sky, n) : 1;
     if (lit <= 0) continue;
     let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
     let spread = 1;
@@ -304,7 +304,7 @@ function someStars(now: FarStars, from: number, to: number, drawn: number): numb
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
     const tone = state.starTone[n];
-    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
+    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * left * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
     const bright = (tone * 13) % 1;
     const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
     const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky as Sky, n) * (STAR_HEAT.length - 1)))) : heat] : along > 0 ? mix(fromSet(tone), nightInk(heat, tintOf(sky as Sky, n)), picked === 'mix' ? along : 0) : fromSet(tone);
