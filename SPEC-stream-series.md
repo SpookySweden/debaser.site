@@ -107,6 +107,10 @@ rules. Existing rows (single Archive embeds already queued) stay as they are.
   (`embed-time.ts`); an end counts only after 10 seconds seen playing, since VidLink reopens a watched episode at its
   end. NontonGo says nothing: the skip key is the way. PLAY ON (a room key, kept per browser) holds at an episode's end;
   two episodes in a row that will not play stop the series.
+- **An episode VidLink hasn't got** sends nothing. After 45 seconds of that (`silent-episode.ts`), where a working player
+  would have spoken (it has already on this page, or someone pressed inside this one), the room says so with NEXT EPISODE
+  and TRY IT ON VIDSRC. A good sign, not a certain one, so it never moves on by itself. Not said with the room window shut.
+  Proof: Temp/check-series-mends.cjs, scripts/drive-series-mends.cjs.
 - **Limits:** a media server's episode in the floating player does not move on by itself. A show row saved before this
   has no last-aired episode, so a season still airing can include episodes still to come.
 - **Proof:** Temp/check-series-play-on.cjs, scripts/drive-series-play-on.cjs (mock, stand-in players),

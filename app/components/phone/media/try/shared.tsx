@@ -5,11 +5,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { isReadable } from '../../../../lib/books/types';
 import { announceCardBox } from '../../../../lib/phone/media/video-dock';
 import { closeFloatingIfMine, playFloating, registerBox } from '../../../../lib/ui/floating-player';
-import { EMBED_SOURCE_SANDBOX } from '../../../../lib/web/embed-sources';
+import { EMBED_SOURCE_SANDBOX, FALLBACK_EMBED_SOURCES } from '../../../../lib/web/embed-sources';
 import { startingEmbed } from '../../../../lib/web/row-addresses';
 import type { WebPlatform } from '../../../../lib/web/types';
-import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../../../../lib/web/vidsrc-embeds';
 import { factsOf, found, KIND_WORDS, noteOpenedHere, type Thing } from './data';
+
+/** VidLink, told to start by itself: one tap plays. VidSrc asks for a second and a third, with an advert between (tried 2027-01-01). */
+const VIDLINK = FALLBACK_EMBED_SOURCES.find((source) => source.id === 'vidlink');
+function filmAddress(thing: Thing): string | null {
+  if (VIDLINK === undefined || thing.tmdb === undefined) return null;
+  return `${thing.kind === 'film' ? VIDLINK.movieUrl(thing.tmdb) : VIDLINK.tvUrl(thing.tmdb, 1, 1)}?autoplay=true`;
+}
 
 /** What a tap does: a player here, the site's own reader, or the site it is on. */
 export function useOpen(): { on: Thing | null; open: (thing: Thing) => void; close: () => void } {
@@ -26,7 +32,7 @@ export function useOpen(): { on: Thing | null; open: (thing: Thing) => void; clo
       return;
     }
     const film = thing.platform === 'kino' && thing.tmdb !== undefined;
-    const src = film ? (thing.kind === 'film' ? vidsrcMovieEmbed(thing.tmdb ?? 0) : vidsrcTvEmbed(thing.tmdb ?? 0)) : thing.embed === undefined ? null : startingEmbed(thing.embed, thing.platform as WebPlatform);
+    const src = film ? filmAddress(thing) : thing.embed === undefined ? null : startingEmbed(thing.embed, thing.platform as WebPlatform);
     if (src === null && thing.kind !== 'picture') {
       window.open(thing.link, '_blank', 'noopener,noreferrer');
       return;

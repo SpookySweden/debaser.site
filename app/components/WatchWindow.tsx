@@ -495,6 +495,11 @@ function RoomWindow({
   useEffect(() => {
     if (mainRoom) closeFloating();
   }, [mainRoom]);
+  // A visitor's own room is this browser's alone, and known only once the keeper has found it (MusicRoomKeeper.tsx). A
+  // window that read before then asked the site, was told there is no such room, and would say so for good: read again.
+  useEffect(() => {
+    if (visitorHost !== null && read === null) applyLocalChange(roomId, { kind: 'refresh' });
+  }, [visitorHost, read, roomId]);
   const headroom = useLedgeHeadroom();
   const [closing, setClosing] = useState(false);
   // A visitor's browser id is no account: nothing to look up.
