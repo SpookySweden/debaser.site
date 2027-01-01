@@ -71,6 +71,9 @@ did and what it saved (the ledger has the numbers).
     on the PC beside the run (`pc-guard/night-watch.cjs`; not the sign-in guard, which has no rights over jobs started
     from SERVER) ends it within seconds, the night is written as stopped, not red, and stays due. Proven on the PC the
     same day: a real run stopped 2.8 s after a pretend Steam game, nothing of it left running.
+    **Since 2027-01-01 the run goes to GitHub's free computers, not the gaming PC** (a run on the PC lost its line and
+    went on unseen for seven hours, until his PC could hardly move). The watch and the PC run are gone; the checks GitHub
+    can't judge are named NOT JUDGED.
 14. LUKE, to "FREE MODELS step 8 (search words for MEDIA): what should it do?": "Redo weak ones too" (the untagged
     backlog, plus the 236 three-word items read again from their platforms and their words replaced; a database write
     over existing words; the new words not proven better than the paid model's).

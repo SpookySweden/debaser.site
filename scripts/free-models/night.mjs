@@ -1,30 +1,31 @@
 /*
  * FREE MODELS, the night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)"): once a night, when the whole
- * check suite is owed, it runs on the gaming PC (never on SERVER) and the result is left for the morning in
- * `I:\DEBASER\sessions\night\<date>.json`, each failure with the local model's guess at why. No Claude usage.
+ * check suite is owed, it runs on GitHub's computers (`scripts/fleet.cjs`, free) and the result is left for the morning
+ * in `I:\DEBASER\sessions\night\<date>.json`, each failure with a free model's guess at why. No Claude usage.
+ *
+ * Neither the gaming PC nor SERVER runs a check (2027-01-01: a run sent to the PC lost its line, the order to stop never
+ * arrived, and it went on unseen for seven hours until his PC could hardly move). The checks GitHub cannot judge
+ * (`scripts/fleet-home.json`: speed, a graphics card, the real database, the live site, SERVER itself) are named NOT
+ * JUDGED, never counted as passed.
  *
  * Owed: no full run on record, one a week old, one with a failure that is not red on purpose, or a push since it that
- * changed something every check depends on. Never while a game runs, the PC is busy, or `live-drives.off` is set.
- * A game that starts part way through ends the run within seconds (a watch started on the PC beside it,
- * pc-guard/night-watch.cjs): that night is written as stopped, not red, and the suite stays owed.
+ * changed something every check depends on.
  * The run's stamp goes to `night\last-full.json`, which `npm run checks:changed` reads, so day sessions stop owing it.
+ * A run some check of which gave no answer writes no stamp and stays owed.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { gamingPc } from './pc.mjs';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
 const SESSIONS = 'I:\\DEBASER\\sessions';
-const HEAVY = 'C:\\Users\\lukek\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\side-session-notes\\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383';
 /** SERVER's own clock: from 1 in the morning, no new run after 6. */
 export const NIGHT = { from: 1, to: 6 };
 const WEEK = 7 * 86_400_000;
-/** The suite takes about 20 minutes; one still going after this is given up on. */
+/** The suite takes some ten minutes there; a wait still going after this is given up on. */
 const MOST_MS = 90 * 60_000;
 const MOST_EXPLAINED = 10;
+const SHARDS = 24;
 
 export const nightDir = (sessions = process.env.FM_SESSIONS_DIR || SESSIONS) => join(sessions, 'night');
 
@@ -56,16 +57,56 @@ export function owed({ last, changed, everything, knownRed, now }) {
   return trigger ? `${trigger} changed since the last full run` : null;
 }
 
-/** The pass and fail lines of a full run's output; null when it never reached its total. */
-export function readRun(log) {
-  const total = /^(\d+)\/(\d+) checks passed/m.exec(log);
-  if (!total) return null;
-  const failed = [...log.matchAll(/^FAIL (check-[\w.-]+\.cjs)[ \t]*(.*)$/gm)].map((m) => ({ name: m[1], said: m[2].trim().slice(0, 500) }));
-  // Ran but could not judge (run-checks' "n/j" lines: a stale build, R1201-08): their own count, never passed or failed.
-  const notJudged = [...log.matchAll(/^n\/j {2}(check-[\w.-]+\.cjs)[ \t]*(.*)$/gm)].map((m) => ({ name: m[1], said: m[2].trim().slice(0, 500) }));
-  // "(gaming PC)" before 2026-12-01, "(the gaming PC)" since the lane took several workers; the last line as a fallback.
-  const commit = /^worker \((?:the )?gaming PC\) at ([0-9a-f]{7,40})/im.exec(log)?.[1] ?? /^CHECKS \w+ on the gaming PC at ([0-9a-f]{7,40})/im.exec(log)?.[1] ?? '';
-  return { passed: Number(total[1]), total: Number(total[2]), failed, notJudged, commit };
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const textOf = (file) => {
+  try {
+    return file ? readFileSync(file, 'utf8') : '';
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * What GitHub's computers said, check by check. `fleet`: what `fleet.cjs --result` wrote. Every check asked of a computer
+ * must have its own line in that computer's log: one with none (the computer was let go, hung, or gave no log) is
+ * `missing`, never passed. `home`: fleet-home.json, the checks that never went, with why.
+ */
+export function readFleet(fleet, { home = {}, text = textOf } = {}) {
+  const passed = [];
+  const failed = [];
+  const notJudged = [];
+  const skipped = [];
+  const missing = [];
+  /** A check too long for one computer runs in parts, and is judged only when every part has answered. */
+  const parts = new Map();
+  for (const job of fleet.jobs ?? []) {
+    const log = text(job.log);
+    const part = /^node Temp\/(check-[\w.-]+\.cjs) --shard /.exec(job.command ?? '')?.[1];
+    if (part) {
+      const so = parts.get(part) ?? { red: null, gone: false };
+      if (job.conclusion === 'failure') so.red ??= log.split('\n').filter((line) => /^(FAIL|\w*Error|AssertionError)/.test(line)).pop() ?? 'a part of it failed';
+      else if (job.conclusion !== 'success') so.gone = true;
+      parts.set(part, so);
+      continue;
+    }
+    for (const name of /--names (\S+)/.exec(job.command ?? '')?.[1].split(',') ?? []) {
+      const line = new RegExp(`^(ok|FAIL|n/j|skip) +${literal(name)}(?=\\s|$)[ \\t]*(.*)$`, 'm').exec(log);
+      const said = line?.[2].trim().slice(0, 500) ?? '';
+      if (!line) missing.push(name);
+      else if (line[1] === 'ok') passed.push(name);
+      else if (line[1] === 'FAIL') failed.push({ name, said });
+      else if (line[1] === 'n/j') notJudged.push({ name, said });
+      else skipped.push(name);
+    }
+  }
+  for (const [name, so] of parts) {
+    if (so.red !== null) failed.push({ name, said: so.red.slice(0, 500) });
+    else if (so.gone) missing.push(name);
+    else passed.push(name);
+  }
+  for (const name of fleet.atHome ?? []) notJudged.push({ name, said: `not judged on GitHub: ${String(home[name] ?? 'it stays at home').slice(0, 200)}` });
+  const total = passed.length + failed.length + notJudged.length + skipped.length + missing.length;
+  return { passed: passed.length, total, failed, notJudged, skipped, missing };
 }
 
 const git = (root, ...args) => {
@@ -87,49 +128,17 @@ export function lists(root) {
   return { knownRed, everything };
 }
 
-/** The PC is on, no game is on it, and no job of another session holds it. */
-export async function pcFree({ pc = gamingPc, heavy = process.env.FM_HEAVY_DIR || HEAVY } = {}) {
-  if (existsSync(join(heavy, 'live-drives.off'))) return false;
-  const state = await pc.probe();
-  if (!state || state.league || state.crimson) return false;
-  try {
-    return fresh(join(heavy, 'remote-lane.cjs')).choose({ kind: 'checks' }, false).where === 'pc';
-  } catch {
-    return false;
-  }
-}
-
-const STOPPED = 'night shift: stopped for a game';
-
-/** Starts the suite on the PC; resolves with its output when it ends. */
-export async function startRun({ root, sha, log, heavy = process.env.FM_HEAVY_DIR || HEAVY, pc = gamingPc, mostMs = MOST_MS }) {
+/** Sends the suite to GitHub and waits for it; resolves when fleet.cjs has ended. Its words go to `log`, its answer to `result`. */
+export async function startRun({ root, log, result, mostMs = MOST_MS }) {
   mkdirSync(dirname(log), { recursive: true });
-  // No run that nothing on the PC would end for a game.
-  const watch = await pc.nightWatch(sha, mostMs + 30 * 60_000);
-  if (!watch) {
-    writeFileSync(log, 'night shift: no watch for games could be started on the PC, so nothing was run\n');
-    return readFileSync(log, 'utf8');
-  }
+  // Never another night's answer read as this one's.
+  rmSync(result, { force: true });
   const out = openSync(log, 'w');
-  let over = false;
-  let lost = false;
   await new Promise((done) => {
-    const child = spawn(process.execPath, [join(HERE, 'night-run.cjs'), join(heavy, 'remote-lane.cjs'), root, sha], { stdio: ['ignore', out, out], windowsHide: true });
-    // End the job on the PC as well as everything started for it here (`kill` alone would leave both).
-    const end = async () => {
-      await pc.nightStop(sha);
-      if (process.platform === 'win32') spawnSync('taskkill', ['/f', '/t', '/pid', String(child.pid)], { windowsHide: true });
-      else child.kill('SIGKILL');
-    };
-    // Far too long, or the watch is gone while the run goes on.
-    const stop = setTimeout(end, mostMs);
-    watch.ended.then((left) => {
-      if (left || over) return;
-      lost = true;
-      end();
-    });
+    const child = spawn(process.execPath, [join(root, 'scripts', 'fleet.cjs'), 'NIGHT-SHIFT', '--checks', 'all', '--shards', String(SHARDS), '--no-main', '--result', result], { cwd: root, stdio: ['ignore', out, out], windowsHide: true });
+    // Only the waiting here is given up: what still runs at GitHub hurts nobody, and the fleet lets it go at its next send.
+    const stop = setTimeout(() => child.kill(), mostMs);
     const finished = () => {
-      over = true;
       clearTimeout(stop);
       done();
     };
@@ -137,14 +146,6 @@ export async function startRun({ root, sha, log, heavy = process.env.FM_HEAVY_DI
     child.on('error', finished);
   });
   closeSync(out);
-  // The watch leaves within a few seconds of the run; its last word may still be on the way.
-  let waiting;
-  await Promise.race([watch.ended, new Promise((done) => (waiting = setTimeout(done, 15_000)))]);
-  clearTimeout(waiting);
-  if (watch.why()) appendFileSync(log, `\n${STOPPED} (${watch.why()})\n`);
-  else if (lost) appendFileSync(log, '\nnight shift: the watch on the PC was lost, so the run was ended\n');
-  watch.close();
-  return readFileSync(log, 'utf8');
 }
 
 /** What a failed check is for: the comment at its top. */
@@ -156,12 +157,14 @@ function about(root, name) {
   return '';
 }
 
+/** Why, in a free hosted model's words (the code and GitHub's logs are public). Never the gaming PC's model, never a paid one. */
 async function explainOne(board, root, failure) {
   try {
     const answer = await board.ask('explain', {
       question: 'This automatic check of a website failed overnight. In one or two plain sentences, for an owner who does not read code: what it was checking and the likely cause from what it said. Say "not sure" rather than guess.',
       text: `check: ${failure.name}\nits own description:\n${about(root, failure.name)}\n\nit said:\n${failure.said}`,
-      privacy: 'local-only',
+      privacy: 'outside-ok',
+      without: ['local', 'claude'],
     });
     return answer.ok ? answer.text.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
   } catch {
@@ -169,63 +172,63 @@ async function explainOne(board, root, failure) {
   }
 }
 
-/** Writes the morning's result, and the stamp (here and on the PC) when the suite really ran to its end. */
-export async function report({ board, root, sessions, text, now, started, knownRed, sha = '', pc = gamingPc }) {
+/** Writes the morning's result, and the stamp when every check that went gave its answer. */
+export async function report({ board, root, sessions, fleet, log = '', now, started, knownRed, sha = '' }) {
   const dir = nightDir(sessions);
   // The night it began, however late the result is written.
   const date = localDate(new Date(started));
-  const run = readRun(text);
-  // The log's own line says what the worker really ran; with none, the commit the night asked for (R1204-18: the 12-02
-  // and 12-03 stamps said "", from a filler loaded before the label fix, and nobody could tell what they were of).
-  if (run && !run.commit) run.commit = sha;
   const minutes = Math.round((now.getTime() - started) / 60_000);
-  if (!run) {
-    const stopped = text.includes(STOPPED);
-    writeJson(join(dir, `${date}.json`), { date, at: now.toISOString(), finished: false, ...(stopped ? { stopped: 'a game started' } : {}), minutes: stopped ? 0 : minutes, failed: [], knownRed: [] });
+  const head = { date, at: now.toISOString(), on: 'GitHub' };
+  const run = fleet ? readFleet(fleet, { home: readJson(join(root, 'scripts', 'fleet-home.json'), {}) }) : null;
+  if (!run || run.total === 0) {
+    const said = /^fleet: NOT RUN: (.*)$/m.exec(log)?.[1] ?? 'GitHub gave no result';
+    writeJson(join(dir, `${date}.json`), { ...head, finished: false, stopped: said.slice(0, 200), minutes, failed: [], knownRed: [] });
     return false;
   }
+  const commit = fleet.head || sha;
   const real = run.failed.filter((f) => !knownRed.includes(f.name));
   const failed = [];
   for (const [at, failure] of real.entries()) failed.push({ ...failure, why: at < MOST_EXPLAINED ? await explainOne(board, root, failure) : '' });
   const red = run.failed.filter((f) => knownRed.includes(f.name)).map((f) => f.name);
-  writeJson(join(dir, `${date}.json`), { date, at: now.toISOString(), finished: true, commit: run.commit, passed: run.passed, total: run.total, minutes, failed, knownRed: red, notJudged: run.notJudged });
-  const stamp = { at: now.toISOString(), commit: run.commit, total: run.total, failed: run.failed.length, failedChecks: run.failed.map((f) => f.name) };
-  writeJson(join(dir, 'last-full.json'), stamp);
-  await pc.nightStamp(stamp);
+  // Whole only when every check that went answered, and what went was the commit itself.
+  const dirty = (fleet.changed ?? []).length > 0;
+  const finished = run.missing.length === 0 && !dirty;
+  const stopped = finished ? '' : dirty ? 'the folder it was sent from had changes of its own' : `${run.missing.length} checks gave no answer`;
+  writeJson(join(dir, `${date}.json`), { ...head, finished, ...(finished ? {} : { stopped, missing: run.missing }), commit, passed: run.passed, total: run.total, minutes, failed, knownRed: red, notJudged: run.notJudged, url: fleet.url ?? '' });
+  if (!finished) return false;
+  writeJson(join(dir, 'last-full.json'), { at: now.toISOString(), commit, total: run.total, failed: run.failed.length, failedChecks: run.failed.map((f) => f.name), notJudged: run.notJudged.map((n) => n.name), on: 'GitHub' });
   return true;
 }
 
 /**
- * The filler's job. It starts the run and returns at once, so the card carries on with other work; a later turn finds it
- * finished and writes the report. Returns true only when it wrote or started something.
+ * The filler's job. It starts the run and returns at once, so the filler carries on with other work; a later turn finds
+ * it finished and writes the report. Returns true only when it wrote or started something.
  */
-export function nightShift({ board, root, sessions, now = () => new Date(), free = pcFree, run = startRun, log = git, say = console.log, pc = gamingPc }) {
+export function nightShift({ board, root, sessions, now = () => new Date(), run = startRun, log = git, say = console.log }) {
   let going = null;
   const write = async (job) => {
-    await report({ board, root, sessions, pc, now: now(), ...job });
+    const dir = nightDir(sessions);
+    await report({ board, root, sessions, now: now(), ...job, fleet: readJson(join(dir, `${job.date}.fleet.json`), null), log: textOf(join(dir, `${job.date}.log`)) });
     say('filler: night shift: the result is written');
     return true;
   };
   return async function turn({ force = false } = {}) {
     if (going) {
-      if (going.text === null) return false;
+      if (!going.over) return false;
       const done = going;
       going = null;
       return write(done);
     }
     const at = now();
-    // A night begun but never written up: the filler was restarted under it. Its log has the answer, in time.
-    const dirNow = nightDir(sessions);
-    const tried = readJson(join(dirNow, 'tried.json'), null);
-    if (tried?.started && !existsSync(join(dirNow, `${tried.date}.json`))) {
-      const file = join(dirNow, `${tried.date}.log`);
-      const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
-      if (!readRun(text) && at.getTime() - tried.started < MOST_MS) return false;
-      return write({ text, started: tried.started, knownRed: lists(root).knownRed, sha: tried.commit ?? '' });
+    const dir = nightDir(sessions);
+    // A night begun but never written up: the filler was restarted under it. Its answer may be there, or still coming.
+    const tried = readJson(join(dir, 'tried.json'), null);
+    if (tried?.started && !existsSync(join(dir, `${tried.date}.json`))) {
+      if (!existsSync(join(dir, `${tried.date}.fleet.json`)) && at.getTime() - tried.started < MOST_MS) return false;
+      return write({ date: tried.date, started: tried.started, knownRed: lists(root).knownRed, sha: tried.commit ?? '' });
     }
     const hour = at.getHours();
     if (!force && (hour < NIGHT.from || hour >= NIGHT.to)) return false;
-    const dir = nightDir(sessions);
     const date = localDate(at);
     // Once a night, however it went.
     if (!force && readJson(join(dir, 'tried.json'), {}).date === date) return false;
@@ -237,14 +240,15 @@ export function nightShift({ board, root, sessions, now = () => new Date(), free
     const { knownRed, everything } = lists(root);
     const why = owed({ last, changed: diff === null ? null : diff.split('\n'), everything, knownRed, now: at });
     if (!why && !force) return false;
-    if (!(await free())) return false;
+    // A night written once already today (forced): its result gives way to this run's.
+    rmSync(join(dir, `${date}.json`), { force: true });
     writeJson(join(dir, 'tried.json'), { date, started: at.getTime(), why: why ?? 'asked for', commit: head });
-    say(`filler: night shift: running the whole suite on the gaming PC (${why ?? 'asked for'})`);
-    const job = { text: null, started: at.getTime(), knownRed, sha: head };
+    say(`filler: night shift: running the whole suite on GitHub (${why ?? 'asked for'})`);
+    const job = { over: false, date, started: at.getTime(), knownRed, sha: head };
     going = job;
-    run({ root, sha: head, log: join(dir, `${date}.log`) }).then(
-      (text) => (job.text = text),
-      () => (job.text = ''),
+    run({ root, log: join(dir, `${date}.log`), result: join(dir, `${date}.fleet.json`) }).then(
+      () => (job.over = true),
+      () => (job.over = true),
     );
     return true;
   };

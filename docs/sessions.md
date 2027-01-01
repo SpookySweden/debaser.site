@@ -153,12 +153,15 @@ The recipe is the `batch` skill; these are the rules behind it.
   line. It is a draft and never blocks a push. Past $120 of the $131.75 credit `npm run ask -- ledger` prints a WARNING:
   tell the coordinator.
 - **The night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)").** While nobody works, the machines do
-  what needs no judgement: the whole check suite on the gaming PC when a push made it due, the code map, the changelog
+  what needs no judgement: the whole check suite on GitHub's computers when a push made it due, the code map, the changelog
   and the bug hunt (`SPEC-free-models.md`). Results land in `I:\DEBASER\sessions\night\<date>.json` (and on
   `/admin/ops`, NIGHT CHECKS). The coordinator's first turn of a day reads it and makes a card for each real failure, so
   daytime lanes never run the whole suite. "Due": no run on record, one a week old, one with a failure not red on
-  purpose, or a push that changed something every check depends on; `checks:changed` counts the night's run. A Steam or
-  League game that starts during the run stops it within seconds: that night reads as stopped, not red, and stays due.
+  purpose, or a push that changed something every check depends on; `checks:changed` counts the night's run.
+  **Not on the gaming PC (2027-01-01):** that day a run sent to it lost its line, the order to stop never arrived, and it
+  went on unseen for seven hours. The checks GitHub can't judge (`scripts/fleet-home.json`: speed, the real database,
+  the live site, SERVER) are named NOT JUDGED, never passed. A computer that gave no answer makes the night unfinished:
+  no stamp, and it stays due.
 - **A batch is done** when every card is `done`, `backlog` or `question`; the lanes have archived themselves;
   `docs/STATE.md` is current; and the coordinator's batch report says, per card, what Luke will see, how it was proved,
   what wasn't, and what the free models and the second machine carried.
@@ -366,7 +369,7 @@ Otherwise nothing runs, and it says which files would become public: `-- --send`
 **Stopped while it ran (2026-12-25):** a `--worker-only` or `--alone` step that a worker ends before it is done (its card at 92 °C, the machine off) is started again once at the most; then it ends with
 `NOT DONE` (code 3). Till then it was started without end: one timing seven times on a hot card. The tool as it was: `heavy-step.before-stopped.cjs`.
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
-of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, the night shift's included, against
+of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
 `worker-files\` holds the master copies of what the workers run.
 **Several jobs per worker, ask again, alone (2026-11-30, card R1130-36; Luke: "cpu utilization is low, look into a way to
@@ -571,15 +574,14 @@ run with database checks holds `whole-db.lock` (beside heavy-step.cjs). It takes
 turn. A SERVER checks step (`npm run [flags] checks…`, or `run-checks.cjs` itself) reads the lock after it has the turn.
 While the lock is held it gives the turn back, so the steps behind it run meanwhile. It stays first in line, and no
 second whole run goes before it (`--who`: "given back: …"). A lock whose process has ended, or that is older than 90
-minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too, and so does the night shift's
-run (`free-models/night-run.cjs`): it waits while SERVER runs the checks, and after 40 minutes it skips that night. The files as they were:
+minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too. The files as they were:
 `archive\heavy-step.before-whole.cjs` and `archive\remote-lane.before-whole.cjs` in the lane's archive, and
 `G:\debaser-worker\run-job-many.before-changed.cjs` on the PC. The tests: `whole/` in the lane tests.
 **A change to the check runner itself (2026-12-01, R1201-15, the coordinator's ruling):** a change to
 `scripts/run-checks.cjs`, `scripts/checks-changed.cjs` or anything else that makes `checks:changed` run every check holds
 SERVER's turn about 27 minutes (five such runs were 30% of SERVER's turn on 2026-12-01). Prove such a change with the
 runner's own tests instead (`npm run checks -- --only check-not-judged` and the other checks of the runner, one name at a
-time, and the lane tests when the lane is touched), and send the full suite to the PC (`npm run checks`, which goes there)
+time, and the lane tests when the lane is touched), and send the full suite to GitHub (`node scripts/fleet.cjs <GROUP> --checks all`)
 or leave it to the night run; say which in the report. Never a bare `checks:changed` for a runner change.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
