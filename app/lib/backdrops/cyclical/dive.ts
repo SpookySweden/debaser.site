@@ -791,10 +791,12 @@ function worldStep(state: OmegaState, values: Values): void {
   }
   STEPPED.moved = moved;
   STEPPED.elapsed = before < 0 ? 0 : Math.max(0, (now - before) / 1000);
+  // (A frame is as long as it took, however slow the universe goes: by it a slow machine makes up what it lost.)
+  if (PACE.on) [STEPPED.elapsed, STEPPED.real] = [STEPPED.real < 0 ? 0 : Math.max(0, real - STEPPED.real), real];
 }
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
-const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
+const STEPPED: { moved: Moved; elapsed: number; real: number } = { moved: 'none', elapsed: 0, real: -1 };
 const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {

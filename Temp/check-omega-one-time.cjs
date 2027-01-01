@@ -522,5 +522,7 @@ async function main() {
   console.log(red === 0 ? 'check-omega-one-time: all held' : `check-omega-one-time: ${red} RED`);
   process.exit(red === 0 ? 0 : 1);
 }
-if (process.env.ONE_TIME_PART) console.log(part(process.env.ONE_TIME_PART, process.env.ONE_TIME_MINE, process.env.ONE_TIME_COME).join('\n'));
+// (Its pages, for the check of the shared pace.)
+if (require.main !== module) module.exports = { build, open, pass, dotOf, go, down, up, given, differ, hour, sunIn, clock, js, text, FRAME, W, H };
+else if (process.env.ONE_TIME_PART) console.log(part(process.env.ONE_TIME_PART, process.env.ONE_TIME_MINE, process.env.ONE_TIME_COME).join('\n'));
 else void main();

@@ -10,7 +10,8 @@
  *
  * Pure: no clock of its own. Seconds throughout, counted from `CYCLE_EPOCH`.
  */
-export const PACE = { on: false as boolean };
+/** `on`: its one switch. `writes`: this page decides the pace itself, by who is at work in it (the first step); not: it only goes by the list it is given. */
+export const PACE = { on: false as boolean, writes: true as boolean };
 export const paceAsked = (search: string): boolean => new URLSearchParams(search).get('pace') === '1';
 
 /** World seconds a real second is worth at the calm pace (24 hours take ten minutes), and how many a second of turning and a second of a rail stand for: `world-pace.ts`. */
@@ -24,8 +25,8 @@ export type Turn = { at: number; moment: number; rails: number; from: number; to
 
 /** How long it holds after the last of it, and how long it takes to sink and to let go (seconds). */
 export const LAW = { holds: 30, sinks: 4, lets: 20, weighs: 2 };
-/** How far down `people` at work together bring it: one who stands on a world most of the way, two nearly all, and never the whole (so it never stands). */
-export const depthOf = (people: number): number => (people <= 0 ? 0 : 1 - Math.exp(-LAW.weighs * people));
+/** How far down `people` at work together bring it: one who stands on a world most of the way, two nearly all, and never the whole. */
+export const depthOf = (people: number): number => (people <= 0 ? 0 : 0.99 * (1 - Math.exp(-LAW.weighs * people)));
 
 /** What has run at a rate of e^(-sink x depth) while the depth went from `a` to `b` in `over` seconds. */
 const ran = (sink: number, a: number, b: number, over: number): number => (Math.abs(b - a) < 1e-12 ? over * Math.exp(-sink * a) : (over * (Math.exp(-sink * a) - Math.exp(-sink * b))) / (sink * (b - a)));
@@ -91,14 +92,15 @@ export const didDeed = (real: number): void => void (WORK.deed = real);
  * Each step: how much is being done now, and a new line where that changes the pace. `standing`: on a world, or down in a giant's air; `riding` a storm; `free`: a clock of one's own (SANDBOX), which moves nobody's.
  */
 export function paceStep(real: number, standing: boolean, riding: boolean, free: boolean): void {
+  if (!PACE.writes) return;
   const deed = real - WORK.deed < LAW.holds;
   const people = free ? 0 : Math.max(standing || riding ? 1 : 0, deed ? 1 : 0);
   const now = last();
   const aim = now?.to ?? 0;
   const want = depthOf(people);
-  if (people > 0) WORK.quiet = real;
+  if (people > 0 && (standing || riding)) WORK.quiet = real;
   if (want > aim + 1e-9) turnTo(real, want, LAW.sinks * (want - depthAt(real)), riding ? 'storm' : standing ? 'world' : 'deed');
-  else if (want < aim - 1e-9 && (free || real - WORK.quiet >= (deed ? 0 : LAW.holds))) turnTo(real, want, LAW.lets * (depthAt(real) - want), '');
+  else if (want < aim - 1e-9 && (free || real - WORK.quiet >= LAW.holds)) turnTo(real, want, LAW.lets * (depthAt(real) - want), '');
 }
 /** For a check, and for a page opened anew: nobody has done anything yet. */
 export function forget(): void {
