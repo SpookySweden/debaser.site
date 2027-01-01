@@ -115,7 +115,7 @@ export class Choice {
   private choose(eye: Eye, wider: number): void {
     const { R, how } = this, helped = R.helped !== null, look = (): void => { pick(R.roots, eye, R.step, R.knobs.deepest, this.ready, R.drawn, R.missing, R.held, how); unhidden(R.drawn, eye, this.chosen); this.sight(eye); };
     how.wider = wider; how.past = wider > 0 ? this.pasts() : PASTS; how.soon = wider > 0 && helped ? this.soon : null; how.under = wider > 0 && helped ? this.under : null; this.soon.length = this.under.length = 0; this.tries += 1;
-    const { stepCells } = R.knobs, most = stepCells * RUSH.wider, least = stepCells * (1 + (RUSH.wider - 1) * this.rush); if (R.fresh && R.step === stepCells) R.step += 1e-9; /* (A broken number from the start: at the first rush a whole one would turn broken, and the browser throws all its fast code for the land away. It goes back to the whole one by itself.) */ if (R.step < least && !R.fresh) R.step = Math.min(least, R.step * RUSH.on);
+    const { stepCells } = R.knobs, most = stepCells * RUSH.wider, least = stepCells * (1 + (RUSH.wider - 1) * this.rush); if (R.step < least && !R.fresh) R.step = Math.min(least, R.step * RUSH.on);
     look();
     if (this.over(eye)) for (let t = 0; t < 40; t += 1) { while (this.over(eye) && R.faint < FAINT[1]) R.faint = Math.min(FAINT[1], R.faint + 0.01); if (!this.over(eye)) break; R.step *= 1.03; look(); }
     else if (R.step > least) { if (this.tries % (wider > 0 ? 3 : 6) === 0) { const was = R.step; R.step = Math.max(least, was * (was > most ? 0.93 : RUSH.off)); look(); if (this.over(eye)) { R.step = was; look(); } } }
