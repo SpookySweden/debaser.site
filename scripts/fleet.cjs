@@ -57,6 +57,8 @@ const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Bo
 const PARTS = { 'check-omega-laws.cjs': 4 };
 /** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
 let atHome = [];
+/** The checks the runner really runs (its own plan): it leaves some out of every suite, whoever names them. */
+let suite = [];
 
 /** The checks, spread so that each computer gets about the same seconds (times from earlier runs where we have them). */
 function shards(want, count) {
@@ -64,6 +66,7 @@ function shards(want, count) {
   let asked = all;
   // The runner's own pick, and who shares what with whom, asked here (it reads files and git and runs nothing), so that it can be spread out.
   const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+  suite = [...new Set(said.match(/check-[\w.-]+\.cjs/g) || [])];
   if (want === 'changed') {
     const from = said.indexOf('alone, after the rest:');
     asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
@@ -282,7 +285,7 @@ const real = list.filter((job) => job.name !== 'plan');
 for (const job of real) await hear(job, true);
 bad += plan.length - real.length;
 asked += plan.length - real.length;
-const told = JSON.stringify({ url: run.html_url, sha, head: git(['rev-parse', 'HEAD']), changed, atHome, jobs: plan.map((asked) => { const job = real.find((one) => one.name === asked.name); return { name: asked.name, command: asked.command, conclusion: job?.conclusion ?? 'none', seconds: job ? secs(job) : 0, log: logOf.get(asked.name) ?? null }; }) }, null, 1);
+const told = JSON.stringify({ url: run.html_url, sha, head: git(['rev-parse', 'HEAD']), changed, atHome, suite, jobs: plan.map((asked) => { const job = real.find((one) => one.name === asked.name); return { name: asked.name, command: asked.command, conclusion: job?.conclusion ?? 'none', seconds: job ? secs(job) : 0, log: logOf.get(asked.name) ?? null }; }) }, null, 1);
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), told);
 if (opt('--result', '')) writeFileSync(resolve(opt('--result')), told);
 if (flags.includes('--learn') && Object.keys(took).length) {

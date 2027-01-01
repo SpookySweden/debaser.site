@@ -74,7 +74,8 @@ const textOf = (file) => {
 /**
  * What GitHub's computers said, check by check. `fleet`: what `fleet.cjs --result` wrote. Every check asked of a computer
  * must have its own line in that computer's log: one with none (the computer was let go, hung, or gave no log) is
- * `missing`, never passed. `home`: fleet-home.json, the checks that never went, with why.
+ * `missing`, never passed. A name that is no part of the suite (`fleet.suite`: the runner leaves some out of every run)
+ * is not asked for. `home`: fleet-home.json, the checks that never went, with why.
  */
 export function readFleet(fleet, { home = {}, text = textOf } = {}) {
   const passed = [];
@@ -82,6 +83,7 @@ export function readFleet(fleet, { home = {}, text = textOf } = {}) {
   const notJudged = [];
   const skipped = [];
   const missing = [];
+  const inSuite = fleet.suite?.length ? new Set(fleet.suite) : null;
   /** A check too long for one computer runs in parts, and is judged only when every part has answered. */
   const parts = new Map();
   for (const job of fleet.jobs ?? []) {
@@ -97,6 +99,7 @@ export function readFleet(fleet, { home = {}, text = textOf } = {}) {
     for (const name of /--names (\S+)/.exec(job.command ?? '')?.[1].split(',') ?? []) {
       const line = new RegExp(`^(ok|FAIL|n/j|skip) +${literal(name)}(?=\\s|$)[ \\t]*(.*)$`, 'm').exec(log);
       const said = line?.[2].trim().slice(0, 500) ?? '';
+      if (!line && inSuite && !inSuite.has(name)) continue;
       if (!line) missing.push(name);
       else if (line[1] === 'ok') passed.push(name);
       else if (line[1] === 'FAIL') failed.push({ name, said });
@@ -109,7 +112,7 @@ export function readFleet(fleet, { home = {}, text = textOf } = {}) {
     else if (so.gone) missing.push(name);
     else passed.push(name);
   }
-  for (const name of fleet.atHome ?? []) notJudged.push({ name, said: `not judged on GitHub: ${String(home[name] ?? 'it stays at home').slice(0, 200)}` });
+  for (const name of (fleet.atHome ?? []).filter((n) => !inSuite || inSuite.has(n))) notJudged.push({ name, said: `not judged on GitHub: ${String(home[name] ?? 'it stays at home').slice(0, 200)}` });
   const total = passed.length + failed.length + notJudged.length + skipped.length + missing.length;
   return { passed: passed.length, total, failed, notJudged, skipped, missing };
 }

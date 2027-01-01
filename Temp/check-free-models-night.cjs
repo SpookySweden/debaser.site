@@ -60,6 +60,9 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(read1.failed, [{ name: red, said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }], 'the red ones, with what they said');
   same(read1.notJudged.map((n) => n.name), ['check-c.cjs', 'check-db.cjs'], "a check's own NOT JUDGED and the home ones, never passed");
   ok(read1.notJudged[1].said.includes('the real database'), 'a home one says why it stayed home');
+  // The runner leaves a few checks out of every suite: named to a computer, they are no part of it and owe no line.
+  const left = night.readFleet(answer({ suite: ['check-a-long.cjs'], jobs: [job(checks('check-a-long.cjs,check-by-hand.cjs'), 'success', two)], atHome: ['check-by-hand.cjs'] }));
+  same([left.passed, left.total, left.missing, left.notJudged], [1, 1, [], []], 'a check no suite runs is not counted at all');
   // Planted: a computer that was let go gave no log. Its checks are missing, not passed.
   const gone = night.readFleet(answer({ jobs: [job(checks('check-a.cjs,check-a-long.cjs'), 'cancelled', two), job('node Temp/check-big.cjs --shard 1/2', 'success', null), job('node Temp/check-big.cjs --shard 2/2', 'cancelled', null)] }));
   same([gone.passed, gone.missing], [1, ['check-a.cjs', 'check-big.cjs']], 'no line, or a part with no answer: missing (and a name that only starts another is not taken for it)');
