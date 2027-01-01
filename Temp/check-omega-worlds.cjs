@@ -97,8 +97,17 @@ const test = {
         assert.ok(jump < 0.05, `glide: ${jump.toFixed(3)} of the way off as it arrives`); rest(me, 30); flights += 1;
       }
     }
+    // (And from a world to one across the sun from it, waited for: the straight way goes right by it.)
+    let crossed = 0, nearest = Infinity;
+    for (const k of suns(me, 90, 3)) {
+      if (crossed >= 4) break; at(me, k, -1, 3); if (Number.isNaN(g.lastX[k])) continue; const live = g.systems[k].planets.flatMap((q, p) => (q.gone !== true && q.lost !== true ? [p] : [])); if (live.length < 2) continue; const [a, b] = live.slice(-2); at(me, k, a, 2);
+      const across = () => { const s = { ...place(k, -1) }, u = { ...place(k, a) }, v = { ...place(k, b) }, x = [u.x - s.x, u.y - s.y, u.z - s.z], y = [v.x - s.x, v.y - s.y, v.z - s.z]; return (x[0] * y[0] + x[1] * y[1] + x[2] * y[2]) / Math.hypot(...x) / Math.hypot(...y); };
+      let n = 0; for (; n < 2400 && across() > -0.985; n += 1) me.step(); if (n >= 2400) continue; me.draw(); me.act(`world-pick:${b}`); const s0 = place(k, -1), wide = Math.min(far(s0), Math.hypot(place(k, b).x - s0.x, place(k, b).y - s0.y, place(k, b).z - s0.z));
+      for (let m = 0; m < 1500 && g.visit.arrive < 1; m += 1) { me.step(); nearest = Math.min(nearest, far(place(k, -1)) / wide); } crossed += 1;
+    }
+    assert.ok(crossed >= 2, `glide: ${crossed} flights across a sun`); assert.ok(nearest > 0.15, `glide: across the sun it comes to ${nearest.toFixed(3)} of the way from it to the nearer world`);
     assert.ok(flights >= 16, `glide: enough flights (${flights})`); assert.ok(Math.exp(worst) - 1 <= 0.0385, `glide: ${(100 * (Math.exp(worst) - 1)).toFixed(1)} in 100 nearer or farther in one picture (${by})`); assert.ok(lost <= 0.0385, `glide: the world left behind is ${(100 * lost).toFixed(1)} in 100 farther in one picture (${lostBy})`); assert.ok(close > 1.6, `glide: ${close.toFixed(2)} of its radii from the sun's middle`);
-    say(`ok glide   ${flights} flights: at most ${(100 * (Math.exp(worst) - 1)).toFixed(2)} in 100 a picture (the one left behind ${(100 * lost).toFixed(2)}, its own way taken off), never nearer the sun than ${close.toFixed(1)} of its radii`);
+    say(`ok glide   ${flights} flights: at most ${(100 * (Math.exp(worst) - 1)).toFixed(2)} in 100 a picture (the one left behind ${(100 * lost).toFixed(2)}, its own way taken off), never nearer the sun than ${close.toFixed(1)} of its radii; ${crossed} across it, no nearer than ${nearest.toFixed(2)} of the way out`);
   },
   said() {
     const me = start0(), g = me.g, k = come(me, 3); rest(me, 60); assert.ok(me.system.up, 'said: it is up'); let new1 = 0; for (let n = 0; n < 400; n += 1) { me.step(); me.draw(); if (told(me) !== undefined) new1 += 1; } assert.equal(new1, 0, `said: ${new1} times something new in 400 pictures at rest`);

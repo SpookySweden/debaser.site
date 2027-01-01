@@ -11,8 +11,7 @@ export type Sight = { camera: Camera; w: number; h: number; bentX: number; bentY
 /** One dot: where on the screen, how far off, its angle on the orbit, how much of its light. */
 export type PutDot = (x: number, y: number, depth: number, angle: number, light: number) => void;
 
-/** The gaps, in cells: of a line of fine dots, and of an unbroken one. */
-export const FINE = { least: 2, most: 4 };
+/** The gaps, in cells: under a cell, so that what one sees is one thin line. */
 export const UNBROKEN = { least: 0.7, most: 1.4 };
 /** Nearer than this in front of the eye nothing is drawn. */
 export const NEAREST = 1e-3;

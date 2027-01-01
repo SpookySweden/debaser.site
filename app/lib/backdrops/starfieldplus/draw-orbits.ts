@@ -12,7 +12,7 @@ import {
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
-import { FINE, type Ring, UNBROKEN, orbitDots, ringReach } from './orbit-dots';
+import { type Ring, UNBROKEN, orbitDots, ringReach } from './orbit-dots';
 import { PICKER, pickerHas } from './picker';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
@@ -76,7 +76,6 @@ const PICKS = new WeakMap<StarState, { at: number; of: Map<number, Picks> }>();
 const PICK_SECONDS = 0.4;
 /** The unpicked ones' light while one is picked (SCALE-STRETCH 23, rule 6). */
 const BESIDE = 0.6;
-const line = { least: 0, most: 0, light: 1 };
 /** Once a picture, before any orbit: which world is picked, and how far each line has come over. `still` (less motion asked for): at once. */
 export function pickLines(state: StarState, still: boolean): void {
   let kept = PICKS.get(state);
@@ -96,13 +95,10 @@ export function pickLines(state: StarState, still: boolean): void {
     if (it.any === 0 && n !== picked) kept.of.delete(n);
   }
 }
-/** World `p` of system `k`: how close its dots are now, and how much of an orbit's light they have. */
-export function lineOf(state: StarState, k: number, p: number): { least: number; most: number; light: number } {
-  const it = PICKS.get(state)?.of.get(k), own = it?.own[p] ?? 0, solid = PICKER.solid ? 1 : own;
-  line.least = FINE.least + (UNBROKEN.least - FINE.least) * solid;
-  line.most = FINE.most + (UNBROKEN.most - FINE.most) * solid;
-  line.light = (1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own)) * (1 + (PICKER.bright - 1) * own);
-  return line;
+/** World `p` of system `k`: how much of an orbit's light its line has now. */
+export function lineOf(state: StarState, k: number, p: number): number {
+  const it = PICKS.get(state)?.of.get(k), own = it?.own[p] ?? 0;
+  return (1 - (1 - BESIDE) * (it?.any ?? 0) * (1 - own)) * (1 + (PICKER.bright - 1) * own);
 }
 
 const RING: Ring = { c: { x: 0, y: 0, z: 0 }, u: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, bent: null };
@@ -130,7 +126,7 @@ function layerLine(pixels: Uint32Array, camera: Camera, w: number, h: number, ra
   ringReach(RING, camera, REACH);
   ringAnew(REACH.near, REACH.far, rail.a * scale, w * h);
   [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, 0, 0];
-  orbitDots(RING, SIGHT, PICKER.solid ? UNBROKEN : FINE, (sx, sy, away, angle, come) => {
+  orbitDots(RING, SIGHT, UNBROKEN, (sx, sy, away, angle, come) => {
     const i = Math.floor(sy) * w + Math.floor(sx);
     const lit = (readable ? ringLight(light, angle, away) : light) * come;
     const wakes = readable && wakeShare > 0, ink = wakes ? mix(colour, onRing.ink, wakeShare) : colour;
@@ -284,9 +280,8 @@ export function drawOrbit({
         ringReach(RING, camera, REACH);
         ringAnew(REACH.near, Math.min(REACH.far, farSys * gearG), planet.a * RATIOS.SUN, w * h);
         [SIGHT.camera, SIGHT.w, SIGHT.h, SIGHT.bentX, SIGHT.bentY] = [camera, w, h, bentX, bentY];
-        lineOf(state, k, p);
-        const own = (0.12 + orbitsShown * 0.32) * shownFor, much = line.light;
-        orbitDots(RING, SIGHT, line, (sx, sy, away, angle, come) => {
+        const own = (0.12 + orbitsShown * 0.32) * shownFor, much = lineOf(state, k, p);
+        orbitDots(RING, SIGHT, UNBROKEN, (sx, sy, away, angle, come) => {
           if (away / gearG > farSys) return;
           const i = Math.floor(sy) * w + Math.floor(sx);
           // (`much` of all of it, the world's own trail too: an unpicked world's never outshines its orbit's share.)

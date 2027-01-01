@@ -2,14 +2,13 @@
  * THE PICKER (docs/lanes/picker/REPORT.md): a system one can read and pick from. The one place its switches are. All off: every picture is as it was, cell for cell.
  *   `on`      all its parts, for one tab: `?picker=1`
  *   WORLDS    OMEGA's setting of that name (`PICKER_SET`, told by `dive.ts`): all its parts
- *   `lines`   the orbits as dots that never come apart (`orbit-dots.ts`), and the picked world's as one unbroken line: alone, without the rest
- *   `solid`   with the lines: every orbit unbroken, not only the picked world's
+ *   `lines`   every orbit one thin unbroken line, however near one is (`orbit-dots.ts`): alone, without the rest
  *   `bright`  with the lines: how much brighter than its orbit's own light the picked world's line is
  *   `names`   a numeral on each world, the whole name on the picked or pointed at one (`../cyclical/system-names.ts`)
  *   `list`    the sun and its worlds as keys at the left (`../cyclical/system-says.ts`, `SystemList.tsx`)
  *   `glide`   a pick comes nearer, or goes farther, by the same share every moment (`world-way.ts`)
  */
-export const PICKER = { on: false as boolean, lines: false as boolean, names: false as boolean, list: false as boolean, glide: false as boolean, solid: false as boolean, bright: 2 };
+export const PICKER = { on: false as boolean, lines: false as boolean, names: false as boolean, list: false as boolean, glide: false as boolean, bright: 2 };
 /** `hushed`: put away by its own key, or the page set out for a room: neither list nor names. */
 export const PICKER_SET = { on: false as boolean, hushed: false as boolean };
 

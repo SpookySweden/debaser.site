@@ -54,7 +54,7 @@ function seenAt(ring, { camera: c, w, h }, E) {
 const test = {
   gaps() {
     const L = loader(ROOT, plants), D = L(LAW), t0 = Date.now(); let pairs = 0, orbits = 0, most = 0;
-    for (const [name, gaps] of [['fine', D.FINE], ['unbroken', D.UNBROKEN]]) {
+    for (const [name, gaps] of [['unbroken', D.UNBROKEN]]) {
       const full = []; let worst = 0;
       eyes(L, (ring, sight) => {
         const dots = []; D.orbitDots(ring, sight, gaps, (x, y, z, E, light) => dots.push({ x, y, E, light })); dots.sort((a, b) => a.E - b.E); orbits += 1; most = Math.max(most, dots.length);
@@ -79,7 +79,7 @@ const test = {
   },
   slow() {
     const L = loader(ROOT, plants), D = L(LAW); let worst = 0, seen = 0;
-    const lights = (ring, sight) => { const m = new Map(); D.orbitDots(ring, sight, D.FINE, (x, y, z, E, light) => { if (x > 4 && x < 596 && y > 4 && y < 319) m.set(E, light); }); return m; };
+    const lights = (ring, sight) => { const m = new Map(); D.orbitDots(ring, sight, D.UNBROKEN, (x, y, z, E, light) => { if (x > 4 && x < 596 && y > 4 && y < 319) m.set(E, light); }); return m; };
     eyes(L, (ring, sight, n, away) => {
       const c = sight.camera, all = { ...sight, w: sight.w, h: sight.h }, a = lights(ring, all), step = away * 0.01;
       const nearer = { ...all, camera: { ...c, x: c.x + c.fx * step, y: c.y + c.fy * step, z: c.z + c.fz * step } }, b = lights(ring, nearer);
@@ -115,16 +115,16 @@ const test = {
   },
   pick() {
     const L = loader(ROOT, plants), D = L(DRAW), P = L(SWITCH); P.PICKER.lines = true;
-    const state = { features: { omega: true }, rushing: false, clock: 0, visit: null }, go = (still) => { state.clock += still ? 0 : 1 / 60; D.pickLines(state, still); return [0, 1, 2].map((p) => { const l = D.lineOf(state, 7, p); return [l.least, l.light]; }); };
-    const B0 = P.PICKER.bright; let was = go(false), worst = 0, n = 0; const to = (visit, still, pictures) => { state.visit = visit; for (let q = 0; q < pictures; q += 1) { const now = go(still); now.forEach(([a, b], i) => { worst = Math.max(worst, Math.abs(a - was[i][0]) / 1.3, Math.abs(b - was[i][1]) / (B0 - 0.6)); }); was = now; n += 1; } return was; };
+    const state = { features: { omega: true }, rushing: false, clock: 0, visit: null }, go = (still) => { state.clock += still ? 0 : 1 / 60; D.pickLines(state, still); return [0, 1, 2].map((p) => [D.lineOf(state, 7, p)]); };
+    const B0 = P.PICKER.bright; let was = go(false), worst = 0, n = 0; const to = (visit, still, pictures) => { state.visit = visit; for (let q = 0; q < pictures; q += 1) { const now = go(still); now.forEach(([a], i) => { worst = Math.max(worst, Math.abs(a - was[i][0]) / (B0 - 0.6)); }); was = now; n += 1; } return was; };
     const at = (planet) => ({ system: 7, planet });
-    assert.deepEqual(to(null, false, 5), [[2, 1], [2, 1], [2, 1]], 'pick: none picked');
+    assert.deepEqual(to(null, false, 5), [[1], [1], [1]], 'pick: none picked');
     // (The picked one is so much brighter than its orbit's own light.)
     const B = P.PICKER.bright; assert.ok(B > 1, 'pick: the picked line is the brighter');
     const near = (list, want, what) => list.forEach((l, i) => l.forEach((x, j) => assert.ok(Math.abs(x - want[i][j]) < 1e-6, `pick: ${what}: ${JSON.stringify(list)}`)));
-    near(to(at(1), false, 40), [[2, 0.6], [0.7, B], [2, 0.6]], 'one picked'); near(to(at(2), false, 40), [[2, 0.6], [2, 0.6], [0.7, B]], 'another'); near(to({ system: 3, planet: -1 }, false, 40), [[2, 1], [2, 1], [2, 1]], 'gone from there');
+    near(to(at(1), false, 40), [[0.6], [B], [0.6]], 'one picked'); near(to(at(2), false, 40), [[0.6], [0.6], [B]], 'another'); near(to({ system: 3, planet: -1 }, false, 40), [[1], [1], [1]], 'gone from there');
     assert.ok(worst <= 0.1, `pick: a line comes over by ${(100 * worst).toFixed(0)} of 100 of its way in one picture`);
-    state.visit = at(0); near(go(true), [[0.7, B], [2, 0.6], [2, 0.6]], 'less motion: at once');
+    state.visit = at(0); near(go(true), [[B], [0.6], [0.6]], 'less motion: at once');
     say(`ok pick   ${n} pictures: a line comes over by at most ${(100 * worst).toFixed(1)} of 100 a picture; with less motion at once`);
   },
   air() {
