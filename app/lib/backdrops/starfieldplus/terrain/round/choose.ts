@@ -22,6 +22,8 @@ const CORNERS_A_PICTURE = 32;
  * what the ring weighs, and it goes back a little at a time once one is slow. `fall`: of the height gone in a second (1: to a third of it), none and all of it; `turn`: radians a second, the same.
  */
 export const RUSH = { wider: 0.96 / 0.85, fall: [0.3, 0.9], turn: [0.7, 1.4], on: 1.02, off: 0.985 } as const;
+/** (Outside, made once: what is made anew for each picture loses its fast form at each clearing of memory.) */
+const partOf = (v: number, from: number, to: number): number => Math.min(1, Math.max(0, (v - from) / (to - from)));
 /** The coarsest level whose meadows can be calm: 6 m a sample (calm-words.ts leaves those over 20 m as they are). */
 const CALM_FROM = 7;
 /** Asked of the helpers at once: squares (what waits too long is made for nothing), and rows of corners. */
@@ -91,13 +93,13 @@ export class Choice {
   }
 
   /** How high the eye was a picture ago (metres), and how much it rushes (0 to 1). */
-  private up = 0; private rush = 0;
+  private up = 0.5; private rush = 0.5; // (Broken numbers from the start: a field that turns from whole to broken throws the fast code away.)
   /** Has nothing moved, neither eye nor sun? And how fast does one turn? */
   private moved(eye: Eye, dt: number): boolean {
     const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
     const up = Math.max(1, eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS), falls = this.R.frame > 0 && this.up > 0 ? Math.abs(Math.log(up / this.up)) / Math.max(0.004, dt) : 0; this.up = up;
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
-    const part = (v: number, [from, to]: readonly [number, number]): number => Math.min(1, Math.max(0, (v - from) / (to - from))); this.rush = Math.max(part(falls, RUSH.fall), part(Math.abs(this.turn), RUSH.turn));
+    this.rush = Math.max(partOf(falls, RUSH.fall[0], RUSH.fall[1]), partOf(Math.abs(this.turn), RUSH.turn[0], RUSH.turn[1]));
     for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
     const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, COUNTRY_ON ? eye.rest : eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;

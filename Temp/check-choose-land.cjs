@@ -38,7 +38,7 @@ const PLANTS = [
   { red: 'WOKEN', what: 'only the eye and the sun wake it', at: [[C, 'if (w[k] !== v) still = false; w[k] = v; };', 'w[k] = v; };']] },
   { red: 'RUSH', what: 'a step that stays wide', at: [[C, 'off: 0.985', 'off: 1']] },
   { red: 'RUSH', what: 'a fall that gives nothing up', at: [[C, 'wider: 0.96 / 0.85', 'wider: 1']] },
-  { red: 'RUSH', what: 'who walks taken for one who rushes', at: [[C, 'part(Math.abs(this.turn), RUSH.turn)', '1']] },
+  { red: 'RUSH', what: 'who walks taken for one who rushes', at: [[C, 'partOf(Math.abs(this.turn), RUSH.turn[0], RUSH.turn[1])', '1']] },
   { red: 'LENT', what: 'nobody hears what else is asked for', at: [[H, 'if (other) this.lend(m.name, m.square);', '']] },
   { red: 'TURNING', what: 'the helper lets go what it needs', at: [['round/kept.ts', 'if (this.needed?.(old) === true) continue; ', ''], [H, 'const GIVEN = 50e6', 'const GIVEN = 4e6']] },
   { red: 'SPARE', what: 'a helper that keeps all it makes', at: [['round/kept.ts', 'if (this.bytes <= this.most || old === name) break;', 'break;']] },
