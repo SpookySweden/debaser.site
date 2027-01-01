@@ -865,7 +865,7 @@
 /* Each place a record of its own (`?alive=1`): its neighbours' names stand small at either side, and the eight colours over its name. */
 /* (Over the large name, whose letters' own box reaches down to them.) */
 .disc-root[data-alive] .disc-name[data-pose='rim'] {
-  z-index: 1;
+  z-index: var(--z-index-disc-name);
   color: var(--disc-on);
 }
 
