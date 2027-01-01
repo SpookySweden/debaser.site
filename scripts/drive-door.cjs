@@ -151,6 +151,8 @@ const PARTS = {
     await look(page, 'in');
     await page.click('[data-door-me]');
     await page.waitForSelector('[data-door-person="me"]');
+    // (Measured once the page lies still: while it comes near it is smaller.)
+    await until(async () => (await page.getAttribute('[data-disc]', 'data-near')) === 'open', 8000);
     await sleep(1600);
     await look(page, 'own');
     ok('the name is written as it was at the door', (await page.locator('[data-door-person="me"] textarea').first().inputValue()) === 'MARA');

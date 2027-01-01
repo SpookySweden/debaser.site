@@ -82,7 +82,7 @@ export default function DoorA({ phone }: { phone: boolean }) {
     const draw = (time: number) => {
       const w = box.current?.clientWidth ?? 0;
       const h = box.current?.clientHeight ?? 0;
-      const passed = Math.min(64, time - before);
+      const passed = Math.min(250, time - before);
       const rest = restOf(now.current.step, w, h, panel.current?.offsetHeight ?? 0);
       if (worn.dye !== now.current.dye) worn = { dye: now.current.dye, ink: inkOf(`--dye-${now.current.dye}`) };
       // Where the record lies inside (geometry.ts), on a phone: this one goes there.

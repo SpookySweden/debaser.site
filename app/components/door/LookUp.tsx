@@ -171,11 +171,6 @@ export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | nul
 function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTake, draw, label }: { how: Way; asked: string; waiting: boolean; refused: boolean; things: readonly Thing[]; idOf: (thing: Thing) => string; taken: string | null; onTake: (thing: Thing) => void; draw: (thing: Thing) => React.ReactNode; label: (thing: Thing) => string }) {
   const box = useRef<HTMLDivElement>(null);
   const middle = useRef(-1);
-  // New things begin at their beginning. In a riffle the first lies in the middle, and is taken once the hand has moved it there.
-  useLayoutEffect(() => {
-    middle.current = -1;
-    box.current?.scrollTo({ left: 0, top: 0, behavior: 'instant' });
-  }, [asked, things]);
   const settle = () => {
     const on = box.current;
     if (how !== 'riffle' || on === null) return;
@@ -186,6 +181,18 @@ function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTa
     middle.current = near;
     onTake(things[near]);
   };
+  const settled = useRef(settle);
+  useEffect(() => {
+    settled.current = settle;
+  });
+  // New things begin at their beginning. In a riffle the first lies in the middle, so it is the one taken.
+  useLayoutEffect(() => {
+    middle.current = -1;
+    box.current?.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+    if (waiting) return;
+    const first = window.requestAnimationFrame(() => settled.current());
+    return () => window.cancelAnimationFrame(first);
+  }, [asked, things, waiting]);
   const resting = useRef(0);
   const touch = (index: number) => {
     onTake(things[index]);

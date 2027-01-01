@@ -443,11 +443,13 @@
 }
 
 .door-look-songs[data-how='grid'] .door-things {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
 }
 
 .door-look-songs[data-how='grid'] .door-things button {
-  min-height: max-content;
+  flex: none;
+  min-height: calc(var(--spacing-tap) * 1.9);
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 3);
@@ -456,7 +458,7 @@
 
 .door-look-songs[data-how='grid'] .door-things img {
   flex: none;
-  width: calc(var(--spacing-tap) * 1.7);
+  width: calc(var(--spacing-tap) * 1.9);
 }
 
 .door-look-song {
