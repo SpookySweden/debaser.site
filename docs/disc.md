@@ -37,6 +37,11 @@ spot of it can be held under a finger all the way.
 - **`offDisc`** turns a record address into its phone address: for anything that reads the browser's address outside `DiscPage`.
 - **A sign-in's answer** (`#access_token`, `?code=`, `#error`) is read once when the site loads (`app/lib/phone/sign-in-landing.ts`),
   because the record brings its screens in later than `/m` does.
+- **How long until it can be used** (2027-01-01, gaming PC alone, built mock site, processor slowed 4x, middle of 7, twice):
+  the record 1.6 to 1.7 s against `/m`'s 1.0 s on the line as it is, 4.6 to 4.7 s against 4.3 to 4.4 s on 4G. Before it was 3.2 s
+  and 6.7 s: every phone loaded and ran the desktop's moving backgrounds. **Import those from
+  `components/backdrops/LazyBackdrops.tsx`, never from `Backdrops.tsx`.** Timing: `scripts/time-disc-default.cjs`, old against
+  new `scripts/time-disc-old-new.cjs`, what holds the processor `scripts/profile-disc-first.cjs`.
 
 ## Laws of motion
 | What | How |
