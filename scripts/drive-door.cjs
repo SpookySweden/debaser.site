@@ -165,6 +165,13 @@ const PARTS = {
     await page.evaluate(() => document.querySelector('.disc-page[data-up]')?.scrollTo(0, 0));
     await sleep(400);
     await look(page, 'own-changed');
+    const lies = await page.evaluate(() => {
+      const note = document.querySelector('.door-kept p')?.getBoundingClientRect();
+      if (note === undefined) return 'no note';
+      return [...document.querySelectorAll('.door-person[data-own] :is(button, textarea)')].filter((each) => !each.closest('.door-kept') && !each.matches('[data-door-change="face"]')).filter((each) => { const box = each.getBoundingClientRect(); return box.left < note.right && box.right > note.left && box.top < note.bottom && box.bottom > note.top; }).map((each) => each.textContent).join(', ');
+    });
+    ok('KEPT lies over nothing one can press but the picture', TRY === 'a' ? lies === '' : lies === 'no note', lies);
+    ok('the name says that it can be changed', await page.locator('.door-person[data-own] .door-in-place-at > span').first().isVisible());
     await page.click('[data-door-eyes]');
     await sleep(400);
     ok('one’s own page as others see it: nothing to change on it, a letter to write', (await page.locator('.door-person [data-door-change]').count()) === 0 && (await page.locator('[data-door-person="me"] [data-door-letter]').count()) === 1);

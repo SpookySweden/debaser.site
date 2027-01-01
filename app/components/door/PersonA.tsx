@@ -18,11 +18,12 @@ export default function PersonA({ person, own }: { person: Person; own: boolean 
   const shut = () => setOpen(null);
   return (
     <article className="door-person door-person-a" style={dyeOf(person.dye)} data-own={own || undefined} data-door-person={person.id}>
+      {note}
       <div className="door-person-first">
         {own ? (
           <button type="button" className="door-person-face" onClick={() => setOpen('face')} aria-label="Your face: change it" data-door-change="face" data-explain="Changes your picture or your colour.">
             <Face of={person} large />
-            <span className="door-touch">CHANGE</span>
+            <span className="door-touch">ANOTHER FACE</span>
           </button>
         ) : (
           <div className="door-person-face">
@@ -41,7 +42,6 @@ export default function PersonA({ person, own }: { person: Person; own: boolean 
         ) : null}
         <Lately person={person} own={own} />
       </div>
-      {note}
       {open === 'face' ? (
         <DoorSheet title="YOUR FACE" onClose={shut}>
           <FaceLookUp how="grid" taken={person.picture} onTake={(picture) => keep({ picture })} />

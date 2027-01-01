@@ -36,6 +36,7 @@ export function InPlace({ value, empty, label, max, className, big = false, onKe
     on.style.height = `${on.scrollHeight}px`;
   }, [words]);
   return (
+    <label className="door-in-place-at">
     <textarea
       ref={field}
       rows={1}
@@ -65,6 +66,8 @@ export function InPlace({ value, empty, label, max, className, big = false, onKe
       }}
       data-door-words={label}
     />
+      <span aria-hidden="true">CHANGE</span>
+    </label>
   );
 }
 

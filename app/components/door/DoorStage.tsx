@@ -76,7 +76,10 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
       {me !== null && !onOwn && (!phone || deck) ? (
         <button type="button" className="door-me" onClick={() => (phone ? goDisc('/you') : router.push(own))} data-door-me data-explain="Opens your own page.">
           <Face of={me} />
-          <span>{me.name}</span>
+          <span>
+            {me.name}
+            <small>YOUR PAGE</small>
+          </span>
         </button>
       ) : null}
       {me !== null && !phone && person !== null ? (

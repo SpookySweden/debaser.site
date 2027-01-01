@@ -788,6 +788,12 @@
   white-space: nowrap;
 }
 
+.door-me small {
+  display: block;
+  font-size: var(--text-title);
+  text-align: left;
+}
+
 .door-me .door-face {
   flex: none;
   width: calc(var(--spacing-tap) * 1.1);
@@ -1035,13 +1041,37 @@
   font-size: var(--text-field-phone);
 }
 
+.door-in-place-at {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  border-bottom: var(--border-width-line) dotted currentColor;
+  cursor: text;
+}
+
+.door-in-place-at > span {
+  flex: none;
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+}
+
+/* (While one writes, the line under the words is whole and the word is not in the way.) */
+.door-in-place-at:focus-within {
+  border-bottom: var(--border-width-line) solid var(--who);
+}
+
+.door-in-place-at:focus-within > span {
+  visibility: hidden;
+}
+
 .door-in-place {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   resize: none;
   color: inherit;
   background: transparent;
   border: 0;
-  border-bottom: var(--border-width-line) dotted currentColor;
   border-radius: 0;
   min-height: var(--spacing-tap);
   padding: calc(var(--spacing) * 1) 0;
@@ -1053,7 +1083,6 @@
 
 .door-person .door-in-place:focus-visible {
   outline: none;
-  border-bottom: var(--border-width-line) solid var(--who);
 }
 
 .door-dotted {
@@ -1203,9 +1232,12 @@ button.door-person-face {
   flex: none;
 }
 
+/* (Under the bar at the top, over the picture: at the foot it lay over PLAY.) */
 .door-kept {
+  grid-column: 1 / -1;
   position: sticky;
-  bottom: calc(var(--spacing) * 4);
+  top: var(--spacing-tap);
+  z-index: var(--z-index-panel-stuck);
   height: 0;
   pointer-events: none;
 }
@@ -1213,7 +1245,7 @@ button.door-person-face {
 .door-kept p {
   position: absolute;
   right: calc(var(--spacing) * 3);
-  bottom: 0;
+  top: calc(var(--spacing) * 3);
   display: flex;
   align-items: center;
   padding-left: calc(var(--spacing) * 3);
