@@ -1012,7 +1012,7 @@ export function stepsIn(t: number, id: number, long: boolean): [number, number] 
 type Dots = { n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
 /** One step of a tiny ring: when it is, how the hole stands then (null: it isn't there), and its ring once it is worked out. */
 type Step = { at: number; shown: Shown | null; dots?: Dots; from?: From; whole?: Dots; carried?: true };
-/** `whole`: every dot where it truly is, not the one that is seen in each cell: those widened would leave whole rows and columns empty. `carried`: with its hole, from another view (`carried`). What a step's dots were worked out for: where the hole's middle was, its half width, how wide the map. `part`: not all of its ring was on the picture, so some of it may not have been asked for. */
+/** `whole`: its dots where they truly are, the one that is seen in each half cell, not in each cell: those widened would leave whole rows and columns empty. `carried`: with its hole, from another view (`carried`). What a step's dots were worked out for: where the hole's middle was, its half width, how wide the map. `part`: not all of its ring was on the picture, so some of it may not have been asked for. */
 type From = { x: number; y: number; r: number; s: number; part: boolean };
 /** `is`, `next`: this step and the next (null: not asked for yet); `goes`: how far from one to the other the universe is, 0 to 1; `leaves`, `comes`: when each dot of this one goes and each of the next one comes. `laid`: all of it in the picture's cells (null: not known yet). `long`: from when to when it is known how long its steps are, and that. */
 type Tiny = { is: Step; next: Step | null; goes: number; leaves: Float32Array; comes: Float32Array; laid: TinyLaid | null; long: { from: number; is: boolean } };
@@ -1095,6 +1095,10 @@ function widens({ shown }: Step, from: From): (away: number) => number {
 }
 const NONE = new Float32Array(0);
 const dotsNow = (): Dots => { const { n } = DOTS; return { n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) }; };
+const dotsAgain = ({ n, x, y, z, light, ink, who }: Dots): void => {
+  for (const [to, from] of [[DOTS.x, x], [DOTS.y, y], [DOTS.z, z], [DOTS.light, light], [DOTS.ink, ink], [DOTS.who, who]] as const) to.set(from);
+  DOTS.n = n;
+};
 /** A step's ring, a dot for each cell one sees of it. */
 function worked(cycle: Cycle & HolePlaces, tinies: Tinies, step: Step): Dots {
   if (step.dots !== undefined) return step.dots;
@@ -1104,12 +1108,20 @@ function worked(cycle: Cycle & HolePlaces, tinies: Tinies, step: Step): Dots {
     Object.assign(CLIP, then.ws === 0 && then.hs === 0 ? { w: then.w, h: then.h } : { w: 0, h: 0 });
     for (const ring of step.shown.rings) ringOf(cycle, then, ring);
     CLIP.w = 0;
-    if (TINY.rolls && tinies.moved) step.whole = dotsNow();
-    onlySeen(then.ground);
+    const all = TINY.rolls && tinies.moved ? dotsNow() : null;
+    // (In the first picture of a view to the cell as if it stood; once it rolls, the finer ones alone.)
+    if (all === null || tinies.before === null) onlySeen(then.ground);
     tinies.worked += 1;
     const [{ x, y, r }] = step.shown.discs;
     const wide = r * roomAt(r) * 3.8;
     step.from = { x, y, r, s: then.s, part: !(x > wide && y > wide && x < then.w - wide && y < then.h - wide) && !(then.ws > 0 && then.hs > 0) };
+    if (all !== null) {
+      if (tinies.before === null) step.dots = dotsNow();
+      dotsAgain(all);
+      onlySeen(then.ground, true);
+      step.whole = dotsNow();
+      return (step.dots ??= step.whole);
+    }
   }
   return (step.dots = dotsNow());
 }
