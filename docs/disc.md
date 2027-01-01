@@ -74,7 +74,7 @@ The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on fo
   it is for what is playing. OPEN is tapped, or pulled up. Up on the words is kept for the sky.
 - **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
   the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
-  second, quick and one way, it is a flick: clockwise the next song, the other way the one before. PREV and NEXT at the foot do it by a tap.
+  second, quick and one way, it is a flick: to the left the next song, to the right the one before, as on the words. PREV and NEXT at the foot do it by a tap.
   In somebody else's room or broadcast nothing is moved or skipped. MUSIC's own record has the same hand.
 
 ### The scratch

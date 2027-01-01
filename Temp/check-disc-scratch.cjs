@@ -35,11 +35,11 @@ function check(name, run) {
 }
 
 /** A hand that follows `angleAt(ms)` for `ms`, a move every 8 ms, lifted `rest` ms after the last. */
-function moved(angleAt, ms, rest = 0) {
+function moved(angleAt, ms, rest = 0, [across, down] = [0, 0]) {
   const hand = new Hand(angleAt(0), 0);
   let t = 8;
   for (; t <= ms; t += 8) hand.move(angleAt(t), t);
-  hand.lift(t - 8 + rest);
+  hand.lift(t - 8 + rest, across, down);
   return hand;
 }
 
@@ -52,10 +52,12 @@ check('the hand has the song from its first move: back and forth ends where it b
   assert.equal(moved((t) => (1.5 * t) / 1000 + 0.02 * Math.sin(t / 9), 600).turns, 0, 'a shaking finger turns nothing round');
 });
 
-check('a flick is quick, short and one way: clockwise on, the other way back', () => {
-  for (const px of [1200, 1800, 3000]) for (const way of [1, -1]) assert.equal(moved((t) => (way * (px / 225) * t) / 1000, 120).flick, way, `${px} px/s`);
+check('a flick is quick, short and one way: to the left the next, to the right the one before, above the label and under it', () => {
+  // (Above the label a thumb going left turns the record against the clock, under it with it.)
+  for (const px of [1200, 1800, 3000]) for (const half of [1, -1]) for (const way of [1, -1]) assert.equal(moved((t) => (-way * half * (px / 225) * t) / 1000, 120, 0, [-way * px * 0.12, 20]).flick, way, `${px} px/s`);
+  assert.equal(moved((t) => (-8 * t) / 1000, 120, 0, [10, 200]).flick, 1, 'down the left side, as the left above');
   // As a thumb does it: slowly off, quickest at the end.
-  assert.equal(moved((t) => 0.9 * (t / 200) ** 2, 200).flick, 1, 'gathering speed');
+  assert.equal(moved((t) => 0.9 * (t / 200) ** 2, 200, 0, [200, 0]).flick, -1, 'gathering speed');
 });
 
 check('and a scratch is none of these', () => {

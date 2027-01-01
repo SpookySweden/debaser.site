@@ -932,20 +932,18 @@
   border-left: 0;
 }
 
-.disc-skipped {
+/* And says what it is. */
+.disc-keys p {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 5 + var(--spacing-tap) * 1.1);
-  z-index: var(--z-index-dock);
-  padding: calc(var(--spacing) * 2);
+  bottom: 100%;
   overflow: hidden;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-strong);
-  font-size: var(--text-title);
-  color: var(--dye-white);
-  background: var(--dye-black);
-  pointer-events: none;
+  font-size: var(--text-key);
+  color: var(--dye-black);
+  background: var(--disc-rim-dye);
 }

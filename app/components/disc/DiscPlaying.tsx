@@ -73,7 +73,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     let seen = true;
     let odd = false;
     // `heard`: the hand has the song itself (the scratch), and the song is moved once, when it lets go.
-    let grip: { id: number; last: number; at: number; asked: number; heard: boolean; hand: Hand | null } | null = null;
+    let grip: { id: number; last: number; at: number; asked: number; heard: boolean; hand: Hand | null; x: number; y: number } | null = null;
 
     const inks = () => {
       const paper = inkOf('--color-paper', [0, 0, 0]);
@@ -126,7 +126,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     };
     const down = (event: PointerEvent) => {
       if (grip !== null || live.current.length === 0 || (event.pointerType === 'mouse' && event.button !== 0)) return;
-      grip = { id: event.pointerId, last: fingerAngle(event), at: live.current.elapsed, asked: 0, heard: discAlive() && scratch.hold('song', angle, event.timeStamp), hand: discAlive() ? new Hand(angle, event.timeStamp) : null };
+      grip = { id: event.pointerId, last: fingerAngle(event), at: live.current.elapsed, asked: 0, heard: discAlive() && scratch.hold('song', angle, event.timeStamp), hand: discAlive() ? new Hand(angle, event.timeStamp) : null, x: event.clientX, y: event.clientY };
       speed = 0;
       element.setPointerCapture(event.pointerId);
       setHeld(grip.at);
@@ -154,7 +154,7 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
     };
     const up = (event: PointerEvent) => {
       if (grip === null || event.pointerId !== grip.id) return;
-      grip.hand?.lift(event.timeStamp);
+      grip.hand?.lift(event.timeStamp, event.clientX - grip.x, event.clientY - grip.y);
       const flick = event.type === 'pointerup' ? (grip.hand?.flick ?? 0) : 0;
       const gone = flick !== 0 && live.current.skip(flick);
       if (grip.heard) scratch.letGo(event.timeStamp, gone);

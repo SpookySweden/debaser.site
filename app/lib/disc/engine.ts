@@ -560,7 +560,7 @@ export class DiscEngine {
   private endPlay(grip: Grip, now: number, lifted: boolean) {
     const { hand } = grip;
     if (hand === null) return;
-    hand.lift(now);
+    hand.lift(now, grip.x - grip.startX, grip.y - grip.startY);
     this.recordSpeed = this.still ? 0 : Math.max(-FASTEST, Math.min(FASTEST, hand.speed));
     this.calls.hand?.up(now, lifted ? hand.flick : 0);
   }
@@ -797,13 +797,13 @@ export class DiscEngine {
     const half = ((this.nameWidth[i] ?? 0) * small) / 2;
     const room = layout.sideways ? layout.cx - layout.R : layout.w;
     const edge = Math.max(1, room / 2 - BESIDE_EDGE - half);
-    const far = Math.abs(along) * this.apart;
-    const gone = clamp01(far / edge);
+    // (The two cross halfway, each half its size: a swipe never leaves the words' place empty.)
+    const gone = clamp01(Math.abs(along));
     const top = layout.sideways ? layout.cy : layout.cy - layout.R;
     return {
-      x: room / 2 + Math.sign(along) * (Math.min(far, edge) + Math.max(0, Math.abs(along) - 1) * this.apart),
+      x: room / 2 + Math.sign(along) * (gone * edge + Math.max(0, Math.abs(along) - 1) * this.apart),
       y: mixOf(layout.sideways ? top : top - size * 0.4 - 16, layout.sideways ? top + size * 0.5 + 34 : top + 2, ease(gone)),
-      s: mixOf(1, small, ease(gone)),
+      s: mixOf(small, 1, (1 - gone) ** 1.8),
       up: 1 - gone,
     };
   }

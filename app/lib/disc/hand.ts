@@ -7,15 +7,15 @@
  */
 const TURN = Math.PI * 2;
 
-// What is a flick and what a scratch. These four are the feel of it.
+// What is a flick and what a scratch. These four numbers are the feel of it.
 /** A flick is over this soon after the finger came down (milliseconds). */
 export const FLICK_WITHIN = 320;
 /** It leaves the record at least this quick (radians a second; 4.5 is about 1000 pixels a second near the edge). */
 export const FLICK_SPEED = 4.5;
 /** And has gone at least this far (radians; about 60 pixels near the edge). */
 export const FLICK_FAR = 0.27;
-/** The way a record plays, clockwise, is on to the next: 1. Turned round, -1. */
-export const FLICK_ON = 1;
+/** To the left is on to the next, as on the words above and everywhere else on a phone: 1. Turned round, -1. */
+export const FLICK_LEFT = 1;
 
 /** 33 and a third turns a minute: one turn of the record is this much of the song, and turned at this speed it sounds as it should. */
 export const TURN_SECONDS = 1.8;
@@ -95,11 +95,12 @@ export class Hand {
     this.trail = [this.trail[this.trail.length - 1]];
   }
 
-  /** The finger has left the record. */
-  lift(at: number) {
+  /** The finger has left the record, so many pixels across and down from where it came. Flicked up or down at the record's side, it is the record's own way that counts. */
+  lift(at: number, across: number, down: number) {
     if (at - this.trail[this.trail.length - 1].at > SPEED_WINDOW) this.rest();
     const flicked = this.turns === 0 && at - this.downAt <= FLICK_WITHIN && Math.abs(this.speed) >= FLICK_SPEED && Math.abs(this.gone) >= FLICK_FAR;
-    this.flick = flicked ? ((Math.sign(this.speed) * FLICK_ON) as Flick) : 0;
+    const left = Math.abs(across) * 2 > Math.abs(down) ? -Math.sign(across) : -Math.sign(this.speed);
+    this.flick = flicked ? ((left * FLICK_LEFT) as Flick) : 0;
   }
 
   /** How fast the song goes as the hand leaves it: 1 is its own speed. */

@@ -39,8 +39,8 @@ const DIP_MS = 1400;
 /** How long the record rests on a place before its page is made ready behind it. */
 const WARM_MS = 260;
 
-/** How long a flick says which song it has gone to. */
-const SKIPPED_MS = 2200;
+/** How long a flick that could go nowhere says why. */
+const STUCK_MS = 2200;
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -150,8 +150,8 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const [laid, setLaid] = useState<Laid | null>(() => (first.path === '/' ? null : laidAt(first.path, first.search, null)));
   const [engine, setEngine] = useState<DiscEngine | null>(null);
   const [hint, setHint] = useState(false);
-  /** A flick has just gone on (1), back (-1), or why it could not. */
-  const [skipped, setSkipped] = useState<{ way: -1 | 1 | 'theirs' | 'alone' } | null>(null);
+  /** Why a flick has just gone nowhere. */
+  const [stuck, setStuck] = useState<{ why: 'theirs' | 'alone' } | null>(null);
   const keyboard = useKeyboard();
   const alive = useSyncExternalStore(aliveNever, discAlive, () => false);
   const firstKey = `${first.path}${first.search}`;
@@ -210,10 +210,10 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   const player = useMusicPlayer();
   useEffect(() => {
-    if (skipped === null) return;
-    const timer = window.setTimeout(() => setSkipped(null), SKIPPED_MS);
+    if (stuck === null) return;
+    const timer = window.setTimeout(() => setStuck(null), STUCK_MS);
     return () => window.clearTimeout(timer);
-  }, [skipped]);
+  }, [stuck]);
 
   // ---------------------------------------------------------------------------------- the engine
 
@@ -222,9 +222,9 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     calls.current = {
       flick: (way) => {
         if (player.track === undefined) return false;
-        const why = scratch.slips ? 'theirs' : player.queue.length < 2 && player.upNext.length === 0 ? 'alone' : way;
-        setSkipped({ way: why });
-        if (typeof why === 'string') return false;
+        const why = scratch.slips ? 'theirs' : player.queue.length < 2 && player.upNext.length === 0 ? 'alone' : null;
+        setStuck(why === null ? null : { why });
+        if (why !== null) return false;
         (way === 1 ? player.next : player.previous)();
         return true;
       },
@@ -607,13 +607,11 @@ export default function DiscShell({ first }: { first: { path: string; search: st
             <span>MORE PLACES</span>
           </button>
         )}
-        {alive && !open && skipped !== null && player.track !== undefined ? (
-          <p className="disc-skipped" role="status" data-disc-skipped={skipped.way}>
-            {skipped.way === 'theirs' ? 'THEIR MUSIC: ONLY THEY CAN SKIP IT' : skipped.way === 'alone' ? 'NO OTHER SONG IS WAITING' : `${skipped.way === 1 ? 'NEXT' : 'BEFORE'}: ${player.track.title}`}
-          </p>
-        ) : null}
         {alive && song !== null && !open ? (
           <div className="disc-key-right disc-keys" data-disc-free>
+            <p role="status" data-disc-song>
+              {stuck === null ? song.title : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
+            </p>
             <button type="button" className="disc-key" onClick={() => calls.current.flick(-1)} data-disc-prev data-explain="Goes back to the song before this one.">
               PREV
             </button>
