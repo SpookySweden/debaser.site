@@ -1,0 +1,162 @@
+/**
+ * EVERY SPECK A SUN, step 1: the crowd of suns on the way to one sun of a spiral galaxy. Each dot of it is a sun of its own, with an address (`suns-by-address.ts` is the law), none is kept, and the light of those too faint to be told
+ * apart is the galaxy's own body behind them, as it always was, less what these carry of it (`CARRIED`). Switched OFF: every picture is as it was, cell for cell.
+ *
+ * It is there where one is among a galaxy's suns, and not from outside: `HEARTH` is its picture there. As it comes, the old far stars go, which were no places.
+ */
+import { type Palette, dye } from '../engine';
+import { livedBy } from '../starfieldplus/sun-now';
+import type { StarState } from '../starfieldplus/state';
+import type { Camera } from '../starfieldplus/universe';
+import type { Field } from './field';
+import { LY_PER_UNIT } from './layout';
+import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
+import { CROWD } from './suns-by-address-kernel';
+
+/** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
+export const LIGHT = 1.25;
+/**
+ * POINT OR GLOW, NEVER BOTH: how much of the body's light is in suns that stand here by themselves. Its grains begin some 5,750 light-years off (`body.ts` BODY_NEAR); so far off only the four greatest kinds still show one by one, and by
+ * Allen's table they give 6 in 100 of a disc's light. (Nearer there is no body, and all the light is these suns'.)
+ */
+export const CARRIED = 0.06;
+export const ANY_SUN = {
+  on: false as boolean,
+  /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
+  shines: 850,
+  faint: 0.26,
+  /** The widest one spills over its dot (in dots), and how hard its edge is. */
+  spill: 13,
+  crisp: 1.15,
+  /** How thick the dust is that lies before them. */
+  dust: 6,
+  /** Nearer than so many light-years one goes out softly as it is passed. */
+  near: 9,
+  /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
+  passes: 0.3,
+  /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
+  from: 9000,
+  whole: 3500,
+};
+
+type Kernel = {
+  readonly memory: WebAssembly.Memory;
+  open(): number; window(cells: number): number; at(what: number): number; begin(): void; galaxy(): void; named(): void; told(what: number): number;
+  sky(w: number, h: number): void; deal(kind: number, w: number, h: number): void; lay(w: number, h: number): void;
+};
+let kernel: Kernel | null | undefined;
+function open(): Kernel | null {
+  if (kernel !== undefined) return kernel;
+  try {
+    kernel = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(CROWD), (c) => c.charCodeAt(0)))).exports as unknown as Kernel;
+    if (kernel.open() === 0) kernel = null;
+  } catch {
+    kernel = null;
+  }
+  return kernel;
+}
+const floats = (k: Kernel, what: number, many: number): Float32Array => new Float32Array(k.memory.buffer, k.at(what), many);
+const longs = (k: Kernel, what: number, many: number): Float64Array => new Float64Array(k.memory.buffer, k.at(what), many);
+
+const TABLES = new WeakMap<object, Tables>();
+/** The tables of a galaxy, made once and kept as long as its map is. */
+export function tablesFor(field: Field): Tables {
+  return TABLES.get(field) ?? (made(field, SIDE) as Tables);
+}
+/** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 50 to 70 ms.) */
+const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 4;
+function made(field: Field, rows: number): Tables | null {
+  let by = BEGUN.get(field);
+  if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT)));
+  const t = by(rows);
+  if (t !== null) { TABLES.set(field, t); BEGUN.delete(field); }
+  return t;
+}
+
+/** How much of its paleness a faint sun's ink loses. */
+const DEEP = 0.6;
+/** The inks, each mixed of the page's own dyes: sixteen hot ones, sixteen swollen ones. */
+const HOT = [['light-blue', 'white', 0.35], ['white', 'light-blue', 0.2], ['light-blue', 'white', 0.1], ['white', 'vellum', 0.3], ['light-blue', 'white', 0.6], ['white', 'white', 0], ['vellum', 'white', 0.5], ['light-blue', 'royal-blue', 0.25]] as const;
+const COOL = [['tangerine', 'vellum', 0.35], ['tangerine', 'sepia-paper', 0.4], ['light-red', 'tangerine', 0.5], ['vellum', 'tangerine', 0.3], ['tangerine', 'white', 0.25], ['coral', 'tangerine', 0.6], ['sepia-paper', 'tangerine', 0.3], ['light-red', 'tangerine', 0.2]] as const;
+const now = { room: 0, of: null as Tables | null, inked: '' };
+function inked(k: Kernel, palette: Palette): void {
+  const key = `${dye(palette, 'tangerine')}|${dye(palette, 'light-blue')}|${dye(palette, 'vellum')}|${dye(palette, 'white')}`;
+  if (now.inked === key) return;
+  now.inked = key;
+  const out = floats(k, 3, 64 * 4);
+  const put = (n: number, [a, b, much]: readonly [Parameters<typeof dye>[1], Parameters<typeof dye>[1], number]): void => {
+    const [p, q] = [dye(palette, a), dye(palette, b)];
+    const ink = [0, 8, 16].map((c) => ((p >>> c) & 255) * (1 - much) + ((q >>> c) & 255) * much), least = Math.min(...ink), most = Math.max(...ink), deep = most / Math.max(1, most - DEEP * least);
+    // (And 32 on, the same ones deeper, for the faint: a pale ink made dark is grey.)
+    for (let c = 0; c < 3; c += 1) [out[n * 4 + c], out[(n + 32) * 4 + c]] = [ink[c], (ink[c] - DEEP * least) * deep];
+  };
+  for (let n = 0; n < 16; n += 1) { put(n, HOT[n % 8]); put(16 + n, COOL[n % 8]); }
+}
+
+/** How far the nearest of today's suns is, in light-years. */
+function nearestLy(state: StarState, camera: Camera): number {
+  let near = Infinity;
+  for (const s of state.systems) near = Math.min(near, (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 + (s.z - camera.z) ** 2);
+  return Math.sqrt(near) * LY_PER_UNIT;
+}
+
+/** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. (A browser without the kernel keeps today's sky: nothing goes where nothing would come.) */
+export function crowdShare(state: StarState, camera: Camera, outside: number): number {
+  const field = state.portrait?.field as unknown as Field | undefined;
+  if (!ANY_SUN.on || state.features.omega !== true || field?.kind !== 'spiral' || livedBy(state) === null || open() === null) return 0;
+  const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
+  const share = t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
+  if (share <= 0 && !TABLES.has(field)) made(field, ROWS);
+  return share;
+}
+
+/** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, and its address. */
+export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly anew: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly address: Float64Array } | null {
+  const k = open();
+  if (k === null) return null;
+  const many = k.told(0);
+  k.named();
+  return { many, dealt: k.told(1), boxes: k.told(2), anew: k.told(3), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many).map((n) => n & 31), address: longs(k, 12, many) };
+}
+
+/** The inks as the kernel has them, four numbers each: 32, and 32 deeper (the checks). */
+export function inksNow(): Float32Array {
+  const k = open();
+  return k === null ? new Float32Array(256) : floats(k, 3, 256);
+}
+
+/** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
+export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, palette: Palette, ground: number, share: number): void {
+  const field = state.portrait?.field as unknown as Field | undefined, lived = livedBy(state), k = open();
+  if (share <= 0 || field === undefined || lived === null || k === null) return;
+  const t = tablesFor(field);
+  if (now.room !== w * h) {
+    if (k.window(w * h) === 0) return;
+    now.room = w * h;
+  }
+  if (now.of !== t) {
+    new Uint16Array(k.memory.buffer, k.at(4), t.lies.length).set(t.lies);
+    new Uint8Array(k.memory.buffer, k.at(5), t.dust.length).set(t.dust);
+    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], 0], n * 8));
+    // (Nothing the kernel keeps from one picture to the next is from another galaxy.)
+    k.galaxy();
+    now.of = t;
+  }
+  inked(k, palette);
+  const P = floats(k, 0, 64);
+  P[13] = share;
+  P[18] = ANY_SUN.spill;
+  P[19] = ANY_SUN.faint;
+  P[21] = ANY_SUN.crisp;
+  P[24] = ANY_SUN.dust;
+  P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
+  new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
+  longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
+  k.begin();
+  k.sky(w, h);
+  for (let n = 0; n < KINDS.length; n += 1) k.deal(n, w, h);
+  const picture = new Uint32Array(k.memory.buffer, k.at(6), w * h);
+  picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
+  k.lay(w, h);
+  pixels.set(picture);
+}

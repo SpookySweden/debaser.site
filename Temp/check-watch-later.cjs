@@ -443,7 +443,7 @@ const kept = (item) => {
     assert.match(read('app/layout.tsx'), /<WatchLaterDoneKeeper \/>/, 'the keeper that hears a finish is mounted for every page');
     const keeper = read('app/components/WatchLaterDoneKeeper.tsx');
     for (const heard of ['subscribeToFloatingClock', 'onFloatingEnded', 'subscribeToFinished', 'watchTracker']) assert.ok(keeper.includes(heard), `the keeper hears ${heard}`);
-    assert.match(read('app/components/WatchRoom.tsx'), /if \(entry\?\.link\) noteLinkFinished\(entry\.link\.url\);\n\s*moveOn\(false\);/, "a room's screen reaching its end says so");
+    assert.match(read('app/components/WatchRoom.tsx'), /if \(entry\?\.link\) noteLinkFinished\(entry\.link\.url\);[\s\S]{0,400}?\n\s*moveOn\(false\);\n\s*\}/, "a room's screen reaching its end says so");
     assert.match(read('app/components/WatchLaterShelf.tsx'), /<DonePart things=\{finished\}/, 'the list draws its DONE part');
     assert.match(read('app/components/WatchLaterKey.tsx'), /data-watch-later-done/, 'and the ✓ key');
     for (const file of ['app/components/media-card/card-sections.tsx', 'app/components/MediaGridCard.tsx']) assert.match(read(file), /<CardTakeOutKey item=\{item\}/, `${file} draws × and ✓ together`);

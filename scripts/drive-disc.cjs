@@ -238,16 +238,17 @@ const PARTS = {
     ok('a pull up at the top of the record opens it', (await until(async () => (await say.near()) === 'open')) === true && (await say.address()) === '/m/disc/media', await say.address());
     await sleep(900);
     await look(page, 'pulled-open');
-    await swipe([195, 790], [195, 560], 220);
-    ok('a pull up on the dome brings the whole record back', (await until(async () => (await say.near()) === 'deck')) === true && (await say.address()) === '/m/disc', await say.address());
+    await swipe([120, 30], [120, 260], 220);
+    ok("a pull down on the place's head brings the whole record back", (await until(async () => (await say.near()) === 'deck')) === true && (await say.address()) === '/m/disc', await say.address());
     await page.tap('[data-disc-hub]');
     await until(async () => (await say.near()) === 'open');
-    await swipe([300, 800], [150, 790], 160);
+    await sleep(500);
+    await page.locator('.disc-part').nth(1).tap();
     await until(async () => (await say.address()) !== '/m/disc/media');
     await say.atRest();
-    ok('a swipe on the dome turns to the next part', /type=video/.test(await say.address()), await say.address());
-    await page.tap('[data-disc-back]');
-    ok('the first tap after a swipe is heard', (await until(async () => (await say.near()) === 'deck', 4000)) === true, await say.address());
+    ok('a word in the head turns to its part', /type=video/.test(await say.address()), await say.address());
+    await page.tap('[data-disc-home]');
+    ok('HOME brings the whole record', (await until(async () => (await say.near()) === 'deck', 4000)) === true, await say.address());
     await page.goForward();
     await until(async () => (await say.near()) === 'open');
     await say.atRest();
@@ -278,7 +279,7 @@ const PARTS = {
     for (let turn = 0; turn < 2; turn += 1) await swipe([mid[0] - 100, mid[1]], [mid[0], mid[1] - 100], 200, 120);
     await sleep(400);
     ok('turning the record by hand goes on in the song', Number(/(\d+):(\d+)/.exec(await clock())[2]) >= Number(/(\d+):(\d+)/.exec(before)[2]) + 5, `${before} then ${await clock()}`);
-    await page.tap('.disc-hub-back', { force: true }).catch(() => page.locator('[data-disc-hub]').evaluate((node) => node.click()));
+    await page.tap('[data-disc-home]');
     await until(async () => (await say.near()) === 'deck');
     await sleep(900);
     await look(page, 'deck-with-song');
@@ -301,9 +302,10 @@ const PARTS = {
     await look(page, 'post');
     await page.tap('[data-disc-back]');
     ok('BACK leads to the board again', (await until(async () => (await say.address()) === '/m/disc/forum')) === true, await say.address());
+    await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
     const other = await page.context().newPage();
     await other.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
-    ok('/m itself is as it was', (await until(() => other.evaluate(() => document.querySelector('.phone-thumb-bar') !== null && document.querySelector('[data-disc]') === null))) === true);
+    ok('the older layout (OLDER PHONE VIEW) is as it was', (await until(() => other.evaluate(() => document.querySelector('.phone-thumb-bar') !== null && document.querySelector('[data-disc]') === null))) === true);
     await look(other, 'm-unchanged');
   },
 
@@ -387,7 +389,7 @@ const PARTS = {
       addEventListener('pointermove', put, true);
       for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { dot.style.opacity = '0'; }, 120), true);
     });
-    await page.locator('[data-disc-hub]').evaluate((node) => node.click());
+    await page.tap('[data-disc-home]');
     await until(async () => (await say.near()) === 'deck');
     await sleep(800);
     const frames = [];
@@ -419,9 +421,9 @@ const PARTS = {
     for (let i = 0; i <= 80; i += 1) { const a = (i / 80) * Math.PI * 2.2; await touch('touchMove', mid[0] + 105 * Math.cos(a), mid[1] + 105 * Math.sin(a)); await sleep(14); }
     await touch('touchEnd');
     await sleep(900);
-    await swipe([270, 795], [150, 785], 200);
+    await page.locator('.disc-part').nth(1).tap();
     await sleep(1500);
-    await swipe([195, 790], [195, 540], 420);
+    await swipe([120, 30], [120, 330], 420);
     await deck();
     await sleep(1200);
     await swipe([260, 455], [150, 455], 190);
@@ -438,7 +440,7 @@ const PARTS = {
       await sleep(1700);
       await page.tap('[data-disc-back]');
       await sleep(1200);
-      await page.tap('[data-disc-back]');
+      await page.tap('[data-disc-home]');
       await deck();
       await sleep(900);
     }
@@ -509,7 +511,7 @@ const PARTS = {
       await until(async () => (await say.near()) === 'open');
       await sleep(1200);
       await look(page, `${width}-open`);
-      const small = await page.evaluate(() => [...document.querySelectorAll('.disc-key, .disc-part, .disc-page[data-up] :is(a[href], button, input)')].filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden').map((n) => ({ words: (n.textContent || n.getAttribute('aria-label') || n.tagName).trim().slice(0, 20), h: n.offsetHeight })).filter((n) => n.h < 44));
+      const small = await page.evaluate(() => [...document.querySelectorAll('.disc-key, .disc-word, .disc-part, .disc-page[data-up] :is(a[href], button, input)')].filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden').map((n) => ({ words: (n.textContent || n.getAttribute('aria-label') || n.tagName).trim().slice(0, 20), h: n.offsetHeight })).filter((n) => n.h < 44));
       ok(`${width}x${height}: a page fits, every key 44 px`, (await sideways(page)) <= 1 && small.length === 0, `${await sideways(page)}px ${JSON.stringify(small.slice(0, 6))}`);
       await context.close();
     }
@@ -518,11 +520,11 @@ const PARTS = {
     await typing.page.locator('.disc-page[data-up] input').first().focus();
     await typing.page.setViewportSize({ width: 390, height: 430 });
     await sleep(700);
-    const aside = await typing.page.evaluate(() => getComputedStyle(document.querySelector('.disc-dome')).display);
+    const aside = await typing.page.evaluate(() => getComputedStyle(document.querySelector('.disc-key, .disc-head .disc-parts') ?? document.querySelector('.disc-dome')).display);
     await look(typing.page, 'typing');
     await typing.page.setViewportSize({ width: 390, height: 844 });
     await sleep(500);
-    ok('the dome steps aside for the keyboard and comes back', aside === 'none' && (await typing.page.evaluate(() => getComputedStyle(document.querySelector('.disc-dome')).display)) !== 'none');
+    ok('the record steps aside for the keyboard and comes back', aside === 'none' && (await typing.page.evaluate(() => getComputedStyle(document.querySelector('.disc-dome')).display)) !== 'none');
     const quiet = await phone(browser, { still: true });
     await quiet.go('/m/disc');
     await quiet.page.focus('[data-disc]');
@@ -550,7 +552,9 @@ const PARTS = {
   },
 };
 
-(async () => {
+module.exports = { phone, until, sleep, ok, look, sheet, sheetOf, sideways, results, errors, SHOTS, PART, THEME, SIDE_A, SIDE_B, args, findChrome, chromium };
+
+if (require.main === module) (async () => {
   if (PARTS[PART] === undefined) {
     console.error(`drive-disc: no part ${PART}`);
     process.exit(2);

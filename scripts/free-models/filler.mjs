@@ -227,7 +227,8 @@ export async function gameMapRound({ board, root, passed, stale = staleFiles, ma
 /**
  * The jobs in order (queued drafts, the night shift, the changelog and nightly lists, code map, then tagging); the first that has work does one piece of it, and a job with
  * nothing to do is left alone for a while. `holdsCard`: the filler takes the card's lock for it. Drafts and the code map
- * must not: they ask through the switchboard, and the local provider takes the lock itself.
+ * must not: they ask through the switchboard, and the local provider takes the lock itself. `withoutPc`: it needs no
+ * gaming PC, so it takes its turn whatever the card does.
  */
 export function makeJobs({ pc, state, board, root = ROOT }) {
   const failed = new Map();
@@ -241,8 +242,8 @@ export function makeJobs({ pc, state, board, root = ROOT }) {
   };
   return [
     { name: 'drafts', holdsCard: false, restMinutes: 1, run: () => alone(queue, draft) },
-    // The whole check suite, once a night when owed: it starts the run on the gaming PC and returns, so the card carries on.
-    { name: 'night checks', holdsCard: false, restMinutes: 10, run: nightShift({ board, root }) },
+    // The whole check suite, once a night when owed: it sends it to GitHub and returns, so the filler carries on.
+    { name: 'night checks', holdsCard: false, withoutPc: true, restMinutes: 10, run: nightShift({ board, root }) },
     // The /admin/ops lists. Each says at once when it has nothing due, so they come before the long code map.
     { name: 'changelog', holdsCard: false, restMinutes: 30, run: () => changelog({ board, root }) },
     { name: 'bug hunt', holdsCard: false, restMinutes: 30, run: () => bugHunt({ board, root }) },
@@ -284,6 +285,17 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     }
     if (stopped) say('filler: carrying on');
     stopped = false;
+    // The night shift uses GitHub, not the PC: a PC that is off, or has a game on it, holds nothing of it back.
+    for (const job of jobs.filter((j) => j.withoutPc && (resting.get(j.name) ?? 0) < Date.now())) {
+      let worked = false;
+      try {
+        worked = await job.run();
+      } catch (error) {
+        say(`filler: ${job.name} failed (${error.name})`);
+      }
+      if (worked) say(`filler: ${clock()} ${job.name} did some work`);
+      else resting.set(job.name, Date.now() + job.restMinutes * MINUTE);
+    }
     const probe = await pc.probe();
     // Said once each way. A PC that cannot be reached says nothing about the game, so nothing changes then.
     if (probe) {
@@ -301,7 +313,7 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     }
     // The card is free too: the hosted code map still takes its one file a minute beside it.
     if (!once && Date.now() - hostedAt >= MINUTE) await hostedTurn();
-    const job = jobs.find((j) => (resting.get(j.name) ?? 0) < Date.now());
+    const job = jobs.find((j) => !j.withoutPc && (resting.get(j.name) ?? 0) < Date.now());
     if (!job) {
       if (once) return say('filler: nothing to do.');
       await pause(5 * MINUTE);

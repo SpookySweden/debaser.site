@@ -146,6 +146,8 @@ function rollIn(state, place) {
 }
 /** What the marks put on the picture: the line's cells and the words', by their colours. */
 function marks(state, env) {
+  // (In the first picture of a view the tiny rings of ONE BLACK HOLE are at their last step, from the second on between that and the next: `TINY` in `one-hole-map.ts`. So the view is drawn once before the two that are compared.)
+  engine.render(state, VALUES, new Uint32Array(w * h), PALETTE, env);
   const px = new Uint32Array(w * h);
   engine.render(state, VALUES, px, PALETTE, env);
   MM.MAP_MARKS.on = false;

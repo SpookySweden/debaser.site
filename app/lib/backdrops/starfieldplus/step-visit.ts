@@ -22,7 +22,8 @@ import {
 import { rideOrbit } from './storms';
 import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
-import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
+import { pickerHas } from './picker';
+import { flyFromWorld, flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
   rulerAt, stretched, tipPitch, turnToward, visitAt, visitTarget,
@@ -139,7 +140,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (k >= 1 && visit.heart?.truly !== undefined) [camera.x, camera.y, camera.z] = [target.x - fx * distance, target.y - fy * distance, target.z - fz * distance];
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
-    else if (visit.planet >= 0 && nearly('way') && !state.rushing) flyToWorld(state, visit, camera, target, [fx, fy, fz], distance);
+    else if (visit.planet >= 0 && (nearly('way') || pickerHas('glide')) && !state.rushing) flyToWorld(state, visit, camera, target, [fx, fy, fz], distance);
+    else if (visit.left !== undefined && visit.planet < 0 && visit.spot === undefined && pickerHas('glide') && !state.rushing) flyFromWorld(state, visit, camera, target, [fx, fy, fz], distance);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
   if (k >= 1 && visit.way !== undefined) standOnWay(state, visit, camera, target, distance);

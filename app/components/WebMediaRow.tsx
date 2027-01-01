@@ -18,6 +18,7 @@ import { contentLanguage } from '../lib/web/language';
 import { burnedInSubtitles } from '../lib/web/subtitles';
 import AudioSubsFlags from './AudioSubsFlags';
 import { useKinoSources, WATCH_PLAYER_BOX, WATCH_PLAYING_LINE, WatchList, watchCount } from './KinoSources';
+import KinoSeriesAdd from './KinoSeriesAdd';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import WatchInRoomKey from './WatchInRoomKey';
 import FindInRoomKey from './FindInRoomKey';
@@ -47,7 +48,7 @@ const BIG_KEY = `${PLATE_LARGE} min-h-tap`;
 type Phase = 'closed' | 'asking' | 'down' | 'unasked';
 
 /** What the row had picked, kept with the playing video so the row can draw itself again when the reader comes back. */
-type RowPicks = { server: MediaServerId; partIndex: number; season: number | undefined; episode: number | undefined; whole: boolean; all?: boolean };
+type RowPicks = { server: MediaServerId; partIndex: number; season: number | undefined; episode: number | undefined; whole: boolean; all?: boolean | 'season' };
 
 /** Asks our route whether a server answers. null: our own route could not be asked (offline, too many asks). */
 async function serverAnswers(server: MediaServerId): Promise<boolean | null> {
@@ -419,6 +420,10 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
               onPickSeason={(s) => { setPickedSeason(s); setPickedEpisode(1); }}
               onPickEpisode={setPickedEpisode}
             />
+          ) : null}
+          {/* A season or the whole series into your room, as one block. */}
+          {action === undefined && title?.type === 'tv' ? (
+            <KinoSeriesAdd title={item.title} tmdbId={title.tmdbId} seasons={details?.seasons ?? []} lastAired={details?.lastAired} />
           ) : null}
           <TmdbCredit />
         </div>

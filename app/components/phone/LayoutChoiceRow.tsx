@@ -10,13 +10,13 @@ import { explain } from '../../lib/ui/explain';
 /**
  * LAYOUT in the desktop's PREFERENCES (R1201-18 commit 3; Luke, 2026-12-01: "make it an option in preferances too tho"),
  * directly under BACKGROUND: one line, `LAYOUT [ AUTO ] [ PHONE ] [ DESKTOP ]` (the full names wrapped in the 384px
- * window; each key keeps its full name, AUTOMATIC, PHONE VIEW, DESKTOP VIEW, for a screen reader), the same three choices
+ * window; each key keeps its full name, AUTOMATIC, OLDER PHONE VIEW, DESKTOP VIEW, for a screen reader), the same three choices
  * as the phone's SETTINGS, with their sentences as each key's EXPLAIN words. At every width, not `hidden sm:block`: a phone
  * on the desktop view needs it most. The one that is on is filled (a shape, not only a colour) and `aria-current`; none
  * is marked while the page is made on the server, which cannot see this browser's cookie.
  *
- * Plain links through `/m/switch`, which saves the choice and sends the reader on: PHONE VIEW to the phone's HOME (the
- * desktop addresses other than `/`, `/account` and `/media` stay desktop pages), the other two back to this page.
+ * Plain links through `/m/switch`, which saves the choice and sends the reader on: PHONE to the older phone
+ * layout's HOME, the other two back to this page (which a phone on AUTOMATIC is then shown on THE DISC).
  */
 export default function LayoutChoiceRow() {
   const on = useLayoutChoice();

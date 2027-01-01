@@ -66,6 +66,8 @@ const CYCLE = 1169;
 const hB = harness(rel(baseOut), CYCLE, SIZE);
 const hM = harness(rel(mineOut), CYCLE, SIZE);
 const lib = (out, f) => require(path.join(out, 'backdrops', 'cyclical', f));
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+for (const out of [baseOut, mineOut]) lib(out, 'one-hole.js').ONE_HOLE.on = true;
 const ST = lib(mineOut, 'stamps.js');
 const S = lib(mineOut, 'sim.js');
 const G = lib(mineOut, 'galaxies.js');
@@ -178,6 +180,16 @@ function loneOf(c, dot) {
   }
   return -1;
 }
+/** Whether a hole bends what is seen at (`x`, `y`): a galaxy's light comes from elsewhere there (ONE BLACK HOLE, 1 January 2027). */
+const OH = lib(mineOut, 'one-hole.js');
+const OM = lib(mineOut, 'one-hole-map.js');
+const bentAt = (x, y) => OM.LAST.shown.some(({ lenses }) => lenses.some((l) => Math.hypot(x - l.x, y - l.y) <= l.r * OH.BENDS + 1));
+let bent = 0;
+/** And the galaxies a hole bends, held back from the crowd and laid one by one (`one-hole-deep.ts`): where each stands, and how far it reaches. */
+const OD = lib(mineOut, 'one-hole-deep.js');
+const { layHeld } = OD;
+let held = [];
+OD.layHeld = (px, all, i, x, y, off, reach, draw) => { held.push([x, y, reach + 1]); return layHeld(px, all, i, x, y, off, reach, draw); };
 const views = [];
 {
   let stamped = 0;
@@ -185,6 +197,7 @@ const views = [];
   let apart = 0;
   for (const [f, k] of [[F0, knot0], [F1, knot1], [F2, knot2]]) {
     for (const z of [20, 32]) {
+      held = [];
       const [b, m] = both(f, k.x, k.y, z);
       const c = crowdNow();
       stamped += c.stamped;
@@ -195,13 +208,16 @@ const views = [];
         const y = Math.floor(i / W) + 0.5;
         let inside = false;
         for (let j = 0; !inside && j < c.n; j += 1) inside = Math.hypot(x - c.x[j], y - c.y[j]) <= reachOf(c, j);
-        if (!inside) outside += 1;
+        for (const [hx, hy, reach] of held) inside ||= Math.hypot(x - hx, y - hy) <= reach;
+        if (!inside && bentAt(x, y)) bent += 1;
+        else if (!inside) outside += 1;
       }
       views.push({ f, k, z, b, m, c: { ...c, pot: Float32Array.from(c.dot.slice(0, c.n), (d) => (d >= 0 ? hM.state.cosmos.rails.potential[d] : 0)), dot: c.dot.slice(0, c.n), x: c.x.slice(0, c.n), y: c.y.slice(0, c.n), r: c.r.slice(0, c.n), zoom: c.zoom.slice(0, c.n), trait: c.trait.slice(0, c.n), colour: c.colour.slice(0, c.n), light: c.light.slice(0, c.n), stampedDots: (c.stampedDots ?? []).slice(0, c.stamped), stampedStamps: (c.stampedStamps ?? []).slice(0, c.stamped) } });
     }
   }
   ok(stamped > 0 && apart > 0, `2. STAMPS ON: galaxies are stamped (${stamped} over four views) and the picture changes (${apart} cells)`);
-  ok(outside === 0, `2. and only inside the galaxies: every changed cell is in some galaxy's reach (${outside} outside)`);
+  ok(outside === 0, `2. and only inside the galaxies: every changed cell is in some galaxy's reach, or where a hole bends a galaxy's light to (${bent}; ${outside} outside)`);
+  ok(bent < apart * 0.05, `2. and few are bent there (${bent} of ${apart})`);
 }
 // A lone stamped galaxy: its halo is the oval's, its core the core's colour.
 let lone = null;

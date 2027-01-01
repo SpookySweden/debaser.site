@@ -5,6 +5,7 @@ import { formatClock } from '../lib/audio/format';
 import { postedTrackAsAudio } from '../lib/audio/forum-tracks';
 import { normaliseAudioTags } from '../lib/audio/tags';
 import type { ForumTrack } from '../lib/forum/types';
+import { offDisc } from '../lib/disc/address';
 import { armPlayContext } from '../lib/history/plays';
 import { PLATE } from '../lib/ui/controls';
 import AudioTagPill from './AudioTagPill';
@@ -55,7 +56,7 @@ export default function InlineTrackPlayer({ track, poster, origin, compact = fal
     }
 
     // HISTORY (SPEC-history.md): this play is filed FROM A POST BY whoever posted it, with the thread to go back to.
-    armPlayContext({ how: 'post', addedByName: poster, whereLabel: origin ?? 'POST', whereHref: `${window.location.pathname}${window.location.search}` });
+    armPlayContext({ how: 'post', addedByName: poster, whereLabel: origin ?? 'POST', whereHref: `${offDisc(window.location.pathname)}${window.location.search}` });
     player.play(postedTrackAsAudio(track, poster));
   }
 

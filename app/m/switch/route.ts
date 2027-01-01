@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { deviceOf } from '../../lib/phone/device-server';
+import { layoutForward } from '../../lib/phone/forward';
 import { LAYOUT_COOKIE, LAYOUT_COOKIE_MAX_AGE, layoutCookieValue, parseLayoutSwitch, phoneViewChoice, safeNext } from '../../lib/phone/layout-choice';
 
 /**
@@ -29,10 +30,14 @@ function forwardTo(path: string): NextResponse {
 export function GET(request: NextRequest) {
   const asked = parseLayoutSwitch(request.nextUrl.searchParams.get('to'));
   if (asked === null) return forwardTo('/m');
-  const choice = asked === 'phone-view' ? phoneViewChoice(deviceOf(request).mobile) : asked;
+  const device = deviceOf(request);
+  const choice = asked === 'phone-view' ? phoneViewChoice(device.mobile) : asked;
   // Belt and braces: whatever the address said, the reader stays on this site.
   const target = pathOnThisSite(safeNext(request.nextUrl.searchParams.get('next'), choice)) ?? pathOnThisSite(safeNext(null, choice)) ?? '/m';
-  const response = forwardTo(target);
+  // Straight to where the choice just made sends that address (AUTOMATIC on a phone: the record), not there by way of /m.
+  const at = new URL(target, `${THIS_SITE}/`);
+  const onward = layoutForward({ pathname: at.pathname, search: at.search, choice, ...device });
+  const response = forwardTo(onward === null ? target : `${onward}${at.hash}`);
   const value = layoutCookieValue(choice);
   // AUTOMATIC takes the cookie away: no choice saved, the browser's own report decides.
   response.cookies.set(LAYOUT_COOKIE, value ?? '', { path: '/', maxAge: value === null ? 0 : LAYOUT_COOKIE_MAX_AGE, sameSite: 'lax' });

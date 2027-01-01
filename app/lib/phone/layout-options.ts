@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { layoutChoiceFromCookies, type LayoutChoice } from './layout-choice';
+import { AUTOMATIC_OPENS, layoutChoiceFromCookies, type LayoutChoice, type PhoneDoor } from './layout-choice';
 
 /**
  * The words of the LAYOUT choice (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices default, they can
@@ -14,18 +14,19 @@ import { layoutChoiceFromCookies, type LayoutChoice } from './layout-choice';
  */
 export type LayoutOption = { choice: LayoutChoice; label: string; short: string; words: string };
 
-export const LAYOUT_OPTIONS: readonly LayoutOption[] = [
+/** The words follow what AUTOMATIC opens (AUTOMATIC_OPENS), so the way back is that one line. */
+export const layoutOptions = (opens: PhoneDoor): readonly LayoutOption[] => [
   {
     choice: 'auto',
     label: 'AUTOMATIC',
     short: 'AUTO',
-    words: 'Follows what your browser reports: the phone view on a phone, the desktop on a computer or a tablet, or once the browser\'s "Desktop site" is ticked.',
+    words: `Follows what your browser reports: ${opens === 'disc' ? 'THE DISC, the record you turn,' : 'the phone view'} on a phone, the desktop on a computer or a tablet, or once the browser's "Desktop site" is ticked.`,
   },
   {
     choice: 'phone',
-    label: 'PHONE VIEW',
+    label: opens === 'disc' ? 'OLDER PHONE VIEW' : 'PHONE VIEW',
     short: 'PHONE',
-    words: 'Always the phone view in this browser, even on a tablet or with "Desktop site" ticked.',
+    words: opens === 'disc' ? 'Always the older phone pages in this browser, with the row of keys at the foot, even on a tablet or with "Desktop site" ticked.' : 'Always the phone view in this browser, even on a tablet or with "Desktop site" ticked.',
   },
   {
     choice: 'desktop',
@@ -34,6 +35,8 @@ export const LAYOUT_OPTIONS: readonly LayoutOption[] = [
     words: 'Always the desktop site in this browser, zoomed out on a phone. PHONE VIEW in a desktop window\'s title bar, or LAYOUT in PREFERENCES, comes back.',
   },
 ];
+
+export const LAYOUT_OPTIONS = layoutOptions(AUTOMATIC_OPENS);
 
 export const LAYOUT_KEPT = 'Kept in this browser only: your other phones and computers keep their own.';
 

@@ -14,20 +14,19 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const FILE = path.join('app', 'lib', 'backdrops', 'cyclical', 'sim.ts');
 const PLANTS = [
   ['a hole at its full size from nothing', 'cycle.n) * comeOf(cycle, f, k);', 'cycle.n) * 0 + (f >= cycle.holes[k].born ? 1 : 0);'],
-  ['its light round it at once', 'const span = ringOf(r) * come;', 'const span = ringOf(r);'],
-  ['its warm rim at once', 'const warmth = 0.6 * smooth(', 'const warmth = 0.6 * Math.max(1, '],
+  ['its ring and its bend as wide as it will be', '* grown, grown: (k) => grownOf(cycle, f, k),', '* grown, grown: () => 1,'],
+  ['only so many bend', 'const lenses = shown.flatMap(', 'const lenses = shown.slice(0, 6).flatMap(', 'one-hole-map.ts'],
   ['pointed at by the disc it will have', 'const r = Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1);', 'const r = Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1);'],
   ['the words on the disc it will have', 'Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1) + 1.5', 'Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1) + 1.5'],
   ['its pull on the web not told', ' grown: (k) => grownOf(cycle, rails.f, k), copiesOf };', ' copiesOf };'],
-  ['the biggest by mass, though not yet there', 'mass * grownOf(cycle, rails.f, k) : 0', 'mass : 0'],
   ['never grown', 'cycle.n) * comeOf(cycle, f, k);', 'cycle.n) * comeOf(cycle, f, k) * 0.8;'],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;
-  PLANTS.forEach(([name, from, to], n) => {
+  PLANTS.forEach(([name, from, to, other], n) => {
+    const FILE = path.join('app', 'lib', 'backdrops', 'cyclical', other ?? 'sim.ts');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'map-grows-'));
     try {
       fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(tmp, 'app', 'lib'), { recursive: true });
@@ -48,6 +47,8 @@ if (process.argv.includes('--plants')) {
 const P = require('./NIGHT-SKY/pictures.cjs');
 const { map } = require('./NIGHT-SKY/map-grows.cjs');
 const { L, E } = P;
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+L.of('cyclical/one-hole.ts').ONE_HOLE.on = true;
 const C = L.of('cyclical/cosmology.ts');
 const m = map();
 const { cycle, rails } = m.st.cosmos;
@@ -140,15 +141,22 @@ claim('its pull on the web and the streams into it are told how far it has grown
   assert.ok(now > 0.1 && now < 0.9 && frame?.grown?.(JUDGED[0]) === now, `${frame?.grown?.(JUDGED[0])}, and it is ${now} grown`);
 });
 claim('one just born takes no other hole\'s bend away', () => {
-  const B = L.of('starfieldplus/lensing.ts');
-  const { bendSky } = B;
-  // (A hole that feeds bends the sky as long as its meal lasts, whatever is born: left out here.)
-  const F = L.of('cyclical/hole-look.ts');
-  const { holeLookOf } = F;
-  F.holeLookOf = (...a) => ({ ...holeLookOf(...a), state: 0 });
+  // (ONE BLACK HOLE, 1 January 2027: no share-out of bends any more, every hole of a cell or more bends what is behind it.)
+  const B = L.of('cyclical/one-hole.ts');
+  const M = L.of('cyclical/one-hole-map.ts');
+  const { bendOne } = B;
   let rings = [];
-  B.bendSky = (px, w, h, cx, cy, ring, unit) => { if (ring >= 1) rings.push([cx, cy, ring]); return bendSky(px, w, h, cx, cy, ring, unit); };
-  const bending = (at) => { m.go(at); m.at(0.5, 0.25, 1); m.go(at); rings = []; m.draw(); return rings.length; };
+  B.bendOne = (w, h, cx, cy, ring, thins) => { rings.push([cx, cy, ring]); return bendOne(w, h, cx, cy, ring, thins); };
+  const bending = (at) => {
+    m.go(at);
+    m.at(0.5, 0.25, 1);
+    m.go(at);
+    rings = [];
+    m.draw();
+    const holes = M.LAST.shown.flatMap(({ discs }) => discs).filter(({ x, y, r }) => r >= 1 && x >= 0 && x < m.w && y >= 0 && y < m.h);
+    for (const { x, y } of holes) assert.ok(rings.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 2), `minute ${at.toFixed(2)}: the hole at ${x.toFixed(0)}, ${y.toFixed(0)} bends nothing (${rings.length} bends, ${holes.length} holes)`);
+    return rings.length;
+  };
   let asked = 0;
   for (const { born } of cycle.holes) {
     if (!(born < 0.6)) continue;
@@ -156,8 +164,7 @@ claim('one just born takes no other hole\'s bend away', () => {
     if (before > 0) asked += 1;
     assert.ok(after >= before, `minute ${(born * 60).toFixed(1)}: ${before} bends in the sky before its birth, ${after} after`);
   }
-  B.bendSky = bendSky;
-  F.holeLookOf = holeLookOf;
+  B.bendOne = bendOne;
   assert.ok(asked > 3, `births with others' bends in the sky (${asked})`);
 });
 claim('it grows by the law its words and its heart go by, after its first moment', () => {
