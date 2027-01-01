@@ -89,6 +89,10 @@ export function useLeft(player: YouTubePlayable | null, left: readonly Line[], h
   }, [player, left, hear]);
 }
 
+const lay = (picture: HTMLElement, aside: number, scale: number) => {
+  picture.style.transform = `translateX(${aside}px) scale(${scale})`;
+};
+
 /**
  * The picture gives way to the talk: `seat` sticks to the top and is as high as the small picture; `gap` is what the large one needs
  * more, and goes by as one reads. The picture fills what is left between the two at every moment, so it shrinks and grows under the
@@ -101,22 +105,30 @@ export function useGivingWay(room: RefObject<HTMLElement | null>, box: RefObject
     const gap = seat?.nextElementSibling;
     const picture = box.current;
     if (page === null || page === undefined || seat === null || seat === undefined || gap === null || gap === undefined || picture === null) return;
+    // What a turn of the phone changes is measured then, not at every step of the scroll.
+    let sizes = { high: 1, wide: 1, least: 1, beside: false };
+    let was = room.current?.hasAttribute('data-rt-small') ?? false;
     const look = () => {
-      const least = seat.offsetHeight / picture.offsetHeight;
       const free = gap.getBoundingClientRect().bottom - seat.getBoundingClientRect().top;
+      const { high, wide, least, beside } = sizes;
       // (A sheet stands beside the picture only when the phone lies on its side.)
-      const scale = small && page.clientWidth > page.clientHeight ? least : Math.min(1, Math.max(least, free / picture.offsetHeight));
-      const aside = ((seat.offsetWidth - picture.offsetWidth) / 2) * (least >= 1 ? 1 : (scale - least) / (1 - least));
-      picture.style.transform = `translateX(${aside}px) scale(${scale})`;
-      room.current?.toggleAttribute('data-rt-small', scale < least + 0.02);
+      const scale = small && beside ? least : Math.min(1, Math.max(least, free / high));
+      lay(picture, wide * (least >= 1 ? 1 : (scale - least) / (1 - least)), scale);
+      const now = scale < least + 0.02;
+      if (now !== was) room.current?.toggleAttribute('data-rt-small', now);
+      was = now;
     };
-    look();
+    const measure = () => {
+      sizes = { high: picture.offsetHeight, wide: (seat.offsetWidth - picture.offsetWidth) / 2, least: seat.offsetHeight / picture.offsetHeight, beside: page.clientWidth > page.clientHeight };
+      look();
+    };
+    measure();
     page.addEventListener('scroll', look, { passive: true });
-    const sizes = new ResizeObserver(look);
-    sizes.observe(page);
+    const turned = new ResizeObserver(measure);
+    turned.observe(page);
     return () => {
       page.removeEventListener('scroll', look);
-      sizes.disconnect();
+      turned.disconnect();
     };
   }, [room, box, small]);
 }
