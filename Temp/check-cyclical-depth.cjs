@@ -87,6 +87,8 @@ const by = state.rails.holeY[big];
  */
 const { LAST } = require(path.join(OUT, 'cyclical', 'one-hole-map.js'));
 const wideNow = () => {
+  // (On a page that is not black: on a black one the stars of a hungry ring, nearly the page's colour, are as good as black too.)
+  S.cyclicalEngine.render(state, values, pixels, palette, { ...env, ground: 0xff603020 });
   const mid = LAST.shown.flatMap(({ discs }) => discs).reduce((a, b) => (Math.hypot(b.x - w / 2, b.y - h / 2) < Math.hypot(a.x - w / 2, a.y - h / 2) ? b : a));
   const reach = Math.ceil(mid.r * 1.5) + 2;
   const others = LAST.shown.flatMap(({ discs }) => discs).filter((d) => d !== mid);
@@ -94,7 +96,7 @@ const wideNow = () => {
   for (let y = Math.max(0, (h >> 1) - reach); y < Math.min(h, (h >> 1) + reach); y += 1) {
     let [a, b, n] = [-1, -1, 0];
     for (let x = Math.max(0, (w >> 1) - reach); x < Math.min(w, (w >> 1) + reach); x += 1) {
-      // (A piece of the disc, and no faint star of its ring that is as good as black.)
+      // (A piece of the disc, and no lone cell.)
       const from = x;
       while (x < w && pixels[y * w + x] === 0xff000000) x += 1;
       if (x - from < Math.max(2, mid.r * 0.15)) continue;
@@ -232,13 +234,14 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   ok(S.discOf(1e5, s * 40, h) > S.DISC.from * h, 'a great disc is past a quarter of the height');
   look(bx, by, 48, FLOOR);
   const wide = wideNow();
+  const there = LAST.shown.flatMap(({ discs }) => discs).filter((d) => d.x > -99 && d.x < w + 99 && d.y > -99 && d.y < h + 99).map((d) => `${d.r.toFixed(0)} at ${d.x.toFixed(0)}, ${d.y.toFixed(0)}`).join(' and ');
   {
     // The wheel over it reads the zoom at the hole's own height, so it goes on growing to the end (DIVE part 3).
     look(bx, by, 24);
     S.actCyclical(state, 'wheel-in', { ...env, pointer: { x: w / 2, y: h / 2, down: false, ghost: false } });
     ok(state.root.camTo.lift === FLOOR, "the wheel over a hole reads the zoom at the hole's height");
   }
-  ok(wide <= 2 * S.DISC.most * h + 2 && wide > h * 0.4, `at 48 on the biggest hole the drawn disc is ${wide} cells across (at most ${2 * S.DISC.most * h}; ${LAST.shown.flatMap(({ discs }) => discs).filter((d) => d.x > -99 && d.x < w + 99 && d.y > -99 && d.y < h + 99).map((d) => `${d.r.toFixed(0)} at ${d.x.toFixed(0)}, ${d.y.toFixed(0)}`).join(" and ")})`);
+  ok(wide <= 2 * S.DISC.most * h + 2 && wide > h * 0.4, `at 48 on the biggest hole the drawn disc is ${wide} cells across (at most ${2 * S.DISC.most * h}; ${there})`);
   // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
   const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
   ok(share < 0.3, 'and the screen is not all disc (' + (share * 100).toFixed(0) + '% of it)');

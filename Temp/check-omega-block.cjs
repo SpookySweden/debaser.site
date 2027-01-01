@@ -344,6 +344,8 @@ part('law', () => {
 /* ---------------------------------------------------------------- 4. turning */
 part('turn', () => {
   const run = turned();
+  // (Once before it: the first picture of a view is not yet the one it settles to, below.)
+  run.draw();
   const before = run.draw();
   const cam = { ...run.state.cosmos.root.cam };
   run.act(BLOCK.turn);
