@@ -1242,11 +1242,17 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (BEATBOX song files, ANIMATE's SAVE FILE, the sky's PHOTO) go to the phone's Downloads in the app (up to 32 MiB,
   Android 10 and later; a browser downloads as before). Luke signs and installs with one double-click,
   `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
+- THE APPROACH (`/omega/approach`, 2027-01-01): CYCLICAL OMEGA's first step of the live web, at an address of its own that no other page links to: a great rope of the web, the wheel goes in and out, a drag
+  (or the arrow keys) goes round it, `[ BACK ]` goes to the front page. Drawn on a thread of its own by WebGPU, else WebGL, else plain sums (`?by=compute|card|kernel` forces one): `cloth-*.ts` and `cloth.worker.ts`
+  in `app/lib/backdrops/cyclical`. The woven cloth lies on SERVER in `I:\DEBASER\web-cloths\90-1` (4,734 files, 112 MB; never delete it) and comes through `/api/omega/cloth`: 3,000 files a minute and 15,000 a day
+  for one address. Sixty a second where the computer holds it, else an even thirty; where not even that, larger dots (up to 6 px), once, kept for 30 days. Measured on Luke's laptop in a window: 5 px, sixty, 2 late of 3,608.
+  It takes some 390 MB more than the site. `check-omega-approach` with its plants, `scripts/drive-omega-approach.cjs` (needs the cloth in `OMEGA_CLOTH_DIR`).
 - THE DISC (`/m/disc`, 2027-01-01, `docs/disc.md`): a phone version of the site that one plays like a record; what a phone gets by default (AUTOMATIC; one line puts `/m` back: `AUTOMATIC_OPENS`, `check-disc-default`), `/m` stays with OLDER PHONE VIEW;
   `/m` is unchanged. Two sides of eight places, turned by a thumb; a place opens by coming nearer to the
   record, which then is gone: the place has the screen, its parts and HOME in its head, and the head pulled down brings the record back. The screens on it are the phone's own (`app/m/**`), so it has no data of its
   own: no database change. Proof: `check-disc`, `check-disc-inside`, `check-disc-render`,
   `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs` (each part a run, side by side).
+  On trial behind `?sky=1`: THE SKY, the site's light backgrounds and OMEGA's hole round the record (`check-disc-sky`, `scripts/drive-disc-sky.cjs`).
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
