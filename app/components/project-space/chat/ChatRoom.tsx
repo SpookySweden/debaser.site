@@ -57,14 +57,18 @@ export default function ChatRoom({ chat, channel, role, viewer, talks }: ChatRoo
   /** How far from the bottom the reader was before older lines went in above them. */
   const keep = useRef<number | null>(null);
   const held = useRef<ChatLine[]>([]);
+  /** Counts the readings, so a slow one never puts back what a later one has replaced. */
+  const turn = useRef(0);
   useEffect(() => {
     held.current = lines ?? [];
   }, [lines]);
 
   /** Reads the newest page again, keeping the older lines already scrolled in above it. */
   const read = useCallback(async () => {
+    const mine = (turn.current += 1);
     try {
       const page = await chat.lines(channel.id);
+      if (mine !== turn.current) return;
       const first = page.lines[0];
       const above = first === undefined ? [] : held.current.filter((line) => line.createdAt < first.createdAt);
       setLines([...above, ...page.lines]);
@@ -112,7 +116,8 @@ export default function ChatRoom({ chat, channel, role, viewer, talks }: ChatRoo
       await chat.send(channel.id, draft, answering?.id ?? null);
       setDraft('');
       setAnswering(null);
-      setError(null);
+      // Read here, not left to the live line alone: that one hears nothing in its first seconds, or while it is down.
+      await read();
     } catch (caught: unknown) {
       setError(faultWords(caught, 'IT WAS NOT SENT.'));
     }
@@ -122,6 +127,7 @@ export default function ChatRoom({ chat, channel, role, viewer, talks }: ChatRoo
     try {
       await chat.edit(id, rewrite);
       setEditing(null);
+      await read();
     } catch (caught: unknown) {
       setError(faultWords(caught, 'IT WAS NOT KEPT.'));
     }

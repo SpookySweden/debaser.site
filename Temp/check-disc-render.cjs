@@ -84,7 +84,7 @@ const DiscMyRoom = require('./disc-render/components/disc/DiscMyRoom.js').defaul
 const DiscPerson = require('./disc-render/components/disc/DiscPerson.js').default;
 const DiscSettings = require('./disc-render/components/disc/DiscSettings.js').default;
 const DiscFace = require('./disc-render/components/disc/DiscFace.js').default;
-const DiscPage = require('./disc-render/components/disc/DiscPage.js').default;
+const { default: DiscPage, DiscScreenFrame } = require('./disc-render/components/disc/DiscPage.js');
 const PhoneFrame = require('./disc-render/components/disc/PhoneFrame.js').default;
 const { SIDE_A, SIDE_B } = require(path.join(OUT, 'lib', 'disc', 'places.js'));
 
@@ -128,8 +128,31 @@ test("an address of the record's: its place, its part, its screen, and the other
   assert.match(drawn, /data-screen="PhoneMedia"/);
   assert.equal((drawn.match(/data-screen=/g) ?? []).length, 1, 'one screen at a time');
   assert.match(drawn, /class="disc-passing">READING</);
-  assert.match(drawn, /aria-label="Back to the whole record"/);
+  assert.match(drawn, /aria-label="Home: back to the whole record"/);
   assert.match(shell('/thread/x'), /aria-label="FORUM"/, 'a post is the forum\'s');
+});
+
+test('inside every place: its head has a way home and every part; the label of the record is out of reach', () => {
+  for (const place of [...SIDE_A, ...SIDE_B]) {
+    const [at, search = ''] = place.parts[0].at.split('?');
+    const drawn = shell(at, search === '' ? '' : `?${search}`);
+    const head = /<header[\s\S]*?<\/header>/.exec(drawn)?.[0] ?? '';
+    assert.match(head, /data-disc-home/, place.label);
+    assert.doesNotMatch(head, /data-disc-back/, `${place.label}: nothing to go back to yet`);
+    const shown = [...head.matchAll(/href="\/m\/disc([^"]*)"[^>]*>([^<]*)</g)].map((each) => `${each[1].replaceAll('&amp;', '&')} ${each[2]}`);
+    assert.deepEqual(shown, place.parts.length > 1 ? place.parts.map((part) => `${part.at} ${part.label}`) : [], place.label);
+    assert.match(drawn, /class="disc-dome" inert=""/, place.label);
+    assert.doesNotMatch(drawn, /class="disc-key/, `${place.label}: no key over the page`);
+    assert.deepEqual(wordless(head), []);
+  }
+  player = { track: song, playing: true };
+  assert.match(/<header[\s\S]*?<\/header>/.exec(shell('/forum'))[0], /aria-label="Pause A SONG"/, 'what plays can be paused inside a place');
+  player = {};
+});
+
+test('a part that is only just there says its name until its screen is drawn', () => {
+  assert.match(html(DiscScreenFrame, { path: '/comms', search: '', router: null, first: false, label: 'CHATS' }), />CHATS</);
+  assert.doesNotMatch(html(DiscScreenFrame, { path: '/comms', search: '', router: null, first: true, label: 'CHATS' }), />CHATS</, 'the page one came to is there from the start');
 });
 
 test('side B from its own address', () => {

@@ -137,8 +137,12 @@ const who = (id, more = {}) => ({ id, name: id.toUpperCase(), ...more });
       };
     },
   });
+  const on = [];
+  let joined = () => {};
+  let removed = 0;
+  const line = { on: (kind, filter, heard) => { on.push([kind, heard]); return line; }, subscribe: (state) => { joined = state ?? joined; return line; } };
   const clientFile = require.resolve('./project-chat-out/supabase/client.js');
-  require.cache[clientFile] = { id: clientFile, filename: clientFile, loaded: true, exports: { __esModule: true, isSupabaseConfigured: true, getSupabaseBrowserClient: () => ({ from: () => chain(), rpc: () => chain() }) } };
+  require.cache[clientFile] = { id: clientFile, filename: clientFile, loaded: true, exports: { __esModule: true, isSupabaseConfigured: true, getSupabaseBrowserClient: () => ({ from: () => chain(), rpc: () => chain(), channel: () => line, removeChannel: () => { removed += 1; } }) } };
   const { createSupabaseChatRepository } = require('./project-chat-out/project-chat/supabase-chat-repository.js');
   const real = createSupabaseChatRepository();
   const lineRow = (n) => ({ id: `l${n}`, channel: 'c', project: 'p', author_id: 'a', author_label: 'A', body: `${n}`, reply_to: null, created_at: `2026-01-01T00:00:${String(n).padStart(2, '0')}Z`, edited_at: null });
@@ -158,6 +162,27 @@ const who = (id, more = {}) => ({ id, name: id.toUpperCase(), ...more });
   await assert.rejects(real.remove('l1'), /CAN'T REMOVE/);
   answer = { data: null, error: { message: 'a project keeps at least one channel' } };
   await assert.rejects(real.removeChannel('x'), /A PROJECT KEEPS AT LEAST ONE CHANNEL/);
+
+  // 5. Lines said before the live line can hear are read when it can, and again after a dropped connection.
+  let told = 0;
+  const stop = real.subscribe('p', () => { told += 1; });
+  assert.equal(told, 0);
+  joined('SUBSCRIBED');
+  assert.equal(told, 1, 'joined: read again');
+  const system = on.find(([kind]) => kind === 'system')?.[1];
+  assert.ok(system, 'it listens for the database being ready');
+  system({ extension: 'postgres_changes', status: 'error' });
+  assert.equal(told, 1, 'not for a fault');
+  system({ extension: 'postgres_changes', status: 'ok' });
+  assert.equal(told, 2, 'ready: read again');
+  joined('CHANNEL_ERROR');
+  assert.equal(told, 2);
+  joined('SUBSCRIBED');
+  assert.equal(told, 3, 'back again: read again');
+  stop();
+  assert.equal(removed, 1, 'and let go of');
+  const roomSource = require('node:fs').readFileSync('app/components/project-space/chat/ChatRoom.tsx', 'utf8');
+  for (const own of ['chat.send(', 'chat.edit(']) assert.match(roomSource.slice(roomSource.indexOf(own), roomSource.indexOf(own) + 420), /await read\(\)/, `${own} is shown without waiting for the live line`);
 
   console.log('ok check-project-chat: who sees and talks, channels, lines, unread, paging, the shelf off and the database store');
 })().catch((error) => {

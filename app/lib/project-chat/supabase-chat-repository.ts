@@ -143,7 +143,14 @@ export function createSupabaseChatRepository(): ChatRepository {
           .on('postgres_changes', { event: '*', schema: 'public', table: 'project_messages', filter: `project=eq.${projectId}` }, tell)
           // A removal carries only the line's id, so no filter can pick it out.
           .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'project_messages' }, tell)
-          .subscribe();
+          // What was said before it could hear (the first seconds of a page, or a dropped connection) is read when it can: on joining,
+          // and once the database says it is listening, which comes a moment later.
+          .on('system', {}, (told: { extension?: string; status?: string }) => {
+            if (told.extension === 'postgres_changes' && told.status === 'ok') tell();
+          })
+          .subscribe((state) => {
+            if (state === 'SUBSCRIBED') tell();
+          });
         held = { channel, listeners };
         live.set(projectId, held);
       }

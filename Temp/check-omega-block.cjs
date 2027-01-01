@@ -106,6 +106,9 @@ const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? pla
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
 const { PUT } = e.lib('cyclical/block-room.ts');
 PUT.all = true;
+// (ONE BLACK HOLE, 1 January 2027: on the live map a tiny ring is worked out ten times a second and goes over from one to the next, so the first picture of a view is a little other than those after it: `TINY`, held by `check-omega-one-hole-dark.cjs`. Here
+// pictures of one moment made in different ways are laid side by side: every ring is worked out for the moment itself.)
+e.lib('cyclical/one-hole-map.ts').TINY.on = false;
 // (Depth comes by itself: held back here, so that what is asked of the map and of a cut is asked of them alone. Part `let` has it as the page does.)
 const QUICK = B.DEPTH.quick;
 B.DEPTH.quick = 0;
@@ -557,7 +560,8 @@ part('let', () => {
   ok(tiny.b.bears !== null && tiny.b.cuts < Math.min(narrow, wide) - 1, `where it is far more crowded less comes in (${tiny.b.cuts.toFixed(2)} cuts, not ${wide.toFixed(2)} or ${narrow.toFixed(2)})`);
   const run = turned();
   run.act(BLOCK.turn);
-  run.step(160, 0);
+  // (As far as a cut that bears depth, as five in six do; with ONE BLACK HOLE, 1 January 2027, the one at 160 steps is no such cut.)
+  run.step(210, 0);
   run.act(BLOCK.turnStop);
   run.step(160, 0);
   hold(run, `a cut turned ${run.b.angle.toFixed(0)} degrees`);
@@ -747,7 +751,8 @@ part('glide', () => {
     const now = run.state.cosmos.rails.f;
     const left = (places.to - now) / (now - f);
     f = now;
-    if (stops === Infinity && k >= turns + 90 && left > 16 && left < 20) {
+    // (Till a cut that bears depth, as above: at 90 it is no such one.)
+    if (stops === Infinity && k >= turns + 210 && left > 16 && left < 20) {
       run.act(BLOCK.turnStop);
       [stops, ends] = [k, k + 270];
     }
@@ -795,7 +800,7 @@ part('glide', () => {
     }
     ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
   }
-  ok(run.b.cut !== null && run.b.cuts > 1.4, '(and it was a cut made into a map, with depth)');
+  ok(run.b.cut !== null && run.b.cuts > 1.4, `(and it was a cut made into a map, with depth: ${run.b.cuts.toFixed(2)} cuts)`);
   B.DEPTH.quick = 0;
 });
 

@@ -14,6 +14,8 @@ export type DiscRoute = {
   search: string;
   /** How it came to be: an inner change (a screen wrote its own address) keeps the screen that is up. */
   how: 'first' | 'push' | 'replace' | 'back' | 'inner';
+  /** One step back is another page of the record, not the whole record and not another site. */
+  pageBehind: boolean;
   /** Counts up with every change. */
   n: number;
 };
@@ -25,7 +27,10 @@ function set(how: DiscRoute['how']) {
   const path = underDisc(window.location.pathname);
   const { search } = window.location;
   if (route !== null && route.path === path && route.search === search && (how === 'inner' || how === 'back')) return;
-  route = { path, search, how, n: (route?.n ?? 0) + 1 };
+  const state = window.history.state as { discPageBehind?: boolean } | null;
+  // (A step put on top by somebody else, a sheet's or the room's guard, says nothing of it: the same page then knows what it knew.)
+  const pageBehind = state?.discPageBehind ?? (route?.path === path && route.pageBehind);
+  route = { path, search, how, pageBehind, n: (route?.n ?? 0) + 1 };
   listeners.forEach((tell) => tell());
 }
 
@@ -45,7 +50,11 @@ function write(kind: 'push' | 'replace', address: string) {
   ours = true;
   try {
     // `discFrom`: whether the whole record lies right behind this address, so closing can simply go back to it.
-    const state = { discBehind: kind === 'push' ? route?.path === '/' : (window.history.state as { discBehind?: boolean } | null)?.discBehind === true };
+    const now = window.history.state as { discBehind?: boolean; discPageBehind?: boolean } | null;
+    const state =
+      kind === 'push'
+        ? { discBehind: route?.path === '/', discPageBehind: route !== null && route.path !== '/' }
+        : { discBehind: now?.discBehind === true, discPageBehind: now?.discPageBehind ?? route?.pageBehind === true };
     if (kind === 'push') window.history.pushState(state, '', address);
     else window.history.replaceState(state, '', address);
   } finally {

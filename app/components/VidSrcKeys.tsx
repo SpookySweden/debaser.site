@@ -6,7 +6,7 @@ import { explain, NOTE } from '../lib/ui/explain';
 import { closeFloatingIfMine, placeOf, playFloating, type RoomSource } from '../lib/ui/floating-player';
 import { LINK_TITLE_MAX } from '../lib/watch/link-limits';
 import type { WatchLink } from '../lib/watch/types';
-import { embedWithPlace } from '../lib/web/embed-time';
+import { embedTimeSource, embedWithPlace } from '../lib/web/embed-time';
 import type { KinoTitle } from '../lib/web/kino';
 import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../lib/web/vidsrc-embeds';
 import { EMBED_SOURCE_SANDBOX, FALLBACK_EMBED_SOURCES, type EmbedSource } from '../lib/web/embed-sources';
@@ -122,7 +122,7 @@ function EmbedSourceButton({
         sandbox: EMBED_SOURCE_SANDBOX,
         allow: 'autoplay; fullscreen',
         allowFullScreen: true,
-        timeFrom: null,
+        timeFrom: embedTimeSource(embed),
       },
     });
   };

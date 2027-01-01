@@ -15,10 +15,19 @@
   overscroll-behavior: none;
 }
 
-/* On the whole record every touch is the record's; on a page only the dome's are. */
+/* On the whole record and on the way every touch is the record's. Inside a place its head is, and a finger moving down on a page
+   that stands still at its top (`way-back.ts`); everything else there is the page's own. */
 .disc-root[data-near='deck'],
-.disc-dome {
+.disc-root[data-near='between'],
+.disc-root[data-near='between'] .disc-page,
+.disc-name,
+.disc-head {
   touch-action: none;
+}
+
+.disc-page[data-disc-top],
+.disc-page[data-disc-top] :is(.phone-media-chips, .phone-chip-row) {
+  touch-action: pan-x pan-down pinch-zoom;
 }
 
 .disc-vinyl {
@@ -60,11 +69,12 @@
   color: var(--disc-on);
 }
 
+/* On the head of an open place, which is black as the record is. */
 .disc-name[data-pose='page'] {
-  color: var(--color-ink);
+  color: var(--disc-rim-dye);
 }
 
-/* The label: small in the middle of the whole record, the dome at the foot of an open page. */
+/* The label: small in the middle of the whole record; it leaves by the foot of the screen as a place opens. */
 .disc-dome {
   position: absolute;
   top: 0;
@@ -83,7 +93,7 @@
 }
 
 /* No stacking context of its own: a playing video's layer (FloatingPlayer, z 1 in a card) lies over a page and under the
-   dome, as it lies under the thumb bar on /m. */
+   head, as it lies under the thumb bar on /m. */
 .disc-root {
   position: relative;
   height: 100dvh;
@@ -124,7 +134,7 @@
   color: var(--disc-on);
 }
 
-.disc-root:not([data-ready]) :is(.disc-dome, .disc-key) {
+.disc-root:not([data-ready]) :is(.disc-dome, .disc-key, .disc-head) {
   visibility: hidden;
 }
 
@@ -243,64 +253,23 @@
   outline-offset: calc(var(--border-width-thick) * -6);
 }
 
-.disc-hub-open,
-.disc-hub-back {
+.disc-hub-open {
   position: absolute;
   left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
   font-family: var(--font-strong);
   line-height: 1;
   white-space: nowrap;
-}
-
-.disc-hub-open {
-  top: 50%;
   font-size: calc(var(--text-headline) * 4.2);
   padding: 0.18em 0.3em;
   background: var(--disc-dye);
 }
 
-.disc-hub-back {
-  top: calc(var(--spacing-tap) * 1.48);
-  font-size: var(--text-heading);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.disc-root[data-near='open'] .disc-hub-open,
-.disc-root:not([data-near='open']) .disc-hub-back {
-  visibility: hidden;
-}
-
-.disc-part {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: calc(var(--spacing-tap) * 1.6);
-  min-height: var(--spacing-tap);
-  font-family: var(--font-strong);
-  font-size: var(--text-heading);
-  color: var(--disc-on-dye);
-  /* Underlined is pressable, as everywhere on the record; the part one is on is not. */
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  white-space: nowrap;
-  visibility: hidden;
-  -webkit-touch-callout: none;
-}
-
-.disc-part[data-on='yes'] {
-  font-size: var(--text-xl);
-  text-decoration: none;
-}
-
-/* The two keys at the foot, where a thumb rests, the same place on the whole record and on a page. */
+/* The two keys at the foot of the whole record, where a thumb rests. */
 .disc-key {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-tap) * 1.5);
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 3);
   z-index: var(--z-index-dock);
   min-width: calc(var(--spacing-tap) * 1.5);
   min-height: calc(var(--spacing-tap) * 1.1);
@@ -368,34 +337,143 @@
   right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
 }
 
-.disc-root[data-near='deck'] .disc-key {
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 3);
-}
-
 /* The keyboard is up: the page has the whole of what is left. */
 .disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video) {
   display: none;
 }
 
-.disc-root[data-keyboard] .disc-page {
-  padding-bottom: calc(var(--spacing) * 4);
+/* ------------------------------------------------------------------------- inside a place */
+
+/* Nothing of the record but the place's own head. */
+.disc-root[data-near='open'] :is(.disc-vinyl, .disc-dome) {
+  visibility: hidden;
 }
 
-/* The title line of an open page: the name flies here; the page scrolls under it. */
+/* The record comes near with this place, but another place's page still lies on it. */
+.disc-pages[data-other] {
+  opacity: 0;
+}
+
+/* How high the row of parts is; a place of one part has none. */
+.disc-root {
+  --disc-row: 0px;
+}
+
+.disc-root[data-row]:not([data-keyboard]) {
+  --disc-row: calc(var(--spacing-tap) + var(--spacing) * 2);
+}
+
+/* The place's head: the record's rim seen from inside, black as vinyl, the name flown onto it. It moves with the record. */
 .disc-head {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: var(--disc-head, 0px);
+  height: calc(var(--disc-head, 0px) + var(--disc-row));
+  padding-top: env(safe-area-inset-top);
   z-index: var(--z-index-dock);
-  background: var(--color-paper);
+  color: var(--dye-white);
+  background: var(--dye-black);
   border-bottom: var(--border-width-thick) solid var(--disc-dye);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* On the way one sees that it is the record's own edge: as wide as the record there, and round at the top. */
+.disc-head::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--disc-over, 0px) * -1);
+  left: calc(50% - var(--disc-far, 0px));
+  width: calc(var(--disc-far, 0px) * 2);
+  height: calc(var(--disc-far, 0px) * 2);
+  border-radius: 50%;
+  background: var(--dye-black);
+  clip-path: inset(0 calc(50% - 100vw) calc(100% - var(--disc-over, 0px) - var(--disc-head, 0px) - var(--disc-row) + var(--border-width-line)));
+  pointer-events: none;
+}
+
+.disc-root[data-near='deck'] .disc-head {
   visibility: hidden;
 }
 
-.disc-root[data-near='open'] .disc-head {
-  visibility: visible;
+.disc-head-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: calc(var(--disc-head, 0px) - env(safe-area-inset-top));
+  padding-right: calc(env(safe-area-inset-right) + var(--spacing) * 1.5);
+}
+
+/* A word one can press: underlined, as everywhere on the record. */
+.disc-word,
+.disc-part {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-heading);
+  white-space: nowrap;
+  color: var(--dye-white);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  -webkit-touch-callout: none;
+}
+
+.disc-word {
+  padding: 0 calc(var(--spacing) * 1.5);
+}
+
+/* What is about the song, not about where one is, in the place's colour. */
+.disc-word-song {
+  color: var(--disc-dye);
+}
+
+/* The way home stands apart from the other words: a key, as the keys on the whole record are. */
+.disc-word-home {
+  margin-left: calc(var(--spacing) * 1);
+  text-decoration: none;
+  border: var(--border-width-line) solid var(--dye-white);
+}
+
+.disc-parts {
+  position: relative;
+  display: flex;
+  height: var(--disc-row);
+  padding: 0 calc(var(--spacing) * 1.5);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.disc-part {
+  padding: 0 calc(var(--spacing) * 2.5);
+}
+
+.disc-part[aria-current] {
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.disc-part[aria-current]:not([data-deeper]) {
+  text-decoration: none;
+}
+
+.disc-word:active,
+.disc-part:active {
+  color: var(--dye-black);
+  background: var(--dye-white);
+}
+
+:is(.disc-word, .disc-part):focus-visible {
+  outline: var(--border-width-thick) solid var(--disc-dye);
+  outline-offset: calc(var(--border-width-thick) * -1);
 }
 
 .disc-page {
@@ -404,7 +482,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(var(--disc-head, 0px) + var(--spacing) * 4) calc(var(--spacing) * 4) calc(var(--disc-dome, 0px) + var(--spacing-tap) * 1.5);
+  padding: calc(var(--disc-head, 0px) + var(--disc-row) + var(--spacing) * 4) calc(var(--spacing) * 4) calc(env(safe-area-inset-bottom) + var(--spacing) * 6);
   background: var(--color-paper);
   color: var(--color-ink);
   visibility: hidden;
@@ -421,12 +499,12 @@
   color: var(--color-ink);
 }
 
-/* A playing video whose card is out of sight: over the dome on a page, at the top on the whole record. */
+/* A playing video whose card is out of sight: at the foot of a page, at the top on the whole record. */
 .disc-video {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(var(--disc-dome, 0px) + var(--spacing-tap) * 0.9);
+  bottom: env(safe-area-inset-bottom);
   z-index: var(--z-index-dock);
   background: var(--color-paper);
 }
@@ -482,7 +560,7 @@
   display: none;
 }
 
-/* Larger keys than /m, and the dial in place of their rows of tabs. */
+/* Larger keys than /m, and the head's row of parts in place of their rows of tabs. */
 .disc-page :is(.phone-key, .phone-chip) {
   min-height: calc(var(--spacing-tap) * 1.1);
   font-family: var(--font-strong);
@@ -494,8 +572,9 @@
   background: var(--disc-dye);
 }
 
+/* The tabs are in the place's head (DiscHead). A row it doesn't carry (FORUM's sort, and how far back TOP looks) says so, and stays. */
 .disc-page :is(.phone-title-line, .phone-music-tabs),
-.disc-page .phone-media-chips > button:not([aria-haspopup]) {
+.disc-page .phone-media-chips:not([data-disc-shows]) > button:not([aria-haspopup]) {
   display: none;
 }
 
@@ -557,9 +636,9 @@
   font-size: var(--text-title);
 }
 
-/* The reader fills the page between the title line and the dome. */
+/* The reader fills the page under the head. */
 .disc-page .disc-reader {
-  height: calc(100dvh - var(--disc-head, 0px) - var(--disc-dome, 0px) - var(--spacing) * 8);
+  height: calc(100dvh - var(--disc-head, 0px) - var(--disc-row) - env(safe-area-inset-bottom) - var(--spacing) * 10);
   min-height: calc(var(--spacing-tap) * 6);
 }
 

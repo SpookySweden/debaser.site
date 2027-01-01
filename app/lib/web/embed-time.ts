@@ -3,18 +3,53 @@ import type { WebPlatform } from './types';
 /**
  * Where an embedded player has got to, so a closed video can start again from there (SPEC-floating-player.md).
  *
- * Only two platforms' players say: YouTube and Vimeo answer messages sent to their frame. The frame stays the platform's
- * own embed, sandboxed as before, and no script of theirs runs in our page. An Internet Archive or PeerTube embed, or a
+ * YouTube and Vimeo answer messages sent to their frame. VidLink and VidSrc (KINO's sources) send theirs unasked (seen in a
+ * real browser, 2027-01-01): that is how a series knows an episode ended; they take no orders. NontonGo says nothing. The
+ * frame stays the platform's own embed and no script of theirs runs in our page. An Internet Archive or PeerTube embed, or a
  * media server's own player, cannot be asked, so those start from the top when played again.
  *
  * YouTube's messages are what its own script sends, not a documented API (the risk is said once, in core.md's "forever
  * project"). If they ever change nothing breaks: no time arrives, and a video played again starts from the top.
  */
 
-export type TimeSource = 'youtube' | 'vimeo';
+export type TimeSource = 'youtube' | 'vimeo' | 'vidlink' | 'vidsrc';
 
 const YOUTUBE_FRAME_ORIGINS: readonly string[] = ['https://www.youtube-nocookie.com', 'https://www.youtube.com'];
 const VIMEO_FRAME_ORIGINS: readonly string[] = ['https://player.vimeo.com'];
+export const FRAME_ORIGINS: Readonly<Record<TimeSource, readonly string[]>> = {
+  youtube: YOUTUBE_FRAME_ORIGINS,
+  vimeo: VIMEO_FRAME_ORIGINS,
+  vidlink: ['https://vidlink.pro'],
+  vidsrc: ['https://vidsrc.sh'],
+};
+/** VidLink says no `ended`: its time stops within this of the length (3500.2 of 3500.3 seen). */
+const VIDLINK_END_SECONDS = 2;
+/** Anything shorter than this is not an episode that reached its end. */
+const SHORTEST_ENDED_SECONDS = 60;
+
+/** The time source of a KINO source's frame address, or null (NontonGo says nothing). */
+export function embedTimeSource(url: string): 'vidlink' | 'vidsrc' | null {
+  let origin: string;
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    return null;
+  }
+  return FRAME_ORIGINS.vidlink.includes(origin) ? 'vidlink' : FRAME_ORIGINS.vidsrc.includes(origin) ? 'vidsrc' : null;
+}
+
+/** VidLink's and VidSrc's `PLAYER_EVENT`: where it is, how long, and whether it reached the end. */
+function readSourceEvent(source: 'vidlink' | 'vidsrc', message: unknown): { seconds: number; duration: number; ended: boolean } | null {
+  const said = message as { type?: unknown; data?: unknown };
+  if (said.type !== 'PLAYER_EVENT' || typeof said.data !== 'object' || said.data === null) return null;
+  const data = said.data as { currentTime?: unknown; duration?: unknown; player_progress?: unknown; player_duration?: unknown; player_status?: unknown };
+  const seconds = source === 'vidlink' ? data.currentTime : data.player_progress;
+  const duration = source === 'vidlink' ? data.duration : data.player_duration;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || typeof duration !== 'number' || !Number.isFinite(duration)) return null;
+  const long = duration >= SHORTEST_ENDED_SECONDS;
+  const ended = long && (source === 'vidlink' ? seconds >= duration - VIDLINK_END_SECONDS : data.player_status === 'completed');
+  return { seconds, duration, ended };
+}
 /** How often to say we are listening until the player answers: it ignores anything sent before it has loaded. */
 const HELLO_MS = 1000;
 
@@ -52,6 +87,10 @@ export function readTimeMessage(source: TimeSource, data: unknown): { seconds: n
     }
   }
   if (typeof message !== 'object' || message === null) return null;
+  if (source === 'vidlink' || source === 'vidsrc') {
+    const heard = readSourceEvent(source, message);
+    return heard === null ? null : heard.ended ? 'ended' : { seconds: heard.seconds };
+  }
   const said = message as { event?: unknown; info?: unknown; data?: unknown };
   if (source === 'youtube') {
     if (said.event !== 'infoDelivery' && said.event !== 'initialDelivery') return null;
@@ -136,6 +175,11 @@ export function readClockMessage(source: TimeSource, data: unknown): ClockSaid |
   const said = message as { event?: unknown; info?: unknown; data?: unknown };
   const clock: ClockSaid = {};
   const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+  // Only where it is and how long: these players take no orders, so no PAUSE or PLAY is offered for them.
+  if (source === 'vidlink' || source === 'vidsrc') {
+    const heard = readSourceEvent(source, message);
+    return heard === null || heard.duration <= 0 ? null : { seconds: heard.seconds, duration: heard.duration };
+  }
   if (source === 'youtube') {
     if (said.event !== 'infoDelivery' && said.event !== 'initialDelivery') return null;
     const info = said.info as { currentTime?: unknown; duration?: unknown; playerState?: unknown; volume?: unknown; muted?: unknown } | null | undefined;
@@ -160,6 +204,25 @@ export function readClockMessage(source: TimeSource, data: unknown): ClockSaid |
   return Object.keys(clock).length === 0 ? null : clock;
 }
 
+/** A KINO source's player must be seen playing this long before its end counts. */
+const PLAYED_BEFORE_END_SECONDS = 10;
+
+/**
+ * Counts what a player was seen to play, in small steps (a jump is not playing); true once it is enough to believe its end.
+ * VidLink keeps where you stopped (seen 2027-01-01): an episode watched before opens on its last frame and says it is at the
+ * end at once, which would run through a whole season in seconds.
+ */
+export function playedEnough(): (seconds: number) => boolean {
+  let last: number | null = null;
+  let played = 0;
+  return (seconds) => {
+    const step = last === null ? 0 : seconds - last;
+    if (step > 0 && step <= 6) played += step;
+    last = seconds;
+    return played >= PLAYED_BEFORE_END_SECONDS;
+  };
+}
+
 /**
  * Listens to a frame's player. `onTime(null)`: it reached the end. `onClock`: everything it says of its clock, for
  * whoever draws keys for it. Returns the way to stop listening.
@@ -171,7 +234,7 @@ export function listenForTime(
   onDoublePress?: () => void,
   onClock?: (said: ClockSaid) => void,
 ): () => void {
-  const origins = source === 'youtube' ? YOUTUBE_FRAME_ORIGINS : VIMEO_FRAME_ORIGINS;
+  const origins = FRAME_ORIGINS[source];
   const target = () => {
     try {
       return new URL(frame.src).origin;
@@ -184,12 +247,14 @@ export function listenForTime(
     if (origin === null || !origins.includes(origin)) return;
     if (source === 'youtube') {
       frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), origin);
-    } else {
+    } else if (source === 'vimeo') {
       // Vimeo says only what it is asked to: when it plays and pauses too, for the clock.
       for (const value of ['timeupdate', 'ended', 'play', 'pause']) frame.contentWindow?.postMessage(JSON.stringify({ method: 'addEventListener', value }), origin);
     }
   };
   let answered = false;
+  const counted = source === 'vidlink' || source === 'vidsrc' ? playedEnough() : null;
+  let believed = false;
   const watcher = doublePressWatcher(() => performance.now());
   const heard = (event: MessageEvent) => {
     if (event.source !== frame.contentWindow || !origins.includes(event.origin)) return;
@@ -205,6 +270,10 @@ export function listenForTime(
     if (source === 'vimeo' && !answered && typeof event.data === 'string' && event.data.includes('"ready"')) hello();
     if (said === null) return;
     answered = true;
+    if (counted !== null) {
+      if (said !== 'ended') believed = counted(said.seconds);
+      else if (!believed) return;
+    }
     onTime(said === 'ended' ? null : said.seconds);
   };
   window.addEventListener('message', heard);
