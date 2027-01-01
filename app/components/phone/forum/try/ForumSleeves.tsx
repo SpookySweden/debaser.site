@@ -24,6 +24,8 @@ export default function ForumSleeves() {
 
   // One step in the browser's history between the cover and the posts, so that the phone's back leads to the cover.
   useEffect(() => {
+    const was = window.history.state as { forumPost?: boolean } | null;
+    if (was?.forumPost === true) window.history.replaceState({ ...was, forumPost: false }, '');
     const popped = () => {
       if ((window.history.state as { forumPost?: boolean } | null)?.forumPost === true) return;
       if (!stepped.current) return;
@@ -127,7 +129,7 @@ export default function ForumSleeves() {
               setTo(undefined);
               window.setTimeout(() => {
                 const page = document.getElementById(`ft-${talk.id}`);
-                page?.querySelector('.ft-said:last-child')?.scrollIntoView({ block: 'center', behavior: calm() ? 'instant' : 'smooth' });
+                page?.scrollTo({ top: page.scrollHeight, behavior: calm() ? 'instant' : 'smooth' });
               }, 60);
             }}
           />

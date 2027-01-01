@@ -48,7 +48,7 @@ export const TALKS: readonly Talk[] = [
     by: 'JUNO',
     ago: 'last week',
     words: 'Left is too stiff. Right is too soft. Say which.',
-    pictures: [drawing('The first try', '0% 0%'), drawing('The second try', '55% 45%'), drawing('The third try', '100% 100%')],
+    pictures: [drawing('The first try', 'inset(2% 42% 42% 2%)'), drawing('The second try', 'inset(30% 30% 20% 20%)'), drawing('The third try', 'inset(44% 2% 2% 42%)')],
     says: [{ id: 't1', by: 'MARLOW', ago: 'last week', words: 'The middle one. It looks as if it had been rained on.' }, { id: 't2', by: 'JUNO', ago: 'last week', to: 'MARLOW', words: 'Then the middle one it is.' }],
   },
   { id: 'one', title: 'Film on Friday?', by: 'BIRKE', ago: 'last week', words: '', says: [] },

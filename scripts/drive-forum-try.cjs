@@ -34,6 +34,7 @@ async function newPost(page) {
   await page.locator('.ft-sheet .ft-send').tap();
   await sleep(1200);
   ok('a new post with a picture stands on the board and is shown', (await page.locator('#ft-yours-0 .ft-pictures img').count()) === 1 && (await inSight(page, 'yours-0')));
+  ok('the head stays, the new post too', (await page.evaluate(() => Math.round(document.querySelector('.disc-head').getBoundingClientRect().top))) === 0);
   await look(page, '9-posted');
 }
 
@@ -92,6 +93,7 @@ const PARTS = {
     await page.locator('.ft-foot .ft-send').tap();
     await sleep(900);
     ok('an answer stands at the end of its post', /stand there tonight/.test(await page.locator('#ft-lights .ft-said').last().textContent()));
+    ok('the head stays', (await page.evaluate(() => Math.round(document.querySelector('.disc-head').getBoundingClientRect().top))) === 0);
     await look(page, '7b-answered');
     await page.goBack();
     await sleep(900);
@@ -132,6 +134,8 @@ const PARTS = {
       await press('.ft-row');
       await sleep(1500);
       await up();
+      await swipe([250, 420], [250, 500], 260, 60);
+      await sleep(600);
       await press(`.ft-foot ${field('lights')}`);
       await sleep(300);
       await write('I will stand there tonight.');

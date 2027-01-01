@@ -83,7 +83,7 @@ export function Pictures({ all }: { all: readonly Picture[] }) {
     <div className="ft-pictures" data-many={all.length > 1 || undefined}>
       {all.map((each) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={`${each.src.slice(-24)}${each.at ?? ''}`} src={each.src} alt={each.alt} style={each.at === undefined ? undefined : { objectPosition: each.at }} data-cut={each.at === undefined ? undefined : ''} />
+        <img key={`${each.src.slice(-24)}${each.at ?? ''}`} src={each.src} alt={each.alt} style={each.at === undefined ? undefined : { objectViewBox: each.at }} data-cut={each.at === undefined ? undefined : ''} />
       ))}
     </div>
   );
@@ -115,8 +115,8 @@ export function Post({ talk, onPerson }: { talk: Talk; onPerson: (name: string) 
         <button type="button" className="ft-name" onClick={() => onPerson(talk.by)} data-explain="Answer, write to or report this person.">
           {talk.by}
         </button>
-        <span className="ft-small">{talk.ago}</span>
         {talk.fresh ? <b className="ft-new">NEW</b> : null}
+        <span className="ft-small">{talk.ago}</span>
       </p>
       <h2 className="ft-title">{talk.title}</h2>
       {talk.pictures !== undefined ? <Pictures all={talk.pictures} /> : null}
@@ -133,11 +133,11 @@ export function Said({ one, onPerson }: { one: Say; onPerson: (name: string) => 
         <button type="button" className="ft-name" onClick={() => onPerson(one.by)} data-explain="Answer, write to or report this person.">
           {one.by}
         </button>
+        {one.fresh ? <b className="ft-new">NEW</b> : null}
         <span className="ft-small">
           {one.to === undefined ? '' : `to ${one.to}, `}
           {one.ago}
         </span>
-        {one.fresh ? <b className="ft-new">NEW</b> : null}
       </p>
       {one.picture !== undefined ? <Pictures all={[one.picture]} /> : null}
       {one.words !== '' ? <p className="ft-words">{one.words}</p> : null}
