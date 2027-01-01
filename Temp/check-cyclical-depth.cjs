@@ -261,12 +261,14 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   const plain = again();
   ONE.bendOne = bendOne;
   again();
+  // (What goes its own way from picture to picture, the far dust, is not asked.)
+  const same = again();
   const { ask } = LAST;
   const round = (d, span) => (span > 0 ? d - span * Math.round(d / span) : d);
   const great = LAST.shown.flatMap(({ discs }) => discs).reduce((p, q) => (q.r > p.r ? q : p));
   let [moved, far] = [0, 0];
   for (let i = 0; i < bent.length; i += 1) {
-    if (bent[i] === plain[i]) continue;
+    if (bent[i] === plain[i] || bent[i] !== same[i]) continue;
     moved += 1;
     const [x, y] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
     if (!LAST.shown.some(({ lenses }) => lenses.some((l) => Math.hypot(round(x - l.x, ask.ws), round(y - l.y, ask.hs)) <= l.r * ONE.BENDS + 3))) far += 1;
