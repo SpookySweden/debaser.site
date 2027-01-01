@@ -78,6 +78,15 @@ claim('only their own addresses are listened to; NontonGo says nothing', () => {
   assert.equal(time.embedTimeSource('https://vidlink.pro.example.com/tv/1/1/1'), null);
 });
 
+claim('an end is believed only after the player was seen playing: a watched episode reopening at its end runs nothing', () => {
+  const resumed = time.playedEnough();
+  assert.equal([0, 0.02, 3500.12, 3500.2].map(resumed).includes(true), false);
+  const watching = time.playedEnough();
+  assert.equal([3480, 3481, 3482, 3483, 3484, 3485, 3486, 3487, 3488, 3489, 3490, 3491].map(watching).pop(), true);
+  const fiveAtATime = time.playedEnough();
+  assert.equal([3457.4, 3462.5, 3467.5].map(fiveAtATime).pop(), true);
+});
+
 claim('your own screen hears them and offers no keys they cannot obey', () => {
   const screen = floatingForLink(links[0], 'own:e0', 'https://debaser.site');
   assert.equal(screen.player.timeFrom, 'vidlink');

@@ -204,6 +204,25 @@ export function readClockMessage(source: TimeSource, data: unknown): ClockSaid |
   return Object.keys(clock).length === 0 ? null : clock;
 }
 
+/** A KINO source's player must be seen playing this long before its end counts. */
+const PLAYED_BEFORE_END_SECONDS = 10;
+
+/**
+ * Counts what a player was seen to play, in small steps (a jump is not playing); true once it is enough to believe its end.
+ * VidLink keeps where you stopped (seen 2027-01-01): an episode watched before opens on its last frame and says it is at the
+ * end at once, which would run through a whole season in seconds.
+ */
+export function playedEnough(): (seconds: number) => boolean {
+  let last: number | null = null;
+  let played = 0;
+  return (seconds) => {
+    const step = last === null ? 0 : seconds - last;
+    if (step > 0 && step <= 6) played += step;
+    last = seconds;
+    return played >= PLAYED_BEFORE_END_SECONDS;
+  };
+}
+
 /**
  * Listens to a frame's player. `onTime(null)`: it reached the end. `onClock`: everything it says of its clock, for
  * whoever draws keys for it. Returns the way to stop listening.
@@ -234,6 +253,8 @@ export function listenForTime(
     }
   };
   let answered = false;
+  const counted = source === 'vidlink' || source === 'vidsrc' ? playedEnough() : null;
+  let believed = false;
   const watcher = doublePressWatcher(() => performance.now());
   const heard = (event: MessageEvent) => {
     if (event.source !== frame.contentWindow || !origins.includes(event.origin)) return;
@@ -249,6 +270,10 @@ export function listenForTime(
     if (source === 'vimeo' && !answered && typeof event.data === 'string' && event.data.includes('"ready"')) hello();
     if (said === null) return;
     answered = true;
+    if (counted !== null) {
+      if (said !== 'ended') believed = counted(said.seconds);
+      else if (!believed) return;
+    }
     onTime(said === 'ended' ? null : said.seconds);
   };
   window.addEventListener('message', heard);
