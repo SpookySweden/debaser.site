@@ -6,7 +6,7 @@
 const path = require('node:path'); const { read, apart } = require('./png.cjs'); const { pictures } = require('./stills.cjs'); const { woven } = require('../WAY-IN/ruler-a.cjs');
 const [cloth, film, out, bys = 'card,kernel', plant = ''] = process.argv.slice(2); const SECONDS = [0, 3, 5.5, 8, 9.5];
 const swap = (file, from, to) => (name, text) => { if (name !== file) return text; if (!text.includes(from)) throw new Error('the plant no longer fits'); return text.split(from).join(to); };
-const PLANTS = { thin: swap('cloth-card', 'if (L <= 1.3) {', 'if (L <= 1.3 || s < L * 1.2) { nothing(); return; } else if (L <= 1.3) {'), cover: swap('cloth-card', 'into = exp(-max(upTo, 0.0));', 'into = vec4(1.0);'), quarter: undefined };
+const PLANTS = { thin: swap('cloth-card', 'if (L <= SMALL) {', 'if (L <= SMALL || s < L * 1.2) { nothing(); return; } else if (L <= SMALL) {'), cover: swap('cloth-card', 'into = exp(-max(upTo, 0.0));', 'into = vec4(1.0);'), quarter: undefined };
 (async () => {
   const got = await pictures(cloth, out, '384x216', bys.split(','), SECONDS, plant === 'quarter' ? 3 : 1.5, PLANTS[plant]); let red = 0;
   for (const by of bys.split(',')) { const sums = [0, 0];

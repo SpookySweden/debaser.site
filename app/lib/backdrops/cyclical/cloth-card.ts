@@ -10,7 +10,7 @@ import { PART } from './cloth-sight';
  * cells. In turn:
  *   places  every dot in sight: where it stands on the picture, how far off, how much of it is there
  *   cover   how thick the cloth lies in each step of distance, and from that what comes through to each
- *   lay     the cloth, each piece times what comes through to it: matter, its speed, its speed squared and heat, added up
+ *   lay     the cloth, each piece times what comes through to it: matter, its speed, its speed squared and heat, added up in 16-bit numbers
  *   cells   of each cell how much, how hot, how bright the ground about it; the inks; the galaxies
  * (The film lays nine squares a cell and runs them together afterwards. Here each piece is dealt to the cells at once, by the same sums.)
  */
@@ -109,7 +109,8 @@ ${cover ? `
   float left = min(1.0, lens / farOf(zs.x)); much *= left * left * t;
   float glide = (A.z - floor(A.z / 256.0) * 256.0) / 255.0; ivec4 q = texelFetch(own, p, 0), r = texelFetch(coarser, p, 0);
   vec3 v = mix(vec3(texelFetch(coarserSpeeds, p, 0).xyz), vec3(texelFetch(speeds, p, 0).xyz), glide) * steps.x; vec2 h = vec2(r.w, q.w) * steps.y; h *= h;
-  what = vec4(v, dot(v, v) + mix(h.x, h.y, glide));`}
+  // (Two of the speed's three numbers stand for all three, by half as much again: so a cell's sums are four numbers and fit in eight bytes. A small card is as quick as it has few of them to add up.)
+  what = vec4(v.xy, 0.0, 1.5 * dot(v.xy, v.xy) + mix(h.x, h.y, glide));`}
   vec2 at2;
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
   // Small, or thin: no card's triangle would be sure to meet a square. So it is spread by how much room it takes (h: see upTo), its matter dealt whole.
@@ -145,9 +146,9 @@ flat in vec3 lies; flat in vec4 ends; flat in vec4 what; flat in ivec2 tile; uni
 ${pieceShare}
 void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what * share(gl_FragCoord.xy - vec2(tile)); }`;
 const LAY_F = `${HEAD}
-flat in vec3 lies; flat in vec4 ends; flat in vec4 what; layout(location = 0) out vec4 matter; layout(location = 1) out vec4 heat;
+flat in vec3 lies; flat in vec4 ends; flat in vec4 what; out vec4 matter;
 ${pieceShare}
-void main() { float s = share(gl_FragCoord.xy); if (s <= 0.0) discard; matter = vec4(s, what.xyz * s); heat = vec4(what.w * s, 0.0, 0.0, 0.0); }`;
+void main() { matter = vec4(1.0, what.xyw) * share(gl_FragCoord.xy); }`;
 
 const WHOLE_V = `${HEAD} void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 /** A thread's own gas: three cells of the cover a side, run together. */
@@ -162,8 +163,8 @@ void main() {
   for (int i = 0; i <= l; i++) { before = was; was = now; now = texelFetch(gas, ivec2(i % ${LAYERS_ACROSS}, i / ${LAYERS_ACROSS}) * thick + p, 0); if (i < l) sum += now.x + now.y + now.z + (i > 0 ? was.w : 0.0); }
   vec4 upTo = vec4(sum - (l > 0 ? was.z : 0.0), sum, sum + now.x + (l > 0 ? was.w : 0.0), 0.0); upTo.w = upTo.z + now.y; into = exp(-max(upTo, 0.0));
 }`;
-const CELLS_F = `${HEAD} uniform sampler2D matter; uniform sampler2D heat; out vec4 into;
-void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 m = texelFetch(matter, p, 0); float w = m.x + 1e-11; vec3 v = m.yzw / w; into = vec4(m.x, log2(max(0.0, texelFetch(heat, p, 0).x / w - dot(v, v)) + 1e-12), 0.0, 1.0); }`;
+const CELLS_F = `${HEAD} uniform sampler2D matter; out vec4 into;
+void main() { vec4 m = texelFetch(matter, ivec2(gl_FragCoord.xy), 0); float w = m.x + 1e-9; vec2 v = m.yz / w; into = vec4(m.x, log2(max(0.0, m.w / w - 1.5 * dot(v, v)) + 1e-12), 0.0, 1.0); }`;
 const ABOUT_F = `${HEAD} uniform sampler2D cells; uniform ivec2 along; uniform ivec2 size; uniform float weights[16]; uniform int reach; out vec4 into;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 own = texelFetch(cells, p, 0); float s = 0.0; for (int k = -reach; k <= reach; k++) { vec4 q = texelFetch(cells, clamp(p + along * k, ivec2(0), size - 1), 0); s += weights[abs(k)] * (along.x == 1 ? q.x : q.z); } into = vec4(own.xy, s, 1.0); }`;
 const INK_F = `${HEAD} uniform sampler2D cells; uniform float ink[5]; out vec4 into;
@@ -212,7 +213,7 @@ export class ClothCard {
   private readonly none: WebGLVertexArrayObject;
   private readonly frames = new Map<string, WebGLFramebuffer>();
   private store: { slots: number; across: number; down: number; own: Picture; coarser: Picture; speeds: Picture; coarserSpeeds: Picture; places: Picture } | null = null;
-  private sized: { cells: number; high: number; gas: Picture; sheath: Picture; through: Picture; matter: Picture; heat: Picture; cellsA: Picture; cellsB: Picture; cellsC: Picture; picture: Picture; about: number[] } | null = null;
+  private sized: { cells: number; high: number; gas: Picture; sheath: Picture; through: Picture; matter: Picture; cellsA: Picture; cellsB: Picture; cellsC: Picture; picture: Picture; about: number[] } | null = null;
   private carry = new Float32Array(4096 * EACH);
   private readonly galaxies = new Map<string, Galaxies>();
   /** Asked for by a bench: what each step took, in ms (the card is waited for after each, so the whole is a little dearer). */
@@ -224,12 +225,11 @@ export class ClothCard {
   private clock: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null | undefined;
   private readonly asked: WebGLQuery[] = [];
 
-  /** Throws where there is no card good enough: WebGL2, drawing into 32-bit pictures and adding up in them. */
-  constructor(private readonly canvas: OffscreenCanvas | HTMLCanvasElement, private readonly index: ClothIndex, private readonly half = false) {
+  /** Throws where there is no card good enough: WebGL2, and drawing into 32-bit pictures. */
+  constructor(private readonly canvas: OffscreenCanvas | HTMLCanvasElement, private readonly index: ClothIndex) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }) as WebGL2RenderingContext | null;
     if (gl === null) throw new Error('no WebGL2');
     if (gl.getExtension('EXT_color_buffer_float') === null) throw new Error('no drawing into 32-bit pictures');
-    if (!half && gl.getExtension('EXT_float_blend') === null) throw new Error('no adding up in 32-bit pictures');
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < SLOTS_ACROSS * DOTS) throw new Error('its pictures are too small');
     this.gl = gl;
     const buffer = () => { const b = gl.createBuffer(); if (b === null) throw new Error('the card gives no room'); return b; };
@@ -337,16 +337,15 @@ export class ClothCard {
     if (this.sized?.cells === cells && this.sized.high === high) return;
     const gl = this.gl;
     const was = this.sized;
-    if (was) for (const p of [was.gas, was.sheath, was.through, was.matter, was.heat, was.cellsA, was.cellsB, was.cellsC, was.picture]) gl.deleteTexture(p.id);
+    if (was) for (const p of [was.gas, was.sheath, was.through, was.matter, was.cellsA, was.cellsB, was.cellsC, was.picture]) gl.deleteTexture(p.id);
     this.frames.forEach((frame) => gl.deleteFramebuffer(frame));
     this.frames.clear();
     const gw = Math.ceil(cells / COARSER) * LAYERS_ACROSS;
     const gh = Math.ceil(high / COARSER) * (LAYERS / LAYERS_ACROSS);
-    const sum = this.half ? gl.RGBA16F : gl.RGBA32F;
     this.sized = {
-      cells, high, gas: this.picture(gw, gh, sum), sheath: this.picture(gw, gh, gl.RGBA32F), through: this.picture(gw, gh, gl.RGBA16F),
-      matter: this.picture(cells, high, sum), heat: this.picture(cells, high, this.half ? gl.R16F : gl.R32F),
-      cellsA: this.picture(cells, high, gl.RGBA32F), cellsB: this.picture(cells, high, gl.RGBA32F), cellsC: this.picture(cells, high, gl.RGBA32F), picture: this.picture(cells, high, gl.RGBA8), about: aboutWeights(cells),
+      cells, high, gas: this.picture(gw, gh, gl.RGBA16F), sheath: this.picture(gw, gh, gl.RGBA16F), through: this.picture(gw, gh, gl.RGBA16F),
+      matter: this.picture(cells, high, gl.RGBA16F),
+      cellsA: this.picture(cells, high, gl.RGBA16F), cellsB: this.picture(cells, high, gl.RGBA16F), cellsC: this.picture(cells, high, gl.RGBA16F), picture: this.picture(cells, high, gl.RGBA8), about: aboutWeights(cells),
     };
     this.canvas.width = cells;
     this.canvas.height = high;
@@ -477,9 +476,8 @@ export class ClothCard {
 
     gl.enable(gl.BLEND);
     gl.bindVertexArray(this.partsArray);
-    this.into('matter', sized.matter, sized.heat);
+    this.into('matter', sized.matter);
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
     p = this.use('lay', { places: store.places, own: store.own, coarser: store.coarser, speeds: store.speeds, coarserSpeeds: store.coarserSpeeds, through: sized.through });
     gl.uniform2f(p.at('size'), cells, high);
     gl.uniform1f(p.at('scale'), 1 / SQUARES);
@@ -492,7 +490,7 @@ export class ClothCard {
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.none);
     this.into('cellsA', sized.cellsA);
-    p = this.use('cells', { matter: sized.matter, heat: sized.heat });
+    p = this.use('cells', { matter: sized.matter });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     for (const [name, from, to, x, y] of [['cellsB', sized.cellsA, sized.cellsB, 1, 0], ['cellsC', sized.cellsB, sized.cellsC, 0, 1]] as const) {
       this.into(name, to);
@@ -604,7 +602,7 @@ export function cardGood(): string {
     if (typeof OffscreenCanvas === 'undefined') return 'no canvas off the page';
     const gl = new OffscreenCanvas(1, 1).getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (gl === null) return 'no WebGL2';
-    const why = gl.getExtension('EXT_color_buffer_float') === null ? 'no drawing into 32-bit pictures' : gl.getExtension('EXT_float_blend') === null ? 'no adding up in 32-bit pictures' : gl.getParameter(gl.MAX_TEXTURE_SIZE) < SLOTS_ACROSS * DOTS ? 'its pictures are too small' : '';
+    const why = gl.getExtension('EXT_color_buffer_float') === null ? 'no drawing into 32-bit pictures' : gl.getParameter(gl.MAX_TEXTURE_SIZE) < SLOTS_ACROSS * DOTS ? 'its pictures are too small' : '';
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return why;
   } catch (err) { return err instanceof Error ? err.message : 'no WebGL2'; }
