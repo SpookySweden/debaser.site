@@ -173,7 +173,7 @@ const PLANTS = [
   { name: 'BODY EDITOR F1: FOLLOW not offered off the rails', file: EDIT, from: 'follow: live.k >= 0 }', to: 'follow: !live.taken && live.k >= 0 }' },
   { name: 'BODY EDITOR F1: the held planet gone, the camera left (no fall back to the sun)', file: EDIT, from: /if \(on === null && hold\.id !== /, to: 'if (false && hold.id !== ' },
   { name: 'BODY EDITOR F4: the card not reading mass, size and heat back from the sky', file: EDIT, from: 'm: cardMassOf(f), r: f.r, heat: f.heat, ', to: '' },
-  { name: "BODY EDITOR F4: a grown sun's card at its made mass", file: EDIT, from: /simTime\)\(galaxy\), grow\)/, to: 'simTime)(galaxy))' },
+  { name: "BODY EDITOR F4: a grown sun's card at its made mass", file: EDIT, from: /orbitTime\)\(galaxy, k\), grow\)/, to: 'orbitTime)(galaxy, k))' },
   // BODY EDITOR B1 (BODY-EDITOR.md, 'LOOK EDITS STAY ON THE RAILS'; section 13c).
   { name: 'BODY EDITOR B1: a look edit takes the system off its rails (B2: so does a re-fit)', file: EDIT, from: 'if (edits !== null) {', to: 'if (false) {' },
   { name: 'BODY EDITOR B1: RESET leaves the look edits', file: EDIT, from: /\(0, \w+\.resetLook\)\(galaxy\.systems, live\.k\);/, to: 'void 0;' },

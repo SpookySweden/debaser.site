@@ -23,7 +23,7 @@ import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, pulledBack } from './framing';
 import { hearSpace } from './hear';
 import { AGE_COOL } from './new-stars';
-import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn, warpOf } from './state';
+import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, orbitTime, sunOn, warpOf } from './state';
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
 import { PAGE } from './on-page';
@@ -185,7 +185,7 @@ export function openSystems(f: ListHoles) {
   hider.r = 0;
   if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && !gone(sb, state.visit.system)) {
     const vs = state.systems[state.visit.system];
-    placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
+    placeOnOrbit(vs.planets[state.visit.planet], orbitTime(state, state.visit.system), at);
     const k3 = state.visit.system * 3;
     stretched(state, vs, vs.planets[state.visit.planet], vs.x + sb.off[k3], vs.y + sb.off[k3 + 1], vs.z + sb.off[k3 + 2], at, NO_MOON, hider);
     hider.r = vs.planets[state.visit.planet].radius * size;

@@ -33,7 +33,7 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  * (`inFrameDrawn`: with the gear on, its system STARS times as far, its worlds at their true distances); `moon` a moon of world `p`'s, from its
  * world's place (both as they are): a moon goes out from its world by the moons' ruler, not the sun's; `geared` says the gear is on.
  */
-export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
+export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; /** The galaxy's own time, for a crash's date, where `time` (the rails') is another. */ date?: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
 /** Nobody has touched system `k`: its sun as it was, or ended by itself: burnt out, or blown up when its time came (`suns-hookup.ts` markDead; who came later finds it out too, and has stopped nothing). */
 export const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || ((sky.sb.how[k] === DWARF || SUNS_LIVE.on) && sky.aged?.(k) === true);
 
@@ -857,7 +857,7 @@ function strike(sky: FatedSky, g: Guided, random: () => number): void {
     burst(sb, body, { x: 0, y: 0, z: 0 }, 30, 6, body.tone, random);
     flash(sb, body, 3, system.heat);
     body.alive = false;
-    sb.onCrash?.({ t: sky.time(), x: body.x, y: body.y, z: body.z, a: { kind: SUN, m: system.mass * sb.grown[e.system], body: null, system: e.system, planet: -1 }, b: comet, fast: e.fast, outcome: 'swallowed', lumps: [] });
+    sb.onCrash?.({ t: (sky.date ?? sky.time)(), x: body.x, y: body.y, z: body.z, a: { kind: SUN, m: system.mass * sb.grown[e.system], body: null, system: e.system, planet: -1 }, b: comet, fast: e.fast, outcome: 'swallowed', lumps: [] });
     return;
   }
   const planet = sky.systems[e.system].planets[e.planet];
@@ -868,7 +868,7 @@ function strike(sky: FatedSky, g: Guided, random: () => number): void {
     flash(sb, body, e.fast ? planet.radius * 5 + 2 : 3, 0.6);
     body.alive = false;
   }
-  sb.onCrash?.({ t: sky.time(), x: body.x, y: body.y, z: body.z, a: who, b: comet, fast: e.fast, outcome: e.fast ? 'shattered' : 'merged', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
+  sb.onCrash?.({ t: (sky.date ?? sky.time)(), x: body.x, y: body.y, z: body.z, a: who, b: comet, fast: e.fast, outcome: e.fast ? 'shattered' : 'merged', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
 }
 
 /**
@@ -895,7 +895,7 @@ function strikeMoon(sky: FatedSky, g: Guided, opts: StepOpts): void {
   flash(sb, target, moon.radius * 5 + 2, 0.6);
   body.alive = false;
   const who = { kind: PLANET, m: SPIKE_COMET.m, body: null, system: e.system, planet: e.planet };
-  sb.onCrash?.({ t: sky.time(), x: target.x, y: target.y, z: target.z, a: who, b: { kind: PLANET, m: body.m, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
+  sb.onCrash?.({ t: (sky.date ?? sky.time)(), x: target.x, y: target.y, z: target.z, a: who, b: { kind: PLANET, m: body.m, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
 }
 
 // ---- F2: the marks ----

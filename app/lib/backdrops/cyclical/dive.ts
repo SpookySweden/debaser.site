@@ -17,7 +17,7 @@ import { NOTHING_READING, OUTSIDE_READING } from '../seeing/switch';
 import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
@@ -105,6 +105,7 @@ import { thenOf } from './looking-back';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
+import { ONE_TIME } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
@@ -794,7 +795,8 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
   galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
-  if (!free && galaxy.ease < 1) return;
+  // (ONE TIME: over ground nothing is slowed, and the line is followed down there as anywhere; only a world with none still slows time, `giants.ts`.)
+  if (!free && galaxy.ease < 1 && !(ONE_TIME.on && galaxy.visit?.terrain)) return;
   const at = hoursOf(galaxy);
   const orbits = way * (galaxy.simRate ?? (values.time as number)) * galaxy.ease;
   const days = Math.max(-TIME_MOST, Math.min(TIME_MOST, orbits));
@@ -2487,7 +2489,7 @@ function planetOnScreen(galaxy: StarState, k: number, p: number, env: EngineEnv)
   const system = galaxy.systems[k];
   const planet = system?.planets[p];
   if (system === undefined || planet === undefined || planet.gone === true) return null;
-  placeOnOrbit(planet, simTime(galaxy), homeAt);
+  placeOnOrbit(planet, orbitTime(galaxy, k), homeAt);
   // (TRUE BODIES: where the world is drawn, `inFrameDrawn`, not where its orbit's numbers have it.)
   inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
   const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);

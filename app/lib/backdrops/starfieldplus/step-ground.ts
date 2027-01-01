@@ -11,8 +11,9 @@ import { DAY_ASIDE, sunward } from './flights';
 import { EVEN_WHEEL, glide, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
 import { bareSpot, planetMost, radiusOf, visitDistance } from './framing';
 import { nearly } from './near-ways';
-import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
+import { PLANET_SPIN, type StarState, type TerrainView, type Visit, dayTime, orbitTime, skyNow, timeStands } from './state';
 import { rideGround } from './storms';
+import { ONE_TIME } from './world-pace';
 import { ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
@@ -23,6 +24,8 @@ const GROUND_DAY = 600;
  * quicker. Never slower than TERRAIN's own ease.
  */
 export function slowing(face: TerrainView['face'], state: StarState, k: number, p: number): { slowing: number; day: number } {
+  // (ONE TIME: nothing is slowed, so nothing asks.)
+  if (ONE_TIME.on && state.features.omega) return { slowing: 0, day: Infinity };
   const planet = state.systems[k].planets[p];
   // TURNS (T6): its own turning, signed, and its own day at the floor: GROUND_DAY for a world of the middle day of its kind,
   // longer for a slower one (to 2.5 times), shorter for a faster (to half).
@@ -61,7 +64,7 @@ const PLANET_M = new Float64Array(9);
 const PLANET_TURN = new Float64Array(9);
 export function planetTurn(face: TerrainView['face'], state: StarState, k: number, p: number, ahead = 0): Float64Array {
   // TURNS (T1): the world's own axis, fixed among the stars, and how far it has turned (turns.ts), not the hand-over's lean.
-  planetFrame(PLANET_M, 0, state.systems, k, p, worldClock(state) + ahead, simTime(state) + ahead, face, PLANET_SPIN);
+  planetFrame(PLANET_M, 0, state.systems, k, p, dayTime(state, k, ahead), orbitTime(state, k, ahead), face, PLANET_SPIN);
   // The facing frame's axes in the sky: x right, y DOWN, z away.
   const axes = [face.rx, -face.ux, face.fx, face.ry, -face.uy, face.fy, face.rz, -face.uz, face.fz];
   // sky <- facing <- planet: axes * transpose(M).
@@ -99,7 +102,7 @@ export function terrainAway(state: StarState): number | null {
 /** Which way the sun is from the planet the terrain camera is over, in the planet's own frame. */
 export function sunOver(state: StarState, terrain: TerrainView): [number, number, number] {
   const planet = state.systems[terrain.system].planets[terrain.planet];
-  placeOnOrbit(planet, simTime(state), sunward);
+  placeOnOrbit(planet, orbitTime(state, terrain.system), sunward);
   const out = -Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
   return toPlanet(planetTurn(terrain.face, state, terrain.system, terrain.planet), sunward.x / out, sunward.y / out, sunward.z / out);
 }
@@ -142,7 +145,8 @@ function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: 
   }
   const was = terrain.sun;
   const sun = (terrain.sun = sunOver(state, terrain));
-  const keep = nearly('way') ? KEEP_CALM : KEEP_DAY;
+  // (ONE TIME: time isn't slow down there, so the day is let go of as it was before `calmed`.)
+  const keep = nearly('way') && !(ONE_TIME.on && state.features.omega) ? KEEP_CALM : KEEP_DAY;
   const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(keep.gone)) / Math.log(keep.from / keep.gone)));
   const held = ease(high);
   const went = angleOf(was, sun);
