@@ -33,28 +33,36 @@ const COVER = 3;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
- * Goes `way` down the page (up, if it is less than nothing), once what was asked for is drawn. A long way is not flown through: one
- * is put down a screen before the end and glides from there.
+ * Goes to the spot of the page that `spot` names, once what was asked for is drawn. A long way is not flown through: one is put down
+ * a screen before the end and glides from there. It moves the page alone: `scrollIntoView` moves whatever holds it too, and with it
+ * the record went up and off the screen.
  */
-const go = (way: (page: Element) => number | null, glide: (page: Element, behavior: ScrollBehavior) => void) =>
+const go = (spot: (page: Element) => number | null) =>
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
       const page = document.querySelector('.disc-page[data-up]');
-      const far = page === null ? null : way(page);
-      if (page === null || far === null) return;
-      if (Math.abs(far) > page.clientHeight * 2) page.scrollBy({ top: far - Math.sign(far) * page.clientHeight, behavior: 'instant' });
-      glide(page, calm() ? 'instant' : 'smooth');
+      const to = page === null ? null : spot(page);
+      if (page === null || to === null) return;
+      const way = to - page.scrollTop;
+      if (Math.abs(way) > page.clientHeight * 2) page.scrollTo({ top: to - Math.sign(way) * page.clientHeight, behavior: 'instant' });
+      page.scrollTo({ top: to, behavior: calm() ? 'instant' : 'smooth' });
     }),
   );
+/** Where something begins on the page, under the head. */
 const glideTo = (id: string) =>
-  go(
-    (page) => {
-      const goal = document.getElementById(id);
-      return goal === null ? null : goal.getBoundingClientRect().top - page.getBoundingClientRect().top;
-    },
-    (_, behavior) => document.getElementById(id)?.scrollIntoView({ behavior }),
-  );
-const toTop = () => go((page) => -page.scrollTop, (page, behavior) => page.scrollTo({ top: 0, behavior }));
+  go((page) => {
+    const goal = document.getElementById(id);
+    return goal === null ? null : page.scrollTop + goal.getBoundingClientRect().top - page.getBoundingClientRect().top - parseFloat(getComputedStyle(goal).scrollMarginTop);
+  });
+const toTop = () => go(() => 0);
+/** To the line one answers on, in the middle of the page, ready to be written on. */
+const glideToField = (threadId: string) =>
+  go((page) => {
+    const field = document.querySelector<HTMLTextAreaElement>(`[data-fp-field="${CSS.escape(threadId)}"]`);
+    if (field === null) return null;
+    field.focus({ preventScroll: true });
+    return page.scrollTop + field.getBoundingClientRect().top - page.getBoundingClientRect().top - page.clientHeight / 2;
+  });
 
 const onHash = (hear: () => void) => {
   window.addEventListener('hashchange', hear);
@@ -198,7 +206,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
 
   const answerTo = (thread: ForumThread, one?: ForumComment) => {
     setTo((old) => ({ ...old, [thread.id]: one }));
-    window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(`[data-fp-field="${CSS.escape(thread.id)}"]`)?.focus());
+    glideToField(thread.id);
   };
   /** To a post wherever it lies, also among the folded ones. */
   const show = (id: string) => {

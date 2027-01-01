@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { newestOf, settle, type Settled } from '../../../../lib/forum/one-page';
 import { accountOf, GUEST_ACCOUNT, loadMarks, subscribeToMergedMarks } from '../../../../lib/forum/read-state';

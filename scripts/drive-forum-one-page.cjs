@@ -6,6 +6,7 @@
  *   ways    the foot line goes and comes, the cover's lines glide, back to the same spot, one post's address, a stranger, FIND
  *   write   an answer, a half-written one over a reload, a new post with a picture, what is read stays read
  *   rest    a pin, a tag, what waits, a letter, a report, a moderator's keys, a stream's record, the dots, a video over the foot line
+ * --restore (with ways): the browser may put the page back as a sheet shuts, as it did until 1 January 2027: FIND must then be red
  *   sizes   360, 390, 412, 430: nothing sideways, 44 px to touch, words 18 px and more
  */
 const { join } = require('node:path');
@@ -40,11 +41,14 @@ const field = (id) => `[data-fp-field="${id}"]`;
 const topOf = (page, what) => page.evaluate((each) => Math.round(document.querySelector(each)?.getBoundingClientRect().top ?? -9999), what);
 const far = (page) => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]').scrollTop));
 const jump = (page, top) => page.evaluate((to) => document.querySelector('.disc-page[data-up]').scrollTo({ top: to, behavior: 'instant' }), top);
+/** What must never move: the head stands at the top of the screen and the page fills it. */
+const inPlace = (page) => page.evaluate(() => [document.querySelector('.disc-head').getBoundingClientRect().top, document.querySelector('.disc-page[data-up]').getBoundingClientRect().top, window.scrollY].map(Math.round).join());
 /** The foot line as an eye sees it: in sight, or gone under the edge. */
 const footIn = (page) => page.evaluate(() => { const r = document.querySelector('[data-disc-foot]').getBoundingClientRect(); return r.top < innerHeight - 30 && Math.abs(r.bottom - innerHeight) < 2; });
 
 async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', wait = '[data-disc-foot]', pins = [], moderation = null, more = [], elsewhere = null } = {}) {
   const all = await phone(browser, size);
+  if (process.argv.includes('--restore')) await all.context.addInitScript(() => Object.defineProperty(History.prototype, 'scrollRestoration', { get: () => 'auto', set: () => {} }));
   await all.context.addInitScript(([threads, read, me, pins, moderation, elsewhere]) => {
     if (window.location.protocol !== 'http:' || window.localStorage.getItem('drive.forum') !== null) return;
     window.localStorage.setItem('drive.forum', '1');
@@ -58,6 +62,53 @@ async function ready(browser, size = {}, { marks = MARKS, at = '/m/disc/forum', 
   await all.page.waitForSelector(wait);
   await sleep(1200);
   return all;
+}
+
+/** What comes in while one reads waits on a key; a video stands on the foot line. */
+async function waitsAndVideo(page, SHUT) {
+  const names = () => page.locator('[data-fp-post] .fp-title').allTextContents();
+  ok('(the one who wrote it is not there yet)', !(await names()).includes('Written while you read'));
+  await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post('walk'));
+  await sleep(400);
+  const spot = await far(page);
+  await page.evaluate((keeper) => { window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ ...keeper, blocks: {} })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.moderation.mock.v1' })); }, SHUT);
+  ok('what comes in while one reads waits on a key, and nothing moves', (await until(async () => (await page.locator('[data-fp-waiting]').textContent({ timeout: 500 })) === '1 NEW', 8000)) === true && (await far(page)) === spot && !(await names()).includes('Written while you read'), `${spot} ${await far(page)}`);
+  await jump(page, 0);
+  await sleep(400);
+  await look(page, 'one-16-waiting');
+  await jump(page, spot);
+  await page.locator('[data-fp-waiting]').evaluate((key) => key.click());
+  ok('the key brings it, at the top', (await until(async () => (await far(page)) < 3 && (await page.locator('[data-fp-row] strong').allTextContents()).includes('Written while you read'), 6000)) === true, `${await far(page)} ${(await page.locator('[data-fp-row] strong').allTextContents()).join('|')}`);
+
+  await page.evaluate(() => { const box = document.createElement('div'); box.id = 'video-stand-in'; box.style.height = '120px'; document.querySelector('.disc-video').append(box); });
+  const edges = () => page.evaluate(() => [document.querySelector('#video-stand-in').getBoundingClientRect().bottom, document.querySelector('.disc-page[data-up] .disc-foot').getBoundingClientRect().top, innerHeight].map(Math.round));
+  await sleep(400);
+  const stands = await edges();
+  ok('a playing video stands on the foot line, not over it', Math.abs(stands[0] - stands[1]) < 2 && stands[1] < stands[2] - 30, stands.join(' '));
+  await page.evaluate(() => document.querySelector('#video-stand-in').remove());
+}
+
+/** What is behind the dots. */
+async function rides(browser, KEEPER) {
+  const { page, context } = await ready(browser, {}, { moderation: KEEPER });
+  const open = async (id) => { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(250); await page.locator(`${post(id)} [data-fp-more]`).first().tap(); await page.waitForSelector('.fp-sheet .fp-line'); await sleep(400); };
+  await open('figure');
+  await look(page, 'one-17-moderator');
+  await page.locator('.fp-sheet [data-mod-tools-key]').tap();
+  await sleep(400);
+  ok('a moderator has the keys behind the dots', /HIDE|PIN/.test(await page.locator('.fp-moderator').textContent()), (await page.locator('.fp-moderator').textContent()).slice(0, 80));
+  await look(page, 'one-18-moderator-keys');
+  await page.locator('.fp-sheet [data-report-key]').tap();
+  ok('REPORT opens the form', (await until(async () => /report/i.test(await page.locator('[role=dialog]').last().innerText({ timeout: 500 })) && (await page.locator('.fp-sheet').count()) === 0, 6000)) === true);
+  await sleep(400);
+  await look(page, 'one-19-report');
+  await page.goBack();
+  await until(async () => (await page.locator('[role=dialog]').count()) === 0, 3000);
+  await open('figure');
+  await page.locator('.fp-sheet .fp-line', { hasText: 'LETTER' }).tap();
+  await sleep(900);
+  await look(page, 'one-20-letter');
+  await context.close();
 }
 
 const PARTS = {
@@ -136,10 +187,11 @@ const PARTS = {
     await page.fill('[data-fp-find]', 'number 2');
     await sleep(300);
     await look(page, 'one-8-find');
-    await page.evaluate(() => { const from = performance.now(); window.__way = []; const tell = () => { window.__way.push(`${Math.round(performance.now() - from)}:${Math.round(document.querySelector('.disc-page[data-up]').scrollTop)}`); if (performance.now() - from < 2500) setTimeout(tell, 150); }; tell(); });
+    await page.evaluate(() => { const from = performance.now(); window.__way = []; document.addEventListener('scroll', (event) => { const it = event.target; const name = it === document ? 'document' : it.className; if (window.__way.length < 60) window.__way.push(`[${Math.round(performance.now() - from)} ${name} ${Math.round(it === document ? window.scrollY : it.scrollTop)}]`); }, true); const tell = () => { window.__way.push(`${Math.round(performance.now() - from)}:${Math.round(document.querySelector('.disc-page[data-up]').scrollTop)}`); if (performance.now() - from < 2500) setTimeout(tell, 150); }; tell(); });
     await page.locator('.fp-sheet .fp-line', { hasText: /number 2$/ }).tap();
     await sleep(2600);
     ok('FIND goes to a post that lay folded', Math.abs((await topOf(page, post('old-44'))) - 110) < 80, `${await topOf(page, post('old-44'))}, the way: ${(await page.evaluate(() => window.__way)).join(' ')}`);
+    ok('and the record stays in its place', (await inPlace(page)) === '0,0,0', await inPlace(page));
     await look(page, 'one-8b-found');
     await context.close();
     const shared = await ready(browser, {}, { at: '/m/disc/thread/walk#comment-walk-a3', wait: post('walk') });
@@ -168,7 +220,7 @@ const PARTS = {
     await page.fill(field('lights'), 'I will stand there tonight.');
     await page.locator(`${post('lights')} .fp-send`).tap();
     ok('an answer stands at the end of its post', (await until(async () => /stand there tonight/.test(await page.locator(`${post('lights')} .fp-said`).last().textContent()), 5000)) === true);
-    const told = await page.locator('[data-fp-row]').nth(1).textContent();
+    const told = await page.locator('[data-fp-row]', { hasText: 'The tram lights' }).textContent();
     ok('the cover still says what others said, not one\'s own answer', /BIRKE answered ODA/.test(told), told);
     ok('the line is empty again', (await page.inputValue(field('lights'))) === '');
     await page.locator(`${post('lights')} .fp-said [data-fp-more]`).first().tap();
@@ -176,6 +228,10 @@ const PARTS = {
     await look(page, 'one-11-more');
     await page.locator('.fp-sheet .fp-line', { hasText: 'ANSWER' }).tap();
     await sleep(700);
+    await sleep(700);
+    const line = await topOf(page, field('lights'));
+    ok('and the line one answers on is in the middle of the screen, the record in its place', line > 200 && line < 600 && (await inPlace(page)) === '0,0,0' && (await page.evaluate(() => document.activeElement?.getAttribute('data-fp-field'))) === 'lights', `${line}, ${await inPlace(page)}`);
+    await look(page, 'one-11b-answer-one');
     ok('ANSWER writes to that one person', /TO BIRKE/.test(await page.locator(`${post('lights')} .fp-writer`).textContent()));
     await jump(page, 0);
     await sleep(500);
@@ -199,10 +255,10 @@ const PARTS = {
   },
 
   async rest(browser) {
+    const KEEPER = { moderators: [{ id: 'drive-c', owner: true, addedAt: ago(9999) }] };
     const SLY = { ...made('sly', 'tess', 0.02, 'Written while you read', 'It came in behind your back.'), author: { id: 'sly', displayName: 'SLY' } };
     const TALKED = made('talked', 'tess', 130, 'STREAM :: NIGHT ROOM', 'Somebody was live.', [['oda', 128, 'I fell asleep at the end.']], { anchor: { kind: 'board', id: 'watch:def', label: 'STREAM', href: '/stream' } });
-    const KEEPER = { moderators: [{ id: 'drive-c', owner: true, addedAt: ago(9999) }], blocks: { 'drive-c': ['sly'] } };
-    const { page } = await ready(browser, {}, { more: [SLY, TALKED], marks: { ...MARKS, talked: ago(30) }, moderation: KEEPER, pins: [{ threadId: 'word', pinnedById: 'debaser-site', pinnedByName: 'DEBASER', pinnedAt: ago(20), expiresAt: null }] });
+    const { page, context } = await ready(browser, {}, { more: [TALKED], marks: { ...MARKS, talked: ago(30) }, moderation: KEEPER, pins: [{ threadId: 'word', pinnedById: 'debaser-site', pinnedByName: 'DEBASER', pinnedAt: ago(20), expiresAt: null }] });
     const names = () => page.locator('[data-fp-post] .fp-title').allTextContents();
     const order = await names();
     ok('a pinned post lies first among what was read, and says so', order[3].startsWith('Words that are longer') && (await page.locator(`${post('word')} .fp-pinned`).count()) === 1, order.slice(0, 5).join('|'));
@@ -220,42 +276,12 @@ const PARTS = {
     await page.locator('.fp-page > .fp-line', { hasText: 'SHOW ALL' }).tap();
     ok('and SHOW ALL shows all again', (await until(async () => (await names()).length > 20, 5000)) === true, page.url());
 
-    await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post('walk'));
-    await sleep(400);
-    const spot = await far(page);
-    await page.evaluate((keeper) => { window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ ...keeper, blocks: {} })); window.dispatchEvent(new StorageEvent('storage', { key: 'debaser.moderation.mock.v1' })); }, KEEPER);
-    ok('what comes in while one reads waits on a key, and nothing moves', (await until(async () => (await page.locator('[data-fp-waiting]').textContent({ timeout: 500 })) === '1 NEW', 8000)) === true && (await far(page)) === spot && !(await names()).includes('Written while you read'), `${spot} ${await far(page)}`);
-    await jump(page, 0);
-    await sleep(400);
-    await look(page, 'one-16-waiting');
-    await jump(page, spot);
-    await page.locator('[data-fp-waiting]').evaluate((key) => key.click());
-    ok('the key brings it, at the top', (await until(async () => (await far(page)) < 3 && (await page.locator('[data-fp-row] strong').allTextContents()).includes('Written while you read'), 6000)) === true, `${await far(page)} ${(await page.locator('[data-fp-row] strong').allTextContents()).join('|')}`);
+    await context.close();
+    await rides(browser, KEEPER);
 
-    await page.evaluate(() => { const box = document.createElement('div'); box.id = 'video-stand-in'; box.style.height = '120px'; document.querySelector('.disc-video').append(box); });
-    const edges = () => page.evaluate(() => [document.querySelector('#video-stand-in').getBoundingClientRect().bottom, document.querySelector('.disc-page[data-up] .disc-foot').getBoundingClientRect().top, innerHeight].map(Math.round));
-    await sleep(400);
-    const stands = await edges();
-    ok('a playing video stands on the foot line, not over it', Math.abs(stands[0] - stands[1]) < 2 && stands[1] < stands[2] - 30, stands.join(' '));
-    await page.evaluate(() => document.querySelector('#video-stand-in').remove());
-
-    const open = async (id) => { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(250); await page.locator(`${post(id)} [data-fp-more]`).first().tap(); await page.waitForSelector('.fp-sheet .fp-line'); await sleep(400); };
-    await open('figure');
-    await look(page, 'one-17-moderator');
-    await page.locator('.fp-sheet [data-mod-tools-key]').tap();
-    await sleep(400);
-    ok('a moderator has the keys behind the dots', /HIDE|PIN/.test(await page.locator('.fp-moderator').textContent()), (await page.locator('.fp-moderator').textContent()).slice(0, 80));
-    await look(page, 'one-18-moderator-keys');
-    await page.locator('.fp-sheet [data-report-key]').tap();
-    ok('REPORT opens the form', (await until(async () => /report/i.test(await page.locator('[role=dialog]').last().innerText({ timeout: 500 })) && (await page.locator('.fp-sheet').count()) === 0, 6000)) === true);
-    await sleep(400);
-    await look(page, 'one-19-report');
-    await page.goBack();
-    await until(async () => (await page.locator('[role=dialog]').count()) === 0, 3000);
-    await open('figure');
-    await page.locator('.fp-sheet .fp-line', { hasText: 'LETTER' }).tap();
-    await sleep(900);
-    await look(page, 'one-20-letter');
+    // Somebody one has blocked wrote, and is let in again while one reads: to the page that is a post that has just come.
+    const SHUT = { blocks: { 'drive-c': ['sly'] } };
+    await waitsAndVideo((await ready(browser, {}, { more: [SLY], moderation: SHUT })).page, SHUT);
   },
 
   async sizes(browser) {

@@ -103,7 +103,7 @@
 }
 
 .fp-said .fp-words {
-  margin-top: 0;
+  margin-top: calc(var(--spacing) * 1);
 }
 
 .fp-line {
@@ -125,6 +125,10 @@
 }
 
 .fp-writer {
+  margin-top: calc(var(--spacing) * 2);
+}
+
+.fp-writer > * + * {
   margin-top: calc(var(--spacing) * 2);
 }
 
@@ -288,9 +292,14 @@ a.fp-name {
   text-underline-offset: 0.2em;
 }
 
+/* One line, however long it is. */
 .fp-name {
-  display: inline-flex;
-  align-items: center;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: var(--spacing-tap);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fp-pinned {

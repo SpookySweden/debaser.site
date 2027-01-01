@@ -67,7 +67,7 @@ export default function ForumWriter({ thread, to, onDropTo, onSent }: { thread?:
 
   const named = status === 'signed-in';
   const ready = words.trim().length > 1;
-  const label = thread === undefined ? 'A new post. The first line is its name.' : to !== undefined ? `Answer ${to.author.displayName}` : thread.comments.length === 0 ? `Be the first to answer ${thread.author.displayName}` : 'Write an answer';
+  const label = thread === undefined ? 'A new post. The first line is its name.' : to !== undefined ? `Answer ${to.author.displayName}` : thread.comments.length === 0 ? 'Be the first to answer' : 'Write an answer';
 
   async function picture(): Promise<MediaItem | undefined> {
     if (picked === null || forum.author.id === null) return catalogue.items.find((each) => each.id === mediaId);
@@ -129,7 +129,7 @@ export default function ForumWriter({ thread, to, onDropTo, onSent }: { thread?:
           TO {to.author.displayName} ×
         </button>
       ) : null}
-      <div className="fp-field" data-words={`${words} `}>
+      <div className="fp-field" data-words={`${words === '' ? label : words} `}>
         <textarea rows={thread === undefined ? 4 : 1} value={words} placeholder={label} aria-label={label} onChange={(event) => setWords(event.target.value)} data-fp-field={place} />
       </div>
       {shown !== undefined ? (

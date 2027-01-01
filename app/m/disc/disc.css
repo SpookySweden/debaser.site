@@ -5,6 +5,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Not only hidden: a browser that brings a field or an answer into sight would push the whole record up and off the screen. */
+  overflow: clip;
   /* The engine reads the phone's own bars from here. */
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: var(--color-paper);

@@ -1,3 +1,5 @@
+'use client';
+
 import { useSyncExternalStore } from 'react';
 import { GUEST_ACCOUNT } from './read-state';
 

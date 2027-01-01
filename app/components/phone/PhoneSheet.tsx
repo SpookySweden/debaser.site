@@ -20,10 +20,16 @@ export function usePhoneSheet(open: boolean, onClosed: () => void) {
 
   useEffect(() => {
     if (!open) return;
+    // Shutting it is a step back, and for that step the browser would put the page where it stood as the sheet opened, over whatever
+    // was chosen in it. The page under a sheet has not moved: nothing is to be put back.
+    window.history.scrollRestoration = 'manual';
     window.history.pushState({ phoneSheet: true }, '');
     pushed.current = true;
     const onPop = () => {
       pushed.current = false;
+      window.setTimeout(() => {
+        if (!pushed.current) window.history.scrollRestoration = 'auto';
+      }, 1000);
       closed.current();
       const then = after.current;
       after.current = null;
