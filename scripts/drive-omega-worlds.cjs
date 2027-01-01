@@ -48,10 +48,23 @@ const OUT = 'Temp/shots/worlds';
     return { up: box.dataset.up === 'yes', opacity: Number(getComputedStyle(box).opacity), x: r.x, y: r.y, r: r.right, b: r.bottom, foot: foot?.top ?? null, tight: box.dataset.tight, scrolls: box.dataset.scrolls !== undefined, cards: [...box.querySelectorAll('[data-system-card]')].map((c) => c.innerText.replace(/\n/g, ' | ')), picked: box.querySelector('[aria-current="true"]')?.closest('[data-system-card]')?.dataset.systemCard ?? null, name: parseFloat(getComputedStyle(name).fontSize), line: line === undefined ? 0 : parseFloat(getComputedStyle(line).fontSize), focus: document.activeElement?.closest('[data-system-card]')?.dataset.systemCard ?? null, moons: box.querySelectorAll('.system-moon').length };
   });
   const wait = async (holds, most = 30_000) => { const from = Date.now(); for (;;) { const now = await list(); if (holds(now)) return now; if (Date.now() - from > most) return null; await sleep(200); } };
-  // In: one roll after another, till a sun is come to and says what it has.
+  // In, as the drive of MARK AND GO goes: a few rolls at a spot, then the + key, which goes in to the galaxy nearest the middle; then rolled in till a sun is come to and says what it has.
+  const title = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
+  const inside = (t) => / (GALAXY|SYSTEM|STAR|PLANET)$/.test(t), has = (l) => l?.up === true && l.cards.length >= 4;
   let now = null, rolls = 0;
-  for (; rolls < 110 && !(now?.up === true && now.cards.length >= 4); rolls += 1) { await page.mouse.wheel(0, -100); await sleep(rolls > 30 ? 900 : 350); now = await list(); }
-  console.log(`${rolls} rolls`, JSON.stringify(now));
+  for (const [px, py] of [[0.4, 0.4], [0.62, 0.42], [0.33, 0.62], [0.55, 0.65], [0.7, 0.3], [0.25, 0.3], [0.5, 0.5]]) {
+    await page.mouse.move(WIDE * px, TALL * py);
+    for (let n = 0; n < 40 && !inside(await title()); n += 1, rolls += 1) { if (n < 6) await page.mouse.wheel(0, -100); else await page.keyboard.press('+'); await sleep(150); }
+    if (inside(await title())) {
+      await page.mouse.move(WIDE / 2, TALL / 2);
+      for (let n = 0; n < 90 && !has(now) && !/ PLANET$/.test(await title()); n += 1, rolls += 1) { await page.mouse.wheel(0, -100); await sleep(250); now = await list(); }
+      now = await wait(has, 4000) ?? (await list());
+    }
+    console.log(`${rolls} rolls, ${await title()}`, JSON.stringify(now));
+    if (has(now)) break;
+    for (let n = 0; n < 9 && inside(await title()); n += 1) { await page.keyboard.press('Escape'); await sleep(900); }
+  }
+  if (!has(now)) await shot('never');
   ask('at a sun the list comes', now?.up === true);
   if (now?.up === true) {
     await sleep(1500); now = await list(); await shot('sun');
