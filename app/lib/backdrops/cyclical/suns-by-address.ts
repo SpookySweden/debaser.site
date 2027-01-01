@@ -41,17 +41,28 @@ export type Tables = { /** The galaxy's own number, which all its boxes are deal
 export const GRAINS = [0, SIDE * SIDE, SIDE * SIDE + (SIDE * SIDE) / 4] as const;
 export const GRAINS_ALL = SIDE * SIDE + (SIDE * SIDE) / 4 + (SIDE * SIDE) / 16;
 
-/** A galaxy's tables, from its field as it is young (which has no time in it). `lyPerUnit`: light-years to one of the galaxy's own. */
-export function tablesOf(field: { readonly seed: number; readonly radius: number; readonly at: (x: number, y: number, z: number) => FieldAt }, lyPerUnit: number): Tables {
+type Mapped = { readonly seed: number; readonly radius: number; readonly at: (x: number, y: number, z: number) => FieldAt };
+/** A galaxy's tables, from its field as it is young (which has no time in it). `lyPerUnit`: light-years to one of the galaxy's own. Made some rows at a time, so that no picture waits for all of them: each call makes `rows` more, and gives the tables once all `SIDE` are there. */
+export function tablesBy(field: Mapped, lyPerUnit: number): (rows: number) => Tables | null {
   const lies = new Uint16Array(GRAINS_ALL * 2), dust = new Uint8Array(SIDE * SIDE);
   // (As thick as 26,000 light-years out, midway between an arm and a gap: `field.ts` starsScale, starsLift.)
   const thick = 1 / (0.75 * Math.exp(-26_000 / lyPerUnit / (0.3 * field.radius)));
-  for (let j = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1) {
-    const at = field.at(((i + 0.5) * SQUARE - MIDDLE) / lyPerUnit, 0, ((j + 0.5) * SQUARE - MIDDLE) / lyPerUnit), n = j * SIDE + i, old = at.stars * thick;
+  let row = 0;
+  const made = (to: number): void => { for (; row < to; row += 1) for (let i = 0; i < SIDE; i += 1) {
+    const at = field.at(((i + 0.5) * SQUARE - MIDDLE) / lyPerUnit, 0, ((row + 0.5) * SQUARE - MIDDLE) / lyPerUnit), n = row * SIDE + i, old = at.stars * thick;
     lies[n] = Math.min(65_535, Math.round(Math.min(15, old) * ONE));
     lies[GRAINS_ALL + n] = Math.min(65_535, Math.round(Math.min(15, old * (0.35 + 2.4 * at.young)) * ONE));
     dust[n] = Math.round(at.dust * 255);
-  }
+  } };
+  return (rows) => {
+    made(Math.min(SIDE, row + rows));
+    return row < SIDE ? null : { seed: field.seed >>> 0, lies: coarser(lies), dust };
+  };
+}
+/** All of them at once. */
+export const tablesOf = (field: Mapped, lyPerUnit: number): Tables => tablesBy(field, lyPerUnit)(SIDE) as Tables;
+/** The two coarser grains of the map, each the mean of four of the last. */
+function coarser(lies: Uint16Array): Uint16Array {
   for (const from of [0, GRAINS_ALL]) for (const g of [1, 2]) {
     const side = SIDE >> g, was = from + GRAINS[g - 1], to = from + GRAINS[g];
     for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
@@ -59,7 +70,7 @@ export function tablesOf(field: { readonly seed: number; readonly radius: number
       lies[to + j * side + i] = (lies[row] + lies[row + 1] + lies[row + 2 * side] + lies[row + 2 * side + 1]) >> 2;
     }
   }
-  return { seed: field.seed >>> 0, lies, dust };
+  return lies;
 }
 
 /** The dice: whole numbers of 32 bits. */

@@ -10,7 +10,7 @@ import type { StarState } from '../starfieldplus/state';
 import type { Camera } from '../starfieldplus/universe';
 import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
-import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, tablesOf, type Tables } from './suns-by-address';
+import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
 
 /** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
@@ -61,8 +61,15 @@ const longs = (k: Kernel, what: number, many: number): Float64Array => new Float
 const TABLES = new WeakMap<object, Tables>();
 /** The tables of a galaxy, made once and kept as long as its map is. */
 export function tablesFor(field: Field): Tables {
-  let t = TABLES.get(field);
-  if (t === undefined) TABLES.set(field, (t = tablesOf(field, LY_PER_UNIT)));
+  return TABLES.get(field) ?? (made(field, SIDE) as Tables);
+}
+/** ...or some rows of them: a galaxy one only comes near to has them made ahead, a little in every picture, so that they are there when its suns come. (All at once they take some 70 ms.) */
+const BEGUN = new WeakMap<object, (rows: number) => Tables | null>(), ROWS = 2;
+function made(field: Field, rows: number): Tables | null {
+  let by = BEGUN.get(field);
+  if (by === undefined) BEGUN.set(field, (by = tablesBy(field, LY_PER_UNIT)));
+  const t = by(rows);
+  if (t !== null) { TABLES.set(field, t); BEGUN.delete(field); }
   return t;
 }
 
@@ -93,12 +100,14 @@ function nearestLy(state: StarState, camera: Camera): number {
   return Math.sqrt(near) * LY_PER_UNIT;
 }
 
-/** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. */
+/** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. (A browser without the kernel keeps today's sky: nothing goes where nothing would come.) */
 export function crowdShare(state: StarState, camera: Camera, outside: number): number {
-  if (!ANY_SUN.on || state.features.omega !== true || (state.portrait?.field as unknown as Field | undefined)?.kind !== 'spiral' || livedBy(state) === null) return 0;
+  const field = state.portrait?.field as unknown as Field | undefined;
+  if (!ANY_SUN.on || state.features.omega !== true || field?.kind !== 'spiral' || livedBy(state) === null || open() === null) return 0;
   const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
-  // (A browser without the kernel keeps today's sky: nothing goes where nothing would come.)
-  return t <= 0 || open() === null ? 0 : t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
+  const share = t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
+  if (share <= 0 && !TABLES.has(field)) made(field, ROWS);
+  return share;
 }
 
 /** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, and its address. */
