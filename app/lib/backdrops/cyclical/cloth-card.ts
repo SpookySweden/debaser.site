@@ -85,7 +85,7 @@ void main() {
 /** One piece of cloth between four dots, as a card lays it. `COVER`: only how thick, into its step of distance. */
 const piece = (cover: boolean) => `${ALL}
 /* the film's own soft square (one square to either side, a third of a cell), as a spread; and up to which length a piece is small, in cells */
-const SOFT = ${cover ? '0.01' : '0.0185'}, SMALL = ${cover ? '1.0' : '0.8'};
+const float SOFT = ${cover ? '0.01' : '0.0185'}, SMALL = ${cover ? '1.0' : '0.8'};
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
 uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
 flat out vec3 lies; flat out vec4 ends; flat out vec4 what;
