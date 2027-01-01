@@ -81,7 +81,9 @@ async function play(page, label) {
   const frame = page.locator(`iframe[src*="${host}"]`).first();
   await frame.waitFor({ state: 'attached', timeout: 30000 });
   const src = await frame.getAttribute('src');
-  await page.locator('[data-embed-source]').getByRole('button', { name: /^Close the player/ }).dispatchEvent('click');
+  // A play goes into your own room, so the row keeps no CLOSE key of its own: empty the room and load again for the next one.
+  await page.evaluate(() => window.localStorage.removeItem('debaser.watch.v1'));
+  await openShow(page);
   return src;
 }
 
