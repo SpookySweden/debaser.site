@@ -252,7 +252,7 @@ export function ollamaCloudProvider({ key, base = 'https://ollama.com', stateDir
 
 /*
  * THE CLAUDE RUNG (R1202-09; Luke, 2026-12-02: "use every single one of these credits"): his Anthropic API credit,
- * $131.75, gone on 30 Dec 2026. It pays for calls made here with the key, not for Claude Code sessions. It sits behind the
+ * $200 a month (`CLAUDE_CREDIT` in state.mjs). It pays for calls made here with the key, not for Claude Code sessions. It sits behind the
  * free providers for reading (so it answers when they Skip, time out or decline: never a wait or a retry loop), first for
  * drafts and reviews where quality matters. Haiku reads, Sonnet writes. The key lives in site.env and is read at the moment
  * of a call: it is never held in a message, a ledger line, a file or an error.

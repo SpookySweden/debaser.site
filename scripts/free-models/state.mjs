@@ -6,14 +6,21 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** Luke's Anthropic API credit (R1202-09, 2026-12-02): $131.75, gone on 30 Dec 2026. A warning line past `warnAt`. */
-export const CLAUDE_CREDIT = { usd: 131.75, warnAt: 120, expires: '30 Dec 2026' };
+/**
+ * Luke's Anthropic API credit: $200 a month, and what is left of a month's does not roll over. January's is there
+ * since 1 Jan 2027, unspent; its end is reckoned from the last one's (30 Dec), not read anywhere. Only calls from `from` on
+ * count against it. A new month's credit: change `from` and `expires`. A warning line past `warnAt`.
+ */
+export const CLAUDE_CREDIT = { usd: 200, from: '2026-12-31', warnAt: 180, expires: 'about 30 Jan 2027' };
+
+/** The ledger's lines that this month's credit paid for. */
+export const onThisCredit = (lines) => lines.filter((line) => Number(line.usd) > 0 && String(line.at) >= CLAUDE_CREDIT.from);
 
 /** Cents for real money, four places for the fractions of a cent a single call costs. */
 export const dollars = (n) => `$${n > 0 && n < 0.1 ? n.toFixed(4) : n.toFixed(2)}`;
 
 /**
- * The credit's lines for `npm run ask -- ledger`: dollars spent today (UTC) and in all, from the `usd` each Claude call
+ * The credit's lines for `npm run ask -- ledger`: dollars spent today (UTC) and of this credit, from the `usd` each Claude call
  * wrote (the token counts times the price list in providers.mjs), and a WARNING line once more than `warnAt` is spent.
  */
 export function claudeSpendLines(lines, now = new Date()) {
@@ -21,9 +28,8 @@ export function claudeSpendLines(lines, now = new Date()) {
   let today = 0;
   let total = 0;
   let calls = 0;
-  for (const line of lines) {
+  for (const line of onThisCredit(lines)) {
     const usd = Number(line.usd);
-    if (!(usd > 0)) continue;
     calls += 1;
     total += usd;
     if (String(line.at).startsWith(day)) today += usd;

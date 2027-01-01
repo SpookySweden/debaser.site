@@ -88,7 +88,7 @@ const failure = (status, message = 'x', headers = {}) => Object.assign(new Error
   const stateMod = await load('state.mjs');
   const board = await load('switchboard.mjs');
   const { Skip, claudeProvider, claudeCost, CLAUDE_MODELS } = providers;
-  const { makeState, claudeSpendLines } = stateMod;
+  const { makeState, claudeSpendLines, CLAUDE_CREDIT } = stateMod;
   const { makeSwitchboard, Refused, saveReview } = board;
 
   ok('the pieces exist', typeof claudeProvider === 'function' && typeof claudeCost === 'function' && typeof claudeSpendLines === 'function' && typeof saveReview === 'function');
@@ -178,12 +178,14 @@ const failure = (status, message = 'x', headers = {}) => Object.assign(new Error
   ok('a model it has no price for is counted at the dearest, never at nothing', claudeCost('claude-made-up-9', { input_tokens: 1e6, output_tokens: 1e6 }) >= 12);
 
   const day = new Date().toISOString().slice(0, 10);
-  const lines = (...usd) => usd.map((n, i) => ({ at: i === usd.length - 1 ? `${day}T10:00:00Z` : '2026-12-01T10:00:00Z', provider: 'claude', ok: true, usd: n }));
+  const lines = (...usd) => usd.map((n, i) => ({ at: i === usd.length - 1 ? `${day}T10:00:00Z` : `${CLAUDE_CREDIT.from}T10:00:00Z`, provider: 'claude', ok: true, usd: n }));
   const warned = (rows) => claudeSpendLines(rows).some((line) => /WARNING/.test(line));
   const textSome = claudeSpendLines(lines(10, 5, 0.5)).join('\n');
-  ok('the spend line says today and in all, from the lines that carry dollars', /\$0\.50 today/.test(textSome) && /\$15\.50 in all/.test(textSome) && /\$131\.75/.test(textSome), textSome);
-  ok('no warning below 120 dollars', !warned(lines(100, 19.9)), claudeSpendLines(lines(100, 19.9)).join('|'));
-  ok('a warning past 120 dollars, naming what is left', warned(lines(100, 20.01)) && /\$1[01]\.\d\d left/.test(claudeSpendLines(lines(100, 20.01)).join(' ')), claudeSpendLines(lines(100, 20.01)).join('|'));
+  ok('the spend line says today and in all, from the lines that carry dollars', /\$0\.50 today/.test(textSome) && /\$15\.50 in all/.test(textSome) && /of \$200\.00/.test(textSome), textSome);
+  ok('no warning below 180 dollars', !warned(lines(160, 19.9)), claudeSpendLines(lines(160, 19.9)).join('|'));
+  ok('a warning past 180 dollars, naming what is left', warned(lines(160, 20.01)) && /\$(19|20)\.\d\d left/.test(claudeSpendLines(lines(160, 20.01)).join(' ')), claudeSpendLines(lines(160, 20.01)).join('|'));
+  const old = [{ at: '2026-12-19T23:52:20Z', provider: 'claude', ok: true, usd: 128.83 }, ...lines(3, 2)];
+  ok('what an earlier credit paid for does not count against this one', /\$5\.00 in all \(2 calls\)/.test(claudeSpendLines(old).join('|')), claudeSpendLines(old).join('|'));
   ok('lines with no dollars count for nothing', claudeSpendLines([{ provider: 'gemini', ok: true }, { provider: 'claude', ok: false }]).join('|').includes('$0.00 in all'));
 
   // ---- the switchboard ---------------------------------------------------------------------------------------------
