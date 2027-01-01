@@ -25,21 +25,37 @@ async function ask(): Promise<WishesSeen | null> {
   }
 }
 
-/** Yellow is live, white is under way, red is forgotten, blue is the rest. The names and counts say it too. */
-const tone = (state: string): string => (state === 'live' ? 'bg-accent-ink' : ['partly', 'being built', 'branch'].includes(state) ? 'bg-ink' : state === 'nobody' ? 'bg-bubble-pale' : 'bg-pointed');
+/**
+ * Each state has a fill of its own from the palette, the same in every theme: a flat dye, or two dyes dithered in
+ * stripes or squares, so that no two can be taken for each other. The names and counts say it too.
+ */
+const stripes = (angle: number, first: string, second: string) => `repeating-linear-gradient(${angle}deg, var(${first}) 0 4px, var(${second}) 4px 8px)`;
+const FILLS: Record<string, string> = {
+  live: 'var(--dye-daffodil)',
+  partly: stripes(45, '--dye-daffodil', '--dye-royal-blue'),
+  'being built': 'var(--dye-emerald)',
+  branch: stripes(90, '--dye-emerald', '--dye-white'),
+  off: 'var(--dye-orchid)',
+  designed: 'var(--dye-light-blue)',
+  nobody: 'var(--dye-rose)',
+  'waits for him': 'var(--dye-white)',
+  'not wanted': 'var(--dye-ash)',
+};
+const OTHER_FILL = 'repeating-conic-gradient(var(--dye-white) 0 25%, var(--dye-ash) 0 50%) 0 0 / 8px 8px';
+export const fillOf = (state: string): string => FILLS[state] ?? OTHER_FILL;
 
 function Whole({ counts, total }: { counts: WishCount[]; total: number }) {
   return (
     <div className="px-3 pt-3">
-      <div role="img" aria-label={counts.map((one) => `${one.name} ${one.count}`).join(', ')} className="flex h-8 gap-px">
+      <div role="img" aria-label={counts.map((one) => `${one.name} ${one.count}`).join(', ')} className="flex h-10 gap-0.5">
         {counts.map((one) => (
-          <span key={one.state} className={tone(one.state)} style={{ width: `${(100 * one.count) / total}%` }} />
+          <span key={one.state} data-fill={one.state} style={{ width: `${(100 * one.count) / total}%`, background: fillOf(one.state) }} />
         ))}
       </div>
       <ul className="pt-2">
         {counts.map((one) => (
           <li key={one.state} className="flex items-center gap-3 py-1 text-display text-ink" data-state={one.state}>
-            <span aria-hidden="true" className={`size-4 shrink-0 ${tone(one.state)}`} />
+            <span aria-hidden="true" className="size-6 shrink-0" style={{ background: fillOf(one.state) }} />
             <span className="min-w-0 flex-1 break-words">{one.name}</span>
             <span className="text-headline text-accent-ink">{one.count}</span>
           </li>

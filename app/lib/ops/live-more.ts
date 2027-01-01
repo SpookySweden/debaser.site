@@ -14,13 +14,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /* ---------------------------------------------------------------- done */
 
 export type LiveDone = { text: string; at: string };
-export type DoneView = { day: LiveDone[]; week: LiveDone[]; lists: OpsList[] };
+export type DoneView = { day: LiveDone[]; week: LiveDone[] };
 
-/** What the coordinator wrote down as done, newest first, and the change list's days of the last week. */
-export function doneFrom(done: LiveDone[], changelog: OpsList[], nowMs: number): DoneView {
+/** What the coordinator wrote down as done, newest first. (The technical change list is left to the rest of the desk.) */
+export function doneFrom(done: LiveDone[], nowMs: number): DoneView {
   const sorted = [...done].sort((a, b) => b.at.localeCompare(a.at));
   const age = (entry: LiveDone) => nowMs - Date.parse(entry.at);
-  const first = new Date(nowMs - 7 * DAY_MS).toISOString().slice(0, 10);
   return {
     day: sorted.filter((entry) => age(entry) < DAY_MS),
     week: sorted.filter((entry) => age(entry) >= DAY_MS && age(entry) < 7 * DAY_MS),
@@ -51,7 +50,8 @@ export function liveShare(answers: LiveAnswer[], since: number, notes: LiveNotes
 
 export type MachineWord = 'Working' | 'Free' | 'Gaming' | 'Off' | 'Asleep' | "Can't tell";
 export type Machine = { key: string; name: string; word: MachineWord; lines: string[]; busy: number | null; of: number | null };
-export type Github = { running: number | null; of: number; hours: number[] | null };
+/** `asOf`: when these were counted (GitHub may be asked only so often, so they can be a few minutes old). */
+export type Github = { running: number | null; of: number; hours: number[] | null; asOf: string | null };
 export type Machines = { github: Github; machines: Machine[]; freeAnswers: { answered: number; asked: number } | null };
 
 /** GitHub runs at once on this account (Luke took GitHub Pro on 2026-12-24). */
@@ -60,7 +60,7 @@ export const GITHUB_AT_ONCE = 40;
 /** Running jobs, and runs started in each of the last 24 hours (oldest first). `runs` and `jobs` are GitHub's own answers. */
 export function githubFrom(runs: unknown, jobs: unknown[], nowMs: number): Github {
   const all = record(runs)?.workflow_runs;
-  if (!Array.isArray(all)) return { running: null, of: GITHUB_AT_ONCE, hours: null };
+  if (!Array.isArray(all)) return { running: null, of: GITHUB_AT_ONCE, hours: null, asOf: null };
   const hours = new Array<number>(24).fill(0);
   for (const run of all) {
     const at = Date.parse(text(record(run)?.created_at, 40));
@@ -68,10 +68,10 @@ export function githubFrom(runs: unknown, jobs: unknown[], nowMs: number): Githu
     if (ago >= 0 && ago < 24) hours[23 - ago] += 1;
   }
   const running = jobs.reduce<number>((sum, answer) => sum + list(record(answer)?.jobs, 100).filter((job) => record(job)?.status === 'in_progress').length, 0);
-  return { running, of: GITHUB_AT_ONCE, hours };
+  return { running, of: GITHUB_AT_ONCE, hours, asOf: new Date(nowMs).toISOString() };
 }
 
-export const NO_GITHUB: Github = { running: null, of: GITHUB_AT_ONCE, hours: null };
+export const NO_GITHUB: Github = { running: null, of: GITHUB_AT_ONCE, hours: null, asOf: null };
 
 /* ---------------------------------------------------------------- the wishes */
 

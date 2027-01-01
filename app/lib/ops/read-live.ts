@@ -8,7 +8,6 @@ import path from 'node:path';
 import { count, KEPT_MS, lastWritten, newCounter, savedFiles, type Counter } from './live-chats';
 import { notesFrom, windowFrom, type LiveAnswer, type LiveData, type LiveNotes } from './live-format';
 import { doneFrom, liveShare, wishesFrom, type Wishes } from './live-more';
-import { readLists } from './read-ops';
 import { readMachines, type Fetcher } from './read-machines';
 
 export type LiveFolders = {
@@ -17,7 +16,7 @@ export type LiveFolders = {
   chats: string;
   /** Made-up files only: the time they are read at, so that "last hour" has something in it. */
   clock?: string;
-  /** The free models' folder: the change list, the graphics card's day. */
+  /** The free models' folder: the graphics card's day, the answers given. */
   models: string;
   /** The heavy-step tool's folder (found by itself when not given) and a made-up GitHub answer. */
   steps?: string | null;
@@ -115,9 +114,9 @@ export async function readLive(folders: LiveFolders, options: { now?: number; wa
   }
   const { notes, old } = await readNotes(folders.sessions);
   const all = [...kept.counter.answers.values()];
-  const [changelog, machines] = await Promise.all([readLists(path.join(/* turbopackIgnore: true */ folders.models, 'changelog')), readMachines(folders, now, options.fetcher)]);
+  const machines = await readMachines(folders, now, options.fetcher);
   return {
-    done: doneFrom(notes?.done ?? [], changelog, now),
+    done: doneFrom(notes?.done ?? [], now),
     machines,
     liveShare: kept.ready ? liveShare(all, now - KEPT_MS, notes) : null,
     now: new Date(now).toISOString(),

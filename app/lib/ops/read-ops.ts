@@ -61,7 +61,7 @@ async function json(file: string): Promise<unknown> {
   }
 }
 
-export async function readLists(folder: string): Promise<OpsList[]> {
+async function lists(folder: string): Promise<OpsList[]> {
   const days = ((await names(folder)) ?? []).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort().reverse().slice(0, DAYS_SHOWN);
   const read = await Promise.all(days.map(async (name) => listFrom(name.slice(0, 10), await json(inside(folder, name)))));
   return read.filter((list): list is OpsList => list !== null);
@@ -90,9 +90,9 @@ export async function readOps(folders: OpsFolders): Promise<OpsData | null> {
     jobs(inside(queue, 'waiting')),
     jobs(inside(queue, 'ready')),
     jobs(inside(queue, 'failed')),
-    readLists(inside(folders.models, 'changelog')),
-    readLists(inside(folders.models, 'bughunt')),
-    readLists(inside(folders.models, 'lore')),
+    lists(inside(folders.models, 'changelog')),
+    lists(inside(folders.models, 'bughunt')),
+    lists(inside(folders.models, 'lore')),
     lastNight(inside(folders.sessions, 'night')),
   ]);
   return {

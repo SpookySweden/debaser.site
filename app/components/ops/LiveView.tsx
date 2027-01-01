@@ -261,7 +261,7 @@ export function LiveBoard({ seen, span, onSpan, stale = 0 }: { seen: Seen; span:
       <Part title="WHERE CLAUDE GOES">
         <Claude live={live} span={span} onSpan={onSpan} />
       </Part>
-      <Machines live={live} />
+      <Machines live={live} nowMs={nowMs} />
       <HeldUp live={live} nowMs={nowMs} />
       <Worth live={live} />
     </section>

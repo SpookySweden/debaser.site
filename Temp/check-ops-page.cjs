@@ -353,7 +353,8 @@ const ok = (value, what) => same(Boolean(value), true, what);
 
   /* ------------------------------------------------------------------ done, and what it came to */
   const more = require(path.join(OUT, 'lib/ops/live-more.js'));
-  same([filled.done.day.length, filled.done.week.length, filled.done.lists.length], [2, 1, 1], 'done: the last 24 hours, the rest of the week, the change list; older left out');
+  same([filled.done.day.length, filled.done.week.length], [2, 1], 'done: the last 24 hours, the rest of the week; older left out');
+  ok(!words.includes('change list') && Object.keys(filled.done).join() === 'day,week', 'the technical change list is not in DONE');
   same(filled.done.day[0].text, 'A made-up finished thing, out this morning', 'newest first');
   same(more.liveShare(mine, NOW - 7 * 86_400_000, liveFormat.notesFrom({ version: 1, pieces: [piece({ chats: ['aaaaaaaa'] })] })), null, 'nothing has gone live: not enough to count');
   same(more.liveShare(mine, NOW - 7 * 86_400_000, liveFormat.notesFrom({ version: 1, pieces: [piece({ state: 'live', chats: ['aaaaaaaa'] })] })), 10 / 15, 'the part that went into what is live');
@@ -377,6 +378,16 @@ const ok = (value, what) => same(Boolean(value), true, what);
   const going = async (url) => answerWith(url.includes('/jobs') ? { jobs: [{ status: 'in_progress' }, { status: 'in_progress' }, { status: 'queued' }] } : { workflow_runs: [{ id: 7, status: 'in_progress', created_at: at(30) }, { id: 6, status: 'completed', created_at: at(90) }] })();
   const busy = await machines.readGithub(NOW, going);
   same([busy.running, busy.hours[23], busy.hours[22], busy.hours.reduce((a, b) => a + b, 0)], [2, 1, 1, 2], 'computers running, and runs by the hour');
+  // Once it has answered, a GitHub that stops answering leaves the last count, with its age; in the end nothing.
+  let answering = true;
+  const flaky = async (url) => (answering ? going(url) : Promise.reject(new Error('down')));
+  same((await machines.readGithub(NOW, flaky)).running, 2, 'counted');
+  answering = false;
+  const later = await machines.readGithub(NOW + 5 * 60_000, flaky);
+  same([later.running, later.asOf], [2, new Date(NOW).toISOString()], 'then the last count, with when it was made');
+  same((await machines.readGithub(NOW + 80 * 60_000, flaky)).running, null, 'an hour and more on, it is "can\'t tell"');
+  const aged = text(board({ ...filled, machines: { ...filled.machines, github: { ...filled.machines.github, asOf: new Date(Date.parse(filled.now) - 5 * 60_000).toISOString() } } }));
+  ok(aged.includes('7 of 40 running, counted 5 min ago.'), 'and the page says how old it is');
   const ledgerLine = (machine, from, to) => JSON.stringify({ started: from, ended: to, machine });
   same(machines.busyToday([ledgerLine('SERVER', at(120), at(60)), ledgerLine('SERVER-2', at(90), at(30)), ledgerLine('laptop', at(500), at(400))].join('\n'), /^SERVER/, NOW), 90, 'two steps side by side count their time once');
   const steps = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-steps-'));
@@ -453,6 +464,8 @@ const ok = (value, what) => same(Boolean(value), true, what);
   ok(/<span>WAITING ON YOU<span[^>]*> (?:<!-- -->)?3<\/span>/.test(drawnLive.replace(/<!-- -->/g, '')), 'the count stands with the words');
   const listed = renderToStaticMarkup(React.createElement(WishList, { seen: { kind: 'here', wishes: wishBody.wishes, now: '2026-01-03T12:00:00Z' } }));
   const listedWords = text(listed);
+  const fills = [...listed.matchAll(/data-fill="[^"]*" style="[^"]*background:([^";]+)/g)].map((found) => found[1]);
+  same([fills.length, new Set(fills).size], [9, 9], 'nine states in the bar, each with a fill of its own');
   ok(listedWords.includes('YOUR WISHES FOR THE UNIVERSE 12') && listedWords.includes('Nobody has it: lain 24 days') && listedWords.includes('Example hills: 4, 2 forgotten'), 'the wishes, by area, the forgotten counted');
   ok(listed.indexOf('data-area="example hills"') < listed.indexOf('data-area="example sea"') && !listed.includes('<details open'), 'areas with the forgotten first, folded');
   ok(text(renderToStaticMarkup(React.createElement(WishList, { seen: { kind: 'none' } }))).includes("The list can&#x27;t be read right now."), 'no list says so');

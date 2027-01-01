@@ -162,22 +162,28 @@ async function readCard(models: string, now: number): Promise<{ today: Card | nu
 
 export type Fetcher = (url: string) => Promise<{ ok: boolean; status: number; headers: { get(name: string): string | null }; json(): Promise<unknown> }>;
 
-type GithubKept = { at: number; answer: Github; jobs: Map<string, { at: number; answer: unknown }>; remaining: number; waitUntil: number };
-const newGithub = (): GithubKept => ({ at: 0, answer: NO_GITHUB, jobs: new Map(), remaining: 60, waitUntil: 0 });
+type GithubKept = { at: number; answer: Github; good: Github | null; jobs: Map<string, { at: number; answer: unknown }>; remaining: number; waitUntil: number };
+const newGithub = (): GithubKept => ({ at: 0, answer: NO_GITHUB, good: null, jobs: new Map(), remaining: 60, waitUntil: 0 });
+/** A count older than this says nothing any more (GitHub's askings come back within the hour). */
+const GOOD_FOR_MS = 75 * 60_000;
+
+/** The last count, while it is young enough to mean something; else nothing is known. */
+const lastGood = (kept: GithubKept, now: number): Github => (kept.good !== null && kept.good.asOf !== null && now - Date.parse(kept.good.asOf) < GOOD_FOR_MS ? kept.good : NO_GITHUB);
 const githubKept = new WeakMap<Fetcher, GithubKept>();
 
 const ask: Fetcher = (url) => fetch(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'debaser-ops' }, cache: 'no-store', signal: AbortSignal.timeout(5000) });
 
 /**
  * GitHub's public answers, without a key: 60 askings an hour. So an answer is kept a minute (longer as the askings run
- * out), and when they are gone, or GitHub doesn't answer, it is "can't tell", never 0.
+ * out). When they are gone, or GitHub doesn't answer, the last count stands and says how old it is; with none, it is
+ * "can't tell", never 0.
  */
 export async function readGithub(now: number, fetcher: Fetcher = ask): Promise<Github> {
   let kept = githubKept.get(fetcher);
   if (kept === undefined) githubKept.set(fetcher, (kept = newGithub()));
   const keep = kept.remaining < 15 ? 5 * 60_000 : 60_000;
   if (now - kept.at < keep && kept.at > 0) return kept.answer;
-  if (now < kept.waitUntil) return NO_GITHUB;
+  if (now < kept.waitUntil) return lastGood(kept, now);
   const get = async (url: string): Promise<unknown> => {
     const response = await fetcher(url);
     const left = response.headers.get('x-ratelimit-remaining');
@@ -204,8 +210,9 @@ export async function readGithub(now: number, fetcher: Fetcher = ask): Promise<G
     }
     for (const id of kept.jobs.keys()) if (!live.some((run) => String(run.id) === id)) kept.jobs.delete(id);
     kept.answer = githubFrom(runs, jobs, now);
+    if (kept.answer.running !== null) kept.good = kept.answer;
   } catch {
-    kept.answer = NO_GITHUB;
+    kept.answer = lastGood(kept, now);
   }
   kept.at = now;
   return kept.answer;
