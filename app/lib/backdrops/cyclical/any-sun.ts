@@ -149,3 +149,6 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   k.lay(w, h);
   pixels.set(picture);
 }
+
+/** The kernel itself (the benches). */
+export const kernelNow = (): Kernel | null => open();

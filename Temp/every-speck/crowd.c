@@ -38,6 +38,15 @@ typedef struct { i32 n, low, high; f64 wide, inY; u32 salt; i32 *tags; f32 *f; f
 static i32 T1400[32 * 32], T460[64 * 64], T760[64 * 64], T250[64 * 64]; static f64 K1400[33 * 33 * 8], K460[65 * 65 * 20]; static f32 K760[65 * 65 * 32], K250[65 * 65 * 92];
 static Kept CLOUD_A = { 32, -3, 8, 1400, 1, 0x51ed270bu, T1400, 0, K1400 }, CLOUD_B = { 64, -9, 20, 460, 1, 0x2c1b3c6du, T460, 0, K460 }, FOLD = { 64, -15, 32, 760, 2.2, 0x7a31c5e9u, T760, K760, 0 }, FINE = { 64, -45, 92, 250, 2.2, 0x3c6ef372u, T250, K250, 0 };
 static u32 DICE[256][4] __attribute__((aligned(16))), WHEN[256], CORNERS[SIDE * SIDE]; static u8 THERE[SIDE * SIDE];
+#ifdef STAGE
+static i32 tally[8]; __attribute__((export_name("tally"))) i32 tally_(i32 n) { const i32 v = tally[n]; tally[n] = 0; return v; }
+#define TALLY(n) tally[n] += 1;
+#else
+#define TALLY(n)
+#endif
+#ifndef STAGE
+#define STAGE 9
+#endif
 static inline u32 mix(u32 h) { h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; return h ^ (h >> 16); }
 static inline u32 num(i32 a, i32 b, i32 c, u32 s) { return mix((u32)a * 0x9e3779b1u ^ mix((u32)b * 0x85ebca6bu ^ mix((u32)c * 0xc2b2ae35u ^ s))); }
 #define PART (1.0 / 4294967296.0)
@@ -108,7 +117,18 @@ __attribute__((export_name("sky"))) void sky(i32 w, i32 h) {
             wasm_v128_store(pass, wasm_f32x4_div(one4, ADD(one4, ADD(dim, MUL(half, MUL(dim, dim)))))); } } }
       for (i32 k = 0; k < 4; k += 1) { through *= pass[k]; while (next < 3 && upto[next] == n + k) t[next++] = through; }
       if (through < 0.002f) break; }
-    for (; next < 4; next += 1) t[next] = through; } }
+    for (; next < 4; next += 1) t[next] = through; }
+  opened(); }
+/* THE MOST that comes through anywhere near a corner: within 3 corners of it, and within 9. A box of suns is asked by these first: if its brightest could not be seen through the clearest of the dust before it, none of it is dealt. */
+static f32 OPEN3[GRID * 4] __attribute__((aligned(16))), OPEN9[GRID * 4] __attribute__((aligned(16))), ROW[GRID * 4] __attribute__((aligned(16)));
+static void widest(const f32 *from, f32 *to, i32 by) {
+  for (i32 j = 0; j < GH; j += 1) for (i32 i = 0; i < GW; i += 1) { V m = F(0); for (i32 k = -by; k <= by; k += by) for (i32 o = 0; o < 1; o += 1) { const i32 u = i + k < 0 ? 0 : i + k >= GW ? GW - 1 : i + k; m = wasm_f32x4_pmax(m, wasm_v128_load(from + (j * GW + u) * 4)); } wasm_v128_store(ROW + (j * GW + i) * 4, m); }
+  for (i32 j = 0; j < GH; j += 1) { const f32 *a = ROW + (j < by ? 0 : j - by) * GW * 4, *b = ROW + j * GW * 4, *c = ROW + (j + by >= GH ? GH - 1 : j + by) * GW * 4; for (i32 i = 0; i < GW * 4; i += 4) wasm_v128_store(to + j * GW * 4 + i, wasm_f32x4_pmax(wasm_v128_load(a + i), wasm_f32x4_pmax(wasm_v128_load(b + i), wasm_v128_load(c + i)))); } }
+/* (Three steps of 1 reach 3; then two of 3 reach 9.) */
+static void opened(void) { widest(UPTO, OPEN3, 1); widest(OPEN3, OPEN9, 1); widest(OPEN9, OPEN3, 1); widest(OPEN3, OPEN9, 3); widest(OPEN9, OPEN9, 3); }
+/** The most light that comes through to anything round a dot, `wide` dots about it, no nearer than `d`. */
+static inline f32 mostTo(f32 sx, f32 sy, f32 wide, f32 d) { if (!GW || wide > 64) return 1; static const f32 stops[5] = { 0, 1200, 3500, 9000, 23000 }, per[4] = { 1.0f / 1200, 1.0f / 2300, 1.0f / 5500, 1.0f / 14000 }; i32 i = (i32)(sx * 0.125f + 0.5f), j = (i32)(sy * 0.125f + 0.5f); i = i < 0 ? 0 : i >= GW ? GW - 1 : i; j = j < 0 ? 0 : j >= GH ? GH - 1 : j;
+  const f32 *p = (wide > 16 ? OPEN9 : OPEN3) + (j * GW + i) * 4; const i32 k = d < 1200 ? 0 : d < 3500 ? 1 : d < 9000 ? 2 : 3; const f32 lo = k ? p[k - 1] : 1; return lo + (p[k] - lo) * cl((d - stops[k]) * per[k]); }
 static f32 throughTo(f32 sx, f32 sy, f32 d) { if (!GW) return 1; static const f32 stops[5] = { 0, 1200, 3500, 9000, 23000 }; f32 u = sx * 0.125f, v = sy * 0.125f; u = u < 0 ? 0 : u > GW - 1.001f ? GW - 1.001f : u; v = v < 0 ? 0 : v > GH - 1.001f ? GH - 1.001f : v; const i32 i = (i32)u, j = (i32)v, k = d < 1200 ? 0 : d < 3500 ? 1 : d < 9000 ? 2 : 3; const f32 a = u - i, b = v - j, *p = UPTO + (j * GW + i) * 4, *q = p + GW * 4;
 #define MEAN(n) ((p[n] * (1 - a) + p[4 + n] * a) * (1 - b) + (q[n] * (1 - a) + q[4 + n] * a) * b)
   const f32 lo = k ? MEAN(k - 1) : 1, hi = MEAN(k); return lo + (hi - lo) * cl((d - stops[k]) / (stops[k + 1] - stops[k])); }
@@ -126,24 +146,30 @@ __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
   /* (The picture's edges, as how far up and down a column of boxes can be seen: `at[n] + up * per[n]` stays under `lim[n]`. The boxes at its two ends are asked one by one, as all once were.) */
   const f64 per[5] = { -D[4], D[7] - tx * D[4], -D[7] - tx * D[4], D[10] - ty * D[4], -D[10] - ty * D[4] }, lim[5] = { round, round * nx, round * nx, round * ny, round * ny }; f64 inv[5]; for (i32 n = 0; n < 5; n += 1) inv[n] = per[n] > 1e-9 || per[n] < -1e-9 ? 1 / per[n] : 0;
   const u32 lives[2] = { mix(seed ^ (u32)(k + 1) * 0x9e3779b1u ^ (u32)e1 * 0x27d4eb2fu), mix(seed ^ (u32)(k + 1) * 0x9e3779b1u ^ (u32)(e1 + 1) * 0x27d4eb2fu) }, from = turns(e1 - 1, lasts, now, 1), until = turns(e1, lasts, now, 0);
-  const f64 shines = D[14] * q[4], wide = w * 0.5, tallness = h * 0.5; const f32 dimmest = (f32)((P[19] + 0.02f) * 0.9999f);
+  /* (What a sun must be to show at all, `LIGHT` undone by roots that err on the side of seeing it.) */
+  const f32 share = 1 / P[13], asks = (f32)(0.999 * P[27] / (D[14] * q[4])) * rootOf(share) * rootOf(rootOf(share)); const f64 shines = D[14] * q[4], wide = w * 0.5, tallness = h * 0.5; const f32 dimmest = (f32)((P[19] + 0.02f) * 0.9999f);
   for (i32 a = a0; a <= a1; a += 1) { const f64 x = (a + 0.5) * box; const i32 i = (i32)__builtin_floor((x + MIDDLE) / square); if (i < 0 || i >= side) continue; for (i32 c = c0; c <= c1; c += 1) { const f64 z = (c + 0.5) * box; const i32 j = (i32)__builtin_floor((z + MIDDLE) / square); if (j < 0 || j >= side) continue; const u32 how = lies[j * side + i]; if (!how) continue;
     const f64 dx = x - D[0], dz = z - D[2], flat = dx * dx + dz * dz; if (flat > reach) continue;
     const f64 ahead0 = dx * D[3] + dz * D[5], r0 = dx * D[6] + dz * D[8], u0 = dx * D[9] + dz * D[11], at[5] = { -ahead0, r0 - ahead0 * tx, -r0 - ahead0 * tx, u0 - ahead0 * ty, -u0 - ahead0 * ty }; f64 lo = -__builtin_sqrt(reach - flat), hi = -lo; i32 no = 0;
     for (i32 n = 0; n < 5; n += 1) { const f64 left = lim[n] - at[n]; if (inv[n] == 0) { no |= left < -1; continue; } const f64 to = left * inv[n]; if (inv[n] > 0) { if (to < hi) hi = to; } else if (to > lo) lo = to; } if (no || lo > hi + 2) continue;
     i32 from_ = (i32)__builtin_floor((D[1] + lo - 1) / box - 0.5), to_ = (i32)__builtin_floor((D[1] + hi + 1) / box - 0.5) + 1; if (from_ < b0) from_ = b0; if (to_ > b1) to_ = b1; if (from_ > to_) continue; const f64 here = each * (how * (1.0 / 4096)); const u32 ca = (u32)a * 0x9e3779b1u, in0 = mix((u32)c * 0xc2b2ae35u ^ lives[0]), in1 = mix((u32)c * 0xc2b2ae35u ^ lives[1]);
     for (i32 b = from_; b <= to_; b += 1) { const f64 y = (b + 0.5) * box, dy = y - D[1]; if (y > high * 4.5 || y < -high * 4.5) continue; if (flat + dy * dy > reach) continue; const f64 ahead = dx * D[3] + dy * D[4] + dz * D[5]; if (ahead < -round) continue; const f64 r = dx * D[6] + dy * D[7] + dz * D[8], u = dx * D[9] + dy * D[10] + dz * D[11]; if ((r < 0 ? -r : r) - ahead * tx > round * nx || (u < 0 ? -u : u) - ahead * ty > round * ny) continue;
-      boxes += 1; const f64 all = here * ups[b - b0] * (!clouds ? 1 : near ? cloudKept(x, y, z) : cloudAt(seed, x, y, z));
+      TALLY(0) if (STAGE < 1) continue;
+      i32 dimmer = 0; { const f32 off = rootOf((f32)(flat + dy * dy)), nearest = off - (f32)round, front = (f32)ahead - (f32)round; f32 clear = 1; if (front > 0.3f * off) { const f32 by = (f32)D[12] / (f32)ahead; clear = mostTo((f32)wide + (f32)r * by, (f32)tallness - (f32)u * by, (f32)round * 1.5f * (f32)D[12] / front, nearest); }
+        if (nearest > 0) { if (clear <= 0) continue; const f32 must = asks * nearest / (rootOf(clear) * rootOf(rootOf(clear))); if (must >= 1.25f) continue; dimmer = (i32)((must - 0.8f) * (256 / 0.45f)) - 1; } }
+      TALLY(1) if (STAGE < 2) continue; boxes += 1; const f64 all = here * ups[b - b0] * (!clouds ? 1 : near ? cloudKept(x, y, z) : cloudAt(seed, x, y, z));
+      if (STAGE < 3) { many += all > 1e9; continue; }
       for (i32 life = 0; life < 2; life += 1) { const i32 e = e1 - 1 + life; if (e < 0) continue; const u32 own = mix(ca ^ mix((u32)b * 0x85ebca6bu ^ (life ? in1 : in0))); i32 n = (i32)(all + (own & 65535) * (1.0 / 65536)); if (n == 0) continue; if (n > 255) n = 255; asked += n; const u32 m = mix(own ^ 0x5bd1e995u), ow = own * 0x9e3779b1u;
-        for (i32 s = 0; s < n; s += 1) { const u32 when = mix(ow ^ WHEN[s]); if (life ? when >= until : when < from) continue;
+        for (i32 s = 0; s < n; s += 1) { const u32 when = mix(ow ^ WHEN[s]); if (STAGE < 4) { many += when == 5; continue; } if (life ? when >= until : when < from) continue; TALLY(2)
           /* (Its four dice in one throw: three for where it stands, one for its light and its ink.) */
           V t4 = wasm_v128_xor(I(ow), wasm_v128_load(DICE[s])); t4 = wasm_i32x4_mul(wasm_v128_xor(t4, wasm_u32x4_shr(t4, 16)), I(0x85ebca6bu)); t4 = wasm_i32x4_mul(wasm_v128_xor(t4, wasm_u32x4_shr(t4, 13)), I(0xc2b2ae35u)); t4 = wasm_v128_xor(t4, wasm_u32x4_shr(t4, 16));
-          const u32 dice = (u32)wasm_i32x4_extract_lane(t4, 3); const V pv = wasm_f64x2_mul(wasm_f64x2_convert_low_u32x4(t4), wasm_f64x2_splat(PART)); f64 p = wasm_f64x2_extract_lane(pv, 0), v = wasm_f64x2_extract_lane(pv, 1), t = (u32)wasm_i32x4_extract_lane(t4, 2) * PART;
+          const u32 dice = (u32)wasm_i32x4_extract_lane(t4, 3); if ((i32)((dice >> 8) & 255) < dimmer) continue; TALLY(3) if (STAGE < 5) { many += dice == 5; continue; } const V pv = wasm_f64x2_mul(wasm_f64x2_convert_low_u32x4(t4), wasm_f64x2_splat(PART)); f64 p = wasm_f64x2_extract_lane(pv, 0), v = wasm_f64x2_extract_lane(pv, 1), t = (u32)wasm_i32x4_extract_lane(t4, 2) * PART;
           if ((dice & 255) < 110) { const f64 o = p + p - 1, oo = v + v - 1, ooo = t + t - 1, in = 0.066 * (o * o + oo * oo + ooo * ooo); p = 0.2 + 0.6 * ((m & 1023) / 1024.0) + in * o; v = 0.2 + 0.6 * (((m >> 10) & 1023) / 1024.0) + in * oo; t = 0.2 + 0.6 * (((m >> 20) & 1023) / 1024.0) + in * ooo; }
           const f64 X = (a + p) * box - D[0], Y = (b + v) * box - D[1], Z = (c + t) * box - D[2], depth = X * D[3] + Y * D[4] + Z * D[5]; if (depth < 0.01) continue; const f64 by = D[12] / depth, sx = wide + (X * D[6] + Y * D[7] + Z * D[8]) * by; if (sx < -8 || sx > w + 8) continue; const f64 sy = tallness - (X * D[9] + Y * D[10] + Z * D[11]) * by; if (sy < -8 || sy > h + 8) continue;
+          TALLY(4) if (STAGE < 6) { many += sy == 5; continue; }
           const f64 born = (e + when * PART) * lasts, left = born + lasts - now, since = now - born, d = __builtin_sqrt(X * X + Y * Y + Z * Z), up = (since < left ? since : left) / fades; f32 l = (f32)(shines * (0.8 + 0.45 * (((dice >> 8) & 255) / 256.0)) / d ); l = l * rootOf(rootOf(l)) * (f32)(up < 1 ? up : 1) * P[13]; if (d < D[16]) l *= (f32)(d / D[16]);
           /* (Too faint even with nothing before it: the dust needn't be asked.) */
-          if (l < dimmest) continue; l = l * throughTo((f32)sx, (f32)sy, (f32)d) - P[19]; if (l < 0.02f || many >= LIST) continue; if (l > 30) l = 30;
+          if (l < dimmest) continue; TALLY(5) if (STAGE < 7) { many += l == 5; continue; } l = l * throughTo((f32)sx, (f32)sy, (f32)d) - P[19]; if (l < 0.02f || many >= LIST) continue; if (l > 30) l = 30;
           SX[many] = (f32)sx; SY[many] = (f32)sy; SD[many] = (f32)d; SM[many] = l; SI[many] = ((dice >> 16) & 15) + ((i32)((dice >> 20) & 255) < swollen ? 16 : 0); ADR[many] = ((((k * 4096.0 + (a + 2048)) * 512 + (b + 256)) * 4096 + (c + 2048)) * 64 + e) * 256 + s; many += 1; } } } } } }
 
 /* DOWN ON THE PICTURE. Of two suns in one dot each covers a part of what the other lights: that is what the mean of many places in a dot comes to, and it never runs over. */
