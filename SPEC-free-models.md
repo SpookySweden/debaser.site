@@ -148,7 +148,8 @@ capable of coding etc". The command and its exit codes: `docs/commands.md`.
 LUKE, 2026-12-02, to the coordinator: "use every single on of these credits and every other lane we have for full
 efficiency, complete every task assigned thus far." To "How should the lanes use it?": "weve used them many times before,
 find the single most efficient way to use them to speed up what we are doing". To "How fast should the credit be spent?":
-"As fast as useful". The credit: $131.75 of Anthropic API credit, gone on 30 Dec 2026, no payment method behind it. It
+"As fast as useful". The credit: Anthropic API credit, $200 a month, what is left does not roll over (December's $131.75 went on 30 Dec 2026;
+January's $200 is there since 1 Jan 2027), no payment method behind it. It
 pays direct API calls only, never a Claude Code session.
 - **The `claude` provider** (`providers.mjs`, key `ANTHROPIC_API_KEY` in `G:\DEBASER-HOST\site.env`, never anywhere else):
   Haiku 5.5 reads and Sonnet 5.5 writes. It is last for reading kinds (explain, summarise, question: it answers only when
