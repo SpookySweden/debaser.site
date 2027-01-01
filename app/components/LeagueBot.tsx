@@ -502,7 +502,8 @@ export default function LeagueBot() {
       <footer className="px-2 pt-2 text-label text-ink" data-leaguebot-notice>
         LEAGUEBOT isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or
         managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Player data from
-        OP.GG and U.GG.
+        OP.GG and U.GG. The matchup per cent on LIVE is reckoned from U.GG&apos;s counts, with weights set on AramHex&apos;s open counts (CC BY-NC) and DeepARAM&apos;s
+        (MIT).
       </footer>
     </div>
   );

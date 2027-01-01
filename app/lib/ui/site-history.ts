@@ -162,3 +162,10 @@ export function paneNamed(name: string, root: ParentNode = document): Element | 
   }
   return node;
 }
+
+/** A phone's sheet lies over the page (`PhoneSheet.tsx`): the step back that shuts it goes nowhere, so nothing is put back where it was. */
+let sheet = false;
+export const sheetOnTop = () => sheet;
+export const setSheetOnTop = (on: boolean) => {
+  sheet = on;
+};
