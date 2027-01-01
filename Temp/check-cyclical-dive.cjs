@@ -498,12 +498,14 @@ const rolledOut = (state, values, env, most = 80) => {
     const back = S.dotAt(aside.cosmos, own, off);
     ok(aside.rung === 'cosmos' && Math.hypot(back.x - was.x, back.y - was.y) <= 2, `and the dot where its galaxy was, back on the web (${back.x.toFixed(1)}, ${back.y.toFixed(1)})`);
     // Another galaxy's by now.
-    for (let n = 0; n < 40 && aside.rung === 'cosmos'; n += 1) {
-      engine.action(aside, 'zoom-in', v, env);
+    // (Its galaxy is made in bites of real milliseconds: a computer with other work takes more steps over it, and rolls fall on a web that waits. So it is rolled till it is in, and told how long that took if it never is.)
+    let rolled = 0;
+    for (; rolled < 4000 && aside.rung === 'cosmos'; rolled += 1) {
+      if (rolled < 40 || rolled % 20 === 0) engine.action(aside, 'zoom-in', v, env);
       engine.step(aside, v, env);
     }
-    settled(aside, v, env);
-    ok(aside.rung === 'galaxy', 'in again');
+    settled(aside, v, env, 4000);
+    ok(aside.rung === 'galaxy', `in again (after ${rolled} steps: ${aside.rung}${(aside.due ?? null) !== null ? ', its galaxy still to be made' : ''})`);
     const aim = { ...aside.cosmos.root.camTo, x: aside.cosmos.root.camTo.x + 5 / per };
     aside.cosmos.root.camTo = { ...aim };
     aside.seed += 1;
