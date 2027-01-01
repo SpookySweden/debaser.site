@@ -176,6 +176,7 @@ const workers = (page) => page.workers().length;
 
   await part('larger', async () => {
     const page = await visit({ width: 1800, height: 969 });
+    await page.waitForFunction(() => document.querySelector('[data-said]')?.dataset.dots);
     await page.evaluate(() => { const box = document.querySelector('[data-said]'); window.dots = [box.dataset.dots]; new MutationObserver(() => { if (box.dataset.dots !== window.dots.at(-1)) window.dots.push(box.dataset.dots); }).observe(box, { attributes: true }); });
     await opened(page);
     await page.mouse.move(900, 484);
