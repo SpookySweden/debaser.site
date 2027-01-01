@@ -18,6 +18,7 @@ import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../sta
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { aroundSteps } from '../starfieldplus/around';
 import { matterSteps, armsSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
@@ -467,6 +468,9 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   yield;
   yield* armsSteps([0, 2, 4]);
   setArms([0, 2, 4]);
+  yield;
+  // (And what is round a great hole: its kernel, and all its grains in it.)
+  yield* aroundSteps();
   yield;
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
   for (let k = 0; k < 2; k += 1) {

@@ -16,7 +16,8 @@
  */
 import { mix } from '../engine';
 import { arc, clearWithin, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
-import { FRONT, ROUNDS, roundBy } from './around-quick';
+import { FRONT, ROUNDS, roundBy, roundsSteps } from './around-quick';
+import type { Steps } from '../shared/slices';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
 import { onPage } from './on-page';
@@ -480,6 +481,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
 
 /** The smear, the streams, the crowd and the streaks by the kernel (`around-quick.ts`), laid as they are here; false: nothing is laid. */
 const DEALT = { grain, star, streak, sky: skyStar, suns: SKY_INKS, way: WAY };
+/** What the first picture of it lays out once, made ahead (NO HITCH). */
+export const aroundSteps = (): Steps<void> => roundsSteps(DEALT);
 function quickly(pixels: Uint32Array, w: number, h: number, look: AroundLook, dark: number, smear: number, streams: readonly number[], most: number, crowd: number, streaks: number): boolean {
   const { camera, clock, black } = look;
   const smears = smear > 0 && grand.front && !unseen ? Math.round(SKY * smear) : 0;

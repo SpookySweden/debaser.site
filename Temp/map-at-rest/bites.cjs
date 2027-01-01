@@ -16,8 +16,9 @@ function tell(ride, log) {
   const bites = ride.bites, twice = bites.filter((c) => c.turn === 2);
   // function,<what>,<script>,<from>,<to>,<ms>,<time us>,<name>
   const events = log.split('\n').map((l) => l.split(',')).filter((p) => p[0] === 'function' && Number(p[5]) > 0).map((p) => ({ what: p[1], ms: Number(p[5]), time: Number(p[6]) / 1000, name: p[7] }));
-  const marked = log.split('\n').map((l) => l.split(',')).find((p) => p[0] === 'function' && p[7] === 'markOfTheRide');
+  const marked = log.split('\n').map((l) => l.split(',')).find((p) => p[0] === 'function' && (p[7] ?? '').trim() === 'markOfTheRide' && Number(p[6]) > 0);
   const zero = marked ? Number(marked[6]) / 1000 - mark : null;
+  if (zero === null) console.log(`BITES the mark is not in the log: ${events.length} events, some: ${events.slice(-3).map((e) => `${e.what} ${e.name}`).join(', ')}`);
   // (Done on another thread it costs us nothing: only what is done as it is needed.)
   for (const c of bites) c.code = zero === null ? NaN : events.filter((e) => !/optimi[sz]e|concurrent|background|stream/.test(e.what) && e.time - zero >= c.a && e.time - zero <= c.a + c.ms + 0.05).reduce((t, e) => t + e.ms, 0);
   const tag = `BITES ${N}:${M}`, warm = shots.filter((s) => s.bites > 0 && s.q <= over), plain = shots.filter((s) => s.q > 20 && s.bites === 0);
@@ -62,6 +63,8 @@ const own = L.engine((file, text) => {
   }
   return text.split('\n').map((l, i) => l.replace(/\byield;/g, `yield void ((globalThis as any).SITE = '${name}:${i + 1}');`)).join('\n');
 });
+// (Called once, at a moment we know: V8 reads and translates it then, and says when.)
+function markOfTheRide() { const some = [1, 2, 3].map((v) => v * 2); return some.length; }
 const session = new inspector.Session();
 session.connect();
 const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ? no(e) : ok(r))));
@@ -77,7 +80,7 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
   const shots = [];
   // (A piece of code made at a moment we know sets V8's log beside ours.)
   const mark = performance.now();
-  require('node:vm').runInThisContext('(function markOfTheRide() { return 1; })()', { filename: 'mark-of-the-ride.js' });
+  markOfTheRide();
   let next = performance.now(), over = -1, again = -1;
   for (let q = 0; q < 4000 && (again < 0 || q < again + 100); q += 1) {
     next = Math.max(next + 1000 / 60, performance.now());
