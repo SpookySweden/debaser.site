@@ -76,7 +76,7 @@ export class ClothKernel {
 
   get lost(): boolean { return false; }
 
-  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[]): CardSaid {
+  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly (readonly [string, number])[] = []): CardSaid {
     const x = this.x;
     const s = this.sized;
     if (s === null || this.tiles === 0) throw new Error('no room made');
@@ -114,7 +114,7 @@ export class ClothKernel {
     x.join(s.matter, s.broad, W, H, SQUARES, cells, high);
     x.cells(s.matter, W, H, SQUARES, cells, high, s.much, s.hot, s.spare2);
     this.ink(view.ink);
-    return { parts: laid.length / 2, pieces, galaxies: this.stars(view, depth, levels) };
+    return { parts: laid.length / 2, pieces, galaxies: this.stars(view, depth, levels, stars) };
   }
 
   /** The film's inks (look.py, `paint`), the same sums as the card's. */
@@ -144,7 +144,7 @@ export class ClothKernel {
     }
   }
 
-  private stars(view: ClothView, depth: number, levels: readonly LevelNow[]): number {
+  private stars(view: ClothView, depth: number, levels: readonly LevelNow[], shown: readonly (readonly [string, number])[]): number {
     const s = this.sized;
     if (s === null) return 0;
     const { cells, high, gw, gh, picture } = s;
@@ -153,14 +153,17 @@ export class ClothKernel {
     const N = gw * gh;
     const own = (far: number) => depth - Math.log(Math.max(far, NEAREST) / lens) / Math.log(4);
     let lit = 0;
-    for (const { level, tile } of this.galaxies.values()) {
+    for (const [name, many] of shown) {
+      const held = this.galaxies.get(name);
+      if (!held) continue;
+      const { level, tile } = held;
       const l = levels[level];
       const q = tile.numbers;
       const ox = (tile.mid[0] - eye[0]) / wide;
       const oy = (tile.mid[1] - eye[1]) / wide;
       const oz = (tile.mid[2] - eye[2]) / wide;
       const step = tile.step / wide;
-      for (let n = 0, at = 0; n < tile.count; n += 1, at += 10) {
+      for (let n = 0, at = 0; n < many; n += 1, at += 10) {
         const fx = ox + q[at + 3] * step;
         const fy = oy + q[at + 4] * step;
         const fz = oz + q[at + 5] * step;

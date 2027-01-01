@@ -39,7 +39,8 @@ export class ClothLive {
   private readonly kept: boolean[] = [];
   private readonly names = new Map<string, number>();
   private readonly waiting = new Map<number, Tile>();
-  private readonly starsHeld = new Set<string>();
+  /** The galaxies at hand: of each tile the roots of their lucks, the brightest first. */
+  private readonly starsHeld = new Map<string, Uint16Array>();
   private readonly starsUsed = new Map<string, number>();
   private frame = 0;
   private moving = true;
@@ -109,7 +110,7 @@ export class ClothLive {
     const level = this.index.levels.findIndex((l) => l.k === k);
     if (level < 0) return;
     this.drawer.putStars(name, level, stars);
-    this.starsHeld.add(name);
+    this.starsHeld.set(name, Uint16Array.from({ length: stars.count }, (_, n) => stars.numbers[n * 10 + 6] & 0xffff));
     this.starsUsed.set(name, this.frame);
     this.fresh = true;
   }
@@ -118,9 +119,9 @@ export class ClothLive {
 
   get lost(): boolean { return this.drawer.lost; }
 
-  /** Galaxies near enough to shine: their tiles by name. */
-  private starsWanted(view: ClothView): string[] {
-    const out: string[] = [];
+  /** Galaxies near enough to shine: their tiles by name, and down to which luck one sees anything of them there. */
+  private starsWanted(view: ClothView): [string, number][] {
+    const out: [string, number][] = [];
     const depth = depthOf(view);
     this.index.levels.forEach((l) => {
       for (const [i, j, , reach, x, y, z] of l.stars ?? []) {
@@ -136,17 +137,19 @@ export class ClothLive {
         const sx = 0.5 / view.lens;
         const ahead = px * view.a[0] + py * view.a[1] + pz * view.a[2];
         if (Math.abs(px * view.r[0] + py * view.r[1] + pz * view.r[2]) > ahead * sx + far * Math.sqrt(1 + sx * sx)) continue;
-        if (Math.min(SHINE, 16 ** (deep - 4)) * Math.min(1, view.lens / nearest) ** 2 * 87 < 0.0015) continue;
-        out.push(starName(l.k, i, j));
+        const x = Math.min(1, deep - 3);
+        const shine = Math.min(SHINE, 16 ** (deep - 4)) * x * x * (3 - 2 * x) * Math.min(1, view.lens / nearest) ** 2;
+        out.push([starName(l.k, i, j), Math.min(65535, 65535 * ((0.055 * shine) / FAINT) ** 0.625)]);
       }
     });
     return out;
   }
 
   /**
-   * One picture, so many seconds after the last. Nothing when nothing has changed. `settle`: no going over (a still).
+   * One picture, so many seconds after the last. Nothing when nothing has changed. `settle`: no going over (a still); `whole`:
+   * and nothing is drawn until everything it asks for has come.
    */
-  picture(seconds: number, settle = false, show = true): CardSaid | null {
+  picture(seconds: number, settle = false, whole = false): CardSaid | null {
     const moves = this.hand.go(seconds);
     const begun = moves && !this.moving;
     const stopped = !moves && this.moving;
@@ -163,10 +166,12 @@ export class ClothLive {
     const p = this.sight.parts;
     for (let n = 0; n < this.sight.count; n += 1) this.used[p[n * 10]] = this.frame;
     const stars = this.starsWanted(view);
-    for (const name of stars) this.starsUsed.set(name, this.frame);
-    for (const name of this.starsHeld) if ((this.starsUsed.get(name) ?? 0) < this.frame - 600) { this.drawer.dropStars(name); this.starsHeld.delete(name); }
-    this.want(view, near, stars, settle);
-    return this.drawer.draw(view, p, this.sight.count, this.middles, show);
+    const shown: [string, number][] = [];
+    for (const [name, least] of stars) { this.starsUsed.set(name, this.frame); const roots = this.starsHeld.get(name); if (roots) { const many = upTo(roots, least); if (many > 0) shown.push([name, many]); } }
+    for (const name of this.starsHeld.keys()) if ((this.starsUsed.get(name) ?? 0) < this.frame - 600) { this.drawer.dropStars(name); this.starsHeld.delete(name); }
+    this.want(view, near, stars.filter(([, least]) => least > 655).map(([name]) => name), settle);
+    if (whole && this.wantsTiles + this.wantsStars > 0) return null;
+    return this.drawer.draw(view, p, this.sight.count, this.middles, shown);
   }
 
   private want(view: ClothView, near: number, stars: string[], settle: boolean): void {
@@ -210,8 +215,21 @@ export class ClothLive {
     return { px: this.drawer.read(), cells: this.cells, high: this.high, said };
   }
 
+  /** What each step of the picture at hand takes the card, in ms: the middle of so many (a bench's). */
+  split(many: number): [string, number][] {
+    if (!(this.drawer instanceof ClothCard)) return [];
+    const all = new Map<string, number[]>();
+    for (let n = 0; n < many; n += 1) { this.drawer.steps = []; this.fresh = true; this.picture(0, true, true); for (const [name, ms] of this.drawer.steps) all.set(name, [...(all.get(name) ?? []), ms]); }
+    this.drawer.steps = null;
+    return [...all].map(([name, ms]) => [name, ms.sort((a, b) => a - b)[ms.length >> 1]]);
+  }
+
   read(): Uint8Array | Uint8ClampedArray { return this.drawer.read(); }
   finish(): void { this.drawer.finish(); }
   dispose(): void { this.drawer.dispose(); }
 }
 const NOTHING = new Int16Array(0);
+/** A galaxy that gives less than this of its ink isn't seen. */
+const FAINT = 0.0015;
+/** How many of these, in rising order, are not above `most`. */
+function upTo(roots: Uint16Array, most: number): number { let low = 0; let high = roots.length; while (low < high) { const mid = (low + high) >> 1; if (roots[mid] <= most) low = mid + 1; else high = mid; } return low; }

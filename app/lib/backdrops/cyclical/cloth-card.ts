@@ -209,7 +209,9 @@ export class ClothCard {
   private sized: { cells: number; high: number; gas: Picture; sheath: Picture; through: Picture; matter: Picture; heat: Picture; cellsA: Picture; cellsB: Picture; cellsC: Picture; picture: Picture; about: number[] } | null = null;
   private carry = new Float32Array(4096 * EACH);
   private readonly galaxies = new Map<string, Galaxies>();
-  private readonly loose: WebGLTexture[] = [];
+  /** Asked for by a bench: what each step took, in ms (the card is waited for after each, so the whole is a little dearer). */
+  steps: [string, number][] | null = null;
+  private since = 0;
 
   /** Throws where there is no card good enough: WebGL2, drawing into 32-bit pictures and adding up in them. */
   constructor(private readonly canvas: OffscreenCanvas | HTMLCanvasElement, private readonly index: ClothIndex, private readonly half = false) {
@@ -365,7 +367,7 @@ export class ClothCard {
   get lost(): boolean { return this.gl.isContextLost(); }
 
   /** One picture: the parts `ClothSight` found. `middles`: where each part's tile lies (by slot). */
-  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], show = true): CardSaid {
+  draw(view: ClothView, parts: Float64Array, count: number, middles: readonly (Tile | null)[], stars: readonly (readonly [string, number])[] = [], show = true): CardSaid {
     const gl = this.gl;
     const store = this.store;
     const sized = this.sized;
@@ -416,6 +418,7 @@ export class ClothCard {
     firsts.push(at);
     const turn = new Float32Array([r[0], d[0], a[0], r[1], d[1], a[1], r[2], d[2], a[2]]);
 
+    this.step('');
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.partsArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
@@ -430,6 +433,7 @@ export class ClothCard {
     gl.uniform4fv(p.at('levels'), levels.flatMap((l) => [l.rows, l.cols, l.gap, l.weight, l.comes[0], l.comes[1], l.next, 0, l.holeX, l.holeY, 0, 0]));
     this.from(0);
     if (at > 0) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, at);
+    this.step('places');
 
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
@@ -442,6 +446,7 @@ export class ClothCard {
     gl.uniform2i(p.at('thick'), thick[0], thick[1]);
     gl.uniform1f(p.at('scale'), 1 / (SQUARES * COARSER));
     this.pieces(p, firsts);
+    this.step('cover');
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.none);
@@ -453,6 +458,7 @@ export class ClothCard {
     p = this.use('through', { gas: sized.sheath });
     gl.uniform2i(p.at('thick'), thick[0], thick[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.step('through');
 
     gl.enable(gl.BLEND);
     gl.bindVertexArray(this.partsArray);
@@ -465,6 +471,7 @@ export class ClothCard {
     gl.uniform2f(p.at('steps'), this.index.vs, this.index.hs);
     gl.uniform1f(p.at('lens'), lens);
     this.pieces(p, firsts);
+    this.step('lay');
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.none);
@@ -486,8 +493,9 @@ export class ClothCard {
     gl.uniform1fv(p.at('ink'), inkScale(view.ink));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    this.step('inks');
     let galaxies = 0;
-    if (this.galaxies.size > 0) {
+    if (stars.length > 0) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       p = this.use('stars', { through: sized.through });
@@ -495,7 +503,9 @@ export class ClothCard {
       gl.uniform4f(p.at('lens'), lens, depth, wide, 0);
       gl.uniform2f(p.at('size'), cells, high);
       gl.uniform2i(p.at('thick'), thick[0], thick[1]);
-      for (const g of this.galaxies.values()) {
+      for (const [name, many] of stars) {
+        const g = this.galaxies.get(name);
+        if (!g) continue;
         const l = levels[g.level];
         const x = (g.mid[0] - eye[0]) / wide;
         const y = (g.mid[1] - eye[1]) / wide;
@@ -503,12 +513,13 @@ export class ClothCard {
         gl.uniform4f(p.at('middle'), x * r[0] + y * r[1] + z * r[2], x * d[0] + y * d[1] + z * d[2], x * a[0] + y * a[1] + z * a[2], g.step / wide);
         gl.uniform4f(p.at('range'), l.comes[0], l.comes[1], l.next, l.next + 0.5);
         gl.bindVertexArray(g.array);
-        gl.drawArrays(gl.POINTS, 0, g.count);
-        galaxies += g.count;
+        gl.drawArrays(gl.POINTS, 0, Math.min(many, g.count));
+        galaxies += Math.min(many, g.count);
       }
       gl.bindVertexArray(this.none);
       gl.disable(gl.BLEND);
     }
+    this.step('galaxies');
     if (show) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cells, high);
@@ -518,6 +529,8 @@ export class ClothCard {
     }
     return { parts: at, pieces, galaxies };
   }
+
+  private step(name: string): void { if (this.steps === null) return; this.finish(); const now = performance.now(); if (name !== '') this.steps.push([name, now - this.since]); this.since = now; }
 
   /** The parts from the n-th on. */
   private from(n: number): void {
@@ -551,7 +564,7 @@ export class ClothCard {
   /** Waits until the card has done what was asked (timing). */
   finish(): void { const gl = this.gl; if (this.sized) { this.into('picture', this.sized.picture); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } }
 
-  dispose(): void { this.loose.length = 0; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  dispose(): void { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 
 /** '' where this browser has a card good enough, or why not. Tried on a canvas of its own: one that has been asked for WebGL can't be painted on afterwards. */

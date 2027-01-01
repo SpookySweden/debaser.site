@@ -56,10 +56,10 @@ async function send(cloth) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'web-approach-')); fs.mkdirSync(path.join(box, 'app/lib/backdrops/cyclical'), { recursive: true });
   for (const f of fs.readdirSync(path.join(ROOT, 'app/lib/backdrops/cyclical')).filter((n) => /^cloth/.test(n))) fs.copyFileSync(path.join(ROOT, 'app/lib/backdrops/cyclical', f), path.join(box, 'app/lib/backdrops/cyclical', f));
   for (const f of ['bundle.cjs', 'fly.cjs']) fs.copyFileSync(path.join(__dirname, f), path.join(box, f));
-  const tar = `${box}.tar`; spawnSync('tar', ['-cf', tar, '-C', box, '.'], { stdio: 'inherit' }); spawnSync('tar', ['-rf', tar, '-C', path.dirname(cloth), path.basename(cloth)], { stdio: 'inherit' });
+  const tar = `${box}.tar`; const TAR = 'C:\\Windows\\System32\\tar.exe', SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe'; /* (Git's own read C: as a computer's name.) */ spawnSync(TAR, ['-cf', tar, '-C', box, '.'], { stdio: 'inherit' }); spawnSync(TAR, ['-rf', tar, '-C', path.dirname(cloth), path.basename(cloth)], { stdio: 'inherit' });
   try {
     if (ssh(`mkdir "${dir}"`, { timeout: 30000 }).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); return 3; }
-    if (spawnSync('scp', ['-q', tar, `${HOST}:/${dir.replace(/\\/g, '/')}/all.tar`], { timeout: 300000, windowsHide: true }).status !== 0) throw new Error('could not send');
+    if (spawnSync(SCP, ['-q', tar, `${HOST}:/${dir.replace(/\\/g, '/')}/all.tar`], { timeout: 300000, windowsHide: true }).status !== 0) throw new Error('could not send');
     const cmd = `cd /d "${dir}" & tar -xf all.tar & ren "${path.basename(cloth)}" cloth & (for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\fly.cjs" --here "${dir}" --sizes ${sizes} --by ${bys} --seconds ${seconds} --near ${near}${split ? ' --split' : ''}`;
     return await new Promise((done) => { const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }); c.on('close', (code) => done(code ?? 1)); });
   } finally { fs.rmSync(tar, { force: true }); fs.rmSync(box, { recursive: true, force: true }); if (OWN.test(id)) ssh(`if exist "${dir}" rmdir /s /q "${dir}"`, { timeout: 60000 }); }

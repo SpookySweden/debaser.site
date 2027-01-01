@@ -16,11 +16,13 @@ export type ClothAsked =
   | { kind: 'rest'; on: boolean }
   | { kind: 'near'; near: number }
   | { kind: 'still'; second: number; round: number }
+  | { kind: 'split'; seconds: number[] }
   | { kind: 'times' };
 export type ClothSaid =
   | { kind: 'open'; by: By; why: string }
   | { kind: 'failed'; why: string }
   | { kind: 'still'; second: number; round: number; px: Uint8Array | Uint8ClampedArray; cells: number; high: number; pieces: number; parts: number; galaxies: number }
+  | { kind: 'split'; rows: { second: number; pieces: number; steps: [string, number][] }[] }
   /** Since asked last: from picture to picture, and what each took this thread, in ms. */
   | { kind: 'times'; between: number[]; took: number[]; missing: number[]; pieces: number[]; second: number; round: number };
 
@@ -107,16 +109,32 @@ scope.onmessage = (e) => {
     case 'rest': resting = asked.on; start_(); break;
     case 'near': if (live !== null) { live.near = asked.near; live.again(); } break;
     case 'still': void still(asked.second, asked.round); break;
+    case 'split': void split(asked.seconds); break;
     case 'times': if (live !== null) scope.postMessage({ kind: 'times', between: tell.between.splice(0), took: tell.took.splice(0), missing: tell.missing.splice(0), pieces: tell.pieces.splice(0), second: live.hand.second, round: live.hand.round }); break;
   }
 };
+
+/** What each step takes at these seconds of the film (a bench's); then it runs on. */
+async function split(seconds: number[]): Promise<void> {
+  if (live === null) return;
+  resting = true;
+  const rows: { second: number; pieces: number; steps: [string, number][] }[] = [];
+  for (const second of seconds) { const got = await live.still(second, 0, came_); rows.push({ second, pieces: got.said.pieces, steps: live.split(15) }); }
+  live.hand.put(0);
+  live.again();
+  resting = false;
+  scope.postMessage({ kind: 'split', rows });
+  start_();
+}
+/** Until the post has brought something, or half a second. */
+const came_ = () => new Promise<void>((done) => { const limit = setTimeout(done, 500); came = () => { clearTimeout(limit); came = null; done(); }; });
 
 /** A still, when all it asks for has come (checks and pictures). The running pictures wait meanwhile. */
 async function still(second: number, round: number): Promise<void> {
   if (live === null) return;
   resting = true;
   try {
-    const got = await live.still(second, round, () => new Promise((done) => { const limit = setTimeout(done, 500); came = () => { clearTimeout(limit); came = null; done(); }; }));
+    const got = await live.still(second, round, came_);
     scope.postMessage({ kind: 'still', second, round, px: got.px.slice(), cells: got.cells, high: got.high, pieces: got.said.pieces, parts: got.said.parts, galaxies: got.said.galaxies });
   } catch (err) { scope.postMessage({ kind: 'failed', why: err instanceof Error ? err.message : String(err) }); }
 }
