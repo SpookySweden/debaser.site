@@ -17,6 +17,9 @@ const [OVER, PICTURES, WARM] = [opt('over', 18.5), opt('pictures', 776), 600];
 const now = () => performance.now(), us = () => Number(process.hrtime.bigint() / 1000n);
 const mean = (v) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))];
+// (The great clearings of memory: kind 4.)
+const cleared = [];
+new (require('node:perf_hooks').PerformanceObserver)((list) => { for (const e of list.getEntries()) if (e.detail?.kind === 4) cleared.push([e.startTime, e.duration]); }).observe({ entryTypes: ['gc'] });
 const session = new inspector.Session();
 session.connect();
 const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ? no(e) : ok(r))));
@@ -43,7 +46,6 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
     V.surveyEngine.render(state, values, px, palette, env);
     if (q >= WARM) shots.push({ q, a, ms: now() - a, from, to: us(), all: new Map(), own: new Map() });
   }
-  if (process.env.RIDE_OUT) require('node:fs').writeFileSync(process.env.RIDE_OUT, JSON.stringify({ mark, shots: shots.map(({ q, a, ms }) => ({ q, a, ms })) }));
   const { profile } = await post('Profiler.stop');
   const nodes = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
   for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
@@ -65,6 +67,10 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
     const f = name(nodes.get(id));
     s.own.set(f, (s.own.get(f) ?? 0) + d / 1000);
   });
+  if (process.env.RIDE_OUT) {
+    const of = (s, n) => [...s.all].reduce((t, [f, d]) => t + (f === n || f.startsWith(`${n} `) ? d : 0), 0);
+    require('node:fs').writeFileSync(process.env.RIDE_OUT, JSON.stringify({ mark, cleared, shots: shots.map((s) => ({ q: s.q, a: s.a, ms: s.ms, by: Object.fromEntries(['place', 'inkOf', 'drawMatter', 'drawWeb', 'renderOmega', 'warming', '(garbage collector)'].map((n) => [n, of(s, n)])) })) }));
+  }
   const work = help.seen.map((one) => [one.from, one.from + one.over]);
   for (const s of shots) s.beside = work.some(([c, d]) => c < s.a + s.ms && d > s.a);
   const rest = shots.filter((s) => !s.beside), [lo, hi] = [at(rest.map((s) => s.ms), 0.4), at(rest.map((s) => s.ms), 0.6)];
