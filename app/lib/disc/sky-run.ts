@@ -1,5 +1,5 @@
 import { DYES, pixelFromHex, type Palette } from '../backdrops/engine';
-import { SkyEar } from './sky-ear';
+import { goesByHand, SkyEar } from './sky-ear';
 import type { Scene, SkyView } from './sky-scene';
 import { recordAt, SKIES, sinkOf, skyAt, skyBeside, skyMove, type SkyAsk, type SkyKey } from './sky';
 
@@ -388,8 +388,8 @@ export class SkyRun {
     const began = performance.now();
     const { element, playing } = this.player();
     const speed = this.ask.speed ?? this.pace.speed;
-    // (`scratch.ts` has the song: the record's picture says so.)
-    const scratched = !idle && (this.root.dataset.scratch ?? 'off') !== 'off';
+    // (`scratch.ts` has the song, or the video: the record's picture says so.)
+    const scratched = !idle && goesByHand(this.root.dataset.scratch, playing);
     const heard = scratched ? this.ear.byHand(speed, seconds) : this.ear.listen(idle ? null : element, playing && !idle, seconds);
     if (heard.struck) this.beats += 1;
     if (heard.hears !== this.hears) {
