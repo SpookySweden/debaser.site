@@ -9,7 +9,7 @@
  *   e  off      with the switch off each reading is today's clock, to the bit; a) is then RED (two people see two moments: what this is for).
  *   f  ledger   `simTime` and `worldClock` are left only where LEDGER says, each a date. (A rail put back on either, or a date taken off, is red here; where a rail shows, c is red too.)
  *
- * The pictures with the switch off against main's: `node Temp/SPLIT-OMEGA/same-sky.cjs <main> . --jobs 3` (run as this landed: docs/lanes/one-time/REPORT.md).
+ * The pictures with the switch off against main's: `node Temp/SPLIT-OMEGA/same-sky.cjs <main> . --jobs 3` (all the same against 1c7cb380a, 2027-01-01).
  *
  *   node Temp/check-omega-one-time.cjs [--plants] [--part ground-0]
  */
@@ -69,6 +69,8 @@ function build(out) {
 const [W, H] = [240, 135];
 const FRAME = 1000 / 60;
 const clock = { real: 0, perf: 0 };
+// (What is worked out a few milliseconds at a time goes by this clock, a fixed step on at each reading: so a busy machine makes the same pictures.)
+if (process.env.ONE_TIME_PART) performance.now = () => (clock.perf += 0.01);
 /** One reader's page, its modules its own. */
 function open(dir, on) {
   for (const key of Object.keys(require.cache)) if (key.startsWith(dir + path.sep)) delete require.cache[key];
@@ -76,7 +78,7 @@ function open(dir, on) {
   const PACE = need('starfieldplus/world-pace.js');
   PACE.ONE_TIME.on = on;
   const [O, S, C, K, E] = ['cyclical/dive.js', 'cyclical/sim.js', 'cyclical/cycle.js', 'knobs.js', 'engine.js'].map(need);
-  const M = Object.fromEntries(['state', 'flights', 'climate', 'turns', 'universe', 'edits', 'step-ground', 'whereabouts', 'draw-lists', 'terrain/index', 'grand', 'inside', 'storms', 'nightsky', 'galaxy', 'heartveil'].map((name) => [name, need(`starfieldplus/${name}.js`)]));
+  const M = Object.fromEntries(['state', 'flights', 'climate', 'turns', 'universe', 'edits', 'step-ground', 'whereabouts', 'draw-lists', 'terrain/index', 'grand', 'sun-now', 'inside', 'storms', 'nightsky', 'galaxy', 'heartveil'].map((name) => [name, need(`starfieldplus/${name}.js`)]));
   M.grand.CARE.on = false;
   S.AUTO.on = false;
   S.CYCLICAL_CLOCK.now = () => clock.real;
@@ -101,14 +103,20 @@ function dotOf(p, n) {
   for (let i = 40; i < cosmos.cycle.matter.n; i += 97) if (cosmos.cycle.swallow[i] > 0.75 && cosmos.rails.matterIn[i] !== 1 && ['young', 'burning'].includes(p.O.dotPlace(cosmos, i, p.knobs).stage) && (n -= 1) < 0) return i;
   throw new Error('no such galaxy');
 }
-/** Into a galaxy and to a world of it with ground and air (the first, or the one named), in orbit. */
+/** Into a galaxy and to a world of it with ground and air, whose sun shines from now till the cycle's last quarter (the first, or the one named), in orbit. */
 function go(p, dot, where = null) {
   p.O.dive(p.state, dot, p.knobs, p.env);
   for (let n = 0; n < 200 && p.state.rung !== 'galaxy'; n += 1) p.step();
   assert.equal(p.state.rung, 'galaxy', 'dived in');
   const g = p.galaxy;
-  const good = (k, q) => g.sb.how[k] === 0 && p.M.climate.conditionsOf(g.systems, k, q) !== null && !p.M.edits.isBanded(g.systems[k].planets[q]) && p.M.turns.turnBody(g.systems, k, q).locked !== true && p.M['terrain/index'].terrainWorld(g.terrain, g.systems, k, q) !== null;
+  const { livedBy, sunNow } = p.M['sun-now'];
+  // (Its suns' lives are worked out a little a step.)
+  for (let n = 0; n < 600 && livedBy(g) === null; n += 1) pass([p], 1 / 60);
+  const { book, f } = livedBy(g);
+  const shines = (k) => [f, 0.75].every((at) => sunNow(book, k, at).state === 'shining');
+  const good = (k, q) => shines(k) && g.sb.how[k] === 0 && p.M.climate.conditionsOf(g.systems, k, q) !== null && !p.M.edits.isBanded(g.systems[k].planets[q]) && p.M.turns.turnBody(g.systems, k, q).locked !== true && p.M['terrain/index'].terrainWorld(g.terrain, g.systems, k, q) !== null;
   for (let k = 0; where === null && k < 120; k += 1) for (let q = 0; where === null && q < g.systems[k].planets.length; q += 1) if (good(k, q)) where = [k, q];
+  assert.ok(where !== null, 'a world with ground and air under a sun that shines');
   p.M.flights.goTo(g, where[0], p.values(), where[1]);
   g.visit.arrive = 1;
   return where;
@@ -176,8 +184,10 @@ function beside(a, dir, on, dot, where) {
   //   - which storms are followed, their dotted rings and what one sees of them from inside, hang on when one came (2026-12-23, check-omega-world-clock);
   //   - the other galaxies in the night sky stand where the map had them as each came in (`OmegaState.sky`), in inks each page brings up to date on a beat of its own;
   //   - the gas falling round the galaxy's great hole is moved on picture by picture from when each page first drew it (`heartveil.ts`).
-  const followed = [a, b].flatMap((p) => [p.M.inside.INSIDE, p.M.storms.STORMS]);
-  const others = [a, b].flatMap((p) => [[p.M.nightsky, 'drawSmall', p.M.nightsky.drawSmall], [p.M.galaxy, 'drawGalaxy', p.M.galaxy.drawGalaxy], [p.M.heartveil, 'drawVeils', p.M.heartveil.drawVeils]]);
+  const followed = [a, b].map((p) => p.M.inside.INSIDE);
+  const others = [a, b].flatMap((p) => [[p.M.storms, 'stormRings', p.M.storms.stormRings], [p.M.nightsky, 'drawSmall', p.M.nightsky.drawSmall], [p.M.galaxy, 'drawGalaxy', p.M.galaxy.drawGalaxy], [p.M.heartveil, 'drawVeils', p.M.heartveil.drawVeils]]);
+  // (Both make their ground afresh: one who drew it before keeps finer pieces of it along the skyline, a cell here and there.)
+  for (const p of [a, b]) p.galaxy.terrain.seen.clear();
   let [cells, all, one, two] = [0, 0, null, null];
   for (let n = 0; n < 5; n += 1) {
     pass([a, b], 1 / 3);
