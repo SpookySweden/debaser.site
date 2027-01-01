@@ -114,12 +114,12 @@ ${cover ? `
   vec2 at2;
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
   // Small, or thin: no card's triangle would be sure to meet a square. So it is spread by how much room it takes (h: see upTo), its matter dealt whole.
-  if (L <= SMALL) { vec2 h = sqrt(5.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + (vec2(corner & 1, corner >> 1) * 2.0 - 1.0) * (h + 0.5); }
+  if (L <= SMALL) { vec2 h = sqrt(3.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + (vec2(corner & 1, corner >> 1) * 2.0 - 1.0) * (h + 0.5); }
   else if (s < L * 1.2) {
     // Thin: a line down its longer way, its matter dealt evenly along it.
     vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
     vec2 run = k - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(5.0 * (SOFT + (slope * slope + wide * wide) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
+    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
     kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + (float(corner >> 1) * 2.0 - 1.0) * (h + 0.5)); if (!lying) at2 = at2.yx;
   } else {
     // (One corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
@@ -131,7 +131,7 @@ ${cover ? `
 }`;
 /** How much of a piece one square gets. `upTo`: how much of something spread `h` to either side lies before x (its spread that of the piece's own width, slope and softness together). Squares side by side share it out to the last grain. */
 const pieceShare = `
-float upTo(float x, float h) { x = clamp(x / h, -1.0, 1.0); return 0.5 + 0.25 * x * (3.0 - x * x); }
+float upTo(float x, float h) { return clamp(0.5 + 0.5 * x / h, 0.0, 1.0); }
 float one(float x, float h) { return upTo(x + 0.5, h) - upTo(x - 0.5, h); }
 float share(vec2 p) {
   float kind = lies.x, dense = lies.y;
