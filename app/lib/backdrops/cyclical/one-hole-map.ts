@@ -416,7 +416,7 @@ export function shownNow(cycle: Cycle & HolePlaces, now: HolesAsk): Shown[] {
     const met = meet({ a: a.hole, b: b.hole, whole: ask.disc(mass, a.at.grown * (1 - share) + b.at.grown * share), left: (CIRCLES - (f - union.at)) * 600, pace: 1, share }, g1.x - g0.x, g1.y - g0.y);
     out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a, fold: a.fold, into: { body: union.whole, part: met.settles } }, { hole: met.b, body: union.b, fold: b.fold, into: { body: union.whole, part: met.settles } }], discs: met.discs, neck: met.neck, lenses: met.lenses.map((l) => lensOf(l, Math.min(a.bend, b.bend))), near: Math.max(a.near, b.near) });
   }
-  if (flat === null && ask.near === true) pairUp(ask, all, out);
+  if (flat === null) pairUp(ask, all, out);
   Object.assign(LAST, { ask, shown: out });
   return out;
 }
@@ -467,7 +467,7 @@ const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, few: 16 };
  * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight: at `half` galaxies for each
  * of it half as well as can be, and never quite that: so of a mapful of holes some glow, some are dull and some dark, whenever one looks. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
  */
-const FEEDS = { on: 0.002, lately: 0.045, half: 9, most: 1.1 };
+const FEEDS = { on: 0.002, lately: 0.045, half: 7, most: 1.1 };
 function feastOf(now: Moment, meals: Meals, body: Body, f: number): number {
   let [sum, mass] = [0, 0];
   for (const k of body.holes) {

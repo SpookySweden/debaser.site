@@ -270,7 +270,7 @@ const OTHER = { x: 0, y: 0, r: 1 };
 export const glowOf = (feast: number): number => 0.22 + 0.86 * feast;
 export const widthOf = (feast: number): number => 0.85 + 0.3 * feast;
 /** And how bright all of it is: the ring of one that eats nothing is nearly dark. What has only just come in has its own light yet. */
-export const LIT = { least: 0.1, full: 0.75 };
+export const LIT = { least: 0.1, full: 0.6 };
 export const litOf = (feast: number): number => LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full);
 /** THE HEAT: what a thing glows like the hotter it is, from deep red to nearly white, in even steps. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 118, 24, 26], [0.25, 196, 52, 28], [0.5, 244, 128, 36], [0.75, 255, 200, 84], [1, 255, 246, 218]];
