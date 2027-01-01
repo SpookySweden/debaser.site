@@ -82,76 +82,91 @@ void main() {
   place = vec4(e.xy * near * squares + middle, z, here);
 }`;
 
-/** One piece of cloth between four dots, as a card lays it. `COVER`: only how thick, into its step of distance. */
-const piece = (cover: boolean) => `${ALL}
+/** So many pieces a side are laid by one triangle. Corners are what a small card spends its time on (6 of 12 ms at the web's fullest), not cells looked at. */
+const GROUP = 2;
+/** One triangle's pieces of cloth, each between four dots, as a card lays them. `COVER`: one piece, only how thick, into its step of distance. */
+const piece = (cover: boolean) => {
+  const g = cover ? 1 : GROUP;
+  return `${ALL}
 /* how soft a piece's edge is, as a spread (the film's own square to either side would be .0185; but at half its fineness a piece is already a little too straight and wide, and .005 is nearest to its picture); and up to which length a piece is small, in cells */
 const float SOFT = ${cover ? '0.01' : '0.005'}, SMALL = ${cover ? '1.0' : '0.8'};
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
 uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
-flat out vec3 lies; flat out vec4 ends; flat out vec4 ends2; flat out vec4 what;
+flat out vec4 ends[${g * g}]; flat out vec4 ends2[${g * g}]; flat out vec4 what[${g * g}]; flat out vec4 kinds; flat out vec4 spreads;
 uniform float scale;
-${cover ? `flat out ivec2 tile; uniform ivec2 thick;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
-void nothing() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
-void main() {
-  float kind = 0.0, dense = 0.0, spread = 1.0; lies = vec3(0.0); ends = vec4(0.0); ends2 = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
-  // (One triangle a piece, large enough to hold the square its matter may reach: corners cost a small card the time, not cells looked at.)
-  int piece = gl_VertexID / 3, corner = gl_VertexID - 3 * piece; vec2 at3 = vec2(corner == 1 ? 3.0 : -1.0, corner == 2 ? 3.0 : -1.0); ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side) * every;
-  vec4 A = texelFetch(places, p, 0), B = texelFetch(places, p + ivec2(every, 0), 0), D = texelFetch(places, p + ivec2(0, every), 0), E = texelFetch(places, p + ivec2(every), 0);
-  if (A.w <= 0.0 || min(min(A.z, B.z), min(D.z, E.z)) < 0.0) { nothing(); return; }
+${cover ? `flat out ivec2 tile; flat out float dense; uniform ivec2 thick;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
+/* The room all of them take, in cells. */
+vec2 from = vec2(1e9), to = vec2(-1e9);
+void room(vec2 low, vec2 high) { from = min(from, low); to = max(to, high); }
+void one(int k, ivec2 p, vec4 A, vec4 B, vec4 D, vec4 E) {
+  ends[k] = vec4(0.0); ends2[k] = vec4(0.0); what[k] = vec4(0.0); kinds[k] = 1.0; spreads[k] = 1.0;
+  if (A.w <= 0.0 || min(min(A.z, B.z), min(D.z, E.z)) < 0.0) return;
   vec2 pa = A.xy * scale, pb = B.xy * scale, pd = D.xy * scale, pe = E.xy * scale, low = min(min(pa, pb), min(pd, pe)), high = max(max(pa, pb), max(pd, pe));
-  if (high.x < 0.0 || high.y < 0.0 || low.x >= size.x || low.y >= size.y) { nothing(); return; }
+  if (high.x < 0.0 || high.y < 0.0 || low.x >= size.x || low.y >= size.y) return;
   vec4 zs = floor(vec4(A.z, B.z, D.z, E.z) / 256.0) / 256.0; float z = clamp((zs.x + zs.y + zs.z + zs.w) * 0.25, 0.0, LAST); vec2 mid = (pa + pb + pd + pe) * 0.25;
-  vec2 ab = pb - pa, de = pe - pd, ad = pd - pa, be = pe - pb; float long2 = max(max(dot(ab, ab), dot(de, de)), max(dot(ad, ad), dot(be, be))), L = sqrt(long2), much = A.w * c.z * scale * scale * float(every * every);
+  vec2 ab = pb - pa, de = pe - pd, ad = pd - pa, be = pe - pb; float long2 = max(max(dot(ab, ab), dot(de, de)), max(dot(ad, ad), dot(be, be))), L = sqrt(long2), much = A.w * c.z * scale * scale * float(every * every), dealt = 0.0;
 ${cover ? `
   int i = int(z), l = i / 3, at = i - 3 * l; float fz = z - float(i); tile = ivec2(l % ${LAYERS_ACROSS}, l / ${LAYERS_ACROSS}) * thick;
-  what[at] = 1.0 - fz; what[at + 1] = fz;`
+  what[k][at] = 1.0 - fz; what[k][at + 1] = fz;`
 : `
-  float t = comes(z, mid / size * vec2(thick)); if (L < 10.0 && t * much / (0.1 + long2) < ${HIDDEN}) { nothing(); return; }
+  float t = comes(z, mid / size * vec2(thick)); if (L < 10.0 && t * much / (0.1 + long2) < ${HIDDEN}) return;
   float left = min(1.0, lens / farOf(zs.x)); much *= left * left * t;
   float glide = (A.z - floor(A.z / 256.0) * 256.0) / 255.0; ivec4 q = texelFetch(own, p, 0), r = texelFetch(coarser, p, 0);
   vec3 v = mix(vec3(texelFetch(coarserSpeeds, p, 0).xyz), vec3(texelFetch(speeds, p, 0).xyz), glide) * steps.x; vec2 h = vec2(r.w, q.w) * steps.y; h *= h;
   // (Two of the speed's three numbers stand for all three, by half as much again: so a cell's sums are four numbers and fit in eight bytes. A small card is as quick as it has few of them to add up.)
-  what = vec4(v.xy, 0.0, 1.5 * dot(v.xy, v.xy) + mix(h.x, h.y, glide));`}
-  vec2 at2;
+  what[k] = vec4(0.0, v.xy, 1.5 * dot(v.xy, v.xy) + mix(h.x, h.y, glide));`}
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
   // Small, or thin: no card's triangle would be sure to meet a square. So it is spread by how much room it takes (h: see upTo), its matter dealt whole.
-  if (L <= SMALL) { vec2 h = sqrt(3.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + at3 * (h + 0.5); }
+  if (L <= SMALL) { vec2 h = sqrt(3.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); ends[k] = vec4(mid, h); dealt = much; room(mid - h - 0.5, mid + h + 0.5); }
   else if (s < L * 1.2) {
     // Thin: a line down its longer way, its matter dealt evenly along it.
-    vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
-    vec2 run = k - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide * 0.6) / 12.0)), u = (g.x + g.x + w) * 0.5 + at3.x * (w * 0.5 + 0.5);
-    kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + at3.y * (h + 0.5)); if (!lying) at2 = at2.yx;
+    vec2 g, n; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; n = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; n = (pd + pe) * 0.5; }
+    vec2 run = n - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; n = n.yx; } if (n.x < g.x) { vec2 m = g; g = n; n = m; }
+    float w = max(n.x - g.x, 0.25), slope = (n.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide * 0.6) / 12.0));
+    kinds[k] = lying ? 2.0 : 3.0; ends[k] = vec4(g, n); dealt = much / w; spreads[k] = h;
+    vec2 one = vec2(g.x - 0.5, min(g.y, n.y) - 0.5 * abs(slope) - h - 0.5), two = vec2(g.x + w + 0.5, max(g.y, n.y) + 0.5 * abs(slope) + h + 0.5); if (lying) room(one, two); else room(one.yx, two.yx);
   } else {
     // Broad: two flat halves, a b d and e b d, each with its own thickness. A half without room gives its matter to the other.
-    bool one = s1 > 0.1, two = s2 > 0.1; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = much * half1 / max(s1, 0.1); spread = much * (1.0 - half1) / max(s2, 0.1);
-    ends = vec4(pa, pb); ends2 = vec4(pd, pe); at2 = (low + high) * 0.5 + at3 * (high - low) * 0.5;
+    bool one = s1 > 0.1, two = s2 > 0.1; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; kinds[k] = 0.0; dealt = much * half1 / max(s1, 0.1); spreads[k] = much * (1.0 - half1) / max(s2, 0.1);
+    ends[k] = vec4(pa, pb); ends2[k] = vec4(pd, pe); room(low, high);
   }
-  lies = vec3(kind, dense, spread);
-  gl_Position = vec4(${cover ? `(at2 + vec2(tile)) / (size * vec2(${LAYERS_ACROSS}.0, ${f(LAYERS / LAYERS_ACROSS)}))` : 'at2 / size'} * 2.0 - 1.0, 0.0, 1.0);
+  ${cover ? 'dense = dealt;' : 'what[k].x = dealt;'}
+}
+void main() {
+  kinds = vec4(1.0); spreads = vec4(1.0); ${cover ? 'tile = ivec2(0); dense = 0.0;' : ''}
+  // (One triangle, large enough to hold the room its pieces' matter may reach.)
+  int group = gl_VertexID / 3, corner = gl_VertexID - 3 * group; ivec2 p = ivec2(a.xy) + ivec2(group % side, group / side) * every * ${g};
+  ${cover ? 'one(0, p, texelFetch(places, p, 0), texelFetch(places, p + ivec2(every, 0), 0), texelFetch(places, p + ivec2(0, every), 0), texelFetch(places, p + ivec2(every), 0));' : `
+  vec4 P0 = texelFetch(places, p, 0), P1 = texelFetch(places, p + ivec2(1, 0), 0), P2 = texelFetch(places, p + ivec2(2, 0), 0), P3 = texelFetch(places, p + ivec2(0, 1), 0), P4 = texelFetch(places, p + ivec2(1, 1), 0),
+    P5 = texelFetch(places, p + ivec2(2, 1), 0), P6 = texelFetch(places, p + ivec2(0, 2), 0), P7 = texelFetch(places, p + ivec2(1, 2), 0), P8 = texelFetch(places, p + ivec2(2, 2), 0);
+  one(0, p, P0, P1, P3, P4); one(1, p + ivec2(1, 0), P1, P2, P4, P5); one(2, p + ivec2(0, 1), P3, P4, P6, P7); one(3, p + ivec2(1, 1), P4, P5, P7, P8);`}
+  if (to.x < from.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 at = mix(from, to, vec2(corner == 1 ? 2.0 : 0.0, corner == 2 ? 2.0 : 0.0));
+  gl_Position = vec4(${cover ? `(at + vec2(tile)) / (size * vec2(${LAYERS_ACROSS}.0, ${f(LAYERS / LAYERS_ACROSS)}))` : 'at / size'} * 2.0 - 1.0, 0.0, 1.0);
 }`;
+};
 /** How much of a piece one square gets. `upTo`: how much of something spread `h` to either side lies before x (its spread that of the piece's own width, slope and softness together). Squares side by side share it out to the last grain. */
 const pieceShare = `
 float upTo(float x, float h) { return clamp(0.5 + 0.5 * x / h, 0.0, 1.0); }
 float one(float x, float h) { return upTo(x + 0.5, h) - upTo(x - 0.5, h); }
 float side(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
 bool within(vec2 p, vec2 a, vec2 b, vec2 c) { float x = side(p, a, b), y = side(p, b, c), z = side(p, c, a); return (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x < 0.0 && y < 0.0 && z < 0.0); }
-float share(vec2 p) {
-  float kind = lies.x, dense = lies.y;
-  if (kind < 0.5) return (within(p, ends.xy, ends.zw, ends2.xy) ? dense : 0.0) + (within(p, ends2.zw, ends.zw, ends2.xy) ? lies.z : 0.0);
+float share(vec2 p, float kind, float dense, float spread, vec4 ends, vec4 ends2) {
+  if (dense + (kind < 0.5 ? spread : 0.0) <= 0.0) return 0.0;
+  if (kind < 0.5) return (within(p, ends.xy, ends.zw, ends2.xy) ? dense : 0.0) + (within(p, ends2.zw, ends.zw, ends2.xy) ? spread : 0.0);
   if (kind < 1.5) return dense * one(p.x - ends.x, ends.z) * one(p.y - ends.y, ends.w);
   if (kind > 2.5) p = p.yx;
   float v = ends.y + (p.x - ends.x) / max(ends.z - ends.x, 0.25) * (ends.w - ends.y);
-  return dense * one(p.y - v, lies.z) * max(0.0, min(p.x + 0.5, max(ends.z, ends.x + 0.25)) - max(p.x - 0.5, ends.x));
+  return dense * one(p.y - v, spread) * max(0.0, min(p.x + 0.5, max(ends.z, ends.x + 0.25)) - max(p.x - 0.5, ends.x));
 }`;
 const COVER_F = `${HEAD}
-flat in vec3 lies; flat in vec4 ends; flat in vec4 ends2; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
+flat in vec4 ends[1]; flat in vec4 ends2[1]; flat in vec4 what[1]; flat in vec4 kinds; flat in vec4 spreads; flat in ivec2 tile; flat in float dense; uniform ivec2 thick; out vec4 into;
 ${pieceShare}
-void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what * share(gl_FragCoord.xy - vec2(tile)); }`;
+void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what[0] * share(gl_FragCoord.xy - vec2(tile), kinds.x, dense, spreads.x, ends[0], ends2[0]); }`;
 const LAY_F = `${HEAD}
-flat in vec3 lies; flat in vec4 ends; flat in vec4 ends2; flat in vec4 what; out vec4 matter;
+flat in vec4 ends[${GROUP * GROUP}]; flat in vec4 ends2[${GROUP * GROUP}]; flat in vec4 what[${GROUP * GROUP}]; flat in vec4 kinds; flat in vec4 spreads; out vec4 matter;
 ${pieceShare}
-void main() { matter = vec4(1.0, what.xyw) * share(gl_FragCoord.xy); }`;
+void main() { matter = vec4(0.0); ${[0, 1, 2, 3].map((k) => `matter += vec4(1.0, what[${k}].yzw) * share(gl_FragCoord.xy, kinds[${k}], what[${k}].x, spreads[${k}], ends[${k}], ends2[${k}]);`).join(' ')} }`;
 
 const WHOLE_V = `${HEAD} void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 /** A thread's own gas: three cells of the cover a side, run together. */
@@ -481,7 +496,7 @@ export class ClothCard {
     gl.uniform2i(p.at('thick'), thick[0], thick[1]);
     gl.uniform2f(p.at('steps'), this.index.vs, this.index.hs);
     gl.uniform1f(p.at('lens'), lens);
-    this.pieces(p, firsts);
+    this.pieces(p, firsts, 1, GROUP);
     this.step('lay');
 
     gl.disable(gl.BLEND);
@@ -561,8 +576,8 @@ export class ClothCard {
     for (const [k, size] of [[0, 4], [1, 4], [2, 4], [3, 2]] as const) gl.vertexAttribPointer(k, size, gl.FLOAT, false, EACH * 4, n * EACH * 4 + k * 16);
   }
 
-  /** All pieces; `every`: from every so-many-th dot to the next such. */
-  private pieces(p: Program, firsts: readonly number[], every = 1): void {
+  /** All pieces; `every`: from every so-many-th dot to the next such; `group`: so many a side to a triangle. */
+  private pieces(p: Program, firsts: readonly number[], every = 1, group = 1): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
     for (let s = 0; s < SIDES.length; s += 1) {
@@ -570,7 +585,7 @@ export class ClothCard {
       if (many === 0) continue;
       this.from(firsts[s]);
       const apart = Math.min(every, SIDES[s]);
-      const side = SIDES[s] / apart;
+      const side = SIDES[s] / apart / group;
       gl.uniform1i(p.at('side'), side);
       gl.uniform1i(p.at('every'), apart);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, side ** 2 * 3, many);
