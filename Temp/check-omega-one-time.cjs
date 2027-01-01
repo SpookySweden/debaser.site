@@ -15,7 +15,7 @@
  *
  * The pictures with the switch off against main's: `node Temp/SPLIT-OMEGA/same-sky.cjs <main> . --jobs 3` (all the same against 1c7cb380a, 2027-01-01).
  *
- *   node Temp/check-omega-one-time.cjs [--plants] [--part ground-0]
+ *   node Temp/check-omega-one-time.cjs [--plants] [--part ground-0,orbit]
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -370,28 +370,38 @@ function part(name, mine, come) {
       const names = new Set(p.galaxy.storms.list.map((one) => one.name));
       blind = q.galaxy.storms.list.filter((one) => !names.has(one.name)).length;
       for (let n = 0; n < 12 && felt < 0.35; n += 1) {
-        p.act('wide');
-        if (p.galaxy.visit === null) break;
-        p.act('follow');
+        // (FOLLOW rides the strongest storm named; with none there it would go on to the next world.)
+        for (let t = 0; t < 300 && !p.galaxy.storms.list.some((one) => !one.over && one.seen >= 25 && one.light > 0.5); t += 1) pass([p, q], 0.5, 10);
+        // (A gas world is looked at from orbit: down in its clouds time itself is still slowed for whoever is there, `giants.ts`, and the two would not be at one moment.)
+        if (gas) break;
+        if (p.galaxy.storms.ride === null) p.act('follow');
         for (let t = 0; t < 40 && felt < 0.35; t += 1) { pass([p, q], 1, 30); p.draw(); if (p.galaxy.storms.ride !== null) [felt, rode] = [p.M.inside.FELT.storm, p.galaxy.storms.ride.storm.name]; }
       }
+      // (Let go of, where it stands: a ride moves the view on, and only one of them rides.)
+      p.act('storm:');
     };
     const seen = beside(a, come, on, dot, where, into);
-    ok(felt >= 0.35, `${gas ? 'a gas world' : 'a ground world'} (${where}): down in the storm ${rode}, ${Math.round(felt * 100)} in 100 of it all round`);
+    if (!gas) ok(felt >= 0.35, `a ground world (${where}): down in the storm ${rode}, ${Math.round(felt * 100)} in 100 of it all round`);
+    else ok(a.galaxy.storms.list.some((one) => one.light > 0.5), `a gas world (${where}), from orbit: ${a.galaxy.storms.list.length} storms`);
     ok(blind === 0, 'one just come is shown no storm the other has not');
     ok(seen.cells === 0 && seen.one && seen.inks > 20, `ten minutes there and one just come, in the one storm: ${seen.cells} of ${W * H} cells differ (${seen.inks} inks), ${seen.words}; with each one's own far galaxies and falling gas ${seen.all}`);
     // The wind and the flashes, picture by picture, as for anybody (no less motion asked for).
     const { b } = seen;
-    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age < 0.7 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.x, one.y, one.z, one.size, one.top, one.light])]); };
+    // (To a hundred-millionth: each page's clock is its own sum, and they part in the twelfth place.)
+    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age < 0.7 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.x, one.y, one.z, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e8) / 1e8 + 0 : v)); };
     let [odd, lit, was] = [0, 0, NaN];
-    for (let n = 0; n < 1800; n += 1) {
+    // (Down in one a picture is dear: a quarter of a minute there.)
+    const many = gas ? 1800 : 900;
+    for (let n = 0; n < many; n += 1) {
       pass([a, b], 1 / 60);
-      if (n % 2 === 0) { a.draw(); b.draw(); }
+      if (n % (gas ? 2 : 3) !== 0) continue;
+      a.draw();
+      b.draw();
       if (now(a) !== now(b)) odd += 1;
       const { inside } = a.galaxy.storms;
       if (inside.age >= 0 && inside.age < 0.7 && inside.flash.slot !== was) [lit, was] = [lit + 1, inside.flash.slot];
     }
-    ok(odd === 0, `half a minute on, ${odd} of 1800 pictures with another wind, another storm or another flash for one of the two`);
+    ok(odd === 0, `${many / 60} seconds on, ${odd} looks with another wind, another storm or another flash for one of the two`);
     if (gas) ok(lit > 0, `${lit} flashes in it, each in the same second for both`);
   }
   if (name === 'storm-seam') {
@@ -474,7 +484,7 @@ async function main() {
   const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   let red = 0;
   build(BUILT);
-  if (!process.argv.includes('--plants')) await several(PARTS.filter((name) => arg('--part') === null || name === arg('--part')).map((name) => async () => {
+  if (!process.argv.includes('--plants')) await several(PARTS.filter((name) => arg('--part') === null || arg('--part').split(',').includes(name)).map((name) => async () => {
     const got = await run(name, BUILT, BUILT);
     if (got.status !== 0) red += 1;
     console.log(got.status === 0 ? got.out.trimEnd() : `RED ${name}: ${(got.out.match(/AssertionError[^\n]*(\n(?! {4}at)[^\n]+)*/) ?? [got.out.slice(-1500)])[0].slice(0, 1200)}`);
