@@ -32,7 +32,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; /** ONE PICTURE IN HAND (`./in-hand.ts`): in place of the canvas, the way to the thread that holds it. */ hand?: MessagePort; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
   | {
       type: 'step';
       steps: number;
@@ -47,6 +47,9 @@ export type ToBackdropThread =
       loud?: number | null;
       /** EVEN WHEEL, only with its key: the picture's own time (`requestAnimationFrame`'s). */
       time?: number;
+      /** ONE PICTURE IN HAND: the moment the picture is of (ms of the wall clock), and whether it is shown as soon as it is made. */
+      due?: number;
+      direct?: boolean;
     }
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
@@ -61,6 +64,8 @@ export type ToBackdropThread =
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
   | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
+  /** ONE PICTURE IN HAND: a picture is made, and the thread is free; `drawn` comes from the one who shows it, when it does. */
+  | { type: 'made' }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
@@ -99,9 +104,26 @@ let shot: Shot | null = null;
 
 const say = (message: FromBackdropThread) => self.postMessage(message);
 
+// ONE PICTURE IN HAND: where the finished pictures go, the rooms that came back to draw in, and the moment of the last one (the clock never runs back behind it: one worked out ahead is a beat in front of the real one).
+let hand: MessagePort | null = null;
+const rooms: ArrayBuffer[] = [];
+let told = Number.NEGATIVE_INFINITY;
+/** The next picture's own room: what was drawn is on its way to the screen. */
+function newRoom(): void {
+  const size = env.w * env.h * 4;
+  let room = rooms.pop();
+  while (room !== undefined && room.byteLength !== size) room = rooms.pop();
+  pixels = new Uint32Array(room ?? size / 4);
+}
+
 // PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
 photographer.current = () => {
   if (shot === null || canvas === null || !shutter()) return;
+  // (Its canvas is another thread's: the same picture, drawn on one of ours.)
+  if (hand !== null) {
+    paint();
+    context?.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer.slice(0) as ArrayBuffer), env.w, env.h), 0, 0);
+  }
   pictureOf(canvas, shot)?.then(
     (blob) => say({ type: 'picture', blob }),
     () => undefined,
@@ -136,6 +158,13 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.lookback === true) LOOK_BACK.on = true;
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
+      if (message.hand !== undefined) {
+        hand = message.hand;
+        hand.onmessage = (back: MessageEvent<{ buffer: ArrayBuffer }>) => void (rooms.length < 3 && rooms.push(back.data.buffer));
+        canvas = new OffscreenCanvas(message.w, message.h);
+        context = canvas.getContext('2d');
+        CYCLICAL_CLOCK.now = () => Math.max(Date.now(), told);
+      }
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');
@@ -165,6 +194,11 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
+      if (hand !== null) {
+        rooms.length = 0;
+        hand.postMessage({ type: 'size', w: message.w, h: message.h });
+        newRoom();
+      }
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
       return;
     }
@@ -183,13 +217,27 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       env.trail = message.trail;
       if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
+      const clock = CYCLICAL_CLOCK.now;
+      if (hand !== null && message.due !== undefined) {
+        const due = (told = Math.max(told, message.due));
+        CYCLICAL_CLOCK.now = () => due;
+      }
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
         // The way the pointer came is spent on the first step, as on the page.
         env.trail = undefined;
       }
-      draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) });
+      if (hand === null) draw();
+      else paint();
+      const drawn: FromBackdropThread = { type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) };
+      if (hand === null) say(drawn);
+      else {
+        CYCLICAL_CLOCK.now = clock;
+        const buffer = pixels.buffer as ArrayBuffer;
+        hand.postMessage({ type: 'picture', buffer, w: env.w, h: env.h, due: message.due ?? Date.now(), direct: message.direct !== false, told: drawn }, [buffer]);
+        newRoom();
+        say({ type: 'made' });
+      }
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       if (message.at !== undefined) rollMoment(message.at);

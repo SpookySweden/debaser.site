@@ -20,6 +20,7 @@ import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdro
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
+import { beatAt, IN_HAND, inHandAsked, newPace, nextPicture, REST_MS, type Asked } from '../../lib/backdrops/in-hand';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -123,7 +124,9 @@ function fadeOut(copy: HTMLCanvasElement, canvas: HTMLCanvasElement): void {
  * Canvases handed to a thread, with it. A canvas can be handed over once only, so the thread is kept with its canvas and
  * stopped a moment after the effect is cleaned up, unless the effect starts again on the same canvas first.
  */
-const handedOver = new WeakMap<HTMLCanvasElement, { worker: Worker; offscreen: OffscreenCanvas; stop: ReturnType<typeof setTimeout> | null }>();
+const handedOver = new WeakMap<HTMLCanvasElement, { worker: Worker; offscreen: OffscreenCanvas; /** ONE PICTURE IN HAND: the thread that holds the canvas and shows (`in-hand.ts`). */ shower: Worker | null; stop: ReturnType<typeof setTimeout> | null }>();
+/** ONE PICTURE IN HAND: what a hand does. */
+const STIRS = ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchmove'] as const;
 /** Canvases drawn on from the page (a canvas drawn on can't be handed to a thread afterwards). */
 const drawnHere = new WeakSet<HTMLCanvasElement>();
 
@@ -155,7 +158,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       const made = backdropThread(engine.id, element);
       if (made !== null) {
         try {
-          handedOver.set(element, { worker: made, offscreen: element.transferControlToOffscreen(), stop: null });
+          // ONE PICTURE IN HAND, by `?hand=1` (once asked for it stays): for OMEGA behind the page, and not over FLY THE LAND's world.
+          if (inHandAsked(window.location.search)) IN_HAND.on = true;
+          const shower = IN_HAND.on && engine.id === 'cyclical' && !stage && landAsked(window.location.search) === null ? backdropThread('in-hand', element) : null;
+          handedOver.set(element, { worker: made, offscreen: element.transferControlToOffscreen(), shower, stop: null });
         } catch {
           made.terminate();
           // Drawn on here before (motion was off): a fresh canvas can go to the thread.
@@ -170,6 +176,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const thread = ownThread?.worker ?? null;
     // Sent with the first `init` only; a thread started again on its canvas already has it.
     let offscreen = kept === undefined ? (ownThread?.offscreen ?? null) : null;
+    const shower = ownThread?.shower ?? null;
     const context = thread === null ? element.getContext('2d') : null;
     if (context !== null) drawnHere.add(element);
     if (thread === null && context === null) return;
@@ -250,7 +257,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     if (thread !== null) {
-      thread.onmessage = (event: MessageEvent<FromBackdropThread>) => {
+      const hear = (event: MessageEvent<FromBackdropThread>) => {
         const reply = event.data;
         if (reply.type === 'failed') {
           notePageError("the sky's thread", reply.message);
@@ -272,7 +279,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           answered(reply.id, reply.text);
           return;
         }
-        working = false;
+        if (reply.type === 'made') {
+          // (At rest the next is begun at once, if it may be.)
+          working = false;
+          if (atRest()) goOn(last, true);
+          return;
+        }
+        // (With one in hand the thread was free before this was shown.)
+        if (shower === null) working = false;
         // CYCLICAL OMEGA's EDIT card, when the step had something new for it.
         if (reply.card !== undefined) setBackdropCard(reply.card);
         if (reply.scene !== undefined) tellBackdropScene(reply.scene);
@@ -282,6 +296,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           metersOwed = null;
         }
       };
+      thread.onmessage = hear;
+      if (shower !== null) {
+        shower.onmessage = hear;
+        shower.onerror = (event) => {
+          notePageError("the thread that shows the sky", event.message || 'its file did not load');
+          restart(true);
+        };
+      }
       thread.onerror = (event) => {
         notePageError("the sky's thread", event.message || 'its file did not load');
         restart(true);
@@ -300,7 +322,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}) }, offscreen === null ? [] : [offscreen]);
+        const way = shower !== null && offscreen !== null ? new MessageChannel() : null;
+        if (way !== null && offscreen !== null) {
+          shower?.postMessage({ type: 'canvas', canvas: offscreen, port: way.port1 }, [offscreen, way.port1]);
+          offscreen = null;
+        }
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, ...(way === null ? {} : { hand: way.port2 }), w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}) }, way !== null ? [way.port2] : offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -395,6 +422,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     /** `at`: when the wheel was rolled (EVEN WHEEL). */
     const act = (action: string, at?: number) => {
+      // (The home and SANDBOX's clock are told again on a timer: nobody's hand.)
+      if (!/^(home-pick|sandbox) /.test(action)) stir();
       if (thread !== null) {
         // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
         // thread of its own): one key, one file. A copy sent no shot makes no picture.
@@ -557,6 +586,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     window.addEventListener('pointerdown', pressAnywhere, { capture: true, passive: true });
+    if (shower !== null) for (const kind of STIRS) window.addEventListener(kind, stir, { capture: true, passive: true });
     window.addEventListener('pointerup', releaseAnywhere, { capture: true, passive: true });
     window.addEventListener('pointercancel', releaseAnywhere, { capture: true, passive: true });
     window.addEventListener('keydown', releaseAnywhere, { capture: true, passive: true });
@@ -570,6 +600,15 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let stepped = 0;
     let reported = last;
     let looked = 0;
+    // ONE PICTURE IN HAND: what was asked for so far, when anybody last touched anything, and what the performance clock is behind the wall's.
+    const pace = newPace();
+    let stirred = last;
+    let behind = Date.now() - last;
+    const stir = () => {
+      stirred = performance.now();
+    };
+    /** Nobody holds, rolls, presses or moves anything, and has not for a moment. */
+    const atRest = () => shower !== null && !held && !pressing && performance.now() - stirred > REST_MS;
     /** Where the real pointer was last, GHOST aside. */
     let hand: PointerNow | null = null;
     /**
@@ -594,6 +633,16 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
 
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
+      if (shower !== null) {
+        // (The two clocks drift apart over days, and the wall's is set now and then.)
+        const now = Date.now() - performance.now();
+        if (Math.abs(now - behind) > 30) behind = now;
+        beatAt(pace, last, time);
+      }
+      goOn(time, false);
+    };
+    /** One beat's work; `again`: the thread is done before the beat is over, and is asked for the next picture if it may begin it (`in-hand.ts`). */
+    const goOn = (time: number, again: boolean) => {
       if (document.hidden || (thread === null && state === null)) {
         last = time;
         takePointerTrail();
@@ -611,15 +660,22 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // A stall (a busy page, a tab just back) is not caught up on: the world carries on from where it was.
       owed += Math.min(0.25, (time - last) / 1000);
       last = time;
+      let asked: Asked | null = null;
+      if (shower !== null) {
+        if (working) return;
+        asked = nextPicture(pace, time + behind, atRest());
+        if (asked === null) return;
+        owed = step;
+      }
       if (owed < step) return;
       if (working) {
         // The thread is still on the last step: what is owed waits for the next (never more than three steps' worth).
         owed = Math.min(owed, 3 * step);
         return;
       }
-      const steps = Math.min(3, Math.floor(owed / step));
+      const steps = asked?.steps ?? Math.min(3, Math.floor(owed / step));
       owed = Math.min(step, owed - steps * step);
-      ticks += 1;
+      if (!again) ticks += 1;
       if (ticks % 20 === 1) covered = !stage && backgroundCovered();
       if (covered) {
         // Where the pointer went while nothing of the water showed is no stroke: it is let go, not drawn when it shows again.
@@ -673,7 +729,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           meters,
           // STARFIELDPLUS's MUSIC, read off the page's sound graph here (only while the knob is up, as the engine reads it).
           loud: universe && Number(values.music) > 0 ? loudness.current() : undefined,
-          time: even ? time : undefined,
+          // (A picture of a beat to come is rolled as far as that beat.)
+          time: even ? (asked === null ? time : asked.due - behind) : undefined,
+          due: asked?.due,
+          direct: asked?.direct,
         });
         sent = { values, palette, ground, solids: env.solids };
         env.trail = undefined;
@@ -706,6 +765,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (ownThread !== null) {
         ownThread.stop = setTimeout(() => {
           ownThread.worker.terminate();
+          ownThread.shower?.terminate();
           handedOver.delete(element);
         }, 0);
       }
@@ -718,6 +778,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
       window.removeEventListener('pointerdown', pressAnywhere, { capture: true });
+      for (const kind of STIRS) window.removeEventListener(kind, stir, { capture: true });
       window.removeEventListener('pointerup', releaseAnywhere, { capture: true });
       window.removeEventListener('pointercancel', releaseAnywhere, { capture: true });
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });

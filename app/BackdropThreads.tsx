@@ -12,7 +12,7 @@ if (GROWN_FIRE.on && typeof window !== 'undefined') void import('./lib/backdrops
 // to a worker first"). Kept out of the backgrounds' own files so the checks that compile them for Node never meet
 // `import.meta` (see `./lib/backdrops/threads.ts`). One file, one worker each.
 const backdropWorker = () => new Worker(new URL('./lib/backdrops/backdrop.worker.ts', import.meta.url));
-registerBackdropThreads({ fluid: backdropWorker, starfieldplus: backdropWorker, cyclical: backdropWorker });
+registerBackdropThreads({ fluid: backdropWorker, starfieldplus: backdropWorker, cyclical: backdropWorker, 'in-hand': () => new Worker(new URL('./lib/backdrops/backdrop-shower.worker.ts', import.meta.url)) });
 
 /** Draws nothing: it is here so the line above is in every page's code before a background starts. */
 export default function BackdropThreads() {
