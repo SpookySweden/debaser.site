@@ -102,7 +102,7 @@ setInterval(() => {
     const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     // Registered first, so the routes below win over it: nothing else leaves the machine.
     await ctx.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
-    await ctx.route(/^https:\/\/(vidlink\.pro|vidsrc\.sh)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER }));
+    await ctx.route(/^https:\/\/(vidlink\.pro|vidsrc\.sh|www\.nontongo\.win)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER }));
     await ctx.route('**/api/web/search?*', (route) => {
       const url = new URL(route.request().url());
       if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('subbed')) return route.continue();

@@ -98,7 +98,7 @@ export default function OwnSubtitles({ frame, url, shaped }: { frame: RefObject<
     <div className="relative shrink-0" data-own-subtitles={kept === null ? 'none' : 'on'}>
       {kept !== null && words !== '' ? (
         <p aria-live="off" className="pointer-events-none absolute inset-x-2 bottom-full mb-12 flex justify-center text-center" data-own-words>
-          <span className="whitespace-pre-line bg-ink-plate px-2 font-bold text-paper">{words}</span>
+          <span className="whitespace-pre-line px-2 font-bold" style={{ color: 'var(--caption-ink)', background: 'var(--caption-box)' }}>{words}</span>
         </p>
       ) : null}
       {cover > 0 ? (
