@@ -66,7 +66,8 @@ paths:
 - The sound graph behind the music bar (Luke, 2026-11-16, "both"): a YouTube video's smallest audio file passes through
   our server a 1 MB slice at a time (`/api/audio/relay/<id>`, `app/lib/audio/youtube-relay.ts`, InnerTube's player answer)
   to a hidden player in the page that only an analyser hears; or the reader lets the page hear its own tab (`[ HEAR ]`,
-  `app/lib/audio/tab-listen.ts`). Nothing is stored or played aloud. YouTube often refuses data-centre servers; then the
+  `app/lib/audio/tab-listen.ts`). Nothing is stored. It is heard aloud only
+  under a hand on THE DISC's record, in place of the video's own sound (`app/lib/disc/video-song.ts`, behind `?alive=1`). YouTube often refuses data-centre servers; then the
   graph moves gently.
 - The graph hears whatever plays through the site (Luke, 2026-11-29: "anything playing through the site"): any outside
   audio or video file is asked once to let the page measure it (`crossOrigin`, `app/lib/watch/audio-tap.ts`); a host that

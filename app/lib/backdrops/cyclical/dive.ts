@@ -17,12 +17,15 @@ import { NOTHING_READING, OUTSIDE_READING } from '../seeing/switch';
 import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { matterSteps, setArms } from '../starfieldplus/grand';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { aroundSteps } from '../starfieldplus/around';
+import { armsSteps, matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
 import { farLaid, farShown } from '../starfieldplus/draw-behind';
-import { FARSKY, practiseSky } from '../starfieldplus/starsky';
+import { FARSKY, practiseSky, readsSteps } from '../starfieldplus/starsky';
+import { farSteps } from '../starfieldplus/new-stars';
+import { inkedSteps } from '../starfieldplus/body';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
@@ -105,6 +108,7 @@ import { thenOf } from './looking-back';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
+import { ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
@@ -410,6 +414,8 @@ export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 export const WARM = { most: 8, drawn: 0 };
 /** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
 const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
+/** How long (ms) small bites go on sharing one picture. */
+const WARM_SHARE = 1;
 
 /**
  * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
@@ -430,6 +436,11 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
   yield* matterSteps();
   yield;
+  // (The far stars, the same in every sky, and where each reads its table.)
+  const { stars } = yield* farSteps();
+  yield;
+  yield* readsSteps(7, stars, FARSKY.stars);
+  yield;
   const home = modelGalaxy();
   const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
   const sky = newStars(small.w, small.h, { ...world, atlas: null });
@@ -444,9 +455,11 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   }
   if (air !== null) {
     const grid = startClimate(air, 0, 0);
+    yield;
     for (let n = 0; n < 48; n += 1) {
       stepClimate(grid, air, 0);
-      if (n % 4 === 3) yield;
+      // (The first few are the slow ones.)
+      if (n < 4 || n % 4 === 3) yield;
     }
     // (That one alone, taken as caught up with the clock, or every step after would work out a frame's most of it.)
     grid.tick = tickAt(sky.clock, 0);
@@ -461,7 +474,12 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   yield* waySteps(sky.stars, FARSKY.stars);
   yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
   if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
+  yield;
+  yield* armsSteps([0, 2, 4]);
   setArms([0, 2, 4]);
+  yield;
+  // (And what is round a great hole: its kernel, and all its grains in it.)
+  yield* aroundSteps();
   yield;
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
   for (let k = 0; k < 2; k += 1) {
@@ -469,6 +487,8 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: mapSpread(cosmos.n, cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
     yield;
   }
+  if (sky.portrait?.grains !== undefined) yield* inkedSteps(sky.portrait.grains);
+  yield;
   while (WARM.drawn < WARM.most) {
     // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
     // first time in one picture on the way in to it, of 50 to 110 ms.)
@@ -493,7 +513,13 @@ function smallOf(env: EngineEnv): EngineEnv {
 let warm: Generator<void, void, void> | null = null;
 function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState): void {
   if (WARM.drawn >= WARM.most) return;
-  if ((warm ??= warming(values, env, cosmos)).next().done === true) warm = null;
+  const from = CYCLICAL_CLOCK.perf();
+  do {
+    if ((warm ??= warming(values, env, cosmos)).next().done === true) {
+      warm = null;
+      return;
+    }
+  } while (CYCLICAL_CLOCK.perf() - from < WARM_SHARE);
 }
 
 /** The moment of the cosmos's cycle, as a share of it: its end once the cycle has turned over, its start before it. */
@@ -692,7 +718,7 @@ export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
 
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
 function galaxyRate(values: Values): number {
-  return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
+  return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * worldSecond(GALAXY_DAY_S);
 }
 
 /** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
@@ -794,7 +820,8 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
   galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
-  if (!free && galaxy.ease < 1) return;
+  // (ONE TIME: over ground nothing is slowed, and the line is followed down there as anywhere; only a world with none still slows time, `giants.ts`.)
+  if (!free && galaxy.ease < 1 && !(ONE_TIME.on && galaxy.visit?.terrain)) return;
   const at = hoursOf(galaxy);
   const orbits = way * (galaxy.simRate ?? (values.time as number)) * galaxy.ease;
   const days = Math.max(-TIME_MOST, Math.min(TIME_MOST, orbits));
@@ -2472,7 +2499,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   // (Run back as far as the start of the cycle, its worlds stand there.)
   const back = values.backwards === true;
   const stopped = back && galaxy !== null && simTime(galaxy) <= 0;
-  if (paced !== undefined || stopped) out.push({ id: 'galaxy-rate', label: 'RATE', value: stopped || !paced ? 0 : (back ? -1 : 1) * paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
+  if (paced !== undefined || stopped) out.push({ id: 'galaxy-rate', label: 'RATE', value: stopped || !paced ? 0 : (back ? -1 : 1) * paced * worldSecond(HOUR_S), most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }
@@ -2487,7 +2514,7 @@ function planetOnScreen(galaxy: StarState, k: number, p: number, env: EngineEnv)
   const system = galaxy.systems[k];
   const planet = system?.planets[p];
   if (system === undefined || planet === undefined || planet.gone === true) return null;
-  placeOnOrbit(planet, simTime(galaxy), homeAt);
+  placeOnOrbit(planet, orbitTime(galaxy, k), homeAt);
   // (TRUE BODIES: where the world is drawn, `inFrameDrawn`, not where its orbit's numbers have it.)
   inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
   const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);

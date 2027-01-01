@@ -2,13 +2,13 @@ import { relayAllowed, relayRefused, relaySlice } from '../../../../lib/audio/yo
 import { clientAddress } from '../../../../lib/web/search/rate-limit';
 
 /**
- * YouTube's sound for the sound graph behind the music bar, a slice at a time (app/lib/audio/youtube-relay.ts):
+ * YouTube's sound for the sound graph behind the music bar and for THE DISC's scratch, a slice at a time (app/lib/audio/youtube-relay.ts):
  *
  *   GET /api/audio/relay/<videoId>    (Range: bytes=<start>-[end])
  *     -> 206 with at most 1 MB of the video's smallest audio file, 416 past its end, 502 when YouTube hands out nothing,
  *        429 when one address has asked too often (RELAY_LIMIT)
  *
- * Measured by the page, played by nobody; nothing is stored.
+ * Measured by the page, and heard only under a hand on the record (docs/disc.md, "The scratch"); nothing is stored.
  */
 
 export const runtime = 'nodejs';

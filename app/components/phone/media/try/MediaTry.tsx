@@ -6,9 +6,10 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import type { Which } from './TryMedia';
 
 const TryMedia = dynamic(() => import('./TryMedia'), { ssr: false });
+const MediaWay = dynamic(() => import('../way/MediaWay'), { ssr: false });
 
 const KEPT = 'debaser.media.try';
-const isOne = (value: string | null): value is Which => value === 'a' || value === 'b' || value === 'c';
+const isOne = (value: string | null): value is Which | 'm' => value === 'a' || value === 'b' || value === 'c' || value === 'm';
 const never = () => () => undefined;
 const kept = () => {
   try {
@@ -19,7 +20,7 @@ const kept = () => {
 };
 
 /**
- * Stands before MEDIA on the record (`children`). `?try=a|b|c` shows one of the three sketches instead, for this tab only, and
+ * Stands before MEDIA on the record (`children`). `?try=a|b|c` shows one of the three sketches instead, `?try=m` the view that asks first what one wants to do, for this tab only, and
  * keeps showing it while the parts in the head turn (their addresses do not say `try`); `?try=off` ends it. Everybody else has
  * MEDIA as it is.
  */
@@ -34,5 +35,6 @@ export default function MediaTry({ children }: { children: ReactNode }) {
       // Then only the address says so.
     }
   const which = asked ?? before;
-  return isOne(which) ? <TryMedia which={which} /> : children;
+  if (!isOne(which)) return children;
+  return which === 'm' ? <MediaWay>{children}</MediaWay> : <TryMedia which={which} />;
 }

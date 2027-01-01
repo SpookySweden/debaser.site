@@ -44,7 +44,7 @@ import { landFiles } from './terrain/grown/switch';
  */
 
 // What the rest of the site reads from here, wherever it now lives.
-export { MOST_STARS, HYPER_SECONDS, MOST_DUST, REPEAT, TOP_SPEED, rushMode, warpOf, simTime } from './state';
+export { MOST_STARS, HYPER_SECONDS, MOST_DUST, REPEAT, TOP_SPEED, rushMode, warpOf, simTime, orbitTime } from './state';
 export type { StarDots, StarState, StarFeatures, StarWorld, Visit } from './state';
 export { newStars, AGE_COOL, AGE_DWARFS, AGE_HOLES, ageStars } from './new-stars';
 export { stepStars } from './step';
@@ -128,12 +128,14 @@ function* drawStages(state: StarState, values: Values, pixels: Uint32Array, pale
   yield;
   const holed = { ...behind, ...listHoles(behind) };
   const ready = { ...holed, ...openSystems(holed) };
+  yield;
   const gassed = { ...ready, ...(yield* drawGas(ready)) };
   yield;
   farSkyDrawn(state, pixels);
   // (Light, and marked as such: none of it in WEIGHT.)
   if (SEEING.layer !== 'weight') drawSparkle(gassed);
-  const listed = { ...gassed, ...drawSystems(gassed) };
+  const listed = { ...gassed, ...(yield* drawSystems(gassed)) };
+  yield;
   const all = { ...listed, ...addBodies(listed) };
   yield;
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
@@ -151,7 +153,7 @@ function* drawStages(state: StarState, values: Values, pixels: Uint32Array, pale
     for (let n = 0; n < all.drawn; n += 1) if (scratch.kind[n] === 1 && scratch.system[n] === all.visiting && scratch.which[n] === all.visiting * 16 + all.followedPlanet + 1) hearAir(all, n);
     return;
   }
-  const drawn = { ...all, ...drawBodies(all) };
+  const drawn = { ...all, ...(yield* drawBodies(all)) };
   yield;
   drawLast(drawn);
   if (seenIn !== null) lensOver(all, seenIn.lens, seenIn.by);

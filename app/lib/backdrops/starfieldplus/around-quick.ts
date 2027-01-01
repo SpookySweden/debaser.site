@@ -1,6 +1,7 @@
 import { ROUND } from './around-kernel';
 import { BENT, type Grand, GRAND_PLANE } from './grand';
 import type { Camera } from './universe';
+import { allOf, type Steps } from '../shared/slices';
 
 /**
  * WHAT IS ROUND A GREAT HOLE, by a kernel (`around.ts`: the streams, the crowd, the disc's streaks, the smeared sky), four grains at a time. In short numbers and with its own sines, so the same in every browser, and
@@ -34,13 +35,12 @@ type List = { readonly at: number; readonly long: number };
 type Ready = { readonly k: Kernel; readonly says: Float32Array; readonly bent: readonly Float32Array[]; readonly sky: List; readonly grains: readonly List[]; readonly star: List; readonly streak: List; readonly ways: readonly { at: number; to: Float32Array; is: Float64Array | null }[]; readonly laid: Laid };
 let ready: Ready | null | undefined;
 
-/** All its room is taken at once: it never grows after, so what is looked at here stays. */
-function readyNow(dealt: Dealt): Ready | null {
-  if (ready !== undefined) return ready;
-  ready = null;
+/** Made once: all its room is taken at once: it never grows after, so what is looked at here stays. */
+function* makeReady(dealt: Dealt): Steps<Ready | null> {
   try {
     const k = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(ROUND), (c) => c.charCodeAt(0)))).exports as unknown as Kernel;
     k.out(CELLS);
+    yield;
     const put: [number, Float32Array][] = [];
     /** Column after column, each a whole number of fours long. */
     const list = (columns: readonly (readonly number[])[]): List => {
@@ -52,26 +52,38 @@ function readyNow(dealt: Dealt): Ready | null {
       return { at, long };
     };
     const { grain, star, streak, sky } = dealt;
-    const lists = {
-      sky: list([sky.map((s) => s.x), sky.map((s) => s.y), sky.map((s) => s.z), sky.map((s) => s.light), sky.map((s) => (s.ink < dealt.suns ? 6 + s.ink : 2))]),
-      grains: [0, 1, 2].map((n) => grain.filter((_, i) => i % 3 === n)).map((g) => list([g.map((s) => s.at), g.map((s) => s.aside), g.map((s) => s.over), g.map((s) => s.light), g.map((s) => s.long)])),
-      star: list([star.map((s) => s.off), star.map((s) => s.at), star.map((s) => s.pace), star.map((s) => s.a[0]), star.map((s) => s.a[1]), star.map((s) => s.b[0]), star.map((s) => s.b[1]), star.map((s) => s.b[2]), star.map((s) => s.light), star.map((s) => (s.warm < 0.6 ? 1 : s.warm < 0.85 ? 0 : 2))]),
-      streak: list([streak.map((s) => s.off), streak.map((s) => s.at), streak.map((s) => s.pace), streak.map((s) => s.long), streak.map((s) => s.over), streak.map((s) => s.light), streak.map((s, j) => (s.warm < 0.75 ? 0 : s.warm < 0.9 ? 1 : 3 + (j % 3)))]),
-    };
+    const skies = list([sky.map((s) => s.x), sky.map((s) => s.y), sky.map((s) => s.z), sky.map((s) => s.light), sky.map((s) => (s.ink < dealt.suns ? 6 + s.ink : 2))]);
+    yield;
+    const grains: List[] = [];
+    for (const g of [0, 1, 2].map((n) => grain.filter((_, i) => i % 3 === n))) {
+      grains.push(list([g.map((s) => s.at), g.map((s) => s.aside), g.map((s) => s.over), g.map((s) => s.light), g.map((s) => s.long)]));
+      yield;
+    }
+    const stars = list([star.map((s) => s.off), star.map((s) => s.at), star.map((s) => s.pace), star.map((s) => s.a[0]), star.map((s) => s.a[1]), star.map((s) => s.b[0]), star.map((s) => s.b[1]), star.map((s) => s.b[2]), star.map((s) => s.light), star.map((s) => (s.warm < 0.6 ? 1 : s.warm < 0.85 ? 0 : 2))]);
+    yield;
+    const streaks = list([streak.map((s) => s.off), streak.map((s) => s.at), streak.map((s) => s.pace), streak.map((s) => s.long), streak.map((s) => s.over), streak.map((s) => s.light), streak.map((s, j) => (s.warm < 0.75 ? 0 : s.warm < 0.9 ? 1 : 3 + (j % 3)))]);
+    yield;
+    const lists = { sky: skies, grains, star: stars, streak: streaks };
     const long = (dealt.way + 1) * 5;
     const places = [0, 1, 2].map(() => k.room(long * 4));
     const { buffer } = k.memory;
     // (Room refused is room past the end: this throws then, and `around.ts` does it.)
     for (const [at, all] of put) new Float32Array(buffer, at, all.length).set(all);
-    ready = {
+    return {
       k, ...lists, says: new Float32Array(buffer, k.says(), 64), bent: [BENT.imageA, BENT.imageC, BENT.imageS, BENT.twinC, BENT.twinS].map((table, n) => new Float32Array(buffer, k.table(n), table.length)),
       ways: places.map((at) => ({ at, to: new Float32Array(buffer, at, long), is: null })),
       laid: { cells: 0, at: new Int32Array(buffer, k.outAts(), CELLS), ink: new Int32Array(buffer, k.outInks(), CELLS), arcs: 0, arc: new Float32Array(buffer, k.arcList(), ARCS * 4) },
     };
   } catch {
-    ready = null;
+    return null;
   }
-  return ready;
+}
+const readyNow = (dealt: Dealt): Ready | null => (ready === undefined ? (ready = allOf(makeReady(dealt))) : ready);
+/** The same, a piece at a time, ahead of the first hole seen (NO HITCH); whoever needs it meanwhile makes it himself. */
+export function* roundsSteps(dealt: Dealt): Steps<void> {
+  if (ready !== undefined) return;
+  const made = yield* makeReady(dealt);
+  if (ready === undefined) ready = made;
 }
 
 /** One picture of what is round the hole `grand` has now; null: not by the kernel (nothing is laid yet). */

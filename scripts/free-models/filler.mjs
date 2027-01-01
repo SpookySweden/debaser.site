@@ -17,9 +17,10 @@ import { codeFiles, mapOne, staleFiles } from './code-map.mjs';
 import { alone, queueAt, workOne } from './drafts.mjs';
 import { GEMINI_DAY, geminiProvider, groqProvider, OPENROUTER_DAY, openRouterProvider } from './hosted.mjs';
 import { nightShift } from './night.mjs';
+import { strayRound } from './strays.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
-import { keepGuest } from './guest-keep.mjs';
+import { keepGuard, keepGuest } from './guest-keep.mjs';
 import { cardTooHot, gamingPc, jobsHold } from './pc.mjs';
 import { localProvider, Skip, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
@@ -228,8 +229,8 @@ export async function gameMapRound({ board, root, passed, stale = staleFiles, ma
 /**
  * The jobs in order (queued drafts, the night shift, the changelog and nightly lists, code map, then tagging); the first that has work does one piece of it, and a job with
  * nothing to do is left alone for a while. `holdsCard`: the filler takes the card's lock for it. Drafts and the code map
- * must not: they ask through the switchboard, and the local provider takes the lock itself. `withoutPc`: it needs no
- * gaming PC, so it takes its turn whatever the card does.
+ * must not: they ask through the switchboard, and the local provider takes the lock itself. `anyCard`: it does not use
+ * the card, so it takes its turn whatever the card does (a game, the PC off).
  */
 export function makeJobs({ pc, state, board, root = ROOT }) {
   const failed = new Map();
@@ -244,7 +245,9 @@ export function makeJobs({ pc, state, board, root = ROOT }) {
   return [
     { name: 'drafts', holdsCard: false, restMinutes: 1, run: () => alone(queue, draft) },
     // The whole check suite, once a night when owed: it sends it to GitHub and returns, so the filler carries on.
-    { name: 'night checks', holdsCard: false, withoutPc: true, restMinutes: 10, run: nightShift({ board, root }) },
+    { name: 'night checks', holdsCard: false, anyCard: true, restMinutes: 10, run: nightShift({ board, root }) },
+    // Every half hour, in a game too (that is when a program left behind costs him most).
+    { name: 'pc strays', holdsCard: false, anyCard: true, restMinutes: 30, run: () => strayRound({ pc }) },
     // The /admin/ops lists. Each says at once when it has nothing due, so they come before the long code map.
     { name: 'changelog', holdsCard: false, restMinutes: 30, run: () => changelog({ board, root }) },
     { name: 'bug hunt', holdsCard: false, restMinutes: 30, run: () => bugHunt({ board, root }) },
@@ -286,8 +289,8 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     }
     if (stopped) say('filler: carrying on');
     stopped = false;
-    // The night shift uses GitHub, not the PC: a PC that is off, or has a game on it, holds nothing of it back.
-    for (const job of jobs.filter((j) => j.withoutPc && (resting.get(j.name) ?? 0) < Date.now())) {
+    // The jobs that leave the card alone: a PC that is off, or has a game on it, holds nothing of them back.
+    for (const job of jobs.filter((j) => j.anyCard && (resting.get(j.name) ?? 0) < Date.now())) {
       let worked = false;
       try {
         worked = await job.run();
@@ -314,7 +317,7 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     }
     // The card is free too: the hosted code map still takes its one file a minute beside it.
     if (!once && Date.now() - hostedAt >= MINUTE) await hostedTurn();
-    const job = jobs.find((j) => !j.withoutPc && (resting.get(j.name) ?? 0) < Date.now());
+    const job = jobs.find((j) => !j.anyCard && (resting.get(j.name) ?? 0) < Date.now());
     if (!job) {
       if (once) return say('filler: nothing to do.');
       await pause(5 * MINUTE);
@@ -369,7 +372,10 @@ async function main() {
   // The card's day, minute by minute, for the /admin/ops page.
   const unwatch = watchCard({ dir: state.dir, pc });
   // The gaming PC's standing guest is started again when it has gone (guest-keep.mjs).
-  if (!process.argv.includes('--once')) keepGuest();
+  if (!process.argv.includes('--once')) {
+    keepGuest();
+    keepGuard(); // the match guard, too, is started again when it has gone
+  }
   try {
     await fill({ state, pc, jobs, duringGame, once: process.argv.includes('--once') });
   } finally {

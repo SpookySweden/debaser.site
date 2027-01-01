@@ -1,4 +1,5 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { tableOf } from './terrain/by-cause';
 import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
@@ -37,7 +38,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, orbitTime } from './state';
 import { terrainAway } from './step-ground';
 import { skyAir } from './edits';
 import { gone } from './loose';
@@ -60,11 +61,11 @@ const ruled: { grid: Climate | undefined } = { grid: undefined };
  */
 function weatherOf(state: StarState, system: number, planet: number): Climate | null {
   const grid = state.weather.system === system ? state.weather.grids.get(system * 16 + planet) : undefined;
-  if (ready(grid, worldClock(state), planet)) return grid;
+  if (ready(grid, dayTime(state, system), planet)) return grid;
   const conditions = conditionsOf(state.systems, system, planet);
   if (conditions === null) return null;
   // (CLIMATE FIRST: with what is known of it already.)
-  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, worldClock(state), ruled.grid);
+  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, dayTime(state, system), ruled.grid);
   return ruled.grid;
 }
 /** CLIMATE FIRST: where the world's one great storm stands in this weather (none: undefined, as on most). */
@@ -171,7 +172,7 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
 export function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
   const system = state.systems[k];
   const planet = system.planets[p];
-  const time = simTime(state);
+  const time = orbitTime(state, k);
   const lights: NightLight[] = [];
   const own = { ...placeOnOrbit(planet, time, NIGHT_AT) };
   // (Where the drawing has it and them: worlds and moons stand farther out there than their plain rails, `stretched`.)
@@ -255,7 +256,7 @@ const PARTNER = { x: 0, y: 0, z: 0 };
 function towardPartner(state: StarState, k: number, camera: Camera): number {
   const close = companionsOf(state.systems[k])?.find((c) => c.role === 'close');
   if (close === undefined) return Number.NaN;
-  placeOnOrbit(close.orbit, simTime(state), PARTNER);
+  placeOnOrbit(close.orbit, orbitTime(state, k), PARTNER);
   const { x, y, z } = PARTNER;
   return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
 }
@@ -279,7 +280,8 @@ const CALM = new Float32Array(LAT * LON);
 const airWeather = (state: StarState, climate: Climate, own: boolean): Climate => (!state.features.omega ? climate : own ? { ...climate, storm: CALM } : stormAir(state.storms, climate));
 
 /** The list of bodies, drawn the farthest first. */
-export function drawBodies(f: AddBodies) {
+/** (The pauses: as `drawBehind`'s, in the drawing of a great hole.) */
+export function* drawBodies(f: AddBodies) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, cool, skyFor, layer, sunColour, planetColour, white, size, glow, focal, portrait,
     wave, gas, still, heartShare, grandHole, drawWhole, holesShown, drawn, visiting, followedPlanet, terrainNow, ahead, followedAway, sb,
@@ -432,7 +434,7 @@ export function drawBodies(f: AddBodies) {
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
+        if (grandHole !== null) yield* drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
@@ -446,7 +448,7 @@ export function drawBodies(f: AddBodies) {
       const whole = hole === undefined ? 0 : Math.min(1, (s.rad[n] - LOOSE_FROM) / LOOSE_OVER);
       if (hole !== undefined && whole > 0) {
         if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
-        drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
+        yield* drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
         continue;
       }
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
@@ -485,7 +487,7 @@ export function drawBodies(f: AddBodies) {
     // TURNS (turns.ts): a planet on its rails has its own frame and turning; a moon or a loose body turns as before.
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
-    const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
+    const spun = own ? s.spun[n] : dayTime(state, s.system[n]) * PLANET_SPIN;
     // (Both suns' heats as they are seen, for the light on its land: only where suns have the colour of their heat, not one from a set or a layer.)
     const heatsHere = (at: number, dealt: number): { heats?: readonly [number, number] } => {
       const k = s.system[at];
@@ -554,7 +556,7 @@ export function drawBodies(f: AddBodies) {
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], orbitTime(state, s.system[n]), HERE), orbitTime(state, s.system[n]), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, orbitTime(state, s.system[n]), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           lived: state.age,
           palette: landPalette(palette),
@@ -689,4 +691,4 @@ export function drawBodies(f: AddBodies) {
   return { camera, groundNear, groundMs };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawBodies = AddBodies & ReturnType<typeof drawBodies>;
+export type DrawBodies = AddBodies & Made<typeof drawBodies>;

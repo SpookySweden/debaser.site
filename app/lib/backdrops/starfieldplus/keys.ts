@@ -14,7 +14,7 @@ import { skylineZoom, zoomLeast, zoomMost } from './framing';
 import { holdDepth } from './hands';
 import { wheelAt } from './hands-picks';
 import { ageStars, keepAtlas } from './new-stars';
-import { type StarState, num, rushMode, simTime } from './state';
+import { type StarState, num, orbitTime, rushMode } from './state';
 import { stormAct } from './storms';
 import { TERRAIN_KEY_NOTCHES, TERRAIN_NOTCH, TERRAIN_PAN, rolledOver, terrainPoint } from './step-ground';
 import { fromDrawn, sizeOf, sunIn, tipPitch, toUniverse, visitTarget } from './whereabouts';
@@ -53,7 +53,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       // The sun you are at, or the nearest one ahead, blows apart.
       const k = visit !== null && sb.how[visit.system] === WHOLE ? visit.system : nearestTo(state, values, camera.x, camera.y, camera.z, [], (n) => sb.how[n] === WHOLE);
       if (k >= 0) {
-        nova(sb, state.systems[k], k, most, simTime(state), random);
+        nova(sb, state.systems[k], k, most, orbitTime(state, k), random);
         novaInGas(state, k);
       }
       return;
