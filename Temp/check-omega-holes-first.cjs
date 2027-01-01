@@ -6,6 +6,7 @@
  *   NO FREEZE: round a hole of whatever size, down to a millionth of a cell, every dot of its ring is near it, by the plain ways and by the kernel, and few copies are drawn;
  *   MEALS: what today's ending takes by its edge is no meal of any hole;
  *   NO HELPER: the rings' thread, which draws the new ending, is never asked;
+ *   PLACES: on the old map and on the one that gathers gently, the live one now, a hole stands where the map has it, and a galaxy falls from where the map has it;
  *   AFTER: from where no hole is left every picture is as without the new holes, cell for cell, into the opening of the next.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-holes-first.cjs
  */
@@ -19,9 +20,11 @@ const PLANTS = {
   'two are one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', 'STEPS 5'],
   'a turn without bounds': ['one-hole.ts', 'Math.min(WIDEST, 1 / (rho * r * room))', '1 / (rho * r * room)', 'NO FREEZE'],
   'the edge feeds them': ['one-hole-map.ts', 'if (by[i] === BY_HOLE && swallow', 'if (swallow', 'MEALS'],
+  'places by the old map': ['one-hole-map.ts', 'const g = movesAt(cycle.n, f);', "const g = require('./cycle').growthAt(f);", 'PLACES'],
+  'falls by the old map': ['rails.ts', 'webAt(cycle.matter, i, carriedAt(cycle.n, Math.max(0, t - LAG)));', 'webAt(cycle.matter, i, growthAt(Math.max(0, t - LAG)));', 'PLACES'],
   'a cell of theirs after the end': ['sim.ts', 'if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'if (ONE_HOLE.on) pixels[0] = 0xff0000ff;\n  if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'AFTER'],
 };
-const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'GOES OUT', 'NO FREEZE', 'MEALS', 'NO HELPER', 'AFTER'];
+const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'GOES OUT', 'NO FREEZE', 'MEALS', 'NO HELPER', 'PLACES', 'AFTER'];
 const plant = PLANTS[process.env.FIRST_PLANT ?? ''];
 if (process.env.FIRST_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, FIRST_CHILD: only, FIRST_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -45,7 +48,7 @@ const N = 456;
 const [w, h] = [480, 270];
 const clock = (m) => `${Math.floor(m)}:${((m % 1) * 60).toFixed(1).padStart(4, '0')}`;
 /** A sky at rest at minute `m`; `on`: with the new holes. */
-function sky(m, on) {
+function sky(m, on, n = N) {
   const e = engine((file, source) => {
     if (plant === undefined || !file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
     assert.ok(source.includes(plant[1]), 'the plant finds its place');
@@ -58,9 +61,9 @@ function sky(m, on) {
   const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
   const values = e.values({ minutes: 10 });
   const px = new Uint32Array(w * h);
-  e.clock.now = e.moment(N, m / 60, 10);
+  e.clock.now = e.moment(n, m / 60, 10);
   const state = e.V.surveyEngine.init(env, values);
-  const go = (at) => { e.clock.now = e.moment(N, at / 60, 10); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return px; };
+  const go = (at) => { e.clock.now = e.moment(n, at / 60, 10); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return px; };
   return { e, O, M, state, px, go };
 }
 /** What there is of each hole on that picture: its disc, how much light its ring has there, its bend. */
@@ -69,13 +72,18 @@ function holesOf({ O, M, state }) {
   return shown.map((s) => {
     O.DOTS.n = 0;
     if (ask.ws === 0) Object.assign(O.CLIP, { w, h });
-    for (const ring of s.rings) M.ringOf(state.cosmos.cycle, ask, ring);
+    // (A tiny ring: what is laid of it, part of one step and part of the next.)
+    const laid = s.then === undefined ? undefined : M.tinyDots(state.cosmos.cycle, s.id);
+    if (laid === undefined) for (const ring of s.rings) M.ringOf(state.cosmos.cycle, ask, ring);
+    else { for (const list of ['x', 'y', 'z', 'light', 'ink', 'who']) O.DOTS[list].set(laid[list]); O.DOTS.n = laid.n; }
     O.CLIP.w = 0;
     let light = 0;
     // (What one sees of it: the light of its cells, in white ones' worth. Many dots in one cell are one; and only what is on the picture, whichever copy of it.)
     const on = (v, span, size) => { const u = span > 0 ? v - Math.floor(v / span) * span : v; return u >= 0 && u < size; };
     O.onlySeen(0xff000000);
-    for (let k = 0; k < O.DOTS.n; k += 1) { if (!on(O.DOTS.x[k], ask.ws, w) || !on(O.DOTS.y[k], ask.hs, h)) continue; const p = O.DOTS.ink[k]; light += (0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255)) / 255; }
+    // (Its copies lie as far apart as the map was wide at its own moment: as they are laid.)
+    const { ws, hs } = s.then ?? ask;
+    for (let k = 0; k < O.DOTS.n; k += 1) { if (!on(O.DOTS.x[k], ws, w) || !on(O.DOTS.y[k], hs, h)) continue; const p = O.DOTS.ink[k]; light += (0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255)) / 255; }
     const { x, y, r } = s.discs[0];
     return { id: s.id, x, y, r, light, bend: s.lenses[0].r, holes: s.rings.flatMap(({ body }) => body.holes), discs: s.discs, lenses: s.lenses };
   });
@@ -125,8 +133,7 @@ function stepsOf(from, to, meets) {
   }
   if (meets) assert.ok(it.M.bodiesOf(it.state.cosmos.cycle).unions.some((u) => u.at * 60 > from && u.at * 60 < to), `none meet from ${clock(from)} to ${clock(to)}`);
   const said = `${clock(from)} to ${clock(to)}: at the most a disc ${worst.r.toFixed(2)} cells (${worst.when.r}), its place ${worst.place.toFixed(2)} (${worst.when.place}), its ring's light ${(worst.light * 100).toFixed(0)} in 100 (${worst.when.light}), its bend ${worst.bend.toFixed(2)} cells (${worst.when.bend})`;
-  // (Its light: a tiny ring stands still for a tenth of a second and then turns by all of that, `TINY`: three of these pictures at once.)
-  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.4 && worst.bend < 0.8, said);
+  assert.ok(worst.r < 0.8 && worst.place < 1.5 && worst.light < 0.3 && worst.bend < 0.8, said);
   return said;
 }
 claim('TOGETHER: disc, ring and bend, and the heaviest last', () => {
@@ -223,6 +230,36 @@ claim('NO HELPER: the new ending\'s threads are not asked', () => {
   for (let m = 44; m < 44.1; m += 1 / 300) it.go(m);
   assert.equal(asked, 0, `asked ${asked} times`);
   return '30 pictures at 44:00';
+});
+claim('PLACES: a hole and what falls to it stand where the map has them', () => {
+  const near = (d, span) => d - span * Math.round(d / span);
+  const said = [];
+  // (The old map, and a universe as they are now: since 478 the map gathers gently.)
+  for (const n of [456, 3900]) {
+    const it = sky(33, true, n);
+    it.go(33.002);
+    const { cycle, rails } = it.state.cosmos;
+    const { fallFrom, FALL } = it.e.lib('cyclical/rails.ts');
+    let [holes, falls, worst, off] = [0, 0, 0, 0];
+    for (const body of it.M.bodiesOf(cycle).bodies) {
+      if (body.holes.length !== 1 || !(rails.f >= body.from && rails.f < body.to)) continue;
+      const at = it.M.bodyAt(cycle, body, rails.f, false);
+      worst = Math.max(worst, Math.hypot(near(at.x - rails.holeX[body.lead], 1), near(at.y - rails.holeY[body.lead], 0.5)));
+      holes += 1;
+    }
+    // (Those that begin to fall within the next two seconds.)
+    for (let i = 0; i < cycle.matter.n; i += 1) {
+      const wait = cycle.swallow[i] - FALL - rails.f;
+      if (!(wait > 0 && wait < 2 / 600)) continue;
+      const [h, from] = [cycle.owner[i], fallFrom(cycle, i)];
+      off = Math.max(off, Math.hypot(near(rails.matterX[i] - rails.holeX[h] - from.x, 1), near(rails.matterY[i] - rails.holeY[h] - from.y, 0.5)));
+      falls += 1;
+    }
+    assert.ok(holes >= 5 && falls >= 3, `universe ${n}: only ${holes} holes, ${falls} falls`);
+    assert.ok(worst < 1e-5 && off < 1e-3, `universe ${n}: a hole ${worst.toFixed(5)} of the map from where it is, a galaxy ${off.toFixed(5)}`);
+    said.push(`universe ${n}: ${holes} holes, ${falls} falls (at the most ${off.toFixed(5)} of the map off)`);
+  }
+  return said.join('; ');
 });
 claim('AFTER: as without them, cell for cell', () => {
   const [a, b] = [sky(50.99, true), sky(50.99, false)];

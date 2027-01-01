@@ -15,7 +15,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
-const { side, dotOf, into } = require('./hearth/kit.cjs'), { loader, wheelOff } = require('./no-hitch/kit.cjs');
+const { side, dotOf, into } = require('./hearth/kit.cjs'), { loader, wheelOff, holesOff } = require('./no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const LIVE = 'starfieldplus/hearth-live.ts', GAS = 'cyclical/hearth-gas.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
@@ -52,7 +52,7 @@ const test = {
     const film = (root, p) => {
       tick = 1000;
       // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
-      const me = side(root, { hearth: false, plants: p, before: wheelOff }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
+      const me = side(root, { hearth: false, plants: p, before: (L) => { wheelOff(L); holesOff(L); } }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
       // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
       me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       for (let k = 0; k < 6; k += 1) { me.step(); keep(); }

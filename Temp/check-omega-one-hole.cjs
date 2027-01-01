@@ -28,7 +28,7 @@ const { execFile, execFileSync } = require('node:child_process');
 const { engine, random, REPO } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
-  'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { on: true };', /SAME/],
+  'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: true };', 'export const ONE_HOLE = { get on() { return true; }, set on(_) {} };', /SAME/],
   'a dot by chance': ['one-hole-fast.ts', 'k.dx[n] = dx;', 'k.dx[n] = dx + Math.random() * 0.01;', /TWICE/],
   'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
   'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
@@ -40,10 +40,10 @@ const PLANTS = {
   'a small ring on its disc': ['one-hole.ts', 'RING.inner + 0.3 * tiny(r)', '0.6', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
-  'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
+  'light made out of nothing': ['one-hole.ts', '(part < 1 && luck32(x, y, 71) >= part) || ', '', /CIRCLE/],
   'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - inner))', 'hot = c01(0.9)', /HEAT/],
   'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5];\n    const p0', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5] * 0.999;\n    const p0', /SHORT WAY/],
-  'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],
+  'all rings alike': ['one-hole-map.ts', 'return Math.min(1, FEEDS.most * v * Math.sqrt(v));', 'return 0.7;', /DIFFER/],
   'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],
   'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
@@ -156,7 +156,10 @@ if (PART >= 1 && PART <= 4) {
     law.DRAWN.from = 0;
     if (law.MASS !== undefined) law.MASS.on = mass;
     old.GROUND = old.lib('theme.ts').themeGround('signal', true);
-    const now = site(undefined, mass);
+    // (It is on since 1 January 2027: off is asked for, of both.)
+    // (The ending's own commit is from before there was such a file.)
+    if (!mass || git('ls-tree', '--name-only', base, 'app/lib/backdrops/cyclical/one-hole.ts').trim() !== '') old.lib('cyclical/one-hole.ts').ONE_HOLE.on = false;
+    const now = site(false, mass);
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };
@@ -177,6 +180,8 @@ if (PART >= 1 && PART <= 4) {
 
 const e = site(true, true);
 const [O, M, X, D, R] = ['one-hole', 'one-hole-map', 'mass-draw', 'drawing-in', 'rails'].map((f) => e.lib(`cyclical/${f}.ts`));
+/** (The very one that `O` bends by.) */
+const { FAST_BEND: BENDS } = e.lib('cyclical/one-hole-bend.ts');
 const [W, H] = [480, 270];
 const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 
@@ -434,6 +439,8 @@ claim('BEHIND: two short arcs, then one dot again', () => {
 });
 
 claim('CIRCLE: no light goes evenly all round a hole', () => {
+  // (A fault planted in the plain way is seen only where that is the one that works: that the kernel does the same is STORE's, in the other half.)
+  if (plant !== undefined) BENDS.on = false;
   const size = 401;
   const mid = size / 2;
   let worst = 0;
@@ -473,7 +480,9 @@ claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
     for (const meal of mealsFor(240, r, 8)) O.starsOf(hole, { ...meal, inks: [0xffff8060, 0xffff8060, 0xffff8060] }, -4, CYCLE);
     let [red, green, blue, n] = [0, 0, 0, 0];
     for (let k = 0; k < O.DOTS.n; k += 1) {
-      const far = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);
+      // (Its light is bent outward on its way: where it is seen, b, back to where it is, beta: b (b - beta) = 0.1925 beta for what stands beside the hole, `bendOf`.)
+      const seen = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);
+      const far = (seen * seen) / (seen + 0.1925);
       if (far < near[0] || far > near[1]) continue;
       const p = O.DOTS.ink[k];
       [red, green, blue, n] = [red + (p & 255), green + ((p >>> 8) & 255), blue + ((p >>> 16) & 255), n + 1];
