@@ -24,9 +24,11 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
   const p = kit.page(false, N, M - 0.2), help = require('./thread.cjs').start(p.own.lib);
   p.go(M, { x: 0.5, y: 0.25, z: 1 / p.own.spreadAt(M / 60) });
   const { V, clock, moment, palette } = p.own, { state, values, env, px } = p, shots = [];
-  let next = now();
+  let next = now(), mark = 0;
   for (let q = 0; q < WARM + PICTURES; q += 1) {
     if (q === WARM) {
+      // (For `deopt.cjs`: a piece of code made at a moment we know sets the engine's own log beside our pictures.)
+      if (process.env.RIDE_OUT) { mark = now(); require('node:vm').runInThisContext('(function markOfTheRide() { return 1; })()', { filename: 'mark-of-the-ride.js' }); }
       await post('Profiler.enable');
       await post('Profiler.setSamplingInterval', { interval: 400 });
       await post('Profiler.start');
@@ -41,6 +43,7 @@ const post = (m, p) => new Promise((ok, no) => session.post(m, p, (e, r) => (e ?
     V.surveyEngine.render(state, values, px, palette, env);
     if (q >= WARM) shots.push({ q, a, ms: now() - a, from, to: us(), all: new Map(), own: new Map() });
   }
+  if (process.env.RIDE_OUT) require('node:fs').writeFileSync(process.env.RIDE_OUT, JSON.stringify({ mark, shots: shots.map(({ q, a, ms }) => ({ q, a, ms })) }));
   const { profile } = await post('Profiler.stop');
   const nodes = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
   for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
