@@ -1,0 +1,240 @@
+/*
+ * Series mends, in a real browser on mock data (SPEC-stream-series.md): a VidLink episode that isn't there is said in the
+ * room with its two keys, and a signed-out visitor's own room never says NO SUCH STREAM.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-series-mends.cjs
+ *
+ * VidLink and VidSrc are stand-ins: a working frame sends the message types their players were seen to send, a missing one
+ * sends nothing. It proves what the site does with that, never that the services still behave so. Nothing leaves the machine.
+ */
+const { chromium } = require('playwright-core');
+const { mkdirSync } = require('node:fs');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const PORT = 3362;
+const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : `http://localhost:${PORT}`;
+const SHOTS = 'Temp/shots';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const WIN = '[data-dock-window="media-medium"]';
+const ROOM = '[data-dock-window="stream"]';
+const SAID = '[data-room-silent]';
+const BOX = 'input[placeholder="SEARCH MEDIA OR PASTE A VIDEO OR PICTURE LINK"]';
+
+let passed = 0;
+let failed = 0;
+const check = (ok, what, detail = '') => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` :: ${detail}` : ''}`);
+};
+
+const AT = '2027-01-01T00:00:00.000Z';
+const SHOW = {
+  id: 'media:tmdb-tv-900001', platform: 'kino', externalId: 'tv-900001', kind: 'video', url: 'https://www.themoviedb.org/tv/900001', canonicalUrl: 'https://www.themoviedb.org/tv/900001',
+  title: 'Playon Show', creator: 'Drive', publishedAt: AT, fetchedAt: AT, description: 'A drive show.',
+  media: { type: 'tv', tmdbId: 900001, copies: [], details: { title: 'Playon Show', date: '2020-01-01', genres: ['Drama'], seasons: [{ season: 1, episodes: 5 }], lastAired: [1, 5] } },
+};
+
+/** A working player, unless `missing`: then a page that says it hasn't the episode, and sends nothing. */
+const fake = (missing) => `<!doctype html><title>player</title><body style="margin:0;background:#123;color:#fff"><p>${missing ? "We couldn't find this content" : 'a film'}</p><script>
+const host = location.hostname;
+const send = (seconds, done) => {
+  if (host === 'vidlink.pro') parent.postMessage(JSON.stringify({ type: 'PLAYER_EVENT', data: { event: 'timeupdate', currentTime: seconds, duration: 100 } }), '*');
+  if (host === 'vidsrc.sh') parent.postMessage({ type: 'PLAYER_EVENT', data: { player_status: done ? 'completed' : 'playing', player_progress: seconds, player_duration: 100 } }, '*');
+};
+const kept = () => { if (host === 'vidlink.pro') parent.postMessage(JSON.stringify({ type: 'MEDIA_DATA', data: {} }), '*'); };
+window.speak = kept;
+window.playThrough = async () => { for (let t = 78; t <= 100; t += 2) { send(t, t === 100); await new Promise((r) => setTimeout(r, 40)); } };
+${missing ? '' : 'setInterval(kept, 1000);'}
+</script>`;
+
+const user = () => {
+  if (window.top !== window) return;
+  window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+  window.localStorage.setItem('debaser.tour.v2', 'skipped');
+};
+const account = () => {
+  if (window.top !== window || window.localStorage.getItem('sm-seeded') !== null) return;
+  window.localStorage.setItem('sm-seeded', '1');
+  window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [{ id: 'drive-sm-a', email: 'drive-sm-a@debaser.site', displayName: 'DRIVE SM', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-sm-a' }));
+};
+
+/** `missing` names the VidLink episodes ("1/2") that aren't there. */
+async function open(browser, { signedIn, missing }) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(user);
+  if (signedIn) await context.addInitScript(account);
+  const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
+  await context.route(/^https:\/\/(vidlink\.pro|vidsrc\.sh)\//, (route) => {
+    const url = new URL(route.request().url());
+    const gone = url.hostname === 'vidlink.pro' && missing.some((episode) => url.pathname.endsWith(`/900001/${episode}`));
+    return route.fulfill({ status: 200, contentType: 'text/html', body: fake(gone) });
+  });
+  await context.route('**/api/web/search?*', (route) => {
+    const url = new URL(route.request().url());
+    if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('playon')) return route.continue();
+    return json(route, { items: url.searchParams.get('provider') === 'kino' ? [SHOW] : [], statuses: [], nextCursor: null });
+  });
+  await context.route('**/api/web/kino/sources?*', (route) => json(route, { sources: {} }));
+  await context.route('**/api/web/series?*', (route) => json(route, { counts: {}, subs: {} }));
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('[data-dock-key][aria-label^="MEDIA"]', { timeout: 120000 });
+  return { context, page };
+}
+
+const kept = (page) =>
+  page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[],"queue":[]}');
+    for (const room of store.rooms.filter((each) => each.origin === 'music')) {
+      const entry = store.queue.find((each) => each.id === room.currentEntryId);
+      if (entry?.link) return { room: room.id, on: entry.link.url, series: entry.series?.title ?? null };
+    }
+    return { room: store.rooms.find((each) => each.origin === 'music')?.id ?? null, on: null, series: null };
+  });
+const short = (url) => (url === null ? null : url.replace(/^https:\/\/(www\.)?/, '').replace(/\/(embed\/)?tv\/\d+\//, ' '));
+async function waitOn(page, want) {
+  let now = null;
+  for (let i = 0; i < 60; i += 1) {
+    now = short((await kept(page)).on);
+    if (now === want) return { ok: true, now };
+    await sleep(250);
+  }
+  return { ok: false, now };
+}
+async function frameOf(page, url) {
+  for (let i = 0; i < 60; i += 1) {
+    const frame = page.frames().find((each) => each.url().startsWith(url));
+    if (frame && (await frame.evaluate(() => typeof window.playThrough === 'function').catch(() => false))) {
+      await sleep(700);
+      return frame;
+    }
+    await sleep(250);
+  }
+  return null;
+}
+async function playThrough(page) {
+  const url = (await kept(page)).on;
+  const frame = url === null ? null : await frameOf(page, url);
+  if (frame === null) return check(false, `a player is on the screen for ${short(url)}`);
+  await frame.evaluate(() => {
+    void window.playThrough();
+  });
+  await sleep(1500);
+}
+const saidWithin = (page, ms) => page.waitForSelector(SAID, { timeout: ms }).then(() => true, () => false);
+
+/** Your room with a season on VidLink, queued from the room's QUEUE window (signed in or not). */
+async function queueSeason(page) {
+  for (let i = 0; i < 8 && (await page.$(ROOM)) === null; i += 1) {
+    await page.click('[data-dock-key][aria-label^="ROOM"]').catch(() => undefined);
+    await sleep(2000);
+  }
+  await sleep(3000);
+  const blank = await page.textContent('body');
+  await page.locator('[data-own-room-queue-key], [data-stream-bar-queue]').filter({ visible: true }).first().click();
+  await page.fill(BOX, 'in:kino playon');
+  await page.press(BOX, 'Enter');
+  const picker = page.locator('[data-kino-series]').first();
+  await picker.waitFor({ timeout: 60000 });
+  await picker.locator('[data-kino-series-season]').selectOption('1');
+  await picker.locator('[data-kino-series-source]').selectOption('vidlink');
+  const keys = picker.getByRole('button');
+  await keys.nth((await keys.count()) - 1).click();
+  await sleep(2500);
+  await page.keyboard.press('Escape');
+  return blank;
+}
+
+async function stuck(browser) {
+  console.log('1. an episode VidLink does not have, in the middle of a season');
+  const { context, page } = await open(browser, { signedIn: true, missing: ['1/2', '1/3'] });
+  await queueSeason(page);
+  let now = await waitOn(page, 'vidlink.pro 1/1');
+  check(now.ok, 'season 1 starts', now.now);
+  await playThrough(page);
+  now = await waitOn(page, 'vidlink.pro 1/2');
+  check(now.ok, 'S1E2, which is not there, comes on', now.now);
+  check(!(await saidWithin(page, 25000)), 'nothing is said in the first 25 seconds');
+  check(await saidWithin(page, 40000), 'then the room says so');
+  const said = await page.evaluate((SAID) => {
+    const node = document.querySelector(SAID);
+    return node === null ? null : { words: node.textContent, keys: [...node.querySelectorAll('button')].map((key) => Math.round(key.getBoundingClientRect().height)) };
+  }, SAID);
+  check(said !== null && /VIDLINK MAY NOT HAVE THIS EPISODE/.test(said.words) && said.keys.length === 2 && said.keys.every((height) => height >= 44), 'in plain words, with two keys at least 44 high', JSON.stringify(said));
+  await page.screenshot({ path: `${SHOTS}/mends-1-silent.png` });
+  await sleep(3000);
+  now = await waitOn(page, 'vidlink.pro 1/2');
+  check(now.ok, 'it does not move on by itself', now.now);
+  await page.getByRole('button', { name: /TRY IT ON VIDSRC/ }).click();
+  now = await waitOn(page, 'vidsrc.sh 1/2');
+  check(now.ok && (await kept(page)).series === 'Playon Show S1', 'TRY IT ON VIDSRC: the same episode, still of its series', now.now);
+  check((await page.$(SAID)) === null, 'and the words are gone');
+  await playThrough(page);
+  now = await waitOn(page, 'vidlink.pro 1/3');
+  check(now.ok, 'at its end the series goes on', now.now);
+  check(await saidWithin(page, 65000), 'S1E3 is not there either, and is said');
+  await page.getByRole('button', { name: /NEXT EPISODE/ }).click();
+  now = await waitOn(page, 'vidlink.pro 1/4');
+  check(now.ok, 'NEXT EPISODE goes on', now.now);
+  check(!(await saidWithin(page, 55000)), 'a working episode nobody pressed is never called silent');
+  await context.close();
+}
+
+async function unpressed(browser) {
+  console.log('2. the first episode missing, and nobody has pressed anything');
+  const { context, page } = await open(browser, { signedIn: true, missing: ['1/1'] });
+  await queueSeason(page);
+  const now = await waitOn(page, 'vidlink.pro 1/1');
+  check(now.ok, 'season 1 starts', now.now);
+  check(!(await saidWithin(page, 55000)), 'a viewer who has not pressed is told nothing');
+  await page.locator('iframe[data-watch-embed="embed"]').first().click();
+  check(await saidWithin(page, 65000), 'after a press inside the player and a wait, it is said');
+  const frame = await frameOf(page, 'https://vidlink.pro/tv/900001/1/1');
+  await frame?.evaluate(() => window.speak());
+  await sleep(1000);
+  check((await page.$(SAID)) === null, 'a player that speaks after all takes the words back');
+  await context.close();
+}
+
+async function visitor(browser) {
+  console.log("3. a signed-out visitor's own room");
+  const { context, page } = await open(browser, { signedIn: false, missing: [] });
+  const blank = await queueSeason(page);
+  check(!blank.includes('NO SUCH STREAM'), 'the blank room does not say NO SUCH STREAM');
+  const now = await waitOn(page, 'vidlink.pro 1/1');
+  check(now.ok, 'a season queued from it plays', now.now);
+  await sleep(3000);
+  check(!(await page.textContent('body')).includes('NO SUCH STREAM'), 'and nothing says NO SUCH STREAM while it plays');
+  await page.screenshot({ path: `${SHOTS}/mends-2-visitor.png` });
+  const { room } = await kept(page);
+  await page.goto(`${BASE}/forum?watch=${encodeURIComponent(String(room))}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector(ROOM, { timeout: 60000 }).catch(() => undefined);
+  const frame = await frameOf(page, 'https://vidlink.pro/tv/900001/1/1');
+  await sleep(6000);
+  check(frame !== null, 'their own room opened by its link has its player');
+  check(!(await page.textContent('body')).includes('NO SUCH STREAM'), 'and does not say NO SUCH STREAM');
+  await page.screenshot({ path: `${SHOTS}/mends-3-by-link.png` });
+  await context.close();
+}
+
+(async () => {
+  mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--autoplay-policy=no-user-gesture-required'] });
+  try {
+    // The visitor's first: it is short, and says the most where the change is not there.
+    for (const part of [visitor, stuck, unpressed]) {
+      try {
+        await part(browser);
+      } catch (error) {
+        check(false, part.name, String(error.message ?? error).split('\n')[0]);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+})();
