@@ -5,7 +5,7 @@
  */
 const fs = require('node:fs'), path = require('node:path'), { load } = require('../SPARKLE/kit.cjs');
 const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, LY = 23, [W, H] = [600, 323];
-function stand(which, { on = false, root, w = W, h = H, minutes = 10, turn = 0.35, pitch = -0.22 } = {}) {
+function stand(which, { on = false, root, w = W, h = H, minutes = 10, turn = 0.35, pitch = -0.1 } = {}) {
   let tick = 1e6, r = 1; const real = process.hrtime.bigint.bind(process.hrtime);
   performance.now = () => (tick += 0.001); Date.now = () => Math.round(tick); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
   const K = load(root, 'now'), { S, C, D, E } = K;

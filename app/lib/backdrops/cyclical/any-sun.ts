@@ -13,19 +13,21 @@ import { LY_PER_UNIT } from './layout';
 import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, tablesOf, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
 
+/** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
+export const LIGHT = 1.25;
 export const ANY_SUN = {
   on: false as boolean,
-  /** How bright: so many light-years off a sun as bright as Vega fills one dot; `faint` is taken off every sun, so the faintest come up from nothing. */
-  shines: 330,
-  faint: 0.14,
+  /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
+  shines: 600,
+  faint: 0.16,
   /** The widest one spills over its dot (in dots), and how hard its edge is. */
   spill: 13,
   crisp: 1.15,
   /** The glow: of the old suns, of the young, how thick the dust before it is, and the most it comes to (of 255). */
-  old: 0.06,
-  young: 0.07,
-  dust: 1.5,
-  most: 110,
+  old: 0.035,
+  young: 0.045,
+  dust: 6,
+  most: 130,
   /** So faint a glow (of 255) is none. */
   none: 5,
   /** Nearer than so many light-years one goes out softly as it is passed. */
@@ -123,6 +125,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[24] = ANY_SUN.dust;
   P[25] = ANY_SUN.most;
   P[26] = ANY_SUN.none;
+  P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
   longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, ANY_SUN.near]);
   k.begin();

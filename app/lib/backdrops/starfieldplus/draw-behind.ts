@@ -366,6 +366,8 @@ export function* drawBehind(f: OpenFrame) {
   // HEARTH (`./hearth-live.ts`): how much of the galaxy is drawn as one seen from outside.
   let hearth = 0;
   let cloudsLeft = 1;
+  // EVERY SPECK A SUN (`../cyclical/any-sun.ts`; off: 0): a crowd of suns one can go to, and as it comes the far stars and the body's grains go, which are no places.
+  let crowd = 0;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
@@ -471,9 +473,10 @@ export function* drawBehind(f: OpenFrame) {
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) }) : null;
     hearth = asked?.by ?? 0;
     cloudsLeft = asked?.clouds ?? 1;
+    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, hearth);
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
-    const body = asked?.body ?? 1;
+    const body = (asked?.body ?? 1) * (1 - crowd);
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
@@ -515,8 +518,6 @@ export function* drawBehind(f: OpenFrame) {
     asked?.last();
   }
 
-  // EVERY SPECK A SUN (`../cyclical/any-sun.ts`; off: 0): a crowd of suns one can go to, and as it comes the far stars go, which are no places.
-  const crowd = shut || rush || SEEING.layer !== 'natural' ? 0 : crowdShare(state, camera, hearth);
   yield;
   // The far stars: directions only, so they turn with the camera and never come nearer.
   // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
