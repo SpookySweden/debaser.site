@@ -14,7 +14,7 @@
  * and calls `stepSky` once a picture; at rest nothing is worked. The table is made again when the camera has moved a little
  * (a few directions a picture), and each star's light goes toward its aim by at most `ease` a picture, so nothing pops while you fly.
  */
-import type { Steps } from '../shared/slices';
+import { allOf, type Steps } from '../shared/slices';
 import { seeded } from './universe';
 
 /** Every number the sky is made of, in one place. */
@@ -146,7 +146,9 @@ function faceOf(x: number, y: number, z: number, out = { face: 0, u: 0, v: 0 }):
 type Reads = { readonly seed: number; readonly count: number; readonly rank: Float32Array; readonly cell: Uint16Array; readonly weight: Float32Array };
 /** NO HITCH: the far stars are the same ways in every galaxy (`new-stars.ts` `theFar`), and these are never written to: worked out once, not at every way in. */
 const READS = new WeakMap<object, Reads>();
-function readsOf(seed: number, dirs: ArrayLike<number>, count: number): Reads {
+const readsOf = (seed: number, dirs: ArrayLike<number>, count: number): Reads => allOf(readsSteps(seed, dirs, count));
+/** The same a few hundred at a time, ahead of the first sky. */
+export function* readsSteps(seed: number, dirs: ArrayLike<number>, count: number): Steps<Reads> {
   const kept = READS.get(dirs);
   if (kept !== undefined && kept.seed === seed && kept.count === count) return kept;
   const random = seeded((seed ^ 0x5a17c0de) >>> 0);
@@ -154,6 +156,7 @@ function readsOf(seed: number, dirs: ArrayLike<number>, count: number): Reads {
   const cell = new Uint16Array(count * 4);
   const weight = new Float32Array(count * 4);
   for (let n = 0; n < count; n += 1) {
+    if (n % 1500 === 1499) yield;
     rank[n] = random();
     const { face, u, v } = faceOf(dirs[n * 3], dirs[n * 3 + 1], dirs[n * 3 + 2]);
     // Bilinear between the four cell middles round it, kept on its face (a seam is as smooth as the field).

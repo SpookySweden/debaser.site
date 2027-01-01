@@ -1,4 +1,5 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { tableOf } from './terrain/by-cause';
 import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
@@ -279,7 +280,8 @@ const CALM = new Float32Array(LAT * LON);
 const airWeather = (state: StarState, climate: Climate, own: boolean): Climate => (!state.features.omega ? climate : own ? { ...climate, storm: CALM } : stormAir(state.storms, climate));
 
 /** The list of bodies, drawn the farthest first. */
-export function drawBodies(f: AddBodies) {
+/** (The pauses: as `drawBehind`'s, in the drawing of a great hole.) */
+export function* drawBodies(f: AddBodies) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, cool, skyFor, layer, sunColour, planetColour, white, size, glow, focal, portrait,
     wave, gas, still, heartShare, grandHole, drawWhole, holesShown, drawn, visiting, followedPlanet, terrainNow, ahead, followedAway, sb,
@@ -432,7 +434,7 @@ export function drawBodies(f: AddBodies) {
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
+        if (grandHole !== null) yield* drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
@@ -446,7 +448,7 @@ export function drawBodies(f: AddBodies) {
       const whole = hole === undefined ? 0 : Math.min(1, (s.rad[n] - LOOSE_FROM) / LOOSE_OVER);
       if (hole !== undefined && whole > 0) {
         if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
-        drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
+        yield* drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
         continue;
       }
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
@@ -689,4 +691,4 @@ export function drawBodies(f: AddBodies) {
   return { camera, groundNear, groundMs };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawBodies = AddBodies & ReturnType<typeof drawBodies>;
+export type DrawBodies = AddBodies & Made<typeof drawBodies>;

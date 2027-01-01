@@ -321,6 +321,7 @@ export function* drawGas(f: OpenSystems) {
 
     // (Motion off, a picture is the only one there will be: its gas is worked out whole for it, never kept from a view a little way off.)
     // (HEARTH: gone, they are not drawn.)
+    yield;
     if (!f.shut && left > 0) drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
     yield;
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the

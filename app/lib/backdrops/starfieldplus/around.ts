@@ -15,8 +15,9 @@
  * those in front after. Only cells; and only in so many colours (`ink`).
  */
 import { mix } from '../engine';
-import { arc, clearWithin, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
-import { FRONT, ROUNDS, roundBy } from './around-quick';
+import { arc, armsSteps, clearWithin, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
+import { FRONT, ROUNDS, roundBy, roundsSteps } from './around-quick';
+import { allOf, type Steps } from '../shared/slices';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
 import { onPage } from './on-page';
@@ -40,7 +41,9 @@ let sourcesOf: unknown = null;
 let sourcesIn: string = 'off';
 const known = new Map<string, { sources: Source[]; arms: number[] }>();
 /** Takes the suns round a hole at (`x`, `y`, `z`), `radius` its own radius. */
-export function setSources(suns: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>, colourOf: (n: number) => number, x: number, y: number, z: number, radius: number): void {
+export const setSources = (...given: Parameters<typeof sourcesSteps>): void => allOf(sourcesSteps(...given));
+/** The same, with pauses while its arms are worked out (NO HITCH). */
+export function* sourcesSteps(suns: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>, colourOf: (n: number) => number, x: number, y: number, z: number, radius: number): Steps<void> {
   const key = `${x}/${y}/${z}/${radius}`;
   if (suns !== sourcesOf || sourcesIn !== SEEING.layer) {
     known.clear();
@@ -75,6 +78,7 @@ export function setSources(suns: ReadonlyArray<{ readonly x: number; readonly y:
   const arms = sources.map((s) => s.turn + WIND * Math.log(s.off));
   if (known.size > 40) known.clear();
   known.set(key, { sources, arms });
+  yield* armsSteps(arms);
   setArms(arms);
 }
 
@@ -480,6 +484,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
 
 /** The smear, the streams, the crowd and the streaks by the kernel (`around-quick.ts`), laid as they are here; false: nothing is laid. */
 const DEALT = { grain, star, streak, sky: skyStar, suns: SKY_INKS, way: WAY };
+/** What the first picture of it lays out once, made ahead (NO HITCH). */
+export const aroundSteps = (): Steps<void> => roundsSteps(DEALT);
 function quickly(pixels: Uint32Array, w: number, h: number, look: AroundLook, dark: number, smear: number, streams: readonly number[], most: number, crowd: number, streaks: number): boolean {
   const { camera, clock, black } = look;
   const smears = smear > 0 && grand.front && !unseen ? Math.round(SKY * smear) : 0;

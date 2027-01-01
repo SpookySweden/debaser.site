@@ -18,11 +18,14 @@ import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../sta
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, orbitTime, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { matterSteps, setArms } from '../starfieldplus/grand';
+import { aroundSteps } from '../starfieldplus/around';
+import { armsSteps, matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
 import { farLaid, farShown } from '../starfieldplus/draw-behind';
-import { FARSKY, practiseSky } from '../starfieldplus/starsky';
+import { FARSKY, practiseSky, readsSteps } from '../starfieldplus/starsky';
+import { farSteps } from '../starfieldplus/new-stars';
+import { inkedSteps } from '../starfieldplus/body';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
@@ -411,6 +414,8 @@ export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 export const WARM = { most: 8, drawn: 0 };
 /** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
 const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
+/** How long (ms) small bites go on sharing one picture. */
+const WARM_SHARE = 1;
 
 /**
  * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
@@ -431,6 +436,11 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
   yield* matterSteps();
   yield;
+  // (The far stars, the same in every sky, and where each reads its table.)
+  const { stars } = yield* farSteps();
+  yield;
+  yield* readsSteps(7, stars, FARSKY.stars);
+  yield;
   const home = modelGalaxy();
   const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
   const sky = newStars(small.w, small.h, { ...world, atlas: null });
@@ -445,9 +455,11 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   }
   if (air !== null) {
     const grid = startClimate(air, 0, 0);
+    yield;
     for (let n = 0; n < 48; n += 1) {
       stepClimate(grid, air, 0);
-      if (n % 4 === 3) yield;
+      // (The first few are the slow ones.)
+      if (n < 4 || n % 4 === 3) yield;
     }
     // (That one alone, taken as caught up with the clock, or every step after would work out a frame's most of it.)
     grid.tick = tickAt(sky.clock, 0);
@@ -462,7 +474,12 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   yield* waySteps(sky.stars, FARSKY.stars);
   yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
   if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
+  yield;
+  yield* armsSteps([0, 2, 4]);
   setArms([0, 2, 4]);
+  yield;
+  // (And what is round a great hole: its kernel, and all its grains in it.)
+  yield* aroundSteps();
   yield;
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
   for (let k = 0; k < 2; k += 1) {
@@ -470,6 +487,8 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: mapSpread(cosmos.n, cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
     yield;
   }
+  if (sky.portrait?.grains !== undefined) yield* inkedSteps(sky.portrait.grains);
+  yield;
   while (WARM.drawn < WARM.most) {
     // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
     // first time in one picture on the way in to it, of 50 to 110 ms.)
@@ -494,7 +513,13 @@ function smallOf(env: EngineEnv): EngineEnv {
 let warm: Generator<void, void, void> | null = null;
 function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState): void {
   if (WARM.drawn >= WARM.most) return;
-  if ((warm ??= warming(values, env, cosmos)).next().done === true) warm = null;
+  const from = CYCLICAL_CLOCK.perf();
+  do {
+    if ((warm ??= warming(values, env, cosmos)).next().done === true) {
+      warm = null;
+      return;
+    }
+  } while (CYCLICAL_CLOCK.perf() - from < WARM_SHARE);
 }
 
 /** The moment of the cosmos's cycle, as a share of it: its end once the cycle has turned over, its start before it. */

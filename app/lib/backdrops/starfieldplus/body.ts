@@ -10,6 +10,7 @@
  *
  * A pure function on a buffer of cells: no clock, no state, nothing the sky knows.
  */
+import { allOf, type Steps } from '../shared/slices';
 import { mix, pixel } from '../engine';
 import { arc, CARE, drawnOut, grand, imageOf, spot, twinOf } from './grand';
 import type { Portrait, PortraitGrains } from './portrait';
@@ -230,10 +231,13 @@ function wheelOf(radius: number, heart: number, clock: number): number {
 /** Each grain's place in the table of colours, for the grains last drawn. */
 let inked: { grains: BodyGrains; at: Uint16Array } | null = null;
 
-function inkedOf(grains: BodyGrains): Uint16Array {
+const inkedOf = (grains: BodyGrains): Uint16Array => (inked?.grains === grains ? inked.at : allOf(inkedSteps(grains)));
+/** The same some thousands at a time, ahead of a body's first picture (NO HITCH). */
+export function* inkedSteps(grains: BodyGrains): Steps<Uint16Array> {
   if (inked?.grains === grains) return inked.at;
   const at = new Uint16Array(grains.n);
   for (let n = 0; n < grains.n; n += 1) {
+    if (n % 12000 === 11999) yield;
     const near = grains.sun !== undefined && grains.glow !== undefined && grains.sun[n] < MOST_SUNS ? grains.glow[n] : 0;
     at[n] = near === 0 ? grains.heat[n] >> 3 : HEATS + grains.sun![n] * PER_SUN + (near - 1) * LIT_HEATS + (grains.heat[n] >> 5);
   }
