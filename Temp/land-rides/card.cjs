@@ -44,7 +44,7 @@ async function cost(S, pairs) {
     try {
       const page = await B.newPage(); await page.goto('about:blank'); const card = await page.evaluate(() => { const g = new OffscreenCanvas(4, 4).getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none'; }); await page.close();
       if (p === 0 && tree === 'was') console.log(`the card: ${card}`); if (!any && /swiftshader|basic render|none/i.test(card)) throw new Error('this is no real card: nothing here is worth timing');
-      const T = await open({ w: W, h: H, tree, S, B, hour: 20000, land: 'card' }), q = await T.ask('ready', { things: true, most: 200000 }); if (!q.land) throw new Error(`${tree}: no land: ${q.words.at(-1)}`);
+      const T = await open({ w: W, h: H, tree, S, B, hour: 20000, land: any ? 'soft' : 'card' }), q = await T.ask('ready', { things: true, most: 200000 }); if (!q.land) throw new Error(`${tree}: no land: ${q.words.at(-1)}`);
       for (const leg of legs) { await T.ask('at', { up: leg === 'fall' ? 40000 : +leg }); await T.ask('whole', { most: 200 }); const v = await T.ask('run', { code: LEG, with: { n: each, leg } }); ((got[leg] ??= {})[tree] ??= []).push(v); console.log(`pair ${p + 1} ${tree} ${leg}: till the card has done it ${at(v.all, 0.5).toFixed(1)} / one in twenty ${at(v.all, 0.95).toFixed(1)} ms; the page alone ${at(v.own, 0.5).toFixed(1)} / ${at(v.own, 0.95).toFixed(1)}; faces ${Math.round(v.faces / 1000)}k; pictures that wait for land ${v.waited}`); }
       await T.close();
     } finally { await B.close(); }
