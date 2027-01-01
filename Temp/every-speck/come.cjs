@@ -1,0 +1,6 @@
+/** COMING IN from far outside, the crowd never seen before: 600 pictures from 40,000 to 3,000 light-years, each picture's whole time. The latest ones, and the crowd's own share of them. node Temp/every-speck/come.cjs [young | middle | old] [--off] */
+const { stand } = require('./kit.cjs'), which = ['young', 'middle', 'old'].find((w) => process.argv.includes(w)) ?? 'middle', off = process.argv.includes('--off'), T = stand(which, { on: false }), all = [], N = 600;
+T.off(40000, 240); T.A.ANY_SUN.on = !off; T.took.length = 0;
+for (let n = 0; n < N; n += 1) { T.hold(40000 * (3000 / 40000) ** (n / N)); T.step(); const had = T.took.length, t = globalThis.__ms(); T.draw(); all.push([globalThis.__ms() - t, n, T.took.length > had ? T.took[T.took.length - 1] : 0, T.far()]); }
+const by = (k) => [...all].sort((a, b) => b[k] - a[k]).slice(0, 7).map(([t, n, c, ly]) => `${n} (${ly.toFixed(0)} ly): ${t.toFixed(1)}, crowd ${c.toFixed(1)}`).join(' | '), mid = (a, b) => { const l = all.slice(a, b).map((r) => r[0]).sort((p, q) => p - q); return l[l.length >> 1].toFixed(1); };
+console.log(`COME ${which}${off ? ' (off)' : ''}: ms a picture, by hundreds: ${[0, 100, 200, 300, 400, 500].map((a) => mid(a, a + 100)).join(', ')}; the latest: ${by(0)}; the crowd's latest: ${by(2)}; its first picture is number ${all.find((r) => r[2] > 0.3)?.[1]}`);
