@@ -37,6 +37,13 @@ spot of it can be held under a finger all the way.
 - Until somebody has once come back from a place in this browser, the head dips by itself, 1.4 s after the first place opens, and the
   record comes into sight under it for half a second (`dip` in `engine.ts`): a stranger finds HOME at once, but not that it can be pulled.
 
+### The foot line
+A place may have a line at its foot, in the thumb's reach (`DiscFoot.tsx`, `.disc-foot`): `<DiscFoot left={...} right={...} />`, last in the
+place's page. HOME between the two, going and coming, and the phone's own bar are in it. It goes after 24 px of reading down and comes
+after 28 px up, at the top and at the end; `stays` is for a place where it lies over nothing. `--disc-foot` is its height. While the
+keyboard is up it is not there; a playing video stands on it. FORUM has one, and so no HOME in
+its head.
+
 ## The default
 - **The way back is one line:** `AUTOMATIC_OPENS` in `app/lib/phone/layout-choice.ts`. `'disc'`: AUTOMATIC on a phone is the record;
   `'m'`: it is `/m` again, and the words of the LAYOUT choice follow. `check-disc-default` is then red, as it should be.

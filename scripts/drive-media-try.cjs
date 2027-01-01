@@ -58,7 +58,8 @@ async function phone(browser, which, theme, { query = '', still = false } = {}) 
     if (PART === 'film') await page.evaluate(([t, a, b]) => window.__finger?.(t, a, b), [type, x, y]).catch(() => undefined);
     await touch(type, x, y, at);
   };
-  const swipe = async (x0, y0, x1, y1, ms = 220, hold = 0) => {
+  // (`late`: the last of the way is felt so much later than the rest, as on a phone that stutters.)
+  const swipe = async (x0, y0, x1, y1, ms = 220, hold = 0, late = 0) => {
     // Each touch says when a finger would have made it: a busy computer must not turn a flick into a finger that stands still.
     const from = Date.now();
     await finger('touchStart', x0, y0, from);
@@ -67,8 +68,12 @@ async function phone(browser, which, theme, { query = '', still = false } = {}) 
       t = Math.min(1, (Date.now() - from) / ms);
       await finger('touchMove', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, from + ms * t);
     }
+    if (late > 0) {
+      await sleep(late);
+      await finger('touchMove', x1 + Math.sign(x1 - x0) * 3, y1, from + ms + late);
+    }
     if (hold > 0) await sleep(hold);
-    await finger('touchEnd', x1, y1, from + ms + hold + 4);
+    await finger('touchEnd', x1, y1, from + ms + late + hold + 4);
   };
   const tap = async (x, y) => {
     await finger('touchStart', x, y);
@@ -130,9 +135,9 @@ async function look(browser, which, theme) {
     await shot('4-one');
     const first = await title();
     say('two taps stand before one thing', first !== '');
-    await swipe(300, 400, 80, 400, 160);
+    await swipe(300, 400, 80, 400, 160, 0, 90);
     await sleep(1500);
-    say('a push brings its neighbour', (await title()) !== first, `${first} > ${await title()}`);
+    say('a push brings its neighbour, across an empty stretch and with a stutter', (await title()) !== first, `${first} > ${await title()}`);
     await shot('5-neighbour');
     const stands = () => page.evaluate(() => `level ${document.querySelector('.try-wall')?.dataset.level}, steps ${window.history.state?.tryDepth ?? 0}`);
     const levels = [await stands()];

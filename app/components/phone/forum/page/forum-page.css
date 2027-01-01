@@ -1,0 +1,400 @@
+/* FORUM on the phone, one page (ForumOnePage.tsx). Token names only (`npm run tokens`). --fp-edge is the page's own margin. */
+.fp-page,
+.fp-sheet {
+  --fp-edge: calc(var(--spacing) * 4);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.fp-small {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.35;
+}
+
+.fp-words {
+  margin: calc(var(--spacing) * 2) 0 0;
+  font-size: var(--text-display);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.fp-title {
+  margin: calc(var(--spacing) * 1) 0 calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: calc(var(--text-headline) * 1.2);
+  font-weight: inherit;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* Who, when and to whom may take two lines; the dots stand at the end of the first, however long the words are. */
+.fp-who {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+}
+
+.fp-by {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--spacing) * 2.5);
+  min-width: 0;
+}
+
+.fp-name,
+.fp-word,
+.fp-tag {
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  text-align: left;
+  color: var(--color-ink);
+}
+
+.fp-word {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The one strong colour of the place: only on what one has not seen, and on the key that sends. */
+.fp-new {
+  padding: 0 calc(var(--spacing) * 1.5);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  font-weight: inherit;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.fp-song {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 4);
+  width: calc(100% + var(--fp-edge) * 2);
+  min-height: calc(var(--spacing-tap) * 1.7);
+  margin: 0 calc(var(--fp-edge) * -1);
+  padding: 0 var(--fp-edge);
+  text-align: left;
+  font-size: var(--text-display);
+  color: var(--dye-white);
+  background: repeating-linear-gradient(var(--dye-black) 0 6px, var(--dye-nigrosine) 6px 8px);
+}
+
+.fp-song strong {
+  font-family: var(--font-strong);
+  font-weight: inherit;
+  text-decoration: underline;
+}
+
+.fp-says {
+  list-style: none;
+  margin: calc(var(--spacing) * 4) 0 0;
+  padding: 0;
+}
+
+.fp-said {
+  scroll-margin-top: calc(var(--disc-head, 0px) + var(--disc-row, 0px));
+  padding: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
+  border-top: var(--border-width-thick) dotted var(--color-ink);
+}
+
+.fp-said .fp-words {
+  margin-top: calc(var(--spacing) * 1);
+}
+
+.fp-line {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: calc(var(--spacing) * 2) 0;
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Where one writes: as large as what one reads (the site's own rule for a phone's fields takes its size from this name). */
+.fp-field {
+  --text-field-phone: var(--text-display);
+}
+
+.fp-writer {
+  margin-top: calc(var(--spacing) * 2);
+}
+
+.fp-writer > * + * {
+  margin-top: calc(var(--spacing) * 2);
+}
+
+/* A box, so that one sees where words go. It is as high as its words: the same words lie unseen under it. */
+.fp-field {
+  display: grid;
+  border: var(--border-width-line) solid var(--color-ink);
+  font-size: var(--text-display);
+  line-height: 1.5;
+}
+
+.fp-field::after {
+  content: attr(data-words);
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+
+.fp-field::after,
+.fp-field > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--spacing-tap) * 1.2);
+  padding: calc(var(--spacing) * 3);
+  font: inherit;
+}
+
+.fp-field > * {
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  color: var(--color-ink);
+  background: transparent;
+}
+
+.fp-field > ::placeholder {
+  color: var(--color-ink);
+  opacity: 1;
+}
+
+.fp-field:focus-within {
+  border-color: var(--disc-dye);
+  outline: none;
+}
+
+.fp-writer-keys {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* A writer nobody is at is one line; its keys come with the first touch. */
+.fp-writer:not(:focus-within, [data-ready]) .fp-writer-keys {
+  display: none;
+}
+
+.fp-sheet .fp-writer .fp-writer-keys {
+  display: flex;
+}
+
+.fp-send {
+  min-width: calc(var(--spacing-tap) * 2.4);
+  min-height: calc(var(--spacing-tap) * 1.1);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+.fp-send:disabled {
+  color: var(--color-ink);
+  background: transparent;
+  border: var(--border-width-line) dotted var(--color-ink);
+}
+
+.fp-post {
+  margin: 0 calc(var(--fp-edge) * -1);
+  padding: calc(var(--spacing) * 5) var(--fp-edge) calc(var(--spacing) * 6);
+  /* Two grooves of the record between one post and the next. */
+  border-top: calc(var(--border-width-thick) * 3) double var(--color-ink);
+  scroll-margin-top: calc(var(--disc-head, 0px) + var(--disc-row, 0px));
+}
+
+.fp-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--spacing) * 28);
+  margin: 0 calc(var(--fp-edge) * -1);
+  background: radial-gradient(circle, var(--color-ink) 0 1.5px, transparent 1.5px) 0 0 / 8px 8px;
+}
+
+.fp-band span {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  background: var(--color-paper);
+}
+
+.fp-row {
+  display: block;
+  width: calc(100% + var(--fp-edge) * 2);
+  margin: 0 calc(var(--fp-edge) * -1);
+  padding: calc(var(--spacing) * 0.75) var(--fp-edge);
+  text-align: left;
+  border-top: var(--border-width-line) solid var(--color-ink);
+}
+
+/* One line each, so that the cover stays short: the whole name stands on the post below. */
+.fp-row strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+
+.fp-row {
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+/* What is new, said in the place's colour; between two of its lines the paper shows. */
+.fp-row + .fp-row {
+  border-top-color: var(--color-paper);
+}
+
+/* Who and when, on one line: a long name gives way, the time stands. */
+.fp-row-small {
+  display: flex;
+  gap: 1ch;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fp-row-small > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fp-row-small > :last-child {
+  flex: none;
+}
+
+.fp-cover > .fp-small {
+  margin-bottom: calc(var(--spacing) * 1);
+  line-height: 1.2;
+}
+
+.fp-cover {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+/* (Underlined, as everything here that can be touched.) */
+a.fp-name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* One line, however long it is. */
+.fp-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: var(--spacing-tap);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fp-pinned {
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  font-weight: inherit;
+  text-decoration: underline;
+}
+
+/* What is reached for and not shown: three dots at the end of somebody's line, as large as a thumb. */
+.fp-dots {
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  flex: none;
+  font-family: var(--font-strong);
+  font-size: var(--text-headline);
+  line-height: 1;
+  text-align: right;
+  color: var(--color-ink);
+}
+
+/* Pictures go from edge to edge. */
+.fp-picture {
+  margin: 0 calc(var(--fp-edge) * -1);
+  background: var(--dye-black);
+}
+
+.fp-picture img {
+  display: block;
+  width: 100%;
+  max-height: 72dvh;
+  object-fit: contain;
+}
+
+.fp-picked {
+  display: block;
+  max-width: 100%;
+  max-height: 32dvh;
+}
+
+.fp-words a {
+  display: inline;
+  text-decoration: underline;
+}
+
+.fp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 4);
+  margin: 0;
+}
+
+.fp-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-title);
+}
+
+.fp-end {
+  display: block;
+  height: 1px;
+}
+
+.fp-more > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+
+/* On the page MORE comes with the first touch, as the keys do. */
+.fp-writer:not(:focus-within, [data-ready]) .fp-more:not([open]) {
+  display: none;
+}
+
+.fp-sheet .fp-writer .fp-more {
+  display: block;
+}
+
+.fp-moderator {
+  padding-top: calc(var(--spacing) * 4);
+  border-top: var(--border-width-thick) dotted var(--color-ink);
+}
+
+.fp-waiting {
+  flex: none;
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
+  white-space: nowrap;
+  color: var(--disc-on-dye);
+  background: var(--disc-dye);
+}
+
+:is(.fp-page, .fp-sheet) :is(button, a, summary):focus-visible {
+  outline: var(--border-width-thick) solid var(--color-ink);
+  outline-offset: calc(var(--border-width-thick) * -1);
+}
