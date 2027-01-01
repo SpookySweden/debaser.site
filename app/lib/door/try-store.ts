@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { tidyName } from './try-people';
 
 /**
  * The door's two sketches, `?try=a` and `?try=b` (`?try=off` ends it). Nobody sees them without that word in the address.
@@ -72,7 +73,8 @@ export const walk = (patch: Partial<Draft>) => {
 /** In: what was gathered on the walk, or somebody who was here before. */
 export function comeIn(who?: Partial<Me> & { name: string }) {
   const before = read();
-  const { name, picture, song } = before.draft;
+  const { picture, song } = before.draft;
+  const name = tidyName(before.draft.name).toUpperCase();
   const me: Me = who === undefined ? { name, dye: dyeFor(name), picture, words: '', song, kept: true } : { dye: dyeFor(who.name), picture: null, words: '', song: null, kept: true, ...who };
   keep({ ...before, me, draft: EMPTY });
 }

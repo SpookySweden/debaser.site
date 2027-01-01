@@ -36,7 +36,7 @@ type Lies = { x: number; y: number; R: number };
 
 /** Where the record lies at a step. On a phone it makes room for what one looks through. */
 function restOf(step: Step, w: number, h: number, panel: number): Lies {
-  if (w > h) return { x: w * 0.74, y: h / 2, R: h * 0.56 };
+  if (w > h) return { x: w * 0.78, y: h / 2, R: h * 0.56 };
   const low = h < 560;
   if (step === 'name') return low ? { x: w / 2, y: HEAD + (h - panel - HEAD) / 2, R: w * 0.7 } : { x: w / 2, y: HEAD_FIRST + w * 0.7, R: w * 0.7 };
   if (step === 'key') return { x: w / 2, y: HEAD + (h - panel - HEAD) / 2, R: Math.max(40, Math.min(w * 0.42, (h - panel - HEAD) / 2 - 8)) };

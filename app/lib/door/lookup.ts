@@ -1,6 +1,7 @@
 import type { ImageResult } from '../watch/chat-images';
 import { webSessionHeaders } from '../web/web-session';
 import type { Picture, Song } from './try-store';
+import { SONGS } from './try-people';
 import { MOVING, STILL, type FreePicture } from './try-pictures';
 
 /**
@@ -46,7 +47,8 @@ function free(words: string, look: Look): Found<Picture> {
 }
 
 export async function lookUpPictures(words: string, look: Look): Promise<Found<Picture>> {
-  for (const source of [() => ours(words, look), ...(look === 'picture' ? [() => openverse(words)] : [])]) {
+  // (Openverse first for what stands still: it can leave out what is for adults, and Commons can't.)
+  for (const source of [...(look === 'picture' ? [() => openverse(words)] : []), () => ours(words, look)]) {
     const found = await source().catch(() => null);
     if (found !== null && found.things.length > 3) return found;
   }
@@ -58,6 +60,7 @@ type AppleAnswer = { results?: { trackName?: string; artistName?: string; artwor
 /** Songs by name or maker, each with half a minute to hear. */
 export async function lookUpSongs(words: string): Promise<Found<Song>> {
   const answer = (await ask(`https://itunes.apple.com/search?media=music&entity=song&explicit=No&limit=24&country=GB&term=${encodeURIComponent(words)}`).catch(() => null)) as AppleAnswer | null;
+  if (answer === null) return { things: [...SONGS], from: 'The search does not answer now: songs from here' };
   const seen = new Set<string>();
   const things = (answer?.results ?? []).flatMap((each) => {
     const key = `${each.trackName?.replace(/\s*[([].*$/, '')} ${each.artistName}`.toLowerCase();

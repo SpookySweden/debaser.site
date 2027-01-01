@@ -211,7 +211,8 @@
 .door-label input {
   width: 84%;
   min-height: calc(var(--spacing-tap) * 1.3);
-  font-size: calc(var(--text-5xl) * 0.85) !important;
+  --text-field-phone: calc(var(--text-5xl) * 0.85);
+  font-size: var(--text-field-phone);
   line-height: 1;
   color: var(--dye-black);
   caret-color: var(--dye-black);
@@ -226,7 +227,8 @@
 }
 
 .door-label input[data-long] {
-  font-size: var(--text-headline) !important;
+  --text-field-phone: var(--text-headline);
+  font-size: var(--text-field-phone);
 }
 
 .door-head {
@@ -359,7 +361,8 @@
   margin: 0 calc(var(--spacing) * 4);
   min-height: calc(var(--spacing-tap) * 1.15);
   padding: 0 calc(var(--spacing) * 3);
-  font-size: var(--text-display) !important;
+  --text-field-phone: var(--text-display);
+  font-size: var(--text-field-phone);
   color: var(--color-ink);
   background: var(--color-paper);
   border: var(--border-width-line) solid currentColor;
@@ -444,6 +447,7 @@
 }
 
 .door-look-songs[data-how='grid'] .door-things button {
+  min-height: max-content;
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 3);
@@ -469,7 +473,6 @@
 }
 
 .door-look-song em {
-  width: fit-content;
   padding: 0 calc(var(--spacing) * 2);
   font-style: normal;
   color: var(--dye-black);
@@ -484,19 +487,20 @@
   gap: calc(var(--spacing) * 4);
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  padding: calc(var(--spacing) * 2) 50%;
+  --one: min(74vw, 43dvh, 24rem);
+  padding: calc(var(--spacing) * 2) calc(50% - var(--one) / 2);
 }
 
 .door-look[data-how='riffle'] .door-things button {
   flex: none;
-  width: min(66vw, 40dvh, 22rem);
+  width: var(--one);
   scroll-snap-align: center;
   border: var(--border-width-thick) solid var(--dye-black);
   outline: var(--border-width-line) solid var(--color-ink);
 }
 
-.door[data-low] .door-look[data-how='riffle'] .door-things button {
-  width: min(44vw, 24dvh);
+.door[data-low] .door-look[data-how='riffle'] .door-things {
+  --one: min(46vw, 34dvh);
 }
 
 .door-look[data-how='riffle'] .door-look-song {
@@ -512,6 +516,10 @@
 .door-sheet .door-look {
   flex: none;
   margin: 0 calc(var(--spacing) * -4);
+}
+
+.door-sheet .door-look[data-how='riffle'] .door-things {
+  --one: min(62vw, 34dvh, 18rem);
 }
 
 .door-sheet .door-look[data-how='grid'] .door-things {
@@ -646,7 +654,8 @@
 .door-sleeve input {
   width: 100%;
   min-height: calc(var(--spacing-tap) * 1.3);
-  font-size: var(--text-4xl) !important;
+  --text-field-phone: var(--text-4xl);
+  font-size: var(--text-field-phone);
   color: var(--color-ink);
   caret-color: var(--color-ink);
   background: transparent;
@@ -654,7 +663,8 @@
 }
 
 .door-sleeve input[data-long] {
-  font-size: var(--text-headline) !important;
+  --text-field-phone: var(--text-headline);
+  font-size: var(--text-field-phone);
 }
 
 .door-sleeve input::placeholder {
@@ -970,11 +980,13 @@
 }
 
 .door-in-place.door-name {
-  font-size: calc(var(--text-5xl) * 1.1) !important;
+  --text-field-phone: calc(var(--text-5xl) * 1.1);
+  font-size: var(--text-field-phone);
 }
 
 .door-in-place.door-words {
-  font-size: var(--text-headline) !important;
+  --text-field-phone: var(--text-headline);
+  font-size: var(--text-field-phone);
 }
 
 .door-in-place {
@@ -1044,9 +1056,24 @@ button.door-person-face {
   text-align: left;
 }
 
+.door-song:has(img) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  row-gap: calc(var(--spacing) * 2);
+}
+
+.door-song:has(img) p {
+  order: 1;
+}
+
+.door-song:has(img) .door-play {
+  order: 2;
+}
+
 .door-song img {
-  flex: none;
-  width: calc(var(--spacing-tap) * 1.9);
+  grid-row: span 2;
+  width: calc(var(--spacing-tap) * 2.6);
   aspect-ratio: 1;
 }
 
@@ -1295,7 +1322,7 @@ button.door-person-face {
     right: auto;
     top: 6dvh;
     left: 4vw;
-    width: 42vw;
+    width: 37vw;
   }
 
   .door-a .door-title {
@@ -1312,13 +1339,18 @@ button.door-person-face {
     left: 4vw;
     right: auto;
     bottom: 6dvh;
-    width: 42vw;
+    width: 37vw;
     background: none;
     border: 0;
   }
 
   .door-a:is([data-step='face'], [data-step='song']) .door-panel {
     top: 14dvh;
+  }
+
+  .door-a[data-step='key'] .door-panel {
+    top: 32dvh;
+    bottom: auto;
   }
 
   .door-a :is(.door-asks, .door-look-kinds, .door-look-words, .door-look-from) {
@@ -1331,7 +1363,7 @@ button.door-person-face {
     margin-inline: 0;
   }
 
-  .door-look[data-how='grid'] .door-things {
+  .door-look:not(.door-look-songs)[data-how='grid'] .door-things {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
@@ -1399,7 +1431,8 @@ button.door-person-face {
   }
 
   .door-person-a .door-name {
-    font-size: calc(var(--text-5xl) * 1.7) !important;
+    --text-field-phone: calc(var(--text-5xl) * 1.7);
+  font-size: var(--text-field-phone);
   }
 
   .door-people {

@@ -155,8 +155,9 @@ export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | nul
             )}
             <span className="door-look-song">
               <strong>{each.title}</strong>
-              <span>{each.credit}</span>
-              {how === 'grid' && heard !== null && heard === each.hear ? <em>NOW PLAYING</em> : null}
+              <span>
+                {how === 'grid' && heard !== null && heard === each.hear ? <em>PLAYING</em> : null} {each.credit}
+              </span>
             </span>
           </>
         )}

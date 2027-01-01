@@ -50,10 +50,16 @@ async function desk(browser) {
 }
 const door = (page) => page.waitForSelector('.door [data-door-name]', { timeout: 90000 });
 
+/** In a film the pictures are the sketch's own free ones, so that no search is asked again and again for a film. */
+const filming = PART === 'film' || PART === 'deskfilm';
+async function ownPictures(page) {
+  for (const search of ['**/api.openverse.org/**', '**/api/watch/images**']) await page.route(search, (route) => route.abort());
+}
+
 /** What was found, once it is there. */
 const found = async (page) => {
   await page.waitForSelector('[data-door-things]:not([data-waiting]) [data-door-thing]', { timeout: 30000 });
-  await sleep(1100);
+  await sleep(filming ? 500 : 1100);
 };
 const press = (page, what) => page.locator(what).last().click();
 
@@ -147,6 +153,8 @@ const PARTS = {
     await page.waitForSelector('[data-door-person="me"]');
     await sleep(1600);
     await look(page, 'own');
+    ok('the name is written as it was at the door', (await page.locator('[data-door-person="me"] textarea').first().inputValue()) === 'MARA');
+    ok('the moving face has a still one for among others, and it is small', await page.evaluate(() => { const still = JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).me.picture.still; return still !== null && still.length * 0.75 < 20000 ? Math.round(still.length * 0.75) : 0; }) > 0, `${await page.evaluate(() => Math.round(JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).me.picture.still.length * 0.75))} bytes`);
     const own = await small(page, '.door-person[data-own]');
     ok('everything on one’s own page is a thumb high', own.length === 0, own.join(', '));
     await dress(page, (name) => look(page, name));
@@ -202,6 +210,7 @@ const PARTS = {
 
   async film(browser) {
     const { page, cdp, go } = await phone(browser, { signedIn: false, dpr: 1 });
+    await ownPictures(page);
     await go(`/m/disc?try=${TRY}`);
     await door(page);
     await filmed(browser, page, cdp, { maxWidth: 585, maxHeight: 1266 }, async () => {
@@ -222,6 +231,7 @@ const PARTS = {
   async deskfilm(browser) {
     const { page, cdp, go } = await desk(browser);
     // (A development server makes a page the first time it is asked for: not in the film.)
+    await ownPictures(page);
     await go('/profile/sol?try=off');
     await sleep(1500);
     await go(`/forum?try=${TRY}`);
@@ -371,7 +381,7 @@ async function filmOf(browser, frames) {
     console.error(`drive-door: no part ${PART}`);
     process.exit(2);
   }
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: args.includes('--gpu') ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     await PARTS[PART](browser);
   } catch (error) {
