@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { feelNotch } from '../../../../lib/disc/feel';
-import { ALL, inPart, KIND_WORDS, lengthWords, like, mixed, PLACES, type Part, type Thing } from './data';
+import { ALL, inPart, KIND_WORDS, lengthWords, like, mixed, PLACES, playingFirst, startsAtOnce, type Part, type Thing } from './data';
 import { actOf, Cover, Foot, Screen, useOpen, useSteps } from './shared';
 
 /** A word of a thing that can be held: everything after it then has it too. */
@@ -35,7 +35,7 @@ type Place = { list: Thing[]; at: number; held: string | null; before: { list: T
 export default function TryHold({ part }: { part: Part }) {
   const key = `a:${part}`;
   const among = useMemo(() => ALL.filter((thing) => inPart(thing, part)), [part]);
-  const [place, setPlace] = useState<Place>(() => (PLACES.get(key) as Place | undefined) ?? { list: mixed(among), at: 0, held: null, before: null, n: 0 });
+  const [place, setPlace] = useState<Place>(() => (PLACES.get(key) as Place | undefined) ?? { list: playingFirst(mixed(among)), at: 0, held: null, before: null, n: 0 });
   const [near, setNear] = useState(place.at);
   const roll = useRef<HTMLDivElement>(null);
   const at = useRef(place.at);
@@ -108,7 +108,7 @@ export default function TryHold({ part }: { part: Part }) {
       {/* (Another list is another roll: one that snaps goes back to what it last stood at when things are put in before it.) */}
       <div key={place.n} ref={roll} className="try-roll" data-scroll-pane={pane} onScroll={scrolled} tabIndex={0} aria-label="One thing after another">
         {place.list.slice(0, 400).map((thing, index) => (
-          <article key={thing.id} className="try-one" aria-label={thing.title} inert={index !== near}>
+          <article key={thing.id} className="try-one" data-starts={startsAtOnce(thing) || undefined} aria-label={thing.title} inert={index !== near}>
             {Math.abs(index - near) > 2 ? null : (
               <>
                 <button type="button" className="try-one-pic" onClick={() => open(thing)} aria-label={`${actOf(thing)} ${thing.title}`} data-explain="Plays or opens this. What you were looking at stays where it is." data-tall={thing.h !== undefined && thing.w !== undefined && thing.h > thing.w * 1.15 ? true : undefined}>

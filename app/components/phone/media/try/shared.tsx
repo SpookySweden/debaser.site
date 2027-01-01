@@ -105,6 +105,7 @@ export function Screen({ thing, onClose }: { thing: Thing; onClose: () => void }
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {picture ? <img src={thing.pic} alt={thing.title} referrerPolicy="no-referrer" /> : null}
       </div>
+      {thing.platform === 'kino' ? <p className="try-screen-hint">Stands still? Press the play key in the picture.</p> : null}
       <div className="try-screen-line">
         <p>{thing.title}</p>
         <button type="button" onClick={onClose} data-explain="Stops this and goes back to where you were.">

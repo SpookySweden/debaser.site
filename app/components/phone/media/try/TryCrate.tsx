@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { feelNotch } from '../../../../lib/disc/feel';
-import { ALL, factsOf, inPart, like, openedBefore, PLACES, shuffled, type Part, type Thing } from './data';
+import { ALL, factsOf, inPart, like, openedBefore, PLACES, playingFirst, shuffled, startsAtOnce, type Part, type Thing } from './data';
 import { actOf, Cover, Foot, Screen, useOpen, useSteps, useStill } from './shared';
 
 /** One thing standing in the crate: a sleeve, or the divider before a run of them. */
@@ -47,7 +47,7 @@ function stood(runs: readonly { label: string; things: readonly Thing[] }[], nam
 }
 
 function firstCrate(part: Part): Crate {
-  const among = shuffled(ALL.filter((thing) => inPart(thing, part)));
+  const among = playingFirst(shuffled(ALL.filter((thing) => inPart(thing, part))));
   const used = new Set<string>();
   const take = (fits: (thing: Thing) => boolean) => {
     const things = among.filter((thing) => !used.has(thing.id) && fits(thing)).slice(0, PER);
@@ -95,6 +95,7 @@ const Standing = memo(function Standing({ card, index, near, onPress, refer }: {
       type="button"
       className={thing === null ? 'try-divider' : 'try-stand'}
       data-tab={card.section % 3}
+      data-starts={(thing !== null && startsAtOnce(thing)) || undefined}
       style={{ zIndex: 1000 - index }}
       tabIndex={near || thing === null ? 0 : -1}
       aria-hidden={!near && thing !== null ? true : undefined}

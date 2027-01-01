@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The three MEDIA sketches (`/m/disc/media?try=a|b|c`), driven as a phone against a LOCAL mock dev server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-try.cjs --part <look|feel|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-try.cjs --part <look|feel|play|film> [--only a] [--theme dark|default] [--out <folder>] [--width 390]
  * look   every step of each, a picture of each, and what must hold (no sideways scroll, one tap plays, back at the same spot)
  * feel   frames while moving, the processor slowed four times
+ * play   PLAY on the film in front, with the real outside player: whether its clock runs (at home only, muted; not on GitHub)
  * film   a thumb finding something, as an MP4 (the finger is drawn for the film only)
  * The sketches run side by side, each in its own context. Throwaway with them.
  */
@@ -103,6 +104,7 @@ async function look(browser, which, theme) {
   await covers(page);
   await shot('1-open');
   const mid = WIDTH / 2;
+  if (which !== 'b') say('what stands in front runs from one touch', (await page.locator(which === 'a' ? '.try-one:not([inert])' : '.try-stand:not([aria-hidden])').first().getAttribute('data-starts')) !== null, await title());
   if (which === 'a') {
     const first = await title();
     await swipe(mid, HEIGHT * 0.6, mid, HEIGHT * 0.3, 130);
@@ -270,6 +272,54 @@ async function feel(browser, which, theme) {
   await p.context.close();
 }
 
+async function play(browser, which, theme) {
+  const p = await phone(browser, which, theme);
+  const { page } = p;
+  // (Hosts only: an outside player's addresses are nobody's business in a log.)
+  const clock = async () => (await Promise.all(page.frames().map((frame) => Promise.race([frame.evaluate(() => [...document.querySelectorAll('video')].map((v) => ({ at: Math.round(v.currentTime * 10) / 10, paused: v.paused, muted: v.muted, touched: navigator.userActivation?.hasBeenActive, seen: document.visibilityState }))).catch(() => []), sleep(1500).then(() => [])])))).flat()[0] ?? null;
+  const over = () => page.evaluate(() => {
+    const box = document.querySelector('.try-screen-box')?.getBoundingClientRect();
+    if (box === undefined) return 'no player';
+    return document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2).slice(0, 4).map((each) => `${each.tagName}.${String(each.className).slice(0, 24)}`).join(' > ');
+  });
+  await sleep(2500);
+  await covers(page);
+  const wanted = opt('--find', '');
+  if (wanted !== '') {
+    await p.tapOn('.try-find-key');
+    await page.keyboard.type(wanted, { delay: 30 });
+    await sleep(500);
+    await p.tapOn('.try-find li button');
+    await sleep(1800);
+  }
+  const name = which === 'b' ? 'the wall' : await p.title();
+  if (which === 'b') for (let n = 0; n < 3; n += 1) {
+    await p.tap(WIDTH / 2, 400);
+    await sleep(1500);
+  } else await p.tapOn(which === 'a' ? '.try-one:not([inert]) .try-one-pic' : '.try-stand:not([aria-hidden])');
+  const seen = [];
+  for (let n = 0; n < 6; n += 1) {
+    await sleep(3000);
+    seen.push(await clock());
+  }
+  let last = seen[seen.length - 1];
+  // Stood still: how many touches on the player it takes, adverts shut as they open.
+  let adverts = 0;
+  p.context.on('page', (other) => {
+    adverts += 1;
+    other.close().catch(() => undefined);
+  });
+  for (let n = 1; n <= 4 && (last === null || last.at < 1); n += 1) {
+    await p.tapOn('.try-screen-box');
+    await sleep(5000);
+    last = await clock();
+    console.log(`TOUCH  ${which}: after ${n} on the player: ${last === null ? '-' : `${last.at}${last.paused ? ' paused' : ''}`}, ${adverts} advert(s)`);
+  }
+  ok(`${which}: PLAY runs the film in front`, seen.some((each) => each !== null && each.at > 2), `${name}: ${seen.map((each) => (each === null ? '-' : `${each.at}${each.paused ? ' paused' : ''}`)).join(', ')}; ${JSON.stringify(last)}; over the player's middle: ${await over()}`);
+  await p.shot('play');
+  await p.context.close();
+}
+
 async function film(browser, which, theme) {
   const p = await phone(browser, which, theme);
   const { page, cdp, swipe, tap, tapOn } = p;
@@ -424,8 +474,8 @@ async function film(browser, which, theme) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: args.includes('--gpu') ? [] : ['--use-angle=swiftshader'] });
-  const run = { look, feel, film }[PART];
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
+  const run = { look, feel, play, film }[PART];
   const jobs = THEMES.flatMap((theme) => ONLY.map((which) => [which, theme]));
   const one = ([which, theme]) => run(browser, which, theme).catch((error) => ok(`${which} ${theme}: ran to its end`, false, error.message.slice(0, 400)));
   // What is timed goes alone; what is only looked at goes three at a time.

@@ -83,10 +83,18 @@ function lot(id: string, day: number): number {
   return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
 }
 
+/** Runs from one touch: YouTube takes the order to start. VidLink (KINO's films here) starts by chance and takes no orders. */
+export const startsAtOnce = (thing: Thing): boolean => thing.platform === 'youtube' && thing.embed !== undefined;
+/** What one meets first must play when it is touched: the first film that does stands in front, the rest keep their order. */
+export function playingFirst(things: readonly Thing[]): Thing[] {
+  const first = things.find((thing) => startsAtOnce(thing) && thing.kind === 'film') ?? things.find(startsAtOnce);
+  return first === undefined ? [...things] : [first, ...things.filter((thing) => thing !== first)];
+}
+
 /** Good to meet first: a large cover, a name one can read, something known about it. */
 function worth(thing: Thing): number {
   const size = Math.min(thing.w ?? 0, thing.h ?? 0);
-  return (size >= 300 ? 0.5 : size >= 170 ? 0.15 : 0) + (/^[\x20-\u024f]+$/.test(thing.title) ? 0.3 : 0) + Math.min(3, thing.words.length) * 0.1 + (thing.title.length < 50 ? 0.15 : 0);
+  return (size >= 300 ? 0.5 : size >= 170 ? 0.15 : 0) + (/^[\x20-\u024f]+$/.test(thing.title) ? 0.3 : 0) + Math.min(3, thing.words.length) * 0.1 + (thing.title.length < 50 ? 0.15 : 0) + (startsAtOnce(thing) ? 0.4 : 0);
 }
 
 export const DAY = Math.floor(Date.now() / 86400000);
