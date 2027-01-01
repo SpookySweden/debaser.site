@@ -1,9 +1,8 @@
 import { mix, pixel } from '../engine';
 import { heartShareAt, spreadAt, WIDTH } from './cosmology';
-import { growthAt } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massSide } from './drawing-in';
 import { LIT_FROM } from './hole-look';
-import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
+import { FALL, fallFrom, H, LAST_SWALLOW, movesAt, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { add, begin, done, lay } from './one-hole-fast';
 import { brightOf, layList, type Laid, putDot, cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
@@ -64,7 +63,7 @@ function fillIn(at: Moment, cycle: Cycle & HolePlaces, f: number, flat: boolean,
   const n = cycle.holes.length;
   if (at.x.length !== n) Object.assign(at, { x: new Float64Array(n), y: new Float64Array(n), mass: new Float64Array(n), share: new Float64Array(n) });
   Object.assign(at, { cycle, f, flat, side: massSide(cycle) });
-  const g = growthAt(f);
+  const g = movesAt(cycle.n, f);
   for (let q = 0; q < (only?.length ?? n); q += 1) {
     const k = only === null ? q : only[q];
     at.x[k] = cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1];
@@ -630,7 +629,7 @@ function fellThere(cycle: Cycle & HolePlaces, meals: Meals, body: Body, n: numbe
   const [x, y] = [meals.from[i * 2], meals.from[i * 2 + 1]];
   if (flat === null) return { x, y };
   const k = body.holes[n];
-  const g = growthAt(t);
+  const g = movesAt(cycle.n, t);
   const side = massSide(cycle);
   const X = side * (cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1]) + body.sx[n];
   const Y = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1] + body.sy[n];

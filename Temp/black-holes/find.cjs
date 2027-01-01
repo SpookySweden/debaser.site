@@ -1,4 +1,4 @@
-// The live map's own meetings of two holes, universe by universe: when, how heavy each is, how well they feed, and which galaxies fall to them just before. node Temp/black-holes/find.cjs <from> <to>
+// The live map's own meetings of two holes, universe by universe: when, how heavy each is, how well they feed, and which galaxies fall to them just before. node Temp/black-holes/find.cjs <from> <to> (8 of them: about a minute)
 'use strict';
 const { page } = require('./kit.cjs');
 const [from, to] = process.argv.slice(2).map(Number);
