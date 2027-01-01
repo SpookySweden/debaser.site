@@ -11,7 +11,7 @@ import { askSounds, useList } from './use-lists';
 import { useHeld } from './use-held';
 
 /** RADIO and READ ALOUD: what one hears for hours, so "where was I" stands first. A touch plays it and shows its parts. */
-export default function Sounds({ of, hearing, onPressed }: { of: 'radio' | 'aloud'; hearing: Hearing; onPressed: (sound: Sound) => void }) {
+export default function SoundShelves({ of, hearing, onPressed }: { of: 'radio' | 'aloud'; hearing: Hearing; onPressed: (sound: Sound) => void }) {
   const [sort, setSort] = useHeld(`sounds:${of}`, 'loved');
   const list = useList<Sound>(`${of}:${sort}`, (page, signal) => askSounds({ of, sort }, page, signal), true);
   const things = useMemo(() => onceEach(list.things), [list.things]);

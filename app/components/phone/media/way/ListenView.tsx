@@ -10,7 +10,7 @@ import { keepPart, keptNow } from './kept';
 import Music from './Music';
 import { startWatching, stopWatching, type Now } from './player';
 import Showing from './Showing';
-import Sounds from './Sounds';
+import SoundShelves from './SoundShelves';
 import type { Sound } from './sounds';
 import { useSteps } from './steps';
 import type { Watch } from './things';
@@ -87,7 +87,7 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
           </button>
         ))}
       </nav>
-      {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <Sounds key={part} of={part} hearing={hearing} onPressed={show} />}
+      {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <SoundShelves key={part} of={part} hearing={hearing} onPressed={show} />}
       {finding ? <FindListen part={part} today={today} hearing={hearing} play={play} onPressed={show} /> : null}
       {open !== null ? <HearingNow sound={open.sound} hearing={hearing} /> : null}
       {video !== null ? <Showing now={video.now} near={video.near} today={today} onChange={(next) => play(next, [video.now.thing, ...video.near])} onWord={null} /> : null}
