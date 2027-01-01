@@ -35,6 +35,8 @@ const drawnOfRecord = (page) => page.evaluate(() => {
 const near = (page, want, ms = 4000) => until(async () => (await page.getAttribute('[data-disc]', 'data-near')) === want, ms);
 const scrolled = (page) => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]')?.scrollTop ?? -1));
 const armed = (page) => until(() => page.evaluate(() => document.querySelector('.disc-page[data-up][data-disc-top]') !== null), 3000);
+/** Somebody who has come back to the record before: it does not show itself to them any more (`scroll` holds that it does, once, to others). */
+const notNew = (context) => context.addInitScript(() => window.localStorage.setItem('debaser.disc.returned.v1', '1'));
 /** A finger that goes from one place to another and stays there. */
 async function hold(touch, from, to, ms = 300) {
   await touch('touchStart', ...from);
@@ -103,7 +105,8 @@ const PARTS = {
   },
 
   async inside(browser) {
-    const { page, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
+    const { context, page, go, say } = await phone(browser, { width: WIDTH, height: HEIGHT });
+    await notNew(context);
     for (const [first, count] of Object.entries(PLACES[opt('--side', 'A')])) {
       await go(`/m/disc/${first}`);
       await sleep(400);
@@ -314,6 +317,7 @@ const PARTS = {
   async sizes(browser) {
     for (const [width, height] of [[360, 640], [390, 844], [844, 390]]) {
       const { page, context, go } = await phone(browser, { width, height });
+      await notNew(context);
       await go('/m/disc/music?tab=files');
       await page.click('button[aria-label="Play DRIVE SONG 1"]');
       // The longest name, with every word a head can have: PAUSE, BACK and HOME.

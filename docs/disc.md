@@ -34,7 +34,8 @@ spot of it can be held under a finger all the way.
   style sheet leaves that one direction to us (`touch-action: pan-down`), so scrolling never waits for our code; Safari, which lacks it, is
   asked by a touch listener instead.
 - **Going in again** shows the page where it was left, by its address, for the visit (`use-kept-scroll.ts`).
-- The first time in a browser the head dips once, to show that it can be pulled.
+- Until somebody has once come back from a place in this browser, the head dips by itself, 1.4 s after the first place opens, and the
+  record comes into sight under it for half a second (`dip` in `engine.ts`): a stranger finds HOME at once, but not that it can be pulled.
 
 ## The default
 - **The way back is one line:** `AUTOMATIC_OPENS` in `app/lib/phone/layout-choice.ts`. `'disc'`: AUTOMATIC on a phone is the record;
@@ -69,7 +70,7 @@ spot of it can be held under a finger all the way.
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
 top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the way home says HOME;
-what can be pressed on the record is underlined; the song's page has a plain bar beside the record one turns.
+what can be pressed on the record is underlined, HOME has a key's edge and PAUSE the place's colour, so that one doesn't press the other; the song's page has a plain bar beside the record one turns.
 
 ## Rules
 - A page's scroll never turns anything and never brings the record. Turning never opens; a tap or a pull does.
