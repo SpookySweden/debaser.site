@@ -25,7 +25,7 @@ const PLANTS = {
   'HOME is never taken': ['cyclical/dive.ts', 'fate: fateAt(cycle, own, newFate()), n,', 'fate: ((fate) => { if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return fate; })(fateAt(cycle, own, newFate())), n,'],
   'HOME says nothing of its stage': ['cyclical/sim.ts', 'const stage = ` · ${stageWord(', "const stage = home ? '' : ` · ${stageWord("],
   'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(', 'const great = home ? null : greatLine('],
-  'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
+  'HOME has no stream': ['cyclical/sim.ts', 'one: (i) => flags !== null && (', 'one: (i) => i === homeDotOf(cycle) || flags !== null && ('],
   'the blue waits for a hover': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);'],
   'with motion off the blue is never worked out': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);\n  if (env.still !== true) greatAhead(state.cycle);'],
   // (Since ONE LIFE all of HOME's patches live one life in `rails.ts`, whichever dot is asked: broken there.)
@@ -180,37 +180,34 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2
     ok(doors.length > 1 && gone === 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} still there once its own was taken)`);
     ok(said === 0, `and the pointer says the same of each (${said} do not)`);
   }
-  // HOME's stream: the last minute and a half before its hole has it. (Drawn in the older look, where galaxies are taken in streams.)
-  const { DARK } = at('cyclical/darkmatter');
-  const wasLook = DARK.look;
-  DARK.look = 'goo';
+  // HOME's stream: the last minute and a half before its hole has it. (ONE BLACK HOLE, 1 January 2027: it falls star by star, drawn at its hole and not by the web; each star laid is asked whose it is.)
   const home = S.homeDotOf(cycle);
   now = moment(N, cycle.swallow[home] - 0.02);
   const cosmos = S.cyclicalEngine.init(env, values);
   // (In this cycle the edge of the dark would take it, with no stream, THE DRAWING IN: given to its hole, as every galaxy a hole takes.)
-  cosmos.cycle.by.fill(0);
+  // (A cycle of its own for it: what each hole takes is worked out once for a cycle, and kept.)
+  cosmos.cycle = { ...cosmos.cycle, by: cosmos.cycle.by.slice().fill(0) };
   S.cyclicalEngine.step(cosmos, values, env);
   const cam = S.camForDot(cosmos, home, 6, w / 2, h / 2, env);
   Object.assign(cosmos.root.cam, cam);
   Object.assign(cosmos.root.camTo, cam);
   const look = () => { px.fill(0); S.cyclicalEngine.render(cosmos, values, px, palette, env); return px.slice(); };
   S.cyclicalEngine.step(cosmos, values, env);
-  // (Every other galaxy's hole put off, for the picture's eyes only: HOME's is the one stream there is.)
-  const { STREAMS } = at('cyclical/stream-look');
-  const kept = cosmos.cycle.swallow.slice();
-  cosmos.cycle.swallow.fill(0.84);
-  cosmos.cycle.swallow[home] = kept[home];
-  look();
+  const ONE = at('cyclical/one-hole');
+  const { layDots } = ONE;
+  const stars = new Set();
+  ONE.layDots = (onto, W, H, ground, front, size = 1, mx = 0, my = 0, seen) => {
+    const { DOTS } = ONE;
+    for (let n = 0; n < DOTS.n; n += 1) {
+      const [x, y] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
+      if (DOTS.who[n] === home + 1 && DOTS.light[n] > 0.1 && x >= 0 && y >= 0 && x < W && y < H) stars.add(y * W + x);
+    }
+    return layDots(onto, W, H, ground, front, size, mx, my, seen);
+  };
   const withIt = look();
-  const still = look().filter((p, i) => p !== withIt[i]).length;
-  STREAMS.on = false;
-  const without = look();
-  STREAMS.on = true;
-  cosmos.cycle.swallow.set(kept);
-  let cells = 0;
-  for (let i = 0; i < px.length; i += 1) if (withIt[i] !== without[i]) cells += 1;
-  DARK.look = wasLook;
-  ok(cells >= still + 3, `HOME about to be taken has its stream (${cells} cells; ${still} change by themselves)`);
+  ONE.layDots = layDots;
+  const lit = [...stars].filter((i) => withIt[i] !== 0 && (withIt[i] & 0xffffff) !== 0).length;
+  ok(at('cyclical/one-hole-map').fallingAt(cosmos.cycle, cosmos.rails.f)[home] === 1 && lit >= 3, `HOME about to be taken has its stream (${stars.size} cells of its stars, ${lit} of them lit)`);
   if (process.env.SAY) console.log('stream', cells, still);
 }
 
