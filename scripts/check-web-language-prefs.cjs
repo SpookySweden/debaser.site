@@ -1,11 +1,13 @@
 /*
  * KINO's remembered sound and subtitle languages (SPEC-language-picker.md; run by `npm run checks:web`, part of `npm run verify`):
- *   npx tsc app/lib/web/language-prefs.ts --outDir Temp/out-web-language-prefs --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
+ *   npx tsc app/lib/web/language-prefs.ts app/lib/web/embed-language.ts --outDir Temp/out-web-language-prefs --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
  * - a subtitle choice made on one episode is there on the next, and after a reload
  * - OFF is remembered, and beats the automatic subtitles
  * - with no choice made, subtitles come on only for sound known to be in another language
  * - broken or refused storage gives the defaults and nothing throws
+ * - the chosen language goes into VidSrc's address, on every episode, and into no other player's
+ * - VidLink is listed first only when English subtitles are wanted
  */
 const { join } = require('node:path');
 
@@ -55,6 +57,21 @@ const refused = () => {
 };
 same(prefs.readLanguagePrefs(refused), prefs.DEFAULT_LANGUAGE_PREFS, 'storage refused on read');
 same(prefs.rememberLanguagePrefs(refused, { subtitle: 'es' }).subtitle, 'es', 'storage refused on write');
+
+const viewer = require(join(__dirname, '..', 'Temp', 'out-web-language-prefs', 'lib', 'web', 'embed-language.js'));
+const french = { ...prefs.DEFAULT_LANGUAGE_PREFS, subtitle: 'fr' };
+for (const episode of [2, 3]) {
+  const address = `https://vidsrc.sh/embed/tv/12609/1/${episode}`;
+  same(viewer.addressForViewer(address, french), `${address}?ds_lang=fr`, `VidSrc episode ${episode} in French`);
+  same(viewer.addressForViewer(address, prefs.DEFAULT_LANGUAGE_PREFS), address, 'nothing chosen: the address as it was');
+}
+same(viewer.addressForViewer('https://vidlink.pro/tv/12609/1/2', french), 'https://vidlink.pro/tv/12609/1/2', 'VidLink takes no language');
+same(viewer.addressForViewer('https://example.com/embed/movie/1', french), 'https://example.com/embed/movie/1', 'nobody else gets it');
+
+same(viewer.vidlinkFirst(prefs.DEFAULT_LANGUAGE_PREFS, 'ja'), true, 'Japanese sound: VidLink first');
+same(viewer.vidlinkFirst(prefs.DEFAULT_LANGUAGE_PREFS, 'en'), false, 'English sound, nothing chosen: the usual order');
+same(viewer.vidlinkFirst({ ...french, subtitle: 'en' }, null), true, 'English chosen: VidLink first');
+same(viewer.vidlinkFirst(french, 'ja'), false, 'French chosen: VidSrc stays first');
 
 console.log(`PASS check-web-language-prefs: ${passed} checks`);
 process.exitCode = 0;
