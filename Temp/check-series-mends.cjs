@@ -20,12 +20,15 @@ const claim = (what, test) => {
 };
 const seconds = (count, n) => Array.from({ length: n }, () => count.second()).filter(Boolean).length;
 
+const event = (name, currentTime) => silent.vidlinkSaid(JSON.stringify({ type: 'PLAYER_EVENT', data: { event: name, currentTime, duration: 100 } }));
+const kept = () => silent.vidlinkSaid(JSON.stringify({ type: 'MEDIA_DATA', data: {} }));
+
 claim("VidLink's player speaking: what it keeps, or its events, as text or as it comes", () => {
-  assert.equal(silent.vidlinkSpoke(JSON.stringify({ type: 'MEDIA_DATA', data: {} })), true);
-  assert.equal(silent.vidlinkSpoke({ type: 'PLAYER_EVENT', data: {} }), true);
+  assert.deepEqual(kept(), { kept: true });
+  assert.deepEqual(silent.vidlinkSaid({ type: 'PLAYER_EVENT', data: { event: 'play', currentTime: 0 } }), { kept: false, event: 'play', time: 0 });
 });
 claim("what a missing episode's page also says is not speaking", () => {
-  for (const said of [JSON.stringify({ type: 'sr' }), JSON.stringify({ data: { type: 'initToParent' } }), 'junk', null, 7]) assert.equal(silent.vidlinkSpoke(said), false);
+  for (const said of [JSON.stringify({ type: 'sr' }), JSON.stringify({ data: { type: 'initToParent' } }), 'junk', null, 7]) assert.equal(silent.vidlinkSaid(said), null);
 });
 claim('a viewer who has not pressed play is never told anything', () => {
   assert.equal(seconds(silent.silenceCount(() => false), 600), 0);
@@ -44,10 +47,36 @@ claim('a press inside the player starts the count, and another starts it over (a
   assert.equal(seconds(count, silent.SILENT_SECONDS - 1), 0);
   assert.equal(count.second(), true);
 });
-claim('a player that speaks is never called silent', () => {
+claim('what it has kept quiets an untouched player', () => {
   const count = silent.silenceCount(() => true);
-  seconds(count, 10);
-  count.spoke();
+  assert.equal(count.heard(kept()), true);
+  assert.equal(seconds(count, 600), 0);
+});
+claim('a play that stays at 0:00 is called out, pressed or not, and kept progress does not hide it', () => {
+  for (const press of [true, false]) {
+    const count = silent.silenceCount(() => false);
+    if (press) count.pressed();
+    assert.equal(count.heard(event('play', 0)), false);
+    count.heard(kept());
+    count.heard(event('timeupdate', 0));
+    count.heard(event('seeked', 1200));
+    assert.equal(seconds(count, 600), 1);
+  }
+});
+claim('a clock that moves ends it for good', () => {
+  const count = silent.silenceCount(() => false);
+  count.pressed();
+  count.heard(event('play', 0));
+  assert.equal(count.heard(event('timeupdate', 1.2)), true);
+  count.pressed();
+  assert.equal(seconds(count, 600), 0);
+});
+claim('a viewer who paused never sees the line', () => {
+  const count = silent.silenceCount(() => true);
+  count.pressed();
+  count.heard(event('play', 0));
+  assert.equal(count.heard(event('pause', 0)), true);
+  count.pressed();
   assert.equal(seconds(count, 600), 0);
 });
 

@@ -17,6 +17,7 @@ import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import { FallbackEmbedKeys, VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
 import { FALLBACK_EMBED_SOURCES } from '../lib/web/embed-sources';
 import { SUBTITLE_CHOICES, vidlinkFirst } from '../lib/web/embed-language';
+import { languageName } from '../lib/web/language';
 import { useLanguagePrefs } from '../lib/web/use-language-prefs';
 
 /**
@@ -212,6 +213,11 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
             ))}
           </select>
         </label>
+      ) : null}
+      {open && vidsrc ? (
+        <p className="text-label text-ink" data-kino-languages>
+          {`${audio ? `MADE IN ${languageName(audio).toUpperCase()}. ` : ''}NO SOURCE SAYS WHICH DUBS OR SUBTITLES IT HAS FOR THIS TITLE, AND NONE CAN BE ASKED FOR A SOUND LANGUAGE.`}
+        </p>
       ) : null}
       {vidsrc && first.length > 0 ? (
         <FallbackEmbedKeys sources={first} kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />

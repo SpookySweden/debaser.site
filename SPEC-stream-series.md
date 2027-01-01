@@ -110,6 +110,8 @@ rules. Existing rows (single Archive embeds already queued) stay as they are.
 - **An episode VidLink hasn't got** sends nothing. After 45 seconds of that (`silent-episode.ts`), where a working player
   would have spoken (it has already on this page, or someone pressed inside this one), the room says so with NEXT EPISODE
   and TRY IT ON VIDSRC. A good sign, not a certain one, so it never moves on by itself. Not said with the room window shut.
+  A season or series queues from a show's MEDIA row signed out too, into the visitor's browser-only room.
+  A `play` alone is no proof (measured: said, and stayed at 0:00): only a moving time or a pause ends the count.
   Proof: Temp/check-series-mends.cjs, scripts/drive-series-mends.cjs.
 - **Limits:** a media server's episode in the floating player does not move on by itself. A show row saved before this
   has no last-aired episode, so a season still airing can include episodes still to come.

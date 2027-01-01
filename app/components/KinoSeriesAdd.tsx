@@ -10,7 +10,6 @@ import { putSeriesInRoom } from '../lib/watch/room-add';
 import { kinoSeriesLinks, showEpisodes } from '../lib/watch/series';
 import type { WatchLink } from '../lib/watch/types';
 import { EMBED_SOURCES, FALLBACK_EMBED_SOURCES } from '../lib/web/embed-sources';
-import { useAuth } from './AuthProvider';
 
 /**
  * A KINO show's season or whole series into a queue, as one folded block (SPEC-stream-series.md). On MEDIA it goes into
@@ -42,7 +41,6 @@ export default function KinoSeriesAdd({
   lastAired: readonly [number, number] | undefined;
   keys?: (seriesTitle: string, links: WatchLink[]) => ReactNode;
 }) {
-  const { user } = useAuth();
   // Seasons with an episode already shown, in order, the specials last.
   const listed = seasons.filter((row) => showEpisodes([row], lastAired, row.season).length > 0).sort((a, b) => (a.season || Infinity) - (b.season || Infinity));
   const numbered = listed.some((row) => row.season > 0);
@@ -58,11 +56,12 @@ export default function KinoSeriesAdd({
   const name = picked === WHOLE ? title : picked === 0 ? `${title} SPECIALS` : `${title} S${picked}`;
 
   const queueMine = async () => {
-    if (user === null) return 'LOG IN TO QUEUE A SEASON OR A SERIES.';
-    await refuseIfOwnRoomIsShared();
-    const read = ownRoomState().session?.read();
-    if (!read) return NO_ROOM_YET;
-    await putSeriesInRoom({ read, userId: user.id, live: read.room.endedAt === null }, name, links, true);
+    // Signed out too: a visitor's own room is kept in this browser (`hostId` is its own id), and nothing is sent anywhere.
+    const { session, hostId, visitor } = ownRoomState();
+    if (!visitor) await refuseIfOwnRoomIsShared();
+    const read = session?.read();
+    if (!read || hostId === null) return NO_ROOM_YET;
+    await putSeriesInRoom({ read, userId: hostId, live: read.room.endedAt === null }, name, links, true);
     showMainRoom();
     return `QUEUED ${links.length} EPISODES IN YOUR ROOM.`;
   };

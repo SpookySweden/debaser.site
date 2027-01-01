@@ -9,6 +9,8 @@ the KINO embed sources specifically, with a full fallback chain so something alw
 
 ## Checked 2027-01-01 (read this before building: parts below were written from notes and are wrong)
 
+- **Before a press** (2027-01-01): no source says which dubs or subtitles it has for a title, and none takes a sound
+  language. Each source key says that in its own line, with the language the title was made in (TMDB).
 - **VidLink** takes `sub_file` (a WebVTT address) and `sub_label`, and shows it: tried in a real browser, the outside track was
   listed, already picked, and drawn on the picture. The player fetches the file itself, so it must allow cross-origin reads.
   VidLink also carries its own subtitles (12 to 14 languages on the two shows tried) and had no Dragon Ball Super episode 2.
