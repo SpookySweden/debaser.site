@@ -12,8 +12,8 @@ const { join } = require('node:path');
 const { makeAsserts } = require('./web-search-check-kit.cjs');
 
 const OUT = join(__dirname, '..', 'Temp', 'out-web-shelf', 'lib', 'web');
-const { BOOK_SORTS, isBookSort, isPaperDay } = require(join(OUT, 'shelf.js'));
-const { bookShelfUrl, firstWords, latinName, paperShelfUrl, readShelf } = require(join(OUT, 'shelf-read.js'));
+const { BOOK_SORTS, isBookSort, isPaperDay, isSoundSort, SOUND_SORTS } = require(join(OUT, 'shelf.js'));
+const { bookShelfUrl, firstWords, latinName, paperShelfUrl, readShelf, soundShelfUrl } = require(join(OUT, 'shelf-read.js'));
 const asserts = makeAsserts('MEDIA shelves');
 const { ok, same } = asserts;
 const NOW = () => new Date('2027-01-02T12:00:00.000Z');
@@ -56,6 +56,16 @@ same(firstWords(['IT IS A truth universally acknowledged that a single man is in
   ok(q(paperShelfUrl({ ...ASK, of: 'day' })).startsWith('title:"1927-01-02"'), 'a day is asked by the name');
   ok(q(paperShelfUrl({ ...ASK, of: 'magazines' })).includes('date:[1930-01-01 TO 1939-12-31]'), 'a decade by the date');
   ok(q(paperShelfUrl({ ...ASK, of: 'papers', words: 'weird tales' })).startsWith('title:(weird AND tales)'), 'and a name by every word of it');
+
+  /* ---------------------------------------------------------------- what one hears */
+  for (const of of Object.keys(SOUND_SORTS)) for (const { id } of SOUND_SORTS[of]) ok(isSoundSort(of, id) && q(soundShelfUrl({ of, sort: id, words: '', page: 1 })).endsWith('NOT access-restricted-item:true'), `${of}, ${id}: locked items are not asked for`);
+  ok(!isSoundSort('radio', 'jazz'), 'a shelf knows only its own sorts');
+  ok(q(soundShelfUrl({ of: 'aloud', sort: '', words: 'sherlock holmes', page: 1 })).includes('(title:(sherlock AND holmes) OR creator:(sherlock AND holmes))'), 'by words: its name, or who made it');
+  const side = { identifier: '78_night-train', title: 'Night Train', creator: ['Jimmy Forest'], mediatype: 'audio', publicdate: '2018-01-01T00:00:00Z', date: '1952-01-01T00:00:00Z', runtime: '00:03:07' };
+  const songs = await readShelf({ ...ASK, of: 'songs', sort: 'jazz' }, { fetch: answering({ response: { numFound: 99, docs: [side, { ...side, identifier: 'b', date: undefined, runtime: '7:29 min.' }, { ...side, identifier: 'c', mediatype: 'texts' }] } }), now: NOW });
+  same(songs.items.map((item) => [item.id, item.publishedAt.slice(0, 4), item.durationSeconds ?? null]), [['internet_archive:78_night-train', '1952', 187], ['internet_archive:b', '1000', null]], 'a song with its year and its length; neither is guessed; nothing but sound');
+  const show = await readShelf({ ...ASK, of: 'radio' }, { fetch: answering({ response: { numFound: 1, docs: [side] } }), now: NOW });
+  same([show.items[0].publishedAt.slice(0, 4), show.next], ['1000', null], 'a radio show does not wear the day it was put up');
 
   /* ---------------------------------------------------------------- what fails */
   same(await readShelf(ASK, { fetch: async () => { throw new Error('secret address'); }, now: NOW }), { items: [], next: null, problem: 'NO ANSWER' }, 'no answer is one line');
