@@ -5,7 +5,7 @@
  */
 const { load } = require('../SPARKLE/kit.cjs'), { spawnSync } = require('node:child_process');
 const LAW = 'cyclical/suns-by-address.ts', PLANTS = {
-  order: [LAW, 'dice = num(h, i, 4, 17), when', 'dice = num(h, i, 4, 17) + ((globalThis.__last = ((globalThis.__last ?? 1) * 31 + i) % 1009) === 7 ? 1 : 0), when'],
+  order: [LAW, 'dice = num(h, i, 4, 17), when', 'dice = num(h, i, 4, 17) + ((globalThis.__last = ((globalThis.__last ?? 1) * 31 + i) % 1009) === 7 ? 256 : 0), when'],
   rounded: [LAW, '* LIVES + e) * (MOST + 1) + i;', '* LIVES + e) * (MOST + 1) + i >>> 0;'],
   nobody: [LAW, '|| i >= many(t, k, a, b, c, e) ? null', '? null'],
   kernel: [LAW, 'in_ = 0.066 *', 'in_ = 0.067 *'],
