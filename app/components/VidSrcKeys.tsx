@@ -6,10 +6,11 @@ import { explain, NOTE } from '../lib/ui/explain';
 import { closeFloatingIfMine, placeOf, playFloating, type RoomSource } from '../lib/ui/floating-player';
 import { LINK_TITLE_MAX } from '../lib/watch/link-limits';
 import type { WatchLink } from '../lib/watch/types';
-import { embedWithPlace } from '../lib/web/embed-time';
+import { embedTimeSource, embedWithPlace } from '../lib/web/embed-time';
+import { addressForViewer } from '../lib/web/embed-language';
 import type { KinoTitle } from '../lib/web/kino';
 import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../lib/web/vidsrc-embeds';
-import { EMBED_SOURCE_SANDBOX, FALLBACK_EMBED_SOURCES, type EmbedSource } from '../lib/web/embed-sources';
+import { EMBED_SOURCE_SANDBOX, type EmbedSource } from '../lib/web/embed-sources';
 import { askVidsrc } from '../lib/web/vidsrc-client';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
@@ -116,13 +117,13 @@ function EmbedSourceButton({
       room: embedRoomSource(title, embed),
       player: {
         kind: 'frame',
-        src: embedWithPlace(embed, null, placeOf(playId), window.location.origin),
+        src: addressForViewer(embedWithPlace(embed, null, placeOf(playId), window.location.origin)),
         frameTitle: `${label} player: ${title}${episodeLabel}`,
         referrerPolicy: 'no-referrer',
         sandbox: EMBED_SOURCE_SANDBOX,
         allow: 'autoplay; fullscreen',
         allowFullScreen: true,
-        timeFrom: null,
+        timeFrom: embedTimeSource(embed),
       },
     });
   };
@@ -211,6 +212,7 @@ function FallbackEmbedKey({
 }
 
 export function FallbackEmbedKeys({
+  sources,
   kinoTitle,
   title,
   season,
@@ -218,6 +220,7 @@ export function FallbackEmbedKeys({
   open,
   only,
 }: {
+  sources: readonly EmbedSource[];
   kinoTitle: KinoTitle;
   title: string;
   season?: number;
@@ -227,7 +230,7 @@ export function FallbackEmbedKeys({
 }) {
   return (
     <>
-      {FALLBACK_EMBED_SOURCES.map((source) => (
+      {sources.map((source) => (
         <FallbackEmbedKey key={source.id} source={source} kinoTitle={kinoTitle} title={title} season={season} episode={episode} open={open} only={only} />
       ))}
     </>

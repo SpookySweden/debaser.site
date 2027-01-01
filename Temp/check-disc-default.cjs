@@ -184,7 +184,9 @@ const drawn = readFileSync(path.join(ROOT, 'app/components/disc/DiscScreen.tsx')
 /** What DiscScreen writes for each first word. */
 const CASES = new Map([...drawn.matchAll(/\n {4}case '([a-z]+)':([^]*?)(?=\n {4}(?:case '|default:))/g)].map((found) => [found[1], found[2]]));
 /** Drawn anew for the record round the same working parts: the screen of /m, and the file that stands for it. */
-const ANEW = { PhoneHome: null, PhoneMusic: 'DiscMusic', PhoneStream: 'DiscRooms', PhoneSettings: 'DiscSettings', PhoneProfile: 'DiscPerson' };
+const ANEW = { PhoneHome: null, PhoneMusic: 'DiscMusic', PhoneStream: 'DiscRooms', PhoneSettings: 'DiscSettings', PhoneProfile: 'DiscPerson', PhoneForum: 'ForumPlace', PhoneThread: 'ForumPlace' };
+/** The new one's file, where it is not among the record's own. (FORUM's hands GALLERY, STREAMS, ACTIVITY and a stream's record on to the two of /m.) */
+const ELSEWHERE = { ForumPlace: 'app/components/phone/forum/page/ForumPlace.tsx' };
 /** /m's own frame round a screen, and a row of links the record's dial stands for. */
 const FRAME = new Set(['PhoneScreen', 'PhoneLinks', 'Suspense', 'ProjectSectionNav']);
 check('the record lists exactly the screens it draws, and draws each from what /m draws it from', () => {
@@ -196,7 +198,7 @@ check('the record lists exactly the screens it draws, and draws each from what /
       assert.ok(CASES.get(at.split('/')[1])?.includes(`<${ANEW[name] ?? name}`), `${at}: ${name}`);
     }
   }
-  for (const [older, anew] of Object.entries(ANEW)) if (anew !== null) assert.ok(existsSync(path.join(ROOT, `app/components/disc/${anew}.tsx`)), older);
+  for (const [older, anew] of Object.entries(ANEW)) if (anew !== null) assert.ok(existsSync(path.join(ROOT, ELSEWHERE[anew] ?? `app/components/disc/${anew}.tsx`)), older);
 });
 
 check('what the record has no screen for opens at /m, never on an empty record', () => {

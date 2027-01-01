@@ -13,7 +13,9 @@ const { findChrome, olderPhone } = require('./browser.cjs');
 const BASE = process.argv[process.argv.indexOf('--base') + 1].replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) process.exit(2);
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-const ROUNDS = 7;
+// Openings fall into two clumps about a second apart, whatever the code: a close question wants many of one line (TIME_ROUNDS=25 TIME_LINES=plain).
+const ROUNDS = Number(process.env.TIME_ROUNDS) || 7;
+const LINES = (process.env.TIME_LINES ?? 'plain,4g').split(',');
 const LIMIT = setTimeout(() => { console.log('FAIL  stopped at 8 minutes'); process.exit(3); }, 8 * 60000);
 LIMIT.unref();
 
@@ -51,14 +53,14 @@ const middle = (all) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2
   const which = [['THE DISC', false, '/m/disc'], ['older /m', true, '/m']];
   for (const [, older] of which) await once(browser, older, 'plain'); // the server's own first answer is not measured
   let right = true;
-  for (const line of ['plain', '4g']) {
+  for (const line of LINES) {
     const read = which.map(() => []);
     for (let round = 0; round < ROUNDS; round += 1) for (const i of round % 2 === 0 ? [0, 1] : [1, 0]) read[i].push(await once(browser, which[i][1], line));
     which.forEach(([name, , path], i) => {
       right &&= read[i].every((each) => each.path === path);
       const of = (what) => Math.round(middle(read[i].map((each) => each[what] ?? 0)));
       const spread = read[i].map((each) => Math.round(each.usable)).sort((a, b) => a - b);
-      console.log(`${line.padEnd(5)}  ${name.padEnd(9)}  first picture ${of('first')} ms   usable ${of('usable')} ms (${spread[0]} to ${spread[spread.length - 1]})   blocked ${of('blocked')} ms, longest ${of('longest')} ms   ${of('kb')} KB`);
+      console.log(`${line.padEnd(5)}  ${name.padEnd(9)}  first picture ${of('first')} ms   usable ${of('usable')} ms (${spread[0]} to ${spread[spread.length - 1]})   blocked ${of('blocked')} ms, longest ${of('longest')} ms   ${of('kb')} KB${process.env.TIME_ROUNDS === undefined ? '' : `   all: ${spread.join(' ')}`}`);
     });
   }
   await browser.close();

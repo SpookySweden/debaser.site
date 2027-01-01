@@ -52,6 +52,8 @@ export type MediaDetails = {
    * shows TMDB gives no `episode_run_time` (The Amazing World of Gumball among them). Never shown.
    */
   lastEpisodeMinutes?: number;
+  /** Shows only: the last episode shown, `[season, episode]` (`last_episode_to_air`), so a queued season holds none still to come. */
+  lastAired?: [number, number];
 };
 
 export const SHOW_TYPE_MAX = 40;

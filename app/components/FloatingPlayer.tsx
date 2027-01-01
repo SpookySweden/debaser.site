@@ -308,7 +308,8 @@ export default function FloatingPlayer() {
           return;
         }
         const element = frame.current;
-        if (element === null || frameSource === null) return;
+        // VidLink and VidSrc are only listened to.
+        if (element === null || (frameSource !== 'youtube' && frameSource !== 'vimeo')) return;
         let origin: string;
         try {
           origin = new URL(element.src).origin;

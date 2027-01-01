@@ -374,7 +374,37 @@ Otherwise nothing runs, and it says which files would become public: `-- --send`
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
-`worker-files\` holds the master copies of what the workers run.
+`worker-files\` holds the master copies of what the workers run. **Never the full run on SERVER** (2027-01-01, the
+coordinator: they start some four programs a second and Defender watches each): GitHub on a Windows computer, or the
+gaming PC (`lane-tests\on-pc\README.txt`); what truly can't, on SERVER one file at a time, lowest priority, and not
+while Luke is at it.
+**The lane asks a worker, and takes big folders (2027-01-01).** A script or drive that starts `tar`, Git's `sh`,
+PowerShell, `ffmpeg` and the like goes to a worker that says it has it (`worker-tools.json`, asked over SSH, beside
+heavy-step); one that reads the built site (`.next`) gets a build there first, on mock data; `--jobs N` may stand before
+`--names`; the mock-drive wrapper may run a session's own `Temp/` script. **A step that needs a folder lying only on
+SERVER** names it: `heavy-step.cjs <GROUP> --with OMEGA_CLOTH_DIR=I:\DEBASER\web-cloths\90-1 -- <step>`. It is copied to
+the worker once, kept there by its hash, checked whole, and the setting names the folder that holds it. Only folders
+listed in `big-roots.json` beside heavy-step, never a key, an env or a database file.
+**The standing guest (2027-01-01; Luke: "i want to see the usage on cpu way higher").** `I:\DEBASER\sessions\tools\pc-guest`
+keeps the gaming PC on long counts from `I:\DEBASER\sessions\pc-list.txt` (one line: name | worktree | `Temp/` files |
+`node x.cjs {n}` | first..last | results folder), as many at once as the PC's threads less two, at the lowest priority
+and holding no slot, while 1.5 GB of memory stays free. It gives way: within a second to a speed test or a game; and
+when the lane finds the PC short of memory for a real job or the site's build, it asks the guest to go (the file
+`G:\debaser-worker\guest\go`), waits up to 15 s, and asks the PC again. The filler on SERVER starts it when it is gone
+(`scripts/free-models/guest-keep.mjs`). Off: make `pc-guest.off` beside the list.
+**The gaming PC has ffmpeg (2027-01-01, on the coordinator's word under Luke's standing install rule):** `Gyan.FFmpeg`
+9.0.2 from winget's own source, installed for his user only (`ffmpeg`, `ffprobe`, `ffplay`). To take it off, on the PC:
+`winget uninstall --id Gyan.FFmpeg`.
+**The live site is built on the gaming PC (2027-01-01, the coordinator's word).** `self-update.cjs` asks
+`G:\DEBASER-HOST\pc-build.cjs` first: the commit is built on the PC in the same folder path (`pc-site-build.cjs`, a lane
+job), only the finished `.next` without its cache comes back, and every file is checked by hash, with the commit, the Node
+version and the folder, before it goes into the spare copy. The switch, the after-check and the way back are as before.
+**SERVER builds it itself** when the PC is off, busy, in a game or measuring speed, when a game is on SERVER, when nothing
+is done in 8 minutes, or anything is not whole; `update.log` says which (`pc-build:` lines). No `.env` file and no key
+goes to the PC. **One setting of `site.env` goes along, `SCREENS_OWNER_ID`** (an account id the site already shows):
+every page carries its SHA-256, worked out while building, and without it REMOTE's "here I am" stops working. A new
+setting that is baked into pages at build time must be added to `BUILD_PUBLIC` in `pc-build.cjs`. Off: make
+`build-on-server.on` beside it; the file as it was: `self-update.before-pc-build.cjs`.
 **A job on the gaming PC ends itself (2027-01-01; not yet the laptop, phone or Google computer).** A run sent to the gaming PC lost its line, the order to stop never
 arrived, and it went on unseen for seven hours. So the job no longer waits to be told (`worker-slots.cjs` on the
 worker, "A JOB OF OURS ENDS ITSELF"): SERVER's lane writes a beat to the job's input every 20 s, and a job that has

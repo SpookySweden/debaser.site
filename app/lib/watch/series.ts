@@ -1,3 +1,4 @@
+import { embedUrl } from '../web/embed-sources';
 import { buildUrl, isSafeIdentifier } from '../web/urls';
 import { LINK_TITLE_MAX, youtubeId, youtubeWatchUrl } from './links';
 import type { WatchLink } from './types';
@@ -122,6 +123,58 @@ export function readSeriesAnswer(target: SeriesTarget, body: unknown): SeriesRea
 /** An episode as the link a queue row keeps. */
 export function episodeLink(episode: SeriesEpisode): WatchLink {
   return { url: episode.url, kind: episode.kind, title: episode.title };
+}
+
+/**
+ * A KINO show's episodes in order, as TMDB counts them: every season from 1, or only `season`. The specials (season 0)
+ * come only when they are the season asked for, and nothing comes after the last episode shown.
+ */
+export function showEpisodes(seasons: readonly { season: number; episodes: number }[], lastAired: readonly [number, number] | undefined, season?: number): { season: number; episode: number }[] {
+  const out: { season: number; episode: number }[] = [];
+  for (const row of [...seasons].sort((a, b) => a.season - b.season)) {
+    if (season === undefined ? row.season < 1 : row.season !== season) continue;
+    if (lastAired !== undefined && row.season > lastAired[0]) continue;
+    const count = lastAired !== undefined && row.season === lastAired[0] ? Math.min(row.episodes, lastAired[1]) : row.episodes;
+    for (let episode = 1; episode <= count; episode += 1) out.push({ season: row.season, episode });
+  }
+  return out;
+}
+
+/** A KINO show's episodes as the links one block holds, on one source. */
+export function kinoSeriesLinks(source: string, tmdbId: number, episodes: readonly { season: number; episode: number }[]): WatchLink[] {
+  return episodes.flatMap(({ season, episode }) => {
+    const url = embedUrl(source, 'tv', tmdbId, season, episode);
+    return url === null ? [] : [{ url, kind: 'embed' as const, title: `S${season}E${episode}` }];
+  });
+}
+
+/** A VidLink episode's address on VidSrc, for one VidLink doesn't have (silent-episode.ts); null for anything else. */
+export function onOtherSource(link: WatchLink): WatchLink | null {
+  const found = /^https:\/\/vidlink\.pro\/tv\/(\d+)\/(\d+)\/(\d+)$/.exec(link.url);
+  const url = found === null ? null : embedUrl('vidsrc', 'tv', Number(found[1]), Number(found[2]), Number(found[3]));
+  return url === null ? null : { url, kind: 'embed', title: link.title };
+}
+
+/** This many episodes in a row that fail, and the series stops. */
+export const FAILED_IN_A_ROW = 2;
+export type FailRun = { seriesId: string; count: number };
+
+/** One more episode of a series that would not play: the run so far, and whether the series stops here. */
+export function noteEpisodeFailed(run: FailRun | null, seriesId: string): { run: FailRun; stop: boolean } {
+  const count = run !== null && run.seriesId === seriesId ? run.count + 1 : 1;
+  return { run: { seriesId, count }, stop: count >= FAILED_IN_A_ROW };
+}
+
+/** Only the leading host's player moves a series on, as for any row; guests' players say nothing to the room. */
+export function playerMovesSeries(leads: boolean, live: boolean, entry: { series: { id: string } | null } | undefined): boolean {
+  return leads && live && entry?.series != null;
+}
+
+type InSeries = { series: { id: string; title?: string } | null };
+/** Whether an episode's end leaves the room where it is: PLAY ON is off and the next row is the same series. */
+export function holdsAtEnd(ended: InSeries | undefined, next: InSeries | undefined, playOn: boolean): boolean {
+  // By its name too: an episode tried on another source is a row of its own, and the rest of its block is still its series.
+  return !playOn && ended?.series != null && next?.series != null && (next.series.id === ended.series.id || (ended.series.title !== undefined && next.series.title === ended.series.title));
 }
 
 /** `SERIES :: 13 EPISODES`: the mark beside a series' platform in search, and on /web rows. */

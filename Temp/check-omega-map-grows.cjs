@@ -47,6 +47,8 @@ if (process.argv.includes('--plants')) {
 const P = require('./NIGHT-SKY/pictures.cjs');
 const { map } = require('./NIGHT-SKY/map-grows.cjs');
 const { L, E } = P;
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+L.of('cyclical/one-hole.ts').ONE_HOLE.on = true;
 const C = L.of('cyclical/cosmology.ts');
 const m = map();
 const { cycle, rails } = m.st.cosmos;

@@ -11,6 +11,7 @@ import { LEAGUEBOT_DATA_SOURCE } from './riot-id-store';
 import type { RegionId } from './regions';
 import type { RiotId } from './riot-id';
 import type { LiveAnswer, MatchupGuide } from './live-types';
+import type { FirstLine } from './brain/line';
 import type { MatchReview } from './review-types';
 import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough } from './review-store';
 import type { PairAdvice } from './advice-notes';
@@ -58,6 +59,15 @@ export async function lookUpMatchup(lane: Lane, mine: number, theirs: number): P
     return mockMatchup(lane, mine, theirs);
   }
   return getAnswer<MatchupGuide>('/api/leaguebot/matchup', { lane, mine: String(mine), theirs: String(theirs) });
+}
+
+/** LIVE's first line from the patch brain: how often this champion wins against the lane opponent, or why it won't say. */
+export async function lookUpFirstLine(lane: Lane, mine: number, theirs: number): Promise<FirstLine> {
+  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
+    const { mockFirstLine } = await import('./fixtures/mock-answers');
+    return mockFirstLine(mine, theirs);
+  }
+  return getAnswer<FirstLine>('/api/leaguebot/first-line', { lane, mine: String(mine), theirs: String(theirs) });
 }
 
 /**

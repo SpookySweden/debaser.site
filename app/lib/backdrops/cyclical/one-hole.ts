@@ -21,7 +21,7 @@ import { ROUND, roundBoth, seenAt, turnOf, type Pair } from './one-hole-pair';
  * Lengths are in discs (a hole's half width) but where it says cells; times in seconds. Pure: no clock, no random (`luck` is seeded), and no built-in
  * sine, power or exponential: only sums, products and roots, which are the same on every machine.
  */
-export const ONE_HOLE = { on: true };
+export const ONE_HOLE = { on: false };
 
 /**
  * `ring`: how far out a galaxy joins the ring, and how unevenly; `inner`: where it ends (`innerAt`: a small one's farther out); `turn`: the seconds a dot at `ring` takes to go round; `life`: how
@@ -651,8 +651,8 @@ const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
 /** A table of cells, by a number made of where they are: which round it was last written in, the cell, the dot. Large enough for a ring's cells to seldom meet. */
 const BEST = { bits: 13, round: 0, at: new Int32Array(1 << 13), cell: new Float64Array(1 << 13), dot: new Int32Array(1 << 13) };
-/** Of the dots in `DOTS` only what is seen of them is left: the brightest in each cell, of those behind their hole and of those before it. (More of them than the table has room for: they stay as they are, and are laid one by one.) */
-export function onlySeen(ground: number): void {
+/** Of the dots in `DOTS` only what is seen of them is left: the brightest in each cell, of those behind their hole and of those before it. (More of them than the table has room for: they stay as they are, and are laid one by one.) `fine`: in each half cell across and up, and where it truly is: of a ring that is to be drawn a little wider yet. */
+export function onlySeen(ground: number, fine = false): void {
   const { at, cell, dot, bits } = BEST;
   if (DOTS.n > at.length / 2) return;
   const { x, y, z, ink, light, who } = DOTS;
@@ -660,8 +660,8 @@ export function onlySeen(ground: number): void {
   const last = at.length - 1;
   let n = 0;
   for (let k = 0; k < DOTS.n; k += 1) {
-    const a = Math.floor(x[k]);
-    const b = Math.floor(y[k]);
+    const a = Math.floor(fine ? x[k] * 2 : x[k]);
+    const b = Math.floor(fine ? y[k] * 2 : y[k]);
     const own = light[k] >= 1 ? ink[k] : mix(ground, ink[k], light[k]);
     const name = ((a + 8192) * 16384 + b + 8192) * 2 + (z[k] >= 0 ? 1 : 0);
     let h = Math.imul(name | 0, 0x9e3779b1) >>> (32 - bits);
@@ -674,8 +674,8 @@ export function onlySeen(ground: number): void {
       n += 1;
     } else if (luma(own) <= luma(ink[to])) continue;
     // (Never past the one that is being read: there are no more of them than were read.)
-    x[to] = a + 0.5;
-    y[to] = b + 0.5;
+    x[to] = fine ? x[k] : a + 0.5;
+    y[to] = fine ? y[k] : b + 0.5;
     z[to] = z[k];
     light[to] = 1;
     ink[to] = own;

@@ -2,11 +2,11 @@
 
 A phone version of the site that one plays like a record. Since 2027-01-01 it is what a phone gets by default ("The default",
 below); the older layout stays whole at `/m` (`docs/phone.md`) for who chooses it. It owns `app/m/disc/**`, `app/components/disc/**`, `app/lib/disc/**`, `Temp/check-disc.cjs`,
-`Temp/check-disc-default.cjs`, `scripts/drive-disc.cjs`, `scripts/drive-disc-default.cjs` and `scripts/time-disc-default.cjs`.
+`Temp/check-disc-inside.cjs`, `Temp/check-disc-default.cjs`, `scripts/drive-disc.cjs`, `scripts/drive-disc-inside.cjs`, `scripts/drive-disc-default.cjs` and `scripts/time-disc-default.cjs`.
 
 ## The idea
 The whole site is one record. Turn it to choose; opening a place *comes nearer to the record*: the rim runs off the screen, the
-grooves become the page, and the label grows into a dome at the foot, a smaller dial that turns through that place's parts. Deck
+grooves become the page, and the label leaves by the foot: inside a place there is no wheel. Deck
 and page are one object at two distances (`geometry.ts`: one enlargement about one still point), so nothing ever cuts and any
 spot of it can be held under a finger all the way.
 
@@ -23,6 +23,26 @@ spot of it can be held under a finger all the way.
   rooms (`DiscRooms.tsx`), a person as a record in its sleeve (`DiscPerson.tsx`). Every other screen is the phone's own, larger
   (`disc.css`, "the phone's screens, as they lie on the record").
 - **The shell steps aside** in `PhoneFrame.tsx` (used by `app/m/layout.tsx`). A computer may open `/m/disc` too (`desktopForward`).
+
+## Inside a place
+- **Nothing of the record is on the screen**, only the place's page and its head (`DiscHead.tsx`): the rim seen from inside, black, with
+  the name that stood over the record, the words BACK (only when another page of the site is one step behind), PAUSE or PLAY (only with a
+  song on, and not on the song's own page) and HOME, and under them the place's parts from `places.ts`, one row for every place.
+- **The way back** is one movement: pull the head down, or the page when it stands still at its top; let go of a little way, it stays. Or
+  HOME, the name, the phone's own back, Escape. `way-back.ts` says when a finger is the record's: a page counts only after it has lain still
+  at its top for 320 ms (`data-disc-top`), and asks for more than the head does, so flicking a long page to its top never brings it. The
+  style sheet leaves that one direction to us (`touch-action: pan-down`), so scrolling never waits for our code; Safari, which lacks it, is
+  asked by a touch listener instead.
+- **Going in again** shows the page where it was left, by its address, for the visit (`use-kept-scroll.ts`).
+- Until somebody has once come back from a place in this browser, the head dips by itself, 1.4 s after the first place opens, and the
+  record comes into sight under it for half a second (`dip` in `engine.ts`): a stranger finds HOME at once, but not that it can be pulled.
+
+### The foot line
+A place may have a line at its foot, in the thumb's reach (`DiscFoot.tsx`, `.disc-foot`): `<DiscFoot left={...} right={...} />`, last in the
+place's page. HOME between the two, going and coming, and the phone's own bar are in it. It goes after 24 px of reading down and comes
+after 28 px up, at the top and at the end; `stays` is for a place where it lies over nothing. `--disc-foot` is its height. While the
+keyboard is up it is not there; a playing video stands on it. FORUM has one, and so no HOME in
+its head.
 
 ## The default
 - **The way back is one line:** `AUTOMATIC_OPENS` in `app/lib/phone/layout-choice.ts`. `'disc'`: AUTOMATIC on a phone is the record;
@@ -48,20 +68,20 @@ spot of it can be held under a finger all the way.
 |---|---|
 | Held | the angle is the finger's about the centre; nothing smoothed or geared; near the middle it turns as if held at the rim |
 | Turn or pull | settled once after 7 px, in the record's own directions: along the rim turns, across it near the top (or from the label) zooms |
-| Let go | speed of the last 80 ms; friction 3.4/s (small dial 7/s); under 2.4 rad/s caught by the notch nearest to where it would be in 0.2 s; spring 17, damping 0.72 |
+| Let go | speed of the last 80 ms; friction 3.4/s; under 2.4 rad/s caught by the notch nearest to where it would be in 0.2 s; spring 17, damping 0.72 |
 | Each notch | a dry click and a 6 ms buzz; landing lower, 12 ms (PROFILE, SETTINGS turns both off) |
-| Pages | one notch of the small dial is one page; they meet at a seam that sweeps across |
-| Zoom | glued to the finger; past a fifth, or quick, it goes on |
+| Parts | a word in the head turns the record under the page by one notch a part; the pages meet at a seam that sweeps across |
+| Zoom | glued to the finger; past a fifth, or quick, it goes on; there within 300 ms of letting go or of a tap |
 | Reduced motion | names and pages change at once; nothing runs on or turns by itself |
 
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
-top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the dome's way home says HOME;
-what can be pressed on the dome is underlined; the song's page has a plain bar beside the record one turns.
+top of the record; until someone has turned it once in a browser it welcomes them, says to turn the record, and nudges itself; the way home says HOME;
+what can be pressed on the record is underlined, HOME has a key's edge and PAUSE the place's colour, so that one doesn't press the other; the song's page has a plain bar beside the record one turns.
 
 ## Rules
-- A page's scroll never turns anything: only the dome listens there. Turning never opens; a tap or a pull does.
+- A page's scroll never turns anything and never brings the record. Turning never opens; a tap or a pull does.
 - A page at rest has no transform (a sheet inside it is pinned to the screen). On the whole record pages lie off to the side, not
   hidden, so a playing video moves to its tile and a room keeps playing.
 - A room is never made ready beforehand (being in it is seen by others); other places with `warm` are, after 260 ms of rest.
-- No artwork: the record, its grooves, dots and dome are the interface's own shapes; pictures are the site's.
+- No artwork: the record, its grooves, dots and head are the interface's own shapes; pictures are the site's.

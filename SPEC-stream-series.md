@@ -98,3 +98,20 @@ rules. Existing rows (single Archive embeds already queued) stay as they are.
   plays falls back to the Archive's own player, as /web queues it.
 - **Proof:** Temp/check-stream-series.cjs (59, four deliberate breaks caught), Temp/drive-stream-series.cjs (mock),
   Temp/probe-watch-series.sql (13/13 live, rolled back).
+
+## Built (2027-01-01): a KINO season or whole series, and the next episode by itself
+- **Queueing:** a KINO show's row (MEDIA, and the queue window's search) has QUEUE: a season, the specials, or the whole
+  series (specials left out, nothing still to come), on VidLink, VidSrc or NontonGo, as the same one folded block.
+  A media server's show offers ALL OF SEASON n beside ALL (`server-picks.ts` `allEpisodes`).
+- **Moving on:** VidLink and VidSrc post their own time, so the host's player moves a series on at the end
+  (`embed-time.ts`); an end counts only after 10 seconds seen playing, since VidLink reopens a watched episode at its
+  end. NontonGo says nothing: the skip key is the way. PLAY ON (a room key, kept per browser) holds at an episode's end;
+  two episodes in a row that will not play stop the series.
+- **An episode VidLink hasn't got** sends nothing. After 45 seconds of that (`silent-episode.ts`), where a working player
+  would have spoken (it has already on this page, or someone pressed inside this one), the room says so with NEXT EPISODE
+  and TRY IT ON VIDSRC. A good sign, not a certain one, so it never moves on by itself. Not said with the room window shut.
+  Proof: Temp/check-series-mends.cjs, scripts/drive-series-mends.cjs.
+- **Limits:** a media server's episode in the floating player does not move on by itself. A show row saved before this
+  has no last-aired episode, so a season still airing can include episodes still to come.
+- **Proof:** Temp/check-series-play-on.cjs, scripts/drive-series-play-on.cjs (mock, stand-in players),
+  scripts/drive-series-real.cjs (the real players, by hand).

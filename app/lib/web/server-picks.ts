@@ -24,8 +24,8 @@ export type ServerPick = {
   episode: number | undefined;
   /** The server's own whole-series player. */
   whole: boolean;
-  /** Every episode the chosen server holds, season by season (the EPISODE picker's first option). */
-  all: boolean;
+  /** Every episode the chosen server holds, season by season (the EPISODE picker's first option), or only the picked season's. */
+  all: boolean | 'season';
 };
 
 type Target = Pick<MediaInfo, 'type' | 'tmdbId' | 'copies'>;
@@ -60,12 +60,23 @@ export function serverEpisodes(media: Pick<MediaInfo, 'copies'>, server: MediaSe
   return [...(copy?.episodes ?? [])].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
-/** What one server's player is asked for: ALL plays that server's first episode. */
+/**
+ * The episodes ALL takes on one server: the picked season's, or every season's with the specials (season 0) left out,
+ * unless specials are all it holds.
+ */
+export function allEpisodes(media: Pick<MediaInfo, 'copies'>, server: MediaServerId, pick: Pick<ServerPick, 'all' | 'season'>): [number, number][] {
+  const held = serverEpisodes(media, server);
+  if (pick.all === 'season') return held.filter(([season]) => season === pick.season);
+  const numbered = held.filter(([season]) => season > 0);
+  return numbered.length > 0 ? numbered : held;
+}
+
+/** What one server's player is asked for: ALL plays the first episode it takes. */
 export function choiceFor(media: MediaInfo, pick: ServerPick, server: MediaServerId): PlayChoice {
   if (media.type !== 'tv') return {};
   if (pick.whole) return { whole: true };
   if (pick.all) {
-    const first = serverEpisodes(media, server)[0];
+    const first = allEpisodes(media, server, pick)[0];
     return first === undefined ? { season: pick.season, episode: pick.episode } : { season: first[0], episode: first[1] };
   }
   return { season: pick.season, episode: pick.episode };
@@ -73,7 +84,7 @@ export function choiceFor(media: MediaInfo, pick: ServerPick, server: MediaServe
 
 /** Whether this server can play the pick (for ALL: whether it holds any episode its player can play). */
 export function serverPlaysPick(media: MediaInfo, pick: ServerPick, server: MediaServerId): boolean {
-  if (media.type === 'tv' && pick.all && !pick.whole && serverEpisodes(media, server).length === 0) return false;
+  if (media.type === 'tv' && pick.all && !pick.whole && allEpisodes(media, server, pick).length === 0) return false;
   return mediaPlayUrl(mediaServer(server), pickTarget(media, pick), choiceFor(media, pick, server)) !== null;
 }
 
@@ -99,7 +110,7 @@ export function roomAddFor(server: MediaServerId, media: MediaInfo, title: strin
   const target = pickTarget(media, pick);
   const host = mediaServer(server);
   if (media.type === 'tv' && pick.all && !pick.whole) {
-    const episodes = serverEpisodes(media, server);
+    const episodes = allEpisodes(media, server, pick);
     const links: WatchLink[] = [];
     for (const [season, episode] of episodes) {
       if (links.length >= max) break;
@@ -107,7 +118,8 @@ export function roomAddFor(server: MediaServerId, media: MediaInfo, title: strin
       if (link !== null) links.push(link);
     }
     if (links.length === 0) return null;
-    return { kind: 'series', title, links, total: episodes.length };
+    const name = pick.all !== 'season' ? title : pick.season === 0 ? `${title} SPECIALS` : `${title} S${pick.season}`;
+    return { kind: 'series', title: name, links, total: episodes.length };
   }
   const part = pickedPart(media, pick);
   const choice = choiceFor(media, pick, server);
@@ -126,8 +138,10 @@ export function allAddNote(add: RoomAdd): string | null {
 export function pickedLine(media: MediaInfo, pick: ServerPick, server: MediaServerId): string {
   if (pick.whole) return 'THE WHOLE SERIES';
   if (pick.all) {
-    const count = serverEpisodes(media, server).length;
-    return count > ALL_EPISODES_MAX ? `ALL: THE FIRST ${ALL_EPISODES_MAX} OF ${count} EPISODES` : `ALL: ${count} EPISODE${count === 1 ? '' : 'S'}, EVERY SEASON`;
+    const count = allEpisodes(media, server, pick).length;
+    const what = pick.all !== 'season' ? 'ALL' : pick.season === 0 ? 'SPECIALS' : `SEASON ${pick.season}`;
+    if (count > ALL_EPISODES_MAX) return `${what}: THE FIRST ${ALL_EPISODES_MAX} OF ${count} EPISODES`;
+    return `${what}: ${count} EPISODE${count === 1 ? '' : 'S'}${pick.all === 'season' ? '' : ', EVERY SEASON'}`;
   }
   return `SEASON ${pick.season} · EPISODE ${pick.episode}`;
 }

@@ -18,6 +18,8 @@ const path = require('node:path');
 const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+// (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
+require(path.join(OUT, 'cyclical', 'one-hole.js')).ONE_HOLE.on = true;
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.
 require(path.join(OUT, 'cyclical', 'cosmology.js')).SPREAD.on = false;
