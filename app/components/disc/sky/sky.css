@@ -63,7 +63,7 @@
 .disc-sky-row button {
   min-width: var(--spacing-tap);
   min-height: var(--spacing-tap);
-  padding: 0 calc(var(--spacing) * 2);
+  padding: 0 var(--spacing);
   font-family: var(--font-strong);
   font-size: var(--text-title);
   color: var(--dye-white);
@@ -77,6 +77,12 @@
   top: calc(env(safe-area-inset-top) + var(--spacing) * 2);
   left: calc(env(safe-area-inset-left) + var(--spacing) * 2);
   z-index: var(--z-index-dock);
+}
+
+.disc-sky-key span {
+  display: block;
+  font-size: var(--text-key);
+  line-height: 1.2;
 }
 
 .disc-sky-key[data-right] {

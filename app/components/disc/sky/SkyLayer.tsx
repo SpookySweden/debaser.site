@@ -76,22 +76,22 @@ export default function SkyLayer({ engine, place, theme, still, open }: SkyLayer
           <p className="disc-sky-name" role="status">
             {sky.name}
           </p>
-          <p className="disc-sky-words">{!player.playing ? sky.words : hears ? 'It hears your song.' : 'This player lends no sound: it keeps its own time.'}</p>
+          <p className="disc-sky-words">{!player.playing ? sky.words : hears ? 'It moves to your song.' : 'This player shares no sound, so it moves by itself.'}</p>
           <p className="disc-sky-row">
             <button type="button" onClick={() => run.current?.go(-1)} data-sky-before {...explain('Goes to the sky before this one.')}>
-              PREV
-            </button>
-            <button type="button" onClick={() => run.current?.lower()} data-sky-down {...explain('Goes back down to the record.')}>
-              RECORD
-            </button>
-            <button type="button" onClick={turnOff} data-sky-off {...explain('Turns the sky off. SKY on the record brings it back.')}>
-              OFF
+              LAST SKY
             </button>
             <button type="button" onClick={() => run.current?.go(1)} data-sky-next {...explain('Goes to the next sky.')}>
-              NEXT
+              NEXT SKY
+            </button>
+            <button type="button" onClick={turnOff} data-sky-off {...explain('Turns the sky off. SKY on the record brings it back.')}>
+              SKY OFF
+            </button>
+            <button type="button" onClick={() => run.current?.lower()} data-sky-down {...explain('Goes back down to the record.')}>
+              BACK
             </button>
           </p>
-          {sky.hole ? <p className="disc-sky-words">OPEN falls into {place.label}.</p> : null}
+          {sky.hole ? <p className="disc-sky-words">OPEN goes to {place.label}.</p> : null}
         </div>
       ) : (
         <>
@@ -110,7 +110,8 @@ export default function SkyLayer({ engine, place, theme, still, open }: SkyLayer
           </button>
           {choice.on ? (
             <button type="button" className="disc-sky-key" data-right data-disc-free data-sky-off onClick={turnOff} aria-label="Turn the sky off" {...explain('Turns the sky behind the record off.')}>
-              OFF
+              <span>SKY</span>
+              <span>OFF</span>
             </button>
           ) : null}
         </>

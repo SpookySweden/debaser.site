@@ -89,9 +89,10 @@ class SiteScene<State> implements Scene {
 
   private finish(pixels: Uint32Array, w: number, h: number, view: SkyView): void {
     const { cell } = this;
-    const words = view.words === null || view.look >= 1 ? null : { x0: view.words.x0 / cell, x1: view.words.x1 / cell, y0: view.words.y0 / cell, y1: view.words.y1 / cell };
-    // (In light the words and the sky are both black.)
-    const calm = (view.light ? 0.86 : 0.7) * (1 - view.look);
+    const words = view.words === null || view.look >= 1 ? null : { x0: view.words.x0 / cell, x1: view.words.x1 / cell, y0: view.words.y0 / cell, y1: view.words.y1 / cell, name: view.words.name / cell };
+    const calm = 0.7 * (1 - view.look);
+    // In light the words and the sky are both black: nothing of it behind the small ones, little behind the name.
+    const [clear, little] = [1 - view.look, 0.86 * (1 - view.look)];
     // The record is not painted over: a cell it has any part of is left out. (Worked out row by row; a clip path would have the whole screen painted anew.)
     const [rx, ry, R] = [view.x / cell, view.y / cell, view.R / cell];
     for (let y = 0; y < h; y += 1) {
@@ -104,7 +105,7 @@ class SiteScene<State> implements Scene {
         const n = y * w + x;
         const was = pixels[n];
         if (was === 0) continue;
-        const read = words !== null && x >= words.x0 && x < words.x1 ? calm * inWords : 0;
+        const read = words !== null && x >= words.x0 && x < words.x1 ? inWords * (view.light ? (y < words.name ? clear : little) : calm) : 0;
         if (view.light) pixels[n] = luma(was) * (1 - read) > 0.05 + grain(x, y) * 0.5 ? BLACK : 0;
         else if (read > 0) {
           const k = 1 - read;

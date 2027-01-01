@@ -388,7 +388,7 @@ export class SkyRun {
       const view: SkyView = {
         w: layout.w, h: layout.h, x: at.x, y, R: at.R, hub: at.hub, deckR: layout.R, deckHub: layout.hub, look: this.look, near: clamp01(this.ask.near), turn: this.ask.turn, speed: this.passing || this.grip === null ? this.ask.speed : 0,
         light: this.light, ink: this.ink, palette: this.palette, share: [1, 0.8, 0.5][this.level],
-        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R },
+        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h, name: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R, name: layout.cy - layout.R - layout.nameHeight - 8 },
       };
       if (idle) {
         // One settled picture: what it does unseen first is done once.

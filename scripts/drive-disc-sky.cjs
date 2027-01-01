@@ -110,7 +110,7 @@ const PARTS = {
       const [before] = [await p.at.print()];
       await sleep(400);
       ok(`${key}: it moves`, before !== (await p.at.print()) && before !== 'none', before);
-      if (key === 'starfield') ok('it hears the song', (await p.page.locator('.disc-sky-up').innerText()).includes('hears your song'), await p.page.locator('.disc-sky-up').innerText());
+      if (key === 'starfield') ok('it hears the song', (await p.page.locator('.disc-sky-up').innerText()).includes('moves to your song'), await p.page.locator('.disc-sky-up').innerText());
       await p.page.tap('[data-sky-down]');
       await p.lowered();
     }

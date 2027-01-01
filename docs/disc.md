@@ -72,7 +72,7 @@ On trial: only in a tab opened at `/m/disc?sky=1` (`?sky=0` ends it). The site's
 Its files: `app/lib/disc/sky*.ts`, `app/components/disc/sky/**`; proof `Temp/check-disc-sky.cjs`, `scripts/drive-disc-sky.cjs`. `DiscShell` mounts it
 by one line; what the two say to each other is written at the top of `sky.ts`. It reads the record and never moves it.
 - **The hand.** A finger that comes down over the record and goes up, goes up into the sky; the record sinks, its edge still to be turned at the
-  foot. Sideways: another sky. Down: the record. Keys do the same (SKY; PREV, RECORD, OFF, NEXT), and OFF is one touch from either; kept in the browser.
+  foot. Sideways: another sky. Down: the record. Keys do the same (SKY; LAST SKY, NEXT SKY, SKY OFF, BACK), and OFF is one touch from either; kept in the browser.
 - **The skies.** STARFIELD, MYSTIFY and FLUID run as they are (`app/lib/backdrops`), their knobs turned by loudness, bass and beat and by the hand on the
   record, which is solid to them. Not offered: STARFIELDPLUS and the whole CYCLICAL OMEGA (megabytes of tables), AQUARIUM and SAND. In light they are black on the place's colour.
 - **OMEGA.** One black hole and we are inside it: OPEN is its dark, what circles lies on the grooves and is dragged round by the hand, and the record's
@@ -80,6 +80,7 @@ by one line; what the two say to each other is written at the top of `sky.ts`. I
   lies farther out. Its laws are read from `cyclical/one-hole.ts` (that file alone: it is small); nothing of OMEGA is changed.
 - **What it hears** (`sky-ear.ts`): the one copy of the song's sound the site keeps (`audio-tap.ts`), against the last seconds' loudness. A player or browser
   that lends no sound (YouTube, Vimeo, Safari, Firefox) leaves it to its own slow time, and it says so.
+- **A stranger's words for it** (2027-01-01): RECORD was taken for recording and PREV and NEXT for songs, so the keys name the sky and the way home is BACK; in light nothing is drawn behind the small words.
 - **Rest.** Still with reduced motion, out of sight, inside a place, and at a fifth of the battery or less where the browser says. 30 pictures a second beside
   the record's 60; where one takes too long, 24, then 15 with half the detail, and it stays so.
 
