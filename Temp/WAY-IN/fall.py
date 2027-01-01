@@ -16,6 +16,7 @@ SEAM = .00007                                       # of a map: half the width o
 HEAT = dict(top=[0, .0073, .0041, .0035, .0017, .0018], cold=[0, -12, -12, -12.5, -12.5, -12.5], hot=[0, -7.4, -8.3, -8.5, -9.9, -9.9])
 scale = lambda d: {k: L.between(v, min(4., d)) for k, v in HEAT.items()}
 ease = lambda x: x*x*(3-2*x)
+def gaussian(a, r): from scipy.ndimage import gaussian_filter1d; return gaussian_filter1d(a, r, axis=0, mode='nearest')
 def ways(n, s): i = np.arange(0, n, s); return i if i[-1] == n-1 else np.append(i, n-1)                    # every s-th dot, and the last
 @nb.njit(parallel=True, fastmath=True, cache=True)
 def sampled(A, ny, nx, y0, x0, by):

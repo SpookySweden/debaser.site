@@ -2,7 +2,7 @@
 Keys: s (along the rope, in R), off (from its middle, in R), look (from its line, degrees), round (which side, degrees from plane 0), lean, goal (in R), turn (1: towards the knot), and what `fall.View` takes: K, fade, few, shares, first, lens. Or `t`: a second of the road (`road`), which gives s, off, look, round and goal."""
 import sys, json, time, numpy as np, fall as F, look as L, shot as S
 # THE ROAD: second; along the rope and off its middle (half widths); looks (degrees from its line); round; what one goes to is never nearer than (half widths)
-ROAD = [(0, 14, 140, 70, 360, 2.1), (3, 13.6, 126, 69, 360, 2.1), (8, 6.5, 8, 35, 360, 2.1), (11, 3.9, 3, 20, 320, 2.1), (14.5, .8, 1, 12, 285, 2.1), (18.5, -1, .7, 12, 255, 1.7), (20, -1.3, .7, 12, 250, 1.7)]      # (inside, a little wider than half a half width: nearer, the cloth is smooth leaves; and round to where a strand lies near on the right)
+ROAD = [(0, 14, 140, 70, 360, 2.1), (3, 13, 92, 67, 360, 2.1), (5.5, 9.5, 33, 52, 360, 2.1), (8, 6.7, 10, 38, 360, 2.1), (11, 3.9, 3.2, 21, 325, 2.1), (14, 1.3, 1, 12, 290, 2.1), (18.8, -1, .7, 12, 255, 1.7), (20, -1.4, .7, 12, 248, 1.7)]      # (inside, a little wider than half a half width: nearer, the cloth is smooth leaves; and round to where a strand lies near on the right)
 LAWS = dict(skirt=0., points=8., K=1., fade=2., first=.4)
 INK = (2.5, 4., 13.)                                                # the inks glide from those of the first depth to those of the last in so many seconds: one slow change
 _line = {}
@@ -15,10 +15,10 @@ def line():
 def road(t):
     """Where the eye is at a second, and the depth of its ink."""
     T, v = line(); s, off, look, round, least = (float(np.interp(t, T, v[:, i])) for i in range(5)); off = float(np.exp(off)); x = min(1, t/INK[2]); return dict(s=s, off=off, goal=(off**4+least**4)**.25, look=look, round=round, ink=INK[0]+(INK[1]-INK[0])*x*x*(3-2*x))
-def eye(rope, s=0., off=.4, look=12., round=15., lean=14., goal=1.2, turn=1, **kw):
+def eye(rope, s=0., off=.4, look=12., round=15., lean=14., goal=1.2, turn=1, along=4., even=1.5, **kw):
     """The eye beside the rope's middle line. `goal`: how far off what it goes to lies, 1.2 R at least."""
-    R = rope['R']; sign = np.sign(rope['knot'])*turn; es, et, en = (np.array(rope[k]) for k in ('es', 'et', 'en')); c = lambda s: sum(np.interp(s, rope['s'], np.array(rope['c'])[:, i])*w for i, w in enumerate((et, en)))+s*es
-    t = (c(s*R+1.5*R)-c(s*R-1.5*R))*sign; t /= np.linalg.norm(t); o = S.turn(et, en, round)[0]; o = o-(o@t)*t; o /= np.linalg.norm(o); a = np.deg2rad(look)
+    R = rope['R']; sign = np.sign(rope['knot'])*turn; es, et, en = (np.array(rope[k]) for k in ('es', 'et', 'en')); C = np.array(rope['c']); C = F.gaussian(C, even*R/(rope['s'][1]-rope['s'][0])) if even else C; c = lambda s: sum(np.interp(s, rope['s'], C[:, i])*w for i, w in enumerate((et, en)))+s*es      # (`even`: the line without its small bends, so many half widths run together)
+    t = (c(s*R+along*R)-c(s*R-along*R))*sign; t /= np.linalg.norm(t); o = S.turn(et, en, round)[0]; o = o-(o@t)*t; o /= np.linalg.norm(o); a = np.deg2rad(look)
     v = F.inside(c(s*R)+off*R*o, np.cos(a)*t-np.sin(a)*o, -o, goal*R, **kw); v.r, v.d = (np.asarray(x, 'f4') for x in S.turn(v.r, v.d, lean)); return v
 def one(v):
     name, _, rest = v.partition(':'); kw = {}
