@@ -59,7 +59,7 @@ const TITLE_TEXT = 32;
 /** 33 and a third turns a minute. */
 const RECORD_SPEED = (100 / 3 / 60) * Math.PI * 2;
 /** From a tap, or let go of halfway: there within 300 ms. */
-const ZOOM_SPRING = 26;
+const ZOOM_SPRING = 28;
 const FLIP_MS = 420;
 /** Down to here an open place is one whole thing on the record, its name lying on its head; from there the name flies and the page goes. */
 const WHOLE = 0.5;
