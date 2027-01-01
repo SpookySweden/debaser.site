@@ -1,25 +1,32 @@
 /* THE APPROACH's own page (/omega/approach), built, on a computer's own card: a ride by real wheel and drag. Never on SERVER.
  *   node Temp/run-mock-drive.cjs Temp/WEB-LIVE/ride.cjs --built [--sizes 384x216,600x323] [--by compute,card,own] [--seconds 20] [--near] [--memory] [--slow]
+ * --window: a window one can see (in the session of whoever is logged in; not begun where a key or the mouse was touched in the last ten minutes).
  * --near: it stays by the rope (8 to 9.5 s of the film, where it is dearest). --memory: the whole browser's memory, before and after.
  * --slow: tiles over a line of 30 Mbit and 20 ms. The cloth lies in OMEGA_CLOTH_DIR, or on the laptop in speed\web-approach-cloths. */
 'use strict';
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawnSync } = require('node:child_process'); const { chromium } = require('playwright-core');
 if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
 const args = process.argv.slice(2); const opt = (n, or) => (args.includes(n) ? args[args.indexOf(n) + 1] : or);
-const BASE = opt('--base', 'http://localhost:3362'), SIZES = opt('--sizes', '384x216,600x323').split(','), BYS = opt('--by', 'compute').split(','), LONG = Number(opt('--seconds', 20)), NEAR = args.includes('--near'), OUT = path.join(__dirname, '../shots');
+const BASE = opt('--base', 'http://localhost:3362'), SIZES = opt('--sizes', '384x216,600x323').split(','), BYS = opt('--by', 'compute').split(','), LONG = Number(opt('--seconds', 20)), WINDOW = args.includes('--window'), NEAR = args.includes('--near'), OUT = path.join(__dirname, '../shots');
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local servers only.');
 const at = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : NaN; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Seconds since somebody last touched a key or the mouse in this session. */
+function untouched() {
+  const text = spawnSync('powershell', ['-NoProfile', '-Command', 'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class Idle { [StructLayout(LayoutKind.Sequential)] struct L { public uint s; public uint t; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref L l); public static uint Ms() { L l = new L(); l.s = 8; if (!GetLastInputInfo(ref l)) return 0; return unchecked((uint)Environment.TickCount - l.t); } }\'; [Idle]::Ms()'], { encoding: 'utf8', windowsHide: true }).stdout;
+  return Number(text) / 1000;
+}
 /** Memory of this browser and its children only, in MB (private bytes). */
 function memory(pid) {
   const text = spawnSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, PrivatePageCount; $mine = @(${pid}); do { $n = $mine.Count; $mine = @($mine + ($all | Where-Object { $mine -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique) } while ($mine.Count -gt $n); ($all | Where-Object { $mine -contains $_.ProcessId } | Measure-Object PrivatePageCount -Sum).Sum`], { encoding: 'utf8', windowsHide: true }).stdout;
   return Number(text) / 1e6;
 }
 (async () => {
+  if (WINDOW) { const s = untouched(); console.log(`last touched ${s.toFixed(0)} s ago`); if (!(s > 600)) { console.log('NOT BEGUN: somebody is at the computer'); process.exit(5); } }
   const exe = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome'].find((f) => fs.existsSync(f)); fs.mkdirSync(OUT, { recursive: true }); let red = 0;
   for (const size of SIZES) for (const by of BYS) {
     const [cells, high] = size.split('x').map(Number);
-    const server = await chromium.launchServer({ executablePath: exe, headless: true, args: ['--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] }); const browser = await chromium.connect(server.wsEndpoint());
+    const server = await chromium.launchServer({ executablePath: exe, headless: !WINDOW, args: [...(WINDOW ? ['--start-fullscreen'] : []), '--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] }); const browser = await chromium.connect(server.wsEndpoint());
     try {
       const page = await browser.newPage({ viewport: { width: cells * 3, height: high * 3 } }); page.on('console', (m) => { if (m.type() !== 'log' && !/Failed to load/.test(m.text())) console.log(`   page ${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('response', (r) => { if (r.status() >= 400) bad[`${r.status()} ${r.url().replace(/^.*?\/\/[^/]*/, '').slice(0, 60)}`] = 1; }); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 300)));
       const bad = {}; const held = []; const note = (name) => { if (args.includes('--memory')) held.push(`${name} ${memory(server.process().pid).toFixed(0)}`); };
