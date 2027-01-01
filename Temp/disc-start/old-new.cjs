@@ -9,7 +9,7 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const ROOT = join(__dirname, '..', '..');
-const FILES = ['app/lib/disc/engine.ts', 'app/lib/disc/vinyl.ts', 'app/m/disc/disc.css'];
+const FILES = ['app/components/disc/DiscPlaying.tsx', 'app/lib/disc/engine.ts', 'app/lib/disc/vinyl.ts', 'app/m/disc/disc.css'];
 const now = FILES.map((file) => readFileSync(join(ROOT, file)));
 const before = FILES.map((file) => execFileSync('git', ['show', `${process.argv[2]}:${file}`], { cwd: ROOT, maxBuffer: 1 << 26 }));
 const lay = (set) => FILES.forEach((file, i) => writeFileSync(join(ROOT, file), set[i]));
