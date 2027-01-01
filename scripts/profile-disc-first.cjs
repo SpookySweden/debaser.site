@@ -100,13 +100,20 @@ async function once(browser, older) {
   await page.waitForFunction(() => window.__usable !== undefined, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   const usable = await page.evaluate(() => window.__usable);
+  const seen = await page.evaluate(() => {
+    const end = window.__usable;
+    const got = performance.getEntriesByType('resource').filter((each) => each.responseEnd <= end);
+    const doc = performance.getEntriesByType('navigation')[0];
+    const last = (kind) => Math.round(Math.max(0, ...got.filter((each) => each.initiatorType === kind || each.name.split('?')[0].endsWith(kind)).map((each) => each.responseEnd)));
+    return `the page itself arrived at ${Math.round(doc.responseEnd)} ms, the last script at ${last('.js')}, the last style at ${last('.css')}, the last font at ${last('.woff2')}; content loaded at ${Math.round(doc.domContentLoadedEventEnd)}; first picture ${Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0)}; ${got.length} files`;
+  });
   const trace = JSON.parse((await browser.stopTracing()).toString('utf8')).traceEvents;
   await context.close();
   await fetchMaps(trace);
-  return { trace, usable };
+  return { trace, usable, seen };
 }
 
-function read({ trace, usable }, title) {
+function read({ trace, usable, seen }, title) {
   // The page's own main thread: the renderer main thread that ran the most.
   const mains = trace.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain').map((e) => `${e.pid}:${e.tid}`);
   const busy = new Map(mains.map((key) => [key, 0]));
@@ -190,6 +197,9 @@ function read({ trace, usable }, title) {
   }
   const until = start + usable * 1000;
   console.log('\n--- from the start to usable');
+  console.log(`  ${seen}`);
+  const busy2 = events.filter((e) => /RunTask$/.test(e.name) && e.ts >= start && e.ts < until).filter((e, i, list) => !list.slice(0, i).some((outer) => outer.ts <= e.ts && outer.ts + outer.dur >= e.ts + e.dur)).reduce((sum, e) => sum + Math.min(e.dur, until - e.ts), 0);
+  console.log(`  the main thread worked ${Math.round(busy2 / 1000)} ms of the ${Math.round(usable)} ms`);
   list('what the browser was doing (own time):', spent(start, until), 14, 20000);
   const found = js(start, until);
   list('by file (own time of its code):', found.files, 16, 20000);
