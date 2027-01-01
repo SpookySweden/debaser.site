@@ -158,10 +158,20 @@ setInterval(() => {
       return said && frame ? said.top >= frame.top && said.bottom <= frame.bottom && said.left >= frame.left - 1 && said.right <= frame.right + 1 : null;
     });
     check(over === true, 'the words lie over the picture', String(over));
+    // A theme is written on the page from what is stored, so it is chosen there and the page loaded again.
     for (const theme of ['default', 'dark']) {
-      await page.evaluate((id) => document.documentElement.setAttribute('data-theme', id), theme);
+      await page.evaluate((id) => window.localStorage.setItem('debaser.site.theme.v3', id), theme);
+      await page.reload({ waitUntil: 'load', timeout: 180000 });
+      await page.locator('[data-watch-embed="embed"]').first().waitFor({ timeout: 60000 });
+      await page.locator('[data-own-subtitles]').waitFor({ timeout: 30000 });
+      await sleep(1500);
+      await player(5);
+      const worn = await page.evaluate(() => document.documentElement.dataset.scheme);
+      check(worn === (theme === 'dark' ? 'dark' : 'light') && (await words()) === 'FIRST WORDS', `the ${theme} theme, loaded again: its colours, and the file still there`, worn);
+      await page.locator('[data-own-subtitles]').scrollIntoViewIfNeeded().catch(() => undefined);
       await page.screenshot({ path: `${SHOTS}/own-subtitles-${theme}-1366.png` });
     }
+    await page.evaluate(() => window.localStorage.removeItem('debaser.site.theme.v3'));
 
     await play('VIDLINK');
     await player(5);
