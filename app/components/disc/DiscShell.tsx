@@ -22,6 +22,7 @@ import PhoneWindowBridge from '../phone/PhoneWindowBridge';
 import DiscFace, { DiscWaiting } from './DiscFace';
 import DiscHead from './DiscHead';
 import DiscPage, { DiscScreenFrame } from './DiscPage';
+import DiscSky from './sky/DiscSky';
 import { useSongCover } from './use-song-cover';
 
 /** Set once somebody has turned the record in this browser: it need not show them any more that it turns. */
@@ -488,6 +489,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     <AppRouterContext.Provider value={router}>
       <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-explain="The record: turn it with a finger, or press its left or right side to turn it one place.">
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
+        <DiscSky engine={engine} place={place} theme={theme} still={still} open={open} />
 
         {!open && side === 0 ? <DiscWaiting here={place.key} onTurn={(key) => engine?.turnTo(SIDES[0].findIndex((each) => each.key === key))} onSignIn={() => goDisc('/account')} /> : null}
         <DiscFace place={place} shown={!open && (hint || !turned.moving)} hint={hint} />
