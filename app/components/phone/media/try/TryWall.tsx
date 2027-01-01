@@ -33,7 +33,8 @@ function bandOf(thing: Thing): { label: string; at: number } {
 
 function build(part: Part): Wall {
   const bands = new Map<number, { label: string; piles: Record<(typeof COLUMNS)[number], Thing[]> }>();
-  for (const thing of shuffled(ALL.filter((each) => part !== 'youtube' || inPart(each, part)))) {
+  // (Only what has a picture: from afar a name can't be read, and a grey square says nothing. FIND still has the rest.)
+  for (const thing of shuffled(ALL.filter((each) => each.pic !== undefined && (part !== 'youtube' || inPart(each, part))))) {
     const { label, at } = bandOf(thing);
     const band = bands.get(at) ?? { label, piles: { watch: [], hear: [], read: [] } };
     bands.set(at, band);
@@ -178,15 +179,17 @@ class WallEngine {
     this.wake();
   }
 
-  letGo(vx: number, vy: number) {
+  /** Let go with this speed (a second), after this way from where the finger came down. */
+  letGo(vx: number, vy: number, dx = 0, dy = 0) {
     const { level } = this;
     if (level === 2) {
       // One thing at a time: on to the next in the way it was pushed.
       const ahead = { x: this.cam.x - (vx * 0.16) / this.cam.z, y: this.cam.y - (vy * 0.16) / this.cam.z };
       const from = this.centre;
       let near = this.nearest(ahead.x, ahead.y);
-      // Pushed over an empty stretch: on to the first thing beyond it.
-      if (from !== null && near === from && Math.hypot(vx, vy) > 250) near = this.toward(from, -vx, -vy) ?? near;
+      // Pushed over an empty stretch: on to the first thing beyond it. Quickly or far, either is a push.
+      const quick = Math.hypot(vx, vy) > 250;
+      if (from !== null && near === from && (quick || Math.hypot(dx, dy) > this.w * 0.2)) near = (quick ? this.toward(from, -vx, -vy) : this.toward(from, -dx, -dy)) ?? near;
       if (near !== null) this.go({ x: near.x, y: near.y, z: this.levels[2] });
       return;
     }
@@ -498,7 +501,9 @@ export default function TryWall({ part }: { part: Part }) {
         if (!moved) before.y = at.y;
         moved = true;
         engine.current?.drag(at.x - before.x, at.y - before.y);
-        trail = [...trail.filter((each) => event.timeStamp - each.at < 80), { at: event.timeStamp, ...at }];
+        // The last 80 ms, and always the point before them: on a phone that stutters there may be no other, and a push would count as none.
+        const from = trail.findIndex((each) => event.timeStamp - each.at < 80);
+        trail = [...trail.slice(from < 0 ? -1 : Math.max(0, from - 1)), { at: event.timeStamp, ...at }];
       } else if (fingers.size === 2) {
         const [a, b] = [...fingers.values()];
         const now = Math.hypot(a.x - b.x, a.y - b.y);
@@ -523,7 +528,7 @@ export default function TryWall({ part }: { part: Part }) {
       const first = trail[0];
       const end = trail[trail.length - 1];
       const span = first === undefined ? 0 : (end.at - first.at) / 1000;
-      made.letGo(span > 0.01 ? (end.x - first.x) / span : 0, span > 0.01 ? (end.y - first.y) / span : 0);
+      made.letGo(span > 0.01 ? (end.x - first.x) / span : 0, span > 0.01 ? (end.y - first.y) / span : 0, end === undefined ? 0 : end.x - start.x, end === undefined ? 0 : end.y - start.y);
     };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();

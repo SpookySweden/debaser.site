@@ -188,6 +188,11 @@ export default function TryCrate({ part }: { part: Part }) {
   }, [key]);
   const goTo = useCallback((index: number) => roll.current?.scrollTo({ top: index * STEP, behavior: still ? 'instant' : 'smooth' }), [still]);
 
+  // (The same function at every draw, so that a passing sleeve draws only itself anew, not all that stand behind it.)
+  const opens = useRef(open);
+  useEffect(() => {
+    opens.current = open;
+  });
   const press = useCallback((index: number) => {
     if (swallow.current) {
       swallow.current = false;
@@ -196,9 +201,9 @@ export default function TryCrate({ part }: { part: Part }) {
     const card = crate.cards[index];
     // A divider brings what stands right behind it: nobody asks for the divider itself.
     if (card.thing === null) goTo(index + 1);
-    else if (index === Math.round(at.current)) open(card.thing);
+    else if (index === Math.round(at.current)) opens.current(card.thing);
     else goTo(index);
-  }, [crate, goTo, open]);
+  }, [crate, goTo]);
 
   const card = crate.cards[front];
   const thing = card.thing ?? crate.cards[front + 1]?.thing ?? null;
