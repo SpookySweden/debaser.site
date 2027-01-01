@@ -101,6 +101,7 @@ class Cloths:
         return x if c['a'] == 'across' else (1-x)*f[c['a']]/np.maximum(six, 1e-30)
     def lies(o, c):
         """How far beside the place a cloth came to lie, near the rope."""
+        c = next((q for q in o.all if q['a'] == c['a'] and q['k'] == 5), c)      # (the same for all its levels)
         if 'lies' not in c: A = c['A'][::4, ::4, :3].reshape(-1, 3); A = A[np.linalg.norm(A, axis=1) < .004]; c['lies'] = float(np.median(A@c['n'].astype('f4')))
         return c['lies']
     def pieces(o, v, p):
