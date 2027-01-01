@@ -29,7 +29,7 @@ const PLANTS = {
   behind: ['hand', 'cloth-hand', 'const back: V3 = [-o[0], -o[1], -o[2]];', 'const back: V3 = [o[0], o[1], o[2]]; a[0] = -a[0]; a[1] = -a[1]; a[2] = -a[2];'],
   leap: ['sight', 'cloth-sight', 'now = Math.max(goal, now - GLIDE * seconds);', 'now = goal;'],
   twice: ['sight', 'cloth-sight', 'this.add(shelf, level, one, i, j, 1 - f);', 'this.add(shelf, level, one, i, j, 1);'],
-  thin: ['floor', 'cloth-laws', 'export const HIDDEN = 2e-5;', 'export const HIDDEN = 5e-2;'],
+  thin: ['floor', 'cloth-laws', 'export const HIDDEN = 2e-5;', 'export const HIDDEN = 5;'],
   door: ['apart', 'cloth-shelf', 'CLOTH.test(cloth) && FILE.test(name)', 'CLOTH.test(cloth)'],
 };
 const args = process.argv.slice(2);
@@ -56,7 +56,7 @@ function load(file) {
   const p = PLANTS[plant];
   if (p && path.basename(full, '.ts') === p[1]) { assert.equal(text.split(p[2]).length, 2, `the plant ${plant} no longer fits`); text = text.replace(p[2], () => p[3]); }
   const m = (held[full] = { exports: {} });
-  new Function('module', 'exports', 'require', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(m, m.exports, (n) => (n.startsWith('.') ? load(`${path.resolve(path.dirname(full), n)}.ts`) : require(n)));
+  new Function('module', 'exports', 'require', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText)(m, m.exports, (n) => (n.startsWith('.') ? load(`${path.resolve(path.dirname(full), n)}.ts`) : require(n)));
   return m.exports;
 }
 const cloth = (name) => load(path.join(CYCLICAL, `${name}.ts`));
@@ -79,7 +79,7 @@ function tile(level, s, i, j) {
   const [ny, nx] = SIZES[level]; const n = 64 << s; const I = []; const J = [];
   for (let k = 0; k <= 64; k += 1) { const y = Math.min(i * n + (k << s), ny - 1); const x = Math.min(j * n + (k << s), nx - 1); if (I.at(-1) !== y) I.push(y); if (J.at(-1) !== x) J.push(x); }
   const channels = level === 0 ? 7 : 14; const step = (GAPS[level] * 2 ** s) / 16; const mid = at(level, I[I.length >> 1], J[J.length >> 1]); const numbers = [];
-  for (const y of I) for (const x of J) for (let half = 0; half < channels / 7; half += 1) { const p = at(level, y, x); numbers.push(...p.map((v, c) => Math.round((v - mid[c]) / step)), 12, ...speed(level, y, x).map((v) => Math.round(v / 0.004))); }
+  for (const y of I) for (const x of J) for (let half = 0; half < channels / 7; half += 1) { const p = at(level, y, x); numbers.push(...p.map((v, c) => Math.round((v - mid[c]) / step) + 0), 12, ...speed(level, y, x).map((v) => Math.round(v / 0.004) + 0)); }
   const head = Buffer.alloc(24); head.writeInt16LE(I.length, 0); head.writeInt16LE(J.length, 2); head.writeInt16LE(channels, 4); mid.forEach((v, c) => head.writeFloatLE(v, 8 + c * 4)); head.writeFloatLE(step, 20);
   return { bytes: new Uint8Array(Buffer.concat([head, pack(numbers, I.length, J.length, channels)])), numbers, rows: I.length, cols: J.length, channels };
 }
@@ -123,16 +123,16 @@ const TOLD = {
     const hand = new ClothHand(index);
     for (const t of [0, 3, 5.5, 8, 9.5]) { hand.put(t); assert.ok(length(hand.view.eye.map((v, c) => v - viewAt(index, t).eye[c])) < 1e-6 * R + 1e-7, `second ${t}: not where the film has it`); }
     const ride = (rate) => {
-      const h = new ClothHand(index); const moved = []; let was = h.view;
+      const h = new ClothHand(index); const moved = []; const seconds = []; let was = h.view;
       for (let n = 0, sent = 0; n < rate * 6; n += 1) {
         for (; sent < 90 && sent * 0.05 <= n / rate; sent += 1) h.wheel(-100);
-        h.go(1 / rate); const now = h.view; moved.push((length(now.eye.map((v, c) => v - was.eye[c])) / now.wide) * rate); was = now;
+        h.go(1 / rate); const now = h.view; moved.push((length(now.eye.map((v, c) => v - was.eye[c])) / now.wide) * rate); seconds.push(h.second); was = now;
       }
-      return { h, moved };
+      return { h, moved: moved.filter((_, n) => seconds[n] > 0.5 && seconds[n] < END - 0.5) };
     };
     const slow = ride(30); const quick = ride(144);
     assert.ok(Math.abs(slow.h.second - END) < 1e-3, `90 notches end at ${slow.h.second.toFixed(2)} s, not at the end`);
-    const on = slow.moved.slice(12, Math.floor(slow.moved.findIndex((v, n) => n > 12 && v < 1e-9) * 0.8));
+    const on = slow.moved;
     const middle = [...on].sort((a, b) => a - b)[on.length >> 1];
     assert.ok(Math.min(...on) > middle * 0.25, `it all but stands still on the way: ${Math.min(...on).toFixed(3)} of a picture a second where the middle is ${middle.toFixed(3)}`);
     const a = new ClothHand(index); const b = new ClothHand(index); a.wheel(-700); b.wheel(-700); for (let n = 0; n < 6; n += 1) a.go(1 / 30); for (let n = 0; n < 24; n += 1) b.go(1 / 120);

@@ -7,11 +7,12 @@ import { PART } from './cloth-sight';
  * THE APPROACH, laid by the graphics card (WebGL2, in the worker, on a canvas nobody sees or the one on the page). The film's own
  * sums (Temp/WAY-IN/fall.py, look.py), each piece of cloth as `lay2` of Temp/WEB-LIVE/cloth.c lays it: what is broad as two flat
  * triangles, what is thinner than a square as a line, what is smaller than one as a point, so that no thread is lost between two
- * squares. In turn:
+ * cells. In turn:
  *   places  every dot in sight: where it stands on the picture, how far off, how much of it is there
  *   cover   how thick the cloth lies in each step of distance, and from that what comes through to each
  *   lay     the cloth, each piece times what comes through to it: matter, its speed, its speed squared and heat, added up
- *   cells   nine squares a cell: how much, how hot, how bright the ground about it; the inks; the galaxies
+ *   cells   of each cell how much, how hot, how bright the ground about it; the inks; the galaxies
+ * (The film lays nine squares a cell and runs them together afterwards. Here each piece is dealt to the cells at once, by the same sums.)
  */
 export const SQUARES = 3;
 /** A cell of the cover is so many cells of the picture wide. */
@@ -83,61 +84,68 @@ void main() {
 
 /** One piece of cloth between four dots, as a card lays it. `COVER`: only how thick, into its step of distance. */
 const piece = (cover: boolean) => `${ALL}
+/* the film's own soft square (one square to either side, a third of a cell), as a spread; and up to which length a piece is small, in cells */
+const SOFT = ${cover ? '0.01' : '0.0185'}, SMALL = ${cover ? '1.0' : '0.8'};
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
 uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
-flat out vec2 lies; flat out vec4 ends; flat out vec4 what;
-${cover ? `flat out ivec2 tile; uniform ivec2 thick; uniform float scale;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
+flat out vec3 lies; flat out vec4 ends; flat out vec4 what;
+uniform float scale;
+${cover ? `flat out ivec2 tile; uniform ivec2 thick;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
 void nothing() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 void main() {
-  float kind = 0.0, dense = 0.0; lies = vec2(0.0); ends = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
+  float kind = 0.0, dense = 0.0, spread = 1.0; lies = vec3(0.0); ends = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
   int piece = gl_VertexID >> 2, corner = gl_VertexID & 3; ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side) * every;
   vec4 A = texelFetch(places, p, 0), B = texelFetch(places, p + ivec2(every, 0), 0), D = texelFetch(places, p + ivec2(0, every), 0), E = texelFetch(places, p + ivec2(every), 0);
   if (A.w <= 0.0 || min(min(A.z, B.z), min(D.z, E.z)) < 0.0) { nothing(); return; }
-  vec2 pa = A.xy${cover ? ' * scale' : ''}, pb = B.xy${cover ? ' * scale' : ''}, pd = D.xy${cover ? ' * scale' : ''}, pe = E.xy${cover ? ' * scale' : ''}, low = min(min(pa, pb), min(pd, pe)), high = max(max(pa, pb), max(pd, pe));
+  vec2 pa = A.xy * scale, pb = B.xy * scale, pd = D.xy * scale, pe = E.xy * scale, low = min(min(pa, pb), min(pd, pe)), high = max(max(pa, pb), max(pd, pe));
   if (high.x < 0.0 || high.y < 0.0 || low.x >= size.x || low.y >= size.y) { nothing(); return; }
   vec4 zs = floor(vec4(A.z, B.z, D.z, E.z) / 256.0) / 256.0; float z = clamp((zs.x + zs.y + zs.z + zs.w) * 0.25, 0.0, LAST); vec2 mid = (pa + pb + pd + pe) * 0.25;
-  vec2 ab = pb - pa, de = pe - pd, ad = pd - pa, be = pe - pb; float long2 = max(max(dot(ab, ab), dot(de, de)), max(dot(ad, ad), dot(be, be))), L = sqrt(long2), much = A.w * c.z;
+  vec2 ab = pb - pa, de = pe - pd, ad = pd - pa, be = pe - pb; float long2 = max(max(dot(ab, ab), dot(de, de)), max(dot(ad, ad), dot(be, be))), L = sqrt(long2), much = A.w * c.z * scale * scale * float(every * every);
 ${cover ? `
   int i = int(z), l = i / 3, at = i - 3 * l; float fz = z - float(i); tile = ivec2(l % ${LAYERS_ACROSS}, l / ${LAYERS_ACROSS}) * thick;
-  much *= scale * scale * float(every * every); what[at] = 1.0 - fz; what[at + 1] = fz;`
+  what[at] = 1.0 - fz; what[at + 1] = fz;`
 : `
-  float t = comes(z, mid / size * vec2(thick)); if (L < 30.0 && t * much / (1.0 + long2) < ${HIDDEN}) { nothing(); return; }
+  float t = comes(z, mid / size * vec2(thick)); if (L < 10.0 && t * much / (0.1 + long2) < ${HIDDEN}) { nothing(); return; }
   float left = min(1.0, lens / farOf(zs.x)); much *= left * left * t;
   float glide = (A.z - floor(A.z / 256.0) * 256.0) / 255.0; ivec4 q = texelFetch(own, p, 0), r = texelFetch(coarser, p, 0);
   vec3 v = mix(vec3(texelFetch(coarserSpeeds, p, 0).xyz), vec3(texelFetch(speeds, p, 0).xyz), glide) * steps.x; vec2 h = vec2(r.w, q.w) * steps.y; h *= h;
   what = vec4(v, dot(v, v) + mix(h.x, h.y, glide));`}
   vec2 at2;
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
-  if (L <= 1.3) { kind = 1.0; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
+  // Small, or thin: no card's triangle would be sure to meet a square. So it is spread by how much room it takes (h: see upTo), its matter dealt whole.
+  if (L <= SMALL) { vec2 h = sqrt(5.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + (vec2(corner & 1, corner >> 1) * 2.0 - 1.0) * (h + 0.5); }
   else if (s < L * 1.2) {
-    // Thin: a line down its longer way, a square wide, its matter dealt evenly along it.
+    // Thin: a line down its longer way, its matter dealt evenly along it.
     vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
-    vec2 run = k - g; bool flat_ = abs(run.x) >= abs(run.y); if (!flat_) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = k.x - g.x; if (w < 0.5) { kind = 1.0; ends = vec4(mid, 0.0, 0.0); dense = much; at2 = mid + vec2(corner & 1, corner >> 1) * 2.0 - 1.0; }
-    else { kind = flat_ ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; float u = (corner & 1) == 0 ? g.x - 1.0 : k.x + 1.0; at2 = vec2(u, g.y + (u - g.x) / w * (k.y - g.y) + float(corner >> 1) * 2.2 - 1.1); if (!flat_) at2 = at2.yx; }
+    vec2 run = k - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
+    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(5.0 * (SOFT + (slope * slope + wide * wide) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
+    kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + (float(corner >> 1) * 2.0 - 1.0) * (h + 0.5)); if (!lying) at2 = at2.yx;
   } else {
     // (One corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
-    bool one = s1 > 0.5, two = s2 > 0.5; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = corner == 3 ? (two ? much * (1.0 - half1) / s2 : 0.0) : (one || !two ? much * half1 / max(s1, 0.5) : 0.0);
+    bool one = s1 > 0.1, two = s2 > 0.1; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = corner == 3 ? (two ? much * (1.0 - half1) / s2 : 0.0) : (one || !two ? much * half1 / max(s1, 0.1) : 0.0);
     at2 = corner == 0 ? pa : corner == 1 ? pb : corner == 2 ? pd : pe;
   }
-  lies = vec2(kind, dense);
+  lies = vec3(kind, dense, spread);
   gl_Position = vec4(${cover ? `(at2 + vec2(tile)) / (size * vec2(${LAYERS_ACROSS}.0, ${f(LAYERS / LAYERS_ACROSS)}))` : 'at2 / size'} * 2.0 - 1.0, 0.0, 1.0);
 }`;
+/** How much of a piece one square gets. `upTo`: how much of something spread `h` to either side lies before x (its spread that of the piece's own width, slope and softness together). Squares side by side share it out to the last grain. */
 const pieceShare = `
+float upTo(float x, float h) { x = clamp(x / h, -1.0, 1.0); return 0.5 + 0.25 * x * (3.0 - x * x); }
+float one(float x, float h) { return upTo(x + 0.5, h) - upTo(x - 0.5, h); }
 float share(vec2 p) {
   float kind = lies.x, dense = lies.y;
   if (kind < 0.5) return dense;
-  if (kind < 1.5) { vec2 t = max(vec2(0.0), 1.0 - abs(p - ends.xy)); return dense * t.x * t.y; }
+  if (kind < 1.5) return dense * one(p.x - ends.x, ends.z) * one(p.y - ends.y, ends.w);
   if (kind > 2.5) p = p.yx;
-  float v = ends.y + (p.x - ends.x) / (ends.z - ends.x) * (ends.w - ends.y);
-  return dense * max(0.0, 1.0 - abs(p.y - v)) * clamp(min(p.x + 0.5, ends.z) - max(p.x - 0.5, ends.x), 0.0, 1.0);
+  float v = ends.y + (p.x - ends.x) / max(ends.z - ends.x, 0.25) * (ends.w - ends.y);
+  return dense * one(p.y - v, lies.z) * max(0.0, min(p.x + 0.5, max(ends.z, ends.x + 0.25)) - max(p.x - 0.5, ends.x));
 }`;
 const COVER_F = `${HEAD}
-flat in vec2 lies; flat in vec4 ends; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
+flat in vec3 lies; flat in vec4 ends; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
 ${pieceShare}
 void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what * share(gl_FragCoord.xy - vec2(tile)); }`;
 const LAY_F = `${HEAD}
-flat in vec2 lies; flat in vec4 ends; flat in vec4 what; layout(location = 0) out vec4 matter; layout(location = 1) out vec4 heat;
+flat in vec3 lies; flat in vec4 ends; flat in vec4 what; layout(location = 0) out vec4 matter; layout(location = 1) out vec4 heat;
 ${pieceShare}
 void main() { float s = share(gl_FragCoord.xy); if (s <= 0.0) discard; matter = vec4(s, what.xyz * s); heat = vec4(what.w * s, 0.0, 0.0, 0.0); }`;
 
@@ -154,15 +162,8 @@ void main() {
   for (int i = 0; i <= l; i++) { before = was; was = now; now = texelFetch(gas, ivec2(i % ${LAYERS_ACROSS}, i / ${LAYERS_ACROSS}) * thick + p, 0); if (i < l) sum += now.x + now.y + now.z + (i > 0 ? was.w : 0.0); }
   vec4 upTo = vec4(sum - (l > 0 ? was.z : 0.0), sum, sum + now.x + (l > 0 ? was.w : 0.0), 0.0); upTo.w = upTo.z + now.y; into = exp(-max(upTo, 0.0));
 }`;
-const CELLS_F = `${HEAD} uniform sampler2D matter; uniform sampler2D heat; uniform ivec2 squares; out vec4 into;
-void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy) * 3; vec4 m[25]; float h[25];
-  for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) { ivec2 p = clamp(c + ivec2(x - 1, y - 1), ivec2(0), squares - 1); m[y * 5 + x] = texelFetch(matter, p, 0); h[y * 5 + x] = texelFetch(heat, p, 0).x; }
-  float much = 0.0, hot = 0.0;
-  for (int y = 1; y < 4; y++) for (int x = 1; x < 4; x++) { vec4 s = vec4(0.0); float e = 0.0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int k = (y + b) * 5 + x + a; s += m[k]; e += h[k]; }
-    float w = s.x + 1e-11; vec3 v = s.yzw / w; float l = m[y * 5 + x].x; much += l; hot += l * max(0.0, e / w - dot(v, v)); }
-  into = vec4(much / 9.0, log2(hot / (much + 1e-11) + 1e-12), 0.0, 1.0);
-}`;
+const CELLS_F = `${HEAD} uniform sampler2D matter; uniform sampler2D heat; out vec4 into;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 m = texelFetch(matter, p, 0); float w = m.x + 1e-11; vec3 v = m.yzw / w; into = vec4(m.x, log2(max(0.0, texelFetch(heat, p, 0).x / w - dot(v, v)) + 1e-12), 0.0, 1.0); }`;
 const ABOUT_F = `${HEAD} uniform sampler2D cells; uniform ivec2 along; uniform ivec2 size; uniform float weights[16]; uniform int reach; out vec4 into;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 own = texelFetch(cells, p, 0); float s = 0.0; for (int k = -reach; k <= reach; k++) { vec4 q = texelFetch(cells, clamp(p + along * k, ivec2(0), size - 1), 0); s += weights[abs(k)] * (along.x == 1 ? q.x : q.z); } into = vec4(own.xy, s, 1.0); }`;
 const INK_F = `${HEAD} uniform sampler2D cells; uniform float ink[5]; out vec4 into;
@@ -344,7 +345,7 @@ export class ClothCard {
     const sum = this.half ? gl.RGBA16F : gl.RGBA32F;
     this.sized = {
       cells, high, gas: this.picture(gw, gh, sum), sheath: this.picture(gw, gh, gl.RGBA32F), through: this.picture(gw, gh, gl.RGBA16F),
-      matter: this.picture(cells * SQUARES, high * SQUARES, sum), heat: this.picture(cells * SQUARES, high * SQUARES, this.half ? gl.R16F : gl.R32F),
+      matter: this.picture(cells, high, sum), heat: this.picture(cells, high, this.half ? gl.R16F : gl.R32F),
       cellsA: this.picture(cells, high, gl.RGBA32F), cellsB: this.picture(cells, high, gl.RGBA32F), cellsC: this.picture(cells, high, gl.RGBA32F), picture: this.picture(cells, high, gl.RGBA8), about: aboutWeights(cells),
     };
     this.canvas.width = cells;
@@ -480,7 +481,8 @@ export class ClothCard {
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
     gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
     p = this.use('lay', { places: store.places, own: store.own, coarser: store.coarser, speeds: store.speeds, coarserSpeeds: store.coarserSpeeds, through: sized.through });
-    gl.uniform2f(p.at('size'), W, H);
+    gl.uniform2f(p.at('size'), cells, high);
+    gl.uniform1f(p.at('scale'), 1 / SQUARES);
     gl.uniform2i(p.at('thick'), thick[0], thick[1]);
     gl.uniform2f(p.at('steps'), this.index.vs, this.index.hs);
     gl.uniform1f(p.at('lens'), lens);
@@ -491,7 +493,6 @@ export class ClothCard {
     gl.bindVertexArray(this.none);
     this.into('cellsA', sized.cellsA);
     p = this.use('cells', { matter: sized.matter, heat: sized.heat });
-    gl.uniform2i(p.at('squares'), W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     for (const [name, from, to, x, y] of [['cellsB', sized.cellsA, sized.cellsB, 1, 0], ['cellsC', sized.cellsB, sized.cellsC, 0, 1]] as const) {
       this.into(name, to);
