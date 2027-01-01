@@ -78,7 +78,8 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     window.__what = [];
     new PerformanceObserver((list) => {
       for (const each of list.getEntries()) {
-        if (each.hadRecentInput) continue;
+        // (What goes away because another list was asked for has not jumped.)
+        if (each.hadRecentInput || (each.sources ?? []).every((one) => one.currentRect.width === 0)) continue;
         window.__moved += each.value;
         // What moved, from where to where, and when: a red line that says nothing helps nobody.
         for (const { node, previousRect: a, currentRect: b } of (each.sources ?? []).slice(0, 2)) window.__what.push(`${Math.round(each.startTime)} ms ${each.value.toFixed(3)} ${node?.nodeName}.${String(node?.className ?? '').slice(0, 24)} in ${document.querySelector('.disc-root')?.dataset.near} ${Math.round(a.x)},${Math.round(a.y)} > ${Math.round(b.x)},${Math.round(b.y)}`);
@@ -200,6 +201,11 @@ async function hold(browser) {
     await swipe(WIDTH / 2, HEIGHT * 0.7, WIDTH / 2, HEIGHT * 0.3);
     await sleep(900);
   }
+  // (Until it stands: a touch on a rolling list only stops it.)
+  for (let last = -1; last !== (await scrolled()); ) {
+    last = await scrolled();
+    await sleep(300);
+  }
   const at = await scrolled();
   const foot = await page.locator('.disc-foot').boundingBox();
   ok('far down the list the way out is still there', at > 600 && foot !== null && foot.y < HEIGHT - 20, `${at}, ${Math.round(foot?.y ?? -1)}`);
@@ -211,9 +217,9 @@ async function hold(browser) {
   await page.touchscreen.tap(WIDTH / 2, HEIGHT * 0.45);
   await sleep(700);
   const up = await has(page, '.way-show');
-  await page.locator('.disc-foot button').first().tap();
+  if (up) await page.locator('.disc-foot button', { hasText: 'BACK' }).tap();
   await sleep(600);
-  ok('a film far down, and back at the same spot', middle >= 0 && up && !(await has(page, '.way-show')) && Math.abs((await scrolled()) - at) <= 2, `${at} > ${await scrolled()}`);
+  ok('a film far down, and back at the same spot', middle >= 0 && up && !(await has(page, '.way-show')) && Math.abs((await scrolled()) - at) <= 2, `${up ? 'opened' : 'NO FILM OPENED'}, ${at} > ${await scrolled()}`);
   // HOME and in again.
   await page.locator('.disc-page[data-up]').evaluate((each) => each.scrollTo(0, 0));
   await sleep(700);
