@@ -173,7 +173,9 @@ working sessions' status notes.
   on SERVER and signed in (Luke's standard sign-in, 2026-11-30; read-only use only): `look code` uses GitHub's code
   search, grep.app when gh isn't signed in. First card: R1130-01.
 - OPS, `https://debaser.site/admin/ops` (Luke's account only: the one in SCREENS_OWNER_ID; Luke, 2026-11-30: "Admin page on
-  the site (Recommended)"): THE BOARD of requests (the cards `npm run board` writes), what the free models did by day, the
+  the site (Recommended)"). It opens with LIVE (1 January): one line of verdict, what waits on him, the pieces being built
+  and the shares of Claude, from `I:\DEBASER\sessions\live\now.json` (the coordinator writes it) and the token counts in the
+  saved chats; DONE, MACHINES, HELD UP BY and the wishes are still to come. The rest is folded below it: THE BOARD of requests (the cards `npm run board` writes), what the free models did by day, the
   graphics card's working / free / gaming hours, and three lists the filler writes: CHANGELOG (after each deploy), BUG
   HUNT (nightly; the last day's changed code, a few files at a time; the local model takes a second look at each claim and
   most are still only suspicions) and LORE (nightly when it changed; contradictions only,
