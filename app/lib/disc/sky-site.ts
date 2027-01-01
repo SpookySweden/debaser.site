@@ -90,7 +90,8 @@ class SiteScene<State> implements Scene {
   private finish(pixels: Uint32Array, w: number, h: number, view: SkyView): void {
     const { cell } = this;
     const words = view.words === null || view.look >= 1 ? null : { x0: view.words.x0 / cell, x1: view.words.x1 / cell, y0: view.words.y0 / cell, y1: view.words.y1 / cell };
-    const calm = 0.68 * (1 - view.look);
+    // (In light the words and the sky are both black.)
+    const calm = (view.light ? 0.86 : 0.7) * (1 - view.look);
     // The record is not painted over: a cell it has any part of is left out. (Worked out row by row; a clip path would have the whole screen painted anew.)
     const [rx, ry, R] = [view.x / cell, view.y / cell, view.R / cell];
     for (let y = 0; y < h; y += 1) {
@@ -98,13 +99,13 @@ class SiteScene<State> implements Scene {
       const half = off < R ? Math.sqrt(R * R - off * off) : -1;
       if (half > 0) pixels.fill(0, y * w + Math.max(0, Math.floor(rx - half)), y * w + Math.min(w, Math.ceil(rx + half)));
       // (Softly out of it: a line across the sky would be seen.)
-      const inWords = words === null ? 0 : Math.min(1, (y - words.y0) * 0.12 + 1, Math.max(0, (words.y1 + 4 - y) / 14));
+      const inWords = words === null ? 0 : Math.min(1, (y - words.y0) * 0.12 + 1, Math.max(0, (words.y1 + 4 - y) / 8));
       for (let x = 0; x < w; x += 1) {
         const n = y * w + x;
         const was = pixels[n];
         if (was === 0) continue;
         const read = words !== null && x >= words.x0 && x < words.x1 ? calm * inWords : 0;
-        if (view.light) pixels[n] = luma(was) * (1 - read) > 0.06 + grain(x, y) * 0.5 ? BLACK : 0;
+        if (view.light) pixels[n] = luma(was) * (1 - read) > 0.05 + grain(x, y) * 0.5 ? BLACK : 0;
         else if (read > 0) {
           const k = 1 - read;
           pixels[n] = pixel(Math.round((was & 255) * k), Math.round(((was >>> 8) & 255) * k), Math.round(((was >>> 16) & 255) * k));
@@ -160,9 +161,9 @@ const LINES: Part<ReturnType<typeof mystifyEngine.init>> = {
 
 const INK: Part<ReturnType<typeof fluidEngine.init>> = {
   engine: fluidEngine,
-  base: { ...FLUID_DEF.defaults, pointer: 'ignore', walls: true, splat: 4, cell: 7, fade: 90, dither: 70, steps: 4, thickness: 10 },
+  base: { ...FLUID_DEF.defaults, pointer: 'ignore', walls: true, splat: 4, cell: 7, fade: 94, dither: 70, steps: 4, thickness: 10 },
   cell: 7,
-  knobs: (_view, heard, base) => ({ ...base, auto: heard.hears ? 16 : 40, push: 40 + 40 * heard.loud, swirl: 30 + 40 * heard.loud }),
+  knobs: (_view, heard, base) => ({ ...base, auto: heard.hears ? 26 : 45, push: 40 + 40 * heard.loud, swirl: 30 + 40 * heard.loud }),
   stir: (state, view, heard, turned, _seconds, cell) => {
     const [hx, hy, R] = [view.x / cell, view.y / cell, view.R / cell];
     const at = (angle: number, out: number) => [hx + Math.cos(angle) * (R + out), hy + Math.sin(angle) * (R + out)] as const;

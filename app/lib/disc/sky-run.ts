@@ -62,6 +62,7 @@ export class SkyRun {
   private took = 0;
   private level = 0;
   private settledFor = 0;
+  private beats = 0;
   private dirty = true;
   private told = false;
   private hears = false;
@@ -360,6 +361,7 @@ export class SkyRun {
     const began = performance.now();
     const { element, playing } = this.player();
     const heard = this.ear.listen(idle ? null : element, playing && !idle, seconds);
+    if (heard.struck) this.beats += 1;
     if (heard.hears !== this.hears) {
       this.hears = heard.hears;
       this.calls.onHears(heard.hears);
@@ -386,7 +388,7 @@ export class SkyRun {
       const view: SkyView = {
         w: layout.w, h: layout.h, x: at.x, y, R: at.R, hub: at.hub, deckR: layout.R, deckHub: layout.hub, look: this.look, near: clamp01(this.ask.near), turn: this.ask.turn, speed: this.passing || this.grip === null ? this.ask.speed : 0,
         light: this.light, ink: this.ink, palette: this.palette, share: [1, 0.8, 0.5][this.level],
-        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R - layout.nameHeight - 8 },
+        words: layout.sideways ? { x0: 0, y0: 0, x1: layout.cx - layout.R, y1: layout.h } : { x0: 0, y0: 0, x1: layout.w, y1: layout.cy - layout.R },
       };
       if (idle) {
         // One settled picture: what it does unseen first is done once.
@@ -415,6 +417,7 @@ export class SkyRun {
       this.layer.dataset.skyMs = this.took.toFixed(2);
       this.layer.dataset.skyFps = String(Math.round((this.count.n * 1000) / (now - this.count.from)));
       this.layer.dataset.skyLevel = String(this.level);
+      this.layer.dataset.skyBeats = String(this.beats);
       this.count = { from: now, n: 0 };
     }
   }

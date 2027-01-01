@@ -114,6 +114,11 @@ const PARTS = {
       await p.page.tap('[data-sky-down]');
       await p.lowered();
     }
+    const beats = () => p.page.evaluate(() => Number(document.querySelector('[data-disc-sky]').dataset.skyBeats));
+    const from = await beats();
+    await sleep(5000);
+    const came = (await beats()) - from;
+    ok('of a drum every half second it hears most beats, and no more than there are', came >= 6 && came <= 12, `${came} in 5 s`);
     // Falling into OPEN.
     await p.page.locator('[data-disc-hub]').evaluate((node) => node.click());
     await sleep(130);
