@@ -114,7 +114,8 @@ const ok = (value, what) => same(Boolean(value), true, what);
   /* ------------------------------------------------------------------ what the page shows */
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { OpsView } = require(path.join(OUT, 'components/OpsDesk.js'));
+  // (A planted copy is asked for by its folder; the literal path is how check-structure sees what is rendered.)
+  const { OpsView } = process.env.OPS_OUT ? require(path.join(OUT, 'components/OpsDesk.js')) : require('./ops-page-out/components/OpsDesk.js');
   const drawn = (seen) => renderToStaticMarkup(React.createElement(OpsView, { seen }));
   const text = (html) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const whole = drawn({ kind: 'here', data: fixtures });
@@ -317,7 +318,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(filled.shares.week.pieces.some((s) => s.name.includes('99999999')), false, 'a chat older than a week is not in it');
 
   /* ------------------------------------------------------------------ what LIVE shows */
-  const { LiveBoard } = require(path.join(OUT, 'components/ops/LiveView.js'));
+  const { LiveBoard } = process.env.OPS_OUT ? require(path.join(OUT, 'components/ops/LiveView.js')) : require('./ops-page-out/components/ops/LiveView.js');
   const board = (liveData, span = 'today', stale = 0) => renderToStaticMarkup(React.createElement(LiveBoard, { seen: { kind: 'here', live: liveData, at: 0 }, span, onSpan: () => {}, stale }));
   const drawnLive = board(filled);
   const words = text(drawnLive);
