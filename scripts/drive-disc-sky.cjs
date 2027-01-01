@@ -7,10 +7,10 @@
  *   sky-ways    up, sideways, down, by finger and by key; the record as it was; the sunk edge turns it; off by one touch, and off without ?sky=1
  *   sky-still   nothing moves with reduced motion, out of sight, on an empty battery, and inside a place
  *   sky-speed   pictures a second and how far the record is off the finger, with no sky and with each, four times slowed (a real card: --gpu --built)
- *   sky-film    a walk through it in under half a minute, as frames and a list for ffmpeg
+ *   sky-film    a walk through it in under half a minute, as a film
  *   sky-omega   OMEGA at full size, as a still
  */
-const { mkdirSync, writeFileSync } = require('node:fs');
+const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const disc = require('./drive-disc.cjs');
 const { phone, until, sleep, ok, look, sheetOf, results, errors, SHOTS, PART, THEME, args, findChrome, chromium } = disc;
@@ -364,17 +364,41 @@ const PARTS = {
     await p.cdp.send('Page.stopScreencast');
     const took = (Date.now() - began) / 1000;
     ok('under half a minute', took < 30, `${took.toFixed(1)} s, ${frames.length} frames`);
-    const dir = join(SHOTS, `film-${THEME}`);
-    mkdirSync(dir, { recursive: true });
-    const list = frames.map((each, n) => {
-      const name = `${String(n).padStart(5, '0')}.jpg`;
-      writeFileSync(join(dir, name), Buffer.from(each.data, 'base64'));
-      return `file '${name}'\nduration ${Math.max(0.005, (frames[n + 1]?.at ?? each.at + 0.1) - each.at).toFixed(4)}`;
+    // Put together by the browser itself (the fleet's computers have no ffmpeg), at the pace it was seen.
+    await p.context.close();
+    const studio = await browser.newPage();
+    await studio.setContent('<canvas></canvas>');
+    await studio.evaluate(() => { window.__in = []; });
+    for (let n = 0; n < frames.length; n += 40) await studio.evaluate((some) => { window.__in.push(...some); }, frames.slice(n, n + 40));
+    const film = await studio.evaluate(async () => {
+      const shots = await Promise.all(window.__in.map(async ({ at, data }) => ({ at, image: await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob()) })));
+      const canvas = document.querySelector('canvas');
+      [canvas.width, canvas.height] = [shots[0].image.width & ~1, shots[0].image.height & ~1];
+      const pen = canvas.getContext('2d');
+      pen.drawImage(shots[0].image, 0, 0);
+      const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9'].find((each) => MediaRecorder.isTypeSupported(each));
+      const maker = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 5_000_000 });
+      const parts = [];
+      maker.ondataavailable = (event) => parts.push(event.data);
+      const ended = new Promise((done) => { maker.onstop = done; });
+      maker.start();
+      const from = performance.now();
+      for (const { at, image } of shots) {
+        const wait = (at - shots[0].at) * 1000 - (performance.now() - from);
+        if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+        pen.drawImage(image, 0, 0);
+      }
+      await new Promise((done) => setTimeout(done, 300));
+      maker.stop();
+      await ended;
+      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+      let text = '';
+      for (let n = 0; n < bytes.length; n += 32768) text += String.fromCharCode(...bytes.subarray(n, n + 32768));
+      return { type, data: btoa(text) };
     });
-    writeFileSync(join(dir, 'list.txt'), `${list.join('\n')}\n`);
-    const { spawnSync } = require('node:child_process');
-    const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'), '-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', join(SHOTS, `SKY-${THEME}.mp4`)], { encoding: 'utf8' });
-    ok('the film is made', made.status === 0, made.error?.message ?? made.stderr);
+    const file = join(SHOTS, `SKY-${THEME}.${film.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    writeFileSync(file, Buffer.from(film.data, 'base64'));
+    ok('the film is made', film.data.length > 100000, `${film.type}, ${Math.round(film.data.length * 0.75 / 1024)} KB`);
   },
 
   async 'sky-omega'(browser) {
