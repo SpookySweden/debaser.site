@@ -34,3 +34,7 @@ Near run twice as fine, 18 ropes: A 2.5 / 4.9 (6 of 6 hold), T1 97, **B 5.0 / 11
 ## Two runs more, written before they ran
 1. **No squeeze at all** (`tame` 0) on the same six universes, by the same limits: A and T1 decide whether the whole map may go by it. B and T2 are told.
 2. **A finer far web, one trial on one universe (674), no squeeze:** far 512 along the map, near 1024 along it, at a quarter of the width, B's limits. What I expect from the runs there are: about 6 cells, a miss, for from 512 to 1024 the galaxies moved 1.5 cells of the map (24 at a sixteenth), no less than from 256 to 512 (1.3). Then finer runs would not bring the place to rest.
+
+## Result of the two
+1. **No squeeze, whole map: holds,** 6 of 6: A 2.7 / 7.3 (the limit is 3 / 8), T1 97.
+2. **Finer far web, one trial (674, three ropes): misses,** 4.7 / 19.6 at a quarter. The middle is nearer than I expected (6), the far tenth is not.
