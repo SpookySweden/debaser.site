@@ -21,6 +21,8 @@
 //   GOVERN   the governor arithmetic: held at 25 ms near, the ground goes 1 after 0.6 s, 2 after 1.2 s, no further; held at 20 ms near (under 22) it does not move,
 //            nor at 25 ms NOT near; held at 18 ms (between 15 and 22) it does not move either way; held at 12 ms near, from 2 it goes back 1 after 4 s and 0 after
 //            another 4 s
+//   LEAVES   every world begins whole: from step 2, out of the band for half a second (a hop over its edge) it stays 2, for 1.2 s it is 0, however slow the pictures
+//            there; near again at 25 ms it goes 1 after 0.6 s as ever
 //   MACHINE  machines 0.9x to 3x as slow as the gaming PC (round eight's range 1.01 frame 7 ms of the rest of the sky and 11.1 / 8.6 / 8.2 ms of the
 //            ground at step 0 / 1 / 2, noise of 1.2 ms), 120 s at 60 a second: a machine that fits 22 ms never steps; every machine ends within 4 ms of what the
 //            ground fully stepped down (round eight off's own cost) costs (Luke's limit), the step changes at most 3 times (no flapping); and after a heavy
@@ -71,6 +73,8 @@ const PLANTS = [
   { n: 15, red: 'SHARE', file: 'skydial.ts', what: 'the ground steps down however little of the picture it is', from: 'const groundIsIt = groundMs < 0 || g.groundTook >= GROUND_GOVERN.share * g.took;', to: 'const groundIsIt = true;' },
   { n: 16, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor how long the ground alone took', from: '1 / 60, groundNear, groundMs);', to: '1 / 60, groundNear);' },
   { n: 14, red: 'INKS', file: 'globe.ts', what: 'a stepped ground takes the hue rule\'s hued inks (snow goes lime, shore green)', from: 'plainInk = !read && nearBand && step >= 1 && crisp === 0;', to: 'plainInk = false;' },
+  { n: 18, red: 'LEAVES', file: 'skydial.ts', what: 'the brake stays on from world to world', from: 'if (g.groundAway >= GROUND_GOVERN.leaves) {', to: 'if (false) {' },
+  { n: 19, red: 'LEAVES', file: 'skydial.ts', what: 'let go at once: to and fro at the edge of the band', from: 'if (g.groundAway >= GROUND_GOVERN.leaves) {', to: 'if (true) {' },
   { n: 13, red: 'GOVERN', file: 'skydial.ts', what: 'the ground never climbs back', from: 'if (g.groundQuickFor >= GOVERN.backAfter && g.ground > 0) {', to: 'if (false) {' },
 ];
 const PLANT = Number(process.env.R8STEP_PLANT ?? 0);
@@ -277,6 +281,21 @@ const hold = (g, ms, seconds, near, groundMs) => {
   const one = b.ground;
   hold(b, 12, 5, true);
   claim('GOVERN', early === 2 && one === 1 && b.ground === 0, `12 ms near from 2: ${early} at 3 s, ${one} at 5 s, ${b.ground} at 10 s`);
+  // LEAVES: out of the band, quick or slow, it is let go: the next world begins whole.
+  for (const ms of [12, 25]) {
+    const l = SD.newGovernor();
+    hold(l, 25, 2, true);
+    const on = l.ground;
+    hold(l, ms, 0.5, false);
+    const hop = l.ground;
+    hold(l, 25, 0.1, true);
+    hold(l, ms, 0.7, false);
+    const hops = l.ground;
+    hold(l, ms, 0.5, false);
+    const gone = l.ground;
+    hold(l, 25, 0.6, true);
+    claim('LEAVES', on === 2 && hop === 2 && hops === 2 && gone === 0 && l.ground === 1, `from ${on}, out of the band at ${ms} ms: ${hop} after 0.5 s, ${hops} after a second hop of 0.7 s, ${gone} at 1.2 s; near again at 25 ms ${l.ground} after 0.6 s`);
+  }
 }
 {
   const COST = [11.1, 8.6, 8.2];
