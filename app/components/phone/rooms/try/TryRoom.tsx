@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import { eveningOf, type Evening } from './evenings';
-import { LeaveWord, More, Next, NoPicture, People, Said, Sheet, TimeRow, useEvening, useLeave, usePlayer, Writer } from './parts';
+import { LeaveWord, More, Next, NoPicture, People, playOrHold, Said, Sheet, TimeRow, useEvening, useLeave, usePlayer, Writer } from './parts';
 import './try.css';
 
 export type Which = 'a' | 'b';
@@ -28,7 +28,7 @@ function TheEvening({ evening }: { evening: Evening }) {
     <main className="rt-room rt-a" data-room-try="a" data-rt-open={open ?? undefined}>
       {room.mine ? null : <LeaveWord onLeave={leave} />}
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" data-rt-picture>
+        <div ref={box} className="rt-picture" onClick={() => playOrHold(player, playing)} data-rt-picture>
           {film?.tube === undefined ? <NoPicture film={film} /> : null}
         </div>
         {film === null ? null : <TimeRow player={player} playing={playing} box={box} />}
@@ -43,7 +43,7 @@ function TheEvening({ evening }: { evening: Evening }) {
         <People evening={evening} />
         {room.said.length > 0 ? <Said lines={[...room.said].reverse()} /> : null}
         <p className="rt-band">
-          <span>WHAT COMES NEXT</span>
+          <span>{film === null ? 'GO ON WITH' : 'WHAT COMES NEXT'}</span>
         </p>
         <Next next={room.next} mine={room.mine} onPlay={room.play} />
         {room.before.map((each) => (
@@ -100,11 +100,17 @@ function TheSeat({ evening }: { evening: Evening }) {
         <People evening={evening} />
       </div>
       <div className="rt-seat">
-        <div ref={box} className="rt-picture" data-rt-picture>
+        <div ref={box} className="rt-picture" onClick={() => playOrHold(player, playing)} data-rt-picture>
           {film?.tube === undefined ? <NoPicture film={film} /> : null}
         </div>
         {film === null ? null : <TimeRow player={player} playing={playing} box={box} />}
       </div>
+      {film === null ? (
+        <div className="rt-go-on">
+          <p className="rt-facts">GO ON WITH</p>
+          <Next next={room.next} mine={room.mine} onPlay={room.play} />
+        </div>
+      ) : (
       <button type="button" className="rt-under" onClick={() => setOpen('talk')} disabled={last.length === 0} aria-label={last.length === 0 ? undefined : `${last[0].who}: ${last[0].words}. All that was said`} data-rt-talk data-explain="Shows all that was said.">
         {last.map((each) => (
           <span key={each.id}>
@@ -112,7 +118,8 @@ function TheSeat({ evening }: { evening: Evening }) {
           </span>
         ))}
       </button>
-      {room.next.length > 0 ? (
+      )}
+      {film !== null && room.next.length > 0 ? (
         <button type="button" className="rt-then" onClick={() => setOpen('next')} data-rt-then data-explain="Shows what comes next, and puts something on.">
           <span>NEXT</span> {room.next[0].name}
         </button>

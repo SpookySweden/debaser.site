@@ -82,6 +82,7 @@ const PARTS = {
         const { context, page } = await ready(browser, which, evening);
         if (!['nothing', 'song'].includes(evening)) await page.locator('[data-rt-play]').tap();
         await sleep(REAL ? 9000 : 600);
+        if (!['nothing', 'song'].includes(evening)) ok(`${which}-${evening}: it plays`, await playing(page));
         await look(page, `${which}-${evening}`);
         if (evening === 'two') {
           if (which === 'a') {

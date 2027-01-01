@@ -54,7 +54,7 @@ export const EVENINGS = {
   two: TWO,
   alone: { ...TWO, others: [], said: [], coming: [], on: { film: SINTEL, by: 'YOU' }, before: [{ ...EARLIER[1] }] },
   six: { ...TWO, others: SIX, said: chat(0, 40, (i) => `${41 - i} min ago`), coming: chat(40, 30, () => 'now') },
-  nothing: { ...TWO, others: [], on: null, said: [], coming: [], next: [], before: [], began: '20:12' },
+  nothing: { ...TWO, others: [], on: null, said: [], coming: [], next: [COSMOS, SPRING, BUNNY], before: [] },
   song: { ...TWO, on: { film: SONG, by: 'YOU' }, next: [SONG_2], said: TWO.said.slice(2), coming: [], before: [] },
   guest: { ...TWO, host: 'TESS', me: null, others: ['TESS', 'ODA'], said: [line('g1', 'TESS', 'Somebody is at the door.', '2 min ago'), line('g2', 'ODA', 'Come in, it has only just begun.', '1 min ago')] },
   friend: { ...TWO, host: 'TESS' },

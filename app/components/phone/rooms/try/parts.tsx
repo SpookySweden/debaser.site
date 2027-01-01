@@ -36,16 +36,28 @@ export function useEvening(given: Evening) {
   return { on, next, before, said, play, say, mine: given.host === null };
 }
 
+/** (Said to the player outside of a component: it is a thing of its own, not a value of ours.) */
+const goTo = (player: YouTubePlayable, seconds: number) => {
+  player.currentTime = seconds;
+};
+const hush = (player: YouTubePlayable, quiet: boolean) => {
+  player.muted = quiet;
+};
+export const playOrHold = (player: YouTubePlayable | null, playing: boolean) => {
+  if (player === null) return;
+  if (playing) player.pause();
+  else void player.play().catch(() => undefined);
+};
+
 /** The player of what is on, in `box`; made again only when something else is put on. */
 export function usePlayer(box: RefObject<HTMLDivElement | null>, tube: string | undefined): { player: YouTubePlayable | null; playing: boolean } {
   const [player, setPlayer] = useState<YouTubePlayable | null>(null);
   const [playing, setPlaying] = useState(false);
-  const first = useRef(true);
+  const given = useRef(tube);
   useEffect(() => {
     if (box.current === null || tube === undefined) return;
     // The first waits for a touch, as a phone wants it; what one puts on oneself begins at once.
-    const made = new YouTubePlayable(box.current, tube, !first.current);
-    first.current = false;
+    const made = new YouTubePlayable(box.current, tube, tube !== given.current);
     const on = () => setPlaying(true);
     const off = () => setPlaying(false);
     made.addEventListener('play', on);
@@ -74,12 +86,12 @@ export function TimeRow({ player, playing, box }: { player: YouTubePlayable | nu
   }, [player]);
   return (
     <div className="rt-time">
-      <button type="button" className="rt-word" onClick={() => (player === null ? undefined : playing ? player.pause() : void player.play())} data-rt-play data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
+      <button type="button" className="rt-word" onClick={() => playOrHold(player, playing)} data-rt-play data-explain="Plays what is on, or holds it. In a room it does so for everybody.">
         {playing ? 'PAUSE' : 'PLAY'}
       </button>
       <label className="rt-at">
         <span className="sr-only">Where it is</span>
-        <input type="range" min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { if (player !== null) player.currentTime = Number(event.target.value); setAt((old) => ({ ...old, now: Number(event.target.value) })); }} />
+        <input type="range" min={0} max={Math.max(1, Math.floor(at.of))} value={Math.floor(at.now)} onChange={(event) => { const to = Number(event.target.value); if (player !== null) goTo(player, to); setAt((old) => ({ ...old, now: to })); }} />
         <span aria-hidden="true">{at.of === 0 ? '' : `${clock(at.now)} of ${clock(at.of)}`}</span>
       </label>
       <button type="button" className="rt-word" onClick={() => void box.current?.requestFullscreen?.().catch(() => undefined)} data-explain="Fills the whole screen with the picture.">
@@ -109,17 +121,17 @@ export const useLeave = () => {
 
 /** Names, as large as words, each one touch from the person. */
 export function People({ evening }: { evening: Evening }) {
-  const { others, me } = evening;
+  const { others } = evening;
+  const shown = others.length > 2 ? 2 : others.length;
   return (
     <p className="rt-people" data-rt-people>
       <span>HERE:</span>
-      {others.slice(0, 3).map((name) => (
+      {others.slice(0, shown).map((name) => (
         <button key={name} type="button" className="rt-name" data-explain="Goes to this person's page.">
           {name}
         </button>
       ))}
-      {others.length > 3 ? <span>{others.length - 3} more</span> : null}
-      <span>{others.length === 0 ? 'only you' : me === null ? 'and you, without a name' : 'and you'}</span>
+      <span>{others.length === 0 ? 'only you' : others.length > shown ? `and ${others.length - shown + 1} more` : 'and you'}</span>
     </p>
   );
 }
@@ -139,7 +151,7 @@ export function Said({ lines }: { lines: readonly Line[] }) {
   );
 }
 
-/** What comes next; in one's own room one touch plays it. */
+/** What comes next (or, with nothing on, what one could go on with); in one's own room one touch plays it. */
 export function Next({ next, mine, onPlay }: { next: readonly Film[]; mine: boolean; onPlay: (film: Film) => void }) {
   const router = useRouter();
   return (
@@ -188,7 +200,7 @@ export function More({ evening, player, onLeave }: { evening: Evening; player: Y
   );
   return (
     <>
-      <button type="button" className="rt-line rt-choice" onClick={() => { if (player !== null) player.muted = !quiet; setQuiet(!quiet); }} data-explain="Takes the sound away on this phone only, or brings it back.">
+      <button type="button" className="rt-line rt-choice" onClick={() => { if (player !== null) hush(player, !quiet); setQuiet(!quiet); }} data-explain="Takes the sound away on this phone only, or brings it back.">
         SOUND <strong>{quiet ? 'OFF' : 'ON'}</strong>
       </button>
       {turn('WORDS UNDER IT', ['NONE', 'ENGLISH', 'GERMAN'])}

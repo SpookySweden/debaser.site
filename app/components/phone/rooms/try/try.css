@@ -2,11 +2,16 @@
    it stands at one place in the page, whichever way the phone is held. */
 
 /* A room has no parts to turn to: the head is its name, and LEAVE. */
-.disc-root:has(.rt-room) {
+.disc-root[data-row]:not([data-keyboard]):has(.rt-room) {
   --disc-row: 0px;
 }
 
 .disc-root:has(.rt-room) .disc-parts {
+  display: none;
+}
+
+/* While one writes the foot line is away, and HOME does not go to the head for it. */
+.disc-root:has(.rt-room) .disc-word-home {
   display: none;
 }
 
@@ -63,8 +68,34 @@
   height: 100%;
   margin: 0;
   padding: 0 0 calc(var(--spacing) * 4);
+  appearance: none;
   background: transparent;
-  accent-color: var(--disc-dye);
+}
+
+.rt-at input::-webkit-slider-runnable-track {
+  height: var(--border-width-thick);
+  background: var(--dye-white);
+}
+
+.rt-at input::-moz-range-track {
+  height: var(--border-width-thick);
+  background: var(--dye-white);
+}
+
+.rt-at input::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 6);
+  margin-top: calc((var(--border-width-thick) - var(--spacing) * 6) / 2);
+  background: var(--disc-dye);
+}
+
+.rt-at input::-moz-range-thumb {
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 6);
+  border: 0;
+  border-radius: 0;
+  background: var(--disc-dye);
 }
 
 .rt-at span:last-child {
@@ -146,12 +177,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: calc(var(--spacing) * 2.5);
+  column-gap: 1ch;
   margin: 0;
   font-size: var(--text-heading);
 }
 
 .rt-name {
+  flex: none;
   min-width: var(--spacing-tap);
   min-height: var(--spacing-tap);
   font-family: var(--font-strong);
@@ -392,6 +424,13 @@
   flex: none;
 }
 
+.rt-go-on {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(var(--spacing) * 4) var(--rt-edge) 0;
+}
+
 /* What is said: the newest right under the picture, as large as a film's own words; the ones before it smaller. */
 .rt-under {
   flex: 1;
@@ -449,7 +488,7 @@
 }
 
 /* ======================================================================== held on its side */
-.disc-root[data-sideways]:has(.rt-room) .disc-head {
+.disc-root[data-sideways][data-near='open']:has(.rt-room) :is(.disc-head, .disc-name) {
   display: none;
 }
 
@@ -458,7 +497,7 @@
 }
 
 .disc-root[data-sideways] .rt-room {
-  --rt-side: calc(var(--spacing) * 76);
+  --rt-side: min(calc(var(--spacing) * 76), 44vw);
   --rt-below: 0px;
 }
 
@@ -501,8 +540,31 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
-.disc-root[data-sideways] .rt-b :is(.rt-top, .rt-then, .rt-time) {
+.disc-root[data-sideways] .rt-b :is(.rt-top, .rt-then, .rt-at, .rt-time > :last-child) {
   display: none;
+}
+
+/* One line under the picture: PAUSE, the last words, and what the foot has. */
+.disc-root[data-sideways] .rt-b .rt-time {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: var(--disc-foot);
+  padding: 0 calc(var(--spacing) * 2);
+  border-top: var(--border-width-thick) solid var(--disc-dye);
+}
+
+.disc-root[data-sideways] .rt-b[data-rt-open='say'] .rt-time {
+  display: none;
+}
+
+.disc-root[data-sideways] .rt-b .disc-foot {
+  width: calc(var(--spacing) * 92);
+}
+
+.disc-root[data-sideways] .rt-b .rt-go-on {
+  grid-column: 1 / 2;
+  max-height: var(--disc-foot);
 }
 
 .disc-root[data-sideways] .rt-b .rt-seat {
@@ -517,7 +579,9 @@
 .disc-root[data-sideways] .rt-b .rt-under {
   flex-direction: row;
   align-items: center;
+  height: var(--disc-foot);
   padding-top: 0;
+  padding-left: calc(var(--spacing) * 24);
   border-top: var(--border-width-thick) solid var(--disc-dye);
 }
 
