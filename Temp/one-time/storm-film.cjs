@@ -13,14 +13,19 @@ function half(root, file) {
   let code = src.slice(0, src.indexOf('/* ------------------------------------------------------------------ the parts */'));
   code = put(code, "path.join(__dirname, '..', 'app', 'lib')", JSON.stringify(path.join(root, 'app', 'lib')));
   code = put(code, '[W, H] = [240, 135]', `[W, H] = [${W}, ${H}]`);
+  // (The site's own inks.)
+  code = put(code, "const engine = O.omegaEngine;", "for (const [k, hex] of Object.entries(need('../ui/themes.js').DYES)) { const ink = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(ink)) palette[ink] = E.pixelFromHex(hex); }\n  const engine = O.omegaEngine;");
+  code = put(code, "'backdrops/cyclical/def.ts', ", "'backdrops/cyclical/def.ts', 'ui/themes.ts', ");
   code += `
 const out = ${JSON.stringify(path.join(os.tmpdir(), `storm-film-${process.pid}`))}; build(out);
 const { CYCLE_EPOCH } = require(path.join(out, 'backdrops/cyclical/cycle.js')); clock.real = CYCLE_EPOCH + 24 * 3600000 + 1300000;
 const a = open(out, true), dot = dotOf(a, 0), where = go(a, dot, null, false); pass([a], 600, 10);
 const b = open(out, true); go(b, dot, where); pass([a, b], 45);
-const named = () => a.galaxy.storms.list.some((s) => !s.over && s.seen >= 25 && s.light > 0.5), inside = () => a.M.inside.FELT.storm;
-for (let n = 0; n < 12 && inside() < 0.35; n += 1) { for (let t = 0; t < 300 && !named(); t += 1) pass([a, b], 0.5, 10); if (a.galaxy.storms.ride === null) a.act('follow'); for (let t = 0; t < 40 && inside() < 0.35; t += 1) { pass([a, b], 1, 30); a.draw(); } }
-console.log('down in ' + a.galaxy.storms.ride?.storm.name + ', ' + inside().toFixed(2) + ' of it round one');
+const named = () => a.galaxy.storms.list.some((s) => !s.over && s.seen >= 25 && s.light > 0.5), inside = () => a.M.inside.FELT.round;
+// (By day, and deep in it: the sun well over the ground under the eye.)
+const day = () => { const t = a.galaxy.visit.terrain; if (!t) return -1; const s = hour(a).sun, g = t.c.g; return s[0] * g[0] + s[1] * g[1] + s[2] * g[2]; }, good = () => inside() >= 0.6 && day() > 0.25;
+for (let n = 0; n < 40 && !good(); n += 1) { for (let t = 0; t < 300 && !named(); t += 1) pass([a, b], 0.5, 10); if (a.galaxy.storms.ride === null) a.act('follow'); for (let t = 0; t < 45 && !good(); t += 1) { pass([a, b], 1, 30); a.draw(); } }
+console.log('down in ' + a.galaxy.storms.ride?.storm.name + ', ' + inside().toFixed(2) + ' of it round one, the sun at ' + day().toFixed(2));
 a.act('storm:'); given(a, b); pass([a, b], 1); b.draw(); given(a, b);
 const fd = fs.openSync(${JSON.stringify(file)}, 'w'); let apartAll = 0, flashes = [0, 0], was = [NaN, NaN];
 for (let n = 0; n < ${N}; n += 1) { pass([a, b], 1 / ${FPS}); const px = [a.draw(), b.draw()]; for (const p of px) fs.writeSync(fd, Buffer.from(p.buffer, p.byteOffset, p.byteLength)); apartAll += differ(px[0], px[1]); [a, b].forEach((p, i) => { const s = p.galaxy.storms.inside; if (s.age >= 0 && s.age < 0.7 && s.flash.slot !== was[i]) { flashes[i] += 1; was[i] = s.flash.slot; } }); }
