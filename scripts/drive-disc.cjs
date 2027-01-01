@@ -588,7 +588,7 @@ const PARTS = {
         // The finger as it was when this frame began, and the angle the frame ends with: what is about to be seen.
         const finger = window.__finger;
         const after = new MessageChannel();
-        after.port1.onmessage = () => window.__frames.push({ gap, angle: angleOf(0), finger });
+        after.port1.onmessage = () => window.__frames.push({ gap, angle: angleOf(0), finger, lies: names.map((each) => each.style.transform).join() });
         const gap = last === 0 ? 0 : at - last;
         last = at;
         after.port2.postMessage(0);
@@ -644,9 +644,12 @@ const PARTS = {
     if (ALIVE) {
       for (let n = 0; n < 4; n += 1) { await one.swipe([320, 335], [140, 332], 130); await sleep(800); }
       const crate = await page.evaluate(() => { const f = window.__frames; window.__frames = []; return f; });
-      console.log('CRATE', JSON.stringify(gaps(crate)));
-      // (Without a graphics card most of this is the browser putting its pictures on the screen: measured on a card only, the limit holds there.)
-      if (args.includes('--gpu')) ok('and while the records go by', gaps(crate).fps >= 55, `${gaps(crate).fps}`);
+      // Each picture by whether the records had moved since the one before: once they lie still the page of the place is made ready, which nobody sees.
+      const moving = crate.filter((f, i) => i > 0 && f.lies !== crate[i - 1].lies);
+      const still = crate.filter((f, i) => i > 0 && f.lies === crate[i - 1].lies);
+      console.log('CRATE', JSON.stringify(gaps(moving)), 'lying still', JSON.stringify(gaps(still)));
+      // (Without a graphics card most of this is the browser putting its pictures on the screen: the limit holds on a card.)
+      if (args.includes('--gpu')) ok('and while the records go by', moving.length > 40 && gaps(moving).fps >= 56, `${gaps(moving).fps}, the longest ${gaps(moving).worst} ms`);
     }
     await page.locator('[data-disc-hub]').evaluate((node) => node.click());
     await sleep(900);
