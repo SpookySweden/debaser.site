@@ -377,6 +377,16 @@ const put = (path, content) => {
   const ran5 = [];
   const one = [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => (ran5.push(1), true) }];
   const freePc = { probe: async () => ({ guard: { state: 'idle', age: 1 } }) };
+  {
+    const night = [];
+    const other = [];
+    const two = [
+      { name: 'night checks', holdsCard: false, withoutPc: true, restMinutes: 1, run: async () => (night.push(1), true) },
+      { name: 'j', holdsCard: false, restMinutes: 1, run: async () => (other.push(1), true) },
+    ];
+    await fill({ state: makeState(join(base, 'state-nopc')), pc: { probe: async () => null }, jobs: two, rounds: 3, pause: async () => {}, say: () => {} });
+    ok('a job that needs no PC takes its turn with the PC off; the others wait for the card', night.length === 3 && other.length === 0, `${night.length} ${other.length}`);
+  }
   put(join(fillState.dir, 'filler.stop'), '');
   await fill({ state: fillState, pc: freePc, jobs: one, rounds: 3, pause: async () => {}, say: () => {} });
   const whileStopped = ran5.length;
