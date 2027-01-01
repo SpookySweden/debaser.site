@@ -105,7 +105,7 @@ import { thenOf } from './looking-back';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
-import { ONE_TIME } from '../starfieldplus/world-pace';
+import { ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
@@ -693,7 +693,7 @@ export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
 
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
 function galaxyRate(values: Values): number {
-  return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
+  return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * worldSecond(GALAXY_DAY_S);
 }
 
 /** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
@@ -2474,7 +2474,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   // (Run back as far as the start of the cycle, its worlds stand there.)
   const back = values.backwards === true;
   const stopped = back && galaxy !== null && simTime(galaxy) <= 0;
-  if (paced !== undefined || stopped) out.push({ id: 'galaxy-rate', label: 'RATE', value: stopped || !paced ? 0 : (back ? -1 : 1) * paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
+  if (paced !== undefined || stopped) out.push({ id: 'galaxy-rate', label: 'RATE', value: stopped || !paced ? 0 : (back ? -1 : 1) * paced * worldSecond(HOUR_S), most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }

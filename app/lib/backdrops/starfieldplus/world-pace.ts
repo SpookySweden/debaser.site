@@ -17,6 +17,9 @@ export const DAY_SCALE = 1238;
 /** ...and one second of its rail (`Orbit.n`): worlds, moons, second suns and belts. (A quicker year is this line alone.) */
 export const YEAR_SCALE = 2_788_000;
 
+/** What the page says one second of the worlds' own time is worth, in seconds: `plain` today (a day, or SANDBOX's hour), so many world seconds with the switch on. */
+export const worldSecond = (plain: number): number => (ONE_TIME.on ? WORLD_PACE : plain);
+
 /** Sun `k`'s own share of world time (one for all, for now); `EVERY_SUN` where one reading serves a whole galaxy. */
 export const EVERY_SUN = -1;
 export const placeShare = (k: number): number => {

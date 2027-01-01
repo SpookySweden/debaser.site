@@ -7,6 +7,7 @@
  *   c  orbit    one in orbit and one on the ground: the same sun over the same place, the same step of the weather, the same clouds; and a world is drawn where the view that follows it has it.
  *   d  light    the lit side is the weather's warm side; the sun rises in the east wherever a world doesn't turn backwards; a middling day is ten minutes long.
  *   e  off      with the switch off each reading is today's clock, to the bit; a) is then RED (two people see two moments: what this is for).
+ *   w  words    what the page says of a world's time is what one sees: the corner's pace (read off how far the sun really went), the EDIT card's DAY, YEAR and SPIN, and a fated mark's span; off: word for word today's.
  *   f  ledger   `simTime` and `worldClock` are left only where LEDGER says, each a date. (A rail put back on either, or a date taken off, is red here; where a rail shows, c is red too.)
  *
  * The pictures with the switch off against main's: `node Temp/SPLIT-OMEGA/same-sky.cjs <main> . --jobs 3` (all the same against 1c7cb380a, 2027-01-01).
@@ -21,7 +22,7 @@ const { spawn } = require('node:child_process');
 
 const LIB = path.join(__dirname, '..', 'app', 'lib');
 const BUILT = path.join(__dirname, 'one-time-out');
-const PARTS = ['ground-0', 'ground-1', 'ground-2', 'ground-3', 'ground-4', 'tossed', 'orbit', 'light', 'off', 'ledger'];
+const PARTS = ['ground-0', 'ground-1', 'ground-2', 'ground-3', 'ground-4', 'tossed', 'orbit', 'light', 'words', 'off', 'ledger'];
 const P = 'backdrops/starfieldplus/';
 /** [the part that must go red, whose code is spoiled (`both` pages, or only `come`, the one just arrived), then file, from, to...] */
 const PLANTS = {
@@ -30,6 +31,10 @@ const PLANTS = {
   "the weather's year at the day's time": ['light', 'both', [P + 'climate.ts', 'const year = time * yearShare();', 'const year = time;']],
   'one rail left on simTime (where a world is drawn)': ['orbit', 'both', [P + 'draw-worlds.ts', 'placeOnOrbit(planet, orbitTime(state, k), at);', 'placeOnOrbit(planet, state.simRate === undefined ? state.t : state.simT, at);']],
   'one rail left on simTime (by the ledger)': ['ledger', 'both', [P + 'draw-moons.ts', 'placeOnOrbit(rail, orbitTime(state, k), layerAt);', 'placeOnOrbit(rail, simTime(state), layerAt);']],
+  "the corner's old pace": ['words', 'both', ['backdrops/cyclical/dive.ts', 'worldSecond(GALAXY_DAY_S)', 'GALAXY_DAY_S']],
+  "the card's day by the year's clock": ['words', 'both', ['backdrops/cyclical/edit-model.ts', 'ONE_TIME.on ? DAY_SCALE / 86_400 : UNITS.yearsPerSecond * 365.25', 'UNITS.yearsPerSecond * 365.25']],
+  'the spin as one watches today': ['words', 'both', ['backdrops/cyclical/edit-model.ts', "row.key === 'spin' && ONE_TIME.on ? SPIN_A_DAY : UNITS_OF[row.key]", 'UNITS_OF[row.key]']],
+  'the mark counts days': ['words', 'both', ['backdrops/marks.ts', 'ONE_TIME.on ? spanWords(s * WORLD_PACE) : `${s} DAYS`', '`${s} DAYS`']],
   'another pace for the one who comes': ['ground-0', 'come', [P + 'world-pace.ts', 'WORLD_PACE = 144;', 'WORLD_PACE = 145;']],
 };
 /** What is left on the clocks themselves, with why (`git grep`'s count a file, imports and comments left out). */
@@ -47,7 +52,7 @@ const text = (file) => fs.readFileSync(path.join(LIB, file), 'utf8').replace(/\r
 function build(out) {
   fs.rmSync(out, { recursive: true, force: true });
   const seen = new Set();
-  const left = ['backdrops/cyclical/dive.ts', 'backdrops/cyclical/def.ts'];
+  const left = ['backdrops/cyclical/dive.ts', 'backdrops/cyclical/def.ts', 'backdrops/cyclical/readout.ts', 'backdrops/cyclical/edit-type.ts', 'backdrops/marks.ts'];
   while (left.length > 0) {
     const file = left.pop();
     if (seen.has(file)) continue;
@@ -316,6 +321,31 @@ function part(name, mine, come) {
     const year = (2 * Math.PI) / g.systems[0].planets[0].n / (a.PACE.orbitAt(1000, 0) / 1000);
     ok(year > 3600, `the innermost world of the first sun goes round in ${(year / 3600).toFixed(1)} real hours`);
     ok([['?onetime=1', true], ['?onetime=0', false], ['', false]].every(([s, want]) => a.PACE.oneTimeAsked(s) === want), 'the address asks for it with ?onetime=1');
+  }
+  if (name === 'words') {
+    const said = (lit) => {
+      const a = first(1300, lit);
+      const where = go(a, dotOf(a, 0));
+      const g = a.galaxy, need = (file) => require(path.join(mine, 'backdrops', file));
+      const [R, M, T, MK, { bodiesOf }] = ['cyclical/readout.js', 'cyclical/edit-model.js', 'cyclical/edit-type.js', 'marks.js', 'starfieldplus/layers.js'].map(need);
+      const rate = a.O.omegaEngine.meters(a.state, a.knobs, a.env).find((m) => m.id === 'galaxy-rate').value;
+      const pace = R.paceLine(0.33, true, rate, 28e6 * 31_557_600);
+      const [k, q] = where, state = M.makeEditState(g.systems, bodiesOf(g.systems), k, a.M.state.orbitTime(g, k), { m: 1, r: 1 });
+      const row = (key) => M.cardOf(state, `s${k}p${q}`).rows.find((r) => r.key === key);
+      // What one sees: how far it turns, and goes round, in ten real seconds.
+      const spin = Math.abs(a.M.turns.turnBody(g.systems, k, q).spin), turned = spin * (a.M.state.dayTime(g, k, 10) - a.M.state.dayTime(g, k)), gone = g.systems[k].planets[q].n * (a.M.state.orbitTime(g, k, 10) - a.M.state.orbitTime(g, k));
+      return { rate, pace, dayS: (20 * Math.PI) / turned, yearS: (20 * Math.PI) / gone, day: row('day').value, year: row('year').value, spin: T.readRow(row('spin'), 0), tip: row('spin').tip, mark: MK.fatedWords({ left: 252, what: 'X', stopped: -1 }, 0)[0] };
+    };
+    if (on) {
+      const s = said(true);
+      ok(s.pace.startsWith('ITS WORLDS 1 S = 2.4 MIN · THE UNIVERSE'), `the corner says ${s.pace}`);
+      ok(Math.abs(s.day * 86_400 / s.rate / s.dayS - 1) < 1e-3, `the card's DAY is ${s.day.toFixed(3)} days, at the corner's pace ${(s.day * 1440 / (s.rate / 60) / 60).toFixed(2)} real minutes: it turns once in ${(s.dayS / 60).toFixed(2)}`);
+      ok(Math.abs(s.year * 31_557_600 / s.rate / s.yearS - 1) < 2e-3, `its YEAR is ${s.year.toFixed(3)} years: it goes round once in ${(s.yearS / 3600).toFixed(1)} real hours, ${(s.year * 31_557_600 / s.rate / 3600).toFixed(1)} by the card`);
+      ok(s.spin.unit.word === 'TURNS/DAY' && Math.abs(Math.abs(Number(s.spin.text)) * s.day - 1) < 0.01 && !/WATCH/.test(s.tip), `its SPIN is ${s.spin.text} ${s.spin.unit.word}`);
+      ok(s.mark === 'FATED · IN 4:12 (10 H 4 MIN)', s.mark);
+    }
+    const s = said(false);
+    ok(s.pace.startsWith('ITS WORLDS 1 S = 1 DAY · ') && s.spin.unit.word === 'TURNS/MIN' && /AS YOU WATCH/.test(s.tip) && s.mark === 'FATED · IN 4:12 (252 DAYS)' && Math.abs(s.day / (s.dayS * 32.2634) - 1) < 1e-2, `switched off, today's words: ${s.pace.split(' · ')[0]}, ${s.spin.text} ${s.spin.unit.word}, ${s.mark}`);
   }
   if (name === 'off') {
     const a = first(1300, false);
