@@ -10,6 +10,9 @@ const mid = (v, u = 0.5) => { const s = [...v].sort((a, b) => a - b); return s[M
 const KINDS = ['rolling', 'rest map', 'rest near'];
 if (args[0] === '--sum') {
   const rows = args.slice(1).flatMap((f) => require('node:fs').readFileSync(f, 'utf8').split('\n')).filter((l) => l.includes('COST {')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+  // THE TRAP (1 January 2027): by the PRETEND stopwatch (`THE-VIEW/watch.cjs`) the middle picture is right and the slow ones are another page's. A row that doesn't say it went by the real one gives no verdict on them.
+  const real = rows.length > 0 && rows.every((r) => r.watch === 'real');
+  if (!real) console.log(`PRETEND STOPWATCH in ${rows.filter((r) => r.watch !== 'real').length} of ${rows.length} rides: NO VERDICT on "one in twenty". Ride again with --watch.`);
   for (const kind of KINDS) {
     const of = (f) => rows.map((r) => f(r[kind]));
     const say = (name, was, now) => {
@@ -18,10 +21,12 @@ if (args[0] === '--sum') {
       console.log(`${kind}, ${name}: was ${mid(of(was)).toFixed(2)}, now ${mid(of(now)).toFixed(2)} ms; the difference in the middle of ${d.length} ${mid(d) >= 0 ? '+' : ''}${mid(d).toFixed(2)} (from ${mid(d, 0.1).toFixed(2)} to ${mid(d, 0.9).toFixed(2)}), dearer in ${up}`);
     };
     say('in the middle', (r) => r.was[0], (r) => r.now[0]);
-    say('one in twenty', (r) => r.was[1], (r) => r.now[1]);
+    if (real) say('one in twenty', (r) => r.was[1], (r) => r.now[1]);
   }
   process.exit(0);
 }
+// (The real stopwatch, as a visitor's page has it: `THE-VIEW/watch.cjs`. Till 1 January 2027 this went by the pretend one, and every "one in twenty" it gave was another page's.)
+process.env.WATCH ??= 'real';
 const { page, fold } = require('./kit.cjs');
 const opt = (name, or) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : or);
 const [N, M] = args.slice(0, 2).map(Number);
@@ -63,7 +68,7 @@ sides.forEach((p) => ride(p, M));
 for (let n = 0; n < PAIRS; n += 1) {
   const got = [];
   for (const side of n % 2 === 0 ? [0, 1] : [1, 0]) got[side] = ride(sides[side], M);
-  const row = { N, M, k };
+  const row = { N, M, k, watch: sides.every((p) => p.own.watch() === 'real') ? 'real' : 'pretend' };
   for (const kind of KINDS) row[kind] = { was: [mid(got[0][kind]), mid(got[0][kind], 0.95)], now: [mid(got[1][kind]), mid(got[1][kind], 0.95)] };
   console.log(`COST ${JSON.stringify(row)}`);
 }

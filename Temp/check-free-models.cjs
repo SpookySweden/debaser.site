@@ -199,6 +199,20 @@ const put = (path, content) => {
   ok('a failing local model is still stopped', (await skipWhy(localProvider({ pc: pcWith({}), stateDir }))) !== '' && pcDid.join() === 'start,close,stop');
   ok('too long a job is not given to the local model', /too long/.test(await skipWhy(localProvider({ pc: pcWith({}), stateDir }), { estTokens: 50_000 })));
 
+  // The gaming PC's standing guest is kept alive (2027-01-01, guest-keep.mjs): only with a list, no off file, no beat.
+  const { guestWanted } = await load('guest-keep.mjs');
+  const desk = mkdtempSync(join(tmpdir(), 'guest-'));
+  ok('guest: no list, none is started', !guestWanted(desk));
+  writeFileSync(join(desk, 'pc-list.txt'), '# a remark\n');
+  ok('guest: a list with nothing to count, none', !guestWanted(desk));
+  writeFileSync(join(desk, 'pc-list.txt'), 'a | tree |  | node x.cjs {n} | 1..2 | out\n');
+  ok('guest: a line and none running, one is started', guestWanted(desk));
+  writeFileSync(join(desk, 'pc-guest.pid'), '1');
+  ok('guest: one that beats is left alone, one silent for three minutes is replaced', !guestWanted(desk) && guestWanted(desk, Date.now() + 180_000));
+  writeFileSync(join(desk, 'pc-guest.off'), '');
+  ok('guest: switched off, none', !guestWanted(desk, Date.now() + 180_000));
+  rmSync(desk, { recursive: true, force: true });
+
   // The GPU guard (step 2): what it decides, how the provider and the idle filler obey it.
   const { decide } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
   const { cardFree, taggingRound } = await load('filler.mjs');

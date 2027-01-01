@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { discAddress, DISC_ROOT, isDiscPath } from '../../lib/disc/address';
 import { DiscEngine, type DiscInks } from '../../lib/disc/engine';
-import { feelNotch, wakeFeel } from '../../lib/disc/feel';
+import { aliveNever, discAlive } from '../../lib/disc/alive';
+import { buzz, feelNotch, wakeFeel } from '../../lib/disc/feel';
 import { SIDES, spotOf, type DiscSpot } from '../../lib/disc/places';
 import { discRoute, followDiscRoute, goBack, goDeck, goDisc, subscribeToDiscRoute } from '../../lib/disc/route';
+import { scratch } from '../../lib/disc/scratch';
 import type { Ink } from '../../lib/disc/vinyl';
 import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guard';
 import { phoneHref } from '../../lib/phone/phone-href';
@@ -20,9 +22,11 @@ import PhoneShellHookups from '../phone/PhoneShellHookups';
 import PhoneVideoDock from '../phone/PhoneVideoDock';
 import PhoneWindowBridge from '../phone/PhoneWindowBridge';
 import DiscFace, { DiscWaiting } from './DiscFace';
+import { DiscHomeContext } from './DiscFoot';
 import DiscHead from './DiscHead';
 import DiscPage, { DiscScreenFrame } from './DiscPage';
 import DiscSky from './sky/DiscSky';
+import { useScratch } from './use-scratch';
 import { useSongCover } from './use-song-cover';
 
 /** Set once somebody has turned the record in this browser: it need not show them any more that it turns. */
@@ -36,6 +40,9 @@ const DIP_MS = 1400;
 
 /** How long the record rests on a place before its page is made ready behind it. */
 const WARM_MS = 260;
+
+/** How long a flick that could go nowhere says why. */
+const STUCK_MS = 2200;
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -145,7 +152,10 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const [laid, setLaid] = useState<Laid | null>(() => (first.path === '/' ? null : laidAt(first.path, first.search, null)));
   const [engine, setEngine] = useState<DiscEngine | null>(null);
   const [hint, setHint] = useState(false);
+  /** Why a flick has just gone nowhere. */
+  const [stuck, setStuck] = useState<{ why: 'theirs' | 'alone' } | null>(null);
   const keyboard = useKeyboard();
+  const alive = useSyncExternalStore(aliveNever, discAlive, () => false);
   const firstKey = `${first.path}${first.search}`;
   const places = SIDES[side];
   const place = places[turned.place];
@@ -200,11 +210,26 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     return left.current.get(SIDES[onSide][which].key) ?? partAddress({ side: onSide, place: which, part: 0 });
   }, []);
 
+  const player = useMusicPlayer();
+  useEffect(() => {
+    if (stuck === null) return;
+    const timer = window.setTimeout(() => setStuck(null), STUCK_MS);
+    return () => window.clearTimeout(timer);
+  }, [stuck]);
+
   // ---------------------------------------------------------------------------------- the engine
 
-  const calls = useRef({ place: (_: number, __: boolean) => {}, part: (_: number) => {}, opened: () => {}, closed: () => {}, edge: () => {} });
+  const calls = useRef({ flick: (_: -1 | 1): boolean => false, place: (_: number, __: boolean) => {}, part: (_: number) => {}, opened: () => {}, closed: () => {}, edge: () => {} });
   useIsomorphicLayoutEffect(() => {
     calls.current = {
+      flick: (way) => {
+        if (player.track === undefined) return false;
+        const why = scratch.slips ? 'theirs' : player.queue.length < 2 && player.upNext.length === 0 ? 'alone' : null;
+        setStuck(why === null ? null : { why });
+        if (why !== null) return false;
+        (way === 1 ? player.next : player.previous)();
+        return true;
+      },
       place: (index, moving) => {
         now.current.turnedPlace = index;
         setTurned((before) => (before.place === index && before.moving === moving ? before : { place: index, moving }));
@@ -251,6 +276,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         onEdge: () => calls.current.edge(),
         feel: feelNotch,
         wake: wakeFeel,
+        ...(discAlive() ? { hand: { down: (angle: number, at: number) => void scratch.hold('deck', angle, at), move: (angle: number, at: number) => scratch.turn(angle, at), up: (at: number, flick: -1 | 0 | 1) => scratch.letGo(at, flick !== 0 && calls.current.flick(flick)) } } : {}),
       },
       stillNow(),
       { place: from.turnedPlace, part: from.laid?.spot.part ?? 0, parts: from.laid === null ? 1 : SIDES[from.laid.spot.side][from.laid.spot.place].parts.length, open: window.location.pathname !== DISC_ROOT },
@@ -389,9 +415,14 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   // ---------------------------------------------------------------------------------- music
 
-  const player = useMusicPlayer();
   const cover = useSongCover(player.track);
   useEffect(() => engine?.setMusic(player.playing), [engine, player.playing]);
+  const onScratch = useCallback((state: string, from: string | null) => {
+    if (root.current === null) return;
+    root.current.dataset.scratch = state;
+    if (from !== null) root.current.dataset.scratchFrom = from;
+  }, []);
+  useScratch(alive, onScratch, buzz);
 
   // ---------------------------------------------------------------------------------- presses
 
@@ -446,7 +477,8 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     const at = engine.layout;
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
-    if (Math.hypot(x - at.cx, y - at.cy) > at.R * 1.02) return;
+    // (Each place a record of its own: the record is for what plays, and has its keys at the foot.)
+    if (alive || Math.hypot(x - at.cx, y - at.cy) > at.R * 1.02) return;
     engine.turnBy(x < at.cx ? -1 : 1);
   };
 
@@ -477,6 +509,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
     return () => window.removeEventListener('keydown', pressed, { capture: true });
   }, [engine, open]);
 
+  const goHome = useCallback(() => engine?.close(), [engine]);
   // The song's own page has its own PLAY and PAUSE.
   const onPlaying = open && shownPlace.key === 'music' && spot?.part === 0;
   // While the record is only being pulled near, the page lying on it may still be another place's: that one stays out of sight.
@@ -487,12 +520,19 @@ export default function DiscShell({ first }: { first: { path: string; search: st
 
   return (
     <AppRouterContext.Provider value={router}>
-      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-explain="The record: turn it with a finger, or press its left or right side to turn it one place.">
+      <div ref={root} className="disc-root" style={style} tabIndex={-1} data-ready={engine !== null || undefined} data-keyboard={keyboard || undefined} data-row={shownPlace.parts.length > 1 || undefined} data-near={first.path === '/' ? 'deck' : 'open'} onClickCapture={catchLink} onClick={pressVinyl} onKeyDown={keys} data-disc data-alive={alive || undefined} data-explain={alive ? 'Swipe the words for the next record. A hand on the record scratches what plays, and a flick goes to the next or the one before.' : 'The record: turn it with a finger, or press its left or right side to turn it one place.'}>
         <canvas ref={canvas} className="disc-vinyl" aria-hidden="true" />
         <DiscSky engine={engine} place={place} theme={theme} still={still} open={open} />
 
         {!open && side === 0 ? <DiscWaiting here={place.key} onTurn={(key) => engine?.turnTo(SIDES[0].findIndex((each) => each.key === key))} onSignIn={() => goDisc('/account')} /> : null}
-        <DiscFace place={place} shown={!open && (hint || !turned.moving)} hint={hint} />
+        <DiscFace place={place} shown={!open && (hint || !turned.moving)} hint={hint} alive={alive} />
+        {alive && !open ? (
+          <p className="disc-crate" aria-hidden="true">
+            {places.map((each, index) => (
+              <i key={each.key} data-here={index === turned.place || undefined} style={{ '--disc-on': `var(${(light ? each.bright : each.dark).name})` } as React.CSSProperties} />
+            ))}
+          </p>
+        ) : null}
 
         <nav aria-label={`The record, side ${side === 0 ? 'A' : 'B'}`}>
           <ul className="disc-names">
@@ -532,10 +572,11 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           song={song}
           onPart={pressPart}
           onBack={route?.pageBehind === true ? () => guardedBack(router) : null}
-          onHome={() => engine?.close()}
+          onHome={goHome}
         />
 
-        <main className="disc-pages" data-other={!lies || undefined} inert={!open} aria-label={shownPlace.label}>
+        <DiscHomeContext.Provider value={goHome}>
+        <main className="disc-pages" data-other={!lies || undefined} data-passing={(alive && !open && turned.moving) || undefined} inert={!open} aria-label={shownPlace.label}>
           {laid !== null
             ? labelsOf.parts.map((part, index) => (
                 <DiscPage key={`${labelsOf.key}-${part.label}`} engine={engine} part={index} label={part.label} up={index === laid.spot.part} name={laid.key}>
@@ -544,6 +585,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
               ))
             : null}
         </main>
+        </DiscHomeContext.Provider>
 
         <div ref={hub} className="disc-dome" inert={open}>
           <div ref={turning} className="disc-turning" aria-hidden="true">
@@ -571,7 +613,23 @@ export default function DiscShell({ first }: { first: { path: string; search: st
             <span>MORE PLACES</span>
           </button>
         )}
-        {song !== null && !open ? (
+        {alive && song !== null && !open ? (
+          <div className="disc-key-right disc-keys" data-disc-free>
+            <p role="status" data-disc-song>
+              {stuck === null ? song.title : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
+            </p>
+            <button type="button" className="disc-key" onClick={() => calls.current.flick(-1)} data-disc-prev data-explain="Goes back to the song before this one.">
+              PREV
+            </button>
+            <button type="button" className="disc-key" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
+              {song.playing ? 'PAUSE' : 'PLAY'}
+            </button>
+            <button type="button" className="disc-key" onClick={() => calls.current.flick(1)} data-disc-next data-explain="Skips to the next song.">
+              NEXT
+            </button>
+          </div>
+        ) : null}
+        {!alive && song !== null && !open ? (
           <button type="button" className="disc-key disc-key-right" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-free data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
             {song.playing ? 'PAUSE' : 'PLAY'}
           </button>

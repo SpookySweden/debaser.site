@@ -1468,6 +1468,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the 25 unplaced (SPEC-leaguebot-builds, "Measured with the real keys"). WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
+- LEAGUEBOT's FIRST LINE from the patch brain is live (2027-01-01, 1a258a68): under LIVE's headline, how often your
+  champion wins against your lane opponent, from every counted patch, with how sure. SERVER remakes its file each day
+  (`scripts/leaguebot-brain.mjs`, the last step of the 05:30 task) from THE HARVEST's counts; a count over 3 days old
+  says "NOT SINCE" and writes to `I:\DEBASER\sessions\FOR-COORDINATOR.md`. Hand-over `handovers\brain-first-line.md`.
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
   three pushes live. 6a live 2026-12-06, a7fe2852 (Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the
   stat display. A big number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`); LATELY's CHANGE says

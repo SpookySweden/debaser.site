@@ -37,6 +37,13 @@ spot of it can be held under a finger all the way.
 - Until somebody has once come back from a place in this browser, the head dips by itself, 1.4 s after the first place opens, and the
   record comes into sight under it for half a second (`dip` in `engine.ts`): a stranger finds HOME at once, but not that it can be pulled.
 
+### The foot line
+A place may have a line at its foot, in the thumb's reach (`DiscFoot.tsx`, `.disc-foot`): `<DiscFoot left={...} right={...} />`, last in the
+place's page. HOME between the two, going and coming, and the phone's own bar are in it. It goes after 24 px of reading down and comes
+after 28 px up, at the top and at the end; `stays` is for a place where it lies over nothing. `--disc-foot` is its height. While the
+keyboard is up it is not there; a playing video stands on it. FORUM has one, and so no HOME in
+its head.
+
 ## The default
 - **The way back is one line:** `AUTOMATIC_OPENS` in `app/lib/phone/layout-choice.ts`. `'disc'`: AUTOMATIC on a phone is the record;
   `'m'`: it is `/m` again, and the words of the LAYOUT choice follow. `check-disc-default` is then red, as it should be.
@@ -68,7 +75,7 @@ spot of it can be held under a finger all the way.
 | Reduced motion | names and pages change at once; nothing runs on or turns by itself |
 
 ## The sky
-On trial: only in a tab opened at `/m/disc?sky=1` (`?sky=0` ends it). The site's backgrounds behind and round the record, moving to the song.
+On trial: only in a tab opened at `/m/disc?sky=1`, or at `?alive=1`, which has it too (`?sky=0` ends it). The site's backgrounds behind and round the record, moving to the song.
 Its files: `app/lib/disc/sky*.ts`, `app/components/disc/sky/**`; proof `Temp/check-disc-sky.cjs`, `scripts/drive-disc-sky.cjs`. `DiscShell` mounts it
 by one line; what the two say to each other is written at the top of `sky.ts`. It reads the record and never moves it.
 - **The hand.** A finger that comes down over the record and goes up, goes up into the sky; the record sinks, its edge still to be turned at the
@@ -83,6 +90,28 @@ by one line; what the two say to each other is written at the top of `sky.ts`. I
 - **A stranger's words for it** (2027-01-01): RECORD was taken for recording and PREV and NEXT for songs, so the keys name the sky and the way home is BACK; in light nothing is drawn behind the small words.
 - **Rest.** Still with reduced motion, out of sight, inside a place, and at a fifth of the battery or less where the browser says. 30 pictures a second beside
   the record's 60; where one takes too long, 24, then 15 with half the detail, and it stays so.
+
+## Alive (`?alive=1`, off for everybody else)
+The next version, tried before it is anybody's. `/m/disc?alive=1` turns it on for that tab (`?alive=0` off again, `alive.ts`); without it everything above holds.
+- **Words above, record below.** Every place is a record of its own in its own colour. A sideways swipe on the words brings the next one, one a
+  swipe (`releaseOne` in `spin.ts`), with its neighbours' names small beside it and the eight colours over it. The record never chooses a place:
+  it is for what is playing. OPEN is tapped, or pulled up. Up on the words is the sky. What the sky hears is the song's own element, which is silent
+  while a hand has the song: then it goes by the hand instead (`byHand` in `sky-ear.ts`), a beat each time it turns round. OMEGA's hole goes by with its record.
+- **`hand.ts`** says what a hand on the record means (pure; the four numbers at its top tell a flick from a scratch): staying on the record it has
+  the song from its first move, 1.8 seconds a turn, and on and on the same way it runs up to 15 seconds a turn. Off again within a third of a
+  second, quick and one way, it is a flick: to the left the next song, to the right the one before, as on the words. PREV and NEXT at the foot do it by a tap.
+  In somebody else's room or broadcast nothing is moved or skipped. MUSIC's own record has the same hand.
+
+### The scratch
+- `scratch.ts` stands between the hand, the site's one player and the needle (`public/disc-scratch.js`, an audio worklet). The song's element is
+  never paused or routed anew: while a hand has it, it is muted at speed 0 and the needle sounds; let go, the element is sent a little ahead, started,
+  brought into step and faded in. So the player, rooms and history never hear of a pause.
+- **What the needle reads:** `song`, the whole song's samples (a file whose host lets a page read it, up to 8 minutes and 30 MB, not on a metered
+  line); `ring`, the last 24 seconds heard (longer files, metered lines, until the samples are there); `plate`, a record of our own made from noise, for
+  players and hosts that give nobody their samples: the song waits under it, a video goes down to a fifth of its loudness.
+- A switch in SETTINGS on the record, beside the clicks' (`debaser.disc.scratch.v1`).
+- **Checks:** `Temp/check-disc-scratch.cjs` (the hand, the crate, and the needle itself run on a tone); `scripts/drive-disc.cjs --part
+  scratch | scratchfrom | scratchfilm`, `feel --alive`; `--part scratch --asleep` opens it as everybody does and must fail.
 
 ## What a stranger taught it
 Shown to somebody who knew nothing of it (2027-01-01). Changed for them: COMMS is MESSAGES here; what waits (new messages, alerts) is a key at the
