@@ -1,12 +1,14 @@
+import type { Picture, Song } from './try-store';
+
 /** Made-up people for the door's sketches (`try-store.ts`). None of them is anybody. */
 export type Said = { who: string; words: string };
 export type Person = {
   id: string;
   name: string;
   dye: string;
-  picture: string | null;
+  picture: Picture | null;
   words: string;
-  song: number | null;
+  song: Song | null;
   /** What they were last seen doing, for the door. */
   lately: string;
   about: string;
@@ -14,15 +16,12 @@ export type Person = {
   said: readonly Said[];
 };
 
-/** The colours one can have, each readable under black letters. */
-export const DYES = ['daffodil', 'brilliant-pink', 'emerald', 'tangerine', 'light-blue', 'candy', 'flavine', 'light-red', 'mint', 'cyan', 'peach', 'white'] as const;
-
-export const SONGS = [
-  { title: 'Trams at Four in the Morning', credit: 'The Night Staff' },
-  { title: 'Salt on the Window', credit: 'Ferry Weather' },
-  { title: 'Eleven Lamps', credit: 'Odd Harbour' },
-  { title: 'Slow Lift', credit: 'Basement Choir' },
-] as const;
+const SONGS: readonly Song[] = [
+  { title: 'Trams at Four in the Morning', credit: 'The Night Staff', cover: null, hear: null },
+  { title: 'Salt on the Window', credit: 'Ferry Weather', cover: null, hear: null },
+  { title: 'Eleven Lamps', credit: 'Odd Harbour', cover: null, hear: null },
+  { title: 'Slow Lift', credit: 'Basement Choir', cover: null, hear: null },
+];
 
 export const PEOPLE: readonly Person[] = [
   {
@@ -31,7 +30,7 @@ export const PEOPLE: readonly Person[] = [
     dye: 'tangerine',
     picture: null,
     words: 'up too late, as usual',
-    song: 0,
+    song: SONGS[0],
     lately: 'asks: has anybody read chapter three backwards?',
     about: 'I draw maps of places that are not there. Ask me about the tram lines.',
     posts: [
@@ -47,9 +46,9 @@ export const PEOPLE: readonly Person[] = [
     id: 'nova',
     name: 'NOVA',
     dye: 'light-blue',
-    picture: '/assets/concepts/concept-sheet-01.png',
+    picture: { src: '/assets/concepts/concept-sheet-01.png', small: '/assets/concepts/concept-sheet-01.png', moves: false, title: '', by: '' },
     words: 'watching old films in my room',
-    song: 1,
+    song: SONGS[1],
     lately: 'is watching a film. Three people are there.',
     about: 'Films, mostly. My room is open when the light is on.',
     posts: [{ title: 'Friday: something with a lighthouse in it', replies: 5 }],
@@ -73,7 +72,7 @@ export const PEOPLE: readonly Person[] = [
     dye: 'emerald',
     picture: null,
     words: 'reading it all again from the start',
-    song: 3,
+    song: SONGS[3],
     lately: 'found something on page nine.',
     about: 'I read slowly and write long answers. Sorry in advance.',
     posts: [

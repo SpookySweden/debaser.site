@@ -1,17 +1,19 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { DYES, PEOPLE, SONGS, type Person } from '../../lib/door/try-people';
-import { change } from '../../lib/door/try-store';
+import { PEOPLE, type Person } from '../../lib/door/try-people';
+import { change, DYES } from '../../lib/door/try-store';
+import DoorSheet from './DoorSheet';
 import Face, { dyeOf } from './Face';
-import KeepSheet from './KeepSheet';
-import { InPlace, Lately, NAME_MAX, PictureKey, Song, WORDS_MAX } from './parts';
+import { FaceLookUp, SongLookUp } from './LookUp';
+import { InPlace, Lately, NAME_MAX, SongOf, WORDS_MAX } from './parts';
 
 /**
  * Sketch B: a person is a sleeve in the crate, as large as the page; a thumb sideways goes to the next person, upwards to what they
- * wrote. One's own sleeve is dressed by trying on: a strip runs under the thumb and what lies in its middle is worn at once.
+ * wrote. One's own sleeve is dressed by trying on: a strip of colours runs under the thumb and the middle one is worn at once; faces
+ * and songs are riffled through as on the way in.
  */
-export default function PersonB({ person, mine, kept }: { person: Person; mine: Person | null; kept: boolean }) {
+export default function PersonB({ person, mine }: { person: Person; mine: Person | null }) {
   const all = mine === null ? PEOPLE : [...PEOPLE.slice(0, 2), mine, ...PEOPLE.slice(2)];
   const crate = useRef<HTMLDivElement>(null);
   const [first] = useState(person.id);
@@ -24,7 +26,7 @@ export default function PersonB({ person, mine, kept }: { person: Person; mine: 
   return (
     <div className="door-people-at">
       <div ref={crate} className="door-people" data-door-people>
-        {all.map((each) => (each.id === 'me' ? <Mine key="me" person={each} kept={kept} /> : <Sleeve key={each.id} person={each} />))}
+        {all.map((each) => (each.id === 'me' ? <Mine key="me" person={each} /> : <Sleeve key={each.id} person={each} />))}
       </div>
       <div className="door-steps">
         <button type="button" className="door-word" onClick={() => step(-1)} data-explain="Goes to the person before.">
@@ -42,11 +44,11 @@ function Sleeve({ person }: { person: Person }) {
   return (
     <article className="door-person door-person-b" style={dyeOf(person.dye)} data-door-person={person.id}>
       <div className="door-front">
-        <Face of={person} />
+        <Face of={person} large />
         <div className="door-plate">
           <h1 className="door-name">{person.name}</h1>
           {person.words === '' ? null : <p className="door-words">{person.words}</p>}
-          {person.song === null ? null : <Song song={person.song} />}
+          {person.song === null ? null : <SongOf song={person.song} />}
         </div>
       </div>
       <Lately person={person} own={false} />
@@ -54,72 +56,43 @@ function Sleeve({ person }: { person: Person }) {
   );
 }
 
-function Mine({ person, kept }: { person: Person; kept: boolean }) {
-  const [wear, setWear] = useState<'colour' | 'song'>('colour');
-  const [keeping, setKeeping] = useState(false);
+function Mine({ person }: { person: Person }) {
+  const [open, setOpen] = useState<'face' | 'song' | null>(null);
+  const shut = () => setOpen(null);
   return (
     <article className="door-person door-person-b" style={dyeOf(person.dye)} data-door-person="me" data-own>
       <div className="door-front">
-        <Face of={person} />
+        <button type="button" className="door-front-face" onClick={() => setOpen('face')} aria-label="Your face: change it" data-door-change="face" data-explain="Riffles through other faces.">
+          <Face of={person} large />
+          <span className="door-touch">ANOTHER FACE</span>
+        </button>
         <div className="door-plate">
           <InPlace value={person.name} empty="YOUR NAME" label="Your name" max={NAME_MAX} className="door-name" big onKeep={(name) => change({ name })} />
           <InPlace value={person.words} empty="Say something" label="Your words" max={WORDS_MAX} className="door-words" onKeep={(words) => change({ words })} />
-          <div className="door-wear-words">
-            <button type="button" className="door-word" aria-pressed={wear === 'colour'} onClick={() => setWear('colour')} data-door-wear="colour" data-explain="Tries on colours.">
-              COLOUR
-            </button>
-            <button type="button" className="door-word" aria-pressed={wear === 'song'} onClick={() => setWear('song')} data-door-wear="song" data-explain="Tries on songs.">
-              SONG
-            </button>
-            {person.picture === null ? (
-              <PictureKey onPicture={(picture) => change({ picture })}>PICTURE</PictureKey>
-            ) : (
-              <button type="button" className="door-word" onClick={() => change({ picture: null })} data-door-letter data-explain="Shows the first letter of your name instead of a picture.">
-                MY LETTER
-              </button>
-            )}
-          </div>
-          {wear === 'colour' ? (
-            <Strip
-              key="colour"
-              label="Your colour"
-              at={DYES.findIndex((each) => each === person.dye)}
-              onWear={(index) => change({ dye: DYES[index] })}
-              things={DYES.map((each) => (
-                <span key={each} className="door-wear-dye" style={dyeOf(each)}>
-                  <span className="sr-only">{each.replace('-', ' ')}</span>
-                </span>
-              ))}
-            />
-          ) : (
-            <Strip
-              key="song"
-              label="Your song"
-              at={person.song === null ? 0 : person.song + 1}
-              onWear={(index) => change({ song: index === 0 ? null : index - 1 })}
-              things={['NO SONG', ...SONGS.map((song) => song.title)].map((title) => (
-                <span key={title} className="door-wear-song">
-                  {title}
-                </span>
-              ))}
-            />
-          )}
+          {person.song === null ? null : <SongOf song={person.song} />}
+          <button type="button" className="door-dotted" onClick={() => setOpen('song')} data-door-change="song" data-explain="Riffles through other songs.">
+            ANOTHER SONG
+          </button>
+          <Strip at={DYES.findIndex((each) => each === person.dye)} onWear={(index) => change({ dye: DYES[index] })} />
         </div>
       </div>
-      {kept ? null : (
-        <button type="button" className="door-keep" onClick={() => setKeeping(true)} data-door-change="keep" data-explain="Gives you a way to be yourself on another phone or computer.">
-          <strong>KEEP YOUR PLACE</strong>
-          <span>Only this browser knows you so far.</span>
-        </button>
-      )}
       <Lately person={person} own />
-      {keeping ? <KeepSheet way="keep" name={person.name} onClose={() => setKeeping(false)} onDone={() => { change({ kept: true }); setKeeping(false); }} /> : null}
+      {open === 'face' ? (
+        <DoorSheet title="YOUR FACE" onClose={shut}>
+          <FaceLookUp how="riffle" taken={person.picture} onTake={(picture) => change({ picture })} />
+        </DoorSheet>
+      ) : null}
+      {open === 'song' ? (
+        <DoorSheet title="YOUR SONG" onClose={shut}>
+          <SongLookUp how="riffle" taken={person.song} onTake={(song) => change({ song })} />
+        </DoorSheet>
+      ) : null}
     </article>
   );
 }
 
-/** A strip of things to wear: the one in the middle is worn, as soon as it is there. A touch brings one to the middle. */
-function Strip({ label, at, things, onWear }: { label: string; at: number; things: readonly React.ReactElement[]; onWear: (index: number) => void }) {
+/** A strip of colours to wear: the one in the middle is worn, as soon as it is there. A touch brings one to the middle. */
+function Strip({ at, onWear }: { at: number; onWear: (index: number) => void }) {
   const strip = useRef<HTMLDivElement>(null);
   const [first] = useState(Math.max(0, at));
   const worn = useRef(first);
@@ -140,10 +113,10 @@ function Strip({ label, at, things, onWear }: { label: string; at: number; thing
     onWear(near);
   };
   return (
-    <div ref={strip} className="door-strip" role="group" aria-label={label} onScroll={look} data-door-strip>
-      {things.map((thing, index) => (
-        <button key={index} type="button" aria-pressed={index === at} onClick={() => middle(index, true)} data-explain="Wears this.">
-          {thing}
+    <div ref={strip} className="door-strip" role="group" aria-label="Your colour" onScroll={look} data-door-strip>
+      {DYES.map((each, index) => (
+        <button key={each} type="button" aria-label={each.replace('-', ' ')} aria-pressed={index === at} onClick={() => middle(index, true)} data-explain="Wears this colour.">
+          <span className="door-wear-dye" style={dyeOf(each)} />
         </button>
       ))}
     </div>

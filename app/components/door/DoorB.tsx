@@ -1,53 +1,53 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { DYES, NAME_MAX, PEOPLE } from '../../lib/door/try-people';
-import { comeIn } from '../../lib/door/try-store';
-import { DoorKeys } from './DoorA';
+import { useEffect, useRef, useState } from 'react';
+import { hush } from '../../lib/door/hear';
+import { NAME_MAX, PEOPLE, type Person } from '../../lib/door/try-people';
+import { comeIn, DYES, dyeFor, walk } from '../../lib/door/try-store';
 import Face, { dyeOf } from './Face';
-import KeepSheet from './KeepSheet';
-import { stillAsked, useName, useSeenHeight } from './use-door';
+import BackSheet from './BackSheet';
+import { FaceLookUp, SongLookUp } from './LookUp';
+import { stillAsked, useSeenHeight } from './use-door';
+import { ASKS, Keys, useWalk, WalkHead, WalkKey } from './walk';
 
 /**
- * Sketch B, THE CRATE. Everybody here is a sleeve in one crate, and one sleeve is empty. One writes one's name on it, and it takes
- * a colour and a letter as one types: a face, before one is in.
+ * Sketch B, THE CRATE. Everybody here is a sleeve in one crate, and one sleeve is empty. One writes one's name on it, then riffles
+ * through faces and songs as through sleeves: one large at a time, and the one in the middle is one's own.
  */
 const IN_MS = 620;
 
 export default function DoorB({ phone }: { phone: boolean }) {
-  const { typed, type, name, taken, ready } = useName();
+  const { draft, step, name, taken, ready, at, on } = useWalk();
   const seen = useSeenHeight();
-  const [dye, setDye] = useState<string>('daffodil');
   const [back, setBack] = useState(false);
   const [going, setGoing] = useState(false);
   const row = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const half = Math.ceil(PEOPLE.length / 2);
+  const dye = dyeFor(name);
 
   // The empty sleeve lies in the middle, a piece of its neighbours at each side.
   useEffect(() => {
-    const on = row.current;
-    const mine = on?.querySelector<HTMLElement>('[data-mine]');
-    if (on === null || mine === null || mine === undefined) return;
+    const crate = row.current;
+    const mine = crate?.querySelector<HTMLElement>('[data-mine]');
+    if (crate === null || mine === null || mine === undefined) return;
     const put = () => {
-      on.scrollLeft = mine.offsetLeft - (on.clientWidth - mine.offsetWidth) / 2;
+      crate.scrollLeft = mine.offsetLeft - (crate.clientWidth - mine.offsetWidth) / 2;
     };
     put();
     const watch = new ResizeObserver(put);
-    watch.observe(on);
+    watch.observe(crate);
     if (!phone) field.current?.focus({ preventScroll: true });
     return () => watch.disconnect();
-  }, [phone]);
+  }, [phone, step]);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!ready || going) return;
-    field.current?.blur();
+  const goIn = () => {
+    hush();
     setGoing(true);
-    window.setTimeout(() => comeIn({ name, dye, picture: null, words: '', song: null, kept: false }), stillAsked() ? 20 : IN_MS);
+    window.setTimeout(() => comeIn(), stillAsked() ? 20 : IN_MS);
   };
 
-  const other = (person: (typeof PEOPLE)[number]) => (
+  const other = (person: Person) => (
     <li key={person.id} className="door-sleeve">
       <div className="door-sleeve-cover">
         <Face of={person} />
@@ -58,48 +58,65 @@ export default function DoorB({ phone }: { phone: boolean }) {
   );
 
   return (
-    <div className="door door-b" role="dialog" aria-modal="true" aria-label="Come in" style={{ ...dyeOf(dye), height: seen ?? undefined }} data-going={going || undefined} data-low={(seen !== null && seen < 560) || undefined}>
-      <form className="door-b-form" onSubmit={submit} noValidate>
-        <div className="door-title">
-          <h1>DEBASER</h1>
-          <p>A comic and its people.</p>
-        </div>
-        <div ref={row} className="door-crate" data-door-crate>
-          <ul>
-            {PEOPLE.slice(0, half).map(other)}
-            <li className="door-sleeve" data-mine data-empty={name === '' || undefined}>
-              <div className="door-sleeve-cover">
-                <Face of={{ name, dye, picture: null }} />
-                {name === '' ? <span className="door-sleeve-yours">YOU</span> : null}
-              </div>
-              <label htmlFor="door-name" className="sr-only">
-                Your name
-              </label>
-              <input
-                ref={field}
-                id="door-name"
-                value={typed}
-                onChange={(event) => type(event.target.value)}
-                placeholder="YOUR NAME"
-                maxLength={NAME_MAX}
-                autoComplete="nickname"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                data-long={[...name].length > 9 || undefined}
-                data-door-name
-              />
-            </li>
-            {PEOPLE.slice(half).map(other)}
-          </ul>
-        </div>
-        <Dyes value={dye} onPick={setDye} />
+    <div className="door door-b" role="dialog" aria-modal="true" aria-label="Come in" style={{ ...dyeOf(dye), height: seen ?? undefined }} data-step={step} data-going={going || undefined} data-low={(seen !== null && seen < 560) || undefined}>
+      <div className="door-b-form">
+        <WalkHead at={at} />
+        {step === 'name' ? (
+          <>
+            <div className="door-title">
+              <h1>DEBASER</h1>
+              <p>A comic and its people.</p>
+            </div>
+            <div ref={row} className="door-crate" data-door-crate>
+              <ul>
+                {PEOPLE.slice(0, half).map(other)}
+                <li className="door-sleeve" data-mine data-empty={name === '' || undefined}>
+                  <div className="door-sleeve-cover">
+                    <Face of={{ name, dye, picture: null }} />
+                    {name === '' ? <span className="door-sleeve-yours">YOU</span> : null}
+                  </div>
+                  <form
+                    noValidate
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (ready) field.current?.blur();
+                      on();
+                    }}
+                  >
+                    <label htmlFor="door-name" className="sr-only">
+                      {ASKS.name.asks}
+                    </label>
+                    <input ref={field} id="door-name" value={draft.name} onChange={(event) => walk({ name: event.target.value })} placeholder="YOUR NAME" maxLength={NAME_MAX} autoComplete="nickname" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="next" data-long={[...name].length > 9 || undefined} data-door-name />
+                  </form>
+                </li>
+                {PEOPLE.slice(half).map(other)}
+              </ul>
+            </div>
+          </>
+        ) : (
+          <h2 className="door-asks">{ASKS[step].asks}</h2>
+        )}
+        {step === 'face' ? <FaceLookUp how="riffle" taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
+        {step === 'song' ? <SongLookUp how="riffle" taken={draft.song} onTake={(song) => walk({ song })} /> : null}
+        {step === 'key' ? (
+          <div className="door-sleeve door-sleeve-made" data-mine>
+            <div className="door-sleeve-cover">
+              <Face of={{ name, dye, picture: draft.picture }} large />
+            </div>
+            <strong>{name}</strong>
+            <span>{draft.song?.title}</span>
+          </div>
+        ) : null}
         <div className="door-foot">
-          <DoorKeys name={name} taken={taken?.name ?? null} ready={ready} onBack={() => setBack(true)} />
+          {step === 'key' ? <Keys way="new" onDone={goIn} /> : <WalkKey step={step} name={name} taken={taken?.name ?? null} ready={ready} onOn={on} onBack={() => setBack(true)} />}
+          {step === 'name' ? (
+            <button type="button" className="door-word" onClick={() => setBack(true)} data-door-before data-explain="For somebody who already has a name here.">
+              I HAVE BEEN HERE BEFORE
+            </button>
+          ) : null}
         </div>
-      </form>
-      {back ? <KeepSheet way="back" name={taken?.name ?? ''} onClose={() => setBack(false)} onDone={(called) => comeIn({ name: called, dye: taken?.dye ?? dye, picture: taken?.picture ?? null, words: taken?.words ?? '', song: taken?.song ?? null, kept: true })} /> : null}
+      </div>
+      {back ? <BackSheet who={taken ?? PEOPLE[0]} onClose={() => setBack(false)} /> : null}
     </div>
   );
 }

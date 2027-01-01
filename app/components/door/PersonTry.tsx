@@ -15,5 +15,5 @@ export default function PersonTry({ userId }: { userId: string | null }) {
   const own: Person | null = me === null ? null : { ...MINE, ...me };
   const person = userId === null ? own : (personOf(userId) ?? PEOPLE[0]);
   if (person === null) return <p className="door-read door-nobody">Choose a name first.</p>;
-  return which === 'a' ? <PersonA key={person.id} person={person} own={userId === null} kept={me?.kept === true} /> : <PersonB key={person.id} person={person} mine={own} kept={me?.kept === true} />;
+  return which === 'a' ? <PersonA key={person.id} person={person} own={userId === null} /> : <PersonB key={person.id} person={person} mine={own} />;
 }

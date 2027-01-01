@@ -6,7 +6,7 @@
  *
  *   phone     a stranger comes in on a phone and makes the page their own: every step looked at, 360 to 430 wide, the keyboard up
  *   desk      the same on a desktop
- *   film      the phone as a film, under 30 seconds   deskfilm  the desktop as a film
+ *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
@@ -19,7 +19,6 @@ const TRY = opt('--try', 'a');
 const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 const SHOTS = join(__dirname, '..', 'Temp', 'shots', 'door');
 mkdirSync(SHOTS, { recursive: true });
-const PICTURE = join(__dirname, '..', 'assets', 'concepts', 'concept-sheet-01.png');
 const SCHEME = THEME === 'dark' ? 'dark' : 'light';
 
 let n = 0;
@@ -51,8 +50,45 @@ async function desk(browser) {
 }
 const door = (page) => page.waitForSelector('.door [data-door-name]', { timeout: 90000 });
 
-/** The picture put in by hand; the sheet of sketch A is open for it. */
-const givePicture = (page) => page.locator('[data-door-file]').first().setInputFiles(PICTURE);
+/** What was found, once it is there. */
+const found = async (page) => {
+  await page.waitForSelector('[data-door-things]:not([data-waiting]) [data-door-thing]', { timeout: 30000 });
+  await sleep(1100);
+};
+const press = (page, what) => page.locator(what).last().click();
+
+/** The walk in, every step of it. `shot` looks at each; `wait` is how long a person looks. */
+async function walkIn(page, shot, wait = 350, typing = 40) {
+  await shot('1-name');
+  await press(page, '[data-door-go]');
+  await found(page);
+  await sleep(wait * 2);
+  await shot('2-face');
+  await page.locator('[data-door-look]').pressSequentially('cat', { delay: typing });
+  await sleep(700);
+  await found(page);
+  await sleep(wait * 2);
+  await press(page, '[data-door-thing="1"]');
+  await sleep(wait * 4);
+  await shot('2-face-taken');
+  await press(page, '[data-door-kind="moving"]');
+  await found(page);
+  await press(page, '[data-door-thing="1"]');
+  await sleep(wait * 5);
+  await shot('2-face-moving');
+  await press(page, '[data-door-go]');
+  await found(page);
+  await sleep(wait * 2);
+  await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
+  await sleep(700);
+  await found(page);
+  await press(page, '[data-door-thing="1"]');
+  await sleep(wait * 6);
+  await shot('3-song');
+  await press(page, '[data-door-go]');
+  await sleep(wait * 4);
+  await shot('4-key');
+}
 
 const PARTS = {
   async phone(browser) {
@@ -62,59 +98,70 @@ const PARTS = {
     await sleep(1500);
     await look(page, 'door');
     ok('a stranger meets the door', await standing(page));
-    ok('everything on it is a thumb high', (await small(page, '.door')).length === 0, (await small(page, '.door')).join(', '));
-    for (const width of [360, 412, 430]) {
-      await page.setViewportSize({ width, height: 800 });
-      await sleep(300);
-      ok(`nothing sideways at ${width}`, (await sideways(page)) <= 0);
-      if (width === 360) await look(page, 'door-360');
-    }
     // The keyboard takes its part of the screen.
     await page.setViewportSize({ width: 390, height: 500 });
     await page.fill('[data-door-name]', 'sol');
-    await sleep(600);
+    await sleep(700);
     ok('a name somebody has is said, with the way for who it is', await page.locator('[data-door-thats-me]').isVisible());
     await look(page, 'keyboard-taken');
     await page.fill('[data-door-name]', 'mara');
-    await sleep(500);
+    await sleep(600);
     const key = await page.locator('[data-door-go]').boundingBox();
     const field = await page.locator('[data-door-name]').boundingBox();
     ok('with the keyboard up both the name and the key are on the screen', key.y + key.height <= 500 && field.y >= 0 && field.y + field.height <= key.y, `name ${Math.round(field.y)}, key ${Math.round(key.y)} to ${Math.round(key.y + key.height)}`);
-    await look(page, 'keyboard');
     await page.setViewportSize({ width: 390, height: 844 });
     await sleep(600);
-    await look(page, 'named');
-    await page.click('[data-door-go]');
-    ok('one touch and they are in', await inside(page));
+    const less = [];
+    await walkIn(page, async (name) => {
+      await look(page, name);
+      const few = await small(page, '.door');
+      if (few.length > 0) less.push(`${name}: ${few.join(', ')}`);
+      if ((await sideways(page)) > 0) less.push(`${name}: sideways`);
+      if (name === '2-face') {
+        for (const width of [360, 430]) {
+          await page.setViewportSize({ width, height: 800 });
+          await sleep(300);
+          if ((await sideways(page)) > 0) less.push(`${name}: sideways at ${width}`);
+        }
+        await page.setViewportSize({ width: 390, height: 500 });
+        await sleep(500);
+        await look(page, '2-face-keyboard');
+        const things = await page.locator('[data-door-things]').boundingBox();
+        ok('with the keyboard up there is still something to see and to take', things.height > 100, `${Math.round(things.height)} px`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await sleep(500);
+      }
+    });
+    ok('every step: a thumb high, nothing sideways', less.length === 0, less.join(' | '));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-door-google]', { timeout: 90000 });
+    ok('loading again on the last step loses nothing', await page.locator('.door img').count() > 0);
+    await page.click('[data-door-step="name"]');
+    ok('a done step can be gone back to', (await page.inputValue('[data-door-name]')).toLowerCase() === 'mara');
+    for (let i = 0; i < 3; i += 1) { await press(page, '[data-door-go]'); await sleep(500); }
+    await page.click('[data-door-google]');
+    ok('the last step, and they are in', await inside(page));
     await sleep(900);
     await look(page, 'in');
     await page.click('[data-door-me]');
     await page.waitForSelector('[data-door-person="me"]');
     await sleep(1600);
     await look(page, 'own');
-    ok('everything on one’s own page is a thumb high', (await small(page, '.door-person[data-own]')).length === 0, (await small(page, '.door-person[data-own]')).join(', '));
-    await PARTS.dress(page, look);
+    const own = await small(page, '.door-person[data-own]');
+    ok('everything on one’s own page is a thumb high', own.length === 0, own.join(', '));
+    await dress(page, (name) => look(page, name));
     await page.evaluate(() => document.querySelector('.disc-page[data-up]')?.scrollTo(0, 0));
     await sleep(400);
-    await look(page, 'own-dressed');
+    await look(page, 'own-changed');
     ok('nothing sideways on one’s own page', (await sideways(page)) <= 0);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-door-person="me"]', { timeout: 90000 });
-    ok('what was changed is still there after loading again', (await page.locator('[data-door-person="me"] textarea').nth(1).inputValue()) === 'here for the trams');
-    await page.locator('[data-door-change="keep"]').last().click();
+    await press(page, '[data-door-change="face"]');
     await sleep(500);
-    await look(page, 'keep');
-    ok('the sheet is a thumb high throughout', (await small(page, '.door-sheet')).length === 0, (await small(page, '.door-sheet')).join(', '));
     await page.goBack();
     ok('the phone’s back shuts the sheet and nothing else', (await until(async () => (await page.locator('.door-sheet').count()) === 0, 3000)) === true && page.url().includes('/m/disc/you'), page.url());
-    await go('/m/disc/profile/sol');
-    await page.waitForSelector('[data-door-person="sol"]');
-    await sleep(1600);
-    await look(page, 'somebody');
     await go('/m/disc/profile/nova');
     await page.waitForSelector('[data-door-person="nova"]');
     await sleep(1600);
-    await look(page, 'somebody-picture');
+    await look(page, 'somebody');
     const at = await page.evaluate(() => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, 500); return Math.round(on.scrollTop); });
     await sleep(400);
     await page.locator('[data-door-person="nova"] .door-said a').first().evaluate((link) => link.click());
@@ -127,47 +174,6 @@ const PARTS = {
     ok('from a name to the person and back to the same spot', Math.abs(back - at) < 4, `${at} then ${back}`);
   },
 
-  /** A picture, a line, a song: each way of the two sketches. */
-  async dress(page, shot, wait = 350) {
-    if (TRY === 'a') {
-      await page.click('[data-door-change="face"]');
-      await sleep(wait * 2);
-      await page.click('[data-door-dye="brilliant-pink"]');
-      await sleep(wait * 2);
-      await shot(page, 'face');
-      await givePicture(page);
-      await sleep(wait * 3);
-      await page.click('[data-door-shut]');
-      await sleep(wait);
-    } else {
-      await page.locator('[data-own] [data-door-strip] button').nth(1).click();
-      await sleep(wait * 3);
-      await shot(page, 'colour');
-      await givePicture(page);
-      await sleep(wait * 3);
-    }
-    const words = page.locator('[data-door-words="Your words"]');
-    await words.click();
-    await words.pressSequentially('here for the trams', { delay: wait / 7 });
-    await words.press('Enter');
-    await sleep(wait);
-    if (TRY === 'a') {
-      await page.click('[data-door-change="song"]');
-      await sleep(wait * 2);
-      await page.click('[data-door-song="2"]');
-      await sleep(wait * 2);
-      await shot(page, 'song');
-      await page.click('[data-door-shut]');
-    } else {
-      await page.locator('[data-own] [data-door-wear="song"]').click();
-      await sleep(wait * 2);
-      await page.locator('[data-own] [data-door-strip] button').nth(3).click();
-      await sleep(wait * 3);
-      await shot(page, 'song');
-    }
-    await sleep(wait * 2);
-  },
-
   async desk(browser) {
     const { page, go } = await desk(browser);
     await go(`/forum?try=${TRY}`);
@@ -177,19 +183,16 @@ const PARTS = {
     await page.keyboard.type('mara', { delay: 40 });
     await sleep(600);
     ok('the cursor is in the name from the start', (await page.inputValue('[data-door-name]')) === 'mara');
-    await look(page, 'named');
-    await page.keyboard.press('Enter');
-    ok('Enter, and they are in', await inside(page));
+    await walkIn(page, (name) => look(page, name));
+    await page.click('[data-door-google]');
+    ok('the last step, and they are in', await inside(page));
     await sleep(900);
     await look(page, 'in');
     await page.click('[data-door-me]');
-    await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
+    await page.waitForSelector('[data-door-person="me"]', { timeout: 90000 });
     await sleep(1500);
     await look(page, 'own');
-    await PARTS.dress(page, look);
-    await page.evaluate(() => document.querySelector('.door-desk-page')?.scrollTo(0, 0));
-    await sleep(400);
-    await look(page, 'own-dressed');
+    await dress(page, (name) => look(page, name));
     await go('/profile/sol');
     await page.waitForSelector('[data-door-person="sol"]', { timeout: 60000 });
     await sleep(1200);
@@ -202,39 +205,38 @@ const PARTS = {
     await go(`/m/disc?try=${TRY}`);
     await door(page);
     await filmed(browser, page, cdp, { maxWidth: 585, maxHeight: 1266 }, async () => {
-      await sleep(2200);
+      await sleep(1500);
       await page.tap('[data-door-name]');
+      await page.locator('[data-door-name]').pressSequentially('mara', { delay: 150 });
       await sleep(500);
-      await page.locator('[data-door-name]').pressSequentially('mara', { delay: 170 });
-      await sleep(900);
-      await page.tap('[data-door-go]');
+      await walkIn(page, async () => {}, 200, 120);
+      await page.click('[data-door-google]');
       await inside(page);
-      await sleep(1700);
+      await sleep(1300);
       await page.tap('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]');
-      await sleep(1700);
-      await PARTS.dress(page, async () => {}, 480);
-      await page.evaluate(() => document.querySelector('.disc-page[data-up]')?.scrollTo({ top: 0, behavior: 'smooth' }));
-      await sleep(1600);
+      await sleep(2200);
     });
   },
 
   async deskfilm(browser) {
     const { page, cdp, go } = await desk(browser);
+    // (A development server makes a page the first time it is asked for: not in the film.)
+    await go('/profile/sol?try=off');
+    await sleep(1500);
     await go(`/forum?try=${TRY}`);
     await door(page);
     await filmed(browser, page, cdp, { maxWidth: 1440, maxHeight: 900 }, async () => {
-      await sleep(2200);
-      await page.keyboard.type('mara', { delay: 170 });
-      await sleep(900);
-      await page.keyboard.press('Enter');
+      await sleep(1500);
+      await page.keyboard.type('mara', { delay: 150 });
+      await sleep(500);
+      await walkIn(page, async () => {}, 200, 120);
+      await page.click('[data-door-google]');
       await inside(page);
-      await sleep(1700);
+      await sleep(1300);
       await page.click('[data-door-me]');
       await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
-      await sleep(1700);
-      await PARTS.dress(page, async () => {}, 480);
-      await sleep(1500);
+      await sleep(2200);
     });
   },
 
@@ -248,11 +250,19 @@ const PARTS = {
       await sleep(1200);
       ok(`${sibling}’s own sketches are left alone`, (await page.locator('.door-root').count()) === 0);
     }
-    await go(`/m/disc/comic?try=${TRY}`);
+    await go(`/m/disc/profile/debaser-site?try=${TRY}`);
     await page.waitForSelector('[data-door-folded]', { timeout: 60000 });
-    await sleep(1200);
+    await sleep(1500);
     ok('a page somebody was sent can be read', !(await standing(page)));
     await look(page, 'sent');
+    const scroll = (to) => page.evaluate((y) => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, y === 'end' ? on.scrollHeight : y); }, to);
+    await scroll(200);
+    await sleep(500);
+    ok('reading on, the folded door is out of the way', (await page.getAttribute('[data-door-folded]', 'data-at')) === 'gone');
+    await scroll('end');
+    await sleep(500);
+    ok('at the end it says what is inside', (await page.getAttribute('[data-door-folded]', 'data-at')) === 'end', await page.locator('[data-door-folded]').innerText());
+    await look(page, 'sent-end');
     await page.click('[data-disc-home]');
     ok('going on from it meets the door', await until(() => standing(page), 5000));
     await go('/m/disc/stream');
@@ -265,10 +275,33 @@ const PARTS = {
     await page.click('[data-door-thats-me]');
     await sleep(600);
     await look(page, 'back');
-    await page.click('[data-door-google]');
+    await press(page, '[data-door-google]');
     ok('somebody who was here before is themselves again', (await inside(page)) === true && (await page.locator('[data-door-me]').textContent()).includes('SOL'));
   },
 };
+
+/** One's own page afterwards: another face by the same look-up, a line of one's own, another song. */
+async function dress(page, shot, wait = 350) {
+  await press(page, '[data-door-change="face"]');
+  await found(page);
+  await press(page, '.door-sheet [data-door-thing="2"]');
+  await sleep(wait * 2);
+  await shot('own-face');
+  await press(page, '[data-door-shut]');
+  await sleep(wait);
+  const words = page.locator('[data-door-words="Your words"]');
+  await words.click();
+  await words.pressSequentially('here for the trams', { delay: wait / 7 });
+  await words.press('Enter');
+  await sleep(wait);
+  await press(page, '[data-door-change="song"]');
+  await found(page);
+  await press(page, '.door-sheet [data-door-thing="2"]');
+  await sleep(wait * 2);
+  await shot('own-song');
+  await press(page, '[data-door-shut]');
+  await sleep(wait * 2);
+}
 
 async function filmed(browser, page, cdp, size, act) {
   const frames = [];
@@ -292,7 +325,7 @@ async function filmed(browser, page, cdp, size, act) {
   const made = await filmOf(browser, frames);
   const file = join(SHOTS, `film-${TRY}-${PART === 'film' ? 'phone' : 'desktop'}-${SCHEME}.${made.type.includes('mp4') ? 'mp4' : 'webm'}`);
   writeFileSync(file, Buffer.from(made.data, 'base64'));
-  ok('the film is there, under 30 seconds', seconds < 30 && frames.length > 60, `${seconds.toFixed(1)} s, ${frames.length} pictures`);
+  ok('the film is there, under 40 seconds', seconds < 40 && frames.length > 60, `${seconds.toFixed(1)} s, ${frames.length} pictures`);
 }
 
 /** The browser itself makes the film: the pictures are drawn again at their own times and recorded. */
@@ -334,7 +367,7 @@ async function filmOf(browser, frames) {
 }
 
 (async () => {
-  if (PARTS[PART] === undefined || PART === 'dress') {
+  if (PARTS[PART] === undefined) {
     console.error(`drive-door: no part ${PART}`);
     process.exit(2);
   }

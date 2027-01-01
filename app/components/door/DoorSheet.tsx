@@ -44,20 +44,22 @@ export default function DoorSheet({ title, onClose, children }: { title: string;
         aria-label={title}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        onTouchStart={(event) => {
-          from.current = (sheet.current?.scrollTop ?? 0) <= 0 ? event.touches[0].clientY : null;
-        }}
-        onTouchMove={(event) => {
-          if (from.current !== null) move(event.touches[0].clientY - from.current);
-        }}
-        onTouchEnd={(event) => {
-          const by = from.current === null ? 0 : event.changedTouches[0].clientY - from.current;
-          from.current = null;
-          if (by > PULL_PX) shut();
-          else move(0);
-        }}
       >
-        <div className="door-sheet-head">
+        <div
+          className="door-sheet-head"
+          onTouchStart={(event) => {
+            from.current = event.touches[0].clientY;
+          }}
+          onTouchMove={(event) => {
+            if (from.current !== null) move(event.touches[0].clientY - from.current);
+          }}
+          onTouchEnd={(event) => {
+            const by = from.current === null ? 0 : event.changedTouches[0].clientY - from.current;
+            from.current = null;
+            if (by > PULL_PX) shut();
+            else move(0);
+          }}
+        >
           <h2>{title}</h2>
           <button type="button" className="door-word" onClick={() => shut()} data-door-shut data-explain="Shuts this; what you chose is kept.">
             DONE

@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { NAME_MAX, PEOPLE, SONGS, tidyName, type Person, type Said } from '../../lib/door/try-people';
+import { hear, hush, useHeard } from '../../lib/door/hear';
+import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
 import { goDeck } from '../../lib/disc/route';
-import { change, startAgain, useSketch } from '../../lib/door/try-store';
+import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
 
 export const WORDS_MAX = 60;
 
@@ -106,39 +107,27 @@ export function useKept() {
   return { keep, note };
 }
 
-/** A picture of one's own from the phone or the computer, cut to a square no larger than it is ever shown. */
-export function PictureKey({ onPicture, children }: { onPicture: (src: string) => void; children: React.ReactNode }) {
-  const SIDE = 900;
-  const take = async (file: File | undefined) => {
-    if (file === undefined) return;
-    const shot = await createImageBitmap(file).catch(() => null);
-    if (shot === null) return;
-    const side = Math.min(shot.width, shot.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(SIDE, side);
-    canvas.getContext('2d')?.drawImage(shot, (shot.width - side) / 2, (shot.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-    onPicture(canvas.toDataURL('image/jpeg', 0.86));
+/** The song somebody wears: its cover, and half a minute of it at a touch. */
+export function SongOf({ song }: { song: Song }) {
+  const heard = useHeard();
+  const [asked, setAsked] = useState(false);
+  const on = song.hear === null ? asked : heard === song.hear;
+  useEffect(() => hush, []);
+  const press = () => {
+    if (song.hear === null) setAsked(!on);
+    else if (on) hush();
+    else hear(song.hear);
   };
   return (
-    <label className="door-go door-file">
-      {children}
-      <input type="file" accept="image/*" className="sr-only" onChange={(event) => void take(event.target.files?.[0])} data-door-file />
-    </label>
-  );
-}
-
-/** The song somebody wears. In the sketch nothing sounds: the key only shows that it would. */
-export function Song({ song }: { song: number }) {
-  const [on, setOn] = useState(false);
-  const { title, credit } = SONGS[song];
-  return (
     <div className="door-song">
-      <button type="button" className="door-play" aria-pressed={on} onClick={() => setOn(!on)} aria-label={`${on ? 'Pause' : 'Play'} ${title}`} data-door-play data-explain="Plays or pauses the song on this page.">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {song.cover === null ? null : <img src={song.cover} alt="" draggable={false} referrerPolicy="no-referrer" />}
+      <button type="button" className="door-play" aria-pressed={on} onClick={press} aria-label={`${on ? 'Pause' : 'Play'} ${song.title}`} data-door-play data-explain="Plays or pauses the song on this page.">
         {on ? 'PAUSE' : 'PLAY'}
       </button>
       <p>
-        <strong>{title}</strong>
-        <span>{credit}</span>
+        <strong>{song.title}</strong>
+        <span>{song.credit}</span>
       </p>
     </div>
   );
@@ -152,6 +141,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
   const router = useRouter();
   const [mine, setMine] = useState<readonly Said[]>([]);
   const [words, setWords] = useState('');
+  const [reached, setReached] = useState('');
   const say = (event: FormEvent) => {
     event.preventDefault();
     if (words.trim() === '' || me === null) return;
@@ -197,6 +187,17 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           </form>
         )}
       </section>
+      {own ? null : (
+        <div className="door-reach">
+          <button type="button" className="door-word" onClick={() => setReached('A letter is written here.')} data-door-letter data-explain="Writes a letter to this person.">
+            WRITE A LETTER
+          </button>
+          <button type="button" className="door-word" onClick={() => setReached('Somebody who spoils the place is reported, or blocked, here.')} data-door-report data-explain="Reports or blocks this person.">
+            REPORT OR BLOCK
+          </button>
+          {reached === '' ? null : <p role="status">{reached} (Not in the sketch.)</p>}
+        </div>
+      )}
       {own ? (
         <button
           type="button"

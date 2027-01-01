@@ -1,16 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { NAME_MAX, personCalled, PEOPLE, tidyName } from '../../lib/door/try-people';
-
-/** What both doors do with a name while it is typed. */
-export function useName() {
-  const [typed, setTyped] = useState('');
-  const name = tidyName(typed).toUpperCase();
-  const taken = name === '' ? null : personCalled(name);
-  const long = [...name].length >= 2;
-  return { typed, type: (words: string) => setTyped(words.slice(0, NAME_MAX)), name, taken, ready: long && taken === null };
-}
+import { PEOPLE } from '../../lib/door/try-people';
 
 /** One line at a time of what is going on inside, so that a stranger sees there is somebody in. */
 export function useLately(every = 4200): { who: string; words: string } {
