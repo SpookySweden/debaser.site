@@ -1,0 +1,2 @@
+# What the last runs of a group said: bash Temp/suns-live/sum.sh SUNS-LIVE-A
+for d in $(ls -td Temp/fleet/$1-* | head -1); do echo "== $d"; grep -rhoE "(APART|COME|SLOW|KERNEL|PAIR|PARTS|NOBODY|THE PLANTED|green|RED|THE LAW|COUNT|ROW|FILM|FLICKER|BESIDE|WHY|off against|nothing planted|every planted|[a-z]+: (RED|green)|[a-z -]+, (middle|one in twenty)|trial |page |error|Error:).*" $d --include=*.log | grep -vE "origin/fleet|DEP0169" | sort -u | cut -c1-${2:-700}; done

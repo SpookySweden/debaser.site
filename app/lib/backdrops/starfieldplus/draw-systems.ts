@@ -96,7 +96,7 @@ export function drawSystems(f: DrawGas) {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
     twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, cool, streak, trail, count, most,
     moons, visiting, followedPlanet, terrainNow, airy, bracket, stageDt, stageWatching, halfDiagonal, gearRoom, gearFrameMoons, sb, quiet,
-    blooming, clouded,
+    blooming, clouded, crowd,
   } = f;
   let { camera, drawn, systemsInView, bodiesInView, followedAway, bracketX, bracketY } = f;
   const s = scratch;
@@ -186,8 +186,9 @@ export function drawSystems(f: DrawGas) {
     // (G1: its glow by how far it truly is, whichever ruler: today's round a sun the camera is near, today's galaxy glow far off,
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
     // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
+    // (EVERY SPECK A SUN: among the crowd it is as large as it is from there, a point from afar that grows as one comes: one that keeps its size on the screen looks as if it went away.)
     const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
-    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
+    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG) ** (1 - crowd);
     // FOUR WAYS OF SEEING: the dust in front of a sun hides it, in the layers dust stops.
     // (NEBULAE: with its clouds in place of the old ones, by theirs, in every layer.)
     const hidden = k !== visiting && depth > NEAR_PLANE && (clouded || looking() !== null);

@@ -12,6 +12,7 @@ import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
 import { KINDS, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
+import { SUNS } from './suns-switch';
 
 /** A sun's light on a dot, by one over how far off it is, to this power: near ones stand out of the crowd. (The kernel has it as two square roots.) */
 export const LIGHT = 1.25;
@@ -21,7 +22,9 @@ export const LIGHT = 1.25;
  */
 export const CARRIED = 0.06;
 export const ANY_SUN = {
-  on: false as boolean,
+  /** (`suns-switch.ts`; `?suns=1`.) */
+  get on(): boolean { return SUNS.on; },
+  set on(v: boolean) { SUNS.on = v; },
   /** How bright: so many light-years off a sun as bright as Vega fills one dot, and by `LIGHT` more the nearer it is; `faint` is taken off every sun, so the faintest come up from nothing. */
   shines: 850,
   faint: 0.26,
@@ -110,19 +113,57 @@ export function crowdShare(state: StarState, camera: Camera, outside: number): n
   return share;
 }
 
-/** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, and its address. */
-export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly anew: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly address: Float64Array } | null {
+/** What the last picture had, for the checks: how many suns, how many were gone through, in how many clusters, and how many of those were dealt anew; where each stands, how far off, how bright, in which ink, how far it has come since the last picture, and its address. */
+export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly anew: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly dx: Float32Array; readonly dy: Float32Array; readonly address: Float64Array } | null {
   const k = open();
   if (k === null) return null;
   const many = k.told(0);
   k.named();
-  return { many, dealt: k.told(1), boxes: k.told(2), anew: k.told(3), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many).map((n) => n & 31), address: longs(k, 12, many) };
+  return { many, dealt: k.told(1), boxes: k.told(2), anew: k.told(3), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many).map((n) => n & 31), dx: floats(k, 14, many), dy: floats(k, 15, many), address: longs(k, 12, many) };
 }
 
 /** The inks as the kernel has them, four numbers each: 32, and 32 deeper (the checks). */
 export function inksNow(): Float32Array {
   const k = open();
   return k === null ? new Float32Array(256) : floats(k, 3, 256);
+}
+
+/**
+ * WHERE THE EYE WAS A PICTURE AGO, kept by each galaxy's own state: a quick sun's light lies along the way it went since (the kernel's `deal`). None after a leap, or where the crowd was not there a moment ago: then suns are dots.
+ * (The same moment drawn twice has the same way.)
+ */
+type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array };
+const WAYS = new WeakMap<object, Way>();
+/** Farther than so many light-years in one picture is a leap; longer ago than so many seconds was another flight. */
+const LEAP = 600, AGO = 0.25;
+/** ...into the kernel's numbers, from 17 on. */
+function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
+  let way = WAYS.get(state);
+  if (way === undefined) WAYS.set(state, (way = { at: Number.NaN, has: false, now: new Float64Array(13), was: new Float64Array(13) }));
+  const at = state.t + state.heldT;
+  if (at !== way.at) {
+    const then = way.now;
+    way.now = way.was;
+    way.was = then;
+    way.has = at > way.at && at - way.at < AGO;
+    way.at = at;
+    const e = way.now;
+    [e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]] = [camera.x, camera.y, camera.z, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal];
+  }
+  const { now: e, was: o } = way;
+  let far = 0;
+  for (let k = 0; k < 3; k += 1) { D[17 + k] = (e[k] - o[k]) * LY_PER_UNIT; far += D[17 + k] * D[17 + k]; }
+  D[20] = 0;
+  if (!way.has || far === 0 || far > LEAP * LEAP) return;
+  // (How the view was turned then, by how it is now; less than a twentieth of a dot is no turn.)
+  let turned = Math.abs(o[12] / e[12] - 1);
+  for (let a = 0; a < 3; a += 1) for (let b = 0; b < 3; b += 1) {
+    const v = o[3 + a * 3] * e[3 + b * 3] + o[4 + a * 3] * e[4 + b * 3] + o[5 + a * 3] * e[5 + b * 3];
+    D[21 + a * 3 + b] = v;
+    if (a !== b) turned = Math.max(turned, Math.abs(v));
+  }
+  D[30] = o[12];
+  D[20] = turned * e[12] > 0.05 ? 2 : 1;
 }
 
 /** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
@@ -151,7 +192,9 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[24] = ANY_SUN.dust;
   P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
-  longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
+  const D = longs(k, 1, 31);
+  D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
+  cameSince(state, camera, D);
   k.begin();
   k.sky(w, h);
   for (let n = 0; n < KINDS.length; n += 1) k.deal(n, w, h);
