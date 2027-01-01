@@ -6,7 +6,7 @@ const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium
 /** WebGPU reckoned in software, where there is no card. */
 const SUMS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'];
 async function pictures(cloth, out, size, bys, seconds, near = 1.5, change) {
-  const { chromium } = require('playwright-core'); const { server, at } = await serve(require('typescript'), ROOT, cloth, change); const [cells, high] = size.split('x').map(Number); fs.mkdirSync(out, { recursive: true }); const made = {};
+  const { chromium } = require('playwright-core'); const { server, at } = await serve(require('typescript'), ROOT, cloth, (name, text) => { let t = change ? change(name, text) : text; for (const [file, a, b] of process.env.SWAPS ? JSON.parse(process.env.SWAPS) : []) if (file === name) { if (!t.includes(a)) throw new Error(`nothing to swap: ${a}`); t = t.split(a).join(b); } return t; }); const [cells, high] = size.split('x').map(Number); fs.mkdirSync(out, { recursive: true }); const made = {};
   const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--ignore-gpu-blocklist', '--no-sandbox', '--enable-unsafe-swiftshader', ...(process.env.FLAGS ? process.env.FLAGS.split(' ') : bys.includes('compute') ? SUMS : ['--use-angle=swiftshader'])] });
   try { for (const by of bys) {
     const page = await browser.newPage(); page.on('console', (m) => console.log('   page:', m.text().slice(0, 400))); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 400))); await page.goto(at);
