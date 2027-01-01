@@ -460,6 +460,32 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
 }
 
 /**
+ * GAS: what a hole takes where no galaxy falls to it: one small cloud after another, `every` so many seconds; a dot goes round for a share of `life` seconds; how long a cloud falls, and from how far off (discs).
+ */
+export const GAS = { every: 1.5, life: 600, falls: 6, from: 6.5 };
+/**
+ * The ring of a hole that eats gas alone, at `clock` seconds, into `DOTS`. `since`: when it came to be there (seconds of the same clock; none: it was always there): all the gas round it begins to fall then, and the nearest comes first, from as far
+ * off as it falls in that time (which goes by the way to the power of three halves).
+ */
+export function gasInto(hole: Hole, id: number, clock: number, inks: readonly [number, number, number], since = -Infinity): void {
+  const { r, plane } = hole;
+  const last = Math.floor((clock + GAS.falls) / GAS.every);
+  // (As many dots as a ring of its size has room for, and clouds as unlike each other as galaxies are.)
+  const mean = (0.7 * roomIn(r, plane)) / (((RING.life + RING.longer) * GAS.life) / GAS.every);
+  for (let k = last; k > last - 90; k -= 1) {
+    const at = k * GAS.every;
+    const fall = Math.min(GAS.falls, at - since);
+    if (!(fall > 0)) break;
+    const own = id * 100003 + k;
+    const stay = mean * weightOf(own);
+    const turn = luck(own, 1);
+    const far = GAS.from * r * (0.8 + 0.4 * luck(own, 2)) * (fall < GAS.falls ? Math.cbrt((fall / GAS.falls) * (fall / GAS.falls)) : 1);
+    // (It comes along the ring's own plane: here nothing lies on a sheet.)
+    starsOf(hole, { id: own, at, fall, dx: far * cosTurn(turn), dy: far * sinTurn(turn), size: r * 0.35, flat: 0.6, inks, stars: Math.max(8, Math.ceil(stay) + 4), stay, beam: 0, own: true }, clock, GAS.life);
+  }
+}
+
+/**
  * THE RIM: everything in a ring is seen a second time close round the disc, on the other side, by light that went the long way round (`otherOf`): a thin bright line all the way round the shadow, widest under its foot, where the far half shows. It is
  * the ring's own light: a hungry hole has a dull one, one that eats nothing none. Round a small hole there is no room for it: none under `from` cells of half width, all of it at `full`. `light`: how bright against the ring itself; `least`: never nearer to the disc than so many cells.
  */

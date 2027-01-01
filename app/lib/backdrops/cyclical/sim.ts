@@ -22,10 +22,10 @@ import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
-import { discAt, layDiscs, luck, ONE_HOLE, planeOf } from './one-hole';
+import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
 import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep';
 import { seeRings } from './ring-inks';
-import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
@@ -1542,6 +1542,8 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   if (moved !== null) AUTO.level = moved;
 }
 
+/** The web's gas where it is brightest: what falls into a hole somebody drops. */
+const gasInk = (state: CyclicalState): number => state.matterLut[state.matterLut.length - 1];
 /** A position on the screen and its copies one universe away each side, those within `reach` of the screen (`size` wide). */
 function copiesOf(c: number, span: number, size: number, reach: number, free: boolean): number[] {
   if (!free || SHEET.flat) return [c];
@@ -2408,8 +2410,13 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;
-    const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
-    if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
+    const age = CYCLICAL_CLOCK.now() - poke.at;
+    const mass = pokeMass(age);
+    if (!(mass > 0)) continue;
+    const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+    const [x, y, r] = [poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h)];
+    if (ONE_HOLE.on) drawDropped(pixels, { w, h, ws: 0, hs: 0, ground }, droppedAt(x, y, r, mass, poke.at, age / 1000, pokeFade(age), gasInk(state)));
+    else drawHole(state, pixels, w, h, x, y, r, 0, dye(palette, PULSE_DYE), ground);
   }
   if (SEEING.layer === 'weight') {
     weighLight(pixels, w, palette, state.ground);
@@ -2596,13 +2603,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // take it too": "at POINT B the sky is dark, with only the holes left"). Through a moved camera, at each copy that shows.
   if (holes !== null) {
     if (main && state.root.round !== undefined && state.root.round.places.length === 0) keepBare(state.root.round, pixels);
-    // Yours (POINTER's BLACK HOLE) are holes like any other, and have eaten nothing.
+    // Yours (POINTER's BLACK HOLE) are holes like any other, and have eaten no galaxy: the gas where one is dropped falls into it.
     if (main && !dropsHidden) for (const poke of state.root.pokes) {
       if (poke.kind !== 'hole') continue;
-      const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
+      const age = CYCLICAL_CLOCK.now() - poke.at;
+      const mass = pokeMass(age);
       if (!(mass > 0)) continue;
-      const hole = { ...holes.cell(poke.x, poke.y), r: holes.disc(mass, 1), plane: planeOf(poke.at) };
-      shown.push({ id: -1, mass, rings: [], discs: [discAt(hole.x, hole.y, hole.r)], neck: 0, lenses: [hole], near: 0 });
+      const { x, y } = holes.cell(poke.x, poke.y);
+      shown.push(droppedAt(x, y, holes.disc(mass, 1), mass, poke.at, age / 1000, pokeFade(age), gasInk(state)));
     }
     bendRound(pixels, holes, shown);
     if (bents !== null) layBehinds(pixels, holes, bents);

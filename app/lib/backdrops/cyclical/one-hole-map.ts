@@ -8,7 +8,7 @@ import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
 import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
-import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, gasInto, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -347,7 +347,9 @@ export type Ring = { hole: Hole; body: Body; fold: Fold; into?: { body: Body; pa
 /** One hole on the picture, or two becoming one: its rings (with whose galaxies are in each), its discs, what bends. */
 export type Shown = { id: number; mass: number; rings: Ring[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number;
   /** A TINY RING (`TINY`): what to ask for it, at its own moment. */
-  then?: HolesAsk };
+  then?: HolesAsk;
+  /** One that has eaten no galaxy: the gas where it stands falls into it (`droppedAt`). */
+  gas?: { hole: Hole; id: number; clock: number; inks: readonly [number, number, number] } };
 
 const WHITE = pixel(255, 255, 255);
 /** (A small hole's bend reaches farther for its size too, by half as much as its ring stands farther out.) */
@@ -964,6 +966,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
           const { away, wide, dark } = offPicture({ ...ring.hole, x: ring.hole.x + dx, y: ring.hole.y + dy }, ask, true);
           if (!(dark && away > farthest[n] + wide)) ringOf(cycle, one.then ?? ask, ring, { dx, dy });
         });
+        gasOf(one, dx, dy);
         CLIP.w = 0;
         layDots(pixels, w, h, ask.ground, false);
         layDiscs(pixels, w, h, one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
@@ -982,6 +985,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
     const later = ready === null ? null : ready(one.id);
     if (later !== null) inkLater(ask, later);
     else for (const ring of one.rings) ringOf(cycle, one.then ?? ask, ring);
+    gasOf(one);
     CLIP.w = 0;
     layAll(pixels, ask, one);
   }
@@ -1232,7 +1236,8 @@ function bothInto({ is, next, goes, leaves, comes }: Tiny): void {
   if (next?.dots !== undefined) for (let n = 0; n < next.dots.n; n += 1) if (comes[n] <= goes) put(next.dots, n);
 }
 /** What is in `DOTS`, the hole's disc between: at every copy that shows. */
-function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
+type Sheet = Pick<HolesAsk, 'w' | 'h' | 'ws' | 'hs' | 'ground'>;
+function layAll(pixels: Uint32Array, ask: Sheet, one: Shown): void {
   const { w, h } = ask;
   const { x, y, r } = one.discs[0];
   // (As far as anything of it reaches: its beams, and what is falling to it.)
@@ -1245,6 +1250,21 @@ function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
     layDiscs(pixels, w, h, dx === 0 && dy === 0 ? one.discs : one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
     layDots(pixels, w, h, ask.ground, true, 1, dx, dy);
   });
+}
+
+/** A hole somebody dropped there `age` seconds ago (`at`: when, by the real clock), `left` of it there yet (0 to 1): from then on the gas round it falls in, and no galaxy. `ink`: the gas's. */
+export function droppedAt(x: number, y: number, r: number, mass: number, at: number, age: number, left: number, ink: number): Shown {
+  const hole: Hole = { x, y, r, plane: planeOf(at), shown: left };
+  return { id: -1, mass, rings: [], discs: [discAt(x, y, r)], neck: 0, lenses: [hole], near: 0, gas: { hole, id: at % 20011, clock: age, inks: [WHITE, ink, ink] } };
+}
+function gasOf({ gas }: Shown, dx = 0, dy = 0): void {
+  if (gas !== undefined) gasInto({ ...gas.hole, x: gas.hole.x + dx, y: gas.hole.y + dy }, gas.id, gas.clock, gas.inks, 0);
+}
+/** One of those by itself (in the ending, where the map's own holes are drawn elsewhere). */
+export function drawDropped(pixels: Uint32Array, ask: Sheet, one: Shown): void {
+  DOTS.n = 0;
+  gasOf(one);
+  layAll(pixels, ask, one);
 }
 
 /** Which body hole `k` is of now, and where that stands: for what is pointed at. */
