@@ -34,7 +34,7 @@ export function bookShelfUrl(sort: BookSort, page: number): string {
   const subject = (BOOK_SORTS.find((each) => each.id === sort) ?? BOOK_SORTS[0]).subject;
   return buildUrl(LIBRARY, ['search.json'], [
     ['q', `subject:"${subject}" ebook_access:public language:eng`],
-    ['fields', `${BOOKS_FIELDS},first_sentence,editions,editions.title,editions.cover_i`],
+    ['fields', `${BOOKS_FIELDS},author_alternative_name,first_sentence,editions,editions.title,editions.cover_i`],
     ['lang', 'en'],
     ['sort', 'readinglog'],
     ['limit', String(ROWS)],
@@ -44,7 +44,7 @@ export function bookShelfUrl(sort: BookSort, page: number): string {
 
 const ENGLISH = /\b(the|and|was|of|to|in|is|it|that|had|you|with)\b/gi;
 /** What an introduction says, and the book itself does not. */
-const ABOUT = /\b(edition|published|publication|novel|novelist|novels|author|introduction|preface|foreword|translat\w*|readers|masterpiece|writer|critics|spoken by|subtitle|chapter|essay|collection|biograph\w*|illustrat\w*)\b|\b(1[5-9]|20)\d\d\b/i;
+const ABOUT = /\b(edition|published|publication|novel|novelist|novels|author|introduction|preface|foreword|translat\w*|readers|masterpiece|writer|critics|spoken by|subtitle|chapter|essay|collection|biograph\w*|illustrat\w*|extant|earliest)\b|\b(1[5-9]|20)\d\d\b/i;
 
 /**
  * The book's own first words among the sentences Open Library has (every edition's, in every language, introductions too): English,
@@ -59,9 +59,25 @@ export function firstWords(sentences: unknown, author: string): string | null {
     if ((said.match(ENGLISH) ?? []).length < 2) continue;
     // (A sentence that names the writer is somebody else's.)
     if (surname.length > 2 && said.toLowerCase().includes(surname)) continue;
-    return said.replace(/^[a-z]/, (letter) => letter.toUpperCase());
+    // (A first line set in capitals, as printers do: "IT IS A truth".)
+    return said.replace(/^(?:[A-Z]+[ ,])+(?=[a-z])/, (line) => line.toLowerCase()).replace(/^[a-z]/, (letter) => letter.toUpperCase()).replace(/\bi\b(?![.'’])/g, 'I');
   }
   return null;
+}
+
+/** The most read of those filed in their own letters. (Their other names there hold every slip anybody ever typed.) */
+const NAMES: readonly (readonly [RegExp, string])[] = [[/Достоевск/, 'Fyodor Dostoyevsky'], [/Толст/, 'Leo Tolstoy'], [/Чехов/, 'Anton Chekhov'], [/Гогол/, 'Nikolai Gogol'], [/Тургенев/, 'Ivan Turgenev'], [/Пушкин/, 'Alexander Pushkin'], [/老子/, 'Laozi']];
+const LATIN = /^[\u0020-\u024f\u2019]+$/;
+/** A writer's name in the letters these pages are written in: "孙武 (Sun Tzu)" is Sun Tzu, and Фёдор Достоевский is found among his other names. Pure. */
+export function latinName(name: string, others: unknown): string {
+  if (LATIN.test(name)) return name;
+  const read = NAMES.find(([letters]) => letters.test(name));
+  if (read !== undefined) return read[1];
+  const inside = /\(([^)]+)\)/.exec(name)?.[1];
+  if (inside !== undefined && LATIN.test(inside)) return inside;
+  const known = Array.isArray(others) ? others.filter((each): each is string => typeof each === 'string' && LATIN.test(each) && /^[A-Z][\u0061-\u024f'’-]+( [A-Z][\u0061-\u024f'’-]+)+$/.test(each)) : [];
+  // (English spelling before others': no accents.)
+  return known.find((each) => /^[\u0020-\u007e]+$/.test(each)) ?? known[0] ?? name;
 }
 
 /** One work as a row: the English name and cover where the work's own are in another language. */
@@ -73,7 +89,7 @@ export function shelfBook(doc: unknown, fetchedAt: string): WebItem | null {
   const cover = typeof edition?.cover_i === 'number' && edition.cover_i > 0 ? edition.cover_i : record.cover_i;
   // (A work whose year nobody wrote down stands at 1000, which the page does not say.)
   const year = typeof record.first_publish_year === 'number' && record.first_publish_year > 1000 ? record.first_publish_year : 1000;
-  const item = toBookItem({ ...record, title, cover_i: cover, first_publish_year: year }, fetchedAt, 'en');
+  const item = toBookItem({ ...record, ...(Array.isArray(record.author_name) ? { author_name: record.author_name.map((name) => (typeof name === 'string' ? latinName(name, record.author_alternative_name) : name)) } : {}), title, cover_i: cover, first_publish_year: year }, fetchedAt, 'en');
   if (item === null || item.thumbnailUrl === undefined) return null;
   const words = firstWords(record.first_sentence, (item.creator ?? '').split(',')[0]);
   return words === null ? item : { ...item, description: words };

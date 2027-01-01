@@ -378,7 +378,7 @@ async function read(browser) {
   ok('back to what was found, with its words', (await has(page, '.way-find')) && (await page.locator('.way-find input').inputValue()) === 'number');
   await page.goBack();
   await sleep(700);
-  ok('and back to the books', !(await has(page, '.way-find')) && (await has(page, '.way-book')), page.url());
+  ok('and back to the books', !(await has(page, '.way-find')) && (await has(page, '.way-posters .way-opens')), page.url());
   await page.locator('.disc-foot button', { hasText: 'READ' }).tap();
   await sleep(500);
   ok('the foot brings the three again', (await page.locator('.way-doors button').count()) === 3);
