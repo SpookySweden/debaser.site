@@ -499,7 +499,9 @@ export default function TryWall({ part }: { part: Part }) {
         if (!moved) before.y = at.y;
         moved = true;
         engine.current?.drag(at.x - before.x, at.y - before.y);
-        trail = [...trail.filter((each) => event.timeStamp - each.at < 80), { at: event.timeStamp, ...at }];
+        // The last 80 ms, and always the point before them: on a phone that stutters there may be no other, and a push would count as none.
+        const from = trail.findIndex((each) => event.timeStamp - each.at < 80);
+        trail = [...trail.slice(from < 0 ? -1 : Math.max(0, from - 1)), { at: event.timeStamp, ...at }];
       } else if (fingers.size === 2) {
         const [a, b] = [...fingers.values()];
         const now = Math.hypot(a.x - b.x, a.y - b.y);
