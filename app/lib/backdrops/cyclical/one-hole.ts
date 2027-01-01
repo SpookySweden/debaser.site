@@ -625,6 +625,18 @@ export function layDots(pixels: Uint32Array, w: number, h: number, ground: numbe
   }
 }
 
+/** Dots of one cell each whose cells are known already, as `layDots` lays them: those from `a` to `b` of the list that are there at `now` (`comes` to `leaves`). `luma`: how bright each is. */
+export type Laid = { cell: Int32Array; ink: Uint32Array; luma: Int32Array; comes: Float32Array; leaves: Float32Array };
+export function layList(pixels: Uint32Array, { cell, ink, luma: bright, comes, leaves }: Laid, a: number, b: number, now: number): void {
+  for (let k = a; k < b; k += 1) {
+    if (comes[k] > now || leaves[k] <= now) continue;
+    const i = cell[k];
+    const was = pixels[i];
+    if (was === 0 || was === BLACK || bright[k] > luma(was)) pixels[i] = ink[k];
+  }
+}
+export const brightOf = luma;
+
 /** How near a place is to the dark of a list of discs that reach for each other: under 0 inside. `neck`: cells. */
 export function darkAt(x: number, y: number, discs: readonly Disc[], neck: number): number {
   let all = Infinity;
@@ -767,8 +779,17 @@ export function bendCells(pixels: Uint32Array, w: number, h: number, cx: number,
   bendOne(w, h, cx, cy, ring, thins);
   bendAll(pixels, w, h);
 }
-/** How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up); and the box each hole's bend is in, four numbers each (columns from and to, rows from and to). */
-const SUMS = { of: new Int32Array(0), boxes: [] as number[] };
+/** One hole's bend: its middle's cell, its ring of light, and the box it is in, columns and rows from and to. */
+type Bend = { mx: number; my: number; ring: number; thins: boolean; a0: number; a1: number; b0: number; b1: number };
+/**
+ * How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up). They stand from one picture to the next: `was` says whose they are, `now` whose are asked for, and `bendAll` works out anew only those of a hole that is
+ * another, by a cell or by its size. So at rest nearly nothing is worked out. (`now` is one for all; what stands, each universe on show has of its own: `sumsFor`.)
+ */
+export type Sums = { of: Int32Array; w: number; h: number; was: Bend[]; pairs: Pairs | null };
+/** The same as a list, once the sums have stood for a picture: `n` cells that have their light from elsewhere, and from which each (-1: from nowhere); `stands`: it is of these sums; `light`: what each gets, in the picture being drawn. */
+type Pairs = { stands: boolean; n: number; to: Int32Array; from: Int32Array; light: Uint32Array };
+export const sumsFor = (): Sums => ({ of: new Int32Array(0), w: 0, h: 0, was: [], pairs: null });
+const SUMS = { now: [] as Bend[], any: sumsFor() };
 /**
  * One more hole that bends: how far it moves each cell is added to what the others do (so light goes by several holes in one plane), and `bendAll` then looks
  * each cell up once, however many holes there are.
@@ -778,34 +799,72 @@ export function bendOne(w: number, h: number, cx: number, cy: number, ring: numb
   const [mx, my] = [Math.floor(cx), Math.floor(cy)];
   const far = Math.ceil(ring * BEND.reach) + 1;
   if (mx + far < 0 || mx - far >= w || my + far < 0 || my - far >= h) return;
-  // (Very near one, its cells are far more than the picture's: those are asked for one by one.)
-  const kept = 4 * (ring * BEND.reach) * (ring * BEND.reach) > 3 * w * h ? null : waysOf(ring, thins);
-  const way = kept?.way ?? null;
-  const half = kept?.half ?? far;
-  const wide = half * 2 + 1;
+  // (How far out its ring of light is goes in steps of a hundredth or so, but very near one.)
+  let half = far;
+  if (4 * (ring * BEND.reach) * (ring * BEND.reach) <= 3 * w * h) {
+    let step = 1 / 64;
+    while (step * 128 <= ring) step *= 2;
+    ring = Math.max(1, Math.round(ring / step) * step);
+    half = Math.ceil(ring * BEND.reach);
+  }
   const [a0, a1] = [Math.max(0, mx - half), Math.min(w, mx + half + 1)];
   const [b0, b1] = [Math.max(0, my - half), Math.min(h, my + half + 1)];
   if (a0 >= a1 || b0 >= b1) return;
-  if (SUMS.of.length < w * h) SUMS.of = new Int32Array(w * h);
-  SUMS.boxes.push(a0, a1, b0, b1);
-  const sums = SUMS.of;
-  for (let y = b0; y < b1; y += 1) {
-    let j = (y - my + half) * wide + a0 - mx + half;
-    const end = y * w + a1;
-    if (way !== null) for (let i = y * w + a0; i < end; i += 1, j += 1) sums[i] = (sums[i] + way[j]) | 0;
-    else for (let i = y * w + a0, x = a0 - mx; i < end; i += 1, x += 1) sums[i] = (sums[i] + wayAt(x, y - my, ring, thins)) | 0;
-  }
+  SUMS.now.push({ mx, my, ring, thins, a0, a1, b0, b1 });
 }
-export function bendAll(pixels: Uint32Array, w: number, h: number): void {
-  const { of: sums, boxes } = SUMS;
-  if (boxes.length === 0) return;
+const sameBend = (a: Bend, b: Bend): boolean => a.mx === b.mx && a.my === b.my && a.ring === b.ring && a.thins === b.thins;
+const meetBoxes = (a: Bend, b: Bend): boolean => a.a0 < b.a1 && b.a0 < a.a1 && a.b0 < b.b1 && b.b0 < a.b1;
+/** The sums from what they were to what is asked for now; true: they are the same. */
+function sumsNow(sums: Sums, w: number, h: number): boolean {
+  const { now } = SUMS;
+  if (sums.w !== w || sums.h !== h) Object.assign(sums, { of: new Int32Array(w * h), w, h, was: [] });
+  const { was } = sums;
+  // (Each that is asked for again stands for itself: two may be the very same.)
+  const stands: Bend[] = [];
+  const goes = [...was];
+  const comes: Bend[] = [];
+  for (const one of now) {
+    const at = goes.findIndex((other) => sameBend(one, other));
+    if (at < 0) comes.push(one);
+    else {
+      goes.splice(at, 1);
+      stands.push(one);
+    }
+  }
+  // Where one goes its box is emptied, and whoever has cells in that is laid anew.
+  for (let n = 0; n < goes.length; n += 1) for (let k = stands.length - 1; k >= 0; k -= 1) if (meetBoxes(goes[n], stands[k])) {
+    goes.push(stands[k]);
+    comes.push(stands[k]);
+    stands.splice(k, 1);
+  }
+  for (const { a0, a1, b0, b1 } of goes) for (let y = b0; y < b1; y += 1) sums.of.fill(0, y * w + a0, y * w + a1);
+  for (const one of comes) addWays(sums.of, w, one);
+  sums.was = now;
+  SUMS.now = [];
+  return goes.length === 0 && comes.length === 0;
+}
+function addWays(sums: Int32Array, w: number, { mx, my, ring, thins, a0, a1, b0, b1 }: Bend): void {
+  for (let y = b0; y < b1; y += 1) wayRow(sums, y * w + a0, a0 - mx, a1 - 1 - mx, y - my, ring, thins);
+}
+export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.any): void {
+  if (SUMS.now.length === 0) return;
+  // (At rest: all that is moved is read first, and written then. No copy of the whole picture, and no box gone through.)
+  if (!sumsNow(own, w, h)) {
+    if (own.pairs !== null) own.pairs.stands = false;
+  } else {
+    if (own.pairs?.stands !== true) own.pairs = pairsOf(own);
+    const { n, to, from, light } = own.pairs;
+    for (let k = 0; k < n; k += 1) light[k] = from[k] < 0 ? 0 : pixels[from[k]];
+    for (let k = 0; k < n; k += 1) pixels[to[k]] = light[k];
+    return;
+  }
+  const { of: sums, was: boxes } = own;
   if (sky.length < w * h) sky = new Uint32Array(w * h);
   sky.set(pixels.subarray(0, w * h));
-  // (Box by box: a cell that is in two is looked up the first time, and has no way left the second.)
-  for (let k = 0; k < boxes.length; k += 4) for (let y = boxes[k + 2]; y < boxes[k + 3]; y += 1) for (let x = boxes[k], i = y * w + x; x < boxes[k + 1]; x += 1, i += 1) {
+  // (Box by box: a cell that is in two is looked up twice, and is the same.)
+  for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let x = a0, i = y * w + x; x < a1; x += 1, i += 1) {
     const v = sums[i];
     if (v === 0) continue;
-    sums[i] = 0;
     const across = (v << 18) >> 18;
     const up = (v - across) >> 14;
     const down = (up << 18) >> 18;
@@ -813,11 +872,33 @@ export function bendAll(pixels: Uint32Array, w: number, h: number): void {
     const sy = y + down;
     pixels[i] = up !== down || sx < 0 || sx >= w || sy < 0 || sy >= h ? 0 : sky[sy * w + sx];
   }
-  boxes.length = 0;
+}
+/** That list, in the room of the last one if there is enough. */
+function pairsOf({ of: sums, was: boxes, w, h, pairs }: Sums): Pairs {
+  let many = 0;
+  for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let i = y * w + a0, end = y * w + a1; i < end; i += 1) if (sums[i] !== 0) many += 1;
+  const room = pairs !== null && pairs.to.length >= many ? pairs : { stands: true, n: 0, to: new Int32Array(many), from: new Int32Array(many), light: new Uint32Array(many) };
+  const { to, from } = room;
+  let n = 0;
+  for (const { a0, a1, b0, b1 } of boxes) for (let y = b0; y < b1; y += 1) for (let x = a0, i = y * w + x; x < a1; x += 1, i += 1) {
+    const v = sums[i];
+    if (v === 0) continue;
+    const across = (v << 18) >> 18;
+    const up = (v - across) >> 14;
+    const down = (up << 18) >> 18;
+    const sx = x + across;
+    const sy = y + down;
+    to[n] = i;
+    from[n] = up !== down || sx < 0 || sx >= w || sy < 0 || sy >= h ? -1 : sy * w + sx;
+    n += 1;
+  }
+  room.n = n;
+  room.stands = true;
+  return room;
 }
 /** (Over what any sum of ways comes to: that cell has its light from nowhere, by one hole at the least.) */
 const NOTHING = 0x10000000;
-/** Where the cell `x` across and `y` down from a hole's has its light from: how far off that is (across, and down times 16384); 0: itself; `NOTHING`: none. (The hole stands in the middle of its cell.) */
+/** Where the cell `x` across and `y` down from a hole's has its light from: how far off that is (across, and down times 16384); 0: itself; `NOTHING`: none. (The hole stands in the middle of its cell.) The plain way: `wayRow` says the same of a row of cells. */
 function wayAt(x: number, y: number, ring: number, thins: boolean): number {
   const reach = ring * BEND.reach;
   const t2 = x * x + y * y;
@@ -832,40 +913,103 @@ function wayAt(x: number, y: number, ring: number, thins: boolean): number {
   let part = Math.min(1, 1.25 * Math.max(0.02, Math.abs(1 - q * q)));
   if (thins) part *= soft((Math.sqrt(t2) / reach) * 1.25 - 0.62 + 0.85 * wisp((x + 0.5) / 6, (y + 0.5) / 6));
   if (part < 1 && luck(x, y, 71) >= part) return NOTHING;
-  if (Math.abs(k) < 1 / 3) {
-    // Right behind: only some of the ways round, each thing its own.
-    const slant = Math.abs(x) + Math.abs(y);
-    const round = y >= 0 ? 1 - x / slant : 3 + x / slant;
-    if (luck(Math.floor((round / 4) * WHOLE.sectors), Math.floor(sx / 4), 72 + Math.floor((y * k) / 4)) >= WHOLE.share) return NOTHING;
-  }
+  if (Math.abs(k) < 1 / 3 && gap(x, y, sx, k)) return NOTHING;
   return sx - x + (sy - y) * 16384;
 }
-/** All of them round a hole, kept: they go only by how far out its ring of light is, taken in steps of a hundredth or so. The copies of a hole share them, and they last for many pictures. */
-type Ways = { half: number; way: Int32Array; used: number };
-const WAYS_KEPT = { all: new Map<number, Ways>(), cells: 0, most: 4_000_000, turn: 0 };
-function waysOf(given: number, thins: boolean): Ways {
-  let step = 1 / 64;
-  while (step * 128 <= given) step *= 2;
-  const ring = Math.max(1, Math.round(given / step) * step);
-  const key = thins ? -ring : ring;
-  WAYS_KEPT.turn += 1;
-  let kept = WAYS_KEPT.all.get(key);
-  if (kept === undefined) {
-    const half = Math.ceil(ring * BEND.reach);
-    const way = new Int32Array((half * 2 + 1) * (half * 2 + 1));
-    for (let y = -half, i = 0; y <= half; y += 1) for (let x = -half; x <= half; x += 1, i += 1) way[i] = wayAt(x, y, ring, thins);
-    kept = { half, way, used: 0 };
-    WAYS_KEPT.all.set(key, kept);
-    WAYS_KEPT.cells += way.length;
-    // (Those unused for longest go first.)
-    if (WAYS_KEPT.cells > WAYS_KEPT.most) for (const [k, one] of [...WAYS_KEPT.all].sort((a, b) => a[1].used - b[1].used)) {
-      if (WAYS_KEPT.cells <= WAYS_KEPT.most * 0.75 || one === kept) break;
-      WAYS_KEPT.all.delete(k);
-      WAYS_KEPT.cells -= one.way.length;
-    }
+/** Right behind a hole: only some of the ways round, each thing its own; whether this is one of the others. */
+function gap(x: number, y: number, sx: number, k: number): boolean {
+  const slant = Math.abs(x) + Math.abs(y);
+  const round = y >= 0 ? 1 - x / slant : 3 + x / slant;
+  return luck(Math.floor((round / 4) * WHOLE.sectors), Math.floor(sx / 4), 72 + Math.floor((y * k) / 4)) >= WHOLE.share;
+}
+/**
+ * What is dear of a way goes by the cell alone, however large the hole: its luck, and the smooth luck of the wisps. So these two are kept, once for all holes and all sizes, and nothing else: up to `half` cells from a hole, 2.5 MB, never more.
+ * `luck`: the whole number it is, 32 bits of it, so that nothing is rounded; row by row, each as far out as it was asked for (`far`). `lattice`: one every six cells; `at`, `by`: where a column or a row lies on that.
+ */
+const CELLS = { half: 384, luck: new Uint32Array(0), far: new Int16Array(0), lattice: new Float64Array(0), at: new Int32Array(0), by: new Float64Array(0) };
+const LATTICE = CELLS.half / 6 + 2;
+function cellsMade(): void {
+  const wide = CELLS.half * 2 + 1;
+  const across = LATTICE * 2 + 1;
+  Object.assign(CELLS, { luck: new Uint32Array(wide * wide), far: new Int16Array(wide).fill(-1), lattice: new Float64Array(across * across), at: new Int32Array(wide), by: new Float64Array(wide) });
+  for (let j = 0, i = 0; j < across; j += 1) for (let k = 0; k < across; k += 1, i += 1) CELLS.lattice[i] = luck(k - LATTICE, j - LATTICE, 81);
+  for (let k = 0; k < wide; k += 1) {
+    const v = (k - CELLS.half + 0.5) / 6;
+    CELLS.at[k] = Math.floor(v) + LATTICE;
+    CELLS.by[k] = soft(v - Math.floor(v));
   }
-  kept.used = WAYS_KEPT.turn;
-  return kept;
+}
+/** The lucks of row `y` as far as `out` cells either way. */
+function luckRow(y: number, out: number): void {
+  const row = y + CELLS.half;
+  const had = CELLS.far[row];
+  if (out <= had) return;
+  const to = Math.min(CELLS.half, (out | 31) + 1);
+  const middle = row * (CELLS.half * 2 + 1) + CELLS.half;
+  for (let x = had + 1; x <= to; x += 1) {
+    CELLS.luck[middle + x] = luck(x, y, 71) * 0x100000000;
+    CELLS.luck[middle - x] = luck(-x, y, 71) * 0x100000000;
+  }
+  CELLS.far[row] = to;
+}
+/** Some of that ahead of time, two rows a picture from the middle out: so that the first great hole one comes to has not all of it to ask for at once. */
+export function cellsAhead(): void {
+  if (CELLS.luck.length === 0) {
+    cellsMade();
+    return;
+  }
+  if (AHEAD.row > CELLS.half) return;
+  luckRow(AHEAD.row, CELLS.half);
+  luckRow(-AHEAD.row, CELLS.half);
+  AHEAD.row += 1;
+}
+const AHEAD = { row: 0 };
+/** The ways of the cells `x0` to `x1` of row `y` from a hole's, each added to `sums` from `i0` on: `wayAt`'s, to the last bit. */
+function wayRow(sums: Int32Array, i0: number, x0: number, x1: number, y: number, ring: number, thins: boolean): void {
+  const reach = ring * BEND.reach;
+  const reach2 = reach * reach;
+  // (Beyond its round reach nothing is bent.)
+  const across = Math.sqrt(Math.max(0, reach2 - y * y));
+  const first = Math.max(x0, Math.ceil(-across));
+  const last = Math.min(x1, Math.floor(across));
+  if (first > last) return;
+  const { half } = CELLS;
+  const kept = Math.abs(y) <= half;
+  const a = kept ? Math.max(first, -half) : last + 1;
+  const b = kept ? Math.min(last, half) : last;
+  // (Farther out than what is kept, very near a great hole: cell by cell.)
+  for (let x = first; x < Math.min(a, last + 1); x += 1) sums[i0 + x - x0] = (sums[i0 + x - x0] + wayAt(x, y, ring, thins)) | 0;
+  for (let x = Math.max(first, b + 1); x <= last; x += 1) sums[i0 + x - x0] = (sums[i0 + x - x0] + wayAt(x, y, ring, thins)) | 0;
+  if (a > b) return;
+  if (CELLS.luck.length === 0) cellsMade();
+  luckRow(y, Math.max(Math.abs(a), Math.abs(b)));
+  const { luck: lucks, lattice, at, by } = CELLS;
+  const wide = LATTICE * 2 + 1;
+  const row = at[y + half] * wide;
+  const v = by[y + half];
+  const from = ring * BEND.whole;
+  const from2 = from * from;
+  const ring2 = ring * ring;
+  for (let x = a, i = i0 + a - x0, j = (y + half) * (half * 2 + 1) + half + a; x <= b; x += 1, i += 1, j += 1) {
+    const t2 = x * x + y * y;
+    if (t2 >= reach2 || t2 === 0) continue;
+    const far = thins || t2 > from2 ? Math.sqrt(t2) : 0;
+    const q = t2 <= from2 ? ring2 / t2 : (ring2 / t2) * (1 - soft((far - from) / (reach - from)));
+    const k = 1 - q;
+    const sx = Math.floor(0.5 + x * k);
+    const sy = Math.floor(0.5 + y * k);
+    let none = sx * sx + sy * sy > reach2 * 1.21;
+    if (!none) {
+      let part = Math.min(1, 1.25 * Math.max(0.02, Math.abs(1 - q * q)));
+      if (thins) {
+        const c = row + at[x + half];
+        const u = by[x + half];
+        part *= soft((far / reach) * 1.25 - 0.62 + 0.85 * ((lattice[c] * (1 - u) + lattice[c + 1] * u) * (1 - v) + (lattice[c + wide] * (1 - u) + lattice[c + wide + 1] * u) * v));
+      }
+      none = (part < 1 && lucks[j] >= part * 0x100000000) || (Math.abs(k) < 1 / 3 && gap(x, y, sx, k));
+    }
+    sums[i] = (sums[i] + (none ? NOTHING : sx - x + (sy - y) * 16384)) | 0;
+  }
 }
 
 /* ---------------------------------------------------------------- two holes */

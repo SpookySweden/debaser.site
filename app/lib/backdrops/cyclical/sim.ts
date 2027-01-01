@@ -24,7 +24,7 @@ import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
 import { seeRings } from './ring-inks';
-import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, addBehind, giveWay, givingWay, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
@@ -797,6 +797,8 @@ function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
 }
 /** ONE BLACK HOLE (`one-hole-map.ts`): the galaxies not drawn by the web in this picture, for they are drawn at a hole: 1. */
 let atHoles: Uint8Array | null = null;
+/** And those that stand behind one, while each galaxy is a cell: put in here, to be bent one by one (null: nobody is asked). */
+let behindHoles: Behinds | null = null;
 /** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
 function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
   const { cycle, rails } = state;
@@ -804,21 +806,32 @@ function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass
   if (body === null) return { x: rails.holeX[k], y: rails.holeY[k], mass: rails.holeMass[k] };
   return body.first ? { x: fold(body.x, W), y: fold(body.y, H), mass: body.mass } : null;
 }
-/** What the map says of itself to its holes. */
-function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: number): HolesAsk {
+/** What the map says of itself to its holes. `then`: at another moment than the picture's, a little before it or after: by that and the camera alone. */
+function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: number, then: number | null = null): HolesAsk {
   const { cycle, rails } = state;
-  const size = low.s / (low.k / lensOf(state));
+  const lens = lensOf(state);
+  const size = low.s / (low.k / lens);
   const traits = view.z >= ZOOM.smudgeFrom ? traitsOf(cycle) : NO_TRAITS;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
+  const f = then ?? rails.f;
+  const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  // (The whole map stays the whole map as it spreads.)
+  const whole = Math.abs(view.z * view.k - 1) < 1e-9;
   return {
-    w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null,
+    w, h, f, minutes: state.minutes, ground, s: low.s, flat: null, of: cycle,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
-    // (`f`: at another moment than the picture's, a little before it: by that and the view alone.)
-    disc: (mass, grown, f) => discOf(mass, f === undefined ? size : low.s / mapSpread(state.n, f), h) * grown, grown: (k, f = rails.f) => grownOf(cycle, f, k),
-    ink: (i, f) => (f === undefined ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, f)), palette: state.palette, layer: SEEING.layer, size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i, f) => (f === undefined ? flags !== null && flags[i] !== 0 && oneWith(state, i) !== i : flags !== null && oneWithAt(state, i, f)),
+    disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, f, k),
+    ink: (i) => (then === null ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, then)), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6),
+    one: (i) => flags !== null && (then === null ? flags[i] !== 0 && oneWith(state, i) !== i : oneWithAt(state, i, then)),
     // (Shown once but filling the picture, the map still has its holes at either border: every copy that shows is drawn, so none leaves at one side to come in at the other.)
     ...(low.free || (low.s * W >= w && low.s * H >= h) ? { ws: low.s * W, hs: low.s * H } : { ws: 0, hs: 0 }), near: view.z >= ZOOM.smudgeFrom,
+    at: (t) => {
+      const k = mapSpread(state.n, t) * lens;
+      const seen = k === view.k ? view : viewAt(w, h, { x: view.cx, y: view.cy, z: whole ? 1 / k : view.z, lift: view.lift }, k);
+      return holesAsk(state, seen, k === view.k ? low : lowView(w, h, seen), w, h, t);
+    },
+    look: [w, h, whole ? 'whole' : view.z, view.cx, view.cy, view.lift, lens, state.minutes, ground, state.palette, SEEING.layer],
   };
 }
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));
@@ -1937,6 +1950,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const edge = free ? 0 : -1;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const pairs = pairsAt(state);
+  const behinds = smudge === 0 ? behindHoles : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     // (What the edge has taken is there a moment longer, a dotted stroke.)
     if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1)) continue;
@@ -1958,7 +1972,9 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
     } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
     const colour = pairs === null ? inkOf(state, i, heat, 0, dwarfs) : burstInk(state, i, inkOf(state, i, heat, 0, dwarfs));
-    if (smudge === 0) pixels[y * w + x] = colour;
+    // ONE BLACK HOLE: what stands behind one is bent, but for whoever is in a meeting, or taken already.
+    if (behinds !== null && behinds.tiles[(y >> 3) * behinds.across + (x >> 3)] !== 0 && fx >= 0 && fy >= 0 && rails.matterIn[i] !== 1 && (pairs === null || pairs.flags[i] === 0)) addBehind(behinds, fx, fy, colour, i);
+    else if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
       const r = smudgeRadius(view.z, trait);
@@ -2487,11 +2503,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
     for (const { i } of giving) atHoles[i] = 0;
-    if (bents !== null) gatherBehind(bents, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
+    // (The flat map's own pass finds those behind a hole as it goes.)
+    if (bents !== null && isDeep({ x: view.cx, y: view.cy, z: view.z, lift: view.lift })) gatherBehind(bents, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
+    else behindHoles = bents;
   }
   try {
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   } finally {
+    behindHoles = null;
     atHoles = null;
   }
   if (holes !== null) for (const { i, part } of giving) {
