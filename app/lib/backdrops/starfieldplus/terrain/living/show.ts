@@ -21,19 +21,20 @@ export function dress(m: Maps, S: Worn): boolean {
   const beds = brooks(m, S, u0, v0, step);
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
     const u = u0 + (x - EDGE) * step, v = v0 + (y - EDGE) * step; const k = y * SIDE + x, kind = S.kind[k]; if (kind >= LAND.ICE && kind <= LAND.DEEP) continue;
-    const X = (S.i * CORE + x - EDGE) / 4 ** (S.l - 5) * 4, Y = (S.j * CORE + y - EDGE) / 4 ** (S.l - 5) * 4, torn = 0.30 * wave(X / 5, Y / 5, 71) + 0.22 * wave(X / 2.1, Y / 2.1, 72) + 0.16 * wave(X / 0.8, Y / 0.8, 73) + 0.1 * wave(X / 0.3, Y / 0.3, 74);
+    const X = (S.i * CORE + x - EDGE) / 4 ** (S.l - 5) * 4, Y = (S.j * CORE + y - EDGE) / 4 ** (S.l - 5) * 4, torn = 0.30 * wave(X / 5, Y / 5, 71) + 0.22 * wave(X / 2.1, Y / 2.1, 72) + 0.16 * wave(X / 0.8, Y / 0.8, 73) + 0.1 * wave(X / 0.3, Y / 0.3, 74) + (S.l >= 7 ? 0.12 * wave(X / 0.11, Y / 0.11, 84) + 0.1 * wave(X / 0.05, Y / 0.05, 85) : 0);
     // (Past the piece's edge the land does as the piece does in the middle; the last 300 m go over into it.)
     const rim = Math.max(0, Math.min(1, Math.min(u, v, N - u, N - v) / 10)), isIn = rim > 0;
     // (X and Y run two to a cell: some 15 m.)
     // UNDER WATER: whatever of the ground itself lies lower than the flood stands there. So its edge is the land's own.
-    if (isIn && high !== null && S.h[k] * 10 < high[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]) { marks[k] = FLOOD; soft(k); S.cover[k] = 0; continue; }
+    // (A place of 31 m has dips and humps it doesn't know of: some decimetres, in sizes of 26, 9 and 3 m. So water reaches out in fingers and leaves islands.)
+    if (isIn && high !== null && S.h[k] * 10 + 2.0 * wave(X / 1.7, Y / 1.7, 81) + 1.4 * wave(X / 0.6, Y / 0.6, 82) + (S.l >= 7 ? 0.8 * wave(X / 0.2, Y / 0.2, 83) : 0) < lies(high, u, v)) { marks[k] = FLOOD; soft(k); S.cover[k] = 0; continue; }
     if (beds !== null && beds[k] === 1) { marks[k] = BED; soft(k); S.cover[k] = 0; continue; }
     // BURNING now: the front, a ragged line of some metres; it goes on by the next hour.
     if (isIn && m.fire[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))] === 1 && wave(X / 0.35, Y / 0.35, 78) + 0.6 * wave(X / 0.12, Y / 0.12, 79) > 0.1) { marks[k] = EMBER; soft(k); continue; }
-    const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 3.4 * near * (1 - near);
+    const near = isIn ? (at(black, u, v) / 100) * rim : 0, b = near + torn * 4.4 * near * (1 - near);
     if (isIn && at(m.snow, u, v) / MM + 14 * torn > 9) { S.kind[k] = LAND.SNOW; S.cover[k] = (S.cover[k] & 128) | ((S.cover[k] & 127) >> 1); continue; }
     const w = isIn ? at(gone, u, v) / 100 : 0; if (w > 0.05 && (wave(X / 0.45, Y / 0.45, 75) + 1) / 2 + torn * 0.5 < w * 1.15) S.cover[k] &= 128;
-    if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.4) { marks[k] = SCORCHED; continue; }
+    if (b > 0.5) { marks[k] = S.l >= 6 && wave(X / 0.11, Y / 0.11, 76) * 0.6 + wave(X / 0.5, Y / 0.5, 77) * 0.55 > 0.42 ? ASH : BURNT; continue; } if (b > 0.46) { marks[k] = SCORCHED; continue; }
     if (kind !== LAND.GRASS && kind !== LAND.STRAW && kind !== LAND.HEATH && kind !== LAND.SEDGE) continue;
     const hooves = isIn ? at(worn, u, v) + 260 * torn : 0; if (hooves > 2000) { marks[k] = BARE; continue; } if (hooves > 800) marks[k] = PRESSED;
     const eaten = isIn ? at(short, u, v) / 100 : 0; if (eaten + torn * 3.4 * eaten * (1 - eaten) > 0.5) marks[k] = 2;
@@ -75,6 +76,8 @@ const shortOf = (m: Maps): Int16Array => once(m, 'short wide', (c) => wide(short
 const shortAt = (m: Maps): Int16Array => once(m, 'short', (c) => (m.eaten[c] > 120 && m.green[c] + m.straw[c] < LAWS.foot + 450 ? 100 : 0));
 /** How much of a meadow is straw (in 100). */
 const dryOf = (m: Maps): Int16Array => once(m, 'dry', (c) => { const all = m.green[c] + m.straw[c]; return all === 0 ? 0 : Math.round((100 * m.straw[c]) / all); });
+/** ...at a place: evenly between the four cells round it where water stands in all of them, else the nearest's. */
+function lies(a: Int32Array, u: number, v: number): number { const x = Math.min(N - 2, Math.max(0, Math.floor(u - 0.5))), y = Math.min(N - 2, Math.max(0, Math.floor(v - 0.5))), c = y * N + x, p = a[c], q = a[c + 1], r = a[c + N], s = a[c + N + 1]; if (Math.min(p, q, r, s) < -900000) return a[Math.min(N - 1, Math.floor(v)) * N + Math.min(N - 1, Math.floor(u))]; const i = Math.min(1, u - 0.5 - x), j = Math.min(1, v - 0.5 - y); return (p * (1 - i) + q * i) * (1 - j) + (r * (1 - i) + s * i) * j; }
 /** How high a flood stands (decimetres over the sea), two places past its rim as well; null: no flood. */
 function waterOf(m: Maps): Int32Array | null {
   let any = false; const out = new Int32Array(N * N).fill(-1000000);

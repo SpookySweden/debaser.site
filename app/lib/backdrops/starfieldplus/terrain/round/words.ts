@@ -223,12 +223,11 @@ ${GREAT ? `  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; vec2 eye = vec2(1); if (uS
 ${CROWNS_ON ? `  /* (OVER THE CROWNS: farther off than the grown trees stand, uCrownOn metres, the crowns' own shadows.) */
   if (uCrownOn > 0.0 && facing_ > 0.0) a.a = min(a.a, mix(1.0, max(crownSun(vR), 0.36 * smoothstep(130.0, 420.0, length(vR))), smoothstep(0.85, 1.0, length(vR) / uCrownOn))); /* (Farther off as light as the country's shade, or there would be a seam where its drawing begins.) */
 ` : ''}  /* (Water gives the sky back, the more the flatter one looks at it.) */
-  if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));${LIVING_ON ? `
-  /* (LIVING: a sheet of flood gives the sky back in long streaks, by patches fixed to the ground.) */
-  if (wetNow > 0.0 && muddy > 0.5) { int j = clamp(int(ceil(log2(px * 2.5))), -9, 6); float w = patches(local * vec2(0.35, 1.6), j, 2 * vSquare.z - j + 90, vec2(3.0)); a.rgb = mix(a.rgb, uThere * 1.45, wetNow * (0.16 + 0.34 * smoothstep(0.56, 0.72, w))); }` : ''}
+  if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
 ${GREAT ? `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * eye.y * day * uSunInk);` : `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);`}
 ${COUNTRY_ON ? `  ${SHADE_OVER}
 ` : ''}  float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
+  ${LIVING_ON ? 'if (muddy > 0.5) oC.rgb = mix(oC.rgb, vec3(1, 0, 1), wetNow); /* (LIVING, a bench: brown water is left as one pure colour, and gets its light after: Temp/living/water-look.cjs.) */' : ''}
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
 /** THE LAND INTO THE SUN'S SQUARE, as it is drawn close by (`shade.ts`): so a cut bank shades the stones at its foot. It lies `uAway` deeper than it is, for it mustn't shade itself: its skins and heights do that. */
