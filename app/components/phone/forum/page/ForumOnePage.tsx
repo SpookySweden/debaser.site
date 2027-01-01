@@ -286,7 +286,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
           {open.map(post)}
           {before.length > open.length ? (
             <button type="button" className="fp-line fp-older" onClick={() => changeVisit((old) => ({ open: old.open + LIE_OPEN }))} data-explain="Shows the posts from before these.">
-              {before.length - open.length} OLDER POSTS
+              {before.length - open.length} OLDER {before.length - open.length === 1 ? 'POST' : 'POSTS'}
             </button>
           ) : (
             <p className="fp-band">
