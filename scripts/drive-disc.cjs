@@ -333,16 +333,26 @@ async function round({ touch }, [x, y], radius, angleAt, ms) {
   await touch('touchMove', ...at(1));
   await touch('touchEnd');
 }
-/** A flick as quick as a thumb's. A busy computer hands its touches over late, which makes a stroke of it: then it is made again, and said. */
-async function flickIt(one, middle, angleAt) {
-  await one.page.evaluate(() => { if (window.__flick !== undefined) return; window.__flick = { down: 0, took: 0 }; addEventListener('pointerdown', (e) => { window.__flick.down = e.timeStamp; }, true); addEventListener('pointerup', (e) => { window.__flick.took = e.timeStamp - window.__flick.down; }, true); });
-  for (let go = 1; ; go += 1) {
-    await round(one, middle, 225, angleAt, 130);
-    const took = await one.page.evaluate(() => window.__flick.took);
-    if (took < 300 || go === 4) { console.log('FLICK took', Math.round(took), 'ms, try', go); return; }
-    await settled(one.page);
-    await sleep(600);
+/**
+ * A flick as quick as a thumb's: 130 ms. Its touches carry their own times, as a phone's do: a busy computer hands them over late, and by its
+ * clock the finger would slow down before it lifts. Says how long and how quick it was when the page had it.
+ */
+async function flickIt({ page, cdp }, [x, y], angleAt) {
+  await page.evaluate(() => {
+    if (window.__flick !== undefined) return;
+    window.__flick = [];
+    for (const name of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(name, (e) => { if (name === 'pointerdown') window.__flick = []; window.__flick.push({ at: e.timeStamp, x: e.clientX }); }, true);
+  });
+  const from = Date.now() / 1000;
+  for (let ms = 0; ms <= 130; ms += 10) {
+    const a = (angleAt(ms / 130) * Math.PI) / 180;
+    await cdp.send('Input.dispatchTouchEvent', { type: ms === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: x + 225 * Math.sin(a), y: y - 225 * Math.cos(a) }], timestamp: from + ms / 1000 });
   }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: from + 0.138 });
+  const had = await page.evaluate(() => window.__flick);
+  const last = had[had.length - 1];
+  const near = had.find((each) => last.at - each.at <= 60) ?? last;
+  console.log('FLICK', Math.round(last.at - had[0].at), 'ms,', had.length, 'touches, at its end', Math.round(((last.x - near.x) / Math.max(1, last.at - near.at)) * 1000), 'px a second');
 }
 const middleOf = (page) => page.evaluate(() => { const read = getComputedStyle(document.querySelector('[data-disc]')); return [parseFloat(read.getPropertyValue('--disc-hub-x')), parseFloat(read.getPropertyValue('--disc-hub-y'))]; });
 const settled = (page) => until(() => page.evaluate(() => document.querySelector('[data-disc]').dataset.scratch === 'off'), 5000);
