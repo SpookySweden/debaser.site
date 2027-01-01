@@ -813,11 +813,12 @@ function drawGiving(pixels: Uint32Array, w: number, h: number, x: number, y: num
   if (HELD.tile.length === 0) HELD.tile = new Uint32Array(size * size);
   // (By whole fours of cells off its place: its dither is the picture's.)
   const [mx, my] = [4 * Math.round((size / 2 - x) / 4), 4 * Math.round((size / 2 - y) / 4)];
-  HELD.tile.fill(0);
   drawHeldOne(HELD.tile, size, size, x + mx, y + my);
   const [cx, cy] = [Math.floor(x + mx), Math.floor(y + my)];
-  for (let b = 0; b < size; b += 1) for (let a = 0; a < size; a += 1) {
+  const reach = Math.ceil(HELD.crowd.r[HELD.j] * longOf(HELD.crowd.zoom[HELD.j]) * SMUDGE.halo) + 3;
+  for (let b = Math.max(0, cy - reach); b <= Math.min(size - 1, cy + reach); b += 1) for (let a = Math.max(0, cx - reach); a <= Math.min(size - 1, cx + reach); a += 1) {
     const ink = HELD.tile[b * size + a];
+    HELD.tile[b * size + a] = 0;
     const [px, py] = [a - mx, b - my];
     if (ink !== 0 && px >= 0 && py >= 0 && px < w && py < h && luck(a - cx, b - cy, 91) >= HELD.gives) pixels[py * w + px] = ink;
   }

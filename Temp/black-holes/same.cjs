@@ -3,7 +3,7 @@
 const { page, pairAt, w, h } = require('./kit.cjs');
 const [N, AT] = process.argv.slice(2).map(Number);
 const fasts = [];
-const pages = [true, false].map((fast) => { const p = page(true, N, AT - 3.1); const { FAST } = p.own.lib('cyclical/one-hole-fast.ts'); FAST.on = fast; fasts.push(FAST); return p; });
+const pages = [true, false].map((fast) => { const p = page(true, N, AT - 3.1); const { FAST } = p.own.lib('cyclical/one-hole-fast.ts'); FAST.on = fast; p.own.lib('cyclical/one-hole-bend.ts').FAST_BEND.on = fast; fasts.push(FAST); return p; });
 const { cycle } = pages[0].state.cosmos;
 const u = pages[0].map.bodiesOf(cycle).unions.reduce((a, b) => (Math.abs(a.at - AT / 60) < Math.abs(b.at - AT / 60) ? a : b));
 const spent = [0, 0];

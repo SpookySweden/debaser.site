@@ -8,7 +8,7 @@ import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
 import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
-import { brightOf, layList, type Laid, putDot, cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -745,7 +745,6 @@ const BENT = new WeakMap<object, Sums>();
 export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[]): void {
   const lenses = shown.flatMap((one) => one.lenses).filter((l) => l.r >= 1);
   for (const l of lenses) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null));
-  cellsAhead();
   let sums = ask.of === undefined ? undefined : BENT.get(ask.of);
   if (sums === undefined && ask.of !== undefined) BENT.set(ask.of, (sums = sumsFor()));
   bendAll(pixels, ask.w, ask.h, sums, ask.near === true);

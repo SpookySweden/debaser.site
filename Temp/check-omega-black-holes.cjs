@@ -23,6 +23,8 @@ const PLANTS = {
   'as bright whatever it eats': ['one-hole.ts', 'LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full)', '1', /EATS/],
   'the kernel has another pull': ['one-hole-pair.ts', 'const pull = 1 / rho + weight / Math.sqrt(far * far + rho * rho);', 'const pull = 1.02 / rho + weight / Math.sqrt(far * far + rho * rho);', /KERNEL/],
   'the kernel has another light': ['one-hole.ts', 'light * (away + (0.5 - 0.5 * from)', 'light * (0.8 * away + (0.5 - 0.5 * from)', /KERNEL/],
+  'the kernel bends by another law': ['one-hole.ts', 'const k = F(1 - F(F(q * bends) * fades));', 'const k = F(1 - F(F(q * bends) * F(fades * 1.0001)));', /KERNEL/],
+  'a wisp from the next row': ['one-hole.ts', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6)];', 'const [c, r] = [Math.floor(x / 6), Math.floor(y / 6) + 1];', /KERNEL/],
 };
 const plant = PLANTS[process.env.BLACK_PLANT ?? ''];
 const edit = (file, source) => {
@@ -161,6 +163,7 @@ claim('KERNEL: the same picture', () => {
     it.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
     const { FAST } = it.lib('cyclical/one-hole-fast.ts');
     FAST.on = fast;
+    it.lib('cyclical/one-hole-bend.ts').FAST_BEND.on = fast;
     const map = it.lib('cyclical/one-hole-map.ts');
     const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: it.lib('theme.ts').themeGround('signal', true) };
     const values = it.values({ minutes: 10 });
