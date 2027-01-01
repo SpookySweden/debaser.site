@@ -9,7 +9,11 @@ import { startingEmbed } from '../../../../lib/web/row-addresses';
 import { keepBegun } from './kept';
 import type { Watch } from './things';
 
-/** KINO's players, the one that starts most surely first (ten films each, tried at home 2027-01-01). */
+/**
+ * KINO's players, the surest first. Ten films each, tried at home 2027-01-01: VidSrc never begins by itself, not even ordered to, and
+ * always runs after one to three touches on its picture; VidLink began by itself twice in ten and mostly stood still when touched;
+ * NontonGo not tried.
+ */
 export const PLAYERS = [
   { id: 'vidsrc', label: '1' },
   { id: 'vidlink', label: '2' },
@@ -64,8 +68,8 @@ export function startWatching(now: Now): boolean {
 export const stopWatching = (now: Now) => closeFloatingIfMine(playIdOf(now));
 
 const noClock = () => null;
-/** VidSrc takes an order to play, by its own documents, once it has loaded; so it is asked until it runs. */
-const ASKS = 12;
+/** How long a player gets before it is said to stand: one that never begins by itself only the time to come. */
+const patience = (now: Now) => (now.thing.kind !== 'video' && now.thing.tmdb !== undefined && now.player !== 'vidlink' ? 1200 : 7000);
 
 /**
  * What the player says of itself: it runs, it stands (it has had its time and hasn't begun), or it never says anything. Keeps, too,
@@ -80,23 +84,12 @@ export function usePlaying(now: Now | null): 'coming' | 'runs' | 'stands' {
   if (moving && id !== ran) setRan(id);
   const runs = id !== null && ran === id;
 
+  const wait = now === null ? 0 : patience(now);
   useEffect(() => {
     if (id === null) return;
-    const timer = window.setTimeout(() => setLate(id), 7000);
+    const timer = window.setTimeout(() => setLate(id), wait);
     return () => window.clearTimeout(timer);
-  }, [id]);
-
-  useEffect(() => {
-    if (id === null || runs || !id.endsWith(':vidsrc')) return;
-    let asked = 0;
-    const timer = window.setInterval(() => {
-      asked += 1;
-      if (asked > ASKS) window.clearInterval(timer);
-      const frame = document.querySelector<HTMLIFrameElement>('iframe[src^="https://vidsrc.sh/"]');
-      frame?.contentWindow?.postMessage({ player: true, action: 'play' }, 'https://vidsrc.sh');
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [id, runs]);
+  }, [id, wait]);
 
   useEffect(() => {
     if (now === null) return;

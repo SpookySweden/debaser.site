@@ -183,8 +183,8 @@ async function hold(browser) {
   await sleep(700);
   ok('a film plays at the second touch of a first visit', await has(page, '.way-show'));
   ok('the player has its picture', await has(page, 'iframe[src^="https://vidsrc.sh/embed/movie/"], iframe[src^="https://vidlink.pro/movie/"]'));
-  await sleep(7200);
-  ok('a film that stands says what to press', (await page.locator('.way-show-says').textContent())?.includes('Press ▶') === true);
+  await sleep(1400);
+  ok('a film that stands says what to press, at once', (await page.locator('.way-show-says').textContent())?.includes('Press ▶') === true);
   await page.goBack();
   await sleep(500);
   ok("the phone's back leads to the list", !(await has(page, '.way-show')) && (await has(page, '.way-flip, .way-film')));
