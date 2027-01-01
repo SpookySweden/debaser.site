@@ -6,24 +6,30 @@ const fs = require('node:fs'), path = require('node:path'), sharp = require('sha
 const OUT = path.join(__dirname, 'out'), N = 720, EASE = 45, FROM = 6000, only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null, which = ['young', 'middle', 'old'].find((w) => process.argv.includes(w)) ?? 'middle', raw = (w) => path.join(OUT, `${w}.raw`);
 const lum = (r, g, b) => 0.3 * r + 0.5 * g + 0.2 * b;
 function counter() { const S = 8, cols = Math.floor(W / S), rows = Math.floor(H / S), n = cols * rows; let a = null, b = null; const each = []; return { each, add(L) { const c = new Float32Array(n); for (let y = 0; y < rows * S; y += 1) for (let x = 0; x < cols * S; x += 1) c[(y >> 3) * cols + (x >> 3)] += L[y * W + x] / 64 / 2.55; let f = 0, l = 0; if (a) for (let i = 0; i < n; i += 1) { const p = b[i] - a[i], q = c[i] - b[i]; if (Math.abs(p) > 4 && Math.abs(q) > 4 && p * q < 0) f += 1; else if (Math.abs(p) > 8) l += 1; } each.push([f, l]); a = b; b = c; } }; }
+/** THE TRUTH of a list of suns (GALAXY SUNS' `dearOf`): every dot the mean of 4 x 4 places, at each the brightest sun there, as wide as the kernel lays it. */
+let fine = null; const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), easy = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+function truthOf(s, inks, spill, L) { const E = 4, w = W * E, h = H * E; if (fine === null) fine = new Uint8Array(w * h); else fine.fill(0);
+  for (let n = 0; n < s.many; n += 1) { const m = s.light[n], i = (s.ink[n] & 31) * 4, f = m < 1 ? m : 1, l = lum(inks[i], inks[i + 1], inks[i + 2]) * f + lum(inks[i + 128], inks[i + 129], inks[i + 130]) * (1 - f), sx = s.x[n], sy = s.y[n]; if (m <= 1) { const k = Math.round(l * m), x0 = Math.round((sx - 0.5) * E), y0 = Math.round((sy - 0.5) * E); for (let y = Math.max(0, y0); y < Math.min(h, y0 + E); y += 1) for (let x = Math.max(0, x0); x < Math.min(w, x0 + E); x += 1) if (fine[y * w + x] < k) fine[y * w + x] = k; continue; }
+    const r = Math.sqrt(m), far = Math.min(spill, 1.05 * r * (1 + (0.03 * (r - 1)) / (1 + 0.12 * r))), rc = Math.min(3.2, Math.max(0.5, 0.26 * far)), white = 0.5 * easy(2.5, 9, m), core = l * (1 - white) + 255 * white, R = Math.ceil(far * E), cx = Math.round(sx * E), cy = Math.round(sy * E);
+    for (let y = Math.max(0, cy - R); y < Math.min(h, cy + R); y += 1) for (let x = Math.max(0, cx - R); x < Math.min(w, cx + R); x += 1) { const dx = Math.abs(x + 0.5 - cx) / E, dy = Math.abs(y + 0.5 - cy) / E, q = Math.hypot(dx, dy); let k = 0; if (q <= rc || (dx < 0.5 && dy < 0.5)) k = core; else if (q < far) { const t = 1 - q / far, v = t * t * (dx < 0.5 || dy < 0.5 ? 1.45 : 0.68); k = l * cl((v - 0.05) * 3.1) * Math.min(1, v + 0.12); } if (k > fine[y * w + x]) fine[y * w + x] = k; } }
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let t = 0; for (let a = 0; a < E; a += 1) { const at = (y * E + a) * w + x * E; t += fine[at] + fine[at + 1] + fine[at + 2] + fine[at + 3]; } L[y * W + x] = t / 16; } }
 const lightOf = (q, L) => { for (let i = 0; i < L.length; i += 1) { const p = q[i]; L[i] = lum(p & 255, (p >>> 8) & 255, (p >>> 16) & 255); } return L; };
 /** So many light-years off at picture `n`: the same share nearer every picture, slowly begun and slowly ended. */
 function way(n, to) { const run = N - 1 - EASE, at = n < EASE ? (n * n) / (2 * EASE) : n < N - 1 - EASE ? n - EASE / 2 : run - (N - 1 - n) ** 2 / (2 * EASE); return FROM * (to / FROM) ** (at / run); }
 function one(what) {
-  const T = stand(which, { on: what === 'new' }), to = T.far(), L = new Float32Array(W * H), all = counter(), alone = counter(), truth = counter(), told = [], fd = fs.openSync(raw(what), 'w'), bare = new Uint32Array(W * H), sun = T.g.visit.system;
+  const T = stand(which, { on: what === 'new' }); if (what === 'new') for (const a of process.argv) if (/^[a-z]+=[\d.]+$/.test(a)) T.A.ANY_SUN[a.split('=')[0]] = Number(a.split('=')[1]); const to = T.far(), L = new Float32Array(W * H), all = counter(), alone = counter(), truth = counter(), told = [], fd = fs.openSync(raw(what), 'w'), bare = new Uint32Array(W * H), sun = T.g.visit.system;
   let args = null; if (what === 'new') { const draw = T.A.drawCrowd; T.A.drawCrowd = (...a) => { args = a; draw(...a); }; T.crowd = draw; }
   T.off(FROM, 150); let was = new Map();
   for (let n = 0; n < N; n += 1) {
     const ly = way(n, to); T.hold(ly); T.step(); args = null; T.draw(); const b = T.shown(); fs.writeSync(fd, b); const q = new Uint32Array(b.buffer, b.byteOffset, W * H); let light = 0; lightOf(q, L); for (const v of L) light += v; all.add(L);
     const row = { n, ly: T.far(), light: light / (W * H), same: T.g.visit.system === sun };
     if (args !== null) {
-      bare.fill(0); const list = [...args]; list[1] = bare; T.crowd(...list); alone.add(lightOf(bare, L)); const s = T.A.crowdSeen(), here = new Map(); L.fill(0);
+      bare.fill(0); const list = [...args]; list[1] = bare; T.crowd(...list); alone.add(lightOf(bare, L)); const s = T.A.crowdSeen(), here = new Map(), gone = (o) => { const x = o[0] + 1.6 * o[4], y = o[1] + 1.6 * o[5]; return x < 2 || y < 2 || x > W - 2 || y > H - 2 || o[3] < 60; };
       const pops = [0, 0], bins = [300, 1000, 3000, Infinity].map(() => ({ many: 0, moved: [], light: 0 })); row.many = s.many;
-      for (let k = 0; k < s.many; k += 1) { const x = s.x[k], y = s.y[k], m = s.light[k], far = s.far[k], a = s.address[k], X = Math.floor(x - 0.5), Y = Math.floor(y - 0.5), u = x - 0.5 - X, v = y - 0.5 - Y; here.set(a, [x, y, m, far]);
-        for (const [i, j, p] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) if (X + i >= 0 && Y + j >= 0 && X + i < W && Y + j < H) L[(Y + j) * W + X + i] = Math.min(255, L[(Y + j) * W + X + i] + 220 * Math.min(1, m) * p);
-        const bin = bins.find((_, i) => far < [300, 1000, 3000, Infinity][i]), o = was.get(a); bin.many += 1; bin.light += m; if (o !== undefined) { bin.moved.push(Math.hypot(x - o[0], y - o[1])); if (Math.abs(m - o[2]) > 0.25 * Math.max(0.6, Math.min(m, o[2]))) pops[1] += 1; } else if (n > 0 && m > 0.15 && x > 16 && y > 16 && x < W - 16 && y < H - 16) pops[0] += 1; }
-      let went = 0; for (const [a, o] of was) if (!here.has(a) && o[2] > 0.15 && o[0] > 16 && o[1] > 16 && o[0] < W - 16 && o[1] < H - 16) went += 1;
-      truth.add(L); was = here; Object.assign(row, { came: pops[0], jumped: pops[1], went, bins: bins.map((v) => [v.many, v.moved.sort((p, r) => p - r)[v.moved.length >> 1] ?? 0, v.many ? v.light / v.many : 0]) });
+      for (let k = 0; k < s.many; k += 1) { const x = s.x[k], y = s.y[k], m = s.light[k], far = s.far[k], a = s.address[k];
+        const bin = bins.find((_, i) => far < [300, 1000, 3000, Infinity][i]), o = was.get(a); here.set(a, [x, y, m, far, o === undefined ? 0 : x - o[0], o === undefined ? 0 : y - o[1]]); bin.many += 1; bin.light += m; if (o !== undefined) { bin.moved.push(Math.hypot(x - o[0], y - o[1])); if (Math.abs(m - o[2]) > 0.25 * Math.max(0.6, Math.min(m, o[2]))) pops[1] += 1; } else if (n > 0 && m > 0.15 && x > 16 && y > 16 && x < W - 16 && y < H - 16) pops[0] += 1; }
+      let went = 0; for (const [a, o] of was) if (!here.has(a) && o[2] > 0.15 && !gone(o)) went += 1;
+      truthOf(s, T.A.inksNow(), T.A.ANY_SUN.spill, L); truth.add(L); was = here; Object.assign(row, { came: pops[0], jumped: pops[1], went, bins: bins.map((v) => [v.many, v.moved.sort((p, r) => p - r)[v.moved.length >> 1] ?? 0, v.many ? v.light / v.many : 0]) });
     }
     told.push(row);
   }
@@ -46,4 +52,4 @@ async function join() {
   for (const fd of fds) fs.closeSync(fd); for (const w of ['today', 'new']) { fs.rmSync(raw(w)); fs.rmSync(path.join(OUT, `bar-${w}.png`)); }
 }
 if (only !== null) one(only);
-else { fs.mkdirSync(OUT, { recursive: true }); void Promise.all(['today', 'new'].map((w) => new Promise((done, no) => spawn(process.execPath, [__filename, which, '--only', w], { stdio: 'inherit' }).on('close', (c) => (c === 0 ? done() : no(new Error(`${w}: ${c}`))))))).then(join); }
+else { fs.mkdirSync(OUT, { recursive: true }); void Promise.all(['today', 'new'].map((w) => new Promise((done, no) => spawn(process.execPath, [__filename, which, ...process.argv.filter((a) => /^[a-z]+=[\d.]+$/.test(a)), '--only', w], { stdio: 'inherit' }).on('close', (c) => (c === 0 ? done() : no(new Error(`${w}: ${c}`))))))).then(join); }

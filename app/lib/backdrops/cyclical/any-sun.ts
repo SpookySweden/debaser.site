@@ -32,6 +32,8 @@ export const ANY_SUN = {
   dust: 6,
   /** Nearer than so many light-years one goes out softly as it is passed. */
   near: 9,
+  /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
+  passes: 0,
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
@@ -84,21 +86,32 @@ function inked(k: Kernel, palette: Palette): void {
   for (let n = 0; n < 16; n += 1) { put(n, HOT[n % 8]); put(16 + n, COOL[n % 8]); }
 }
 
+/** How far the nearest of today's suns is, in light-years. */
+function nearestLy(state: StarState, camera: Camera): number {
+  let near = Infinity;
+  for (const s of state.systems) near = Math.min(near, (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 + (s.z - camera.z) ** 2);
+  return Math.sqrt(near) * LY_PER_UNIT;
+}
+
 /** How much of the crowd is there: as one comes among the suns, and not in a picture from outside (`outside`: HEARTH's share of it). Spirals only, and only while suns shine there. */
 export function crowdShare(state: StarState, camera: Camera, outside: number): number {
   if (!ANY_SUN.on || state.features.omega !== true || (state.portrait?.field as unknown as Field | undefined)?.kind !== 'spiral' || livedBy(state) === null) return 0;
-  let near = Infinity;
-  for (const s of state.systems) near = Math.min(near, (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 + (s.z - camera.z) ** 2);
-  const t = Math.max(0, Math.min(1, (ANY_SUN.from - Math.sqrt(near) * LY_PER_UNIT) / (ANY_SUN.from - ANY_SUN.whole)));
+  const t = Math.max(0, Math.min(1, (ANY_SUN.from - nearestLy(state, camera)) / (ANY_SUN.from - ANY_SUN.whole)));
   return t * t * (3 - 2 * t) * Math.max(0, 1 - outside);
 }
 
-/** What the last picture had, for the checks: how many suns, how many were dealt and how many boxes asked; where each stands, how far off, how bright, and its address. */
-export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly address: Float64Array } | null {
+/** What the last picture had, for the checks: how many suns, how many were dealt and how many boxes asked; where each stands, how far off, how bright, in which ink, and its address. */
+export function crowdSeen(): { readonly many: number; readonly dealt: number; readonly boxes: number; readonly x: Float32Array; readonly y: Float32Array; readonly far: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly address: Float64Array } | null {
   const k = open();
   if (k === null) return null;
   const many = k.told(0);
-  return { many, dealt: k.told(1), boxes: k.told(2), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), address: longs(k, 12, many) };
+  return { many, dealt: k.told(1), boxes: k.told(2), x: floats(k, 7, many), y: floats(k, 8, many), far: floats(k, 9, many), light: floats(k, 10, many), ink: new Uint32Array(k.memory.buffer, k.at(11), many), address: longs(k, 12, many) };
+}
+
+/** The inks as the kernel has them, four numbers each: 32, and 32 deeper (the checks). */
+export function inksNow(): Float32Array {
+  const k = open();
+  return k === null ? new Float32Array(256) : floats(k, 3, 256);
 }
 
 /** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
@@ -125,7 +138,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[24] = ANY_SUN.dust;
   P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
-  longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, ANY_SUN.near]);
+  longs(k, 1, 17).set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   k.begin();
   k.sky(w, h);
   for (let n = 0; n < KINDS.length; n += 1) k.deal(n, w, h);
