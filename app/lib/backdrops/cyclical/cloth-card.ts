@@ -6,7 +6,7 @@ import { PART } from './cloth-sight';
 /**
  * THE APPROACH, laid by the graphics card (WebGL2, in the worker, on a canvas nobody sees or the one on the page). The film's own
  * sums (Temp/WAY-IN/fall.py, look.py), each piece of cloth as `lay2` of Temp/WEB-LIVE/cloth.c lays it: what is broad as two flat
- * triangles, what is thinner than a square as a line, what is smaller than one as a point, so that no thread is lost between two
+ * halves, what is thinner than a square as a line, what is smaller than one as a point, so that no thread is lost between two
  * cells. In turn:
  *   places  every dot in sight: where it stands on the picture, how far off, how much of it is there
  *   cover   how thick the cloth lies in each step of distance, and from that what comes through to each
@@ -88,13 +88,14 @@ const piece = (cover: boolean) => `${ALL}
 const float SOFT = ${cover ? '0.01' : '0.005'}, SMALL = ${cover ? '1.0' : '0.8'};
 layout(location = 0) in vec4 a; layout(location = 1) in vec4 b; layout(location = 2) in vec4 c;
 uniform sampler2D places; uniform int side; uniform int every; uniform vec2 size;
-flat out vec3 lies; flat out vec4 ends; flat out vec4 what;
+flat out vec3 lies; flat out vec4 ends; flat out vec4 ends2; flat out vec4 what;
 uniform float scale;
 ${cover ? `flat out ivec2 tile; uniform ivec2 thick;` : `uniform isampler2D own; uniform isampler2D coarser; uniform isampler2D speeds; uniform isampler2D coarserSpeeds; uniform vec2 steps; uniform float lens; ${THROUGH}`}
 void nothing() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 void main() {
-  float kind = 0.0, dense = 0.0, spread = 1.0; lies = vec3(0.0); ends = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
-  int piece = gl_VertexID >> 2, corner = gl_VertexID & 3; ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side) * every;
+  float kind = 0.0, dense = 0.0, spread = 1.0; lies = vec3(0.0); ends = vec4(0.0); ends2 = vec4(0.0); what = vec4(0.0); ${cover ? 'tile = ivec2(0);' : ''}
+  // (One triangle a piece, large enough to hold the square its matter may reach: corners cost a small card the time, not cells looked at.)
+  int piece = gl_VertexID / 3, corner = gl_VertexID - 3 * piece; vec2 at3 = vec2(corner == 1 ? 3.0 : -1.0, corner == 2 ? 3.0 : -1.0); ivec2 p = ivec2(a.xy) + ivec2(piece % side, piece / side) * every;
   vec4 A = texelFetch(places, p, 0), B = texelFetch(places, p + ivec2(every, 0), 0), D = texelFetch(places, p + ivec2(0, every), 0), E = texelFetch(places, p + ivec2(every), 0);
   if (A.w <= 0.0 || min(min(A.z, B.z), min(D.z, E.z)) < 0.0) { nothing(); return; }
   vec2 pa = A.xy * scale, pb = B.xy * scale, pd = D.xy * scale, pe = E.xy * scale, low = min(min(pa, pb), min(pd, pe)), high = max(max(pa, pb), max(pd, pe));
@@ -114,17 +115,17 @@ ${cover ? `
   vec2 at2;
   float s1 = 0.5 * abs(ab.x * ad.y - ab.y * ad.x), s2 = 0.5 * abs(be.x * de.y - be.y * de.x), s = s1 + s2;
   // Small, or thin: no card's triangle would be sure to meet a square. So it is spread by how much room it takes (h: see upTo), its matter dealt whole.
-  if (L <= SMALL) { vec2 h = sqrt(3.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + (vec2(corner & 1, corner >> 1) * 2.0 - 1.0) * (h + 0.5); }
+  if (L <= SMALL) { vec2 h = sqrt(3.0 * (SOFT + (ab * ab + ad * ad) / 12.0)); kind = 1.0; ends = vec4(mid, h); dense = much; at2 = mid + at3 * (h + 0.5); }
   else if (s < L * 1.2) {
     // Thin: a line down its longer way, its matter dealt evenly along it.
     vec2 g, k; if (dot(ab, ab) + dot(de, de) >= dot(ad, ad) + dot(be, be)) { g = (pa + pd) * 0.5; k = (pb + pe) * 0.5; } else { g = (pa + pb) * 0.5; k = (pd + pe) * 0.5; }
     vec2 run = k - g; bool lying = abs(run.x) >= abs(run.y); if (!lying) { g = g.yx; k = k.yx; } if (k.x < g.x) { vec2 m = g; g = k; k = m; }
-    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide * 0.6) / 12.0)), u = (corner & 1) == 0 ? g.x - 0.5 : k.x + 0.5;
-    kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + (float(corner >> 1) * 2.0 - 1.0) * (h + 0.5)); if (!lying) at2 = at2.yx;
+    float w = max(k.x - g.x, 0.25), slope = (k.y - g.y) / w, wide = s / w, h = sqrt(3.0 * (SOFT + (slope * slope + wide * wide * 0.6) / 12.0)), u = (g.x + g.x + w) * 0.5 + at3.x * (w * 0.5 + 0.5);
+    kind = lying ? 2.0 : 3.0; ends = vec4(g, k); dense = much / w; spread = h; at2 = vec2(u, g.y + (u - g.x) * slope + at3.y * (h + 0.5)); if (!lying) at2 = at2.yx;
   } else {
-    // (One corner of a triangle says how thick it lies: a for the one, e for the other. A half without room gives its matter to the other.)
-    bool one = s1 > 0.1, two = s2 > 0.1; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = corner == 3 ? (two ? much * (1.0 - half1) / s2 : 0.0) : (one || !two ? much * half1 / max(s1, 0.1) : 0.0);
-    at2 = corner == 0 ? pa : corner == 1 ? pb : corner == 2 ? pd : pe;
+    // Broad: two flat halves, a b d and e b d, each with its own thickness. A half without room gives its matter to the other.
+    bool one = s1 > 0.1, two = s2 > 0.1; float half1 = two ? (one ? 0.5 : 0.0) : 1.0; dense = much * half1 / max(s1, 0.1); spread = much * (1.0 - half1) / max(s2, 0.1);
+    ends = vec4(pa, pb); ends2 = vec4(pd, pe); at2 = (low + high) * 0.5 + at3 * (high - low) * 0.5;
   }
   lies = vec3(kind, dense, spread);
   gl_Position = vec4(${cover ? `(at2 + vec2(tile)) / (size * vec2(${LAYERS_ACROSS}.0, ${f(LAYERS / LAYERS_ACROSS)}))` : 'at2 / size'} * 2.0 - 1.0, 0.0, 1.0);
@@ -133,20 +134,22 @@ ${cover ? `
 const pieceShare = `
 float upTo(float x, float h) { return clamp(0.5 + 0.5 * x / h, 0.0, 1.0); }
 float one(float x, float h) { return upTo(x + 0.5, h) - upTo(x - 0.5, h); }
+float side(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+bool within(vec2 p, vec2 a, vec2 b, vec2 c) { float x = side(p, a, b), y = side(p, b, c), z = side(p, c, a); return (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x < 0.0 && y < 0.0 && z < 0.0); }
 float share(vec2 p) {
   float kind = lies.x, dense = lies.y;
-  if (kind < 0.5) return dense;
+  if (kind < 0.5) return (within(p, ends.xy, ends.zw, ends2.xy) ? dense : 0.0) + (within(p, ends2.zw, ends.zw, ends2.xy) ? lies.z : 0.0);
   if (kind < 1.5) return dense * one(p.x - ends.x, ends.z) * one(p.y - ends.y, ends.w);
   if (kind > 2.5) p = p.yx;
   float v = ends.y + (p.x - ends.x) / max(ends.z - ends.x, 0.25) * (ends.w - ends.y);
   return dense * one(p.y - v, lies.z) * max(0.0, min(p.x + 0.5, max(ends.z, ends.x + 0.25)) - max(p.x - 0.5, ends.x));
 }`;
 const COVER_F = `${HEAD}
-flat in vec3 lies; flat in vec4 ends; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
+flat in vec3 lies; flat in vec4 ends; flat in vec4 ends2; flat in vec4 what; flat in ivec2 tile; uniform ivec2 thick; out vec4 into;
 ${pieceShare}
 void main() { ivec2 at = ivec2(gl_FragCoord.xy) - tile; if (at.x < 0 || at.y < 0 || at.x >= thick.x || at.y >= thick.y) discard; into = what * share(gl_FragCoord.xy - vec2(tile)); }`;
 const LAY_F = `${HEAD}
-flat in vec3 lies; flat in vec4 ends; flat in vec4 what; out vec4 matter;
+flat in vec3 lies; flat in vec4 ends; flat in vec4 ends2; flat in vec4 what; out vec4 matter;
 ${pieceShare}
 void main() { matter = vec4(1.0, what.xyw) * share(gl_FragCoord.xy); }`;
 
@@ -207,7 +210,6 @@ export type CardSaid = { parts: number; pieces: number; galaxies: number };
 export class ClothCard {
   private readonly gl: WebGL2RenderingContext;
   private readonly programs = new Map<string, Program>();
-  private readonly quads: WebGLBuffer;
   private readonly partsBuffer: WebGLBuffer;
   private readonly partsArray: WebGLVertexArrayObject;
   private readonly none: WebGLVertexArrayObject;
@@ -237,18 +239,13 @@ export class ClothCard {
     this.none = array();
     this.partsArray = array();
     this.partsBuffer = buffer();
-    this.quads = buffer();
     gl.bindVertexArray(this.partsArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partsBuffer);
     for (const [n, size] of [[0, 4], [1, 4], [2, 4], [3, 2]] as const) { gl.enableVertexAttribArray(n); gl.vertexAttribDivisor(n, 1); gl.vertexAttribPointer(n, size, gl.FLOAT, false, EACH * 4, n * 16); }
-    // (A piece's four corners; one of each triangle says what is the same all over it. By WebGL's own rule that is the last; Windows' cards
-    // go by the first, and a browser there mends that with a step that made every piece many times dearer on a small card. So: the first, where one may choose.)
+    // (What is the same all over a triangle is by WebGL's rule what its last corner says. Windows' cards go by the first, and a browser there mends that
+    // with a step that made every piece many times dearer on a small card. Here all three say the same, so: the first, where one may choose.)
     const choose = gl.getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null;
     choose?.provokingVertexWEBGL(choose.FIRST_VERTEX_CONVENTION_WEBGL);
-    const which = new Uint16Array(PATCH * PATCH * 6);
-    for (let n = 0; n < PATCH * PATCH; n += 1) which.set((choose ? [0, 1, 2, 3, 1, 2] : [1, 2, 0, 1, 2, 3]).map((c) => n * 4 + c), n * 6);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, which, gl.STATIC_DRAW);
     gl.bindVertexArray(this.none);
     for (const [name, v, p] of [['places', PLACES_V, PLACES_F], ['cover', piece(true), COVER_F], ['lay', piece(false), LAY_F], ['sheath', WHOLE_V, SHEATH_F], ['through', WHOLE_V, THROUGH_F], ['cells', WHOLE_V, CELLS_F], ['about', WHOLE_V, ABOUT_F], ['ink', WHOLE_V, INK_F], ['stars', STARS_V, STARS_F], ['show', WHOLE_V, SHOW_F]]) this.programs.set(name, this.program(name, v, p));
   }
@@ -576,7 +573,7 @@ export class ClothCard {
       const side = SIDES[s] / apart;
       gl.uniform1i(p.at('side'), side);
       gl.uniform1i(p.at('every'), apart);
-      gl.drawElementsInstanced(gl.TRIANGLES, side ** 2 * 6, gl.UNSIGNED_SHORT, 0, many);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, side ** 2 * 3, many);
     }
   }
 
