@@ -1,4 +1,4 @@
-import type { ClothIndex } from './cloth-file';
+import { readAsItComes, type ClothIndex } from './cloth-file';
 import { cardGood } from './cloth-card';
 import { ClothCompute } from './cloth-compute';
 import { ClothLive, openStart, type By } from './cloth-live';
@@ -21,6 +21,8 @@ export type ClothAsked =
   | { kind: 'split'; seconds: number[] }
   | { kind: 'times' };
 export type ClothSaid =
+  /** So much of the coarse web is here, from 0 to 1. */
+  | { kind: 'coming'; part: number }
   | { kind: 'open'; by: By; why: string; /** What a picture took before the web was seen, in ms. */ first: number }
   | { kind: 'failed'; why: string }
   /** An even thirty isn't held at this size: larger dots, please. */
@@ -67,7 +69,10 @@ const roomy = () => { if (cells * high > WIDE) live?.grow(WIDE_ROOM); };
 
 async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void> {
   const get = async (name: string) => { const r = await fetch(`${asked.base}/${name}`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; };
-  const [index, balls, start] = await Promise.all([get('cloth.json').then((r) => r.json() as Promise<ClothIndex>), get('blocks.bin').then((r) => r.arrayBuffer()), get('start.bin').then((r) => r.arrayBuffer())]);
+  const listed = get('cloth.json').then((r) => r.json() as Promise<ClothIndex>);
+  let counted = -1;
+  const tell = (part: number) => { const now = Math.floor(part * 100); if (now > counted) { counted = now; scope.postMessage({ kind: 'coming', part }); } };
+  const [index, balls, start] = await Promise.all([listed, get('blocks.bin').then((r) => r.arrayBuffer()), get('start.bin').then((r) => readAsItComes(r, listed.then((i) => Math.max(...i.start.map((t) => t[4] + t[5]))), tell))]);
   post = asked.post;
   post.onmessage = (e: MessageEvent<PostSent>) => {
     const { name, tile, stars, failed } = e.data;
@@ -91,7 +96,7 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   }
   const made = new ClothLive(index, new Float32Array(balls), compute ?? (by === 'card' ? canvas : null), by, ask, ROOM[by]);
   made.size(cells, high);
-  made.begin(await openStart(index, new Uint8Array(start)));
+  made.begin(await openStart(index, start));
   made.size(cells, high);
   if (by === 'kernel') { paper = canvas.getContext('2d', { alpha: false }); canvas.width = cells; canvas.height = high; }
   pace.size(cells, high);
@@ -105,8 +110,8 @@ async function open(asked: Extract<ClothAsked, { kind: 'open' }>): Promise<void>
   start_();
 }
 
-/** A picture of the whole web that takes longer than this, before it is seen: by the rope, where it is dearest, an even thirty won't be held. */
-const HEAVY = 14;
+/** A picture of the whole web that takes longer than this, before it is seen: by the rope, where it is dearest, an even thirty won't be held. (The slowest computer it is made for: 12 to 20, and there it isn't.) */
+const HEAVY = 10;
 let resized: (() => void) | null = null;
 /** What a picture takes here, in ms, once the card is awake (its first ones are slow): a dozen, or as many as half a second holds, but never the first alone. */
 async function before(one: ClothLive): Promise<number> {

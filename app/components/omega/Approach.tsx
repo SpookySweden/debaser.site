@@ -37,6 +37,8 @@ function sized(large: boolean): { cell: number; cells: number; high: number } {
 export default function Approach({ threads }: { threads: () => { draw: Worker; post: Worker } }) {
   const box = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<'coming' | 'open' | 'floor' | 'failed'>('coming');
+  /** How much of the coarse web is here, in hundredths. */
+  const [here, setHere] = useState(0);
   /** What drew until it was taken away (a card can be): it begins anew with the next way. */
   const [after, setAfter] = useState<By | null>(null);
 
@@ -70,6 +72,7 @@ export default function Approach({ threads }: { threads: () => { draw: Worker; p
     draw.onmessage = (e: MessageEvent<ClothSaid>) => {
       if (gone) return;
       // (Once: with the larger dots it stays, and a window so small that they change nothing is left as it is.)
+      if (e.data.kind === 'coming') { setHere(Math.floor(e.data.part * 100)); return; }
       if (e.data.kind === 'larger') { if (!large && sized(true).cell > size.cell) { large = true; keepLarger(); resize(); } return; }
       if (e.data.kind === 'open') { open = e.data.by; canvas.style.visibility = ''; holder.dataset.first = e.data.first.toFixed(1); setSaid(open === 'kernel' ? 'floor' : 'open'); holder.dataset.by = e.data.by; holder.dataset.why = e.data.why; }
       else if (e.data.kind === 'failed') {
@@ -114,13 +117,27 @@ export default function Approach({ threads }: { threads: () => { draw: Worker; p
     };
   }, [after, threads]);
 
+  const there = said === 'open' || said === 'floor';
   return (
     <div ref={box} className="fixed inset-0 z-overlay overflow-hidden bg-hardware select-none" role="application" aria-label="The approach to a great rope of the web. Wheel or up and down: in and out. Drag or left and right: round the rope." data-said={said}>
       <h1 className="sr-only">THE APPROACH</h1>
       <div className="absolute bottom-2 left-2 flex items-center gap-2 text-label text-ink-bar">
         <Link href="/" className={PLATE_ON_BLACK} {...explain('Goes back to the front page of the site.', 'The web fills the whole window here, so the site\'s own bar is not there to leave by.')}>[ BACK ]</Link>
-        <p role="status">{said === 'coming' ? 'THE WEB IS COMING...' : said === 'failed' ? 'THE WEB DID NOT COME. TRY AGAIN IN A MOMENT.' : 'WHEEL: IN AND OUT. DRAG: ROUND THE ROPE.'}</p>
+        {there ? <p role="status">WHEEL: IN AND OUT. DRAG: ROUND THE ROPE.</p> : null}
       </div>
+      {there ? null : (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 p-6 text-center text-ink-bar">
+          <p role="status" className="text-4xl">{said === 'failed' ? 'THE WEB DID NOT COME. TRY AGAIN IN A MOMENT.' : 'THE WEB IS COMING...'}</p>
+          {said === 'coming' ? (
+            <>
+              <span role="progressbar" aria-label="How much of the web is here" aria-valuemin={0} aria-valuemax={100} aria-valuenow={here} className="block h-6 w-full max-w-xl border border-ink-bar">
+                <span className="block h-full bg-sun" style={{ width: `${here}%` }} />
+              </span>
+              <p className="text-headline">{here < 100 ? `${here} OF 100` : 'IT IS HERE. YOUR COMPUTER MAKES READY TO DRAW IT.'}</p>
+            </>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

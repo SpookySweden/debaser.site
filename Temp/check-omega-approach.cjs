@@ -48,6 +48,7 @@ const PLANTS = {
   blames: ['card', 'cloth-pace', 'if (this.beside > 0 && !this.verdict.spared)', 'if (false)'],
   never: ['card', 'cloth-pace', 'const BORNE = 4;', 'const BORNE = 1e9;'],
   touchy: ['card', 'cloth-pace', 'const FORGIVES = 100;', 'const FORGIVES = 1e9;'],
+  boasts: ['file', 'cloth-file', 'tell(Math.min(1, here / all))', 'tell(1)'],
   sleepy: ['card', 'cloth.worker', 'took.length < 3 || (took.length < 14 && performance.now() - began < 500)', 'took.length < 14 && performance.now() - began < 500'],
   hasty: ['card', 'cloth.worker', 'if (first > HEAVY)', 'if (false)'],
   nags: ['card', 'cloth.worker', 'pace.tooFine && !was', 'pace.tooFine'],
@@ -132,6 +133,9 @@ const TOLD = {
       }
       await assert.rejects(readTile(made.bytes.slice(0, made.bytes.length - 40)), 'a tile cut short was taken');
     }
+    // What the visitor is told of a file on its way is what has come of it.
+    { const { readAsItComes } = cloth('cloth-file'); const parts = []; const bits = [3, 5, 2, 10]; let n = 0; const answer = { body: { getReader: () => ({ read: async () => (n < bits.length ? { done: false, value: new Uint8Array(bits[n]).fill(n += 1) } : { done: true }) }) } };
+      const whole = Promise.resolve(20); await whole; const got = await readAsItComes(answer, whole, (x) => parts.push(x)); assert.equal(Buffer.from(got).toString('hex'), Buffer.from(bits.flatMap((many, k) => Array(many).fill(k + 1))).toString('hex'), 'a file read bit by bit is another'); assert.deepEqual(parts, [0.15, 0.4, 0.5, 1], `of a file on its way it was told ${parts}`); }
     const many = 50; const w = new Uint16Array(many * 10); for (let n = 0; n < w.length; n += 1) w[n] = (n * 7919) & 0xffff;
     const planes = Buffer.alloc(w.length * 2); for (let c = 0; c < 10; c += 1) for (let n = 0; n < many; n += 1) { planes[c * many * 2 + n] = w[n * 10 + c] & 255; planes[c * many * 2 + many + n] = w[n * 10 + c] >> 8; }
     const head = Buffer.alloc(24); head.writeInt32LE(many, 0); head.writeFloatLE(0.5, 20);
@@ -257,9 +261,9 @@ const TOLD = {
         picture() { this.wantsTiles = tiles(now / 1000); if (!moves(now / 1000)) return null; if (coming.length > (beat.goal < 20 ? 1 : 0)) two += 1; const from = Math.max(now, coming.at(-1)?.at ?? 0); const p = { at: from + cost(now / 1000, pics.length, size), made: now }; coming.push(p); pics.push(p); for (const a of asks) if (a.done === undefined) a.done = p.at; return { parts: 0, pieces: 0, galaxies: 0 }; }
         done() { const p = coming.at(-1); return new Promise((word) => { p.word = word; }); }
       }
-      let beat = null; const own = cloth('cloth-pace'); const pace = { ...own, ClothPace: class extends own.ClothPace { constructor() { super(); beat = this; } } }; const given = { './cloth-live': { ClothLive, openStart: async () => new Map() }, './cloth-compute': { ClothCompute: { make: async () => ({ onto() {}, dispose() {} }) } }, './cloth-card': { cardGood: () => '' }, './cloth-pace': pace };
+      let beat = null; const own = cloth('cloth-pace'); const pace = { ...own, ClothPace: class extends own.ClothPace { constructor() { super(); beat = this; } } }; const given = { './cloth-live': { ClothLive, openStart: async () => new Map() }, './cloth-compute': { ClothCompute: { make: async () => ({ onto() {}, dispose() {} }) } }, './cloth-card': { cardGood: () => '' }, './cloth-file': cloth('cloth-file'), './cloth-pace': pace };
       let text = fs.readFileSync(path.join(CYCLICAL, 'cloth.worker.ts'), 'utf8'); const p = PLANTS[plant]; if (p && p[1] === 'cloth.worker') { assert.equal(text.split(p[2]).length, 2, `the plant ${plant} no longer fits`); text = text.replace(p[2], () => p[3]); }
-      new Function('exports', 'require', 'self', 'performance', 'setTimeout', 'fetch', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)({}, (n) => given[n], self, { now: () => now }, (f, ms) => { timers.push([now + ms, f]); }, async () => ({ ok: true, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(8) }));
+      new Function('exports', 'require', 'self', 'performance', 'setTimeout', 'fetch', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)({}, (n) => given[n], self, { now: () => now }, (f, ms) => { timers.push([now + ms, f]); }, async () => ({ ok: true, json: async () => ({ start: [[0, 0, 0, 0, 0, 8]] }), arrayBuffer: async () => new ArrayBuffer(8) }));
       const settle = async () => { for (let k = 0; k < 12; k += 1) await null; };
       self.onmessage({ data: { kind: 'open', canvas: {}, base: 'x', post: { postMessage() {} }, cells: 600, high: 323, by: 'compute', after: null } }); await settle(); assert.ok(live, 'the thread did not open');
       for (let n = 1; n * V < long * 1000; n += 1) {
@@ -303,7 +307,7 @@ const TOLD = {
     if (!fs.existsSync(path.join(__dirname, 'approach-out/components/omega/Approach.js'))) return 'not compiled, so not looked at (run it through npm run checks)';
     const Approach = require('./approach-out/components/omega/Approach.js').default;
     const html = require('react-dom/server').renderToStaticMarkup(require('react').createElement(Approach, { threads: () => { throw new Error('no thread on the server'); } }));
-    const holds = (text) => { assert.match(text, /THE WEB IS COMING\.\.\./); assert.match(text, /<a(?=[^>]* href="\/")(?=[^>]* data-explain="[^"]{20,})[^>]*>\[ BACK \]<\/a>/, 'no way back, or not explained'); assert.match(text, /aria-label="The approach to a great rope/); };
+    const holds = (text) => { assert.match(text, /THE WEB IS COMING\.\.\./); assert.match(text, /<a(?=[^>]* href="\/")(?=[^>]* data-explain="[^"]{20,})[^>]*>\[ BACK \]<\/a>/, 'no way back, or not explained'); assert.match(text, /role="progressbar"[^>]*aria-valuenow="0"/); assert.match(text, /0 OF 100/); assert.match(text, /aria-label="The approach to a great rope/); };
     holds(html); assert.throws(() => holds(html.replace('href="/"', 'href="/x"')));
     return 'its words, and the way back';
   },
