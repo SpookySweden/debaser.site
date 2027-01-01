@@ -65,6 +65,8 @@ const PARTS = {
     await look(page, 'one-1-top');
     const rows = await page.locator('[data-fp-row] strong').allTextContents();
     ok('the cover: one\'s own post with an answer first, then the newest', rows.join('|') === 'Which film on Friday?|The tram lights were on last night|Figure study, first colours', rows.join('|'));
+    const cover = await page.evaluate(() => Math.round(document.querySelector('.fp-cover').offsetHeight));
+    ok('the cover of three is short: under a third of the screen', cover < 281, `${cover} px`);
     ok('a stream record is not among the posts', (await page.locator(post('room')).count()) === 0);
     for (let i = 0; i < 5; i += 1) { await swipe([250, 660], [250, 200], 260, 60); await sleep(500); }
     await look(page, 'one-2-far-down');
@@ -74,7 +76,7 @@ const PARTS = {
     await page.evaluate(() => [...document.querySelectorAll('.fp-band')][0].scrollIntoView({ block: 'center', behavior: 'instant' }));
     await sleep(400);
     await look(page, 'one-4-band');
-    for (const id of ['walk', 'song', 'word']) { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(350); await look(page, `one-5-${id}`); }
+    for (const id of ['walk', 'song', 'word', 'old-30']) { await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post(id)); await sleep(350); await look(page, `one-5-${id}`); }
     await context.close();
     const read = Object.fromEntries(THREADS.map((each) => [each.id, ago(0)]));
     const still = await ready(browser, {}, { marks: read });

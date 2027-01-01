@@ -233,8 +233,12 @@
   border-top: var(--border-width-thick) solid var(--color-ink);
 }
 
+/* One line each, so that the cover stays short: the whole name stands on the post below. */
 .fp-row strong {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-strong);
   font-size: var(--text-headline);
   font-weight: inherit;
