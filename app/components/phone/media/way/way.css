@@ -77,16 +77,17 @@
   font-size: var(--text-heading);
 }
 
+/* (They take what the words leave, so they never lie over them.) */
 .way-door-pics {
-  position: absolute;
-  left: var(--way-side);
-  bottom: calc(var(--spacing) * 3);
+  flex: 1;
+  min-height: 0;
   display: flex;
   gap: calc(var(--spacing) * 2);
-  height: 42%;
+  margin: calc(var(--spacing) * 3) 0;
 }
 
 .way-door-pics .way-pic {
+  flex: none;
   width: auto;
   height: 100%;
 }
@@ -94,6 +95,51 @@
 .way-doors > button:active {
   color: var(--dye-black);
   background: var(--dye-flavine);
+}
+
+/* What one was in the middle of stands over the doors: small, so that all three are still seen. */
+.way-all {
+  flex: none;
+  padding: 0 var(--way-side) calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-thick) solid currentColor;
+}
+
+.way-all h3 {
+  margin: calc(var(--spacing) * 2) 0;
+  font-size: var(--text-heading);
+}
+
+.way-all .way-goon {
+  padding-block: 0;
+  list-style: none;
+}
+
+.way-all .way-goon :is(button, .way-opens) {
+  display: block;
+  width: 21vw;
+}
+
+.way-all li {
+  flex: none;
+}
+
+.way-all .way-goon .way-pic {
+  aspect-ratio: 1;
+}
+
+.way-all .way-goon :is(button, .way-opens) > :is(b, i) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.way-doors > .way-all ~ button {
+  padding-top: calc(var(--spacing) * 3);
+}
+
+.way-all ~ button .way-door-pics {
+  margin-block: calc(var(--spacing) * 2);
 }
 
 /* ------------------------------------------------------------------------------------------ words one can touch */

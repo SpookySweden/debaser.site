@@ -17,6 +17,7 @@ import { wheelLetGo } from '../even-wheel';
 import { CELLS, LAT, LON, ready, type Climate, type Weather } from './climate';
 import { laidOn } from './on-page';
 import { hash } from './sky';
+import type { Book, Law } from './storm-record';
 import type { CameraBasis, TerrainCamera } from './terrain/camera';
 import { eyeSky, isEyeBody } from './terrain/eye';
 import { planetFrame, turnBody, type Facing } from './turns';
@@ -34,9 +35,9 @@ const APART = 0.7;
 /** A storm is noticed from this much of it (the grid's storm, blurred over a cell each way) and over under this for `GRACE` steps. */
 const NOTICED = 0.14;
 const DIES = 0.07;
-const GRACE = 10;
+export const GRACE = 10;
 /** Steps of the weather (a tenth of a second at TIME 1) one must last before it is ringed and named. */
-const LASTS = 25;
+export const LASTS = 25;
 /** How far round its middle a storm's cells are looked for (radians), and the share of the way it is moved to them a step. */
 const REACH = 0.35;
 const MOVES = 0.2;
@@ -71,7 +72,7 @@ const HINT_LINE = 24;
 export const LEAVE_WORDS = 'ESC OR DRAG TO LEAVE';
 const COVERED = 8;
 
-type Storm = {
+export type Storm = {
   name: string;
   /** Its middle on the weather's grid, as a unit vector. */
   x: number;
@@ -88,6 +89,8 @@ type Storm = {
   ridden: boolean;
   /** How much of its ring and its name shows, 0 to 1. */
   light: number;
+  /** ONE TIME: what it is for everybody (`storm-record.ts`); none: watched from your own coming, as ever. */
+  law?: Law;
 };
 type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Its height is the ride's (a roll of the wheel makes it yours). */ down: boolean; /** The height you chose, while it climbs to keep up: it comes back down to that (the orbit's zoom, or over TERRAIN's ground). */ low: { ground: boolean; at: number } | null; /** How nearly over it, 0 to 1. */ over: number };
 /**
@@ -104,6 +107,8 @@ export type Storms = {
   /** Where each named storm was, now and then, so one met again going back keeps its name. */
   log: { tick: number; x: number; y: number; z: number; name: string }[];
   ride: Ride | null;
+  /** ONE TIME: its past, worked out (`storm-record.ts`). */
+  book?: Book | null;
   /** Whether the planet was last drawn by TERRAIN, which lays the weather's grid the other way round from the disc. */
   globe: boolean;
   tags: StormTag[];
@@ -127,7 +132,7 @@ export type Storms = {
 };
 const makeInside = (): Storms['inside'] => ({ clock: NaN, way: [NaN, NaN, NaN], blown: [0, 0, 0], whose: '', stood: [0, 0, 0], carried: [0, 0, 0], flash: { slot: NaN, x: 0, y: 0, z: 0, bolt: false, power: 0 }, struck: -Infinity, age: Infinity, real: 0, count: 0, shown: new Map(), far: { shut: 0, wait: 0, drawn: true, at: NaN, open: 0, was: false }, none: 0 });
 
-export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], told: true, air: new Float32Array(0), inside: makeInside() });
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], book: null, told: true, air: new Float32Array(0), inside: makeInside() });
 
 /* ================================================================== finding them */
 
@@ -184,7 +189,7 @@ function nameFor(storms: Storms, tick: number, k: number): string {
 }
 
 /** One look at the weather: each storm watched moved to where its cells are, those gone let go, new ones noticed. */
-function watch(storms: Storms, grid: Pick<Climate, 'tick' | 'storm'>): void {
+export function watch(storms: Storms, grid: Pick<Climate, 'tick' | 'storm'>): void {
   const steps = Number.isNaN(storms.tick) ? 1 : Math.min(GRACE, Math.abs(grid.tick - storms.tick));
   soften(grid.storm);
   for (const s of storms.list) {

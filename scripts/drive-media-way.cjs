@@ -184,7 +184,7 @@ async function look(browser) {
   const { page, swipe, shot } = p;
   await sleep(1800);
   await shot('1-doors');
-  await page.locator('.way-doors button').first().tap();
+  await page.locator('.way-doors > button').first().tap();
   await sleep(2500);
   await shot('2-kino');
   await swipe(WIDTH * 0.8, HEIGHT * 0.5, WIDTH * 0.25, HEIGHT * 0.5);
@@ -233,8 +233,8 @@ async function hold(browser) {
   const p = await phone(browser);
   const { page, swipe, scrolled, errors, asked } = p;
   await sleep(1500);
-  ok('first it asks what one wants to do', (await page.locator('.way-doors button').count()) === 3);
-  await page.locator('.way-doors button').first().tap();
+  ok('first it asks what one wants to do', (await page.locator('.way-doors > button').count()) === 3);
+  await page.locator('.way-doors > button').first().tap();
   await page.waitForSelector('.way-flip button', { timeout: 5000 });
   await sleep(600);
   // (Two touches: WATCH, and the film.)
@@ -315,6 +315,15 @@ async function hold(browser) {
   await page.goBack();
   await sleep(500);
   ok('and back to the list', !(await has(page, '.way-find')));
+  // Films of the 1940s: asked for by their years, not sifted out of what is popular now.
+  await page.locator('.way-line button', { hasText: 'By year' }).tap();
+  await sleep(600);
+  await page.locator('.way-slide button', { hasText: '1940s' }).tap();
+  await sleep(900);
+  await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-decades.png`) });
+  ok('films of ten years at a time, four touches from anywhere in KINO', (await has(page, '.way-posters button')) && asked.some((each) => each.includes('decade=1940')), asked.filter((each) => each.includes('decade')).join(' '));
+  await page.locator('.way-line button', { hasText: 'By year' }).tap();
+  await sleep(400);
   // Videos, and only music videos.
   await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap();
   await page.waitForSelector('.way-tube', { timeout: 5000 });
@@ -333,7 +342,7 @@ async function hold(browser) {
   const moved = await page.evaluate(() => window.__moved);
   ok('nothing jumps as covers and lists arrive', moved < 0.05, `${moved.toFixed(3)} ${(await page.evaluate(() => window.__what)).slice(0, 8).join(' | ')}`);
   ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
-  ok('few questions asked', asked.length < 16, `${asked.length}`);
+  ok('few questions asked', asked.length < 18, `${asked.length}`);
   await p.context.close();
 }
 
@@ -343,8 +352,8 @@ async function read(browser) {
   const p = await phone(browser);
   const { page, swipe, scrolled, errors } = p;
   await sleep(1500);
-  ok("READ's door shows book covers", (await page.locator('.way-doors button').nth(1).locator('.way-pic img').count()) >= 3);
-  await page.locator('.way-doors button').nth(1).tap();
+  ok("READ's door shows book covers", (await page.locator('.way-doors > button').nth(1).locator('.way-pic img').count()) >= 3);
+  await page.locator('.way-doors > button').nth(1).tap();
   await page.waitForSelector('.way-news li a', { timeout: 5000 });
   await sleep(500);
   ok('READ opens with the headlines, two touches from a story', (await page.locator('.way-news b').count()) >= 6);
@@ -410,8 +419,8 @@ async function read(browser) {
   ok('and back to the books', !(await has(page, '.way-find')) && (await has(page, '.way-posters .way-opens')), page.url());
   await page.locator('.disc-foot button', { hasText: 'READ' }).tap();
   await sleep(500);
-  ok('the foot brings the three again', (await page.locator('.way-doors button').count()) === 3);
-  await page.locator('.way-doors button').nth(1).tap();
+  ok('the foot brings the three again', (await page.locator('.way-doors > button').count()) === 3);
+  await page.locator('.way-doors > button').nth(1).tap();
   await sleep(600);
   ok('and READ is where one was: BOOKS', (await page.locator('.way-parts [aria-pressed="true"]').textContent()) === 'BOOKS');
   for (const name of ['NEWS', 'ESSAYS', 'BOOKS', 'OLD PAPERS']) {
@@ -432,7 +441,7 @@ async function lookread(browser) {
   const { page, swipe, shot } = p;
   await sleep(9000);
   await shot('r1-doors');
-  await page.locator('.way-doors button').nth(1).tap();
+  await page.locator('.way-doors > button').nth(1).tap();
   await sleep(2000);
   await shot('r2-news');
   await part(page, 'ESSAYS');
@@ -468,7 +477,7 @@ async function listen(browser) {
   const p = await phone(browser);
   const { page, errors } = p;
   await sleep(1500);
-  await page.locator('.way-doors button').nth(2).tap();
+  await page.locator('.way-doors > button').nth(2).tap();
   await page.waitForSelector('.way-sound', { timeout: 5000 });
   await sleep(900);
   ok('LISTEN opens with songs, a music video after every third', (await page.evaluate(() => [...document.querySelectorAll('.way-sounds > li')].slice(0, 5).map((each) => each.className).join(' '))) === 'way-sound way-sound way-sound way-tube way-sound');
@@ -480,7 +489,8 @@ async function listen(browser) {
   await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentTime > 0.2), null, { timeout: 8000 }).catch(() => undefined);
   const first = await playing(page);
   ok('a song plays at a touch', first?.runs === true && first.src.startsWith('internet_archive/songs-11/0'), `${JSON.stringify(first)}, the row answered after ${answered} ms`);
-  await sleep(6500);
+  // (By itself, whenever the first is over: a slow computer may have heard most of it already.)
+  await page.waitForFunction(() => window.__sounds.some((each) => !each.paused && each.currentSrc.includes('songs-12/0') && each.currentTime > 0.2), null, { timeout: 12000 }).catch(() => undefined);
   const second = await playing(page);
   ok('and the next one plays by itself', second?.runs === true && second.src.startsWith('internet_archive/songs-12/0'), JSON.stringify(second));
   ok('the row that is on says so', (await page.locator('.way-sound[data-on] em').textContent()) === 'Playing');
@@ -525,6 +535,17 @@ async function listen(browser) {
   ok('one touch, and it reads on where it was', again?.src === 'internet_archive/aloud-10/2' && again.at > 29 && again.runs, JSON.stringify(again));
   await page.goBack();
   await sleep(500);
+  // From the three doors: what one was in the middle of, whichever door it lies behind.
+  await page.locator('.disc-foot button', { hasText: 'LISTEN' }).tap();
+  await sleep(1200);
+  const over = await page.evaluate(() => ({ goes: [...document.querySelectorAll('.way-all li i')].map((each) => each.textContent), doors: [...document.querySelectorAll('.way-doors > button')].every((each) => each.getBoundingClientRect().bottom <= window.innerHeight + 1) }));
+  await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-doors-goon.png`) });
+  ok('over the three doors stands what one was in, a film, a clip or a book read aloud', over.goes.includes('Listen') && over.goes.includes('Watch') && over.doors, JSON.stringify(over));
+  await page.locator('.way-all li', { hasText: 'Listen' }).locator('button').tap();
+  await sleep(1800);
+  ok('one touch there, and it reads on', (await has(page, '.way-hear')) && (await playing(page))?.runs === true, JSON.stringify(await playing(page)));
+  await page.goBack();
+  await sleep(500);
   await part(page, 'MUSIC');
   await sleep(600);
   await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
@@ -546,7 +567,7 @@ async function looklisten(browser) {
   const { page, shot } = p;
   await sleep(8000);
   await shot('l1-doors');
-  await page.locator('.way-doors button').nth(2).tap();
+  await page.locator('.way-doors > button').nth(2).tap();
   await sleep(7000);
   await shot('l2-music');
   await page.locator('.way-sound > button').nth(1).tap();

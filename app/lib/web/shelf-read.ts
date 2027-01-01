@@ -29,6 +29,8 @@ const ARCHIVE = 'archive.org';
 const ROWS = 24;
 export const SHELF_PAGES = 20;
 const TIMEOUT_MS = 15_000;
+/** Open Library takes up to fifteen seconds over a shelf nobody has asked for today; after that the answer is kept. */
+const LIBRARY_MS = 28_000;
 
 /* ---------------------------------------------------------------- books */
 
@@ -98,7 +100,7 @@ export function shelfBook(doc: unknown, fetchedAt: string): WebItem | null {
 }
 
 async function books(ask: ShelfAsk, deps: ShelfDeps): Promise<ShelfAnswer> {
-  const body = (await safeFetchJson(bookShelfUrl(ask.sort, ask.page), { allowedHosts: [LIBRARY], fetchImpl: deps.fetch, timeoutMs: TIMEOUT_MS })) as { docs?: unknown; numFound?: unknown } | null;
+  const body = (await safeFetchJson(bookShelfUrl(ask.sort, ask.page), { allowedHosts: [LIBRARY], fetchImpl: deps.fetch, timeoutMs: LIBRARY_MS })) as { docs?: unknown; numFound?: unknown } | null;
   if (!Array.isArray(body?.docs)) return { items: [], next: null, problem: 'COULD NOT READ' };
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
   const items = body.docs.map((doc) => shelfBook(doc, fetchedAt)).filter((item): item is WebItem => item !== null);
