@@ -231,6 +231,7 @@
 }
 
 .rt-row em {
+  flex: none;
   font-family: var(--font-strong);
   font-size: var(--text-heading);
   font-style: normal;
@@ -559,7 +560,7 @@
 }
 
 .disc-root[data-sideways] .rt-b .disc-foot {
-  width: calc(var(--spacing) * 92);
+  width: min(calc(var(--spacing) * 92), 48vw);
 }
 
 .disc-root[data-sideways] .rt-b .rt-go-on {

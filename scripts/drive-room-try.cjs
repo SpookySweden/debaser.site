@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The two sketches of a room on the phone (app/components/phone/rooms/try/), driven as a phone against a LOCAL mock dev server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-room-try.cjs --part <look|use|sizes> [--which a|b] [--theme dark|default] [--film real]
+ *   node Temp/run-mock-drive.cjs scripts/drive-room-try.cjs --part <look|use|sizes|speed> [--which a|b] [--theme dark|default] [--film real]
  *   look    pictures of every evening, upright, on its side, with the keyboard, with each sheet
  *   use     play, hold, say, next, leave, the phone's back; the player is never made again, and nothing ever lies on the picture
  *   sizes   360, 390, 412, 430 upright and 640 to 932 on its side: nothing sideways, 44 px to touch, words 16 px and more
+ *   speed   the processor slowed four times, the film going: late pictures while one reads, opens a sheet, is talked to by six, and turns (judge it on the gaming PC only)
  * The film is a stand-in that moves (GitHub's computers can't play YouTube); `--film real` leaves YouTube alone, for a picture at home.
  */
 const { phone, until, sleep, ok, look, sheetOf, sideways, results, errors, PART, args, findChrome, chromium } = require('./drive-disc.cjs');
@@ -183,6 +184,37 @@ const PARTS = {
       await guest.page.locator('[data-rt-leave]').tap();
       ok(`${which}: LEAVE is in sight and leaves`, (await until(async () => /\/m\/disc\/stream/.test(guest.page.url()), 5000)) === true, guest.page.url());
       await guest.context.close();
+    }
+  },
+
+  async speed(browser) {
+    for (const which of WHICH) {
+      const { context, page, cdp, swipe } = await ready(browser, which, 'six');
+      await page.locator('[data-rt-play]').tap();
+      await until(() => playing(page), 4000);
+      await sleep(1500);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await page.evaluate(() => {
+        window.__gaps = [];
+        let last = 0;
+        const step = (at) => { if (last !== 0) window.__gaps.push(at - last); last = at; requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      });
+      const during = async (name, act) => {
+        await sleep(600);
+        const from = await page.evaluate(() => window.__gaps.length);
+        await act();
+        const gaps = await page.evaluate((start) => window.__gaps.slice(start), from);
+        const late = gaps.filter((gap) => gap > 25).length;
+        const longest = Math.max(0, ...gaps);
+        ok(`${which}, slowed four times, ${name}`, late / Math.max(1, gaps.length) < 0.1 && longest < 120, `${late} of ${gaps.length} pictures late, the longest wait ${Math.round(longest)} ms`);
+      };
+      await during('sitting while six talk', () => sleep(6000));
+      if (which === 'a') await during('reading down and up', async () => { for (let i = 0; i < 4; i += 1) { await swipe([200, 740], [200, 420], 160); await sleep(350); } for (let i = 0; i < 4; i += 1) { await swipe([200, 420], [200, 740], 160); await sleep(350); } });
+      await during('opening MORE and back', async () => { for (let i = 0; i < 3; i += 1) { await page.locator('[data-rt-more]').tap(); await sleep(450); await page.goBack(); await sleep(450); } });
+      if (which === 'b') await during('opening all that was said, and back', async () => { for (let i = 0; i < 3; i += 1) { await page.locator('[data-rt-talk]').tap(); await sleep(450); await page.goBack(); await sleep(450); } });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await context.close();
     }
   },
 
