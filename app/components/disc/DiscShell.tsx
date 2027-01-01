@@ -571,7 +571,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           onHome={() => engine?.close()}
         />
 
-        <main className="disc-pages" data-other={!lies || undefined} inert={!open} aria-label={shownPlace.label}>
+        <main className="disc-pages" data-other={!lies || undefined} data-passing={(alive && !open && turned.moving) || undefined} inert={!open} aria-label={shownPlace.label}>
           {laid !== null
             ? labelsOf.parts.map((part, index) => (
                 <DiscPage key={`${labelsOf.key}-${part.label}`} engine={engine} part={index} label={part.label} up={index === laid.spot.part} name={laid.key}>

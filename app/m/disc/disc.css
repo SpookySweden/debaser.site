@@ -354,6 +354,11 @@
   opacity: 0;
 }
 
+/* While the records go by, the page lying ready behind them is left out of every change of colour. */
+.disc-pages[data-passing] {
+  content-visibility: hidden;
+}
+
 /* How high the row of parts is; a place of one part has none. */
 .disc-root {
   --disc-row: 0px;
