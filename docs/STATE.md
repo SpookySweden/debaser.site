@@ -173,7 +173,7 @@ working sessions' status notes.
   on SERVER and signed in (Luke's standard sign-in, 2026-11-30; read-only use only): `look code` uses GitHub's code
   search, grep.app when gh isn't signed in. First card: R1130-01.
 - OPS, `https://debaser.site/admin/ops` (Luke's account only: the one in SCREENS_OWNER_ID; Luke, 2026-11-30: "Admin page on
-  the site (Recommended)"). It opens with LIVE (1 January): one line of verdict, what waits on him, the pieces being built
+  the site (Recommended)"). Its way in is the OPS key at the end of the top bar, which only the owner sees (`SiteNav.tsx`, 1 January). It opens with LIVE (1 January): one line of verdict, what waits on him, the pieces being built
   and the shares of Claude, from `I:\DEBASER\sessions\live\now.json` (the coordinator writes it) and the token counts in the
   saved chats; then DONE, MACHINES (the heavy-step tool's files, the card's record, GitHub's public run list), HELD UP BY and
   the list of wishes (`sessions\live\wishes.json`). The rest is folded below it: THE BOARD of requests (the cards `npm run
