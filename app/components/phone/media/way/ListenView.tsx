@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import { useMusicPlayer } from '../../../MusicPlayerProvider';
 import FindListen from './FindListen';
-import { useHearing } from './hear';
+import type { Hearing } from './hear';
 import HearingNow, { NowLine } from './HearingNow';
 import { keepPart, keptNow } from './kept';
 import Music from './Music';
@@ -25,7 +25,7 @@ const PARTS: readonly { id: ListenPart; label: string; explain: string }[] = [
 const isPart = (value: string | undefined): value is ListenPart => PARTS.some((each) => each.id === value);
 
 /** LISTEN: a touch and it plays, in the site's one player; the line above the foot holds what is on. */
-export default function ListenView({ chosen, onDoors }: { /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
+export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing: Hearing; /** Gone on with from the doors: it is open at once. */ goes?: Sound; /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
   const [part, setPart] = useState<ListenPart>(() => {
     const kept = keptNow().parts.listen;
     return isPart(kept) ? kept : 'music';
@@ -36,7 +36,6 @@ export default function ListenView({ chosen, onDoors }: { /** Come in by the thr
   const [open, setOpen] = useState<{ sound: Sound | null } | null>(null);
   const [video, setVideo] = useState<{ now: Now; near: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
-  const hearing = useHearing();
   const player = useMusicPlayer();
   const { playing, toggle } = player;
 
@@ -58,6 +57,12 @@ export default function ListenView({ chosen, onDoors }: { /** Come in by the thr
       return null;
     });
   }, []);
+  // (A level of its own, entered after the door's: back leads to the list.)
+  useEffect(() => {
+    if (goes === undefined) return;
+    const timer = window.setTimeout(() => setOpen({ sound: goes }), 0);
+    return () => window.clearTimeout(timer);
+  }, [goes]);
   const seen = useRef<Now | null>(null);
   useEffect(() => {
     seen.current = video?.now ?? null;

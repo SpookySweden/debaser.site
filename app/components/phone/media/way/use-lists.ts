@@ -94,9 +94,10 @@ export function useList<T extends Thing = Watch>(key: string | null, ask: Ask<T>
 }
 
 /** Films or series: TMDB's popular ones, or those of a name (`/api/web/films`, the desktop's own MOVIES and SHOWS). */
-export async function askFilms(part: 'movies' | 'shows', words: string, page: string | null, signal: AbortSignal, source: 'tmdb' | 'youtube' | 'archive' = 'tmdb'): Promise<Page> {
+export async function askFilms(part: 'movies' | 'shows', words: string, page: string | null, signal: AbortSignal, source: 'tmdb' | 'youtube' | 'archive' = 'tmdb', decade: number | null = null): Promise<Page> {
   const params = new URLSearchParams({ part, source });
   if (words !== '') params.set('q', words);
+  if (decade !== null) params.set('decade', String(decade));
   if (page !== null) params.set('page', page);
   const answer = await fetch(`/api/web/films?${params.toString()}`, { credentials: 'omit', signal });
   const body = (await answer.json().catch(() => null)) as { items?: WebItem[]; next?: string | null; problem?: string | null } | null;

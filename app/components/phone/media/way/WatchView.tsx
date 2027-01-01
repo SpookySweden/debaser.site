@@ -30,7 +30,7 @@ function nearOf(thing: Watch, among: readonly Watch[]): Watch[] {
 }
 
 /** WATCH: KINO, YOUTUBE and ALL, each made for how one looks for that sort of thing. */
-export default function WatchView({ chosen, onDoors }: { /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
+export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with from the doors: it plays at once. */ goes?: Now; /** Come in by the three doors just now: back leads to them. */ chosen: boolean; onDoors: () => void }) {
   const [part, setPart] = useState<WatchPart>(() => {
     const kept = keptNow().parts.watch;
     return isPart(kept) ? kept : 'kino';
@@ -54,6 +54,11 @@ export default function WatchView({ chosen, onDoors }: { /** Come in by the thre
       return null;
     });
   }, []);
+  useEffect(() => {
+    if (goes === undefined) return;
+    const timer = window.setTimeout(() => play(goes, []), 0);
+    return () => window.clearTimeout(timer);
+  }, [goes, play]);
   const playing = useRef<Now | null>(null);
   useEffect(() => {
     playing.current = now?.now ?? null;
