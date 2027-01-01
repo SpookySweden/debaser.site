@@ -398,8 +398,8 @@ export type Visit = {
   lean?: number;
   /** NEAR WAYS: on the way to the planet followed by the wheel, or back out from it (`world-way.ts`). */
   way?: WorldWay;
-  /** THE PICKER: the world of the same system one is flying back out from, to its sun (`world-way.ts` flyFromWorld). */
-  left?: number;
+  /** THE PICKER: on a flight from one of this system's worlds: which, and where the camera stood from it as it set off (`world-way.ts`): the world goes round its sun, and the view sets off along with it. */
+  left?: { planet: number; x: number; y: number; z: number };
   /** NEAR WAYS: the pitch the view is coming to in the gulf (a hand's drag ends it). */
   level?: number;
   /** FOLLOW AN EYE WORLD (`flights.ts` keepEye): how fast the view turns and tips to keep up with it now (radians a second). */

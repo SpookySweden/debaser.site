@@ -45,7 +45,7 @@ const OUT = 'Temp/shots/worlds';
     const box = document.querySelector('[data-system-list]');
     if (box === null) return null;
     const r = box.getBoundingClientRect(), foot = document.querySelector('[data-cyclical-readout]')?.getBoundingClientRect(), name = box.querySelector('.system-name'), line = [...box.querySelectorAll('.system-line')].find((e) => e.getClientRects().length > 0);
-    return { up: box.dataset.up === 'yes', opacity: Number(getComputedStyle(box).opacity), x: r.x, y: r.y, r: r.right, b: r.bottom, foot: foot?.top ?? null, tight: box.dataset.tight, scrolls: box.dataset.scrolls !== undefined, cards: [...box.querySelectorAll('[data-system-card]')].map((c) => c.innerText.replace(/\n/g, ' | ')), picked: box.querySelector('[aria-current="true"]')?.closest('[data-system-card]')?.dataset.systemCard ?? null, name: parseFloat(getComputedStyle(name).fontSize), line: line === undefined ? 0 : parseFloat(getComputedStyle(line).fontSize), focus: document.activeElement?.closest('[data-system-card]')?.dataset.systemCard ?? null, moons: box.querySelectorAll('.system-moon').length };
+    return { up: box.dataset.up === 'yes', opacity: Number(getComputedStyle(box).opacity), x: r.x, y: r.y, r: r.right, b: r.bottom, foot: foot?.top ?? null, tight: box.dataset.tight, scrolls: box.dataset.scrolls !== undefined, more: box.querySelector('[data-system-more]')?.innerText ?? '', tall: Math.round(r.height), cards: [...box.querySelectorAll('[data-system-card]')].map((c) => c.innerText.replace(/\n/g, ' | ')), picked: box.querySelector('[aria-current="true"]')?.closest('[data-system-card]')?.dataset.systemCard ?? null, name: parseFloat(getComputedStyle(name).fontSize), line: line === undefined ? 0 : parseFloat(getComputedStyle(line).fontSize), focus: document.activeElement?.closest('[data-system-card]')?.dataset.systemCard ?? null, moons: box.querySelectorAll('.system-moon').length };
   });
   const wait = async (holds, most = 30_000) => { const from = Date.now(); for (;;) { const now = await list(); if (holds(now)) return now; if (Date.now() - from > most) return null; await sleep(200); } };
   // In, as the drive of MARK AND GO goes: a few rolls at a spot, then the + key, which goes in to the galaxy nearest the middle; then rolled in till a sun is come to and says what it has.
@@ -71,12 +71,14 @@ const OUT = 'Temp/shots/worlds';
     ask(`its words are large enough (${now.name}, ${now.line})`, now.name >= 16 && now.line >= 13);
     ask('it stands over the corner words, in the window', now.y >= 0 && now.b <= (now.foot ?? TALL) && now.r < WIDE);
     ask('the sun is the one picked', now.picked === 'sun');
+    const before = now;
     const cards = await page.locator('[data-system-key="world"]:not([disabled])').count(), to = Math.min(1, cards - 1);
     const key = page.locator('[data-system-key="world"]:not([disabled])').nth(to);
     await key.hover(); await sleep(900); await shot('pointed');
     await key.click(); now = await wait((l) => l !== null && l.picked !== 'sun' && l.up);
     ask(`a card pressed is gone to (${now?.picked})`, now !== null); await sleep(9000); await shot('world'); now = await list();
-    ask('its card is open and the list stands', now.up && /OUT/.test(now.cards.join()) && /YEARS/.test(now.cards.join()));
+    ask('its card is open and the list stands', now.up && /OUT/.test(now.more) && /YEARS/.test(now.more));
+    ask(`no card has moved (${before.y}, ${now.y})`, before.y === now.y && before.tall === now.tall);
     if (now.moons > 0) { await page.locator('.system-moon').first().click(); await sleep(4000); await shot('moon'); ask('a moon is ringed', (await page.locator('.system-moon[aria-pressed="true"]').count()) === 1); }
     // The keyboard: in, down, there, out.
     await page.keyboard.press('l'); await sleep(200); now = await list(); ask(`L goes into the list (${now.focus})`, now.focus !== null);

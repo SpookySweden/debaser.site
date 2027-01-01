@@ -105,6 +105,18 @@ function sayAll(galaxy: StarState, k: number, values: Values, home: Homed | null
   return { k, name: system.name, line: `${sunWords(classOf(heatOf(galaxy, k, system.heat)), look)}${second} · ${worldsWords(worlds.length)}`, worlds, picked: -1, moon: -1, up: false };
 }
 
+/** Whether what the view is on is in the picture just made; on the way to it that is not asked. */
+function lookedAtDrawn(galaxy: StarState, k: number): boolean {
+  const { visit } = galaxy;
+  return visit === null || visit.arrive < 1 || !Number.isNaN(visit.planet < 0 ? galaxy.lastX[k] : galaxy.pickX[visit.planet]);
+}
+
+/** Whether what is under a hand ([system, world]) wears its whole name in the sky just now. */
+export function saysName(galaxy: StarState, under: readonly [number, number] | null): boolean {
+  const it = OF.get(galaxy);
+  return under !== null && it !== undefined && pickerHas('names') && it.shown > 0 && under[0] === it.k;
+}
+
 /** Once a picture, before its names: what is read, and how far it has come. `near`: in the system or at a world of it (`scaleOf` 2 or 3); `edits`: the EDIT card's count of changes. */
 export function pickerStep(galaxy: StarState, values: Values, near: boolean, still: boolean, edits: number, home: Homed | null = null): Picker {
   const it = pickerOf(galaxy), k = PICKER_SET.hushed ? -1 : readHere(galaxy, values);
@@ -112,7 +124,8 @@ export function pickerStep(galaxy: StarState, values: Values, near: boolean, sti
   it.clock = galaxy.clock;
   if (k >= 0 && k !== it.k) Object.assign(it, { k, shown: -1, over: -2, moon: -1 });
   if (galaxy.visit !== it.visit) [it.visit, it.moon] = [galaxy.visit, -1];
-  const wanted = k >= 0 && near;
+  // (Come to, and not drawn: there is nothing here to read.)
+  const wanted = k >= 0 && near && lookedAtDrawn(galaxy, k);
   if (still) it.shown = wanted ? 1 : -1;
   else if (wanted) it.shown = Math.min(1, it.shown + dt / (it.shown < 0 ? COMES.after : COMES.over));
   else it.shown = it.shown > 0 ? Math.max(0, it.shown - dt / COMES.over) : -1;

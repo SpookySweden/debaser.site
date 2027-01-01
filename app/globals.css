@@ -237,8 +237,12 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 .system-key[aria-current='true'] .system-name {
   color: var(--color-hardware);
 }
+/* (Two facts, and where any world here has moons their line and its rows of letters: the room is there whatever is picked.) */
 .system-more {
+  box-sizing: content-box;
+  min-height: calc(2 * 1.35 * var(--text-system-line) + min(var(--moon-rows, 0), 1) * 1.35 * var(--text-system-line) + var(--moon-rows, 0) * var(--spacing) * 7);
   padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  border-top: var(--border-width-line) solid var(--color-ink-bar);
 }
 .system-fact {
   display: flex;
@@ -246,14 +250,11 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   column-gap: calc(var(--spacing) * 3);
 }
 .system-moons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--spacing);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .system-moon {
-  min-width: calc(var(--spacing) * 7);
-  min-height: calc(var(--spacing) * 7);
+  height: calc(var(--spacing) * 7);
   font-size: var(--text-system-name);
   color: var(--color-sun);
   cursor: pointer;

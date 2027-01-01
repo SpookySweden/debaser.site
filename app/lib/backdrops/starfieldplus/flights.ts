@@ -28,6 +28,7 @@ export function flightSeconds(far: number, same: boolean): number {
   return same ? FLIGHT_SHORTEST + (FLIGHT_SECONDS - FLIGHT_SHORTEST) * (far / FLIGHT_NEAR) : FLIGHT_SECONDS;
 }
 
+const leavesAt: Vec = { x: 0, y: 0, z: 0 };
 export function goTo(state: StarState, k: number, values: Values, planet = -1, rolled = false): void {
   const rush = rushMode(values) || state.rushing;
   const system = state.systems[k];
@@ -37,6 +38,12 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
   const same = was !== null && was.system === k;
   // (THE HOLE IS FAR: on the way to it the zoom is told in the hole's own small unit: a hundred million of those is no zoom of a sun's.)
   const keeps = same && was.planet === planet && was.heart?.truly === undefined;
+  // (THE PICKER: where one stands from the world one leaves, before it has gone on.)
+  let leaves: Visit['left'] | null = null;
+  if (same && was.planet >= 0 && was.planet !== planet && was.heart === undefined) {
+    visitTarget(state, was, leavesAt);
+    leaves = { planet: was.planet, x: camera.x - leavesAt.x, y: camera.y - leavesAt.y, z: camera.z - leavesAt.z };
+  }
   // G1: the camera goes into this system's ruler now, so the flight starts from where it is in the numbers it ends in.
   if (!same) syncRuler(state, visitAt, starsOf(state) === 1 ? -1 : k);
   // Coming in from where the camera is: the orbit starts on the near side, a little above.
@@ -70,7 +77,7 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     // (A flight from another system by how far it is in the galaxy; one inside the system by the system's own numbers.)
     const far = Math.hypot(visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z) / (same ? 1 : state.ruler.g);
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
-    if (same && planet < 0 && was.planet >= 0) state.visit.left = was.planet;
+    if (leaves !== null) state.visit.left = leaves;
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
   // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's
@@ -109,7 +116,7 @@ export function endFlight(state: StarState, values: Values): void {
   const [dx, dy, dz] = [visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z];
   const zoom = Math.max(zoomLeast(state, visit, values), off());
   // (The view only turns the rest of the way to face it.)
-  state.visit = { ...visit, yaw: Math.atan2(dx, dz), pitch: clampPitch(Math.atan2(dy, Math.hypot(dx, dz))), zoom, shown: zoom, swing: 0, from: poseOf(camera), arrive: 0, seconds: END_SECONDS, clicked: false };
+  state.visit = { ...visit, yaw: Math.atan2(dx, dz), pitch: clampPitch(Math.atan2(dy, Math.hypot(dx, dz))), zoom, shown: zoom, swing: 0, from: poseOf(camera), arrive: 0, seconds: END_SECONDS, clicked: false, left: undefined };
 }
 const END_SECONDS = 1.2;
 

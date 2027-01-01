@@ -43,7 +43,7 @@ import { GALAXY_MAP } from '../starfieldplus/posts';
 import { PICKER, PICKER_SET, pickerHas } from '../starfieldplus/picker';
 import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, type SystemSays } from '../system-list';
 import { drawNames } from './system-names';
-import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld } from './system-says';
+import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld, saysName } from './system-says';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
@@ -3095,6 +3095,8 @@ export const omegaEngine: Engine<OmegaState> = {
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
     if (state.rung !== 'galaxy' || state.galaxy === null) return null;
+    // (THE PICKER: what wears its name in the sky needs no second one by the pointer.)
+    if (saysName(state.galaxy, bodyUnder(state.galaxy, x, y))) return null;
     // (A sun or a world that has come under the hand since is what lies there now.)
     const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);
     return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
