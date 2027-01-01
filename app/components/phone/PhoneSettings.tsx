@@ -11,12 +11,12 @@ import { useAuth } from '../AuthProvider';
 import NotificationSwitches from '../NotificationSwitches';
 import PhonePings from './PhonePings';
 
-/** Where each LAYOUT choice lands: the desktop board for DESKTOP VIEW, this screen again for the others (to see it on). */
+/** Where each LAYOUT choice lands: the desktop board for DESKTOP VIEW, this screen again for the others, in the layout chosen (the switch takes AUTOMATIC on to THE DISC). */
 const afterChoice = (choice: LayoutChoice): string => (choice === 'desktop' ? '/forum' : `${PHONE_ROOT}/settings`);
 
 /**
  * SETTINGS on the phone (SPEC-android-app.md, step 2): the theme, the same 19 the desktop's PREFERENCES offers and the same
- * choice (it follows the account the same way), and LAYOUT (R1201-18): AUTOMATIC, PHONE VIEW or DESKTOP VIEW for this
+ * choice (it follows the account the same way), and LAYOUT (R1201-18): AUTOMATIC, OLDER PHONE VIEW or DESKTOP VIEW for this
  * browser, the same choice as PREFERENCES' LAYOUT row on the desktop, here with its sentences in full.
  *
  * Step 9b, the rest of PREFERENCES that changes something on a phone: NOTIFICATIONS (the desktop's own switches, saved to

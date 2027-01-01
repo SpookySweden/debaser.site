@@ -1,5 +1,9 @@
 # The phone layout (`/m`)
 
+**Since 2027-01-01 a phone gets THE DISC by default (`docs/disc.md`), which lays these same screens on a record.** This layout is
+whole and opens with LAYOUT, OLDER PHONE VIEW. Where a line below says that AUTOMATIC or a phone goes to `/m/...`, AUTOMATIC now
+goes to the same page under `/m/disc`; one line puts it back (`AUTOMATIC_OPENS`, `app/lib/phone/layout-choice.ts`).
+
 The phone's own screens, for card R1130-71 (`SPEC-android-app.md`, the plan Luke OK'd on 2026-11-30: "One site, phone
 layout", "OS home plus a thumb bar", first areas "Media, music, rooms"). One site: the same accounts, data, rules and
 server routes as the desktop. Only the drawing differs. The android lane owns `app/m/**`, `app/components/phone/**`,
@@ -38,11 +42,11 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   computer ... It stays on the desktop for now"), and an `/m` address no place owns shows NOTHING HERE with GO HOME. These
   links are Next `Link`s, a move inside the page, so a song playing carries on. When a step draws a screen, its folder
   (`app/m/media/`) takes the address over and its key joins `BUILT` in `destinations.ts`.
-- **LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP VIEW** (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices
+- **LAYOUT: AUTOMATIC, OLDER PHONE VIEW, DESKTOP VIEW** (PHONE VIEW until 2027-01-01; R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices
   default, they can still acess desktop view through browser settings, make it an option in preferances too tho").
   One cookie, `debaser-layout`, read by the proxy before any page is made (`app/lib/phone/layout-choice.ts`):
-  AUTOMATIC is no cookie (the default: follows what the browser reports); PHONE VIEW is `phone-always` (the phone
-  view in this browser even with "Desktop site" ticked); DESKTOP VIEW is `desktop`. An old `phone` (PHONE VIEW
+  AUTOMATIC is no cookie (the default: follows what the browser reports; a phone gets THE DISC); OLDER PHONE VIEW is
+  `phone-always` (this layout, `/m`, in this browser even with "Desktop site" ticked); DESKTOP VIEW is `desktop`. An old `phone` (PHONE VIEW
   pressed before R1201-18, when it beat the browser's own box) is read as AUTOMATIC, so nobody is stuck on the phone
   view with "Desktop site" ticked. Written by `/m/switch?to=auto|phone|desktop|phone-view&next=...`
   (`app/m/switch/route.ts`; AUTOMATIC takes the cookie away), kept a year. `next` is only ever an address on this site.
@@ -71,20 +75,20 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 - **LAYOUT in PREFERENCES** (R1201-18 commit 3; `app/components/phone/LayoutChoiceRow.tsx`, one import and one element in
   `PreferencesWindow.tsx`): one line directly under BACKGROUND, above CURSOR, at every width: `LAYOUT [ AUTO ] [ PHONE ]
   [ DESKTOP ]`. The full names wrapped to two lines in the 384px window (+67px, measured), so the keys show `short`
-  (`layout-options.ts`) and keep AUTOMATIC / PHONE VIEW / DESKTOP VIEW as their names; the sentences and "Kept in this
+  (`layout-options.ts`) and keep AUTOMATIC / OLDER PHONE VIEW / DESKTOP VIEW as their names; the sentences and "Kept in this
   browser only" are each key's EXPLAIN words. The one on is filled and `aria-current`. PHONE VIEW opens the phone HOME
   (the board stays a desktop page); AUTO and DESKTOP stay on the page. Proof: `drive-phone-layout.cjs --only=preferences`.
 - **PHONE VIEW** (`app/components/phone/PhoneViewKey.tsx`): the way back, beside the account door in every desktop
   window's title bar (`SiteWindow.tsx`: one import, one element; not in `ProfileControl`, whose wrapper is hidden at
   the 1280 width a phone shows the desktop at). Shown on a touch screen only (`pointer-coarse`), so a computer never
   sees it; hidden while FILL WINDOW hides the title bar. It goes to `/m/switch?to=phone-view&next=/m`: AUTOMATIC on a
-  browser that reports a phone (that already means the phone view, and leaves "Desktop site" working), PHONE VIEW on
+  browser that reports a phone (that already means THE DISC, and leaves "Desktop site" working), PHONE VIEW on
   anything else (a tablet or a touch laptop, where AUTOMATIC would mean the desktop).
 - **One visit on the desktop** (`desktopOnce` in `forward.ts`: `?layout=desktop`): the proxy leaves that address alone
   and nothing is saved. ACCOUNT's PROFILE AND SECURITY and GET IT BACK use it, as does WATCH on MEDIA's KINO and server title cards: an errand
   on a desktop page must not switch the whole browser.
 - **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): DESKTOP VIEW never,
-  PHONE VIEW always, AUTOMATIC when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
+  OLDER PHONE VIEW always, AUTOMATIC (to the same page under `/m/disc`, `layoutForward`) when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
   User-Agent, Cookie, Sec-CH-UA-Mobile`) only from an address whose phone screen is BUILT: today the bare front door
   `/` (to `/m`), `/account` (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table
   below). `/forum` since step 8a only as the plain board (FORUM below); a window that opens over it goes to that
@@ -115,7 +119,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   that are not screens (`PHONE_ROUTES`: `/m/switch`, which must save a computer's choice, and `/m/queue`). A bot is
   moved like a computer. Held by `Temp/check-phone-parity.cjs` and `scripts/drive-phone-layout.cjs` section 6
   (`--only=computer`). The tools ask `/m` as a phone: `npm run read` with no `--ua`, `npm run shot` (the PHONE cookie),
-  and the phone drives warm up `/m` with the cookie.
+  and the phone drives open `/m` with the cookie
+  (`olderPhone` in `scripts/browser.cjs`): without it a phone is sent on to THE DISC, which is also what `npm run read` then reads.
 - **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
   there: it is `307 /forum` with `Cache-Control: s-maxage=31536000` and no `Vary: User-Agent`, safe only because
   nothing between (Cloudflare reports DYNAMIC) keeps it. A cache that kept it would hand a phone the computer's answer;

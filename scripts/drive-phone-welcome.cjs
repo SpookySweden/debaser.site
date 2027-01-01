@@ -67,7 +67,7 @@ async function across(page) {
 /** A fresh phone browser (nothing kept), optionally seeded before its first look at /m. */
 async function fresh(browser, seed = null) {
   const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
-  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ storageState: require('./browser.cjs').olderPhone(BASE), viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
   await context.route(outside, (route) => route.abort());
   // A scripted browser is not welcomed unless it asks (welcome.ts, the desktop tour's `automatedWithoutTour`): this
   // drive asks, as drive-first-visit does. Next's dev badge sits over the sheet's bottom-left key (SKIP) in a dev build only.

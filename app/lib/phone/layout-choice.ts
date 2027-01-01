@@ -7,9 +7,9 @@ import { PHONE_ROOT } from './paths';
  * browser or server calls here.
  *
  * Three choices:
- * - AUTO (the default, no cookie): follows what the browser reports. A phone gets the phone view; a computer, a tablet, or
- *   a phone with its browser's "Desktop site" ticked gets the desktop.
- * - PHONE: always the phone view in this browser, even with "Desktop site" ticked (cookie `phone-always`).
+ * - AUTO (the default, no cookie): follows what the browser reports. A phone gets THE DISC (AUTOMATIC_OPENS below); a
+ *   computer, a tablet, or a phone with its browser's "Desktop site" ticked gets the desktop.
+ * - PHONE: always the older phone layout at /m in this browser, even with "Desktop site" ticked (cookie `phone-always`).
  * - DESKTOP: always the desktop in this browser (cookie `desktop`).
  *
  * Before R1201-18 the cookie held `phone` (PHONE VIEW pressed) and that beat the browser's own "Desktop site" box. An old
@@ -19,6 +19,15 @@ import { PHONE_ROOT } from './paths';
 export const LAYOUT_COOKIE = 'debaser-layout';
 
 export type LayoutChoice = 'auto' | 'phone' | 'desktop';
+
+/** What AUTOMATIC opens on a phone: `disc`, THE DISC (docs/disc.md), or `m`, the older phone layout (docs/phone.md). */
+export type PhoneDoor = 'disc' | 'm';
+
+/**
+ * THE WAY BACK: this one word. `'m'` puts every phone on AUTOMATIC on the older layout at /m again, the words of the LAYOUT
+ * choice included; nothing else has to change (`layoutForward` in forward.ts, layout-options.ts). Since 2027-01-01: `'disc'`.
+ */
+export const AUTOMATIC_OPENS: PhoneDoor = 'disc';
 
 /**
  * What a switch may be asked for: a choice, or `phone-view`, the desktop title bar's PHONE VIEW key, which saves AUTO on a

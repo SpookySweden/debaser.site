@@ -1,4 +1,5 @@
-import type { LayoutChoice } from './layout-choice';
+import { discAddress } from '../disc/address';
+import { AUTOMATIC_OPENS, type LayoutChoice, type PhoneDoor } from './layout-choice';
 import { PHONE_ROOT } from './paths';
 import { phoneWindowAddress } from './window-words';
 
@@ -259,6 +260,24 @@ export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardA
   // A word the phone screen would drop keeps the desktop page, whoever asks (a shared link opens what it pointed at).
   if (!queryFitsPhone(rule, search)) return null;
   return `${target}${search}`;
+}
+
+/**
+ * Where the site sends a request from a phone, or null to leave it: what `proxy.ts` and the LAYOUT switch ask. PHONE VIEW
+ * goes where `phoneForward` says, to the older layout at /m. AUTOMATIC goes to that same screen on THE DISC
+ * (`/m/disc/thread/x` for `/m/thread/x`: the same parts, the same words), or to /m where the record has no such screen.
+ *
+ * An address already under /m is a link too (a ping's, the asleep page's, one shared from a phone, a saved bookmark, the
+ * Android app's start), so on AUTOMATIC it goes to the record as well. Nothing is ever sent on twice: an address on the
+ * record is never forwarded, and every forward to the record is straight there. `opens` is AUTOMATIC_OPENS, the way back.
+ */
+export function layoutForward(ask: ForwardAsk, opens: PhoneDoor = AUTOMATIC_OPENS): string | null {
+  const older = phoneForward(ask);
+  if (ask.choice !== 'auto' || opens !== 'disc') return older;
+  if (older !== null) return discAddress(older) ?? older;
+  if (!ask.mobile || ask.bot) return null;
+  if (new URLSearchParams(ask.search).get(STAY_ON_DESKTOP.key) === STAY_ON_DESKTOP.value) return null;
+  return discAddress(`${ask.pathname}${ask.search}`);
 }
 
 /**

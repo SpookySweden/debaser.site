@@ -494,8 +494,9 @@
   background: var(--disc-dye);
 }
 
+/* The tabs are on the dial. A row the dial doesn't carry (FORUM's sort, and how far back TOP looks) says so, and stays. */
 .disc-page :is(.phone-title-line, .phone-music-tabs),
-.disc-page .phone-media-chips > button:not([aria-haspopup]) {
+.disc-page .phone-media-chips:not([data-disc-shows]) > button:not([aria-haspopup]) {
   display: none;
 }
 

@@ -525,7 +525,7 @@ check('a computer asking for a phone address goes to the desktop page that shows
   // The proxy asks about /m at all.
   const proxySource = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
   assert.match(proxySource, /'\/m', '\/m\/:path\*'/);
-  assert.match(proxySource, /phoneForward\(ask\) \?\? desktopForward\(ask\)/);
+  assert.match(proxySource, /layoutForward\(ask\) \?\? desktopForward\(ask\)/);
 });
 
 assert.ok(existsSync(path.join(OUT, 'phone', 'paths.js')));

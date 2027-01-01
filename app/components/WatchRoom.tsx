@@ -79,7 +79,7 @@ import { pictureStyle, shapeFrom, stageStyle, videoShape, WIDE } from '../lib/wa
 import { stageBkgOn, stageBkgOnServer, subscribeToStageBkg } from '../lib/ui/stage-bkg';
 import { fullscreenBox } from '../lib/ui/whole-site-fullscreen';
 import { siteFullscreenWorks, withoutFullscreen } from '../lib/ui/floating-player';
-import { StageBackdrop } from './backdrops/Backdrops';
+import { StageBackdrop } from './backdrops/LazyBackdrops';
 import StageKey from './StageKey';
 import { noteRoomStart, roomStartFor } from '../lib/watch/room-start';
 import { streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';

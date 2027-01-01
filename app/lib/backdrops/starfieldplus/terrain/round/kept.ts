@@ -21,6 +21,8 @@ export class Kept {
   constructor(readonly most: number, private readonly gone: ((name: string) => void) | null = null, private readonly needed: ((name: string) => boolean) | null = null) {}
   get size(): number { return this.all.size; }
   has(name: string): boolean { return this.all.has(name); }
+  /** How many bytes one of them holds (0: it isn't here). */
+  weight(name: string): number { return this.all.get(name)?.bytes ?? 0; }
   /** Asked for: it is the last to go now. */
   get(name: string): Square | null { const k = this.all.get(name); if (k === undefined) return null; this.all.delete(name); this.all.set(name, k); return k.S; }
   delete(name: string): boolean { const k = this.all.get(name); if (k === undefined) return false; this.bytes -= k.bytes; return this.all.delete(name); }
