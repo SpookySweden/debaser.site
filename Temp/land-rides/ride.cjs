@@ -42,9 +42,16 @@ else {
   const dirs = {};
   for (const [side, commit] of [['was', was], ['now', is]]) {
     const dir = (dirs[side] = fs.mkdtempSync(path.join(os.tmpdir(), `land-ride-${side}-`)));
-    // (Without a shell: the laptop has no bash. tar is run inside the folder, so no drive letter reaches it.)
-    execFileSync('git', ['-C', ROOT, 'archive', '-o', path.join(dir, 'tree.tar'), commit, 'app/lib', 'tsconfig.json', 'package.json']);
-    execFileSync('tar', ['-xf', 'tree.tar'], { cwd: dir });
+    // (By git alone: a worker need not have a shell or tar.)
+    const git = (a, input) => execFileSync('git', ['-C', ROOT, ...a], { input, maxBuffer: 1 << 30 });
+    const names = git(['ls-tree', '-r', '--name-only', commit, '--', 'app/lib', 'tsconfig.json', 'package.json']).toString().split('\n').filter(Boolean);
+    const out = git(['cat-file', '--batch'], names.map((n) => `${commit}:${n}\n`).join(''));
+    for (let o = 0, i = 0; i < names.length; i += 1) {
+      const end = out.indexOf(10, o), bytes = Number(out.subarray(o, end).toString().split(' ')[2]), to = path.join(dir, names[i]);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, out.subarray(end + 1, end + 1 + bytes));
+      o = end + 2 + bytes;
+    }
     for (const bench of ['soft-landing', 'worlds-let-go', 'even-wheel', 'no-hitch', 'land-rides']) fs.cpSync(path.join(ROOT, 'Temp', bench), path.join(dir, 'Temp', bench), { recursive: true });
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
   }
