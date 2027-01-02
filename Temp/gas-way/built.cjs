@@ -1,5 +1,5 @@
 // THE SITE BUILT IN A COPY OF ITS OWN, for opening the real page: a commit's files, mock data (nothing of it can reach the live database), and the sky's thread told to leave its state where a drive can read it.
-//   node Temp/gas-way/built.cjs <folder outside the repo> <commit> [--on: the gas way's switch on, in that copy alone]      Some minutes. Then page-drive.cjs and page-memory.cjs.
+//   node Temp/gas-way/built.cjs <folder outside the repo> <commit> [--on: the gas way's switch on, in that copy alone, where the commit has it off]      Some minutes. Then page-drive.cjs and page-memory.cjs.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { execFileSync, spawnSync } = require('node:child_process'), ROOT = path.join(__dirname, '..', '..');
 const [to, commit] = process.argv.slice(2), dir = path.resolve(to ?? '');
@@ -20,7 +20,7 @@ if (require.main === module) {
   const head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
   put('app/lib/backdrops/cyclical/dive.ts', head, `${head}\n  (globalThis as unknown as { __gas?: unknown }).__gas = { state, go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), dive: (dot: number) => dive(state, dot, values, env), gas: (k: number, p: number) => gasKnown(state.galaxy!.systems, k, p) };`);
   put('app/lib/backdrops/cyclical/dive.ts', "import { HOME } from './home-switch';", "import { HOME } from './home-switch';\nimport { gasKnown } from '../starfieldplus/gas/live';");
-  if (process.argv.includes('--on')) put('app/lib/backdrops/starfieldplus/gas/way.ts', 'GAS_WAY = { on: false }', 'GAS_WAY = { on: true }');
+  if (process.argv.includes('--on')) put('app/lib/backdrops/starfieldplus/gas/way.ts', 'GAS_WAY = { on: false', 'GAS_WAY = { on: true');
   // (Main's own page has no gas way: there the hook does without.)
   if (!fs.existsSync(path.join(dir, 'app/lib/backdrops/starfieldplus/gas/live.ts'))) { const f = path.join(dir, 'app/lib/backdrops/cyclical/dive.ts'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace("\nimport { gasKnown } from '../starfieldplus/gas/live';", '').replace(', gas: (k: number, p: number) => gasKnown(state.galaxy!.systems, k, p)', '')); }
   const t = Date.now(), made = spawnSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], { cwd: dir, env, encoding: 'utf8', maxBuffer: 1e9 });
