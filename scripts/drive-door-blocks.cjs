@@ -1,17 +1,18 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The blocks of the one-page profile (app/components/door/blocks/**), driven against a LOCAL mock dev server only, a part at a time:
- *   node Temp/run-mock-drive.cjs scripts/drive-door-blocks.cjs --part <phone|desk|real|song|theirs|notes> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door-blocks.cjs --part <phone|desk|real|song|theirs|notes|cover> [--theme dark|default]
  *
  *   phone   one's own page in the sketch: a block written in, sized, moved by key and by finger, added, taken off, a look, UNDO, loaded again
  *   desk    the same on a desktop: pulled with the mouse to a cell, pulled larger by its corner, on a page that lets the background through
  *   real    with an account (`?try=real`): an arrangement made on the older page is kept whole, and what is changed is on the profile
  *   song    a song begins by itself only where its owner and the visitor both have that on, never for one from Apple, never twice
- *   notes   what is said at the head of one's own page (KEPT, and what did not work) covers none of its words, and moves nothing
+ *   cover   the cover of a song from Apple comes by its number, and the coloured square stands without one; the name has the room there is
+ *   notes   what is said at the head of one's own page (KEPT, and what did not work) covers none of its words or keys, and moves nothing
  *   theirs  somebody else's page: their look or one's own, nothing empty shown, nothing that can be changed
  * Pictures: Temp/shots/door-blocks/. Everybody in them is made up.
  */
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { phone: phoneOf, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
 
@@ -100,6 +101,13 @@ const noted = (page) => page.evaluate(() => {
     if ([...range.getClientRects()].some(over)) covered.push(on.data.trim().slice(0, 30));
   }
   for (const each of document.querySelectorAll('.door-person textarea')) if (over(each.getBoundingClientRect())) covered.push(each.value);
+  // (Nor any key: those of the bar beside it, and what stands under it.)
+  for (const each of document.querySelectorAll('.door-eyes :is(a, button), .door-waits button, .door-person button')) {
+    const rect = each.getBoundingClientRect();
+    if (each.closest('.door-kept') || !each.checkVisibility() || each.matches('[data-door-change="face"]')) continue;
+    const inBar = each.closest('.door-eyes') !== null;
+    if (inBar ? rect.left < note.right - 1 && rect.right > note.left + 1 && rect.top < note.bottom - 1 && rect.bottom > note.top + 1 : over(rect)) covered.push(`KEY ${each.textContent}`);
+  }
   return { covered, note: [note.left, note.top, note.right, note.bottom].map(Math.round), bar: [Math.round(bar.top), Math.round(bar.bottom)], sideways: note.right > innerWidth };
 });
 const LONG = 'That picture did not come, and the one before it could not be put back either. Try again in a minute, or take another picture, or another song, from the list.';
@@ -115,7 +123,7 @@ async function notes(page, name) {
     await page.evaluate(() => document.activeElement.blur());
     await until(async () => (await noted(page)) !== null, 5000);
     const is = await noted(page);
-    ok(`${name}, stopped at ${at}: KEPT covers no word of the page, and nothing moves`, is !== null && is.covered.length === 0 && !is.sideways && (await top()) === before, JSON.stringify({ ...is, before, after: await top() }));
+    ok(`${name}, stopped at ${at}: KEPT covers no word and no key, and nothing moves`, is !== null && is.covered.length === 0 && !is.sideways && (await top()) === before, JSON.stringify({ ...is, before, after: await top() }));
     if (n === 2) await look(page, 'kept');
   }
 }
@@ -139,10 +147,46 @@ async function fault(page, name) {
 }
 
 const PARTS = {
+  /** The cover of a song from Apple, asked by its number when a page is shown; and its name, on one line where there is room. */
+  async cover(browser) {
+    const song = (src, title) => ({ currentVersionId: 's1', versions: [{ id: 's1', version: 1, src, title, credit: 'A BAND', note: '', createdAt: new Date().toISOString() }] });
+    const apple = 'https://audio-ssl.itunes.apple.com/itunes-assets/x/y.m4a#apple=5';
+    const picture = readFileSync(join(__dirname, '..', 'public', 'app-icon-512.png'));
+    for (const [what, src, answer] of [['from Apple', apple, 'yes'], ['from Apple, which does not answer', apple, 'no'], ['from Apple, with a cover from elsewhere', apple, 'elsewhere'], ['of our own shelf', '/drive-audio/song-1.wav', 'yes']]) {
+      for (const make of answer === 'yes' ? [phone, desk] : [phone]) {
+        const { page, context } = await make(browser, 'a', { 'drive-b': { song: song(src, 'Blue Monday') } });
+        const asked = [];
+        await context.route('**/itunes.apple.com/lookup**', (route) => {
+          asked.push(route.request().url());
+          if (answer === 'no') return route.abort();
+          return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ results: [{ artworkUrl100: `https://${answer === 'yes' ? 'is1-ssl.mzstatic.com' : 'x.example'}/a/100x100bb.jpg` }] }) });
+        });
+        await context.route('**/*.mzstatic.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: picture }));
+        await go(page, `${make === phone ? '/m/disc' : ''}/profile/drive-b?try=a`);
+        await here(page);
+        await page.evaluate(() => document.querySelector('.door-song').scrollIntoView({ block: 'center' }));
+        const comes = src === apple && answer === 'yes';
+        const is = await until(async () => { const at = await page.evaluate(() => { const img = document.querySelector('.door-song .door-cover img'); const name = document.querySelector('.door-song p strong'); return { src: img?.getAttribute('src') ?? null, seen: (img?.naturalWidth ?? 0) > 0, lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)), words: document.querySelector('.door-song .door-cover').innerText }; }); return comes && !at.seen ? null : at; }, 6000);
+        const where = make === phone ? 'phone' : 'desktop';
+        if (comes) ok(`${where}, ${what}: its large cover is there, asked once by its number`, is?.src === 'https://is1-ssl.mzstatic.com/a/400x400bb.jpg' && asked.length === 1 && /id=5&/.test(asked[0]), JSON.stringify({ is, asked }));
+        else ok(`${where}, ${what}: the coloured square with its name stands`, is?.src === null && /Blue Monday/i.test(is.words) && asked.length === (src === apple ? 1 : 0), JSON.stringify({ is, asked }));
+        ok(`${where}, ${what}: a short name is on one line`, is?.lines === 1, String(is?.lines));
+        if (comes) await look(page, `cover-${where}`);
+        await context.close();
+      }
+    }
+  },
   /** What is said at the head of one's own page, on a phone and on a desktop, with an account. */
   async notes(browser) {
     const song = { currentVersionId: 's1', versions: [{ id: 's1', version: 1, src: '/drive-audio/song-1.wav', title: 'DRIVE SONG 1', credit: 'THE DRIVE', note: '', createdAt: new Date().toISOString() }] };
-    const small_ = await phone(browser, 'real', { 'drive-c': { song, status: 'here' } });
+    for (const width of [390, 360]) {
+      const sketch = await phone(browser, 'a', {}, { width });
+      await go(sketch.page, '/m/disc/you?try=a');
+      await here(sketch.page);
+      await notes(sketch.page, `the sketch, ${width} wide`);
+      await sketch.context.close();
+    }
+    const small_ = await phone(browser, 'real', { 'drive-c': { song, status: 'here' } }, { width: 360 });
     await go(small_.page, '/m/disc/you?try=real');
     await here(small_.page);
     await notes(small_.page, 'phone');

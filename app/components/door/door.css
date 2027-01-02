@@ -876,6 +876,8 @@
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--spacing) * 2);
+  /* (As wide as the phone: then there is room in it for KEPT and UNDO as well.) */
+  margin-inline: calc(var(--spacing) * -4);
   padding: 0 calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
   font-family: var(--font-strong);
   font-size: var(--text-heading);
@@ -1157,8 +1159,8 @@ button.door-person-face {
   padding: calc(var(--spacing) * 2);
 }
 
-.door-song strong,
-.door-song span {
+/* (Only its two lines: what stands inside them, the last word with Apple's box, goes on where the word before it ends.) */
+.door-song p > * {
   display: block;
 }
 
@@ -1225,8 +1227,8 @@ button.door-person-face {
   flex: none;
 }
 
-/* In the bar at the top, which is there anyway and holds none of the page's words: it covers nothing one reads, and nothing moves when
-   it comes or goes. What did not work is said there too, grows down from it, and stands until it is shut. */
+/* In the bar at the top, which is there anyway, beside its key: it covers nothing one reads or presses, and nothing moves when it comes or
+   goes. What did not work is longer: it is said right under the bar, and stands until it is shut. */
 .door-kept {
   grid-column: 1 / -1;
   position: sticky;
@@ -1238,20 +1240,26 @@ button.door-person-face {
 
 .door-kept p {
   position: absolute;
-  inset: calc(var(--spacing-tap) * -1) 0 auto;
+  top: calc(var(--spacing-tap) * -1);
+  left: calc(var(--spacing) * -4);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(var(--spacing) * 3);
+  gap: calc(var(--spacing) * 1);
   min-height: var(--spacing-tap);
-  padding: 0 calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
+  padding-left: calc(var(--spacing) * 4);
+  white-space: nowrap;
   color: var(--dye-white);
   background: var(--dye-black);
   pointer-events: auto;
 }
 
 .door-kept p[data-door-fault] {
+  top: 0;
+  right: calc(var(--spacing) * -4);
+  gap: calc(var(--spacing) * 3);
   padding-block: calc(var(--spacing) * 2);
+  white-space: normal;
   border-bottom: var(--border-width-thick) solid var(--who);
 }
 
@@ -1458,9 +1466,15 @@ button.door-person-face {
   }
 
   /* (Here the bar's own word is far to the right of it.) */
-  .door-kept p {
+  .door-kept p,
+  .door-kept p[data-door-fault] {
+    left: 0;
     right: auto;
     max-width: 60%;
+  }
+
+  .door-eyes {
+    margin-inline: 0;
   }
 
   .door-person .door-name {

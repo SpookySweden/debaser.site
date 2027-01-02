@@ -43,7 +43,7 @@ export default function PersonTry({ userId }: { userId: string | null }) {
         <div className="door-eyes">
           {others ? <span>OTHERS SEE THIS</span> : null}
           <button type="button" className="door-word" aria-pressed={others} onClick={() => setOthers(!others)} data-door-eyes data-explain="Shows your page as everybody else sees it, or as you change it.">
-            {others ? 'MINE AGAIN' : 'SEE IT AS OTHERS DO'}
+            {others ? 'MINE AGAIN' : 'SEEN BY OTHERS'}
           </button>
         </div>
       ) : null}

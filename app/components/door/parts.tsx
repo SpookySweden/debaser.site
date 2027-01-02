@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
+import { coverOf } from '../../lib/door/lookup';
 import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
 import SongName from '../SongName';
 import { SongCover } from './LookUp';
@@ -127,9 +128,25 @@ export function useKept() {
   return { keep, note };
 }
 
+/** A song with its cover: its own, or the one Apple has for it, once that has come. */
+function useCovered(song: Song): Song {
+  const [found, setFound] = useState<{ hear: string | null; cover: string | null } | null>(null);
+  const { hear: sound, cover } = song;
+  useEffect(() => {
+    if (cover !== null) return;
+    let here = true;
+    void coverOf(sound).then((came) => (here && came !== null ? setFound({ hear: sound, cover: came }) : undefined));
+    return () => {
+      here = false;
+    };
+  }, [sound, cover]);
+  return cover === null && found !== null && found.hear === sound ? { ...song, cover: found.cover } : song;
+}
+
 /** The song somebody wears: its cover, and half a minute of it at a touch. */
 export function SongOf({ song }: { song: Song }) {
   const heard = useHeard();
+  const covered = useCovered(song);
   const [asked, setAsked] = useState(false);
   const on = song.hear === null ? asked : heard === song.hear;
   useEffect(() => hush, []);
@@ -140,7 +157,7 @@ export function SongOf({ song }: { song: Song }) {
   };
   return (
     <div className="door-song">
-      <SongCover of={song} />
+      <SongCover of={covered} />
       <button type="button" className="door-play" aria-pressed={on} onClick={press} aria-label={`${on ? 'Pause' : 'Play'} ${song.title}`} data-door-play data-explain="Plays or pauses the song on this page.">
         {on ? 'PAUSE' : 'PLAY'}
       </button>
