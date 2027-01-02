@@ -1,6 +1,6 @@
 /*
  * THE VALLEY (`?valley=1`): a second prepared world for the land's drawer, whose files lie on SERVER and not in `public/`.
- *   DOOR    only `valley=1` and `valley=brook` (and the checks' two) open it; `land=1` is what it was, and without either nobody is asked
+ *   DOOR    only `valley=1` and `valley=brook` (and the checks' two) open it; `land=show` is the prepared land's, and without either nobody is asked
  *   ASKED   each of its files goes out as /api/omega/land/<which packing>/<name>?v=<its sha>, once; a name it hasn't isn't asked for; the land's own files go out as ever
  *   SHELF   the shelf gives its own files and nothing else: no other name, no way out of the folder
  *   HEAD    the first file (kept here: `Temp/valley-sample/small.bin`) says both places to start from, each with its ground, sun and how high one comes down to
@@ -13,7 +13,7 @@ const text = (name) => fs.readFileSync(path.join(B, name), 'utf8'), run = (sourc
 const swapped = (source, from, to) => { assert.equal(source.split(from).length, 2, `the plant finds its place once: ${from}`); return source.replace(from, () => to); };
 const say = (ok, name, words) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${words}`); if (!ok) process.exitCode = 1; };
 const DOOR = text('fly-the-land.ts'), FILE = text('fly-the-land-file.ts'), NAMES = text('fly-the-land-names-valley.ts'), SHELF = text('land-shelf.ts'), VALLEY = run(NAMES), LAND = run(text('fly-the-land-names.ts'));
-const doorRight = (source) => { const { landAsked, isValley } = run(source), said = { '': null, '?land=1': 'card', '?land=soft': 'soft', '?valley=1': 'valley', '?valley=brook': 'valley-brook', '?valley=soft': 'valley-soft', '?valley=brook-soft': 'valley-brook-soft', '?valley=2': null, '?valley=': null, '?valley=toString': null }; return Object.entries(said).every(([q, key]) => landAsked(q) === key) && isValley('valley-brook') && !isValley('card') && !isValley(null); };
+const doorRight = (source) => { const { landAsked, isValley } = run(source), said = { '': null, '?land=1': null, '?land=show': 'card', '?land=soft': 'soft', '?valley=1': 'valley', '?valley=brook': 'valley-brook', '?valley=soft': 'valley-soft', '?valley=brook-soft': 'valley-brook-soft', '?valley=2': null, '?valley=': null, '?valley=toString': null }; return Object.entries(said).every(([q, key]) => landAsked(q) === key) && isValley('valley-brook') && !isValley('card') && !isValley(null); };
 async function asked(source, name) {
   const urls = [], head = Buffer.from('{"a":1}'), long = Buffer.alloc(4); long.writeUInt32LE(head.length); const was = globalThis.fetch;
   globalThis.fetch = async (url) => { urls.push(String(url)); return new Response(Buffer.concat([long, head, zlib.gzipSync(Buffer.from('land'))])); };
