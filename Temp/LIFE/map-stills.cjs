@@ -16,4 +16,5 @@ const shot = (name, f, marks, cam, what) => {
 const f = (years) => C.fOfYears(years);
 for (const [name, at] of [['a-150-million', f(1.5e8)], ['b-400-million', f(4e8)], ['c-1-billion', f(1e9)], ['d-3-billion', f(3e9)], ['e-minute-4', 0.4], ['f-minute-6', 0.6], ['g-minute-8', 0.8]]) shot(`map-${name}`, at, true, null, 'the whole map');
 shot('map-e-minute-4-plain', 0.4, false, null, 'the whole map, marks away');
-for (const [name, z] of [['h-nearer', 8], ['i-near', 40]]) { shot(`map-${name}`, f(3e9), true, { z }, 'nearer in'); shot(`map-${name}-plain`, f(3e9), false, { z }, 'the same, marks away'); }
+shot('map-b-400-million-plain', f(4e8), false, null, 'the whole map, marks away');
+for (const [name, z] of [['h-nearer', 8], ['i-near', 40], ['j-close', 120]]) { shot(`map-${name}`, f(3e9), true, { z }, 'nearer in'); shot(`map-${name}-plain`, f(3e9), false, { z }, 'the same, marks away'); }

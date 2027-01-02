@@ -54,13 +54,17 @@ function greenNow(state: CyclicalState): Lives {
   return lives;
 }
 
-/** How strong a mark is for so many green worlds: `most` and over, all of it. A galaxy near enough to have a shape wears a ring, a dot for every `each` of them. */
-export const MAP_LIFE = { most: 150, faint: 0.3, full: 0.95, ring: 6, each: 12, out: 2 } as const;
+/**
+ * How strong a mark is for so many green worlds: from `faint` to `full`, which it is at `most` and over. While life is in few galaxies each mark has arms too, `arm` of it, shorter of light the more there are and gone at `many`: the first ones are
+ * found, and a full map is not painted over. A galaxy near enough to have a shape (its half `ring` cells) wears a ring: `least` dots, and one more for every `each` of its green worlds.
+ */
+export const MAP_LIFE = { most: 150, faint: 0.55, full: 0.95, arm: 0.75, many: 5000, ring: 2, least: 4, each: 12, out: 3 } as const;
 
 /** The marks over the map: a galaxy's own cell leaning to green by how much lives there; near ones ringed. */
 export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   if (!LIFE.on || !marks) return;
-  const { green } = greenNow(state);
+  const { green, living } = greenNow(state);
+  const arm = MAP_LIFE.arm * Math.max(0, 1 - living / MAP_LIFE.many);
   const ink = dye(palette, 'emerald');
   const { w, h } = env;
   const ground = env.ground ?? 0;
@@ -74,9 +78,17 @@ export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32
     if (much < 0.5) return;
     const light = MAP_LIFE.faint + (MAP_LIFE.full - MAP_LIFE.faint) * Math.min(1, much / MAP_LIFE.most);
     const reach = zoom > 0 ? webOvalOf(state, dot, zoom).half : 0;
-    if (reach < MAP_LIFE.ring) return put(Math.round(x), Math.round(y), light);
+    if (reach < MAP_LIFE.ring) {
+      const [cx, cy] = [Math.round(x), Math.round(y)];
+      put(cx, cy, light);
+      if (arm > 0.05) for (const d of [-1, 1]) {
+        put(cx + d, cy, light * arm);
+        put(cx, cy + d, light * arm);
+      }
+      return;
+    }
     const r = reach + MAP_LIFE.out;
-    const dots = Math.max(1, Math.round(much / MAP_LIFE.each));
+    const dots = MAP_LIFE.least + Math.round(much / MAP_LIFE.each);
     for (let n = 0; n < dots; n += 1) put(Math.round(x + r * Math.sin((2 * Math.PI * n) / dots)), Math.round(y - r * Math.cos((2 * Math.PI * n) / dots)), MAP_LIFE.full);
   });
 }

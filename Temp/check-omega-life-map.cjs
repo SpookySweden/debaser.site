@@ -78,16 +78,16 @@ if (asked(2)) {
   for (let i = 0; i < cycle.matter.n; i += 97) { const line = S.galaxyLine(state.cosmos, i), life = O.lifeOf(state.cosmos, i), fate = F.fateOf(life.fate), alight = rails.f >= fate.ignite && rails.f < fate.swallow && rails.matterIn[i] !== 1; if (alight !== /GREEN WORLDS|NO WORLD GREEN YET/.test(line)) wrong += 1; }
   ok(wrong === 0, `every galaxy's hover speaks of life while it is alight, and only then (${wrong} wrong of ${Math.ceil(cycle.matter.n / 97)})`);
 }
-if (asked(3)) { const state = s.begin(0.4); const px = s.draw(state); ok(SW.LIFE.on === false && LM.lifeMapReadings(state.cosmos).length === 0 && !/GREEN WORLDS/.test(S.galaxyLine(state.cosmos, 50)) && px.length === w * h, 'nobody asks: no count, and no galaxy says a word of it'); }
+if (asked(3)) { SW.LIFE.on = false; const state = s.begin(0.4); const px = s.draw(state); ok(SW.LIFE.on === false && LM.lifeMapReadings(state.cosmos).length === 0 && !/GREEN WORLDS/.test(S.galaxyLine(state.cosmos, 50)) && px.length === w * h, 'nobody asks: no count, and no galaxy says a word of it'); }
 if (asked(4)) {
   const state = s.begin(C.fOfYears(2e9)), plain = s.draw(state);
   const over = (marks) => { const px = plain.slice(); LM.drawLifeMap(state.cosmos, marks, px, s.palette, s.env); return px; };
   say(state, SW.LIFE_SAYS.marked);
   const on = over(true), off = over(false), living = new Set(), dark = new Set();
-  const years = C.yearsAt(state.cosmos.rails.f);
-  S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y); if (px < 0 || py < 0 || px >= w || py >= h) return; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); (years - C.yearsAt(fate.ignite) > 2e8 && state.cosmos.rails.f < fate.swallow ? living : dark).add(py * w + px); });
+  const years = C.yearsAt(state.cosmos.rails.f), { cycle } = state.cosmos, kindOf = (dot) => G.specOfDot(cycle, cycle.matter, dot, G.galaxySeed(0, N, cycle.matter, dot)).kind;
+  S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y); if (px < 0 || py < 0 || px >= w || py >= h) return; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); if (fate.ignite < 0.85 && state.cosmos.rails.f < fate.swallow && GA.greenAbout(kindOf(dot), years - C.yearsAt(fate.ignite)) >= 0.5) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) living.add((py + dy) * w + px + dx); else dark.add(py * w + px); });
   const changed = on.reduce((list, c, i) => (c !== plain[i] ? [...list, i] : list), []);
-  ok(changed.length > 50 && changed.every((i) => living.has(i) || !dark.has(i)) && changed.filter((i) => living.has(i)).length > changed.length * 0.9, `${changed.length} cells are marked, all of them where a galaxy with green worlds stands (${living.size} such, ${dark.size} without)`);
+  ok(changed.length > 50 && changed.every((i) => living.has(i)), `${changed.length} cells are marked, every one at a galaxy with green worlds (${changed.filter((i) => !living.has(i)).length} astray; ${dark.size} cells hold one without)`);
   ok(off.every((c, i) => c === plain[i]), 'the key puts them away: the map of today');
 }
 if (asked(5)) {
