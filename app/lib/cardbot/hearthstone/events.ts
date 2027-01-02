@@ -80,6 +80,8 @@ export type MatchView = {
   mode: string | null;
   format: FormatName | null;
   tracked: boolean;
+  /** You are choosing which cards of your opening hand to keep: from the deal until your choice goes in. */
+  choosing: boolean;
   /** Your own turn number (each player counts their own turns). */
   turn: number;
   yourTurn: boolean | null;
@@ -474,6 +476,8 @@ export class MatchTracker {
       formatType: g.formatType ? `FT_${g.formatType.replace(/^FT_/, '')}` : null,
       clock: { start: this.clockStart, end: this.clockEnd, day: this.day },
       conceded: youEntity !== undefined && this.conceders.has(youEntity.id),
+      // (MULLIGAN_STATE 1 is INPUT in a log that writes numbers.)
+      choosing: !this.mainBegun && ['INPUT', '1'].includes(youEntity?.tags.get('MULLIGAN_STATE') ?? ''),
       turn: this.playerTurn(),
       // Unknown until the log marks whose turn it is.
       yourTurn: youEntity && g.number(youEntity, 'CURRENT_PLAYER') !== null ? g.number(youEntity, 'CURRENT_PLAYER') === 1 : null,
