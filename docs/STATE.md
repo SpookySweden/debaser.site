@@ -209,9 +209,10 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
-- THE WHOLE MAP AT REST (pushed 2027-01-01, for the next build): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before.
-  The laptop, 600x323, CYCLE 10, same pictures: 19 in 20 under 32.7 before, 20.4 now (again: 26.4, 17.8) in 3950:34; 31.0 and 19.7 in 3927:31. The bar there is 18.5: missed by a little, landed as the
-  coordinator's own exception. Open: the slow pictures that are left (`Temp/map-at-rest/why.cjs`), then the black holes (`ONE_HOLE.on`, still off). On the real page: `scripts/drive-omega-map-at-rest.cjs`.
+- THE WHOLE MAP AT REST (LIVE 2027-01-01, b79dedce): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before. Same cells.
+  STILL NOT SMOOTH ON THE LAPTOP (2027-01-02, a real browser without a window, 600x323 cells, holes off): 27 to 36 of 100 beats show nothing new at rest; the thread is at a picture 16 ms (12 in Node), a beat is 16.7.
+  The gaming PC at that size is smooth. Tried and not landed: a finer warm-up, one picture in hand (`claude/one-in-hand`: better at rest, worse with a hand). Open: larger dots by itself, where the 4 ms go, then the
+  black holes (`ONE_HOLE.on`, off). Rides: `Temp/map-at-rest/`; on the real page: `scripts/drive-omega-map-at-rest.cjs`.
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
   the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
   NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
