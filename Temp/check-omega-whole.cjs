@@ -10,7 +10,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict');
-const { block, sky } = require('./BLOCK/run.cjs');
+const { block, random: dice, sky } = require('./BLOCK/run.cjs');
 const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const PLANTS = {
   shift: ['whole-view.ts', 'at: [chart.x * left, chart.y * left]', 'at: [chart.x * left + 0.002, chart.y * left]', 'sheet'],
@@ -34,7 +34,7 @@ const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += 
 
 /** A body: points about a few threads. */
 function bodyOf(n, many = 60_003) {
-  const at = new Int16Array(many * 3 * P.MOMENTS), thick = new Uint8Array(many * P.MOMENTS), share = new Uint8Array(many), hot = new Uint8Array(many), random = e.random(11);
+  const at = new Int16Array(many * 3 * P.MOMENTS), thick = new Uint8Array(many * P.MOMENTS), share = new Uint8Array(many), hot = new Uint8Array(many), random = dice(11);
   for (let i = 0; i < many; i += 1) {
     const [a, r, u] = [random() * 6.283, random(), random() * 2 - 1];
     share[i] = 40 + random() * 200;
