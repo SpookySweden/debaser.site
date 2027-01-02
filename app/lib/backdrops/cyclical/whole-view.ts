@@ -36,7 +36,7 @@ export const layerAt = (k: number): number => VIEW.thin * (2 / VIEW.thin) ** by(
 
 export type Free = { mid: number; high: number };
 /** What the painter needs: a place `p` stands `d = far + (p - at)·ahead` before the eye, and `per * far / d` cells to a map width across. */
-export type Eye = { at: readonly [number, number]; cosTurn: number; sinTurn: number; cosTip: number; sinTip: number; far: number; per: number };
+export type Eye = { /** What one looks at, in depth too (0: the map's own sheet). */ at: readonly [number, number, number]; cosTurn: number; sinTurn: number; cosTip: number; sinTip: number; far: number; per: number };
 /** `free`: what the bars right across the window leave of its height: the shape hangs in the middle of that, and fills it. */
 /** TAMED: how much of the universe's growing one sees (1: all of it). By its true width the young one was a third of its widest: too small a thing to be read. */
 const SEEN_GROW = 0.5;
@@ -49,7 +49,7 @@ export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h
   const tip = Math.max(-1.45, Math.min(1.45, pose.tip + VIEW.tip * t));
   // (What one looks at goes from the window's own middle to the body's, over the whole of the way: so one hardly feels that the map lies to one side of it.)
   const left = 1 - ease(pose.k / far);
-  return { at: [chart.x * left + off[0] * (1 - left), chart.y * left + (off[1] + (h / 2 - free.mid) / per) * (1 - left)], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
+  return { at: [chart.x * left + off[0] * (1 - left), chart.y * left + (off[1] + (h / 2 - free.mid) / per) * (1 - left), 0], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
 }
 /** The hand's own turning on the way in: less and less of it, and none at the map. */
 export function rolledIn(pose: Pose, k: number): Pose {

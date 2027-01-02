@@ -26,8 +26,9 @@ export function layFog(pixels: Uint32Array, w: number, h: number, eye: Eye, off:
   if (share <= 0) return;
   const { cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far, per } = eye;
   // The ball's middle as the eye has it.
-  const [ox, oy] = [off[0] - eye.at[0], off[1] - eye.at[1]];
-  const [cx, cy, cz] = [ox * ct, oy * cp + ox * st * sp, far - ox * st * cp + oy * sp];
+  const [ox, oy, oz] = [off[0] - eye.at[0], off[1] - eye.at[1], -eye.at[2]];
+  const away = oz * ct - ox * st;
+  const [cx, cy, cz] = [ox * ct + oz * st, oy * cp - away * sp, far + away * cp + oy * sp];
   const cc = cx * cx + cy * cy + cz * cz;
   const most = FOG.radius + FOG.uneven;
   const scale = per * far;

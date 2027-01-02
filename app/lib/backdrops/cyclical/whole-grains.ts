@@ -1,6 +1,7 @@
-import { ASKS, comesFrom, ease, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
+import { dotOver, SCALE } from './whole-ink';
+import { ASKS, comesFrom, deepOf, ease, galaxiesIn, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
-import { PAINT, tonePlain } from './whole-paint';
+import { tonePlain } from './whole-paint';
 import { MOMENTS, momentOf } from './whole-points';
 
 /**
@@ -8,9 +9,9 @@ import { MOMENTS, momentOf } from './whole-points';
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
 export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean };
-export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers. */ sums: Int32Array; /** The dots' red, green and blue. */ dots: Int32Array; points: number; galaxies: number };
+export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; points: number; galaxies: number };
 
-const TABLE = tablesOf(PAINT.power, PAINT.cap);
+const TABLE = tablesOf();
 /** Between two moments of the file: which, and how far on. */
 export function betweenOf(grow: Float32Array, grown: number): { k: number; f: number } {
   const moment = Math.max(-1, momentOf(grow, grown));
@@ -47,8 +48,8 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const { w, h, eye: { far, per }, fine = 1 } = ask;
   const { n, side, gap, which, pieces } = matter;
   const now = eyeDots(matter, ask.grown, ask.eye);
-  const sums = new Int32Array(w * h * 4);
-  const over = new Int32Array(w * h * 3);
+  const sums = new Uint32Array(w * h * 4);
+  const over = new Uint32Array(w * h * 3);
   const scale = per * far;
   const mass = massOf(gap);
   const own = new Float32Array(8 * 5);
@@ -97,13 +98,14 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const thick = q[3] | 0;
       const l = ((mass * there * Math.min(1, many - s)) / many) * TABLE[TABLES.light + thick] * (g / LAW.per) ** 2 * comes * (1 - LAW.theirs * clear(thick, g, away)) * LAW.whole;
       const o = ((y | 0) * w + (x | 0)) * 4;
-      sums[o] += Math.floor(l + 0.5);
-      sums[o + 1] += Math.floor((l * q[4]) / 240 + 0.5);
-      sums[o + 2] += Math.floor(l * Math.max(-1, Math.min(1, away / far - 1)) * 0.5 + 0.5);
+      const units = Math.min(SCALE.most, Math.floor(l + 0.5));
+      sums[o] += units;
+      sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
+      sums[o + 2] += (units * deepOf(away, far)) >>> 8;
       points += 1;
     }
     if (ask.noDots) continue;
-    const mine = Math.floor(LAW.many * gap ** 3 * there + shareOf(mixed(key, ASKS.part)));
+    const mine = galaxiesIn(key, piece >>> 24, mass);
     for (let m = 0; m < mine; m += 1) {
       const from = ASKS.galaxies + m * ASKS.each;
       place(shareOf(mixed(key, from)), shareOf(mixed(key, from + 1)), shareOf(mixed(key, from + 2)));
@@ -126,19 +128,11 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   return { sums, dots: over, points, galaxies };
 }
 
-/** What was gathered as a picture: the web by `tonePlain`'s own scale, and over it the galaxies that stand alone. */
+/** What was gathered as a picture: the web by its own scale, and over it the galaxies that stand alone. */
 export function inkGrains({ sums, dots }: GrainCells, { w, h, lit, left, ground }: GrainAsk): Uint32Array {
-  const cells = new Float32Array(w * h * 4);
-  for (let i = 0; i < w * h * 4; i += 1) cells[i] = (sums[i] / LAW.whole) * (i % 4 === 1 ? 240 : 1);
   const out = new Uint32Array(w * h);
-  tonePlain(cells, out, w, h, 1, 1, ground, lit, left);
-  for (let i = 0; i < w * h; i += 1) {
-    const [r, g, b] = [0, 1, 2].map((c) => dots[i * 3 + c] / LAW.wholeDots);
-    const most = Math.min(1, Math.max(r, g, b) / 255);
-    if (most <= 0) continue;
-    const of = (c: number, more: number): number => Math.min(255, ((out[i] >>> (c * 8)) & 255) * (1 - LAW.theirs * most) + more) | 0;
-    out[i] = (0xff000000 | (of(2, b) << 16) | (of(1, g) << 8) | of(0, r)) >>> 0;
-  }
+  tonePlain(sums, out, w, h, 1, 1, ground, lit, left);
+  for (let i = 0; i < w * h; i += 1) out[i] = dotOver(out[i], dots[i * 3], dots[i * 3 + 1], dots[i * 3 + 2]);
   return out;
 }
 export const grainPicture = (matter: Matter, ask: GrainAsk): { px: Uint32Array; points: number; galaxies: number } => {

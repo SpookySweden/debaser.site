@@ -5,7 +5,8 @@
  *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in again one is home, and the picture is OMEGA's own, cell for cell; and so by W;
  *  law:    it comes only from the whole map; in the web's own hours only where there is a body of that universe, in the others always;
  *  fog:    from outside the fog is a ball that wears the map's own picture, gone when it has cleared, and one stands outside through the turn of a cycle;
- *  same:   the kernel lays what the plain sums lay;
+ *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
+ *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
  *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through
@@ -15,13 +16,13 @@ const assert = require('node:assert/strict');
 const { block, random: dice, sky } = require('./BLOCK/run.cjs');
 const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const PLANTS = {
-  shift: ['whole-view.ts', 'at: [chart.x * left, ', 'at: [chart.x * left + 0.002, ', 'sheet'],
+  shift: ['whole-view.ts', 'at: [chart.x * left + off', 'at: [chart.x * left + 0.002 + off', 'sheet'],
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
   late: ['whole-journey.ts', '!(out.bodies.failed && out.bodies.asked === state.cosmos.n)', 'true', 'law'],
   bare: ['whole-fog.ts', 'if (share <= 0) return;', 'if (share <= 2) return;', 'fog'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0] -', '1.003 / UNIT, eye.at[0] -', 'same'],
   through: ['whole-paint.ts', 'if (pc < pp && pc > 0 &&', 'if (false && pc < pp && pc > 0 &&', 'dark'],
-  inks: ['whole-paint.ts', 'hairs, warm, cold, tones, light', 'hairs, cold, warm * 2, tones, light', 'same'],
+  inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
 const plant = planted === null ? null : PLANTS[planted];
@@ -32,11 +33,12 @@ const e = block(plant === null ? null : (file, source) => {
   assert.equal(text.split(plant[1]).length, 2, `the plant ${planted} has no place in ${plant[0]}`);
   return text.replace(plant[1], () => plant[2]);
 });
-const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), V = e.lib('cyclical/whole-view.ts');
+const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), L = e.lib('cyclical/whole-ink.ts'), V = e.lib('cyclical/whole-view.ts');
 const claims = {};
 const claim = (name, act) => { if (only === null || only === name) claims[name] = act; };
 const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
 
+const lookingAt = (eye, z) => ({ ...eye, at: [eye.at[0], eye.at[1], z] });
 /** A body: points about a few threads. */
 function bodyOf(n, many = 60_003) {
   const at = new Int16Array(many * 3 * P.MOMENTS), thick = new Uint8Array(many * P.MOMENTS), share = new Uint8Array(many), hot = new Uint8Array(many), random = dice(11);
@@ -155,26 +157,39 @@ claim('fog', () => {
 });
 claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
-  for (const k of [0.15, V.farOf(chart.per, h)]) {
+  // (At the map, at the whole, and looking at a place before the sheet.)
+  for (const [k, z] of [[0.15, 0], [V.farOf(chart.per, h), 0], [0.9, -0.31]]) {
     // (A moment that is no half between two: there a thickness stands on the edge between two steps, and single numbers and double ones round it each their own way.)
-    const ask = { body: { ...body }, grown: 0.157, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, left: 0.6, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    const ask = { body: { ...body }, grown: 0.157, eye: lookingAt(V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), z), layer: V.layerAt(k), light: 1, lit: 1, left: 0.6, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
     assert.notEqual(p.kernel, null, 'there is no kernel');
-    const plain = new Float32Array(w * h * 4);
+    const plain = new Uint32Array(w * h * 4);
     X.layPlain(plain, body, 0, body.count, ask.grown, ask.eye, ask.layer, w, h);
     let [off, all, other] = [0, 0, 0];
     for (let i = 0; i < w * h; i += 1) { const [a, b] = [plain[i * 4], p.front.cells[i * 4]]; all += a; off += Math.abs(a - b); other += a > 0 !== b > 0 ? 1 : 0; }
     // (Single numbers against double ones: a point on a cell's very edge may fall beside it.)
     assert.ok(all > 0 && off / all < 0.004, `the kernel lays ${((off / all) * 100).toFixed(2)} in 100 of the light elsewhere`);
-    // (And the same cells in the same ink: a step of a tone or of the ink more or less, where a number stands on the edge between two.)
+    // (And from the same whole numbers the same picture, to the last cell.)
     const inked = new Uint32Array(w * h);
-    X.tonePlain(p.front.cells, inked, w, h, (ask.eye.per / X.PAINT.per) ** 2, 1, [3, 7, 5]);
-    let [others, light] = [0, 0];
-    for (let i = 0; i < w * h; i += 1) for (const c of [0, 8, 16]) { const [one, two] = [(inked[i] >>> c) & 255, (p.web[i] >>> c) & 255]; others += Math.abs(one - two); light += one; }
+    X.tonePlain(p.front.cells, inked, w, h, 1, 1, [3, 7, 5]);
     assert.ok(inked.some((v) => (v & 255) > 120), 'the picture is dark');
-    assert.ok(others / light < 0.01, `the kernel's ink is off by ${((others / light) * 100).toFixed(2)} in 100`);
+    assert.equal(count(inked, p.web), 0, 'the kernel makes another picture of the same numbers');
   }
+});
+claim('laws', () => {
+  // One unit and the whole scale, as they were meant: each level says the doublings, the tone and the ink of the light in it.
+  for (const units of [1, 37, 900, 4096, 70_001, 2 ** 21, 2 ** 25]) {
+    const i = L.levelOf(units) * 4, lg = Math.log2(units / L.SCALE.unit + 0.02), t = Math.max(0, Math.min(1, (lg - L.SCALE.thin) / (L.SCALE.top - L.SCALE.thin)));
+    assert.ok(Math.abs(L.LEVELS[i] / 1024 - 6 - lg) < 0.03, `${units} units lie at ${(L.LEVELS[i] / 1024 - 6).toFixed(3)}, not ${lg.toFixed(3)}`);
+    assert.ok(Math.abs(L.LEVELS[i + 3] / 64 - 0.9 * 256 * t ** 1.5) < 1.5, `the ink of ${units} units`);
+  }
+  // Whatever order the points come in.
+  const [w, h] = [300, 170], body = bodyOf(500, 20_000), eye = V.eyeOf({ x: 0, y: 0, per: 300 }, { k: V.farOf(300, h), turn: 0.4, tip: 0.2 }, h), sums = [0, 1].map(() => new Uint32Array(w * h * 4));
+  X.layPlain(sums[0], body, 0, body.count, 0.157, eye, 2, w, h);
+  for (let i = body.count; i > 0; i -= 1000) X.layPlain(sums[1], body, i - 1000, i, 0.157, eye, 2, w, h);
+  assert.equal(count(...sums), 0, 'laid in another order it is another picture');
+  assert.ok(sums[0].some((v) => v > 0), 'nothing was laid');
 });
 claim('dark', () => {
   // The ball holds the share it was told, nothing is lit where it is nor behind it, and the kernel lays what the plain sums lay.
@@ -197,7 +212,7 @@ claim('dark', () => {
     const ask = { body: { ...body }, grown, eye, layer: 2, light: 1, lit: 1, left: 0.3, maps: 0, sheet: null, ground: [3, 7, 5], still: true, dark: ball };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
-    const plain = new Float32Array(w * h * 4);
+    const plain = new Uint32Array(w * h * 4);
     X.layPlain(plain, body, 0, body.count, grown, eye, 2, w, h, ball);
     let [off, sum, behind] = [0, 0, 0];
     // (The dark's own middle as the eye has it: in the cells well within it, what is lit stands before it.)
@@ -209,7 +224,7 @@ claim('dark', () => {
       off += Math.abs(a - b);
       const [px, py] = [((i % w) + 0.5 - w / 2) / (eye.per * eye.far), (Math.floor(i / w) + 0.5 - h / 2) / (eye.per * eye.far)];
       const t = (px * cx + py * cy + cz) / Math.hypot(px, py, 1);
-      if (a > 0 && cx * cx + cy * cy + cz * cz - t * t < (ball.r * 0.9) ** 2 && plain[i * 4 + 2] / a > cz - eye.far) behind += 1;
+      if (a > 0 && cx * cx + cy * cy + cz * cz - t * t < (ball.r * 0.9) ** 2 && (plain[i * 4 + 2] / a) * (256 / 255) * L.SCALE.deepOver + L.SCALE.deepFrom > cz - eye.far) behind += 1;
     }
     assert.ok(sum > 0 && off / sum < 0.006, `the kernel lays ${((off / sum) * 100).toFixed(2)} in 100 of the light elsewhere`);
     assert.equal(behind, 0, 'something shows from behind the dark');
