@@ -101,17 +101,22 @@ impl Gun {
         self.since_shot == 0.0
     }
 
-    /// Gun.FireBurst, once through: every bullet of it costs one, also below none.
+    /// Gun.FireBurst, once through: every bullet of it costs one, also below none. `forced`: a card fires it that way, for
+    /// nothing. `stronger`: what Empower makes of the first bullet.
     pub fn volley(
         &mut self,
-        owner: usize,
-        body: V2,
+        (owner, body): (usize, V2),
         stats: &Stats,
         dice: &mut Pcg32,
         out: &mut Vec<Bullet>,
+        forced: Option<V2>,
+        mut stronger: bool,
     ) {
+        if forced.is_some() {
+            self.since_shot = 0.0;
+        }
         for _ in 0..stats.at_once {
-            let (mut way, mut speed) = (self.way, 1.0);
+            let (mut way, mut speed) = (forced.unwrap_or(self.way), 1.0);
             if stats.spread > 0.0 {
                 let aside = (dice.next_f32() * 2.0 - 1.0) * stats.spread;
                 let aside = aside / ((1.0 + stats.speed * SPREAD_HALVES) * SPREAD_HALVES);
@@ -119,7 +124,14 @@ impl Gun {
                 let uneven = (stats.spread * SPREAD_SPEED).clamp(0.0, SPREAD_SPEED) * 0.01;
                 speed = 1.0 - uneven + 2.0 * uneven * dice.next_f32();
             }
-            out.push(Bullet::new(owner, body, way, speed, stats));
+            let mut bullet = Bullet::new(owner, body, way, speed, stats);
+            if core::mem::take(&mut stronger) {
+                bullet = Bullet::empowered(owner, body, way, speed, stats);
+            }
+            out.push(bullet);
+            if forced.is_some() {
+                continue;
+            }
             self.bullets -= 1;
             self.rested = 0.0;
             if self.bullets <= 0 {
@@ -161,6 +173,8 @@ pub(crate) struct Block {
     echo_wait: f32,
     /// An implosion makes the rest of the block wait: the real time till then.
     pub held_up: Option<f32>,
+    /// The last one to begin was an echo.
+    pub echoed: bool,
 }
 
 impl Block {
@@ -171,6 +185,7 @@ impl Block {
             echoes: 0,
             echo_wait: 0.0,
             held_up: None,
+            echoed: false,
         }
     }
 
@@ -196,11 +211,13 @@ impl Block {
                 self.echoes -= 1;
                 self.echo_wait = BLOCK_ECHO;
                 self.since = 0.0;
+                self.echoed = true;
                 begins = true;
             }
         }
         if pressed && self.wait == 0.0 {
             self.free(stats);
+            self.echoed = false;
             self.wait = stats.block_time();
             begins = true;
         }
@@ -214,12 +231,14 @@ impl Block {
             echoes,
             echo_wait,
             held_up,
+            echoed,
         } = self;
         sum.f32(*since);
         sum.f32(*wait);
         sum.u32(*echoes as u32);
         sum.f32(*echo_wait);
         sum.f32(held_up.unwrap_or(-1.0));
+        sum.u32(u32::from(*echoed));
     }
 }
 
@@ -253,6 +272,18 @@ pub(crate) struct Bullet {
     /// After a bounce it stands still so long, real time, and then goes for that player.
     stands: f32,
     target: Option<usize>,
+    /// Where it lands its shooter's blocks go off.
+    empowers: bool,
+    /// Real time for which whoever it met isn't met again.
+    passes_met: f32,
+    /// A bomb of Bombs away: how long it has sunk; its bomb has one size.
+    sinks: Option<f32>,
+    /// Drilling through the ground: what is left of the way, and how many frames since it was in there.
+    drills: f32,
+    drilling: Option<u8>,
+    /// Steered: how fast it was fired, and how long since it was blocked.
+    fired_at: f32,
+    since_block: f32,
 }
 
 /// What a bullet met.
@@ -291,6 +322,56 @@ impl Bullet {
             homes: false,
             stands: 0.0,
             target: None,
+            empowers: false,
+            passes_met: PASSES_MET,
+            sinks: None,
+            drills: DRILL[0] * f32::from(stats.count(Does::Drill)),
+            drilling: None,
+            fired_at: 0.0,
+            since_block: 10.0,
+        }
+    }
+
+    /// Empower.Attack
+    fn empowered(owner: usize, pos: V2, way: V2, speed: f32, stats: &Stats) -> Bullet {
+        let mut stronger = *stats;
+        stronger.damage *= EMPOWER;
+        let mut bullet = Bullet::new(owner, pos, way, speed * EMPOWER, &stronger);
+        bullet.stats = *stats;
+        bullet.empowers = true;
+        bullet
+    }
+
+    /// RotatingShooter: a ring of bullets, as the guns on A_EMP and A_BombsAway fire them.
+    pub fn ring(what: Does, owner: usize, pos: V2, level: u8, out: &mut Vec<Bullet>) {
+        let bombs = what == Does::BombsAway;
+        let mut stats = Stats::START;
+        stats.gravity = 0.0;
+        stats.lives = RING_LIVES;
+        // (Their bullets fly at 60 and not at 50.)
+        let (damage, speed, drag, ends, slows, more_damage, more_speed, more_slow) = if bombs {
+            (0.2, 0.3 * 1.2, 2.0, 0.0, 0.0, 1.25, 1.25, 0.0)
+        } else {
+            (0.1, 1.5 * 1.2, 10.0, 5.0, 0.7, 1.3, 1.5, 0.15)
+        };
+        (stats.damage, stats.speed, stats.knockback) = (damage, speed, 0.3);
+        (stats.drag, stats.drag_ends, stats.slows) = (drag, ends, slows);
+        for _ in 1..level {
+            stats.damage = (stats.damage * more_damage).max(DAMAGE_LEAST);
+            stats.speed *= more_speed;
+            stats.knockback *= 2.0;
+            stats.drag_ends += 1.0;
+            stats.slows += more_slow;
+        }
+        let count = u32::from(level) * if bombs { BOMBS_RING } else { EMP_RING };
+        for n in 0..count {
+            let angle = n as f32 / count as f32 * core::f32::consts::TAU;
+            let way = v2(libm::cosf(angle), libm::sinf(angle));
+            let mut bullet = Bullet::new(owner, pos, way, 1.0, &stats);
+            bullet.passes_met = RING_PASSES_MET;
+            bullet.met[owner] = RING_PASSES_MET;
+            bullet.sinks = bombs.then_some(0.0);
+            out.push(bullet);
         }
     }
 
@@ -320,8 +401,14 @@ impl Bullet {
                 self.go_for(players);
             }
         } else {
-            let own_time = time * self.stats.time;
-            if !self.homes {
+            let drilled = DRILL[1] / (BULLET_SPEED * self.stats.speed * DRILL[2]);
+            let slower = if self.drilling.is_some() {
+                drilled
+            } else {
+                1.0
+            };
+            let own_time = time * self.stats.time * slower;
+            if !self.homes && self.drilling.is_none() {
                 self.vel.y -= BULLET_GRAVITY * self.stats.gravity * own_time;
             }
             if self.vel.length() > self.stats.drag_ends.max(2.0) {
@@ -332,15 +419,27 @@ impl Bullet {
             self.flown += self.vel.length() * own_time;
         }
         let bounces = self.bounces;
+        self.since_block += time;
+        self.drilling = self
+            .drilling
+            .map(|since| since.saturating_add(1))
+            .filter(|since| {
+                // RayHitDrill.RPCA_Deactivate: out of it again; what is left is too little for another wall.
+                let out = *since > 3;
+                if out && self.drills < 2.0 {
+                    self.drills = -1.0;
+                }
+                !out
+            });
         // RayCastTrail
         self.left -= time;
         let stays = match self.first_met(from, map, players) {
             None => true,
             Some((Met::Ground, hit)) => {
-                if hurts {
+                if hurts && self.drilling.is_none() {
                     self.leaves(hit, None, left);
                 }
-                self.bounce(hit.point, hit.normal)
+                self.drill(hit, time) || self.bounce(hit.point, hit.normal)
             }
             Some((Met::Player(i), hit)) => self.meet(players, i, hit, hurts, left),
         };
@@ -355,10 +454,30 @@ impl Bullet {
         stays && self.left >= 0.0
     }
 
+    /// RayHitDrill: through the ground as long as there is way left. False: it stops here.
+    fn drill(&mut self, hit: Hit, time: f32) -> bool {
+        if self.drills <= 0.0 {
+            return false;
+        }
+        if self.drilling.is_none() {
+            self.pos = hit.point;
+        }
+        self.drilling = Some(0);
+        let slower = DRILL[1] / (BULLET_SPEED * self.stats.speed * DRILL[2]);
+        self.drills -= self.vel.length() * time * self.stats.time * slower;
+        self.drills > 0.0
+    }
+
     /// ObjectsToSpawn: what stays where it lands.
     fn leaves(&self, hit: Hit, on: Option<(usize, V2)>, left: &mut Vec<Field>) {
         let size = 1.0 - LEFT_FROM_DAMAGE + self.damage / BULLET_DAMAGE * LEFT_FROM_DAMAGE;
         let place = hit.point + hit.normal * LEFT_OFF;
+        if self.empowers {
+            left.push(Field::new(Does::Empower, self.owner, place, 1.0, None));
+        }
+        if self.sinks.is_some() {
+            left.push(Field::new(Does::TimedBomb, self.owner, place, 1.0, None));
+        }
         for what in [
             Does::Explodes,
             Does::TimedBomb,
@@ -397,8 +516,33 @@ impl Bullet {
         self.vel = (player.pos + V2::UP * higher - self.pos).unit() * speed;
     }
 
+    /// RemoteControl. (By the aim's direction, as with a gamepad; the original's mouse steers to where it points.)
+    fn steered(&mut self, time: f32, aim: V2) {
+        if self.fired_at == 0.0 {
+            self.fired_at = self.vel.length();
+        }
+        self.homes = self.since_block > REMOTE_AFTER_BLOCK;
+        if !self.homes {
+            return;
+        }
+        let (way, speed) = (self.vel.unit(), self.vel.length());
+        let most = REMOTE * time;
+        let side = way.x * aim.y - way.y * aim.x;
+        let angle = libm::atan2f(side, way.dot(aim)).clamp(-most, most);
+        let (sin, cos) = (libm::sinf(angle), libm::cosf(angle));
+        let speed = speed + (self.fired_at - speed).clamp(-10.0 * most, 10.0 * most);
+        self.vel = v2(way.x * cos - way.y * sin, way.x * sin + way.y * cos) * speed;
+    }
+
     /// TrickShot, Homing and DodgeGround.
     fn steer(&mut self, time: f32, map: &Map, players: &[Player]) {
+        if let Some(since) = &mut self.sinks {
+            *since += time;
+            self.vel.y -= libm::powf(*since, BOMBS_SINK);
+        }
+        if self.stats.has(Does::Remote) {
+            self.steered(time, players[self.owner].aim);
+        }
         if self.stats.has(Does::Grow) && self.flown <= GROW_UNTIL && self.stands <= 0.0 {
             let now = self.vel.length() * time * self.stats.time;
             self.damage *= 1.0 + now * time * self.stats.level(Does::Grow, 1.0) * GROW;
@@ -541,8 +685,9 @@ impl Bullet {
             player.block.since = 0.0;
             self.pos = hit.point;
             self.vel = -self.vel;
+            self.since_block = 0.0;
             self.met[self.owner] = 0.0;
-            self.met[number] = PASSES_MET;
+            self.met[number] = self.passes_met;
             self.passes_shooter = -1.0;
             return true;
         }
@@ -574,6 +719,13 @@ impl Bullet {
             let size = 1.0 - LEFT_FROM_DAMAGE + self.damage / BULLET_DAMAGE * LEFT_FROM_DAMAGE;
             player.dazzled(size * self.stats.level(Does::Dazzle, 1.0));
         }
+        if self.stats.has(Does::Thruster) {
+            let size = 1.0 - THRUSTER[3] + self.damage / BULLET_DAMAGE * THRUSTER[3];
+            let size = size * self.stats.level(Does::Thruster, LEFT_EACH);
+            let force = THRUSTER[0] * libm::powf(size, THRUSTER[1]);
+            let way = self.vel.unit();
+            player.thrusters.push((way * force, THRUSTER[2]));
+        }
         let middle = player.pos;
         self.leaves(hit, Some((number, middle)), left);
         players[self.owner].dealt(dealt, number == self.owner);
@@ -601,6 +753,13 @@ impl Bullet {
             homes,
             stands,
             target,
+            empowers,
+            passes_met,
+            sinks,
+            drills,
+            drilling,
+            fired_at,
+            since_block,
         } = self;
         sum.u32(*owner as u32);
         for v in [pos, vel, last_edge] {
@@ -620,5 +779,11 @@ impl Bullet {
         sum.f32(*flown);
         sum.f32(*stands);
         sum.u32(target.map_or(0, |who| who as u32 + 1));
+        sum.u32(u32::from(*empowers));
+        sum.u32(drilling.map_or(0, |since| u32::from(since) + 1));
+        for n in [passes_met, drills, fired_at, since_block] {
+            sum.f32(*n);
+        }
+        sum.f32(sinks.unwrap_or(-1.0));
     }
 }

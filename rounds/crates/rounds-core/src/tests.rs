@@ -670,7 +670,7 @@ fn every_card_that_is_dealt_can_be_played() {
         }
         played += 1;
     }
-    assert!(played >= 52, "only {played}");
+    assert!(played >= 67, "only {played}");
 }
 
 /// The two of a duel, the second one blocking or the first one, with that card, and what is left a while later.
@@ -729,8 +729,13 @@ fn an_implosion_pulls() {
 #[test]
 fn overpower_hurts_by_the_health_of_who_has_it() {
     let world = blocked_near("Overpower", 3.0, SECOND);
-    // 15 in 100 of the 130 the card gives.
-    close("health", world.players[1].health, HEALTH - 19.5, 0.01);
+    // 15 in 100 of the 130 the card gives, and as much more as its owner is large.
+    close(
+        "health",
+        world.players[1].health,
+        HEALTH - 19.5 * 1.2 * 1.56_f32.powf(0.2),
+        0.01,
+    );
 }
 
 #[test]
@@ -986,4 +991,192 @@ fn a_bullet_grows_as_it_flies() {
     }
     let gained = bullet.damage / BULLET_DAMAGE;
     assert!(gained > 1.2 && gained < 2.5, "x {gained}");
+}
+
+#[test]
+fn a_shockwave_throws_against_walls() {
+    let mut world = blocked_near("Shockwave", 3.0, 1);
+    assert!(world.players[1].vel.x > 100.0);
+    let stunned = (0..SECOND / 2).any(|_| {
+        both(&mut world, 1, Input::default(), Input::default());
+        world.players[1].is_stunned()
+    });
+    // The wall is 11 away: 1 of the wave, 5 of the wall.
+    assert!(stunned && world.players[1].health <= HEALTH - 6.0);
+}
+
+#[test]
+fn a_saw_cuts_who_is_near() {
+    let world = blocked_near("Saw", 3.0, SECOND / 2);
+    let hurt = HEALTH - world.players[1].health;
+    assert!(hurt > 5.0 && hurt < 30.0, "{hurt}");
+    let far = blocked_near("Saw", 7.5, SECOND / 2);
+    assert_eq!(far.players[1].health, HEALTH);
+}
+
+#[test]
+fn a_healing_field_heals_once_it_is_full() {
+    let mut world = blocked_near("Healing field", 8.0, 2);
+    world.players[0].health = 40.0;
+    both(&mut world, SECOND, Input::default(), Input::default());
+    assert_eq!(world.players[0].health, 40.0);
+    both(&mut world, SECOND, Input::default(), Input::default());
+    assert_eq!(world.players[0].health, 95.0);
+}
+
+#[test]
+fn rings_of_bullets() {
+    let mut world = blocked_near("EMP", 4.0, 0);
+    assert_eq!(world.bullets.len(), 30);
+    both(&mut world, SECOND / 4, Input::default(), press(1.0, false));
+    assert!(world.players[1].vel.x < 9.0, "not slowed");
+    let mut world = blocked_near("BombsAway", 9.0, 2);
+    assert_eq!(world.bullets.len(), 6);
+    assert!(world.players[0].vel.y > 60.0, "no jump");
+    both(&mut world, 2 * SECOND, Input::default(), Input::default());
+    assert!(world.bullets.is_empty() && world.fields.is_empty());
+}
+
+#[test]
+fn being_near_is_enough() {
+    let near = |id: &str, health: f32| {
+        let mut world = duel();
+        world.players[0].stats = with(&[id]);
+        world.players[0].stand_up();
+        for (player, x) in world.players.iter_mut().zip([-10.0, -7.0]) {
+            player.pos = math::v2(x, 0.9);
+            player.seen_at = player.pos;
+        }
+        world.players[0].health = health;
+        both(&mut world, SECOND / 2, Input::default(), Input::default());
+        both(&mut world, SECOND / 4, Input::default(), press(1.0, false));
+        world
+    };
+    let stolen = near("Lifestealer", 50.0);
+    assert!(stolen.players[1].health < HEALTH && stolen.players[0].health > 50.0);
+    let (cold, free) = (near("ChillingPresence", 99.0), near("Tank", 99.0));
+    assert!(cold.players[1].pos.x < free.players[1].pos.x - 1.0);
+}
+
+#[test]
+fn radar_shoots_by_itself_and_for_nothing() {
+    let mut world = blocked_near("RadarShot", 9.0, SECOND / 2);
+    assert_eq!(world.players[0].gun.bullets, BULLETS);
+    assert_eq!(world.players[1].health, HEALTH - BULLET_DAMAGE);
+    both(&mut world, SECOND, Input::default(), Input::default());
+    assert_eq!(world.players[1].health, HEALTH - BULLET_DAMAGE);
+}
+
+#[test]
+fn radiance_shines_while_reloading() {
+    let mut world = duel();
+    world.players[0].stats = with(&["Radiance"]);
+    world.players[0].stand_up();
+    world.players[0].pos = math::v2(-12.0, 0.9);
+    world.players[0].seen_at = world.players[0].pos;
+    world.players[0].gun.bullets = 1;
+    both(
+        &mut world,
+        20,
+        Input {
+            aim: 1.5,
+            ..Input::default()
+        },
+        Input::default(),
+    );
+    both(&mut world, 1, shooting(1.5), Input::default());
+    both(&mut world, 3 * SECOND, Input::default(), Input::default());
+    let hurt = HEALTH - world.players[1].health;
+    assert!(hurt >= 8.0 && hurt % 4.0 == 0.0, "{hurt}");
+}
+
+#[test]
+fn a_steered_bullet_follows_the_aim() {
+    let mut shooter = Player::new(math::v2(0.0, 0.0), with(&["Remote"]));
+    shooter.aim = V2::UP;
+    shooter.fallen = true;
+    let stats = with(&["Remote"]);
+    let mut bullet = Bullet::new(0, math::v2(0.0, 5.0), math::v2(1.0, 0.0), 1.0, &stats);
+    let mut players = [shooter];
+    for _ in 0..SECOND / 2 {
+        bullet.frame_step(FRAME * SPEED, &FLOOR, &mut players, true, &mut vec![]);
+    }
+    assert!(bullet.vel.unit().y > 0.99, "{:?}", bullet.vel);
+}
+
+#[test]
+fn standing_still_calls_the_abyss() {
+    let mut world = duel();
+    world.players[0].stats = with(&["AbyssalCountdown"]);
+    both(&mut world, 9 * SECOND, Input::default(), Input::default());
+    assert!(!world.players[0].is_abyssal());
+    let called = (0..2 * SECOND).any(|_| {
+        both(&mut world, 1, Input::default(), Input::default());
+        world.players[0].is_abyssal()
+    });
+    assert!(called && world.players[0].most == 200.0);
+    both(&mut world, 7 * SECOND, press(-1.0, false), Input::default());
+    assert!(!world.players[0].is_abyssal() && world.players[0].most == 100.0);
+}
+
+#[test]
+fn an_empowered_shot_hits_harder_and_blocks_where_it_lands() {
+    let mut world = duel();
+    world.players[0].stats = with(&["Empower", "Frost slam"]);
+    let block = Input {
+        block: true,
+        ..Input::default()
+    };
+    both(&mut world, 1, block, Input::default());
+    both(&mut world, 2, Input::default(), Input::default());
+    both(&mut world, 1, shooting(RIGHT), Input::default());
+    both(&mut world, SECOND / 3, Input::default(), Input::default());
+    // 1.5 x 55, and nearly the whole 1 of the slam.
+    let hurt = HEALTH - world.players[1].health;
+    close("hurt", hurt, 1.5 * BULLET_DAMAGE + 0.9, 0.15);
+    both(&mut world, 1, shooting(RIGHT), Input::default());
+    assert!(!world.players[0].empowered);
+}
+
+#[test]
+fn a_drill_goes_through_what_is_thin() {
+    let through = |id: &str| {
+        let mut bullet = Bullet::new(0, math::v2(3.0, 5.0), math::v2(1.0, 0.0), 1.0, &with(&[id]));
+        let mut furthest = 0.0_f32;
+        for _ in 0..SECOND {
+            if !bullet.frame_step(FRAME * SPEED, &FLOOR_AND_WALL, &mut [], true, &mut vec![]) {
+                break;
+            }
+            furthest = furthest.max(bullet.pos.x);
+        }
+        furthest
+    };
+    assert!(through("Tank") < 5.1 && through("DrillAmmo") > 7.0);
+}
+
+#[test]
+fn a_thruster_pushes_on() {
+    let pushed = |id: &str| {
+        let world = shot_with(&[id]);
+        world.players[1].vel.x
+    };
+    assert!(pushed("Thruster") > pushed("Leach") + 5.0);
+}
+
+#[test]
+fn a_shield_charge_runs_into_them() {
+    let mut world = duel();
+    world.players[0].stats = with(&["Shield Charge"]);
+    for (player, x) in world.players.iter_mut().zip([-10.0, -6.0]) {
+        player.pos = math::v2(x, 0.9);
+        player.seen_at = player.pos;
+    }
+    let block = Input {
+        block: true,
+        ..Input::default()
+    };
+    both(&mut world, 1, block, Input::default());
+    both(&mut world, SECOND / 3, Input::default(), Input::default());
+    assert_eq!(world.players[1].health, HEALTH - CHARGE_DAMAGE[0]);
+    assert!(world.players[1].pos.x > -5.0);
 }
