@@ -11,9 +11,9 @@ export type Table = { /** Where the body's middle is on the map, from the map's 
 export type Points = { off: readonly [number, number]; n: number; count: number; grow: Float32Array; at: Int16Array; thick: Uint8Array; share: Uint8Array; hot: Uint8Array };
 
 /** The box, in map widths; the ball within it that is drawn, by where matter began: out to `full` all of it, thinning to none at `none`, uneven by `waves`. */
-export const BODY = { box: 2, reach: 1, full: 0.7, none: 0.97, waves: 0.07 };
+export const BODY = { box: 2, reach: 1, full: 0.5, none: 0.94, waves: 0.03 };
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-/** How much there is of the matter that began there: the body thins out and is never cut. */
+/** How much there is of the matter that began there: the body thins out and is never cut. (It has to be gone before 1, `none` and twice `waves` together: there the box ends, and flat.) */
 export function thereOf(x: number, y: number, z: number): number {
   const uneven = BODY.waves * (Math.sin(5.1 * x + 1.3) * Math.sin(4.3 * y + 0.4) + Math.sin(4.7 * z + 2.1) * Math.sin(5.6 * x + 0.9));
   const t = clamp((Math.hypot(x, y, z) + uneven - BODY.full) / (BODY.none - BODY.full));

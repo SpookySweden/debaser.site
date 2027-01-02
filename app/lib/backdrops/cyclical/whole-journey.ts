@@ -18,6 +18,7 @@ import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
+import { usedTo } from './whole-ink';
 import { gainAt } from './whole-laws';
 import { sliceRound } from './whole-near';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
@@ -39,8 +40,6 @@ const PACE = {
   most: 0.05, soft: 0.09,
   /** Steps for the whole way home by W; how a turn let go of glides on, and how fast at most. */
   home: 66, glide: 0.94, spin: 0.05,
-  /** Still on its way: so far the map gives. */
-  gives: Math.log(1.06),
   /** The slice has opened to all of it by so many times the map's width. Till there one may roll back to the map; from there on one is on the road. */
   opens: Math.log(1.9),
   /** The processor's points are enough to go in so far (map widths across the window). */
@@ -310,7 +309,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;
   const was = Math.log(out.road.wide);
   const to = Math.max(least, Math.min(all, out.to));
-  const goal = ready || onRoad ? to : Math.min(Math.max(was, map + PACE.gives), map + PACE.gives * (1 - Math.exp(-(to - map) / PACE.gives / 2)));
+  // (Still on its way: the map stands as it is, whole, and once all is here one goes on by oneself.)
+  const goal = ready || onRoad ? to : was;
   let now: number;
   // (It counts how NEAR one is, so the way out has the sign turned. Null: no roll sent it there.)
   const by = EVEN_WHEEL.on && !still ? glide(out, 'near', -was, -goal, PACE.most * 60) : null;
@@ -429,13 +429,13 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
     const facing = { its: visit.sheet, off: [0, 0], faces: true };
     const near = ease(visit.shown);
-    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, light: light * left * threads, sheet: facing, maps: near })) return;
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, gain: usedTo(road.wide), light: light * left * threads, sheet: facing, maps: near })) return;
     // (The card was taken away this very moment.)
     return omegaDoor.render(state, values, pixels, palette, env);
   }
-  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
+  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
-  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)) * usedTo(road.wide), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
   if (fog <= 0) return;
   // (The map's picture of this very moment: what the fog's skin wears. It is boiling, so it is drawn for every picture.)
   if (out.skin.length !== w * h) out.skin = new Uint32Array(w * h);

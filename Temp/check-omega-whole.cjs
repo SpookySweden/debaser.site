@@ -210,7 +210,7 @@ claim('laws', () => {
   for (const units of [1, 37, 900, 4096, 70_001, 2 ** 21, 2 ** 25]) {
     const i = L.levelOf(units) * 4, lg = Math.log2(units / L.SCALE.unit + 0.02), t = Math.max(0, Math.min(1, (lg - L.SCALE.thin) / (L.SCALE.top - L.SCALE.thin)));
     assert.ok(Math.abs(L.LEVELS[i] / 1024 - 6 - lg) < 0.03, `${units} units lie at ${(L.LEVELS[i] / 1024 - 6).toFixed(3)}, not ${lg.toFixed(3)}`);
-    assert.ok(Math.abs(L.LEVELS[i + 3] / 64 - 0.9 * 256 * t ** 1.5) < 1.5, `the ink of ${units} units`);
+    assert.ok(Math.abs(L.LEVELS[i + 3] / 64 - 0.9 * 256 * t) < 1.5, `the ink of ${units} units`);
   }
   // Whatever order the points come in.
   const [w, h] = [300, 170], body = bodyOf(500, 20_000), eye = V.eyeOf({ x: 0, y: 0, per: 300 }, { k: V.farOf(300, h), turn: 0.4, tip: 0.2 }, h), sums = [0, 1].map(() => new Uint32Array(w * h * 4));

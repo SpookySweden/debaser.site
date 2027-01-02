@@ -17,8 +17,8 @@ export const SCALE = {
   power: 0.7, cap: 60,
   /** What lies at the body's back keeps this much of its light; and its ink is so much colder. */
   back: 0.3, cold: 0.22,
-  /** The scale: the doublings of light from a cell with nothing to one at its brightest. */
-  thin: -1, top: 9, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
+  /** The scale: the doublings of light from a cell with nothing to one at its brightest; and by which power of the way between them a cell fills. */
+  thin: 3, top: 12.5, fills: 1.15, floor: 0.05, warm: 0.22, hairs: 0.34, tones: 20,
   /** So many cells to a map width where all of it stands in a window of his size: light is counted against this, so it is the same in every window and at every distance. */
   per: 157,
   /** A point this far before what one looks at is as warm as it gets, and as cold one so much farther back (map widths). */
@@ -53,13 +53,15 @@ export const lights = (): void => {
   for (let i = 0; i < STEP * DOUBLINGS; i += 1) {
     const lg = Math.log2((2 ** Math.floor(i / STEP) * (1 + ((i % STEP) + 0.5) / STEP)) / L.unit + 0.02);
     const t = clamp((lg - L.thin) / (L.top - L.thin));
-    const full = t * Math.sqrt(t);
-    LEVELS.set([Math.round((lg + 6) * 1024), Math.round((L.floor * clamp(t * 12) + 1.02 * full * (1 + 0.1 * (t - 1))) * 4096), Math.round(L.hairs * (1 - t) * 4096), Math.round(0.9 * full * 256 * 64)], i * 4);
+    const full = t ** L.fills;
+    LEVELS.set([Math.round((lg + 6) * 1024), Math.round((L.floor * clamp(t * 12) + 1.02 * full * (1 + 0.1 * (t - 1))) * 4096), Math.round(L.hairs * (1 - t) * 4096), Math.round(0.9 * t * 256 * 64)], i * 4);
   }
   WARM.heat = Math.round((L.warm * 256 * 64 * 256) / 240);
   WARM.cold = Math.round((L.cold * 256 * 64 * 256) / 255);
 };
 lights();
+/** THE EYE GETS USED TO THE DARK: so many times the light at so many map widths across the window. Against what it sees at one, a doubling and a half more for each halving, and half a one less where the window is twice as wide. */
+export const usedTo = (wide: number): number => 2 ** (Math.log2(1 / wide) * (wide > 1 ? 0.5 : 1.5));
 const F = new Float32Array(1);
 const I = new Int32Array(F.buffer);
 export const levelOf = (gathered: number): number => {
