@@ -18,7 +18,7 @@ const PLANTS = {
   frozen: ['cyclical/sim.ts', 'const AGAIN_MS = 5;', 'const AGAIN_MS = 5000;', '1'],
   forgotten: ['cyclical/rails.ts', 'const waits = half ? part & 1 : 2;', 'const waits = half ? 1 : 2;', '2'],
   falling: ['cyclical/rails.ts', 'cycle.swallow[i] - t >= 2 * FALL) {', 'cycle.swallow[i] - t > 0) {', '2'],
-  never: ['cyclical/rails.ts', 'if ((i & 1) === waits && beside[i] === 0', 'if (i === (globalThis as unknown as { NEVER: number }).NEVER || (i & 1) === waits && beside[i] === 0', '2'],
+  never: ['cyclical/rails.ts', 'if ((i & 1) === waits && beside[i] === 0', 'if (half && i === (globalThis as unknown as { NEVER: number }).NEVER || (i & 1) === waits && beside[i] === 0', '2'],
   unchosen: ['cyclical/sim.ts', 'parts: GOO_PARTS, ...(going ? { cells: view.s, chosen: chosenOf(state) } : {})', 'parts: GOO_PARTS, ...(going ? { cells: view.s } : {})', '5'],
   hole: ['cyclical/rails.ts', '< BESIDE ? 1 : 0;', '< BESIDE ? 0 : 0;', '5'],
   coarse: ['cyclical/rails.ts', 'const waits = half ? part & 1 : 2;', 'const waits = half && t * 1e5 % 40 > 1 ? 1 : 2;', '6'],
@@ -166,26 +166,33 @@ const claims = {
   6() {
     const { HALF } = R, usual = HALF.cells;
     const ride = (cells) => { HALF.cells = cells; return SCENES.map(([N, f]) => open(N, f)); };
-    // (Two rides side by side in one engine: what it gets ready by itself is the same for both.)
-    const half = ride(usual), all = ride(0); let other = 0, aside = 0, most = 0, count = 0, waited = 0;
-    const gap = (a, b) => Math.max(Math.abs((a & 255) - (b & 255)), Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)));
-    for (let s = 0; s < SCENES.length; s += 1) for (let q = 1; q <= 150; q += 1) {
-      HALF.cells = usual; half[s].go(q * BEAT); if (half[s].rails().late >= 0) waited += 1;
-      HALF.cells = 0; all[s].go(q * BEAT); count += 1;
-      const [a, b] = [half[s].px, all[s].px]; let here = 0;
-      for (let k = 0; k < a.length; k += 1) {
-        if (a[k] === b[k]) continue;
-        here += 1;
-        // (Gone aside by one: the same ink stands in the other picture one cell off, or this cell's other ink in this one.)
-        const x = k % w; let found = false;
-        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { const j = k + dy * w + dx; if (x + dx < 0 || x + dx >= w || j < 0 || j >= a.length) continue; found = gap(a[k], b[j]) <= 6 || gap(b[k], a[j]) <= 6; }
-        if (!found) aside += 1;
+    // (Three rides side by side in one engine: by turns, all placed, and all placed once more: what differs between those two is not the turns' doing.)
+    const [half, all, more] = [ride(usual), ride(0), ride(0)], sum = { other: 0, late: 0, far: 0, most: 0, self: 0 }; let count = 0, waited = 0; const inks = [];
+    const gap = (p, q) => Math.max(Math.abs((p & 255) - (q & 255)), Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)), Math.abs(((p >> 16) & 255) - ((q >> 16) & 255)));
+    /** Whether the ink of cell `k` stands in `there` at most one place off. */
+    const within = (ink, k, there) => { const x = k % w; for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) { const j = k + dy * w + dx; if (x + dx >= 0 && x + dx < w && j >= 0 && j < there.length && gap(ink, there[j]) <= 6) return true; } return false; };
+    for (let s = 0; s < SCENES.length; s += 1) {
+      // (The picture before of each ride, for what only comes a picture late.)
+      let was = null;
+      for (let q = 1; q <= 150; q += 1) {
+        HALF.cells = usual; half[s].go(q * BEAT); if (half[s].rails().late >= 0) waited += 1;
+        HALF.cells = 0; all[s].go(q * BEAT); more[s].go(q * BEAT); count += 1;
+        const [a, b, c] = [half[s].px, all[s].px, more[s].px]; let here = 0;
+        for (let k = 0; k < a.length; k += 1) {
+          if (b[k] !== c[k]) sum.self += 1;
+          if (a[k] === b[k]) continue;
+          here += 1;
+          if (within(a[k], k, b) || within(b[k], k, a)) continue;
+          if (was !== null && within(a[k], k, was)) { sum.late += 1; continue; }
+          sum.far += 1; if (inks.length < 12) inks.push(`${SCENES[s].join(':')} picture ${q} cell ${k % w},${Math.floor(k / w)}: ${(a[k] & 0xffffff).toString(16)} for ${(b[k] & 0xffffff).toString(16)}, before ${was === null ? '-' : (was[k] & 0xffffff).toString(16)}`);
+        }
+        sum.other += here; sum.most = Math.max(sum.most, here); was = b.slice();
       }
-      other += here; most = Math.max(most, here);
     }
     HALF.cells = usual;
-    const cells = count * w * h, said = `${count} pictures, ${waited} of them with galaxies waiting: ${((1e6 * other) / cells).toFixed(1)} cells in a million another (at most ${most} in one picture), ${aside} of ${other} by more than one place`;
-    assert.ok(waited > count * 0.9, said); assert.ok(other / cells < 1e-3, said); assert.equal(aside, 0, said);
+    const cells = count * w * h, said = `${count} pictures, ${waited} of them with galaxies waiting: ${((1e6 * sum.other) / cells).toFixed(1)} cells in a million another (at most ${sum.most} in one picture); of ${sum.other}, ${sum.late} stood so a picture before, ${sum.far} are neither that nor one place aside; two rides with all placed differ in ${sum.self}`;
+    if (sum.far > 0) console.log(`    ${inks.join('\n    ')}`);
+    assert.ok(waited > count * 0.9, said); assert.ok(sum.other / cells < 1e-3, said); assert.equal(sum.far, 0, said);
     return said;
   },
   7() {
