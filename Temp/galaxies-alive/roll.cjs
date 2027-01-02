@@ -12,7 +12,7 @@ for (const which of opt('--sides', 'on,off').split(',')) {
   const me = side(ROOT, { f, hour: Number(opt('--hour', 900)), w, h, hearth: true });
   // (`on`: alive, with the way into it; `bare`: alive, without; `off`: as today.)
   me.L('cyclical/galaxies-switch.ts').GALAXIES_LIVE.on = which !== 'off';
-  try { me.L('starfieldplus/arms.ts').ARMS.way = which !== 'bare'; } catch { /* a tree with no way into a galaxy */ }
+  try { me.L('starfieldplus/arms.ts').ARMS.way = which !== 'bare'; if (which === 'bare') me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = false; } catch { /* a tree with no way into a galaxy */ }
   for (let k = 0; k < 4; k += 1) { me.step(); me.draw(); }
   const dot = dotBy(me, kind, Number(opt('--nth', 3))), L = me.L('starfieldplus/hearth-live.ts'), galaxy = into(me, dot);
   for (let roll = 1; roll <= Math.max(...asked); roll += 1) {

@@ -1,0 +1,72 @@
+/*
+ * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
+ * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
+ * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `twice`: the same with nothing painted giving way.
+ */
+'use strict';
+const path = require('node:path'), fs = require('node:fs'), { side, into, png } = require('../hearth/kit.cjs'), { dotBy } = require('./stills.cjs');
+const ROOT = path.join(__dirname, '..', '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
+const out = argv[0], f = Number(opt('--f', 0.45)), kind = opt('--kind', 'spiral'), nth = Number(opt('--nth', 3)), [w, h, by, most] = [Number(opt('--w', 600)), Number(opt('--h', 323)), Number(opt('--by', 4)), Number(opt('--most', 52))];
+/** (The five places, by how far off the sun gone to is, in light-years; `whole`: the first roll.) */
+const PLACES = [['1-whole', null], ['2-coast', 40000], ['3-between', 12000], ['4-neighbourhood', 4000], ['5-one-sun', 900]];
+const TWICE = [
+  ['starfieldplus/draw-behind.ts', 'bandNow.real = SUNS.on ? crowd : 0;', 'bandNow.real = 0;'],
+  ['starfieldplus/hearth-live.ts', 'const real = SUNS_REAL.on && way.there > 0 ? crowdShare(state, camera, plain) : 0;', 'const real = 0;'],
+];
+fs.mkdirSync(out, { recursive: true });
+
+function ride(which, sunAt) {
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: which === 'twice' ? TWICE : [] });
+  me.L('cyclical/galaxies-switch.ts').GALAXIES_LIVE.on = true;
+  if (which === 'bare') { me.L('starfieldplus/arms.ts').ARMS.way = false; me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = false; }
+  if (which === 'suns' || which === 'twice') me.L('cyclical/suns-switch.ts').SUNS.on = true;
+  // (The band's sky is made on a thread of its own on the page: here in this one, and it answers as late as a real one would.)
+  const late = [];
+  const BH = me.L('starfieldplus/band-helper.ts'), make = me.L('starfieldplus/band-make.ts').skySteps, field = me.L('cyclical/field.ts').fieldFor;
+  BH.bandThread.start = () => { const it = { onmessage: null, onerror: null, terminate: () => { late.length = 0; }, postMessage: (m) => { late.length = 0; late.push({ left: 45, done: () => { const { of } = m, work = make(field(of.kind, of.seed, of.radius, of.stage), of.radius, of.x, of.y, of.z, of.age); let s = work.next(); while (s.done !== true) s = work.next(); it.onmessage?.({ data: { id: m.id, sky: s.value } }); } }); } }; return it; };
+  const draw = () => { me.draw(); for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
+  for (let k = 0; k < 4; k += 1) { me.step(); draw(); }
+  const g = into(me, dotBy(me, kind, nth)), R = g.portrait.radius, W = me.L('starfieldplus/whereabouts.ts'), H = me.L('cyclical/hearth-map.ts');
+  // (One sun of the disc, some half way out: the same in every side, for the galaxy is the same.)
+  let sun = sunAt;
+  if (sun === null) { const l = g.systems.map((s, k) => [k, s]).filter(([, s]) => { const r = Math.hypot(s.x, s.z) / R; return r > 0.35 && r < 0.6 && Math.abs(s.y) / R < 0.012 && s.planets.length > 1; }); sun = l[Math.floor(l.length * 0.7)]?.[0] ?? 0; }
+  const lum = (p) => 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255);
+  const see = () => { let light = 0, colour = 0; for (const q of me.px) { const p = q || me.ground, r = p & 255, gr = (p >>> 8) & 255, b = (p >>> 16) & 255; light += lum(p) - lum(me.ground); colour += Math.max(r, gr, b) - Math.min(r, gr, b) - 4; } return [light / me.px.length, colour / me.px.length]; };
+  const dist = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun]; return [(Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / R) * 50000, Math.round((2 * H.unitOf(kind, R) * c.focal) / Math.hypot(c.x, c.y, c.z))]; };
+  const aim = () => { const c = W.galaxyCameraOf(g), s = g.systems[sun], d = [s.x - c.x, s.y - c.y, s.z - c.z], q = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz; if (q <= 0) return; const x = w / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) * c.focal) / q, y = h / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) * c.focal) / q; me.env.pointer = { x: Math.max(2, Math.min(w - 3, x)), y: Math.max(2, Math.min(h - 3, y)), down: false }; };
+  const rolls = [];
+  for (let roll = 0; roll <= most; roll += 1) {
+    if (roll > 0) { aim(); me.act('wheel-in'); }
+    for (let j = 0; j < 90; j += 1) { me.step(); if (j % 3 === 2) draw(); }
+    const took = []; for (let j = 0; j < 30; j += 1) { me.step(); const t = performance.now(); draw(); took.push(performance.now() - t); }
+    took.sort((a, b) => a - b);
+    const [ly, wide] = dist(), [light, colour] = see();
+    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice() });
+    if (me.state.rung !== 'galaxy' || ly < 120) break;
+  }
+  return { rolls, sun };
+}
+
+/** Every roll on one sheet, six across. */
+function sheet(file, rolls) {
+  const across = 6, down = Math.ceil(rolls.length / across), W = across * (w + 4), Hh = down * (h + 4), px = new Uint32Array(W * Hh).fill(0xff606060);
+  rolls.forEach((r, n) => { const [x, y] = [(n % across) * (w + 4), Math.floor(n / across) * (h + 4)]; for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) px[(y + j) * W + x + i] = r.px[j * w + i] || 0xff050703; });
+  png(file, px, W, Hh, 1);
+}
+
+let picks = null, sun = null;
+const age = `f${Math.round(f * 100)}`;
+for (const which of opt('--sides', 'on,bare').split(',')) {
+  const got = ride(which, sun);
+  sun = got.sun;
+  picks ??= PLACES.map(([name, ly]) => [name, ly === null ? 0 : got.rolls.reduce((best, r, n) => (Math.abs(Math.log(r.ly / ly)) < Math.abs(Math.log(got.rolls[best].ly / ly)) ? n : best), 0)]);
+  console.log(`\n== ${age} ${which}: sun ${sun}, ${got.rolls.length - 1} rolls`);
+  console.log('roll  light-years   wide   light  colour    ms middle longest');
+  got.rolls.forEach((r) => console.log(`${String(r.roll).padStart(4)}  ${r.ly.toFixed(0).padStart(11)}  ${String(r.wide).padStart(5)}  ${r.light.toFixed(1).padStart(6)}  ${r.colour.toFixed(1).padStart(6)}  ${r.mid.toFixed(1).padStart(8)} ${r.long.toFixed(1).padStart(7)}`));
+  for (const key of ['light', 'colour']) {
+    const falls = got.rolls.filter((r, n) => n > 0 && got.rolls[n - 1][key] > 2 && r[key] < 0.8 * got.rolls[n - 1][key]).map((r) => `${r.roll} (${got.rolls[r.roll - 1][key].toFixed(1)} to ${r[key].toFixed(1)}, ${r.ly.toFixed(0)} light-years)`);
+    console.log(`${key} falls by more than a fifth at: ${falls.length ? falls.join('; ') : 'no roll'}`);
+  }
+  for (const [name, n] of picks) { const r = got.rolls[Math.min(n, got.rolls.length - 1)]; png(path.join(out, `${age}-${name}-${which}.png`), r.px, w, h, by); console.log(`  ${name}: roll ${r.roll}, ${r.ly.toFixed(0)} light-years`); }
+  sheet(path.join(out, `${age}-all-rolls-${which}.png`), got.rolls);
+}

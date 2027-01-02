@@ -14,6 +14,8 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
   const K = load(root, 'now', plant), { S, C, D, E } = K;
   // (A tree of before the near ways has no switch.)
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; N.day = true; } catch (e) { if (near) throw e; }
+  // (ARMS=1: with the galaxy's arms.)
+  if (process.env.ARMS === '1') K.at('starfieldplus/arms').ARMS.on = true;
   // (And TRUE WORLDS over them: `worlds`.)
   let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
