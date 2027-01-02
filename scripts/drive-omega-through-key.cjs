@@ -5,7 +5,7 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-through-key.cjs --built [--shots Temp/shots]
  *
  * Three visits side by side, without the address and with each. By the corner's words and the picture:
- *   1 without it no word of a line   2 with it one begins in the black: NO SCALE, and the hour stands at 0:00   3 rolled out there is the black hole, and then the universe from its start, in line 1; its hour runs on. The ball stands in the middle of the picture
+ *   1 without it no word of a line   2 with it one begins in the black: NO SCALE, and nothing is measured   3 rolled out there is the black hole, and then the universe from its start, in line 1; its hour runs on. The ball stands in the middle of the picture
  *   4 by W one is home: no line, and everybody's minute   5 in the line below one rolls in   6 the page throws nothing
  */
 'use strict';
@@ -25,7 +25,7 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     if (SHOTS !== null) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), shot); }
     const text = await page.evaluate(() => [...document.querySelectorAll('p.fixed')].map((p) => p.textContent).concat(document.body.textContent).join('\n'));
     const cycle = /CYCLICAL OMEGA · CYCLE (-?\d+)(?: · LINE (-?\d+))?/.exec(text), time = /TIME (\d+):(\d+)/.exec(text);
-    return { at: everybody(), cycle: cycle === null ? null : Number(cycle[1]), line: cycle?.[2] === undefined ? null : Number(cycle[2]), seconds: time === null ? null : Number(time[1]) * 60 + Number(time[2]), top: text.split('\n').find((one) => /^(NO SCALE: |LINE -?\d)/.test(one)) ?? null, bytes: shot.length };
+    return { at: everybody(), cycle: cycle === null ? null : Number(cycle[1]), line: cycle?.[2] === undefined ? null : Number(cycle[2]), seconds: time === null ? null : Number(time[1]) * 60 + Number(time[2]), top: text.split('\n').find((one) => /^(NO SCALE: |LINE -?\d)/.test(one)) ?? null, silent: text.includes('· NO SCALE') && text.includes('TIME — · AGE —') && !/SKY |LIGHTS AT|1 S = /.test(text), bytes: shot.length };
   };
   const open = async (search) => {
     const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
@@ -78,7 +78,7 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
   const [none, up, down] = await Promise.all([one(), above(), below()]);
   const [black, still, round, ball, past, later, home] = up;
   claim('1 without the address', () => { assert.ok(none.cycle !== null, 'the corner names no universe'); assert.equal(none.line, null); assert.equal(none.top, null, `the top line says: ${none.top}`); return `CYCLE ${none.cycle}, no line`; });
-  claim('2 in the black', () => { for (const at of [black, still]) { assert.equal(at.line, 1); assert.ok(at.top?.startsWith('NO SCALE') && at.top.includes('ROLL OUT'), `the top line says: ${at.top}`); assert.ok(at.seconds !== null && at.seconds <= 1, `it is second ${at.seconds}`); } return black.top; });
+  claim('2 in the black', () => { for (const at of [black, still]) { assert.equal(at.line, 1); assert.ok(at.top?.startsWith('NO SCALE') && at.top.includes('ROLL OUT'), `the top line says: ${at.top}`); assert.equal(at.seconds, null, `the corner gives an hour: second ${at.seconds}`); assert.ok(at.silent, 'the corner measures something'); } return black.top; });
   claim('3 out of it', () => {
     for (const at of [round, ball]) assert.ok(at.top?.includes('OUT OF THE CENTRAL BLACK HOLE'), `the top line says: ${at.top}`);
     assert.ok(past.top?.includes('OTHER SUNS') && past.line === 1, `the top line says: ${past.top}`);

@@ -7,6 +7,14 @@ export const THROUGH = { line: 0 as number, /** The tab begins in the black, whe
 export const THROUGH_LINE = 'through-line';
 export const THROUGH_AT = 'through-at';
 export const THROUGH_NEAR = 'through-near';
+/** Whether the tab is in the black, by what the sky last said (before it has said anything: whether it begins there). */
+export function inBlack(meters: readonly { id: string; value: number }[]): boolean {
+  const near = meters.find((meter) => meter.id === THROUGH_NEAR)?.value;
+  if (near === undefined) return THROUGH.line !== 0 && THROUGH.black;
+  return near <= 0 && meters.find((meter) => meter.id === THROUGH_LINE)?.value !== 0;
+}
+/** All the corner says there: which universe, and that there is nothing to measure. (The way out stands at the top of the page.) */
+export const blackTitle = (n: number): string => `CYCLICAL OMEGA · CYCLE ${n}${lineWord()} · NO SCALE`;
 /** The line an address asks for; 0: none. */
 export function throughAsked(search: string): number {
   const asked = new URLSearchParams(search).get('through');

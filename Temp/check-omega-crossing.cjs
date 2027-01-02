@@ -118,7 +118,11 @@ claim('2 BLACK', () => {
   assert.equal(blackOf(px), 1, 'there is something in the black');
   assert.ok(n === c.n && f < 1e-6, `after ${150} steps it is ${(f * 3600).toFixed(2)} seconds past`);
   assert.ok(c.way().at === 'black' && c.way().inside, `it is ${c.way().at}`);
-  return 'black, and 0:00, for 150 steps';
+  // (And the corner gives no measure: by what the sky says of itself, and before it has said anything.)
+  const said = c.E.meters(c.state, c.values, c.env);
+  assert.ok(c.T.inBlack(said) && c.T.blackTitle(n).endsWith('· NO SCALE'), 'the corner does not know of the black');
+  assert.ok(!c.T.inBlack(said.map((m) => (m.id === c.T.THROUGH_NEAR ? { ...m, value: 5 } : m))) && !c.T.inBlack([]), 'the corner is silent outside of it');
+  return 'black, and 0:00, for 150 steps; the corner gives no measure';
 });
 const seen = [];
 claim('3 OUT', () => {
