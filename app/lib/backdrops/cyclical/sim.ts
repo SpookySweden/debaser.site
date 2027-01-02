@@ -22,7 +22,7 @@ import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } fr
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
 import { nearerAt, slidAt } from './ending';
-import { drawGreatDark, inGreatDark } from './ending-draw';
+import { blown, drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
@@ -2361,7 +2361,7 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) {
     const seen = seenHole(state, k);
     if (seen !== null && ONE_HOLE.on && rails.flat !== true) add(k, seen.x, seen.y, discOf(seen.mass, s / (spread / lensOf(state)), env.h) * grownOf(cycle, rails.f, k));
-    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f) !== null);
   }
   if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
   return out;
@@ -2730,7 +2730,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) holeAt(cx, cy, r, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
-    const bubble = bubbleOf(cycle, k, rails.t, rails.f);
+    const bubble = blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f);
     if (look !== undefined || bubble !== null) {
       const ink = holeInksOf(state, look ?? QUIET_LOOK, bright, floor);
       for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (BUBBLE_LONGEST * 1.25 + 3), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * (BUBBLE_LONGEST * 1.25 + 3), free)) {
