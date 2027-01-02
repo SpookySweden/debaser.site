@@ -129,7 +129,7 @@ async function main() {
     if (first) await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    await page.goto(`${BASE}/forum${{ off: '', beat: '?hand=beat', on: '?hand=1' }[way]}`, { waitUntil: 'load', timeout: 120_000 });
+    await page.goto(`${BASE}/forum${{ off: opt('--search', ''), beat: '?hand=beat', on: '?hand=1' }[way]}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 30_000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
