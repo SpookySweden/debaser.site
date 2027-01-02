@@ -17,12 +17,12 @@ const AT = TABLES.size + 257 * NEARS;
 const T = { ink: TABLES.size, levels: AT, shades: AT + LEVELS.length, all: AT + LEVELS.length + SCALE.tones + 1 };
 /** A thread with no more points in a piece than this lays them at once; the others go on the list, for which there is this much room. */
 const ATONCE = 6;
-const LIST = 1 << 19;
+const LIST = 1 << 20;
 /** Points to a place on the list, and places that are laid together: a card works sixty-four at a time, and a thread seldom has so many in one piece. Sixteen dots to a thread as well, so that the sixty-four fetch them together. */
 const PART = 16;
 const TOGETHER = 64 / PART;
 /** Stretches a long thread is asked in, each for itself, whether one sees it. */
-const STRETCHES = 8;
+const STRETCHES = 16;
 /** Numbers a cell gathers: light, warm, far back, near the dark; the galaxies' red, green, blue; one left over; the map's own dots' red, green, blue, and how much of it they cover. */
 export const CELL = 12;
 /** So many middles of the one dark at most. */
@@ -149,8 +149,12 @@ fn seenOf(h: Thread, long: f32) -> u32 {
     let x = f32(k) / ${f(STRETCHES)}; let x2 = x * x; let x3 = x2 * x; let bends = vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5; let goes = vec4f(-3.0 * x2 + 4.0 * x - 1.0, 9.0 * x2 - 10.0 * x, -9.0 * x2 + 8.0 * x + 1.0, 3.0 * x2 - 2.0 * x) * 0.5;
     let q = lies(bends, a); let own = holds(bends, a).x; let away = max(q.z, ${f(LAW.passed)} * u.far); let may = roomFor(u32(max(0.0, own - 2.0)), u.scale / away, away, 1.1 * length(lies(goes, a)) / u.gap); let fold = T[${TABLES.fold}u + u32(min(255.0, own + 2.0))]; let stray = T[${TABLES.tight}u + u32(own)] < 1.0;
     if (k > 0u) {
-      let mid = (q + before) * 0.5; let reach = distance(q, before) * 0.75 + select(0.0, long, stray || stray0) + select(0.0, 0.03 + 0.1 * u.band, u.darks > 0u); let deep = mid.z + reach; let half = u.size * 0.5 * deep / u.scale;
-      if (max(may, may0) > h.rank && max(fold, fold0) > 0.0 && deep > ${f(LAW.near)} * u.far && abs(mid.x) - reach < half.x && abs(mid.y) - reach < half.y) { seen |= 1u << (k - 1u); }
+      let spare = distance(q, before) * 0.25 + select(0.0, long, stray || stray0) + select(0.0, 0.03 + 0.1 * u.band, u.darks > 0u); let deep = max(q.z, before.z) + spare; let close = min(q.z, before.z) - spare;
+      /* (where its far end can't be told apart yet, the first of a column shows whatever room it has, and every one of them unfolded) */
+      let apart = toldAt(u.scale / deep) >= 1.0; var is = (max(may, may0) > h.rank || (h.s == 0u && !apart)) && (max(fold, fold0) > 0.0 || !apart) && deep > ${f(LAW.near)} * u.far;
+      /* (beside the picture: by where its two ends stand on it, if both are well before the eye) */
+      if (is && close > 0.15 * u.far) { let a0 = before.xy * u.scale / before.z; let a1 = q.xy * u.scale / q.z; let wide = spare * u.scale / close + 2.0; let half = u.size * 0.5 + wide; is = !(min(a0.x, a1.x) > half.x || max(a0.x, a1.x) < -half.x || min(a0.y, a1.y) > half.y || max(a0.y, a1.y) < -half.y); }
+      if (is) { seen |= 1u << (k - 1u); }
     }
     before = q; may0 = may; fold0 = fold; stray0 = stray;
   }
