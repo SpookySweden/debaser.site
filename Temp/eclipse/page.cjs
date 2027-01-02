@@ -9,9 +9,11 @@ fs.mkdirSync(to, { recursive: true });
 async function choose() {
   const K = require('../worlds-let-go/kit.cjs'), began = Date.now(); let best = null;
   for (let n = 0; n < 90 && Date.now() - began < 240_000; n += 1) {
-    const minute = 14 + (n % 3) * 6, s = await K.open({ at: Date.now() + (minute - (Date.now() / 60_000) % 60) * 60_000, from: (0.07 + n * 0.0137) % 0.95 }).catch(() => null); if (s === null) continue;
-    s.L('starfieldplus/world-pace.ts').ONE_TIME.on = true; const E = s.L('starfieldplus/eclipses.ts'), EC = s.L('starfieldplus/terrain/eclipse.ts'), g = s.g, t = g.t, t2 = g.simT;
-    for (const [k, p] of K.worldsOf(s, 400, true)) for (let dt = 120; dt < 1300; dt += 15) { g.t = t + dt; g.simT = t2 + dt; const e = E.eclipseOf(g, k, p, g.drawnSize, FACE, 1); if (e === undefined) continue; const { left, day } = darkest(EC, e); if (day > 0.7 && left < 0.5 && left < (best?.left ?? 1)) best = { left, minute: minute + dt / 60, dot: s.dot, world: [k, p] }; }
+    const minute = 14 + (n % 3) * 6, at0 = Date.now() + (minute - (Date.now() / 60_000) % 60) * 60_000, s = await K.open({ at: at0, from: (0.07 + n * 0.0137) % 0.95 }).catch(() => null); if (s === null) continue;
+    s.L('starfieldplus/world-pace.ts').ONE_TIME.on = true; const E = s.L('starfieldplus/eclipses.ts'), EC = s.L('starfieldplus/terrain/eclipse.ts'), g = s.g, t = g.t, t2 = g.simT, C = s.L('cyclical/cycle.ts'), { goneAt } = s.L('cyclical/way-out.ts'), life = s.O.lifeOf(s.state.cosmos, s.dot);
+    // (Only while its galaxy is still there, and for three minutes after: many are swallowed before the hour is out.)
+    const lives = (dt) => !goneAt(life, C.cycleAt(at0 + dt * 1000 + 180_000, 60));
+    for (const [k, p] of K.worldsOf(s, 400, true)) for (let dt = 120; dt < 1300 && lives(dt); dt += 15) { g.t = t + dt; g.simT = t2 + dt; const e = E.eclipseOf(g, k, p, g.drawnSize, FACE, 1); if (e === undefined) continue; const { left, day } = darkest(EC, e); if (day > 0.7 && left < 0.5 && left < (best?.left ?? 1)) best = { left, minute: minute + dt / 60, dot: s.dot, world: [k, p] }; }
     if (best !== null) return best;
   }
   throw new Error('no eclipse foreseen in any galaxy asked');
