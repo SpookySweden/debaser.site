@@ -35,7 +35,7 @@ const PLANTS = {
   'its form gone last': ['mass-holes.ts', 'form: 0.6, was: 0.8', 'form: 0.8, was: 0.6', /STEPS/],
   'the pale dot beside its place': ['mass-draw.ts', 'lay(a, b, inks.place, 0.95);', 'lay(a + 1, b, inks.place, 0.95);', /STEPS/],
   'nothing comes in from behind': ['mass-draw.ts', 'X <= MASS.end - THINS ||', 'X > 5.6 ? false : X <= MASS.end - THINS ||', /NO CUT/],
-  'pointed at where it stood': ['drawing-out.ts', 'toX[i] = W / 2 + side * (r - middle);', 'toX[i] = fromX[i];', /POINT/],
+  'pointed at where it stood': ['drawing-out.ts', 'x[into + i - from] = W / 2 + side * (r - middle);', 'x[into + i - from] = fromX[i];', /POINT/],
   'who meets whom by the new dates': ['rails.ts', 'railsBy(cycle, MEET_RAILS, false)', 'patchRailsOf(cycle)', /SAME/],
 };
 const plant = PLANTS[process.env.LOOK_PLANT ?? ''];
