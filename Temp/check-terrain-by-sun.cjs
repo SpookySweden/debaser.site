@@ -46,6 +46,9 @@ function claims(plants = []) {
   for (const w of reds) { const pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)); for (const half of [0, 1]) for (const k of LIVES) { const c = level(pal, k, half), [r, g, b] = parts(c); if (g > r + 12 && g > b + 12) green += 1; darkest = Math.min(darkest, light(c)); lightest = Math.max(lightest, light(c)); } }
   said.push(claim('DARK LEAVES', green === 0 && lightest < 110, `${green} green leaves under red suns; the lightest ${lightest.toFixed(0)} of 255`));
   said.push(claim('LEAST LIGHT', darkest >= 0.15 * 255 - 2, `the darkest ${darkest.toFixed(0)} of 255, at least ${(0.15 * 255).toFixed(0)}`));
+  // 4b. Red as it is drawn: a sun in the sky's reddest ink has leaves of plum and not of bronze, rivers that are not blue, and a salmon sky.
+  const redSaid = [0.03, 0.07, 0.1].map((h) => { const t = S.heatBySun(h), pal = inked({ ...reds[0], look: 'not' }, t), g = parts(level(pal, 'GRASS')), river = parts(level(pal, 'SHELF')), up = parts(skyOf(t)); return { ok: light(level(pal, 'GRASS')) < 72 && g[0] > g[1] + 8 && g[2] > g[1] - 12 && river[0] > river[2] && up[0] > up[2] + 25, h, g, river, up }; });
+  said.push(claim('RED AS DRAWN', redSaid.every((o) => o.ok), redSaid.map((o) => `${o.h}: grass ${o.g.join(',')} river ${o.river.join(',')} sky ${o.up.join(',')}`).join('; ')));
   // 5. In order: the hotter the sun, the lighter the grass.
   const grass = (list) => mean(list.map((w) => light(level(L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)), 'GRASS'))));
   const steps = [0.02, 0.12, 0.3, 0.6, 1].map((h) => mean(all.slice(0, 60).map((w) => light(level(inked(w, h), 'GRASS')))));
@@ -64,7 +67,7 @@ function claims(plants = []) {
   for (const w of [...reds.slice(0, 6), ...oranges.slice(0, 6), ...hots.slice(0, 6)]) for (let n = 0; n < 64; n += 1) { const [a, b] = [inked(w, n / 64), inked(w, (n + 1) / 64)]; for (const k of [...LIVES, 'SEA', 'SHELF', 'DUNES', 'ROCK', 'SNOW']) for (const half of [0, 1]) { const d = apart(level(a, k, half), level(b, k, half)); if (d > jump) { jump = d; at = `${k}${half} at ${(n / 64).toFixed(2)}`; } } }
   said.push(claim('NO JUMP', jump < 26, `the largest change of any ink in one step of a sun's reddening: ${jump.toFixed(1)}, ${at}`));
   // 9. The dot from afar goes by the same light.
-  const faces = reds.map((w) => [null, S.heatShown(w.heat)].map((h) => TC.faceInk(w.kind, palette, inksOf(w).world, inksOf(w).sun, w.hw, h)));
+  const faces = reds.map((w) => [null, S.heatBySun(w.heat)].map((h) => TC.faceInk(w.kind, palette, inksOf(w).world, inksOf(w).sun, w.hw, h)));
   const turned = faces.filter(([a, b]) => apart(a, b) > 12).length;
   said.push(claim('FROM AFAR', turned > reds.length * 0.5, `${turned} of ${reds.length} dots under red suns have turned with their sun`));
   // 10. A world's own colour comes of its rock: more air and years on the same iron rust it; no air leaves it grey; and no world with air and ice has rock of ice's colour.
@@ -77,10 +80,12 @@ function claims(plants = []) {
   return { red, said };
 }
 const PLANTS = [
-  ['OFF', 'by-sun.ts', '(BY_SUN.on ? sunHeat : undefined)', '(sunHeat)'],
+  ['OFF', 'by-sun.ts', '(BY_SUN.on && sunHeat !== undefined ?', '(sunHeat !== undefined ?'],
   ['OURS', 'by-sun.ts', 'export const OURS = 0.4;', 'export const OURS = 0.2;'],
   ['OWN SUN', 'palette.ts', "if (heat !== undefined) base = mode === 'natural' ? kindUnder(b, base, heat) : litBySun(base, heat);", ''],
   ['DARK LEAVES', 'by-sun.ts', 'Math.min(1, Math.max(0, (0.3 - heat) / 0.18, (heat - 0.5) / 0.25))', '0'],
+  ['RED AS DRAWN', 'by-sun.ts', '? asSeen(sunHeat) : undefined', '? sunHeat : undefined'],
+  ['RED AS DRAWN', 'by-sun.ts', 'const MIRRORS = 0.6;', 'const MIRRORS = 0;'],
   ['LEAST LIGHT', 'by-sun.ts', 'export const LEAST = 0.15;', 'export const LEAST = 0;'],
   ['IN ORDER', 'by-sun.ts', 'const now = litBy(heat)[row]', 'const now = litBy(1 - heat)[row]'],
   ['SKY', 'atmosphere.ts', 'heat === undefined ? ink : airUnder(ink, heat, dusty)', 'ink'],

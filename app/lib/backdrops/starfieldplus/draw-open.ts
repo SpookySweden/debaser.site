@@ -25,7 +25,7 @@ import { hearSpace } from './hear';
 import { AGE_COOL } from './new-stars';
 import { DWARF } from './powers';
 import { heatSeen } from './sun-now';
-import { heatShown } from './terrain/by-sun';
+import { heatBySun, heatShown } from './terrain/by-sun';
 import { BY_SUN } from './terrain/by-sun-switch';
 import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, orbitTime, sunOn, warpOf } from './state';
 import { nearGround } from './step-ground';
@@ -84,7 +84,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
     const own = ownColour(k, p);
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
-    const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), heatOver(k));
+    const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), heatBySun(heatOver(k) ?? undefined) ?? null);
     return SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
   };
   const white = dye(palette, 'white');

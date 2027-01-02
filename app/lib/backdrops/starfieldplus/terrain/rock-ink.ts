@@ -64,7 +64,8 @@ export function stuffsOf(w: RockFacts): Record<Stuff, number> {
 export function rockInk(w: RockFacts, palette: Palette): number {
   const dye = (name: string): number => palette[name] ?? 0;
   const inks: Record<Stuff, number> = {
-    rust: mix(dye('tangerine'), dye('deep-red'), 0.38),
+    // (Rust is a dull red: as pure as the dyes are, its sand lay in a meadow as sparks.)
+    rust: mix(mix(dye('tangerine'), dye('deep-red'), 0.34), dye('sepia-ink'), 0.3),
     dust: mix(dye('tangerine'), dye('sepia-paper'), 0.42),
     clay: mix(mix(dye('sepia-ink'), dye('tangerine'), 0.45), dye('sepia-paper'), 0.15),
     pale: mix(mix(dye('sepia-paper'), dye('salmon'), 0.18), dye('sepia-ink'), 0.16),

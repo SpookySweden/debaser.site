@@ -15,8 +15,19 @@ import { dayAir, inLight, lin, un, whiteUnder } from './sun-hue';
 
 /** Our own sun's heat: where nothing changes. */
 export const OURS = 0.4;
-/** The heat a world's colours go by: none (undefined) with the switch off, or where its sun isn't known. */
-export const heatBySun = (sunHeat: number | undefined): number | undefined => (BY_SUN.on ? sunHeat : undefined);
+/**
+ * A SUN THAT IS SEEN RED COUNTS AS RED. The tables have their red at a heat of 0.05 and orange from 0.1; the sky draws every sun under a sixth in its reddest ink (`../draw-marks.ts` SUN_HEAT, six of them): under suns as red as those leaves were
+ * bronze and rivers blue. So the tables are read a little further down there, evenly; from 0.3 up a heat is itself.
+ */
+const READ_AT: readonly (readonly [number, number])[] = [[0, 0], [0.1, 0.05], [1 / 6, 0.1], [0.22, 0.18], [0.3, 0.3], [1, 1]];
+export function asSeen(heat: number): number {
+  let n = 1;
+  while (n < READ_AT.length - 1 && heat > READ_AT[n][0]) n += 1;
+  const [[a, from], [b, to]] = [READ_AT[n - 1], READ_AT[n]];
+  return from + ((to - from) * (heat - a)) / (b - a);
+}
+/** The heat a world's colours go by (the tables' own): none (undefined) with the switch off, or where its sun isn't known. */
+export const heatBySun = (sunHeat: number | undefined): number | undefined => (BY_SUN.on && sunHeat !== undefined ? asSeen(sunHeat) : undefined);
 
 /**
  * The heat of the sun as it is NOW (`../sun-now.ts`: it reddens with its years, swells red, is laid bare white), as the sky draws it: a world's colours go by the light that falls on it, not by the sun it was born under.
@@ -46,6 +57,10 @@ const SWALLOWS = 0.64;
 /** ...and how much is left of it under a sun of such heat. */
 const swallowed = (heat: number): number => 1 - SWALLOWS * Math.min(1, Math.max(0, (0.22 - heat) / 0.12));
 
+/** Our own noon sky; and how much of their sky shallows and rivers give back under a red sun, which has no blue for them. */
+const OUR_SKY = pixel(78, 106, 186);
+const MIRRORS = 0.6;
+
 /** The ink of a kind of ground, `ink` under our sun, under one of such heat. */
 export function kindUnder(kind: number, ink: number, heat: number): number {
   if (OWN_LIGHT.has(kind)) return ink;
@@ -54,7 +69,7 @@ export function kindUnder(kind: number, ink: number, heat: number): number {
     // (The deep last water of a fallen sea is that sea's own hue, and dark as it is.)
     const L = litBy(heat), deep = kind === BIOME.BRINE_DEEP, to = deep ? pixel(...(L.sea as [number, number, number])) : pixel(...([0, 1, 2].map((c) => Math.round((L.sea[c] + L.fresh[c]) / 2)) as [number, number, number]));
     // (A third of its colour goes: seen thin over sand, not deep.)
-    const grey = Math.round(light(to)), thin = deep ? to : mix(to, pixel(grey, grey, grey), 0.36);
+    const grey = Math.round(light(to)), red = Math.min(1, Math.max(0, (0.12 - heat) / 0.07)), thin = deep ? to : mix(mix(to, pixel(grey, grey, grey), 0.36), dayAir(OUR_SKY, heat), MIRRORS * red);
     const water = mix(ink, shade(thin, light(ink) / Math.max(1, light(thin))), leafWins(heat));
     return deep ? shade(water, swallowed(heat)) : water;
   }
