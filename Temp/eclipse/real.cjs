@@ -2,12 +2,13 @@
 //   node Temp/eclipse/real.cjs <folder> [--from 0.2] [--minute 18] [--off]      (--off: the same pictures with the switch off)
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), K = require('../worlds-let-go/kit.cjs'), { rgb } = require('../terrain-readable/film.cjs');
 const out = process.argv[2], opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : Number(process.argv[i + 1]); }, OFF = process.argv.includes('--off'), [W, H] = [600, 323], FACE = { rx: 1, ry: 0, rz: 0, ux: 0, uy: -1, uz: 0, fx: 0, fy: 0, fz: 1 };
-const PLANTS = [['starfieldplus/world-pace.ts', 'export const ONE_TIME = { on: false', 'export const ONE_TIME = { on: true'], ['starfieldplus/terrain/eclipse-switch.ts', 'export const ECLIPSE = { on: false', `export const ECLIPSE = { on: ${!OFF}`]];
+/** (The bench's plants reach the ground's own folder alone: the two switches are set by hand, once the galaxy is there.) */
+const switched = (p) => { p.L('starfieldplus/world-pace.ts').ONE_TIME.on = true; p.L('starfieldplus/terrain/eclipse-switch.ts').ECLIPSE.on = !OFF; if (p.L('starfieldplus/state.ts').orbitTime(p.g, 0, 1) - p.L('starfieldplus/state.ts').orbitTime(p.g, 0, 0) > 0.01) throw new Error('not at the calm pace'); return p; };
 (async () => {
   fs.mkdirSync(out, { recursive: true }); let found = null; const began = Date.now(), at0 = Date.UTC(2027, 0, 2, 12, opt('minute', 18));
   const WIDE = [], most = opt('left', 0.6), search = process.argv.includes('--search'); let asked = 0, passes = 0;
   for (const from of Array.from({ length: search ? 60 : 1 }, (_, n) => (opt('from', 0.2) + n * 0.0137) % 0.95)) {
-    const p = await K.open({ at: at0, from, W, H, plants: PLANTS }).catch((e) => { console.log(`${from}: ${e.message}`); return null; }); if (p === null) continue;
+    const p = await K.open({ at: at0, from, W, H }).then(switched).catch((e) => { console.log(`${from}: ${e.message}`); return null; }); if (p === null) continue;
     const E = p.L('starfieldplus/eclipses.ts'), EC = p.L('starfieldplus/terrain/eclipse.ts'), g = p.g, all = K.worldsOf(p, 400, true).filter(([k, q]) => g.systems[k].planets[q].moons.length > 0), [t, sim] = [g.t, g.simT]; let best = null; asked += all.length; const had = new Set();
     for (const [k, q] of all) { const sys = g.systems[k], pl = sys.planets[q], m = pl.moons[0]; WIDE.push((m.radius / (m.a * 18)) / (sys.radius / (pl.a * 52))); }
     for (let dt = 60; dt < 1500 && (search || best === null); dt += 10) { g.t = t + dt; g.simT = sim + dt; for (const [k, q] of all) { const e = E.eclipseOf(g, k, q, g.drawnSize, FACE, 1); if (e === undefined) continue; const d = darkest(EC, e); if (!had.has(`${k}:${q}`)) { had.add(`${k}:${q}`); passes += 1; } if (d.left < most && d.day > 0.8 && (best === null || (best.k === k && best.q === q && d.left < best.left) || (search && d.left < best.left))) best = { k, q, dt, ...d }; } }
