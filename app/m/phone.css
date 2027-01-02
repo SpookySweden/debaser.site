@@ -362,9 +362,17 @@
 
 .phone-mini-apple {
   display: flex;
-  align-items: center;
-  width: min-content;
-  text-decoration: underline;
+  align-items: baseline;
+  overflow: visible;
+  --apple-down: 1rem;
+}
+
+.phone-mini-apple > a:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+  text-decoration: none;
 }
 
 .phone-mini-key:disabled {

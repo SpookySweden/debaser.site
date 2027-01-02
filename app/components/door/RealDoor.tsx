@@ -7,6 +7,7 @@ import { DROPPED_WORDS, leftWords, pageOf, UNREAD_WORDS, type Part } from '../..
 import { colourOfDye, isNew, keepPicture, keepSong, meOf } from '../../lib/door/keep';
 import { tidyName } from '../../lib/door/try-people';
 import { arrive, dyeFor, JOINING_MS, LOADED_AT, setReal, setWritten, stick, useSketch, walk, type Me } from '../../lib/door/try-store';
+import { emptyProfile } from '../../lib/profile/mock-profile-repository';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { authorLabel } from '../../lib/auth/author';
 import { useAuth } from '../AuthProvider';
@@ -101,7 +102,7 @@ export default function RealDoor() {
     void (async () => {
       let parts = joining.left ?? null;
       if (parts === null) {
-        const page = await pageOf(() => repository.getProfile(user.id));
+        const page = await pageOf(() => repository.getProfile(user.id), () => emptyProfile(user.id, user.displayName));
         if (page === null) {
           walk({ joining: { ...joining, who: user.id, left: null } });
           return stick(UNREAD_WORDS);

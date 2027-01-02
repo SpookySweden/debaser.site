@@ -15,7 +15,8 @@ import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guar
 import { phoneHref } from '../../lib/phone/phone-href';
 import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
-import AppleSongLink from '../AppleSongLink';
+import { isAppleSound } from '../../lib/audio/apple-song';
+import { SongName } from '../AppleSong';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
 import PhonePrivacyFirstLook from '../phone/PhonePrivacyFirstLook';
@@ -620,7 +621,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         {alive && song !== null && !open ? (
           <div className="disc-key-right disc-keys" data-disc-free>
             <p role="status" data-disc-song>
-              {stuck === null ? song.title : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
+              {stuck === null ? <SongName title={song.title} src={song.src} cut /> : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
             </p>
             <button type="button" className="disc-key" onClick={() => calls.current.flick(-1)} data-disc-prev data-explain="Goes back to the song before this one.">
               PREV
@@ -639,7 +640,11 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           </button>
         ) : null}
 
-        {song !== null && !open ? <AppleSongLink src={song.src} title={song.title} className="disc-key disc-key-right disc-key-apple" data-disc-free /> : null}
+        {!alive && song !== null && !open && isAppleSound(song.src) ? (
+          <p className="disc-apple" data-disc-free>
+            <SongName title={song.title} src={song.src} cut />
+          </p>
+        ) : null}
 
         <div className="disc-video">
           <PhoneVideoDock />

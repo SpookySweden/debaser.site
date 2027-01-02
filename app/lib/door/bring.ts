@@ -13,17 +13,22 @@ export const DROPPED_WORDS = 'Your picture was too large to come along. Pick it 
 
 const TRIES_MS = [0, 1000, 2000, 4000];
 const ANSWER_MS = 10000;
-/** Somebody's page, asked for a few times: null when it does not answer. (A new account's page is there at once, so none is no answer.) */
-export async function pageOf(ask: () => Promise<PublicProfile | null>, tries: readonly number[] = TRIES_MS, limit = ANSWER_MS): Promise<PublicProfile | null> {
+/**
+ * Somebody's page, asked for a few times: null when it does not answer. An answer that there is none yet is asked once more, and then
+ * it is a new account's (`none`): its first change makes the page.
+ */
+export async function pageOf(ask: () => Promise<PublicProfile | null>, none: () => PublicProfile, tries: readonly number[] = TRIES_MS, limit = ANSWER_MS): Promise<PublicProfile | null> {
+  let empty = 0;
   for (const wait of tries) {
     if (wait > 0) await new Promise((done) => setTimeout(done, wait));
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<null>((done) => {
-      timer = setTimeout(() => done(null), limit);
+    const late = new Promise<undefined>((done) => {
+      timer = setTimeout(() => done(undefined), limit);
     });
-    const found = await Promise.race([ask().catch(() => null), late]);
+    const found = await Promise.race([ask().catch(() => undefined), late]);
     clearTimeout(timer);
-    if (found !== null) return found;
+    if (found) return found;
+    if (found === null && (empty += 1) === 2) return none();
   }
   return null;
 }

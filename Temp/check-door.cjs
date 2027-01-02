@@ -199,6 +199,18 @@ for (const which of ['a', 'b']) {
 
 /** Somebody reading a page, asked for a name by what they did there. */
 async function asked() {
+  const told = await (async () => {
+    const { pageOf } = require(path.join(OUT, 'lib', 'door', 'bring.js'));
+    const none = () => 'new';
+    const broken = async () => { throw new Error('no'); };
+    assert.equal(await pageOf(broken, none, [0, 1, 1]), null);
+    assert.equal(await pageOf(() => new Promise(() => undefined), none, [0, 1], 5), null);
+    assert.equal(await pageOf(async () => null, none, [0, 1, 1]), 'new');
+    assert.equal(await pageOf(async () => 'page', none, [0]), 'page');
+    let asked = 0;
+    assert.equal(await pageOf(async () => (++asked === 1 ? null : 'page'), none, [0, 1]), 'page');
+  })().catch((error) => error);
+  test('a page that does not answer is told apart from one that is not there yet', () => assert.equal(told, undefined));
   const { lookUpSongs, READY } = require(path.join(OUT, 'lib', 'door', 'lookup.js'));
   const { SHELF } = require(path.join(OUT, 'lib', 'door', 'shelf.js'));
   const answers = async (fetched, words) => {

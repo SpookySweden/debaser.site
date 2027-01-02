@@ -30,6 +30,8 @@ const SCHEME = THEME === 'dark' ? 'dark' : 'light';
 
 /** A piece of the page that broke is taken away by the page itself, which goes on without it: only what it tells the server says so. */
 const broke = (made) => {
+  // (A screen that broke says so on the page only; why is in the browser's own words.)
+  made.page.on('console', (said) => { if (said.type() === 'error' && !/Failed to load resource|WebSocket/.test(said.text())) console.log(`THE BROWSER SAYS  ${said.text().replace(/\s+/g, ' ').slice(0, 300)}`); });
   made.page.on('request', (request) => {
     if (!request.url().includes('/api/page-error')) return;
     errors.push(request.postData() ?? 'a piece broke');
@@ -55,7 +57,7 @@ const large = (page) =>
   });
 /** Everything one can press or write in, that is smaller than a thumb. */
 const small = (page, where) =>
-  page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(button, input:not(.sr-only), textarea, a, label.door-file)`)].filter((each) => each.checkVisibility() && each.getBoundingClientRect().height > 0 && each.getBoundingClientRect().height < 43.5).map((each) => `${each.className || each.tagName} ${Math.round(each.getBoundingClientRect().height)}`), where);
+  page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(button, input:not(.sr-only), textarea, a, label.door-file)`)].filter((each) => each.checkVisibility() && each.getBoundingClientRect().height > 0 && !each.matches('.apple-box') && each.getBoundingClientRect().height < 43.5).map((each) => `${each.className || each.tagName} ${Math.round(each.getBoundingClientRect().height)}`), where);
 
 async function desk(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -117,8 +119,7 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
   await press(page, '[data-door-thing="1"]');
   await sleep(wait * 6);
   await shot('3-song');
-  const way = page.locator('.door [data-apple-song]');
-  ok('the chosen song has its link to Apple, a thumb high', /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test((await way.getAttribute('href').catch(() => '')) ?? '') && ((await way.boundingBox())?.height ?? 0) >= 43.5, await way.getAttribute('href').catch(() => 'none'));
+  await tiny(page, 'door-apple', '.door-chosen [data-apple-song]');
   await press(page, '[data-door-go]');
   await sleep(wait * 4);
   await shot('4-key');
@@ -808,6 +809,84 @@ const PARTS = {
   },
 };
 
+/** The tiny box after the name of a song from Apple: how it looks, where it stands, what can be hit, and what it says. */
+async function tiny(page, name, which) {
+  const way = page.locator(which);
+  if ((await until(async () => (await way.count()) === 1 && way.isVisible(), 8000)) !== true) {
+    ok(`${name}: one box is there`, false, `${await way.count()}`);
+    await look(page, name);
+    return;
+  }
+  await way.scrollIntoViewIfNeeded();
+  await page.mouse.move(1, 1);
+  await sleep(300);
+  await look(page, name);
+  const is = await way.evaluate((box) => {
+    const at = box.getBoundingClientRect();
+    const thumb = matchMedia('(pointer: coarse)').matches;
+    const mine = (x, y) => document.elementFromPoint(x, y)?.closest('a, button, input') === box;
+    // The letter before it: the nearest words in front of it, as far as they are seen.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let before = null;
+    for (let node = walker.nextNode(); node !== null && !(node.parentNode.compareDocumentPosition(box) === 0 && false); node = walker.nextNode()) {
+      if (box.contains(node) || (box.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) break;
+      if (node.data.trim() !== '') before = node;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(before);
+    const last = [...range.getClientRects()].pop();
+    const holds = before.parentElement.getBoundingClientRect();
+    const end = Math.min(last.right, getComputedStyle(before.parentElement).overflowX === 'hidden' ? holds.right : Infinity);
+    const middle = [at.left + at.width / 2, at.top + at.height / 2];
+    let left = 0;
+    let right = 0;
+    let up = 0;
+    let down = 0;
+    while (left < 60 && mine(middle[0] - left - 1, middle[1])) left += 1;
+    while (right < 60 && mine(middle[0] + right + 1, middle[1])) right += 1;
+    while (up < 60 && mine(middle[0], middle[1] - up - 1)) up += 1;
+    while (down < 60 && mine(middle[0], middle[1] + down + 1)) down += 1;
+    // What else can be pressed near it: none of it may be lost to the box.
+    const near = [...document.querySelectorAll('button, input, select, textarea')].filter((each) => {
+      const r = each.getBoundingClientRect();
+      return each.checkVisibility() && r.width > 0 && r.left < at.right + 60 && r.right > at.left - 60 && r.top < at.bottom + 60 && r.bottom > at.top - 60;
+    });
+    const robbed = near.filter((each) => {
+      const r = each.getBoundingClientRect();
+      for (let x = 0.02; x <= 0.98; x += 0.08) for (let y = 0.04; y <= 0.96; y += 0.115) if (document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.closest('a, button, input') === box) return true;
+      return false;
+    });
+    return { thumb, size: [at.width, at.height].map(Math.round), gap: Math.round(at.left - end), line: Math.abs((last.top + last.bottom) / 2 - middle[1]) < last.height / 2, hit: [left + right + 1, up + down + 1], robbed: robbed.map((each) => each.innerText || each.getAttribute('aria-label')), words: box.innerText.trim(), says: box.getAttribute('aria-label'), href: box.href, after: before.data.trim().slice(-20), inside: at.left >= 0 && at.right <= innerWidth };
+  });
+  const told = JSON.stringify(is);
+  ok(`${name}: tiny, right after the last letter, on its line`, Math.max(...is.size) <= 24 && is.gap >= 0 && is.gap <= 12 && is.line && is.inside, told);
+  ok(`${name}: no words in it, and it leads to that song`, /^↗?$/.test(is.words) && / at Apple Music$/.test(is.says) && /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test(is.href));
+  ok(`${name}: what can be hit is ${is.thumb ? 'a thumb' : 'larger than it looks'}, and takes nothing from a key`, is.robbed.length === 0 && Math.min(...is.hit) >= (is.thumb ? 43 : 20), told);
+  if (is.thumb) return;
+  for (const how of ['hovered', 'by the keyboard']) {
+    if (how === 'hovered') await way.hover();
+    else {
+      await page.mouse.move(1, 1);
+      await sleep(200);
+      await way.evaluate((box) => box.focus({ focusVisible: true }));
+    }
+    await sleep(300);
+    const words = await page.evaluate(() => {
+      const each = document.querySelector('[data-apple-words]');
+      const at = each?.getBoundingClientRect();
+      if (at === undefined) return null;
+      const keys = [...document.querySelectorAll('button, a, input')].filter((key) => key.checkVisibility() && !key.hasAttribute('data-apple-song') && !(key.closest('[inert]') !== null));
+      const covers = keys.filter((key) => { const r = key.getBoundingClientRect(); return r.width > 0 && r.left < at.right && r.right > at.left && r.top < at.bottom && r.bottom > at.top && document.elementsFromPoint(Math.max(r.left, at.left) + 1, Math.max(r.top, at.top) + 1).includes(key); });
+      return { text: each.textContent, at: [at.left, at.top, at.width, at.height].map(Math.round), inside: at.left >= 0 && at.top >= 0 && at.right <= innerWidth && at.bottom <= innerHeight, covers: covers.map((key) => key.innerText.slice(0, 20)) };
+    });
+    const now = await way.boundingBox();
+    ok(`${name}: ${how}, it says where it leads, over no key, and nothing moves`, words !== null && words.text === 'AT APPLE MUSIC' && words.inside && words.covers.length === 0 && now !== null && Math.round(now.width) === is.size[0], JSON.stringify(words));
+    if (how === 'hovered') await look(page, `${name}-hovered`);
+  }
+  await way.evaluate((box) => box.blur());
+  await page.mouse.move(1, 1);
+}
+
 /** A song from Apple, put on one's own page by a search: its link is there, and on the whole page too, where it waits for a touch. */
 async function appleOnPages(page, go, before) {
   await press(page, '[data-door-change="song"]');
@@ -819,39 +898,40 @@ async function appleOnPages(page, go, before) {
   await sleep(1500);
   await press(page, '[data-door-shut]');
   await sleep(2500);
-  const link = page.locator('[data-door-person="me"] [data-apple-song]');
-  ok('on one’s own page the song has its link to Apple', (await link.count()) === 1 && ((await link.boundingBox())?.height ?? 0) >= 43.5, await link.getAttribute('href').catch(() => 'none'));
-  await link.scrollIntoViewIfNeeded().catch(() => undefined);
-  await look(page, 'own-apple');
+  await tiny(page, 'own-apple', '[data-door-person="me"] [data-apple-song]');
   const whole = await page.locator('[data-door-whole]').getAttribute('href');
   await go(whole);
-  const there = page.locator('[data-profile-song-key] ~ [data-apple-song]');
-  ok('and on their whole page', (await until(async () => (await there.count()) > 0, 60000)) === true, whole);
-  await there.first().scrollIntoViewIfNeeded().catch(() => undefined);
+  const panel = '[data-apple-in="profile"] [data-apple-song]';
+  ok('their whole page has the song', (await until(async () => (await page.locator(panel).count()) > 0, 60000)) === true, whole);
   await sleep(800);
-  await look(page, 'whole-apple');
+  await tiny(page, 'whole-apple', panel);
+  await page.locator('button[aria-haspopup="menu"]', { hasText: 'comment' }).first().click();
+  await page.getByRole('menuitem', { name: /^music/i }).click();
+  await tiny(page, 'comment-apple', '[data-apple-in="comment"] [data-apple-song]');
+  await page.keyboard.press('Escape');
+  await sleep(500);
   ok('where it plays at a touch', (await page.locator('[data-profile-song-key]').first().getAttribute('data-profile-song-key')) === 'play');
   await page.locator('[data-profile-song-key]').first().click();
   ok('and it does play', (await until(async () => (await page.locator('[data-profile-song-key="pause"]').count()) > 0, 15000)) === true);
-  const plays = async (name, which) => {
-    const way = page.locator(which);
-    const box = (await until(async () => (await way.count()) === 1 && way.isVisible(), 8000)) === true ? await way.boundingBox() : null;
-    const wide = await page.evaluate(() => window.innerWidth);
-    ok(`${name}: the way to the song at Apple is there`, box !== null && box.x >= 0 && box.x + box.width <= wide && (before === '' || box.height >= 43.5) && /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test(await way.getAttribute('href')), JSON.stringify(box));
-    ok(`${name}: and nothing lies over it`, box !== null && (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-apple-song]') !== null, [box.x + box.width / 2, box.y + box.height / 2])));
-    await look(page, name);
-  };
   if (before === '') {
-    await plays('bar-apple', '[data-bar-apple]');
+    await tiny(page, 'bar-apple', '[data-bar-track] [data-apple-song]');
     ok('the song has no menu that takes it elsewhere', (await page.locator('[data-bar-track] [aria-haspopup="menu"]').count()) === 0);
     await page.getByRole('button', { name: '[ HIDE ]' }).last().click();
     await sleep(600);
-    await plays('bar-folded-apple', '[data-bar-apple]');
+    await tiny(page, 'bar-folded-apple', '[data-bar-apple] [data-apple-song]');
   } else {
-    await plays('head-apple', '.disc-word-apple');
+    await tiny(page, 'head-apple', '.disc-head-song [data-apple-song]');
     await page.click('[data-disc-home]');
     await sleep(1800);
-    await plays('record-apple', '.disc-key-apple');
+    await tiny(page, 'record-apple', '.disc-apple [data-apple-song]');
+    // The older phone pages, for who has chosen them: the bar at the foot.
+    await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
+    await go(whole.replace('/m/disc/', '/m/'));
+    await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
+    await sleep(1500);
+    if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
+    await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
+    await page.context().clearCookies({ name: 'debaser-layout' });
   }
   await go(before === '' ? '/profile/me' : `${before}/you`);
   await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });

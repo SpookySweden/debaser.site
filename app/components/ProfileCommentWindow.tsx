@@ -14,8 +14,8 @@ import {
 import type { ProfileCommentKind, ProfileRepository, PublicProfile } from '../lib/profile/types';
 import { canCommentOnProfile } from '../lib/profile/visibility';
 import { HYPER_LABEL, HYPER_MARK, HYPER_STRIP, HYPER_TEXT } from '../lib/ui/hypertext';
-import { PLATE_LINK, PLATE_MEDIUM } from '../lib/ui/controls';
-import AppleSongLink from './AppleSongLink';
+import { PLATE_MEDIUM } from '../lib/ui/controls';
+import { SongName } from './AppleSong';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import PopoutWindow from './PopoutWindow';
 import ProfileAvatar from './ProfileAvatar';
@@ -149,7 +149,9 @@ function AspectPreview({
       ) : aspect === 'song' && shown !== undefined ? (
         <>
           <div className="w-64 frame bg-hardware px-2 py-1">
-            <p className="truncate text-key font-bold text-acid">{shown.title}</p>
+            <p className="truncate text-key font-bold text-acid" data-apple-in="comment">
+              <SongName title={shown.title} src={shown.src} cut />
+            </p>
             {/* On the Black readout, so the bar ink: the quiet ink is Nigrosine here, 1.18:1 on Black. */}
             {/* The credit alone, as the page's readout has it: the version is the strip's business. */}
             <p className="mt-1 truncate text-label text-ink-bar">{shown.credit}</p>
@@ -172,7 +174,6 @@ function AspectPreview({
           >
             {playing ? '[ ❚❚ PAUSE ]' : '[ ▶ PLAY ]'}
           </button>
-          <AppleSongLink src={shown.src} title={shown.title} className={PLATE_LINK} />
         </>
       ) : (
         <p className="w-56 text-label font-bold text-ink">{ASPECT_NOTE[aspect]}</p>

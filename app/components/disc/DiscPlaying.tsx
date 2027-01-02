@@ -10,7 +10,7 @@ import { Hand } from '../../lib/disc/hand';
 import { scratch } from '../../lib/disc/scratch';
 import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import type { MusicTab } from '../../lib/phone/music/tabs';
-import AppleSongLink from '../AppleSongLink';
+import { SongName } from '../AppleSong';
 import { useMusicLibrary } from '../MusicLibraryProvider';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { useSongCover } from './use-song-cover';
@@ -254,10 +254,9 @@ export default function DiscPlaying({ onTab }: { onTab: (tab: MusicTab) => void 
         data-explain="Drag to jump to another part of the song."
       />
       <h2 className="disc-big" data-now-title>
-        {track.title}
+        <SongName title={track.title} src={track.src} />
       </h2>
       <p className="disc-line">{track.credit}</p>
-      <AppleSongLink src={track.src} title={track.title} className="disc-word" />
       {player.error ? (
         <p role="alert" className="disc-line">
           {player.error}

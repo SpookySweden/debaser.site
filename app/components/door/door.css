@@ -372,6 +372,12 @@
   display: none;
 }
 
+/* (The way to a song from Apple is there wherever it is heard.) */
+.door[data-low] .door-chosen:has(.apple-box) {
+  display: block;
+  position: static;
+}
+
 .door[data-low] .door-look-kinds {
   position: static;
 }
@@ -475,23 +481,10 @@
   font-size: var(--text-title);
 }
 
-.door-look-apple {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--spacing) * 2);
-}
-
-.door-look-apple:has(.door-apple) {
-  min-height: var(--spacing-tap);
-}
-
-.door-apple {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  order: 3;
-  min-height: var(--spacing-tap);
+/* The song chosen in a sheet, when it is from Apple: its name, and the way to it. */
+.door-sheet-song {
+  font-family: var(--font-strong);
+  font-size: var(--text-display);
 }
 
 .door-things {

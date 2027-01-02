@@ -28,8 +28,8 @@ import { queuedWords } from '../lib/watch/queue-says';
 import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
-import { ACCENT_COLOUR, PLATE, PLATE_HARDWARE, PLATE_ON_BLACK, PLATE_PRESSED, PLATE_TAP } from '../lib/ui/controls';
-import AppleSongLink from './AppleSongLink';
+import { ACCENT_COLOUR, PLATE, PLATE_HARDWARE, PLATE_PRESSED, PLATE_TAP } from '../lib/ui/controls';
+import AppleBox, { SongName } from './AppleSong';
 import { useCompactViewport } from '../lib/ui/use-compact-viewport';
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
@@ -751,7 +751,9 @@ function FoldedApple({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
   if (track === undefined || !playing || barrAsk !== null || !isAppleSound(track.src)) return null;
   return (
     <AboveAnchor anchor={anchor} side="left" className="w-fit frame bg-hardware p-1 text-label text-ink-bar">
-      <AppleSongLink src={track.src} title={track.title} className={PLATE_ON_BLACK} data-bar-apple />
+      <p className="max-w-56 text-key font-bold text-acid" data-bar-apple>
+        <SongName title={track.title} src={track.src} cut />
+      </p>
     </AboveAnchor>
   );
 }
@@ -886,7 +888,13 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             graph={<SoundGraph />}
             picture={personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : <UploaderPicture src={track?.src ?? null} size={30} />}
             tip={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
-            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />}
+            first={
+              <span className="flex min-w-0 flex-1 items-center text-key font-bold text-acid">
+                {/* (As wide as its words where the box to the song at Apple stands after them.) */}
+                <MarqueeText className={`min-w-0 ${!videoOn && isAppleSound(track?.src ?? '') ? '' : 'flex-1'}`} text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />
+                {videoOn ? null : <AppleBox src={track?.src} title={title} />}
+              </span>
+            }
             second={
               videoOn ? (
                 <span className="truncate" data-bar-screen={screen.shape}>{screenNote(screen, obeys)}</span>
@@ -904,7 +912,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             end={
               <>
                 {/* Half size in the half frame, as the room's bar draws it: full size it stands up over the head keys. */}
-                {videoOn ? <PlayerTv scale={0.5} /> : <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />}
+                {videoOn ? <PlayerTv scale={0.5} /> : null}
                 <TabListenKey />
               </>
             }
@@ -1004,7 +1012,6 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             </span>
             </span>
             {/* While a video plays: the little TV, at the right of the black (SPEC-player-tv.md). */}
-            {videoOn ? null : <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />}
             <PlayerTv />
             <TabListenKey />
           </span>
@@ -1301,7 +1308,6 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
             {followNote(follow)}
             {error ?? uploaderCaption(track, waiting)}
           </p>
-          <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />
         </div>
 
         {/* Draggable: a phone expects to be able to scrub, so the bar is the control. No clock under

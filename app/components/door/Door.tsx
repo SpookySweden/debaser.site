@@ -6,6 +6,7 @@ import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import { hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, personCalled } from '../../lib/door/try-people';
 import { comeIn, dyeFor, useSketch, walk, type Step } from '../../lib/door/try-store';
+import { SongName } from '../AppleSong';
 import Face, { dyeOf } from './Face';
 import BackSheet from './BackSheet';
 import { FaceLookUp, SongLookUp } from './LookUp';
@@ -193,7 +194,7 @@ export default function Door({ phone, onAway, onIn }: { phone: boolean; /** The 
       </div>
       <div ref={panel} className="door-panel">
         {step === 'name' ? null : <h2 className="door-asks">{ASKS[step].asks}</h2>}
-        {step === 'song' ? <p className="door-chosen">{draft.song === null ? 'Touch one and you hear it.' : draft.song.title}</p> : null}
+        {step === 'song' ? <p className="door-chosen">{draft.song === null ? 'Touch one and you hear it.' : <SongName title={draft.song.title} src={draft.song.hear} cut />}</p> : null}
         {step === 'face' ? <FaceLookUp taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
         {step === 'song' ? <SongLookUp taken={draft.song} onTake={(song) => walk({ song })} /> : null}
         <div className="door-foot">

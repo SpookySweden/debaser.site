@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import AppleSongLink from '../AppleSongLink';
 import { dyeFor } from '../../lib/door/try-store';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { lookUpPictures, lookUpSongs, mayAsk, READY, stillOf, type Found, type Look } from '../../lib/door/lookup';
@@ -183,10 +182,7 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
         )}
         label={(each) => `${each.title}, ${each.credit}`}
       />
-      <div className="door-look-from door-look-apple">
-        <span>{answer?.from ?? ''}</span>
-        {taken === null ? null : <AppleSongLink src={taken.hear} title={taken.title} className="door-word door-apple" />}
-      </div>
+      <p className="door-look-from">{answer?.from ?? ''}</p>
     </div>
   );
 }

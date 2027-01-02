@@ -33,6 +33,9 @@ psql -X -q "$DOOR_DB" -c "notify pgrst, 'reload schema'"
 export NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_AUTH_BACKEND=supabase NEXT_FONT_GOOGLE_MOCKED_RESPONSES="$PWD/Temp/google-fonts.cjs"
 NEXT_PUBLIC_SUPABASE_URL=$(val API_URL); NEXT_PUBLIC_SUPABASE_ANON_KEY=$(val ANON_KEY)
 for s in FORUM PROFILE COMMS MUSIC MEDIA WATCH LORE; do export "NEXT_PUBLIC_${s}_DATA_SOURCE=supabase"; done
+# (The site's picture loader knows the live storage's address, not this one's.)
+sed -i "s|^    remotePatterns: \[|    dangerouslyAllowLocalIP: true,\n    remotePatterns: [\n      { protocol: 'http', hostname: '127.0.0.1', port: '54321', pathname: '/storage/v1/object/public/**' },|" next.config.*
+grep -q "127.0.0.1" next.config.* || { echo "the picture loader was not told"; exit 1; }
 node node_modules/next/dist/bin/next dev -p 3390 > Temp/shots/door-server.log 2>&1 & SERVER=$!
 trap 'kill $SERVER 2> /dev/null || true' EXIT
 for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:3390/m/disc && break; sleep 2; done

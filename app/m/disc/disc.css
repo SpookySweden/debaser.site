@@ -339,17 +339,18 @@
   right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
 }
 
-/* Over PLAY and PAUSE, while half a minute from Apple is on. */
-.disc-key-apple {
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 5 + var(--spacing-tap) * 1.1);
-  display: flex;
-  align-items: center;
-  text-decoration: underline;
-}
-
-/* (Where the three keys stand, their song's name is over them.) */
-.disc-keys ~ .disc-key-apple {
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 16 + var(--spacing-tap) * 1.1);
+/* Over PLAY and PAUSE, while half a minute from Apple is on: its name, and the way to it. */
+.disc-apple {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 4 + var(--spacing-tap) * 1.1);
+  z-index: var(--z-index-dock);
+  max-width: 48vw;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+  font-family: var(--font-strong);
+  font-size: var(--text-title);
+  color: var(--dye-white);
+  background: var(--dye-black);
 }
 
 /* The keyboard is up: the page has the whole of what is left. */
@@ -455,15 +456,15 @@
   color: var(--disc-dye);
 }
 
-/* (In two lines: beside it stand PAUSE, BACK and HOME.) */
-.disc-word-apple {
-  flex-shrink: 1;
-  width: min-content;
-  min-width: 6.5em;
+/* The song's name, where half a minute of it from Apple is on. */
+.disc-head-song {
+  flex: 1;
+  min-width: 0;
+  padding-left: calc(var(--spacing) * 3);
+  font-family: var(--font-strong);
   font-size: var(--text-title);
-  line-height: 1.1;
-  text-align: center;
-  white-space: normal;
+  color: var(--dye-white);
+  --apple-down: 1rem;
 }
 
 /* The way home stands apart from the other words: a key, as the keys on the whole record are. */

@@ -3,7 +3,8 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { DISC_ROOT } from '../../lib/disc/address';
 import type { DiscPlace } from '../../lib/disc/places';
-import AppleSongLink from '../AppleSongLink';
+import { isAppleSound } from '../../lib/audio/apple-song';
+import { SongName } from '../AppleSong';
 
 /**
  * The head of an open place (docs/disc.md, "Inside a place"): the record's rim, seen from inside. The place's name lies on it (the
@@ -43,7 +44,11 @@ export default function DiscHead({
   return (
     <header ref={ref} className="disc-head" style={{ '--disc-dye': `var(${place.dark.name})`, '--disc-on-dye': `var(--dye-${place.dark.ink})` } as React.CSSProperties} inert={!open} data-disc-pull>
       <div className="disc-head-line">
-        {song !== null ? <AppleSongLink src={song.src} title={song.title} className="disc-word disc-word-song disc-word-apple" /> : null}
+        {song !== null && isAppleSound(song.src) ? (
+          <p className="disc-head-song">
+            <SongName title={song.title} src={song.src} cut />
+          </p>
+        ) : null}
         {song !== null ? (
           <button type="button" className="disc-word disc-word-song" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
             {song.playing ? 'PAUSE' : 'PLAY'}
