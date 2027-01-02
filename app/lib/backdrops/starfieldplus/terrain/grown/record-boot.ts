@@ -1,3 +1,4 @@
+import { COUNTRY_NAME, COUNTRY_ON } from '../round/country-switch';
 import type { RecordThread } from './record-live';
 
 /**
@@ -7,4 +8,4 @@ import type { RecordThread } from './record-live';
 // (The Node checks compile with CommonJS, where `import.meta` is an error they cannot use.)
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore TS1343
-export const startGrower = (): RecordThread => new Worker(new URL('./land.worker.ts', import.meta.url)) as unknown as RecordThread;
+export const startGrower = (): RecordThread => (COUNTRY_ON ? new Worker(new URL('./land.worker.ts', import.meta.url), { name: COUNTRY_NAME }) : new Worker(new URL('./land.worker.ts', import.meta.url))) as unknown as RecordThread;
