@@ -850,8 +850,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12) || [...clouds.values()].some((c) => c.stands.gave > GIVES);
   // (STANDING AT A STAR the view goes slowly round it. By the near gas that is quicker than a flight, and it is none: nobody rolls, so there it is drawn as fine as it is, and its helper works on. Only where a cloud is met in the new ways.)
+  // (But not while the view swings about: from a world back to its star one is as near to that as before, and with a third of the rows a picture the cloud was combed in level hairs, 2027-01-02.)
   const nearer = how.to === undefined ? 0 : Math.hypot(camera.x - how.to.x, camera.y - how.to.y, camera.z - how.to.z);
-  const stands_ = anyMet() && !cut && Math.abs(Math.log(how.left ?? 1)) < 0.02 && held.away > 0 && Math.abs(nearer - held.away) < 0.1 * Math.max(dt, 1e-3) * nearer;
+  const stands_ = anyMet() && !cut && swing < ROWS.more * Math.max(1, dt * 60) && Math.abs(Math.log(how.left ?? 1)) < 0.02 && held.away > 0 && Math.abs(nearer - held.away) < 0.1 * Math.max(dt, 1e-3) * nearer;
   // (And there every row is never due but where one picture gives way to another: `rest`.)
   const wants = stands_ && swing + slide > ROWS.moved ? ROWS.rest : swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
