@@ -11,6 +11,11 @@ for (const N of opt('--universes', '60').split(',').map(Number)) {
   const [LL, W, C] = [s.lib('cyclical/life-live.ts'), s.lib('../life/worlds.ts'), s.lib('cyclical/cosmology.ts')];
   const { state } = s.sealed(0.4);
   if (state.galaxy === null) { console.log(`universe ${N}: no galaxy found`); continue; }
+  // (Every galaxy of the whole map: when it lights.)
+  const O = s.lib('cyclical/dive.ts'), lights = [];
+  for (let i = 0; i < state.cosmos.cycle.matter.n; i += 1) { const f = O.lifeOf(state.cosmos, i)?.fate?.[0]; if (f >= 0 && f < 0.85) lights.push(C.yearsAt(f)); }
+  lights.sort((a, b) => a - b);
+  console.log(`\nuniverse ${N}: ${lights.length} galaxies light on the map, the first at ${by(lights[0])} billion years (${(lights[0] / 1e6).toFixed(0)} million), one in a hundred by ${by(lights[(lights.length / 100) | 0])}, one in ten by ${by(lights[(lights.length / 10) | 0])}, half by ${by(lights[lights.length >> 1])}`);
   const { worlds } = LL.livingWorlds(state.galaxy), tally = (list) => JSON.stringify(list.reduce((all, one) => ({ ...all, [one]: (all[one] ?? 0) + 1 }), {}));
   const can = worlds.filter((w) => w.never === null), green = can.filter((w) => w.greenAt !== null), ends = green.filter((w) => w.endsAt !== null), from = green.map((w) => w.greenAt), spans = ends.map((w) => w.endsAt - w.greenAt);
   console.log(`\nuniverse ${N}, galaxy ${state.seed}: ${new Set(worlds.map((w) => w.system)).size} suns, ${worlds.length} worlds; ${can.length} bear life, round ${new Set(can.map((w) => w.system)).size} suns`);

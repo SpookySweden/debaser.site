@@ -56,6 +56,6 @@ if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all
     ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
     s.clock.now = s.moment(N, f);
     toDay(state);
-    save(`orbit-${look}-${name}`, state, () => `${state.galaxy.systems[world.system].name} ${world.id} (${world.kind}, land ${look === 'not' ? 'in natural inks' : 'in its own colour'}), its ground ${(state.galaxy.terrain.alive(world.system, world.planet) * 100).toFixed(0)} in 100 grown: ${W.whyOf(world, years)}`, f);
+    save(`orbit-${look}-${name}`, state, () => `${state.galaxy.systems[world.system].name} ${world.id} (${world.kind}, land ${look === 'not' ? 'in natural inks' : 'in its own colour'}), its ground ${(state.galaxy.terrain.alive(world.system, world.planet).share * 100).toFixed(0)} in 100 grown: ${W.whyOf(world, years)}`, f);
   }
 }

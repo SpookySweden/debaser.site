@@ -77,7 +77,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
     const seen = SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
     // (What grows there not all grown yet: so much of it over the bare world's own.)
     const grown = state.terrain.alive?.(k, p);
-    return grown === undefined || grown >= 1 ? seen : mix(bareInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k)), seen, grown);
+    return grown === undefined || grown.share >= 1 ? seen : mix(bareInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), grown.bears), seen, grown.share);
   };
   const white = dye(palette, 'white');
   const size = sizeOf(state, values);

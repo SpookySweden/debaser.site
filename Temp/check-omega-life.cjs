@@ -15,8 +15,10 @@ const PLANTS = {
   'green at once': [2, LAW, 'return t * t * (3 - 2 * t); };', 'return u > 0 ? 1 : 0; };'],
   'never over': [2, LAW, "  if (w.endsAt !== null && years >= w.endsAt) return 'OVER';\n", ''],
   'on for everybody': [3, 'cyclical/life-switch.ts', 'LIFE = { on: false }', 'LIFE = { on: true }'],
-  'green before its time': [4, GROUND, 'if (share === undefined || share >= 1) return pal;', 'return pal;'],
-  'a grown world still half bare': [4, GROUND, 'pal[at], share);', 'pal[at], share * 0.5);'],
+  'green before its time': [4, GROUND, 'if (grown === undefined || grown.share >= 1) return pal;', 'return pal;'],
+  'a grown world still half bare': [4, GROUND, 'own[at], share);', 'own[at], share * 0.5);'],
+  'a bare world in the colour of its life': [4, GROUND, '  if (bears) {', '  if (false) {'],
+  'no life under a sun that stands still': [1, 'life/where.ts', 'return clamp01(w.living) * wet;', 'return clamp01(w.living) * wet * (w.water < 0.4 ? 0.25 : 1);'],
   'the hover by another clock': [5, SKY, 'return world === undefined ? words : `${words} · ${whyOf(world, years)}`;', 'return world === undefined ? words : `${words} · ${whyOf(world, 0)}`;'],
   'marks that stay': [6, SKY, '  if (!LIFE.on || !SHOWS.marks) return;\n', '  if (!LIFE.on) return;\n'],
   'marks on hidden suns': [6, SKY, "if (stage === 'BARE' || system === undefined || !onShow(galaxy, k, count)) continue;", "if (stage === 'BARE' || system === undefined) continue;"],
@@ -51,6 +53,7 @@ if (asked(1)) {
   const refused = [[{ air: 0 }, 'air'], [{ water: 0 }, 'water'], [{ kind: 'volcanic', living: 0.05 }, 'burning'], [{ kind: 'ice', living: 0.15 }, 'frozen'], [{ litAt: null }, 'sun'], [{ kind: 'gas' }, 'ground'], [{ litAt: 7e9, outAt: 6.9e9 }, 'short']];
   const wrong = refused.filter(([more, why]) => world(more).never !== why).map(([, why]) => why);
   ok(wrong.length === 0, `no air, no water, fire, ice, no sun, no ground, too short a sun: none lives, and each says which (${wrong.join(', ') || 'all seven'})`);
+  ok(world({ kind: 'eye', living: 0.3, water: 0.27 }).never === null, 'a world with one face to its sun lives in its ring of twilight');
   const good = world({});
   ok(good.never === null && good.stirsAt === 7e9 && good.greenAt >= 7.1e9 && good.greenAt <= 7.25e9, `air, water, mild, a sun: it stirs as its sun lights and is green ${((good.greenAt - 7e9) / 1e6).toFixed(0)} million years on`);
   ok(Object.values(W).length > 0 && W.whyOf(world({ air: 0 }), 9e9) === 'BARE: NO AIR' && W.whyOf(good, 7.09e9).startsWith('LIFE STIRS') && /^GREEN FOR 2\.\d BILLION YEARS: AIR, 60% SEA, A MILD SUN$/.test(W.whyOf(good, 9.9e9)), W.whyOf(good, 9.9e9));
@@ -74,15 +77,20 @@ if (asked(4)) {
   s.step(state, 2);
   const known = LL.livingWorlds(state.galaxy), now = s.M.livedBy(state.galaxy).f, years = C.yearsAt(now);
   const told = known.worlds.filter((one) => one.never !== 'air' && one.never !== 'ground');
-  ok(told.length > 50 && told.every((one) => state.galaxy.terrain.alive(one.system, one.planet) === W.greenOf(one, years)) && known.worlds.filter((one) => one.never === 'air').every((one) => state.galaxy.terrain.alive(one.system, one.planet) === undefined), `each of ${told.length} worlds with air tells its ground how far it has grown; the airless say nothing`);
+  ok(told.length > 50 && told.every((one) => state.galaxy.terrain.alive(one.system, one.planet).share === W.greenOf(one, years)) && known.worlds.filter((one) => one.never === 'air').every((one) => state.galaxy.terrain.alive(one.system, one.planet) === undefined), `each of ${told.length} worlds with air tells its ground how far it has grown; the airless say nothing`);
   const inks = Uint32Array.from({ length: BM.BIOMES * 2 * P.TONES }, (_, i) => 0xff000000 | (i * 7919));
-  const [none, all] = [A.grownInks(inks, 0), A.grownInks(inks, 1)];
+  const plain = Uint32Array.from({ length: BM.BIOMES * P.TONES }, (_, i) => 0xff000000 | (i * 104729 + 17));
+  const [none, all] = [A.grownInks(inks, { share: 0, bears: false }, () => plain), A.grownInks(inks, { share: 1, bears: true }, () => plain)];
   const place = (b, half, n) => (half * BM.BIOMES + b) * P.TONES + n;
   let [off, other] = [0, 0];
   const live = new Set(A.UNDER.map(([b]) => b));
   for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (none[place(b, half, n)] !== inks[place(under, half, n)]) off += 1; if (!live.has(b) && none[place(b, half, n)] !== inks[place(b, half, n)]) other += 1; }
   ok(off === 0 && other === 0, `nothing grown: meadow and wood in the ink of the ground under them, sea and ice and sand untouched (${off}, ${other})`);
-  const halfway = A.grownInks(inks, 0.999999);
+  const coming = A.grownInks(inks, { share: 0, bears: true }, () => plain);
+  let hued = 0;
+  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (coming[place(b, half, n)] !== (b <= BM.BIOME.SEA_ICE ? inks[place(b, half, n)] : plain[under * P.TONES + n])) hued += 1; }
+  ok(hued === 0, `a world life has yet to come to is plain rock and sand under its own seas, whatever colour it is to have (${hued})`);
+  const halfway = A.grownInks(inks, { share: 0.999999, bears: true }, () => plain);
   ok(all === inks && differ(halfway, inks) < 40, 'all grown: the very table there is today, and just before that as good as it');
 }
 if (asked(5)) {
@@ -96,6 +104,9 @@ if (asked(5)) {
 }
 if (asked(6)) {
   const state = at();
+  const { visit } = state.galaxy, far = ST.zoomMost(state.galaxy, visit, O.galaxyValues(state, s.values)) * 0.25;
+  Object.assign(visit, { zoom: far, shown: far });
+  s.step(state, 5);
   s.draw(state);
   const plain = new Uint32Array(w * h), marked = new Uint32Array(w * h), few = new Uint32Array(w * h);
   say(state, SW.LIFE_SAYS.plain); s.step(state, 2);

@@ -35,7 +35,7 @@ export const SPREAD = { green: LIFE_YEARS.greenTo - LIFE_YEARS.greenFrom, fades:
 
 export function livingWorld(ask: WorldAsk): LivingWorld {
   const { id, system, planet, kind, litAt, outAt } = ask;
-  const facts: WorldFacts = { seed: ask.seed, litAt, outAt, water: ask.water, living: ask.living, thick: ask.air > 0, ...(kind === 'eye' ? { locked: true } : {}) };
+  const facts: WorldFacts = { seed: ask.seed, litAt, outAt, water: ask.water, living: ask.living, thick: ask.air > 0 };
   const none = (never: Never): LivingWorld => ({ id, system, planet, kind, facts, litAt, stirsAt: null, greenAt: null, endsAt: null, never });
   if (GROUNDLESS.has(kind)) return none('ground');
   if (!facts.thick) return none('air');

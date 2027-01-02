@@ -33,7 +33,7 @@ import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
+import { GLOWS, LAND_COLOURS, SOFT_AT, TONES, huedPaletteOf, mixBelts, paletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -758,15 +758,16 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
   const grown = aliveOf(ts.alive, w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}${grown === undefined ? '' : `:${grown}`}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}${grown === undefined ? '' : `:${grown.share}:${grown.bears}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
   const read = w.read;
   const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near));
-  const pal = v.inks === undefined ? grownInks(inkedOf(false), grown) : inkedOf(false);
-  const palNear = v.inks === undefined ? grownInks(inkedOf(true), grown) : inkedOf(true);
+  const grownOf = (near: boolean): Uint32Array => (v.inks === undefined ? grownInks(inkedOf(near), grown, () => paletteOf(w, v.palette, inks, LAND_COLOURS.mode, near)) : inkedOf(near));
+  const pal = grownOf(false);
+  const palNear = grownOf(true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);

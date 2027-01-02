@@ -89,7 +89,7 @@ export function lifeStep(galaxy: StarState): void {
   galaxy.terrain.alive = (system, planet) => {
     const world = known.at.get(keyOf(system, planet));
     // (Without air there is nothing green to be bare of; a giant has no ground.)
-    return world === undefined || world.never === 'air' || world.never === 'ground' ? undefined : greenOf(world, years);
+    return world === undefined || world.never === 'air' || world.never === 'ground' ? undefined : { share: greenOf(world, years), bears: world.never === null };
   };
 }
 
@@ -127,7 +127,7 @@ export function lifeReadings(galaxy: StarState, count: number): Reading[] {
 /** The marks: how many dots, how far outside what they stand round (cells), and their ink. */
 export const MARKS: Readonly<Record<Exclude<Stage, 'BARE'>, { dots: number; dye: 'emerald' | 'light-blue' | 'ash' }>> = { GREEN: { dots: 8, dye: 'emerald' }, STIRRING: { dots: 4, dye: 'light-blue' }, OVER: { dots: 2, dye: 'ash' } };
 /** `apart`: how far suns lie from one another here (the galaxy's own units); a sun's ring takes `of` that, `most` cells at most, and where that is under `least` its mark is one cell, the sun's own. */
-const ROUND = { world: 3, light: 0.9, apart: 50, of: 0.3, least: 2.5, most: 4 } as const;
+const ROUND = { world: 3, light: 0.9, arm: 0.6, apart: 50, of: 0.3, least: 2.5, most: 4 } as const;
 const CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
 const WHERE: Projected = { sx: 0, sy: 0, depth: 0 };
 
@@ -145,12 +145,21 @@ function mark(pixels: Uint32Array, w: number, h: number, ground: number, sx: num
   }
 }
 
-/** ...and where suns stand too close for rings. */
+/** ...and where suns stand too close for rings: a small cross, fainter outward; lying down for a world that stirs, one cell for one where it is over. */
 function dot(pixels: Uint32Array, w: number, h: number, ground: number, sx: number, sy: number, stage: Exclude<Stage, 'BARE'>, palette: Palette): void {
   const [x, y] = [Math.round(sx), Math.round(sy)];
-  if (x < 0 || x >= w || y < 0 || y >= h) return;
-  const was = pixels[y * w + x];
-  pixels[y * w + x] = mix(was === 0 ? ground : was, dye(palette, MARKS[stage].dye), ROUND.light);
+  const ink = dye(palette, MARKS[stage].dye);
+  const put = (px: number, py: number, light: number): void => {
+    if (px < 0 || px >= w || py < 0 || py >= h) return;
+    const was = pixels[py * w + px];
+    pixels[py * w + px] = mix(was === 0 ? ground : was, ink, light);
+  };
+  put(x, y, ROUND.light);
+  if (stage === 'OVER') return;
+  for (const d of [-1, 1]) {
+    put(x + d, y, ROUND.arm);
+    if (stage === 'GREEN') put(x, y + d, ROUND.arm);
+  }
 }
 
 /** The marks drawn: over a galaxy, round each sun with life; at a sun, round each of its worlds (`planetAt`: where one is drawn). */
