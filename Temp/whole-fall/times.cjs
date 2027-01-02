@@ -5,7 +5,7 @@
 'use strict';
 process.env.WATCH ??= 'real';
 const K = require('./kit.cjs'), [, , N, M, z, nth = 1, many = 240] = process.argv;
-const hook = (file, text) => (file.replace(/\\/g, '/').endsWith('/one-hole-map.ts') ? text.replace('layWhole(own, MEAL, f * seconds, whole, seconds);', '{ const was = performance.now(); layWhole(own, MEAL, f * seconds, whole, seconds); (globalThis as { LAID?: number }).LAID = ((globalThis as { LAID?: number }).LAID ?? 0) + performance.now() - was; }') : text);
+const hook = (file, text) => (file.replace(/\\/g, '/').endsWith('/one-hole-map.ts') ? text.replace('layWhole(own, MEAL, f * seconds, whole, seconds, real);', '{ const was = performance.now(); layWhole(own, MEAL, f * seconds, whole, seconds, real); (globalThis as { LAID?: number }).LAID = ((globalThis as { LAID?: number }).LAID ?? 0) + performance.now() - was; }') : text);
 const sides = [false, true].map((body) => K.open(body, +N, +M - 0.2, null, hook));
 const at = (p) => { if (+z === 0) return null; const { rails } = p.state.cosmos, all = [...rails.holeMass.keys()].sort((a, b) => rails.holeMass[b] - rails.holeMass[a]), k = all[+nth]; return { x: rails.holeX[k], y: rails.holeY[k], z: +z }; };
 const took = [[], []], own = [];

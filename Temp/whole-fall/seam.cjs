@@ -9,8 +9,8 @@ const at = (p, m) => { const { rails } = p.state.cosmos, all = [...rails.holeMas
 /** Half way between the hole and the galaxy, as it stands off it when its fall begins (cells): both are on the picture. */
 const onIt = (p, m, one) => { const c = at(p, m), s = Math.max(w, 2 * h) * +z; return { ...c, x: c.x + (0.5 * one.dx) / s, y: c.y + (0.5 * one.dy) / s }; };
 // The galaxy with the largest body of those whose fall begins on the picture.
-const scout = K.open(true, +N, +M0 - 0.2, null, hook); let best = null; const met = new Map();
-globalThis.FELL = (meal, hole, now, share) => { const x = hole.x + meal.dx + (meal.mx ?? 0), y = hole.y + meal.dy + (meal.my ?? 0); if (now < meal.at - meal.fall + 1 && !met.has(meal.id)) { met.set(meal.id, 1); const much = share * meal.size; if (Math.abs(meal.dx) < 300 && Math.abs(meal.dy) < 150 && (best === null || much > best.much)) best = { much, id: meal.id, from: (meal.at - meal.fall) / 10, size: meal.size, r: hole.r, share, dx: meal.dx, dy: meal.dy }; } };
+const scout = K.open(true, +N, +M0 - 0.2, null, hook), LIFT = scout.own.lib('cyclical/lift.ts'); let best = null; const met = new Map();
+globalThis.FELL = (meal, hole, now, share) => { const x = hole.x + meal.dx + (meal.mx ?? 0), y = hole.y + meal.dy + (meal.my ?? 0); if (now < meal.at - meal.fall + 1 && !met.has(meal.id)) { met.set(meal.id, 1); const much = share * meal.size; /* (behind the eye there is nothing to give way: `depths.cjs`) */ if (LIFT.zoomOf(1 / +z, LIFT.liftsOf(scout.state.cosmos.cycle).lift[meal.id - 1]) === 0) return; if (Math.abs(meal.dx) < 300 && Math.abs(meal.dy) < 150 && (best === null || much > best.much)) best = { much, id: meal.id, from: (meal.at - meal.fall) / 10, size: meal.size, r: hole.r, share, dx: meal.dx, dy: meal.dy }; } };
 for (let m = +M0; m < +M1; m += 0.08) scout.go(m, at(scout, m));
 globalThis.FELL = undefined;
 if (best === null) { console.log('no galaxy begins its fall there'); process.exit(1); }

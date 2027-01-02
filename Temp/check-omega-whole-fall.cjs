@@ -1,7 +1,7 @@
 /**
  * A GALAXY FALLS WITH ITS WHOLE BODY (`cyclical/whole-fall.ts`, called in `ringOf`), by the site's own code.
  * By the law alone, one hole and one galaxy:
- *   LAW     how much of it falls as a body goes by its size against the hole and how far off it began: nothing for a small one, all for a large one near by, never a step between, and nothing when it is switched off
+ *   LAW     how much of it falls as a body goes by how unlike the ways of its two sides are, its size times how far off it began: nothing for a small one or one from near by, all for a large one from far off, never a step between, and nothing when it is switched off
  *   SMALL   a hole under 3.2 cells has none, and it comes in little by little above that
  *   TWICE   a moment asked for alone, after another or backwards is the same to the last bit; and no built-in sine, power or chance places it
  *   LATER   with the inks left open (a helper lays the ring) the dots are the same, and the inks put in afterwards are the same inks
@@ -10,9 +10,10 @@
  *   WIDTH   the larger the galaxy, the wider its ring, by itself
  *   FADES   its light dies away to nothing, and no step of it is more than a small part of it
  *   SEAM    while the web's own drawing of it gives way the body comes star by star: none at first, all at the end, none that leaves again
- * On the live map, universe 3950:
+ * On the live map, universe 456 (its second heaviest hole takes much from far off):
  *   OFF     switched off the picture is as without it, cell for cell
  *   ADDS    with it on every dot of the thread is still there, and there are more near a large hole
+ *   REAL    a galaxy's size is its real one: with every galaxy seen twice as near the eye, and twice as large for it, as many fall with a body, and as wide
  *   FAR     on the whole map not a dot is another
  * Run: node Temp/check-omega-whole-fall.cjs [--plants]
  */
@@ -21,9 +22,10 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const L = require('./THE-VIEW/load.cjs'), FILE = 'whole-fall.ts';
 /** name: [what is there, what is put there, the claim that must catch it]. */
 const PLANTS = {
-  'all alike': ['soft((size - least) / (full - least)) * (1 - lost', '1 * (1 - lost', 'LAW'],
-  'far or near is one': ['(1 - lost * soft((from - near) / (far - near)))', '1', 'LAW'],
-  'on when it is off': ['if (!on || !(size > least)) return 0;', 'if (!(size > least)) return 0;', 'LAW'],
+  'all alike': ['soft((s - WHOLE_FALL.from) / (WHOLE_FALL.full - WHOLE_FALL.from))', '1', 'LAW'],
+  'far or near is one': ['(size * off) / (RING.ring * RING.ring)', '(size * 9) / (RING.ring * RING.ring)', 'LAW'],
+  'by the size it is seen at': ['', '', 'REAL'],
+  'on when it is off': ['WHOLE_FALL.on && s >', 's >', 'LAW'],
   'tiny holes too': ['share * wholeAt(r));', 'share);', 'SMALL'],
   'by chance': ['const lift = RING.thick', 'const lift = (1 + Math.random() * 0.01) * RING.thick', 'TWICE'],
   'it remembers': ['const lean = luck(meal.id, 77);', 'const lean = luck(meal.id, (SPOT.x * 1000) | 0);', 'TWICE'],
@@ -31,14 +33,14 @@ const PLANTS = {
   'a jump into the ring': ['turns = came + round * (1 - 0.35 * flung);', 'turns = came + 0.1 + round * (1 - 0.35 * flung);', 'STEPS'],
   'gone at once': ['light = soft((life - age) / (0.35 * life))', 'light = 1', 'STEPS'],
   'into the hole': ['Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S', 'Math.max(0.5, RING.ring - 2 + WHOLE_FALL.wide * S', 'CLEAR'],
-  'as wide for all': ['RING.ring + WHOLE_FALL.wide * S * (0.75', 'RING.ring + WHOLE_FALL.wide * 0.3 * (0.75', 'WIDTH'],
+  'as wide for all': ['RING.ring + WHOLE_FALL.wide * S * (0.75', 'RING.ring + WHOLE_FALL.wide * 0.16 * (0.75', 'WIDTH'],
   'it stops short': ['WHOLE_FALL.longer) * cycle;\n  if', 'WHOLE_FALL.longer * 0.05) * cycle;\n  if', 'FADES'],
   'beside the web\'s own': ['of[at + 5] >= meal.comes', 'false', 'SEAM'],
-  'always on the map': ['if (!on || !(size > least)) return 0;', 'if (!(size > least)) return 0;', 'OFF'],
+  'always on the map': ['WHOLE_FALL.on && s >', 's >', 'OFF'],
   'the thread is taken out': ['', '', 'ADDS'],
   'the whole map has them': ['least: [3.2, 7] as', 'least: [0.1, 0.2] as', 'FAR'],
 };
-const MAPS = ['OFF', 'ADDS', 'FAR'], [, , mode, name, only] = process.argv;
+const MAPS = ['OFF', 'ADDS', 'REAL', 'FAR'], [, , mode, name, only] = process.argv;
 if (mode !== '--child') {
   const run = (plant, claim) => new Promise((done) => execFile(process.execPath, [__filename, '--child', plant, claim], { encoding: 'utf8', maxBuffer: 1 << 26 }, (e, out, err) => done({ plant, claim, bad: e !== null, out: `${out}${err}` })));
   (async () => {
@@ -65,7 +67,7 @@ const claim = (word, text, f) => { if (!wants(word)) return; try { const more = 
 const edits = (bench) => (file, text) => {
   const at = path.basename(file);
   if (at !== FILE) return text;
-  if (plant !== null && plant[2] !== 'ADDS') { assert.equal(text.split(plant[0]).length, 2, `the plant finds its place ${text.split(plant[0]).length - 1} times`); text = text.replace(plant[0], () => plant[1]); }
+  if (plant !== null && plant[2] !== 'ADDS' && plant[2] !== 'REAL') { assert.equal(text.split(plant[0]).length, 2, `the plant finds its place ${text.split(plant[0]).length - 1} times`); text = text.replace(plant[0], () => plant[1]); }
   if (bench) { const was = 'Math.min(1, light), meal.id);'; assert.equal(text.split(was).length, 2, 'the last line has moved'); text = text.replace(was, 'Math.min(1, light), FIRST + n);'); }
   return text;
 };
@@ -75,16 +77,16 @@ if (!MAPS.includes(only)) {
   const CYCLE = 600, INKS = [0xffc0e0ff, 0xffe0a060, 0xff6090d0], plane = O.planeOf(5);
   const hole = (r, more = {}) => ({ x: 300, y: 160, r, plane, feast: 0.7, ...more });
   const meal = (size, more = {}) => ({ id: 41, at: 100, fall: 9, dx: 62, dy: -33, size, flat: 0.45, inks: INKS, stars: 30, beam: 0, ...more });
-  const lay = (h, m, now, share = 1) => { DOTS.n = 0; F.layWhole(h, m, now, share, CYCLE); const n = DOTS.n; return { n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) }; };
+  const lay = (h, m, now, share = 1) => { DOTS.n = 0; F.layWhole(h, m, now, share, CYCLE, m.size / h.r); const n = DOTS.n; return { n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) }; };
   const same = (a, b, but = '') => a.n === b.n && Object.keys(a).every((k) => k === 'n' || k === but || a[k].every((v, i) => Object.is(v, b[k][i])));
   const MOMENTS = [91.2, 93, 95.5, 98, 99.6, 101, 104, 109, 115];
   claim('LAW', 'small: a thread; large and near: all of it; never a step', () => {
     const at = F.fallsWhole;
-    assert.equal(at(0.05, 3), 0, 'a small one falls as a body');
-    assert.ok(at(0.6, 3) > 0.99, `a large one near by is only ${at(0.6, 3)} whole`);
-    assert.ok(at(0.6, 20) < at(0.6, 3) - 0.2 && at(0.6, 20) > 0.2, 'from far off it holds together as well as from near by');
-    for (let s = 0; s < 1.2; s += 0.005) for (const d of [2, 9, 12, 30]) { const [a, b] = [at(s, d), at(s + 0.005, d)]; assert.ok(b >= a && b - a < 0.05 && a >= 0 && b <= 1, `a step at size ${s.toFixed(3)}: ${a} to ${b}`); }
-    F.WHOLE_FALL.on = false; const off = at(0.6, 3); F.WHOLE_FALL.on = true;
+    assert.equal(at(0.05, 6), 0, 'a small one falls as a body');
+    assert.equal(at(0.2, 2), 0, 'one from near by falls as a body');
+    assert.ok(at(0.15, 14) > 0.99, `a large one from far off is only ${at(0.15, 14)} whole`);
+    for (let s = 0; s < 0.5; s += 0.002) for (const d of [2, 6, 12, 20]) { const [a, b] = [at(s, d), at(s + 0.002, d)]; assert.ok(b >= a && b - a < 0.08 && a >= 0 && b <= 1, `a step at size ${s.toFixed(3)}: ${a} to ${b}`); }
+    F.WHOLE_FALL.on = false; const off = at(0.15, 14); F.WHOLE_FALL.on = true;
     assert.equal(off, 0, 'switched off it goes on');
   });
   claim('SMALL', 'none in a hole under 3.2 cells, and little by little above', () => {
@@ -147,8 +149,8 @@ if (!MAPS.includes(only)) {
     return `the nearest ${least.toFixed(2)} discs`;
   });
   claim('WIDTH', 'the larger it is, the wider its ring', () => {
-    const wide = [0.15, 0.3, 0.6, 1.1].map((s) => { const at = []; for (let now = 106; now < 112; now += 0.5) { const d = lay(hole(40), meal(40 * s), now); for (let k = 0; k < d.n; k += 1) at.push(Math.hypot((d.x[k] - 300) / 40, (d.y[k] - 160) / 40, d.z[k])); } const mid = at.reduce((a, v) => a + v, 0) / at.length; return Math.sqrt(at.reduce((a, v) => a + (v - mid) ** 2, 0) / at.length); });
-    for (let k = 1; k < 4; k += 1) assert.ok(wide[k] > wide[k - 1] * 1.15, `spread ${wide.map((v) => v.toFixed(2)).join(', ')}`);
+    const wide = [0.06, 0.12, 0.22, 0.4].map((s) => { const at = []; for (let now = 106; now < 112; now += 0.5) { const d = lay(hole(40), meal(40 * s, { dx: 220, dy: -118 }), now); for (let k = 0; k < d.n; k += 1) at.push(Math.hypot((d.x[k] - 300) / 40, (d.y[k] - 160) / 40, d.z[k])); } const mid = at.reduce((a, v) => a + v, 0) / at.length; return Math.sqrt(at.reduce((a, v) => a + (v - mid) ** 2, 0) / at.length); });
+    assert.ok(wide[1] > wide[0] && wide[2] > wide[1] && wide[3] > wide[0] * 1.7, `spread ${wide.map((v) => v.toFixed(2)).join(', ')}`);
     return `spread ${wide.map((v) => v.toFixed(2)).join(', ')} discs`;
   });
   claim('FADES', 'its light dies away', () => {
@@ -175,7 +177,7 @@ if (!MAPS.includes(only)) {
     }
     return edits(false)(file, text);
   };
-  const open = (body, M) => K.open(body, 3950, M, null, hook);
+  const open = (body, M, N = 456, more = null) => K.open(body, N, M, null, more === null ? hook : (file, text) => more(file, hook(file, text)));
   const holeAt = (p, m, nth, z) => { const { rails } = p.state.cosmos, by = [...rails.holeMass.keys()].sort((a, b) => rails.holeMass[b] - rails.holeMass[a]), k = by[nth]; return { x: rails.holeX[k], y: rails.holeY[k], z }; };
   const rings = (body, M, moments, z) => {
     const p = open(body, M - 0.2), out = []; let now = null;
@@ -187,14 +189,22 @@ if (!MAPS.includes(only)) {
   };
   const left = (a, b) => { const has = new Map(); for (const v of b) has.set(v, (has.get(v) ?? 0) + 1); let gone = 0; for (const v of a) { const n = has.get(v) ?? 0; if (n === 0) gone += 1; else has.set(v, n - 1); } return gone; };
   claim('OFF', 'switched off the picture is as it was', () => {
-    const a = K.without(3950, 31.3), b = open(false, 31.3); let lit = 0;
-    for (const m of [31.5, 31.9, 32.3, 32.7]) for (const z of [12, 30]) { const x = a.go(m, holeAt(a, m, 1, z)), y = b.go(m, holeAt(b, m, 1, z)); let n = 0; for (let k = 0; k < x.length; k += 1) { if (x[k] !== y[k]) n += 1; if (x[k] !== 0) lit += 1; } assert.equal(n, 0, `${n} cells are others at minute ${m}, zoom ${z}`); }
+    const a = K.without(456, 29.3), b = open(false, 29.3); let lit = 0;
+    for (const m of [29.5, 29.9, 30.3, 30.7]) for (const z of [12, 30]) { const x = a.go(m, holeAt(a, m, 1, z)), y = b.go(m, holeAt(b, m, 1, z)); let n = 0; for (let k = 0; k < x.length; k += 1) { if (x[k] !== y[k]) n += 1; if (x[k] !== 0) lit += 1; } assert.equal(n, 0, `${n} cells are others at minute ${m}, zoom ${z}`); }
     return `8 pictures, ${lit} lit cells`;
   });
   claim('ADDS', 'the thread stays, more comes to it', () => {
-    const at = [31.5, 31.9, 32.3], [a, b] = [rings(false, 31.3, at, 14), rings(true, 31.3, at, 14)], more = a.map((v, k) => { assert.ok(v.length > 200, `only ${v.length} dots asked`); const gone = left(v, b[k]); assert.equal(gone, 0, `${gone} of ${v.length} dots of the rings are gone with it on`); return b[k].length - v.length; });
+    const at = [29.5, 29.9, 30.3], [a, b] = [rings(false, 29.3, at, 14), rings(true, 29.3, at, 14)], more = a.map((v, k) => { assert.ok(v.length > 200, `only ${v.length} dots asked`); const gone = left(v, b[k]); assert.equal(gone, 0, `${gone} of ${v.length} dots of the rings are gone with it on`); return b[k].length - v.length; });
     assert.ok(Math.max(...more) > 60, `it adds only ${more.join(', ')}`);
     return `${a.map((v) => v.length).join(', ')} dots, and ${more.join(', ')} more`;
+  });
+  claim('REAL', 'by its real size, wherever the eye is', () => {
+    // (The eye's own doing, turned up: every galaxy hangs at half the depth, and is twice as large for it.)
+    const told = (by) => { const out = []; globalThis.BODY = (i, whole, real) => out.push(`${i} ${whole.toFixed(6)} ${real.toFixed(6)}`); const p = open(true, 29.8, 456, (file, text) => { if (path.basename(file) !== 'one-hole-map.ts') return text; text = text.replace('        if (whole > 0) {', '        if (whole > 0) {\n          (globalThis as { BODY?: (i: number, whole: number, real: number) => void }).BODY?.(i, whole, real);'); text = text.replace('const [wide, deep] = [ask.size(i), ask.deep === undefined ? 1 : ask.deep(i)];', `const [wide, deep] = [ask.size(i) * ${by}, (ask.deep === undefined ? 1 : ask.deep(i)) * ${by}];`); return plant !== null ? text.replace('wide / deep / own.r', 'wide / own.r') : text; }); for (const m of [30, 30.2]) { p.go(m - 1 / 600, holeAt(p, m, 1, 12)); out.length = 0; p.go(m, holeAt(p, m, 1, 12)); } globalThis.BODY = undefined; return out; };
+    const [one, two] = [told(1), told(2)];
+    assert.ok(one.length > 10, `only ${one.length} fall with a body`);
+    assert.deepEqual(two, one, `${two.length} fall with a body seen from nearer, ${one.length} from here`);
+    return `${one.length} bodies`;
   });
   claim('FAR', 'on the whole map nothing', () => {
     const at = [31.5, 34], [a, b] = [rings(false, 31.3, at, null), rings(true, 31.3, at, null)];

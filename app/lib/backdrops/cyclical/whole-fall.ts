@@ -3,40 +3,40 @@ import { bendOf } from './one-hole-light';
 
 /**
  * A GALAXY FALLS WITH ITS WHOLE BODY (2 January 2027), inside ONE BLACK HOLE. There each star of a galaxy runs along one path, ahead of it or behind by the side it stood on (`starsOf`), and all of them on the very same line: a thread. That is right
- * for what is small against its hole. One that is large against it is pulled unlike on its two sides: the near side falls in closer and runs on, the far side is flung wide and comes back. So these are MORE STARS OF THE SAME GALAXY, which keep the width
- * they had: they leave with it, are drawn into a bridge and a tail, swing round and settle into a broad ring. The thread's own stars go on as ever; none is there twice.
+ * for most. But the side of it nearer the hole is held more tightly than the far one, and as the galaxy is torn each star keeps the way it had: the near ones swing in closer and go round sooner, the far ones are flung wide and come back late. So these are
+ * MORE STARS OF THE SAME GALAXY, which settle as far apart as their ways were unlike: a bridge, a tail, and a broad ring. The thread's own stars go on as ever; none is there twice.
  *
- * ONE LAW: how wide the stream is follows from how large the galaxy is against the hole it passes (`fallsWhole`), for a hole pulls a thing apart by its size over its distance. Nobody picks which.
+ * ONE LAW (`unlike`): how unlike the ways are is the galaxy's size times how far off it fell from, over the square of how near it passes (the spread of its stars' energies as it is torn, against what a fall from there has). Nobody picks which: about a hole that
+ * takes much from far away one in five is drawn out so, about a quiet one hardly any. Its size is its REAL one, never how large it is seen: near the eye it is seen up to four times as large, and the law must be the same wherever one looks from.
  *
  * Lengths in discs (a hole's half width) but where it says cells; times in seconds. Pure: by the galaxy, the hole and the moment alone, nothing kept, no built-in sine or power, so it is the same on every machine and in a helper.
  */
 export const WHOLE_FALL = {
   on: true as boolean,
-  /** From which size (its half width in discs) a galaxy has a body of its own as it falls, and from which all of it. */
-  size: [0.14, 0.5] as readonly [number, number],
-  /** From how far off it is drawn out so long on the way that less of it holds together (discs), and how much is lost so. */
-  far: [7, 16] as readonly [number, number],
-  lost: 0.5,
+  /** How unlike its sides' ways must be for a body of its own to be told from the thread, whose ring is uneven by itself (`RING.uneven` of `RING.ring`, about 0.22): from where it begins, and from where all of it is there. */
+  from: 0.08,
+  full: 0.22,
   /** Under so many cells of the hole's half width there is none: no body can be told there, and the whole map has hundreds. */
   least: [3.2, 7] as readonly [number, number],
   /** Stars of a whole body: so many, and so many more for each cell of its picture, at the most `most`. */
-  stars: 60,
+  stars: 120,
   cell: 1.4,
   most: 520,
-  /** How much farther out or in a star settles by the side it stood on, and how far off round its ring goes, each by its galaxy's size. */
-  wide: 1.5,
-  flung: 1.3,
+  /** How much farther out or in a star settles by the side it stood on (that is the law itself: as many times the ring's distance as the ways are unlike), and how far off round its ring goes. */
+  wide: 2.75,
+  flung: 2.4,
   /** How much more than a thread's stars its near side runs ahead and its far side stays behind, by its size: the bridge and the tail. */
-  tail: 1.5,
+  tail: 2.7,
   /** How long it is seen in the ring, the shortest and as much as its luck adds (shares of a cycle). */
   life: 0.012,
   longer: 0.028,
 };
-/** How much of a galaxy falls as a body: 0 a thread alone, 1 all of it. `size`: its half width; `from`: how far off it fell from; both in the hole's discs. */
-export function fallsWhole(size: number, from: number): number {
-  const { on, size: [least, full], far: [near, far], lost } = WHOLE_FALL;
-  if (!on || !(size > least)) return 0;
-  return soft((size - least) / (full - least)) * (1 - lost * soft((from - near) / (far - near)));
+/** How unlike the ways of a galaxy's two sides are, torn at the ring. `size`: its real half width; `off`: how far off it fell from; both in the hole's discs. */
+export const unlike = (size: number, off: number): number => (size * off) / (RING.ring * RING.ring);
+/** How much of a galaxy falls as a body: 0 a thread alone, 1 all of it. */
+export function fallsWhole(size: number, off: number): number {
+  const s = unlike(size, off);
+  return WHOLE_FALL.on && s > WHOLE_FALL.from ? soft((s - WHOLE_FALL.from) / (WHOLE_FALL.full - WHOLE_FALL.from)) : 0;
 }
 /** How much of it a hole so many cells across its radius shows. */
 export const wholeAt = (r: number): number => soft((r - WHOLE_FALL.least[0]) / (WHOLE_FALL.least[1] - WHOLE_FALL.least[0]));
@@ -64,17 +64,17 @@ function ownOf(): Float64Array {
 /** (As the thread's: `starsOf` in `one-hole.ts`.) */
 const inward = (u: number): number => soft(u * (0.45 + 0.55 * u));
 
-/** The body of galaxy `meal` as it falls into `hole` at `now` (seconds), `share` of it whole, into `DOTS`. */
-export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cycle: number): void {
+/** The body of galaxy `meal` as it falls into `hole` at `now` (seconds), `share` of it whole, into `DOTS`. `size`: its real half width in discs (`meal.size`: as it is seen, in cells, where its fall begins). */
+export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cycle: number, size: number): void {
   const { r, plane } = hole;
   const u = (now - meal.at) / meal.fall + 1;
-  const all = starsIn(meal.size, share * wholeAt(r));
+  const all = starsIn(size * r, share * wholeAt(r));
   const longest = (WHOLE_FALL.life + WHOLE_FALL.longer) * cycle;
-  if (!(r > 0) || u < 0 || !(all > 0.5) || (u - 1 - RING.lag * (1.2 + 1.2 * WHOLE_FALL.tail)) * meal.fall > longest) return;
-  const S = Math.min(1.2, meal.size / r);
-  const drawn = 0.8 + WHOLE_FALL.tail * S;
+  if (!(r > 0) || u < 0 || !(all > 0.5) || (u - 1 - RING.lag * (1.2 + 0.72 * WHOLE_FALL.tail)) * meal.fall > longest) return;
   const sheet = meal.own === true ? plane : sheetOf(plane);
   const D = Math.max(0.3, Math.sqrt(meal.dx * meal.dx + meal.dy * meal.dy) / r);
+  const S = Math.min(0.6, unlike(size, D));
+  const drawn = 0.8 + WHOLE_FALL.tail * S;
   const [c0, s0] = [meal.dx / r / D, (meal.dy / r / D) * (meal.own === true ? 1 : sheet.by)];
   // (Across the way in, on the picture: which side of it is the near one goes by which way round the ring runs.)
   const [nx, ny] = [-meal.dy / (D * r), meal.dx / (D * r)];
@@ -110,7 +110,7 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
     const side = (ox * nx + oy * ny) / Math.max(1e-6, meal.size);
     const own = u + stretch * RING.lag * (drawn * ahead + 0.25 * (l2 + l3 - 1));
     // Where it settles: the near side nearer, the far side farther, by how large it was.
-    const rest = Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S * (0.75 * side - 0.55 * ahead) + 0.35 * S * (l4 - 0.5));
+    const rest = Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S * (0.75 * side - 0.55 * ahead) + 0.65 * S * (l4 - 0.5));
     let rho: number;
     let turns: number;
     let light = 1;
@@ -144,7 +144,7 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
     }
     const c = cosTurn(turns), s = sinTurn(turns);
     const a = rho * (c0 * c - s0 * s), b = rho * (s0 * c + c0 * s);
-    const lift = RING.thick * (1 + 3 * S) * (l3 - 0.5) * rho * on;
+    const lift = RING.thick * (1 + 5.5 * S) * (l3 - 0.5) * rho * on;
     const keep = 1 - soft(own * 1.15);
     const x = a * ax + b * bx + ((ox + mx) * keep) / r - lift * bx * 0.4 + hx * (1 - on);
     const y = a * ay + b * by + ((oy + my) * keep) / r + lift + hy * (1 - on);
