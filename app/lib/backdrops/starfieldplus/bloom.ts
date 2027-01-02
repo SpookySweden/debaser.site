@@ -61,10 +61,10 @@ const BETWEEN = 4;
  * much of the colour's dark end is in it, and how faint is nothing. Seen from `out` away it is never wider than `within` of that,
  * so from inside it still falls away from the sun to a dark sky, and is never one flat colour over the whole view.
  */
-const NEAR = { size: 0.3, light: 0.42, within: 0.16, deep: 0.5, least: 0.01 };
-const WIDE = { size: 1.4, light: 0.3, within: 0.42, deep: 1, least: 0.02 };
+const NEAR = { size: 0.3, light: 0.42, within: 0.16, deep: 0.5, least: 0.01 }; /* REAL D16 */
+const WIDE = { size: 1.4, light: 0.3, within: 0.42, deep: 1, least: 0.02 }; /* REAL D16 */
 /** And close round the sun itself (in its own radii), while that is wide enough to see. */
-const CORE = { size: 1.15, light: 0.85, within: 9, deep: 0.3, least: 0.03 };
+const CORE = { size: 1.15, light: 0.85, within: 9, deep: 0.3, least: 0.03 }; /* REAL D16 */
 const PARTS = [NEAR, WIDE, CORE];
 /** No sun's glow is thinner than this on the screen (cells). */
 const THINNEST = 4.5;

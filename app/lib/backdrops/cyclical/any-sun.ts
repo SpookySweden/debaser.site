@@ -130,9 +130,9 @@ function risen(field: Field, at: number): number {
   return t * t * (3 - 2 * t);
 }
 /** How bright suns are to the eye by their weight (the Sun 1): absolute magnitudes of Allen's table, between them by the weight's logarithm. */
-const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const;
+const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const; /* REAL C25 */
 /** What a swollen sun's light loses to the eye by being red (its heat in kelvin: bolometric corrections of giants, as measured): most of it is heat. */
-const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const;
+const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const; /* REAL C26 */
 const between = (list: ReadonlyArray<readonly [number, number]>, at: number, by: (v: number) => number): number => {
   let n = 1;
   while (n < list.length - 1 && list[n][0] < at) n += 1;

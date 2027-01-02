@@ -66,6 +66,6 @@ export function barAt(x: number, y: number): BarKind | null {
 
 /** What the prompt says when a bar cannot play the item. */
 export const CANNOT: Record<BarKind, string> = {
-  music: 'THE MUSIC BAR PLAYS SOUND ONLY. THIS GOES ON THE STREAM BAR, OR USE ITS OWN PLAY KEY.',
-  stream: 'THE STREAM BAR TAKES WHAT YOUR ROOM CAN PLAY. THIS ONE OPENS AT ITS SOURCE, OR USE ITS OWN PLAY KEY.',
+  music: 'THE PERSONAL BAR CANNOT PLAY THIS. IT GOES ON THE ROOM BAR, OR USE ITS OWN PLAY KEY.',
+  stream: 'THE ROOM BAR TAKES WHAT YOUR ROOM CAN PLAY. THIS ONE OPENS AT ITS SOURCE, OR USE ITS OWN PLAY KEY.',
 };
