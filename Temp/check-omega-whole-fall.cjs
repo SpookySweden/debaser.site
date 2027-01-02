@@ -33,7 +33,7 @@ const PLANTS = {
   'into the hole': ['Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S', 'Math.max(0.5, RING.ring - 2 + WHOLE_FALL.wide * S', 'CLEAR'],
   'as wide for all': ['RING.ring + WHOLE_FALL.wide * S * (0.75', 'RING.ring + WHOLE_FALL.wide * 0.3 * (0.75', 'WIDTH'],
   'it stops short': ['WHOLE_FALL.longer) * cycle;\n  if', 'WHOLE_FALL.longer * 0.05) * cycle;\n  if', 'FADES'],
-  'beside the web\'s own': ['luck(meal.id, q, 10) >= meal.comes', 'false', 'SEAM'],
+  'beside the web\'s own': ['of[at + 5] >= meal.comes', 'false', 'SEAM'],
   'always on the map': ['if (!on || !(size > least)) return 0;', 'if (!(size > least)) return 0;', 'OFF'],
   'the thread is taken out': ['', '', 'ADDS'],
   'the whole map has them': ['least: [3.2, 7] as', 'least: [0.1, 0.2] as', 'FAR'],
@@ -187,7 +187,7 @@ if (!MAPS.includes(only)) {
   };
   const left = (a, b) => { const has = new Map(); for (const v of b) has.set(v, (has.get(v) ?? 0) + 1); let gone = 0; for (const v of a) { const n = has.get(v) ?? 0; if (n === 0) gone += 1; else has.set(v, n - 1); } return gone; };
   claim('OFF', 'switched off the picture is as it was', () => {
-    const without = require('./black-holes/kit.cjs'), a = without.page(true, 3950, 31.3), b = open(false, 31.3); let lit = 0;
+    const a = K.without(3950, 31.3), b = open(false, 31.3); let lit = 0;
     for (const m of [31.5, 31.9, 32.3, 32.7]) for (const z of [12, 30]) { const x = a.go(m, holeAt(a, m, 1, z)), y = b.go(m, holeAt(b, m, 1, z)); let n = 0; for (let k = 0; k < x.length; k += 1) { if (x[k] !== y[k]) n += 1; if (x[k] !== 0) lit += 1; } assert.equal(n, 0, `${n} cells are others at minute ${m}, zoom ${z}`); }
     return `8 pictures, ${lit} lit cells`;
   });

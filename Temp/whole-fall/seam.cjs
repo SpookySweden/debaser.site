@@ -6,11 +6,11 @@
 const path = require('node:path'), K = require('./kit.cjs'), [, , out, N, M0, M1, z, nth = 1] = process.argv, [w, h] = [K.w, K.h], [cw, ch, by] = [110, 80, 3];
 const hook = (file, text) => (file.replace(/\\/g, '/').endsWith('/whole-fall.ts') ? text.replace('  const sheet = meal.own', '  (globalThis as { FELL?: (m: Meal, h: Hole, now: number, share: number) => void }).FELL?.(meal, hole, now, share);\n  const sheet = meal.own') : text);
 const at = (p, m) => { const { rails } = p.state.cosmos, all = [...rails.holeMass.keys()].sort((a, b) => rails.holeMass[b] - rails.holeMass[a]), k = all[+nth]; return { x: rails.holeX[k], y: rails.holeY[k], z: +z, k }; };
-/** The galaxy itself in the middle of the picture: so far off its hole as its fall begins (cells). */
-const onIt = (p, m, one) => { const c = at(p, m), s = Math.max(w, 2 * h) * +z; return { ...c, x: c.x + one.dx / s, y: c.y + one.dy / s }; };
+/** Half way between the hole and the galaxy, as it stands off it when its fall begins (cells): both are on the picture. */
+const onIt = (p, m, one) => { const c = at(p, m), s = Math.max(w, 2 * h) * +z; return { ...c, x: c.x + (0.5 * one.dx) / s, y: c.y + (0.5 * one.dy) / s }; };
 // The galaxy with the largest body of those whose fall begins on the picture.
 const scout = K.open(true, +N, +M0 - 0.2, null, hook); let best = null; const met = new Map();
-globalThis.FELL = (meal, hole, now, share) => { const x = hole.x + meal.dx + (meal.mx ?? 0), y = hole.y + meal.dy + (meal.my ?? 0); if (now < meal.at - meal.fall + 1 && !met.has(meal.id)) { met.set(meal.id, 1); const much = share * meal.size; if ((best === null || much > best.much)) best = { much, id: meal.id, from: (meal.at - meal.fall) / 10, size: meal.size, r: hole.r, share, dx: meal.dx, dy: meal.dy }; } };
+globalThis.FELL = (meal, hole, now, share) => { const x = hole.x + meal.dx + (meal.mx ?? 0), y = hole.y + meal.dy + (meal.my ?? 0); if (now < meal.at - meal.fall + 1 && !met.has(meal.id)) { met.set(meal.id, 1); const much = share * meal.size; if (Math.abs(meal.dx) < 300 && Math.abs(meal.dy) < 150 && (best === null || much > best.much)) best = { much, id: meal.id, from: (meal.at - meal.fall) / 10, size: meal.size, r: hole.r, share, dx: meal.dx, dy: meal.dy }; } };
 for (let m = +M0; m < +M1; m += 0.08) scout.go(m, at(scout, m));
 globalThis.FELL = undefined;
 if (best === null) { console.log('no galaxy begins its fall there'); process.exit(1); }

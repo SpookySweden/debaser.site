@@ -33,4 +33,6 @@ const edit = (more = null, last = null) => (file, text) => {
   return last === null ? text : last(file, text);
 };
 function open(body, N, M, more = null, last = null) { const p = kit.page(true, N, M, edit(more, last)); p.own.lib('cyclical/whole-fall.ts').WHOLE_FALL.on = body; return p; }
-module.exports = { ...kit, open };
+/** The map without the call, whether it stands in the file by now or not. */
+const without = (N, M) => kit.page(true, N, M, (file, text) => (file.replace(/\\/g, '/').endsWith(`/${MAP}`) ? text.replace(CALL, () => AFTER) : text));
+module.exports = { ...kit, open, without };
