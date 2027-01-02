@@ -2,12 +2,13 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { closeGame, forgetTrouble, gameNow, gameOnServer, GAME_KEYS, gameSettingsOpen, playTitle, subscribeToGame, subscribeToGameSettings } from '../../lib/games/background-game';
+import { closeGame, forgetTrouble, gameNow, gameOnServer, gameSettingsOpen, playTitle, subscribeToGame, subscribeToGameSettings } from '../../lib/games/background-game';
 import { siteOpened, startGameKeys } from '../../lib/games/game-keys';
 import { gamesOn, gamesOnServer, subscribeToGamesOn } from '../../lib/games/games-on';
 import { siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import GameFrame from './GameFrame';
 import GameSettingsWindow from './GameSettingsWindow';
+import KeyWords from './KeyWords';
 
 /** How long the line of keys stands as a game begins, and how long why one did not start. */
 const LINE_MS = 7000;
@@ -70,7 +71,7 @@ function KeysLine() {
   if (!there) return null;
   return (
     <div className="game-line z-sky-label frame bg-hardware text-key" role="status" data-game-keep="" data-game-line="">
-      {GAME_KEYS.join(' · ')}
+      <KeyWords />
     </div>
   );
 }

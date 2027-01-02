@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { askToCloseGame, gameNow, gameOnServer, GAME_KEYS, resumeGame, showSite, siteLifted, subscribeToGame } from '../../lib/games/background-game';
+import { askToCloseGame, gameNow, gameOnServer, resumeGame, showSite, siteLifted, subscribeToGame } from '../../lib/games/background-game';
 import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { toggleGameScreen } from '../../lib/games/game-keys';
 import { siteCanFullscreen, siteIsFullscreen, subscribeToSiteFullscreen } from '../../lib/ui/whole-site-fullscreen';
+
+import KeyWords from './KeyWords';
 
 const never = () => () => undefined;
 
@@ -41,7 +43,7 @@ export default function GameKeys() {
         {game.asks ? '[ LEAVE THE MATCH? ]' : '[ CLOSE GAME ]'}
       </button>
       <span className="text-label" data-game-line-kept="">
-        {GAME_KEYS.join(' · ')}
+        <KeyWords />
       </span>
     </div>
   );

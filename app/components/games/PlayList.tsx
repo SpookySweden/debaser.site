@@ -1,18 +1,16 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { askToCloseGame, gameNow, gameOnServer, GAME_KEYS, playGame, PLAYS, subscribeToGame } from '../../lib/games/background-game';
-import { PANEL, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
+import { askToCloseGame, gameNow, gameOnServer, playGame, PLAYS, subscribeToGame } from '../../lib/games/background-game';
+import { PANEL, PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
+import KeyWords from './KeyWords';
 
-/** The games that become the site's background, at the head of the GAMES window, and the keys that lead out of them. */
+/** The games that become the site's background, at the head of the GAMES window (whose title names them), and the keys that lead out of them. */
 export default function PlayList() {
   const game = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer);
   return (
-    <section className={PANEL} data-play-list="">
-      <div className={TITLE_BAR_INACTIVE}>
-        <span>GAMES</span>
-      </div>
+    <section className={PANEL} aria-label="GAMES" data-play-list="">
       <div className="grid gap-3 p-2 text-ink">
         {PLAYS.map((play) => {
           const on = game.id === play.id;
@@ -35,7 +33,7 @@ export default function PlayList() {
           );
         })}
         <p className="text-label" data-game-line-kept="">
-          IN A GAME: {GAME_KEYS.join(' · ')}
+          IN A GAME: <KeyWords />
         </p>
       </div>
     </section>

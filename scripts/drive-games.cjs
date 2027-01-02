@@ -129,11 +129,20 @@ const until = (page, what, want = true) =>
     )
     .then(() => true, () => false);
 
-/** GAMES pressed in the side panel, and a game in its list: two presses, by the mouse. */
+/** MEDIA's window, by the name it has in the page. */
+const MEDIA = 'media-medium';
+/**
+ * GAMES pressed in the side panel, and a game in its list. (Another window may lie over the key or over the list: the key is then pressed
+ * without the mouse, and the list brought to the front as a press on it would. PLAY itself is a true press: full screen needs one.)
+ */
 async function begin(page, id) {
-  if ((await page.locator('[data-play-list]').count()) === 0) await page.locator('[data-side-panel] button', { hasText: 'GAMES' }).click();
+  await page.evaluate(() => {
+    if (document.querySelector('[data-play-list]') === null) [...document.querySelectorAll('[data-side-panel] button')].find((key) => key.textContent.includes('GAMES')).click();
+  });
   await page.waitForSelector(`[data-play-key="${id}"]`, { timeout: 30_000 });
-  await page.locator(`[data-play-key="${id}"]`).click();
+  await page.evaluate(() => document.querySelector('[data-play-list]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await sleep(150);
+  await page.locator(`[data-play-key="${id}"]`).click({ timeout: 8000 });
   return until(page, 'game');
 }
 /** The bottom edge: the pointer rests there, and the bar comes up. */
@@ -149,15 +158,17 @@ const parts = {
     const { page, errors } = await open(browser);
     console.log('THE TABLE, ONCE THROUGH');
     say((await page.locator('[data-side-panel] button', { hasText: 'GAMES' }).count()) === 1, 'GAMES stands in the side panel');
+    await page.locator('[data-side-panel] button', { hasText: 'GAMES' }).click();
+    say(await page.waitForSelector('[data-play-list]', { timeout: 15_000 }).then(() => true, () => false), 'a press on it opens the list');
+    await page.screenshot({ path: join(SHOTS, '1-list.png') });
     await windowKey(page, 'media');
-    await page.waitForSelector('[data-dock-window="media"]');
+    await page.waitForSelector(`[data-dock-window="${MEDIA}"]`);
     await windowKey(page, 'forum');
     await page.waitForSelector('[data-dock-window="forum"]');
-    await page.locator('[data-side-panel] button', { hasText: 'GAMES' }).click();
-    await page.waitForSelector('[data-play-list]');
+    await page.evaluate(() => document.querySelector('[data-play-list]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await sleep(200);
     const list = await page.locator('[data-dock-window="arcade"]').innerText();
     say(['CYCLICAL OMEGA', 'ROUNDS', 'TIC-TAC-TOE', 'PADDLE DUEL', 'LANDFALL', 'ESC SETTINGS', 'TAB THE SITE', 'F11 FULL SCREEN'].every((word) => list.toUpperCase().includes(word)), 'the list holds both games, the two small ones and the line of keys', list.slice(0, 300));
-    await page.screenshot({ path: join(SHOTS, '1-list.png') });
     // Something to lose: a scrolled page, words in a box that has the keyboard.
     await page.evaluate(() => {
       document.querySelector('[data-backdrop-scene] canvas').__mine = 1;
@@ -238,10 +249,8 @@ const parts = {
     await page.waitForSelector('[data-backdrop-scene="mystify"]', { state: 'attached', timeout: 20_000 }).catch(() => undefined);
     const after = await look(page);
     say(after.scene === 'mystify' && after.chosen === 'mystify', 'closed, MYSTIFY is back', after.scene);
-    await page.evaluate(() => document.querySelector('[data-site-fullscreen-key]').click());
-    await page.keyboard.press('Shift');
-    await page.locator('[data-site-fullscreen-key="enter"]').first().click({ timeout: 3000 }).catch(() => undefined);
-    await until(page, 'full');
+    await page.locator('[data-site-fullscreen-key="enter"]').first().click({ timeout: 5000 });
+    say(await until(page, 'full'), '(the site\'s own key puts it full screen)');
     await begin(page, 'cyclical');
     await bar(page);
     await page.locator('[data-dock-game-close]').click();
@@ -270,7 +279,7 @@ const parts = {
     const { page, errors } = await open(browser);
     console.log('WHAT IS SMALL AND OPEN HAS ESC FIRST');
     await windowKey(page, 'media');
-    await page.waitForSelector('[data-dock-window="media"]');
+    await page.waitForSelector(`[data-dock-window="${MEDIA}"]`);
     await begin(page, 'cyclical');
     await page.keyboard.press('Tab');
     await until(page, 'away', false);
@@ -351,9 +360,9 @@ const parts = {
     await bar(page);
     await windowKey(page, 'media');
     await until(page, 'away', false);
-    await page.waitForSelector('[data-dock-window="media"]', { timeout: 15_000 }).catch(() => undefined);
+    await page.waitForSelector(`[data-dock-window="${MEDIA}"]`, { timeout: 15_000 }).catch(() => undefined);
     let now = await look(page);
-    say(!now.away && now.windowsSeen.includes('media') && now.windowsSeen.includes('forum') && now.game === 'cyclical', 'MEDIA pressed there: the site comes back with MEDIA open, the game goes on', now.windowsSeen);
+    say(!now.away && now.windowsSeen.includes(MEDIA) && now.windowsSeen.includes('forum') && now.game === 'cyclical', 'MEDIA pressed there: the site comes back with MEDIA open, the game goes on', now.windowsSeen);
     await page.keyboard.press('Tab');
     await until(page, 'away');
     await bar(page);
@@ -361,7 +370,7 @@ const parts = {
     await until(page, 'away', false);
     await sleep(300);
     now = await look(page);
-    say(now.windowsSeen.includes('forum') && now.windowsSeen.includes('media'), 'FORUM, open already: it is shown, not folded away unseen', now.windowsSeen);
+    say(now.windowsSeen.includes('forum') && now.windowsSeen.includes(MEDIA), 'FORUM, open already: it is shown, not folded away unseen', now.windowsSeen);
     // By the mouse alone, all the way round.
     await bar(page);
     await page.locator('[data-dock-game="cyclical"]').click();
@@ -395,9 +404,9 @@ const parts = {
     say(await inFrame(), 'the game has the keyboard without a click');
     const from = await where();
     await page.keyboard.down('d');
-    await sleep(600);
+    for (let n = 0; n < 40 && Math.abs((await where()) - from) < 0.5; n += 1) await sleep(250);
     await page.keyboard.up('d');
-    say((await where()) !== from, 'and runs when told to');
+    say(Math.abs((await where()) - from) >= 0.5, 'and runs when told to', `${from} ${await where()}`);
     await page.screenshot({ path: join(SHOTS, '5-rounds.png') });
     await page.keyboard.press('Escape');
     say(await until(page, 'settings'), 'ESC from inside the frame: its settings');
@@ -518,10 +527,10 @@ async function states(browser, busy) {
     await page.evaluate(() => { const one = [...document.querySelectorAll('video')].find((each) => each.src.includes('flower')); one.loop = true; one.muted = true; void one.play(); });
   } else {
     await windowKey(page, 'media');
-    await page.waitForSelector('[data-dock-window="media"] input', { timeout: 30_000 });
+    await page.waitForSelector(`[data-dock-window="${MEDIA}"] input`, { timeout: 30_000 });
   }
   const write = async () => {
-    const box = page.locator('[data-dock-window="media"] input[type="search"], [data-dock-window="media"] input[type="text"], [data-dock-window="media"] input:not([type])').first();
+    const box = page.locator(`[data-dock-window="${MEDIA}"] :is(input[type="search"], input[type="text"], input:not([type]))`).first();
     await box.focus();
     if ((await box.inputValue()) === '') await page.keyboard.type('sea');
   };
@@ -568,7 +577,7 @@ async function states(browser, busy) {
           const kept = JSON.stringify(is.windows) === JSON.stringify(was.windows) && is.chosen === was.chosen && is.address === was.address;
           const playing = !film || (is.film?.on === true);
           const inSight = is.away ? is.windowsSeen.length === 0 && !is.frameSeen : is.frameSeen && is.windowsSeen.length === Object.keys(is.windows).length;
-          const right = differs.length === 0 && kept && playing && inSight && (!writing || way !== 'ESC' || is.windows.media !== undefined);
+          const right = differs.length === 0 && kept && playing && inSight && (!writing || way !== 'ESC' || is.windows[MEDIA] !== undefined);
           if (!right) wrong.push(`${state}, ${way}: ${differs.map((key) => `${key} ${is[key]}, wanted ${want[key]}`).join('; ')}${kept ? '' : ` windows ${JSON.stringify(was.windows)} -> ${JSON.stringify(is.windows)}`}${playing ? '' : ' the film stopped'}${inSight ? '' : ` in sight: ${is.windowsSeen} ${is.frameSeen}`}`);
         }
       }

@@ -732,6 +732,11 @@ html[data-game-away] .dock-hide {
   user-select: none;
 }
 
+/* (Why one did not start: the site is back then, and its dock with it, so higher.) */
+.game-trouble {
+  bottom: 34vh;
+}
+
 /* The running game's tile in the dock with its close key beside it. */
 .dock-game {
   display: inline-flex;
