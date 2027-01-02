@@ -85,6 +85,7 @@ test('MEDIA, a room by its link and signing in are open; the front is the door',
   for (const at of ['/media', '/m/media', '/m/disc/media', '/m/disc/room/x1', '/stream', '/account', '/m/disc/account']) assert.equal(wayOf(at), 'open', at);
   for (const at of ['/', '/forum', '/m/disc', '/m', '/m/disc/forum', '/m/disc/room', '/files', '/m/disc/you', '/mediator']) assert.equal(wayOf(at), 'door', at);
   assert.equal(wayOf('/forum', '?watch=r1'), 'open');
+  assert.equal(wayOf('/forum', '?join=s1'), 'open', "a room's own link");
   assert.equal(wayOf('/forum', '?arcade=1'), 'door');
   assert.equal(wayOf('/forum', '', '#thread-x'), 'peek');
 });
