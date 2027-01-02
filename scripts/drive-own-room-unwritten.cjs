@@ -132,7 +132,7 @@ const fault = (page) => page.evaluate(() => [...document.querySelectorAll('[role
     await page.evaluate(() => {
       const now = new Date().toISOString();
       const room = { id: 'made-elsewhere', originalHostId: 'drive-user', originalHostLabel: 'TEST DRIVE', hostId: 'drive-user', forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: now, updatedAt: now, endedAt: null, origin: 'music', isPublic: false, privacy: 'private', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true };
-      window.localStorage.setItem('debaser.watch.v1', JSON.stringify({ rooms: [room], queue: [], messages: [], crowns: [{ roomId: room.id, userId: 'drive-user', givenBy: 'drive-user', givenAt: now }], members: [], passwords: {}, attempts: [], privateRows: [], links: {} }));
+      window.localStorage.setItem('debaser.watch.v1', JSON.stringify({ rooms: [room], queue: [], messages: [], crowns: [{ roomId: room.id, userId: 'drive-user', givenBy: 'drive-user', givenAt: now }], members: [{ roomId: room.id, userId: 'drive-user', label: 'TEST DRIVE', removedAt: null }], passwords: {}, attempts: [], privateRows: [], links: {} }));
     });
     await page.locator('[data-dock-button="room"], [data-dock-key="room"]').first().click();
     await page.waitForSelector('[data-dock-window="stream"]');
