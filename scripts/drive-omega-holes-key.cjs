@@ -4,7 +4,7 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-holes-key.cjs --built [--shots Temp/shots]
  *
- * Four visits to the whole map: without an address, with `?holes=1`, with `?truemap=674`, and with both. By the glow of the rings' heat on the picture (orange to gold, which nothing else on the map has so much of) and by the corner's line:
+ * Four visits to the whole map: without an address, with `?holes=1`, with `?truemap=674`, and with both. By the solid rings on the picture (cells close by one another, where the web's specks stand loose) and by the corner's line:
  *   1 without the address no ring and no line   2 with it rings, and a line that says so   3 the true map alone: its line, and no ring   4 both: rings, and one line, the true map first
  *   5 the address let go within the page, the tab keeps them; a new tab without it has none
  */
@@ -35,17 +35,26 @@ const MOMENT = Date.UTC(2026, 11, 5) + (3950 + 34 / 60) * 600_000;
     await sleep(9000);
     const line = await page.evaluate(() => [...document.querySelectorAll('p.fixed')].map((p) => p.textContent).find((text) => /TRUE MAP|BLACK HOLES/.test(text ?? '')) ?? null), shot = await page.screenshot();
     if (SHOTS !== null) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `holes${(search || '-none').replace(/\W+/g, '-')}${let_go ? '-let-go' : ''}.png`), shot); }
-    const hot = await page.evaluate(async (url) => { const image = await createImageBitmap(await (await fetch(url)).blob()), canvas = new OffscreenCanvas(image.width, image.height), pen = canvas.getContext('2d'); pen.drawImage(image, 0, 0); const { data } = pen.getImageData(0, 0, image.width, image.height); let n = 0; for (let y = 120; y < image.height - 60; y += 1) for (let x = 0; x < image.width; x += 1) { const k = (y * image.width + x) * 4, [r, g, b] = [data[k], data[k + 1], data[k + 2]]; if (r > 170 && g > 60 && g < 215 && b < 100 && r - b > 110) n += 1; } return n; }, `data:image/png;base64,${shot.toString('base64')}`);
+    // (Cells of 4 px, without the panels and the corner's line: lit, and six or more of their eight neighbours lit too. The web's specks stand loose, a ring is solid: measured 438 without and 1538 with, on the true map 128 and 534.)
+    const solid = await page.evaluate(async (url) => {
+      const image = await createImageBitmap(await (await fetch(url)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext('2d'), [W, H] = [image.width >> 2, image.height >> 2], lit = new Uint8Array(W * H);
+      pen.drawImage(image, 0, 0);
+      const { data } = pen.getImageData(0, 0, image.width, image.height);
+      for (let y = 27; y < H - 75; y += 1) for (let x = 1; x < W - 40; x += 1) { const k = ((y * 4 + 2) * image.width + x * 4 + 2) * 4; if (!(x < 153 && y > H - 73) && data[k] + data[k + 1] + data[k + 2] > 150) lit[y * W + x] = 1; }
+      let n = 0;
+      for (let y = 28; y < H - 76; y += 1) for (let x = 2; x < W - 41; x += 1) { if (!lit[y * W + x]) continue; let round = -1; for (let j = -1; j < 2; j += 1) for (let i = -1; i < 2; i += 1) round += lit[(y + j) * W + x + i]; if (round >= 6) n += 1; }
+      return n;
+    }, `data:image/png;base64,${shot.toString('base64')}`);
     await context.close();
-    return { hot, line };
+    return { solid, line };
   };
   const none = await visit(''), holes = await visit('?holes=1'), map = await visit('?truemap=674'), both = await visit('?truemap=674&holes=1'), kept = await visit('?holes=1', { let_go: true });
-  console.log(`    hot pixels: without ${none.hot}, holes ${holes.hot}, true map ${map.hot}, both ${both.hot}, let go ${kept.hot}`);
-  await claim('1 without the address', () => { assert.equal(none.line, null, `the corner says: ${none.line}`); return `${none.hot} hot pixels, no line`; });
-  await claim('2 with ?holes=1', () => { assert.ok(holes.hot > 400 && holes.hot > 4 * none.hot, `${holes.hot} hot pixels against ${none.hot} without: no rings`); assert.ok(holes.line?.startsWith('NEW BLACK HOLES'), `the corner says: ${holes.line}`); return `${holes.hot} hot pixels; ${holes.line}`; });
-  await claim('3 the true map alone', () => { assert.ok(map.line?.startsWith('TRUE MAP') && !map.line.includes('BLACK HOLES, TO LOOK AT'), `the corner says: ${map.line}`); return `${map.hot} hot pixels, its own line`; });
-  await claim('4 both', () => { assert.ok(both.hot > 400 && both.hot > 4 * map.hot, `${both.hot} hot pixels against ${map.hot} with the true map alone: no rings`); assert.ok(both.line?.startsWith('TRUE MAP') && both.line.includes('NEW BLACK HOLES'), `the corner says: ${both.line}`); return `${both.hot} hot pixels, one line, the true map first`; });
-  await claim('5 the address let go', () => { assert.ok(kept.hot > 300 && kept.line !== null, `${kept.hot} hot pixels, line ${kept.line}`); return 'the tab keeps them'; });
+  console.log(`    solid cells: without ${none.solid}, holes ${holes.solid}, true map ${map.solid}, both ${both.solid}, let go ${kept.solid}`);
+  await claim('1 without the address', () => { assert.equal(none.line, null, `the corner says: ${none.line}`); return `${none.solid} solid cells, no line`; });
+  await claim('2 with ?holes=1', () => { assert.ok(holes.solid > 2 * none.solid, `${holes.solid} solid cells against ${none.solid} without: no rings`); assert.ok(holes.line?.startsWith('NEW BLACK HOLES'), `the corner says: ${holes.line}`); return `${holes.solid} solid cells; ${holes.line}`; });
+  await claim('3 the true map alone', () => { assert.ok(map.line?.startsWith('TRUE MAP') && !map.line.includes('NEW BLACK HOLES'), `the corner says: ${map.line}`); return `${map.solid} solid cells, its own line`; });
+  await claim('4 both', () => { assert.ok(both.solid > 2 * map.solid, `${both.solid} solid cells against ${map.solid} with the true map alone: no rings`); assert.ok(both.line?.startsWith('TRUE MAP') && both.line.includes('NEW BLACK HOLES'), `the corner says: ${both.line}`); return `${both.solid} solid cells, one line, the true map first`; });
+  await claim('5 the address let go', () => { assert.ok(kept.solid > 2 * none.solid && kept.line !== null, `${kept.solid} solid cells, line ${kept.line}`); return 'the tab keeps them'; });
   await browser.close();
   if (errors.length) { red += 1; console.log(`RED the page threw: ${errors[0]}`); }
   console.log(red ? 'RED' : 'GREEN');

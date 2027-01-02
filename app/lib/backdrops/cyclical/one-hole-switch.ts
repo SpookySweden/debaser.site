@@ -5,4 +5,4 @@
 export const ONE_HOLE = { on: false };
 export const holesAsked = (search: string): boolean => new URLSearchParams(search).get('holes') === '1';
 /** What the corner says of it: what of them was asked for, and what we chose. */
-export const HOLES_WORDS = 'NEW BLACK HOLES, TO LOOK AT · ASKED FOR: ONE LAW FOR ALL, A RING OF WHAT EACH EATS, ALL BRIGHTEN AT ONCE · OUR CHOICE: HOW FAST A RING TURNS, ITS COLOURS, HOW FAR THE PULSE REACHES';
+export const HOLES_WORDS = 'NEW BLACK HOLES · ASKED FOR: ONE LAW, A RING OF WHAT EACH EATS, ONE PULSE · OUR CHOICE: SPEED, COLOURS, REACH';
