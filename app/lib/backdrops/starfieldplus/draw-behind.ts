@@ -36,6 +36,7 @@ import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
 import { hearthNow } from './hearth-live';
+import { bornGrains } from '../cyclical/form-field';
 import { formIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
 import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
@@ -480,7 +481,11 @@ export function* drawBehind(f: OpenFrame) {
     const body = asked?.body ?? 1;
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
+    const form = formIn(values);
+    const own = portrait.field as { readonly kind?: 'dwarf' | 'spiral' | 'giant'; readonly seed: number } | undefined;
+    const born = form === null || own?.kind === undefined ? null : bornGrains(portrait.grains, own.kind, own.seed, portrait.radius, form);
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
+      ...(born === null ? {} : { born }),
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
       count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
@@ -527,7 +532,7 @@ export function* drawBehind(f: OpenFrame) {
   // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
   const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
-  if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
+  if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age, formIn(values)), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
   yield;
   const skyOn = sky !== null && skyField !== undefined;
   // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.

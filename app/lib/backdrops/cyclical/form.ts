@@ -18,8 +18,8 @@ import { SURROUND } from './surroundings';
  * PURE: no clock, no screen, no random.
  */
 export const FORM = {
-  /** How small its first suns are, against what it grows to. An estimate. */
-  least: 0.3,
+  /** How small it is with its first suns, against what it grows to. An ESTIMATE: real galaxies of the first billions of years are seen at a third to a half of the width of today's. */
+  least: 0.42,
   /** All lumps while more than the first of it is gas, none under the second. ESTIMATES: real discs are seen lumpy where about half or more of them is gas. */
   lumps: [0.75, 0.25] as const,
   /** Its arms are whole while this much of its gas is left, and gone at the second. ESTIMATES. */

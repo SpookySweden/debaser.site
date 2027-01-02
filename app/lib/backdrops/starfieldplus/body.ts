@@ -27,6 +27,8 @@ export type BodyGrains = PortraitGrains & {
 export type BodyView = {
   /** How many of the grains to draw (any first part of them is an even sample). */
   count: number;
+  /** GALAXIES THAT LIVE: a bit for each grain that is lit by now (none: all). */
+  born?: Uint32Array;
   /** How many of the galaxy's grains each one drawn stands for (1, or more at a planet close up), so the haze keeps. */
   stands: number;
   /** The sun followed: no grain nearer than `GRAIN_NEAR` of the way to it is drawn. */
@@ -754,6 +756,9 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   const hazeOf = count > 6000 ? HAZE_OF : 1;
   // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
   const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins, least: least1 });
+  // (GALAXIES THAT LIVE: those not lit by now are not there.)
+  const { born } = view;
+  if (born !== undefined) for (let i = 0; i < born.length && i < seen.length; i += 1) seen[i] &= born[i];
   const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white, least1, core2: (CORE.reach * gulf) ** 2, lane: CORE.lane * gulf, high: CORE.high * gulf, dusk, tints: view.tints ?? NO_TINTS, tinted: view.tints === undefined ? 0 : Math.round(256 * Math.min(1, 1.6 * (view.tinted ?? 0))) };
   for (let word = 0, words = (count + 31) >> 5; word < words; word += WORDS) drawn += someGrains(pixels, now, word, Math.min(words, word + WORDS));
 

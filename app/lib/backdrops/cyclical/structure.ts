@@ -7,6 +7,8 @@ import { seatPlaces } from './seats';
 import { chartSteps, type Chart } from './chart';
 import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
+import { formedField } from './form-field';
+import type { Form } from './form-look';
 import { RED_AGE } from './phase-layer';
 import { varietySteps } from './variety';
 import { HOLE_FAR } from '../starfieldplus/hole-far';
@@ -41,7 +43,7 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
  * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; moreClouds?: () => readonly Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; moreClouds?: () => readonly Cloud[]; skyField: (age: number | undefined, form?: Form | null) => SkyField; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -79,9 +81,9 @@ export function portraitOf(kind: Kind, seed: number, radius: number, heartR: num
   const end = ovalOf(kind, size);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.
   // The age asked with is its suns', which stops at RED_AGE of that (`phase-layer.ts`); an age moves in small steps, so the last may stop just short.)
-  const skyField = (age: number | undefined): SkyField => {
+  const skyField = (age: number | undefined, form?: Form | null): SkyField => {
     const lived = age === undefined ? 0 : age / RED_AGE;
-    return fieldFor(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent');
+    return formedField(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent', form);
   };
   // (The SKY dial's extra ones: made ahead with the galaxy, `extra`; else dealt when it is first turned past 50.)
   let more = extra;
