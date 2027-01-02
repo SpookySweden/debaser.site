@@ -887,6 +887,7 @@
 
 .door-eyes .door-word {
   margin-left: auto;
+  line-height: var(--spacing-tap);
   white-space: nowrap;
 }
 

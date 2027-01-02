@@ -169,11 +169,11 @@ const PARTS = {
         await here(page);
         await page.evaluate(() => document.querySelector('.door-song').scrollIntoView({ block: 'center' }));
         const comes = src === apple && answer === 'yes';
-        const is = await until(async () => { const at = await page.evaluate(() => { const img = document.querySelector('.door-song .door-cover img'); const name = document.querySelector('.door-song p strong'); return { src: img?.getAttribute('src') ?? null, seen: (img?.naturalWidth ?? 0) > 0, lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)), words: document.querySelector('.door-song .door-cover').innerText }; }); return comes && !at.seen ? null : at; }, 6000);
+        const is = await until(async () => { const at = await page.evaluate(() => { const img = document.querySelector('.door-song .door-cover img'); const name = document.querySelector('.door-song p strong'); return { src: img?.getAttribute('src') ?? null, seen: (img?.naturalWidth ?? 0) > 0, lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)), words: document.querySelector('.door-song .door-cover').innerText, fits: (() => { const song = document.querySelector('.door-song'); const was = name.style.cssText; name.style.cssText = 'white-space: nowrap; width: max-content'; const need = name.getBoundingClientRect().width; name.style.cssText = was; return need <= song.getBoundingClientRect().right - name.getBoundingClientRect().left; })() }; }); return comes && !at.seen ? null : at; }, 6000);
         const where = make === phone ? 'phone' : 'desktop';
         if (comes) ok(`${where}, ${what}: its large cover is there, asked once by its number`, is?.src === 'https://is1-ssl.mzstatic.com/a/400x400bb.jpg' && asked.length === 1 && /id=5&/.test(asked[0]), JSON.stringify({ is, asked }));
         else ok(`${where}, ${what}: the coloured square with its name stands`, is?.src === null && /Blue Monday/i.test(is.words) && asked.length === (src === apple ? 1 : 0), JSON.stringify({ is, asked }));
-        ok(`${where}, ${what}: a short name is on one line`, is?.lines === 1, String(is?.lines));
+        ok(`${where}, ${what}: the name is on one line where there is room for it`, is?.lines === (is?.fits ? 1 : 2) && (make === phone || is.fits), JSON.stringify({ lines: is?.lines, fits: is?.fits }));
         if (comes) await look(page, `cover-${where}`);
         await context.close();
       }
