@@ -6,9 +6,9 @@
 export const UNIT = 24000;
 export const MOMENTS = 4;
 /** A universe's file, read: how far each dot has gone (`unit` to a map width) at each moment, the growth of each, and where each dot of the lattice is in the lists (-1: outside the ball). */
-export type Table = { n: number; side: number; unit: number; grow: Float32Array; count: number; gone: Int16Array[]; hot: Uint8Array; which: Int32Array };
+export type Table = { /** Where the body's middle is on the map, from the map's middle (map widths): the knot everything falls to in the end. */ off: readonly [number, number]; n: number; side: number; unit: number; grow: Float32Array; count: number; gone: Int16Array[]; hot: Uint8Array; which: Int32Array };
 /** All the points, in an order in which every beginning of it is a fair picture of the whole. `at`: x, y, z at one moment after another, `UNIT` to a map width, from the body's middle; `thick`: how thick matter lies about it then; `share`, `hot`: how much of the matter it is, and how hot. */
-export type Points = { n: number; count: number; grow: Float32Array; at: Int16Array; thick: Uint8Array; share: Uint8Array; hot: Uint8Array };
+export type Points = { off: readonly [number, number]; n: number; count: number; grow: Float32Array; at: Int16Array; thick: Uint8Array; share: Uint8Array; hot: Uint8Array };
 
 /** The box, in map widths; the ball within it that is drawn, by where matter began: out to `full` all of it, thinning to none at `none`, uneven by `waves`. */
 export const BODY = { box: 2, reach: 1, full: 0.7, none: 0.97, waves: 0.07 };
@@ -61,7 +61,7 @@ export function readTable(file: ArrayBuffer): Table | null {
   }
   const hot = new Uint8Array(count);
   for (let i = 0, was = 0; i < count; i += 1) hot[i] = was += next();
-  return { n, side, unit, grow: Float32Array.from({ length: MOMENTS }, (_, k) => head.getFloat32(24 + k * 4, true)), count, gone, hot, which };
+  return { off: [head.getFloat32(40, true), head.getFloat32(44, true)], n, side, unit, grow: Float32Array.from({ length: MOMENTS }, (_, k) => head.getFloat32(24 + k * 4, true)), count, gone, hot, which };
 }
 
 /** `stroke`: a piece of cloth this wide (map widths) is one point, a wider one more, to `most`; of those drawn together to much less only so many are laid (`least`), each for the ones left out too. `full`: so many pieces' matter is the most one point can stand for. */
@@ -81,7 +81,7 @@ function dice(seed: number): () => number {
   };
 }
 
-export function strew({ n, side, unit, grow, gone, hot, which }: Table): Points {
+export function strew({ off, n, side, unit, grow, gone, hot, which }: Table): Points {
   const d = BODY.box / side;
   const last = gone[MOMENTS - 1];
   const corner = new Int32Array(8);
@@ -176,7 +176,7 @@ export function strew({ n, side, unit, grow, gone, hot, which }: Table): Points 
     }
     for (let i = 0, o = k * count * 3; i < count; i += 1, o += 3) thick[k * count + i] = Math.max(0, Math.min(255, Math.round((Math.log2(mesh[(square(at[o + 2]) * MESH + square(at[o + 1])) * MESH + square(at[o])] + 1e-6) + 4) * 16)));
   }
-  return { n, count, grow, at, thick, share, hot: warm };
+  return { off, n, count, grow, at, thick, share, hot: warm };
 }
 const sums = new Float64Array(MOMENTS * 3);
 

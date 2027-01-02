@@ -46,7 +46,7 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
  * THE HOUR IN IT. `lit`: how strongly the universe burns now, against its best: with less, all of it is dimmer, and the thickest matter duller. `left`: how much of what it had to burn is left (POTENTIAL, as the corner says it), and by that its colour: grey
  * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
  */
-const HOUR = { ink: 0.5, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72 };
+const HOUR = { ink: 0.64, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72, /** And the young universe, grey and blue, has so much more light, to be seen. */ young: 1.5 };
 /** So many steps of both are told apart. */
 const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
@@ -58,22 +58,22 @@ const inksAt = (lit: number, left: number): Uint32Array => {
     const t = clamp((left - from) / (to - from));
     return t * t * (3 - 2 * t);
   };
-  const [burned, grown, old] = [soft(1, 0.985), soft(0.975, 0.88), soft(0.42, 0.12)];
+  const [burned, grown, old] = [soft(1, 0.985), soft(0.975, 0.88), soft(0.34, 0.05)];
   return Uint32Array.from({ length: 257 * NEARS }, (_, n) => {
     const i = n % 257;
     const near = Math.floor(n / 257) / (NEARS - 1);
     const [dull, dim] = [HOUR.gooInk + (HOUR.ink - HOUR.gooInk) * burned, HOUR.goo + (HOUR.light - HOUR.goo) * burned];
     const k = Math.round(i * (dull + (1 - dull) * lit)) * 3;
-    const by = dim + (1 - dim) * lit;
+    const by = (dim + (1 - dim) * lit) * (1 + (HOUR.young - 1) * (1 - grown));
     const of = (c: number): number => {
       const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
       const aged = lived + (INK_RED[k + c] - lived) * old;
       const own = (INK_GREY[k + c] + (aged - INK_GREY[k + c]) * burned) * by;
-      if (near === 0) return Math.round(own);
+      if (near === 0) return Math.min(255, Math.round(own));
       // (As bright as it was, in the other ink: what is thin stays dim.)
       const bright = 0.25 + 0.75 * (i / 256);
       const gold = own + (GOLD[c] * bright - own) * clamp(near * 2.2);
-      return Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4));
+      return Math.min(255, Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4)));
     };
     return of(0) | (of(1) << 8) | (of(2) << 16);
   });
@@ -127,7 +127,7 @@ function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY], cosTurn: ct, 
   return { x, y, r, band, cx, cy, cz, cc: cx * cx + cy * cy + cz * cz, rr: r * r };
 }
 /** The points `from` to `to`, each laid in its cell. (Held against the kernel: `Temp/check-omega-whole.cjs`.) */
-export function layPlain(cells: Float32Array, { at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
+export function layPlain(cells: Float32Array, { off: [offX, offY], at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
   const moment = Math.max(-1, momentOf(grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   const f = clamp(moment - k);
@@ -136,7 +136,8 @@ export function layPlain(cells: Float32Array, { at, thick, share, hot, count, gr
   const { cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far } = eye;
   const by = 1 / UNIT;
   const scale = eye.per * far;
-  const [atX, atY] = eye.at;
+  // (The points are counted from the body's own middle.)
+  const [atX, atY] = [eye.at[0] - offX, eye.at[1] - offY];
   const open = layer < 1.4;
   const back = (1 - PAINT.back) / 2;
   const seen = dark === null ? null : darkSeen(dark, eye);
@@ -144,9 +145,9 @@ export function layPlain(cells: Float32Array, { at, thick, share, hot, count, gr
     let z = (at[a + o + 2] + (at[b + o + 2] - at[a + o + 2]) * f) * by;
     let l = share[i] * LIGHT[(thick[ta + i] + (thick[tb + i] - thick[ta + i]) * f) | 0];
     if (open) {
-      const off = z < 0 ? -z : z;
-      if (off >= layer) continue;
-      l *= 1 - off / layer;
+      const deepIn = z < 0 ? -z : z;
+      if (deepIn >= layer) continue;
+      l *= 1 - deepIn / layer;
     }
     let x = (at[a + o] + (at[b + o] - at[a + o]) * f) * by - atX;
     let y = (at[a + o + 1] + (at[b + o + 1] - at[a + o + 1]) * f) * by - atY;
@@ -226,7 +227,7 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
   const thick = points + Math.ceil((count * 3 * MOMENTS * 2) / 16) * 16 + 16;
   const ints = new Int32Array(memory.buffer, ask, 11);
   ints.set([points + k * count * 6, points + (k + 1) * count * 6, thick + k * count, thick + (k + 1) * count, thick + MOMENTS * count, thick + (MOMENTS + 1) * count, kernel.lights, into.at, w, h, layer < 1.4 ? 1 : 0]);
-  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0], eye.at[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
+  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0] - body.off[0], eye.at[1] - body.off[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
   // (The dark: a radius of 0 is none.)
   const seen = dark === null ? null : darkSeen(dark, eye);
   new Float32Array(memory.buffer, ask + 92, 10).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull, EATS.glows]);

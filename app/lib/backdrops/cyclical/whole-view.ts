@@ -1,6 +1,6 @@
 /**
  * THE WHOLE (`whole-words.ts`), the camera. ONE CAMERA from the whole map to the shape and back: everything goes by `k` alone, how many times larger the view is than the map as it stands on the screen (its logarithm: 0 is the map).
- * At 0 the map's own sheet lies cell on cell where the chart has it. Places are in map widths, counted from the middle of the map (and of the body). Pure: the same `k`, the same picture.
+ * At 0 the map's own sheet lies cell on cell where the chart has it. Places are in map widths, counted from the middle of the map. Pure: the same `k`, the same picture.
  */
 export const VIEW = {
   /** How many map widths the window is high where the whole stands in it: the body is about 1.8 across. */
@@ -41,15 +41,15 @@ export type Eye = { at: readonly [number, number]; cosTurn: number; sinTurn: num
 /** TAMED: how much of the universe's growing one sees (1: all of it). By its true width the young one was a third of its widest: too small a thing to be read. */
 const SEEN_GROW = 0.5;
 /** `wide`: how wide the universe is at this moment against its widest (`widthAt`): the map is always fitted to the window, whatever it measures; from outside one sees it grow, and draw in again. */
-export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h / 2, high: h }, wide = 1): Eye {
+export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h / 2, high: h }, wide = 1, off: readonly [number, number] = [0, 0]): Eye {
   const far = farOf(chart.per, free.high);
   const t = ease((pose.k / far - 0.3) / 0.7);
   const per = chart.per * Math.exp(-pose.k) * (1 + (wide ** SEEN_GROW - 1) * t);
   const turn = pose.turn + VIEW.turn * t;
   const tip = Math.max(-1.45, Math.min(1.45, pose.tip + VIEW.tip * t));
-  // (What one looks at goes from the window's own middle to the body's.)
+  // (What one looks at goes from the window's own middle to the body's, over the whole of the way: so one hardly feels that the map lies to one side of it.)
   const left = 1 - ease(pose.k / far);
-  return { at: [chart.x * left, chart.y * left + ((h / 2 - free.mid) / per) * (1 - left)], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
+  return { at: [chart.x * left + off[0] * (1 - left), chart.y * left + (off[1] + (h / 2 - free.mid) / per) * (1 - left)], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
 }
 /** The hand's own turning on the way in: less and less of it, and none at the map. */
 export function rolledIn(pose: Pose, k: number): Pose {

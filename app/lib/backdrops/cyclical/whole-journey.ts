@@ -215,7 +215,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
   const body = out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null;
   const grown = GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f);
-  laidOn(out.picture, pixels, w, h, { body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: eyeOf(chart, out.pose, h, freeOf(env), wideAt(state)), layer: layerAt(k), lit: litAt(state), left: state.cosmos.rails.potentialLeft, light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: eyeOf(chart, out.pose, h, freeOf(env), wideAt(state), body?.off), layer: layerAt(k), lit: litAt(state), left: state.cosmos.rails.potentialLeft, light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);

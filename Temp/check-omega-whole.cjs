@@ -17,7 +17,7 @@ const PLANTS = {
   shift: ['whole-view.ts', 'at: [chart.x * left, ', 'at: [chart.x * left + 0.002, ', 'sheet'],
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
   late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
-  kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0]', '1.003 / UNIT, eye.at[0]', 'same'],
+  kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0] -', '1.003 / UNIT, eye.at[0] -', 'same'],
   through: ['whole-paint.ts', 'if (pc < pp && pc > 0 &&', 'if (false && pc < pp && pc > 0 &&', 'dark'],
   inks: ['whole-paint.ts', 'hairs, warm, cold, tones, light', 'hairs, cold, warm * 2, tones, light', 'same'],
 };
@@ -50,7 +50,7 @@ function bodyOf(n, many = 60_003) {
       thick[k * many + i] = 40 + random() * 150;
     }
   }
-  return { n, count: many, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), at, thick, share, hot };
+  return { off: [0.1, -0.05], n, count: many, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), at, thick, share, hot };
 }
 /** At the whole map, the body at hand. */
 function atMap(f = 0.45) {
@@ -167,10 +167,10 @@ claim('dark', () => {
     for (let i = 0; i < body.count; i += 1) {
       const is = (q) => { const [a, b] = [body.at[(k * body.count + i) * 3 + q], body.at[((k + 1) * body.count + i) * 3 + q]]; return (a + (b - a) * f) / P.UNIT; };
       all += body.share[i];
-      if (Math.hypot(is(0) - at.x, is(1) - at.y, is(2)) < ball.r) held += body.share[i];
+      if (Math.hypot(is(0) + body.off[0] - at.x, is(1) + body.off[1] - at.y, is(2)) < ball.r) held += body.share[i];
     }
     assert.ok(Math.abs(held / all - inside) < 0.02, `told ${inside} of everything, it holds ${(held / all).toFixed(3)}`);
-    const eye = V.eyeOf(chart, { k: V.farOf(chart.per, h), turn: 0.4, tip: 0.2 }, h);
+    const eye = V.eyeOf(chart, { k: V.farOf(chart.per, h), turn: 0.4, tip: 0.2 }, h, undefined, 1, body.off);
     const ask = { body: { ...body }, grown, eye, layer: 2, light: 1, lit: 1, left: 0.3, maps: 0, sheet: null, ground: [3, 7, 5], still: true, dark: ball };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
@@ -178,7 +178,8 @@ claim('dark', () => {
     X.layPlain(plain, body, 0, body.count, grown, eye, 2, w, h, ball);
     let [off, sum, behind] = [0, 0, 0];
     // (The dark's own middle as the eye has it: in the cells well within it, what is lit stands before it.)
-    const [cx, cy, cz] = [ball.x * eye.cosTurn, ball.y * eye.cosTip + ball.x * eye.sinTurn * eye.sinTip, eye.far - ball.x * eye.sinTurn * eye.cosTip + ball.y * eye.sinTip];
+    const [bx, by] = [ball.x - eye.at[0], ball.y - eye.at[1]];
+    const [cx, cy, cz] = [bx * eye.cosTurn, by * eye.cosTip + bx * eye.sinTurn * eye.sinTip, eye.far - bx * eye.sinTurn * eye.cosTip + by * eye.sinTip];
     for (let i = 0; i < w * h; i += 1) {
       const [a, b] = [plain[i * 4], p.front.cells[i * 4]];
       sum += a;

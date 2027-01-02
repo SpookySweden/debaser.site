@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand, rolled in again, and home by W; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
+ * --ending: with `&ending=1` as well, at a CYCLE of 20 minutes, from just before the turn: out to the whole, and a picture every 40 seconds while the dark grows inside it; the corner must go on saying where one is.
  * Its files come from a shelf: OMEGA_WHOLE_DIR (`Temp/WHOLE-UNIVERSE/all.cjs --public 1` makes one).
  * Through Temp/run-mock-drive.cjs. Pictures into --shots (Temp/WHOLE-UNIVERSE/page). --size 2400x1292 (the window; his own cells are 4 pixels).
  */
@@ -11,18 +12,19 @@ const { findChrome } = require('./browser.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const [BASE, OUT, SIZE] = [opt('--base', null), opt('--shots', 'Temp/WHOLE-UNIVERSE/page'), opt('--size', '2400x1292').split('x').map(Number)];
 if (BASE === null) throw new Error('run it through Temp/run-mock-drive.cjs');
-setTimeout(() => process.exit(3), 8 * 60_000).unref();
+setTimeout(() => process.exit(3), 12 * 60_000).unref();
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--card') ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const wrong = [];
   const say = (...a) => console.log((performance.now() / 1000).toFixed(1), ...a);
-  for (const [name, search] of [['off', '?truemap=674'], ['on', '?truemap=674&whole=1']]) {
+  const ends = process.argv.includes('--ending');
+  for (const [name, search] of ends ? [['end', '?truemap=674&whole=1&ending=1']] : [['off', '?truemap=674'], ['on', '?truemap=674&whole=1']]) {
     const context = await browser.newContext({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 1 });
     await context.addInitScript(() => {
       localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 60, detail: 'high', cell: 4, colours: 'true' }));
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: location.search.includes('ending') ? 20 : 60, detail: 'high', cell: 4, colours: 'true' }));
       localStorage.setItem('debaser.site.theme.v3', 'signal');
     });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -44,6 +46,21 @@ async function main() {
     await shot('0-map');
     await roll(1, 1);
     await page.waitForTimeout(1200);
+    if (ends) {
+      await roll(1, 9);
+      while (/GATHERING/.test(await line())) await page.waitForTimeout(250);
+      await roll(1, 9);
+      for (let n = 0; n < 9; n += 1) {
+        await page.waitForTimeout(n === 0 ? 5000 : 36_000);
+        const time = await page.evaluate(() => /TIME [\d:]+/.exec(document.body.innerText)?.[0] ?? '');
+        say(time, '·', await line());
+        if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push(`at ${time} one is no longer outside: "${await line()}"`);
+        await shot(`${n}-${time.replace(/\D+/g, '-')}`);
+      }
+      if (errors.length > 0) wrong.push(`errors on the page: ${errors.join(' | ')}`);
+      await context.close();
+      continue;
+    }
     if (name === 'off') {
       await roll(1, 6);
       await page.waitForTimeout(1500);

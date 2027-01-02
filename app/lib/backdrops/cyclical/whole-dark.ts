@@ -18,8 +18,9 @@ const FAR = 2.2;
 const sums = new Float64Array(STEPS);
 
 /** The ball that holds just that share of the body's matter at this moment. */
-export function ballOf({ at, share, count, grow }: Points, grown: number, { x, y, inside }: Dark): Ball | null {
+export function ballOf({ off, at, share, count, grow }: Points, grown: number, { x, y, inside }: Dark): Ball | null {
   if (!(inside > 0)) return null;
+  const [cx, cy] = [x - off[0], y - off[1]];
   const moment = Math.max(-1, momentOf(grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   const f = Math.max(0, Math.min(1, moment - k));
@@ -28,7 +29,7 @@ export function ballOf({ at, share, count, grow }: Points, grown: number, { x, y
   let all = 0;
   for (let i = 0, o = 0; i < Math.min(count, ASKED); i += 1, o += 3) {
     const is = (q: number): number => (at[a + o + q] + (at[b + o + q] - at[a + o + q]) * f) / UNIT;
-    sums[Math.min(STEPS - 1, Math.floor((Math.hypot(is(0) - x, is(1) - y, is(2)) / FAR) * STEPS))] += share[i];
+    sums[Math.min(STEPS - 1, Math.floor((Math.hypot(is(0) - cx, is(1) - cy, is(2)) / FAR) * STEPS))] += share[i];
     all += share[i];
   }
   const wants = Math.min(1, inside) * all;
