@@ -46,3 +46,9 @@ The guess: far and near part because a single orbit in a knot is chance; outside
 - **(a) misses:** then the knots aren't the whole of it, and waves or the near box have their share. **(c) misses:** then "the near web drawn about the table's place" is no answer.
 - **Planted:** the far run of another universe (674, 677) must miss (a) and (c), or the count can't tell.
 - Known beforehand: the middle of ALL galaxies is 6.4, so (a) can only hold if more than half of them are in knots.
+
+### Result: no, it isn't the knots
+18 places, 57,948 galaxies, in cells of a quarter (middle / nine in ten): hollows 6.2 / 12.5, threads 7.2 / 24.1, knots 6.5 / 21.9. (a) misses by far, and the hollows are as far off as the knots in the middle. (c) misses too: 71 in 100. With 100 or 400 for a knot it is the same. The planted far run is 108 to 118 off and 0 in 100, so the count can tell.
+
+## The built map (limit written before the first number, 2 January 2027, 01:20Z)
+`built.cjs`: the places `rails.ts` itself gives with a table (`webPlaceAt`), at 27:00, against the nearest piece of a run twice as fine in every way (the map's sheet, 674 to 679). Limits as ever: middle 3, nine in ten 8 cells of 1/480. And of the galaxies the finer run has on a thread (thickest tenth) at least 80 in 100 stand on one in the same finer field where the built map puts them. Planted: the next universe's table must miss both. 12:00 and 45:00 are not asked.
