@@ -313,6 +313,27 @@ function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineE
   for (const roll of rolls) omegaEngine.action?.(state, roll, values, env);
 }
 
+/** THE WHOLE ROAD (`whole-journey.ts`): the chart steps aside at once, and the web stands at a camera of its own; whoever was in a galaxy has left it. */
+export function webInstead(state: OmegaState, values: Values, env: EngineEnv, cam: { x: number; y: number; z: number }): void {
+  const survey = SURVEYS.get(state);
+  if (survey === undefined) return;
+  leaveNow(state, survey, values, env);
+  const { own } = survey;
+  own.cam = { ...own.cam, ...cam };
+  own.camTo = { ...own.cam };
+  Object.assign(own, { drag: null, glide: null, aim: null, roamed: true });
+  SURVEYS.delete(state);
+}
+/** And the chart stands again, at once, its middle where it was. */
+export function chartAgain(state: OmegaState, values: Values, env: EngineEnv, middle: { x: number; y: number }): void {
+  if (!surveying(state)) start(state, values, { ...env, still: true });
+  const survey = SURVEYS.get(state);
+  if (survey === undefined) return;
+  settle(survey, state.cosmos);
+  survey.own.cam = { ...survey.own.cam, ...middle };
+  survey.own.camTo = { ...survey.own.cam };
+}
+
 /** How large the universe is drawn on the way, against one that fills the screen, and the camera for it. */
 function wayAt(survey: Survey, cosmos: CyclicalState, env: EngineEnv): { size: number; cam: Cam } {
   const k = spreadNow(cosmos);

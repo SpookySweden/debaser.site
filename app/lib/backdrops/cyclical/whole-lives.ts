@@ -52,15 +52,16 @@ export function grainAt(table: Table, address: Address): Grain | null {
     for (let c = 0; c < 8; c += 1) sum += gone[k][corners[c] * 3 + q] * (c & 1 ? by[0] : 1 - by[0]) * (c & 2 ? by[1] : 1 - by[1]) * (c & 4 ? by[2] : 1 - by[2]);
     at[k * 3 + q] = began([x, y, z][q] + by[q], side) + sum / unit;
   }
-  return { at, ...foldsAt(table) };
+  for (let c = 0; c < 8; c += 1) for (let q = 0; q < 3; q += 1) EIGHT[c * 3 + q] = gone[0][corners[c] * 3 + q];
+  return { at, ...foldsOf(EIGHT, side, unit, table.grow[0]) };
 }
-/** When the cloth folds in the piece whose `corners` were read last: how unevenly it was drawn by the file's first moment says at which growth two of its faces meet. */
-function foldsAt({ side, unit, gone, grow }: Table): { first: number; second: number } {
-  const first = gone[0];
-  const over = side / BODY.box / unit / 4 / grow[0];
+const EIGHT = new Float64Array(24);
+/** When the cloth folds in a piece (`eight`: how far each of its dots had gone by the file's first moment, x, y, z, in `unit`s): how unevenly it was drawn by then says at which growth two of its faces meet. */
+export function foldsOf(eight: ArrayLike<number>, side: number, unit: number, grown: number): { first: number; second: number } {
+  const over = side / BODY.box / unit / 4 / grown;
   S.fill(0);
   for (let c = 0; c < 8; c += 1) for (let q = 0; q < 3; q += 1) {
-    const v = first[corners[c] * 3 + q] * over;
+    const v = eight[c * 3 + q] * over;
     for (let a = 0; a < 3; a += 1) S[q * 3 + a] += (c >> a) & 1 ? v : -v;
   }
   for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) S[a * 3 + b] = S[b * 3 + a] = (S[a * 3 + b] + S[b * 3 + a]) / 2;

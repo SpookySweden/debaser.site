@@ -10,10 +10,11 @@
  *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
  *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
  *  box:    the whole closes on itself: looked at across the box's seam there is as much to see as if the seam lay elsewhere, and who has gone once round sees what one saw;
+ *  near:   about any place of the whole a map of its own can be made (`whole-near.ts`): the same galaxies from whatever side, each where its piece of cloth has it; and into one of them one goes as into any other, and out again;
  *  one:    the law of the one dark (`one-dark.ts`): it only grows, what it says it has taken is what lies within its reach, its edge comes to a place at the minute it says, and nothing falls over the edge;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam, side
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -32,6 +33,7 @@ const PLANTS = {
   flat: ['whole-journey.ts', 'const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;', 'const least = map;', 'way'],
   back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
+  side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
@@ -244,15 +246,57 @@ claim('road', () => {
   near(R.pickAt(matter, 0.15, x, y, from, w, h) ?? [9, 9, 9], knot, 0.09, 'what the pointer is on');
   assert.equal(R.pickAt(matter, 0.15, 590, 310, from, w, h), null, 'there is something where nothing is');
 });
+/** A box of cloth with waves that close on themselves, `side` dots each way, its first dot `by` dots on. */
+const boxOf = (side, by = 0, n = 500) => { const count = side ** 3, TAU = 2 * Math.PI, gone = Array.from({ length: P.MOMENTS }, (_, k) => { const g = new Int16Array(count * 3); for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) { const [a, b, c] = [x + by, y, z].map((v) => (TAU * v) / side); g[i * 3] = 1024 * 0.02 * (k + 1) * Math.sin(3 * a + b); g[i * 3 + 1] = 1024 * 0.02 * (k + 1) * Math.sin(2 * b + c); g[i * 3 + 2] = 1024 * 0.02 * (k + 1) * Math.sin(4 * c + a); } return g; }); return { off: [0, 0], n, side, unit: 1024, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), count, gone, hot: new Uint8Array(count), which: Int32Array.from({ length: count }, (_, i) => i) }; };
 claim('box', () => {
-  const M = e.lib('cyclical/whole-matter.ts'), G = e.lib('cyclical/whole-grains.ts'), R = e.lib('cyclical/whole-road.ts'), side = 32, count = side ** 3, [w, h] = [300, 162], TAU = 2 * Math.PI;
-  /** A box of cloth with waves that close on themselves, its first dot `by` dots on. */
-  const table = (by) => { const gone = Array.from({ length: P.MOMENTS }, (_, k) => { const g = new Int16Array(count * 3); for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) { const [a, b, c] = [x + by, y, z].map((v) => (TAU * v) / side); g[i * 3] = 1024 * 0.02 * (k + 1) * Math.sin(3 * a + b); g[i * 3 + 1] = 1024 * 0.02 * (k + 1) * Math.sin(2 * b + c); g[i * 3 + 2] = 1024 * 0.02 * (k + 1) * Math.sin(4 * c + a); } return g; }); return { off: [0, 0], n: 500, side, unit: 1024, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), count, gone, hot: new Uint8Array(count), which: Int32Array.from({ length: count }, (_, i) => i) }; };
+  const M = e.lib('cyclical/whole-matter.ts'), G = e.lib('cyclical/whole-grains.ts'), R = e.lib('cyclical/whole-road.ts'), side = 32, [w, h] = [300, 162], table = (by) => boxOf(side, by);
   const still = (matter, x) => G.layGrains(matter, { grown: 0.15, eye: R.eyeOn({ at: [x, 0.1, -0.2], wide: 0.8, turn: 0.3, tip: 0.2 }, w, h), w, h, lit: 1, left: 0.6, ground: [0, 0, 0], noDots: true }).sums;
   const [here, rolled] = [M.matterOf(table(0)), M.matterOf(table(side / 2))], half = (s, from) => { let sum = 0; for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) sum += s[(y * w + x + from) * 4]; return sum; };
   const [seam, middle, round] = [still(here, 1), still(rolled, 0), still(here, 3)];
   assert.equal(count_(seam, round), 0, 'gone once round, one sees something else');
   for (const from of [0, w / 2]) assert.ok(Math.abs(half(seam, from) / half(middle, from) - 1) < 0.04, `across the seam one half of the window has ${(half(seam, from) / half(middle, from)).toFixed(3)} of its light`);
+});
+claim('near', () => {
+  const M = e.lib('cyclical/whole-matter.ts'), N = e.lib('cyclical/whole-near.ts'), R = e.lib('cyclical/whole-road.ts'), BC = e.lib('cyclical/block-cut.ts'), SV = e.lib('cyclical/survey.ts'), DV = e.lib('cyclical/dive.ts'), RA = e.lib('cyclical/rails.ts'), LI = e.lib('cyclical/whole-lives.ts');
+  const s = sky(e, { engine: J.wholeEngine, f: 0.45, ground: 0xff1e1a17 });
+  s.step(3);
+  s.act('survey');
+  s.step(120);
+  const { cosmos } = s.state, { n, u } = cosmos, { w, h } = s.env, table = boxOf(128, 0, n), matter = M.matterOf(table), at = [0.6, -0.55, 0.7], f = cosmos.rails.f, { burn } = RA.constantsOf(u, n);
+  const eyes = [[0, 0], [0.9, 0.4]].map(([turn, tip]) => R.eyeOn({ at, wide: 1 / 16, turn, tip }, w, h));
+  const began = performance.now(), [one, other] = eyes.map((eye) => N.sliceRound(matter, eye, f, 17_500, burn)), took = (performance.now() - began) / 2;
+  assert.ok(one.galaxies.count > 9000, `only ${one.galaxies.count} galaxies about the place`);
+  // From two sides: who is near the place in the one is so in the other, as far from it, and is the same galaxy.
+  const off = ({ galaxies: g }, j) => Math.hypot(g.x[j] - 0.5, g.v[j], g.w[j]), by = new Map(Array.from(other.galaxies.cell, (cell, j) => [cell, j]));
+  let [met, same] = [0, 0];
+  for (let j = 0; j < one.galaxies.count; j += 1) { if (off(one, j) > 0.019) continue; met += 1; const k = by.get(one.galaxies.cell[j]); if (k !== undefined && Math.abs(off(one, j) - off(other, k)) < 1e-5 && one.galaxies.kind[j] === other.galaxies.kind[k] && one.galaxies.ignite[j] === other.galaxies.ignite[k]) same += 1; }
+  assert.ok(met > 5 && met === same, `of ${met} galaxies near the place ${same} are the same from another side`);
+  // Each stands where its own piece of cloth has it (asked of `whole-lives.ts`, one alone), at the two moments about this hour.
+  const moment = P.momentOf(table.grow, 2 * RA.movesAt(n, f)), k = Math.min(P.MOMENTS - 2, Math.floor(moment)), part = moment - k, near = (d) => d - 2 * Math.round(d / 2);
+  for (let j = 0; j < 200; j += 1) { const a = N.addressOf(one.galaxies.cell[j]), grain = LI.grainAt(table, { n, ...a }); const p = [0, 1, 2].map((c) => near(grain.at[k * 3 + c] + (grain.at[(k + 1) * 3 + c] - grain.at[k * 3 + c]) * part - at[c])); assert.ok(Math.hypot(p[0] - (one.galaxies.x[j] - 0.5), p[1] - one.galaxies.v[j], p[2] - one.galaxies.w[j]) < 2e-3, 'a galaxy is not where its cloth is'); }
+  // Made a map, and into the one in its middle.
+  const first = { cycle: cosmos.cycle, rails: cosmos.rails }, cut = BC.makeCut(first, one);
+  Object.assign(cosmos, { cycle: cut.cycle, rails: cut.rails, gooCell: new Int32Array(cut.cycle.goo.n) });
+  SV.webInstead(s.state, s.values, s.env, { x: 0.5, y: 0.25, z: 16 });
+  s.step(3);
+  assert.ok(s.draw().filter((v) => v !== 0 && v !== s.env.ground).length > 60, 'the map about the place is empty');
+  let dot = -1;
+  for (const [cell, i] of cut.slots) if (cosmos.rails.matterIn[i] !== 1 && Math.abs(cosmos.rails.matterX[i] - 0.5) < 0.03 && Math.abs(cosmos.rails.matterY[i] - 0.25) < 0.03 && cosmos.cycle.ignite[i] < cosmos.rails.t) { dot = i; void cell; break; }
+  assert.ok(dot >= 0, 'no lit galaxy near the middle');
+  DV.dive(s.state, dot, s.values, s.env);
+  s.step(400);
+  assert.equal(s.state.rung, 'galaxy', 'one does not get into it');
+  assert.equal(s.state.seed, BC.cellSeed(u, n, cut.cells[dot]), 'it is another galaxy than its address says');
+  assert.ok((s.state.sky ?? []).length > 3, `its night sky has ${s.state.sky?.length ?? 0} galaxies`);
+  const within = s.draw().filter((v) => v !== 0 && v !== s.env.ground).length;
+  assert.ok(within > 60, `within it there are ${within} lit cells`);
+  SV.letGalaxyGo(s.state, s.values, s.env);
+  assert.equal(s.state.rung, 'cosmos', 'one does not get out of it');
+  Object.assign(cosmos, { cycle: first.cycle, rails: first.rails, gooCell: new Int32Array(first.cycle.goo.n) });
+  SV.chartAgain(s.state, s.values, s.env, { x: 0.5, y: 0.25 });
+  s.step(5);
+  assert.ok(SV.charted(s.state), 'the chart does not stand again');
+  console.log(`     ${one.galaxies.count} galaxies and ${one.dust.count} grains about a place, made in ${Math.round(took)} ms; ${met} within a cut's thickness of it, all the same from another side`);
 });
 claim('one', () => {
   const O = e.lib('cyclical/one-dark.ts'), random = dice(3), centre = [0.7, 0.5, 0.8], places = Array.from({ length: 40_000 }, () => [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1]);
