@@ -5,9 +5,7 @@
 'use strict';
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path');
 const { bundle, CHROME } = require('./bundle.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-if (os.hostname().toUpperCase() === 'SERVER') throw Error('speed is never measured on SERVER');
 const [WW, WH] = opt('window', '2400x1292').split('x').map(Number), SIZES = opt('sizes', '600x323,480x258').split(',').map((s) => s.split('x').map(Number)), SECONDS = +opt('seconds', 4), ONLY = opt('only', '');
-setTimeout(() => { console.log('(stopped at 13 minutes)'); process.exit(3); }, 13 * 60_000).unref();
 
 function inPage() {
   const P = load('whole-points'), M = load('whole-matter'), C = load('whole-card'), L = load('whole-laws'), B = load('cloth-compute').BUFFER;
@@ -25,7 +23,7 @@ fn lo(v: u32) -> f32 { return f32(extractBits(i32(v), 0u, 16u)); } fn hi(v: u32)
   let a = points[i]; let b = points[i + 1u]; let c = points[i + 2u]; let d = points[i + 3u]; let e = points[i + 4u];
   let p = mix(vec3f(lo(a), hi(a), lo(b)), vec3f(lo(c), hi(c), lo(d)), u.f) / 24000.0 + round - u.at; let Z = p.z * u.turn.x - p.x * u.turn.y; let z = u.far + Z * u.turn.z + p.y * u.turn.w; if (z < 0.2 * u.far) { return; }
   let g = u.scale / z; let q = u.size * 0.5 + vec2f(p.x * u.turn.x + p.z * u.turn.y, p.y * u.turn.z - Z * u.turn.w) * g; if (q.x < 0.0 || q.y < 0.0 || q.x >= u.size.x || q.y >= u.size.y) { return; }
-  let thick = u32(mix(f32(b >> 16u), f32(d >> 16u), u.f)); let near = g / 157.0; let l = f32(e & 255u) / 75.0 * T[thick] * near * near * exp(-abs(z / u.far - 1.0)) * 1024.0; let o = (u32(q.y) * u32(u.size.x) + u32(q.x)) * 8u;
+  let thick = u32(mix(f32(b >> 16u), f32(d >> 16u), u.f)); let near = g / 157.0; let l = f32(e & 255u) / 75.0 * T[thick] * near * near * exp(-abs(z / u.far - 1.0)) * 1024.0; let o = (u32(q.y) * u32(u.size.x) + u32(q.x)) * ${C.CELL}u;
   atomicAdd(&cells[o], i32(l + 0.5)); atomicAdd(&cells[o + 1u], i32(l * f32(e >> 8u) / 240.0)); atomicAdd(&cells[o + 2u], i32(l * (z / u.far - 1.0) * 0.5)); }`;
   let card, list, lines, many, groups = new Map(), set, into, count;
   window.begin = async () => {
@@ -51,18 +49,22 @@ fn lo(v: u32) -> f32 { return f32(extractBits(i32(v), 0u, 16u)); } fn hi(v: u32)
     const whole = [], parts = {}, until = performance.now() + seconds * 400; took.length = 0; while (performance.now() < until || whole.length < 20) { const t = performance.now(); draw(); await card.done(); whole.push(performance.now() - t); if (by !== 'list') for (const [name, v] of card.took) (parts[name] ??= []).push(v); if (whole.length > 400) break; }
     whole.splice(0, whole.length >> 2); const clock = by === 'list' ? took.slice(took.length >> 2) : null; let held = 0, none = 0, beats = 0; card.timed = false; const first = await beat(), stop = first + seconds * 600; let now = first;
     while (now < stop) { if (held < 2) { held++; draw(); card.done().then(() => held--); } else none++; beats++; now = await beat(); } await card.done(); const got = by === 'list' ? null : await card.read(); if (card.lost) throw new Error('the card is gone');
-    return { done: [at(whole, 0.5), at(whole, 0.95)].map((v) => +v.toFixed(1)), clock: clock ? +at(clock, 0.5).toFixed(2) : Object.fromEntries(Object.entries(parts).map(([name, l]) => [name, +at(l, 0.5).toFixed(2)])), none: +((100 * none) / beats).toFixed(1), rate: +((beats * 1000) / (now - first)).toFixed(1), ...(got ? { list: got.list } : {}) };
+    return { done: [at(whole, 0.5), at(whole, 0.95)].map((v) => +v.toFixed(1)), clock: clock ? +at(clock, 0.5).toFixed(2) : Object.fromEntries(Object.entries(parts).map(([name, l]) => [name, +at(l, 0.5).toFixed(2)])), none: +((100 * none) / beats).toFixed(1), rate: +((beats * 1000) / (now - first)).toFixed(1), ...(got ? { list: got.list, points: got.points } : {}) };
   };
 }
-const PAGE = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;image-rendering:pixelated;display:block}</style><canvas id="c"></canvas><script>${bundle(['whole-points', 'whole-matter', 'whole-card', 'whole-laws', 'cloth-compute'])}(${inPage})();</script>`;
-(async () => {
-  const { chromium } = require('playwright-core'), server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGE); }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const page = () => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;image-rendering:pixelated;display:block}</style><canvas id="c"></canvas><script>${bundle(['whole-points', 'whole-matter', 'whole-card', 'whole-laws', 'cloth-compute'])}(${inPage})();</script>`;
+/** (`laptop.cjs` takes the page from here; a page made before comes by --page.) */
+module.exports = { page };
+if (require.main === module) (async () => {
+  if (os.hostname().toUpperCase() === 'SERVER') throw Error('speed is never measured on SERVER');
+  setTimeout(() => { console.log('(stopped at 13 minutes)'); process.exit(3); }, 13 * 60_000).unref();
+  const PAGE = opt('page', '') ? fs.readFileSync(opt('page', ''), 'utf8') : page(), { chromium } = require('playwright-core'), server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGE); }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--hide-scrollbars'] });
   try { const page = await browser.newPage({ viewport: { width: WW, height: WH }, deviceScaleFactor: 1 }); page.on('console', (m) => console.log('   page:', m.text().slice(0, 900))); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 400))); await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const open = await page.evaluate(() => window.begin()); console.log(`POINTS on ${os.hostname()}, window ${WW} x ${WH}, no window on the desktop:`, JSON.stringify(open)); if (open.software || /swiftshader|basic render/i.test(open.card)) throw Error('this is no card');
-    const ride = async (label, how) => { try { const r = await page.evaluate((a) => window.ride(a), { seconds: SECONDS, fine: 1, ...how }); console.log(`${label.padEnd(44)} done in ${r.done[0]} ms, one in twenty ${r.done[1]} · the card's own clock ${JSON.stringify(r.clock)} · ${r.none} of 100 beats without a new picture (${r.rate} beats a second)${r.list === undefined ? '' : ` · list ${r.list}`}`); } catch (e) { console.log(`RED  ${label}: ${String(e.message).slice(0, 300)}`); } };
+    const ride = async (label, how) => { try { const r = await page.evaluate((a) => window.ride(a), { seconds: SECONDS, fine: 1, ...how }); console.log(`${label.padEnd(44)} done in ${r.done[0]} ms, one in twenty ${r.done[1]} · the card's own clock ${JSON.stringify(r.clock)} · ${r.none} of 100 beats without a new picture (${r.rate} beats a second)${r.list === undefined ? '' : ` · ${(r.points / 1e6).toFixed(2)} M points, list ${r.list}`}`); } catch (e) { console.log(`RED  ${label}: ${String(e.message).slice(0, 300)}`); } };
     await ride('(warming up)', { by: 'list', n: 1e6, w: 600, h: 323, wide: 2 });
     for (const [w, h] of SIZES) { if (ONLY !== 'dealt') for (const [n, wide] of [[5e5, 2], [1e6, 2], [2.4e6, 2], [5e6, 2], [2.4e6, 0.5]]) await ride(`LIST  ${w} x ${h}, ${n / 1e6} M, ${wide} maps across`, { by: 'list', n, w, h, wide });
-      if (ONLY !== 'list') for (const [wide, fine] of [[3, 1], [2, 1], [1, 1], [0.5, 1], [0.25, 1], [0.5, 0.4]]) await ride(`DEALT ${w} x ${h}, ${wide} maps across, fine ${fine}`, { by: 'dealt', w, h, wide, fine }); }
+      if (ONLY !== 'list') for (const [wide, fine] of [[3, 1], [2, 1], [1, 1], [0.5, 1], [0.25, 1], [0.125, 1], [2, 2], [0.5, 2]]) await ride(`DEALT ${w} x ${h}, ${wide} maps across, fine ${fine}`, { by: 'dealt', w, h, wide, fine }); }
   } finally { await browser.close(); server.close(); }
 })().catch((e) => { console.log('FAIL', String(e.stack).slice(0, 700)); process.exit(1); });
