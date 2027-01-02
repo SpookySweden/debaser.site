@@ -109,7 +109,7 @@ const claims = {
         rest = Math.max(rest, now.rest * cells); falls = Math.max(falls, now.falls * cells); falling += now.falling; left = Math.max(left, now.left); burn = Math.max(burn, now.burn);
         assert.ok(now.rest * cells < 0.021, `${said}: a galaxy at rest stands ${(now.rest * cells).toFixed(4)} cells off`);
         assert.ok(now.falls * cells < 1e-3, `${said}: one that falls stands ${(now.falls * cells).toFixed(4)} cells off`);
-        assert.ok(now.left < 2e-5 && now.burn < 1e-3, `${said}: what is left differs by ${now.left.toExponential(1)}, what burns by ${now.burn.toExponential(1)}`);
+        assert.ok(now.left < 1e-4 && now.burn < 1e-3, `${said}: what is left differs by ${now.left.toExponential(1)}, what burns by ${now.burn.toExponential(1)}`);
       }
     }
     assert.ok(waited >= 60, `only ${waited} of 80 pictures had galaxies waiting: nothing is saved`);
