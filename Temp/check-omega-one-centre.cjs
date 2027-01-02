@@ -8,7 +8,8 @@
  *   6. OFF: with the switch off every date and every place is what the law without it gives; and with it on, all of it up to the turn and from POINT B on.
  *   7. HOLES: a hole goes into the dark as it meets it: at its date it stands at the edge. So do the galaxies the dark takes, 95 in 100 to a hundredth of the map.
  *   8. ONE SUM: the quick way all places are moved by is the plain one's answer.
- *   9. ONE SIDE: in the resting view the dark is in the middle at first, then at one side of the picture and gaining, with nothing of it at the other until 48:00; at the end the last place is in the middle.
+ *   9. ONE SIDE: in the resting view the dark is in the middle at first, then at one side of the picture and gaining, with nothing of it at the other until 47:00; at the end the last place is in the middle.
+ *  10. CROWDED: the last light is a crowd and no few specks: at 48:00 and 49:00 there are so many galaxies still outside.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-centre.cjs
  */
 'use strict';
@@ -26,6 +27,7 @@ const PLANTS = {
   'the dark comes late': ['ending.ts', 'made.date[i] = Math.min(hi * dt,', 'made.date[i] = Math.min(hi * dt * 0.8,', /HOLES/],
   'the view stays with the centre': ['ending.ts', 'return { x: x * there + on, y:', 'return { x: x * there, y:', /ONE SIDE/],
   'the switch left on': ['ending-switch.ts', 'on: false as boolean', 'on: true as boolean', /OFF/],
+  'the holes take nearly all': ['drawing-in.ts', 'distance > ONE_CENTRE.holds * coast.spacing', 'false', /CROWDED/],
   'all leaps at the turn': ['ending.ts', '(f - WIDTH.turn) / (STILL_FROM - WIDTH.turn))) * SERIES;', '(f + 0.04 - WIDTH.turn) / (STILL_FROM - WIDTH.turn))) * SERIES;', /OFF/],
 };
 const plant = PLANTS[process.env.ONE_CENTRE_PLANT ?? ''];
@@ -176,6 +178,11 @@ claim('7 HOLES', () => {
   assert.ok(outside.length > 20 && most < 0.012 && few < 0.06, `${outside.length} galaxies gone in the last seconds: 95 in 100 within ${most.toFixed(3)} of the edge, the farthest ${few.toFixed(3)} outside`);
   return `${n} holes, each within ${worst.toFixed(3)} of the edge at its date; ${outside.length} galaxies just gone, 95 in 100 no more than ${most.toFixed(3)} outside, the farthest ${few.toFixed(3)}`;
 });
+claim('10 CROWDED', () => {
+  const left = [48, 49].map((m) => { const s = at(minute(m)); let n = 0; for (let i = 0; i < s.matterIn.length; i += 1) if (s.matterIn[i] !== 1) n += 1; return (100 * n) / s.matterIn.length; });
+  assert.ok(left[0] > 17 && left[1] > 9, `outside, in 100: ${left.map((v) => v.toFixed(0))}`);
+  return `outside at 48:00 and 49:00 are ${left.map((v) => v.toFixed(0)).join(' and ')} in 100`;
+});
 claim('8 ONE SUM', () => {
   const [xs, ys] = [new Float32Array(500), new Float32Array(500)];
   for (let i = 0; i < 500; i += 1) [xs[i], ys[i]] = [(i * 0.61803) % 1, ((i * 0.7548) % 1) / 2];
@@ -191,11 +198,11 @@ claim('8 ONE SUM', () => {
 claim('9 ONE SIDE', () => {
   // (Where the two edges of the dark stand across the picture, in half pictures from its middle: over 1, it is not seen.)
   const seen = (m, x0 = 0.3, y0 = 0.2) => { const f = minute(m), by = E.slidAt(f, x0, y0), half = 0.5 / E.nearerAt(f); let o = by.x + 0.5 - x0; o -= Math.round(o); if (o < 0) o += 1; return { near: (o - E.reachAt(f)) / half, other: (1 - o - E.reachAt(f)) / half, o }; };
-  for (const m of [41, 42, 43]) { const { o } = seen(m); assert.ok(Math.min(o, 1 - o) < 0.01, `at ${m} the centre is ${o.toFixed(2)} off the middle`); }
+  for (const m of [41, 41.7, 42.3]) { const { o } = seen(m); assert.ok(Math.min(o, 1 - o) < 0.01, `at ${m} the centre is ${o.toFixed(2)} off the middle`); }
   let was = 1;
-  for (let m = 46; m <= 49.5; m += 0.5) { const { near, other } = seen(m); assert.ok(near > 0.05 && near < 0.65 && near <= was + 0.01, `at ${m} its edge is ${near.toFixed(2)} from the middle, ${was.toFixed(2)} before`); if (m <= 48) assert.ok(other > 1, `at ${m} it is at the other side too: ${other.toFixed(2)}`); was = near; }
+  for (let m = 45.5; m <= 49.5; m += 0.5) { const { near, other } = seen(m); assert.ok(near > 0.05 && near < 0.65 && near <= was + 0.01, `at ${m} its edge is ${near.toFixed(2)} from the middle, ${was.toFixed(2)} before`); if (m <= 47) assert.ok(other > 1, `at ${m} it is at the other side too: ${other.toFixed(2)}`); was = near; }
   const end = E.slidAt(minute(50.5), 0.3, 0.2), off = D.apart(0.5 + end.x, 0.25 + end.y, 0.8, 0.45);
   assert.ok(off < 0.01, `the last place is ${off.toFixed(3)} off the middle at the end`);
-  return `its edge ${[46, 47, 48, 49].map((m) => seen(m).near.toFixed(2)).join(', ')} half pictures from the middle at 46, 47, 48 and 49; the other ${[46, 48, 49].map((m) => seen(m).other.toFixed(2)).join(', ')} at 46, 48 and 49`;
+  return `its edge ${[46, 47, 48, 49].map((m) => seen(m).near.toFixed(2)).join(', ')} half pictures from the middle at 46, 47, 48 and 49; the other ${[46, 47, 49].map((m) => seen(m).other.toFixed(2)).join(', ')} at 46, 47 and 49`;
 });
 process.exit(failed === 0 ? 0 : 1);

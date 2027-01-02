@@ -13,8 +13,8 @@ import { H, W, type Cycle, type HolePlaces, type RailState } from './rails';
  * `gatherBand` before the web is drawn says which galaxies the web leaves to it (`BANDED`); `paintBand` after. Pure: no clock, no random (`luck` is seeded by the galaxy).
  */
 
-/** How wide the way in is, in map widths: it grows with the dark, up to `most`. */
-const WIDE = { from: 0.022, by: 0.36, most: 0.115 };
+/** How wide the way in is, in map widths: it grows with the dark, up to `most`; and it is never more than `left` of the way from the edge to the last place, so that what is left stays lit to the end. */
+const WIDE = { from: 0.022, by: 0.36, most: 0.115, left: 0.42 };
 /** Where together is counted: squares of the map. */
 const [GW, GH] = [200, 100];
 let counts = new Float32Array(GW * GH);
@@ -44,7 +44,7 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
     [which, steps, flares, outX, outY] = [new Int32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
   } else flags.fill(0);
   counts.fill(0);
-  const wide = Math.min(WIDE.most, WIDE.from + WIDE.by * reach);
+  const wide = Math.max(0.006, Math.min(WIDE.most, WIDE.from + WIDE.by * reach, WIDE.left * (Math.hypot(W / 2, H / 2) - reach)));
   const far = reach + wide * 1.32;
   const { matterX, matterY, matterIn } = rails;
   for (let i = 0; i < n; i += 1) {

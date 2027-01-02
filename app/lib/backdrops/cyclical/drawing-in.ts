@@ -181,7 +181,8 @@ export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | '
     const was = edgeDate(edgeWay(coast, x, y));
     if (Math.min(own, was) < WIDTH.turn + FALL_IN) return was < own ? [was, BY_EDGE] : [own, BY_HOLE];
     // (And what would be the centre's own is taken by its dark as it gets there: it is the same hole.)
-    if (h === coast.heaviest) own = Infinity;
+    // (So is what another hole does not hold closely: with space spreading out round the centre, it never falls that far.)
+    if (h === coast.heaviest || distance > ONE_CENTRE.holds * coast.spacing) own = Infinity;
   }
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }

@@ -12,8 +12,9 @@ import { H, LAST_SWALLOW, W } from './rails';
  * - at the one place farthest from it, half the map away both ways, the pull is nothing: the dark closes round that place last.
  * The way a place goes depends on where it begins against the centre and on how much pull there has been (`drawn`), and on nothing else. So one table serves every universe.
  *
- * ONE_CENTRE's four numbers are chosen, none is measured: `first`, the centre's share of everything at the turn; `pull`, how strong gravity is; `wide`, how far the dark reaches
- * once it holds everything (map widths, at the universe's first width); `light`, the most its edge can run (map widths a cycle, the same way). They are set so that the last of
+ * ONE_CENTRE's numbers are chosen, none is measured: `first`, the centre's share of everything at the turn; `pull`, how strong gravity is; `wide`, how far the dark reaches
+ * once it holds everything (map widths, at the universe's first width); `light`, the most its edge can run (map widths a cycle, the same way);
+ * `holds`, how near to another hole (in the holes' spacing) a thing has to be for that hole to keep hold of it once space spreads out round the centre: what is farther goes to the centre. They are set so that the last of
  * everything is in by `LAST_SWALLOW`, as it always was.
  *
  * Pure: no clock, no random, nothing drawn. Nothing is read as the file loads (`drawing-in.ts` says why).
@@ -245,8 +246,8 @@ export function fallMany({ off, turn }: Flow, cx: number, cy: number, xs: Float3
  * The whole map (key W) can't come nearer: there the centre stays in the middle till its dark is a quarter of the map wide each way, and the last place is in the middle as it closes.
  */
 const MIDDLE_BY = 40.5 / 60;
-const AHEAD = { from: 43 / 60, to: 45.8 / 60, /** How far ahead of the edge the middle is, in half widths of the picture: less and less, so that the dark gains on whoever looks. */ by: 0.56, less: 0.34, lessFrom: 45.8 / 60, lessTo: 48.8 / 60 };
-const NEARER = { first: 0.6, from: 43 / 60, to: 46.6 / 60, then: 0.45, on: 47.2 / 60, last: 49.7 / 60 };
+const AHEAD = { from: 42.4 / 60, to: 45 / 60, /** How far ahead of the edge the middle is, in half widths of the picture: less and less, so that the dark gains on whoever looks. */ by: 0.56, less: 0.34, lessFrom: 45 / 60, lessTo: 48.4 / 60 };
+const NEARER = { first: 0.65, from: 42.4 / 60, to: 45.6 / 60, then: 0.3, on: 47 / 60, last: 49.6 / 60 };
 const gentle = (u: number): number => {
   const v = Math.min(1, Math.max(0, u));
   return v * v * (3 - 2 * v);
