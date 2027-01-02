@@ -19,12 +19,14 @@ extern u8 __heap_base;
 #define SQUARE 512
 #define MIDDLE 65536.0
 /* STIRRED UP (suns-by-address.ts highOf, topOf): how high a kind lies in its life `e`, and how high it ever can. */
-#define TOP(q) ((q)[2] * 4.5 * ((q)[5] == 1 ? 1 : 2))
-static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - q[7]) / 330; return q[5] == 1 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
+/* (Of the brightest red giants, kind 2, only the old suns are left: oldOnly. They lie as the faintest kind does, 900 high.) */
+static inline int oldOnly(const double *q, int e) { return q[5] == 2 && ((e + 0.5) * q[3] - q[7] - 330) / 120 >= 1 - q[6] / 256; }
+#define TOP(q) (((q)[5] == 2 ? 900 : (q)[2]) * 4.5 * ((q)[5] == 1 ? 1 : 2))
+static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - q[7]) / 330; if (oldOnly(q, e)) return 900 * (years < 2 ? years : 2); return q[5] > 0.5 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
 /* ...how much of it is still born (bornOf). */
 static inline double bornOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / 120, left = q[5] == 2 ? q[6] / 256 : 0.03; return q[5] < 0.5 || past <= 0 ? 1 : past >= 1 - left ? left : 1 - past; }
 /* ...and how many in 256 of it are swollen (swollenOf). */
-static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / q[3]; return q[5] == 1 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
+static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / q[3]; if (oldOnly(q, e)) return 256; return q[5] > 0.5 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
 #define ALL (SIDE * SIDE + SIDE * SIDE / 4 + SIDE * SIDE / 16)
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows, 28 how much of a picture's time the eye is open while the view is turned, 29 the longest line then, 30 how much of the light that its whole way across the picture would spread is then lost (0 to 1). */
 /* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal, 31 how much it is being turned (0 to 1). KI, eight a kind: box, each, high, lasts, shines, young (1; 2: the brightest red giants, old suns among them) or not, swollen ones in 256, the step the galaxy's first suns lit at. */
@@ -41,7 +43,7 @@ static i32 C_[8];
 #define TELL(n, v)
 #endif
 #define RING 2600000
-#define SLOTS 260000
+#define SLOTS 300000
 #define GROUPS 32768
 /* What is dealt once and kept (see DEALT ONCE AND KEPT). */
 typedef struct { i32 per, m, low, high, first; f64 size; } Lay;

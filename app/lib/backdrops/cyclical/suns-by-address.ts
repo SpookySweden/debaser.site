@@ -110,12 +110,15 @@ export const upOf = (up: number, high: number): number => { const v = up / high,
  * kinds don't live to see it. The two faintest are the old swollen ones: `high` is how they lie till the galaxy is `OLD`, from then on they lie higher as its age has grown since.
  */
 const MOST_STIRRED = 2;
+/** Of `TIP` only the old suns are left: they lie as the other old ones do, and all are swollen. */
+const oldOnly = (e: number, lit: number): boolean => ((e + 0.5) * KINDS[TIP].lasts - lit - OLD) / FADES_OUT >= 1 - SWOLLEN[TIP] / 256;
 export function highOf(k: number, e: number, lit: number): number {
   const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - lit) / OLD;
-  return (k >= YOUNG_FROM && k !== TIP) || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
+  if (k === TIP && oldOnly(e, lit)) return KINDS[0].high * Math.min(MOST_STIRRED, years);
+  return k >= YOUNG_FROM || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
 }
 /** How far out of the disc's middle a kind can ever be found. */
-export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM && k !== TIP ? 1 : MOST_STIRRED);
+export const topOf = (k: number): number => (k === TIP ? KINDS[0] : KINDS[k]).high * FLAT * (k >= YOUNG_FROM && k !== TIP ? 1 : MOST_STIRRED);
 
 /**
  * NO MORE ARE MADE: a galaxy that has used its gas makes hardly any new suns, and the bright short-lived ones are the first to be missed (`field.ts` YOUNG_LINE: none from six tenths of its life on). So of the young kinds fewer and fewer are born once it is `OLD`, and
@@ -172,12 +175,13 @@ export type FarSun = {
 const KNOTTED = 110;
 export const SWOLLEN = [150, 118, 90, 70, 60, 50, 40] as const;
 /**
- * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds and of `TIP`, once it is `OLD`.
+ * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, once it is `OLD` (and of `TIP`, once only its old suns are left).
  * (Of the brighter kinds hardly any are left then: `bornOf`.)
  */
 export function swollenOf(k: number, e: number, lit: number): number {
   const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - lit - OLD) / lasts;
-  return (k >= YOUNG_FROM && k !== TIP) || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
+  if (k === TIP && oldOnly(e, lit)) return 256;
+  return k >= YOUNG_FROM || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
 }
 /** Sun `i` of a box whose own number is `h`. */
 function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number, i: number): FarSun {
