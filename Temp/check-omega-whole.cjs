@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const { block, random: dice, sky } = require('./BLOCK/run.cjs');
 const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const PLANTS = {
-  shift: ['whole-view.ts', 'at: [chart.x * left, chart.y * left]', 'at: [chart.x * left + 0.002, chart.y * left]', 'sheet'],
+  shift: ['whole-view.ts', 'at: [chart.x * left, ', 'at: [chart.x * left + 0.002, ', 'sheet'],
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
   late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0]', '1.003 / UNIT, eye.at[0]', 'same'],
@@ -100,7 +100,9 @@ claim('way', () => {
   assert.ok(Math.abs(s.out.pose.turn) > 0.5, 'the hand did not turn it');
   assert.ok(count(s.draw(), shape) > 5000, 'turned, it is the same picture');
   s.env.pointer = null;
-  roll(s, 'wheel-in', 12);
+  // (Just as far as home: one roll more goes on into the map, as ever.)
+  for (let i = 0; i < 12 && s.out.to > 0; i += 1) { s.act('wheel-in'); s.step(15); }
+  s.step(150);
   assert.equal(s.out.pose.k, 0, 'rolled in again, one is not home');
   assert.equal(count(settled(s), own(s)), 0, 'home again the picture is not OMEGA\'s own');
   roll(s, 'wheel-out', 4);
