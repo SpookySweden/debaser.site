@@ -161,7 +161,7 @@ claims[7] = () => {
     const [out, ring] = sum, tell = (one) => `${one.n} cells, inks ${one.before.size} to ${one.in.size}, told apart ${apart(one.before)} to ${apart(one.in)}, colour ${(one.was / one.n).toFixed(2)} to ${(one.is / one.n).toFixed(2)}, ${(one.lit / one.dim).toFixed(2)} times as bright`;
     console.log(`    ${said(s, ms)}: rings ${tell(ring)}; outside ${tell(out)}`);
     if (s[2] > 1 && ring.n > 200) { nears += 1; if (apart(ring.in) < apart(ring.before)) said7.push(`${said(s, ms)}: a near ring has ${apart(ring.in)} inks to tell apart in the pulse and ${apart(ring.before)} without it`); if (ring.in.size < 0.95 * ring.before.size) said7.push(`${said(s, ms)}: a near ring has ${ring.in.size} shades in the pulse and ${ring.before.size} without it`); if (ring.is < (1 - PALER.ring) * ring.was) said7.push(`${said(s, ms)}: a near ring's colour falls from ${(ring.was / ring.n).toFixed(2)} to ${(ring.is / ring.n).toFixed(2)}`); }
-    if (out.n > 200) { outs += 1; if (out.is < (1 - PALER.outside) * out.was) said7.push(`${said(s, ms)}: what the light falls on pales from ${(out.was / out.n).toFixed(2)} to ${(out.is / out.n).toFixed(2)}`); }
+    if (out.n > 40) { outs += 1; if (out.is < (1 - PALER.outside) * out.was) said7.push(`${said(s, ms)}: what the light falls on pales from ${(out.was / out.n).toFixed(2)} to ${(out.is / out.n).toFixed(2)}`); }
   });
   assert.equal(said7.length, 0, `${said7.length} times: ${said7[0]}`);
   assert.ok(nears >= 4 && outs >= 3, `only ${nears} near rings and ${outs} ripples looked at`);
