@@ -14,6 +14,16 @@ const THICK = 0.62;
 export const thickOf = (spiral: boolean, form: Form | null | undefined): number => (!spiral || form === null || form === undefined ? 0 : THICK * form.rag);
 export const leansTo = (high: number, thick: number): number => Math.sqrt(Math.min(1, high * high + thick * thick * (1 - high * high)));
 
+/**
+ * HOW MUCH ITS HEART FEEDS. A heart throws jets while gas falls into it, and what brings a spiral's gas down to its middle is its lumps falling together, while it settles or when a meeting stirs it; a quiet disc only goes
+ * round. So it is most half way from lumps to disc, and none when it is all the one or all the other. (As galaxies were, every great heart threw them always: across the middle of an open old one they lay as a small bow.)
+ */
+export function feedsBy(form: Form | null): number {
+  if (form === null) return 1;
+  const t = Math.max(0, Math.min(1, (4 * form.rag * (1 - form.rag) - 0.25) / 0.5));
+  return t * t * (3 - 2 * t);
+}
+
 /** A form's numbers as a galaxy's values carry them to its drawing (as `glowValues` its dust's; not knobs), and read back: null where there are none. */
 export const formValues = ({ size, rag, arms, round }: Form): { formSize: number; formRag: number; formArms: number; formRound: number } => ({ formSize: size, formRag: rag, formArms: arms, formRound: round });
 export function formIn(values: Readonly<Record<string, unknown>>): Form | null {

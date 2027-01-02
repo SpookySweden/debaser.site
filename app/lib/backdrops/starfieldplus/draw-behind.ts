@@ -38,7 +38,7 @@ import { HEARTH } from './hearth';
 import { hearthNow, swarmNow } from './hearth-live';
 import { bornGrains } from '../cyclical/form-field';
 import { bornIn } from './hearth-suns';
-import { formIn } from '../cyclical/form-look';
+import { feedsBy, formIn } from '../cyclical/form-look';
 import { glowIn } from '../cyclical/glow';
 import { CARRIED, crowdShare, drawCrowd } from '../cyclical/any-sun';
 
@@ -513,15 +513,17 @@ export function* drawBehind(f: OpenFrame) {
     });
     asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
-    if (jetsOf !== undefined) {
+    // (GALAXIES THAT LIVE: a spiral's only while its heart feeds.)
+    const feeds = own?.kind === 'spiral' ? feedsBy(form) : 1;
+    if (jetsOf !== undefined && feeds > 0) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
-      const jets = { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
+      const jets = { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
       if (jetsOf.truly === undefined) drawJets(pixels, w, h, camera, jets);
       else {
         // THE HOLE IS FAR: the galaxy's great jets are seen from outside it, as they were, out of a point (from a sun they would point at a thing too far off to see); and come right to the hole, their foot is, by the hole's own size.
         const beside = holeLight(jetsOf, darkOf(jetsOf) * heartShare, gcam);
         drawJets(pixels, w, h, camera, { ...jets, light: jets.light * (1 - beside) * wave, foot: heartGear(jetsOf) });
-        drawJets(pixels, w, h, camera, { ...jets, light: beside, away: heartGear(jetsOf), unit: 1 / heartGear(jetsOf) });
+        drawJets(pixels, w, h, camera, { ...jets, light: feeds * beside, away: heartGear(jetsOf), unit: 1 / heartGear(jetsOf) });
       }
     }
     asked?.last();
