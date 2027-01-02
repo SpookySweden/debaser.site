@@ -1,6 +1,6 @@
 /*
  * Scratch check for THE DOOR's sketch (app/components/door, app/lib/door), run from the root:
- *   npx tsc app/components/door/DoorStage.tsx app/components/door/DoorHost.tsx app/lib/door/ways.ts app/lib/door/need-name.ts --rootDir app --outDir Temp/door-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks --noCheck
+ *   npx tsc app/components/door/DoorStage.tsx app/components/door/DoorHost.tsx app/lib/door/ways.ts app/lib/door/need-name.ts app/lib/audio/project-song.ts --rootDir app --outDir Temp/door-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks --noCheck
  *   node Temp/check-door.cjs
  *
  * Which ways into the site ask who one is first, how far a page somebody was sent reaches, that nobody meets the door without the
@@ -83,6 +83,14 @@ test('a song from Apple carries the way to itself, and only Apple’s does', () 
   assert.equal(appleSongPage(sound), null);
   assert.equal(withAppleSong(sound, undefined), sound);
   for (const other of [null, 'https://x.example/a.mp3#apple=5', 'https://itunes.apple.com.x.example/a#apple=5', `${sound}#apple=javascript:1`]) assert.equal(appleSongPage(other), null, String(other));
+});
+test('half a minute from Apple goes into no room, queue, playlist or post', () => {
+  const { isBarOnlySong, isProjectSong, refuseProjectSongInPost } = require(path.join(OUT, 'lib', 'audio', 'project-song.js'));
+  const sound = 'https://audio-ssl.itunes.apple.com/itunes-assets/x/y.m4a#apple=5';
+  assert.equal(isBarOnlySong(sound), true);
+  assert.equal(isProjectSong(sound), false);
+  for (const free of ['/assets/audio/theme.mp3', 'https://upload.wikimedia.org/a.mp3', null, undefined]) assert.equal(isBarOnlySong(free), false, String(free));
+  assert.throws(() => refuseProjectSongInPost({ track: { src: sound } }), /APPLE/);
 });
 test('a tab that refuses a large picture holds everything else, and says that the picture is gone', () => {
   const put = global.window.sessionStorage.setItem;

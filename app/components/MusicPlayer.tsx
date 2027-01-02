@@ -6,7 +6,8 @@ import type { AudioTrack } from '../lib/audio/tracks';
 import { lookClass } from '../lib/cytube/looks';
 import { useOpenRoomLook } from '../lib/cytube/room-look';
 import { followState, subscribeToFollow, type FollowState } from '../lib/audio/follow';
-import { isProjectSong } from '../lib/audio/project-song';
+import { isAppleSound } from '../lib/audio/apple-song';
+import { isBarOnlySong } from '../lib/audio/project-song';
 import {
   musicAddressSpentByClose,
   musicScreenForHref,
@@ -27,7 +28,8 @@ import { queuedWords } from '../lib/watch/queue-says';
 import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
-import { ACCENT_COLOUR, PLATE, PLATE_HARDWARE, PLATE_PRESSED, PLATE_TAP } from '../lib/ui/controls';
+import { ACCENT_COLOUR, PLATE, PLATE_HARDWARE, PLATE_ON_BLACK, PLATE_PRESSED, PLATE_TAP } from '../lib/ui/controls';
+import AppleSongLink from './AppleSongLink';
 import { useCompactViewport } from '../lib/ui/use-compact-viewport';
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
@@ -272,6 +274,7 @@ export default function MusicPlayer() {
       {/* Folded, the player is put away to THE DOCK's PLAYER button (SPEC-dock.md, step 1; it was a framed tile in the corner):
           BARR's question stands over that button, or over the dock while PLAYER is hidden. */}
       <BarrNotice key={dockAnchor} anchor={dockPlayerAnchor} />
+      <FoldedApple key={`apple ${dockAnchor}`} anchor={dockPlayerAnchor} />
       </>
     );
   }
@@ -673,10 +676,10 @@ function PlayerSongKeys({ plate, side, anchor }: { plate: string; side: 'left' |
         </button>
       ) : null}
 
-      {/* A project's song has no menu: attaching it to a post or listing it would publish a private project's file. */}
-      {isProjectSong(track.src) ? null : <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />}
+      {/* A project's song has no menu: attaching it to a post or listing it would publish a private project's file. Nor has one from Apple. */}
+      {isBarOnlySong(track.src) ? null : <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />}
 
-      {open && !isProjectSong(track.src) ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
+      {open && !isBarOnlySong(track.src) ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
     </span>
   );
 }
@@ -740,6 +743,17 @@ function BarrNotice({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
   }
 
   return null;
+}
+
+/** The player folded away while half a minute from Apple plays on: the way to the song stands over the button it is folded to. */
+function FoldedApple({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
+  const { track, playing, barrAsk } = useMusicPlayer();
+  if (track === undefined || !playing || barrAsk !== null || !isAppleSound(track.src)) return null;
+  return (
+    <AboveAnchor anchor={anchor} side="left" className="w-fit frame bg-hardware p-1 text-label text-ink-bar">
+      <AppleSongLink src={track.src} title={track.title} className={PLATE_ON_BLACK} data-bar-apple />
+    </AboveAnchor>
+  );
 }
 
 /**
@@ -890,7 +904,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             end={
               <>
                 {/* Half size in the half frame, as the room's bar draws it: full size it stands up over the head keys. */}
-                {videoOn ? <PlayerTv scale={0.5} /> : null}
+                {videoOn ? <PlayerTv scale={0.5} /> : <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />}
                 <TabListenKey />
               </>
             }
@@ -990,6 +1004,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             </span>
             </span>
             {/* While a video plays: the little TV, at the right of the black (SPEC-player-tv.md). */}
+            {videoOn ? null : <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />}
             <PlayerTv />
             <TabListenKey />
           </span>
@@ -1286,6 +1301,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
             {followNote(follow)}
             {error ?? uploaderCaption(track, waiting)}
           </p>
+          <AppleSongLink src={track?.src ?? null} title={track?.title ?? ''} className={`${PLATE_ON_BLACK} relative shrink-0 self-start`} data-bar-apple />
         </div>
 
         {/* Draggable: a phone expects to be able to scrub, so the bar is the control. No clock under

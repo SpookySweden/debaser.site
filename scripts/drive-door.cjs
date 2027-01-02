@@ -833,6 +833,26 @@ async function appleOnPages(page, go, before) {
   ok('where it plays at a touch', (await page.locator('[data-profile-song-key]').first().getAttribute('data-profile-song-key')) === 'play');
   await page.locator('[data-profile-song-key]').first().click();
   ok('and it does play', (await until(async () => (await page.locator('[data-profile-song-key="pause"]').count()) > 0, 15000)) === true);
+  const plays = async (name, which) => {
+    const way = page.locator(which);
+    const box = (await until(async () => (await way.count()) === 1 && way.isVisible(), 8000)) === true ? await way.boundingBox() : null;
+    const wide = await page.evaluate(() => window.innerWidth);
+    ok(`${name}: the way to the song at Apple is there`, box !== null && box.x >= 0 && box.x + box.width <= wide && (before === '' || box.height >= 43.5) && /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test(await way.getAttribute('href')), JSON.stringify(box));
+    ok(`${name}: and nothing lies over it`, box !== null && (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-apple-song]') !== null, [box.x + box.width / 2, box.y + box.height / 2])));
+    await look(page, name);
+  };
+  if (before === '') {
+    await plays('bar-apple', '[data-bar-apple]');
+    ok('the song has no menu that takes it elsewhere', (await page.locator('[data-bar-track] [aria-haspopup="menu"]').count()) === 0);
+    await page.getByRole('button', { name: '[ HIDE ]' }).last().click();
+    await sleep(600);
+    await plays('bar-folded-apple', '[data-bar-apple]');
+  } else {
+    await plays('head-apple', '.disc-word-apple');
+    await page.click('[data-disc-home]');
+    await sleep(1800);
+    await plays('record-apple', '.disc-key-apple');
+  }
   await go(before === '' ? '/profile/me' : `${before}/you`);
   await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
   await sleep(1500);

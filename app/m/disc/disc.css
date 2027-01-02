@@ -339,6 +339,19 @@
   right: calc(env(safe-area-inset-right) + var(--spacing) * 2);
 }
 
+/* Over PLAY and PAUSE, while half a minute from Apple is on. */
+.disc-key-apple {
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 5 + var(--spacing-tap) * 1.1);
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+}
+
+/* (Where the three keys stand, their song's name is over them.) */
+.disc-keys ~ .disc-key-apple {
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * 16 + var(--spacing-tap) * 1.1);
+}
+
 /* The keyboard is up: the page has the whole of what is left. */
 .disc-root[data-keyboard] :is(.disc-dome, .disc-key, .disc-video) {
   display: none;
@@ -440,6 +453,17 @@
 /* What is about the song, not about where one is, in the place's colour. */
 .disc-word-song {
   color: var(--disc-dye);
+}
+
+/* (In two lines: beside it stand PAUSE, BACK and HOME.) */
+.disc-word-apple {
+  flex-shrink: 1;
+  width: min-content;
+  min-width: 6.5em;
+  font-size: var(--text-title);
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
 }
 
 /* The way home stands apart from the other words: a key, as the keys on the whole record are. */

@@ -360,6 +360,13 @@
   color: var(--color-accent-ink);
 }
 
+.phone-mini-apple {
+  display: flex;
+  align-items: center;
+  width: min-content;
+  text-decoration: underline;
+}
+
 .phone-mini-key:disabled {
   color: var(--color-ink-quiet);
 }

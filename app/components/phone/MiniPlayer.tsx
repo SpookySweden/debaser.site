@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import AppleSongLink from '../AppleSongLink';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { destination, placeHref } from '../../lib/phone/destinations';
 
@@ -21,6 +22,7 @@ export default function MiniPlayer() {
         <span className="phone-mini-name">{track.title}</span>
         <span className="phone-mini-credit">{track.credit}</span>
       </Link>
+      <AppleSongLink src={track.src} title={track.title} className="phone-mini-key phone-mini-apple" />
       <button type="button" className="phone-mini-key" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
         {playing ? 'PAUSE' : 'PLAY'}
       </button>
