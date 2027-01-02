@@ -307,6 +307,46 @@ export function bookNow({ book }: EditState): () => void {
   };
 }
 
+/** BODY EDITOR B10: the book of system `k` as plain data, for a saved scene: what was held, set by hand and forced. */
+export type KeptBook = { k: number; held: [string, Held][]; own: string[]; forced: string[]; hand: string[][]; heat: [string, number][]; fell: [string, BodyType, number][]; lit: string[] };
+/** Every book of `systems` with anything in it. */
+export function booksOut(systems: readonly StarSystem[]): KeptBook[] {
+  const out: KeptBook[] = [];
+  for (const [k, { held, own, forced, hand, heat, fell, lit }] of books.get(systems) ?? []) {
+    const one: KeptBook = { k, held: [...held], own: [...own], forced: [...forced], hand: [...hand].filter(([, rows]) => rows.size > 0).map(([id, rows]) => [id, ...rows]), heat: [...heat], fell: [...fell].map(([id, { type, r }]) => [id, type, r]), lit: [...lit] };
+    if (Object.values(one).some((list) => Array.isArray(list) && list.length > 0)) out.push(one);
+  }
+  return out;
+}
+/** Every book of `systems` empty again: nothing held, nothing set by hand. */
+export function clearBooks(systems: readonly StarSystem[]): void {
+  for (const { held, own, forced, hand, heat, fell, lit } of books.get(systems)?.values() ?? []) for (const kept of [held, own, forced, hand, heat, fell, lit]) kept.clear();
+}
+/** System `k` read as the universe made it, now that it is so: what its card marks and `[ RESET ]` go by, whatever is put on it after. */
+export function readMade(systems: readonly StarSystem[], all: readonly SystemBodies[], k: number): void {
+  if (systems[k] !== undefined && all[k] !== undefined) makeEditState(systems, all, k);
+}
+const HELDS: readonly string[] = ['mass', 'radius', 'density'] satisfies Held[];
+const HANDS: readonly string[] = [...HELDS, 'kelvin', 'type'];
+const TYPES: readonly string[] = ['star', 'dwarf', 'hole', 'rock', 'ice', 'gas', 'metal', 'anomaly'] satisfies BodyType[];
+/** One of `booksOut`'s put in the book of its system (read already: `readMade`); what is none is left out. */
+export function bookIn(systems: readonly StarSystem[], raw: unknown): void {
+  if (typeof raw !== 'object' || raw === null) return;
+  const from = raw as Record<string, unknown>;
+  const book = typeof from.k === 'number' ? books.get(systems)?.get(from.k) : undefined;
+  if (book === undefined) return;
+  const listOf = (key: string): unknown[] => (Array.isArray(from[key]) ? (from[key] as unknown[]) : []);
+  const rows = (key: string): unknown[][] => listOf(key).filter((row): row is unknown[] => Array.isArray(row) && typeof row[0] === 'string');
+  const words = (key: string): string[] => listOf(key).filter((id): id is string => typeof id === 'string');
+  for (const [id, one] of rows('held')) if (HELDS.includes(one as string)) book.held.set(id as string, one as Held);
+  for (const id of words('own')) book.own.add(id);
+  for (const id of words('forced')) book.forced.add(id);
+  for (const [id, ...set] of rows('hand')) book.hand.set(id as string, new Set(set.filter((row): row is HandRow => HANDS.includes(row as string))));
+  for (const [id, one] of rows('heat')) if (typeof one === 'number' && Number.isFinite(one)) book.heat.set(id as string, one);
+  for (const [id, type, r] of rows('fell')) if (TYPES.includes(type as string) && typeof r === 'number' && r > 0) book.fell.set(id as string, { type: type as BodyType, r });
+  for (const id of words('lit')) book.lit.add(id);
+}
+
 /** Whether anything differs from the rails (an edited, added or removed body). */
 export const edited = (state: EditState): boolean => state.bodies.length !== state.rails.length || state.bodies.some((b) => b.loose);
 

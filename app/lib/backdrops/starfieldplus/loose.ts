@@ -206,6 +206,19 @@ export function ownSystems(state: StarState): void {
   }
 }
 
+/** What `read` finds with every system on its rails, as each was the moment before it was set loose (BODY EDITOR B10: what a scene saves of them, and puts back): then they are written from their bodies again. */
+export function onTheirRails<T>(state: StarState, read: () => T): T {
+  ownSystems(state);
+  for (const k of [...(state.sb.loose?.keys() ?? [])]) dropLoose(state, k);
+  for (const one of looked.get(state.sb)?.values() ?? []) {
+    one.back();
+    one.set.clear();
+  }
+  const found = read();
+  settleLoose(state);
+  return found;
+}
+
 /** Every system off its rails written from where its bodies are now: after each step, and as soon as one is set loose. */
 export function settleLoose(state: StarState): void {
   ownSystems(state);
