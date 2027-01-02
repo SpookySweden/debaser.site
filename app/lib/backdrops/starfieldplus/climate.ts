@@ -31,7 +31,7 @@ import { bodiesOf } from './layers';
 import { groundAt } from './closeup';
 import { planetFrame, turnBody, type Facing } from './turns';
 import { CLIMATE_FIRST, cloudsGiven, greatOf, skyShut, type Great } from './terrain/climate-first';
-import { beltsOf, BIOME, biomeAt, isSea, isSeaIce } from './terrain/biome';
+import { beltsOf, BIOME, biomeAt, isSea, isSeaIce, meansSteps } from './terrain/biome';
 import { isKept } from './terrain/kept';
 import { sample, worldSteps } from './terrain/planet';
 import { ONE_TIME, yearAt, yearShare } from './world-pace';
@@ -178,6 +178,8 @@ const SEAS_A_STEP = 2;
  */
 export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefined, Known> {
   const world = yield* worldSteps(body, sun);
+  // (Its year's warmth, which what lies on it goes by: in pieces, not all at the first asking.)
+  if (world.hasSea) yield* meansSteps(world);
   const ground = new Float32Array(CELLS);
   for (let j = 0; j < LAT; j += 1) {
     for (let i = 0; i < LON; i += 1) {

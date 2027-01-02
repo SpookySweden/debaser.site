@@ -26,7 +26,7 @@ async function visit(name, address, pick) {
   for (let n = 0; n < 80; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky((d) => globalThis.__gas.dive(d), pick.dot); await nap(500); }
   await nap(2000); await sky(([k, p]) => globalThis.__gas.go(k, p), pick.world);
   for (let n = 0; n < 120 && !(await sky(() => (globalThis.__gas.state.galaxy.visit?.arrive ?? 0) >= 1)); n += 1) await nap(250);
-  const now = () => sky(([k, p]) => { const g = globalThis.__gas.state.galaxy, key = `${k}:${p}:-1`, s = g.terrain.seen.get(key), t = g.visit?.terrain; return { made: g.terrain.worlds.has(key), map: s === undefined ? null : s.detail[s.detail.length - 1], weather: g.weather.grids.has(k * 16 + p), lh: t?.c?.lh ?? null, near: !!t?.near }; }, pick.world);
+  const now = () => sky(([k, p]) => { const g = globalThis.__gas.state.galaxy, key = `${k}:${p}:-1`, w = g.terrain.worlds.get(key), s = w === undefined ? undefined : g.terrain.seen.get(w.key), t = g.visit?.terrain; return { made: w !== undefined, map: s === undefined ? null : s.detail[s.detail.length - 1], weather: g.weather.grids.has(k * 16 + p), lh: t?.c?.lh ?? null, near: !!t }; }, pick.world);
   for (let n = 0; n < 80; n += 1) { const s = await now(); if (s.made && s.map !== null && s.weather) break; await nap(500); }
   for (let n = 0; n < 3; n += 1) { await nap(3500); await shot(`orbit-${n}`); }
   const first = await now();
