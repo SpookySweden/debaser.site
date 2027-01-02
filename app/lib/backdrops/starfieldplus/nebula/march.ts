@@ -75,6 +75,8 @@ export const LOOK = {
    */
   swept: 0.1,
   left: 0.09,
+  /** ...and of a cloud that is met from near (`Phase` `met`) so much: of a tenth the dark half was crumbs of lit rims with nothing between them; of a third it stands before its light in lanes, one torn shape (2027-01-02). */
+  lanes: 0.3,
   sheet: 0.012,
   shell: 3,
   /** How a dying sun's puffs are folded, and a blast's sheet: how far its threads stand off it, and how much brighter they are. */
@@ -131,7 +133,9 @@ const smooth = (a: number, b: number, x: number): number => {
  * A CLOUD IS MET IN THREE WAYS, and one number decides which: how much of the SKY it takes (`skyOf`). `near`: 0 for a thing in the sky, 1 once it is a landscape before you, its walls and threads broken into ever finer shapes, down to a cell. `inside`: 1 once it is
  * round you: what lies right before the eye counts, and thin gas lies between the threads. At 0 and 0 not one number of the look from afar is another. `pixel`: how wide a dot of the picture is (its tangent): threads finer than that are left out; `cell`: the same of the SCREEN (left out: the dot's), which alone decides how small a tower may be: a rough picture has the good one's outline, and only less sharp; `to`: how far the line goes at the most.
  */
-export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly cell?: number; readonly to: number; /** How much of the gas round the eye (`BALL_ROUND`) is left out: the page looks through that itself (`air.ts`). */ readonly open?: number; /** A knot of a cloud's air: all gas counts whole, however near, and thin dust throws light every way alike. */ readonly whole?: true };
+export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly cell?: number; readonly to: number; /** How much of the gas round the eye (`BALL_ROUND`) is left out: the page looks through that itself (`air.ts`). */ readonly open?: number; /** A knot of a cloud's air: all gas counts whole, however near, and thin dust throws light every way alike. */ readonly whole?: true; /** It is one that can be come to and gone into: its cold dust is there from outside too (`LOOK.lanes`). */ readonly met?: true };
+/** How much of its dust lies behind its front, seen from outside. */
+export const leftOf = (how: Phase): number => (how.met === true ? LOOK.lanes : LOOK.left);
 /** The ball of gas round the place an open sky is looked at from that is left out of it: all of it up to `from`, none from `to` on (half blocks). */
 export const BALL_ROUND = { from: 0.22, to: 0.39 };
 /** Of the starlight on the dust of the line last looked along: all of it, and what thin gas has. */
@@ -456,7 +460,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const whole = how.whole === true;
   const { near: nears, inside } = how;
   const rims = inside * NEARER.rims;
-  const [light, glow] = [litAt(inside), glowAt(inside)];
+  const [light, glow, left] = [litAt(inside), glowAt(inside), leftOf(how)];
   const slabs = SLABS + Math.round((SLABS_NEAR - SLABS) * nears);
   // Where the line goes in and out of the ball the gas is in.
   const b = ox * dx + oy * dy + oz * dz;
@@ -591,7 +595,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     // (And there its dust thins out to nothing, with no step at the front.)
     if (thinRim > 0) { const left = 1 - thinRim; dusty *= NEARER.lets + (1 - NEARER.lets) * left * left; }
-    if (outside > 0 && dusty > 0) dusty *= 1 - outside * (1 - LOOK.left) * (1 - Math.exp(-Math.max(0, f - age) / LOOK.swept));
+    if (outside > 0 && dusty > 0) dusty *= 1 - outside * (1 - left) * (1 - Math.exp(-Math.max(0, f - age) / LOOK.swept));
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
     const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;

@@ -61,7 +61,7 @@ export type Tile = Frame & {
 export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
 /** How a cloud so far off (its own sizes) is met in a picture whose dots are so wide. Only where suns are born, and a dark one by its own switch: the others stay as they are. */
 export const metAt = (law: Law | undefined, kind: Volume['kind'], off: number, pixel: number, nth = 0): Phase =>
-  law === undefined || !(kind === 'birth' || (kind === 'dark' && law.dark === true)) ? AFAR : kind === 'dark' ? { near: nearsAt(off), inside: insideAt(off), pixel, cell: law.cell, to: Infinity, open: law.open === nth ? insideAt(off) : 0 } : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity, open: law.open === nth && law.inside ? insideAt(off) : 0 };
+  law === undefined || !(kind === 'birth' || (kind === 'dark' && law.dark === true)) ? AFAR : kind === 'dark' ? { near: nearsAt(off), inside: insideAt(off), pixel, cell: law.cell, to: Infinity, open: law.open === nth ? insideAt(off) : 0 } : { ...(law.near ? { met: true as const } : {}), near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity, open: law.open === nth && law.inside ? insideAt(off) : 0 };
 /** Knots along the side of a tile round you. */
 const ROUND_KNOTS = 13;
 /** Dots from one knot to the next. */
