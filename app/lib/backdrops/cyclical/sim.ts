@@ -28,7 +28,7 @@ import { nearerAt, slidAt } from './ending';
 import { blown, drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
-import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
+import { mapSpread, seenAt, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
 import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep';
 import { seeRings } from './ring-inks';
@@ -2458,7 +2458,9 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     off: (i) => {
       if (pairs === null || pairs.flags[i] === 0) return null;
       const at = pairPlace(state, i, deep);
-      return at === null ? null : { x: at.x - (rails.matterX[i] * view.s - view.ox), y: at.y - (rails.matterY[i] * view.s - view.oy) };
+      if (at === null) return null;
+      const own = seenAt(rails, i);
+      return { x: at.x - (own.x * view.s - view.ox), y: at.y - (own.y * view.s - view.oy) };
     },
     disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
