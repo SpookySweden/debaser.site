@@ -49,7 +49,7 @@ export default function PhoneJoin() {
   const state = dead ? 'dead' : status === 'loading' || who !== null ? 'asking' : GUESTS_BY_LINK ? 'who' : 'signed-out';
   return (
     <PhoneScreen title="JOIN A ROOM">
-      <div data-phone-join={state}>
+      <div className="flex flex-col gap-3" data-phone-join={state}>
         {state === 'asking' ? (
           <p className="phone-room-note" role="status">
             ASKING THE ROOM...
