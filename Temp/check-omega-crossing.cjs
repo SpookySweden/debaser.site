@@ -1,0 +1,229 @@
+/**
+ * THE CROSSING (`?through=1`, app/lib/backdrops/cyclical/through-journey.ts, ball.ts): out of NO SCALE by a black hole to the start of the same universe in another line, and home.
+ *   1. LAW: the black ball and the bent light are what a ray followed step by step gives, half the sky is black at one and a half half-widths, and what lies somewhere is met where its light comes from.
+ *   2. BLACK: one begins in the black, at 0:00, and there it stays black and 0:00 whatever one presses, until one rolls.
+ *   3. OUT: rolled out the eye only gets farther and the hour later; there are pictures with much black and much light; then the ball is gone, and the picture after it is the one before but for a few cells.
+ *   4. EARLIER: rolled back in the hour goes back, to 0:00 in the black; the same way once more, and one is home.
+ *   5. HOME: by W too; then it is everybody's line, moment and picture, cell for cell, and nothing of the other line's galaxies is kept.
+ *   6. BELOW: in the line below one rolls in, and there is no ball.
+ *   7. NET: the sky aimed by the net, but close about the ball, is the sky aimed cell by cell.
+ *   8. OFF: in everybody's line every picture and word is as without the crossing.
+ * Plants (each must fail its own claim). Run: node Temp/check-omega-crossing.cjs
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
+const { crossing } = require('./THROUGH/kit.cjs');
+
+const PLANTS = {
+  'light goes straight': ['ball.ts', 'return Math.PI - turn;', 'return psi;', /LAW/],
+  'the edge a little off': ['ball.ts', 'const JUST = 1.5 * Math.sqrt(3);', 'const JUST = 1.45 * Math.sqrt(3);', /LAW/],
+  'the black has an hour': ['through-journey.ts', "if (way.at === 'out') {\n    way.f += went;", "way.f += went;\n  if (way.at === 'out') {", /BLACK/],
+  'the hour does not go back': ['through-journey.ts', 'way.f *= hourAt(way.q) / hourAt(was);', 'way.f *= 1;', /EARLIER/],
+  'the ball never closes': ['through-journey.ts', "if (way.at === 'out' && (way.q >= CROSSING.all", "if (way.at === 'out' && (way.q >= 2 * CROSSING.all", /OUT/],
+  'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n', '', /HOME/],
+  'home at the tab\'s own hour': ['through-journey.ts', '  PINNED.by = null;\n', '', /HOME/],
+  'the other line\'s things kept': ['through-journey.ts', '  state.cosmos.cycle = { ...state.cosmos.cycle };\n', '', /HOME/],
+  'a ball in the line below': ['through-journey.ts', '|| THROUGH.line < 0)) way.at', ')) way.at', /BELOW/],
+  'a net too wide': ['ball.ts', 'fine: 0.2 };', 'fine: 0.01 };', /NET/],
+  'the ball left on': ['ball.ts', '= { by: null, look: 0,', '= { by: ballAt(6), look: 0,', /OFF/],
+};
+const plant = PLANTS[process.env.CROSSING_PLANT ?? ''];
+if (process.env.CROSSING_CHILD !== '1') {
+  const run = (name) => new Promise((done) => {
+    execFile(process.execPath, [__filename], { env: { ...process.env, CROSSING_CHILD: '1', CROSSING_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, code: error ? 1 : 0, out: `${out}${err}` }));
+  });
+  (async () => {
+    const names = ['', ...Object.keys(PLANTS)], all = [];
+    await Promise.all([0, 1, 2, 3].map(async () => { while (names.length > 0) all.push(await run(names.shift())); }));
+    const clean = all.find((one) => one.name === '');
+    process.stdout.write(clean.out);
+    let missed = clean.code;
+    for (const [name, [, , , want]] of Object.entries(PLANTS)) {
+      const { code, out } = all.find((one) => one.name === name);
+      const failed = out.split('\n').filter((line) => line.includes('FAIL'));
+      const red = code !== 0 && failed.some((line) => want.test(line));
+      console.log(`  ${red ? 'red ' : 'MISS'} plant ${name}: ${failed.map((line) => line.trim().slice(5, 110)).join(' | ') || out.slice(-300)}`);
+      if (!red) missed += 1;
+    }
+    if (missed === 0) console.log(`check-omega-crossing: green, and ${Object.keys(PLANTS).length} plants red`);
+    process.exit(missed === 0 ? 0 : 1);
+  })();
+  return;
+}
+
+let found = plant === undefined;
+const planted = plant === undefined ? null : (file, source) => {
+  if (!file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
+  found = source.split(plant[1]).length === 2;
+  return source.replace(plant[1], () => plant[2]);
+};
+/** A tab, on a small sky. (Only the newest one is asked for pictures: they share what the files keep.) */
+const tab = (over = {}) => { const c = crossing({ w: 320, h: 180, planted, ...over }); assert.ok(found, 'the plant finds its place'); return c; };
+const BLACK = 0xff000000;
+const blackOf = (px) => px.reduce((n, v) => n + (v === BLACK ? 1 : 0), 0) / px.length;
+const differ = (a, b) => { let n = a.length === b.length ? 0 : Infinity; for (let i = 0; i < a.length && i < b.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
+let failed = 0;
+const claim = (name, fn) => {
+  try {
+    console.log(`  ok   ${name}: ${fn()}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`  FAIL ${name}: ${String(error.message).split('\n')[0]}`);
+  }
+};
+/** A ray followed back from the eye step by step: how far round the ball it has come (null: out of the ball). */
+function followed(r, psi) {
+  let u = 1 / r, v = (u * Math.cos(psi) * Math.sqrt(1 - 1 / r)) / Math.sin(psi), turn = 0;
+  const pull = (x) => 1.5 * x * x - x, d = 0.001;
+  for (; turn < 30; turn += d) {
+    const [a1, b1] = [v, pull(u)], [a2, b2] = [v + (d / 2) * b1, pull(u + (d / 2) * a1)], [a3, b3] = [v + (d / 2) * b2, pull(u + (d / 2) * a2)], [a4, b4] = [v + d * b3, pull(u + d * a3)];
+    const next = u + (d / 6) * (a1 + 2 * a2 + 2 * a3 + a4);
+    if (next >= 1) return null;
+    if (next <= 0) return Math.PI - (turn + (d * u) / (u - next));
+    u = next;
+    v += (d / 6) * (b1 + 2 * b2 + 2 * b3 + b4);
+  }
+  return null;
+}
+
+claim('1 LAW', () => {
+  const { B } = tab();
+  let most = 0;
+  for (const r of [1.01, 1.2, 1.5, 2, 5, 20, 200]) {
+    const ball = B.ballAt(r);
+    assert.equal(followed(r, ball.edge - 0.004), null, `at ${r} half-widths light comes from within the edge`);
+    for (const past of [0.01, 0.05, 0.2, 0.6, 1.5]) {
+      const psi = ball.edge + past;
+      if (psi > Math.PI - 0.01) continue;
+      const [want, got] = [followed(r, psi), B.lightAt(ball, psi)];
+      assert.ok(want !== null && Math.abs(want - got) < 0.004, `at ${r}, ${past} past the edge: ${got.toFixed(4)}, a ray gives ${want?.toFixed(4)}`);
+      most = Math.max(most, Math.abs(want - got));
+    }
+    for (const from of [0.1, 1, 2, 3]) assert.ok(Math.abs(B.lightAt(ball, B.seenAt(ball, from)) - from) < 0.003, `at ${r}: what lies at ${from} is met where other light comes from`);
+  }
+  assert.ok(Math.abs(B.blackOf(B.ballAt(1.5)) - 0.5) < 1e-6, `at one and a half ${B.blackOf(B.ballAt(1.5))} of the sky is black`);
+  return `seven distances, within ${most.toFixed(4)} of a ray followed step by step; half the sky at one and a half`;
+});
+const c = tab();
+claim('2 BLACK', () => {
+  c.step(3);
+  for (const name of ['left', 'wide', 'up', 'add-star']) c.act(name);
+  const px = c.rest(150), { n, f } = c.hour();
+  assert.equal(blackOf(px), 1, 'there is something in the black');
+  assert.ok(n === c.n && f < 1e-6, `after ${150} steps it is ${(f * 3600).toFixed(2)} seconds past`);
+  assert.ok(c.way().at === 'black' && c.way().inside, `it is ${c.way().at}`);
+  return 'black, and 0:00, for 150 steps';
+});
+const seen = [];
+claim('3 OUT', () => {
+  let [q, f, last] = [0, 0, null], after = null, rolls = 0;
+  for (; rolls < 40 && c.way().at !== 'past'; rolls += 1) {
+    c.act('wheel-out');
+    for (let k = 0; k < 8 && c.way().at !== 'past'; k += 1) {
+      c.step(1);
+      const now = c.hour().f;
+      if (c.way().at === 'past') break;
+      assert.ok(c.way().q >= q - 1e-9 && now >= f - 1e-9, `at roll ${rolls} it goes back`);
+      [q, f, last] = [c.way().q, now, c.draw()];
+      seen.push(blackOf(last));
+    }
+  }
+  assert.equal(c.way().at, 'past', `after ${rolls} rolls the ball is still there`);
+  after = c.draw();
+  assert.ok(seen.some((b) => b > 0.4 && b < 0.6) && seen.some((b) => b > 0.03 && b < 0.3), 'no picture is half black, or has a ball in it');
+  assert.ok(blackOf(after) < 0.001, 'there is black left');
+  const cells = differ(last, after);
+  assert.ok(cells < 0.05 * after.length, `at its end ${cells} of ${after.length} cells leap`);
+  assert.ok(f < c.e.lib('cyclical/soup.ts').SOUP.from, 'the soup has begun');
+  return `${rolls} rolls, ${(f * 60).toFixed(1)} minutes of the hour; at the end ${((100 * cells) / after.length).toFixed(1)} in 100 cells change`;
+});
+claim('4 EARLIER', () => {
+  const d = tab();
+  d.step(3);
+  d.roll('wheel-out', 19);
+  d.rest(20);
+  const was = d.hour().f;
+  assert.ok(d.way().at === 'out' && was > 0.002, `it is ${d.way().at} at ${(was * 3600).toFixed(1)} seconds`);
+  let f = was;
+  for (let k = 0; k < 40 && d.way().at === 'out'; k += 1) { d.act('wheel-in'); d.step(8); }
+  for (let k = 0; k < 400 && d.way().at === 'out'; k += 1) { d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); f = now; }
+  assert.equal(d.way().at, 'black', 'rolled all the way in it is not black');
+  assert.ok(d.hour().f < 1e-6, `in the black it is ${(d.hour().f * 3600).toFixed(1)} seconds past`);
+  assert.equal(blackOf(d.draw()), 1);
+  d.act('wheel-in');
+  assert.ok(d.T.THROUGH.line === 0 && d.way().at === 'home', 'once more and one is not home');
+  return `from ${(was * 3600).toFixed(0)} seconds back to 0:00, the black, and home`;
+});
+claim('5 HOME', () => {
+  const said = [];
+  for (const where of ['past', 'black']) {
+    const d = tab();
+    d.step(3);
+    if (where === 'past') { d.roll('wheel-out', 27); d.rest(60); assert.equal(d.way().at, 'past'); }
+    const theirs = d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), web = d.state.cosmos.cycle;
+    d.act('survey');
+    assert.notEqual(d.state.cosmos.cycle, web, 'what was kept by the other line\'s cycle is kept still');
+    d.rest(400);
+    assert.equal(d.T.THROUGH.line, 0, 'it is another line still');
+    assert.notEqual(d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), theirs, 'its galaxies are the other line\'s');
+    const { n, f } = d.hour(), everybody = d.e.C.cycleAt(d.e.clock.now, d.minutes);
+    assert.ok(n === everybody.n && Math.abs(f - everybody.f) < 1e-9, `it is ${(f * 60).toFixed(1)}, for everybody ${(everybody.f * 60).toFixed(1)}`);
+    assert.ok(d.Wh.surveying(d.state), 'it is not the whole map');
+    // (Everybody's own tab, at the whole map at the same moment.)
+    const at = d.e.clock.now, mine = d.draw(), other = tab({ line: 0 });
+    other.e.clock.now = at - 400 * (1000 / 60);
+    other.step(1);
+    other.act('survey');
+    other.rest(399);
+    const cells = differ(mine, other.draw());
+    assert.ok(cells < 0.002 * mine.length, `${cells} of ${mine.length} cells are not everybody's`);
+    said.push(`${cells}`);
+  }
+  return `the whole map at everybody's moment, but for ${said.join(' and ')} cells of 57600`;
+});
+claim('6 BELOW', () => {
+  const d = tab({ line: -1 });
+  d.step(3);
+  assert.equal(blackOf(d.rest(20)), 1);
+  d.act('wheel-in');
+  d.step(2);
+  assert.equal(d.way().at, 'past', `after one roll it is ${d.way().at}`);
+  const px = d.rest(90);
+  assert.ok(blackOf(px) < 0.01, `${(100 * blackOf(px)).toFixed(0)} in 100 of it is black`);
+  const e = tab({ line: -1 });
+  e.step(3);
+  e.act('wheel-out');
+  assert.equal(e.T.THROUGH.line, 0, 'rolled out of the black it is not home');
+  return 'one roll in and the light is all round; one out and it is home';
+});
+claim('7 NET', () => {
+  const { e, I, B, state } = tab({ black: false });
+  const [w, h] = [320, 180], { cycle } = state.cosmos, eye = { focal: 190, fx: 0.25, fy: 0.1, fz: 0.963, rx: 0.968, ry: 0, rz: -0.251, ux: -0.025, uy: 0.995, uz: -0.097 }, from = { x: 0, y: 0, z: 1 };
+  e.D.pourOf(cycle, Infinity);
+  const sky = (ball) => { B.BALL.by = ball; const px = new Uint32Array(w * h); for (let k = 0; k < 40; k += 1) I.openingSky(px, w, h, eye, cycle, 0.03, 0.47, 0.26, e.palette, 0, k, false, from); B.BALL.by = null; return px; };
+  const said = [];
+  for (const r of [1.6, 3, 8, 40]) {
+    const ball = B.ballAt(r), net = sky(ball), fine = B.BALL.fine;
+    B.BALL.fine = Math.PI;
+    const all = sky(ball);
+    B.BALL.fine = fine;
+    const cells = differ(net, all);
+    assert.ok(cells < 0.03 * net.length, `at ${r} half-widths ${((100 * cells) / net.length).toFixed(1)} in 100 cells are others`);
+    said.push(((100 * cells) / net.length).toFixed(1));
+  }
+  return `${said.join(', ')} in 100 cells differ at 1.6, 3, 8 and 40 half-widths`;
+});
+claim('8 OFF', () => {
+  const a = tab({ line: 0 }), shots = (x, E) => [0.02, 0.4, 0.75].map((f) => { x.e.clock.now = x.e.moment(674, f, 10); const s = E.init(x.env, x.values), px = new Uint32Array(x.w * x.h); for (let k = 0; k < 10; k += 1) { x.e.clock.now += 16; E.step(s, x.values, x.env); } E.render(s, x.values, px, x.e.palette, x.env); return { px, words: JSON.stringify(E.meters(s, x.values, x.env)) }; });
+  // (Inside a galaxy at the opening, where the ball would be.)
+  const inside = tab({ line: 1 });
+  inside.step(3);
+  inside.act('wheel-out');
+  inside.rest(30);
+  const mine = shots(a, a.E), b = tab({ line: 0 }), plain = shots(b, b.D.wholeDoor);
+  mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); assert.equal(one.words, plain[k].words, `words ${k} are others`); });
+  assert.equal(b.B.BALL.by, null, 'there is a ball as the site is shipped');
+  return 'three pictures and their words, the same';
+});
+process.exit(failed === 0 ? 0 : 1);

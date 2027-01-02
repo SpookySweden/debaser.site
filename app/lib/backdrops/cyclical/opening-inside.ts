@@ -1,6 +1,6 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
-import { BALL, BEND_FINE, lightAt, seenAt, type Ball } from './ball';
+import { BALL, lightAt, seenAt, type Ball } from './ball';
 import { weighLight } from '../seeing/weigh-web';
 import { ease } from './cycle';
 import { COAST, coastLeft, collapseInks, KNOT, OPENING, openingFront, openingLight, openingRamp, PH, placesOf, pourOf, PW, type Pour } from './darkmatter';
@@ -144,7 +144,7 @@ function luckFor(w: number, h: number): void {
 function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3, short: number): Int32Array {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
   const ball = BALL.by;
-  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz} ${short === 0 && ball === null ? 0 : `${short} ${from.x} ${from.y} ${from.z}`} ${ball === null ? 0 : ball.r}`;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz} ${short === 0 && ball === null ? 0 : `${short} ${from.x} ${from.y} ${from.z}`} ${ball === null ? 0 : `${ball.r} ${BALL.fine}`}`;
   if (aimed.key === key) return aimed.at;
   if (aimed.at.length !== w * h) aimed.at = new Int32Array(w * h);
   Object.assign(aimed, { key, times: aimed.times + 1 });
@@ -229,7 +229,7 @@ function aimPast(ball: Ball, { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz }: Eye,
   dark.fill(0);
   const { luck, dither } = lucks;
   const by = PW / HALF_TURN;
-  const [black, close] = [Math.cos(ball.edge), Math.cos(Math.min(Math.PI, ball.edge + BEND_FINE))];
+  const [black, close] = [Math.cos(ball.edge), Math.cos(Math.min(Math.PI, ball.edge + BALL.fine))];
   for (let r = 0, c = 0; r < h; r += 1) for (let i = 0; i < w; i += 1, c += 1) {
     const right = (i + 0.5 - w / 2) / focal;
     const up = (h / 2 - r - 0.5) / focal;
@@ -419,7 +419,7 @@ export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cyc
   const short = shortAt(f, calm);
   const at = calm || f > GLOWS * OPENING.flight || BALL.by !== null ? aimAt(eye, w, h, x, y, from, short) : aimed.at;
   const { focal, fx, fy, fz, rx, ry, ux, uy } = eye;
-  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${ux} ${uy} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z} ${BALL.by?.r ?? 0}`;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${ux} ${uy} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z} ${BALL.by === null ? 0 : `${BALL.by.r} ${BALL.fine}`}`;
   if (made.key !== key || made.of !== cycle || made.palette !== palette) {
     if (made.cells.length !== w * h) made.cells = new Uint32Array(w * h);
     Object.assign(made, { key, of: cycle, palette });
