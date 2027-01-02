@@ -15,7 +15,7 @@ export const ONE = {
   /** So near its edge a thing is drawn in (map widths), and has lost so much of the way left to it when it is right there. */
   falls: 0.1, pull: 0.55,
   /** The band before its edge in which things are seen to go: so much of its reach, and of what is left up to the last place no more than `leaves`, so that to the very end something in there is as it was. */
-  band: 0.18, leaves: 0.45,
+  band: 0.18, /** (The gold begins a fifth of a band before it, and in a room most lies near its walls: with 0.45 all that was left at 50:30 was gold at once.) */ leaves: 0.25,
 };
 /**
  * The place everything falls to, by universe: THE DEEPEST of its gravity (`Temp/WHOLE-UNIVERSE/centre.cjs`, from the run that makes its matter). Always the deepest: that is the law. What is ours to choose is where in the whole a map's sheet is laid, and it is to

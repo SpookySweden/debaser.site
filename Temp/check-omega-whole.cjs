@@ -11,10 +11,11 @@
  *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
  *  box:    the whole closes on itself: looked at across the box's seam there is as much to see as if the seam lay elsewhere, and who has gone once round sees what one saw;
  *  near:   about any place of the whole a map of its own can be made (`whole-near.ts`): the same galaxies from whatever side, each where its piece of cloth has it; and into one of them one goes as into any other, and out again;
+ *  into:   at the road's near end one goes on into a map of the place, and out of it back onto the road where one was; the universe is its own again, and W takes one from in there to the map;
  *  one:    the law of the one dark (`one-dark.ts`): it only grows, what it says it has taken is what lies within its reach, its edge comes to a place at the minute it says, and nothing falls over the edge;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam, gap, side
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over, seam, gap, side, keeps
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -33,6 +34,7 @@ const PLANTS = {
   flat: ['whole-journey.ts', 'const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;', 'const least = map;', 'way'],
   back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
+  keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -300,6 +302,36 @@ claim('near', () => {
   s.step(5);
   assert.ok(SV.charted(s.state), 'the chart does not stand again');
   console.log(`     ${one.galaxies.count} galaxies and ${one.dust.count} grains about a place, made in ${Math.round(took)} ms; ${met} within a cut's thickness of it, all the same from another side`);
+});
+claim('into', () => {
+  const s = atMap(), { cosmos } = s.state, M = e.lib('cyclical/whole-matter.ts'), R = e.lib('cyclical/whole-road.ts'), SV = e.lib('cyclical/survey.ts'), its = cosmos.cycle;
+  // (A card that draws nothing: here it is the way that is asked about.)
+  Object.assign(s.out, { drawer: { state: 'card', why: '', card: null, matter: null, at: 0, of: '', canvas: null } });
+  Object.assign(s.out.bodies, { here: null, cloth: M.matterOf(boxOf(128, 0, cosmos.n)), wants: 'cloth', asked: cosmos.n });
+  roll(s, 'wheel-out', 9);
+  assert.ok(J.standsWhole(s.state, s.env), 'all the way out one does not stand at the whole');
+  s.env.pointer = { x: 150, y: 70, down: false };
+  for (let i = 0; i < 22 && s.out.visit === null; i += 1) { s.act('wheel-in'); s.step(25); }
+  assert.ok(s.out.visit !== null, `at ${s.out.road?.wide} of a map one goes no farther in`);
+  const before = s.out.visit.base;
+  assert.ok(Math.abs(before.wide - R.ROAD.least) < 0.005, `the map of the place begins at ${before.wide} of a map`);
+  for (let i = 0; i < 10; i += 1) { s.step(6); s.draw(); }
+  assert.ok(s.out.visit.shown === 1 && !SV.charted(s.state) && cosmos.cycle !== its, 'the web has not taken over');
+  assert.ok(s.out.road.wide < before.wide, 'the roll that led there went nowhere');
+  assert.ok(!J.standsWhole(s.state, s.env), 'from in there one is said to stand at the whole');
+  for (let i = 0; i < 6 && s.out.visit !== null; i += 1) { s.act('wheel-out'); s.step(30); s.draw(); }
+  s.step(60);
+  assert.equal(s.out.visit, null, 'rolled out again one is still on the map of the place');
+  assert.ok(cosmos.cycle === its && SV.charted(s.state), 'the universe is not its own again');
+  assert.ok(s.out.road !== null && s.out.road.wide > before.wide * 0.9 && Math.hypot(...s.out.road.at.map((v, c) => v - before.at[c])) < 0.05, `out again one stands elsewhere: ${JSON.stringify(s.out.road)}`);
+  // And from in there by W.
+  for (let i = 0; i < 6 && s.out.visit === null; i += 1) { s.act('wheel-in'); s.step(40); }
+  assert.ok(s.out.visit !== null, 'a second time it does not go in');
+  s.step(50);
+  s.act('survey');
+  s.step(60);
+  assert.ok(s.out.road === null && s.out.visit === null && cosmos.cycle === its && SV.charted(s.state), 'W does not lead to the whole map from in there');
+  assert.equal(count(settled(s), own(s)), 0, 'and the map is not as it was');
 });
 claim('one', () => {
   const O = e.lib('cyclical/one-dark.ts'), random = dice(3), centre = [0.7, 0.5, 0.8], places = Array.from({ length: 40_000 }, () => [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1]);

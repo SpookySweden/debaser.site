@@ -123,8 +123,8 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
       const bright = 0.25 + 0.75 * (i / 256);
       const gold = own + (GOLD[c] * bright - own) * clamp((through - BELTS.gold) / 0.16);
       const red = gold + (GOES[c] * bright - gold) * clamp((through - BELTS.red + 0.06) / 0.14);
-      const dull = red + (DULL[c] - red) * clamp((through - BELTS.light + 0.04) / 0.1);
-      return Math.min(255, Math.round(dull + (DUST[c] - dull) * clamp((through - BELTS.was + 0.06) / 0.08)));
+      const dull = red + (DULL[c] * bright - red) * clamp((through - BELTS.light + 0.04) / 0.1);
+      return Math.min(255, Math.round(dull + (DUST[c] * bright - dull) * clamp((through - BELTS.was + 0.06) / 0.08)));
     };
     return of(0) | (of(1) << 8) | (of(2) << 16);
   });
