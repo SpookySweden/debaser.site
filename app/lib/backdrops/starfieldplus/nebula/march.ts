@@ -149,7 +149,7 @@ export const NEARER = {
   drawn: [0.72, 0.6, 0.35] as readonly number[],
   /** Inside: near gas counts from here on (in place of `NEAR`); the thin gas between the threads, as a share of what fills the hollow, where that is all but empty, and how uneven; how much weaker the threads stand out against it. */
   close: 0.05,
-  between: 0.085,
+  between: 0.06,
   least: 0.008,
   drifts: 2.4,
   /** ...and how unevenly light falls on a wall of dust you stand before, by its small folds, where no sun faces it: a wall in the shade was a flat sheet of one colour (`even`: a fold as thick as that is as bright as without). */
@@ -182,15 +182,22 @@ export const NEARER = {
   strands: 9,
   dims: 3.4,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
-  dust: 0.06,
-  veils: 5,
-  forward: 0.62,
-  shine: 0.6,
+  dust: 0.035,
+  veils: 9,
+  /** (At 0.62 the thin dust round a star threw its light straight at the eye: a smooth blue ball, a lamp in fog. So folds and lanes stand in it: 2027-01-02.) */
+  forward: 0.35,
+  shine: 0.4,
   blue: 1.35,
   /** A wall's skin is mist right before the eye, and whole from so far off (half blocks); how much brighter it is seen edge on, at the most. */
   skin: 0.3,
   edge: 2.4,
+  /** WITHIN, its dust has so many times the starlight, and what glows so much of its light: the brown, blue and grey of the dust beside the red of the gas, which alone was seen there. (All of it once you are in; from outside nothing.) */
+  lit: 2.5,
+  glows: 0.61,
 };
+/** How strongly dust in starlight shows, and torn gas glows, to one so far within. */
+export const litAt = (inside: number): number => LOOK.light * (1 + (NEARER.lit - 1) * inside);
+export const glowAt = (inside: number): number => LOOK.glow * (1 + (NEARER.glows - 1) * inside);
 /** e to the x by sums alone, the same to the last digit in every browser (the built-in one is not). */
 const DOUBLES = Float64Array.from({ length: 129 }, (_, n) => { let v = 1; for (let k = 64; k < n; k += 1) v *= 2; for (let k = n; k < 64; k += 1) v /= 2; return v; });
 export function expOf(x: number): number {
@@ -449,6 +456,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const whole = how.whole === true;
   const { near: nears, inside } = how;
   const rims = inside * NEARER.rims;
+  const [light, glow] = [litAt(inside), glowAt(inside)];
   const slabs = SLABS + Math.round((SLABS_NEAR - SLABS) * nears);
   // Where the line goes in and out of the ball the gas is in.
   const b = ox * dx + oy * dy + oz * dz;
@@ -616,7 +624,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         // (Inside, between them, lies what they came out of: thin, soft, everywhere.)
         const hollow = nears > 0 ? spread * expOf(LOOK.folds * (1 - NEARER.calm * inside) * (fine + 0.55 * finer) - NEARER.spent * inside) + (rim > 0 ? rim * (NEARER.least + (NEARER.between * Math.min(0.6, spread)) / 0.3) * expOf(NEARER.drifts * great) : 0) : spread * Math.exp(LOOK.folds * fine);
         // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
-        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5] * (rims > 0 ? expOf(rims * (NEARER.strands * (fine + finer) - NEARER.dims)) : 1), LOOK.hollow * hollow * hollow * share * near];
+        const [skins, fills] = [glow * stream * lumps * share * here[5] * (rims > 0 ? expOf(rims * (NEARER.strands * (fine + finer) - NEARER.dims)) : 1), LOOK.hollow * hollow * hollow * share * near];
         glows(skins, 0.32 + 0.1 * pale);
         glows(fills, 0.38 + LOOK.oxygen * pale);
         haze = LOOK.haze * hollow * (1 - cold);
@@ -673,19 +681,19 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       sDust += stops;
       sAt += stops * s;
       sMuch += stops;
-      sLit += stops * all * LOOK.light * thrown;
+      sLit += stops * all * light * thrown;
       if (whole) {
         thinly[0] += stops * all;
         if (cold < 0.5) thinly[1] += stops * all * (1 - 2 * cold);
       }
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       const byWas = sBy;
-      if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light * thrown * blue;
+      if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * light * thrown * blue;
       // (Its own suns' part, where a guest shines beside them.)
       if (lent != null) {
         const edge = 1 - 1.001 / side;
         const own = 1 - sample(lent, side, Math.max(-edge, Math.min(edge, x)), Math.max(-edge, Math.min(edge, y)), Math.max(-edge, Math.min(edge, z)));
-        sStays += own * stops * all * LOOK.light * thrown;
+        sStays += own * stops * all * light * thrown;
         sWarm += own * (sBy - byWas);
       }
       if (sky !== undefined) {

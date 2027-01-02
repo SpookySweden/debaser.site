@@ -1,4 +1,4 @@
-import { grainTable, airOf, BALL_ROUND, CLOSE, eatersOf, GRAIN, LOOK, NEAR, NEARER, SKYLIT, SLABS, SLABS_NEAR, STANDS, thinly, THINS, type Phase, type Told } from './march';
+import { grainTable, airOf, BALL_ROUND, CLOSE, eatersOf, glowAt, GRAIN, litAt, LOOK, NEAR, NEARER, SKYLIT, SLABS, SLABS_NEAR, STANDS, thinly, THINS, type Phase, type Told } from './march';
 import { LOOKING } from './looking-kernel';
 import { CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
 
@@ -91,7 +91,7 @@ function told(v: Volume, on: readonly boolean[], long: number, how: Phase, aside
   return [
     v.n, v.m, v.age, v.dust, v.cubes, Number(dark), Number(v.kind === 'birth'), how.near, how.inside, how.open ?? 0, Number(how.whole === true), how.pixel, how.cell ?? how.pixel, Math.min(1e6, how.to), long, aside, slabs, v.n > 40 ? 1 : 0,
     Number(v.sky !== undefined), ...(v.sky ?? [0, 0, 0, 0, 0]), v.lamps.length, eatersOf(v).length, v.strong.length, Number(v.lent != null),
-    L.steps, L.glow, L.skin, L.hollow, L.folds, L.oxygen, L.great, L.close, L.far, L.fingers, L.haze, L.threads, L.smoke, L.swept, L.left, L.thrown, L.faces, L.warm, L.shade, L.light,
+    L.steps, glowAt(how.inside), L.skin, L.hollow, L.folds, L.oxygen, L.great, L.close, L.far, L.fingers, L.haze, L.threads, L.smoke, L.swept, L.left, L.thrown, L.faces, L.warm, L.shade, litAt(how.inside),
     S.on, S.core, S.sooner, S.aside, S.much, S.heart, S.born, S.rim, S.thick, S.lumps, S.side, S.warm, S.blue, ...S.far, S.plain, S.sided,
     ...Q.towers, ...Q.drawn, Q.close, Q.between, Q.least, Q.drifts, Q.sheets, Q.even, ...Q.wall, Q.relief, Q.turned, Q.sinks, Q.lifts, Q.thins, Q.clears, Q.calm, Q.spent, Q.rims, Q.rim, Q.share, ...Q.behind, Q.lets, Q.frays, Q.warmer, Q.skins, Q.round, Q.far, Q.strands, Q.dims, Q.dust, Q.veils, Q.forward, Q.shine, Q.blue, Q.skin, Q.edge,
     NEAR, GRAIN, CLOSE, BALL_ROUND.from, BALL_ROUND.to, GAS_BY, FRONT_BY, LEAST_GAS, LEAST_TORN, CUBE,
