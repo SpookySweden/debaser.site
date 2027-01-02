@@ -53,7 +53,7 @@ const inksAt = (lit: number, left: number): Uint32Array => {
     const t = clamp((left - from) / (to - from));
     return t * t * (3 - 2 * t);
   };
-  const [burned, grown, old] = [soft(1, 0.97), soft(0.95, 0.72), soft(0.42, 0.12)];
+  const [burned, grown, old] = [soft(1, 0.985), soft(0.975, 0.88), soft(0.42, 0.12)];
   return Uint32Array.from({ length: 257 }, (_, i) => {
     const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
     const by = HOUR.light + (1 - HOUR.light) * lit;
