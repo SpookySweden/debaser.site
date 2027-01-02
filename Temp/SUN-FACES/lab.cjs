@@ -34,6 +34,7 @@ function draw(s, clock, still = true, r = s.ember ? 20 : R, like = 'new', w = W,
     F.faceGlow(5, w / 2, h / 2, r, 0.6, s.face, F.ownColour(dyes(s.heat), s.heat, true, 1), 1, clock, axis, ways);
   } else {
     Q.drawQuiet(px, w, h, w / 2, h / 2, r, 8, Q.quietLook(s.seed, s.ember ? 9 : s.weight), Q.quietInks(dyes, s.heat, GROUND), clock, 1, still);
+    spent.push(Number(process.hrtime.bigint() - t) / 1e6);
     B.bloomHalo(5, w / 2, h / 2, r, r * 2.5, 0.56, 0, 1.7, dyes(s.heat), 0, 0, 0, 1, 0);
   }
   B.bloomDraw(px, w, h, GROUND, 1);
@@ -54,12 +55,16 @@ async function sheet(file, tiles, cols, w = W, h = H, k = PX) {
     const some = [made[0], made[4], made[5], made[8], made[11]];
     await sheet('strip.png', some.flatMap((s) => [0, 0.5, 2, 4, 8, 16].map((d) => draw({ ...s, face: { ...s.face, seed: s.face.seed } }, 100 + d, false))), 6, W, H, 1);
   }
-  // What one costs, moving, as large as the window is high, its making with it.
-  if (process.argv.includes('time')) for (const s of [made[5], made[11]]) {
-    spent.length = 0;
-    for (let n = 0; n < 240; n += 1) draw(s, 300 + n / 60, false, 150, 'new', 600, 323);
-    const a = spent.slice(60).sort((p, q) => p - q);
-    console.log(`${s.name}: 600x323, radius 150: middle ${a[a.length >> 1].toFixed(2)} ms, worst twentieth ${a[Math.floor(a.length * 0.95)].toFixed(2)}, most ${a[a.length - 1].toFixed(2)}; first ${spent[0].toFixed(1)}`);
+  // What one costs, moving, as large as the window is high, its making with it; and today's beside it.
+  if (process.argv.includes('time')) for (const s of [made[5], made[11]]) for (const r of [60, 150, 300]) {
+    const sides = { new: [], today: [] };
+    for (let turn = 0; turn < 6; turn += 1) for (const like of ['today', 'new']) for (let n = 0; n < 40; n += 1) {
+      const was = spent.length;
+      draw(s, 300 + (turn * 40 + n) / 60, false, r, like, 600, 323);
+      if (n > 5 && turn > 0) sides[like].push(...spent.slice(was));
+    }
+    const of = (l, u) => l.sort((p, q) => p - q)[Math.floor(l.length * u)].toFixed(2);
+    console.log(`${s.name}, 600x323, radius ${r}: today ${of(sides.today, 0.5)} ms (worst twentieth ${of(sides.today, 0.95)}), new ${of(sides.new, 0.5)} (${of(sides.new, 0.95)})`);
   }
   console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`);
 })();
