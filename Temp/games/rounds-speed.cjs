@@ -4,7 +4,9 @@
  *   heavy-step GAMES --alone -- node Temp/run-mock-drive.cjs Temp/games/rounds-speed.cjs --built      (the gaming PC; about a minute after the build)
  */
 const { chromium } = require('playwright-core');
-const { findChrome } = require('../../scripts/browser.cjs');
+const { existsSync } = require('node:fs');
+/** (Its own look for the browser: the shared one may read settings that never leave home, and then this could not go to another computer.) */
+const findChrome = () => ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
 
 const at = process.argv.indexOf('--base');
 if (at < 0) { console.error('rounds-speed: through Temp/run-mock-drive.cjs'); process.exit(2); }

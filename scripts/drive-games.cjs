@@ -579,22 +579,24 @@ const parts = {
     await page.locator('[data-game-key="close"]').click();
     say(await until(page, 'game', false), 'FULL SCREEN and CLOSE GAME by the mouse');
     // A browser that has the lock and refuses it, as when its reader said no.
-    await context.addInitScript(() => Object.defineProperty(navigator, 'keyboard', { value: { lock: () => Promise.reject(new DOMException('no', 'NotAllowedError')), unlock: () => undefined } }));
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('[data-dock][data-dock-settled]', { state: 'attached', timeout: 60_000 });
-    await sleep(1200);
-    await begin(page, 'cyclical');
-    await until(page, 'full');
+    const other = await open(browser);
+    await other.page.evaluate(() => Object.defineProperty(navigator, 'keyboard', { value: { lock: () => { window.__asked = (window.__asked ?? 0) + 1; return Promise.reject(new DOMException('no', 'NotAllowedError')); }, unlock: () => undefined } }));
+    await begin(other.page, 'cyclical');
+    await until(other.page, 'full');
     await sleep(300);
-    await page.evaluate(() => document.exitFullscreen());
-    say((await until(page, 'settings')) && (await page.locator('[data-game-escape]').getAttribute('data-game-escape')) === 'leaves', 'the lock refused: the same by itself, and the settings say so');
+    const askedLock = await other.page.evaluate(() => window.__asked ?? 0);
+    await other.page.evaluate(() => document.exitFullscreen());
+    say(askedLock > 0 && (await until(other.page, 'settings')) && (await other.page.locator('[data-game-escape]').getAttribute('data-game-escape')) === 'leaves', 'the lock refused: the same by itself, and the settings say so', askedLock);
+    await other.context.close();
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 
   async deaf(browser) {
-    const { page, errors } = await open(browser, { path: '/media?games=1' });
+    const { page, errors } = await open(browser, { path: '/media?games=1&arcade=1' });
     console.log('OUT OF SIGHT THE SITE HEARS NOTHING');
     await page.waitForSelector('#web-search', { timeout: 60_000 });
+    // (MEDIA has the side panel folded: the list is opened by its address.)
+    await page.waitForSelector('[data-play-list]', { timeout: 30_000 });
     const windows = async () => Object.keys((await look(page)).windows).sort().join();
     const bare = () => page.evaluate(() => document.activeElement?.blur?.());
     await begin(page, 'cyclical');
