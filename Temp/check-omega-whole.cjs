@@ -35,6 +35,7 @@ const PLANTS = {
   back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
+  bald: ['whole-journey.ts', 'light: light * left * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
   seam: ['whole-grains.ts', 'return from - BOX * Math.round(from / BOX) + (one', 'return from + (one', 'box'],
   gap: ['whole-grains.ts', 'if (here <= 5) continue;', 'if (here <= 5 || X === side - 1) continue;', 'box'],
@@ -305,8 +306,10 @@ claim('near', () => {
 });
 claim('into', () => {
   const s = atMap(), { cosmos } = s.state, M = e.lib('cyclical/whole-matter.ts'), R = e.lib('cyclical/whole-road.ts'), SV = e.lib('cyclical/survey.ts'), its = cosmos.cycle;
-  // (A card that draws nothing: here it is the way that is asked about.)
-  Object.assign(s.out, { drawer: { state: 'card', why: '', card: null, matter: null, at: 0, of: '', canvas: null } });
+  // (A card that draws nothing, and keeps what it was asked for last.)
+  let asked = null;
+  const card = { lost: false, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
+  Object.assign(s.out, { drawer: { state: 'card', why: '', card, matter: null, at: 0, of: '', sheet: null } });
   Object.assign(s.out.bodies, { here: null, cloth: M.matterOf(boxOf(128, 0, cosmos.n)), wants: 'cloth', asked: cosmos.n });
   roll(s, 'wheel-out', 9);
   assert.ok(J.standsWhole(s.state, s.env), 'all the way out one does not stand at the whole');
@@ -318,6 +321,12 @@ claim('into', () => {
   for (let i = 0; i < 10; i += 1) { s.step(6); s.draw(); }
   assert.ok(s.out.visit.shown === 1 && !SV.charted(s.state) && cosmos.cycle !== its, 'the web has not taken over');
   assert.ok(s.out.road.wide < before.wide, 'the roll that led there went nowhere');
+  const beneath = asked.light;
+  assert.ok(s.out.road.wide < 1 / 16 && s.out.road.wide > 1 / 24 && asked.maps === 1 && asked.sheet?.faces === true && beneath > 0.3, `at ${s.out.road.wide} of a map the threads beneath the galaxies have ${beneath} of their light`);
+  for (let i = 0; i < 2; i += 1) { s.act('wheel-in'); s.step(40); s.draw(); }
+  assert.ok(asked.light < beneath, 'nearer in they have as much');
+  for (let i = 0; i < 2; i += 1) { s.act('wheel-out'); s.step(40); s.draw(); }
+  assert.ok(s.out.visit !== null, 'two notches out it is over already');
   assert.ok(!J.standsWhole(s.state, s.env), 'from in there one is said to stand at the whole');
   for (let i = 0; i < 6 && s.out.visit !== null; i += 1) { s.act('wheel-out'); s.step(30); s.draw(); }
   s.step(60);

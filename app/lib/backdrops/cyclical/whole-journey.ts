@@ -380,11 +380,14 @@ const DARK = [3, 7, 5] as const;
 const websAt = (open: number): number => ease(open / 0.3);
 const mapsAt = (open: number): number => 1 - ease((open - 0.06) / 0.4);
 const layerAt = (open: number): number => VIEW.thin * (2 / VIEW.thin) ** ease((open - 0.3) / 0.7);
+/** In the map of a place the threads its galaxies lie on go on beneath it, and are gone by twice as near as where the road ends: by then the galaxies are things of their own, and the card has no more of them. */
+const threadsAt = (wide: number): number => 1 - ease(Math.log(ROAD.least / wide) / Math.LN2);
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const out = OUTS.get(state);
   if (out === undefined || out.road === null) return omegaDoor.render(state, values, pixels, palette, env);
   const { visit } = out;
-  if (visit !== null && (visit.shown >= 1 || out.drawer?.state !== 'card')) return omegaDoor.render(state, values, pixels, palette, env);
+  const threads = visit === null ? 1 : state.rung === 'cosmos' ? threadsAt(out.road.wide) : 0;
+  if (visit !== null && ((visit.shown >= 1 && threads <= 0) || out.drawer?.state !== 'card')) return omegaDoor.render(state, values, pixels, palette, env);
   const { w, h } = env;
   const { road, open } = out;
   const still = env.still === true;
@@ -419,14 +422,16 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const sheet = maps > 0 ? out.sheet : null;
   const burns = { lit: litAt(state), left: rails.potentialLeft };
   if (visit !== null && cloth?.n === n && out.drawer !== null) {
-    // (As the map opened: the web's own picture of the place as dots on its plane, in the one picture, while the light of the threads goes; square to the eye, which does not turn meanwhile.)
+    // (As the map opened: the web's own picture of the place as dots on its plane, over its threads, in the one picture; square to the eye, which does not turn meanwhile.)
     const drawn = visit.sheet?.w === w && visit.sheet.h === h ? visit.sheet.pixels : new Uint32Array(w * h);
     drawn.fill(0);
-    omegaDoor.render(state, values, drawn, palette, { ...env, pointer: null });
+    omegaDoor.render(state, values, drawn, palette, visit.shown >= 1 ? env : { ...env, pointer: null });
     visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
     const facing = { its: visit.sheet, off: [0, 0], faces: true };
     const near = ease(visit.shown);
-    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, light: light * left * (1 - ease((visit.shown - 0.3) / 0.7)), sheet: facing, maps: near })) return;
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, light: light * left * threads, sheet: facing, maps: near })) return;
+    // (The card was taken away this very moment.)
+    return omegaDoor.render(state, values, pixels, palette, env);
   }
   if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
