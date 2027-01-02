@@ -37,8 +37,8 @@ export const ANY_SUN = {
   near: 9,
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
   passes: 0.3,
-  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread, from how many dots a picture on it is wholly so, and in how many seconds that goes again when the turn ends (to about a third): all the light back in one picture was a flash. */
-  turning: { open: 0.25, most: 3, dulls: 1, from: 1.5, ends: 0.25 },
+  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread (of a bright sun: one that shows with `spares` of a dot's light loses half as much, a fainter one hardly any: dimmed alike the many faint ones went out, and the sky was empty while it turned), from how many dots a picture on it is wholly so, and in how many seconds that goes again when the turn ends (to about a third): all the light back in one picture was a flash. */
+  turning: { open: 0.25, most: 3, dulls: 1, spares: 0.3, from: 1.5, ends: 0.25 },
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
@@ -198,6 +198,8 @@ type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array; kep
 const WAYS = new WeakMap<object, Way>();
 /** Farther than so many light-years in one picture is a leap; longer ago than so many seconds was another flight. */
 const LEAP = 600, AGO = 0.25;
+/** (A view thrown round at a stroke is as a quick turn to what comes after it.) */
+const MOST_KEPT = 12;
 /** ...into the kernel's numbers, from 17 on. */
 function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
   let way = WAYS.get(state);
@@ -234,7 +236,7 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
   }
   D[30] = o[12];
   const dots = Math.max(turned * e[12] * way.pace, way.kept), much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
-  way.left = dots;
+  way.left = Math.min(MOST_KEPT, dots);
   D[31] = much * much * (3 - 2 * much);
   D[32] = way.kept;
   D[33] = way.pace;
@@ -270,6 +272,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[28] = ANY_SUN.turning.open;
   P[29] = ANY_SUN.turning.most;
   P[30] = ANY_SUN.turning.dulls;
+  P[31] = ANY_SUN.turning.spares;
   const D = longs(k, 1, 34);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
