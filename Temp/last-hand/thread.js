@@ -48,8 +48,14 @@ function compare(what) {
   const got = seen(), want = new Uint32Array(ref.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
   let bad = 0;
   for (let i = 0; i < got.length; i += 1) {
-    if (got[i] !== want[i]) bad += 1;
     const a = want[i] >>> 24;
+    if (got[i] !== want[i]) {
+      bad += 1;
+      // (How far apart as it is SEEN: each colour times how much of it there is. What is read back of a nearly see-through cell says little: the browser divides by that again, and rounds.)
+      if (a === 255) out.solidBad = (out.solidBad ?? 0) + 1;
+      for (let k = 0; k < 24; k += 8) out.most = Math.max(out.most ?? 0, Math.abs(((got[i] >>> k) & 255) * (got[i] >>> 24) - ((want[i] >>> k) & 255) * a) / 255);
+      out.most = Math.max(out.most, Math.abs((got[i] >>> 24) - a));
+    }
     if (a === 0) out.empty += 1; else if (a !== 255) out.partial += 1;
   }
   out.pictures += 1;

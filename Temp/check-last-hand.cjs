@@ -108,7 +108,10 @@ const claim = (good, words) => { if (good) greens += 1; else reds += 1; console.
     };
     const same = (a, b) => !a.broke && !b.broke && a.hashes.length === b.hashes.length && a.hashes.every((h, n) => h === b.hashes[n]);
     const right = (r) => !r.broke && r.pictures > 0 && r.differ === 0;
-    const said = (r) => r.broke ?? `${r.differ} of ${r.pictures} pictures differ${r.firstBad ? `, first at ${r.firstBad.picture} by ${r.firstBad.cells} cells` : ''}`;
+    // (Every colour with every see-throughness: solid ones to the bit; the rest within one step of 255 as they are seen. Two canvases of one browser no longer round a see-through cell alike when it is read back:
+    // on 2 January 2027 1,134 of 65,536 were apart, by 0.98 of a step at the most, none of them solid. In the real pictures, above, none is.)
+    const rightTable = (r) => !r.broke && r.pictures > 0 && (r.most ?? 0) <= 1 && (r.solidBad ?? 0) === 0;
+    const said = (r) => r.broke ?? `${r.differ} of ${r.pictures} pictures differ${r.firstBad ? `, first at ${r.firstBad.picture} by ${r.firstBad.cells} cells, at the most ${(r.most ?? 0).toFixed(2)} steps of 255 as seen, ${r.solidBad ?? 0} of them solid` : ''}`;
     const HALF = 0x80604020, GROUND = 0xff281218;
     const changes = { kind: 'changes', engine: 'cyclical', w2: 500, h2: 281 };
     const lost = { pictures: 1000, loseAfter: 500 };
@@ -143,7 +146,7 @@ const claim = (good, words) => { if (good) greens += 1; else reds += 1; console.
     const h2 = await Promise.all(halves);
     claim(h2.every(right) && sum(h2, 'partial') > 1e6, `a ground that is half see-through: ${h2.map(said).join('; ')} (${sum(h2, 'partial')} such cells)`);
     const t = await table;
-    claim(right(t), `every colour with every see-throughness: ${said(t)}`);
+    claim(rightTable(t), `every colour with every see-throughness: ${said(t)}`);
 
     console.log('2. The card taken away');
     const g = await gone, gt = await goneToday;
@@ -179,7 +182,7 @@ const claim = (good, words) => { if (good) greens += 1; else reds += 1; console.
     const b = Object.fromEntries(await Promise.all(Object.entries(bad).map(async ([k, v]) => [k, await v])));
     for (const [k, r] of Object.entries(b)) if (r.broke) claim(false, `the fault "${k}" broke the run instead: ${r.broke}`);
     claim(b.smooth.differ > 0, `smoothing (each cell mixed with its neighbour): ${said(b.smooth)}`);
-    claim(b.twice.differ > 0 && b.twiceTable.differ > 0, `multiplied by see-throughness twice: ${said(b.twice)}`);
+    claim(b.twice.differ > 0 && !b.twiceTable.broke && !rightTable(b.twiceTable), `multiplied by see-throughness twice: ${said(b.twice)}; the table: ${said(b.twiceTable)}`);
     claim(b.unnoticed.differ > 0, `the lost card not noticed: ${said(b.unnoticed)}`);
     claim(b.unnoticedInside.differ > 0, `the card lost in the middle not noticed: ${said(b.unnoticedInside)}`);
     claim(!b.dropped.broke && !keeps(b.dropped), 'the last picture not kept: the canvas is another one after the size changed');
