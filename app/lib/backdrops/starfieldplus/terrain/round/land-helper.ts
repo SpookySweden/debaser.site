@@ -136,6 +136,8 @@ export type LandThread = { postMessage(m: LandAsked): void; onmessage: ((e: { da
 const ROWS = 1200, LENT = 60;
 /** Grown squares handed over in a picture, at the most (a copy each, 0.2 ms). */
 const GIFTS = 2;
+/** Grown squares named as lacking at once. */
+const LACKS = 48;
 
 /** The page's side: what the threads have made and the card hasn't got yet. It is a `Source` too, for whoever reads heights (the sun's shade). */
 export class LandHelpers implements Source {
@@ -166,7 +168,8 @@ export class LandHelpers implements Source {
   failed = false;
   /** Pieces that have come, and wishes that are out. */
   readonly told = { came: 0, out: 0 };
-  constructor(private readonly grown: Source, start: () => LandThread, many = 2) {
+  /** `grown.there`, where a source can say it: whether a square lies there, without opening or unpacking it. */
+  constructor(private readonly grown: Source & { there?(l: number, f: number, i: number, j: number): boolean }, start: () => LandThread, many = 2) {
     for (let k = 0; k < many; k += 1) { const t = start(); t.onmessage = (e) => this.hear(e.data, k); t.onerror = (e) => { e.preventDefault?.(); this.end(); this.failed = true; }; this.threads.push(t); this.has.push(new Set()); this.said.push(''); this.got.push(0); }
   }
   end(): void { for (const t of this.threads) { t.onmessage = null; t.terminate(); } this.threads = []; this.squares.clear(); this.rows.clear(); }
@@ -219,7 +222,7 @@ export class LandHelpers implements Source {
   begin(): void { this.placed.clear(); this.due = this.many = 0; this.by = this.threads.map(() => []); this.lack.length = 0; this.gifts = GIFTS; this.still.clear(); this.told.out = 0; }
   wish(name: string, skin = true): boolean {
     const { hand, roots } = this.of(name); this.keep(name); if (skin && !(name.charCodeAt(0) === 67 ? this.placeRow(name) : this.place(name, weighs(placeOf(name)[0])))) return false; let all = true;
-    for (const r of roots) if (!this.has[hand].has(r)) { const [l, f, i, j] = placeOf(r), S = this.gifts > 0 ? this.grown.get(l, f, i, j) : null; if (S !== null) { this.gifts -= 1; this.threads[hand].postMessage({ give: S }); this.has[hand].add(r); } else { all = false; if (this.gifts > 0 && this.lack.length < 24 && !this.lack.includes(r)) this.lack.push(r); } }
+    for (const r of roots) if (!this.has[hand].has(r)) { const [l, f, i, j] = placeOf(r), S = this.gifts > 0 ? this.grown.get(l, f, i, j) : null; if (S !== null) { this.gifts -= 1; this.threads[hand].postMessage({ give: S }); this.has[hand].add(r); } else { all = false; /* (One that lies there and waits for its turn to be handed over isn't lacking. Of a picture whose gifts were used up the rest was not looked at: the list came short, and whoever grew what it no longer named let that go half made, and began it again.) */ if (this.lack.length < LACKS && !this.lack.includes(r) && (this.gifts > 0 || this.grown.there?.(l, f, i, j) === false)) this.lack.push(r); } }
     if (all) { this.by[hand].push(name); this.told.out += 1; } return all;
   }
   send(): void {
