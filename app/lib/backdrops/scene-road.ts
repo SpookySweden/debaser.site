@@ -8,13 +8,13 @@ let waiting: ((part: unknown) => void)[] = [];
 /** How long an asker waits before it is told there is no answer (null). */
 const WAIT_MS = 3000;
 
-/** The next answer. Ask (fire the action) after calling this. */
-export function nextBackdropScene(): Promise<unknown> {
+/** The next answer. Ask (fire the action) after calling this. `wait`: for what may take a slow machine longer. */
+export function nextBackdropScene(wait = WAIT_MS): Promise<unknown> {
   return new Promise((resolve) => {
     const late = setTimeout(() => {
       waiting = waiting.filter((each) => each !== heard);
       resolve(null);
-    }, WAIT_MS);
+    }, wait);
     const heard = (part: unknown) => {
       clearTimeout(late);
       resolve(part);
