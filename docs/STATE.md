@@ -53,6 +53,7 @@ working sessions' status notes.
   - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses through playit.gg (no install; its
     runner starts with the server): Java `dismissed-bam.tun.ply.gg`, Bedrock `dismissed-reimburse.tun.ply.gg` port
     19132. Bedrock works once Luke's token step is done (Waiting on Luke).
+  - On the site: PROJECTS, BEDROCK HORIZONS (`/projects/bedrock-horizons`, 2 January 2027): both addresses, how to join, whether it answers now.
   - Luke's double-clicks: `C:\DEBASER-SETUP\MC-*.cmd`, explained in `MC-README.txt`.
   - The mod (steps C and D, 2026-12-05; mod repo `master` at `0b0b0d1`): the BedrockHorizons plugin and its Geyser
     extension are installed. The four regions around spawn (8 by 8 km in all) are baked into far-terrain packs. Bedrock players get their own far view

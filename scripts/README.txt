@@ -145,6 +145,8 @@ db-backup.cjs
 
 db.cjs
 ------
+    Nothing it prints or throws holds the database's address, a password or the command line, whatever fails
+    (scripts/db-quiet.cjs, shared by the other database scripts; proved by Temp/check-db-quiet.cjs).
     npm run db -- "select count(*) from public.profiles;"
     npm run db -- --file supabase/cleanup/verify-live-schema.sql
     npm run db -- --json "select ..."
