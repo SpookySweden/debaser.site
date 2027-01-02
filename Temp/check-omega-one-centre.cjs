@@ -6,18 +6,20 @@
  *   4. ONE WAY: a picture of the whole map is thinner on the centre's side than on the other (what one sees from a place that is not the centre).
  *   5. WEIGHT: every hole weighs at POINT B what it weighs with the switch off.
  *   6. OFF: with the switch off every date and every place is what the law without it gives; and with it on, all of it up to the turn and from POINT B on.
- *   7. HOLES: a hole goes into the dark as it meets it, never before: at its date it stands at the edge (within a hole's reach) and not beyond.
+ *   7. HOLES: a hole goes into the dark as it meets it: at its date it stands at the edge. So does every galaxy the dark takes: none goes while it is still outside.
+ *   8. ONE SUM: the quick way all places are moved by is the plain one's answer.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-centre.cjs
  */
 'use strict';
 const assert = require('node:assert/strict');
 const { execFile } = require('node:child_process');
-const { engine } = require('./THE-VIEW/load.cjs');
+const { light } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
   'the dark shrinks as the map does': ['ending.ts', 'reach = Math.min(Math.max(reach, (ONE_CENTRE.wide * mass) / width)', 'reach = Math.min((ONE_CENTRE.wide * mass) / width / (1 + k / 300)', /GROWS/],
   'a map that does not close': ['ending.ts', 'let [px, py] = [0, -y / (W * H)];', 'let [px, py] = [0, 0];', /LAST/],
   'it pushes': ['ending.ts', 'const part = Math.sqrt(off / far);', 'const part = Math.sqrt(far / off);', /FALLS/],
+  'the quick sum is another': ['ending.ts', 'const keep = Math.sqrt(left / (far * (1 + aside * aside)));', 'const keep = Math.sqrt(left / far) * 0.99;', /ONE SUM/],
   'nothing falls': ['ending.ts', 'FELL.x = cx + (dx - dy * aside) * keep;', 'FELL.x = x; FELL.y = y; return;', /FALLS|ONE WAY/],
   'what the edge takes is nobody\'s': ['rails.ts', 'weighedAt(swallow[i], joins[h]);', 'Infinity;', /WEIGHT/],
   'the switch left on': ['ending-switch.ts', 'on: false as boolean', 'on: true as boolean', /OFF/],
@@ -48,7 +50,7 @@ if (process.env.ONE_CENTRE_CHILD !== '1') {
 }
 
 let found = plant === undefined;
-const e = engine((file, source) => {
+const e = light((file, source) => {
   if (plant === undefined || !file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
   found = source.split(plant[1]).length === 2;
   return source.replace(plant[1], () => plant[2]);
@@ -146,11 +148,29 @@ claim('7 HOLES', () => {
   for (let k = 0; k < joins.length; k += 1) {
     if (k === heaviest || !(joins[k] > TURN) || !(joins[k] < LAST - 1e-4)) continue;
     const s = at(joins[k]), ahead = far(s.holeX[k], s.holeY[k]) - E.reachAt(joins[k]);
-    assert.ok(ahead > -0.03 && ahead < coast.spacing, `hole ${k} is ${ahead.toFixed(3)} from the edge at its date`);
+    assert.ok(Math.abs(ahead) < 0.02, `hole ${k} is ${ahead.toFixed(3)} from the edge at its date`);
     worst = Math.max(worst, Math.abs(ahead));
     n += 1;
   }
   assert.ok(n >= 5, `${n} holes go in`);
-  return `${n} holes, each within ${worst.toFixed(3)} of the edge at its date`;
+  let [took, off] = [0, 0];
+  for (const m of [40, 44, 47, 49]) {
+    const s = at(minute(m)), reach = E.reachAt(minute(m));
+    for (let i = 0; i < on.matter.n; i += 1) if (on.by[i] === D.BY_EDGE && on.swallow[i] < minute(m) && on.swallow[i] > minute(m) - 0.002) { took += 1; off = Math.max(off, far(s.matterX[i], s.matterY[i]) - reach); }
+  }
+  assert.ok(took > 20 && off < 0.012, `${took} galaxies gone in the last seconds, one of them ${off.toFixed(3)} outside`);
+  return `${n} holes, each within ${worst.toFixed(3)} of the edge at its date; ${took} galaxies just gone, none more than ${off.toFixed(3)} outside`;
+});
+claim('8 ONE SUM', () => {
+  const [xs, ys] = [new Float32Array(500), new Float32Array(500)];
+  for (let i = 0; i < 500; i += 1) [xs[i], ys[i]] = [(i * 0.61803) % 1, ((i * 0.7548) % 1) / 2];
+  let most = 0;
+  for (const m of [38, 43, 47, 50]) {
+    const [a, b] = [xs.slice(), ys.slice()];
+    E.fallMany(E.flowAt(minute(m)), cx, cy, a, b, 0, 1);
+    for (let i = 0; i < 500; i += 1) { E.fallTo(E.flowAt(minute(m)), cx, cy, xs[i], ys[i]); most = Math.max(most, D.apart(a[i], b[i], E.FELL.x, E.FELL.y)); assert.ok(a[i] >= 0 && a[i] < 1 && b[i] >= 0 && b[i] < 0.5, 'one is off the map'); }
+  }
+  assert.ok(most < 1e-5, `they differ by ${most.toFixed(5)}`);
+  return `2,000 places, the same to ${most.toExponential(1)} of the map`;
 });
 process.exit(failed === 0 ? 0 : 1);
