@@ -122,10 +122,12 @@ export type Drawn = {
 
 /** The net's cells, and what it holds of each of its places: how bright its ground and its sky are, and how much of the sky's light there has come the long way, from past the shadow's edge. */
 let TOP = new Float64Array(0);
-let ground = new Float32Array(0), sky = new Float32Array(0), warm = new Float32Array(0);
+let ground = new Float32Array(0), sky = new Float32Array(0), warm = new Float32Array(0), high = new Float32Array(0);
 const lum = (c: number): number => (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
 const times = (c: number, k: number): number => pixel(Math.min(255, Math.round((c & 255) * k)), Math.min(255, Math.round(((c >>> 8) & 255) * k)), Math.min(255, Math.round(((c >>> 16) & 255) * k)));
 
+/** What the last picture was seen by: the light the eye had opened to, what is left where it stands, and how many pictures there were (for the checks). */
+export const SEEN = { eye: 1, here: 1, times: 0 };
 /** The picture in what light is left. */
 export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   const { cam, k, cx, cy, r, width, x0, y0, x1, y1 } = d, [ox, oy, oz] = [cam[0], cam[1], cam[2]], far = Math.hypot(ox, oy, oz), [ux, uy, uz] = [ox / far, oy / far, oz / far];
@@ -134,7 +136,7 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   const here = (1 + (Math.max(least, leftAt(e, ox, oy, oz)) - 1) * LEFT.day) ** within, dark = darkOf(here, least), dip = far > 1 ? -Math.sqrt(1 - 1 / (far * far)) : 0;
   // (Under its sky one sees a small part of the world, and a wide net will do.)
   const NET = d.skyIn > 0 ? 8 : 4, wide = Math.floor((x1 - x0) / NET) + 2, tall = Math.floor((y1 - y0) / NET) + 2;
-  if (ground.length < wide * tall) [ground, sky, warm] = [new Float32Array(wide * tall), new Float32Array(wide * tall), new Float32Array(wide * tall)];
+  if (ground.length < wide * tall) [ground, sky, warm, high] = [0, 0, 0, 0].map(() => new Float32Array(wide * tall));
   const c0 = far * far - 1, overSky = d.skyIn > 0;
   let told = 0;
   for (let j = 0; j < tall; j += 1) for (let i = 0; i < wide; i += 1) {
@@ -154,11 +156,13 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   }
   // (The eye opens to all it sees, not to the one spot it stands on: beside the shadow's edge half the sky has its sun again.)
   const eye = Math.exp((told / (wide * tall)) * within);
+  [SEEN.eye, SEEN.here, SEEN.times] = [eye, here, SEEN.times + 1];
   for (let s = 0; s < wide * tall; s += 1) {
     ground[s] = atMost(ground[s], eye);
     if (!overSky) { sky[s] = ground[s]; continue; }
     // (Red by how long a way through the low air its light has come, as at sunset: low down only.)
     sky[s] = atMost(sky[s], eye);
+    high[s] = smooth(0.02, 0.3, warm[s]);
     warm[s] = dark * dark * smooth(0.2, 0.5, sky[s]) * Math.exp(-((warm[s] / 0.13) ** 2));
   }
   // (Little light has little colour, and that is bluish: the more so the less there is. Whole numbers, of 256, for it is asked of every cell.)
@@ -196,9 +200,9 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
         if (!land && overSky) {
           const red = ((w0 + w1 * q) * 205) | 0;
           if (red > 0) { a += ((((duskR * F) >> 8) - a) * red) >> 8; g += ((((duskG * F) >> 8) - g) * red) >> 8; b += ((((duskB * F) >> 8) - b) * red) >> 8; }
-          // (The stars, where the sky has grown darker than they are.)
+          // (The stars, where the sky has grown darker than they are; few low down, through so much air.)
           if (stars !== null && f < 0.5 && stars[at] !== 0 && d.clouded?.(x, y) !== true) {
-            const star = stars[at], much = smooth(0.5, 0.25, f) * 0.85;
+            const star = stars[at], much = smooth(0.5, 0.25, f) * 0.85 * (high[s] + (high[s + 1] - high[s]) * q * each);
             if (lum(star) * much * 255 > 0.3 * a + 0.59 * g + 0.11 * b) { pixels[at] = times(star, much); continue; }
           }
         }
