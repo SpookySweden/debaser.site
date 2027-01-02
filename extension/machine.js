@@ -3,10 +3,11 @@
  * because this page is the extension's and has leave for that site. The frame can't move this page (no allow-top-navigation). Signing in is
  * always done in an ordinary tab: a sign-in page is never framed.
  */
-import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear, YOUTUBE_WORDS } from './act.js';
+import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, OWN_HISTORY_WORDS, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear, YOUTUBE_WORDS } from './act.js';
 import { addByName, allowedSites, asideSites, everyHeld, everySite, groupOf, inATab, isAllowed, isNamed, MEDIA_HOSTS, MEDIA_NAMES, MEDIA_ORIGINS, neverFramed, readAddress, removeByName, setEverySite, SIGN_IN_GROUPS, siteOf, unnamedSites } from './sites.js';
 import { grantedMedia, tabWatchState } from './tabwatch.js';
 import { READ, YOUTUBE_ORIGINS, markYouTube, mayReadYouTube } from './youtube.js';
+import { ownHistoryState } from './ownhistory.js';
 
 const at = (id) => document.getElementById(id);
 const frame = at('page');
@@ -314,8 +315,46 @@ async function open(which) {
         }),
       );
     }
+    // YOUR BROWSER'S OWN HISTORY (0.9.10; SPEC-bring-your-history.md step 3): off for everybody, on in two presses with the plain words between
+    // them and the browser's own box after; one key to stop, one (two presses) to delete what it brought. debaser.site can only switch it off.
+    const own = await ownHistoryState();
+    const past = document.createElement('div');
+    past.className = 'row';
+    past.id = 'ownhistory';
+    const pastSaid = document.createElement('span');
+    const setPast = async (set) => {
+      await chrome.runtime.sendMessage({ see: 'own-history-set', set });
+      await open('sites');
+    };
+    const pastDelete = keyFor('[ DELETE WHAT IT BROUGHT ]', KEY_WORDS.ownHistoryDelete, () => {
+      pastDelete.replaceWith(keyFor('[ YES, STOP AND DELETE ]', KEY_WORDS.ownHistoryDeleteYes, () => setPast('delete')), keyFor('[ NO ]', KEY_WORDS.ownHistoryNo, () => open('sites')));
+    });
+    if (own.on) {
+      pastSaid.textContent = own.leave ? OWN_HISTORY_WORDS.on(own.name, own.last) : OWN_HISTORY_WORDS.gone;
+      past.append(pastSaid, keyFor('[ STOP READING IT ]', KEY_WORDS.ownHistoryStop, () => setPast('off')), pastDelete);
+    } else {
+      pastSaid.textContent = OWN_HISTORY_WORDS.off + (own.wipe ? OWN_HISTORY_WORDS.wipe : '');
+      past.append(
+        pastSaid,
+        keyFor('[ BRING MY HISTORY ]', KEY_WORDS.ownHistory, () => {
+          // The first press: the plain words, and the two keys. Nothing is asked or read yet.
+          pastSaid.textContent = OWN_HISTORY_WORDS.ask;
+          past.replaceChildren(
+            pastSaid,
+            keyFor('[ YES, BRING IT ]', KEY_WORDS.ownHistoryYes, () => {
+              // The browser's box needs this press, so nothing is awaited first.
+              void chrome.permissions.request({ permissions: ['history'] }).then(
+                (yes) => (yes ? setPast('on') : open('sites')),
+                () => open('sites'),
+              );
+            }),
+            keyFor('[ NO ]', KEY_WORDS.ownHistoryNo, () => open('sites')),
+          );
+        }),
+      );
+    }
     if (stale()) return;
-    into.prepend(all, cost, kept, copy, watch, reading);
+    into.prepend(all, cost, kept, copy, watch, reading, past);
     // SET ASIDE (0.9.7): a site REMOVE took off is never shown, framed, copied or followed, even with EVERY SITE on, until ADD here.
     const aside = await asideSites();
     if (aside.length > 0) {
@@ -380,7 +419,8 @@ async function importSites(into) {
   try {
     visits = await chrome.history.search({ text: '', startTime: Date.now() - 30 * 86_400_000, maxResults: 5000 });
   } finally {
-    await chrome.permissions.remove({ permissions: ['history'] }).catch(() => undefined);
+    // Given back at once, unless YOUR BROWSER'S OWN HISTORY is on: then the leave is that switch's to give back.
+    if (!(await ownHistoryState()).on) await chrome.permissions.remove({ permissions: ['history'] }).catch(() => undefined);
   }
   const counts = new Map();
   for (const visit of visits) {

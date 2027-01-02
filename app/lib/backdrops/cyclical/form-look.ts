@@ -3,6 +3,9 @@
  */
 /** `size`: against its full one. `rag`: how much of it is lumps. `arms`: how much its arms stand out. `round`: how much of its disc has become a swarm. Each 0 to 1. */
 export type Form = { size: number; rag: number; arms: number; round: number };
+/** How its heart lives (`heart-life.ts`): how much it feeds, how much of that is a blaze, and how much of its middle the blaze has blown clear. Each 0 to 1. */
+export type HeartLife = { readonly feeds: number; readonly blaze: number; readonly clear: number };
+export const QUIET_HEART: HeartLife = { feeds: 0, blaze: 0, clear: 0 };
 export const WHOLE: Readonly<Form> = { size: 1, rag: 0, arms: 1, round: 0 };
 export const newForm = (): Form => ({ ...WHOLE });
 
@@ -21,6 +24,13 @@ export function formIn(values: Readonly<Record<string, unknown>>): Form | null {
   return typeof size === 'number' && typeof rag === 'number' && typeof arms === 'number' && typeof round === 'number' ? { size, rag, arms, round } : null;
 }
 
+/** Its heart's numbers, carried and read back the same way (none: a quiet one). */
+export const heartValues = ({ feeds, blaze, clear }: HeartLife): { heartFeeds: number; heartBlaze: number; heartClear: number } => ({ heartFeeds: feeds, heartBlaze: blaze, heartClear: clear });
+export function heartIn(values: Readonly<Record<string, unknown>>): HeartLife {
+  const { heartFeeds: feeds, heartBlaze: blaze, heartClear: clear } = values;
+  return typeof feeds === 'number' && typeof blaze === 'number' && typeof clear === 'number' ? { feeds, blaze, clear } : QUIET_HEART;
+}
+
 /** A form in the steps its picture is made anew at: so many of each. `codeOf` names a step, `stepOf` is the form it stands for. */
 const STEPS = { rag: 8, arms: 5, round: 5 } as const;
 export const codeOf = ({ rag, arms, round }: Form): number => (Math.round(rag * STEPS.rag) * (STEPS.arms + 1) + Math.round(arms * STEPS.arms)) * (STEPS.round + 1) + Math.round(round * STEPS.round);
@@ -31,6 +41,19 @@ export function stepOf(code: number): Form {
   const arms = rest % (STEPS.arms + 1);
   return { size: 1, rag: (rest - arms) / (STEPS.arms + 1) / STEPS.rag, arms: arms / STEPS.arms, round: round / STEPS.round };
 }
+
+/**
+ * A living spiral's maps have so many places a side, twice HEARTH's own: what the bench's sheets were drawn from. On 256 a cloud of a young one was a smooth stroke ten cells wide, for a knot can be no finer than the
+ * squares it falls together on. And at so many young ages its gas is run (`hearth-gas.ts`).
+ */
+export const LIVE_SIDE = 512;
+export const YOUNG_MAPS = 3;
+/**
+ * Where its suns stand at a young age, as a table (`hearth-gas.ts` lieOf; read by `../starfieldplus/hearth-suns.ts`). Of each sort (newborn, older), for so many rings from its middle out: what share of them stands so
+ * far in, and then within the ring what share stands so far round.
+ */
+export const LIE = { rings: 64, round: 256, sorts: 2 } as const;
+export const LIE_ROW = LIE.round + 1;
 
 /** The lumps galaxy `seed` begins as: where (in its disc, its full radius 1), how wide, how thick. They sink and turn on as `rag` goes from 1 to 0. */
 export type Lump = { readonly x: number; readonly y: number; readonly wide: number; readonly much: number };

@@ -22,4 +22,4 @@ const site = (n) => load(path.join(SITE, `${n}.ts`)), web = (n) => load(path.joi
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const at = (list, q) => { const s = Float64Array.from(list).sort(); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
 const say = (...a) => console.log(`${(performance.now() / 1000).toFixed(1)} s `, ...a);
-module.exports = { REPO, SITE, compile, find, site, web, opt, at, say };
+module.exports = { REPO, SITE, compile, find, load, site, web, opt, at, say };

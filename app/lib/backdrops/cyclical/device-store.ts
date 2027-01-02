@@ -1,0 +1,240 @@
+import { fireBackdropAction } from '../runtime';
+import { nextBackdropScene } from '../scene-road';
+import { CYCLE_EPOCH, SPREAD_TO, STILL_FROM, universeMs } from './cycle';
+import { goesOn, KEPT_AS, ownAt, PAST_THE_TURN, readHeld, readKept, stands, type Held } from './device';
+import { DEVICE_SAYS, isDeviceAnswer } from './device-switch';
+import { cycleMs, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox, type SimClock } from './sandbox';
+
+/**
+ * THE DEVICE on the page (`device.ts` is its law): the one record there is, kept in this browser alone, and the only one that writes it. It follows SANDBOX's clock, tells the sky each second, and answers the row's keys
+ * (`DeviceShelf.tsx`), which only shows what is here. No React.
+ */
+export type DevicePage = { readonly held: Held | null; readonly word: string; readonly busy: boolean; /** `[ LET GO ]` was pressed once. */ readonly sure: boolean };
+export const NO_DEVICE: DevicePage = { held: null, word: '', busy: false, sure: false };
+let page: DevicePage = NO_DEVICE;
+const listeners = new Set<() => void>();
+export const devicePage = (): DevicePage => page;
+export function subscribeToDevice(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function change(next: Partial<DevicePage>): void {
+  page = { ...page, ...next };
+  for (const listener of listeners) listener();
+}
+
+const real = (): number => universeMs(Date.now());
+const tell = (): void => fireBackdropAction('cyclical', DEVICE_SAYS.held + JSON.stringify(page.held));
+/** Written to this browser; false: it refused. */
+function write(held: Held | null): boolean {
+  try {
+    if (held === null) window.localStorage.removeItem(KEPT_AS);
+    else window.localStorage.setItem(KEPT_AS, JSON.stringify(held));
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** The one way the record changes: here, in the browser, and in the sky. */
+function keep(held: Held | null, word = page.word): void {
+  change({ held, word: write(held) ? word : 'THIS BROWSER WOULD NOT KEEP IT: IT LASTS UNTIL THE PAGE IS CLOSED' });
+  tell();
+}
+
+/* ---------------------------------------------------------------- its clock, as SANDBOX's goes */
+
+let clock: SimClock | null = null;
+let minutes = 60;
+/** Each time the universe's clock is another (paused, quicker, dragged, home again) what has gone by within is written down by the old one, and it goes on by the new: nothing within moves for a drag. */
+function follow(): void {
+  const now = sandboxNow().clock;
+  const was = clock;
+  if (was === now) return;
+  clock = now;
+  const { held } = page;
+  if (held === null || held.state === 'laid') return;
+  const at = real();
+  // (Just begun: it has stood since it was last written.)
+  const from = was === null ? held.at : simNow(was, at);
+  keep(goesOn(was === null ? { ...held, runs: false } : held, from, { to: simNow(now, at), runs: now.own }));
+}
+const simHere = (): number => simNow(clock ?? sandboxNow().clock, real());
+/** The universe's number and share at `sim`. */
+export function universeAt(sim: number, each = minutes): { n: number; f: number } {
+  const t = (sim - CYCLE_EPOCH) / cycleMs(each);
+  return { n: Math.floor(t), f: t - Math.floor(t) };
+}
+/** Whether the universe at `sim` is the one it was sealed in. */
+export const isHome = (held: Held, sim: number, each = minutes): boolean => held.minutes === each && universeAt(sim, each).n === held.n;
+
+/** Ten times a second: whether its sun still burns, whether what was let go has gone with its universe, and how far the run through the end is. */
+function look(): void {
+  runOn();
+  const { held } = page;
+  if (held === null) return;
+  const sim = simHere();
+  const home = isHome(held, sim);
+  if (held.state === 'sealed' && !stands(held, ownAt(held, sim))) keep(home ? { ...goesOn(held, sim, { rate: 1 }), state: 'open' } : null, `THE SUN OF ${held.name} HAS BURNT OUT, AND WITH ITS LIGHT THE SHELL WENT`);
+  else if (held.state === 'open' && !home) keep(null, `${held.name} WENT WITH ITS UNIVERSE`);
+}
+
+/** Begun with the row, and ended with it (SANDBOX shut: within, time stands from there on). */
+export function startDevice(): () => void {
+  let kept: Held | null = null;
+  try {
+    kept = readKept(window.localStorage.getItem(KEPT_AS));
+  } catch {
+    // (A browser that keeps nothing: nothing was kept.)
+  }
+  change({ ...NO_DEVICE, held: kept });
+  clock = null;
+  follow();
+  tell();
+  const stop = subscribeToSandbox(follow);
+  const often = window.setInterval(look, 100);
+  const each = window.setInterval(() => {
+    tell();
+    const { held } = page;
+    if (held !== null && held.state !== 'laid') write(goesOn(held, simHere(), {}));
+  }, 1000);
+  return () => {
+    stop();
+    window.clearInterval(often);
+    window.clearInterval(each);
+    run = null;
+    const { held } = page;
+    if (held === null || held.state === 'laid') return;
+    page = { ...page, held: goesOn(held, simHere(), { runs: false }) };
+    write(page.held);
+    tell();
+    clock = null;
+  };
+}
+export const deviceMinutes = (each: number): void => void (minutes = each);
+
+/* ---------------------------------------------------------------- the run through the end */
+
+/**
+ * `[ SEE IT OUTLAST THE END ]`: to the end, through the black, the next opening, and on past the first suns there. Each part is given its own time, whatever the CYCLE: the black, in which there is nothing but what is within,
+ * long enough to be felt, and the opening to be seen. Any touch ends it, where it is (`SandboxStrip.tsx` stopWatch).
+ */
+const PARTS = { end: 12_000, black: 15_000, opening: 16_000, suns: 12_000 } as const;
+type Part = { to: number; ms: number };
+let run: { parts: Part[]; clock: SimClock } | null = null;
+function runOn(): void {
+  if (run === null) return;
+  // (Somebody else has the clock since.)
+  if (sandboxNow().clock !== run.clock) {
+    run = null;
+    return;
+  }
+  const at = real();
+  const sim = simNow(run.clock, at);
+  if (sim < run.parts[0].to) return;
+  run.parts.shift();
+  if (run.parts.length === 0) run = null;
+  else go(run.parts, at, sim);
+}
+function go(parts: Part[], at: number, sim: number): void {
+  const { to, ms } = parts[0];
+  const next: SimClock = { own: true, anchorReal: at, anchorSim: sim, speed: Math.max(1.001, (to - sim) / ms), paused: false, watch: { to }, glide: null, pace: 0, world: 0, length: cycleMs(minutes) };
+  run = { parts, clock: next };
+  setSandbox({ ...sandboxNow(), clock: next });
+}
+export function outlast(): void {
+  const at = real();
+  const sim = simHere();
+  const length = cycleMs(minutes);
+  const { n } = universeAt(sim);
+  const turn = CYCLE_EPOCH + (n + 1) * length;
+  const parts = [
+    { to: turn - (1 - STILL_FROM) * length, ms: PARTS.end },
+    { to: turn, ms: PARTS.black },
+    { to: turn + SPREAD_TO * length, ms: PARTS.opening },
+    { to: turn + PAST_THE_TURN * length, ms: PARTS.suns },
+  ].filter((part) => part.to > sim);
+  change({ word: '', sure: false });
+  fireBackdropAction('cyclical', DEVICE_SAYS.inside);
+  go(parts, at, sim);
+}
+export const isRunning = (): boolean => run !== null;
+
+/* ---------------------------------------------------------------- the row's keys */
+
+/** Asks the sky for something, and waits for its answer. */
+async function ask(word: string): Promise<{ held: Held | null; why: string; at?: number }> {
+  const answer = nextBackdropScene();
+  fireBackdropAction('cyclical', word);
+  const said = await answer;
+  return isDeviceAnswer(said) ? { held: readHeld(said.device), why: said.why, at: said.at } : { held: null, why: 'THE SKY DID NOT ANSWER. TRY AGAIN' };
+}
+async function one(act: () => Promise<void>): Promise<void> {
+  if (page.busy) return;
+  change({ busy: true, sure: false, word: '' });
+  try {
+    await act();
+  } finally {
+    change({ busy: false });
+  }
+}
+/** What was seen within since is newer in the sky's record than in this one. */
+function newer(said: Held | null): void {
+  const { held } = page;
+  if (said !== null && held !== null && held.state === 'sealed') keep({ ...held, kept: said.kept, place: said.place, pattern: said.pattern });
+}
+export const find = (): Promise<void> => one(async () => change({ word: (await ask(DEVICE_SAYS.find)).why }));
+export const seal = (): Promise<void> =>
+  one(async () => {
+    const { held, why } = await ask(DEVICE_SAYS.seal);
+    if (held === null) return change({ word: why });
+    clock = sandboxNow().clock;
+    keep(goesOn({ ...held, runs: clock.own }, held.at, { to: simHere() }), '');
+  });
+export const cross = (to: 'inside' | 'outside'): Promise<void> =>
+  one(async () => {
+    const { held, why } = await ask(DEVICE_SAYS[to]);
+    newer(held);
+    change({ word: why });
+  });
+export function setRate(rate: number): void {
+  const { held } = page;
+  if (held !== null) keep(goesOn(held, simHere(), { rate }), '');
+}
+
+/** The sky needs a moment for another universe. */
+const SETTLES_MS = 250;
+/** Into the universe after its own (or the one there is, past that; or where it was laid down), where its pattern has grown: at the hour there is, if its suns can shine then, else a third of the way on. */
+export const ahead = (): Promise<void> =>
+  one(async () => {
+    const { held } = page;
+    if (held === null) return;
+    const { n, f } = universeAt(simHere());
+    const to = held.state === 'laid' && held.into !== undefined ? held.into : Math.max(n, held.minutes === minutes ? held.n + 1 : n);
+    const seenAt = async (share: number | null) => {
+      if (share !== null) setSandbox({ ...sandboxNow(), clock: scrubTo(sandboxNow().clock, real(), CYCLE_EPOCH + (to + share) * cycleMs(minutes)) });
+      await new Promise((done) => setTimeout(done, SETTLES_MS));
+      return ask(DEVICE_SAYS.ahead);
+    };
+    let said = await seenAt(n !== to || f < 0.3 || f > 0.6 ? 0.34 : null);
+    // (Its sun is not alight then: to when it is.)
+    if (said.at !== undefined) said = await seenAt(said.at);
+    newer(said.held);
+    change({ word: said.why });
+  });
+export function layDown(): void {
+  const { held } = page;
+  if (held === null) return;
+  const sim = simHere();
+  const { n } = universeAt(sim);
+  change({ sure: false });
+  keep({ ...goesOn(held, sim, { runs: false }), state: 'laid', into: n }, `LAID DOWN IN UNIVERSE ${n.toLocaleString('en-US')}: IT GROWS THERE, IN YOUR SANDBOX ALONE`);
+}
+export function letGo(): void {
+  const { held, sure } = page;
+  if (held === null) return;
+  if (!sure) return change({ sure: true });
+  change({ sure: false });
+  const sim = simHere();
+  const open = held.state === 'sealed' && isHome(held, sim) && universeAt(sim).f < STILL_FROM;
+  keep(open ? { ...goesOn(held, sim, { rate: 1 }), state: 'open' } : null, open ? `${held.name} IS A PART OF ITS UNIVERSE AGAIN, AS OLD AS IT HAS BECOME` : `${held.name} IS LET GO`);
+}

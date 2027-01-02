@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * ROUNDS in a real browser, with real keys: it loads, stands, runs, jumps, and jumps higher
- * when held. At GitHub:
+ * ROUNDS in a real browser, with real keys: it loads, stands, runs, jumps, jumps higher when held, and keeps the game's
+ * clock. At GitHub:
  *   node scripts/fleet.cjs rounds --os windows --keep Temp/shots/rounds -- "node Temp/run-mock-drive.cjs scripts/drive-rounds.cjs"
  */
 const { chromium } = require('playwright-core');
@@ -27,7 +27,7 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.waitForFunction(() => globalThis.ROUNDS, null, { timeout: 30_000 });
   await page.evaluate(() => {
     const { look: seen } = globalThis.ROUNDS;
-    globalThis.body = () => { const s = seen().player(); return { up: s[0], x: s[1], y: s[2], health: s[4] }; };
+    globalThis.body = (i = 0) => { const s = seen().player(i); return { up: s[0], x: s[1], y: s[2], health: s[4], bullets: s[17], blocking: s[19], points: s[21] }; };
     // The highest and the furthest it gets, looked at on every frame.
     globalThis.highest = -99;
     const look = () => { globalThis.highest = Math.max(globalThis.highest, globalThis.body().y); requestAnimationFrame(look); };
@@ -36,7 +36,7 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   const body = () => page.evaluate(() => globalThis.body());
   await page.waitForTimeout(1500);
   const stood = await body();
-  ask(`it stands: ${JSON.stringify(stood)}`, stood.up === 1 && stood.health === 100);
+  ask(`it stands: ${JSON.stringify(stood)}`, stood.up === 1 && stood.health === 1);
   await page.screenshot({ path: `${OUT}/1-stands.png` });
 
   await page.keyboard.down('d');
@@ -64,6 +64,67 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   ask('N goes to the next map', (await page.evaluate(() => globalThis.ROUNDS.look().map)) === 1);
   await page.screenshot({ path: `${OUT}/3-next-map.png` });
 
+  // Two players: the second has no gamepad, so stands still. Shot at from above its head's height, aimed by the mouse.
+  const other = () => page.evaluate(() => globalThis.body(1));
+  const onScreen = ({ x, y }) => [640 + x * 18, 360 - y * 18];
+  await page.screenshot({ path: `${OUT}/3-menu.png` });
+  await page.click('#full');
+  // Both choose a card first, one after the other: the first with the keys, the second (no gamepad) with the mouse.
+  const choice = () => page.evaluate(() => { const s = globalThis.ROUNDS.look(); return { who: s.picker, chosen: s.chosen, shown: [...document.querySelectorAll('.card h3')].map((one) => one.textContent) }; });
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('d', { delay: 60 });
+  await page.waitForTimeout(150);
+  const first = await choice();
+  ask(`five cards for the first player, D goes to the second: ${JSON.stringify(first)}`, first.who === 0 && first.chosen === 1 && first.shown.length === 5);
+  await page.screenshot({ path: `${OUT}/3-cards.png` });
+  await page.keyboard.press('Space', { delay: 60 });
+  await page.waitForTimeout(2400);
+  await page.mouse.move(640 + 2 * 240, 380);
+  await page.waitForTimeout(400);
+  const second = await choice();
+  ask(`the mouse goes to the last one for the second player: ${second.who} ${second.chosen}`, second.who === 1 && second.chosen === 4);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await page.mouse.up();
+  await page.waitForTimeout(3200);
+  const taken = await page.evaluate(() => [...document.querySelectorAll('#score small')].map((one) => one.textContent));
+  ask(`each has the card they took: ${taken}`, taken[0] === first.shown[1] && taken[1] === second.shown[4]);
+  const target = await other();
+  ask(`the button brings a second player: ${JSON.stringify(target)}`, target.up === 1 && target.health === 1);
+  const full = await body();
+  await page.mouse.move(...onScreen({ x: full.x, y: full.y + 9 }));
+  await page.waitForTimeout(100);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await page.screenshot({ path: `${OUT}/4-shoots.png` });
+  await page.mouse.up();
+  const shot = await body();
+  // (How many bullets a shot takes is up to the card.)
+  ask(`a click shoots: ${full.bullets} bullets, then ${shot.bullets}`, shot.bullets < full.bullets);
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(100);
+  const shield = (await body()).blocking;
+  await page.screenshot({ path: `${OUT}/5-blocks.png` });
+  await page.mouse.up({ button: 'right' });
+  ask('the right button blocks', shield === 1);
+
+  // A map that moves: platforms that go by themselves, and one that carries a player; then a bridge on ropes.
+  const moving = (map) => page.evaluate((to) => {
+    const { game, look } = globalThis.ROUNDS;
+    // (Two, as the page counts now.)
+    game.start(to, 5, 2, 0);
+    const seen = look();
+    return { things: seen.things, ropes: seen.ropes, at: [...seen.thing(0)].map((n) => Math.round(n * 100) / 100) };
+  }, map);
+  const platforms = await moving(46);
+  await page.waitForTimeout(5000);
+  const later = await page.evaluate(() => { const s = globalThis.ROUNDS.look(); return [...s.thing(0)].map((n) => Math.round(n * 100) / 100); });
+  ask(`platforms move: ${platforms.things}, the first from ${platforms.at[2]} to ${later[2]}`, platforms.things === 15 && Math.abs(later[2] - platforms.at[2]) > 5);
+  await page.screenshot({ path: `${OUT}/6-platforms.png` });
+  const bridge = await moving(30);
+  await page.waitForTimeout(2500);
+  ask(`a bridge hangs: ${JSON.stringify(bridge)}`, bridge.things > 40 && bridge.ropes > 40);
+  await page.screenshot({ path: `${OUT}/7-bridge.png` });
   await browser.close();
   if (wrong.length) { console.error(`drive-rounds: ${wrong.length} WRONG\n${wrong.join('\n')}`); process.exit(1); }
   console.log('drive-rounds: all as it should be');

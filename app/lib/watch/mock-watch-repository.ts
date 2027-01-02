@@ -8,6 +8,7 @@ import { companionOutState, parseCompanionWire, setRoomCompanions, subscribeToCo
 import { membersSignature } from './members-signature';
 import { noteOwnPlayback } from './device-lead';
 import { MAIN_ROOM_TAKE_OVER_MS, NOT_ALLOWED, ROOM_NAME_MAX, ROOM_TOPIC_MAX, TAKE_OVER_QUIET_MS, cleanRoomWords, guestNameLooksRight, hasCrown, mayEditRoom } from './rules';
+import { GUESTS_BY_LINK } from './watch-window';
 import type { GuestNameAnswer, JoinAnswer, LiveRoom, PrivateLine, PrivateSize, PrivateFold, PrivateRoomLine, QueueMove, RoomDoor, RoomGuest, RoomMemberRow, RoomOutline, RoomPrivacy, StreamFold, DiscussLine, DiscussQuery, WatchCrown, WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoom, WatchRoomRead, WatchingEntry, WatchingMap } from './types';
 
 /**
@@ -698,9 +699,12 @@ class MockWatchRepository implements WatchRepository {
 
   /** As the database's `watch_join_link`: an account holding the current secret becomes a member; anything else is null. */
   async joinByLink(secret: string): Promise<string | null> {
-    // An account only: a signed-out visitor (whose browser room reads as `visitor:...`) and a room's guest are told to log in.
+    // No signal, as the database's own request fails then.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('THE ROOM COULD NOT BE REACHED.');
+    // A signed-out visitor (whose browser room reads as `visitor:...`) is told to log in, and a room's guest unless GUESTS_BY_LINK.
     const signedIn = await currentAccountOrNull();
-    const account = signedIn !== null ? { id: signedIn.id, displayName: signedIn.displayName } : this.viewerOverride !== null && !this.viewerOverride.startsWith('visitor:') ? { id: this.viewerOverride, displayName: 'SOMEBODY' } : null;
+    const guest = signedIn === null && GUESTS_BY_LINK ? readMockGuest() : null;
+    const account = signedIn !== null ? { id: signedIn.id, displayName: signedIn.displayName } : guest !== null ? { id: guest.id, displayName: guest.label } : this.viewerOverride !== null && !this.viewerOverride.startsWith('visitor:') ? { id: this.viewerOverride, displayName: 'SOMEBODY' } : null;
     if (account === null || secret.length < 32 || secret.length > 64) return null;
     const tables = load();
     const roomId = Object.entries(tables.links ?? {}).find(([, held]) => held === secret)?.[0];

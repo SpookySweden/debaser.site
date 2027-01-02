@@ -402,6 +402,27 @@ no source fails the check. Two runs are added that no CC0 file can give:
 | 5 | STATS: all four (per deck, per opposing class, first against coin, best and worst cards with the 50-game floor) | checks on each figure from fixture matches (hand-counted answers); capture + audit |
 | 6 | Polish: all tabs side by side, accessibility audit, code-reviewer pass, WIP off | the house audit; one look at 390 wide (no sideways scroll) |
 
+## The counted games (built 2 January 2027, after the six pushes)
+CARDBOT's own matches say something only after fifty games with a deck. Firestone's public counts (about four million Standard games a
+patch) say it at once, and LIVE now shows two things from them, each with whose games they are, the patch and the day beside it:
+- **KEEP OR THROW**, while you choose your opening hand: each card offered with KEEP, THROW, EITHER WAY or NOT KNOWN, how many games in a hundred
+  more or fewer this deck won with it in the starting hand than with its usual starting card, and how often others kept it. Against the
+  opponent's class, and going first or with the coin. It needs the deck picked in DECKS; your list is read as the known deck it is most like, or
+  nothing is said. Gone the moment your choice goes in.
+- **PROBABLY <deck>**, a line above the lists and, with its cards, in the opponent's part, from the first card of their own deck seen: the known deck that fits, its chance, a second one from
+  10 %, and five cards likely in their deck that have not been seen. "No known deck" is one of the answers. Always said to be a guess.
+- **Measured** on a rank left out of the figures (`scripts/cardbot-counts.mjs --prove`, 2 January 2027): KEEP pointed the right way in 89 to 95 % of
+  cases against a given class, THROW in 82 to 91 %; a whole list was named rightly in 92 to 94 % of games; their deck in 69 to 76 % by turn 2 and 80 to
+  86 % by turn 4 (their class's most played deck alone: 41 to 53 %); "80 % or more" was right 95 to 98 % of the time; of the five cards named, 96 to 98 %
+  were in the deck. (Their deck was tested on real lists played by a simple rule, not on recorded games.)
+- **What it can't say:** why. A dear card kept only in good hands looks better than it is. Firestone's players win more than half their games, so
+  figures are compared with the deck, never with 50 %. Standard, Wild and Twist only.
+- **Where it comes from:** the morning gathering on SERVER, then `scripts/cardbot-counts.mjs` writes one file a format; `/api/cardbot/counts` hands the
+  whole file over, the same for everybody. Which deck and cards you have is worked out in your browser and never asked about. Firestone states
+  no licence: its name stands beside every figure. No real count is in the repo (the sample is made up).
+- Code: `app/lib/cardbot/counts/` (`table.ts` pure, run by the script, the check and the page alike). Proof: `Temp/check-cardbot-counts.cjs`,
+  `scripts/drive-cardbot-counts.cjs`.
+
 ## Code (for the building session)
 - `app/lib/cardbot/hearthstone/`: `log-lines.ts` (bytes -> whole lines, streaming decoder, carry-over),
   `power-parser.ts` (only `GameState.` lines after the first `CREATE_GAME`; hslog's regexes, MIT notice),
