@@ -52,22 +52,29 @@ async function ride(browser, asked, name) {
   const label = () => page.evaluate(() => document.querySelector('[data-cyclical-label]')?.textContent ?? '');
   const roll = async (n, by = -120) => { for (let k = 0; k < n; k += 1) { await page.mouse.wheel(0, by); await sleep(450); } };
   const shot = (what) => page.screenshot({ path: path.join(SHOTS, `${name}-${what}.png`) });
-  let found = null;
-  for (let place = 0; place < 4 && found === null; place += 1) {
-    await page.mouse.move(WIDE * [0.5, 0.35, 0.65, 0.5][place], TALL * [0.45, 0.35, 0.3, 0.6][place]);
-    await roll(place === 0 ? 9 : 2, place % 2 === 0 ? -120 : 120);
-    await sleep(3000);
-    if (place === 0) await shot('map');
-    // The brightest small places of the picture, one after another under the pointer.
+  /** The brightest small places of the picture, `size` across, the brightest first (where the page's own furniture isn't). */
+  const bright = async (size) => {
     const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true }), spots = [];
-    for (let y = 60; y < 980; y += 24) for (let x = 660; x < 2160; x += 24) { let much = 0; for (let j = 2; j < 24; j += 4) for (let i = 2; i < 24; i += 4) { const q = ((y + j) * info.width + x + i) * 3; much += Math.max(0, data[q] + data[q + 1] + data[q + 2] - 240); } if (much > 600) spots.push({ x: x + 12, y: y + 12, much }); }
-    for (const s of spots.sort((p, q) => q.much - p.much).slice(0, 70)) {
-      await page.mouse.move(s.x, s.y);
-      await sleep(160);
-      const said = await label();
-      if (/GALAXY · SPIRAL/.test(said) && /YOUNG/.test(said)) { found = { ...s, said: said.replace(/\s+/g, ' ').slice(0, 130) }; break; }
-    }
+    for (let y = 60; y + size < 1000; y += size) for (let x = 660; x + size < 2160; x += size) { let much = 0; for (let j = 2; j < size; j += 4) for (let i = 2; i < size; i += 4) { const q = ((y + j) * info.width + x + i) * 3; much += Math.max(0, data[q] + data[q + 1] + data[q + 2] - 240); } spots.push({ x: x + size / 2, y: y + size / 2, much }); }
+    return spots.sort((p, q) => q.much - p.much);
+  };
+  let found = null;
+  const heard = [];
+  // In toward where most shines, and again from there: into a knot, not a void.
+  for (const rolls of [4, 3, 3]) { const [at] = await bright(150); await page.mouse.move(at.x, at.y); await roll(rolls); await sleep(2500); }
+  await page.mouse.move(WIDE * 0.6, 20);
+  await sleep(1000);
+  await shot('map');
+  for (const s of (await bright(25)).slice(0, 90)) {
+    if (s.much < 500) break;
+    await page.mouse.move(s.x, s.y);
+    // (Its label comes when the pointer has rested half a second.)
+    await sleep(900);
+    const said = await label();
+    if (/GALAXY · SPIRAL/.test(said) && /YOUNG/.test(said)) { found = { ...s, said: said.replace(/\s+/g, ' ').slice(0, 130) }; break; }
+    if (said !== '') heard.push(said.replace(/\s+/g, ' ').slice(0, 60));
   }
+  if (found === null) console.log(`  ${name}: labels heard: ${heard.length}: ${heard.slice(0, 6).join(' / ')}`);
   console.log(`  ${name}: ${found === null ? 'no young spiral found' : found.said}`);
   let whole = false;
   if (found !== null) {
