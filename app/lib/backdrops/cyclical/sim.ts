@@ -881,10 +881,15 @@ function layAllHeld(state: CyclicalState, pixels: Uint32Array, held: Held, givin
 function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, low: View): void {
   const { cycle, rails } = state;
   if (centreAt(cycle, rails.f) === null) return;
-  if (BY_CELLS.is) paintBand(pixels, w, h, view, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground, (i) => inkOf(state, i, null));
-  drawGreatDark(pixels, w, h, low, cycle, rails);
-  // (Outside the dark, and along it: laid after it, so that a swelling beside it hides none.)
-  paintRecords(pixels, w, h, low, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground);
+  const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  // (The whole map repeats its border rows, and there a hole's second copy gives way to the picture without holes, `Round`: the dark is on that one as well, or it would have bites out of it.)
+  const bare = state.root.round?.bare;
+  for (const on of bare !== undefined && bare.length === pixels.length ? [bare, pixels] : [pixels]) {
+    if (BY_CELLS.is) paintBand(on, w, h, view, cycle, rails, floor, (i) => inkOf(state, i, null));
+    drawGreatDark(on, w, h, low, cycle, rails);
+    // (Outside the dark, and along it: laid after it, so that a swelling beside it hides none.)
+    paintRecords(on, w, h, low, cycle, rails, floor);
+  }
 }
 /** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
 function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
@@ -3029,17 +3034,17 @@ export function follow(state: CyclicalState, was: Followed): void {
 
 /** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
 const SLID = new WeakMap<Root, number>();
+/** A camera on its way to (`x`, `y`): there at once, or an eighth of the way. */
+function slidTo(cam: Cam, x: number, y: number, now: boolean): Cam {
+  const dx = nearOn(x - cam.x, W);
+  const dy = nearOn(y - cam.y, H);
+  const part = now || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
+  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+}
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
   if (centre === null && !SLID.has(root)) return;
   if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
-  const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y, root.slides === true);
-  const fresh = !SLID.has(root) || centre === null;
-  const to = (cam: Cam): Cam => {
-    const [dx, dy] = [nearOn(HOME_CAM.x + by.x - cam.x, W), nearOn(HOME_CAM.y + by.y - cam.y, H)];
-    const part = fresh || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
-    return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
-  };
   if (centre === null) {
     SLID.delete(root);
     // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
@@ -3050,12 +3055,18 @@ function slideView({ root, cycle, rails }: CyclicalState): void {
     return;
   }
   // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
+  const by = slidAt(rails.f, centre.x, centre.y, root.slides === true);
+  const fresh = !SLID.has(root);
   const open = openCam(mapSpread(cycle.n, rails.f)).z;
   const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
   const z = rests ? open * nearerAt(rails.f) : open;
   SLID.set(root, z);
-  root.cam = { ...to(root.cam), ...(rests ? { z } : {}) };
-  root.camTo = { ...to(root.camTo), ...(rests ? { z } : {}) };
+  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
+  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
+  if (rests) {
+    root.cam.z = z;
+    root.camTo.z = z;
+  }
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */

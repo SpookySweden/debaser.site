@@ -42,6 +42,9 @@ const SAYS = 'THE ENDING';
       let n = 0;
       const [x0, x1, y0, y1] = [155, W - 41, 28, H - 76];
       for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const k = ((y * 4 + 2) * image.width + x * 4 + 2) * 4; if (data[k] + data[k + 1] + data[k + 2] > 90) { lit[y * W + x] = 1; n += 1; } }
+      // (The dark itself: cells of no light at all. Even the empty sky has a little: the theme's ground.)
+      let black = 0;
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const k = ((y * 4 + 2) * image.width + x * 4 + 2) * 4; if (data[k] + data[k + 1] + data[k + 2] === 0) black += 1; }
       let hole = 0;
       for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) {
         let r = hole + 1;
@@ -49,7 +52,7 @@ const SAYS = 'THE ENDING';
         // (Empty to its middle, not only along its rim.)
         if (r - 1 > hole) { let inside = 0; for (let b = -r + 1; b < r; b += 1) for (let a = -r + 1; a < r; a += 1) if (a * a + b * b < (r - 1) ** 2) inside += lit[(y + b) * W + x + a]; if (inside === 0) hole = r - 1; }
       }
-      return { lit: n, hole };
+      return { lit: n, hole, black: (100 * black) / ((x1 - x0) * (y1 - y0)) };
     }, `data:image/png;base64,${shot.toString('base64')}`);
   };
   const words = (page) => page.evaluate((says) => [...document.querySelectorAll('p.fixed')].map((p) => p.textContent).find((text) => text?.includes(says)) ?? null, SAYS);
@@ -74,10 +77,10 @@ const SAYS = 'THE ENDING';
     const now = `${at[m].lit}/${at[m].hole}`;
     if (now === before) same += 1;
     before = now;
-    console.log(`    ${m.toFixed(1)}: ${at[m].lit} lit cells, the largest empty round ${at[m].hole} cells from its middle`);
+    console.log(`    ${m.toFixed(1)}: ${at[m].lit} lit cells, ${at[m].black.toFixed(1)} in 100 of the picture black, the largest empty round ${at[m].hole} cells from its middle`);
   }
   await claim('3 the web goes', () => { assert.ok(at[36.5].lit > 1500, `${at[36.5].lit} lit cells at first`); assert.ok(at[47].lit < 0.75 * at[36.5].lit && at[51.5].lit < 0.03 * at[36.5].lit, `${at[36.5].lit}, ${at[47].lit}, ${at[51.5].lit} lit cells`); return `${at[36.5].lit}, then ${at[47].lit}, then ${at[51.5].lit}`; });
-  await claim('4 one dark grows', () => { assert.ok(at[46].hole > 1.6 * at[36.5].hole && at[46].hole > at[42].hole, `largest empty rounds ${at[36.5].hole}, ${at[42].hole}, ${at[46].hole}`); return `largest empty rounds ${[36.5, 42, 44, 46].map((m) => at[m].hole).join(', ')} cells`; });
+  await claim('4 one dark grows', () => { const said = [36.5, 42, 45, 47, 49].map((m) => at[m].black.toFixed(1)).join(', '); assert.ok(at[36.5].black < 1 && at[42].black > at[36.5].black && at[45].black > 1.5 * at[42].black && at[47].black > 1.3 * at[45].black && at[49].black > 1.1 * at[47].black, `black, in 100 of the picture: ${said}`); return `black, in 100 of the picture, at 36:30, 42, 45, 47 and 49: ${said}`; });
   await claim('5 it goes on', () => { assert.ok(same <= 1, `${same} pictures like the one before`); return 'every look is another'; });
   await context.close();
   await browser.close();
