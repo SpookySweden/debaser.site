@@ -6,8 +6,8 @@ const { spawn } = require('node:child_process'), fs = require('node:fs'), path =
 const text = fs.readFileSync(live, 'utf8').replace(/\r\n/g, '\n'), from = text.indexOf('    const third = best !== null'), row = text.slice(from, text.indexOf('\n    if (stands.much >= 1)', from));
 if (from < 0) throw new Error('standNow has moved');
 Promise.all(process.argv.slice(2).map((comes) => new Promise((done) => {
-  const [least, third] = comes.split('/').map(Number), to = row.replace('? 3 : 1;', `? ${third} : 1;`).replace(/\([\d.]+ \+ [\d.]+ \* holds \* holds\)/, `(${least} + ${1 - least} * holds * holds)`), out = path.join(ROOT, 'Temp/shots/near', `leaps-${comes.replace('/', '-')}`);
-  if (to === row && comes !== '0.12/3') throw new Error('nothing changed');
+  const [least, third] = comes.split('/').map(Number), to = row.replace('? 3 : 1;', `? ${third} : 1;`).replace('(STAGES.least + (1 - STAGES.least) * holds * holds)', `(${least} + ${1 - least} * holds * holds)`), out = path.join(ROOT, 'Temp/shots/near', `leaps-${comes.replace('/', '-')}`);
+  if (to === row) throw new Error('nothing changed');
   const child = spawn(process.execPath, ['Temp/nebula-body/film.cjs', out, 'name=among', 'on=1', 'pick=new', 'stars=in', 'stand=0.5', 'every=14', 'cell=4', 'lag=laptop', 'steady=1', 'which=0', 'minute=24', 'cycle=60', 'met=near,inside', 'watch=1', 'jumps=1', `swap=${encodeURIComponent(JSON.stringify(['starfieldplus/nebula/live.ts', row, to]))}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
   let said = '';
   child.stdout.on('data', (d) => { said += d; });
