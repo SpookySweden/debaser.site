@@ -52,6 +52,10 @@ const mouse = { x: 10, y: 0 };
 let unit = 1;
 
 let game;
+/** Numbers and bytes out of the game's memory. The place is asked for before the memory: asking may make it grow, and then
+ *  the one from before is gone. */
+const numbersAt = (place, many) => new Float32Array(game.memory.buffer, place, many);
+const bytesAt = (place, many) => new Uint8Array(game.memory.buffer, place, many);
 let players = 1;
 let drawnMap = -1;
 let ground;
@@ -138,7 +142,7 @@ const pressing = (key) => tapped.has(key) || [...held].some((code) => KEYS[code]
 
 /** The picture as the game gives it: see rounds-web/src/lib.rs, `picture`. */
 function look() {
-  const head = new Float32Array(game.memory.buffer, game.picture(), HEAD);
+  const head = numbersAt(game.picture(), HEAD);
   const [map, winner, count, shots, picker, chosen, taken] = head;
   const cards = [...head.slice(7, 12)];
   const [fields, things, ropes] = head.slice(12);
@@ -146,7 +150,8 @@ function look() {
   let from = HEAD;
   const row = (many, each) => { const start = from; from += many * each; return (i) => all.subarray(start + i * each, start + (i + 1) * each); };
   const [player, bullet, field, thing, rope] = [row(count, PER_PLAYER), row(shots, PER_BULLET), row(fields, PER_FIELD), row(things, PER_THING), row(ropes, PER_ROPE)];
-  const all = new Float32Array(game.memory.buffer, head.byteOffset, from);
+  // (A copy: what is asked of the game while it is drawn may move its memory.)
+  const all = numbersAt(head.byteOffset, from).slice();
   return { map, winner, count, shots, picker, chosen, taken, cards, fields, things, ropes, player, bullet, field, thing, rope };
 }
 
@@ -265,8 +270,8 @@ function draw() {
   const seen = look();
   if (seen.map !== drawnMap) {
     drawnMap = seen.map;
-    ground = new Float32Array(game.memory.buffer, game.ground(drawnMap), game.ground_boxes(drawnMap) * 8).slice();
-    rounds = new Float32Array(game.memory.buffer, game.rounds(drawnMap), game.ground_rounds(drawnMap) * 3).slice();
+    ground = numbersAt(game.ground(drawnMap), game.ground_boxes(drawnMap) * 8).slice();
+    rounds = numbersAt(game.rounds(drawnMap), game.ground_rounds(drawnMap) * 3).slice();
   }
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#0b0a0f';
@@ -328,7 +333,7 @@ const texts = new Map();
 function cardText(card) {
   if (!texts.has(card)) {
     const length = game.card(card);
-    const [name, rare, colour, text, ...lines] = new TextDecoder().decode(new Uint8Array(game.memory.buffer, game.packet(), length).slice()).split('\n');
+    const [name, rare, colour, text, ...lines] = new TextDecoder().decode(bytesAt(game.packet(), length).slice()).split('\n');
     texts.set(card, { name, rare: RARE[rare], colour, text, lines });
   }
   return texts.get(card);
@@ -413,7 +418,7 @@ function talk(now) {
   if (far.over) return;
   if (now - far.sent >= SEND_EVERY && far.channel.readyState === 'open') {
     far.sent = now;
-    far.channel.send(new Uint8Array(game.memory.buffer, game.packet(), game.packet_for(1 - far.side)).slice());
+    far.channel.send(bytesAt(game.packet(), game.packet_for(1 - far.side)).slice());
   }
   far.lead += (game.lead() - far.lead) * 0.05;
   if (game.parted_at() >= 0) { far.over = true; far.channel.close(); far.says = 'THE TWO GAMES NO LONGER AGREE. START A NEW ONE.'; }
@@ -436,7 +441,7 @@ async function beginFar(side, passes) {
   line.channel.onmessage = (event) => {
     const packet = new Uint8Array(event.data);
     if (packet.length > 2048) return;
-    new Uint8Array(game.memory.buffer, game.packet(), packet.length).set(packet);
+    bytesAt(game.packet(), packet.length).set(packet);
     game.receive(packet.length);
   };
 }

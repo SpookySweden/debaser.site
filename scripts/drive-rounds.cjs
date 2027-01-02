@@ -125,6 +125,23 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.waitForTimeout(2500);
   ask(`a bridge hangs: ${JSON.stringify(bridge)}`, bridge.things > 40 && bridge.ropes > 40);
   await page.screenshot({ path: `${OUT}/7-bridge.png` });
+  // The game's memory grows while the page is asking for something: what the page held of it is gone then. (It stood still
+  // so on 2 January 2027, in a game between two browsers.) Grown here forty times, each time an answer is being read.
+  const growing = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  growing.on('pageerror', (error) => wrong.push(`memory that grows: ${error}`));
+  await growing.addInitScript(() => {
+    const { instantiate } = WebAssembly;
+    globalThis.grown = 0;
+    WebAssembly.instantiate = async (...given) => {
+      const made = await instantiate.apply(WebAssembly, given), real = made.instance.exports, game = { ...real };
+      for (const name of ['picture', 'owned', 'packet', 'ground', 'rounds', 'marks']) if (real[name]) game[name] = (...told) => { const answer = real[name](...told); if (globalThis.grown < 40) { real.memory.grow(1); globalThis.grown += 1; } return answer; };
+      return { module: made.module, instance: { exports: game } };
+    };
+  });
+  await growing.goto(`${BASE}/arcade/rounds?plain`, { timeout: 120_000 });
+  await growing.waitForTimeout(4000);
+  const through = await growing.evaluate(() => ({ grown: globalThis.grown, up: globalThis.ROUNDS?.look().player(0)[0], says: document.getElementById('says').textContent }));
+  ask(`it plays on while its memory grows: ${JSON.stringify(through)}`, through.grown === 40 && through.up === 1 && through.says === '');
   await browser.close();
   if (wrong.length) { console.error(`drive-rounds: ${wrong.length} WRONG\n${wrong.join('\n')}`); process.exit(1); }
   console.log('drive-rounds: all as it should be');

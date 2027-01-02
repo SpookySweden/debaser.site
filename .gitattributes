@@ -1,1 +1,4 @@
 scripts/host/*.sh eol=lf
+# One line an address: two lanes that add one each never clash (app/lib/backdrops/addresses/address.ts says how).
+app/lib/backdrops/addresses/list.ts merge=union
+app/lib/backdrops/addresses/page-list.ts merge=union

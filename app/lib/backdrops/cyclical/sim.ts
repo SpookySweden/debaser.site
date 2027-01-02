@@ -7,6 +7,7 @@ import { TORN } from './torn';
 import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held as TornHeld } from './torn-live';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
+import { SHARED, newId, refused } from '../shared-universe/deeds';
 import { EVEN_WHEEL, glide, glideEnds, glideSeen } from '../even-wheel';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
@@ -24,7 +25,7 @@ import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } fr
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
 import { nearerAt, slidAt } from './ending';
-import { drawGreatDark, inGreatDark } from './ending-draw';
+import { blown, drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
@@ -33,7 +34,7 @@ import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep'
 import { seeRings } from './ring-inks';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, pulseOutward, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, realNow, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, LATTICES, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
@@ -69,7 +70,7 @@ export { DISC, discOf } from './rim-look';
  * own time is laid over it (`./sandbox.ts`), and the realm's pulse stays on it whatever SANDBOX does. `perf`: what AUTO's ladder
  * times a frame with.
  */
-export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: (): number => Date.now() };
+export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: realNow };
 
 /**
  * The camera on the cosmos (SPEC-starfield-3, push 1): the middle of the screen in universe units, and the zoom (1: the whole
@@ -117,7 +118,7 @@ export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: numbe
 export const POKE = { fade: 180_000, most: 96, gap: 0.004, reach: 3, burn: 0.6, holeMass: 0.3, holeGrow: 0.02 };
 export const HEAT_W = 128;
 export const HEAT_H = 64;
-export type Poke = { kind: 'friction' | 'hole'; x: number; y: number; at: number };
+export type Poke = { kind: 'friction' | 'hole'; x: number; y: number; at: number; /** ONE SHARED UNIVERSE (`shared-universe/deeds.ts`): which hole of everybody's it is. */ id?: string };
 
 /** How much of a poke is left at this age (1 new, 0 gone), eased. */
 export function pokeFade(age: number): number {
@@ -391,8 +392,6 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
-  /** THE ONE CENTRE: the whole map, moved by nobody yet: it goes along as the resting view does (`slideView`). */
-  slides?: boolean;
   /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
   charted?: boolean;
   sandbox: Sandbox;
@@ -2369,7 +2368,7 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) {
     const seen = seenHole(state, k);
     if (seen !== null && ONE_HOLE.on && rails.flat !== true) add(k, seen.x, seen.y, discOf(seen.mass, s / (spread / lensOf(state)), env.h) * grownOf(cycle, rails.f, k));
-    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f) !== null);
   }
   if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
   return out;
@@ -2760,7 +2759,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) holeAt(cx, cy, r, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
-    const bubble = bubbleOf(cycle, k, rails.t, rails.f);
+    const bubble = blown(cycle, bubbleOf(cycle, k, rails.t, rails.f), rails.f);
     if (look !== undefined || bubble !== null) {
       const ink = holeInksOf(state, look ?? QUIET_LOOK, bright, floor);
       for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (BUBBLE_LONGEST * 1.25 + 3), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * (BUBBLE_LONGEST * 1.25 + 3), free)) {
@@ -2941,6 +2940,30 @@ function stir(root: Root, view: View, x: number, y: number, real: number, force 
   addPoke(root, { kind: 'friction', x: at.x, y: at.y, at: real });
 }
 
+/** ONE SHARED UNIVERSE: everybody's holes among this page's own pokes, each at its moment of the universe; and the one just dropped here on its way to SERVER, once the press was no drag. */
+const LAID = new WeakMap<Root, number>();
+function laySharedHoles(root: Root): void {
+  if (SHARED.held !== null) {
+    const held = root.pokes.find((p) => p.id === SHARED.held);
+    // (A drag took it back: it was never dropped.)
+    if (held === undefined) refused(SHARED.held);
+    if (held === undefined || root.drag?.poke !== held) {
+      const hole = SHARED.waiting.find((h) => h.id === SHARED.held);
+      if (hole !== undefined) SHARED.out.push(hole);
+      SHARED.held = null;
+    }
+  }
+  if (LAID.get(root) === SHARED.seen) return;
+  LAID.set(root, SHARED.seen);
+  const had = new Map(root.pokes.filter((p) => p.id !== undefined).map((p) => [p.id, p]));
+  root.pokes = root.pokes.filter((p) => p.id === undefined);
+  for (const hole of [...SHARED.holes, ...SHARED.waiting]) {
+    const poke = had.get(hole.id) ?? { kind: 'hole' as const, x: hole.x, y: hole.y, at: 0, id: hole.id };
+    poke.at = universeMs(hole.at);
+    root.pokes.push(poke);
+  }
+}
+
 /** The stirring's heat laid on its grid again (it fades as the pokes do), and the pokes that have faded let go. */
 function heatUp(root: Root, real: number): void {
   root.pokes = root.pokes.filter((p) => real - p.at < POKE.fade);
@@ -3071,41 +3094,44 @@ export function follow(state: CyclicalState, was: Followed): void {
   root.camTo = moved(root.camTo);
 }
 
-/** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
+/**
+ * THE ONE CENTRE: the resting view goes along (`slidAt`, `nearerAt`), slowly, for as long as nobody has touched it. A drag or a roll, in or out, and it is theirs until the ending is over: it is not taken back.
+ * Home again once all is dark. (Never the whole map, key W: that one never moves by itself, `survey.ts`, IT STAYS. Its camera counts as moved from the start.)
+ */
 const SLID = new WeakMap<Root, number>();
+const LET_GO = new WeakSet<Root>();
 /** A camera on its way to (`x`, `y`): there at once, or an eighth of the way. */
-function slidTo(cam: Cam, x: number, y: number, now: boolean): Cam {
+function slidTo(cam: Cam, x: number, y: number, z: number, now: boolean): Cam {
   const dx = nearOn(x - cam.x, W);
   const dy = nearOn(y - cam.y, H);
   const part = now || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
-  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+  return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H), z };
 }
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
-  if (centre === null && !SLID.has(root)) return;
-  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
+  const last = SLID.get(root);
   if (centre === null) {
+    if (last !== undefined && !root.roamed && !LET_GO.has(root)) {
+      const home = openCam(mapSpread(cycle.n, rails.f));
+      root.cam = { ...root.cam, x: home.x, y: home.y, z: home.z };
+      root.camTo = { ...root.cam };
+    }
     SLID.delete(root);
-    // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
-    const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
-    const z = root.slides === true ? root.camTo.z : openCam(mapSpread(cycle.n, rails.f)).z;
-    root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
-    root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
+    LET_GO.delete(root);
     return;
   }
-  // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
-  const by = slidAt(rails.f, centre.x, centre.y, root.slides === true);
-  const fresh = !SLID.has(root);
+  if (LET_GO.has(root)) return;
   const open = openCam(mapSpread(cycle.n, rails.f)).z;
-  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
-  const z = rests ? open * nearerAt(rails.f) : open;
-  SLID.set(root, z);
-  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, fresh);
-  if (rests) {
-    root.cam.z = z;
-    root.camTo.z = z;
+  // (Where it was left, to half a hundredth: the floor the whole map has goes up by less than that in a step.)
+  if (root.roamed || Math.abs(root.camTo.z / (last ?? open) - 1) > 0.005) {
+    LET_GO.add(root);
+    return;
   }
+  const by = slidAt(rails.f, centre.x, centre.y);
+  const z = open * nearerAt(rails.f);
+  root.cam = slidTo(root.cam, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  root.camTo = slidTo(root.camTo, HOME_CAM.x + by.x, HOME_CAM.y + by.y, z, last === undefined);
+  SLID.set(root, z);
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
@@ -3124,7 +3150,6 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
   root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
   root.roamed = true;
-  root.slides = false;
 }
 
 /**
@@ -3250,6 +3275,7 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
   }
   if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
   else easeCam(root);
+  if (SHARED.on) laySharedHoles(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
@@ -3504,7 +3530,14 @@ function pressNow(state: CyclicalState, x: number, y: number, values: Values, en
     if (values.showing === true) return; // (SHOW VIEW: a press drops no hole.)
     const at = cellToUniverse(lowView(env.w, env.h, view), x, y);
     const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };
-    addPoke(root, poke);
+    // (ONE SHARED UNIVERSE: it goes to everybody, once the hand has let go of it; not from a clock of one's own.)
+    if (SHARED.on && !root.sandbox.on && !root.sandbox.clock.own) {
+      poke.id = newId(Math.random);
+      SHARED.waiting.push({ id: poke.id, x: poke.x, y: poke.y, at: CYCLICAL_CLOCK.real() });
+      SHARED.mine.add(poke.id);
+      SHARED.held = poke.id;
+      root.pokes.push(poke);
+    } else addPoke(root, poke);
     if (root.drag !== null) root.drag.poke = poke;
   } else if (mode === 'friction') stir(root, view, x, y, real, true);
 }
@@ -3742,7 +3775,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const age = real - poke.at;
     const mass = pokeMass(age);
     if (!(mass > 0)) continue;
-    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
+    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5) return `BLACK HOLE · ${poke.id === undefined || SHARED.mine.has(poke.id) ? 'YOURS' : 'DROPPED BY ANOTHER HAND'} · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
   }
   let best = -1;
   let bestD = Infinity;
