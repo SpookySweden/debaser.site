@@ -45,7 +45,7 @@ import { NOWHERE, PICKER_ON, WORLD_HUSH, WORLD_MOON, WORLD_OVER, WORLD_PICK, typ
 import { drawNames } from './system-names';
 import { overSaid, pickerSays, pickerStep, pickMoon, pickWorld, saysName } from './system-says';
 import { markStar } from './mark-live';
-import { MAP_ON, POST_ACTION } from '../post-names';
+import { CHART_ON, MAP_ON, POST_ACTION } from '../post-names';
 import { EVEN_WHEEL, wheelAnew, wheelHeard, wheelStep } from '../even-wheel';
 import { LOOK_BACK } from '../look-back-key';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -2034,6 +2034,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (takeShow(state, action)) return;
   // (The page's word on the dots: no touch either.)
   if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
+  // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
+  if (action === CHART_ON) {
+    CHART.on = true;
+    return;
+  }
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
   if (action === MAP_ON) {
     if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
