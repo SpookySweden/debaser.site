@@ -93,7 +93,9 @@ const HOUR = 3_600_000;
     await keep.idle();
     ok(asked.shelves - before === BOOK_SORTS.length, `${way}: each asked once, then left alone for a while`);
   }
-  same(await createShelfKeep({ ...deps, dir: join(dir, 'none') }).answer(ASK), { items: [], next: null, problem: null }, 'nothing kept and nothing there: an empty shelf');
+  const none = createShelfKeep({ ...deps, dir: join(dir, 'none') });
+  same(await none.answer(ASK), { items: [], next: null, problem: null }, 'nothing kept and nothing there: an empty shelf');
+  await none.idle();
 
   /* ---------------------------------------------------------------- what is not kept, and no folder */
   const names = readdirSync(dir).length;
@@ -107,7 +109,7 @@ const HOUR = 3_600_000;
   await nowhere.answer(ASK);
   await nowhere.idle();
   const shelves = asked.shelves;
-  same([(await nowhere.answer(ASK)).items.length, asked.shelves - shelves, asked.covers.length - covers], [2, 0, 0], 'with no folder: kept in memory, and no cover fetched for nothing');
+  same([(await nowhere.answer(ASK)).items.length, asked.shelves - shelves, asked.covers.slice(covers)], [2, 0, []], 'with no folder: kept in memory, and no cover fetched for nothing');
   await nowhere.idle();
 
   rmSync(dir, { recursive: true, force: true });

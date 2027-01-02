@@ -214,7 +214,11 @@ export function createShelfKeep(deps: KeepDeps) {
     },
     /** For a check: until nothing goes on behind the scenes. */
     async idle(): Promise<void> {
-      while (asking.size > 0 || fetching !== null || warming !== null) await Promise.allSettled([...asking.values(), fetching, warming]);
+      do {
+        await Promise.allSettled([...asking.values(), fetching, warming]);
+        // (What one of them sets going next begins a moment later.)
+        await new Promise<void>((done) => setImmediate(done));
+      } while (asking.size > 0 || fetching !== null || warming !== null);
     },
   };
 }
