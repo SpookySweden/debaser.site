@@ -7,8 +7,13 @@
  * browser, so the checks run the same code the site does.
  */
 
+import { momentAt, PACE } from '../starfieldplus/shared-pace';
+
 /** The moment cycle 0 began: every visitor counts cycles from here, so everyone is at the same point of the same cycle. */
 export const CYCLE_EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
+
+/** THE SHARED PACE (`starfieldplus/shared-pace.ts`): the universe's moment at a real one, both in ms. Switched off it is the real clock's own. */
+export const universeMs = (real: number): number => (PACE.on ? CYCLE_EPOCH + momentAt((real - CYCLE_EPOCH) / 1000) * 1000 : real);
 
 /** One cycle, in minutes, as it comes (CYCLE knob: 10 minutes to 3 hours). */
 export const CYCLE_MINUTES = { least: 10, most: 180, default: 60 };

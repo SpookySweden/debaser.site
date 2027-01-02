@@ -11,6 +11,7 @@ import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
+import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
 import { ONE_TIME } from './starfieldplus/world-pace';
 import { SUNS } from './cyclical/suns-switch';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
@@ -32,7 +33,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** EVEN WHEEL's, the same way. */ wheel?: true; /** LOOK BACK's, the same way. */ lookback?: true; /** ONE TIME's, the same way. */ onetime?: true; /** THE SHARED PACE's, the same way. */ pace?: true; /** EVERY SPECK A SUN's, the same way. */ suns?: true }
   | {
       type: 'step';
       steps: number;
@@ -60,7 +61,7 @@ export type ToBackdropThread =
  */
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
-  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown; /** THE SHARED PACE's list, when it has changed. */ turns?: readonly Turn[] }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
@@ -128,6 +129,9 @@ function draw(): void {
   if (!byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
+/** THE SHARED PACE's list as the page last heard it. */
+let told: readonly Turn[] = TURNS.list;
+
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   const message = event.data;
   try {
@@ -135,6 +139,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
       if (message.lookback === true) LOOK_BACK.on = true;
       ONE_TIME.on = message.engine === 'cyclical' && message.onetime === true;
+      PACE.on = ONE_TIME.on && message.pace === true;
       SUNS.on = message.engine === 'cyclical' && message.suns === true;
       if (message.canvas !== undefined) {
         canvas = message.canvas;
@@ -189,7 +194,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         env.trail = undefined;
       }
       draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) });
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env), ...(PACE.on && told !== TURNS.list ? { turns: (told = TURNS.list) } : {}) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       if (message.at !== undefined) rollMoment(message.at);

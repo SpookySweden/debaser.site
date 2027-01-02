@@ -2,7 +2,7 @@ import type { BlockSays } from './cyclical/block-words';
 import type { PostSays } from './post-names';
 import { YEAR_S } from './shared/time-scale';
 import type { StormTag } from './starfieldplus/storms';
-import { ONE_TIME, WORLD_PACE } from './starfieldplus/world-pace';
+import { ONE_TIME, worldSpan } from './starfieldplus/world-pace';
 import type { SystemSays } from './system-list';
 
 /**
@@ -109,7 +109,7 @@ export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): str
   const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // (Your own clock: the world time until it, which is what your clock will have run when it happens.)
   const own = f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}` : `${spanWords(f.world)} AGO`;
-  const there = ONE_TIME.on ? spanWords(s * WORLD_PACE) : `${s} DAYS`;
+  const there = ONE_TIME.on ? spanWords(worldSpan(s)) : `${s} DAYS`;
   const when = own ?? (left > 0 ? `IN ${clock} (${there})` : `${clock} AGO (${there})`);
   const how = f.stopped === 0 ? ['YOU STOPPED IT'] : f.stopped === 1 ? ['SPARED, IT WAS ALREADY YOURS'] : [];
   return [`FATED · ${when}`, f.what, ...how];
