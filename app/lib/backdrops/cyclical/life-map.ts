@@ -56,23 +56,45 @@ function greenNow(state: CyclicalState): Lives {
 }
 
 /**
- * THE MARK CARRIES THE NUMBER. On the far map a cell may hold many galaxies: their green worlds are added up, and it is as bright as that is beside the richest galaxy of this moment (`rich` of those, and over: all of it, `full`), by a `curve` that lets
- * what is poor be faint; under `least` of it nothing is marked. So the first life there is can be seen, and on a full map one sees where it is rich. While life is in few galaxies each mark has arms too, `arm` of it, gone at `many`.
- * A galaxy near enough to have a shape (its half `ring` cells) wears a ring: `dots`, and one more for every `each` of its green worlds.
+ * THE MARK SAYS HOW RICH IT IS HERE. On the far map a galaxy is a cell, and life is rich where living galaxies stand close: a galaxy is marked as bright as there are green worlds round it, `reach` cells each way, against what the whole map has on average:
+ * nothing up to `from` times that, all of it (`full`) at `to` times. So on a full map the knots stand out, if it is they that are rich. While life is in few galaxies (under `many`) each of them is found by itself, with arms, `arm` of it: the first
+ * life there is. Nearer in, where the map is no longer seen as one, each goes by its own number beside the `richest` galaxy; and one near enough to have a shape (its half `ring` cells) wears a ring: `dots`, and one more for every `each` green worlds.
  */
-export const MAP_LIFE = { rich: 2.5, curve: 1.6, least: 0.03, full: 0.95, arm: 0.75, many: 5000, ring: 2, dots: 4, each: 12, out: 3 } as const;
-/** How bright the mark of so many green worlds is, beside the `richest` galaxy there is now: 0 to `full`. */
-export function markOf(green: number, richest: number): number {
-  const much = MAP_LIFE.full * Math.min(1, green / (MAP_LIFE.rich * Math.max(1, richest))) ** MAP_LIFE.curve;
-  return much < MAP_LIFE.least ? 0 : much;
-}
+export const MAP_LIFE = { reach: 5, from: 1.5, to: 9, least: 0.04, full: 0.95, arm: 0.75, many: 5000, ring: 2, dots: 4, each: 12, out: 3 } as const;
+/** How bright the mark is where there are `times` as many green worlds as on average. */
+export const markOf = (times: number): number => MAP_LIFE.full * Math.min(1, Math.max(0, (times - MAP_LIFE.from) / (MAP_LIFE.to - MAP_LIFE.from)));
 
-/** The far map's cells and what lives in each, kept from picture to picture. */
+/** The far map's cells: what lives in each, and round each; kept from picture to picture. */
 let sums = new Float32Array(0);
-/** The marks over the map: each cell leaning to green by how much lives there; near galaxies ringed. */
+let round = new Float32Array(0);
+/** What is round each cell, `r` each way (at the picture's edge only what is in it), as if spread over a whole such square. */
+function spread(from: Float32Array, to: Float32Array, w: number, h: number, r: number): void {
+  const line = new Float32Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    let sum = 0;
+    for (let x = -r; x < w; x += 1) {
+      if (x + r < w) sum += from[y * w + x + r];
+      if (x - r - 1 >= 0) sum -= from[y * w + x - r - 1];
+      if (x >= 0) line[y * w + x] = sum;
+    }
+  }
+  for (let x = 0; x < w; x += 1) {
+    let sum = 0;
+    for (let y = -r; y < h; y += 1) {
+      if (y + r < h) sum += line[(y + r) * w + x];
+      if (y - r - 1 >= 0) sum -= line[(y - r - 1) * w + x];
+      if (y >= 0) {
+        const wide = Math.min(w - 1, x + r) - Math.max(0, x - r) + 1;
+        const high = Math.min(h - 1, y + r) - Math.max(0, y - r) + 1;
+        to[y * w + x] = sum / (wide * high);
+      }
+    }
+  }
+}
+/** The marks over the map: each galaxy leaning to green by how much lives round it; near ones ringed. */
 export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   if (!LIFE.on || !marks) return;
-  const { green, living, richest } = greenNow(state);
+  const { green, living, worlds, richest } = greenNow(state);
   const few = Math.max(0, 1 - living / MAP_LIFE.many);
   const ink = dye(palette, 'emerald');
   const { w, h } = env;
@@ -82,9 +104,9 @@ export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32
     const was = pixels[y * w + x];
     pixels[y * w + x] = mix(was === 0 ? ground : was, ink, light);
   };
-  if (sums.length < w * h) sums = new Float32Array(w * h);
+  if (sums.length < w * h) [sums, round] = [new Float32Array(w * h), new Float32Array(w * h)];
   sums.fill(0, 0, w * h);
-  eachGalaxySeen(state, env, (dot, x, y, zoom) => {
+  const cells = eachGalaxySeen(state, env, (dot, x, y, zoom) => {
     const much = green[dot];
     if (much < 0.5) return;
     const reach = zoom > 0 ? webOvalOf(state, dot, zoom).half : 0;
@@ -97,11 +119,13 @@ export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32
     const dots = MAP_LIFE.dots + Math.round(much / MAP_LIFE.each);
     for (let n = 0; n < dots; n += 1) put(Math.round(x + r * Math.sin((2 * Math.PI * n) / dots)), Math.round(y - r * Math.cos((2 * Math.PI * n) / dots)), MAP_LIFE.full);
   });
+  const average = cells > 0 ? worlds / cells : 0;
+  if (average > 0) spread(sums, round, w, h, MAP_LIFE.reach);
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
     const much = sums[y * w + x];
     if (much === 0) continue;
     // (While there are few, one galaxy alone is as bright as any: it is the first life there is.)
-    const light = Math.max(markOf(much, richest), few * few * MAP_LIFE.full);
+    const light = Math.max(average > 0 ? markOf(round[y * w + x] / average) : MAP_LIFE.full * Math.min(1, much / Math.max(1, richest)), few * few * MAP_LIFE.full);
     if (light < MAP_LIFE.least) continue;
     put(x, y, light);
     if (few > 0.05) for (const d of [-1, 1]) {

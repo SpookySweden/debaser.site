@@ -3953,9 +3953,9 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   return best;
 }
 
-/** Every galaxy of the web on the screen, where it is drawn now, and its zoom (0 on the far map, where one is a cell or two); nothing with PARALLEL's panes, or while the universe is drawn small. */
-export function eachGalaxySeen(state: CyclicalState, env: EngineEnv, each: (dot: number, x: number, y: number, zoom: number) => void): void {
-  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+/** Every galaxy of the web on the screen, where it is drawn now, and its zoom (0 on the far map, where one is a cell or two); nothing with PARALLEL's panes, or while the universe is drawn small. Gives back how many cells the whole universe covers here (0: near, or not drawn). */
+export function eachGalaxySeen(state: CyclicalState, env: EngineEnv, each: (dot: number, x: number, y: number, zoom: number) => void): number {
+  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return 0;
   const { rails, cycle } = state;
   if (isDeep(state.root.cam)) {
     const view = liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state));
@@ -3963,7 +3963,7 @@ export function eachGalaxySeen(state: CyclicalState, env: EngineEnv, each: (dot:
     if (MEET.on) pairsInto(placed, state, view, MARGIN);
     if (TORN.on) tornInto(placed, state, view);
     for (let n = 0; n < placed.n; n += 1) each(placed.dot[n], placed.x[n], placed.y[n], placed.zoom[n]);
-    return;
+    return 0;
   }
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, env.w / 2, env.h / 2);
@@ -3974,6 +3974,7 @@ export function eachGalaxySeen(state: CyclicalState, env: EngineEnv, each: (dot:
     const y = env.h / 2 + nearOn(rails.matterY[i] - at.y, H) * view.s;
     if (y >= 0 && y < env.h) each(i, x, y, 0);
   }
+  return W * view.s * H * view.s;
 }
 
 /**

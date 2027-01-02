@@ -13,7 +13,7 @@ const PLANTS = {
   'green before it lights': [2, MAP, 'const alight = f >= lives.starts[i] && ', 'const alight = '],
   'green in what was swallowed': [2, MAP, ' && f < lives.end[i] && matterIn[i] !== 1', ''],
   'marks on the silent': [4, MAP, '    if (much < 0.5) return;\n', '    if (much < 0) return;\n'],
-  'a mark that carries no number': [4, MAP, '** MAP_LIFE.curve;', '** 0;'],
+  'rich and poor alike': [4, MAP, 'markOf(round[y * w + x] / average)', 'MAP_LIFE.full'],
   'marks that stay': [4, MAP, 'if (!LIFE.on || !marks) return;', 'if (!LIFE.on) return;'],
   'the hover by another moment': [5, MAP, '`ABOUT ${roundly(green)} GREEN WORLDS`', '`ABOUT ${roundly(green * 2)} GREEN WORLDS`'],
 };
@@ -39,6 +39,7 @@ const [w, h, N] = [400, 225, 420];
 const s = story({ plant, w, h, N });
 const [GA, LM, SW, C, O, G, BH, B, LY, P, H, F, W, SN, SF, S] = ['../life/galaxies', 'cyclical/life-map', 'cyclical/life-switch', 'cyclical/cosmology', 'cyclical/dive', 'cyclical/galaxies', 'cyclical/book-held', 'cyclical/book', 'starfieldplus/layers', 'starfieldplus/terrain/planet', 'cyclical/home-arrival', 'cyclical/fate', '../life/worlds', 'starfieldplus/sun-now', 'cyclical/sun-fate', 'cyclical/sim'].map((name) => s.lib(`${name}.ts`));
 const say = (state, word) => s.E.action(state, word, s.values, s.env);
+const kindOfIn = (state, dot) => G.specOfDot(state.cosmos.cycle, state.cosmos.cycle.matter, dot, G.galaxySeed(0, N, state.cosmos.cycle.matter, dot)).kind;
 const q = (list, share) => [...list].sort((a, b) => a - b)[Math.floor(list.length * share)];
 const of = (meters, id) => meters.find((each) => each.id === id)?.value;
 
@@ -89,8 +90,16 @@ if (asked(4)) {
   S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y), inside = (cx, cy) => cx >= 0 && cy >= 0 && cx < w && cy < h; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); if (fate.ignite < 0.85 && state.cosmos.rails.f < fate.swallow && GA.greenAbout(kindOf(dot), years - C.yearsAt(fate.ignite)) >= 0.5) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { if (inside(px + dx, py + dy)) living.add((py + dy) * w + px + dx); } else if (inside(px, py)) dark.add(py * w + px); });
   const changed = on.reduce((list, c, i) => (c !== plain[i] ? [...list, i] : list), []);
   ok(changed.length > 50 && changed.every((i) => living.has(i)), `${changed.length} cells are marked, every one at a galaxy with green worlds (${changed.filter((i) => !living.has(i)).length} astray; ${dark.size} cells hold one without)`);
-  const marks = [1, 20, 60, 130, 300, 900].map((much) => LM.markOf(much, 130));
-  ok(marks[0] === 0 && marks.every((v, n) => n === 0 || v >= marks[n - 1]) && marks[2] < 0.25 && marks[4] > marks[2] * 3 && marks[5] === LM.MAP_LIFE.full, `the mark carries the number: 1, 20, 60, 130, 300 and 900 green worlds in a cell, beside a richest galaxy of 130: ${marks.map((v) => v.toFixed(2)).join(', ')}`);
+  // A full map: how strongly each living galaxy's own cell was changed, against how much lives round it.
+  const full = s.begin(0.4), bare = s.draw(full), rich = bare.slice(), pal = { ...s.palette };
+  say(full, SW.LIFE_SAYS.marked);
+  LM.drawLifeMap(full.cosmos, true, rich, pal, s.env);
+  const near = new Float32Array(w * h), ours = [], green = (dot) => GA.greenAbout(kindOfIn(full, dot), C.yearsAt(full.cosmos.rails.f) - C.yearsAt(F.fateOf(O.lifeOf(full.cosmos, dot).fate).ignite));
+  S.eachGalaxySeen(full.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y), fate = F.fateOf(O.lifeOf(full.cosmos, dot).fate); if (px < 0 || py < 0 || px >= w || py >= h || !(fate.ignite < full.cosmos.rails.f) || full.cosmos.rails.f >= fate.swallow) return; const much = green(dot); near[py * w + px] += much; ours.push(py * w + px); });
+  const about = (i) => { const [cx, cy] = [i % w, Math.floor(i / w)]; let sum = 0; for (let y = Math.max(0, cy - 5); y <= Math.min(h - 1, cy + 5); y += 1) for (let x = Math.max(0, cx - 5); x <= Math.min(w - 1, cx + 5); x += 1) sum += near[y * w + x]; return sum; };
+  const cellsOf = [...new Set(ours)].map((i) => ({ i, much: about(i), marked: rich[i] !== bare[i] })).sort((p, q) => p.much - q.much), tenth = Math.floor(cellsOf.length / 10), share = (list) => list.filter((one) => one.marked).length / list.length;
+  const [poor, best, all] = [share(cellsOf.slice(0, tenth)), share(cellsOf.slice(-tenth)), share(cellsOf)];
+  ok(poor === 0 && best > 0.95 && all < 0.75, `on a full map the mark says where life is rich: of the tenth of galaxies with least round them ${(poor * 100).toFixed(0)} in 100 are marked, of the richest tenth ${(best * 100).toFixed(0)}, of all ${(all * 100).toFixed(0)}`);
   ok(off.every((c, i) => c === plain[i]), 'the key puts them away: the map of today');
 }
 if (asked(5)) {
