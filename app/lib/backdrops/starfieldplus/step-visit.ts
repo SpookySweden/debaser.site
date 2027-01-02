@@ -33,6 +33,11 @@ import {
 let came = 0;
 /** INTO A GAS WORLD: how much nearer this picture may bring the world one flies to, while the flight waits for its air (`gasGrows`; null: as ever). */
 let grows: ReturnType<typeof gasGrows> = null;
+/** How many cells the world one flies to is across its radius, from where the last picture was seen. */
+function cellsOf(state: StarState, visit: Visit, values: Values): number {
+  const { camera } = state, at = visitTarget(state, visit, visitAt);
+  return (Math.max(state.w, state.h) * 0.55 * radiusOf(state, visit, values)) / Math.max(1e-9, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z));
+}
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
 export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
@@ -74,7 +79,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // (Motion off, OMEGA: there is no trip, each still picture is of the place gone to.)
   const there = env.still === true && state.features.omega;
   // (INTO A GAS WORLD: slower while its air is still growing, so that nothing goes over into another in sight.)
-  came = gasPace(state) / 60 / visit.seconds;
+  came = gasPace(state, goesIn(state, visit.system, visit.planet) ? cellsOf(state, visit, values) : 0) / 60 / visit.seconds;
   grows = gasGrows(state);
   visit.arrive = there ? 1 : Math.min(1, visit.arrive + came);
   if (there) state.outer.slip = 0;

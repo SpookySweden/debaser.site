@@ -165,22 +165,22 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
  */
 export const HOLDS = { full: 0.025, quick: 4, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.3 };
 const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
-/** How large the world one goes to stood in the last picture. */
+/** How large the world one goes to was drawn in the last picture (the checks). */
 export const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
 /** While a flight is held so, or was: by how much of itself the ball may grow in this picture, as a logarithm, however the flight brings it nearer (null: it was not held). `waits`: the air isn't here yet. */
 export function gasGrows(state: StarState): { most: number; waits: boolean } | null {
   const has = state.visit === null ? undefined : SLOWED.get(state.visit);
   return has === undefined || has.waited === 0 ? null : { most: has.grow / 60, waits: has.grow < HOLDS.goes };
 }
-/** The share of its pace the flight goes on by in this step. */
-export function gasPace(state: StarState): number {
+/** The share of its pace the flight goes on by in this step. `r`: how many cells the world is across its radius from where one is, drawn as a ball yet or not: held only once it is one, it had grown too far by then. */
+export function gasPace(state: StarState, r: number): number {
   const { visit, clock } = state;
   if (visit === null || visit.arrive >= 1 || visit.planet < 0 || !goesIn(state, visit.system, visit.planet)) return 1;
   const one = gasKnown(state.systems, visit.system, visit.planet), skin = one === null ? null : hereOf(one.key);
   let has = SLOWED.get(visit);
   if (has === undefined) SLOWED.set(visit, (has = { pace: 1, grow: HOLDS.quick, waited: 0, r: 0, arrive: visit.arrive }));
   const done = (skin !== null && clock - (came.get(skin) ?? clock) >= COMES) || has.waited >= HOLDS.most || !canGrow();
-  const r = STOOD.of === one && Math.abs(clock - STOOD.at) < 0.5 ? STOOD.r : 0, near = Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, r / (HOLDS.full * state.w))) / Math.log(16)));
+  const near = Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, r / (HOLDS.full * state.w))) / Math.log(16)));
   const way = visit.arrive - has.arrive, steep = r > 0 && has.r > 0 && way > 0 ? Math.max(0, Math.log(r / has.r)) / way : 0;
   Object.assign(has, { r, arrive: visit.arrive });
   if (done && has.waited === 0) return 1;
