@@ -33,7 +33,7 @@ export default function GameTile({ mark }: { mark: ReactNode }) {
         </span>
       </button>
       <button type="button" onClick={askToCloseGame} aria-label={`CLOSE ${title}`} title={`CLOSE ${title}`} className="dock-game-close key text-label" data-dock-game-close="" {...explain(`Closes ${title}: the background and the site are as they were before it.`)}>
-        ×
+        [ CLOSE ]
       </button>
       </span>
       <span aria-hidden="true" className="dock-lit" data-on="true" />

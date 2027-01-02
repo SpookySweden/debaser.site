@@ -442,6 +442,7 @@ const parts = {
     const says = () => game().evaluate(() => document.getElementById('says').textContent);
     /** (Software drawing takes its time over a picture: it is asked until it says so.) */
     const goesOn = () => game().waitForFunction(() => document.getElementById('says').textContent !== 'PAUSED', null, { timeout: 10_000 }).then(() => true, () => false);
+    const waits = () => game().waitForFunction(() => document.getElementById('says').textContent === 'PAUSED', null, { timeout: 10_000 }).then(() => true, () => false);
     const where = () => game().evaluate(() => globalThis.ROUNDS.look().player(0)[1]);
     const inFrame = () => page.evaluate(() => document.activeElement?.hasAttribute('data-game-frame') ?? false);
     say(await inFrame(), 'the game has the keyboard without a click');
@@ -454,7 +455,7 @@ const parts = {
     await page.keyboard.press('Escape');
     say(await until(page, 'settings'), 'ESC from inside the frame: its settings');
     await sleep(500);
-    say((await says()) === 'PAUSED', 'alone, it waits and says PAUSED', await says());
+    say(await waits(), 'alone, it waits and says PAUSED', await says());
     say((await page.locator('[data-dock-window="game"] [data-game-offer]').count()) >= 8, 'its own settings are listed', await page.locator('[data-dock-window="game"]').innerText());
     await page.screenshot({ path: join(SHOTS, '6-rounds-settings.png') });
     const sound = () => page.locator('[data-dock-window="game"] [data-game-offer="sound"] button').innerText();
@@ -470,7 +471,7 @@ const parts = {
     await page.keyboard.press('Tab');
     say(await until(page, 'away', false), 'TAB from inside the frame: the site');
     await sleep(400);
-    say((await says()) === 'PAUSED' && !(await inFrame()), 'it waits under it, and the site has the keyboard');
+    say((await waits()) && !(await inFrame()), 'it waits under it, and the site has the keyboard');
     const stood = await where();
     await page.keyboard.down('d');
     await sleep(400);
