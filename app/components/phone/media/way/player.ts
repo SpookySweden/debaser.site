@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { closeFloatingIfMine, floatingClock, playCount, playFloating, subscribeToFloatingClock } from '../../../../lib/ui/floating-player';
+import { addressForViewer } from '../../../../lib/web/embed-language';
 import { EMBED_SOURCE_SANDBOX, embedUrl } from '../../../../lib/web/embed-sources';
 import { embedTimeSource, embedWithPlace, type TimeSource } from '../../../../lib/web/embed-time';
 import { WEB_EMBED_SANDBOX } from '../../../../lib/web/official-embed';
@@ -21,7 +22,7 @@ export const PLAYERS = [
 ] as const;
 export type PlayerId = (typeof PLAYERS)[number]['id'];
 
-export type Now = { thing: Watch; season?: number; episode?: number; from: number; player: PlayerId };
+export type Now = { thing: Watch; season?: number; episode?: number; from: number; player: PlayerId; /** Begun again, the how manieth time: for another language. */ again?: number };
 export const playIdOf = (now: Now) => `way:${now.thing.id}${now.season === undefined ? '' : `:${now.season}:${now.episode}`}`;
 
 /** The address of a film in one player: told to start by itself, and where to go on. */
@@ -30,7 +31,8 @@ function filmAddress(now: Now): string | null {
   if (thing.tmdb === undefined) return null;
   const plain = embedUrl(player, thing.kind === 'show' ? 'tv' : 'movie', thing.tmdb, season, episode);
   if (plain === null) return null;
-  const url = new URL(plain);
+  // (With the subtitles one chose: player 1 takes them in its address.)
+  const url = new URL(addressForViewer(plain));
   if (player === 'vidsrc') url.searchParams.set('autoplay', '1');
   if (player === 'vidlink') url.searchParams.set('autoplay', 'true');
   if (from >= 30 && player === 'vidsrc') url.searchParams.set('startAt', String(Math.floor(from)));
@@ -65,6 +67,12 @@ export function startWatching(now: Now): boolean {
   return true;
 }
 
+/** The same once more from where it is, as the address must change for another language. */
+export function begunAgain(now: Now): Now {
+  const said = floatingClock();
+  return { ...now, from: said !== null && said.seconds > now.from ? said.seconds : now.from, again: (now.again ?? 0) + 1 };
+}
+
 export const stopWatching = (now: Now) => closeFloatingIfMine(playIdOf(now));
 
 const noClock = () => null;
@@ -77,7 +85,7 @@ const patience = (now: Now) => (now.thing.kind !== 'video' && now.thing.tmdb !==
  */
 export function usePlaying(now: Now | null): 'coming' | 'runs' | 'stands' {
   const clock = useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
-  const id = now === null ? null : `${playIdOf(now)}:${now.player}`;
+  const id = now === null ? null : `${playIdOf(now)}:${now.player}:${now.again ?? 0}`;
   const [late, setLate] = useState<string | null>(null);
   const [ran, setRan] = useState<string | null>(null);
   const moving = now !== null && clock !== null && clock.play === playCount() && clock.seconds > now.from + 0.4 && !clock.paused;

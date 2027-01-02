@@ -44,7 +44,7 @@ const film = (n, type = 'movie') => ({
   id: `media:tmdb-${type}-${n}`, platform: 'kino', externalId: `tmdb-${type}-${n}`, kind: 'video', url: `https://www.themoviedb.org/${type}/${n}`, canonicalUrl: `https://www.themoviedb.org/${type}/${n}`,
   title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}${n % 5 === 0 ? ' with a name so long that it needs two lines and more' : ''}`, publishedAt: `${1960 + ((n * 7) % 66)}-05-01T00:00:00.000Z`, fetchedAt: '2027-01-01T00:00:00.000Z',
   thumbnailUrl: `https://image.tmdb.org/t/p/w342/${type}${n}.jpg`,
-  media: { type, tmdbId: n, copies: [], details: { title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}`, date: `${1960 + ((n * 7) % 66)}-05-01`, overview: 'Somebody wants something, somebody else does not want them to have it, and by the end neither is who they were. '.repeat(1 + (n % 3)), genres: [GENRES[n % 6], GENRES[(n + 2) % 6]], ...(type === 'movie' ? { runtimeMinutes: 80 + (n % 70) } : { seasons: [{ season: 1, episodes: n % 20 === 1 ? 900 : 8 }, { season: 2, episodes: 10 }] }) } },
+  media: { type, tmdbId: n, copies: [], details: { title: `${type === 'movie' ? 'Film' : 'Series'} number ${n}`, date: `${1960 + ((n * 7) % 66)}-05-01`, overview: 'Somebody wants something, somebody else does not want them to have it, and by the end neither is who they were. '.repeat(1 + (n % 3)), genres: [GENRES[n % 6], GENRES[(n + 2) % 6]], language: n % 2 === 1 ? 'fr' : 'en', ...(type === 'movie' ? { runtimeMinutes: 80 + (n % 70) } : { seasons: [{ season: 1, episodes: n % 20 === 1 ? 900 : 8 }, { season: 2, episodes: 10 }] }) } },
 });
 const clip = (n, place = 'youtube') => ({
   id: `${place}:clip${n}`, platform: place, externalId: `clip${n}`, kind: 'video', url: `https://www.youtube.com/watch?v=clip${n}`, canonicalUrl: `https://www.youtube.com/watch?v=clip${n}`,
@@ -254,6 +254,15 @@ async function hold(browser) {
   ok('the player has its picture', await has(page, 'iframe[src^="https://vidsrc.sh/embed/movie/"], iframe[src^="https://vidlink.pro/movie/"]'));
   await sleep(1400);
   ok('a film that stands says what to press, at once', (await page.locator('.way-show-says').textContent())?.includes('Press ▶') === true);
+  const tongue = () => page.locator('.way-tongues p').textContent();
+  const plain = await tongue();
+  await page.locator('.way-tongues select').selectOption('nl');
+  await sleep(500);
+  await page.screenshot({ path: join(OUT, `${THEME}-${WIDTH}-tongues.png`) });
+  ok('it says in what language it was made, and its subtitles can be chosen', plain?.startsWith('Made in French. Subtitles: list inside its player.') === true && (await tongue()) === 'Made in French. Subtitles: starts in Dutch, if it has it. Sound: not said.' && (await has(page, 'iframe[src*="ds_lang=nl"][src*="autoplay=1"]')), `${plain} > ${await tongue()}`);
+  await page.locator('.way-players button').nth(1).tap();
+  await sleep(400);
+  ok('another player says its own', (await tongue())?.includes('list inside its player') === true && !(await has(page, 'iframe[src*="ds_lang"]')), await tongue());
   await page.goBack();
   await sleep(500);
   ok("the phone's back leads to the list", !(await has(page, '.way-show')) && (await has(page, '.way-flip, .way-film')));
@@ -347,7 +356,7 @@ async function hold(browser) {
   ok('ALL holds films, series and videos', (await has(page, '.way-film')) && (await has(page, '.way-tube')));
   const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth));
   ok('nothing sideways', wide.every((each) => each <= 0), wide.join(','));
-  const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.way button, .way select, .disc-foot button')].filter((each) => each.offsetParent !== null).map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h > 0 && h < 44));
   ok('every key 44 px', small.length === 0, JSON.stringify(small.slice(0, 4)));
   const moved = await page.evaluate(() => window.__moved);
   ok('nothing jumps as covers and lists arrive', moved < 0.05, `${moved.toFixed(3)} ${(await page.evaluate(() => window.__what)).slice(0, 8).join(' | ')}`);

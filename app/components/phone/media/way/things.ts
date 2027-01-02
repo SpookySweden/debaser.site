@@ -16,6 +16,8 @@ export type Watch = {
   since?: string;
   words: string[];
   tmdb?: number;
+  /** The language it was made in, where TMDB says. */
+  language?: string;
   seasons?: { season: number; episodes: number }[];
   embed?: string;
   url: string;
@@ -66,6 +68,7 @@ export function toWatch(item: WebItem): Watch {
     ...(kind === 'video' && item.publishedAt ? { since: item.publishedAt } : {}),
     words: (details?.genres ?? []).map((word) => word.toLowerCase()).slice(0, 5),
     ...(item.media?.tmdbId !== undefined ? { tmdb: item.media.tmdbId } : {}),
+    ...(kind !== 'video' && (details?.language ?? item.language) ? { language: details?.language ?? item.language } : {}),
     ...(details?.seasons ? { seasons: details.seasons.filter((each) => each.season >= 1 && each.episodes > 0) } : {}),
     ...(item.embedUrl ? { embed: item.embedUrl } : {}),
     url: item.canonicalUrl,
