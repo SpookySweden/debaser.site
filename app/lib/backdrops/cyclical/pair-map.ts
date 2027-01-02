@@ -11,7 +11,7 @@ import { wordCells, wordWidth } from './map-words';
 import { aheadOf, apartAt, burstAt, drawLeft, drawPair, freePair, LOOK } from './pair-draw';
 import { ease, hostOf, MAKE, makePair, planPair, UNIT, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
-import { mapSpread, massPlace } from './drawing-out';
+import { mapSpread, massPlace, seenAt } from './drawing-out';
 import { foldOn, wayOn } from './sheet';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
@@ -257,7 +257,7 @@ function settle(state: CyclicalState, meet: Meet): void {
   now.dx = way[0] - first[0] * now.still;
   now.dy = way[1] - first[1] * now.still;
   [meet.host, meet.visitor].forEach((dot, q) => {
-    const own = { x: rails.matterX[dot], y: rails.matterY[dot] };
+    const own = seenAt(rails, dot);
     if (meet.starts !== null && rails.matterIn[dot] !== 1) {
       // (MEDIUM, LOW: from this DETAIL's dot to where HIGH has it by the first pass, and back before its hole takes it.)
       const stands = highPlaceAt(cycle, meet.starts[q], rails.t);
