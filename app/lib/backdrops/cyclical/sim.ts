@@ -29,7 +29,7 @@ import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep'
 import { seeRings } from './ring-inks';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, pulseOutward, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, realNow, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, LATTICES, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
@@ -65,7 +65,7 @@ export { DISC, discOf } from './rim-look';
  * own time is laid over it (`./sandbox.ts`), and the realm's pulse stays on it whatever SANDBOX does. `perf`: what AUTO's ladder
  * times a frame with.
  */
-export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: (): number => Date.now() };
+export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: realNow };
 
 /**
  * The camera on the cosmos (SPEC-starfield-3, push 1): the middle of the screen in universe units, and the zoom (1: the whole

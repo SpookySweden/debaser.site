@@ -1,6 +1,6 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { omegaDoor } from './cyclical/block-door';
-import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
+import { HOUR, CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
@@ -186,7 +186,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       return;
     }
     if (message.type === 'shared') {
-      CYCLICAL_CLOCK.real = () => Date.now() + message.off;
+      HOUR.off = message.off;
       if (message.news !== null) hear(message.news);
       else unheard((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
       return;

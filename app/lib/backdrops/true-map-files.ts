@@ -1,5 +1,5 @@
 import { blockAsked } from './cyclical/block-words';
-import { CYCLE_MINUTES, cycleAt, keepPin, PINNED, universeMs } from './cyclical/cycle';
+import { CYCLE_MINUTES, cycleAt, keepPin, PINNED, realNow, universeMs } from './cyclical/cycle';
 import { KEPT, putTable, TRUE_MAP, trueMapAsked } from './cyclical/true-map';
 import { drawnValues } from './theme';
 
@@ -21,7 +21,7 @@ const minutesNow = (): number => {
 const heedKnob = (): void => keepPin(minutesNow(), Date.now());
 const universeNow = (): number => {
   heedKnob();
-  return cycleAt(universeMs(Date.now()), minutesNow()).n;
+  return cycleAt(universeMs(realNow()), minutesNow()).n;
 };
 
 /** Whether this tab shows the true map; pins it the first time it is asked. (Once asked for it stays, whatever a window does to the address. With THE BLOCK on too the map is a cut of the block, and has no table.) */

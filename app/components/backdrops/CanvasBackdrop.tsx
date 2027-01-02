@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
-import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
+import { CYCLE_EPOCH, HOUR, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
 import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
@@ -414,13 +414,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (together) {
       shared = openLine(
         (news, off) => {
+          // (OMEGA's own words, on the page, go by the same hour.)
+          HOUR.off = off;
           if (thread !== null) tell({ type: 'shared', news, off });
-          else {
-            // (Drawn on the page itself: the sky's clock is here, and its file with it already.)
-            void import('../../lib/backdrops/cyclical/sim').then(({ CYCLICAL_CLOCK }) => void (CYCLICAL_CLOCK.real = () => Date.now() + off));
-            if (news !== null) hear(news);
-            else unheard((Date.now() + off - CYCLE_EPOCH) / 1000);
-          }
+          else if (news !== null) hear(news);
+          else unheard((Date.now() + off - CYCLE_EPOCH) / 1000);
         },
         (id) => (thread !== null ? tell({ type: 'unshared', id }) : refused(id)),
         () => landLine(cornerWords()),
