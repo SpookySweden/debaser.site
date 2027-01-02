@@ -26,11 +26,11 @@ const CALL = `${AFTER}      // (A galaxy that is large against its hole falls wi
       }
 `;
 /** The call put in; \`more\`: [file, from, to] of a planted fault. */
-const edit = (more = null) => (file, text) => {
+const edit = (more = null, last = null) => (file, text) => {
   const name = file.replace(/\\/g, '/').split('/').pop();
   if (name === MAP && !text.includes("from './whole-fall'")) { if (text.split(AFTER).length !== 2) throw new Error('the place has moved'); text = text.replace(AFTER, () => CALL).replace("import { ", "import { fallsWhole, layWhole, WHOLE_FALL } from './whole-fall';\nimport { "); }
   if (more !== null && name === more[0]) { if (text.split(more[1]).length !== 2) throw new Error(`not there once: ${more[1]}`); text = text.replace(more[1], () => more[2]); }
-  return text;
+  return last === null ? text : last(file, text);
 };
-function open(body, N, M, more = null) { const p = kit.page(true, N, M, edit(more)); p.own.lib('cyclical/whole-fall.ts').WHOLE_FALL.on = body; return p; }
+function open(body, N, M, more = null, last = null) { const p = kit.page(true, N, M, edit(more, last)); p.own.lib('cyclical/whole-fall.ts').WHOLE_FALL.on = body; return p; }
 module.exports = { ...kit, open };
