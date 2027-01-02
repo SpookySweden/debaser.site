@@ -24,7 +24,7 @@ const LUT = 33;
 /** What one thing to draw takes: place, size, turn, colour with its strength, kind. */
 const EACH = 10;
 const MOST = 4096;
-const [RECT, DISC, PICTURE, LINE, TAIL, PIE, FRAME, RING] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [RECT, DISC, PICTURE, LINE, TAIL, PIE, FRAME, RING, OVAL] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** Added to a kind: what is seen in it is the shapes inside the map, and the colour lies over that. */
 const WINDOW = 10;
 
@@ -81,10 +81,12 @@ void main() {
   else if (shape == 4.0) { float x = 0.5 - at.x / whole.x; float w = x < 0.359 ? mix(1.0, 0.351, x / 0.359) : 0.351 * max(1.0 - (x - 0.359) / 0.34, 0.0); cover = clamp((h.y * w - abs(at.y)) / dot_ + 0.5, 0.0, 1.0) * step(0.0, x); }
   else if (shape == 5.0) { cover = clamp((h.x - length(at)) / dot_ + 0.5, 0.0, 1.0) * step(fract(atan(at.x, at.y) / 6.2831853 + 1.0), part); }
   else if (shape == 6.0) cover = box(at, h) * (1.0 - box(at, h * 0.766));
+  else if (shape == 8.0) { float r = length(at / h); cover = clamp((1.0 - r) * r / max(length(at / (h * h)), 1e-4) / dot_ + 0.5, 0.0, 1.0); }
   else { float r = length(at); cover = clamp((h.x - r) / dot_ + 0.5, 0.0, 1.0) * clamp((r - h.x + h.y) / dot_ + 0.5, 0.0, 1.0); }
   float strength = paint.a;
   if (what >= 10.0) { c = mix(texture(inside, gl_FragCoord.xy / screen).rgb, c, paint.a); strength = 1.0; }
-  colour = vec4(c, cover * strength);
+  // The game cuts light at 1 before its glow is made (measured in the real one, 2 January 2027): gold, and no red halo.
+  colour = vec4(min(c, 1.0), cover * strength);
 }`;
 /** What lies in the shadow of two edges, the light being a disc: how much of it each edge hides. */
 const SHADOW_VERTEX = `#version 300 es
@@ -387,11 +389,19 @@ export async function makeLook(canvas) {
 
   /** What each player's hands, health bar and face remember from one picture to the next. */
   const limbs = [0, 1, 2, 3].map(() => null);
+  /** What is drawn after the limbs: the bodies, and over the walls the health bars. */
+  let [bodies, bars] = [[], []];
+  /** HealthHandler: who is hurt turns white, 0.85 as written, and the triangles that come after bring the colour back. */
+  const FLASH = 0.1;
+  const WHITE = [0.85, 0.85, 0.85];
   function drawPlayer(numbers, number, time) {
     const [up, x, y, radius, health, hx, hy, kx, ky, fx, fy, gx, gy, gunX, gunY, wayX, wayY, bullets, reloaded, blocking, back, , , most] = numbers;
     if (!up) { limbs[number] = null; return; }
     const skin = SKINS[number], scale = radius / 0.53, thick = 0.1 * scale;
-    const was = limbs[number] ??= { x, y, hands: [[x - scale, y], [x + scale, y]], bar: [x, y, 0, 0], left: health, lost: health, since: 1 };
+    const was = limbs[number] ??= { x, y, hands: [[x - scale, y], [x + scale, y]], bar: [x, y, 0, 0], left: health, lost: health, since: 1, flash: 1 };
+    was.flash += time;
+    if (health < was.left - 1e-4 && was.flash > FLASH) { was.flash = 0; for (const one of facets[number]) one.colour = WHITE; }
+    const pale = Math.max(1 - was.flash / FLASH, 0), gun = linear(WHITE).map((n, i) => skin[i] + (n - skin[i]) * pale);
     const moved = time > 0 ? [(x - was.x) / time, (y - was.y) / time] : [0, 0];
     [was.x, was.y] = [x, y];
     if (Math.hypot(...moved) > 250) { was.hands = [[x - scale, y], [x + scale, y]]; was.bar = [x, y, 0, 0]; }
@@ -413,13 +423,15 @@ export async function makeLook(canvas) {
         if (back < 1) put(PIE, end[0], end[1], 0.32 * scale, 0.32 * scale, back, SHIELD);
       }
     }
-    putPicture(`skin${number}`, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, [1, 1, 1]);
-    putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
+    bodies.push(() => {
+      putPicture(`skin${number}`, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, [1, 1, 1]);
+      putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
+    });
     // The gun: a barrel and a handle; then what is left in it, or how far it is loaded.
     const mirror = gunX - 0.1 < x ? -1 : 1, turn = Math.atan2(wayY, wayX);
     const on = (aside, along) => [gunX + wayX * along - wayY * aside * mirror, gunY + wayY * along + wayX * aside * mirror];
-    put(RECT, ...on(0.15, 0.4), 0.64, 0.15, turn, skin);
-    put(RECT, ...on(-0.01, 0.12), 0.352, 0.15, turn - mirror * (Math.PI / 2 + 0.26), skin);
+    put(RECT, ...on(0.15, 0.4), 0.64, 0.15, turn, gun);
+    put(RECT, ...on(-0.01, 0.12), 0.352, 0.15, turn - mirror * (Math.PI / 2 + 0.26), gun);
     if (reloaded < 1) { put(PIE, ...on(0.72, 0.44), 0.5, 0.5, reloaded, AMMO); }
     else for (let i = 0; i < Math.min(bullets, 24); i += 1) put(RECT, ...on(0.55 + Math.floor(i / 4) * 0.2, 0.44 + (i % 4 - (Math.min(most, 4) - 1) / 2) * 0.2), 0.16, 0.16, turn, AMMO);
     if (blocking) put(RING, x, y, 3.6 * radius, 0.12, 0, SHIELD.map((n) => n * 3));
@@ -431,8 +443,10 @@ export async function makeLook(canvas) {
     was.left = health; was.since += time;
     if (was.since > 0.5 || health > was.lost) was.lost += (health - was.lost) * (1 - Math.exp(-15 * time));
     const [bx, by, wide, high] = [bar[0], bar[1] + 0.851 * scale, 1.376 * scale, 0.092 * scale];
-    put(RECT, bx, by, 1.466 * scale, 0.182 * scale, 0, BAR.back);
-    for (const [part, colour] of [[was.lost, BAR.lost], [health, BAR.left]]) { const full = Math.min(Math.max(part, 0), 1); put(RECT, bx - wide * (1 - full) / 2, by, wide * full, high, 0, colour); }
+    bars.push(() => {
+      put(RECT, bx, by, 1.466 * scale, 0.182 * scale, 0, BAR.back);
+      for (const [part, colour] of [[was.lost, BAR.lost], [health, BAR.left]]) { const full = Math.min(Math.max(part, 0), 1); put(RECT, bx - wide * (1 - full) / 2, by, wide * full, high, 0, colour); }
+    });
   }
 
   let [ground, rounds] = [[], []];
@@ -533,26 +547,32 @@ export async function makeLook(canvas) {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     told = { view, screen: [wide, high], dot_: 1 / unit, inside: inside.texture };
     if (choosing) drawChooser(seen.picker, choosing, time);
-    else drawPlay(seen, time);
-    effects?.({ put, line, kinds: { RECT, DISC, LINE, RING }, skins: SKINS });
+    else drawPlay(seen, time, effects);
     send();
     glowAndGrade(main, [fullWide, fullHigh], jolt);
   }
 
   /** The map, what moves on it, and everybody on it. */
-  function drawPlay(seen, time) {
+  function drawPlay(seen, time, effects) {
+    const kit = { put, line, kinds: { RECT, DISC, OVAL, RING }, skins: SKINS };
     for (let i = 0; i < seen.ropes; i += 1) { const [ax, ay, bx, by, chain] = seen.rope(i); if (chain) line(ax, ay, bx, by, 0.2, CHAIN, 1); else line(ax, ay, bx, by, 0.1, ROPE, 0.549); }
     for (let i = 0; i < seen.things; i += 1) { const [kind, x, y, , w, h] = seen.thing(i); if (kind >= 10 && kind < 14) { const size = (h || 2 * w) * 1.37; putPicture('saw', x, y, size, size, turned, SAW); } }
     for (let i = 0; i < seen.things; i += 1) { const [kind, x, y, turn, w, h] = seen.thing(i); if (kind === 8 || kind === 9) put(RECT, x, y, w, h, turn, BEHIND); }
-    for (const [x, y, w, h, turn] of ground) put(WINDOW + RECT, x, y, w, h, turn, WOOD, 0);
-    for (const [x, y, radius] of rounds) put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, WOOD, 0);
-    for (let i = 0; i < seen.things; i += 1) { const thing = seen.thing(i); if (thing[0] !== 8 && thing[0] !== 9) drawThing(thing); }
+    // The game's layers, as its recording shows them: smoke, arms and guns and bullets, fire, bodies, and the walls over all of it.
+    effects?.(kit, true);
+    [bodies, bars] = [[], []];
     for (let i = 0; i < seen.count; i += 1) drawPlayer(seen.player(i), i, time);
     for (let i = 0; i < seen.shots; i += 1) {
       const [, x, y, vx, vy, radius] = seen.bullet(i), fast = Math.hypot(vx, vy), long = Math.max(fast * 0.03, radius * 2), turn = Math.atan2(vy, vx);
       put(TAIL, x - Math.cos(turn) * long / 2, y - Math.sin(turn) * long / 2, long, radius * 1.1, turn, TRAIL);
       put(DISC, x, y, radius * 1.1, radius * 1.1, 0, TRAIL);
     }
+    effects?.(kit, false);
+    for (const body of bodies) body();
+    for (const [x, y, w, h, turn] of ground) put(WINDOW + RECT, x, y, w, h, turn, WOOD, 0);
+    for (const [x, y, radius] of rounds) put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, WOOD, 0);
+    for (let i = 0; i < seen.things; i += 1) { const thing = seen.thing(i); if (thing[0] !== 8 && thing[0] !== 9) drawThing(thing); }
+    for (const bar of bars) bar();
     for (let i = 0; i < seen.fields; i += 1) {
       const [what, x, y, wide] = seen.field(i), colour = FIELDS[what] ?? SHIELD;
       if (what === BOMB) { put(DISC, x, y, 2 * wide, 2 * wide, 0, colour.map((n) => n * (1 + 3 * (Math.sin(clock * 30) > 0)))); continue; }
