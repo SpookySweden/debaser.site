@@ -1,5 +1,5 @@
 /* OMEGA's picture, 1: the colours, the camera and the sizes every later part reads. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
-import { type EngineEnv, type Palette, dye, pixel, wheel } from '../engine';
+import { type EngineEnv, type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
