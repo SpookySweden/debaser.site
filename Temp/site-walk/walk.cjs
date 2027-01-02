@@ -615,7 +615,7 @@ async function fourth(browser) {
     const prompt = page.locator('[data-bar-prompt]').first();
     must(await prompt.isVisible(), 'no prompt after the drop');
     const words = short(await prompt.innerText(), 240);
-    await page.screenshot({ path: path.join(SHOTS, 'r02-prompt.png') }).catch(() => undefined);
+    await page.screenshot({ path: path.join(__dirname, '..', 'shots', 'site-walk', 'r02-prompt.png') }).catch(() => undefined);
     await prompt.locator('[data-bar-prompt-key]').first().click();
     await page.waitForTimeout(1500);
     return words;
@@ -709,6 +709,94 @@ async function fourth(browser) {
   await context.close();
 }
 
+/** Round 5: what round 4 left open. */
+async function fifth(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(seed, ME);
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(short(error, 160)));
+  page.setDefaultTimeout(15_000);
+  const main = async (most = 360) => short(await page.locator('main').last().innerText(), most);
+  const dockTop = async () => Math.round((await page.locator('[data-dock-key="media"]').first().boundingBox())?.y ?? -1);
+
+  await step(page, 'S08 the arrow, the pointer away, the foot', async () => {
+    await go(page, '/forum', 'button:has-text("+ NEW POST")');
+    await page.waitForTimeout(1500);
+    const before = await dockTop();
+    await page.locator('[data-dock-hide]').first().click();
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(3000);
+    const away = await dockTop();
+    await page.screenshot({ path: path.join(__dirname, '..', 'shots', 'site-walk', 's08-away.png') });
+    await page.mouse.move(700, 899);
+    await page.waitForTimeout(2500);
+    const back = await dockTop();
+    await page.locator('[data-dock-hide]').first().click().catch(() => undefined);
+    must(away === -1 || away >= 900, `still on the screen: top ${before}, ${away}, ${back}`);
+    return `top of the MEDIA key: ${before}, pointer away ${away}, at the foot ${back}`;
+  });
+  await step(page, 'MB25 the order of a search', async () => {
+    await go(page, '/media?q=mock', 'li[data-view]');
+    await page.waitForTimeout(3000);
+    const order = () => page.locator('li[data-view]').evaluateAll((list) => list.slice(0, 5).map((row) => (row.textContent ?? '').match(/MOCK [A-Z]+ \d+/)?.[0] ?? (row.textContent ?? '').trim().slice(0, 18)).join(','));
+    await page.getByRole('button', { name: /OPTIONS/ }).first().click();
+    await page.waitForTimeout(800);
+    await page.locator('[data-order-toggle]').first().click();
+    await page.waitForTimeout(800);
+    const panel = page.locator('[data-order-panel]').first();
+    const offered = short(await panel.innerText(), 260);
+    const seen = [await order()];
+    for (const name of [/NEWEST|DATE/i, /REVERSE|OLDEST|TURN/i]) {
+      const key = panel.getByRole('button', { name }).first();
+      if ((await key.count()) === 0) { seen.push(`no key ${name}`); continue; }
+      await key.click();
+      await page.waitForTimeout(5000);
+      seen.push(`${await order()} (${page.url().replace(BASE, '')})`);
+    }
+    return `${offered}; ${seen.join(' // ')}`;
+  });
+  await step(page, 'MB02 MB03 a book page: its copies, MARK AS READ', async () => {
+    await go(page, '/media/book/books:OL138052W');
+    await page.waitForTimeout(12_000);
+    const first = await main(420);
+    const key = page.getByRole('button', { name: /MARK AS READ/i }).first();
+    await key.click();
+    await page.waitForTimeout(1500);
+    const marked = short(await page.locator('main').last().innerText(), 2000).match(/.{0,40}(MARKED|READ ✓|✓ READ|READ ON|NOT READ).{0,40}/)?.[0] ?? 'no word';
+    await go(page, '/read');
+    await page.waitForTimeout(4000);
+    return `${first}; after the press: ${marked}; READ: ${await main(260)}`;
+  });
+  await step(page, 'MB04 the book opened in the reader', async () => {
+    await go(page, '/media/book/books:OL138052W');
+    await page.waitForTimeout(10_000);
+    await page.locator('main a:visible, main button:visible', { hasText: /^\[? ?(▶ )?READ( HERE| NOW| IT)?( ↗)? ?\]?$/ }).first().click();
+    await page.waitForTimeout(12_000);
+    return `${page.url().replace(BASE, '')}: ${await main(300)}`;
+  });
+  await step(page, 'SA14 DISCOVER: the map of words', async () => {
+    await go(page, '/discover');
+    await page.waitForTimeout(5000);
+    return main(420);
+  });
+  await step(page, 'M15 more cards at the foot of the MEDIA window', async () => {
+    await go(page, '/forum', 'button:has-text("+ NEW POST")');
+    await page.locator('[data-dock-key="media"]').first().click();
+    await page.waitForTimeout(6000);
+    const win = page.locator('[data-dock-window="media"]').first();
+    const cards = () => win.locator('li:has(img), li:has([data-card-thumb]), article').count();
+    const before = await cards();
+    const box = await win.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let n = 0; n < 25; n += 1) await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(4000);
+    return `${before} then ${await cards()}; at the foot: ${short((await win.innerText()).slice(-200), 200)}`;
+  });
+  say(`PAGE ERRORS fifth: ${problems.length === 0 ? 'none' : [...new Set(problems)].join(' || ')}`);
+  await context.close();
+}
+
 (async () => {
   writeTones();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -718,6 +806,7 @@ async function fourth(browser) {
     if (ONLY === '' || ONLY === 'daily') await daily(browser);
     if (ONLY === '' || ONLY === 'third') await third(browser);
     if (ONLY === '' || ONLY === 'fourth') await fourth(browser);
+    if (ONLY === '' || ONLY === 'fifth') await fifth(browser);
   } finally {
     await browser.close().catch(() => undefined);
     fs.rmSync(TONES, { recursive: true, force: true });
