@@ -85,6 +85,8 @@ import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
+import { formValues, type Form } from './form-look';
+import { GALAXIES_LIVE } from './galaxies-switch';
 import { GLOW, glowOf, glowValues, type Glow } from './glow';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { gasSaid } from '../starfieldplus/gas/live';
@@ -98,7 +100,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { tellDots, allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { tellDots, allMeetings, formNow, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { DOTS_TOLD, dotsTold } from './dots-kept';
 import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
 import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
@@ -700,7 +702,10 @@ function galaxyRate(values: Values): number {
 
 /** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
 const MIST_OF = new WeakMap<Place, Glow>();
+/** GALAXIES THAT LIVE: and the shape its life has given it (`form.ts`), the same way. */
+const FORM_OF = new WeakMap<Place, Form>();
 function mistAt(place: Place, cosmos: CyclicalState, dot: number, values: Values): void {
+  if (GALAXIES_LIVE.on && dot >= 0) FORM_OF.set(place, { ...formNow(cosmos, dot) });
   if (!GLOW.on || dot < 0) return;
   const { cycle } = cosmos;
   MIST_OF.set(place, glowOf(cycle, patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), shareNow(cosmos, values), allMeetings(cycle), (m, patch) => passOf(cycle, m, patch)));
@@ -714,6 +719,8 @@ function layFor(place: Place, seed: number, values: Values): { laid: Values; age
   // (DOTS AND GLOW: how misty its gas and dust make it, where they have been asked: `mistAt`.)
   const mist = MIST_OF.get(place);
   if (GLOW.on && mist !== undefined) Object.assign(out.values, glowValues(mist));
+  const form = FORM_OF.get(place);
+  if (form !== undefined) Object.assign(out.values, formValues(form));
   // (No shooting stars or flares once a hole has it.)
   if (place.stage === 'swallowed') out.values.moments = 0;
   // (SUNS LIVE AND DIE: how many suns there are is their own lives' to say, not its age's, till a hole has them.)

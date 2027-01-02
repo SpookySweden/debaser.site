@@ -6,6 +6,13 @@ export type Form = { size: number; rag: number; arms: number; round: number };
 export const WHOLE: Readonly<Form> = { size: 1, rag: 0, arms: 1, round: 0 };
 export const newForm = (): Form => ({ ...WHOLE });
 
+/** A form's numbers as a galaxy's values carry them to its drawing (as `glowValues` its dust's; not knobs), and read back: null where there are none. */
+export const formValues = ({ size, rag, arms, round }: Form): { formSize: number; formRag: number; formArms: number; formRound: number } => ({ formSize: size, formRag: rag, formArms: arms, formRound: round });
+export function formIn(values: Readonly<Record<string, unknown>>): Form | null {
+  const { formSize: size, formRag: rag, formArms: arms, formRound: round } = values;
+  return typeof size === 'number' && typeof rag === 'number' && typeof arms === 'number' && typeof round === 'number' ? { size, rag, arms, round } : null;
+}
+
 /** A form in the steps its picture is made anew at: so many of each. `codeOf` names a step, `stepOf` is the form it stands for. */
 const STEPS = { rag: 8, arms: 5, round: 5 } as const;
 export const codeOf = ({ rag, arms, round }: Form): number => (Math.round(rag * STEPS.rag) * (STEPS.arms + 1) + Math.round(arms * STEPS.arms)) * (STEPS.round + 1) + Math.round(round * STEPS.round);

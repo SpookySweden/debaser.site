@@ -118,8 +118,8 @@ export function leftInks(left: Float32Array): Uint32Array {
   return out;
 }
 
-/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns.) */
-export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown): void {
+/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. `unborn`, GALAXIES THAT LIVE: so much of a sun isn't there yet where its galaxy is still dark.) */
+export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, unborn = 0): void {
   const { cells, n: side } = d;
   const k = side / box;
   const { gives } = out;
@@ -135,7 +135,8 @@ export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: n
     // The less glow, the fewer sorts of dot: a few great suns, some bright ones, and the rest.
     const soft = 0.32 + 0.6 * luck * luck * luck;
     const bold = luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.6 : 0.4;
-    const thins = dwarf ? 1 - glow * (1 - Math.min(1, Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) / 40)) : 1;
+    const shines = dwarf || unborn > 0 ? Math.min(1, Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) / 40) : 1;
+    const thins = (dwarf ? 1 - glow * (1 - shines) : 1) * (1 - unborn * (1 - shines));
     const much = 255 * thins * (soft + (bold - soft) * (1 - glow));
     const ink = inks[(dots.heat[n] * cools + 0.5) | 0];
     out.ink[n] = ink;
