@@ -37,6 +37,8 @@ export const ANY_SUN = {
   near: 9,
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
   passes: 0.3,
+  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), and from how many dots a picture on it is wholly so. */
+  turning: { open: 0.5, most: 6, from: 1.5 },
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
@@ -127,6 +129,21 @@ function risen(field: Field, at: number): number {
   if (!(t >= 0 && t < 1)) { RISEN.delete(field); return 1; }
   return t * t * (3 - 2 * t);
 }
+/** How bright suns are to the eye by their weight (the Sun 1): absolute magnitudes of Allen's table, between them by the weight's logarithm. */
+const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const;
+/**
+ * THE GLARE OF A GREAT SUN, in dots: one of today's suns among the crowd glares as a crowd's sun of its light does (the kernel's `lay`: how far it spills over its dot), so the greatest keep a glow from afar, the lesser the farther off one is, and the many are points.
+ * `weight`: what it was born weighing; `units`: how far off, in the galaxy's own. (1.3: what the glow's drawing is asked for to be seen so wide.)
+ */
+export function glareOf(weight: number, units: number): number {
+  let n = 1;
+  while (n < MAGNITUDES.length - 1 && MAGNITUDES[n][0] < weight) n += 1;
+  const [[w0, m0], [w1, m1]] = [MAGNITUDES[n - 1], MAGNITUDES[n]], bright = m0 + (m1 - m0) * Math.max(0, Math.min(1, Math.log(weight / w0) / Math.log(w1 / w0)));
+  const light = ((ANY_SUN.shines * 10 ** (-0.2 * bright)) / Math.max(1, units * LY_PER_UNIT)) ** LIGHT - ANY_SUN.faint;
+  if (light <= 1) return 0;
+  const r = Math.sqrt(light);
+  return 1.3 * Math.min(ANY_SUN.spill, 1.05 * r * (1 + (0.03 * (r - 1)) / (1 + 0.12 * r))) * Math.min(1, (light - 1) / 2);
+}
 /** The step a galaxy's first suns lit at. */
 const litOf = (book: { readonly from?: number }): number => book.from ?? LIT;
 /** How much of the body's light the crowd has taken over: that of its four greatest kinds, as far as they are still made. */
@@ -187,7 +204,9 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
     if (a !== b) turned = Math.max(turned, Math.abs(v));
   }
   D[30] = o[12];
-  D[20] = turned * e[12] > 0.05 ? 2 : 1;
+  const dots = turned * e[12], much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
+  D[31] = much * much * (3 - 2 * much);
+  D[20] = dots > 0.05 ? 2 : 1;
 }
 
 /** One picture's crowd, over what is there: the brighter of the two in every dot. `camera`: in the galaxy's own numbers. */
@@ -216,7 +235,9 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[24] = ANY_SUN.dust;
   P[27] = (ANY_SUN.faint + 0.02) ** (1 / LIGHT);
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
-  const D = longs(k, 1, 31);
+  P[28] = ANY_SUN.turning.open;
+  P[29] = ANY_SUN.turning.most;
+  const D = longs(k, 1, 32);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
   k.begin();

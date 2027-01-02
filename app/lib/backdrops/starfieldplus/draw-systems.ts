@@ -2,6 +2,7 @@
 import { mix } from '../engine';
 import { line } from '../starfield/sim';
 import { bloomSun } from './bloom';
+import { glareOf } from '../cyclical/any-sun';
 import { QUIET_LIGHT } from './body';
 import { bendPoint, grand, spot as bent } from './grand';
 import { EMBERS, emberOf } from './portrait';
@@ -199,7 +200,9 @@ export function drawSystems(f: DrawGas) {
     // (Which is your own goes by nearness, never by which is followed: a click on another star changes no glow.)
     const own = farNow.along > 0 ? ownSun(k) : 0;
     const about = Math.hypot(bx - camera.x, by - camera.y, bz - camera.z) * SUN_ABOUT;
-    const wide = Math.max(system.reach, 6) * bloomGear * glowBy;
+    // (EVERY SPECK A SUN: a great sun glares from afar, by its light: `glareOf`.)
+    const glare = crowd > 0 && sun !== null ? crowd * sun.light * glareOf(sun.weight, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)) : 0;
+    const wide = Math.max(Math.max(system.reach, 6) * bloomGear * glowBy, (glare * about) / (SUN_ABOUT * focal));
     const off = 1 / (1 + 11 * farNow.along);
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
     const discBy = off + (1 - off) * own;
