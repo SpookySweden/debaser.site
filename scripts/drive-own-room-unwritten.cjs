@@ -99,6 +99,19 @@ const fault = (page) => page.evaluate(() => [...document.querySelectorAll('[role
     ok('and plays in its window', (await until(() => plays(page))) === true);
     ok('one room, no more', (await mine(page)).length === 1);
     await page.screenshot({ path: join(SHOTS, '1-play.png') });
+    // Ended, and begun again: the next room is as good as the first.
+    const [first] = await mine(page);
+    await page.locator('[data-room-settings-key]').first().click();
+    await page.locator('[data-main-room-end="first"]').first().click();
+    await page.locator('[data-main-room-end="confirm"]').first().click();
+    ok('END ROOM ends it, without an error', (await until(async () => (await kept(page)).rooms.some((room) => room.id === first.id && room.endedAt !== null))) === true, await fault(page));
+    await until(async () => (await page.locator('[data-dock-window="stream"]').count()) === 0);
+    await page.locator('[data-dock-key="room"]').first().click();
+    await page.waitForSelector('[data-dock-window="stream"]');
+    await sleep(800);
+    await pressPlay(page);
+    ok('opened again, PLAY lands in the new room', (await until(async () => { const all = await kept(page); return all.queue.some((entry) => entry.roomId !== first.id && entry.mediaItemId === 'unwritten-1' && all.rooms.some((room) => room.id === entry.roomId && room.endedAt === null)); })) === true, await fault(page));
+    ok('and plays', (await until(() => plays(page))) === true);
     await context.close();
   });
   await step('2. GO LIVE IN THE COG', async () => {

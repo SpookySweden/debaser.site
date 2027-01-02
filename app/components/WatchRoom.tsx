@@ -1461,31 +1461,34 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (heldBackByDevices() || !takeLead()) return;
     const queue = read.queue;
     const crowned = hasCrown(read.crowns, me.id);
-    void repository
-      .playNow({ roomId, by: me.id, link: songLink(first), position: nextQueuePosition(queue), playIndex: nextPlayIndex(queue) })
+    void ownRoomWritten(roomId)
+      .then((to) => repository.playNow({ roomId: to, by: me.id, link: songLink(first), position: nextQueuePosition(queue), playIndex: nextPlayIndex(queue) }))
       .then(async (entry) => {
+        const to = entry.roomId;
         fromTop.current = entry.id;
         hostEntry.current = entry.id;
-        applyLocalChange(roomId, { kind: 'entry', entry });
-        applyLocalChange(roomId, { kind: 'refresh' });
-        if (rest.length === 1) await repository.addToQueue({ roomId, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, link: songLink(rest[0]) });
-        else if (rest.length > 1) await repository.addSeriesToQueue({ roomId, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, seriesTitle: first.credit || first.title, links: rest.map(songLink) });
-        if (rest.length > 0) applyLocalChange(roomId, { kind: 'refresh' });
+        applyLocalChange(to, { kind: 'entry', entry });
+        applyLocalChange(to, { kind: 'refresh' });
+        if (rest.length === 1) await repository.addToQueue({ roomId: to, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, link: songLink(rest[0]) });
+        else if (rest.length > 1) await repository.addSeriesToQueue({ roomId: to, addedBy: me.id, position: frontPosition(queue), inQueue: crowned, seriesTitle: first.credit || first.title, links: rest.map(songLink) });
+        if (rest.length > 0) applyLocalChange(to, { kind: 'refresh' });
       })
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'IT COULD NOT BE PLAYED IN THE ROOM.'));
   });
   // The host's ADD TO QUEUE / PLAY NEXT write into the room, by the crown rule: crowned, straight in; else their list.
   const enqueueFromOutside = useEffectEvent((track: AudioTrack, where: 'end' | 'next') => {
     if (me === null) return;
-    void repository
-      .addToQueue({
-        roomId,
-        addedBy: me.id,
-        position: where === 'next' ? frontPosition(read.queue) : nextQueuePosition(read.queue),
-        inQueue: hasCrown(read.crowns, me.id),
-        link: songLink(track),
-      })
-      .then((entry) => applyLocalChange(roomId, { kind: 'entry', entry }))
+    void ownRoomWritten(roomId)
+      .then((to) =>
+        repository.addToQueue({
+          roomId: to,
+          addedBy: me.id,
+          position: where === 'next' ? frontPosition(read.queue) : nextQueuePosition(read.queue),
+          inQueue: hasCrown(read.crowns, me.id),
+          link: songLink(track),
+        }),
+      )
+      .then((entry) => applyLocalChange(entry.roomId, { kind: 'entry', entry }))
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'IT COULD NOT BE ADDED.'));
   });
   // The room's songs still to play are the host's up-next while they host (what PLAY FOR YOU counts and tops up).
