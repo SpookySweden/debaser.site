@@ -209,10 +209,8 @@ export class WholeCard {
     return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), ink: group('ink', u, s.cells, tables, s.shown), show: group('show', u, s.shown) };
   }
 
-  draw(ask: GrainAsk, show = true): void {
-    const { matter: m, sized: s } = this;
-    if (m === null || s === null) throw new Error('no matter, or no room made');
-    const { its } = m;
+  /** What the card has to know of this picture. */
+  private tell(ask: GrainAsk, its: Matter, s: Sized): void {
     const { at, far, per, cosTurn, sinTurn, cosTip, sinTip } = ask.eye;
     const { k, f: between } = betweenOf(its.grow, ask.grown);
     const [lit, left] = [ask.lit, ask.left].map((v) => Math.round(Math.max(0, Math.min(1, v)) * LITS) / LITS);
@@ -226,6 +224,12 @@ export class WholeCard {
     new Uint32Array(this.words).set([its.count, its.side, k, its.n], 16);
     new Float32Array(this.words, 80).set([...ask.ground, ask.noDots ? 0 : 1]);
     queue.writeBuffer(this.fixed.u, 0, new Uint8Array(this.words));
+  }
+  draw(ask: GrainAsk, show = true): void {
+    const { matter: m, sized: s } = this;
+    if (m === null || s === null) throw new Error('no matter, or no room made');
+    const { its } = m;
+    this.tell(ask, its, s);
     this.groups ??= this.bind(s, m);
     const { groups } = this;
     const e = this.on.createCommandEncoder();
@@ -258,7 +262,7 @@ export class WholeCard {
       told = this.spare.pop() ?? this.buffer(PASSES.length * 16, BUFFER.TO | BUFFER.READ);
       e.copyBufferToBuffer(clock.into, 0, told, 0, PASSES.length * 16);
     }
-    queue.submit([e.finish()]);
+    this.on.queue.submit([e.finish()]);
     if (told !== null) this.hear(told);
   }
   private hear(told: GpuBuffer): void {
