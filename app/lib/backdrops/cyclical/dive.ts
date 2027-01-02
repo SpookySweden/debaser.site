@@ -2525,7 +2525,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     if (scaleOf(state) === 3) out.push(...groundReadings(galaxy));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
-    if (LIFE.on) out.push(...lifeReadings(state.galaxy, Number(galaxyValues(state, values).systems) || state.galaxy.systems.length));
+    if (LIFE.on) out.push(...lifeReadings(galaxy, Number(galaxyValues(state, values).systems) || galaxy.systems.length));
     if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') out.push(...showReadings(state, showAsk(state, galaxy, galaxyValues(state, values), values)));
   }
   // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL). None once
