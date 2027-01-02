@@ -26,6 +26,12 @@ async function main() {
       localStorage.setItem('debaser.site.theme.v3', 'signal');
     });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    // (Its matter lies on SERVER's own shelf, `whole-shelf.ts`: a computer without it has no whole to roll out to.)
+    if (name === 'on' && (await fetch(`${BASE}/api/omega/whole/1/674.whole`).then((r) => r.status, () => 0)) !== 200) {
+      console.log('NOT JUDGED: no files of the whole on this computer: without the address nothing is fetched and nothing goes out, and that held; the rest is asked where they are (OMEGA_WHOLE_DIR)');
+      await browser.close();
+      process.exit(wrong.length > 0 ? 1 : 3);
+    }
     const asked = [], errors = [];
     context.on('request', (request) => void (/omega\/whole\/|whole-journey/.test(request.url()) && asked.push(request.url())));
     const page = await context.newPage();
