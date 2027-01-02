@@ -86,11 +86,16 @@ export function leftAt(e: Eclipse, x: number, y: number, z: number): number {
 const AIRLIT = 6e-5, AIRLESS = 3e-6, SHOWN = 1 / 2.2, KEEPS = 0.12;
 /** How bright a place with `left` of its light is shown, to an eye that stands in `eye` of its own. */
 export const shownAt = (left: number, eye: number): number => (left / eye) ** SHOWN * eye ** KEEPS;
+/** The same for one who stands in it, his eye opened to that very light (`air`: how thick there): how bright his land is shown, and how much of that is the sun's own light (the rest the sky's, which throws no shadow). 1 and 1 by day. */
+export function standingIn(left: number, air: number): { shown: number; direct: number } {
+  const least = AIRLESS + (AIRLIT - AIRLESS) * clamp(air / 0.5), eye = Math.max(least, left);
+  return { shown: shownAt(eye, eye), direct: clamp((left - least) / eye) };
+}
 /** How far into the dark that is: 0 by day, 1 where the whole face is hidden. */
 const darkOf = (eye: number, least: number): number => clamp(Math.log(eye) / Math.log(least));
 
-/** How high the air that gives the sky its light lies (radii: ten kilometres of ours). */
-const SHELL = 0.0016;
+/** The air that gives the sky its light, at four heights (radii: 5, 10, 20 and 35 kilometres of ours), and how much of it there is at each. The thin air high up still has the sun hundreds of kilometres nearer than the low. */
+const SHELLS = [[0.0008, 0.535], [0.0016, 0.287], [0.0031, 0.082], [0.0055, 0.0126]] as const, AIR_ALL = SHELLS.reduce((all, [, much]) => all + much, 0);
 /** The sun's outer air, in its face's own brightness by how many of its radii out (Baumbach's sum, measured at eclipses); and how bright a day's sky is, in the same. */
 const corona = (r: number): number => 1e-6 * (2.565 * r ** -17 + 1.425 * r ** -7 + 0.0532 * r ** -2.5);
 const DAY_SKY = 3e-6;
@@ -126,7 +131,7 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
   const here = Math.max(least, leftAt(e, ox, oy, oz)), eye = (1 + (here - 1) * LEFT.day) ** within, dark = darkOf(eye, least), dip = far > 1 ? -Math.sqrt(1 - 1 / (far * far)) : 0;
   const wide = Math.floor((x1 - x0) / NET) + 2, tall = Math.floor((y1 - y0) / NET) + 2;
   if (ground.length < wide * tall) [ground, sky, warm] = [new Float32Array(wide * tall), new Float32Array(wide * tall), new Float32Array(wide * tall)];
-  const lit = (x: number, y: number, z: number): number => { const left = Math.max(least, leftAt(e, x, y, z)); return 1 + (shownAt(left, eye) - 1) * LEFT.day; };
+  const shownBy = (left: number, day: number): number => 1 + (shownAt(Math.max(least, left), eye) - 1) * day;
   const c0 = far * far - 1, overSky = d.skyIn > 0;
   for (let j = 0; j < tall; j += 1) for (let i = 0; i < wide; i += 1) {
     const u = ((x0 + i * NET + 0.5 - cx) / r) * k, v = ((y0 + j * NET + 0.5 - cy) / r) * k;
@@ -134,13 +139,14 @@ export function shade(pixels: Uint32Array, e: Eclipse, d: Drawn): void {
     const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz), s = j * wide + i;
     dx *= n; dy *= n; dz *= n;
     const b = ox * dx + oy * dy + oz * dz, disc = b * b - c0, t = b >= 0 ? 0 : disc >= 0 ? -b - Math.sqrt(disc) : -b, gx = ox + t * dx, gy = oy + t * dy, gz = oz + t * dz, gl = Math.sqrt(gx * gx + gy * gy + gz * gz);
-    ground[s] = lit(gx / gl, gy / gl, gz / gl);
+    const under = leftAt(e, gx / gl, gy / gl, gz / gl); ground[s] = shownBy(under, LEFT.day);
     if (!overSky) { sky[s] = ground[s]; warm[s] = 0; continue; }
-    // (The sky toward a way is the air there where the way meets the height it is lit at: near overhead, hundreds of kilometres off low down.)
-    const up = dx * ux + dy * uy + dz * uz, a = clamp((up - dip) / (1 - dip)), side = Math.sqrt(Math.max(1e-9, 1 - up * up)), flat = Math.sqrt(1 - a * a) / side, go = -a + Math.sqrt(a * a + 2 * SHELL + SHELL * SHELL);
-    const px = ux + go * ((dx - up * ux) * flat + a * ux), py = uy + go * ((dy - up * uy) * flat + a * uy), pz = uz + go * ((dz - up * uz) * flat + a * uz);
+    // (The sky toward a way is the air that way: near overhead, hundreds of kilometres off low down.)
+    const up = dx * ux + dy * uy + dz * uz, a = clamp((up - dip) / (1 - dip)), side = Math.sqrt(Math.max(1e-9, 1 - up * up)), flat = Math.sqrt(1 - a * a) / side, wx = (dx - up * ux) * flat + a * ux, wy = (dy - up * uy) * flat + a * uy, wz = (dz - up * uz) * flat + a * uz;
+    let air = 0;
+    for (const [h, much] of SHELLS) { const go = -a + Math.sqrt(a * a + 2 * h + h * h); air += much * leftAt(e, ux + go * wx, uy + go * wy, uz + go * wz); }
     // (No brighter than that sky is by day; and red by the way its light has come through the low air, as at sunset.)
-    const there = lit(px, py, pz);
+    const there = shownBy(air / AIR_ALL, LEFT.day);
     sky[s] = Math.min(1, there);
     warm[s] = dark * dark * smooth(0.35, 1.4, there) * LEFT.day;
   }
