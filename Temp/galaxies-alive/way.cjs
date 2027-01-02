@@ -52,14 +52,15 @@ const REDS = {
 // (`--rise`: how the suns that stay end, and what the band gives for each share of it, roll by roll; is the sun gone to in the middle; and is a hand free.)
 const RISE = argv.includes('--rise'), FORCED = [0, 0.05, 0.1, 0.25, 0.5, 1];
 const RISES = [
-  ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f);', 'const own = stepSkyBand(f), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own;'],
+  ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f);', 'const own = stepSkyBand(f), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own; globalThis.__airy = f.airy;'],
   [HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, keeps: look.keeps };\n'],
 ];
 const NOSTAYS = ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('];
+let TREE = ROOT;
 function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: RISE ? (which === 'nostays' ? [...RISES, NOSTAYS] : RISES) : REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
+  const me = side(TREE, { f, hour: 900, w, h, hearth: true, plants: RISE ? (which === 'nostays' ? [...RISES, NOSTAYS] : RISES) : REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
   let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
@@ -98,7 +99,7 @@ function ride(which, sunAt, tried = null) {
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
     if (String(roll) === opt('--stays', '')) { console.log(`STAYS at roll ${roll}: ${JSON.stringify(globalThis.__stays)}`); }
-    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) }, keeps: globalThis.__stays?.keeps, stays: globalThis.__stays?.share, banded: globalThis.__banded, off: middle() });
+    rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) }, keeps: globalThis.__stays?.keeps, stays: globalThis.__stays?.share, banded: globalThis.__banded, airy: globalThis.__airy, off: middle() });
     if (SCALE && roll >= 14 && roll <= 20) {
       const as = { ...globalThis.__seen }, say = [];
       for (const [name, deep, plain] of [['as it is', null, false], ['disc alone', 0, false], ['march alone', 1, false], ['march, plain look', 1, true], ['as it is again', null, false]]) {
@@ -149,12 +150,30 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (opt('--speed', '')) {
+  // (Two trees by turns in one process on one computer: each roll's quicker of two rides. The pictures of the two set beside one another dot for dot.)
+  const got = [], trees = [opt('--speed'), ROOT, opt('--speed'), ROOT];
+  let sunOf = null;
+  for (const tree of trees) { TREE = tree; const one = ride('on', sunOf); sunOf = one.sun; got.push(one.rolls); }
+  const STRETCH = [['over 40,000', 4e4], ['40,000 to 12,000', 12e3], ['12,000 to 4,000', 4e3], ['4,000 to 1,000', 1e3], ['under 1,000', 0]];
+  let above = Infinity;
+  for (const [name, from] of STRETCH) {
+    const at = got[0].map((r, n) => n).filter((n) => n > 12 && got[0][n].ly >= from && got[0][n].ly < above && got.every((g) => g[n]));
+    above = from;
+    if (!at.length) continue;
+    const mean = (a, b) => at.reduce((s, n) => s + Math.min(got[a][n].mid, got[b][n].mid), 0) / at.length;
+    const worst = (a, b) => Math.max(...at.map((n) => Math.min(got[a][n].mid, got[b][n].mid)));
+    const dots = Math.max(...at.map((n) => got[0][n].px.reduce((d, q, i) => d + (q !== got[1][n].px[i] ? 1 : 0), 0)));
+    console.log(`f${Math.round(f * 100)} speed, ${name} light-years (${at.length} rolls): ms a picture before ${mean(0, 2).toFixed(1)} (worst roll ${worst(0, 2).toFixed(1)}), after ${mean(1, 3).toFixed(1)} (worst ${worst(1, 3).toFixed(1)}); dots that differ, at the most ${dots} of ${w * h}`);
+  }
+  process.exit(0);
+}
 if (RISE) {
   const key = `f${Math.round(f * 100)}`, all = ride('on', null), none = ride('nostays', all.sun), at = {};
-  for (const b of FORCED) { globalThis.__band = b; at[b] = ride('band', all.sun).rolls; }
+  for (const b of FORCED) { globalThis.__band = b; at[b] = ride('forced', all.sun).rolls; }
   delete globalThis.__band;
   console.log(`${key} roll ly | light: as it is, without the suns that stay, with the band's share held at ${FORCED.join(' ')} | keeps | the band's own share | sun off the middle (cells)`);
-  for (const r of all.rolls) if (r.roll >= 20) console.log(`${key} ${r.roll} ${r.ly.toFixed(0)} | ${r.light.toFixed(2)} ${none.rolls[r.roll]?.light.toFixed(2)} ${FORCED.map((b) => at[b][r.roll]?.light.toFixed(2)).join(' ')} | ${r.keeps?.toFixed(3) ?? '-'} | ${r.banded?.toFixed(3) ?? '-'} | ${r.off.toFixed(1)}`);
+  for (const r of all.rolls) if (r.roll >= 20) console.log(`${key} ${r.roll} ${r.ly.toFixed(0)} | ${r.light.toFixed(2)} ${none.rolls[r.roll]?.light.toFixed(2)} ${FORCED.map((b) => at[b][r.roll]?.light.toFixed(2)).join(' ')} | ${r.keeps?.toFixed(3) ?? '-'} | ${r.banded?.toFixed(3) ?? '-'} ${r.airy?.toFixed(2) ?? '-'} | ${r.off.toFixed(1)}`);
   process.exit(0);
 }
 if (argv.includes('--red')) {
