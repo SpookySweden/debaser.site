@@ -21,10 +21,10 @@ const HL = 'starfieldplus/hearth-live.ts';
 const PARTS = {
   'arms-clouds': { plant: [HL, '  drawClouds(pixels, w, h, camera,', '  if (w < 0) drawClouds(pixels, w, h, camera,'] },
   'arms-march': { plant: [HL, '      hazeNow(pixels, w, h, seen,', '      if (w < 0) hazeNow(pixels, w, h, seen,'] },
-  'suns': { plant: [HL, 'if (own > 0) SUNS.in(', 'if (own < 0) SUNS.in('] },
+  'suns': { plant: [HL, 'if (own > 0) ARM_SUNS.in(', 'if (own < 0) ARM_SUNS.in('] },
   'band': { flag: 'band' },
   'disc': { plant: [HL, '        drawDisc(pixels, w, h, seen, own, look.dress', '        if (w < 0) drawDisc(pixels, w, h, seen, own, look.dress'] },
-  'hearth-suns': { plant: [HL, 'if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);', 'if (w < 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);'] },
+  'hearth-suns': { plant: [HL, 'if (share > 0) drawSuns(pixels,', 'if (w < 0) drawSuns(pixels,'] },
   'passing': { flag: 'pass' },
   'one-light': { plant: ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('] },
   'light-ahead': { flag: 'light' },

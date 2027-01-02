@@ -922,13 +922,15 @@ export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Arra
 }
 /** From near, a galaxy's suns by their own heat, amber to white to blue, come in by `by` over the place's colours in `from` (an old galaxy has no suns hot enough for the blue: `cools`). Its disc's own ink, brought up to full, was pink. */
 const GROWN = ['tangerine', 'daffodil', 'vellum', 'white', 'light-blue'] as const;
+/** (The yellow of that row, alone, is a lemon: halfway to the orange it is a sun's amber.) */
+const grownDye = (palette: Palette, c: number): number => (GROWN[c] === 'daffodil' ? mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.5) : dye(palette, GROWN[c]));
 const grownSheet = { inks: new Uint32Array(0) };
 function grownInks(palette: Palette, from: Uint32Array, by: number): Uint32Array {
   if (grownSheet.inks.length !== from.length) grownSheet.inks = new Uint32Array(from.length);
   for (let i = 0; i < from.length; i += 1) {
     const at = (i / (from.length - 1)) * (GROWN.length - 1);
     const c = Math.min(GROWN.length - 2, Math.floor(at));
-    grownSheet.inks[i] = mix(from[i], mix(dye(palette, GROWN[c]), dye(palette, GROWN[c + 1]), at - c), by);
+    grownSheet.inks[i] = mix(from[i], mix(grownDye(palette, c), grownDye(palette, c + 1), at - c), by);
   }
   return grownSheet.inks;
 }

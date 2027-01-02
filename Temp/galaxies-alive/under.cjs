@@ -5,7 +5,8 @@
 'use strict';
 const path = require('node:path'), { side, dotOf, into } = require('../hearth/kit.cjs');
 const ROOT = path.join(__dirname, '..', '..'), NONE = process.argv.includes('--no-arms');
-const plants = NONE ? [['starfieldplus/arms.ts', 'return GALAXIES_LIVE.on && this.way;', 'return false;']] : [];
+const OUT = process.env.UNDER_OUT;
+const plants = OUT ? [['starfieldplus/posts.ts', 'out: [0.0002, 0.006], high:', `out: [${OUT}], high:`]] : NONE ? [['starfieldplus/arms.ts', 'return GALAXIES_LIVE.on && this.way;', 'return false;']] : [];
 for (const [age, f, stages] of [['young', 0.3, ['young', 'burning']], ['grown', 0.42, ['burning', 'young']]]) {
   let done = false;
   for (const which of [0.7, 0.4, 0.1, 0.9, 0.55]) {
@@ -32,7 +33,7 @@ for (const [age, f, stages] of [['young', 0.3, ['young', 'burning']], ['grown', 
     const v = g.visit;
     if (!(v && !v.heart && !v.spot && v.system === sun && g.systems[sun].y / R < -0.02 && away() <= 0.022)) continue;
     done = true;
-    console.log(`${age}${NONE ? ', near ways alone' : ''}, a sun ${(-g.systems[sun].y / R * 50000).toFixed(0)} light-years under the disc, light-years off: light | ${seen.filter(([d]) => d < 0.03).map(([d, l]) => `${(d * 50000).toFixed(0)}: ${l.toFixed(1)}`).join(', ')}`);
+    console.log(`${OUT ? `out ${OUT}: ` : ''}${age}${NONE ? ', near ways alone' : ''}, a sun ${(-g.systems[sun].y / R * 50000).toFixed(0)} light-years under the disc, light-years off: light | ${seen.filter(([d]) => d < 0.03).map(([d, l]) => `${(d * 50000).toFixed(0)}: ${l.toFixed(1)}`).join(', ')}`);
   }
   if (!done) console.log(`${age}: no ride came to a sun far under the disc`);
 }
