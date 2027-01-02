@@ -173,7 +173,8 @@ const claims = {
     const within = (ink, k, there) => { const x = k % w; for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) { const j = k + dy * w + dx; if (x + dx >= 0 && x + dx < w && j >= 0 && j < there.length && gap(ink, there[j]) <= 6) return true; } return false; };
     for (let s = 0; s < SCENES.length; s += 1) {
       // (The picture before of each ride, for what only comes a picture late.)
-      let was = null;
+      for (const one of [half[s], all[s], more[s]]) one.go(0);
+      let was = all[s].px.slice();
       for (let q = 1; q <= 150; q += 1) {
         HALF.cells = usual; half[s].go(q * BEAT); if (half[s].rails().late >= 0) waited += 1;
         HALF.cells = 0; all[s].go(q * BEAT); more[s].go(q * BEAT); count += 1;
