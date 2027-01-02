@@ -27,9 +27,13 @@ const ok = (value, what) => {
       const page = await context.newPage();
       const problems = [];
       page.on('pageerror', (error) => problems.push(String(error).slice(0, 200)));
+      // The server's page and the browser's must be the same one, or it is built anew under the pointer.
+      page.on('console', (message) => message.type() === 'error' && /hydrat|did not match|didn't match|#418/i.test(message.text()) && problems.push(message.text().slice(0, 200)));
       const answer = await page.goto(`${BASE}/streams`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
       const said = page.locator('[data-no-such-page]');
       await said.waitFor({ timeout: 60_000 });
+      // The address comes once the page is alive.
+      await said.getByText('/streams', { exact: true }).waitFor({ timeout: 30_000 });
       ok(answer.status() === 404 && /NOTHING IS AT THIS ADDRESS\.\s+\/streams/.test(await said.innerText()), `${name}: it says so, with the address; still a 404`);
       await page.waitForTimeout(1500);
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${name}: no sideways scroll`);

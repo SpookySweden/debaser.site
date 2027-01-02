@@ -1,11 +1,11 @@
 // THE PAGE ITSELF OPENED ONCE WITH THE SWITCH ON: its windows, its wheel, its mouse, by a real mouse in Chromium. Stills to look at, and what each hand did, each with what it must do.
-//   node Temp/gas-way/page-drive.cjs <the copy built with --on> <out folder> [the minute of the hour, 40]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
+//   node Temp/gas-way/page-drive.cjs <the copy built.cjs made> <out folder> [the minute of the hour, 24]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
 'use strict';
 setTimeout(() => process.exit(3), 175_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { open, toGas, where, nap } = require('./page-open.cjs'), [folder, out, minute = '40'] = process.argv.slice(2);
+const fs = require('node:fs'), path = require('node:path'), { open, toGas, where, nap } = require('./page-open.cjs'), [folder, out, minute = '24'] = process.argv.slice(2);
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const it = await open(folder, { address: '/forum?arcade=1', minute: +minute }), { page, sky } = it, said = [], [cx, cy] = [960, 470];
+  const it = await open(folder, { address: '/forum?arcade=1&gas=1', minute: +minute }), { page, sky } = it, said = [], [cx, cy] = [960, 470];
   let shots = 0; const shot = async (name) => { await page.screenshot({ path: path.join(out, `${String(shots += 1).padStart(2, '0')}-${name}.png`) }); }, tell = (ok, what) => { said.push(ok); console.log(`${ok ? 'ok ' : 'RED'} ${what}`); };
   /** How much of the open picture (left of the arcade, over the corner's words) is black: an empty sky is nearly all of it. */
   const black = async () => { const { data, info } = await require('sharp')(await page.screenshot()).extract({ left: 0, top: 80, width: 1300, height: 680 }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let n = 0; for (let i = 0; i < data.length; i += info.channels) if (data[i] + data[i + 1] + data[i + 2] < 40) n += 1; return (n * info.channels) / data.length; };
@@ -39,8 +39,19 @@ const fs = require('node:fs'), path = require('node:path'), { open, toGas, where
   tell(b.zoom >= 0.5 && b.planet === at.p && b.system === at.k, `the wheel comes out to the whole ball of the same world (zoom ${b.zoom.toFixed(2)})`);
   // (Turned by the mouse till a storm is on this side.)
   for (let n = 0; n < 8 && !(await sky(() => globalThis.__gas.state.galaxy.storms.rings.length > 0)); n += 1) { await page.mouse.move(cx - 150, cy); await page.mouse.down(); for (let i = 1; i <= 12; i += 1) { await page.mouse.move(cx - 150 + i * 20, cy); await nap(20); } await page.mouse.up(); await nap(700); }
-  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }), ring = await sky(() => { const s = globalThis.__gas.state.galaxy.storms.rings[0]; return s === undefined ? null : { x: s.x, y: s.y, name: s.storm.name }; });
-  if (ring !== null) { const size = 4; await page.mouse.click(cell.x + (ring.x + 0.5) * size, cell.y + (ring.y + 0.5) * size); await nap(1500); b = await where(it); await shot('a-storm-ridden'); tell(b.riding === ring.name, `a click on the storm ${ring.name} rides it (${b.riding})`); } else console.log('   no storm on this side now: its click not tried');
+  // (The world turns once a second or so, and a storm by its edge is gone before the mouse is there: the one nearest the ball's middle, under no window, its place asked for right before the click; a few tries.)
+  const cell = await page.evaluate(() => { const c = document.querySelector('.backdrop-canvas').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; }); let tried = [];
+  for (let n = 0; n < 12 && tried.length < 5 && b.riding === null; n += 1) {
+    // (How large a dot is: a slow page makes them a size larger.)
+    const size = cell.w / (await sky(() => globalThis.__gas.state.galaxy.w));
+    if (n === 0) console.log(`   a dot is ${size.toFixed(2)} pixels`);
+    const rings = await sky(([mx, my]) => globalThis.__gas.state.galaxy.storms.rings.map((s) => ({ x: s.x, y: s.y, name: s.storm.name })).sort((p, q) => Math.hypot(p.x - mx, p.y - my) - Math.hypot(q.x - mx, q.y - my)), [cell.w / size / 2, cell.h / size / 2]), ring = rings[0];
+    if (ring === undefined) { await nap(400); continue; }
+    const [x, y] = [cell.x + (ring.x + 0.5) * size, cell.y + (ring.y + 0.5) * size], free = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('section, [role="dialog"], button, a') === null, [x, y]);
+    if (!free) { await nap(300); continue; }
+    await page.mouse.click(x, y); tried.push(ring.name); await nap(1500); b = await where(it);
+  }
+  if (tried.length > 0) { await shot('a-storm-ridden'); tell(tried.includes(b.riding), `a click on a storm rides it (${b.riding}; clicked ${tried.join(', ')})`); } else console.log('   no storm in the open on this side now: its click not tried');
   // 6. And away: Escape or the wheel out leaves the world, to its sun's others.
   for (let n = 0; n < 40 && (await where(it)).planet === at.p; n += 1) { await page.mouse.wheel(0, 100); await nap(200); } await nap(1500); b = await where(it); await shot('left'); tell(b.planet !== at.p, `the wheel out leaves the world (planet ${b.planet}, ${b.rung})`);
   const errors = await it.end(); tell(errors.length === 0, `${errors.length} errors on the page${errors.length ? `: ${errors.slice(0, 5).join(' || ')}` : ''}`);

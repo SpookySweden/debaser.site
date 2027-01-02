@@ -1,0 +1,6 @@
+/** The four worlds with plain words over each. node Temp/climate-first/words.cjs <four.png> <out.png> */
+const sharp = require('sharp'); const [, , from, to] = process.argv, top = 120, W = 1944, H = 976;
+const over = [['A WARM SEA WORLD', 'great fronts, torn into bands'], ['HALF LAND, HALF SEA', 'long streaks along its winds'], ['A LONG COAST', 'a storm winds up over the sea, left'], ['A FROZEN WORLD', 'clear skies: one sees its ice']];
+const say = (x, y, size, fill, text) => `<text x="${x}" y="${y}" font-size="${size}" font-family="Consolas, monospace" fill="${fill}" text-anchor="middle">${text}</text>`;
+const svg = `<svg width="${W}" height="${top + H}" xmlns="http://www.w3.org/2000/svg">${over.map(([a, b], n) => say(240 + n * 486, 46, 32, '#ffffff', a) + say(240 + n * 486, 84, 21, '#d8dde5', b)).join('')}${[0, 1, 2, 3].map((n) => say(240 + n * 486, top + 30, 26, '#ffcf6b', 'TODAY') + say(240 + n * 486, top + 508, 26, '#ffcf6b', 'NEW')).join('')}</svg>`;
+sharp(from).extract({ left: 0, top: 0, width: W, height: 960 }).toBuffer().then((four) => sharp({ create: { width: W, height: top + H, channels: 3, background: '#0b0d10' } }).composite([{ input: four, left: 0, top }, { input: Buffer.from(svg), left: 0, top: 0 }]).png().toFile(to));

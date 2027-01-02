@@ -13,20 +13,7 @@
 import { hash32, stream } from './noise';
 import type { WorldKind } from './planet';
 
-export const CLIMATE_FIRST = {
-  /** The weather knows each world's own seas (`../climate.ts`): water comes off where the ball shows water. */
-  seas: false,
-  /** Cloud lies as the winds blow (`terrain/globe.ts` `detailRows`, `cloudOver`): drawn out along them, as large as the world's turning makes weather; as much of it as its warmth and its sea give; a sky may be shut. */
-  winds: false,
-  /** One great storm on a world whose sea, warmth, light and turning keep one alive (`greatOf`); asks for `seas` and `on`. */
-  storm: false,
-  /** A world's sea, warmth, ice and fire by cause, its name read off at the end. */
-  on: false,
-  /** What one sees of its ice (`sea-ice.ts`, `biome.ts`): old ice blue, dusty ice dark, new snow white, each where wind and sun make it so; a frozen sea cracks where it is kneaded. Asks for `on`. */
-  ice: false,
-  /** ...and its air too (`airByCause`), instead of the throw that leaves four in ten without any. Waits for the word. */
-  air: false,
-};
+export { CLIMATE_FIRST } from './climate-switch';
 
 /** An Earth's radius, in the sky's own units. */
 const EARTH = 0.08;
