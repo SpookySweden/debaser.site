@@ -11,13 +11,13 @@ const lum = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
 /** A page with the common grid or its own, opened at share `f`: `go(ms)`, its picture so long after. One view for all. */
 function page(one, f, view) {
   const own = L.engine(), D = own.lib('cyclical/darkmatter.ts'), E = own.V.surveyEngine, ground = own.lib('theme.ts').themeGround('signal', true);
-  D.LADDER.on = one; own.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
+  D.LADDER.on = one; own.lib('cyclical/deepfield.ts').DEEP.from = Infinity; if (process.env.TRUE_MAP === '1') { const M = own.lib('cyclical/true-map.ts'); M.TRUE_MAP.on = true; if (!M.putTable(require('../TRUE-WEB/make.cjs').open(require('node:fs').readFileSync(require('node:path').join(__dirname, `../../public/truemap/${N}.tmap`))))) throw new Error('no table'); }
   const env = { w, h, pointer: null, solids: [], random: L.random(7), ground }, values = own.values({ minutes: MIN }), px = new Uint32Array(w * h), T = own.moment(N, f, MIN);
   own.clock.now = T; const state = E.init(env, values), z = 1 / own.spreadAt(view);
   return { own, D, ground, go: (ms) => { const { root } = state.cosmos; root.cam = { x: 0.5, y: 0.25, z, lift: 0 }; root.camTo = { ...root.cam }; root.glide = null; root.roamed = true; own.clock.now = T + ms; E.step(state, values, env); px.fill(0); const t0 = process.hrtime.bigint(); E.render(state, values, px, own.palette, env); return { px, ms: Number(process.hrtime.bigint() - t0) / 1e6, grid: D.DREW.keeps, specks: D.DREW.specks }; } };
 }
 /** The share of the cycle at which the spread reaches the next rung after `F`. */
-function nextRung() { const own = L.engine(), { onLadder } = own.lib('cyclical/darkmatter.ts'), rung = (f) => onLadder(own.spreadAt(f)) * own.spreadAt(f), at = rung(F); let f = F; while (Math.abs(rung(f) - at) < 1e-6) { f += 1e-5; if (f > 0.95) throw new Error('no rung'); } return f; }
+function nextRung() { const own = L.engine(), { onLadder } = own.lib('cyclical/darkmatter.ts'), rung = (f) => onLadder(own.spreadAt(f)), at = rung(F); let f = F; while (Math.abs(rung(f) - at) < 1e-6) { f += 1e-5; if (f > 0.95) throw new Error('no rung'); } return f; }
 const mid = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 if (what === 'look') {
   const long = 20, run = (one, before) => { const p = page(one, F - before / (MIN * 60), F), took = []; let last = null; for (let k = Math.round(before * FPS); k >= 0; k -= 1) { const r = p.go(before * 1000 - (k * 1000) / FPS); if (k < 400) took.push(r.ms); if (k === 0) last = { ...r, px: r.px.slice() }; } return { ...last, took: mid(took), worst: [...took].sort((a, b) => a - b)[Math.floor(took.length * 0.95)] }; };

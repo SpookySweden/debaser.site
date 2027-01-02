@@ -865,13 +865,13 @@ export function threadGrid(view: DarkView): [number, number] {
  * old one. `on` false is the way back.
  */
 export const LADDER = { on: true, /** From one rung to the next: the tenth root of 3, written out, so that it is the same on every machine. */ by: 1.1161231740339044 };
-/** How wide the grid is against the screen's own, where space has spread `k` times. (By products alone, the same on every machine.) */
+/** The rung nearest to where space has spread `k` times. (By products alone, the same on every machine.) */
 export function onLadder(k: number): number {
   const { by } = LADDER;
   let rung = 1;
   while (k > (rung * (1 + by)) / 2) rung *= by;
   while (k < ((rung / by) * (1 + by)) / 2) rung /= by;
-  return rung / k;
+  return rung;
 }
 
 function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number, finer: number): void {
@@ -882,8 +882,9 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   // width over the grid's): the next laid on a new grid only when theirs is an eighth off the screen's. GL6c: each set is drawn
   // on the grid it was laid on, and the next goes in over it as ever (`drawTween`), never the whole web laid afresh at once.
   if (LADDER.on && !GRAIN.on && view.k !== undefined) {
-    const near = onLadder(view.k);
-    [wide, tall] = [Math.round(wide * near), Math.round(tall * near)];
+    // (From the screen without its spread, and rounded once: a grid a cell off is another grid, and the web would be laid anew.)
+    const by = (view.s / view.z / view.k) * onLadder(view.k);
+    [wide, tall] = [Math.round(W * by), Math.round(H * by)];
   } else if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125 && Math.abs(tall / own.tall - 1) < 0.125) [wide, tall] = [own.wide, own.tall];
   const fresh = own.wide !== wide || own.tall !== tall;
   if (fresh && own.shown.bucket >= 0) Object.assign(own, { wide, tall });

@@ -1,12 +1,13 @@
 /* ONE UNIVERSE FOR EVERYBODY? Visitors with one window and one view of the whole map at the very same moment, who came at other times or whose computers draw at another pace: how many cells of their pictures differ, and whether it is the web's threads.   node Temp/black-holes/one-sky.cjs <case> */
 'use strict';
 const L = require('../THE-VIEW/load.cjs'), [w, h] = [600, 323];
-const CASES = [[3950, 0.35, 10], [3950, 0.5667, 10], [3927, 0.5, 10], [3950, 0.5, 60], [3927, 0.45, 60]], [N, f, minutes] = CASES[Number(process.argv[2])];
+const CASES = [[3950, 0.35, 10], [3950, 0.5667, 10], [3927, 0.5, 10], [3950, 0.5, 60], [3927, 0.45, 60], [674, 0.45, 10], [674, 0.45, 60]], [N, f, minutes] = CASES[Number(process.argv[2])];
 const lum = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
 // (`held`: one view for all, set anew before every picture; else a page nobody touches, which sees to its own.)
 const visit = (before, pace, bare = false, held = true) => {
   const own = L.engine((file, text) => { const at = file.replace(/\\/g, '/'); if (!at.endsWith('cyclical/darkmatter.ts')) return text; const gone = '  const share = Math.ceil(wideAt(view.z) * 256);\n  if (share <= 0) return;'; const t = text.replace(/\r\n/g, '\n'); if (!t.includes(gone)) throw new Error('place'); return bare ? t.replace(gone, '  const share = Math.ceil(wideAt(view.z) * 256);\n  if (share <= 1e9) return;') : t; });
   own.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
+  if (process.env.TRUE_MAP === '1') { const M = own.lib('cyclical/true-map.ts'); M.TRUE_MAP.on = true; if (!M.putTable(require('../TRUE-WEB/make.cjs').open(require('node:fs').readFileSync(require('node:path').join(__dirname, `../../public/truemap/${N}.tmap`))))) throw new Error('no table'); }
   const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0 }, values = own.values({ minutes }), px = new Uint32Array(w * h), T = own.moment(N, f, minutes), E = own.V.surveyEngine;
   own.clock.now = T - before * 1000;
   const state = E.init(env, values), rest = 1 / own.spreadAt(f);
