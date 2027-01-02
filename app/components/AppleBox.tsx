@@ -30,8 +30,8 @@ function placeBeside(box: DOMRect, words: { width: number; height: number }): { 
 }
 
 /**
- * The way to a song's own page at Apple: a tiny box after the song's name (Luke, 2 January 2027: "tiny, at the end of the song name,
- * no text unless hovered on in a small transparent box"). Nothing for any other sound. Where its name is written, use `SongName`.
+ * The way to a song's own page at Apple: a tiny box right after the song's name, without
+ * words until it is pointed at or reached by key. Nothing for any other sound. Where its name is written, use `SongName`.
  */
 export default function AppleBox({ src, title }: { src: string | null | undefined; title: string }) {
   const page = appleSongPage(src ?? null);
