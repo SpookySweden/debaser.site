@@ -16,7 +16,7 @@ const COLOURS = ['#ff8a3c', '#4aa8ff', '#ff5470', '#53d06a'];
 const NAMES = ['ORANGE', 'BLUE', 'RED', 'GREEN'];
 const [HEAD, PER_PLAYER, PER_BULLET, PER_FIELD] = [13, 24, 6, 4];
 /** What lies or hangs there, by the number the game gives it (`Does::number`): a colour each. */
-const FIELD_COLOURS = { 4: '#ffb347', 5: '#7ddc5a', 8: '#9fdcff', 9: '#c9b6ff', 10: '#b48cff', 11: '#ff6b6b', 12: '#7fe3ff', 13: '#ff9df0' };
+const FIELD_COLOURS = { 4: '#ffb347', 5: '#7ddc5a', 8: '#9fdcff', 9: '#c9b6ff', 10: '#b48cff', 11: '#ff6b6b', 12: '#7fe3ff', 13: '#ff9df0', 33: '#b48cff', 34: '#ff6b6b', 31: '#ffe27a', 42: '#86e59a' };
 const BOMB = 4;
 const RARE = ['common', 'uncommon', 'rare'];
 const [JUMP, SHOOT, BLOCK] = [1, 2, 4];

@@ -75,6 +75,33 @@ pub(crate) struct Player {
     /// Above 0: burnt, and up again from the ashes after that, real time.
     pub ashes: f32,
     pub lives_left: i32,
+    // What the last cards need to remember. Times run down to 0, or up where a name says so.
+    pub flying: f32,
+    pub thrown_wait: f32,
+    pub charge_time: f32,
+    pub charged: f32,
+    pub charge_blocks: f32,
+    pub chill_wait: f32,
+    pub leech_wait: f32,
+    pub radar_wait: f32,
+    pub radiance_wait: f32,
+    pub radiance_grown: f32,
+    pub abyss_start: f32,
+    pub abyss: f32,
+    pub abyss_left: f32,
+    pub abyss_block: f32,
+    thrown_on: V2,
+    pub charge_way: V2,
+    /// Who was hit by this charge already, one bit each.
+    pub charge_hit: u32,
+    pub radar_shots: i32,
+    pub radar_at: usize,
+    pub empowered: bool,
+    abyssal: bool,
+    /// Pulled to a place: where, how strongly, and for how long, game time.
+    pub pulled: Option<(V2, f32, f32)>,
+    /// What pushes on it: which way and how hard, and the real time left.
+    pub thrusters: Vec<(V2, f32)>,
     pub fallen: bool,
 
     pub grounded: bool,
@@ -198,6 +225,29 @@ impl Player {
             refresh_wait: 0.0,
             ashes: 0.0,
             lives_left: stats.respawns,
+            flying: 0.0,
+            thrown_wait: 0.0,
+            charge_time: 0.0,
+            charged: 0.0,
+            charge_blocks: 0.0,
+            chill_wait: 0.0,
+            leech_wait: 0.0,
+            radar_wait: 0.0,
+            radiance_wait: 0.0,
+            radiance_grown: 0.0,
+            abyss_start: 0.0,
+            abyss: 0.0,
+            abyss_left: 0.0,
+            abyss_block: 0.0,
+            thrown_on: V2::ZERO,
+            charge_way: V2::ZERO,
+            charge_hit: 0,
+            radar_shots: 0,
+            radar_at: 0,
+            empowered: false,
+            abyssal: false,
+            pulled: None,
+            thrusters: Vec::new(),
             fallen: false,
             grounded: true,
             touched_ground: true,
@@ -287,6 +337,7 @@ impl Player {
         let speed = around.speed;
         self.was = self.pos;
         self.gun.body_step(self.pos, self.vel, self.scale, self.aim);
+        self.forces(speed);
         self.ground(speed);
         self.growing_gravity(speed);
         self.walk(speed);
@@ -302,6 +353,96 @@ impl Player {
         for leg in &mut self.legs {
             leg.body_step(self.pos, speed);
         }
+    }
+
+    /// What cards push a body with, each step of it.
+    fn forces(&mut self, speed: f32) {
+        // Thruster.FixedUpdate: TakeForce, which a block keeps off.
+        let mut push = V2::ZERO;
+        self.thrusters.retain_mut(|(force, left)| {
+            *left -= BODY;
+            push += *force;
+            *left > 0.0
+        });
+        if !self.block.on() && push != V2::ZERO {
+            self.vel += push * (LASTING / self.mass);
+            if push.y > 0.0 {
+                self.since_ground -= push.y * LIFT_COUNTS / self.mass * PUSH_LIFTS * PUSH_LIFTS;
+            }
+        }
+        // HealthHandler.IForceTowardsPointOverTime
+        if let Some((place, size, left)) = self.pulled {
+            let to = place - self.pos;
+            let most = PULL[3] * size;
+            let to = if to.length() > most {
+                to.unit() * most
+            } else {
+                to
+            };
+            if !self.block.on() {
+                let drag = self.vel * (-PULL[1] * BODY * speed) * (PULL[1] * speed);
+                self.vel += (to * (PULL[0] * size) + drag) * (LASTING / self.mass);
+            }
+            let left = left - BODY * speed;
+            self.pulled = (left > 0.0).then_some((place, size, left));
+        }
+        // ShieldCharge.DoCharge
+        if self.charge_time > 0.0 {
+            let more = f32::from(self.stats.count(Does::ShieldCharge)) - 1.0;
+            self.charged += BODY / self.charge_time;
+            if self.charge_way != V2::ZERO {
+                let force = CHARGE_FORCE[0] + more * CHARGE_FORCE[1];
+                let push = self.charge_way * (CHARGE_CURVE.at(self.charged) * force);
+                self.vel += push * (LASTING / 100.0);
+                self.vel -= self.vel * (CHARGE_DRAG * BODY * LASTING / 100.0);
+            }
+            self.since_ground = 0.0;
+            if self.charged >= 1.0 {
+                self.charge_time = 0.0;
+                self.charge_blocks = FRAME;
+            }
+        }
+    }
+
+    /// ForceMultiplier: what some forces are divided by.
+    pub fn force_counts(&self) -> f32 {
+        if self.scale == SCALE {
+            1.0
+        } else {
+            self.scale
+        }
+    }
+
+    /// PlayerCollision.DoBounce: who was thrown by a shockwave comes off a wall.
+    fn thrown_back(&mut self, normal: V2) {
+        let into = self.vel.dot(normal);
+        if self.flying <= 0.0 || self.thrown_wait > 0.0 || into > 0.0 || self.vel.length() <= 1.0 {
+            return;
+        }
+        self.thrown_on = self.vel - normal * (2.0 * into);
+        self.thrown_wait = THROWN[2];
+        if !self.block.on() {
+            self.stunned(THROWN[0]);
+            self.take(THROWN[1], None, true);
+        }
+    }
+
+    pub fn heal(&mut self, health: f32) {
+        self.health = (self.health + health).min(self.most);
+    }
+
+    /// CharacterStatModifiers.AddSlowAddative
+    pub fn chilled(&mut self, slow: f32, most: f32) {
+        if self.block.on() {
+            return;
+        }
+        let before = self.slow_left;
+        self.slowed(slow, false);
+        self.slow_left = if before < most {
+            (before + slow).min(most)
+        } else {
+            before
+        };
     }
 
     /// CharacterData.Ground
@@ -351,6 +492,7 @@ impl Player {
             let into = |hit: &Hit| hit.normal.dot(moved) <= 0.0;
             if let Some((_, hit)) = around.ray(self.seen_at, moved, moved.length(), into) {
                 self.pos = hit.point + hit.normal * THROWN_BACK;
+                self.thrown_back(hit.normal);
             }
         }
         self.through_walls -= 1;
@@ -372,6 +514,7 @@ impl Player {
             }
             self.vel += normal * (soft * PUSH_OUT * around.speed);
             self.vel -= self.vel * (soft * SLOW_DOWN * around.speed);
+            self.thrown_back(normal);
         }
         self.seen_at = self.pos;
     }
@@ -478,6 +621,16 @@ impl Player {
             self.stun -= time;
             self.since_ground = 0.0;
         }
+        self.flying = (self.flying - time).max(0.0);
+        if self.thrown_wait > 0.0 {
+            self.thrown_wait -= FRAME;
+            if self.thrown_wait <= 0.0 {
+                self.vel = self.thrown_on;
+            }
+        }
+        if self.stats.has(Does::Abyssal) {
+            self.abyss_step(time);
+        }
         let soon = self.since_dealt < AFTER_DAMAGE;
         self.tasting = soon && self.stats.has(Does::TasteOfBlood);
         let brawls = soon && self.stats.has(Does::Brawler);
@@ -490,6 +643,48 @@ impl Player {
             self.pristine = pristine;
             self.grow(pristine, PRISTINE_HEALTH);
         }
+    }
+
+    /// AbyssalCountdown
+    fn abyss_step(&mut self, time: f32) {
+        self.abyss_start += time;
+        if self.abyss_start < 1.0 {
+            return;
+        }
+        let on = self.abyss_left > 0.0;
+        if on != self.abyssal {
+            self.abyssal = on;
+            self.grow(on, ABYSS[3]);
+        }
+        if on {
+            self.abyss_left -= time;
+            self.abyss = (self.abyss_left / ABYSS[2]).max(0.0);
+            return;
+        }
+        let way = self.keys.direction;
+        let still = way == V2::ZERO || (way.x == 0.0 && way.y < 0.0);
+        let by = if still {
+            1.0 / ABYSS[0]
+        } else {
+            -1.0 / ABYSS[1]
+        };
+        self.abyss = (self.abyss + time * by).clamp(0.0, 1.0);
+        if self.abyss >= 1.0 {
+            self.abyss_left = ABYSS[2];
+        }
+    }
+
+    pub fn is_abyssal(&self) -> bool {
+        self.abyssal
+    }
+
+    /// PlayerJump.Jump as a card does it: whatever the jumps are.
+    pub fn jump_by(&mut self, times: f32) {
+        self.since_jump = 10.0;
+        self.jumps = self.jumps.max(1);
+        let before = self.vel.y.max(0.0);
+        self.jump();
+        self.vel.y += (self.vel.y - before) * (times - 1.0);
     }
 
     /// Health and the most of it go up by that much, or down again; the body with it.
@@ -726,6 +921,29 @@ impl Player {
             refresh_wait,
             ashes,
             lives_left,
+            flying,
+            thrown_wait,
+            charge_time,
+            charged,
+            charge_blocks,
+            chill_wait,
+            leech_wait,
+            radar_wait,
+            radiance_wait,
+            radiance_grown,
+            abyss_start,
+            abyss,
+            abyss_left,
+            abyss_block,
+            thrown_on,
+            charge_way,
+            charge_hit,
+            radar_shots,
+            radar_at,
+            empowered,
+            abyssal,
+            pulled,
+            thrusters,
             fallen,
             grounded,
             touched_ground,
@@ -745,7 +963,18 @@ impl Player {
             gun,
             block,
         } = self;
-        for v in [start, direction, pos, was, vel, wall_normal, seen_at, aim] {
+        for v in [
+            start,
+            direction,
+            pos,
+            was,
+            vel,
+            wall_normal,
+            seen_at,
+            aim,
+            thrown_on,
+            charge_way,
+        ] {
             sum.vec2(&(*v).into());
         }
         for n in [
@@ -764,6 +993,20 @@ impl Player {
             refresh_damage,
             refresh_wait,
             ashes,
+            flying,
+            thrown_wait,
+            charge_time,
+            charged,
+            charge_blocks,
+            chill_wait,
+            leech_wait,
+            radar_wait,
+            radiance_wait,
+            radiance_grown,
+            abyss_start,
+            abyss,
+            abyss_left,
+            abyss_block,
             since_ground,
             since_jump,
             since_wall,
@@ -796,6 +1039,19 @@ impl Player {
         }
         sum.u32(*jumps as u32);
         sum.u32(*lives_left as u32);
+        sum.u32(*charge_hit);
+        sum.u32(*radar_shots as u32);
+        sum.u32(*radar_at as u32);
+        sum.u32(u32::from(*empowered));
+        sum.u32(u32::from(*abyssal));
+        let (place, size, left) = pulled.unwrap_or((V2::ZERO, 0.0, 0.0));
+        sum.vec2(&place.into());
+        sum.f32(size);
+        sum.f32(left);
+        for (force, left) in thrusters {
+            sum.vec2(&(*force).into());
+            sum.f32(*left);
+        }
         sum.u32(*through_walls as u32);
         for leg in legs {
             leg.checksum(sum);

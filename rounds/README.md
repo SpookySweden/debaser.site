@@ -1,7 +1,7 @@
 # ROUNDS, in Rust
 
 Landfall's ROUNDS for the site's arcade, rebuilt from the game's own steps and numbers, by permission of Landfall. So far:
-moving, gun, block, points and rounds, 52 of the 67 cards and playing far away, on 15 of the game's maps. It is played at
+moving, gun, block, points and rounds, all 67 cards and playing far away, on 15 of the game's maps. It is played at
 `/arcade/rounds`, which nothing links to yet.
 
 | Crate | What it is |

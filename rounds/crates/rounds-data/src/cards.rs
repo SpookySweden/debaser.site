@@ -68,12 +68,28 @@ pub enum Does {
     /// The last bullet blocks.
     ShieldsUp,
     Phoenix,
+    // The last ones built; what each does stands where it is built.
+    Chilling,
+    Lifestealer,
+    Radar,
+    Radiance,
+    Remote,
+    Abyssal,
+    Saw,
+    Empower,
+    Drill,
+    Thruster,
+    Emp,
+    BombsAway,
+    ShieldCharge,
+    Shockwave,
+    HealingField,
     /// The game's own name of what has to be built first.
     NotYet(&'static str),
 }
 
 /// How many there are, without `NotYet`.
-pub const DOES: usize = 28;
+pub const DOES: usize = 43;
 
 impl Does {
     /// Its place in a list of `DOES`; that many for `NotYet`.
@@ -107,6 +123,21 @@ impl Does {
             Does::Scavenger => 25,
             Does::ShieldsUp => 26,
             Does::Phoenix => 27,
+            Does::Chilling => 28,
+            Does::Lifestealer => 29,
+            Does::Radar => 30,
+            Does::Radiance => 31,
+            Does::Remote => 32,
+            Does::Abyssal => 33,
+            Does::Saw => 34,
+            Does::Empower => 35,
+            Does::Drill => 36,
+            Does::Thruster => 37,
+            Does::Emp => 38,
+            Does::BombsAway => 39,
+            Does::ShieldCharge => 40,
+            Does::Shockwave => 41,
+            Does::HealingField => 42,
             Does::NotYet(_) => DOES,
         }
     }
@@ -244,7 +275,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [27, 48, 60],
         change: Change { ..Change::NONE },
-        does: &[Does::NotYet("A_AbyssalCountdown")],
+        does: &[Does::Abyssal],
     },
     Card {
         id: "Barrage",
@@ -283,7 +314,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [65, 31, 31],
         change: Change { gun: true, health: 1.3, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_BombsAway")],
+        does: &[Does::BombsAway],
     },
     Card {
         id: "Bouncy",
@@ -374,7 +405,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [27, 48, 60],
         change: Change { gun: true, health: 1.25, ..Change::NONE },
-        does: &[Does::NotYet("A_ChillingPresence")],
+        does: &[Does::Chilling],
     },
     Card {
         id: "Cold bullets",
@@ -465,7 +496,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [60, 54, 27],
         change: Change { gun: true, reload_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_DrillAmmo")],
+        does: &[Does::Drill],
     },
     Card {
         id: "Echo",
@@ -491,7 +522,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [27, 48, 60],
         change: Change { health: 1.3, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_EMP")],
+        does: &[Does::Emp],
     },
     Card {
         id: "Empower",
@@ -504,7 +535,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [58, 52, 9],
         change: Change { gun: true, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Empower")],
+        does: &[Does::Empower],
     },
     Card {
         id: "Explosive bullet",
@@ -595,7 +626,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [46, 63, 36],
         change: Change { gun: true, health: 1.3, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Healing Field")],
+        does: &[Does::HealingField],
     },
     Card {
         id: "Homing",
@@ -660,7 +691,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [43, 30, 53],
         change: Change { health: 1.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Lifestealer")],
+        does: &[Does::Lifestealer],
     },
     Card {
         id: "Mayhem",
@@ -777,7 +808,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [27, 48, 60],
         change: Change { health: 1.3, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Radar")],
+        does: &[Does::Radar],
     },
     Card {
         id: "Radiance",
@@ -790,7 +821,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [37, 37, 37],
         change: Change { gun: true, health: 1.3, ..Change::NONE },
-        does: &[Does::NotYet("A_Radiance")],
+        does: &[Does::Radiance],
     },
     Card {
         id: "Refresh",
@@ -816,7 +847,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [58, 52, 9],
         change: Change { gun: true, reload_add: 0.25, speed: 0.6, ..Change::NONE },
-        does: &[Does::NotYet("A_Remote")],
+        does: &[Does::Remote],
     },
     Card {
         id: "Riccochet",
@@ -842,7 +873,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [37, 37, 37],
         change: Change { gun: true, health: 1.3, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_NewSaw")],
+        does: &[Does::Saw],
     },
     Card {
         id: "Scavenger",
@@ -868,7 +899,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [46, 63, 36],
         change: Change { gun: true, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_ShieldCharge")],
+        does: &[Does::ShieldCharge],
     },
     Card {
         id: "Shields up",
@@ -894,7 +925,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [37, 37, 37],
         change: Change { gun: true, health: 1.5, block_wait_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Explode")],
+        does: &[Does::Shockwave],
     },
     Card {
         id: "Silence",
@@ -1050,7 +1081,7 @@ pub const CARDS: &[Card] = &[
         never_with: &[],
         colour: [65, 31, 31],
         change: Change { gun: true, reload_add: 0.25, ..Change::NONE },
-        does: &[Does::NotYet("A_Thruster"), Does::NotYet("A_Thruster")],
+        does: &[Does::Thruster],
     },
     Card {
         id: "Timed detonation",

@@ -196,8 +196,9 @@ impl World {
         self.bullets
             .retain_mut(|bullet| bullet.frame_step(time, map, players, playing, fields));
         if playing {
+            self.empowered_land();
             self.fields
-                .retain_mut(|field| field.frame_step(map, &mut self.players));
+                .retain_mut(|field| field.frame_step(time, map, &mut self.players));
         }
         self.each_player(speed, |player, around| player.late_step(around));
         self.keep_score();
@@ -230,9 +231,10 @@ impl World {
                 player.dealt(dealt, true);
             }
             let (rng, bullets) = (&mut self.rng, &mut self.bullets);
+            let stronger = core::mem::take(&mut player.empowered);
             player
                 .gun
-                .volley(i, player.pos, &player.stats, rng, bullets);
+                .volley((i, player.pos), &player.stats, rng, bullets, None, stronger);
         }
         let empty = fires && player.gun.bullets <= 0 && player.stats.has(Does::ShieldsUp);
         if empty {
@@ -244,6 +246,177 @@ impl World {
         if waited.is_some_and(|wait| wait <= 0.0) {
             self.players[i].block.since = 0.0;
             self.block_goes_on(i);
+        }
+        self.auras(i, time);
+    }
+
+    /// The nearest other one who can be seen from a player, and how far.
+    fn nearest_other(&self, i: usize) -> Option<(usize, f32)> {
+        let from = self.players[i].pos;
+        let others = self.players.iter().enumerate();
+        let seen = others.filter(|(j, p)| *j != i && p.up() && sees(self.map, from, p.pos));
+        seen.map(|(j, p)| (j, (p.pos - from).length()))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    /// The cards that do something all the while.
+    fn auras(&mut self, i: usize, time: f32) {
+        let stats = self.players[i].stats;
+        let scale = self.players[i].scale;
+        let nearest = self.nearest_other(i);
+        let within = |range: f32| nearest.filter(|(_, far)| *far < range).map(|(j, _)| j);
+        // PlayerInRangeTrigger: how long it has waited, and whether it goes off now.
+        let goes = |wait: &mut f32, every: f32, near: bool| {
+            *wait += time;
+            let now = near && *wait >= every;
+            if now {
+                *wait = 0.0;
+            }
+            now
+        };
+        if stats.has(Does::Chilling) {
+            let other = within(CHILL[0] * scale);
+            if goes(&mut self.players[i].chill_wait, CHILL[1], other.is_some()) {
+                let level = f32::from(stats.count(Does::Chilling));
+                let most = CHILL[3] + (level - 1.0) * CHILL[4];
+                if let Some(j) = other {
+                    self.players[j].chilled(CHILL[2] * level, most);
+                }
+            }
+        }
+        if stats.has(Does::Lifestealer) {
+            let other = within(LEECH[0] * scale);
+            if goes(&mut self.players[i].leech_wait, LEECH[1], other.is_some()) {
+                if let Some(j) = other {
+                    if !self.players[j].block.on() {
+                        let dealt = self.players[j].take(LEECH[2], Some(i), false);
+                        self.players[i].dealt(dealt, false);
+                    }
+                }
+                self.players[i].heal(LEECH[3]);
+            }
+        }
+        if stats.has(Does::Radiance) {
+            self.radiance(i);
+        }
+        if self.players[i].radar_shots > 0 {
+            self.radar_shot(i);
+        }
+        if self.players[i].is_abyssal() {
+            let player = &mut self.players[i];
+            let (place, scale) = (player.pos, player.scale);
+            player.abyss_block += time;
+            let blocks = player.abyss_block > ABYSS[5];
+            if blocks {
+                player.abyss_block = 0.0;
+                player.block.free(&player.stats);
+                player.block.echoed = false;
+            }
+            blast::saw(place, scale, ABYSS[4], time, i, self.map, &mut self.players);
+            if !self
+                .fields
+                .iter()
+                .any(|f| f.what().0 == Does::Abyssal && f.what().1 == i)
+            {
+                let on = Some((i, place));
+                self.fields
+                    .push(Field::new(Does::Abyssal, i, place, 1.0, on));
+            }
+            if blocks {
+                self.block_begins(i);
+            }
+        }
+        self.charge(i);
+    }
+
+    /// A_Radiance: waves while the gun reloads, quicker and quicker.
+    fn radiance(&mut self, i: usize) {
+        let player = &mut self.players[i];
+        player.radiance_wait += FRAME;
+        if player.gun.reload.is_none() {
+            player.radiance_grown = 0.0;
+            return;
+        }
+        let quicker = RADIANCE_QUICKER.at(player.radiance_grown);
+        if player.radiance_wait >= RADIANCE_WAIT / quicker {
+            player.radiance_wait = 0.0;
+            player.radiance_grown += RADIANCE_MORE / quicker;
+            let size = player.stats.level(Does::Radiance, 0.7);
+            self.fields
+                .push(Field::new(Does::Radiance, i, player.pos, size, None));
+        }
+    }
+
+    /// RadarShot.ShootAttacks
+    fn radar_shot(&mut self, i: usize) {
+        let target = self.players[self.players[i].radar_at].pos;
+        let player = &mut self.players[i];
+        player.radar_wait -= FRAME;
+        if player.radar_wait > 0.0 {
+            return;
+        }
+        player.radar_wait = RADAR[1];
+        player.radar_shots -= 1;
+        let to = target - player.pos;
+        let higher = to.length() * to.length() * RADAR[2] / player.stats.speed;
+        let way = (to + V2::UP * higher).unit();
+        let stronger = core::mem::take(&mut player.empowered);
+        player.gun.volley(
+            (i, player.pos),
+            &player.stats,
+            &mut self.rng,
+            &mut self.bullets,
+            Some(way),
+            stronger,
+        );
+    }
+
+    /// ShieldCharge: who is run into, and the block at the end.
+    fn charge(&mut self, i: usize) {
+        let more = f32::from(self.players[i].stats.count(Does::ShieldCharge)) - 1.0;
+        if self.players[i].charge_blocks > 0.0 {
+            self.players[i].charge_blocks = 0.0;
+            self.players[i].block.since = 0.0;
+            self.block_goes_on(i);
+        }
+        if self.players[i].charge_time <= 0.0 {
+            return;
+        }
+        let (pos, radius, way) = {
+            let p = &self.players[i];
+            (p.pos, p.radius(), p.charge_way)
+        };
+        for j in 0..self.players.len() {
+            let hit = self.players[i].charge_hit & (1 << j) != 0;
+            let other = &mut self.players[j];
+            let near = (other.pos - pos).length() <= radius + other.radius();
+            if j == i || hit || !other.up() || !near {
+                continue;
+            }
+            let mut dealt = 0.0;
+            if !other.block.on() {
+                let damage = CHARGE_DAMAGE[0] + more * CHARGE_DAMAGE[1];
+                dealt = other.take(damage, Some(i), true);
+                let push = CHARGE_PUSH[0] + more * CHARGE_PUSH[1];
+                other.pushed(way * (push / other.mass));
+            }
+            let player = &mut self.players[i];
+            player.charge_hit |= 1 << j;
+            player.charge_way = V2::ZERO;
+            player.pushed(way * (-CHARGE_PUSH[0] / player.mass));
+            player.pushed(way * (-CHARGE_PUSH[0] / 100.0));
+            player.block.since = 0.0;
+            player.dealt(dealt, false);
+        }
+    }
+
+    /// ProjectileHitEmpower: where such a bullet lands, all that a block of its shooter does happens there.
+    fn empowered_land(&mut self) {
+        let landed: Vec<(Does, usize, V2)> = self.fields.iter().map(Field::what).collect();
+        self.fields.retain(|field| field.what().0 != Does::Empower);
+        for (_, by, place) in landed.into_iter().filter(|l| l.0 == Does::Empower) {
+            self.players[by].block.since = 0.0;
+            self.block_does(by, place, None);
         }
     }
 
@@ -266,6 +439,13 @@ impl World {
     fn block_begins(&mut self, i: usize) {
         self.teleport(i);
         let player = &mut self.players[i];
+        if player.stats.has(Does::ShieldCharge) {
+            let more = f32::from(player.stats.count(Does::ShieldCharge)) - 1.0;
+            player.charge_time = CHARGE_TIME[0] + more * CHARGE_TIME[1];
+            player.charged = 0.0;
+            player.charge_way = player.aim;
+            player.charge_hit = 0;
+        }
         if player.stats.has(Does::Implode) {
             player.block.held_up = Some(IMPLODE_DELAYS);
             let size = player.stats.level(Does::Implode, 0.8);
@@ -278,6 +458,16 @@ impl World {
 
     fn block_goes_on(&mut self, i: usize) {
         let player = &mut self.players[i];
+        let place = player.pos;
+        if player.stats.has(Does::Empower) && !player.block.echoed {
+            player.empowered = true;
+        }
+        self.block_does(i, place, Some((i, place)));
+    }
+
+    /// BlockTrigger.DoBlock: all that goes off at a place. `on`: what follows its owner does.
+    fn block_does(&mut self, i: usize, place: V2, on: Option<(usize, V2)>) {
+        let player = &mut self.players[i];
         if player.stats.has(Does::TacticalReload) {
             player.gun.refill(&player.stats);
         }
@@ -287,12 +477,33 @@ impl World {
             (Does::Overpower, 0.7),
             (Does::StaticField, 0.6),
             (Does::Supernova, 0.7),
+            (Does::Shockwave, 0.5),
+            (Does::HealingField, 0.7),
+            (Does::Saw, 0.4),
         ] {
             if player.stats.has(what) {
                 let size = player.stats.level(what, each);
-                self.fields
-                    .push(Field::new(what, i, player.pos, size, None));
+                let follows = matches!(what, Does::Overpower | Does::Saw);
+                // (The saw's size is made larger by its level twice.)
+                let size = if what == Does::Saw { size * size } else { size };
+                let on = on.filter(|_| follows);
+                self.fields.push(Field::new(what, i, place, size, on));
             }
+        }
+        for what in [Does::Emp, Does::BombsAway] {
+            let level = player.stats.count(what);
+            if level > 0 {
+                Bullet::ring(what, i, place, level, &mut self.bullets);
+            }
+        }
+        if player.stats.has(Does::BombsAway) {
+            player.jump_by(BOMBS_JUMP);
+        }
+        let shots = i32::from(player.stats.count(Does::Radar));
+        let near = self.nearest_other(i).filter(|(_, far)| *far < RADAR[0]);
+        if let Some((j, _)) = near.filter(|_| shots > 0) {
+            let player = &mut self.players[i];
+            (player.radar_shots, player.radar_at, player.radar_wait) = (shots, j, RADAR[1]);
         }
     }
 
