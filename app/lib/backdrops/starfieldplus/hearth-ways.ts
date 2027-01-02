@@ -10,7 +10,7 @@
  */
 import { atan2Of, cosOf, expOf, logOf, sinOf, TAU } from '../cyclical/hearth-sums';
 import type { Kind } from '../cyclical/layout';
-import { BOX, BYTE, HEARTS, MAPS, SIDE, newDress, type Dress, type Heart, type Ink, type Left } from './hearth';
+import { BOX, BYTE, HEARTS, MAPS, newDress, type Dress, type Heart, type Ink, type Left } from './hearth';
 import type { Camera } from './universe';
 
 export type Lens = 'left' | 'happening' | 'goo' | 'sealed' | 'hot';
@@ -236,6 +236,7 @@ export function middleOf(much: number): Float32Array {
 /** How many old suns a disc's middle has, by its own map: 1 as any grown one has, 0 with none (then no way of seeing shows a heart). */
 export function heartOf(map: Float32Array): number {
   let [s, many] = [0, 0];
+  const SIDE = Math.round(Math.sqrt(map.length / MAPS));
   const r = (0.2 / BOX) * SIDE;
   for (let y = Math.ceil(SIDE / 2 - r); y < SIDE / 2 + r; y += 1) for (let x = Math.ceil(SIDE / 2 - r); x < SIDE / 2 + r; x += 1) {
     s += map[(y * SIDE + x) * MAPS];

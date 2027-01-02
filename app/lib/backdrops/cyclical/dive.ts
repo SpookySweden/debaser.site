@@ -11,7 +11,7 @@ import { drawLandMark } from '../land-for-all-mark';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
-import { hearthSeen } from '../starfieldplus/hearth-live';
+import { gasSoon, hearthSeen } from '../starfieldplus/hearth-live';
 import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
 import { HEARTH } from '../starfieldplus/hearth';
 import { waysAhead } from '../starfieldplus/ways-ahead';
@@ -91,6 +91,8 @@ import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
+import { formValues, heartValues, type Form, type HeartLife } from './form-look';
+import { GALAXIES_LIVE } from './galaxies-switch';
 import { GLOW, glowOf, glowValues, type Glow } from './glow';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { gasSaid } from '../starfieldplus/gas/live';
@@ -104,7 +106,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { tellDots, allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { tellDots, allMeetings, formNow, heartLifeNow, grownTo, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { DOTS_TOLD, dotsTold } from './dots-kept';
 import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
 import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
@@ -113,6 +115,7 @@ import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
 import { didDeed, PACE, paceStep, speedAt } from '../starfieldplus/shared-pace';
+import { SHARED } from '../shared-universe/deeds';
 import { BEGAN, ONE_TIME, worldSecond } from '../starfieldplus/world-pace';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
@@ -180,7 +183,7 @@ export const AGE_STEP = 0.004;
 export const steppedAge = (age: number): number => Math.floor(age / AGE_STEP + 1e-9) * AGE_STEP;
 
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
-export const GALAXY_DAY_S = 86_400;
+export const GALAXY_DAY_S = 86_400; /* REAL D7 */
 
 /**
  * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
@@ -359,6 +362,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   a.view.px = p.x;
   a.view.py = p.y;
   a.view.zoom = cosmos.root.camTo.z;
+  if (GALAXIES_LIVE.on) gasAhead(cosmos, going, a.idx, a.cols, n, p.x, p.y, env);
   const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
   if (seed !== null) {
     // What the galaxy is comes from the dot it is made for (`galaxies.ts` `specOfDot`).
@@ -373,6 +377,21 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   }
 }
 
+/**
+ * GALAXIES THAT LIVE: a young spiral's gas takes some seconds to run, and one is in the galaxy before that. So it is asked for from the map: first of all for the one a click chose, and when the helper is free for the nearest few
+ * to the pointer, from where they are more than specks.
+ */
+const SOON = { zoom: 10, few: 4 } as const;
+function gasAhead(cosmos: CyclicalState, going: number, idx: Int32Array, cols: { readonly x: Float32Array; readonly y: Float32Array; readonly seed: Float64Array }, n: number, px: number, py: number, env: EngineEnv): void {
+  const young = (dot: number): number => (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral' ? formNow(cosmos, dot).rag : -1);
+  // (The one clicked, whether or not the rest of it is made already.)
+  const to = going >= 0 ? going : clickedTo(cosmos.root);
+  if (to >= 0 && to < cosmos.cycle.matter.n && cosmos.rails.matterIn[to] !== 1 && young(to) >= 0) gasSoon(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, to), young(to), false);
+  if (env.still === true || cosmos.root.camTo.z < SOON.zoom) return;
+  const near = Array.from({ length: n }, (_, k) => k).sort((a, b) => (cols.x[a] - px) ** 2 + (cols.y[a] - py) ** 2 - (cols.x[b] - px) ** 2 - (cols.y[b] - py) ** 2).slice(0, SOON.few);
+  // (One at a time: the nearest that hasn't its own yet.)
+  for (const k of near) if (cosmos.rails.matterIn[idx[k]] !== 1 && young(idx[k]) >= 0 && !gasSoon(cols.seed[k], young(idx[k]), true)) return;
+}
 /** The galaxy a click chose, while it is still to be made (once it is, the one under the pointer has its turn again); -1: none. */
 function clickedAhead(cosmos: CyclicalState): number {
   const dot = clickedTo(cosmos.root);
@@ -712,7 +731,10 @@ function galaxyRate(values: Values): number {
 
 /** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
 const MIST_OF = new WeakMap<Place, Glow>();
+/** GALAXIES THAT LIVE: and the shape its life has given it (`form.ts`), the same way. */
+const FORM_OF = new WeakMap<Place, { readonly form: Form; readonly heart: HeartLife }>();
 export function mistAt(place: Place, cosmos: CyclicalState, dot: number, values: Values): void {
+  if (GALAXIES_LIVE.on && dot >= 0) FORM_OF.set(place, { form: { ...formNow(cosmos, dot) }, heart: heartLifeNow(cosmos, dot) });
   if (!GLOW.on || dot < 0) return;
   const { cycle } = cosmos;
   MIST_OF.set(place, glowOf(cycle, patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), shareNow(cosmos, values), allMeetings(cycle), (m, patch) => passOf(cycle, m, patch)));
@@ -726,6 +748,8 @@ export function layFor(place: Place, seed: number, values: Values): { laid: Valu
   // (DOTS AND GLOW: how misty its gas and dust make it, where they have been asked: `mistAt`.)
   const mist = MIST_OF.get(place);
   if (GLOW.on && mist !== undefined) Object.assign(out.values, glowValues(mist));
+  const lives = FORM_OF.get(place);
+  if (lives !== undefined) Object.assign(out.values, formValues(lives.form), heartValues(lives.heart));
   // (No shooting stars or flares once a hole has it.)
   if (place.stage === 'swallowed') out.values.moments = 0;
   // (SUNS LIVE AND DIE: how many suns there are is their own lives' to say, not its age's, till a hole has them.)
@@ -791,7 +815,10 @@ function worldStep(state: OmegaState, values: Values): void {
   if (PACE.on) {
     // (What counts as being at work: on a world, or down in a giant's air; a storm ridden; something changed: `actOmega`.)
     const on = galaxy !== null && galaxy.visit !== null && galaxy.visit.planet >= 0 && (Boolean(galaxy.visit.terrain) || galaxy.ease < 1);
-    paceStep(real, on, galaxy !== null && galaxy.storms.ride !== null, clock.own);
+    const riding = galaxy !== null && galaxy.storms.ride !== null;
+    paceStep(real, on, riding, clock.own);
+    // (ONE SHARED UNIVERSE: SERVER decides the pace, and is told who is at work.)
+    if (SHARED.on) SHARED.work = clock.own ? '' : riding ? 'storm' : on ? 'world' : '';
     BEGAN.speed = speedAt(real);
   }
   const now = CYCLICAL_CLOCK.now();
@@ -942,7 +969,10 @@ const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
 /** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
   const { sb } = galaxy;
-  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  let top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  // (Nor the one a flight to a mark goes to, which visits nobody: past the dial's line one flew to a red x with no sun under it.)
+  const to = galaxy.ruler.attend;
+  if (to >= 0 && to < galaxy.systems.length) [PIN_NOW[to], top] = [1, Math.max(top, to)];
   let same = top === sb.pinTop;
   for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
   if (!same) {
@@ -1851,7 +1881,7 @@ export function grainsLeft(state: OmegaState, dot: number, share: number, palett
   const zoom = dotZoom(cosmos, dot);
   const { half } = webOvalOf(cosmos, dot, zoom);
   webColours(cosmos, palette, env.ground ?? 0);
-  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * half * half;
+  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * (half / grownTo(cosmos, dot)) ** 2;
   let has = 0;
   for (let n = 0; n < stood.length; n += 1) if (stood[n] !== 0 && spots[n] < share) has += lightOf(stood[n]);
   // (And none at the last, whatever its sky has.)
@@ -2054,7 +2084,10 @@ let stillRoll = 0;
 const DEEDS = /^(nova|hole|shower|clear|edit|add|throw|pull)/;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   if (action.startsWith(DEVICE_WORD)) return deviceHears(state, action, values, env);
-  if (PACE.on && DEEDS.test(action)) didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
+  if (PACE.on && DEEDS.test(action)) {
+    didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
+    if (SHARED.on && !state.cosmos.root.sandbox.clock.own) SHARED.deed = true;
+  }
   if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
@@ -2390,10 +2423,10 @@ function chartReadings(seed: number, galaxy: StarState, structure: { kind: Kind;
 }
 
 /** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
-const RULER_AU_PER_UNIT = 0.25;
+const RULER_AU_PER_UNIT = 0.25; /* REAL C3 D5 */
 /** The ruler's galaxy camera (kept). */
 const RULER_CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
-const AU_PER_LY = 63_241;
+const AU_PER_LY = 63_241; /* REAL C3 */
 
 /**
  * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one

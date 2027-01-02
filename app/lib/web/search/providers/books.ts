@@ -81,6 +81,16 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : typeof value === 'string' ? [value] : [];
 }
 
+/**
+ * Which of a work's Gutenberg texts is opened: the lowest number. Open Library lists them in no order, translations and other versions
+ * among them, and the first was taken until 2027-01-02: TREASURE ISLAND opened in German, HAMLET in Greek, ALICE IN WONDERLAND as its
+ * early manuscript. Gutenberg numbered the well-known English texts first (18 works looked at in its own list: 4 put right; the ODYSSEY is wrong either way).
+ */
+function gutenbergOf(value: unknown): string | null {
+  const numbers = strings(value).filter((number) => PG_NUMBER.test(number)).map(Number);
+  return numbers.length === 0 ? null : String(Math.min(...numbers));
+}
+
 /** One Open Library search document as a MEDIA row, or null (no work key, no title, no usable year). */
 export function toBookItem(doc: unknown, fetchedAt: string, asked?: string): WebItem | null {
   if (!doc || typeof doc !== 'object') return null;
@@ -91,7 +101,7 @@ export function toBookItem(doc: unknown, fetchedAt: string, asked?: string): Web
   if (!title) return null;
   const year = typeof record.first_publish_year === 'number' && Number.isInteger(record.first_publish_year) ? record.first_publish_year : null;
   if (year === null || year < 1 || year > new Date(fetchedAt).getUTCFullYear() + 1) return null;
-  const gutenberg = strings(record.id_project_gutenberg).find((number) => PG_NUMBER.test(number)) ?? null;
+  const gutenberg = gutenbergOf(record.id_project_gutenberg);
   const cover = typeof record.cover_i === 'number' && Number.isInteger(record.cover_i) && record.cover_i > 0 ? record.cover_i : null;
   const page = buildUrl(API_HOST, ['works', work]);
   const externalId = gutenberg ? `${work}-pg${gutenberg}` : work;

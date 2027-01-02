@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
 import { ACT_SPANS, measuresAt, NO_MEASURE } from '../../lib/backdrops/cyclical/cosmology';
-import { CYCLE_EPOCH, cycleAt, universeMs } from '../../lib/backdrops/cyclical/cycle';
+import { CYCLE_EPOCH, cycleAt, realNow, universeMs } from '../../lib/backdrops/cyclical/cycle';
 import {
   askedPace,
   backToNow,
@@ -94,7 +94,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     const now = sandboxNow();
     if (!now.on) return;
     showShelf(false);
-    setSandbox({ on: false, clock: backToNow(now.clock, universeMs(Date.now()), minutesRef.current), tool: 'look' });
+    setSandbox({ on: false, clock: backToNow(now.clock, universeMs(realNow()), minutesRef.current), tool: 'look' });
     document.documentElement.removeAttribute('data-sandbox');
     if (windowsBack && !hiddenBefore.current) setSiteHidden(false);
   }, [showShelf]);
@@ -114,7 +114,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     document.documentElement.setAttribute('data-sandbox', 'on');
     setSiteHidden(true);
     // Card 1: from the moment shown now (the shared one, or partway through a glide back to it), on your own clock at 1 HOUR/S.
-    setSandbox({ on: true, clock: openSlow(now.clock, universeMs(Date.now()), minutesRef.current), tool: 'look' });
+    setSandbox({ on: true, clock: openSlow(now.clock, universeMs(realNow()), minutesRef.current), tool: 'look' });
   }, [leave]);
 
   // THE DEVICE, by `?device=1`: SANDBOX opens by itself, with its row. (Once asked for it stays, whatever a window does to the address.)
@@ -140,7 +140,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     const stop = subscribeToSandbox(send);
     const again = window.setInterval(() => {
       const now = sandboxNow();
-      if (now.on || gliding(now.clock, universeMs(Date.now()))) send();
+      if (now.on || gliding(now.clock, universeMs(realNow()))) send();
       // The glide back is over: the clock is the calm one again (the readout goes back to its once-a-second clock).
       else if (now.clock.glide !== null) setSandbox(CALM);
     }, 1000);
@@ -162,14 +162,14 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
   const on = sandbox.on;
   useEffect(() => {
     if (!on) return;
-    const tick = () => setReal(universeMs(Date.now()));
+    const tick = () => setReal(universeMs(realNow()));
     tick();
     const timer = window.setInterval(tick, 200);
     // ESC: the scenes shut, the tool back to LOOK, then leave (one ESC does one thing). Heard first, and kept from the sky's ESC and the
     // windows' (they are put away).
     const key = (event: KeyboardEvent) => {
       const now = sandboxNow();
-      if (watching(now.clock, universeMs(Date.now()))) setSandbox({ ...now, clock: stopWatch(now.clock, universeMs(Date.now())) });
+      if (watching(now.clock, universeMs(realNow()))) setSandbox({ ...now, clock: stopWatch(now.clock, universeMs(realNow())) });
       if (event.key !== 'Escape' || document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -181,7 +181,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     // Any touch stops WATCH THE CYCLE where it is.
     const touch = () => {
       const now = sandboxNow();
-      if (watching(now.clock, universeMs(Date.now()))) setSandbox({ ...now, clock: stopWatch(now.clock, universeMs(Date.now())) });
+      if (watching(now.clock, universeMs(realNow()))) setSandbox({ ...now, clock: stopWatch(now.clock, universeMs(realNow())) });
     };
     // The dock's OS button brings the windows back: that leaves SANDBOX.
     const stopHidden = subscribeToSiteHidden(() => {
@@ -209,10 +209,10 @@ const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next
 /** The slider's `pace` taken, where LIVE goes at `live`: a pace of its own, or LIVE's nearest multiple. */
 function take(pace: number, live: number, minutes: number): void {
   const now = sandboxNow();
-  if (ownPace(pace, live)) change({ clock: setPace(now.clock, universeMs(Date.now()), pace, minutes) });
+  if (ownPace(pace, live)) change({ clock: setPace(now.clock, universeMs(realNow()), pace, minutes) });
   else {
     const off = (times: number) => Math.abs(Math.log10(times) - Math.log10(pace / live));
-    change({ clock: setSpeed(now.clock, universeMs(Date.now()), SPEEDS.reduce<number>((best, each) => (off(each) < off(best) ? each : best), SPEEDS[0])) });
+    change({ clock: setSpeed(now.clock, universeMs(realNow()), SPEEDS.reduce<number>((best, each) => (off(each) < off(best) ? each : best), SPEEDS[0])) });
   }
 }
 
@@ -251,13 +251,13 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
     const act = ACT_SPANS[Math.floor(across)];
     const at = act.from + (act.to - act.from) * (across - Math.floor(across));
     const now = sandboxNow();
-    change({ clock: scrubTo(now.clock, universeMs(Date.now()), momentAt(now.clock, universeMs(Date.now()), minutes, at)) });
+    change({ clock: scrubTo(now.clock, universeMs(realNow()), momentAt(now.clock, universeMs(realNow()), minutes, at)) });
   };
   return (
     <div ref={strip} className="sandbox-strip z-sky-label frame bg-hardware text-label max-sm:hidden" data-sandbox-keep="" data-sandbox-strip="" role="toolbar" aria-label="SANDBOX">
       <div className="sandbox-row">
         <span className="text-ink-bar">TIME</span>
-        <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: togglePause(sandboxNow().clock, universeMs(Date.now())) })} data-sandbox-key="pause" aria-pressed={paused} data-explain={paused ? 'RUNS THE UNIVERSE ON AGAIN ON YOUR OWN CLOCK, FROM THE MOMENT IT STOPPED AT' : 'STOPS THE UNIVERSE WHERE IT IS SO YOU CAN LOOK, ZOOM AND DROP THINGS INTO A STILL MOMENT'}>
+        <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: togglePause(sandboxNow().clock, universeMs(realNow())) })} data-sandbox-key="pause" aria-pressed={paused} data-explain={paused ? 'RUNS THE UNIVERSE ON AGAIN ON YOUR OWN CLOCK, FROM THE MOMENT IT STOPPED AT' : 'STOPS THE UNIVERSE WHERE IT IS SO YOU CAN LOOK, ZOOM AND DROP THINGS INTO A STILL MOMENT'}>
           {paused ? '[ > ]' : '[ || ]'}
         </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', REWIND_ACTION)} data-sandbox-key="rewind" data-explain={`INSIDE A GALAXY, TAKES WHAT YOU ADDED BACK ${REWIND_S} SECONDS, UP TO TWO MINUTES: CRASHES AND MERGES UNDONE`}>
@@ -267,13 +267,13 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           [ X ] {crashes.toUpperCase()}
         </button>
         <SpeedBar sandbox={sandbox} real={real} minutes={minutes} round={round} />
-        <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: backToNow(sandboxNow().clock, universeMs(Date.now()), minutes) })} data-sandbox-key="now" data-explain="GLIDES BACK OVER TWO SECONDS TO THE MOMENT EVERYONE ELSE ON THE SITE IS SEEING, THEN FOLLOWS IT AGAIN">
+        <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: backToNow(sandboxNow().clock, universeMs(realNow()), minutes) })} data-sandbox-key="now" data-explain="GLIDES BACK OVER TWO SECONDS TO THE MOMENT EVERYONE ELSE ON THE SITE IS SEEING, THEN FOLLOWS IT AGAIN">
           [ NOW ]
         </button>
         <button
           type="button"
           className={round ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK}
-          onClick={() => change({ clock: watchCycle(sandboxNow().clock, universeMs(Date.now()), minutes) })}
+          onClick={() => change({ clock: watchCycle(sandboxNow().clock, universeMs(realNow()), minutes) })}
           data-sandbox-key="watch"
           data-explain="PLAYS THE WHOLE CYCLE IN ABOUT A MINUTE FROM THE VAULTS OPENING TO THE TURN; ANY PRESS, WHEEL OR KEY STOPS IT WHERE IT IS"
         >

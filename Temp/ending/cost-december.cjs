@@ -17,16 +17,17 @@ const thread = (hand) => () => {
   const it = { onmessage: null, onerror: null, terminate() {}, postMessage(said) { const mine = structuredClone(said); line.push(() => it.onmessage?.({ data: hand(mine) })); } };
   return it;
 };
-e.lib('cyclical/mass-dust-helper.ts').dustThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-dust-hand.ts').dustHand());
-e.lib('cyclical/mass-rings-helper.ts').ringsThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-rings-hand.ts').ringsHand());
+// (All that is this engine's is asked for BEFORE the helpers' own engines are made: `lib` gives what was loaded last. Asked for after, the rings' helper was nobody's, and the picture made its rings itself.)
+const env = { w: W, h: H, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
+const helpers = [['dust', 'mass-dust-helper', 'dustReady'], ['rings', 'mass-rings-helper', 'ringsReady']].map(([what, file, ready]) => [what, ready, e.lib(`cyclical/${file}.ts`)]);
+helpers[0][2].dustThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-dust-hand.ts').dustHand());
+helpers[1][2].ringsThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-rings-hand.ts').ringsHand());
 // (How many pictures took what the helpers had made.)
 const used = { dust: 0, rings: 0 };
-for (const [what, file, ready] of [['dust', 'mass-dust-helper', 'dustReady'], ['rings', 'mass-rings-helper', 'ringsReady']]) {
-  const lib = e.lib(`cyclical/${file}.ts`);
+for (const [what, ready, lib] of helpers) {
   const own = lib[ready];
   lib[ready] = (...a) => { const got = own(...a); if (got !== null) used[what] += 1; return got; };
 }
-const env = { w: W, h: H, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
 const values = e.values({ minutes: 10 });
 const px = new Uint32Array(W * H);
 const said = [];

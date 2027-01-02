@@ -26,7 +26,7 @@ import { SOUP } from './soup';
  * both ends. The true number only: the readout, the merger reach (section 6.4) and the far light read it; the picture's own
  * size is GL6's.
  */
-export const WIDTH = { widest: 3, turn: 0.6 };
+export const WIDTH = { widest: 3, turn: 0.6 }; /* REAL B3 B6 */
 export function widthAt(f: number): number {
   if (f < SPREAD_TO || f >= RESCALE_FROM) return scaleAt(f);
   if (f < WIDTH.turn) return 1 + (WIDTH.widest - 1) * Math.sin((Math.PI / 2) * ((f - SPREAD_TO) / (WIDTH.turn - SPREAD_TO)));
@@ -90,9 +90,9 @@ export const AGES: readonly (readonly [number, number])[] = [
   [0.0003, 1 / YEAR_S],
   [0.004, 1],
   [0.075, 1_000],
-  [0.08, 380_000],
+  [0.08, 380_000], /* REAL B8 */
   [0.2, 10e6],
-  [0.25, 100e6],
+  [0.25, 100e6], /* REAL B8 */
 ];
 /**
  * The same with the hot soup (`soup.ts`, `SOUP.on`), which says what happens when: the bubbles by 3:35 of the hour and the first elements at 4:00 are
@@ -169,7 +169,7 @@ function slopeOf(f: number): number {
  * `born` it grows by equal ratios to the figure it reads today by `SEEDS.grown`. No galaxy but HOME has a heart before 10
  * million years. Words only: the hole's pull, swallowing and drawn size are the rails' as before.
  */
-export const SEEDS = { rush: [3e6, 5e6] as const, lockLeast: 10e6, suns: [4, 6] as const, grown: 0.3, after: 0.05 };
+export const SEEDS = { rush: [3e6, 5e6] as const, lockLeast: 10e6, suns: [4, 6] as const, grown: 0.3, after: 0.05 }; /* REAL A8 */
 
 /** A share in [0, 1) from a hole's (or a galaxy's) id, the cycle and a salt: the same in every frame and on every machine. */
 function unitOf(id: number, n: number, salt: number): number {

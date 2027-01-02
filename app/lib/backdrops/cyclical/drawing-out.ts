@@ -53,22 +53,55 @@ export type SeenRails = RailState & { flat?: boolean; raw?: RailState };
 /** The rails the universe goes by, whichever it is handed. */
 export const trueRails = (rails: SeenRails): RailState => rails.raw ?? rails;
 
-/** Cycle `cycle`'s rails as they are drawn now; themselves outside the drawing out. (`kept`: the ones handed out before, whose arrays are used again.) */
+/** One set of drawn places: `stale` till somebody asks for them. */
+type Places = { x: Float32Array; y: Float32Array; stale: boolean };
+/** What `seenRails` last made of a set of rails: the galaxies' places, and by what they are worked out. */
+const SEEN = new WeakMap<object, { side: 1 | -1; t: number; middle: number; matter: Places }>();
+/** Places (`fromX`, `fromY`) as they are drawn `t` after the turn, `from` up to `to`, into `x` and `y` from `into` on. */
+function drawnTo({ side, t, middle }: { side: 1 | -1; t: number; middle: number }, fromX: Float32Array, fromY: Float32Array, x: Float32Array, y: Float32Array, from: number, to: number, into = from): void {
+  for (let i = from; i < to; i += 1) {
+    const X = massFar(side, fromX[i]);
+    const r = fallen(X, t);
+    x[into + i - from] = W / 2 + side * (r - middle);
+    y[into + i - from] = H / 2 + ((fromY[i] - H / 2) * r) / X;
+  }
+}
+/**
+ * Cycle `cycle`'s rails as they are drawn now; themselves outside the drawing out. (`kept`: the ones handed out before, whose arrays are used again.) The galaxies' places are worked out only once somebody reads them (`matterX`, `matterY`): the ending's own
+ * picture goes by the true ones, so in most pictures nobody does. For one or two of them: `seenAt`.
+ */
 export function seenRails(cycle: Pick<Cycle, 'u' | 'n'>, raw: RailState, kept: SeenRails): SeenRails {
   if (!massAt(cycle.n, raw.f)) return raw;
-  const out: SeenRails = kept.raw === raw ? kept : { ...raw, matterX: new Float32Array(raw.matterX.length), matterY: new Float32Array(raw.matterY.length), holeX: new Float32Array(raw.holeX.length), holeY: new Float32Array(raw.holeY.length) };
-  const { matterX, matterY, holeX, holeY } = out;
-  Object.assign(out, raw, { matterX, matterY, holeX, holeY, flat: true, raw });
-  const side = massSide(cycle);
-  const t = raw.f - WIDTH.turn;
-  const middle = massMiddle(t);
-  for (const [fromX, fromY, toX, toY] of [[raw.matterX, raw.matterY, matterX, matterY], [raw.holeX, raw.holeY, holeX, holeY]]) {
-    for (let i = 0; i < fromX.length; i += 1) {
-      const X = massFar(side, fromX[i]);
-      const r = fallen(X, t);
-      toX[i] = W / 2 + side * (r - middle);
-      toY[i] = H / 2 + ((fromY[i] - H / 2) * r) / X;
-    }
+  let out = kept;
+  if (kept.raw !== raw) {
+    const matter: Places = { x: new Float32Array(raw.matterX.length), y: new Float32Array(raw.matterY.length), stale: true };
+    const now = { side: massSide(cycle), t: 0, middle: 0, matter };
+    const read = (which: 'x' | 'y') => (): Float32Array => {
+      if (matter.stale) drawnTo(now, raw.matterX, raw.matterY, matter.x, matter.y, 0, matter.x.length);
+      matter.stale = false;
+      return matter[which];
+    };
+    out = { ...raw, holeX: new Float32Array(raw.holeX.length), holeY: new Float32Array(raw.holeY.length) };
+    Object.defineProperties(out, { matterX: { get: read('x'), enumerable: true, configurable: true }, matterY: { get: read('y'), enumerable: true, configurable: true } });
+    SEEN.set(out, now);
   }
+  const now = SEEN.get(out) as NonNullable<ReturnType<typeof SEEN.get>>;
+  const { holeX, holeY } = out;
+  const { matterX: _x, matterY: _y, ...rest } = raw;
+  void _x;
+  void _y;
+  Object.assign(out, rest, { holeX, holeY, flat: true, raw });
+  now.t = raw.f - WIDTH.turn;
+  now.middle = massMiddle(now.t);
+  now.matter.stale = true;
+  drawnTo(now, raw.holeX, raw.holeY, holeX, holeY, 0, holeX.length);
   return out;
+}
+const ONE = { x: new Float32Array(1), y: new Float32Array(1) };
+/** Where galaxy `i` is drawn, the same as `matterX` and `matterY` of it, without all the others. */
+export function seenAt(rails: SeenRails, i: number): { x: number; y: number } {
+  const now = SEEN.get(rails);
+  if (now === undefined || !now.matter.stale || rails.raw === undefined) return { x: rails.matterX[i], y: rails.matterY[i] };
+  drawnTo(now, rails.raw.matterX, rails.raw.matterY, ONE.x, ONE.y, i, i + 1, 0);
+  return { x: ONE.x[0], y: ONE.y[0] };
 }

@@ -247,6 +247,8 @@ if (PART >= 1 && PART <= 4) {
     const now = site(false, mass);
     // (Nor is the web's grid asked here, one for everybody since 2 January 2027: `check-omega-one-grid.cjs`.)
     Object.assign(now.lib('cyclical/darkmatter.ts').LADDER, { on: false });
+    // (Nor the dust beside the borders of the map's copies, which goes by its own holes since 2 January 2027, by order: no ruled line there. `check-omega-drawing-out-look.cjs` looks at that ending as it is.)
+    if (mass) now.lib('cyclical/mass-holes.ts').COPIES.own = false;
     let pictures = 0;
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };

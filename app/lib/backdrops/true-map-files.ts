@@ -1,5 +1,5 @@
 import { blockAsked } from './cyclical/block-words';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, keepPin, PINNED, STILL_FROM, universeMs } from './cyclical/cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, keepPin, PINNED, realNow, STILL_FROM, universeMs } from './cyclical/cycle';
 import { readSandboxAction, SHARED, simNow, speedNow, type SimClock } from './cyclical/sandbox';
 import { SCENE_LOAD } from './cyclical/scene-words';
 import { giveTable, KEPT, type Made, madeLately, readTable, TABLE_VERSION, TABLED, TRUE_FOR_ALL, TRUE_MAP, trueMapAsked } from './cyclical/true-map';
@@ -55,7 +55,7 @@ type Place = { readonly n: number; readonly f: number };
 /** Where everybody's clock is; and where the sky is that goes by `clock`. */
 const placeNow = (clock: SimClock = SHARED): Place => {
   heedKnob();
-  return cycleAt(simNow(clock, universeMs(Date.now())), minutesNow());
+  return cycleAt(simNow(clock, universeMs(realNow())), minutesNow());
 };
 /** Everybody's universe (the thread never lets its table go). */
 export const trueMapRuns = (): number => placeNow().n;

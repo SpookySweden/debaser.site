@@ -30,7 +30,7 @@ export const SPARKLE = {
   wide: [26, 78] as const,
   flat: 0.45,
   /** How many suns one of the list stands for, and how many in a thousand of those blow up late (`book.ts` LATE: 40 million to 40 thousand million years, one over their age). */
-  standsFor: 300,
+  standsFor: 300, /* REAL C15 */
   late: 1.1 / 1000,
   /** How far such a one has wandered from where it was born. */
   wanders: 260,

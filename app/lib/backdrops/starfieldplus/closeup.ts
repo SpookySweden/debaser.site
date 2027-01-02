@@ -281,7 +281,7 @@ export function sunClose(pixels: Uint32Array, w: number, h: number, cx: number, 
 export function airOf(radius: number, tone: number): number {
   if (radius > 0.5) return 0.03 + (radius - 0.5) * 0.05;
   if (radius > 0.36) return 0.017;
-  return (tone * 37.1) % 1 < 0.45 ? 0 : 0.008;
+  return (tone * 37.1) % 1 < 0.45 ? 0 : 0.008; /* REAL E5 */
 }
 
 /** An atmosphere thinner than this many cells is not drawn (a planet just past `CLOSE.planet` looks as it did). */

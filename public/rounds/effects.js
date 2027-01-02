@@ -14,9 +14,13 @@ const linear = (...colour) => colour.map(toLinear);
 const GRAVITY = -50;
 const LOSES = 30;
 const MOST = 900;
-const [CLOSE, STREAK, DARK, PIECE] = [linear(0.84, 0.6, 0.3), linear(1, 0.325, 0), linear(0.151, 0.151, 0.151), linear(0.178, 0.226, 0.292)];
-/** WhitePartBullet: brighter than a screen, so that it glows. */
-const SPARK = [1.9, 0.62, 0.05];
+const [DARK, PIECE] = [linear(0.151, 0.151, 0.151), linear(0.178, 0.226, 0.292)];
+/** A_Explosion: its two colours between which each drop of fire lies, and its streaks; times WhitePartGlow's 1.844 (4.1 as light). */
+const GLOWS = linear(1.844)[0];
+const CLOSE = [[0.628, 0.278, 0.103], [0.595, 0.344, 0.16]].map((colour) => linear(...colour).map((n) => n * GLOWS));
+const STREAK = linear(1, 0.325, 0).map((n) => n * GLOWS);
+/** WhitePartBullet (16.9, 0.498, 0), which the game cuts at 1. */
+const SPARK = [1, 0.212, 0];
 const WOOD = linear(0.2627451, 0.215686277, 0.168627456);
 const WHITE = linear(0.8, 0.8, 0.8);
 /** The blasts of cards, by the number of the card's effect (`Does::number`): a colour each; the fire ones have none. */
@@ -29,8 +33,9 @@ const along = (curve, t) => {
 };
 const SHRINKS = [[0, 1], [1, 0]];
 const PUFF = [[0, 0.45], [0.15, 0.7], [0.3, 0.35], [1, 0]];
-const FIRE = [[0, 8.6], [0.22, 6.7], [0.33, 8.7], [0.54, 1.4], [0.66, 2], [1, 0]];
-const LINGERS = [[0, 9.9], [0.1, 12.3], [0.4, 11.6], [1, 0]];
+const FIRE = [[0, 8.57], [0.05, 10.01], [0.1, 10.15], [0.15, 9.24], [0.22, 6.7], [0.28, 6.8], [0.33, 8.6], [0.38, 8.53], [0.43, 6.32], [0.48, 3.48], [0.54, 1.4], [0.6, 1.56], [0.66, 2], [0.77, 0.89], [0.89, 0.86], [1, 0]];
+const FLASH = [[0, 1.43], [0.02, 2.13], [0.04, 2.08], [0.06, 1.75], [0.09, 1.2], [0.13, 0.89], [0.18, 0.88], [0.24, 0.49], [0.3, 0.35], [0.5, 0.35], [1, 0]];
+const LINGERS = [[0, 9.93], [0.05, 15.38], [0.1, 12.44], [0.33, 11.72], [0.48, 11.36], [0.6, 10.16], [0.77, 6.91], [0.89, 3.63], [1, 0]];
 
 export function makeEffects() {
   let all = [];
@@ -39,21 +44,23 @@ export function makeEffects() {
   const jolt = { x: 0, y: 0, vx: 0, vy: 0 };
 
   /** `way` and `cone` in radians; `own`: numbers of one particle system. */
-  function burst(x, y, many, way, cone, { life, speed, size, curve = SHRINKS, colour, damp = 0.1, falls = 0, streaks = 0, box = false, spins = 0, edge = 0 }) {
+  function burst(x, y, many, way, cone, { life, speed, size, curve = SHRINKS, colour, damp = 0.1, falls = 0, streaks = 0, box = false, spins = 0, edge = 0, square = 0, under = false }) {
     for (let i = 0; i < many && all.length < MOST; i += 1) {
       const angle = way + between(-cone, cone), fast = between(...speed);
-      const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      all.push({ x: x + c * edge, y: y + s * edge, vx: c * fast, vy: s * fast, age: 0, life: between(...life), size: between(...size), curve, colour, damp, falls, streaks, box, turn: between(0, 6.28), spins: between(-spins, spins) });
+      const [c, s] = [Math.cos(angle), Math.sin(angle)], part = Math.random();
+      // `square`: as fast to the side as up, each by itself (Unity's velocity over lifetime).
+      const [vx, vy] = square ? [between(-square, square), between(-square, square)] : [c * fast, s * fast];
+      all.push({ x: x + c * edge, y: y + s * edge, vx, vy, age: 0, life: between(...life), size: between(...size), curve, under, colour: Array.isArray(colour[0]) ? colour[0].map((n, k) => n + (colour[1][k] - n) * part) : colour, damp, falls, streaks, box, turn: between(0, 6.28), spins: between(-spins, spins) });
     }
   }
   const shake = (way, hard) => { jolt.vx += Math.cos(way) * hard; jolt.vy += Math.sin(way) * hard; };
-  const sparks = (x, y, way, damage, colour = SPARK) => burst(x, y, 3 + Math.min(Math.round(damage / 12), 12), way, 0.61, { life: [0.25, 1], speed: [15, 50], size: [0.1, 0.4], colour, damp: 0.15, streaks: 0.05, edge: 0.3 });
+  const sparks = (x, y, way, damage, colour = SPARK) => burst(x, y, 2 + Math.min(Math.round(damage / 18), 12), way, 0.61, { life: [0.167, 0.667], speed: [45, 150], size: [0.05, 0.4], colour, damp: 0.386, streaks: 0.017, edge: 0.3 });
   const smoke = (x, y, many, way, cone, size, colour, speed = [0, 35]) => burst(x, y, many, way, cone, { life: [0.2, 1.1], speed, size: [size, 3 * size], curve: PUFF, colour: colour.map((n) => n * 0.26), damp: 0.1 });
   function fire(x, y, size) {
-    burst(x, y, 15, 0, Math.PI, { life: [0.2, 0.5], speed: [0, 62 * size], size: [0.06 * size, 0.24 * size], curve: FIRE, colour: CLOSE.map((n) => n * 2.8), damp: 0.45 });
-    burst(x, y, 18, 0, Math.PI, { life: [0.5, 1.6], speed: [30, 170 * size], size: [0.3, 0.55], colour: STREAK.map((n) => n * 1.6), damp: 0.3, falls: 0.6, streaks: 0.03 });
-    burst(x, y, 10, 0, Math.PI, { life: [0.5, 1.5], speed: [0, 18 * size], size: [0.09 * size, 0.2 * size], curve: LINGERS, colour: DARK, damp: 0.35 });
-    burst(x, y, 10, Math.PI / 2, 1.6, { life: [0.7, 1.6], speed: [20, 90], size: [0.15, 0.3], colour: PIECE, damp: 0.08, falls: 1, box: true, spins: 9 });
+    burst(x, y, 15, 0, Math.PI, { life: [0.2, 0.5], speed: [0, 0], square: 55 * size, size: [0.05 * size, 0.2 * size], curve: FIRE, colour: CLOSE, damp: 0.6 });
+    burst(x, y, 15, 0, Math.PI, { life: [0.5, 2], speed: [0, 0], square: 225 * size, size: [0.075 * size, 0.15 * size], curve: FLASH, colour: STREAK, damp: 0.55, falls: 0.6, streaks: 0.02 });
+    burst(x, y, 10, 0, Math.PI, { life: [0.5, 1.5], speed: [0, 18 * size], size: [0.1 * size, 0.2 * size], curve: LINGERS, colour: DARK, damp: 0.35, under: true });
+    burst(x, y, 10, Math.PI / 2, 1.6, { life: [0.7, 1.6], speed: [20, 90], size: [0.06, 0.12], colour: PIECE, damp: 0.08, falls: 1, box: true, spins: 9 });
   }
 
   /** Takes what has happened in one frame of the game. `skins`: the players' colours, linear. */
@@ -107,12 +114,14 @@ export function makeEffects() {
   }
 
   /** Puts all of it into the picture (`look.js` calls it). */
-  function draw({ put, kinds: { RECT, DISC, LINE, RING } }) {
-    for (const ring of rings) { const part = ring.age / ring.life, wide = 2 * ring.size * (1 - (1 - part) ** 3); put(RING, ring.x, ring.y, wide, 0.1 + 0.5 * (1 - part), 0, ring.colour, 1 - part); }
-    for (const { x, y, vx, vy, age, life, size, curve, colour, streaks, box, turn } of all) {
+  function draw({ put, kinds: { RECT, DISC, OVAL, RING } }, smoke) {
+    if (!smoke) for (const ring of rings) { const part = ring.age / ring.life, wide = 2 * ring.size * (1 - (1 - part) ** 3); put(RING, ring.x, ring.y, wide, 0.1 + 0.5 * (1 - part), 0, ring.colour, 1 - part); }
+    // (`smoke`: that of a blast alone, which lies behind arms and guns; the rest lies before them.)
+    for (const { x, y, vx, vy, age, life, size, curve, colour, streaks, box, turn, under } of all) {
+      if (under !== smoke) continue;
       const wide = size * along(curve, age / life);
       if (wide < 0.02) continue;
-      if (streaks) { const long = wide + Math.hypot(vx, vy) * streaks; put(LINE, x, y, long, wide, Math.atan2(vy, vx), colour); }
+      if (streaks) { const long = wide + Math.hypot(vx, vy) * streaks; put(OVAL, x, y, long, wide, Math.atan2(vy, vx), colour); }
       else put(box ? RECT : DISC, x, y, wide, wide, box ? turn : 0, colour);
     }
   }

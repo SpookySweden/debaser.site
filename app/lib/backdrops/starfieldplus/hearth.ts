@@ -78,7 +78,7 @@ const squeeze = (v: number): number => SQUEEZE[Math.min(SQUEEZES - 1, (Math.sqrt
 export const BYTE = 200;
 
 /** How much of its gas, and of its young suns and births, a galaxy has left at its age. */
-export type Left = { readonly gas: number; readonly young: number; /** DOTS AND GLOW: how thick the dust in it is, and how much of its suns' light the dust throws back (none given: the lanes go by the gas, and all of it). */ readonly dust?: number; readonly glow?: number };
+export type Left = { readonly gas: number; readonly young: number; /** DOTS AND GLOW: how thick the dust in it is, and how much of its suns' light the dust throws back (none given: the lanes go by the gas, and all of it). */ readonly dust?: number; readonly glow?: number; /** GALAXIES THAT LIVE: how white its greatest births burn in their middle. */ readonly hot?: number };
 const ALL: Left = { gas: 1, young: 1 };
 
 /** The disc as it looks from a slant (1: from straight above; more, the flatter one looks): `out` is written over when one is given. (`from`, `to`: these rows of it alone, for one made over several pictures.) */
@@ -87,6 +87,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, l
   const thick = left.dust ?? all;
   const glow = left.glow ?? 1;
   const lit = left.young * glow;
+  const hot = left.hot ?? 0;
   const p = out.rgb;
   // (Looked at flat, one sees through more of it: but the thin gas would lie there as a skirt, and the births as beads, if they grew as the arms do.)
   const [thin, few] = [Math.min(slant, 1.9), Math.min(slant, 1.6 + 0.35 * (slant - 1.6))];
@@ -108,7 +109,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, l
     const o = glow * 0.27 * map[q] * slant * black * (0.35 + 0.65 * half);
     const b = 0.5 * y * (0.45 + 0.55 * black);
     const f = 0.121 * s * Math.sqrt(s);
-    const w = glow * 0.1 * map[q + 1] * slant * black * half + 0.035 * y * y;
+    const w = glow * 0.1 * map[q + 1] * slant * black * half + 0.035 * y * y + (hot > 0 && f > 1.5 ? hot * (f - 1.5) : 0);
     let r = O[0] * o + B[0] * b + W[0] * w + F[0] * f;
     let g = O[1] * o + B[1] * b + W[1] * w + F[1] * f;
     let l = O[2] * o + B[2] * b + W[2] * w + F[2] * f;

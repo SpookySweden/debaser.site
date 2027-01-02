@@ -109,7 +109,7 @@ function send(input) {
         .map((o) =>
           o.sheet
             ? `- ${o.file}: its sheet is ${o.sheet}. Open it, then: node ${TOOL} looked "${o.file}" --who <you> --1 "better: ...; worse: ..." (one for each older picture)`
-            : `- ${o.file}: node ${TOOL} look "${o.file}" --piece <ending|opening|whole|web|map|holes|galaxies|nebulae|suns|worlds|land|valley|sky|people> --cycle <n> --minute <mm:ss> --across "<how much lies across it>" --from "<where the eye stands>"`,
+            : `- ${o.file}: node ${TOOL} look "${o.file}" --piece <ending|opening|whole|web|map|holes|galaxies|nebulae|suns|worlds|land|valley|sky|people> --level <1 to 15> --cycle <n> --minute <mm:ss> --across "<how much lies across it>" --from "<where the eye stands>"`,
         )
         .join('\n')}\nNot a picture of the universe? node ${TOOL} pass "<file>" "<what it is>". Then send again.`,
     },

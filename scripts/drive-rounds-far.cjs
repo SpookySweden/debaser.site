@@ -40,15 +40,18 @@ setTimeout(() => { console.error('drive-rounds-far: stopped at its 4-minute limi
   await pages[0].waitForFunction(() => globalThis.ROUNDS, null, { timeout: 60_000 });
   await pages[0].click('#online');
   const link = await pages[0].inputValue('#link');
+  await pages[0].fill('#who input', 'ANNA');
   ask(`a link to send: ${link.replace(/[0-9a-f]{28}$/, '...')}`, /\/arcade\/rounds\?meet=[0-9a-f]{32}$/.test(link));
   await pages[0].screenshot({ path: `${OUT}/far-link.png` });
   await open(1, `${link}&plain`);
   await Promise.all(pages.map((page) => page.waitForFunction(() => globalThis.ROUNDS?.far, null, { timeout: 60_000 })));
   ask('they found each other', true);
+  await pages[1].fill('#who input', '  BOB<b>\u0007 and a very long name');
+  await pages[1].keyboard.press('Enter');
   const state = (page) => page.evaluate(() => {
     const { game, look } = globalThis.ROUNDS;
     const seen = look();
-    return { map: seen.map, parted: game.parted_at(), again: game.replayed(), says: document.getElementById('says').textContent, picking: seen.picker, players: [0, 1].map((i) => [...seen.player(i).slice(0, 5)].map((n) => Math.round(n * 100) / 100)), score: document.getElementById('score').textContent };
+    return { map: seen.map, parted: game.parted_at(), again: game.replayed(), says: document.getElementById('says').textContent, picking: seen.picker, players: [0, 1].map((i) => [...seen.player(i).slice(0, 5)].map((n) => Math.round(n * 100) / 100)), score: [...document.querySelectorAll('#score span')].map((one) => one.getAttribute('aria-label') ?? [...one.children].map((card) => card.dataset.name).join(', ')).join(' ') };
   });
   // Each chooses a card on their own side.
   for (const page of pages) {
@@ -59,6 +62,11 @@ setTimeout(() => { console.error('drive-rounds-far: stopped at its 4-minute limi
   const before = await Promise.all(pages.map(state));
   ask(`both are on the same map: ${before.map((s) => s.map)}`, before[0].map === before[1].map);
 
+  const names = (page) => page.evaluate(() => [...document.querySelectorAll('.name')].map((one) => one.textContent));
+  await pages[0].waitForTimeout(1500);
+  const heads = await Promise.all(pages.map(names));
+  ask(`each reads both names over the heads: ${JSON.stringify(heads)}`, heads.every((one) => one[0] === 'ANNA' && one[1] === 'BOB<b> and a'));
+  await pages[0].screenshot({ path: `${OUT}/far-names.png` });
   ask(`both have chosen: ${before.map((s) => s.score)}`, before.every((s) => s.picking === -1) && before[0].score === before[1].score);
 
   // Six seconds of both running, jumping, shooting and blocking at once.
