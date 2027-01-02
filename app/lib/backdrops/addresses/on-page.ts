@@ -27,6 +27,8 @@ export function askAll(asking: Asking, waited: boolean): (() => Promise<void>) |
   }
   return null;
 }
+/** Another sky begins on this page. */
+export const awayAll = (): void => ROWS.forEach((row) => row.away?.());
 /** Whether an address that is on holds the tab's moment. */
 export const pinsNow = (): boolean => on().some((row) => row.pins === true);
 export const tellAll = (): Told => ({ pin: pinsNow() ? PINNED.by : null, what: Object.fromEntries(on().map((row) => [row.key, row.tell?.() ?? true])) });

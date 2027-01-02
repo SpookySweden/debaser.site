@@ -19,7 +19,7 @@ import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplu
 import { backdropThread } from '../../lib/backdrops/threads';
 import { EVEN_WHEEL, rollMoment, wheelTime } from '../../lib/backdrops/even-wheel';
 import { TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
-import { askAll, beginLives, cornerOf, pinsNow, tellAll, type Lives } from '../../lib/backdrops/addresses/on-page';
+import { askAll, awayAll, beginLives, cornerOf, pinsNow, tellAll, type Lives } from '../../lib/backdrops/addresses/on-page';
 import { heardBy, saysAll } from '../../lib/backdrops/addresses/address';
 import { TRUE_MAP } from '../../lib/backdrops/cyclical/true-map';
 import { leaper, tablesAhead, tableGiver, tablesMade, trueMapRuns } from '../../lib/backdrops/true-map-files';
@@ -142,6 +142,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (element === null) return;
     const omega = engine.id === 'cyclical';
     // EVERY ADDRESS there is for OMEGA (`?something=1`) is asked here, by the one list of them (`../../lib/backdrops/addresses/address.ts`): this page knows none by its name.
+    if (!omega) awayAll();
     const waits = omega ? askAll({ search: window.location.search, still, stage }, tabled) : null;
     if (waits !== null) {
       let gone = false;

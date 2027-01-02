@@ -9,6 +9,7 @@ export const holes: Address = {
     OLD_HOLES.tab ||= oldHolesAsked(search);
     ONE_HOLE.on = !OLD_HOLES.tab;
   },
+  away: () => void (ONE_HOLE.on = false),
   on: () => ONE_HOLE.on || OLD_HOLES.tab,
   tell: () => ONE_HOLE.on,
   told: (what) => void (ONE_HOLE.on = what === true),

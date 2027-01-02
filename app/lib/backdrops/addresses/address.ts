@@ -16,6 +16,8 @@ export type Address = {
   rank?: number;
   /** ON THE PAGE, as a sky begins: reads the address and sets its switch. Once asked for it stays, whatever a window does to the address. (Here, or in its page's half.) */
   ask?: (asking: Asking) => void;
+  /** ON THE PAGE, as another sky than OMEGA's begins: what is on for everybody in OMEGA steps back. */
+  away?: () => void;
   /** Whether its switch is on, on either side. */
   on: () => boolean;
   /** What goes to the thread with its first message, where more is to be said than that it is on. */
