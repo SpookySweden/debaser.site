@@ -1225,7 +1225,8 @@ button.door-person-face {
   flex: none;
 }
 
-/* (Under the bar at the top, over the picture: at the foot it lay over PLAY.) */
+/* In the bar at the top, which is there anyway and holds none of the page's words: it covers nothing one reads, and nothing moves when
+   it comes or goes. What did not work is said there too, grows down from it, and stands until it is shut. */
 .door-kept {
   grid-column: 1 / -1;
   position: sticky;
@@ -1237,15 +1238,26 @@ button.door-person-face {
 
 .door-kept p {
   position: absolute;
-  right: calc(var(--spacing) * 3);
-  top: calc(var(--spacing) * 3);
+  inset: calc(var(--spacing-tap) * -1) 0 auto;
   display: flex;
   align-items: center;
-  padding-left: calc(var(--spacing) * 3);
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 2) 0 calc(var(--spacing) * 4);
   color: var(--dye-white);
   background: var(--dye-black);
-  border: var(--border-width-line) solid var(--dye-white);
   pointer-events: auto;
+}
+
+.door-kept p[data-door-fault] {
+  padding-block: calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-thick) solid var(--who);
+}
+
+/* (Under what waits for one's own account there is a key where the bar would be.) */
+.door-waits + .door-person .door-kept p {
+  top: 0;
 }
 
 /* ------------------------------------------------------------------------------------------- on a desktop */
@@ -1443,6 +1455,12 @@ button.door-person-face {
 
   .door-person .door-person-then {
     padding: calc(var(--spacing) * 10);
+  }
+
+  /* (Here the bar's own word is far to the right of it.) */
+  .door-kept p {
+    right: auto;
+    max-width: 60%;
   }
 
   .door-person .door-name {

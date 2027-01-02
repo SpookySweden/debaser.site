@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * The blocks of the one-page profile (app/components/door/blocks/**), driven against a LOCAL mock dev server only, a part at a time:
- *   node Temp/run-mock-drive.cjs scripts/drive-door-blocks.cjs --part <phone|desk|real|song|theirs> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door-blocks.cjs --part <phone|desk|real|song|theirs|notes> [--theme dark|default]
  *
  *   phone   one's own page in the sketch: a block written in, sized, moved by key and by finger, added, taken off, a look, UNDO, loaded again
  *   desk    the same on a desktop: pulled with the mouse to a cell, pulled larger by its corner, on a page that lets the background through
  *   real    with an account (`?try=real`): an arrangement made on the older page is kept whole, and what is changed is on the profile
  *   song    a song begins by itself only where its owner and the visitor both have that on, never for one from Apple, never twice
+ *   notes   what is said at the head of one's own page (KEPT, and what did not work) covers none of its words, and moves nothing
  *   theirs  somebody else's page: their look or one's own, nothing empty shown, nothing that can be changed
  * Pictures: Temp/shots/door-blocks/. Everybody in them is made up.
  */
@@ -84,7 +85,77 @@ const letters = (page) => page.evaluate(() => {
 const kept = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('debaser.door.try.page.v1')));
 const stored = (page, id) => page.evaluate(([at, who]) => JSON.parse(localStorage.getItem(at)).profiles[who], [PROFILES, id]);
 
+/** What a note at the head covers of the page's own words below the bar, where it stands, and where the page is. */
+const noted = (page) => page.evaluate(() => {
+  const note = document.querySelector('.door-kept p')?.getBoundingClientRect();
+  if (note === undefined) return null;
+  const bar = document.querySelector('.door-eyes').getBoundingClientRect();
+  const covered = [];
+  const over = (rect) => rect.width > 0 && rect.left < note.right - 1 && rect.right > note.left + 1 && rect.top < note.bottom - 1 && rect.bottom > Math.max(note.top, bar.bottom) + 1;
+  const walker = document.createTreeWalker(document.querySelector('.door-person').parentElement, NodeFilter.SHOW_TEXT);
+  for (let on = walker.nextNode(); on; on = walker.nextNode()) {
+    if (on.data.trim() === '' || on.parentElement.closest('.door-kept, .door-eyes, .door-shade') || !on.parentElement.checkVisibility()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(on);
+    if ([...range.getClientRects()].some(over)) covered.push(on.data.trim().slice(0, 30));
+  }
+  for (const each of document.querySelectorAll('.door-person textarea')) if (over(each.getBoundingClientRect())) covered.push(each.value);
+  return { covered, note: [note.left, note.top, note.right, note.bottom].map(Math.round), bar: [Math.round(bar.top), Math.round(bar.bottom)], sideways: note.right > innerWidth };
+});
+const LONG = 'That picture did not come, and the one before it could not be put back either. Try again in a minute, or take another picture, or another song, from the list.';
+async function notes(page, name) {
+  const stop = (at) => page.evaluate((where) => document.querySelector(where).scrollIntoView({ block: 'start', behavior: 'instant' }), at);
+  for (const [n, at] of ['.door-person', '.door-person .door-words', '.door-person .door-song'].entries()) {
+    await until(async () => (await noted(page)) === null, 9000);
+    await page.locator('[data-door-words="Your words"]').fill(`here for the trams ${n}`);
+    await stop(at);
+    const top = () => page.evaluate(() => Math.round(document.querySelector('.door-person').getBoundingClientRect().top));
+    await sleep(200);
+    const before = await top();
+    await page.evaluate(() => document.activeElement.blur());
+    await until(async () => (await noted(page)) !== null, 5000);
+    const is = await noted(page);
+    ok(`${name}, stopped at ${at}: KEPT covers no word of the page, and nothing moves`, is !== null && is.covered.length === 0 && !is.sideways && (await top()) === before, JSON.stringify({ ...is, before, after: await top() }));
+    if (n === 2) await look(page, 'kept');
+  }
+}
+async function fault(page, name) {
+  // (Real words of a real fault: a picture that does not come. Then longer ones in their place.)
+  await page.evaluate(() => { const { fetch: real } = window; window.fetch = (what, ...more) => (String(what).startsWith('data:') ? Promise.reject(new Error('no')) : real(what, ...more)); document.querySelector('[data-door-change="face"]').scrollIntoView(); });
+  await page.click('[data-door-change="face"]');
+  await page.setInputFiles('.door-sheet [data-door-file]', join(__dirname, '..', 'public', 'app-icon-512.png'));
+  await sleep(500);
+  await page.click('[data-door-shut]');
+  const words = page.locator('.door-kept [data-door-fault]');
+  ok(`${name}: what did not work is said`, (await until(async () => /did not come/.test(await words.innerText()), 8000)) === true);
+  await page.evaluate((long) => { document.querySelector('.door-kept [data-door-fault]').firstChild.data = long; }, LONG);
+  await page.evaluate(() => document.querySelector('.door-person .door-song').scrollIntoView({ block: 'center' }));
+  await sleep(300);
+  const is = await noted(page);
+  ok(`${name}: a long fault is whole, and takes less than a third of the screen`, !is.sideways && is.note[3] - is.note[1] < (await page.evaluate(() => innerHeight)) / 3 && (await words.evaluate((each) => each.scrollWidth <= each.clientWidth + 1)), JSON.stringify(is.note));
+  await look(page, 'fault');
+  await page.click('[data-door-fault-shut]');
+  ok(`${name}: and is shut by its key`, (await noted(page)) === null);
+}
+
 const PARTS = {
+  /** What is said at the head of one's own page, on a phone and on a desktop, with an account. */
+  async notes(browser) {
+    const song = { currentVersionId: 's1', versions: [{ id: 's1', version: 1, src: '/drive-audio/song-1.wav', title: 'DRIVE SONG 1', credit: 'THE DRIVE', note: '', createdAt: new Date().toISOString() }] };
+    const small_ = await phone(browser, 'real', { 'drive-c': { song, status: 'here' } });
+    await go(small_.page, '/m/disc/you?try=real');
+    await here(small_.page);
+    await notes(small_.page, 'phone');
+    await fault(small_.page, 'phone');
+    await small_.context.close();
+    const wide = await desk(browser, 'real', { 'drive-c': { song, status: 'here' } });
+    await wide.context.addInitScript(() => { if (window.location.protocol === 'http:' && localStorage.getItem('debaser.auth.mock.v1') === null) { const now = new Date().toISOString(); localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [{ id: 'drive-c', email: 'drive-c@example.test', displayName: 'DRIVE C', createdAt: now, salt: 'drive', secretHash: 'drive' }], sessionUserId: 'drive-c', bannedIds: [] })); } });
+    await go(wide.page, '/profile/me?try=real');
+    await here(wide.page);
+    await notes(wide.page, 'desktop');
+    await fault(wide.page, 'desktop');
+  },
+
   async phone(browser) {
     const { page, cdp } = await phone(browser, 'a');
     await go(page, '/m/disc/you?try=a');

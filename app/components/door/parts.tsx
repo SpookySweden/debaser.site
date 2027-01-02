@@ -97,7 +97,14 @@ export function useKept() {
   };
   const note = (
     <div className="door-kept" role="status">
-      {fault === null ? null : <p data-door-fault>{fault}</p>}
+      {fault === null ? null : (
+        <p data-door-fault>
+          {fault}
+          <button type="button" className="door-word" onClick={() => setFault(null)} data-door-fault-shut data-explain="Shuts these words; nothing else changes.">
+            OK
+          </button>
+        </p>
+      )}
       {undo === null ? null : (
         <p key={undo.n}>
           KEPT.{' '}

@@ -906,8 +906,6 @@ async function appleOnPages(page, go, before) {
   await sleep(1500);
   await press(page, '[data-door-shut]');
   await sleep(2500);
-  // (KEPT lies over the name for six seconds, wherever the page has stopped.)
-  await until(async () => (await page.locator('[data-door-undo]').count()) === 0, 9000);
   await tiny(page, 'own-apple', '[data-door-person="me"] [data-apple-song]');
   const whole = await page.locator('[data-door-whole]').getAttribute('href');
   await go(whole);
