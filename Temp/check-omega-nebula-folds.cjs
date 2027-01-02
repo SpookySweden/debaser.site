@@ -1,6 +1,7 @@
 /*
  * INSIDE A STAR-BIRTH CLOUD: black space, walls of gas light goes through, no mist, never rock (docs/lanes/nebula-near/FEEDBACK.md, 26 December), each by the site's own code at the places it was found (`nebula-near/places.json`).
  *   node Temp/check-omega-nebula-folds.cjs [--plant lump|skin|cuts|eye|flat|smeared|waits|mist]     each plant must turn it red
+ *        [--law lit:2.2,shine:0.3]     another law tried (`march.ts` NEARER)
  */
 const { ROOT, loader, inksOf } = require('./nebula-near/cloud.cjs'), P = require('./nebula-near/places.json');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
@@ -12,12 +13,13 @@ const M = 'starfieldplus/nebula/march.ts', H = 'starfieldplus/nebula/helper.ts',
   flat: [[M, '  relief: 6,', '  relief: 0,'], [M, '  turned: 18,', '  turned: 0,'], [M, '  lifts: 1.2,', '  lifts: 0,'], [M, '  thins: 3,', '  thins: 0,']],
   smeared: [[H, 'SMOOTH = { on: false }', 'SMOOTH = { on: true }']],
   waits: [[H, ' || msg.gives === true)) {', ')) {']],
-  mist: [[M, '  between: 0.085,', '  between: 0.85,'], [M, '  least: 0.008,', '  least: 0.08,']],
+  mist: [[M, '  between: 0.06,', '  between: 0.85,'], [M, '  least: 0.008,', '  least: 0.08,']],
 };
 if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
 const L = loader(ROOT, plant === null ? [] : PLANTS[plant]), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), MR = of('march'), KP = of('kept'), A = of('air'), V = of('volume'), MK = of('makers'), HP = of('helper'), inks = inksOf(L), lines = [], blocks = {};
 // (Planted in the plain text of the look, so judged by it: the helper's kernel has its own, held to that by `check-omega-nebula-looking.cjs`.)
 if (plant === 'cuts') of('looking').LOOKS.kernel = false;
+if (process.argv.includes('--law')) for (const q of process.argv[process.argv.indexOf('--law') + 1].split(',')) { const [name, n] = q.split(':'); if (!(name in MR.NEARER)) throw new Error(`no law ${name}`); MR.NEARER[name] = Number(n); }
 const CRACKS = 0.006;
 const blockOf = (name) => { const s = P[name], word = JSON.stringify([s.making, s.age]); return (blocks[word] ??= (() => { const v = V.finish(MK.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, s.age, (k) => s.on[k])); return v; })()); };
 /** A patch of the page's own cells (of 600 x 323) from one of those places, every `step`th: how bright (of 255) and how red, cell by cell. */
