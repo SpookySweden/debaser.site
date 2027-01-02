@@ -362,8 +362,12 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     const far = massFar(side, matterX[i]);
     const off = ask.off(i);
     let ink = 0;
-    for (let row = -rows; row <= rows; row += 1) {
-      const Y = matterY[i] - H / 2 + row * H;
+    // (Of most, a row or two of the copies are near enough at all: the others aren't gone through.)
+    const at0 = matterY[i] - H / 2;
+    const first = off === null ? Math.max(-rows, Math.ceil((low - at0) / H - 1e-6)) : -rows;
+    const last = off === null ? Math.min(rows, Math.floor((high - at0) / H + 1e-6)) : rows;
+    for (let row = first; row <= last; row += 1) {
+      const Y = at0 + row * H;
       // (One in a meeting is drawn off its place.)
       if (off === null && (Y < low || Y > high)) continue;
       let X = far + slide(Y);
@@ -381,7 +385,8 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
         }
         if (!(x >= -12 && x < w + 12 && y >= -3 && y < h + 3)) continue;
         const v = through(now, r);
-        const own = BAND_OUT.own * (luck(i, 41) - 0.5);
+        // (Its own step is asked for only where it can count.)
+        const own = v > -0.3 ? BAND_OUT.own * (luck(i, 41) - 0.5) : 0;
         const sj = v <= 0 ? 0 : c01(v + own);
         const a = Math.floor(x);
         const b = Math.floor(y);
