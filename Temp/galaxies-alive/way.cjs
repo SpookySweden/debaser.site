@@ -1,6 +1,7 @@
 /*
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
+ * `--stays 23`: what the suns that stay are handed at a roll.
  * `--gives 0.62:0.23:1,0.7:0.25:1.4`: the ride once for each (the disc gives way from:to, the march so many times as bright), and what falls in each.
  * `--scale`: at rolls 14 to 20, the same eye with the flat disc alone and with the march alone, in both of its looks. `--back 18`: the hour held still, in past roll 18 and out again to it, and the two side by side.
  * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
@@ -42,7 +43,7 @@ performance.now = () => (tick += 0.001);
 function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: SCALE ? SCALES : part?.plant ? [part.plant] : [] });
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
   let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
@@ -78,6 +79,7 @@ function ride(which, sunAt, tried = null) {
     const took = []; for (let j = 0; j < 30; j += 1) { step(); const t = REAL(); draw(); took.push(REAL() - t); }
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
+    if (String(roll) === opt('--stays', '')) { console.log(`STAYS at roll ${roll}: ${JSON.stringify(globalThis.__stays)}`); }
     rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice(), eye: { ...W.galaxyCameraOf(g) } });
     if (SCALE && roll >= 14 && roll <= 20) {
       const as = { ...globalThis.__seen }, say = [];
