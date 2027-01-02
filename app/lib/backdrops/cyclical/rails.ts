@@ -1,4 +1,5 @@
 import { seeded } from '../starfieldplus/universe';
+import { goneAt, momentOf, tableOf, TRUE_MAP, waysOf, type TrueTable } from './true-map';
 import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
@@ -117,6 +118,11 @@ export const carriedAt = (n: number, t: number): number => {
   const from = GENTLE.share * GENTLE.open;
   return from + (GENTLE.far - from) * growthAt(t);
 };
+
+/** THE TRUE MAP: the table a cycle goes by, by its ripples, if there was one as it was made. */
+const TRUE = new WeakMap<Float64Array, TrueTable>();
+/** As `carriedAt`, for dots that may go by a table: what `webAt` is then asked is which of its moments it is. */
+const wentAt = (table: TrueTable | undefined, n: number, t: number): number => (table === undefined ? carriedAt(n, t) : momentOf(table, movesAt(n, t)));
 
 /** How a hole's taking goes by how near a thing ends (the lower, the longer the near ones are left): gently, the holes stand on the knots, with far more beside them. */
 export const nearsOf = (n: number): number => (gentleFrom(n) ? GENTLE.nears : 0.6);
@@ -264,6 +270,8 @@ export type Species = {
   ex: Float32Array;
   ey: Float32Array;
   slide: Float32Array;
+  /** THE TRUE MAP: how far each has gone at the table's moments (`waysOf`), and then nothing above says where it is; not there: today's places. */
+  ways?: Int16Array;
   /** THE BLOCK (`block-cut.ts`): the seeds of the galaxies on a turned cut that are not the map's, by dot; 0, or no list: its patch's (`galaxies.ts`). */
   seeds?: Float64Array;
 };
@@ -587,7 +595,8 @@ const THREADS = new WeakMap<Float64Array, Float32Array>();
  * way has it, one from each square (so it goes by no DETAIL), then softened. null: nothing is carried on to them.
  */
 function threadsOf(cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>): Float32Array | null {
-  if (!carried(cycle.n)) return null;
+  // (By a table nobody is stopped anywhere: gravity did it.)
+  if (!carried(cycle.n) || TRUE.has(cycle.ripples)) return null;
   const kept = THREADS.get(cycle.ripples);
   if (kept) return kept;
   const push = pushOf(cycle);
@@ -702,6 +711,12 @@ let atY = 0;
 
 /** Where dot `i` of a species is at growth `g` (sticky Zel'dovich), unwrapped, into `atX`, `atY`. */
 function webAt(s: Species, i: number, g: number): void {
+  const ways = s.ways;
+  if (ways !== undefined) {
+    atX = s.qx[i] + goneAt(ways, s.n, i * 2, g);
+    atY = s.qy[i] + goneAt(ways, s.n, i * 2 + 1, g);
+    return;
+  }
   const d1 = s.d1[i];
   if (g <= d1) {
     atX = s.qx[i] + g * s.px[i];
@@ -739,7 +754,23 @@ export function latticeOf(detail: Detail, share = 1): { goo: [number, number]; m
 }
 
 /** Where every hole is through the cycle: its push (unscaled) and amp, so the picture can place it at any growth. */
-export type HolePlaces = { hx: Float32Array; hy: Float32Array };
+/** `true`: THE TRUE MAP's, and then `holeInto` alone says where a hole is (the pairs are then only the straight way to where it ends). */
+export type HolePlaces = { hx: Float32Array; hy: Float32Array; true?: { readonly table: TrueTable; readonly ways: Int16Array } };
+/** Where hole `h` is at the universe's time `t`, unwrapped, into `HOLE`. */
+export const HOLE = { x: 0, y: 0 };
+export function holeInto(cycle: Pick<Cycle & HolePlaces, 'n' | 'hx' | 'hy' | 'true'>, h: number, t: number): void {
+  const g = movesAt(cycle.n, t);
+  const by = cycle.true;
+  if (by === undefined) {
+    HOLE.x = cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1];
+    HOLE.y = cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1];
+    return;
+  }
+  const many = cycle.hx.length / 2;
+  const at = momentOf(by.table, g);
+  HOLE.x = cycle.hx[h * 2] + goneAt(by.ways, many, h * 2, at);
+  HOLE.y = cycle.hy[h * 2] + goneAt(by.ways, many, h * 2 + 1, at);
+}
 
 /**
  * Makes cycle `n` of universe `u`: its ripples, every dot on its rails, every fate. Pure: the same arguments give the same
@@ -756,9 +787,12 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const amp = AMP.base * constants.gravity;
   const lattice = latticeOf(detail, options.share ?? 1);
   PUSHES.set(ripples, push);
+  const table = tableOf(u, n, spread) ?? undefined;
+  if (table !== undefined) TRUE.set(ripples, table);
   const threads = threadsOf({ n, ripples, constants });
   const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp, threads, true);
   const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp, threads);
+  if (table !== undefined) for (const s of [goo, matter]) s.ways = waysOf(table, s.qx, s.qy, W);
 
   // Each hole's place in its ripples, as an unscaled push (the picture and the swallowing both read it).
   const hx = new Float32Array(holes.length * 2);
@@ -770,11 +804,19 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     hy[h * 2 + 1] = amp * sample(push.py, holes[h].qx, holes[h].qy);
   }
   const holeCount = holes.length;
+  const byTable = table === undefined ? undefined : { table, ways: waysOf(table, holes.map((hole) => hole.qx), holes.map((hole) => hole.qy), W) };
+  if (byTable !== undefined) for (let h = 0; h < holeCount; h += 1) {
+    const whole = movesAt(n, STILL_FROM);
+    holeInto({ n, hx, hy, true: byTable }, h, STILL_FROM);
+    hx[h * 2 + 1] = (HOLE.x - hx[h * 2]) / whole;
+    hy[h * 2 + 1] = (HOLE.y - hy[h * 2]) / whole;
+  }
   const endX = new Float64Array(holeCount);
   const endY = new Float64Array(holeCount);
   const weight = new Float64Array(holeCount);
   for (let h = 0; h < holeCount; h += 1) {
-    const end = holeAt(push, amp, holes[h], movesAt(n, STILL_FROM));
+    if (byTable !== undefined) holeInto({ n, hx, hy, true: byTable }, h, STILL_FROM);
+    const end = byTable !== undefined ? HOLE : holeAt(push, amp, holes[h], movesAt(n, STILL_FROM));
     endX[h] = wrapX(end.x);
     endY[h] = wrapY(end.y);
     weight[h] = holes[h].mass0 + 0.5;
@@ -811,10 +853,10 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   };
   /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. From when it may be, and how much of the way from there it has. */
   const startOf = (owner: number, from: number): number => Math.max(from, holes[owner].fall + FALL);
-  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), nearsOf(n)) * (0.75 + 0.25 * r));
+  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), table === undefined ? nearsOf(n) : TRUE_MAP.nears) * (0.75 + 0.25 * r));
 
   // A dot lives the life of the galaxy it holds, its patch's: one life for one galaxy at every DETAIL, on the web, in the words and inside.
-  const lives = patchRailsOf({ u, n, ripples, constants, holes, hx, hy });
+  const lives = patchRailsOf({ u, n, ripples, constants, holes, hx, hy, true: byTable });
   const ignite = new Float32Array(matter.n);
   const tau = new Float32Array(matter.n);
   const owner = new Int16Array(matter.n);
@@ -847,8 +889,9 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
         map[r * OWN_W + c] = picked;
       }
     }
+    const gooEnds = wentAt(table, n, STILL_FROM);
     for (let i = 0; i < goo.n; i += 1) {
-      webAt(goo, i, carriedAt(n, STILL_FROM));
+      webAt(goo, i, gooEnds);
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
       const h = map[r * OWN_W + c];
@@ -894,6 +937,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     frictionMost: 1,
     hx,
     hy,
+    ...(byTable === undefined ? {} : { true: byTable }),
   };
   // FRICTION's top: the cycle's own highest, sampled through it.
   // Every dot adds to each sample time its burn, one dot at a time (one pass over the dots, no allocation per sample).
@@ -1009,8 +1053,12 @@ export function newState(cycle: Cycle): RailState {
 export function fallFrom(cycle: Cycle & HolePlaces, i: number): { x: number; y: number } {
   const t = cycle.swallow[i] - FALL;
   const h = cycle.owner[i];
+  webAt(cycle.matter, i, wentAt(cycle.true?.table, cycle.n, Math.max(0, t - LAG)));
+  if (cycle.true !== undefined) {
+    holeInto(cycle, h, t);
+    return { x: nearX(atX - HOLE.x), y: nearY(atY - HOLE.y) };
+  }
   const g = movesAt(cycle.n, t);
-  webAt(cycle.matter, i, carriedAt(cycle.n, Math.max(0, t - LAG)));
   return { x: nearX(atX - cycle.hx[h * 2] - g * cycle.hx[h * 2 + 1]), y: nearY(atY - cycle.hy[h * 2] - g * cycle.hy[h * 2 + 1]) };
 }
 
@@ -1043,12 +1091,12 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
 // With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
 // cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
 function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1): void {
-  const g = movesAt(cycle.n, t);
-  const gg = carriedAt(cycle.n, t);
-  const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
+  const gg = wentAt(cycle.true?.table, cycle.n, t);
+  const gm = wentAt(cycle.true?.table, cycle.n, Math.max(0, t - LAG));
   for (let h = 0; h < cycle.holes.length; h += 1) {
-    state.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
-    state.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
+    holeInto(cycle, h, t);
+    state.holeX[h] = wrapX(HOLE.x);
+    state.holeY[h] = wrapY(HOLE.y);
   }
   const goo = cycle.goo;
   const evenBy = cycle.gooAtPointB === 'even' ? smooth((t - EVEN_FROM) / (EVEN_TO - EVEN_FROM)) : 0;
@@ -1231,7 +1279,7 @@ export type PatchRails = Species & {
   drawn: DrawnIn | null;
 };
 /** What a galaxy's life is worked out from: nothing here goes by DETAIL. */
-export type Ripples = Pick<Cycle & HolePlaces, 'u' | 'n' | 'ripples' | 'constants' | 'holes' | 'hx' | 'hy'>;
+export type Ripples = Pick<Cycle & HolePlaces, 'u' | 'n' | 'ripples' | 'constants' | 'holes' | 'hx' | 'hy' | 'true'>;
 
 /** The index (row * columns + column) of the patch a starting place falls in. */
 export function patchAt(qx: number, qy: number): number {
@@ -1277,7 +1325,9 @@ export function webPlaceAt(cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>, x:
   railInto(s, 0, x, y, pushOf(cycle), AMP.base * cycle.constants.gravity);
   const threads = threadsOf(cycle);
   if (threads !== null) landInto(s, 0, threads);
-  webAt(s, 0, carriedAt(cycle.n, t));
+  const table = TRUE.get(cycle.ripples);
+  if (table !== undefined) s.ways = waysOf(table, s.qx, s.qy, W);
+  webAt(s, 0, wentAt(table, cycle.n, t));
   return { x: wrapX(atX), y: wrapY(atY) };
 }
 
@@ -1298,8 +1348,30 @@ function railsBy(cycle: Ripples, keep: WeakMap<Float64Array, PatchRails>, mass: 
     rails = { ...rails, swallow: drawn.date.slice(), by: drawn.by.slice(), drawn };
     if (HOME.on) for (const i of HOME_LIFE) for (const life of [rails.swallow, rails.by]) life[i] = life[HOME_LIFE[0]];
   }
+  if (HOME.on && TRUE.has(cycle.ripples)) {
+    // (THE TRUE MAP: HOME's hour stays today's, until it is decided otherwise: its hole and its date are read from the same universe without the table.)
+    const was = railsBy(withoutTable(cycle), keep, mass);
+    for (const i of HOME_LIFE) {
+      rails.owner[i] = was.owner[i];
+      rails.swallow[i] = was.swallow[i];
+      rails.by[i] = was.by[i];
+    }
+  }
   keep.set(cycle.ripples, rails);
   return rails;
+}
+/** The same universe as it is without its table. */
+function withoutTable(cycle: Ripples): Ripples {
+  const ripples = cycle.ripples.slice();
+  const push = makePush(ripples);
+  PUSHES.set(ripples, push);
+  const amp = AMP.base * cycle.constants.gravity;
+  const [hx, hy] = [cycle.hx.slice(), cycle.hy.slice()];
+  cycle.holes.forEach((hole, h) => {
+    hx[h * 2 + 1] = amp * sample(push.px, hole.qx, hole.qy);
+    hy[h * 2 + 1] = amp * sample(push.py, hole.qx, hole.qy);
+  });
+  return { ...cycle, ripples, hx, hy, true: undefined };
 }
 
 /** The galaxies' lives with every hole taking them at an even pace, as all cycles were until THE DRAWING IN: what its law reads each galaxy's share of the way from. */
@@ -1349,14 +1421,17 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     s.tau[i] = (second <= STILL_FROM ? 0.035 + 0.025 * long : first <= STILL_FROM ? 0.07 + 0.05 * long : 0.12 + 0.08 * long) / cycle.constants.burn;
   }
   if (threads !== null) for (let i = 0; i < n; i += 1) landInto(s, i, threads);
+  const table = TRUE.get(cycle.ripples);
+  if (table !== undefined) s.ways = waysOf(table, s.qx, s.qy, W);
   if (holes.length === 0) {
     EVEN_RAILS.set(cycle.ripples, s);
     return s;
   }
   const spacing = Math.sqrt((W * H) / holes.length);
-  const ends = carriedAt(cycle.n, STILL_FROM - LAG);
+  const ends = wentAt(table, cycle.n, STILL_FROM - LAG);
   const holesEnd = movesAt(cycle.n, STILL_FROM);
   // (Where each hole ends, worked out once and not for every galaxy again.)
+  // (By a table too: its pairs are the straight way to where each ends.)
   const endX = Float64Array.from(holes, (_, h) => wrapX(cycle.hx[h * 2] + holesEnd * cycle.hx[h * 2 + 1]));
   const endY = Float64Array.from(holes, (_, h) => wrapY(cycle.hy[h * 2] + holesEnd * cycle.hy[h * 2 + 1]));
   const pulls = Float64Array.from(holes, (hole) => hole.mass0 + 0.5);
@@ -1380,7 +1455,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     }
     const start = Math.max(0, holes[best].fall + FALL);
     // (Near ones first, the last just before POINT B, as `makeCycle` has the goo.)
-    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), nearsOf(cycle.n)) * (0.75 + 0.25 * fates()));
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), table === undefined ? nearsOf(cycle.n) : TRUE_MAP.nears) * (0.75 + 0.25 * fates()));
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
@@ -1392,10 +1467,9 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
 export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
 
-export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
+export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' | 'hy' | 'true'>, rails: PatchRails, f: number): PatchPlaces {
   const t = universeTime(f);
-  const g = movesAt(cycle.n, t);
-  const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
+  const gm = wentAt(cycle.true?.table, cycle.n, Math.max(0, t - LAG));
   const holes = cycle.holes;
   const out: PatchPlaces = {
     f,
@@ -1407,8 +1481,9 @@ export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' |
     holeMass: new Float64Array(holes.length),
   };
   for (let h = 0; h < holes.length; h += 1) {
-    out.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
-    out.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
+    holeInto(cycle, h, t);
+    out.holeX[h] = wrapX(HOLE.x);
+    out.holeY[h] = wrapY(HOLE.y);
   }
   const taken = new Int32Array(holes.length);
   for (let i = 0; i < rails.n; i += 1) {

@@ -2,7 +2,7 @@ import { mix, pixel } from '../engine';
 import { heartShareAt, spreadAt, WIDTH } from './cosmology';
 import { BY_HOLE, fallen, MASS, massDate, massSide } from './drawing-in';
 import { LIT_FROM } from './hole-look';
-import { FALL, fallFrom, H, LAST_SWALLOW, movesAt, W, type Cycle, type HolePlaces } from './rails';
+import { FALL, fallFrom, H, HOLE, holeInto, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { liftsOf } from './lift';
 import { type Held } from './one-hole-deep';
@@ -66,11 +66,11 @@ function fillIn(at: Moment, cycle: Cycle & HolePlaces, f: number, flat: boolean,
   const n = cycle.holes.length;
   if (at.x.length !== n) Object.assign(at, { x: new Float64Array(n), y: new Float64Array(n), mass: new Float64Array(n), share: new Float64Array(n) });
   Object.assign(at, { cycle, f, flat, side: massSide(cycle) });
-  const g = movesAt(cycle.n, f);
   for (let q = 0; q < (only?.length ?? n); q += 1) {
     const k = only === null ? q : only[q];
-    at.x[k] = cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1];
-    at.y[k] = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1];
+    holeInto(cycle, k, f);
+    at.x[k] = HOLE.x;
+    at.y[k] = HOLE.y;
     at.mass[k] = massOf(cycle, k, f, flat);
     at.share[k] = heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n);
   }
@@ -695,10 +695,10 @@ function fellThere(cycle: Cycle & HolePlaces, meals: Meals, body: Body, n: numbe
   const [x, y] = [meals.from[i * 2], meals.from[i * 2 + 1]];
   if (flat === null) return { x, y };
   const k = body.holes[n];
-  const g = movesAt(cycle.n, t);
+  holeInto(cycle, k, t);
   const side = massSide(cycle);
-  const X = side * (cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1]) + body.sx[n];
-  const Y = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1] + body.sy[n];
+  const X = side * HOLE.x + body.sx[n];
+  const Y = HOLE.y + body.sy[n];
   const Xi = X + side * x + flat.slide(Y + y) - flat.slide(Y);
   const [r, ri] = [fallen(X, t - WIDTH.turn), fallen(Xi, t - WIDTH.turn)];
   return { x: ri - r, y: ((Y + y) * ri) / Xi - (Y * r) / X };

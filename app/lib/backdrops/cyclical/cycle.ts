@@ -12,8 +12,24 @@ import { momentAt, PACE } from '../starfieldplus/shared-pace';
 /** The moment cycle 0 began: every visitor counts cycles from here, so everyone is at the same point of the same cycle. */
 export const CYCLE_EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
 
+/**
+ * A universe kept for looking (THE TRUE MAP, `?truemap=1`): this tab's clock starts `at` (in cycles: the whole part is the universe's number, the rest how far through it is) at the real moment `from`, and runs on at a cycle of
+ * `minutes`. Null, as everywhere else: the one clock of everybody.
+ */
+export type Pin = { readonly at: number; readonly from: number; readonly minutes: number };
+export const PINNED: { by: Pin | null } = { by: null };
+/** How long a cycle is, in ms, by the CYCLE knob. */
+const lengthOf = (minutes: number): number => Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
+const pinnedMs = ({ at, from, minutes }: Pin, real: number): number => CYCLE_EPOCH + at * lengthOf(minutes) + real - from;
+/** The CYCLE knob turned: a pinned universe stays, as far through as it is, and only goes quicker or slower from here. */
+export function keepPin(minutes: number, real: number): void {
+  const { by } = PINNED;
+  if (by === null || lengthOf(minutes) === lengthOf(by.minutes)) return;
+  PINNED.by = { at: (pinnedMs(by, real) - CYCLE_EPOCH) / lengthOf(by.minutes), from: real, minutes };
+}
+
 /** THE SHARED PACE (`starfieldplus/shared-pace.ts`): the universe's moment at a real one, both in ms. Switched off it is the real clock's own. */
-export const universeMs = (real: number): number => (PACE.on ? CYCLE_EPOCH + momentAt((real - CYCLE_EPOCH) / 1000) * 1000 : real);
+export const universeMs = (real: number): number => (PINNED.by !== null ? pinnedMs(PINNED.by, real) : PACE.on ? CYCLE_EPOCH + momentAt((real - CYCLE_EPOCH) / 1000) * 1000 : real);
 
 /** One cycle, in minutes, as it comes (CYCLE knob: 10 minutes to 3 hours). */
 export const CYCLE_MINUTES = { least: 10, most: 180, default: 60 };
@@ -61,7 +77,7 @@ export const DISSOLVE_FROM = 0.985;
 
 /** Which cycle it is and how far through (0 to 1), at this real time. `offset` (in cycles) puts a sibling at its own point. */
 export function cycleAt(nowMs: number, minutes: number, offset = 0): { n: number; f: number } {
-  const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
+  const length = lengthOf(minutes);
   const t = (nowMs - CYCLE_EPOCH) / length + offset;
   const n = Math.floor(t);
   return { n, f: t - n };
