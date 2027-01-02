@@ -7,6 +7,10 @@ import type { RowKey } from './edit-model';
 export const EDIT_RESET = 'edit-reset';
 export const EDIT_CLOSE = 'edit-close';
 export const EDIT_FOLLOW = 'edit-follow';
+/** BODY EDITOR B8. */
+export const EDIT_UNDO = 'edit-undo';
+export const EDIT_COPY = 'edit-copy';
+export const EDIT_PASTE = 'edit-paste';
 
 /** One row set: `edit|<body>|<row>|<value as JSON>`. */
 export const editAction = (id: string, key: RowKey, value: number | string | boolean): string => `edit|${id}|${key}|${JSON.stringify(value)}`;
