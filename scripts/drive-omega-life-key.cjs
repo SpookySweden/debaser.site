@@ -48,6 +48,20 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
     assert.match(said ?? '', /\d (GREEN|STIRRING|WHERE LIFE IS OVER)/);
     return said;
   });
+  await claim('3b a world under the pointer', async () => {
+    // (Where its worlds stand just now nobody has told the drive: looked for, ring by ring round the sun.)
+    const seen = new Map();
+    for (let r = 16; r <= 330 && seen.size < 3; r += 9) for (let n = 0, many = Math.max(8, Math.round(r / 5)); n < many && seen.size < 3; n += 1) {
+      const a = (2 * Math.PI * n) / many, x = 800 + r * Math.cos(a), y = 400 + r * Math.sin(a);
+      if (y < 200 || y > 690) continue;
+      await page.mouse.move(x, y); await sleep(45);
+      const said = await page.evaluate(() => document.querySelector('[data-cyclical-label]')?.innerText ?? '');
+      if (/ PLANET /.test(said) && !seen.has(said)) { seen.set(said, 1); if (seen.size === 1) { await sleep(300); await shot(page, '3b-world'); } }
+    }
+    assert.ok(seen.size > 0, 'no world found under the pointer');
+    for (const said of seen.keys()) assert.match(said, /(GREEN FOR|BARE: |LIFE STIRS: |LIFE IS OVER: )/);
+    return [...seen.keys()].join(' || ');
+  });
   await claim('4 the key', async () => {
     const key = page.locator('[data-omega-life-key]');
     assert.equal(await key.getAttribute('aria-pressed'), 'true');
