@@ -59,3 +59,22 @@ if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all
     save(`orbit-${look}-${name}`, state, () => `${state.galaxy.systems[world.system].name} ${world.id} (${world.kind}, land ${look === 'not' ? 'in natural inks' : 'in its own colour'}), its ground ${(state.galaxy.terrain.alive(world.system, world.planet).share * 100).toFixed(0)} in 100 grown: ${W.whyOf(world, years)}`, f);
   }
 }
+// One face of a world at four moments of its greening: the world held still, and only its life goes on. (It turns meanwhile, truly; so that one can compare.)
+if (part === 'face') for (const look of ['not', 'fully']) {
+  const state = at(), world = worldOf(state, look), f = C.fOfYears(world.greenAt + 400e6);
+  s.go(state, N, f, 200);
+  say(state, SW.LIFE_SAYS.plain);
+  ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
+  s.clock.now = s.moment(N, f);
+  toDay(state);
+  const strip = new Uint32Array(w * h * 4).fill(0);
+  [-5e6, 58e6, 92e6, 400e6].forEach((more, n) => {
+    const share = W.greenOf(world, world.greenAt + more);
+    state.galaxy.terrain.alive = () => ({ share, bears: true });
+    let px = null;
+    for (let k = 0; k < 40; k += 1) px = s.draw(state);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) strip[(y + (n >> 1) * h) * w + x + (n & 1) * (w / 2)] = px[y * w + x + w / 4];
+  });
+  png(path.join(out, `face-${look}.png`), strip, w, h * 2, 2, s.ground);
+  console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face four times: 5 million years before it greens, 58 after, 92 after, 400 after`);
+}
