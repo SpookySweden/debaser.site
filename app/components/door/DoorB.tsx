@@ -12,11 +12,11 @@ import { ASKS, Keys, NotNow, useStepBack, useWalk, Waits, WalkHead, WalkKey } fr
 
 /**
  * Sketch B, THE CRATE. Everybody here is a sleeve in one crate, and one sleeve is empty. One writes one's name on it, then riffles
- * through faces and songs as through sleeves: one large at a time, and the one in the middle is one's own.
+ * through faces and songs as through sleeves: one large at a time, and the one a thumb brings to the middle is one's own.
  */
 const IN_MS = 620;
 
-export default function DoorB({ phone, onAway }: { phone: boolean; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
+export default function DoorB({ phone, onAway, onIn }: { phone: boolean; /** The last step is done. */ onIn: () => void; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
   const { draft, step, name, taken, ready, at, on } = useWalk();
   const over = useStepBack(at, onAway !== undefined);
   const seen = useSeenHeight();
@@ -46,7 +46,11 @@ export default function DoorB({ phone, onAway }: { phone: boolean; /** Back to t
     hush();
     over();
     setGoing(true);
-    window.setTimeout(() => comeIn(), stillAsked() ? 20 : IN_MS);
+    // (Never at once: the walk's own step back has to be gone first.)
+    window.setTimeout(() => {
+      comeIn();
+      onIn();
+    }, stillAsked() ? 200 : IN_MS);
   };
 
   const other = (person: Person) => (
@@ -98,8 +102,8 @@ export default function DoorB({ phone, onAway }: { phone: boolean; /** Back to t
         ) : (
           <h2 className="door-asks">{ASKS[step].asks}</h2>
         )}
-        {step === 'face' ? <FaceLookUp how="riffle" taken={draft.picture} onTake={(picture) => walk({ picture })} /> : null}
-        {step === 'song' ? <SongLookUp how="riffle" taken={draft.song} onTake={(song) => walk({ song })} /> : null}
+        {step === 'face' ? <FaceLookUp how="riffle" taken={draft.picture} onTake={(picture) => walk({ picture })} onAnew={() => walk({ picture: null })} /> : null}
+        {step === 'song' ? <SongLookUp how="riffle" taken={draft.song} onTake={(song) => walk({ song })} onAnew={() => walk({ song: null })} /> : null}
         {step === 'key' ? (
           <div className="door-sleeve door-sleeve-made" data-mine>
             <div className="door-sleeve-cover">
