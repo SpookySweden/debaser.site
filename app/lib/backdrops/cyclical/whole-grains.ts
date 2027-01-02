@@ -2,7 +2,7 @@ import { dotOver, SCALE } from './whole-ink';
 import { ASKS, comesFrom, deepOf, ease, galaxiesIn, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain, type Sheet } from './whole-paint';
-import { MOMENTS, momentOf } from './whole-points';
+import { MOMENTS, momentOf, thickOf } from './whole-points';
 
 /**
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
@@ -86,6 +86,14 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     const [cx, cy] = [w / 2 + ((own[0] + own[35]) / 2) * g0, h / 2 + ((own[1] + own[36]) / 2) * g0];
     if (cx < -wide || cy < -wide || cx > w + wide || cy > h + wide) continue;
     const there = (piece >>> 24) / 255;
+    // (On trial: how far this one piece is drawn together, as a byte of thickness.)
+    let drawn = 0;
+    if (LAW.own > 0) {
+      const way = (c: number, j: number): number => (own[35 + j] - own[j] + (c === 1 ? 1 : -1) * (own[5 + j] - own[30 + j]) + (c === 2 ? 1 : -1) * (own[10 + j] - own[25 + j]) + (c === 4 ? 1 : -1) * (own[20 + j] - own[15 + j])) / 4;
+      const [a, b, c] = [1, 2, 4].map((k) => [way(k, 0), way(k, 1), way(k, 2)]);
+      const holds = Math.abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]));
+      drawn = Math.max(0, Math.min(255, (Math.log2(gap ** 3 / Math.max(1e-15, holds)) + 4) * 16));
+    }
     const key = keyOf(X, Y, Z, n);
     const many = pointsOf(long, g0, gap, Math.max(middle, nearest), fine);
     const row = [0, 1, 2].map((c) => mixed(key, ASKS.row + c));
@@ -99,7 +107,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const thick = q[3] | 0;
-      const l = ((mass * there * Math.min(1, many - s)) / many) * TABLE[TABLES.light + thick] * (g / LAW.per) ** 2 * comes * (1 - LAW.theirs * clear(thick, g, away)) * LAW.whole;
+      const l = ((mass * there * Math.min(1, many - s)) / many) * TABLE[TABLES.light + (LAW.own > 0 ? (thick + (drawn - thick) * LAW.own) | 0 : thick)] * (g / LAW.per) ** 2 * comes * (1 - LAW.theirs * clear(thick, g, away)) * LAW.whole;
       const o = ((y | 0) * w + (x | 0)) * 4;
       const units = Math.min(SCALE.most, Math.floor(l + 0.5));
       sums[o] += units;
@@ -120,7 +128,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
       const alone = clear(thick, g, away);
       if (alone <= 0 || x < 0 || y < 0 || x >= w || y >= h) continue;
-      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * LAW.wholeDots;
+      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * LAW.wholeDots * (LAW.hollow > 0 ? thickOf(thick) / (thickOf(thick) + LAW.hollow) : 1);
       const old = Math.min(1, 0.1 + 0.5 * shareOf(mixed(key, from + 4)) + TABLE[TABLES.old + thick]);
       const ink = TABLE[TABLES.star + Math.floor(old * 255 + 0.5)];
       const o = ((y | 0) * w + (x | 0)) * 3;

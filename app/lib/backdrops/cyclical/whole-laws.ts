@@ -24,9 +24,11 @@ export const LAW = {
   apart: 1.6, over: 2.6, theirs: 0.6,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
   dot: 0.16, great: 0.13,
+  /** ON TRIAL, both off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light. */
+  own: 0, hollow: 0,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
   whole: SCALE.unit, wholeDots: 256,
-} as const;
+};
 /** How much matter a piece of the cloth stands for: one, where the dots stand a 64th of a map apart. */
 export const massOf = (gap: number): number => (gap * 64) ** 3;
 
