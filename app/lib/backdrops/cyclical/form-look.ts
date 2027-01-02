@@ -33,9 +33,10 @@ const lot = (seed: number, n: number): number => {
 };
 /** ...as they begin: how far out (by `sqrt` alone) and how far round (in turns), for whoever works out their places by sums of his own (`hearth-gas.ts`: the same in every browser). */
 export function lumpsBegin(seed: number): { readonly out: number; readonly turns: number; readonly wide: number; readonly much: number }[] {
-  const many = 4 + Math.floor(lot(seed, 0) * 4);
+  // (Many small ones over all its width, as the bench begins: a few great ones near the middle ran together into one tight ring.)
+  const many = 8 + Math.floor(lot(seed, 0) * 4);
   // (Uneven round the middle, or they would stand as a flower.)
-  return Array.from({ length: many }, (_, k) => ({ out: 0.16 + 0.56 * Math.sqrt(lot(seed, 3 * k + 2)), turns: lot(seed, 1) + (k + 0.9 * (lot(seed, 3 * k + 3) - 0.5)) / many, wide: 0.13 + 0.15 * lot(seed, 3 * k + 4), much: 0.55 + 0.45 * lot(seed, 3 * k + 40) }));
+  return Array.from({ length: many }, (_, k) => ({ out: 0.12 + 0.78 * Math.sqrt(lot(seed, 3 * k + 2)), turns: lot(seed, 1) + (k + 1.6 * (lot(seed, 3 * k + 3) - 0.5)) / many, wide: 0.09 + 0.12 * lot(seed, 3 * k + 4), much: 0.55 + 0.45 * lot(seed, 3 * k + 40) }));
 }
 export function lumpsOf(seed: number, rag: number): Lump[] {
   return lumpsBegin(seed).map(({ out: far, turns, wide, much }) => {

@@ -172,7 +172,7 @@ function* runSteps(seed: number, young: boolean): Generator<void, Float32Array[]
   const speed = (r: number): number => r / Math.sqrt(r * r + RUN.core * RUN.core);
   const normal = (): number => Math.sqrt(-2 * logOf(1 - random())) * quickSin(random() * TAU);
   // The gas as it comes: a thin sheet, uneven as clouds are, none in the very middle.
-  const lumps = young ? lumpsBegin(seed).map(({ out, turns, wide, much }) => ({ x: out * quickSin(turns * TAU + TAU / 4), z: out * quickSin(turns * TAU), wide: 0.6 * wide, much, vx: normal() * YOUNG.drift, vz: normal() * YOUNG.drift, turns: 0.35 + 0.5 * random() })) : [];
+  const lumps = young ? lumpsBegin(seed).map(({ out, turns, wide, much }) => ({ x: out * quickSin(turns * TAU + TAU / 4), z: out * quickSin(turns * TAU), wide: 0.75 * wide, much: much * wide, vx: normal() * YOUNG.drift, vz: normal() * YOUNG.drift, turns: 0.35 + 0.5 * random() })) : [];
   const heavy = lumps.reduce((s, l) => s + l.much, 0);
   for (let i = 0; i < N;) {
     if (young && random() < YOUNG.loose) {
