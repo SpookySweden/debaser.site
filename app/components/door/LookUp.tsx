@@ -168,13 +168,15 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
         onTake={take}
         draw={(each) => (
           <>
-            <SongCover of={each} />
+            {/* (Over the cover's foot: nothing beside or under it moves when a song begins.) */}
+            <span className="door-look-cover">
+              <SongCover of={each} />
+              {heard !== null && heard === each.hear ? <em>PLAYING</em> : null}
+            </span>
             <span className="door-look-song">
               {/* (Without a cover its name is written there already, large.) */}
               {each.cover === null ? null : <strong>{each.title}</strong>}
-              <span>
-                {heard !== null && heard === each.hear ? <em>PLAYING</em> : null} {each.credit}
-              </span>
+              <span>{each.credit}</span>
             </span>
           </>
         )}

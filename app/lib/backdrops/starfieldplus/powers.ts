@@ -1,6 +1,6 @@
 import type { Look } from './edits';
 import type { LooseSystem } from './loose';
-import { placeOnOrbit, KEPLER, MOST_SYSTEMS, type Camera, type StarSystem, type Vec } from './universe';
+import { placeOnOrbit, KEPLER, MOST_SYSTEMS, type Camera, type Orbit, type StarSystem, type Vec } from './universe';
 
 /**
  * STARFIELDPLUS's sandbox (step 4; Luke, 2026-11-29: "the other interactions need to be massively reworked to be more fun
@@ -60,6 +60,11 @@ export type Free = {
   part?: { k: number; p: number; m: number };
   /** ...and what was set of how it looks since (its AIR, RINGS, TYPE, SPIN, AXIS): a new one each time, so a rewind's copy has the old. */
   look?: Look;
+  /** Kept on its own orbit round what it goes round while another body of its system flies free (`cyclical/keep-rails.ts`): the orbit, the system's time on it, and what it and that one weighed then. */
+  rail?: Orbit;
+  railAt?: number;
+  railM?: number;
+  railBy?: number;
 };
 
 /** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */
