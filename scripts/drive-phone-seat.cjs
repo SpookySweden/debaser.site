@@ -101,11 +101,21 @@ async function going(page) {
 }
 /** The line under the picture, moved as a thumb moves it. */
 const seek = (page, to) => page.evaluate((at) => { const line = document.querySelector('.rt-at input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, String(at)); line.dispatchEvent(new Event('input', { bubbles: true })); }, to);
-async function write(page, words, key) {
+/**
+ * Says something. (Practice data is one text both tabs write whole: when the host's beat falls on the same moment the later one wins and
+ * the line is gone from it. The database has no such moment. Then it is said once more, and the run tells so.)
+ */
+async function write(page, words, key, again = true) {
   await page.locator('[data-rt-say]').tap();
   await page.fill('[data-rt-field]', words);
   const pin = key === '[data-rt-pin]' ? await page.locator(key).innerText() : '';
   await page.locator(key).tap();
+  await sleep(700);
+  const stands = await page.evaluate((said) => JSON.parse(window.localStorage.getItem('debaser.watch.v1')).messages.some((each) => each.body.endsWith(said)), words);
+  if (!stands && again && (await page.locator('[data-guest-window]').count()) === 0) {
+    console.log(`(practice data lost "${words}" to a beat: said again)`);
+    return write(page, words, key, false);
+  }
   return pin;
 }
 
