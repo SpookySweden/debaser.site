@@ -28,11 +28,19 @@ const RUN = { dots: 40_000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gas
  */
 type Young = { readonly loose: number; readonly from: number; readonly by: number; readonly gasy: number; readonly spends: boolean; readonly blow: number; readonly steps: number; readonly old: number; readonly births: number };
 const YOUNG: readonly Young[] = [
-  { loose: 1, from: 0, by: 0.4, gasy: 0.07, spends: false, blow: 0.3, steps: 120, old: 0.4, births: 1.2 },
-  { loose: 0.8, from: 1, by: 2.4, gasy: 0.05, spends: true, blow: 0.18, steps: 110, old: 0.75, births: 1 },
-  { loose: 0.45, from: 0.4, by: 1.6, gasy: 0.04, spends: true, blow: 0.18, steps: 260, old: 0.9, births: 1 },
+  { loose: 1, from: 0, by: 0.4, gasy: 0.07, spends: false, blow: 0.3, steps: 120, old: 0.4, births: 0.55 },
+  { loose: 0.8, from: 1, by: 2.4, gasy: 0.05, spends: true, blow: 0.18, steps: 110, old: 0.75, births: 0.55 },
+  { loose: 0.45, from: 0.4, by: 1.6, gasy: 0.04, spends: true, blow: 0.18, steps: 260, old: 0.9, births: 0.7 },
 ];
 const DRIFT = 0.2;
+/** How many times its mean a young one's gas, its young light and its births count for, at the most: ESTIMATES, by eye. */
+const KNOT = { gas: 9, light: 14, births: 40 } as const;
+const pressed = (v: number, most: number): number => (most > 0 ? v / (1 + v / most) : v);
+const meanOf = (map: Float32Array, k: number): number => {
+  let [s, many] = [0, 0];
+  for (let q = k; q < map.length; q += MAPS) if (map[q] > 0) [s, many] = [s + map[q], many + 1];
+  return many > 0 ? s / many : 0;
+};
 export const YOUNG_MAPS = YOUNG.length;
 /** Steps between two pauses. */
 const PIECE = 10;
@@ -289,7 +297,8 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
     if (age < 0.05) put(spark, X[i], Z[i], (1 - age / 0.05) * (0.06 + 8.5 * l3 * l3 * l3 * lot * lot));
     put(mid, X[i], Z[i], expOf(-age / 0.9));
   }
-  soft(gas, 1);
+  // (A young one's gas falls into knots a square wide, and near by one saw the square.)
+  soft(gas, young === null ? 1 : 3);
   soft(blue, 2);
   soft(spark, 1);
   soft(mid, 5);
@@ -305,6 +314,16 @@ function* runSteps(seed: number, young: Young | null): Generator<void, Float32Ar
   }
   yield;
   if (young === null) return evened(onTheirArms(map, seed), 'spiral');
+  // (A few knots of a young one's gas are so close that they held most of it: on the maps' one scale all the rest was thin, and each knot a black hole in a white ring. Past some times the mean it counts for less and less:
+  // there it is thicker than one sees through anyway. Its light and its births the same way, or a knot of them was a pink square.)
+  const [thick, lit, fires] = [meanOf(map, 4), meanOf(map, 2), meanOf(map, 3)];
+  for (let q = 0; q < map.length; q += MAPS) {
+    map[q + 4] = pressed(map[q + 4], KNOT.gas * thick);
+    map[q + 2] = pressed(map[q + 2], KNOT.light * lit);
+    // (Births to a higher power: a few sharp points where the gas is pressed most, and not a round patch each.)
+    const fire = pressed(map[q + 3], KNOT.births * fires) / Math.max(1e-9, KNOT.births * fires);
+    map[q + 3] = fire * Math.sqrt(fire);
+  }
   evened(map, 'spiral');
   for (let q = 0; q < map.length; q += MAPS) {
     map[q] *= young.old;

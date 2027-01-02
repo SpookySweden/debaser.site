@@ -480,7 +480,7 @@ export function* drawBehind(f: OpenFrame) {
     hearth = Math.max(asked?.by ?? 0, small?.there ?? 0);
     cloudsLeft = asked?.clouds ?? 1;
     // (The way into a galaxy is a picture of it that its real suns need not stand back for: they come as they do without it, and what is painted gives way to them.)
-    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, SUNS.on ? (asked?.own ?? hearth) : hearth);
+    if (SEEING.layer === 'natural') crowd = crowdShare(state, camera, SUNS.on ? (asked?.plain ?? hearth) : hearth);
     bandNow.real = SUNS.on ? crowd : 0;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)

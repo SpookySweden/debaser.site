@@ -22,7 +22,7 @@ for (const [n, x] of ask.entries()) {
   const sheet = new Float32Array(H.SIDE * H.SIDE * H.MAPS); M.formRows(grown.value, H.SIDE, seed, { ...form, size: 1 }, sheet, 0, H.SIDE, argv.includes('--dealt') ? null : { maps: young.value, share: 1 });
   const inks = H.inksAt(dye, age), dust = Math.min(1, 2.718 * gas * (x / 0.8)), law = 1 - Math.exp(-3 * dust), glow = law + (1 - law) * 0.85 * form.rag;
   const up = (Number(opt('--up', 38)) * Math.PI) / 180, [s0, c0] = [Math.sin(up), Math.cos(up)], far = 2.1, focal = w * 0.72, eye = { x: 0, y: far * s0, z: -far * c0, yaw: 0, pitch: -up, focal, fx: 0, fy: -s0, fz: c0, rx: 1, ry: 0, rz: 0, ux: 0, uy: c0, uz: s0 };
-  const cam = argv.includes('--lean') ? V.leaned(eye, V.thickOf('spiral', form), 1) : eye, slant = far / Math.abs(cam.y);
+  const cam = argv.includes('--lean') ? V.leaned(eye, K.thickOf(true, form), 1) : eye, slant = far / Math.abs(cam.y);
   const d = H.dress(sheet, H.SIDE, slant, inks, { gas: Math.min(1, 1.6 * gas), young: Math.min(1, D.burnAt(x) / D.burnAt(0.3)), dust, glow });
   const heart = H.heartTable(inks, 'disc', (1 - 0.7 * form.rag) * (1 + 0.8 * form.round)), px = new Uint32Array(w * h);
   H.drawDisc(px, w, h, cam, 1, d, heart, 1, 0xff050703);

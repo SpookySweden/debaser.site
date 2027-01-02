@@ -6,6 +6,14 @@ export type Form = { size: number; rag: number; arms: number; round: number };
 export const WHOLE: Readonly<Form> = { size: 1, rag: 0, arms: 1, round: 0 };
 export const newForm = (): Form => ({ ...WHOLE });
 
+/**
+ * HOW THICK IT IS. A young one's gas is stirred up and stands as high as it is wide by `THICK` while it is lumps, and lies down as a disc as they go. A round body pressed to q of its width looks, from an angle i over its
+ * plane, sqrt(sin^2 i + q^2 cos^2 i) as high as wide (any pressed ball's outline): `leansTo`, of the sine of that angle.
+ */
+const THICK = 0.62;
+export const thickOf = (spiral: boolean, form: Form | null | undefined): number => (!spiral || form === null || form === undefined ? 0 : THICK * form.rag);
+export const leansTo = (high: number, thick: number): number => Math.sqrt(Math.min(1, high * high + thick * thick * (1 - high * high)));
+
 /** A form's numbers as a galaxy's values carry them to its drawing (as `glowValues` its dust's; not knobs), and read back: null where there are none. */
 export const formValues = ({ size, rag, arms, round }: Form): { formSize: number; formRag: number; formArms: number; formRound: number } => ({ formSize: size, formRag: rag, formArms: arms, formRound: round });
 export function formIn(values: Readonly<Record<string, unknown>>): Form | null {

@@ -5,6 +5,7 @@
  *   3 a meeting makes it rounder and no larger or younger, and stirs it only while it lasts
  *   4 the same galaxy has the same shape at every DETAIL and whichever way the clock was moved there (of a real cycle, all its galaxies)
  *   5 a picture's step says its form back, and the whole self's step is the stamp every galaxy had before, cell for cell
+ *   6 each spiral lies its own way, by its seed alone: the sines spread evenly from its least to open, none on its very edge; what the map, the way in and the meeting read is that one; off, they all lie as they did
  * Run: node Temp/check-omega-galaxies-live.cjs    node Temp/check-omega-galaxies-live.cjs --plants (each planted fault must be caught)
  */
 'use strict';
@@ -20,6 +21,8 @@ const PLANTS = {
   forever: [FORM, '4 * since * (1 - since)', '4 * since * (since > 0.5 ? 0.5 : 1 - since)', '3'],
   chance: [FORM, '  let stirred = 0;\n', '  let stirred = (life.patch + Math.random()) * 1e-9;\n', '4'],
   steps: [LOOK, '(rest - arms) / (STEPS.arms + 1) / STEPS.rag', '(rest - arms) / STEPS.arms / STEPS.rag', '5'],
+  alike: ['cyclical/lie.ts', '% STEPS)', '% 3)', '6'],
+  deaf: ['cyclical/sim.ts', 'lieOf(trait) || SMUDGE.flat / long', 'SMUDGE.flat / long', '6'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
 };
 if (argv.includes('--plants')) {
@@ -97,6 +100,25 @@ const test = {
       assert.ok(old.shift.some((s) => s === 2), 'the whole self has no heart');
       assert.notDeepEqual(S.makeStamp('spiral', 'spiral', seed, 14, 0.5, 0.4, K.codeOf({ size: 1, rag: 1, arms: 1, round: 0 })).dens, old.dens);
     }
+  },
+  6() {
+    const I = L('cyclical/lie.ts'), Z = L('cyclical/sim.ts'), sines = Array.from({ length: 20000 }, (_, k) => I.lieOfSeed((k * 2654435761) >>> 0)).sort((a, b) => a - b), least = sines[0];
+    assert.ok(least >= 0.22 && sines[sines.length - 1] < 1, `from ${least} to ${sines[sines.length - 1]}`);
+    for (const share of [0.1, 0.25, 0.5, 0.75, 0.9]) assert.ok(Math.abs(sines[Math.floor(share * sines.length)] - (0.22 + 0.78 * share)) < 0.03, `not spread evenly: ${share} of them under ${sines[Math.floor(share * sines.length)].toFixed(2)}`);
+    const cycle = R.makeCycle(0, 900, { detail: 'low' }), was = Uint16Array.from(Z.traitsOf(cycle));
+    W.GALAXIES_LIVE.on = true;
+    const now = Z.traitsOf(cycle), seedOf = L('cyclical/galaxies.ts').galaxySeed;
+    let spirals = 0;
+    for (let i = 0; i < now.length; i += 1) {
+      assert.equal(now[i] & 2047, was[i] & 2047, 'its kind, tilt or size is another');
+      assert.equal(was[i] >> 11, 0, 'off, it lies its own way');
+      if ((now[i] & 3) !== 1 || now[i] >> 11 === 0) { assert.equal(Z.lieOf(now[i]), 0); continue; }
+      spirals += 1;
+      for (const long of [1, 1.5]) assert.equal(Z.flatOf(now[i], long), I.lieOfSeed(seedOf(0, 900, cycle.matter, i)), 'read as another lie than its own');
+    }
+    W.GALAXIES_LIVE.on = false;
+    assert.ok(spirals > 500 && Z.flatOf(was[0] & ~3 | 1, 1.5) === Z.SMUDGE.flat / 1.5, 'off, they do not all lie as they did');
+    return `${spirals} spirals of one cycle, half of them over ${((Math.asin(sines[10000]) * 180) / Math.PI).toFixed(0)} degrees`;
   },
 };
 let red = 0;
