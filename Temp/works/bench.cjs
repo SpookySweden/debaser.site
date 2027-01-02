@@ -44,6 +44,17 @@ ST.goTo(state, sun, values, -1);
 for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) engine.step(state, values, env, 1 / 60);
 for (let n = 0; n < 40; n += 1) engine.step(state, values, env, 1 / 60);
 engine.render(state, values, pixels, palette, env);
+/** Rolled in with the wheel, as a hand would, until the sun is this wide (cells). */
+const WANT = 26;
+let notches = 0;
+for (; notches < 200 && !(state.sunR >= WANT) && state.visit !== null; notches += 1) {
+  engine.action(state, 'wheel-in', values, env);
+  for (let n = 0; n < 8; n += 1) engine.step(state, values, env, 1 / 60);
+  engine.render(state, values, pixels, palette, env);
+}
+for (let n = 0; n < 90; n += 1) engine.step(state, values, env, 1 / 60);
+engine.render(state, values, pixels, palette, env);
+console.log(`rolled ${notches} notches, visit ${state.visit === null ? 'left' : `${state.visit.system} zoom ${state.visit.zoom}`}`);
 const [x, y, r] = [state.lastX[sun], state.lastY[sun], state.sunR];
 if (![x, y, r].every(Number.isFinite)) throw new Error(`the sun is not on the picture: ${x} ${y} ${r}`);
 
