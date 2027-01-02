@@ -12,6 +12,7 @@ import { inMeeting, lensOf } from './pair-map';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { discAcross, holeThere } from './rim-look';
 import { holeDisc, longOf, panesShown, sizeOf, SMUDGE, smudgeRadius, traitOf, type CyclicalState } from './sim';
+import { ONE_HOLE } from './one-hole-switch';
 import { crossOf, heartAt, spinOf, TORN, type Torn, type TornAsk, type Way } from './torn';
 import { drawStroke, drawTorn, inPlane, seenAt, type TornInks, type TornView } from './torn-draw';
 import { askTorn, tornAsked, tornFree } from './torn-helper';
@@ -169,7 +170,8 @@ const toward = (from: number, to: number, by: number): number => (from < to ? Ma
 
 /** One step: the list gone on with, what is due asked for, and what shows let come and go. Nothing here is drawn, and nothing drawn changes it. */
 export function tornStep(state: CyclicalState, env: Pick<EngineEnv, 'w' | 'h'>, view: LiftView): void {
-  if (!TORN.on || panesShown(state) !== 1) return;
+  // (ONE BLACK HOLE pulls what falls into it out into streams by its own law, and ends its picture before these would be drawn: with it on, none is torn here.)
+  if (!TORN.on || ONE_HOLE.on || panesShown(state) !== 1) return;
   const { cycle, rails } = state;
   let sky = SKIES.get(state);
   if (sky === undefined || sky.cycle !== cycle) SKIES.set(state, (sky = { cycle, work: fallSteps(cycle), falls: NONE, live: new Map(), f: rails.f }));
@@ -260,7 +262,8 @@ export function tornInto(out: Lifted, state: CyclicalState, view: LiftView, hold
   const falls = fallsOf(state);
   if (falls.length === 0) return;
   const f = state.rails.f;
-  const sky = SKIES.get(state) as Sky;
+  const sky = SKIES.get(state);
+  if (sky === undefined) return;
   const moved = new Map<number, { fall: Fall; live: Live; t: number; hole: { x: number; y: number; r: number } }>();
   for (const [fall, live] of sky.live) {
     if (live.come === 0) continue;
