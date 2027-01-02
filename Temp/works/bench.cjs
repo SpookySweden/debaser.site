@@ -91,8 +91,8 @@ function png(cells, zoom) {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
-const dealt = built.systems[sun];
-const ink = dealt.heat > 0.6 ? palette['light-blue'] : dealt.heat > 0.3 ? palette.vellum : palette.daffodil;
+// The mirrors take the colour of the light that falls on them: the sun's own, as the picture has it.
+const ink = pixels[Math.round(y) * W + Math.round(x)];
 for (const [name, year] of [['lit', 100_000], ['dark', 250_000]]) {
   const cells = pixels.slice();
   SWARM.drawSwarm(cells, W, H, { x, y, r, dims: work.dims, tended: WORKS.tended(work, year), drift: WORKS.drifted(work, year), clock: 12, seed: sun, light: ink, black: palette.black });
@@ -100,3 +100,6 @@ for (const [name, year] of [['lit', 100_000], ['dark', 250_000]]) {
   console.log(`${name}: ${NAME} (sun ${sun} of galaxy ${SEED}), year ${year}, sun at ${x.toFixed(0)},${y.toFixed(0)} radius ${r.toFixed(1)} cells of ${W}x${H}, light through ${WORKS.through([work], sun, year)}`);
 }
 fs.writeFileSync(path.join(OUT, 'mir-quosa-before.png'), png(pixels, 2));
+// When this is, in the hour: the history begins 450 million years after the opening.
+const COSMOLOGY = load('backdrops/cyclical/cosmology.ts');
+for (const year of [100_000, 250_000]) console.log(`year ${year} of the history = ${(450e6 + year) / 1e6} million years after the opening = minute ${(COSMOLOGY.fOfYears(450e6 + year) * 60).toFixed(2)} of the hour`);

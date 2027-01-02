@@ -1,11 +1,11 @@
 /**
  * A SWARM OF MIRRORS round a sun: single dots on bands of orbits, by light and nothing else. Each mirror's bright face is to its sun, so the far half of the swarm
- * shows its lit faces and the near half its dark backs, across the disc too. Tended, its orbits are held in thin bands; left, they drift apart into one haze and
+ * shows its lit faces and the near half its dark backs, across the disc too. Tended, its orbits are held in streams; left, they drift apart into one haze and
  * the mirrors tumble, so that only now and then one flashes. The same for everybody: where a mirror is goes by its number and the clock.
  */
 
 /** Chosen, for the eye. `wide`: the swarm's radius in the sun's drawn radii. `bands`: how many rings of orbits. */
-export const SWARM = { wide: 2.6, bands: 5, turns: 90, flashes: 0.012 } as const;
+export const SWARM = { wide: 2.6, bands: 11, turns: 90, flashes: 0.012, /** How loosely a held mirror keeps to its band (radians), and to its height (shares of the radius). */ loose: 0.075, deep: 0.07 } as const;
 
 const chance = (a: number, b: number): number => {
   let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263);
@@ -25,7 +25,7 @@ export type SwarmLook = {
   x: number;
   y: number;
   r: number;
-  /** The share of the sun's light the swarm takes: the bands together cover that share of the sphere round it. */
+  /** The share of the sun's light the swarm takes: its mirrors together cover that share of the sphere round it. */
   dims: number;
   /** Held by its makers; and once left, how far its orbits have drifted apart (0 to 1). */
   tended: boolean;
@@ -42,10 +42,8 @@ export function drawSwarm(pixels: Uint32Array, w: number, h: number, look: Swarm
   const { x, y, r, dims, tended, drift, clock, seed, light, black } = look;
   const far = r * SWARM.wide;
   if (!(far > 2) || !(dims > 0)) return;
-  // Bands of half width b round a sphere of radius R cover b / R of it each: so many, for all of them to take `dims` of the light.
-  const half = dims / SWARM.bands;
-  // As many dots as the bands have cells on the picture: each cell of a band is then covered about once.
-  const each = Math.min(40_000, Math.round(4 * Math.PI * far * far * half));
+  // Dots of one cell strewn over a sphere of A cells cover 1 - e^(-n/A) of it: so many of them take `dims` of the light.
+  const each = Math.min(40_000, Math.round((-Math.log(1 - Math.min(0.95, dims)) * 4 * Math.PI * far * far) / SWARM.bands));
   for (let band = 0; band < SWARM.bands; band += 1) {
     // The band's own plane: its axis, and two ways square to it.
     const tip = Math.acos(1 - 2 * ((band + 0.5) / SWARM.bands));
@@ -58,12 +56,14 @@ export function drawSwarm(pixels: Uint32Array, w: number, h: number, look: Swarm
       const id = seed * 7919 + band * 100_003 + n;
       const at = chance(id, 1) * 2 * Math.PI + (clock * 2 * Math.PI) / (SWARM.turns * (1 + band * 0.13));
       // Held: close to its band's ring. Left: off it, as far as the drift has carried it, up to anywhere on the sphere.
-      const lean = (chance(id, 2) - 0.5) * 2 * half + drift * Math.asin(2 * chance(id, 3) - 1);
+      // (The difference of two chances: most keep near the middle of their stream, a few stray.)
+      const lean = (chance(id, 2) - chance(id, 7)) * 2 * SWARM.loose + drift * Math.asin(2 * chance(id, 3) - 1);
+      const high = far * (1 + (chance(id, 8) - chance(id, 9)) * SWARM.deep * (1 + 3 * drift));
       const [c, s, cl, sl] = [Math.cos(at), Math.sin(at), Math.cos(lean), Math.sin(lean)];
       const px = (u[0] * c + v[0] * s) * cl + axis[0] * sl;
       const py = (u[1] * c + v[1] * s) * cl + axis[1] * sl;
       const pz = (u[2] * c + v[2] * s) * cl + axis[2] * sl;
-      const [cx, cy] = [Math.round(x + px * far - 0.5), Math.round(y + py * far - 0.5)];
+      const [cx, cy] = [Math.round(x + px * high - 0.5), Math.round(y + py * high - 0.5)];
       if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
       // Behind the sun (pz under 0 is away from the eye) and inside its rim: hidden.
       if (pz < 0 && Math.hypot(cx + 0.5 - x, cy + 0.5 - y) < r) continue;
