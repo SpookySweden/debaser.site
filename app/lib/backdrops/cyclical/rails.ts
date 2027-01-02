@@ -894,29 +894,34 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       }
     }
     const gooEnds = wentAt(table, n, STILL_FROM);
-    const ragged = massFrom(n);
     const strays = seeded(hash(CYCLICAL_SEED, 66, u, n));
     for (let i = 0; i < goo.n; i += 1) {
       webAt(goo, i, gooEnds);
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
-      let h = map[r * OWN_W + c];
-      // (THE DRAWING OUT: the map is drawn out long there, and where a hole has long emptied its own part beside one that is still full, the coarse map's steps and the straight border between the two would stand in the haze as a ruled line. So
-      // a grain near such a border is asked for by itself, at a place a little off its own: there the two parts run into each other.)
-      if (ragged && [-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h)) {
-        const [far, turn] = [RAGGED * strays(), 2 * Math.PI * strays()];
-        pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
-        h = picked;
-      }
+      const h = map[r * OWN_W + c];
       gooOwner[i] = h;
       const start = startOf(h, 0.6);
       const distance = distanceTo(h, atX, atY);
-      const s = shareOf(distance, fates());
+      const fate = fates();
+      const s = shareOf(distance, fate);
       if (drawn === null) gooSwallow[i] = start + (LAST_SWALLOW - start) * s;
       else {
         const [date, how] = byEdgeOrHole(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
         gooSwallow[i] = date;
-        if (gooOwn !== undefined) gooOwn[i] = holeDate(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
+        if (gooOwn !== undefined) {
+          // (The map is drawn out long there, and where a hole has long emptied its own part beside one that is still full, the coarse map's steps and the straight border between the two would stand in the haze as a ruled line. So a grain near such
+          // a border goes by whoever's it would be a little off its own place, and the two parts run into each other. Only for when it is seen to go: who has it, and what its hole weighs, stays.)
+          let k = h;
+          if ([-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h)) {
+            const [far, turn] = [RAGGED * strays(), 2 * Math.PI * strays()];
+            pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
+            k = picked;
+          }
+          const off = distanceTo(k, atX, atY);
+          const from = startOf(k, 0.6);
+          gooOwn[i] = holeDate(drawn, k, wrapX(atX), wrapY(atY), off, from, shareOf(off, fate));
+        }
         gooBy[i] = how;
       }
     }

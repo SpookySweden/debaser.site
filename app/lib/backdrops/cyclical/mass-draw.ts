@@ -124,7 +124,8 @@ function goneAt(cycle: Cycle, rails: RailState, f: number): { in: Uint8Array; by
   const own = cycle.gooOwn;
   if (own === undefined) return { in: rails.gooIn, by: cycle.gooBy };
   if (gone.in.length !== own.length) gone = { in: new Uint8Array(own.length), by: new Uint8Array(own.length).fill(BY_HOLE) };
-  for (let i = 0; i < own.length; i += 1) gone.in[i] = own[i] <= f ? 1 : 0;
+  // (What a hole has ON the map stands at the hole, and is no grain of the haze any more.)
+  for (let i = 0; i < own.length; i += 1) gone.in[i] = own[i] <= f || (rails.gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) ? 1 : 0;
   return gone;
 }
 /** What is asked of the kernel for the dust at `now` (its falls are in `falls`): but for which of the grains. */
@@ -288,7 +289,17 @@ function blur(buf: Float32Array, tmp: Float32Array, w: number, h: number, reach:
     for (let y = 0; y < h; y += 1) {
       const row = y * w;
       let sum = 0;
-      for (let x = -reach; x < w; x += 1) {
+      if (w > 2 * reach + 1) {
+        // (The same sums in the same order, with nothing asked of every cell.)
+        for (let x = 0; x < reach; x += 1) sum += buf[row + x];
+        for (let x = 0; x <= reach; x += 1) tmp[row + x] = (sum += buf[row + x + reach]) * size;
+        for (let x = reach + 1; x < w - reach; x += 1) {
+          sum += buf[row + x + reach];
+          sum -= buf[row + x - reach - 1];
+          tmp[row + x] = sum * size;
+        }
+        for (let x = w - reach; x < w; x += 1) tmp[row + x] = (sum -= buf[row + x - reach - 1]) * size;
+      } else for (let x = -reach; x < w; x += 1) {
         if (x + reach < w) sum += buf[row + x + reach];
         if (x - reach - 1 >= 0) sum -= buf[row + x - reach - 1];
         if (x >= 0) tmp[row + x] = sum * size;
