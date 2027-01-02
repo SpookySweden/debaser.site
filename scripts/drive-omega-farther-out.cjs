@@ -65,8 +65,8 @@ async function visit(browser, name, search, minutes) {
     roll: async (way, times = 1, gap = 250) => { for (let k = 0; k < times; k += 1) { await page.mouse.wheel(0, way * 100); await page.waitForTimeout(gap); } },
     shot: async (what) => { const at = await now(); await page.screenshot({ path: path.join(OUT, `${name}-${what}.png`) }); told.push(`${name}-${what}: ${at.title} | ${at.clock} | ${at.whole} | ${at.top}`); return at; },
     /** Out to all of it, and at rest there. */
-    whole: async () => {
-      await page.keyboard.press('w');
+    whole: async (atMap = false) => {
+      if (!atMap) await page.keyboard.press('w');
       await page.waitForTimeout(3000);
       await run.roll(1, 1);
       for (let k = 0; k < 120 && /GATHERING/.test((await now()).whole); k += 1) await page.waitForTimeout(500);
@@ -169,14 +169,17 @@ const WAYS = {
       for (let k = 1; k < marks.length; k += 1) { const one = marks[k - 1].part; (parts[one] ??= []).push(...all.filter((d) => d.at >= marks[k - 1].t && d.at < marks[k].t)); }
       for (const [name, list] of Object.entries(parts)) run.told.push(costOf(`${way > 0 ? 'out' : 'in again'}, ${name}`, list, 0, Infinity));
       // (In again from before the ball has closed: after it there is no way back but W.)
-      if (way > 0) { await run.page.keyboard.press('w'); await run.page.waitForTimeout(3000); await run.whole(); await run.roll(1, 45, 60); for (let k = 0; k < 60 && !(await run.now()).black && (await run.now()).line === '0'; k += 1) await run.roll(1, 1); await run.page.waitForTimeout(1500); }
+      if (way > 0) { await run.page.keyboard.press('w'); await run.page.waitForTimeout(3000); await run.whole(true); await run.roll(1, 20, 60); for (let k = 0; k < 60 && !(await run.now()).black && (await run.now()).line === '0'; k += 1) await run.roll(1, 1); await run.page.waitForTimeout(1500); }
     }
     return run.end();
   },
 };
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--card') ? ['--ignore-gpu-blocklist', '--enable-gpu', '--no-sandbox', '--mute-audio', '--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
-  const all = await Promise.all(Object.entries(WAYS).filter(([name]) => ONLY.includes(name)).map(([name, way]) => way(browser).catch((error) => ({ name, wrong: [`${name}: ${String(error).split('\n')[0]}`], told: [] }))));
+  const go = (name) => WAYS[name](browser).catch((error) => ({ name, wrong: [`${name}: ${String(error).split('\n')[0]}`], told: [] }));
+  // (Timed, one after the other.)
+  const all = TIME ? [] : await Promise.all(ONLY.map(go));
+  if (TIME) for (const name of ONLY) all.push(await go(name));
   await browser.close();
   fs.writeFileSync(path.join(OUT, `${ONLY.join('-')}.txt`), all.flatMap(({ told }) => told).join('\n'));
   for (const { name, wrong, told } of all) {
