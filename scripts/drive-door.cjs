@@ -34,7 +34,7 @@ const inside = (page) => until(async () => !(await standing(page)), 6000);
 const large = (page) =>
   page.evaluate(() => {
     const box = document.querySelector('[data-door-things]').getBoundingClientRect();
-    const each = [...document.querySelectorAll('[data-door-thing] :is(img, .door-cover)')].filter((one) => one.parentElement.matches('[data-door-thing]')).map((one) => one.getBoundingClientRect());
+    const each = [...document.querySelectorAll('[data-door-thing] :is(img, .door-cover)')].filter((one) => one.parentElement.matches('[data-door-thing], .door-look-cover')).map((one) => one.getBoundingClientRect());
     return { width: Math.round(each[0]?.width ?? 0), whole: each.filter((one) => one.top >= box.top - 1 && one.bottom <= box.bottom + 1).length };
   });
 /** Everything one can press or write in, that is smaller than a thumb. */
