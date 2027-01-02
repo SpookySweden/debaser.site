@@ -56,6 +56,10 @@ const STANDS_IN = 1.6e6;
 const OVERHEAD = { from: 12_000 / RADIUS, fade: 4000 / RADIUS };
 /** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
 const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7, LIFTS = 1.8;
+/** The small sheets of living worlds that have been begun (18 KB each), by galaxy, system and planet: whoever comes to one of them sees its new ball from the first point on. */
+const SHEETS = new Map<string, Uint16Array>(), SHEETS_KEPT = 48;
+const nameOfGoal = (g: Goal): string => `${g.galaxy}/${g.system}/${g.planet}`;
+export const dressed = (g: Goal): boolean => SHEETS.has(nameOfGoal(g));
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -83,7 +87,7 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
   const patches = makePatches(), { hour } = one, living = hour === null, FROM = living ? GROWS.from : RULES.from, SLOW = living ? GROWS : RULES, its_ = (n: string): boolean => hour?.files[n] !== undefined;
   let boot: Awaited<ReturnType<typeof bootUp>> = null;
   /** What stays; and what can be let go and come again. `turn`: which taking this is (what comes late from one that was let go is thrown away). */
-  let sheet: Uint16Array | null = null, place: Place | null = null;
+  let sheet: Uint16Array | null = (hour === null ? SHEETS.get(nameOfGoal(one)) : null) ?? null, place: Place | null = null;
   let files: Files | null = null, round: Round | null = null, things: Near | null = null, grow: ((w: World) => void) | null = null, brings = false, rest: (() => void) | null = null, turn = 0;
   let mine: World | null = null, fitted: World | null = null;
   /** `ready`: the card has drawn all of the ball once. `share`: how much of the new land is over today's; `came`: it has been wholly there. */
@@ -257,11 +261,11 @@ export function makeAllHand(one: Goal, more: ((name: string) => Promise<ArrayBuf
       files?.tidy(); // (files nobody reads any more are closed, helpers nobody wants anything of end)
       if (hour !== null && mine !== null && place !== null && fitted !== mine) { if (galaxy === null || !fits(hour, place, mine, galaxy)) { stop('another body', false); return given; } fitted = mine; }
       // (Changed by a hand it is another World: its land is grown anew, and today's stands meanwhile.)
-      if (living && mine !== null && fitted !== mine) { if (!isGrown(mine)) { stop('no seas and no rain', false); return given; } if (fitted !== null) { drop(); sheet = null; came = rises = false; share = 0; grows(); } fitted = mine; }
+      if (living && mine !== null && fitted !== mine) { if (!isGrown(mine)) { stop('no seas and no rain', false); return given; } if (fitted !== null) { drop(); sheet = null; SHEETS.delete(nameOfGoal(one)); came = rises = false; share = 0; grows(); } fitted = mine; }
       // (Its World is the page's own, made by the page's own hand a little each step; only sooner than a wide ball would ask for it. Never in the place of another that is being made.)
       if (mine === null && galaxy !== null && (sheet !== null || living) && !tired && (galaxy.terrain.making === undefined || galaxy.terrain.making.key === `${one.system}:${one.planet}:-1`)) terrainWorld(galaxy.terrain, galaxy.systems, one.system, one.planet);
       if (mine !== null && grow !== null) grow(mine);
-      if (living && sheet === null && files !== null && loaded && grow === null) { files.ask([]); const its = files.get(0, 5, 0, 0)?.small; if (its !== undefined) sheet = its; }
+      if (living && sheet === null && files !== null && loaded && grow === null) { files.ask([]); const its = files.get(0, 5, 0, 0)?.small; if (its !== undefined) { sheet = its; SHEETS.set(nameOfGoal(one), its); if (SHEETS.size > SHEETS_KEPT) SHEETS.delete(SHEETS.keys().next().value as string); } }
       if (!followed && tired && slowVisits < SLOW.visits) tired = false; // (a new visit)
       if (files?.failed || round?.helpers?.failed === true) { tired = true; slowVisits = SLOW.visits; SEEN.failed = 'a helper ended'; }
       // How much of it is over today's.
