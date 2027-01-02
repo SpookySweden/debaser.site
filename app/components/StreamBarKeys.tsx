@@ -328,7 +328,7 @@ export function SubsKey({
             SUBS: NONE
           </span>
         );
-      return inPlayer && source?.subtitlesKnown !== true ? (
+      return inPlayer ? (
         <span className="shrink-0" data-watch-subs="in-player" title="Subtitles are in the video's own player" {...explain('This video\'s own player switches its subtitles, if this video has them.', 'The site can\'t switch them there, so use the player\'s own controls.')}>
           SUBS: IN THE PLAYER
         </span>
