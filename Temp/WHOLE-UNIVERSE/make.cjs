@@ -33,14 +33,14 @@ function ripplesOf(rip) {
   const by = N / 128, [bx, byy, bz] = B.dim, bCell = B.cell; let far = 0, mine = 0, count = 0;
   const own = (x, y, z) => { const X = x * cell, Y = y * cell - 0.5, V = z * cell - 0.5; if (Y < 0 || V < 0 || Y >= 1 || V >= 1) return null; const off = Math.max(Math.abs(Y - 0.5), Math.abs(V - 0.5)); return [1 - ease((off - 0.32) / 0.14), ((Math.round(V / bCell) % bz) * byy + (Math.round(Y / bCell) % byy)) * bx + (Math.round(X / bCell) % bx)]; };
   if (cell !== bCell) throw Error('the box is as fine as B, no other'); void by;
+  // (Of what `B` has and the coarse waves have not, only what is fine: in the long waves the two were bent to the block each in its own way, and the coarse one's are the box's.)
   const res = new Float32Array(all); let level = 0, lot = 0;
-  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z); if (o && o[0] > 0) { level += rip.at[1][o[1]] - wr[i]; lot++; } } level /= lot;
-  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z), p = o ? o[0] : 0; let v = Math.sqrt(1 - p) * fr[i]; far += fr[i] ** 2; if (p > 0) { const b = rip.at[1][o[1]] - wr[i] - level; v += Math.sqrt(p) * b; if (p === 1) { mine += b * b; count++; } } res[i] = wr[i] + v; }
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z); if (o && o[0] >= 1) { level += rip.at[1][o[1]] - wr[i]; lot++; } } level /= lot;
+  const br = new Float64Array(all), bi = new Float64Array(all);
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z); if (o && o[0] > 0) br[i] = (rip.at[1][o[1]] - wr[i] - level) * o[0]; }
+  fft3(br, bi, N, N, N, false); for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const g = 1 - Math.exp(-(w[x] ** 2 + w[y] ** 2 + w[z] ** 2) * (1.5 * A.cell) ** 2); br[i] *= g; bi[i] *= g; } fft3(br, bi, N, N, N, true);
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z), p = o ? o[0] : 0; far += fr[i] ** 2; if (p === 1) { mine += br[i] ** 2; count++; } res[i] = wr[i] + Math.sqrt(1 - p * p) * fr[i] + br[i]; }
   say('finer waves, free and about the block, middle size', Math.sqrt(far / all).toExponential(2), Math.sqrt(mine / count).toExponential(2));
-  // How the finer waves sit, by region: in the block, about it, far off; and B against A on the squares they share, with nothing read between.
-  const box = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], put = (k, v) => { box[k][0] += v * v; box[k][1]++; }; let whole = 0, mean = 0; for (const v of wr) mean += v / all; for (const v of wr) whole += (v - mean) ** 2 / all;
-  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const o = own(x, y, z); if (!o || o[0] < 1) continue; const X = x * cell - 1, Y = y * cell - 1, V = z * cell - 1, inside = Math.abs(X) < 0.45 && Math.abs(Y) < 0.2 && Math.abs(V) < 0.2, off = rip.at[1][o[1]] - level - wr[i]; put(inside ? 0 : Math.abs(X) > 0.6 || Math.abs(Y) > 0.33 || Math.abs(V) > 0.33 ? 2 : 1, off); if (!((x | y | z) & 1)) put(inside ? 3 : 4, rip.at[1][o[1]] - level - rip.at[0][((z / 2) * a + y / 2) * a + x / 2]); }
-  say('coarse, middle size', Math.sqrt(whole).toExponential(2), 'B less A: block', ...box.map((b) => Math.sqrt(b[0] / b[1]).toExponential(2)), '(block, seam, outside, shared squares in the block, shared outside)');
   return res;
 }
 
@@ -65,8 +65,5 @@ ends.forEach((e, k) => {
 });
 fs.writeFileSync(path.join(out, `${n}.json`), JSON.stringify({ n, N, p, side: SIDE, minutes: MINUTES, grow, heats }));
 
-// Does the map's own sheet lie where the map's table has it?
-const T = site('true-map'), M = require('../TRUE-WEB/make.cjs'), file = path.join(K.REPO, 'public/truemap', `${n}.tmap`);
-if (fs.existsSync(file)) { const t = T.readTable(M.open(fs.readFileSync(file))), off = [[], [], []]; const sheet = new Int16Array(fs.readFileSync(path.join(out, `${n}-5.sheet`)).buffer.slice(0)); const k = 5;
-  for (let y = 0; y < p; y++) for (let x = 0; x < p; x++) { const X = (x * 2 + 0.5) * d - 0.5, Y = (y * 2 + 0.5) * d - 0.75; if (X < 0 || X >= 1 || Y < 0 || Y >= 0.5) continue; const i = ((p / 2) * p + y) * p + x, w = T.waysOf(t, [X], [Y], 1); const dx = sheet[i * 3] - w[k * 2], dy = sheet[i * 3 + 1] - w[k * 2 + 1]; off[0].push((Math.hypot(dx, dy) / 65536) * 480); if (Math.min(X, 1 - X) > 0.15 && Math.min(Y, 0.5 - Y) > 0.1) off[1].push((Math.hypot(dx, dy) / 65536) * 480); off[2].push((Math.hypot(w[k * 2], w[k * 2 + 1]) / 65536) * 480); }
-  say('the map in the whole against its own table, cells of 480 (middle, nine in ten): all', at(off[0], 0.5).toFixed(1), at(off[0], 0.9).toFixed(1), '· well inside', at(off[1], 0.5).toFixed(1), at(off[1], 0.9).toFixed(1), '· how far they have gone', at(off[2], 0.5).toFixed(1), at(off[2], 0.9).toFixed(1)); }
+// Does the map's own sheet lie where the map's table has it? (`pack.cjs` mends what is left.)
+require('./beside.cjs').beside(out, n, say);

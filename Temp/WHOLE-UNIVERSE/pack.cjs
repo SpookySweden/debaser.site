@@ -8,6 +8,9 @@ const own = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), sheets
 /** The ball: a dot is in it if it, or a piece of cloth it is a corner of, began within REACH of the middle. (`whole-body.ts` has the same law.) */
 const REACH = 1.0, inBall = (x, y, z) => Math.hypot((x + 0.25) * D - 1, (y + 0.25) * D - 1, (z + 0.25) * D - 1) < REACH + D;
 const at = (x, y, z) => (((z + L) % L) * L + ((y + L) % L)) * L + ((x + L) % L), e = (v) => Math.round((v * UNIT) / 65536);
+// LAID ONTO THE MAP (TAMED): near the map's own sheet matter goes where the map's table has it, all but the last few cells. What is between the two runs is smooth; it is added in full at the sheet and dies away before and behind it, and beside it.
+if (fs.existsSync(path.join(__dirname, '../../public/truemap', `${n}.tmap`)) && opt('laid', '1') === '1') { const { all: offs, nx, ny } = require('./beside.cjs').offs(dir, n), soft = (t) => { t = Math.max(0, Math.min(1, t)); return 1 - t * t * (3 - 2 * t); };
+  KEEP.forEach((k, j) => { const s = sheets[j], { smooth } = offs[k]; for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const X = (x + 0.25) * D - 1, Y = (y + 0.25) * D - 1, Z = (z + 0.25) * D - 1, w = soft(Math.abs(Z) / 0.3) * soft((Math.max(Math.abs(X) - 0.5, 0)) / 0.2) * soft((Math.max(Math.abs(Y) - 0.25, 0)) / 0.2); if (w <= 0) continue; const i = ((z * L + y) * L + x) * 3, u = (((y - (L * 3) / 8) % ny + ny) % ny) * nx + (((x - L / 4) % nx + nx) % nx); s[i] += Math.round(smooth[0][u] * w * 65536); s[i + 1] += Math.round(smooth[1][u] * w * 65536); } }); }
 let count = 0; for (let z = 0; z < L; z++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (inBall(x, y, z)) count++;
 const all = count * (KEEP.length * 3 + 1), low = Buffer.alloc(all), high = Buffer.alloc(all); let o = 0; const put = (v) => { const z = ((v << 1) ^ (v >> 31)) & 65535; low[o] = z & 255; high[o++] = z >> 8; };
 const sizes = [];
