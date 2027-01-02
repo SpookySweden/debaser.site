@@ -17,15 +17,18 @@ onmessage = async ({ data }) => {
   let red = 0;
   try {
     const P = load('whole-points'), M = load('whole-matter'), D = load('whole-drawer'), L = load('whole-laws'), HAND = load('whole-hand');
-    const matter = M.matterOf(P.readTable(await (await fetch('/matter')).arrayBuffer()));
+    const t0 = performance.now(), file = await (await fetch('/matter')).arrayBuffer(), t1 = performance.now(), matter = M.matterOf(P.readTable(file));
+    say('the file ' + Math.round(t1 - t0) + ' ms, the matter made ready ' + Math.round(performance.now() - t1) + ' ms');
     const sky = data.canvas, context = sky.getContext('2d');
     sky.width = W; sky.height = H;
     const image = context.createImageData(W, H);
     for (let i = 0; i < 8; i += 1) { new Uint32Array(image.data.buffer).fill(0xff203040); context.putImageData(image, 0, 0); await new Promise((r) => setTimeout(r, 8)); }
-    const drawer = D.newDrawer(data.soft);
+    const began = performance.now(), drawer = D.newDrawer(data.soft);
     for (let i = 0; i < 400 && drawer.state === 'looks'; i += 1) await new Promise((r) => setTimeout(r, 50));
     if (drawer.state !== 'card') { say('no card: ' + drawer.why); postMessage({ said, red: 1 }); return; }
+    say('the card made ready ' + Math.round(performance.now() - began) + ' ms');
     for (const wide of [3, 1, 1 / 4, 1 / 16]) {
+      const first = performance.now();
       // (Turned a little for a few pictures, as on the road, and then held.)
       let ask = null;
       for (let i = 0; i < 6; i += 1) {
@@ -33,6 +36,7 @@ onmessage = async ({ data }) => {
         if (!D.drawnByCard(drawer, matter, ask)) { say('the drawer gave up: ' + drawer.why); red += 1; break; }
         HAND.laidByHand(context);
         await drawer.card?.done();
+        if (i === 0) say('the first picture there ' + Math.round(performance.now() - first) + ' ms');
         await new Promise((r) => setTimeout(r, 20));
       }
       for (let i = 0; i < 200 && drawer.at > 0; i += 1) await new Promise((r) => setTimeout(r, 20));

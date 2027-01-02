@@ -284,10 +284,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`.)
   if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
-  // (Who draws is found out first: the card takes the cloth itself, the processor points. The address asks for it, so it is fetched at once, and is there by the time one has rolled so far.)
+  // (The card takes the cloth itself, the processor points. Most have a card, and it takes seconds to make ready: so the cloth is fetched meanwhile, and points only where it turns out that there is none.)
   out.drawer ??= newDrawer();
   const ask = (): void => {
-    if (out.drawer !== null && out.drawer.state !== 'looks') askBody(out.bodies, state.cosmos.n, out.drawer.state === 'card' ? 'cloth' : 'points');
+    askBody(out.bodies, state.cosmos.n, out.drawer?.state === 'none' ? 'points' : 'cloth');
   };
   if (out.bodies.asked < 0 && out.rests <= PACE.rests) ask();
   if (!charted(state) || !stands(state, out)) {
