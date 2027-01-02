@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
- * THE DOOR's two sketches (`?try=a|b`, app/components/door/**), driven as a stranger against a LOCAL mock dev server only. Each part
+ * THE DOOR's sketch (`?try=a`, app/components/door/**; `?try=b` leads to the same), driven as a stranger against a LOCAL mock dev server only. Each part
  * is its own run, so that they can go side by side:
- *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps|songs> [--theme dark|default]
  *
  *   phone     a stranger comes in on a phone and makes the page their own: every step looked at, 360 to 430 wide, the keyboard up
  *   desk      the same on a desktop
  *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
  *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
+ *   songs     the song step with the search switched off, with nothing found, and with no sound: nobody is ever stuck on it
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
@@ -29,6 +30,13 @@ async function look(page, name) {
 }
 const standing = (page) => page.locator('.door').count().then((count) => count > 0);
 const inside = (page) => until(async () => !(await standing(page)), 6000);
+/** How large what one chooses from is, and how many of them lie whole in view. */
+const large = (page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('[data-door-things]').getBoundingClientRect();
+    const each = [...document.querySelectorAll('[data-door-thing] :is(img, .door-cover)')].filter((one) => one.parentElement.matches('[data-door-thing], .door-look-cover')).map((one) => one.getBoundingClientRect());
+    return { width: Math.round(each[0]?.width ?? 0), whole: each.filter((one) => one.top >= box.top - 1 && one.bottom <= box.bottom + 1).length };
+  });
 /** Everything one can press or write in, that is smaller than a thumb. */
 const small = (page, where) =>
   page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(button, input:not(.sr-only), textarea, a, label.door-file)`)].filter((each) => each.checkVisibility() && each.getBoundingClientRect().height > 0 && each.getBoundingClientRect().height < 43.5).map((each) => `${each.className || each.tagName} ${Math.round(each.getBoundingClientRect().height)}`), where);
@@ -86,6 +94,7 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
   await press(page, '[data-door-go]');
   await found(page);
   await sleep(wait * 2);
+  await shot('3-song-shelf');
   await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
   await sleep(700);
   await found(page);
@@ -125,19 +134,12 @@ const PARTS = {
       if (few.length > 0) less.push(`${name}: ${few.join(', ')}`);
       if ((await sideways(page)) > 0) less.push(`${name}: sideways`);
       if (name === '2-face') {
-        if (TRY === 'b') {
-          const key = () => page.locator('[data-door-go]').last().innerText();
-          ok('nothing is taken without a touch', (await key()) === 'TOUCH ONE' && (await page.locator('[data-door-thing][aria-pressed="true"]').count()) === 0);
-          await page.locator('[data-door-go]').last().click({ force: true });
-          ok('and without one the walk does not go on', (await page.getAttribute('.door', 'data-step')) === 'face');
-          const row = await page.locator('[data-door-things]').boundingBox();
-          await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
-          await page.mouse.wheel(260, 0);
-          ok('the one a hand brings to the middle is', (await until(async () => (await key()) === 'THIS IS ME', 4000)) === true && (await page.getAttribute('[data-door-thing="0"]', 'aria-pressed')) === 'false');
-          await page.click('[data-door-look-word="moth"]');
-          ok('looking for something else, nothing is taken again', (await until(async () => (await key()) === 'TOUCH ONE', 4000)) === true);
-          await found(page);
-        }
+        const key = () => page.locator('[data-door-go]').last().innerText();
+        ok('nothing is taken without a touch', (await key()) === 'TOUCH ONE' && (await page.locator('[data-door-thing][aria-pressed="true"]').count()) === 0);
+        await page.locator('[data-door-go]').last().click({ force: true });
+        ok('and without one the walk does not go on', (await page.getAttribute('.door', 'data-step')) === 'face');
+        const seen = await large(page);
+        ok('large pictures, four of them whole at a glance', seen.width >= 180 && seen.whole >= 4, JSON.stringify(seen));
         for (const width of [360, 430]) {
           await page.setViewportSize({ width, height: 800 });
           await sleep(300);
@@ -191,7 +193,7 @@ const PARTS = {
       if (note === undefined) return 'no note';
       return [...document.querySelectorAll('.door-person[data-own] :is(button, textarea)')].filter((each) => !each.closest('.door-kept') && !each.matches('[data-door-change="face"]')).filter((each) => { const box = each.getBoundingClientRect(); return box.left < note.right && box.right > note.left && box.top < note.bottom && box.bottom > note.top; }).map((each) => each.textContent).join(', ');
     });
-    ok('KEPT lies over nothing one can press but the picture', TRY === 'a' ? lies === '' : lies === 'no note', lies);
+    ok('KEPT lies over nothing one can press but the picture', lies === '', lies);
     ok('the name says that it can be changed', await page.locator('.door-person[data-own] .door-in-place-at > span').first().isVisible());
     await page.click('[data-door-eyes]');
     await sleep(400);
@@ -207,10 +209,12 @@ const PARTS = {
     ok('looking at other faces changes nothing by itself', (await face()) === before);
     await page.goBack();
     ok('the phone’s back shuts the sheet and nothing else', (await until(async () => (await page.locator('.door-sheet').count()) === 0, 3000)) === true && page.url().includes('/m/disc/you'), page.url());
+    ok('B’s word leads to the same', await page.evaluate(() => JSON.parse(sessionStorage.getItem('debaser.door.try.v2')).which) === 'a');
     await go('/m/disc/profile/nova');
     await page.waitForSelector('[data-door-person="nova"]');
     await sleep(1600);
     await look(page, 'somebody');
+    ok('over somebody’s page the record says PEOPLE', (await page.title()).startsWith('PEOPLE') && (await page.locator('[data-disc-parts] [aria-current]').innerText()) === 'PEOPLE', await page.title());
     const at = await page.evaluate(() => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, 500); return Math.round(on.scrollTop); });
     await sleep(400);
     await page.locator('[data-door-person="nova"] .door-said a').first().evaluate((link) => link.click());
@@ -225,14 +229,20 @@ const PARTS = {
 
   async desk(browser) {
     const { page, go } = await desk(browser);
-    await go(`/forum?try=${TRY}`);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
     await door(page);
     await sleep(2500);
     await look(page, 'door');
     await page.keyboard.type('mara', { delay: 40 });
     await sleep(600);
     ok('the cursor is in the name from the start', (await page.inputValue('[data-door-name]')) === 'mara');
-    await walkIn(page, (name) => look(page, name));
+    await walkIn(page, async (name) => {
+      await look(page, name);
+      if (name !== '2-face' && name !== '3-song-shelf') return;
+      const seen = await large(page);
+      ok(`${name}: large, and several whole at a glance`, seen.width >= 220 && seen.whole >= 3, JSON.stringify(seen));
+      ok(`${name}: nothing on the record but the record`, await page.evaluate(() => document.querySelector('.door-panel').getBoundingClientRect().right < document.querySelector('.door-label').getBoundingClientRect().left));
+    });
     await page.click('[data-door-google]');
     ok('the last step, and they are in', await inside(page));
     await sleep(900);
@@ -275,7 +285,7 @@ const PARTS = {
     await ownPictures(page);
     await go('/profile/sol?try=off');
     await sleep(1500);
-    await go(`/forum?try=${TRY}`);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
     await door(page);
     await filmed(browser, page, cdp, { maxWidth: 1440, maxHeight: 900 }, async () => {
       await sleep(1500);
@@ -410,6 +420,37 @@ const PARTS = {
     }
   },
 
+  async songs(browser) {
+    for (const [what, answer] of [['off', (route) => route.abort()], ['empty', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"resultCount":0,"results":[]}' })]]) {
+      const { page, go, context } = await phone(browser, { signedIn: false });
+      await ownPictures(page);
+      let asked = 0;
+      await page.route('**/itunes.apple.com/**', (route) => { asked += 1; return answer(route); });
+      await page.route('**/upload.wikimedia.org/**/*.mp3', (route) => route.abort());
+      await go(`/m/disc?try=${TRY}`);
+      await door(page);
+      await page.fill('[data-door-name]', 'mara');
+      await press(page, '[data-door-go]');
+      await found(page);
+      await press(page, '[data-door-thing="1"]');
+      await press(page, '[data-door-go]');
+      await found(page);
+      ok(`${what}: songs lie ready, and no search was asked for them`, asked === 0 && (await page.locator('[data-door-thing]').count()) >= 6);
+      ok(`${what}: none is taken unasked, and the step can't be passed without one`, (await page.locator('[data-door-go]').last().innerText()) === 'TOUCH ONE');
+      await look(page, `${what}-ready`);
+      await page.fill('[data-door-look]', 'zzqx');
+      ok(`${what}: a search says what happened, and our shelf is there`, (await until(async () => (await page.locator('[data-door-note]').count()) === 1, 10000)) === true && asked > 0 && (await page.locator('[data-door-thing]').count()) >= 6, await page.locator('[data-door-note]').innerText().catch(() => 'nothing said'));
+      await sleep(500);
+      await look(page, `${what}-searched`);
+      await press(page, '[data-door-thing="2"]');
+      await sleep(600);
+      ok(`${what}: one is taken by one touch, its sound or not`, (await page.locator('[data-door-go]').last().innerText()) === 'THIS IS MY SONG');
+      await press(page, '[data-door-go]');
+      ok(`${what}: and the walk goes on`, await page.locator('[data-door-google]').isVisible());
+      await context.close();
+    }
+  },
+
   async ways(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     await go('/m/disc');
@@ -438,6 +479,8 @@ const PARTS = {
     await go('/m/disc/stream');
     await sleep(1500);
     ok('the rooms stay open', !(await standing(page)) && (await page.locator('[data-door-folded]').count()) === 0);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
+    ok('a phone that came by the desktop’s address is at the phone’s door', (await until(async () => new URL(page.url()).pathname === '/m/disc' && (await standing(page)), 60000)) === true, page.url());
     await go('/m/disc');
     await door(page);
     ok('what lies behind the door cannot be reached by the keyboard', await page.evaluate(() => document.querySelector('[data-disc]')?.closest('[inert]') !== null));

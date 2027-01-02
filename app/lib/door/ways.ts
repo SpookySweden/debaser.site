@@ -52,7 +52,10 @@ export function endOf(pathname: string): string {
 export function wayOf(pathname: string, search = '', hash = ''): Way {
   const plain = plainOf(pathname);
   // On a desktop a room is a window over the board (`?watch=<id>`) and a thread a place on it (`#thread-<id>`).
-  if (plain === '/forum' && new URLSearchParams(search).has('watch')) return 'open';
+  const words = new URLSearchParams(search);
+  if (plain === '/forum' && words.has('watch')) return 'open';
+  // A room's own link opens from any page it is written on, and asks for no account.
+  if (words.has('join')) return 'open';
   if (plain === '/forum' && hash.startsWith('#thread-')) return 'peek';
   return WAYS.find(({ starts }) => (starts.endsWith('/') ? plain.startsWith(starts) && plain !== starts : plain === starts || plain.startsWith(`${starts}/`)))?.way ?? 'door';
 }

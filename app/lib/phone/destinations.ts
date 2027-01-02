@@ -1,7 +1,9 @@
 import { isDiscPath, offDisc } from '../disc/address';
 import { MODULES, type ModuleKey } from '../ui/modules';
 import { desktopRuleFor, PHONE_QUERY, type ForwardAsk } from './forward';
+import { joinAskedFromSearch, joinHref } from '../watch/watch-window';
 import { PHONE_ROOT } from './paths';
+import { JOIN_ROOM_ID, phoneRoomAddress } from './rooms';
 
 /**
  * Every place the phone's HOME has a tile for (SPEC-android-app.md, THE PHONE SHELL): the modules of the top bar
@@ -107,6 +109,11 @@ export function desktopAddressFor(asked: string, search: string): string {
   if (pathname === PHONE_ROOT || pathname === `${PHONE_ROOT}/`) return '/forum';
   const back = desktopRuleFor(pathname);
   if (back !== null) return withWords(back.address, back.rule, search);
+  // A room's own link keeps its secret: without it there is no room to show.
+  if (pathname === phoneRoomAddress(JOIN_ROOM_ID)) {
+    const join = joinAskedFromSearch(search);
+    return join === null ? '/forum' : joinHref(join);
+  }
   for (const [shape, desktop] of PHONE_OWN) {
     const found = shape.exec(pathname);
     if (found !== null) return desktop(found[1] ?? '');

@@ -275,6 +275,9 @@ const PARTS = {
     const names = () => page.locator('[data-fp-post] .fp-title').allTextContents();
     const order = await names();
     ok('a pinned post lies first among what was read, and says so', order[3].startsWith('Words that are longer') && (await page.locator(`${post('word')} .fp-pinned`).count()) === 1, order.slice(0, 5).join('|'));
+    ok('read, and nothing new on it, it is only its name and the way to read it again', (await page.locator(`${post('word')}[data-fp-short]`).count()) === 1 && (await page.locator(`${post('word')} :is(.fp-words, textarea)`).count()) === 0);
+    await page.locator(`${post('word')} [data-fp-again]`).tap();
+    ok('one touch and it is whole again, its answers and the line to answer on', (await until(async () => (await page.locator(`${post('word')} .fp-words`).count()) === 2 && (await page.locator(field('word')).count()) === 1, 3000)) === true);
     ok('a stream somebody answered is among the posts, the others are not', (await page.locator(post('talked')).count()) === 1 && (await page.locator(post('room')).count()) === 0);
     await page.evaluate((each) => document.querySelector(each).scrollIntoView({ behavior: 'instant' }), post('talked'));
     await sleep(300);
@@ -285,6 +288,7 @@ const PARTS = {
     await page.locator(`${post('figure')} .fp-tag`).tap();
     ok('a tag shows only its posts', (await until(async () => (await names()).join() === 'Figure study, first colours', 5000)) === true, `${page.url()} ${(await names()).slice(0, 3).join('|')}`);
     await sleep(500);
+    ok('and how many they are stands above them', /^1 WITH #study\. SHOW ALL/i.test(await page.locator('.fp-page > .fp-line', { hasText: 'SHOW ALL' }).innerText()) && (await page.locator('.fp-cover').count()) === 0);
     await look(page, 'one-15-tag');
     await page.locator('.fp-page > .fp-line', { hasText: 'SHOW ALL' }).tap();
     ok('and SHOW ALL shows all again', (await until(async () => (await names()).length > 20, 5000)) === true, page.url());
@@ -312,6 +316,14 @@ const PARTS = {
       if (width === 360) await look(page, 'one-360');
       await context.close();
     }
+    const side = await ready(browser, { width: 844, height: 390 });
+    await sleep(600);
+    const head = await side.page.evaluate(() => { const box = (what) => document.querySelector(what).getBoundingClientRect(); const parts = [...document.querySelectorAll('.disc-part')].map((each) => each.getBoundingClientRect()); const name = box('.disc-name[aria-current]'); return { head: Math.round(box('.disc-head').height), apart: Math.round(parts[0].left - name.right), last: Math.round(parts.at(-1).right), low: Math.round(Math.max(...parts.map((each) => each.bottom))) }; });
+    ok('on its side the parts stand in the one row with the name', head.head < 70 && head.apart > 0 && head.last < 770 && head.low <= head.head, JSON.stringify(head));
+    await side.page.locator('.disc-part', { hasText: 'GALLERY' }).tap();
+    ok('and a touch on one turns to it', (await until(async () => /view=gallery/.test(side.page.url()), 5000)) === true, side.page.url());
+    await look(side.page, 'one-side');
+    await side.context.close();
   },
 };
 
