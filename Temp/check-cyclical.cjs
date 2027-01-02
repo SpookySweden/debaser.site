@@ -926,7 +926,7 @@ S.AUTO.on = false;
             lit += 1;
           }
         });
-        assert.equal(lit, one ? 0 : parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
+        assert.equal(lit, parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
         assert.ok(before.every((p, j) => p === after[j]), `PARALLEL ${parallel}: after the pulse the sky is as it was (light only, nothing left behind)`);
         // Under reduced motion (the page's one still frame, env.still) there is no pulse: drawn at the pulse's middle, the
         // rings stay at their resting light, every pane as before it.
