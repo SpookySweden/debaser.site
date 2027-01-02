@@ -29,11 +29,9 @@ const clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padSta
   const places = ({ d, r }, from, to, fits, many) => { const found = []; for (let i = 0; i < count; i++) { const p = spot(d, i), o = off(p) - r; if (o < from || o > to) continue; const way = toDark(p); if (fits(way)) found.push([d[i * 5 + 3], p, way]); } found.sort((a, b) => b[0] - a[0]); const kept = []; for (const f of found) { if (kept.every((k) => Math.hypot(...k[1].map((v, c) => v - f[1][c])) > 0.25)) kept.push(f); if (kept.length === many) break; } return kept; };
   // (--late 1: only the ones chosen, again; and from outside about the last place, where there is still light: about the dark's own middle the round cut ends before the light begins, from 47:00 on.)
   if (opt('late', '0') === '1') {
-    for (const [minute, name] of [[44, '44'], [46, '46'], [48, '48'], [49 + 53 / 60, '49-53'], [50.6, '50-36']]) await draw(`26-1-about-the-last-place-${name}.png`, minute, { at: [0, 0, 0], wide: 1.9 / 0.43, turn: 0.5, tip: 0.25 }, 'from outside, the last place in the middle');
-    for (const [minute, name] of [[44, '44'], [46, '46'], [48, '48']]) await draw(`26-1-about-the-dark-${name}.png`, minute, { at: [1, 1, 1], wide: 1.9 / 0.43, turn: 0.5, tip: 0.25 }, "from outside, the dark's own middle in the middle");
-    await draw('26-2-closer.png', 49 + 53 / 60, { at: [-0.215, 0.215, 0.394], wide: 0.5, turn: 0.91, tip: 0.67 }, 'looking into the dark, its edge 0.120 behind what one looks at');
-    await draw('26-3-inside.png', 49, { at: [0.058, 0.886, 0.431], wide: 1 / 3, turn: -2.6, tip: 0 }, 'the dark to the left');
-    for (const wide of [2.25, 1.2]) await draw(`26-4-last-of-all-${wide}.png`, 50.6, { at: [0, 0, 0], wide, turn: 4.71, tip: 0.2 }, 'the last place in the middle; what is left reaches 0.376 about it');
+    // (In a closed universe the dark is on every side: about the last place, too, it stands between us and the light. So from outside: the shell about the dark, as long as there is one, with a rim that is full almost to where the cut ends.)
+    for (const full of [0.5, 0.82]) { Object.assign(P.BODY, { full }); for (const [minute, name] of [[42, '42'], [44, '44'], [45, '45'], [46, '46'], [47, '47']]) await draw(`26-1-shell-${name}-rim-${full}.png`, minute, { at: [1, 1, 1], wide: 1.9 / 0.43, turn: 0.5, tip: 0.25 }, `from outside, the dark's own middle in the middle; the body full to ${full} and gone at 0.94`); }
+    for (const wide of [0.6, 0.45]) await draw(`26-4-last-of-all-${wide}.png`, 50.6, { at: [0.237, 0.066, -0.02], wide, turn: 4.71, tip: 0.2 }, 'the last knot in the middle; what is left reaches 0.376 about the last place');
     fs.writeFileSync(path.join(out, 'perspective.txt'), told.join('\n'));
     return;
   }
