@@ -431,4 +431,7 @@ The map at rest: `Temp/check-omega-threads-helper.cjs`, `check-omega-twins.cjs`;
 | `whole-body.ts`, `whole.worker.ts`, `whole-boot.ts` | the helper that fetches a universe's file, deals its points and ends |
 | `whole-points.ts` | a file read; the cloth between its dots dealt as points |
 | `whole-paint.ts` | light and ink (`PAINT` is the whole look); the map's own picture carried out as dots on its sheet |
+| `whole-dark.ts` | the one dark inside it: how large a ball holds the share that `darkAt` tells, and how things go before its edge (`EATS`) |
+| `whole-fog.ts` | the ball while it can't be looked into: it wears the map's own picture |
+| `whole-shelf.ts`, `app/api/omega/whole` | where its files lie on SERVER, and how they are handed out |
 | `whole-kernel.ts` | made from `scripts/whole-kernel/lay.c` |
