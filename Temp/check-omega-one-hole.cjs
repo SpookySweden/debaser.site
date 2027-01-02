@@ -145,7 +145,8 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
   e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
   const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
   for (const [n, m] of [[456, 20], [456, 32], [456, 44], [3950, 34], [3927, 31]]) {
-    const at = (frames, to) => sky(e, to, { n, frames }), once = at(1, m), twice = at(1, m), { cycle } = twice.state.cosmos;
+    // (One view for all of them, whenever they come: the map still spreads, and a page sets its view as it opens.)
+    const at = (frames, to) => sky(e, to, { n, frames, z: 1 / e.spreadAt(m / 60) }), once = at(1, m), twice = at(1, m), { cycle } = twice.state.cosmos;
     const ids = () => new Map(map.LAST.shown.map((one) => [one.id, { discs: one.discs.map((d) => [d.x, d.y, d.r]), dots: map.tinyDots(cycle, one.id), r: one.discs[0].r }]));
     const first = twice.px.slice(), was = ids(), { ws, hs } = map.LAST.ask;
     const words = () => [...was.values()].slice(0, 12).map(({ discs: [[x, y]] }) => e.V.surveyEngine.probe(twice.state, x, y, e.values({ minutes: 10 }), twice.env));
