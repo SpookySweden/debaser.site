@@ -376,8 +376,8 @@ export function keepLight(hued: number, natural: number): number {
 /** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
 export const FROM_RING = 90;
 
-/** Loose sand of every kind. */
-const SANDY = [BIOME.SAND, BIOME.HOT_DESERT, BIOME.DUNES, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.LOOSE_SAND] as const;
+/** Loose dry ground: sand of every kind, and the soil of cold scrub. */
+const SANDY = [BIOME.COLD_DESERT, BIOME.SAND, BIOME.HOT_DESERT, BIOME.DUNES, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.LOOSE_SAND] as const;
 
 /** How light a SHATTERED world's rock is beside the same rock elsewhere. */
 const YOUNG_ROCK = 0.68;
@@ -409,7 +409,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
   // (What lives has its leaf's colour and not its rock's, on every world: a meadow under a sun like ours stood brick red on red rock.)
   if (heat !== undefined) for (let k = 0; k < b.length; k += 1) if (lives(Math.floor(k / TONES))) b[k] = a[k];
-  // (WORLDS BY THEIR SUN: sand is its rock ground fine, and fine grains throw more light back as it came: half its rock's hue. Brightened to sand's lightness whole, rust glowed like embers in a dark meadow.)
+  // (WORLDS BY THEIR SUN: sand and dry soil are their rock ground fine, and fine grains throw more light back as it came: half their rock's hue. Brightened to their lightness whole, rust glowed like embers in a dark meadow.)
   if (heat !== undefined) for (const g of SANDY) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = mix(b[k], a[k], 0.55);
   // (Ice is no part of its rock: old ice is blue on any world. Its dust is, and has the rock's colour.)
   for (const g of [BIOME.OLD_ICE, BIOME.DARK_ICE]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];

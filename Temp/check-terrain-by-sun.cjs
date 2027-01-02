@@ -60,8 +60,8 @@ function claims(plants = []) {
   said.push(claim('A LEAF IS A LEAF', strayed === 0, `the most a leaf on coloured rock strays from any other: ${strayed.toFixed(0)}`));
   // (On the rustiest rock there is, under a red sun: how far its sand stands from any other world's.)
   const rusty = L.PAL.huedPaletteOf(all.find((o) => o.look === 'graded' && o.heat < 0.1).hw, palette, { world: RK.rockInk({ key: '1998:s1p0', thick: 0.7, water: 0.1, age: 0.8, light: 1, metal: false }, palette), sun: palette.salmon }, false, 0.05);
-  pure = apart(level(rusty, 'DUNES', 1), level(rusty, 'DUNES'));
-  said.push(claim('SAND IS PALE', pure < 45 && pure > 4, `rust's sand stands ${pure.toFixed(0)} from a plain one`));
+  pure = apart(level(rusty, 'COLD_DESERT', 1), level(rusty, 'COLD_DESERT'));
+  said.push(claim('SAND IS PALE', pure < 45 && pure > 4, `dry soil on the rustiest rock stands ${pure.toFixed(0)} from a plain one`));
   // 5. In order: the hotter the sun, the lighter the grass.
   const grass = (list) => mean(list.map((w) => light(level(L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)), 'GRASS'))));
   const steps = [0.02, 0.12, 0.3, 0.6, 1].map((h) => mean(all.slice(0, 60).map((w) => light(level(inked(w, h), 'GRASS')))));

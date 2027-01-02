@@ -62,10 +62,10 @@ const OUR_SKY = pixel(78, 106, 186);
 const MIRRORS = 0.6;
 
 /**
- * FROM OLIVE TO PLUM (between the tables' orange and red columns): with less light to live on a leaf takes more of all of it, so it darkens evenly toward black, and only once it is dark does its hue go over to the breath of wine. Mixed straight across, as
+ * FROM OLIVE TO PLUM (between the tables' olive column, 0.15, and their red one; the gold between them, darkened, is brown): with less light to live on a leaf takes more of all of it, so it darkens evenly toward black, and only once it is dark does its hue go over to the breath of wine. Mixed straight across, as
  * the table does between two columns, it went through rust, which no leaf does.
  */
-const RED_AT = 0.05, ORANGE_AT = 0.1, LATE = 0.6;
+const RED_AT = 0.05, ORANGE_AT = 0.15, LATE = 0.35;
 function leafLit(row: keyof ReturnType<typeof litBy>, heat: number): readonly number[] {
   if (heat <= RED_AT || heat >= ORANGE_AT) return litBy(heat)[row];
   const ink = (c: readonly number[]): number => pixel(c[0], c[1], c[2]), t = (heat - RED_AT) / (ORANGE_AT - RED_AT), plum = ink(litBy(RED_AT)[row]), olive = ink(litBy(ORANGE_AT)[row]);
