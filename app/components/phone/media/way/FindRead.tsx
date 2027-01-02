@@ -73,7 +73,13 @@ export default function FindRead({ part, today, had, onTyped }: { part: ReadPart
         </p>
         {words === '' && !coming ? null : (
           <>
-            {first.things.length > 0 && !coming ? drawn[part](first.things) : <Waiting busy={coming || first.busy} failed={first.failed ?? `Nothing in ${NAMES[part].toLowerCase()} by “${words}”.`} again={part === 'papers' ? papers.again : books.again} />}
+            {first.things.length > 0 && !coming ? (
+              drawn[part](first.things)
+            ) : others.length > 0 && !coming && !first.busy && first.failed === null ? (
+              <p className="way-find-not">Nothing in {NAMES[part].toLowerCase()}, but here:</p>
+            ) : (
+              <Waiting busy={coming || first.busy} failed={first.failed ?? `Nothing in ${NAMES[part].toLowerCase()} by “${words}”.`} again={part === 'papers' ? papers.again : books.again} />
+            )}
             {more !== null ? (
               <button type="button" className="way-key" onClick={more} data-explain="Brings more of what was found.">
                 More

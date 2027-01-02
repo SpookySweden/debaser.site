@@ -26,6 +26,8 @@ export function useHearing() {
   const on = player.track === undefined ? null : parseWebAudioSrc(player.track.src);
   const [coming, setComing] = useState<string | null>(null);
   const [none, setNone] = useState<string | null>(null);
+  /** The list the last song was touched in: what comes after it, and before. */
+  const [shelf, setShelf] = useState<readonly Sound[]>([]);
   const asked = useRef(0);
   const waits = useRef<{ src: string; at: number } | null>(null);
   const { playList, toggle, seek } = player;
@@ -49,6 +51,7 @@ export function useHearing() {
       // (A video that runs would sound at the same time.)
       closeFloating();
       waits.current = where !== undefined && where.at > 5 ? { src: tracks[index].src, at: where.at } : null;
+      setShelf(sound.kind === 'song' ? among : []);
       playList([...tracks.slice(index), ...after], FROM);
       keepHeard({ thing: sound, index, at: where?.at ?? 0, when: Date.now() });
     },
@@ -83,7 +86,7 @@ export function useHearing() {
     };
   }, []);
 
-  return { press, coming, none, onId, index: on?.index ?? 0, playing: player.playing, /** Asked for, and not a sound of it here yet. */ loads: player.playing && player.elapsed === 0 && !(player.duration > 0) };
+  return { press, coming, none, onId, shelf, /** The song of that list that is on now. */ on: shelf.find((each) => each.id === onId) ?? null, index: on?.index ?? 0, playing: player.playing, /** Asked for, and not a sound of it here yet. */ loads: player.playing && player.elapsed === 0 && !(player.duration > 0) };
 }
 export type Hearing = ReturnType<typeof useHearing>;
 

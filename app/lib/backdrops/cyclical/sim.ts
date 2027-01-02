@@ -30,7 +30,7 @@ import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, s
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
-import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, gentleFrom, H, hash, LATTICES, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -133,10 +133,15 @@ export function pokeMass(age: number): number {
  */
 // `least`: the fewest frames a window decides on. Kept low: a machine slow enough to need it may draw only a handful of frames
 // in five seconds (at 20, a 300 ms frame never stepped down).
-export const AUTO = { on: true, level: 0, window: 5_000, every: 60_000, over: 8, least: 5 };
+/**
+ * (By beats missed, 2027-01-02: fewer galaxies is another universe, so none goes while the picture keeps up. It went by a middle frame over 8 ms, from when the map was drawn on the page's own thread and the page
+ * needed the rest; there, `page`, it still does. `beat`: a frame this long is late for its beat (16.7, less the handing over), and this share of beats may be missed. `window`: fifteen seconds of them, or one stumble of a few would cost half the galaxies (the gaming PC, 2 in 100 missed over a minute, lost them so). `over`: what it climbs by. `settles`: a sky just made
+ * is still getting ready: only frames over two beats count in its first seconds.)
+ */
+export const AUTO = { on: true, level: 0, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
 /** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
-const GOVERNOR = newGovernor({ rungs: LADDER.length, budgetMs: AUTO.over, window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
+const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'undefined' ? { budgetMs: AUTO.over, beat: AUTO.beat } : { budgetMs: AUTO.page }), window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
 /** AUTO back at HIGH with its first window to come (the checks, between their runs). */
 export function resetAuto(): void {
   reset(GOVERNOR);
@@ -387,6 +392,8 @@ export type Root = {
   heated: boolean;
   /** AUTO's ladder: when this frame's first step began (-1: none yet). */
   frameFrom: number;
+  /** AUTO's ladder: when this sky's first frame was done. */
+  watched?: number;
   /** 7c, THE AIM: the dot a roll of the wheel is aimed at (the zoom keeps it under the pointer, or `dx`, `dy` cells off it; -1: none was near), where the pointer was, and when it last rolled. */
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
@@ -1538,6 +1545,8 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   // background's cost, so not counted (and the gap they leave starts the governor's window afresh: `JUMP_MS`).
   if (root.sandbox.on || gliding(root.sandbox.clock, CYCLICAL_CLOCK.now())) return;
   const t = CYCLICAL_CLOCK.perf();
+  root.watched ??= t;
+  if (t - root.watched < AUTO.settles && t - from < 2 * AUTO.beat.ms) return;
   const moved = feed(GOVERNOR, t - from, t);
   if (moved !== null) AUTO.level = moved;
 }
@@ -2789,6 +2798,8 @@ export function cyclicalMeters(state: CyclicalState): Reading[] {
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
+    // (Fewer galaxies than there are: WHAT IS REAL says so.)
+    ...(state.detail === 'high' ? [] : [{ id: 'one-in', label: 'ONE GALAXY IN', value: Math.round((LATTICES.high.matter[0] * LATTICES.high.matter[1]) / state.cycle.matter.n), most: 4, quiet: true as const }]),
     ...whereReadings(state),
   ];
 }

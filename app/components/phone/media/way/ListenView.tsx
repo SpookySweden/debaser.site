@@ -10,10 +10,12 @@ import { keepPart, keptNow } from './kept';
 import Music from './Music';
 import { startWatching, stopWatching, type Now } from './player';
 import Showing from './Showing';
+import Sideways from './Sideways';
 import SoundShelves from './SoundShelves';
 import type { Sound } from './sounds';
 import { useSteps } from './steps';
 import type { Watch } from './things';
+import { NOT_THE_LIST, useTurns } from './use-turns';
 import type { Play } from './WatchView';
 
 export type ListenPart = 'music' | 'radio' | 'aloud';
@@ -34,7 +36,7 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
   const [finding, setFinding] = useState(false);
   /** Open over the list: what one hears (`null` in it: put on elsewhere), or a music video. */
   const [open, setOpen] = useState<{ sound: Sound | null } | null>(null);
-  const [video, setVideo] = useState<{ now: Now; near: readonly Watch[] } | null>(null);
+  const [video, setVideo] = useState<{ now: Now; among: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const player = useMusicPlayer();
   const { playing, toggle } = player;
@@ -47,7 +49,7 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
       }
       // (One thing sounds at a time.)
       if (playing) toggle();
-      setVideo({ now: next, near: among.filter((each) => each.id !== next.thing.id) });
+      setVideo({ now: next, among });
     },
     [playing, toggle],
   );
@@ -72,12 +74,15 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
   const out = () => (video !== null ? close() : open !== null ? setOpen(null) : finding ? setFinding(false) : onDoors());
   useSteps((chosen ? 1 : 0) + (finding ? 1 : 0) + (open === null ? 0 : 1) + (video === null ? 0 : 1), out);
   const inside = video !== null || open !== null || finding;
-  const turn = (to: ListenPart) => {
+  const list = useRef<HTMLDivElement>(null);
+  const put = useCallback((to: ListenPart) => {
     setPart(to);
     keepPart('listen', to);
-    top.current?.closest('.disc-page')?.scrollTo({ top: 0, behavior: 'instant' });
-  };
+  }, []);
+  const { turn, aim } = useTurns(top, PARTS, part, put);
   const show = (sound: Sound) => setOpen({ sound });
+  // (A song opened gives way to the one after it, as the player does.)
+  const shown = open === null ? null : open.sound?.kind === 'song' && hearing.on !== null && hearing.coming === null && hearing.none !== open.sound.id ? hearing.on : open.sound;
   return (
     <div ref={top} className="way way-listen" data-hears={player.track !== undefined || undefined}>
       <nav className="way-parts" aria-label="What to hear">
@@ -87,11 +92,14 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
           </button>
         ))}
       </nav>
-      {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <SoundShelves key={part} of={part} hearing={hearing} onPressed={show} />}
+      <div ref={list} className="way-goes">
+        {part === 'music' ? <Music today={today} hearing={hearing} play={play} /> : <SoundShelves key={part} of={part} hearing={hearing} onPressed={show} />}
+      </div>
+      <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
       {finding ? <FindListen part={part} today={today} hearing={hearing} play={play} onPressed={show} /> : null}
-      {open !== null ? <HearingNow sound={open.sound} hearing={hearing} /> : null}
-      {video !== null ? <Showing now={video.now} near={video.near} today={today} onChange={(next) => play(next, [video.now.thing, ...video.near])} onWord={null} /> : null}
-      {open === null && video === null ? <NowLine onOpen={() => setOpen({ sound: keptNow().heard.find((each) => each.thing.id === hearing.onId)?.thing ?? null })} /> : null}
+      {open !== null ? <HearingNow sound={shown} hearing={hearing} onSound={show} /> : null}
+      {video !== null ? <Showing now={video.now} among={video.among} today={today} onChange={(next) => play(next, video.among)} onWord={null} /> : null}
+      {open === null && video === null ? <NowLine hearing={hearing} onOpen={() => setOpen({ sound: hearing.on ?? keptNow().heard.find((each) => each.thing.id === hearing.onId)?.thing ?? null })} /> : null}
       <DiscFoot
         stays
         left={

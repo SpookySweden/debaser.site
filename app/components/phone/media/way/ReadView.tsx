@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import DiscFoot from '../../../disc/DiscFoot';
 import Books from './Books';
 import Essays from './Essays';
@@ -8,8 +8,10 @@ import FindRead from './FindRead';
 import { keepPart, keptNow } from './kept';
 import News from './News';
 import Papers from './Papers';
+import Sideways from './Sideways';
 import { behind, useSteps } from './steps';
 import { useHeld } from './use-held';
+import { NOT_THE_LIST, useTurns } from './use-turns';
 
 export type ReadPart = 'news' | 'essays' | 'books' | 'papers';
 const PARTS: readonly { id: ReadPart; label: string; explain: string }[] = [
@@ -38,11 +40,12 @@ export default function ReadView({ chosen, onDoors }: { /** Come in by the three
   const deep = chosen || back.chosen ? 1 : 0;
   const top = useRef<HTMLDivElement>(null);
   useSteps(deep + (finding ? 1 : 0), () => (finding ? setFinding(false) : onDoors()));
-  const turn = (to: ReadPart) => {
+  const list = useRef<HTMLDivElement>(null);
+  const put = useCallback((to: ReadPart) => {
     setPart(to);
     keepPart('read', to);
-    top.current?.closest('.disc-page')?.scrollTo({ top: 0, behavior: 'instant' });
-  };
+  }, []);
+  const { turn, aim } = useTurns(top, PARTS, part, put);
   return (
     <div ref={top} className="way way-read">
       <nav className="way-parts" aria-label="What to read">
@@ -52,7 +55,10 @@ export default function ReadView({ chosen, onDoors }: { /** Come in by the three
           </button>
         ))}
       </nav>
-      {part === 'news' ? <News today={today} /> : part === 'essays' ? <Essays /> : part === 'books' ? <Books /> : <Papers today={today} />}
+      <div ref={list} className="way-goes">
+        {part === 'news' ? <News today={today} /> : part === 'essays' ? <Essays /> : part === 'books' ? <Books /> : <Papers today={today} />}
+      </div>
+      <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
       {finding ? <FindRead part={part} today={today} had={found ?? ''} onTyped={setFound} /> : null}
       <DiscFoot
         stays
