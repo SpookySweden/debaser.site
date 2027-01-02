@@ -2645,6 +2645,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     bendRound(pixels, holes, shown);
     if (bents !== null) layBehinds(pixels, holes, bents);
     if (held !== null) layAllHeld(state, pixels, held, giving, main && state.root.heated ? state.root.heat : null, env.still === true);
+    // (The realm's pulse: every ring burns brighter, all on this frame.)
+    holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);

@@ -1,0 +1,128 @@
+/*
+ * THE SHARED PULSE ON THE NEW RINGS (`cyclical/one-hole-map.ts` PULSED, `cyclical/sim.ts` REALM; Luke: "Yes, always"): now and then every black hole's ring burns brighter, all on the same frame, by its own dots. Two rides of one sky, at the same moments: one as it is, one that has no pulse.
+ *   1 before the pulse and once it has cooled the two are the same picture, cell for cell
+ *   2 while it lasts nothing is added: a cell that is lit is lit in both, and none is darker
+ *   3 all burn on the same frame: in the first picture of it that shows anything, and at its peak, every ring on the picture is brighter, the tiny ones of the whole map and the large ones near by
+ *   4 it is the ring that burns: far from every hole not a cell is another
+ *   5 from POINT B on, and for who asks for less motion, there is none
+ * Run: node Temp/check-omega-pulse-rings.cjs [--only 1,3] [--plants]
+ */
+'use strict';
+const assert = require('node:assert/strict'), { spawnSync } = require('node:child_process'), L = require('./THE-VIEW/load.cjs');
+const argv = process.argv.slice(2), plant = argv.includes('--plant') ? argv[argv.indexOf('--plant') + 1] : null;
+const MAP = 'cyclical/one-hole-map.ts', SIM = 'cyclical/sim.ts';
+/** name: [file, what is there, what is put there, the claim that must catch it] */
+const PLANTS = {
+  never: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = 0;', '3'],
+  stays: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = Math.max(0.1, pulse) * PULSE;', '1'],
+  kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '1'],
+  tiny: [MAP, 'const list = pulsedList(dots, a, c, discs, w);', 'const list = dots;', '3'],
+  darker: [MAP, 'return brightOf(to) > brightOf(ink) ? to : ink;', 'return mix(ink, 0xff000000, much);', '2'],
+  flood: [MAP, '1 - soft((away - out) / out)', '1', '4'],
+  still: [SIM, 'const pulse = env.still === true ? 0 : realmGlow(real);', 'const pulse = realmGlow(real);', '5'],
+};
+const edit = plant === null ? null : (file, text) => {
+  const [where, from, to] = PLANTS[plant];
+  if (!file.replace(/\\/g, '/').endsWith(where)) return text;
+  assert.equal(text.split(from).length, 2, `the plant ${plant} finds its place ${text.split(from).length - 1} times`);
+  return text.replace(from, () => to);
+};
+const own = L.engine(edit), O = own.lib('cyclical/one-hole.ts'), B = own.lib(MAP), [w, h] = [600, 323];
+O.ONE_HOLE.on = true;
+const luma = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
+/** The first pulse at or after share `f` of universe `N`'s hour (ms since the clock's beginning). */
+function pulseFrom(N, f) {
+  const from = own.moment(N, f, 10), epoch = own.C.CYCLE_EPOCH;
+  for (let slot = Math.floor((from - epoch) / own.S.REALM.slot); ; slot += 1) { const at = epoch + own.S.realmStart(slot); if (at > from + 500) return at; }
+}
+/** Two rides of one sky side by side, through the moments `times` (ms from the pulse's beginning): `see(ms, lit, dark, shown, ask)`, its pictures with the pulse and without. */
+function ride(N, f, zoom, times, see, still = false) {
+  const pulse = pulseFrom(N, f), E = own.V.surveyEngine, sides = [true, false].map((on) => {
+    const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0, ...(still ? { still: true } : {}) }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h);
+    own.clock.now = pulse + times[0] - 100;
+    const state = E.init(env, values), { root, rails } = state.cosmos, rest = 1 / own.spreadAt(rails.f);
+    let big = 0; rails.holeMass.forEach((mass, k) => { if (mass > rails.holeMass[big]) big = k; });
+    root.cam = zoom === 1 ? { x: 0.5, y: 0.25, z: rest, lift: 0 } : { x: rails.holeX[big], y: rails.holeY[big], z: rest * zoom, lift: 0 };
+    root.camTo = { ...root.cam }; root.roamed = true;
+    return { on, state, env, values, px };
+  });
+  // (A few pictures first: what is kept of the tiny rings is then kept.)
+  for (const ms of [times[0] - 66, times[0] - 50, times[0] - 33, times[0] - 17, ...times]) {
+    own.clock.now = pulse + ms;
+    for (const one of sides) { B.PULSED.on = one.on; E.step(one.state, one.values, one.env); one.px.fill(0); E.render(one.state, one.values, one.px, own.palette, one.env); }
+    B.PULSED.on = true;
+    if (times.includes(ms)) see(ms, sides[0].px, sides[1].px, B.LAST.shown, B.LAST.ask, sides[0].state.cosmos.rails.f);
+  }
+}
+const { SETTLE } = own.lib('cyclical/momentum.ts'), { roomAt, RING } = O, RISE = Array.from({ length: 20 }, (_, n) => 1 + Math.round((n * 1000) / 60)), COOLS = [500, 1000, 2000, 3500, 5000];
+const SCENES = [[3950, 0.5, 1], [3950, 0.55, 6], [3927, 0.45, 1], [505, 0.6, 3]];
+const reach = (d) => d.r * roomAt(d.r) * (RING.ring + RING.uneven);
+/** Every copy of a hole's discs that may show. */
+function* copies(one, ask) { for (const kx of ask.ws > 0 ? [-1, 0, 1] : [0]) for (const ky of ask.hs > 0 ? [-1, 0, 1] : [0]) yield one.discs.map((d) => ({ ...d, x: d.x + kx * ask.ws, y: d.y + ky * ask.hs })); }
+const said = ([N, f, zoom], ms) => `universe ${N} at ${f}, ${zoom} times as near, ${ms} ms after it begins`;
+const claims = {
+  1() {
+    for (const s of SCENES) ride(...s, [-60, -1, SETTLE + 1, SETTLE + 200], (ms, a, b) => { let other = 0; for (let k = 0; k < a.length; k += 1) if (a[k] !== b[k]) other += 1; assert.equal(other, 0, `${said(s, ms)}: ${other} cells are another`); });
+    return `${SCENES.length} skies: the same picture before it and from ${SETTLE} ms on`;
+  },
+  2() {
+    let lit = 0;
+    for (const s of SCENES) ride(...s, [...RISE, ...COOLS], (ms, a, b) => {
+      let [added, darker] = [0, 0];
+      for (let k = 0; k < a.length; k += 1) { if (a[k] === b[k]) continue; lit += 1; if (luma(b[k]) === 0) added += 1; if (luma(a[k]) < luma(b[k])) darker += 1; }
+      assert.equal(added, 0, `${said(s, ms)}: ${added} cells lit that were dark`); assert.equal(darker, 0, `${said(s, ms)}: ${darker} cells darker`);
+    });
+    assert.ok(lit > 10000, `only ${lit} cells brighter: nothing is proved`);
+    return `${lit} cells brighter, none added, none darker`;
+  },
+  3() {
+    const seen = { tiny: 0, large: 0 };
+    for (const s of SCENES) ride(...s, [34, 167, 1000], (ms, a, b, shown, ask) => {
+      for (const one of shown) for (const discs of copies(one, ask)) {
+        let [there, brighter] = [0, 0];
+        for (const d of discs) { const far = reach(d); for (let y = Math.max(0, Math.floor(d.y - far)); y <= Math.min(h - 1, d.y + far); y += 1) for (let x = Math.max(0, Math.floor(d.x - far)); x <= Math.min(w - 1, d.x + far); x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > far) continue; const k = y * w + x; if (luma(b[k]) > 0) there += 1; if (luma(a[k]) > luma(b[k])) brighter += 1; } }
+        if (there < 6) continue;
+        seen[discs[0].r < B.TINY.under ? 'tiny' : 'large'] += 1;
+        assert.ok(brighter > there / 4, `${said(s, ms)}: hole ${one.id}, ${discs[0].r.toFixed(1)} cells wide, has ${brighter} of its ${there} cells brighter: it does not burn with the others`);
+      }
+    });
+    assert.ok(seen.tiny > 100 && seen.large > 3, `only ${seen.tiny} tiny rings and ${seen.large} large ones seen`);
+    return `${seen.tiny} tiny rings and ${seen.large} large ones, each brighter in the third picture of it, at its peak and a second after`;
+  },
+  4() {
+    let far = 0;
+    for (const s of SCENES) ride(...s, [100, 167, 800], (ms, a, b, shown, ask) => {
+      const near = new Uint8Array(w * h);
+      for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const out = 2 * reach(d) + 2; for (let y = Math.max(0, Math.floor(d.y - out)); y <= Math.min(h - 1, d.y + out); y += 1) for (let x = Math.max(0, Math.floor(d.x - out)); x <= Math.min(w - 1, d.x + out); x += 1) near[y * w + x] = 1; }
+      let other = 0; for (let k = 0; k < a.length; k += 1) if (near[k] === 0) { far += 1; if (a[k] !== b[k]) other += 1; }
+      assert.equal(other, 0, `${said(s, ms)}: ${other} cells far from every hole are another`);
+    });
+    assert.ok(far > 100000, `only ${far} cells are far from a hole`);
+    return `${far} cells far from every hole, all the same`;
+  },
+  5() {
+    const { STILL_FROM } = own.S.STILL_FROM === undefined ? own.lib('cyclical/cycle.ts') : own.S;
+    assert.ok(STILL_FROM > 0.5, 'when POINT B is, is not known');
+    const same = (what) => (ms, a, b) => assert.ok(a.every((p, k) => p === b[k]), `${what}, ${ms} ms after it begins: it burns`);
+    ride(3950, STILL_FROM + 0.001, 1, [34, 167, 1000], same('from POINT B on'));
+    for (const s of SCENES.slice(0, 2)) ride(...s, [34, 167, 1000], same('less motion asked for'), true);
+    return 'none from POINT B on, none for who asks for less motion';
+  },
+};
+if (argv.includes('--plants')) {
+  let missed = 0;
+  for (const [name, [, , , claim]] of Object.entries(PLANTS)) {
+    const run = spawnSync(process.execPath, [__filename, '--plant', name, '--only', claim], { encoding: 'utf8' }), why = run.stdout.match(/^RED .*$/m);
+    const caught = run.status !== 0 && why !== null && !/the plant|crashed/.test(why[0]);
+    if (!caught) missed += 1;
+    console.log(`${caught ? 'ok ' : 'RED'} plant ${name}: ${why?.[0] ?? `not noticed ${run.stderr.slice(0, 300)}`}`);
+  }
+  console.log(missed ? 'RED' : 'GREEN');
+  process.exit(missed ? 1 : 0);
+}
+let red = 0;
+for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '1,2,3,4,5').split(',')) {
+  try { console.log(`ok  ${n}: ${claims[n]()}`); } catch (e) { red += 1; console.log(`RED ${n}: ${e.code === 'ERR_ASSERTION' ? e.message.split('\n')[0] : `crashed: ${e.stack}`}`); }
+}
+console.log(red ? 'RED' : 'GREEN');
+process.exit(red ? 1 : 0);
