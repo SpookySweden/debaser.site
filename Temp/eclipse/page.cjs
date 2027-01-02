@@ -26,9 +26,10 @@ async function visit(name, address, pick) {
   for (let n = 0; n < 120 && !(await sky(() => (globalThis.__gas.state.galaxy.visit?.arrive ?? 0) >= 1)); n += 1) await nap(250);
   const now = () => sky(([k, p]) => { const e = globalThis.__eclipse; return e === undefined ? { asked: false, before: 0 } : { asked: true, here: e.k === k && e.p === p, before: e.e === undefined ? 0 : e.e.reduce((n, s) => n + s.before.length, 0) }; }, pick.world);
   let seen = 0, asked = false; for (let n = 0; n < 30 && seen < 3; n += 1) { const s = await now(); asked ||= s.asked; if (s.before > 0 && s.here) seen += 1; if (n % 4 === 0 || s.before > 0) await shot(n); await nap(7000); if (!address.includes('eclipse=1') && n > 6) break; }
-  const corner = await page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText.replace(/\s*\n\s*/g, ' | ').slice(0, 260) ?? null), errors = await it.end(), wants = address.includes('eclipse=1');
+  const corner = await page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText.replace(/\s*\n\s*/g, ' | ').slice(0, 260) ?? null), line = await page.evaluate(() => (document.body.innerText.match(/[^\n|]*(?:A MOON (?:HIDES|COVERS)|ECLIPSE)[^\n|]*/) ?? [null])[0]), errors = await it.end(), wants = address.includes('eclipse=1');
+  if (wants !== (line !== null)) wrong.push(`the corner says ${line ?? 'nothing of it'}`);
   if (wants && seen === 0) wrong.push('no shadow found over that world'); if (!wants && asked) wrong.push('asked though nobody asked for it');
-  console.log(`\n${name} (${address}): world ${pick.world.join(':')}, from minute ${(pick.minute - 3).toFixed(1)}; a shadow in ${seen} looks over ${((Date.now() - t0) / 1000).toFixed(0)} s; ${corner}`);
+  console.log(`\n${name} (${address}): world ${pick.world.join(':')}, from minute ${(pick.minute - 3).toFixed(1)}; a shadow in ${seen} looks over ${((Date.now() - t0) / 1000).toFixed(0)} s; the corner: ${line ?? '-'}; ${corner}`);
   for (const e of [...errors, ...wrong]) console.log(`  RED ${e}`);
   return errors.length + wrong.length;
 }
