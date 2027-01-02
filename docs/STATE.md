@@ -219,6 +219,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 - OMEGA, GALAXIES THAT LIVE (off; `?galaxies=1` turns it on for one tab): a galaxy's shape by its life (`cyclical/form.ts`): small loose lumps while it is mostly gas, a spiral as the gas turns into suns, a plain disc when it is gone,
   rounder with every meeting; on the map, seen whole (a young one is HEARTH's own gas begun as lumps, `hearth-gas.ts` `youngSteps`) and in its sky. `check-omega-galaxies-live`, `scripts/drive-omega-galaxies-live.cjs`. KNOWN: the clouds one flies
   among don't ask the shape yet; an old one keeps an arm of single suns.
+- OMEGA, THE WHOLE (off for everybody; `?whole=1` for one tab, in the three universes kept for the true map): one roll out past the whole map goes on, out to the entire universe as a body one can turn; roll in, W or ESC is home.
+  Made ahead by gravity (on SERVER in `I:\DEBASER\web-wholes\1`, some 5 MB a universe, through `/api/omega/whole`; maker `Temp/WHOLE-UNIVERSE/`). Check `check-omega-whole.cjs`, drive `scripts/drive-omega-whole.cjs`.
 - OMEGA, THE NEW BLACK HOLES (off; `?holes=1` turns them on for one tab, together with `?truemap=674` too): one law for all, a ring of what each eats, one pulse for all with its light going outward; a short line in the
   corner says so. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. On for everybody only after the laptop's rides and the coordinator's word.
 - OMEGA, ONE WEB FOR EVERYBODY: which speck of the web's threads is lit goes by the moment's spread, on a ladder of ten rungs (`darkmatter.ts` LADDER), no longer by when a page opened; two pages in one size of window light the same
