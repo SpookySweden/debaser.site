@@ -260,6 +260,8 @@ export class WholeCard {
   took: [string, number][] = [];
   /** How many bunches of pieces the last picture asked about (`whole-blocks.ts`). */
   bunches = 0;
+  /** And how many points it laid. */
+  points = 0;
   private away = 0;
   private gone = false;
   private paper: GpuCanvas | null = null;
@@ -446,13 +448,16 @@ export class WholeCard {
     if (s === null) throw new Error('no room made');
     const size = s.w * s.h * 4;
     const asked = performance.now();
-    const cart = this.carts.pop() ?? this.buffer(size, BUFFER.TO | BUFFER.READ);
+    const cart = this.carts.pop() ?? this.buffer(size + 16, BUFFER.TO | BUFFER.READ);
     const e = this.on.createCommandEncoder();
     e.copyBufferToBuffer(s.shown, 0, cart, 0, size);
+    e.copyBufferToBuffer(this.fixed.listed, 0, cart, size, 16);
     this.on.queue.submit([e.finish()]);
     await cart.mapAsync(BUFFER.READ);
     this.away = performance.now() - asked;
-    const cells = new Uint32Array(cart.getMappedRange().slice(0, size));
+    const all = cart.getMappedRange();
+    const cells = new Uint32Array(all.slice(0, size));
+    this.points = new Uint32Array(all, size, 4)[1];
     cart.unmap();
     if (this.sized === s) this.carts.push(cart);
     else cart.destroy();
