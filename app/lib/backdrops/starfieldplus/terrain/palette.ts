@@ -12,6 +12,7 @@
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, isSeaIce, meansOf } from './biome';
+import { airUnder, heatBySun, kindUnder, leafWins, litBySun, lives } from './by-sun';
 import { GROWN, brineLives } from './grown/dry';
 import { rockOf } from './grown/frost';
 import { OUT, RELIEF, sample, type HueWorld, type World } from './planet';
@@ -238,10 +239,14 @@ const heldTo = (c: number, most: number, cool: number, by: number): number => {
  */
 /** The dust on old ice is the world's own rock, blown: so much of its colour. */
 const DUST_TINT = 0.32;
-export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false): Uint32Array {
+export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false, sunned: number | null | undefined = heatBySun(w.sunHeat)): Uint32Array {
   const out = new Uint32Array(BIOMES * TONES);
   const white = dyeOf(palette, 'white');
-  const cool = mix(dyeOf(palette, 'light-blue'), white, 0.5);
+  const heat = sunned ?? undefined;
+  // (WORLDS BY THEIR SUN, by-sun.ts: `heat` is its sun's, none with the switch off or asked for as under ours, `null`. The blue of the open sky on snow is that sky's.)
+  const openSky = mix(dyeOf(palette, 'light-blue'), white, 0.5);
+  const cool = heat === undefined ? openSky : airUnder(openSky, heat, false);
+  const bright = litBySun(white, heat);
   const coolBy = mode === 'natural' ? SOFT_COOL : SOFT_COOL_OWN;
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
@@ -260,6 +265,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
       base = mix(shade(wheel(hash32(w.seed, b) / 4294967296), 0.35 + light * 0.6), base, 0.35);
     }
+    if (heat !== undefined) base = mode === 'natural' ? kindUnder(b, base, heat) : litBySun(base, heat);
     const k = b * TONES;
     if (GLOWS.has(b)) {
       out[k] = shade(base, 0.55);
@@ -282,8 +288,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const steps = STEP_LIT.has(b);
     // (A SALT world's sand and rock too: a sand part pink, part gold is a colour too many.)
     const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
-    out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
-    out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
+    out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, bright), water ? 0.1 : 0.16), out[k + 2], white);
+    out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, bright), water ? 0.16 : 0.2), out[k + 3], white);
     const crust = b === BIOME.CRUST;
     const salt = (w.kind === 'salt' || hasFloors(w)) && (b === BIOME.SALT || crust);
     const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
@@ -374,20 +380,25 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   const H = hueOf(w);
   // (paletteOf reads only a world's seed and kind.)
   const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
+  // (WORLDS BY THEIR SUN: which ink a world's own ground has is its own affair and not its sun's: chosen as under ours, then lit.)
+  const heat = heatBySun(w.sunHeat);
+  const plain = heat === undefined ? a : paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near, null);
   let inksH = inks;
-  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;
+  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, plain[BIOME.FOREST * TONES + 2]) >= FROM_RING;
   const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number' && hot(c));
   if (H.look === 'graded') {
-    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world].filter(hot), dyes(), H.loud) };
+    inksH = { ...inks, world: contrastInk(plain[BIOME.SEA * TONES + 2], [inks.sun, inks.world].filter(hot), dyes(), H.loud) };
   } else if (H.look === 'fully' && w.hasSea) {
     // A fully hued world with seas keeps its land 60° or more from the sea's hue too (coordinator-1211, 12-13: a blue world
     // with blue seas read the same as a natural one): its own ink if that is far enough, else the sun's, else the nearest dye.
-    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.world, inks.sun], dyes(), 0, TO_SEA) };
+    inksH = { ...inks, world: contrastInk(plain[BIOME.SEA * TONES + 2], [inks.world, inks.sun], dyes(), 0, TO_SEA) };
   }
   const b = paletteOf(w as World, palette, inksH, 'world', near);
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (What lives has its leaf's colour and not its rock's, the more so the less its sun is like ours.)
+  if (heat !== undefined) for (let k = 0; k < b.length; k += 1) if (lives(Math.floor(k / TONES))) b[k] = mix(b[k], a[k], leafWins(heat));
   // (Ice is no part of its rock: old ice is blue on any world. Its dust is, and has the rock's colour.)
   for (const g of [BIOME.OLD_ICE, BIOME.DARK_ICE]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];
   // (THE SEAS THAT SHRINK: salt, brine and what lives in it have their own colour on any world: they are no part of its rock.)

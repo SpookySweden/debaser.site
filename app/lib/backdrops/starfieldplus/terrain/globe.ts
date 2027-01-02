@@ -25,6 +25,7 @@ import type { Body, Sun, SystemBodies } from '../bodies';
 import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
+import { heatBySun, whiteBySun } from './by-sun';
 import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
@@ -789,7 +790,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
       soft.near[n] = palNear[SOFT_AT[n]];
     }
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w), v.inks === undefined ? heatBySun(w.sunHeat) : undefined);
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
@@ -2335,7 +2336,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   whose = ts;
   const manmade = v.manmade;
   const black = pixel(0, 0, 0);
-  const white = v.palette.white ?? pixel(255, 255, 255);
+  // (WORLDS BY THEIR SUN: cloud, haze and glint are white in that sun's light.)
+  const white = whiteBySun(v.palette.white ?? pixel(255, 255, 255), v.inks === undefined ? heatBySun(w.sunHeat) : undefined);
   let glint = mix(white, v.sun, 0.3);
   let glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
   let glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
