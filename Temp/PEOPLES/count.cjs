@@ -35,7 +35,7 @@ function peaksOf(h) {
 }
 const out = [];
 // --sky: galaxies of the real sky, each with its own suns' dates, at minutes 2.6 to 6 of the hour (sky.cjs); else every sun lit with the first.
-const sky = process.argv.includes('--sky') ? require('./sky.cjs').skyGalaxies({ count: of, part, parts }) : null;
+const sky = process.argv.includes('--sky') ? require('./sky.cjs').skyGalaxies({ count: of, part, parts, ...(process.argv.includes('--minutes') ? { minutes: opt('--minutes').split(',').map(Number) } : {}) }) : null;
 for (let i = part - 1; i < of; i += parts) {
   const real = sky?.[(i - part + 1) / parts];
   if (sky !== null && real === undefined) break;
