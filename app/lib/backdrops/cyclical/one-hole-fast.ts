@@ -60,7 +60,7 @@ export function begin(of: Hole, like: Meal, at: number, seconds: number, w: numb
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
     RING.ring, RING.uneven, innerAt(r), RING.turn, RING.life, RING.longer, RING.lag, RING.thick, LIGHT.m4, LIGHT.MOST, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, 0, 0, 0, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart,
-    litOf(feast), rimAt(r), RIM.least, LAPS.same, of.pair == null ? 0 : 1]);
+    litOf(feast, of.tide), rimAt(r), RIM.least, LAPS.same, of.pair == null ? 0 : 1]);
   if (of.pair != null) k.num.set([of.pair.dx, of.pair.dy, of.pair.r, of.pair.pulls, of.pair.faces, of.pair.settles, roomAt(of.pair.r)], 58);
   return true;
 }
@@ -111,7 +111,7 @@ export function lay(): void {
     let light = k.light[q];
     SPOT.x = k.x[q];
     SPOT.y = k.y[q];
-    if (hole.pull != null && !rim) {
+    if (hole.pull != null) {
       light *= hole.pull(SPOT);
       if (!(light > 0.03)) continue;
     }

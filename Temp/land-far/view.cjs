@@ -12,6 +12,7 @@ const FAR = '{ land: 0.96, map: 0.96, skin: 0.573, mapSkin: 0.573, shape: 0.75, 
 const upTo = (level, wide) => [['squares.ts', 'MAPWIDE = 70_000', `MAPWIDE = ${wide}`], ['squares.ts', 'whole = level < 4 ?', `whole = level < ${level} ?`], ['words.ts', 'iHow.z < 31.5 ? ${WANT.mapShape}', `iHow.z < ${level * 8}.0 - 0.5 ? \${WANT.mapShape}`], ['words.ts', 'iHow.z < 31.5 ? ${WANT.mapSkin}', `iHow.z < ${level * 8}.0 - 0.5 ? \${WANT.mapSkin}`]];
 const VARIANTS = {
   old: [],
+  /* (The pieces' edges as short as they were until 2 January.) */ thin: [['round.ts', 'SKIRT = 0.05', 'SKIRT = 0.012']],
   // The reverse proof: the old land, its squares asked for from 0.85 of the distance and whole where they were.
   'old-from-085': [['squares.ts', 'unit = STEPS * stepCells * eye.cell,', 'unit = (STEPS * stepCells * eye.cell) / 0.85,'], ['squares.ts', 'number => wide / STEPS / (stepCells * cell);', 'number => (0.85 * wide) / STEPS / (stepCells * cell);'], ['words.ts', 'smoothstep(0.72, 0.96, far / iUp.w)', 'smoothstep(0.847, 1.0, far / iUp.w)'], ['words.ts', 'iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96,', 'iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.647, 1.0,'], ['words.ts', ': 1.0 - smoothstep(0.55, 0.96,', ': 1.0 - smoothstep(0.647, 1.0,']],
   line: [],

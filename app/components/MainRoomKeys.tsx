@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED, PLATE_PRESSED } from '../lib/ui/controls';
 import { ownRoomState } from '../lib/watch/own-room-client';
+import { ownRoomWritten } from '../lib/watch/own-room-written';
 import { getWatchRepository, repositoryFor } from '../lib/watch/repository';
 import Link from 'next/link';
 import { writeClockFirst } from '../lib/watch/keep-clock';
@@ -187,17 +188,18 @@ export function MainRoomLiveSection({ room, hostName }: { room: WatchRoom; hostN
     try {
       // The change below would stamp the room anew with an old place: the clock is written first (R1130-11).
       await writeClockFirst(getWatchRepository(), room);
-      await getWatchRepository().announceRoom(room.id, on, privacy, privacy === 'password' && password.length > 0 ? password : null);
+      const roomId = await ownRoomWritten(room.id);
+      await getWatchRepository().announceRoom(roomId, on, privacy, privacy === 'password' && password.length > 0 ? password : null);
       // A room has one record on the board, filed the first time it goes live. One that could not be filed is still live.
       if (on && room.forumThreadId === null) {
         try {
-          const thread = await forum.createThread({ title: streamThreadTitle(hostName, new Date().toISOString()), body: '', anchor: streamAnchor(room.id) });
-          await getWatchRepository().attachThread(room.id, thread.id);
+          const thread = await forum.createThread({ title: streamThreadTitle(hostName, new Date().toISOString()), body: '', anchor: streamAnchor(roomId) });
+          await getWatchRepository().attachThread(roomId, thread.id);
         } catch {
           // Said by the room's own line (NOT ON THE BOARD).
         }
       }
-      applyLocalChange(room.id, { kind: 'refresh' });
+      applyLocalChange(roomId, { kind: 'refresh' });
       setPrivacyDraft(null);
       setPassword('');
       setSaid(on ? (live ? 'SAVED.' : 'YOUR ROOM IS LIVE.') : 'YOUR ROOM IS PRIVATE AGAIN.');

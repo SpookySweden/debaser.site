@@ -8,6 +8,8 @@
  * cleared away. What isn't there is today's ground.
  * This file loads nothing: the page, the maker and the checks all read it.
  */
+import type { LivingKey } from './land-living';
+
 export const LAND_FOR_ALL: { on: boolean; at: string } = { on: false, at: '/land-hours' };
 
 /** The lengths of a universe (minutes) that have such a world: as the site comes, and the shortest. Others, and a universe of one's own: today's ground. */
@@ -72,4 +74,4 @@ export const LAND_MARK: { on: boolean; left: number } = { on: false, left: 2.5 }
 
 /** What the page's thread asks once a step, while the switch is on (`./land-for-all-watch.ts`): what one is near, and what is to be asked for. `end`: another background is worn. */
 export type LandWatch = { step: (state: unknown) => void; end: () => void };
-export const LAND_WATCH: { now: LandWatch | null } = { now: null };
+export const LAND_WATCH: { now: LandWatch | null; /** THE NEW LAND ON EVERY LIVING WORLD, asked for (`addresses/living.ts`), on the page and on its drawing thread. */ key: LivingKey | null } = { now: null, key: null };

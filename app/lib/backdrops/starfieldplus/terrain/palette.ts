@@ -250,7 +250,9 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const [first, second, part, third, part3] = naturalOf(w, b);
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
-    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE || isSeaIce(b) ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE || b === BIOME.OLD_ICE || b === BIOME.DARK_ICE ? WATER_TINT : b === BIOME.DUST_ICE ? DUST_TINT : WORLD_TINT);
+    // (THE SEAS THAT SHRINK: the last water of a fallen sea is no part of its world's rock: leaning to a yellow world's colour it was a meadow's green.)
+    if (mode === 'natural' && w.seas !== undefined && (b === BIOME.BRINE || b === BIOME.BRINE_DEEP)) base = vivid(base, VIVID_WATER);
+    else if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE || isSeaIce(b) ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE || b === BIOME.OLD_ICE || b === BIOME.DARK_ICE ? WATER_TINT : b === BIOME.DUST_ICE ? DUST_TINT : WORLD_TINT);
     else if (mode === 'world') {
       // Every biome a shade of the world's colour, by how light its natural hue is.
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;

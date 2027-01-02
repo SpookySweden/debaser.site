@@ -61,7 +61,8 @@ export function placeFromStored(bookRef: string, raw: string | null): BookPlace 
     progress: typeof record.progress === 'number' ? record.progress : 0,
     finishedAt: typeof record.finishedAt === 'string' ? record.finishedAt : null,
   });
-  if (!clean.cfi) return null;
+  // A book marked as read has no page to go back to, and is a record all the same.
+  if (!clean.cfi && !clean.finishedAt) return null;
   const updatedAt = typeof record.updatedAt === 'string' && !Number.isNaN(Date.parse(record.updatedAt)) ? record.updatedAt : '';
   const workRef = typeof record.workRef === 'string' && /^(books:OL[1-9][0-9]{0,11}W|none)$/.test(record.workRef) ? record.workRef : null;
   return { ...clean, bookRef, updatedAt, workRef };
@@ -93,7 +94,8 @@ export function bookOf(place: Pick<BookPlace, 'bookRef' | 'workRef'>): string {
 
 /**
  * CONTINUE READING (not finished, last read first) and READ (finished, last finished first). Only places with a page to go
- * back to (your own file can be matched before it is read), and one row a book: the copy last read, when there are many.
+ * back to (your own file can be matched before it is read), or marked as read; and one row a book: the copy last read, when
+ * there are many.
  */
 export function shelves(places: readonly BookPlace[]): { reading: BookPlace[]; read: BookPlace[] } {
   const seen = new Set<string>();
@@ -103,7 +105,7 @@ export function shelves(places: readonly BookPlace[]): { reading: BookPlace[]; r
     seen.add(book);
     return true;
   };
-  const started = places.filter((place) => place.cfi !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const started = places.filter((place) => place.cfi !== null || place.finishedAt !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const reading = started.filter((place) => !place.finishedAt).filter(once);
   const read = started
     .filter((place) => place.finishedAt)

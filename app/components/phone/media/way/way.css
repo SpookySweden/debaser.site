@@ -2,7 +2,7 @@
 
 /* The parts stand in the view itself: the head needs no row for them. */
 .disc-root[data-row]:not([data-keyboard]):has(.disc-page[data-up] > .way) {
-  --disc-row: 0px;
+  --disc-tabs: 0px;
 }
 
 .disc-root:has(.disc-page[data-up] > .way) .disc-parts {
@@ -175,6 +175,25 @@
   text-decoration: none;
 }
 
+/* What the list of everything has and these views have not: words, no keys. */
+.way-also {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 5);
+  margin: calc(var(--spacing) * 1) 0 0;
+}
+
+.way-also a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .way-words {
   display: flex;
   flex-wrap: wrap;
@@ -232,6 +251,7 @@
 
 /* ------------------------------------------------------------------------------------------ covers */
 .way-pic {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
@@ -251,6 +271,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* (Over the name that stands there until it comes.) */
+.way-pic > b + img {
+  position: absolute;
+  inset: 0;
 }
 
 .way-pic > b {

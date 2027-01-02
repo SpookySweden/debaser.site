@@ -1,3 +1,4 @@
+import { appleSongNumber, withAppleSong } from '../audio/apple-song';
 import type { ImageResult } from '../watch/chat-images';
 import type { Picture, Song } from './try-store';
 import { SHELF } from './shelf';
@@ -80,10 +81,37 @@ export async function lookUpSongs(words: string): Promise<Found<Song>> {
     const key = `${each.trackName?.replace(/\s*[([].*$/, '')} ${each.artistName}`.toLowerCase();
     if (each.trackName === undefined || each.previewUrl === undefined || each.artworkUrl100 === undefined || seen.has(key)) return [];
     seen.add(key);
-    return [{ title: each.trackName, credit: each.artistName ?? '', cover: each.artworkUrl100.replace('100x100', '400x400'), hear: each.previewUrl }];
+    return [{ title: each.trackName, credit: each.artistName ?? '', cover: large(each.artworkUrl100), hear: withAppleSong(each.previewUrl, each.trackId) }];
   });
   if (things.length === 0) return shelf(`Nothing found for “${words}”. Another word, or one of ours:`);
   return { things, from: 'Heard by courtesy of iTunes' };
+}
+
+const large = (artwork: string) => artwork.replace('100x100', '400x400');
+const COVER = /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//;
+const covers = new Map<string, Promise<string | null>>();
+/**
+ * The cover of a song from Apple that somebody wears: a profile keeps the song and its number, not its cover, so Apple is asked for that
+ * by the number, once for as long as the page is open. Null for any other song, and when no answer comes.
+ */
+export function coverOf(hear: string | null): Promise<string | null> {
+  const id = appleSongNumber(hear);
+  if (id === null) return Promise.resolve(null);
+  const had = covers.get(id);
+  if (had !== undefined) return had;
+  const asked = ask(`https://itunes.apple.com/lookup?id=${id}&country=GB`).then(
+    (answer) => {
+      const artwork = (answer as AppleAnswer).results?.[0]?.artworkUrl100;
+      return artwork !== undefined && COVER.test(artwork) ? large(artwork) : null;
+    },
+    () => {
+      // (Not kept: the next page may have better luck.)
+      covers.delete(id);
+      return null;
+    },
+  );
+  covers.set(id, asked);
+  return asked;
 }
 
 /** The first picture of a moving one, small: what is shown of a face among many. Null where its home does not let us. */

@@ -29,24 +29,31 @@ type Props = {
 };
 
 /** What the owner wears now: their own saved settings, never a look they are wearing from a profile. */
-function wearingNow(): StoredProfileLook {
+export function wearingNow(): StoredProfileLook {
   const backdrop = savedBackdropState().id;
   return storedLook(themeState().id, constitutionState().id, backdrop, savedBackdropValues(backdrop));
 }
 
+/** Where choosing a look starts: the one that is saved, or what the owner wears now. */
+export function lookToStart(stored: unknown): StoredProfileLook {
+  const saved = parseLook(stored);
+  return saved === null
+    ? wearingNow()
+    : storedLook(saved.theme ?? themeState().id, saved.constitution ?? constitutionState().id, saved.backdrop ?? savedBackdropState().id, saved.values);
+}
+
+/** A look with one part of it changed. */
+export function lookWith(shown: StoredProfileLook, part: Partial<Pick<StoredProfileLook, 'theme' | 'constitution' | 'backdrop'>>): StoredProfileLook {
+  const backdrop = part.backdrop ?? shown.backdrop;
+  // A new background brings the owner's own knobs for it; the same one keeps the knobs already in the draft.
+  const values = part.backdrop !== undefined && part.backdrop !== shown.backdrop ? savedBackdropValues(backdrop) : (shown.values ?? savedBackdropValues(backdrop));
+  return storedLook(part.theme ?? shown.theme, part.constitution ?? shown.constitution, backdrop, values);
+}
+
 export default function ProfileLookTab({ stored, draft, onDraft, onSave, onClear, busy }: Props) {
   const saved = parseLook(stored);
-  const start = (): StoredProfileLook =>
-    saved === null
-      ? wearingNow()
-      : storedLook(saved.theme ?? themeState().id, saved.constitution ?? constitutionState().id, saved.backdrop ?? savedBackdropState().id, saved.values);
-  const shown = draft ?? start();
-  const change = (part: Partial<Pick<StoredProfileLook, 'theme' | 'constitution' | 'backdrop'>>) => {
-    const backdrop = part.backdrop ?? shown.backdrop;
-    // A new background brings the owner's own knobs for it; the same one keeps the knobs already in the draft.
-    const values = part.backdrop !== undefined && part.backdrop !== shown.backdrop ? savedBackdropValues(backdrop) : (shown.values ?? savedBackdropValues(backdrop));
-    onDraft(storedLook(part.theme ?? shown.theme, part.constitution ?? shown.constitution, backdrop, values));
-  };
+  const shown = draft ?? lookToStart(stored);
+  const change = (part: Parameters<typeof lookWith>[1]) => onDraft(lookWith(shown, part));
 
   const row = <T extends string>(title: string, list: readonly { id: T; label: string; note: string }[], current: T, pick: (id: T) => void, mark: string) => (
     <section>

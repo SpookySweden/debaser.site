@@ -19,13 +19,17 @@ extern u8 __heap_base;
 #define SQUARE 512
 #define MIDDLE 65536.0
 /* STIRRED UP (suns-by-address.ts highOf, topOf): how high a kind lies in its life `e`, and how high it ever can. */
-#define TOP(q) ((q)[2] * 4.5 * ((q)[5] > 0.5 ? 1 : 2))
-static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - 300) / (630 - 300); return q[5] > 0.5 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
+/* (Of the brightest red giants, kind 2, only the old suns are left: oldOnly. They lie as the faintest kind does, 900 high.) */
+static inline int oldOnly(const double *q, int e) { return q[5] == 2 && ((e + 0.5) * q[3] - q[7] - 330) / 120 >= 1 - q[6] / 256; }
+#define TOP(q) (((q)[5] == 2 ? 900 : (q)[2]) * 4.5 * ((q)[5] == 1 ? 1 : 2))
+static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - q[7]) / 330; if (oldOnly(q, e)) return 900 * (years < 2 ? years : 2); return q[5] > 0.5 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
+/* ...how much of it is still born (bornOf). */
+static inline double bornOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / 120, left = q[5] == 2 ? q[6] / 256 : 0.03; return q[5] < 0.5 || past <= 0 ? 1 : past >= 1 - left ? left : 1 - past; }
 /* ...and how many in 256 of it are swollen (swollenOf). */
-static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - 630) / q[3]; return q[5] > 0.5 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
+static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / q[3]; if (oldOnly(q, e)) return 256; return q[5] > 0.5 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
 #define ALL (SIDE * SIDE + SIDE * SIDE / 4 + SIDE * SIDE / 16)
-/* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows. */
-/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal. KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256. */
+/* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows, 28 how much of a picture's time the eye is open while the view is turned, 29 the longest line then, 30 how much of the light that its whole way across the picture would spread is then lost (0 to 1), 31 how bright one shows that loses half of that (the fainter the less). */
+/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal, 31 how much it is being turned (0 to 1), 32 how quick a turn was that ends, 33 how much of the way falls in a sixtieth of a second. KI, eight a kind: box, each, high, lasts, shines, young (1; 2: the brightest red giants, old suns among them) or not, swollen ones in 256, the step the galaxy's first suns lit at. */
 static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM, *SU, *SV; static f64 *D, *KI, *ADR; static u32 *SI, *PIX; static short *LIGHT; static u16 *LIES; static u8 *DUST; static i32 many, asked, boxes, GW, GH;
 /* (A fault laid in on purpose, for the check: 1 the hills' corners are never thrown anew, 2 a cluster is taken for another, 3 a quick sun's line lies before it, not behind.) */
 #ifndef PLANT
@@ -39,7 +43,7 @@ static i32 C_[8];
 #define TELL(n, v)
 #endif
 #define RING 2600000
-#define SLOTS 200000
+#define SLOTS 300000
 #define GROUPS 32768
 /* What is dealt once and kept (see DEALT ONCE AND KEPT). */
 typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
@@ -48,7 +52,7 @@ static u32 top_, base_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u; return !(top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1); }
 __attribute__((export_name("open"))) i32 open_(void) {
-  top_ = (u32)&__heap_base; const u32 p = room(256), d = room(256), k = room(32 * 64), i = room(64 * 16), l = room(ALL * 4), u = room(SIDE * SIDE), g = room(GRID * 16 + 64), t = room(GRID * 16 + 64), a = room(LIST * 4), b = room(LIST * 4), c = room(LIST * 4), e = room(LIST * 4), s = room(LIST * 4), r = room(LIST * 8), sc = room(LIST * 4), gr = room(GROUPS * 8), sl = room(SLOTS * 4), ri = room(RING * 4), su = room(LIST * 4), sv = room(LIST * 4); if (!grown()) return 0;
+  top_ = (u32)&__heap_base; const u32 p = room(256), d = room(320), k = room(32 * 64), i = room(64 * 16), l = room(ALL * 4), u = room(SIDE * SIDE), g = room(GRID * 16 + 64), t = room(GRID * 16 + 64), a = room(LIST * 4), b = room(LIST * 4), c = room(LIST * 4), e = room(LIST * 4), s = room(LIST * 4), r = room(LIST * 8), sc = room(LIST * 4), gr = room(GROUPS * 8), sl = room(SLOTS * 4), ri = room(RING * 4), su = room(LIST * 4), sv = room(LIST * 4); if (!grown()) return 0;
   P = (f32 *)p; D = (f64 *)d; KI = (f64 *)k; INKS = (f32 *)i; LIES = (u16 *)l; DUST = (u8 *)u; GL = (f32 *)g; UPTO = (f32 *)t; SX = (f32 *)a; SY = (f32 *)b; SD = (f32 *)c; SM = (f32 *)e; SI = (u32 *)s; ADR = (f64 *)r; SC = (u32 *)sc; GROUP = (i32(*)[2])gr; SLOT = (u32 *)sl; R_ = (u32 *)ri; SU = (f32 *)su; SV = (f32 *)sv; base_ = top_; return 1; }
 __attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64); if (!grown()) return 0; PIX = (u32 *)a; LIGHT = (short *)b; __builtin_memset(LIGHT, 0, (unsigned long)cells * 8 + 64); return 1; }
 __attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, D, KI, INKS, LIES, DUST, PIX, SX, SY, SD, SM, SI, ADR, GL, SU, SV }; return (i32)of[w]; }
@@ -167,7 +171,7 @@ static u32 *take(u32 words) {
 static void forget(void) { for (i32 n = 0; n < SLOTS; n += 1) SLOT[n] = 0; for (i32 n = 0; n < 8; n += 1) laidFor[n] = 0; head = 0; edge = oldEnd = 0; }
 /** One cluster's suns of life `e`, by the law. */
 static const u32 *dealt(i32 k, i32 ca, i32 cb, i32 cc, i32 e, i32 slot, u32 seed, f64 far) {
-  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536), high = highOf(q, e); const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = swollenOf(q, e); const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
+  const f64 *q = KI + k * 8, box = q[0], each = q[1] * (1.0 / 65536) * bornOf(q, e), high = highOf(q, e); const Lay *L = LAYS + k; const i32 per = L->per, g = box <= 512 ? 0 : box == 1024 ? 1 : 2, side = SIDE >> g, clouds = box <= 512, swollen = swollenOf(q, e); const f64 square = SQUARE << g; const u16 *lies = LIES + (q[5] > 0.5 ? ALL : 0) + (g > 0 ? SIDE * SIDE : 0) + (g > 1 ? SIDE * SIDE / 4 : 0);
   const f64 reach = far + L->size * 1.8660254; if (heldFor != k) { heldFor = k; held = clouds && q[2] * 4.5 <= 4100 && hold(&CLOUD_A, D[0], D[2], reach, seed) && hold(&CLOUD_B, D[0], D[2], reach, seed); } const i32 near = held; const u32 life = mix(seed ^ (u32)(k + 1) * 0x9e3779b1u ^ (u32)(e + 1) * 0x27d4eb2fu);
   static u16 have[512]; static u32 owns[512]; u32 all = 0; i32 at = 0; anew += 1;
   for (i32 i = 0; i < per; i += 1) for (i32 l = 0; l < per; l += 1) { const i32 a = ca * per + i, c = cc * per + l; const f64 x = (a + 0.5) * box, z = (c + 0.5) * box; const i32 u = (i32)__builtin_floor((x + MIDDLE) / square), v = (i32)__builtin_floor((z + MIDDLE) / square); const u32 how = u < 0 || v < 0 || u >= side || v >= side ? 0 : lies[v * side + u];
@@ -196,6 +200,7 @@ static const u8 PACK[16][16] __attribute__((aligned(16))) = {
  * A SUN'S LIGHT LIES ALONG THE WAY IT WENT SINCE THE LAST PICTURE, as on an open eye: under a dot it is a dot; over `L` dots the same light is spread, so each has an `L`th of it, and the quickest are too faint to show. (Single dots that
  * jump farther than the gap between them are boiling snow, no flight.) The way is the one the EYE came: a turn of the view lays no lines, and where the eye goes round a sun what stands still in the picture stays a dot (the shorter of two ways:
  * from where the eye was facing as now, and facing as then).
+ * While the hand turns the view the eye is open for a part of the time only (P 28), and no line is longer than P 29 dots, each nearing that softly: long lines beside points were restless. (Flying straight on nothing of this.)
  */
 /* ONE BRIGHTNESS: the clusters its suns can be seen from, those in the picture; of each the life that is now and the one before it. */
 __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
@@ -218,14 +223,15 @@ __attribute__((export_name("deal"))) void deal(i32 k, i32 w, i32 h) {
           const V dice = wasm_v128_load(fd + n), own = MUL(S, ADD(F(0.8f), MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(dice, 14), I(255))), F(0.45f / 256)))), seen = wasm_v128_and(wasm_v128_and(wasm_f32x4_gt(depth, close), wasm_f32x4_ge(MUL(own, own), MUL(d2, LEAST2))), wasm_v128_and(wasm_f32x4_le(wasm_f32x4_abs(R), MUL(depth, TX)), wasm_f32x4_le(wasm_f32x4_abs(U), MUL(depth, TY)))); if (!wasm_v128_any_true(seen)) continue; TELL(3, 1);
           const V since = SUB(F(0), ADD(since0, MUL(wasm_v128_load(ft + n), LASTS))), up = wasm_f32x4_pmin(since, SUB(LASTS, since)); V on = wasm_v128_and(seen, wasm_f32x4_gt(up, F(0))); if (!wasm_v128_any_true(on)) continue;
           const V d = wasm_f32x4_sqrt(d2), bare = wasm_f32x4_div(own, d), l = MUL(MUL(MUL(MUL(bare, wasm_f32x4_sqrt(wasm_f32x4_sqrt(bare))), wasm_f32x4_pmin(one, MUL(up, FADE))), SHARE), wasm_f32x4_pmin(one, MUL(d, NEAR))); on = wasm_v128_and(on, wasm_f32x4_ge(l, DIM)); if (!wasm_v128_any_true(on)) continue;
-          const V by = wasm_f32x4_div(FOC, depth), ax = ADD(HW, MUL(R, by)), ay = SUB(HH, MUL(U, by)); V du = F(0), dv = du, ls = l; if (GW) { ls = MUL(MUL(l, mostThrough(ax, ay, d)), F(1.0005f)); on = wasm_v128_and(on, wasm_f32x4_ge(ls, DIM)); if (!wasm_v128_any_true(on)) continue; }
+          const V by = wasm_f32x4_div(FOC, depth), ax = ADD(HW, MUL(R, by)), ay = SUB(HH, MUL(U, by)); V du = F(0), dv = du, ls = l, dull = one; if (GW) { ls = MUL(MUL(l, mostThrough(ax, ay, d)), F(1.0005f)); on = wasm_v128_and(on, wasm_f32x4_ge(ls, DIM)); if (!wasm_v128_any_true(on)) continue; }
           if (moves) { const V z0 = ADD(depth, GF), r0 = ADD(R, GR), u0 = ADD(U, GU), by0 = wasm_f32x4_div(FOC, z0); du = SUB(MUL(R, by), MUL(r0, by0)); dv = SUB(MUL(u0, by0), MUL(U, by)); V len = wasm_f32x4_sqrt(ADD(MUL(du, du), MUL(dv, dv)));
-            if (moves > 1) { const V z1 = ADD(ADD(MUL(z0, T0[0]), MUL(r0, T0[1])), MUL(u0, T0[2])), r1 = ADD(ADD(MUL(z0, T0[3]), MUL(r0, T0[4])), MUL(u0, T0[5])), u1 = ADD(ADD(MUL(z0, T0[6]), MUL(r0, T0[7])), MUL(u0, T0[8])), by1 = wasm_f32x4_div(FOC0, z1), a = SUB(MUL(R, by), MUL(r1, by1)), b = SUB(MUL(u1, by1), MUL(U, by)), part = wasm_v128_bitselect(wasm_f32x4_pmin(one, wasm_f32x4_div(wasm_f32x4_sqrt(ADD(MUL(a, a), MUL(b, b))), wasm_f32x4_pmax(F(1e-6f), len))), one, wasm_f32x4_gt(z1, close)); du = MUL(du, part); dv = MUL(dv, part); len = MUL(len, part); }
+            if (moves > 1) { const V z1 = ADD(ADD(MUL(z0, T0[0]), MUL(r0, T0[1])), MUL(u0, T0[2])), r1 = ADD(ADD(MUL(z0, T0[3]), MUL(r0, T0[4])), MUL(u0, T0[5])), u1 = ADD(ADD(MUL(z0, T0[6]), MUL(r0, T0[7])), MUL(u0, T0[8])), by1 = wasm_f32x4_div(FOC0, z1), a = SUB(MUL(R, by), MUL(r1, by1)), b = SUB(MUL(u1, by1), MUL(U, by)), way = wasm_f32x4_sqrt(ADD(MUL(a, a), MUL(b, b))), ahead1 = wasm_f32x4_gt(z1, close), part = wasm_v128_bitselect(wasm_f32x4_pmin(one, wasm_f32x4_div(way, wasm_f32x4_pmax(F(1e-6f), len))), one, ahead1);
+              /* (And by its way ACROSS THE PICTURE, which the turn makes, a dot is softer, or the brightest flash from place to place. When the turn ends that goes little by little: D 32.) */ const V lost = MUL(F(D[31] * P[30]), SUB(one, wasm_f32x4_div(one, wasm_f32x4_sqrt(wasm_f32x4_pmax(wasm_f32x4_pmax(one, F(D[32])), MUL(F(D[33]), way)))))); const V shows = wasm_f32x4_pmax(F(0), SUB(ls, DIM)), by3 = SUB(one, MUL(lost, wasm_f32x4_div(shows, ADD(shows, F(P[31]))))); dull = wasm_v128_bitselect(wasm_f32x4_div(ADD(DIM, MUL(shows, by3)), wasm_f32x4_pmax(DIM, ls)), one, ahead1); const V open = MUL(MUL(len, part), F(P[28] * D[33])), over = MUL(open, F(1 / P[29])), soft = wasm_f32x4_div(F(P[28] * D[33]), wasm_f32x4_sqrt(ADD(one, MUL(over, over)))), by2 = MUL(part, ADD(one, MUL(SUB(soft, one), F(D[31])))); du = MUL(du, by2); dv = MUL(dv, by2); len = MUL(len, by2); }
             /* (One the eye has passed since, or too quick to show whatever lies before it: gone.) */
-            on = wasm_v128_and(on, wasm_v128_and(wasm_f32x4_gt(z0, close), wasm_f32x4_ge(ls, MUL(DIM, wasm_f32x4_pmax(one, len))))); }
+            on = wasm_v128_and(on, wasm_v128_and(wasm_f32x4_gt(z0, close), wasm_f32x4_ge(MUL(ls, dull), MUL(DIM, wasm_f32x4_pmax(one, len))))); }
           const u32 bits = wasm_i32x4_bitmask(on); if (!bits) continue; const V pack = wasm_v128_load(PACK[bits]);
 #define PUT(to, v) wasm_v128_store(to + many, wasm_i8x16_swizzle(v, pack));
-          PUT(SX, ax) PUT(SY, ay) PUT(SD, d) PUT(SM, l) PUT(SI, dice) if (moves) { PUT(SU, du) PUT(SV, dv) } wasm_v128_store(SC + many, mine); many += __builtin_popcount(bits); }
+          PUT(SX, ax) PUT(SY, ay) PUT(SD, d) PUT(SM, MUL(l, dull)) PUT(SI, dice) if (moves) { PUT(SU, du) PUT(SV, dv) } wasm_v128_store(SC + many, mine); many += __builtin_popcount(bits); }
         if (many > first) { GROUP[groups][0] = (i32)((u32)a << 16 | ((u32)c & 0xffffu)); GROUP[groups][1] = (i32)((u32)k << 24 | (u32)(b & 255) << 8 | (u32)e << 16); groups += 1; } } } } }
   /* (And the dust before each.) */
   TELL(4, many - before); i32 to = before; for (i32 n = before; n < many; n += 1) { f32 l = SM[n] * throughTo(SX[n], SY[n], SD[n]) - P[19]; if (l < 0.02f) continue; if (l > 30) l = 30;
@@ -273,4 +279,4 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
     const i32 steps = (i32)__builtin_ceilf(rootOf(q)); const f32 one = 1.0f / steps; for (i32 k = 0; k < steps; k += 1) { const f32 back = 1 - (k + 0.5f) * one; sunAt(w, h, which, m, sx - dx * back, sy - dy * back); } }
   /* The brighter of the two in every dot and colour. (Nothing is there yet where a dot is 0: the page's own colour. What is read is cleared for the next picture.) */
   const V ground = I(*(u32 *)(P + 16)), full = I(0xff000000), none = I(0);
-  for (i32 i = 0; i < cells; i += 4) { const V a = wasm_v128_load(LIGHT + i * 4), b = wasm_v128_load(LIGHT + i * 4 + 8); if (!wasm_v128_any_true(wasm_v128_or(a, b))) continue; wasm_v128_store(LIGHT + i * 4, none); wasm_v128_store(LIGHT + i * 4 + 8, none); const V s = wasm_u8x16_narrow_i16x8(MULQ(a, wasm_i16x8_const_splat(258)), MULQ(b, wasm_i16x8_const_splat(258))), p = wasm_v128_load(PIX + i), was = wasm_v128_bitselect(ground, p, wasm_i32x4_eq(p, none)), lit = wasm_i32x4_ne(s, none); wasm_v128_store(PIX + i, wasm_v128_bitselect(wasm_v128_or(wasm_u8x16_max(was, s), full), p, lit)); } }
+  for (i32 i = 0; i < cells; i += 4) { const V a = wasm_v128_load(LIGHT + i * 4), b = wasm_v128_load(LIGHT + i * 4 + 8); if (!wasm_v128_any_true(wasm_v128_or(a, b))) continue; wasm_v128_store(LIGHT + i * 4, none); wasm_v128_store(LIGHT + i * 4 + 8, none); const V s = wasm_u8x16_narrow_i16x8(MULQ(a, wasm_i16x8_const_splat(258)), MULQ(b, wasm_i16x8_const_splat(258))), p = wasm_v128_load(PIX + i), was = wasm_v128_bitselect(ground, p, wasm_i32x4_eq(p, none)), out = wasm_v128_or(wasm_u8x16_max(was, s), full), /* (Light no brighter than the page lays nothing: an empty dot stays empty.) */ lit = wasm_v128_andnot(wasm_i32x4_ne(s, none), wasm_v128_and(wasm_i32x4_eq(p, none), wasm_i32x4_eq(out, wasm_v128_or(ground, full)))); wasm_v128_store(PIX + i, wasm_v128_bitselect(out, p, lit)); } }

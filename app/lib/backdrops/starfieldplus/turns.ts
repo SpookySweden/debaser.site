@@ -22,7 +22,7 @@ export type TurnKind = 'plain' | 'leaned' | 'side' | 'backwards' | 'locked';
  * its side (80 to 100: Uranus 98); to 0.97 backwards and slow (150 to 180, a tenth of its turning: Venus 177); over that a
  * rocky world in the inner third of its system keeps one face to its sun.
  */
-export const TURN_SHARES = { plain: 0.7, leaned: 0.82, side: 0.9, backwards: 0.97 };
+export const TURN_SHARES = { plain: 0.7, leaned: 0.82, side: 0.9, backwards: 0.97 }; /* REAL D10 */
 const DEG = Math.PI / 180;
 
 /** A number 0 to 1 from a world's place, apart from every stream the universe draws from (so nothing else moves). */
@@ -115,6 +115,24 @@ export function turningNow(systems: readonly StarSystem[], k: number): () => voi
       else turnedOn.set(body, on);
     }
   };
+}
+
+/** How a world turns since an edit set it, as plain numbers (a saved scene's): `on`, how far round it was from its spin's own count. Null: as the universe made it. */
+export type KeptTurn = { spin: number; axis: number; on?: number };
+export function turnOut(systems: readonly StarSystem[], k: number, p: number): KeptTurn | null {
+  const body = turnBody(systems, k, p);
+  const was = body === undefined ? undefined : made.get(body);
+  if (body === undefined || was === undefined || (body.spin === was.spin && body.axis === was.axis && body.locked === was.locked)) return null;
+  const on = turnedOn.get(body);
+  return { spin: body.spin, axis: body.axis, ...(on === undefined ? {} : { on }) };
+}
+/** ...and set again so, whatever the hour. */
+export function turnIn(systems: readonly StarSystem[], k: number, p: number, turn: KeptTurn): void {
+  const body = turnBody(systems, k, p);
+  if (body === undefined) return;
+  setTurning(systems, k, p, turn.spin, turn.axis);
+  if (turn.on === undefined) turnedOn.delete(body);
+  else turnedOn.set(body, turn.on);
 }
 
 /** EDIT's `[ RESET ]` (T5): every world of system `k` turning as the universe made it. */

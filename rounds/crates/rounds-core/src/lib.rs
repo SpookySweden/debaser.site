@@ -15,22 +15,29 @@ extern crate std;
 mod blast;
 mod checksum;
 mod gun;
+mod land;
 mod legs;
+mod marks;
 mod math;
 mod pick;
 mod player;
 mod rng;
 mod shapes;
+mod solid;
 mod stats;
 
 use alloc::{collections::BTreeMap, vec::Vec};
-use blast::{sees, Field};
+use blast::{Field, On};
 use checksum::Checksum;
 use gun::Bullet;
+pub use land::SeenThing;
+use land::{Land, Mask, Thing};
+pub use marks::{Mark, What};
 use math::V2;
 use pick::Pick;
 use player::{Around, Player};
 pub use rng::Pcg32;
+use solid::Place;
 use stats::Stats;
 
 use rounds_data::{
@@ -62,7 +69,7 @@ enum Stage {
 /// Everything there is. Plain data: a clone is a full snapshot.
 #[derive(Clone, Debug)]
 pub struct World {
-    map: &'static Map,
+    land: Land,
     map_number: u32,
     tick: u32,
     /// Of the 4500 parts of a second, how many the bodies are behind.
@@ -134,7 +141,7 @@ impl World {
 
     fn on(map: &'static Map, map_number: u32, seed: u32, players: usize) -> World {
         World {
-            map,
+            land: Land::new(map, MAP_COMES),
             map_number,
             tick: 0,
             owed: 0,
@@ -177,30 +184,52 @@ impl World {
             _ => SPEED,
         };
         let time = FRAME * speed;
+        self.land.marks.0.clear();
         self.owed += FRAME_TICKS;
         while self.owed >= BODY_TICKS {
             self.owed -= BODY_TICKS;
-            self.each_player(speed, |player, around| player.body_step(around));
+            let (mut against, mut landed) = (Vec::new(), Vec::new());
+            self.each_player(speed, |i, player, around| {
+                let (stood, air) = (player.grounded, player.since_ground);
+                player.body_step(around, |thing| against.push((i, thing)));
+                if !stood && player.grounded && air > LANDS_AFTER {
+                    landed.push((i, player.pos, air));
+                }
+            });
+            for (i, at, air) in landed {
+                let marks = &mut self.land.marks;
+                marks.note(What::Land, i as i32, at, air, 0.0);
+            }
+            for (i, thing) in against {
+                self.land
+                    .walked_into(thing as usize, &mut self.players[i], speed);
+            }
+            let playing = self.stage == Stage::Playing;
+            self.land.body_step(&mut self.players, playing);
         }
         for (player, input) in self.players.iter_mut().zip(inputs) {
             player.read(input);
         }
         let playing = self.stage == Stage::Playing;
+        if self.stage != Stage::Picking {
+            self.land.frame_step(time);
+        }
         if playing {
+            self.land.smash(&mut self.players);
             for i in 0..self.players.len() {
                 self.player_frame(i, time);
             }
             self.hurts(time);
         }
-        let (map, players, fields) = (self.map, &mut self.players, &mut self.fields);
+        let (land, players, fields) = (&mut self.land, &mut self.players, &mut self.fields);
         self.bullets
-            .retain_mut(|bullet| bullet.frame_step(time, map, players, playing, fields));
+            .retain_mut(|bullet| bullet.frame_step(time, land, players, playing, fields));
         if playing {
             self.empowered_land();
             self.fields
-                .retain_mut(|field| field.frame_step(time, map, &mut self.players));
+                .retain_mut(|field| field.frame_step(time, &mut self.land, &mut self.players));
         }
-        self.each_player(speed, |player, around| player.late_step(around));
+        self.each_player(speed, |_, player, around| player.late_step(around));
         self.keep_score();
         self.tick += 1;
     }
@@ -223,6 +252,15 @@ impl World {
         self.players[i].chasing = self.chases(i);
         let player = &mut self.players[i];
         let (fires, blocks) = player.frame_step(time);
+        let marks = &mut self.land.marks;
+        if player.since_jump == 0.0 {
+            marks.note(What::Jump, i as i32, player.pos, 0.0, 0.0);
+        }
+        if fires {
+            let damage = BULLET_DAMAGE * player.stats.damage;
+            let way = marks::angle(player.gun.way);
+            marks.note(What::Shot, i as i32, player.gun.pos, way, damage);
+        }
         let waited = player.block.held_up.map(|wait| wait - FRAME);
         player.block.held_up = waited.filter(|wait| *wait > 0.0);
         if fires {
@@ -254,7 +292,7 @@ impl World {
     fn nearest_other(&self, i: usize) -> Option<(usize, f32)> {
         let from = self.players[i].pos;
         let others = self.players.iter().enumerate();
-        let seen = others.filter(|(j, p)| *j != i && p.up() && sees(self.map, from, p.pos));
+        let seen = others.filter(|(j, p)| *j != i && p.up() && self.land.sees(from, p.pos));
         seen.map(|(j, p)| (j, (p.pos - from).length()))
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }
@@ -312,13 +350,21 @@ impl World {
                 player.block.free(&player.stats);
                 player.block.echoed = false;
             }
-            blast::saw(place, scale, ABYSS[4], time, i, self.map, &mut self.players);
+            blast::saw(
+                place,
+                scale,
+                ABYSS[4],
+                time,
+                i,
+                &self.land,
+                &mut self.players,
+            );
             if !self
                 .fields
                 .iter()
                 .any(|f| f.what().0 == Does::Abyssal && f.what().1 == i)
             {
-                let on = Some((i, place));
+                let on = sticks_to(i, place);
                 self.fields
                     .push(Field::new(Does::Abyssal, i, place, 1.0, on));
             }
@@ -429,7 +475,7 @@ impl World {
         }
         let others = self.players.iter().enumerate();
         let seen = others
-            .filter(|(j, p)| *j != i && p.up() && sees(self.map, player.pos, p.pos))
+            .filter(|(j, p)| *j != i && p.up() && self.land.sees(player.pos, p.pos))
             .map(|(_, p)| p.pos - player.pos);
         seen.min_by(|a, b| a.length().total_cmp(&b.length()))
             .is_some_and(|to| to.unit().dot(way) >= CHASE_ANGLE)
@@ -437,6 +483,9 @@ impl World {
 
     /// BlockTrigger, the first part: what comes before everything else.
     fn block_begins(&mut self, i: usize) {
+        let at = self.players[i].pos;
+        let marks = &mut self.land.marks;
+        marks.note(What::Block, i as i32, at, 0.0, 0.0);
         self.teleport(i);
         let player = &mut self.players[i];
         if player.stats.has(Does::ShieldCharge) {
@@ -462,11 +511,11 @@ impl World {
         if player.stats.has(Does::Empower) && !player.block.echoed {
             player.empowered = true;
         }
-        self.block_does(i, place, Some((i, place)));
+        self.block_does(i, place, sticks_to(i, place));
     }
 
     /// BlockTrigger.DoBlock: all that goes off at a place. `on`: what follows its owner does.
-    fn block_does(&mut self, i: usize, place: V2, on: Option<(usize, V2)>) {
+    fn block_does(&mut self, i: usize, place: V2, on: On) {
         let player = &mut self.players[i];
         if player.stats.has(Does::TacticalReload) {
             player.gun.refill(&player.stats);
@@ -517,16 +566,17 @@ impl World {
         let step = aim * (TELEPORT * f32::from(level) / 10.0);
         let free = |place: V2| {
             let near = |p: V2, room: f32| (p - place).length() <= room;
-            let mut ground = self.map.ground.iter();
             let mut players = self.players.iter();
-            !ground.any(|b| near(shapes::nearest_of_box(b, place), TELEPORT_ROOM))
-                && !players.any(|p| p.up() && near(p.pos, TELEPORT_ROOM + p.radius()))
+            let land = self.land.touching(place, TELEPORT_ROOM, Mask::ALL);
+            land.is_empty() && !players.any(|p| p.up() && near(p.pos, TELEPORT_ROOM + p.radius()))
         };
         let places = (1..=10).rev().map(|n| from + step * n as f32);
         let to = places
             .into_iter()
             .find(|place| free(*place))
             .unwrap_or(from);
+        let marks = &mut self.land.marks;
+        marks.note(What::Teleport, i as i32, from, to.x, to.y);
         let player = &mut self.players[i];
         player.pos = to;
         player.was = to;
@@ -557,8 +607,10 @@ impl World {
         match self.stage {
             Stage::Picking => self.choose(),
             Stage::Playing => {
-                for player in &mut self.players {
+                for (i, player) in self.players.iter_mut().enumerate() {
                     if player.up() && player.health < 0.0 {
+                        let marks = &mut self.land.marks;
+                        marks.note(What::Dies, i as i32, player.pos, 0.0, 0.0);
                         // HealthHandler.RPCA_Die_Phoenix, or the end.
                         if player.lives_left > 0 {
                             player.lives_left -= 1;
@@ -638,7 +690,8 @@ impl World {
     fn choose(&mut self) {
         let Some(who) = self.to_pick.last().copied() else {
             self.from = self.players.iter().map(|p| p.pos).collect();
-            for (player, start) in self.players.iter_mut().zip(self.map.starts) {
+            self.land = Land::new(self.land.map, 0.0);
+            for (player, start) in self.players.iter_mut().zip(self.land.map.starts) {
                 player.start = start.into();
                 player.stand_up();
             }
@@ -672,7 +725,7 @@ impl World {
         while self.map_number == before {
             self.map_number = self.rng.next_u32() % MAPS.len() as u32;
         }
-        self.map = &MAPS[self.map_number as usize];
+        self.land = Land::new(&MAPS[self.map_number as usize], 0.0);
     }
 
     /// Whoever has won the whole game.
@@ -685,7 +738,7 @@ impl World {
     }
 
     /// Everybody who is up, and only while a point is played.
-    fn each_player(&mut self, speed: f32, step: impl Fn(&mut Player, &Around)) {
+    fn each_player(&mut self, speed: f32, mut step: impl FnMut(usize, &mut Player, &Around)) {
         if self.stage != Stage::Playing {
             return;
         }
@@ -701,20 +754,35 @@ impl World {
                 .map(|(j, p)| (j as u32, p.pos, p.radius()))
                 .collect();
             let around = Around {
-                map: self.map,
+                land: &self.land,
                 speed,
                 others: &others,
             };
-            step(&mut self.players[i], &around);
+            step(i, &mut self.players[i], &around);
         }
     }
 
     /// What lies or hangs there: which `Does`, where, and how far it reaches.
     pub fn seen_fields(&self) -> impl Iterator<Item = (Does, [f32; 2], f32)> + '_ {
         self.fields.iter().map(|field| {
-            let (what, place, reach) = field.seen(&self.players);
+            let (what, place, reach) = field.seen(&self.players, &self.land);
             (what, place.into(), reach)
         })
+    }
+
+    /// What has happened in the last frame.
+    pub fn marks(&self) -> &[Mark] {
+        &self.land.marks.0
+    }
+
+    /// The boxes, balls, saws, platforms and smashers of the map, as they are now.
+    pub fn seen_things(&self) -> impl Iterator<Item = SeenThing> + '_ {
+        self.land.seen(self.owed as f32 / BODY_TICKS as f32)
+    }
+
+    /// The two ends of each rope.
+    pub fn seen_ropes(&self) -> impl Iterator<Item = [f32; 5]> + '_ {
+        self.land.seen_ropes(self.owed as f32 / BODY_TICKS as f32)
     }
 
     pub fn seen_bullets(&self) -> impl Iterator<Item = SeenBullet> + '_ {
@@ -792,7 +860,7 @@ impl World {
     /// doesn't compile.
     pub fn checksum(&self) -> u64 {
         let World {
-            map: _,
+            land,
             map_number,
             tick,
             owed,
@@ -813,6 +881,7 @@ impl World {
         sum.u32(*map_number);
         sum.u32(*tick);
         sum.u32(*owed);
+        land.checksum(&mut sum);
         sum.u64(rng.state());
         sum.u32(rng.draws());
         sum.u32(players.len() as u32);
@@ -855,6 +924,11 @@ impl World {
         }
         sum.finish()
     }
+}
+
+/// What a field that follows a player sticks to.
+fn sticks_to(i: usize, place: V2) -> On {
+    Some((Thing::Player(i as u32), Place::still(place)))
 }
 
 #[cfg(test)]

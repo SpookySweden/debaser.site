@@ -9,14 +9,14 @@
  *
  * - `songs`, `aloud`, `radio`: what the Archive holds to hear, by sort, or by words of a name or of who made it.
  *
- * Read live and stored nowhere but in the day-long answer cache. An item's date is the day or year the thing came out (an Archive
+ * Read live; the shelves everybody sees are kept and renewed by shelf-keep.ts, a search rests in the day-long answer cache. An item's date is the day or year the thing came out (an Archive
  * row elsewhere on the site wears the day it was put up).
  */
 import { toWebItem as archiveItem, IA_FIELDS } from './adapters/internet-archive';
 import { safeFetchJson, type FetchLike } from './safe-fetch';
 import { plausibleIsoDate, sanitiseText } from './sanitise';
 import { BOOKS_FIELDS, toBookItem } from './search/providers/books';
-import { BOOK_SORTS, isSoundShelf, SOUND_ALL, SOUND_SORTS, type ShelfAnswer, type ShelfName, type SoundShelf } from './shelf';
+import { BOOK_SORTS, isSoundShelf, MAGAZINE_DECADES, SOUND_ALL, SOUND_SORTS, type ShelfAnswer, type ShelfName, type SoundShelf } from './shelf';
 import type { WebItem } from './types';
 import { buildUrl } from './urls';
 
@@ -113,13 +113,16 @@ async function books(ask: ShelfAsk, deps: ShelfDeps): Promise<ShelfAnswer> {
 /** Magazines people still open for their own sake; the Archive's whole rack holds manuals and catalogues too. */
 const MAGAZINES = ['pulpmagazinearchive', 'popularmechanics', 'pub_punch', 'pub_life', 'pub_national-geographic', 'pub_scientific-american', 'pub_popular-science-monthly', 'pub_vogue', 'pub_the-new-yorker', 'pub_harpers-bazaar', 'pub_saturday-evening-post', 'pub_illustrated-london-news', 'pub_puck', 'radioguide', 'macleansmagazine'];
 
+/** An old paper is of before this year's end, as the newest decade of the magazines is: the Archive's rack holds last year's newsletters too. */
+const OLD_UNTIL = Math.max(...MAGAZINE_DECADES) + 9;
+
 export function paperShelfQuery({ of, day, decade, words }: Pick<ShelfAsk, 'of' | 'day' | 'decade' | 'words'>): string {
   return [
     ...(of === 'day'
       ? [`title:"${day}"`, 'collection:(newspapers OR sim_microfilm OR magazine_rack)']
       : of === 'magazines'
         ? [`collection:(${MAGAZINES.join(' OR ')})`, `date:[${decade}-01-01 TO ${decade + 9}-12-31]`]
-        : [`title:(${words.split(' ').join(' AND ')})`, 'collection:(newspapers OR sim_microfilm OR magazine_rack OR pulpmagazinearchive)']),
+        : [`title:(${words.split(' ').join(' AND ')})`, 'collection:(newspapers OR sim_microfilm OR magazine_rack OR pulpmagazinearchive)', `date:[1600-01-01 TO ${OLD_UNTIL}-12-31]`]),
     'mediatype:(texts)',
     'language:(eng OR English)',
     'NOT access-restricted-item:true',
@@ -152,7 +155,7 @@ async function papers(ask: ShelfAsk, deps: ShelfDeps): Promise<ShelfAnswer> {
     if (item === null || items.some((seen) => seen.id === item.id)) continue;
     const date = ask.of === 'day' ? `${ask.day}T00:00:00.000Z` : plausibleIsoDate([(doc as { date?: unknown }).date].flat()[0], fetchedAt);
     // (One whose day nobody wrote down would stand there as if it were new.)
-    if (date === undefined) continue;
+    if (date === undefined || Number(date.slice(0, 4)) > OLD_UNTIL) continue;
     items.push({ ...item, publishedAt: date });
   }
   const found = typeof body?.response?.numFound === 'number' ? body.response.numFound : 0;
