@@ -6105,7 +6105,7 @@ const RAGGED = 0.3;
  * ...and BROKEN CLOUD: where the air holds much water the great fronts don't run together (a sky keeps its gaps, `../climate.ts` `FILLS`), but between them stand small ones, in fields, torn, and thin veils: more of the sky is cloud, and it has as much edge for it
  * as before. `from`, `full`: of the weather's cover; `level`, `more`: how high the map must stand for one, and how much less where there is much water; `small`: how many times smaller than the fronts; `thick`: how soon thin is thick.
  */
-export const BROKEN = { from: 0.38, full: 0.7, level: 0.82, more: 0.3, small: 3, thick: 0.9 };
+export const BROKEN = { from: 0.38, full: 0.7, level: 0.82, more: 0.34, small: 4, thick: 0.9 };
 /** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
 const LANES = 0.45;
 const LANE_WIDE = 0.06;

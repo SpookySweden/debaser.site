@@ -1,8 +1,8 @@
 /** HOW MUCH EDGE THE CLOUD HAS FOR ITS COVER, as there is more of it: eight sea worlds, each with little, middling and much water in its air, at two hours; asked through the one door (`cloudAt`). And how much of the cloud is thin. TORN='{"much":0}' sets its numbers.
  *  node Temp/climate-first/edge.cjs */
 const path = require('node:path'); const { makeLoader, TERRAIN } = require('../terrain-bake2/loader.cjs'); const SF = path.join(TERRAIN, '..');
-function table(torn = null) {
-  const get = makeLoader(), F = get(path.join(TERRAIN, 'climate-first.ts')).CLIMATE_FIRST, G = get(path.join(TERRAIN, 'globe.ts')), C = get(path.join(SF, 'climate.ts')), P = get(path.join(TERRAIN, 'planet.ts')), K = get(path.join(TERRAIN, 'kept.ts')); F.seas = F.winds = true; if (torn !== null) { Object.assign(G.BROKEN, torn); Object.assign(C.FILLS, torn.fills ?? {}); }
+function table(torn = null, over = undefined) {
+  const get = makeLoader(over), F = get(path.join(TERRAIN, 'climate-first.ts')).CLIMATE_FIRST, G = get(path.join(TERRAIN, 'globe.ts')), C = get(path.join(SF, 'climate.ts')), P = get(path.join(TERRAIN, 'planet.ts')), K = get(path.join(TERRAIN, 'kept.ts')); F.seas = F.winds = true; if (torn !== null) { Object.assign(G.BROKEN, torn); Object.assign(C.FILLS, torn.fills ?? {}); }
   const systems = get(path.join(SF, 'universe.ts')).makeUniverse(), all = get(path.join(SF, 'layers.ts')).bodiesOf(systems), rows = new Map(), W = 720, H = 300; let n = 0;
   for (const sys of all) for (const b of sys.bodies) {
     if (n >= 8 || b.moon !== -1 || b.kind !== 'rocky' || !(b.air > 0) || b.locked === true || K.isKept(`1998:${b.id}`)) continue; const facts = P.worldBasics(b, sys.suns[0]); if (facts.kind !== 'ocean' && !(facts.kind === 'temperate' && n % 2 === 1)) continue; n += 1;
