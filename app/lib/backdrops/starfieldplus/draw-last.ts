@@ -197,7 +197,7 @@ export function drawLast(f: DrawBodies): void {
   // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
   drawBracket(f, (x, y, ink) => farCell(farCells, pixels, w, h, x, y, ink));
   hideFar(farCells, pixels);
-  // (THE LIGHT STAYS: the galaxy's own suns, too: `light-stays.ts`.)
+  // (The galaxy's own suns round one, too: `light-stays.ts`.)
   hideFar(staysCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.

@@ -19,6 +19,8 @@ const PARTS = {
   'arms-march': { plant: [HL, '      hazeNow(pixels, w, h, seen,', '      if (w < 0) hazeNow(pixels, w, h, seen,'] },
   'suns': { plant: [HL, 'if (own > 0) SUNS.in(', 'if (own < 0) SUNS.in('] },
   'band': { flag: 'band' },
+  'disc': { plant: [HL, '        drawDisc(pixels, w, h, seen, own, look.dress', '        if (w < 0) drawDisc(pixels, w, h, seen, own, look.dress'] },
+  'one-light': { plant: ['starfieldplus/draw-behind.ts', 'if (ask !== null) drawAmong(', 'if (w < 0) drawAmong('] },
   'light-ahead': { flag: 'light' },
   'dust': { flag: 'dust' },
 };
@@ -85,11 +87,17 @@ if (PARTS_RUN) {
   const differ = (a, b) => a.rolls.map((r, n) => { let d = 0; const o = b.rolls[n]; if (o) for (let i = 0; i < r.px.length; i += 1) if (r.px[i] !== o.px[i]) d += 1; return d; });
   console.log(`${age} control: the same ride twice differs in ${Math.max(...differ(all, again))} dots at the most (${all.rolls.length - 1} rolls)`);
   let dead = 0;
+  const gone = {};
   for (const name of Object.keys(PARTS)) {
-    const d = differ(all, ride(name, all.sun)), most = Math.max(...d), at = d.indexOf(most), seen = d.map((v, n) => [v, n]).filter(([v]) => v > 20).map(([, n]) => n);
+    const without = ride(name, all.sun);
+    gone[name] = without.rolls;
+    const d = differ(all, without), most = Math.max(...d), at = d.indexOf(most), seen = d.map((v, n) => [v, n]).filter(([v]) => v > 20).map(([, n]) => n);
     if (most === 0) dead += 1;
     console.log(most === 0 ? `${age} ${name}: CHANGES NOTHING at any roll` : `${age} ${name}: ${most} dots of ${w * h} differ at roll ${at} (${all.rolls[at].ly.toFixed(0)} light-years); more than 20 dots at rolls ${seen[0]} to ${seen[seen.length - 1]}, ${seen.length} of them`);
   }
+  // (Whose the light is: how much less of it there is with a part taken away alone, roll by roll.)
+  console.log(`${age} roll  light-years   all    ${Object.keys(PARTS).join('  ')}`);
+  for (let n = 13; n <= 26 && all.rolls[n]; n += 1) console.log(`${age} ${String(n).padStart(4)}  ${all.rolls[n].ly.toFixed(0).padStart(11)}  ${all.rolls[n].light.toFixed(1).padStart(5)}  ${Object.keys(PARTS).map((p) => (gone[p][n] ? (all.rolls[n].light - gone[p][n].light).toFixed(1) : '-').padStart(p.length)).join('  ')}`);
   process.exit(dead ? 1 : 0);
 }
 for (const which of opt('--sides', 'on,bare').split(',')) {

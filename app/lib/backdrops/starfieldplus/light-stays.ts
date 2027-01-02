@@ -11,21 +11,19 @@
  *
  * Every sun hangs on its place in the galaxy and on nothing else: no clock, no chance, no step of the wheel. Lengths are in the galaxy's own one (`unitOf`).
  */
-import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
+import { seam, through } from './arms-seam';
 import { BOX, HEARTS, MAPS, SIDE, type Dress, type Heart } from './hearth';
 import { newFarCells } from './stages';
 import type { Camera } from './universe';
 
 export const STAYS = {
-  /** On with GALAXIES THAT LIVE (`?galaxies=1`) and never without: off, every picture is as it was, cell for cell. (`asked`: a check takes it away; asking for it asks for the galaxies it is in.) */
-  asked: true as boolean,
-  get on(): boolean {
-    return GALAXIES_LIVE.on && this.asked;
-  },
-  set on(asked: boolean) {
-    this.asked = asked;
-    if (asked) GALAXIES_LIVE.on = true;
-  },
+  /** Asked for by GALAXY ARMS alone (`hearth-live.ts` `amongShare`): with those off none of it is drawn. From so far off what one goes to (the galaxy's radii) it comes, and is all there. */
+  tells: [0.9, 0.4] as readonly [number, number],
+  /** All of it in a galaxy with no young suns left, so much less in one with all of them: that is lit by its own clouds. */
+  young: 0.6,
+  /** ...and so much more of it from so far off to so near, in the galaxy's radii: there the arms' own glow is behind one, and the band not yet up. */
+  more: 3,
+  moreAt: [0.2, 0.05] as readonly [number, number],
   /** The largest size is seen from so far, each next one from half as far; and so many sizes. */
   far: 3.2,
   sizes: 9,
@@ -355,6 +353,7 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
   const [fx, fy, fz, rx, ry, rz, ux, uy, uz] = ways;
   const { n: count, at, luck, ink: worn, heat } = mine;
   const [halfW, halfH, far2] = [w / 2, h / 2, far * far];
+  const veiled = seam.w === w && seam.h === h;
   let drawn = 0;
   for (let n = 0, q = 0; n < count; n += 1, q += 3) {
     const y = at[q + 1];
@@ -388,6 +387,8 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
       if (tau >= FALL_TO) continue;
       much *= falls[(tau * (FALLS / FALL_TO)) | 0];
     }
+    // (And the arms' clouds before it, `arms-seam.ts`: laid already in this picture.)
+    if (veiled) much *= through(seam, (sy | 0) * w + (sx | 0), Math.sqrt(d2));
     much *= share * luck[n];
     if (much < 0.05) continue;
     if (much > 1) much = 1;
