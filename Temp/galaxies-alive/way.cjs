@@ -7,7 +7,7 @@
 const path = require('node:path'), fs = require('node:fs'), { side, into, png } = require('../hearth/kit.cjs'), { dotBy } = require('./stills.cjs');
 const ROOT = path.join(__dirname, '..', '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const out = argv[0], f = Number(opt('--f', 0.45)), kind = opt('--kind', 'spiral'), nth = Number(opt('--nth', 3)), [w, h, by, most] = [Number(opt('--w', 600)), Number(opt('--h', 323)), Number(opt('--by', 4)), Number(opt('--most', 52))];
-/** (The five places, by how far off the sun gone to is, in light-years; `whole`: the first roll.) */
+/** (The five places, by how far off the sun gone to is, in light-years; `whole`: where the galaxy is seven tenths of the picture wide.) */
 const PLACES = [['1-whole', null], ['2-coast', 40000], ['3-between', 12000], ['4-neighbourhood', 4000], ['5-one-sun', 900]];
 const TWICE = [
   ['starfieldplus/draw-behind.ts', 'bandNow.real = SUNS.on ? crowd : 0;', 'bandNow.real = 0;'],
@@ -59,7 +59,8 @@ const age = `f${Math.round(f * 100)}`;
 for (const which of opt('--sides', 'on,bare').split(',')) {
   const got = ride(which, sun);
   sun = got.sun;
-  picks ??= PLACES.map(([name, ly]) => [name, ly === null ? 0 : got.rolls.reduce((best, r, n) => (Math.abs(Math.log(r.ly / ly)) < Math.abs(Math.log(got.rolls[best].ly / ly)) ? n : best), 0)]);
+  const near = (key, want) => got.rolls.reduce((best, r, n) => (Math.abs(Math.log(r[key] / want)) < Math.abs(Math.log(got.rolls[best][key] / want)) ? n : best), 0);
+  picks ??= PLACES.map(([name, ly]) => [name, ly === null ? near('wide', 0.7 * w) : near('ly', ly)]);
   console.log(`\n== ${age} ${which}: sun ${sun}, ${got.rolls.length - 1} rolls`);
   console.log('roll  light-years   wide   light  colour    ms middle longest');
   got.rolls.forEach((r) => console.log(`${String(r.roll).padStart(4)}  ${r.ly.toFixed(0).padStart(11)}  ${String(r.wide).padStart(5)}  ${r.light.toFixed(1).padStart(6)}  ${r.colour.toFixed(1).padStart(6)}  ${r.mid.toFixed(1).padStart(8)} ${r.long.toFixed(1).padStart(7)}`));

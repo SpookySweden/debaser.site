@@ -655,8 +655,10 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const form = GALAXIES_LIVE.on ? ask.form : null;
   const kept = LOOKS.get(field.seed);
   // THE POSTS (`posts.ts`): the way down through a spiral's disc: it is seen whole all the way to where one arrives among its arms, by the flat disc from outside and, nearer, by the march (`deep`).
-  const way = hasWay(state) && (ask.way ?? 'natural') === 'natural' ? throughNow(state, camera, unit, ask, kept) : NO_WAY;
-  const plain = over([0, 0.3], ask.wave) * outsideNow(field.kind, camera, unit);
+  const size = form?.size ?? 1;
+  const way = hasWay(state) && (ask.way ?? 'natural') === 'natural' ? throughNow(state, camera, unit, size, ask, kept) : NO_WAY;
+  // (As today's law has it, by what its life has made of its size and thickness.)
+  const plain = over([0, 0.3], ask.wave) * (form === null || form === undefined ? outsideNow(field.kind, camera, unit) : outsideNow(field.kind, camera, unit, size, thickOf(field.kind, form)));
   const by = way.there <= 0 ? plain : plain + (way.whole - plain) * way.there;
   // (The sheet is leaned as today's law has it: by today's share, which goes as one nears, so that inside the disc nothing is leaned.)
   const seen = leaned(camera, thickOf(field.kind, form), plain);

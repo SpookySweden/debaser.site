@@ -67,7 +67,7 @@ export function drawRails({
     const unbroken = linesIn(state);
     if (moons && truly('trails') && readable) {
       // TRAILS (`trails.ts`): where each moon has just been, once its world is a disc (a ringed giant's data-only ones too).
-      const now = simTime(state), opened = moonsWay(rad);
+      const now = orbitTime(state, k), opened = moonsWay(rad);
       const world = { depth: where.depth, x: px, y: py, z: pz };
       const alone = dataMoonsOf(state.systems, k, p).map((rail) => ({ rail, ink: col, disc: 0 }));
       if (opened > 0) for (const { rail, ink, disc } of [...planet.moons.map((moon) => ({ rail: moon, ink: planetColour(moon.tone * 0.3 + 0.55, k, planet.a), disc: moon.radius })), ...alone]) {

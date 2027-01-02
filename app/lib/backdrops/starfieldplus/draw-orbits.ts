@@ -324,7 +324,7 @@ export function drawOrbit({
   if (truly('trails') && readable) {
     // TRAILS (`trails.ts`): where this world has been, in the place of its whole round.
     if (orbitsShown <= 0 || (orbitOnScreen <= 3 && planet.loose === undefined)) return;
-    const now = simTime(state);
+    const now = orbitTime(state, k);
     placeOnOrbit(planet, now, at);
     const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
     const off = Math.hypot(body.x - camera.x, body.y - camera.y, body.z - camera.z);
