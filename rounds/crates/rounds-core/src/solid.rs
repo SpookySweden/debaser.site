@@ -329,8 +329,10 @@ impl Tie {
 /// Two that touched in the last step, and how hard: the next one begins with it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Touch {
-    /// A body, and another body or what stands still (see `Around::code`).
+    /// A body, and another body or what stands still, by the numbers from `GROUND_FROM` on.
     pub pair: (u32, u32),
+    /// It began in this step.
+    pub fresh: bool,
     points: [Point; 2],
     count: usize,
 }
@@ -343,9 +345,15 @@ struct Point {
 }
 
 impl Touch {
+    /// How hard the two press on each other.
+    pub fn push(&self) -> f32 {
+        self.points[..self.count].iter().map(|p| p.push).sum()
+    }
+
     pub fn checksum(&self, sum: &mut Checksum) {
         let Touch {
             pair,
+            fresh: _,
             points,
             count,
         } = self;
@@ -980,6 +988,7 @@ pub(crate) fn step(
         });
         touches.push(Touch {
             pair,
+            fresh: old.is_none(),
             points: [0, 1].map(|i| Point {
                 id: meet.points[i].1,
                 ..Point::default()

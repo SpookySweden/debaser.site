@@ -444,6 +444,10 @@ pub const THING_HITS: [f32; 8] = [0.5, 5.0, 1.0, 0.3, 1_500.0, 20_000.0, 0.05, 8
 pub const THING_COMES_OFF: [f32; 2] = [-0.5, -1.1];
 /// FlyingFor is only set above this.
 pub const FLIES_FROM: f32 = 0.25;
+/// .collisionThreshold: softer knocks are neither heard nor felt.
+pub const THUD_FROM: f32 = 200_000.0;
+/// PlayerSounds.TouchGround: a landing is heard after this long in the air.
+pub const LANDS_AFTER: f32 = 0.05;
 
 /// DamageBox on the saws: damage, push, how long one flies, and how often (real time).
 pub const SAW_CUTS: [f32; 4] = [55.0, 40_000.0, 0.5, 0.2];
@@ -462,6 +466,8 @@ pub const MOVER_UPRIGHT: f32 = 3.0;
 pub const SMASHER_WIDE: f32 = 1.0;
 /// .speed, and how long the curve is.
 pub const SMASHER_SPEED: f32 = 0.2;
+/// Where on it the smasher is down.
+pub const SMASHER_LANDS: f32 = 0.337_749_6;
 /// When it kills, real time from when it starts (.delay / .speed), and for how long (KillBox.toggleTime).
 pub const SMASHER_KILLS: [f32; 2] = [0.338 / 0.2, 0.3];
 /// Its box, before it is made as long as the smasher: how far down, half wide, half high.

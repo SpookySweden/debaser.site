@@ -9,6 +9,14 @@ export const dynamic = 'force-static';
 const attribute = (value: string | undefined) => (value ?? '').replace(/[^\w.:/-]/g, '');
 const SERVICE = `data-url="${attribute(process.env.NEXT_PUBLIC_SUPABASE_URL)}" data-key="${attribute(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)}"`;
 
+/**
+ * Browsers keep a script for four hours and ask for rounds.wasm anew each time, so after an update an old page met a new
+ * game and misread it. By the commit in their addresses they always belong together (`play.js` hands it on to the game).
+ */
+const VERSION = `?v=${attribute(process.env.DEBASER_BUILD_COMMIT).slice(0, 12) || 'local'}`;
+const MODULES = ['far.js', 'meet.js', 'look.js', 'effects.js', 'grade.js', 'art/arts.js'];
+const IMPORTS = JSON.stringify({ imports: Object.fromEntries(MODULES.map((name) => [`/rounds/${name}`, `/rounds/${name}${VERSION}`])) });
+
 const PAGE = `<!doctype html>
 <html lang="en">
 <head>
@@ -17,8 +25,9 @@ const PAGE = `<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="rounds-service" content="greeting" ${SERVICE}>
 <title>ROUNDS - DEBASER.SITE</title>
-<link rel="stylesheet" href="/rounds/play.css">
-<script type="module" src="/rounds/play.js"></script>
+<link rel="stylesheet" href="/rounds/play.css${VERSION}">
+<script type="importmap">${IMPORTS}</script>
+<script type="module" src="/rounds/play.js${VERSION}"></script>
 </head>
 <body>
 <canvas id="game" aria-label="ROUNDS, the game"></canvas>
@@ -29,6 +38,7 @@ const PAGE = `<!doctype html>
 <button id="alone" type="button">ALONE</button>
 <button id="full" type="button">FULL GAME, 2 PLAYERS HERE</button>
 <button id="online" type="button">FULL GAME, ONLINE</button>
+<small>ROUNDS is a game by Landfall, rebuilt here with their permission.</small>
 </div>
 <div id="invite" hidden>
 <label for="link">Send this link to one person. The game begins when they open it.</label>
