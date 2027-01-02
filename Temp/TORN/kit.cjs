@@ -8,7 +8,7 @@ function open(o = {}) {
   const making = (ask) => { const file = path.join(store, createHash('sha1').update(code + JSON.stringify(ask)).digest('hex')); if (fs.existsSync(file)) return v8.deserialize(fs.readFileSync(file)); const torn = T.makeTorn(ask); fs.writeFileSync(`${file}.${process.pid}`, v8.serialize(torn)); fs.renameSync(`${file}.${process.pid}`, file); return torn; };
   // (HOLES=1: with ONE BLACK HOLE on.)
   if (process.env.HOLES === '1') K.at('cyclical/one-hole-switch').ONE_HOLE.on = true;
-  if (has) { T.TORN.on = o.on ?? process.env.TORN !== '0'; H.tornThread.here = o.here === false ? null : making; }
+  if (has) { T.TORN.on = o.on ?? true; H.tornThread.here = o.here === false ? null : making; }
   const { w = 600, h = 323, minutes = 60, detail = 'high' } = o, LEN = minutes * 60_000, clock = { now: 0 }; S.CYCLICAL_CLOCK.now = S.CYCLICAL_CLOCK.perf = () => clock.now;
   const values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes, detail, cell: 4, moments: 0, spin: 0, drift: 0, flybys: 0 }, env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: K.ground, still: false }, px = new Uint32Array(w * h);
   const sky = (cycle, f) => { clock.now = C.CYCLE_EPOCH + (cycle + f) * LEN; const s = D.omegaEngine.init(env, values); D.omegaEngine.step(s, values, env); const c = s.cosmos;
@@ -18,5 +18,9 @@ function open(o = {}) {
     return it; };
   return { ...K, T, L, H, sky, w, h, LEN, floor: K.ground };
 }
-function sheet(file, cells, cols, w, h, floor, gap = 3) { const rows = Math.ceil(cells.length / cols), W = cols * (w + gap), Hh = rows * (h + gap), b = Buffer.alloc(W * Hh * 3, 70); cells.forEach((px, n) => { for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const p = px[y * w + x] || floor, q = ((Math.floor(n / cols) * (h + gap) + y) * W + (n % cols) * (w + gap) + x) * 3; b[q] = p & 255; b[q + 1] = (p >>> 8) & 255; b[q + 2] = (p >>> 16) & 255; } }); fs.writeFileSync(`${file}.ppm`, Buffer.concat([Buffer.from(`P6 ${W} ${Hh} 255\n`), b])); spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `${file}.ppm`, '-update', '1', file]); fs.rmSync(`${file}.ppm`); }
+function sheet(file, cells, cols, w, h, floor, gap = 3) {
+  const rows = Math.ceil(cells.length / cols), W = cols * (w + gap), all = new Uint32Array(W * rows * (h + gap)).fill(0xff464646);
+  cells.forEach((px, n) => { for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) all[(Math.floor(n / cols) * (h + gap) + y) * W + (n % cols) * (w + gap) + x] = px[y * w + x] || floor; });
+  require('../THE-VIEW/load.cjs').png(file, all, W, rows * (h + gap));
+}
 module.exports = { open, sheet, ROOT };
