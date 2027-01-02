@@ -1,0 +1,24 @@
+// A TRUE ECLIPSE IN THE WHOLE ENGINE, no browser: a galaxy entered as a visitor enters it, the first eclipse of its worlds looked for by where its bodies will stand, that world flown to, and the moment waited for. Nothing is put in line by hand.
+//   node Temp/eclipse/real.cjs <folder> [--from 0.2] [--minute 18] [--off]      (--off: the same pictures with the switch off)
+const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), K = require('../worlds-let-go/kit.cjs'), { rgb } = require('../terrain-readable/film.cjs');
+const out = process.argv[2], opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : Number(process.argv[i + 1]); }, OFF = process.argv.includes('--off'), [W, H] = [600, 323], FACE = { rx: 1, ry: 0, rz: 0, ux: 0, uy: -1, uz: 0, fx: 0, fy: 0, fz: 1 };
+const PLANTS = [['starfieldplus/world-pace.ts', 'export const ONE_TIME = { on: false', 'export const ONE_TIME = { on: true'], ['starfieldplus/terrain/eclipse-switch.ts', 'export const ECLIPSE = { on: false', `export const ECLIPSE = { on: ${!OFF}`]];
+(async () => {
+  fs.mkdirSync(out, { recursive: true }); let found = null; const began = Date.now(), at0 = Date.UTC(2027, 0, 2, 12, opt('minute', 18));
+  for (const from of [opt('from', 0.2), 0.3, 0.4, 0.5, 0.6, 0.7, 0.12, 0.25, 0.35, 0.45, 0.55, 0.65]) {
+    const p = await K.open({ at: at0, from, W, H, plants: PLANTS }).catch((e) => { console.log(`${from}: ${e.message}`); return null; }); if (p === null) continue;
+    const E = p.L('starfieldplus/eclipses.ts'), EC = p.L('starfieldplus/terrain/eclipse.ts'), g = p.g, all = K.worldsOf(p, 400, true).filter(([k, q]) => g.systems[k].planets[q].moons.length > 0), [t, sim] = [g.t, g.simT]; let best = null;
+    for (let dt = 60; dt < 1500 && best === null; dt += 10) { g.t = t + dt; g.simT = sim + dt; for (const [k, q] of all) { const e = E.eclipseOf(g, k, q, g.drawnSize, FACE, 1); if (e === undefined) continue; const d = darkest(EC, e); if (d.left < 0.01 && d.day > 0.9) { best = { k, q, dt, ...d }; break; } } }
+    [g.t, g.simT] = [t, sim]; console.log(`${from}: ${all.length} worlds with moons; ${best === null ? 'none in 25 minutes' : `world ${best.k}:${best.q} in ${best.dt} s, ${(best.left * 100).toFixed(2)} in 100 left`} (${((Date.now() - began) / 1000).toFixed(0)} s)`);
+    if (best !== null) { found = { p, E, EC, ...best }; break; } if (Date.now() - began > 150_000) break;
+  }
+  if (found === null) { console.log('no eclipse found'); process.exit(1); }
+  const { p, E, EC, k, q } = found, g = p.g, t0 = g.t; K.visit(p, [k, q], { look: 30, low: 0 }); console.log(`there, ${(g.t - t0).toFixed(0)} s later; the eclipse in ${(found.dt - (g.t - t0)).toFixed(0)} s`);
+  const shots = []; const shot = (what) => { const e = E.eclipseOf(g, k, q, g.drawnSize, FACE, 1), d = e === undefined ? { left: 1 } : darkest(EC, e); shots.push({ px: p.pixels.slice(), said: `${what}: the darkest place has ${(d.left * 100).toFixed(1)} in 100 of its sun` }); console.log(shots.at(-1).said, p.drawn.key, `ball ${p.drawn.r?.toFixed(0)} cells`, p.drawn.view?.eclipse === undefined ? 'no shadow handed on' : 'shadow handed on'); };
+  const to = (dt) => { const left = (dt - (g.t - t0)) * 1000; if (left > 1500) p.later(left - 1000); p.play(20); };
+  for (const [name, dt] of [['45 s before', -45], ['20 s before', -20], ['at its middle', 0], ['20 s after', 20]]) { to(found.dt + dt); shot(name); }
+  const parts = []; for (const [n, s] of shots.entries()) { const at = { left: (n % 2) * (W + 6), top: (n >> 1) * (H + 6) }; parts.push({ input: rgb(s.px, W, H, 1), raw: { width: W, height: H, channels: 3 }, ...at }, { input: Buffer.from(`<svg width="${s.said.length * 8 + 14}" height="22"><rect width="100%" height="100%" fill="black"/><text x="7" y="16" font-family="monospace" font-weight="bold" font-size="13" fill="white">${s.said}</text></svg>`), ...at }); }
+  await sharp({ create: { width: 2 * W + 6, height: 2 * H + 6, channels: 3, background: '#333' } }).composite(parts).png().toFile(path.join(out, `real${OFF ? '-off' : ''}.png`)); console.log(`${((Date.now() - began) / 1000).toFixed(0)} s`);
+})().catch((e) => { console.log(e.stack); process.exit(1); });
+/** The darkest place of a world, where its shadow's middle meets it: the share left, how much day there is, and where. */
+function darkest(EC, e) { let out = { left: 1, day: 0, at: null }; for (const sun of e) for (const b of sun.before) { const u = [sun.x - b.x, sun.y - b.y, sun.z - b.z], ul = Math.hypot(...u), c = u.map((v) => v / ul), m = b.x * c[0] + b.y * c[1] + b.z * c[2], h = m * m - (b.x ** 2 + b.y ** 2 + b.z ** 2 - 1), s = h >= 0 ? m - Math.sqrt(h) : m, at = [b.x - s * c[0], b.y - s * c[1], b.z - s * c[2]], l = Math.hypot(...at), left = EC.leftAt(e, at[0] / l, at[1] / l, at[2] / l); if (left < out.left) out = { left, day: EC.LEFT.day, at: at.map((v) => v / l) }; } return out; }
