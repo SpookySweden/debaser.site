@@ -709,10 +709,17 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     draw() {
       const deep = way.there * (ARMS.on && way.away !== undefined ? Math.min(way.deep, evenly([Math.log(GIVES.from), Math.log(GIVES.to)], Math.log(Math.max(1e-6, way.away)))) : way.deep);
       const real = SUNS_REAL.on && way.there > 0 ? crowdShare(state, camera, plain) : 0;
+      // GALAXY ARMS, LEVEL FROM OUTSIDE: before the disc begins to give way one can already look along it, where a flat sheet is dim and the march is not: there each dot is the brighter of the two.
+      const fill = ARMS.on && way.there > 0 && share > 0 ? way.there * way.deep * Math.max(0, 1 - deep / way.there / FILLS) : 0;
+      const bare = fill > 0 ? bareOf(pixels, w * h) : null;
       if (deep < 1) {
         // (With the way there, all but a hair of it: that is the kernel's to draw, in half the time.)
         drawDisc(pixels, w, h, seen, own, look.dress, look.heart, way.there > 0 ? Math.min(share, 0.9995) : share, ask.ground);
         if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share * (1 - deep), ask.ground, ask.palette);
+      }
+      if (bare !== null) {
+        hazeNow(bare, w, h, seen, own, look.inks as Inks, look.heart, share * fill, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * fill);
+        brighter(pixels, bare, w * h, ask.ground);
       }
       if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, seen, own, look, share * way.there, 0, ask, real);
       if (deep <= 0 || share <= 0) return;
@@ -768,6 +775,24 @@ function stayed(look: Look, ask: HearthAsk): boolean {
   look.stays = { crowds: job.crowds, of: name, map };
   look.staying = null;
   return true;
+}
+/** ...and that has gone by when so much of the disc's place is the march's. */
+const FILLS = 0.3;
+let bareSheet = new Uint32Array(0);
+/** The picture as it stands before the disc is drawn, kept. */
+function bareOf(pixels: Uint32Array, cells: number): Uint32Array {
+  if (bareSheet.length !== cells) bareSheet = new Uint32Array(cells);
+  bareSheet.set(pixels.length === cells ? pixels : pixels.subarray(0, cells));
+  return bareSheet;
+}
+/** Each dot the brighter of the two, channel by channel (0: nothing there, the page's ground). */
+function brighter(pixels: Uint32Array, other: Uint32Array, cells: number, ground: number): void {
+  for (let i = 0; i < cells; i += 1) {
+    const b = other[i];
+    if (b === 0 || b === pixels[i]) continue;
+    const a = pixels[i] === 0 ? ground : pixels[i];
+    pixels[i] = pixel(Math.max(a & 255, b & 255), Math.max((a >>> 8) & 255, (b >>> 8) & 255), Math.max((a >>> 16) & 255, (b >>> 16) & 255));
+  }
 }
 /** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
 function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk, real = 0): boolean {
