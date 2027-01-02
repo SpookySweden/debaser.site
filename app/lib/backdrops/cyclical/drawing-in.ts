@@ -325,9 +325,7 @@ function massTables(): MassLaw {
 export function fallen(X: number, t: number): number {
   if (t <= 0) return X;
   const { falls, time } = massTables();
-  // (To the power of three halves, by a root: asked for tens of thousands of places a picture.)
-  const share = X / MASS.end;
-  const v = (t / (time * share * Math.sqrt(share))) * FALL_STEPS;
+  const v = (t / (time * (X / MASS.end) ** 1.5)) * FALL_STEPS;
   if (!(v < FALL_STEPS)) return 0;
   const k = Math.floor(v);
   return X * (falls[k] + (falls[k + 1] - falls[k]) * (v - k));

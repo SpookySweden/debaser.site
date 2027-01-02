@@ -121,7 +121,7 @@ const DUSTS = new WeakMap<Cycle, Dust>();
 let gone = { in: new Uint8Array(0), by: new Uint8Array(0) };
 function goneAt(cycle: Cycle, rails: RailState, f: number): { in: Uint8Array; by: Uint8Array } {
   const own = cycle.gooOwn;
-  if (own === undefined) return { in: rails.gooIn, by: cycle.gooBy };
+  if (own === undefined || !COPIES.own) return { in: rails.gooIn, by: cycle.gooBy };
   if (gone.in.length !== own.length) gone = { in: new Uint8Array(own.length), by: new Uint8Array(own.length).fill(BY_HOLE) };
   // (What a hole has ON the map stands at the hole, and is no grain of the haze any more.)
   for (let i = 0; i < own.length; i += 1) gone.in[i] = own[i] <= f || (rails.gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) ? 1 : 0;
