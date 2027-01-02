@@ -1,4 +1,4 @@
-import { LAND, type LandKey } from './fly-the-land';
+import { LAND, isValley, type LandKey } from './fly-the-land';
 
 /**
  * FLY THE LAND: the hand sent for, by the drawing thread alone (`backdrop.worker.ts`). In a file of its own because the switch (`fly-the-land.ts`) is read by every planet's drawer, and what is sent for here leads to nearly all of
@@ -9,6 +9,8 @@ let coming = false;
 export function sendForLand(key: LandKey, say: (words: string) => void): void {
   if (coming) return;
   coming = true;
+  // (THE VALLEY is drawn with the trees of its far woods, `terrain/round/crown-switch.ts`: told before the first of those files is loaded.)
+  if (isValley(key)) (globalThis as { landHasTrees?: boolean }).landHasTrees = true;
   import('./fly-the-land-on').then(
     (its) => {
       LAND.hand = its.makeHand(key, say);
