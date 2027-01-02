@@ -14,7 +14,10 @@ const film = (root) => {
   const dot = dotBy(me, kind, 3);
   for (const z of [1, 4, 13, 24, 44]) { me.S.centreOnDot(me.state.cosmos, dot, z); for (let k = 0; k < 6; k += 1) { me.step(); keep(); } }
   into(me, dot); keep();
-  for (let k = 0; k < 60 && me.state.rung === 'galaxy'; k += 1) { me.act('wheel-out'); for (let j = 0; j < 5; j += 1) me.step(); keep(); }
+  // (A dive arrives at the galaxy as the map has it: in to a sun by the wheel, and out again.)
+  for (let k = 0; k < 45; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); keep(); }
+  for (let k = 0; k < 40; k += 1) { me.step(); keep(); }
+  for (let k = 0; k < 110 && me.state.rung === 'galaxy'; k += 1) { me.act('wheel-out'); for (let j = 0; j < 5; j += 1) me.step(); keep(); }
   for (let k = 0; k < 20; k += 1) { me.step(); keep(); }
   return out;
 };
