@@ -3,11 +3,12 @@
  *  off:    without the switch the door is OMEGA's own, picture for picture, and it asks for nothing of the whole;
  *  sheet:  the way out begins at the map: its own picture as dots on its sheet, from the map's place, is the same picture, cell for cell;
  *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in again one is home, and the picture is OMEGA's own, cell for cell; and so by W;
- *  law:    it comes only from the whole map, and not before the web's first threads or after all has stopped;
+ *  law:    it comes only from the whole map; in the web's own hours only where there is a body of that universe, in the others always;
+ *  fog:    from outside the fog is a ball that wears the map's own picture, gone when it has cleared, and one stands outside through the turn of a cycle;
  *  same:   the kernel lays what the plain sums lay;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel, inks, through
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -16,7 +17,8 @@ const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const PLANTS = {
   shift: ['whole-view.ts', 'at: [chart.x * left, ', 'at: [chart.x * left + 0.002, ', 'sheet'],
   stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
-  late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
+  late: ['whole-journey.ts', '!(out.bodies.failed && out.bodies.asked === state.cosmos.n)', 'true', 'law'],
+  bare: ['whole-fog.ts', 'if (share <= 0) return;', 'if (share <= 2) return;', 'fog'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0] -', '1.003 / UNIT, eye.at[0] -', 'same'],
   through: ['whole-paint.ts', 'if (pc < pp && pc > 0 &&', 'if (false && pc < pp && pc > 0 &&', 'dark'],
   inks: ['whole-paint.ts', 'hairs, warm, cold, tones, light', 'hairs, cold, warm * 2, tones, light', 'same'],
@@ -123,12 +125,33 @@ claim('law', () => {
   near.act('wheel-out');
   near.step(5);
   assert.equal(J.outOf(near.state).pose.k, 0, 'it went out from where the map was not whole');
-  for (const f of [0.05, 0.87]) {
+  const none = atMap();
+  Object.assign(none.out.bodies, { here: null, failed: true, asked: none.state.cosmos.n });
+  none.act('wheel-out');
+  none.step(40);
+  assert.equal(none.out.pose.k, 0, 'it went out to a universe that has no body');
+});
+claim('fog', () => {
+  for (const [f, lit] of [[0.03, true], [0.065, true], [0.88, false]]) {
     const s = atMap(f);
-    s.act('wheel-out');
-    s.step(40);
-    assert.equal(s.out.pose.k, 0, `at ${f} of the hour it went out, where there is no whole`);
+    roll(s, 'wheel-out', 9);
+    assert.ok(s.out.pose.k > 1, `at ${f} of the hour one can't go out`);
+    const { w, h } = s.env, pixels = s.draw(), dark = 0xff050703;
+    const at = (x, y) => pixels[Math.floor(y * h) * w + Math.floor(x * w)];
+    assert.ok([at(0.03, 0.04), at(0.97, 0.04), at(0.03, 0.96)].every((v) => v === dark), `at ${f} there is something beside the ball`);
+    let on = 0;
+    for (let y = Math.floor(h * 0.45); y < h * 0.55; y += 1) for (let x = Math.floor(w * 0.47); x < w * 0.53; x += 1) on += pixels[y * w + x] !== dark ? 1 : 0;
+    assert.equal(on > 100, lit, `at ${f} the ball is ${lit ? 'not there' : 'there'}`);
   }
+  // Through the turn of a cycle.
+  const s = atMap(0.95);
+  roll(s, 'wheel-out', 9);
+  const was = s.state.cosmos.n;
+  s.at(1.02);
+  s.step(30);
+  assert.equal(s.state.cosmos.n, was + 1, 'the cycle did not turn');
+  assert.ok(s.out.pose.k > 1, 'the turn of the cycle sent one home');
+  assert.ok(s.draw().some((v) => (v & 255) > 120), 'the next opening is dark from outside');
 });
 claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };

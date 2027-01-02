@@ -3,6 +3,7 @@ import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-whe
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import { WIDTH, widthAt } from './cosmology';
+import { shownScale } from './darkmatter';
 import { darkAt } from './drawing-in';
 import { ONE_CENTRE } from './ending-switch';
 import type { OmegaState } from './dive';
@@ -11,6 +12,7 @@ import { charted, fitBox, SURVEY_ACTION } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
+import { fogAt, layFog } from './whole-fog';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
 import { ease, eyeOf, farOf, layerAt, mapAt, newPose, rolledIn, turned, VIEW, webAt, type Chart, type Free, type Pose } from './whole-view';
 import { WHOLE, WHOLE_ACROSS, WHOLE_ON, WHOLE_WAITS } from './whole-words';
@@ -36,8 +38,11 @@ const PACE = {
 };
 /** The growth in a file against the map's own (as the true map's tables have it: `true-map.ts`). */
 const GROWS = 2;
-/** The minutes of the hour there is a whole to be seen: from the web's first threads till all has stopped. */
-export const SEEN = { from: 4.8, to: 50, /** With the one dark inside it (`?ending=1`): until the last of it is in. */ dark: 51 };
+/**
+ * ONE MAY STAND OUTSIDE THROUGH A WHOLE CYCLE. The body of matter is asked for from `web` on, as its fog begins to clear (`whole-fog.ts`), until nothing is left: by `gone`, over the last of it, where no one dark has taken it all in (`?ending=1`). After that it is
+ * black, then the crunch and the next opening are the map's own picture again. (Minutes of the hour.)
+ */
+export const SEEN = { web: 4.6, fades: 49.5, gone: 51 };
 
 type Out = {
   bodies: Bodies;
@@ -52,17 +57,23 @@ type Out = {
   rests: number;
   sheet: Sheet | null;
   sheetAge: number;
+  /** The map's own picture, for the fog to wear. */
+  skin: Uint32Array;
   picture: Picture;
   /** What the last picture showed. */
   of: string;
 };
 const OUTS = new WeakMap<OmegaState, Out>();
-const newOut = (): Out => ({ bodies: newBodies(), pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, picture: newPicture(), of: '' });
+const newOut = (): Out => ({ bodies: newBodies(), pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, skin: new Uint32Array(0), picture: newPicture(), of: '' });
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
 const away = (out: Out): boolean => out.pose.k > 0 || out.to > 0;
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
-const inHour = (minute: number): boolean => minute >= SEEN.from && minute <= (ONE_CENTRE.on ? SEEN.dark : SEEN.to);
+const inHour = (minute: number): boolean => minute >= SEEN.web && minute < SEEN.gone;
+/** Whether there is something to stand outside of: the web's own hours need the body of this universe, the others the map's picture alone. */
+const stands = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || !(out.bodies.failed && out.bodies.asked === state.cosmos.n);
+/** Whether all that is to be seen now is here. */
+const readyNow = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || out.bodies.here?.n === state.cosmos.n;
 
 export function chartOf(state: OmegaState, env: EngineEnv): Chart {
   const { x0, y0, bw, bh } = fitBox(env.w, env.h, env.solids);
@@ -124,10 +135,9 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`.)
   if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
-  const minute = minuteOf(state);
   // (The address asks for it, so it is fetched at once, and is there by the time one has rolled so far.)
   if (out.bodies.asked < 0 && out.rests <= PACE.rests) askBody(out.bodies, state.cosmos.n);
-  if (!charted(state) || !inHour(minute)) {
+  if (!charted(state) || !stands(state, out)) {
     if (past && !charted(state)) atHome(out);
     else if (past) goHome(out, still, farOf(chartOf(state, env).per, freeOf(env).high));
     else out.rests += 1;
@@ -140,7 +150,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   const chart = chartOf(state, env);
   const far = farOf(chart.per, freeOf(env).high);
-  const ready = out.bodies.here?.n === state.cosmos.n;
+  const ready = readyNow(state, out);
   out.come = !ready ? 0 : still ? 1 : Math.min(1, out.come + 1 / PACE.comes);
   let { k } = out.pose;
   if (out.home !== null) {
@@ -214,8 +224,28 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const dark = ease(k / Math.log(1.35));
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
   const body = out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null;
-  const grown = GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f);
-  laidOn(out.picture, pixels, w, h, { body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: eyeOf(chart, out.pose, h, freeOf(env), wideAt(state), body?.off), layer: layerAt(k), lit: litAt(state), left: state.cosmos.rails.potentialLeft, light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  const { f } = state.cosmos.rails;
+  const grown = GROWS * movesAt(state.cosmos.n, f);
+  const eye = eyeOf(chart, out.pose, h, freeOf(env), wideAt(state), body?.off);
+  // (Nothing of the web in the fog, nor once it is all gone.)
+  const minute = f * 60;
+  const webs = !inHour(minute) ? 0 : ONE_CENTRE.on ? 1 : 1 - ease((minute - SEEN.fades) / (SEEN.gone - SEEN.fades));
+  laidOn(out.picture, pixels, w, h, { body, grown, dark: body === null ? null : darkNow(state, body, grown), eye, layer: layerAt(k), lit: litAt(state), left: state.cosmos.rails.potentialLeft, light: webAt(k) * ease(out.come) * webs, sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  const fog = fogAt(f) * webAt(k);
+  if (fog <= 0) return;
+  // (The map's picture of this very moment: what the fog's skin wears. It is boiling, so it is drawn for every picture.)
+  if (out.skin.length !== w * h) out.skin = new Uint32Array(w * h);
+  out.skin.fill(0);
+  omegaDoor.render(state, values, out.skin, palette, { ...env, pointer: null });
+  layFog(pixels, w, h, eye, body?.off ?? [0, 0], out.skin, skinOf(state, env, chart), fog, ground);
+}
+
+/** How the map's picture stands while the universe opens or draws into one (`drawChart` in `survey.ts`): it stays fitted till it is smaller than that by itself, about the window's middle, and goes round on every side. */
+function skinOf(state: OmegaState, { w, h }: EngineEnv, chart: Chart): Chart {
+  const scale = shownScale(state.cosmos.rails.f);
+  if (scale >= 1) return chart;
+  const { cam } = state.cosmos.root;
+  return { x: cam.x - W / 2, y: cam.y - H / 2, per: Math.min(chart.per, Math.max(w / W, h / H) * scale) };
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);
@@ -227,7 +257,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (name === WHOLE.on) return;
   const still = env.still === true;
   if (!away(out)) {
-    if (!OUTWARD.has(name) || !charted(state) || !inHour(minuteOf(state)) || out.bodies.failed) return omegaDoor.action?.(state, name, values, env);
+    if (!OUTWARD.has(name) || !charted(state) || !stands(state, out)) return omegaDoor.action?.(state, name, values, env);
     if (EVEN_WHEEL.on) {
       // (What was rolled before this one is none of its business.)
       wheelStep();
@@ -271,10 +301,10 @@ export const wholeEngine: Engine<OmegaState> = {
     const out = OUTS.get(state);
     if (out === undefined) return had;
     // (At the whole map: that there is a way on, where there is one now.)
-    if (!away(out)) return charted(state) && !out.bodies.failed && inHour(minuteOf(state)) ? [...had, { id: WHOLE_ON, label: 'ON', value: 1, most: 1, quiet: true }] : had;
+    if (!away(out)) return charted(state) && stands(state, out) ? [...had, { id: WHOLE_ON, label: 'ON', value: 1, most: 1, quiet: true }] : had;
     const { per } = chartOf(state, env);
     const across = (freeOf(env).high / per) * Math.exp(out.pose.k);
-    return [...had, { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(across * 100)), most: 1000, quiet: true }, { id: WHOLE_WAITS, label: 'WAITS', value: out.bodies.here?.n === state.cosmos.n ? 0 : 1, most: 1, quiet: true }];
+    return [...had, { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(across * 100)), most: 1000, quiet: true }, { id: WHOLE_WAITS, label: 'WAITS', value: readyNow(state, out) ? 0 : 1, most: 1, quiet: true }];
   },
   marks: (state, values, env) => {
     const marks = omegaDoor.marks?.(state, values, env);
