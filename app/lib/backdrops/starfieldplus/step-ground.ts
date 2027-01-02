@@ -17,7 +17,7 @@ import { ONE_TIME } from './world-pace';
 import { ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
-const GROUND_DAY = 600;
+const GROUND_DAY = 600; /* REAL D9 */
 /**
  * How long a world's day is with time at its own pace (`day`, seconds), and the power (`slowing`) TERRAIN's ease is raised to over one planet, so that at the bottom its day takes GROUND_DAY: its day at full
  * speed is the sun's round of its sky (its own turning with its year's taken off or added), or the stars' if that is
@@ -45,7 +45,7 @@ const GAS_TURN = 0.245;
 const ROCK_TURN = 0.09;
 
 /** H4: the lowest the wheel takes the terrain camera, in radii over the ground (TERRAIN's floor until T6's SURFACE). */
-export const TERRAIN_FLOOR = 0.003;
+export const TERRAIN_FLOOR = 0.003; /* REAL E6 */
 /** H3: a SHIFT drag across the screen's half-height turns the view this many radians. */
 const TERRAIN_TURN = 1.6;
 /** H3: one arrow press pans this many screen heights of ground. */

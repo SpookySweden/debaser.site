@@ -64,7 +64,7 @@ export function darknessAt(hour: number, night: NightData): number {
 }
 
 export const HOUR_MS = 3_600_000;
-export const DAY_MS = 24 * HOUR_MS;
+export const DAY_MS = 24 * HOUR_MS; /* REAL F10 */
 
 // The world's calendar, as saved: when this world began (a real-life date and time, in ms like Date.now()), how
 // long it has rested since (been closed, or waited for the real clock: see DayClock.rest), and how many whole days

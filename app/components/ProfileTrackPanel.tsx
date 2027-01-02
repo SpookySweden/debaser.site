@@ -6,6 +6,7 @@ import type { ProfileElement } from '../lib/profile/elements';
 import type { PublicProfile } from '../lib/profile/types';
 import { PLATE, PLATE_MAIN, PLATE_MEDIUM, PLATE_PRESSED } from '../lib/ui/controls';
 import { setAutoplayChoice, type ProfileAutoplay } from '../lib/profile/use-profile-autoplay';
+import SongName from './SongName';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { explain } from '../lib/ui/explain';
 
@@ -41,8 +42,8 @@ export default function ProfileTrackPanel({ profile, element, owner, autoplay }:
 
       {/* The readout, in the player's own colours: it is the same shelf, one track over. */}
       <div className="mt-1 frame bg-hardware px-2 py-1">
-        <p className="truncate text-key font-bold text-acid">
-          {element === undefined ? 'NONE YET' : element.title}
+        <p className="truncate text-key font-bold text-acid" data-apple-in="profile">
+          {element === undefined ? 'NONE YET' : <SongName title={element.title} src={element.src} cut />}
         </p>
         {/* On the Black readout, so the bar ink: the quiet ink is Nigrosine here, 1.18:1 on Black.
             The credit only: an empty slot is the one line above. */}

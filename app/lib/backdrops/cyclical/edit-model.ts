@@ -47,21 +47,21 @@ export const UNITS = {
   /** A universe distance in astronomical units (Earth to the Sun): the nearest planets sit about 1 AU out. */
   auPerUnit: AU,
   /** A planet's or moon's size in Earths: the gas line (0.36) is 4.5 Earths, the biggest (0.89) Jupiter's 11. */
-  earthsPerRadius: 12.5,
+  earthsPerRadius: 12.5, /* REAL D3 D5 E9 */
   /** A sun's or black hole's size in the Sun's: a sun of mass 1 is 0.97 of the Sun's. */
   sunRadiiPerRadius: 1,
   /** A sun's or black hole's mass in Suns: the universe's mass unit is the Sun's. */
   sunsPerMass: 1,
   /** A planet's or moon's mass in Earths, on the simulation's own scale (its pull on its moons). */
-  earthsPerMass: 100,
+  earthsPerMass: 100, /* REAL D4 */
   /** Years per second of simulation time at TIME 1 (from Kepler with the distance scale): about 11.3 seconds a year. */
-  yearsPerSecond: (AU ** 1.5 * KEPLER) / (2 * Math.PI),
+  yearsPerSecond: (AU ** 1.5 * KEPLER) / (2 * Math.PI), /* REAL D7 */
   /** Kilometres a second per universe distance a second (1 AU a year is 4.74 km/s). */
   kmsPerSpeed: (AU / ((AU ** 1.5 * KEPLER) / (2 * Math.PI))) * 4.740_47,
 } as const;
 
 /** A sun's surface temperature in kelvin from the sky's heat (0 cool red, 1 hot blue): 3,200 K to 14,080 K. */
-export const kelvinOf = (heat: number): number => Math.round(3200 * 4.4 ** heat * 1e6) / 1e6; // rounded so the hottest is 14080, not a hair over
+export const kelvinOf = (heat: number): number => Math.round(3200 * 4.4 ** heat * 1e6) / 1e6; // rounded so the hottest is 14080, not a hair over /* REAL D15 */
 export const heatOfKelvin = (kelvin: number): number => Math.log(kelvin / 3200) / Math.log(4.4);
 /** The Sun's surface, for brightness. */
 const SUN_KELVIN = 5772;
@@ -84,7 +84,7 @@ export const MASS_PER_RADIUS = 4;
 /** A black hole's reach when it swallows, times its size (`nbody.ts`'s default). */
 export const HOLE_REACH = 2.2;
 /** A black hole's size from its mass: STARFIELDPLUS's own hole (mass 25, size 1.2), by the cube root. */
-export const holeRadiusOf = (mass: number): number => Math.max(0.2, Math.min(6, 1.2 * Math.cbrt(mass / 25)));
+export const holeRadiusOf = (mass: number): number => Math.max(0.2, Math.min(6, 1.2 * Math.cbrt(mass / 25))); /* REAL D14 */
 /** A sun gone white dwarf keeps this share of its mass and this share of its size (`powers.ts`, `massOf`, `sunRadiusOf`). */
 const DWARF_MASS = 0.6;
 const DWARF_SIZE = 0.3;
@@ -305,6 +305,46 @@ export function bookNow({ book }: EditState): () => void {
     for (const [id, one] of was.fell) fell.set(id, one);
     for (const id of was.lit) lit.add(id);
   };
+}
+
+/** BODY EDITOR B10: the book of system `k` as plain data, for a saved scene: what was held, set by hand and forced. */
+export type KeptBook = { k: number; held: [string, Held][]; own: string[]; forced: string[]; hand: string[][]; heat: [string, number][]; fell: [string, BodyType, number][]; lit: string[] };
+/** Every book of `systems` with anything in it. */
+export function booksOut(systems: readonly StarSystem[]): KeptBook[] {
+  const out: KeptBook[] = [];
+  for (const [k, { held, own, forced, hand, heat, fell, lit }] of books.get(systems) ?? []) {
+    const one: KeptBook = { k, held: [...held], own: [...own], forced: [...forced], hand: [...hand].filter(([, rows]) => rows.size > 0).map(([id, rows]) => [id, ...rows]), heat: [...heat], fell: [...fell].map(([id, { type, r }]) => [id, type, r]), lit: [...lit] };
+    if (Object.values(one).some((list) => Array.isArray(list) && list.length > 0)) out.push(one);
+  }
+  return out;
+}
+/** Every book of `systems` empty again: nothing held, nothing set by hand. */
+export function clearBooks(systems: readonly StarSystem[]): void {
+  for (const { held, own, forced, hand, heat, fell, lit } of books.get(systems)?.values() ?? []) for (const kept of [held, own, forced, hand, heat, fell, lit]) kept.clear();
+}
+/** System `k` read as the universe made it, now that it is so: what its card marks and `[ RESET ]` go by, whatever is put on it after. */
+export function readMade(systems: readonly StarSystem[], all: readonly SystemBodies[], k: number): void {
+  if (systems[k] !== undefined && all[k] !== undefined) makeEditState(systems, all, k);
+}
+const HELDS: readonly string[] = ['mass', 'radius', 'density'] satisfies Held[];
+const HANDS: readonly string[] = [...HELDS, 'kelvin', 'type'];
+const TYPES: readonly string[] = ['star', 'dwarf', 'hole', 'rock', 'ice', 'gas', 'metal', 'anomaly'] satisfies BodyType[];
+/** One of `booksOut`'s put in the book of its system (read already: `readMade`); what is none is left out. */
+export function bookIn(systems: readonly StarSystem[], raw: unknown): void {
+  if (typeof raw !== 'object' || raw === null) return;
+  const from = raw as Record<string, unknown>;
+  const book = typeof from.k === 'number' ? books.get(systems)?.get(from.k) : undefined;
+  if (book === undefined) return;
+  const listOf = (key: string): unknown[] => (Array.isArray(from[key]) ? (from[key] as unknown[]) : []);
+  const rows = (key: string): unknown[][] => listOf(key).filter((row): row is unknown[] => Array.isArray(row) && typeof row[0] === 'string');
+  const words = (key: string): string[] => listOf(key).filter((id): id is string => typeof id === 'string');
+  for (const [id, one] of rows('held')) if (HELDS.includes(one as string)) book.held.set(id as string, one as Held);
+  for (const id of words('own')) book.own.add(id);
+  for (const id of words('forced')) book.forced.add(id);
+  for (const [id, ...set] of rows('hand')) book.hand.set(id as string, new Set(set.filter((row): row is HandRow => HANDS.includes(row as string))));
+  for (const [id, one] of rows('heat')) if (typeof one === 'number' && Number.isFinite(one)) book.heat.set(id as string, one);
+  for (const [id, type, r] of rows('fell')) if (TYPES.includes(type as string) && typeof r === 'number' && r > 0) book.fell.set(id as string, { type: type as BodyType, r });
+  for (const id of words('lit')) book.lit.add(id);
 }
 
 /** Whether anything differs from the rails (an edited, added or removed body). */
@@ -534,6 +574,8 @@ export type RowKey =
   /** BODY EDITOR B9: `[ LET LOOSE ]`; `[ BLOW UP ]` and `[ REMOVE ]`. */
   | 'rails'
   | 'end'
+  /** BODY EDITOR B9: what it goes round: its sun, or a heavier world. */
+  | 'circles'
   | 'gravity'
   | 'escape'
   /** Not a row: the `[ HOLD ]` key's word (BODY EDITOR B5). */
@@ -590,7 +632,7 @@ export const AS_MADE = 'made';
 export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string; /** Why a sun is as it is, from its record (`why.ts`); shown at `?why=1`. */ why?: string };
 
 const GROUP_OF: Partial<Record<RowKey, Group>> = {
-  speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', spin: 'motion', day: 'motion', axis: 'motion',
+  speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', circles: 'motion', spin: 'motion', day: 'motion', axis: 'motion',
   air: 'surface', rings: 'surface', moons: 'surface', warmth: 'surface',
 };
 
@@ -1035,12 +1077,14 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push({ key: 'round', label: 'ORBIT', tip: 'A CIRCLE FROM WHERE IT IS, OR NO ORBIT AT ALL', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: ROUND_KEY, group: 'motion' });
     if (!b.loose) rows.push({ key: 'rails', label: 'ITS RAILS', tip: 'ON ITS RAILS IT KEEPS TO ITS ORBIT', unit: '', kind: 'key', value: 0, text: 'ON', min: 0, max: 0, step: 0, options: RAILS_KEY, group: 'motion' });
   }
+  const hosts = hostsOf(state, b);
+  if (hosts.length > 1) rows.push(choice('circles', 'GOES ROUND', 'ITS SUN, OR A HEAVIER WORLD THAT CAN HOLD IT', hosts, b.parent as string));
   const world = b.role === 'planet' || b.role === 'moon';
   const asMade = madeList(state).find((r) => r.id === b.id);
   if (world && !big && (b.air > 0 || asMade?.air)) rows.push(range('air', 'AIR', 'HOW THICK ITS AIR IS, AS A SHARE OF ITS SIZE', '%', b.air * 100, 0, 20, 0.1));
   if (b.role === 'planet' && !big && (b.rings || b.type === 'gas' || asMade?.rings)) rows.push({ ...choice('rings', 'RINGS', 'A RING ROUND IT', SWITCH, b.rings ? 'on' : 'off'), kind: 'switch' });
   if (b.role === 'planet') {
-    const moons = state.bodies.filter((m) => m.parent === b.id).length;
+    const moons = state.bodies.filter((m) => m.parent === b.id && m.role === 'moon').length;
     rows.push({ key: 'moons', label: 'MOONS', tip: 'ADD ONE FURTHER OUT, OR TAKE AWAY THE OUTERMOST', unit: '', kind: 'count', value: moons, text: String(moons), min: 0, max: MOST_MOONS, step: 1, group: 'surface' });
   }
   // BODY EDITOR B9: the end of it. (A sun is not taken away: its worlds would have nothing to go round and no card to say so.)
@@ -1123,6 +1167,8 @@ function changedFrom(state: EditState, b: EditBody, made: EditBody, row: Row): b
       return differs(b.air, made.air);
     case 'rings':
       return b.rings !== made.rings;
+    case 'circles':
+      return b.parent !== made.parent;
     case 'moons':
       return row.value !== madeList(state).filter((m) => m.parent === b.id).length;
     case 'speed':
@@ -1135,6 +1181,7 @@ function changedFrom(state: EditState, b: EditBody, made: EditBody, row: Row): b
       const o = made.orbit;
       const el = elementsOf(state, b);
       if (o === null || el === null) return false;
+      if (b.parent !== made.parent) return true;
       if (!(el.a < Infinity) || el.e >= 1) return true;
       const tipped = differs(1, dot(facing(el.p, el.q), orbitFacing(o)));
       const size = differs(el.a, o.a);
@@ -1153,6 +1200,8 @@ function changedFrom(state: EditState, b: EditBody, made: EditBody, row: Row): b
 /** Whether `[ AS MADE ]` can put a changed row back: nothing worked out, and no speed or aim once loose. */
 function canPutBack(state: EditState, b: EditBody, made: EditBody, row: Row): boolean {
   if (row.kind === 'worked' || row.kind === 'count') return false;
+  // (Round another world its own orbit is no measure: GOES ROUND puts all of it back.)
+  if (b.parent !== made.parent && row.key !== 'circles' && GROUP_OF[row.key] === 'motion' && row.key !== 'spin' && row.key !== 'axis') return false;
   if (row.key === 'speed' || row.key === 'heading' || row.key === 'climb') return !b.loose && b.orbit !== null && made.orbit !== null;
   return true;
 }
@@ -1208,10 +1257,12 @@ export function cardOf(state: EditState, id: string): Card | null {
   // (ROCK or ICE pressed by hand changes its stuff, never its ground: said, so the key is seen to have done something.)
   if ((b.type === 'rock' || b.type === 'ice') && b.role === 'planet' && b.type !== madeOf(state, b)?.type) parts.push(`MADE OF ${b.type === 'ice' ? 'ICE' : 'ROCK'}`);
   if (b.role === 'moon') parts.push('MOON');
-  const moons = state.bodies.filter((m) => m.parent === b.id).length;
+  const moons = state.bodies.filter((m) => m.parent === b.id && m.role === 'moon').length;
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);
   if (b.role === 'added') parts.push('ADDED');
   parts.push(b.loose ? 'LOOSE' : b.parent === null ? 'STILL' : 'ON RAILS');
+  const host = b.role === 'planet' ? find(state, b.parent) : undefined;
+  if (host?.role === 'planet') parts.push(`ROUND ${shortName(state, host)}`);
   return { id: b.id, name: b.name, line: parts.join(' · '), loose: b.loose, rows: rowsOf(state, id), ...(state.book === undefined ? {} : isHole(b) ? (state.book.fell.has(id) ? { link: FELL_IN } : {}) : { link: LINKS[heldOf(state, id) ?? 'rule'] }) };
 }
 
@@ -1270,6 +1321,65 @@ function refitChildren(bodies: EditBody[], parent: EditBody, time: number): void
   for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, parent.m, time);
 }
 
+/* BODY EDITOR B9, GOES ROUND. Two deep and no deeper: a world that goes round another has none going round it but its moons. */
+
+/** How far out a world's own reach: the farthest point of its farthest moon's orbit, or its rings' edge. */
+function reachesTo(state: EditState, b: EditBody): number {
+  const out = (m: EditBody): number => Math.max(length(sub(m, b)), !m.loose && m.orbit !== null ? m.orbit.a * (1 + m.orbit.e) : 0) + m.r;
+  return state.bodies.reduce((far, m) => (m.parent === b.id && m.role === 'moon' ? Math.max(far, out(m)) : far), b.r * 2.2);
+}
+/** How far from `host` world `b` is set to go round it: clear of the moons and rings of both. */
+const standOff = (state: EditState, b: EditBody, host: EditBody): number => 1.2 * (reachesTo(state, host) + reachesTo(state, b));
+/** The share of the space round a world where it outpulls its sun (its Hill radius) that what goes round it the way it goes itself can keep to for good. */
+const KEEPS = 0.49; /* REAL D17 */
+/** How many times as heavy a world has to be to hold another: nearer alike, neither goes round the other. */
+const HEAVIER = 2;
+/** How many heavier worlds are offered. */
+const MOST_HOSTS = 4;
+const shortName = (state: EditState, b: EditBody): string => b.name.replace(state.name, '').trim() || b.name;
+
+/** What world `b` can go round: its sun, and the heaviest worlds that can hold it there against that sun. Empty: it has no such row (a sun, a moon, a world that is one's host itself). */
+function hostsOf(state: EditState, b: EditBody): { value: string; label: string }[] {
+  const suns = state.bodies.filter((one) => one.role === 'sun');
+  const sun = suns[0];
+  if (b.role !== 'planet' || heavy(b) || suns.length !== 1 || sun === undefined || state.bodies.some((one) => one.parent === b.id && one.role === 'planet')) return [];
+  const holds = (host: EditBody): boolean => {
+    if (host.id === b.parent) return true;
+    if (host.role !== 'planet' || host.id === b.id || heavy(host) || host.parent !== sun.id || !(host.m >= HEAVIER * b.m)) return false;
+    const el = elementsOf(state, host);
+    return el !== null && el.e < 1 && el.a < Infinity && standOff(state, b, host) < KEEPS * el.a * (1 - el.e) * Math.cbrt(host.m / (3 * sun.m));
+  };
+  const worlds = state.bodies.filter((host) => host.role === 'planet' && holds(host)).sort((one, two) => Number(two.id === b.parent) - Number(one.id === b.parent) || two.m - one.m).slice(0, MOST_HOSTS);
+  return [{ value: sun.id, label: 'ITS SUN' }, ...worlds.sort((one, two) => state.bodies.indexOf(one) - state.bodies.indexOf(two)).map((host) => ({ value: host.id, label: shortName(state, host) }))];
+}
+
+/** Body `b` of `state` (its bodies its own copies) set going round `to`, its moons with it: round a world on a circle in that one's plane, on the side it stands on; round its sun again, on the orbit it was made with. Null: it can't. */
+function goRound(state: EditState, b: EditBody, to: string): EditState | null {
+  const host = state.bodies.find((one) => one.id === to);
+  if (host === undefined || b.parent === to) return null;
+  const was = { ...b };
+  if (host.role === 'sun') {
+    const made = madeOf(state, b);
+    if (made === undefined || made.orbit === null) return null;
+    Object.assign(b, { parent: to, loose: false }, madeRail(state, made, host));
+  } else {
+    const away = standOff(state, b, host);
+    const el = elementsOf(state, host);
+    if (el === null) return null;
+    const up = facing(el.p, el.q);
+    const from = sub(b, host);
+    const flat = sub(from, scale(up, dot(from, up)));
+    const out = length(flat) > 1e-9 ? unit(flat) : el.p;
+    const go = scale(cross(up, out), Math.sqrt((G * host.m) / away));
+    Object.assign(b, { parent: to, loose: false, x: host.x + out.x * away, y: host.y + out.y * away, z: host.z + out.z * away, vx: host.vx + go.x, vy: host.vy + go.y, vz: host.vz + go.z });
+    refitOrLoosen(b, host, host.m, state.time);
+  }
+  // (Those on their rails are put where these have them; a loose moon keeps its place beside it.)
+  placeAll(state.bodies as EditBody[], state.time);
+  for (const m of state.bodies as EditBody[]) if (m.parent === b.id && m.loose) Object.assign(m, { x: m.x + b.x - was.x, y: m.y + b.y - was.y, z: m.z + b.z - was.z, vx: m.vx + b.vx - was.vx, vy: m.vy + b.vy - was.vy, vz: m.vz + b.vz - was.vz });
+  return state;
+}
+
 /** `[ LET LOOSE ]` (BODY EDITOR B2's fifth reason; its key comes with B9): body `id` off its rails, where it is, moving as it was. */
 export function letLoose(state: EditState, id: string): EditState {
   const bodies = copyBodies(state);
@@ -1297,7 +1407,8 @@ function soiled(state: EditState): EditState {
   return { ...state, bodies: state.bodies.map((b) => (soilOf(b, sun) === b.soil ? b : { ...b, soil: soilOf(b, sun) })) };
 }
 function soilOf(b: EditBody, sun: EditBody): EditBody['soil'] {
-  if (b.soil === undefined || b.loose || b.orbit === null || sun.loose || (b.soil.starDistance === b.orbit.a && b.soil.heat === sun.heat)) return b.soil;
+  // (Round another world it stands as far from the sun as that one does, not as from that one.)
+  if (b.soil === undefined || b.loose || b.orbit === null || b.parent !== sun.id || sun.loose || (b.soil.starDistance === b.orbit.a && b.soil.heat === sun.heat)) return b.soil;
   return { ...b.soil, starDistance: b.orbit.a, heat: sun.heat };
 }
 
@@ -1322,13 +1433,24 @@ function edit(state: EditState, id: string, key: RowKey, value: number | string 
   const parent = b.parent === null ? undefined : bodies.find((one) => one.id === b.parent);
   const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
   if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
+  if (key === 'circles') return goRound(next, b, String(value)) ?? state;
   if (key === 'end') {
-    if (b.role !== 'sun') return { ...next, bodies: bodies.filter((one) => one.id !== id && one.parent !== id) };
+    if (b.role !== 'sun') {
+      // (A world that went round it is let go; its moons go with it.)
+      const sun = bodies.find((one) => one.role === 'sun');
+      for (const one of bodies) if (one.parent === id && one.role === 'planet' && sun !== undefined) {
+        loosen(one);
+        one.parent = sun.id;
+      }
+      return { ...next, bodies: bodies.filter((one) => one.id !== id && one.parent !== id) };
+    }
     for (const c of bodies) {
       if (c.parent !== id) continue;
       const out = unit(sub(c, b));
       [c.vx, c.vy, c.vz] = [c.vx + out.x * NOVA_KICK, c.vy + out.y * NOVA_KICK, c.vz + out.z * NOVA_KICK];
       for (const moon of bodies) if (moon.parent === c.id) [moon.vx, moon.vy, moon.vz] = [moon.vx + out.x * NOVA_KICK, moon.vy + out.y * NOVA_KICK, moon.vz + out.z * NOVA_KICK];
+      // (And the moons of a world that goes round this one.)
+      for (const moon of bodies) if (bodies.some((w) => w.role === 'planet' && w.parent === c.id && w.id === moon.parent)) [moon.vx, moon.vy, moon.vz] = [moon.vx + out.x * NOVA_KICK, moon.vy + out.y * NOVA_KICK, moon.vz + out.z * NOVA_KICK];
       loosen(c);
     }
     loosen(b);
@@ -1562,6 +1684,10 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       else loosen(b);
       return onMadeRail({ ...next, bodies: placeAll(bodies, state.time) }, id, made);
     }
+    case 'circles': {
+      const next = { ...state, bodies: copyBodies(state) };
+      return goRound(next, next.bodies.find((b) => b.id === id) as EditBody, made.parent as string) ?? state;
+    }
     case 'speed':
     case 'heading':
     case 'climb': {
@@ -1695,7 +1821,7 @@ const heavyKind = (type: BodyType): boolean => type === 'star' || type === 'dwar
 /** Adds moons further out or takes the outermost away until the planet has `count`. */
 function setMoons(state: EditState, planet: EditBody, count: number): EditState {
   let bodies = state.bodies as EditBody[];
-  const moonsOf = () => bodies.filter((m) => m.parent === planet.id);
+  const moonsOf = () => bodies.filter((m) => m.parent === planet.id && m.role === 'moon');
   let added = state.added;
   while (moonsOf().length > count) {
     const moons = moonsOf();

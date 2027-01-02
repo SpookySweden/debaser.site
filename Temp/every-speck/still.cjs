@@ -5,6 +5,7 @@ const ways = (rest.find((a) => /^[\d,]+$/.test(a)) ?? '1000,100,20').split(',').
 /** One engine's pictures, in a process of its own: two in one share a clock, and the clouds of the first stood still. */
 async function one(what) {
   const T = stand(which, { on: what === 'new', times: true }); if (what === 'new') for (const [k, v] of set) T.A.ANY_SUN[k] = Number(v);
+  T.off(6000, 150); // (Its suns are there, and not still coming in.)
   for (const ly of ways) {
     T.off(ly); const b = T.shown(); await sharp(b, { raw: { width: W, height: H, channels: 4 } }).resize(W * 2, H * 2, { kernel: 'nearest' }).png().toFile(fileOf(what, ly));
     let lit = 0, all = 0; for (let i = 0; i < b.length; i += 4) { const v = Math.max(b[i], b[i + 1], b[i + 2]); all += v; if (v > 24) lit += 1; }

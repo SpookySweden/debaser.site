@@ -13,8 +13,8 @@ import { H, W, type Cycle, type HolePlaces, type RailState } from './rails';
  * `gatherBand` before the web is drawn says which galaxies the web leaves to it (`BANDED`); `paintBand` after. Pure: no clock, no random (`luck` is seeded by the galaxy).
  */
 
-/** How wide the way in is, in map widths: it grows with the dark, up to `most`. */
-const WIDE = { from: 0.022, by: 0.36, most: 0.115 };
+/** How wide the way in is, in map widths: it grows with the dark, up to `most`; and it is never more than `left` of the way from the edge to the last place, so that the inner part of what is left stays as it was to the end, with every step before it in its order. */
+const WIDE = { from: 0.03, by: 0.62, most: 0.19, left: 0.62 };
 /** Where together is counted: squares of the map. */
 const [GW, GH] = [200, 100];
 let counts = new Float32Array(GW * GH);
@@ -44,7 +44,7 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
     [which, steps, flares, outX, outY] = [new Int32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
   } else flags.fill(0);
   counts.fill(0);
-  const wide = Math.min(WIDE.most, WIDE.from + WIDE.by * reach);
+  const wide = Math.max(0.006, Math.min(WIDE.most, WIDE.from + WIDE.by * reach, WIDE.left * (Math.hypot(W / 2, H / 2) - reach)));
   const far = reach + wide * 1.32;
   const { matterX, matterY, matterIn } = rails;
   for (let i = 0; i < n; i += 1) {
@@ -60,11 +60,11 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
     const d = Math.sqrt(d2);
     const own = BAND_OUT.own * (luck(i, 2) - 0.5);
     const s = 1 - (d - reach) / wide;
-    const flare = flareAt(s + own);
+    const flare = Math.max(flareAt(s + own), 0);
     if (!(s + own > BAND_OUT.long) && !(flare > 0)) continue;
     flags[i] = 1;
     which[many] = i;
-    steps[many] = Math.min(1, s + own);
+    steps[many] = Math.max(-0.3, Math.min(1, s + own));
     flares[many] = flare;
     outX[many] = d > 0 ? dx / d : 1;
     outY[many] = d > 0 ? dy / d : 0;
@@ -191,6 +191,12 @@ export function paintRecords(pixels: Uint32Array, w: number, h: number, { s: per
       y -= hs * Math.floor(y / hs);
       const [cx, cy] = [Math.floor(x), Math.floor(y)];
       if (cx >= w || cy >= h) continue;
+      // (Where the dark has closed on itself the spot beside one edge may lie behind another: nothing is seen there.)
+      let ax = Math.cos(turn) * (reach + out);
+      let ay = Math.sin(turn) * (reach + out);
+      ax -= W * Math.round(ax / W);
+      ay -= H * Math.round(ay / H);
+      if (ax * ax + ay * ay < reach * reach) continue;
       pixels[cy * w + cx] = mix(ground, PLACE, 0.95 - 0.45 * gone - 0.25 * Math.abs(along));
       laid += 1;
     }

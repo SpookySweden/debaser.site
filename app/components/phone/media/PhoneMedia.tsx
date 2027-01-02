@@ -105,6 +105,7 @@ export default function PhoneMedia() {
 
   const searching = feed.shown.kind === 'search';
   const emptyLine = (() => {
+    if (feed.ranking && !feed.failed) return 'READING MEDIA...';
     if (!feed.empty || feed.failed) return null;
     const impossible = feed.shown.kind === 'link' ? null : impossibleWords(feed.shown.filters);
     if (impossible !== null) return impossible;

@@ -43,7 +43,7 @@ export const GREAT = {
   /** The one seeded share that thins them (B's too), so about 40 at most run at once: over 20 cycles
    *  the worst is 37 at once, the median 25, at minute 23 to 28 (Temp/cyclical/gl2/thin-share2.cjs). Gas is the stand-in
    *  "lit under ten minutes" until UV1c; when FORM's gas comes in, this share is set again. */
-  thin: 0.2,
+  thin: 0.2, /* REAL A13 */
   /** The same for a cycle that gathers gently (`rails.ts` GENTLE): side by side in their threads, three times as many galaxies light as they meet
    *  (the B's), so this share of them comes to today's number, about 40 an hour (Temp/gentle-map/meetings.cjs, nine cycles). */
   thinGentle: 0.06,
@@ -52,7 +52,7 @@ export const GREAT = {
   from: 0.08,
   until: 0.85,
   /** A meeting's length in the hour (shares of the cycle): eight minutes, four from `shortFrom`. */
-  long: 8 / 60,
+  long: 8 / 60, /* REAL A14 */
   short: 4 / 60,
   shortFrom: 0.6,
   /** B: lights within this of the cycle after the meeting begins. */
