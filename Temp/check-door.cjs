@@ -165,11 +165,11 @@ async function asked() {
   const go = (href) => went.push(href);
   const said = [];
   const press = () => needName('ANSWER', { named: false, go }).then((yes) => said.push(yes));
-  const first = press();
+  const pressed = press();
   const up = draw('/m/disc/thread/x', Stage);
   const back = /NOT NOW/.test(up) && /Then: (<!-- -->)?ANSWER/.test(up);
   store.answerWho(false);
-  await first;
+  await pressed;
   const second = press();
   store.walk({ name: 'mara' });
   store.comeIn();
