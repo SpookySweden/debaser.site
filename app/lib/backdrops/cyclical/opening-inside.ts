@@ -89,7 +89,7 @@ export function waysTo(dx: number, dy: number): Vec3[] {
 
 /** Which square of the pour each cell of the picture looks at, worked out only when the head turns: on a net of every eighth cell, straight between. */
 const EVERY = 8;
-/** (`dark`: the cells that are the black ball's, where there is one: `BALL`.) */
+/** (`dark`, where there is a black ball, `BALL`: 1, the cells that are the ball's; 2, those close about it, which `aimPast` has aimed.) */
 const aimed = { key: '', times: 0, at: new Int32Array(0), dark: new Uint8Array(0) };
 /** MOMENTUM (`COAST`), from inside: the areas are still flying from the point the way their streaks came, slower and slower: so far short of its place (radians, at the most) is each at share `f`. */
 const COASTS = 0.9;
@@ -175,6 +175,8 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
   const [lineT, lineL, lineU, lineV, lineC] = Array.from({ length: 5 }, () => new Float64Array(wide));
   const { luck, dither } = lucks;
   const out = aimed.at;
+  if (ball !== null) aimPast(ball, eye, w, h, atX, atY, from, short);
+  const { dark } = aimed;
   // (Said one by one, not as lists: this is asked of every eighth cell, and a list each is most of the work.)
   for (let r = 0, c = 0; r < h; r += 1) {
     const j = r >> 3;
@@ -190,6 +192,14 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
     }
     for (let i = 0; c < (r + 1) * w; i += 1) {
       const till = Math.min(c + EVERY, (r + 1) * w);
+      if (ball !== null) {
+        let done = c;
+        while (done < till && dark[done] !== 0) done += 1;
+        if (done === till) {
+          c = till;
+          continue;
+        }
+      }
       // (Every way over a pole, or none, but in between: there cell by scattered cell.)
       let cap = lineC[i];
       const perCap = (lineC[i + 1] - cap) / EVERY;
@@ -208,7 +218,7 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
         const over = own < cap;
         const gx = ((over ? x1 : x0) + own) | 0;
         const gy = ((over ? y1 : y0) + dither[c]) | 0;
-        out[c] = (gy % PH) * PW + (gx % PW);
+        if (ball === null || dark[c] === 0) out[c] = (gy % PH) * PW + (gx % PW);
         cap += perCap;
         x0 += perX0;
         y0 += perY0;
@@ -218,7 +228,6 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3,
     }
   }
   OPENING_WORK.aimed += w * h;
-  if (ball !== null) aimPast(ball, eye, w, h, atX, atY, from, short);
   return aimed.at;
 }
 
@@ -271,6 +280,7 @@ function aimPast(ball: Ball, { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz }: Eye,
         out[c] = 0;
         continue;
       }
+      dark[c] = 2;
       const row = Math.sqrt(Math.max(0, Math.acos(near) - edge) * per);
       const k = row >= rows ? rows - 1 : row | 0;
       const turn = table[k] + (table[k + 1] - table[k]) * (row - k);
@@ -307,7 +317,9 @@ function squaresOf(cycle: World, pour: Pour, at: Int32Array, luck: Float32Array)
   const n = at.length;
   if (squares.place.length !== n) squares = { at: -1, of: null, place: new Uint16Array(n), far: new Uint32Array(n), level: new Float32Array(n), again: new Float32Array(n) };
   const { place, far, level, again } = squares;
+  const ball = BALL.by !== null;
   for (let c = 0; c < n; c += 1) {
+    if (ball && aimed.dark[c] === 1) continue;
     const g = at[c];
     // (Two lucks out of one: its last figures are as good as its first.)
     const two = luck[c] * 256;
