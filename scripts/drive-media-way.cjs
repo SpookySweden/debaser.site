@@ -679,6 +679,8 @@ async function sideways(browser) {
   const inLine = (line.y + line.height / 2) / HEIGHT;
   await swipe(WIDTH * 0.55, HEIGHT * inLine, WIDTH * 0.15, HEIGHT * inLine);
   ok('the line of what is on, sideways: the next song', await runs('songs-11/0'));
+  // (It sounds at once now: a thumb needs a moment more.)
+  await sleep(600);
   await page.locator('.way-now-name').tap();
   await sleep(600);
   ok('opened: the song that is on, by its name', (await name()) === 'Song Number 11', await name());
@@ -704,6 +706,7 @@ async function sideways(browser) {
   await runs('songs-31/0');
   await page.locator('.way-now button[aria-label="Next"]').tap();
   ok('two lists with the same songs: NEXT is the next of the one he sees', await runs('songs-30/0'), JSON.stringify(await playing(page)));
+  await sleep(600);
   await page.locator('.way-now-name').tap();
   await sleep(600);
   await after(0.8);
@@ -760,6 +763,7 @@ async function sideways(browser) {
 async function reader(browser) {
   const p = await phone(browser);
   const { page, errors, shot } = p;
+  let none = false;
   // The book's name comes after a while, its pages after longer, as in life.
   await page.route(/\/api\/web\/book\/info/, async (route) => {
     await sleep(700);
@@ -767,7 +771,8 @@ async function reader(browser) {
   });
   await page.route(/\/api\/web\/book\/epub/, async (route) => {
     await sleep(2200);
-    await route.fulfill({ status: 200, contentType: 'application/epub+zip', body: testEpub('A Made Up Book') }).catch(() => undefined);
+    if (none) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ noFreeCopy: { openLibraryUrl: 'https://openlibrary.org/works/OL1W' } }) }).catch(() => undefined);
+    await route.fulfill({ status: 200, contentType: 'application/epub+zip', body: testEpub('A Made Up Book', (n) => `Chapter ${n}, in which a great many things happen to everybody at once`) }).catch(() => undefined);
   });
   // Where every key of the reader stands, in every frame there is one.
   await page.evaluate(() => {
@@ -801,11 +806,25 @@ async function reader(browser) {
   const ready = await page.waitForFunction(() => document.querySelector('.disc-reader footer button')?.disabled === false, null, { timeout: 20000 }).then(() => true, () => false);
   await sleep(1500);
   await shot('b2-there');
-  const { keys, went } = await page.evaluate(() => ({ keys: [...window.__keys].map(([name, at]) => `${name} ${at}`), went: window.__went }));
   ok('the book is there', ready, page.url());
+  await page.locator('.disc-reader footer button').last().tap();
+  await sleep(1200);
+  const { keys, went } = await page.evaluate(() => ({ keys: [...window.__keys].map(([name, at]) => `${name} ${at}`), went: window.__went }));
   ok('its keys stand still from the start', keys.length >= 8 && went.length === 0, went.length === 0 ? `${keys.length} keys` : went.slice(0, 14).join(' | '));
   const small = await page.evaluate(() => [...document.querySelectorAll('.disc-reader :is(header, footer) button')].map((each) => [each.textContent?.slice(0, 18), Math.round(each.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
   ok('every key 44 px', small.length === 0, JSON.stringify(small));
+  // One nobody may give away: the keys for what it has not stay where they are, quiet.
+  none = true;
+  await page.goBack();
+  await page.waitForSelector('.disc-page[data-up] .way-book', { timeout: 15000 });
+  await sleep(1200);
+  await page.evaluate(() => { window.__keys.clear(); window.__went = []; });
+  await page.locator('.way-book .way-opens').nth(1).tap();
+  const said = await page.waitForFunction(() => document.querySelector('.disc-reader')?.textContent?.includes('NO FREE COPY'), null, { timeout: 30000 }).then(() => true, () => false);
+  await sleep(800);
+  await shot('b3-none');
+  const still = await page.evaluate(() => window.__went.filter((each) => !/Page (back|forward)|INPUT/.test(each)));
+  ok('a book nobody may give away: the same keys, in the same places', said && still.length === 0 && (await page.locator('.disc-reader header button').count()) === 7, still.slice(0, 8).join(' | '));
   ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
   await p.context.close();
 }
