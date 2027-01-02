@@ -52,10 +52,11 @@ export type Ask = { body: Points | null; /** The growth of this moment, as the f
 const LIGHT = new Float32Array(256);
 
 /** The dark as the eye has it: `x`, `y` beside what one looks at, and its middle in the eye's own three ways. */
-function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY], cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far }: Eye) {
-  const [x, y] = [X - atX, Y - atY];
-  const [cx, cy, cz] = [x * ct, y * cp + x * st * sp, far - x * st * cp + y * sp];
-  return { x, y, r, band, cx, cy, cz, cc: cx * cx + cy * cy + cz * cz, rr: r * r };
+function darkSeen({ x: X, y: Y, r, band }: Ball, { at: [atX, atY, atZ], cosTurn: ct, sinTurn: st, cosTip: cp, sinTip: sp, far }: Eye) {
+  const [x, y, z] = [X - atX, Y - atY, -atZ];
+  const Z = z * ct - x * st;
+  const [cx, cy, cz] = [x * ct + z * st, y * cp - Z * sp, far + Z * cp + y * sp];
+  return { x, y, z, r, band, cx, cy, cz, cc: cx * cx + cy * cy + cz * cz, rr: r * r };
 }
 /** The points `from` to `to`, each laid in its cell. (Held against the kernel: `Temp/check-omega-whole.cjs`.) */
 export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null = null): void {
@@ -68,7 +69,7 @@ export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, sha
   const by = 1 / UNIT;
   const scale = eye.per * far;
   // (The points are counted from the body's own middle.)
-  const [atX, atY] = [eye.at[0] - offX, eye.at[1] - offY];
+  const [atX, atY, atZ] = [eye.at[0] - offX, eye.at[1] - offY, eye.at[2]];
   const open = layer < 1.4;
   const back = (1 - LAWS.back) / 2;
   lightAt(eye.per, LIGHT);
@@ -81,12 +82,13 @@ export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, sha
       if (deepIn >= layer) continue;
       l *= 1 - deepIn / layer;
     }
+    z -= atZ;
     let x = (at[a + o] + (at[b + o] - at[a + o]) * f) * by - atX;
     let y = (at[a + o + 1] + (at[b + o + 1] - at[a + o + 1]) * f) * by - atY;
     let near = 0;
     if (seen !== null) {
-      const [u, v] = [x - seen.x, y - seen.y];
-      const off = Math.sqrt(u * u + v * v + z * z) - seen.r;
+      const [u, v, s] = [x - seen.x, y - seen.y, z - seen.z];
+      const off = Math.sqrt(u * u + v * v + s * s) - seen.r;
       if (off <= 0) continue;
       // (Drawn in: the nearer the edge, the more of the way to it is gone. Nothing that is outside comes inside by it.)
       if (off < EATS.falls) {
@@ -94,7 +96,7 @@ export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, sha
         const keep = 1 - (off * EATS.pull * t * t) / (off + seen.r);
         x = seen.x + u * keep;
         y = seen.y + v * keep;
-        z *= keep;
+        z = seen.z + s * keep;
       }
       if (off < seen.band) {
         near = 1 - off / seen.band;
@@ -116,7 +118,9 @@ export function layPlain(cells: Uint32Array, { off: [offX, offY], at, thick, sha
       if (pc < pp && pc > 0 && seen.cc - (pc * pc) / pp < seen.rr) continue;
     }
     const c = (Y | 0) * w + (X | 0);
-    const units = Math.min(LAWS.most, Math.floor(l * (1 - back * clamp((d + 1) / 2) * 2)));
+    // (As much nearer as it is itself, so much more of its light comes to one.)
+    const nearer = far / (far + d);
+    const units = Math.min(LAWS.most, Math.floor(l * nearer * nearer * (1 - back * clamp((d + 1) / 2) * 2)));
     cells[c * 4] += units;
     cells[c * 4 + 1] += (units * hot[i]) >>> 8;
     cells[c * 4 + 2] += (units * Math.floor(255 * clamp((d - LAWS.deepFrom) / LAWS.deepOver))) >>> 8;
@@ -152,7 +156,7 @@ function kernelOf(body: Points, n: number): Kernel | null {
     return null;
   }
 }
-const NONE = new Float32Array(10);
+const NONE = new Float32Array(11);
 function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number, eye: Eye, layer: number, w: number, h: number, dark: Ball | null): void {
   const { kernel } = p;
   const from = into.laid;
@@ -164,10 +168,10 @@ function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number
   const thick = points + Math.ceil((count * 3 * MOMENTS * 2) / 16) * 16 + 16;
   const ints = new Int32Array(memory.buffer, ask, 11);
   ints.set([points + k * count * 6, points + (k + 1) * count * 6, thick + k * count, thick + (k + 1) * count, thick + MOMENTS * count, thick + (MOMENTS + 1) * count, kernel.lights, into.at, w, h, layer < 1.4 ? 1 : 0]);
-  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0] - body.off[0], eye.at[1] - body.off[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - LAWS.back) / 2]);
+  new Float32Array(memory.buffer, ask + 44, 13).set([clamp(moment - k), 1 / UNIT, eye.at[0] - body.off[0], eye.at[1] - body.off[1], eye.at[2], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - LAWS.back) / 2]);
   // (The dark: a radius of 0 is none.)
   const seen = dark === null ? null : darkSeen(dark, eye);
-  new Float32Array(memory.buffer, ask + 92, 10).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull, EATS.glows]);
+  new Float32Array(memory.buffer, ask + 96, 11).set(seen === null ? NONE : [seen.r, seen.band, seen.x, seen.y, seen.z, seen.cx, seen.cy, seen.cz, EATS.falls, EATS.pull, EATS.glows]);
   lightAt(eye.per, new Float32Array(memory.buffer, kernel.lights, 256));
   // (In fours, and the few at the end by the page's own hand.)
   const fours = from + ((to - from) >> 2) * 4;
@@ -302,11 +306,11 @@ function spread({ count, x, y, ink, inside }: Sheet, eye: Eye, maps: number, w: 
     const l = alone * (1 - rim * (1 - near * near * (3 - 2 * near)));
     if (l <= 0) continue;
     const [X0, Y0] = [x[i] - eye.at[0], y[i] - eye.at[1]];
-    const Z = -X0 * st;
+    const Z = -eye.at[2] * ct - X0 * st;
     const d = far + Z * cp + Y0 * sp;
     if (d < 0.05) continue;
     const g = scale / d;
-    const X = Math.floor(w / 2 + X0 * ct * g);
+    const X = Math.floor(w / 2 + (X0 * ct - eye.at[2] * st) * g);
     const Y = Math.floor(h / 2 + (Y0 * cp - Z * sp) * g);
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
     const o = (Y * w + X) * 4;

@@ -38,6 +38,7 @@ const claims = {};
 const claim = (name, act) => { if (only === null || only === name) claims[name] = act; };
 const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
 
+const lookingAt = (eye, z) => ({ ...eye, at: [eye.at[0], eye.at[1], z] });
 /** A body: points about a few threads. */
 function bodyOf(n, many = 60_003) {
   const at = new Int16Array(many * 3 * P.MOMENTS), thick = new Uint8Array(many * P.MOMENTS), share = new Uint8Array(many), hot = new Uint8Array(many), random = dice(11);
@@ -156,9 +157,10 @@ claim('fog', () => {
 });
 claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
-  for (const k of [0.15, V.farOf(chart.per, h)]) {
+  // (At the map, at the whole, and looking at a place before the sheet.)
+  for (const [k, z] of [[0.15, 0], [V.farOf(chart.per, h), 0], [0.9, -0.31]]) {
     // (A moment that is no half between two: there a thickness stands on the edge between two steps, and single numbers and double ones round it each their own way.)
-    const ask = { body: { ...body }, grown: 0.157, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, left: 0.6, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    const ask = { body: { ...body }, grown: 0.157, eye: lookingAt(V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), z), layer: V.layerAt(k), light: 1, lit: 1, left: 0.6, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
     assert.notEqual(p.kernel, null, 'there is no kernel');
