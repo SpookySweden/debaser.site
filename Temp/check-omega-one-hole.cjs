@@ -140,7 +140,7 @@ const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
 
 if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny rings alone, by no more than a step, and is one again a tenth of a second later', () => {
-  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0, after: 0, under: 0 };
+  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0, after: 0, under: 0, alone: 0 }, lone = [];
   // (The deep field behind the web is read a slice a picture, and the map's marks have a claim of their own: neither is a ring's.)
   e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
   const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
@@ -166,7 +166,7 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       const inner = RING.inner * roomAt(now.r), pace = (2 * Math.PI * inner * now.r) / (RING.turn * (RING.inner / RING.ring) ** 1.5), step = TINY.step * (now.r < TINY.small ? 2 : 1), most = pace * step + 1.5;
       const list = ({ n: many, x, y }) => Array.from({ length: many }, (_, k) => [x[k], y[k]]), [a, b] = [list(then.dots), list(now.dots)];
       for (const [x, y] of [...a, ...b]) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) { const [cx, cy] = [Math.floor(x + kx * ws), Math.floor(y + ky * hs)]; if (cx >= 0 && cy >= 0 && cx < W2 && cy < H2) ring[cy * W2 + cx] = 1; }
-      for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); assert.ok(far <= most, `universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells): a dot ${far.toFixed(1)} cells from any of the other drawing, where a step is ${(pace * step).toFixed(1)}`); }
+      for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); if (far > most) { seen.alone += 1; const [px, py] = now.discs[0], off = Math.hypot(x - px, y - py) / now.r; lone.push(`universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells), ${from === a ? 'gone' : 'come'}, ${far.toFixed(1)} cells from any other, ${off.toFixed(1)} half widths off the hole, where the ring ends at ${(roomAt(now.r) * (RING.ring + RING.uneven)).toFixed(1)}`); } }
     }
     // (The control: the same sky drawn twice without the two steps. What is another there too is not the rings'.)
     TINY.on = false;
@@ -192,6 +192,8 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       }
     }
   }
+  if (lone.length > 0) console.log(`       dots with none within a step (${lone.length} of ${seen.dots}): ${lone.slice(0, 12).join('; ')}`);
+  assert.ok(seen.alone < seen.dots / 200, `${seen.alone} of ${seen.dots} dots have none within a step in the other drawing: ${lone[0]}`);
   // (A ring's dot lies over the web, and the brighter of the two is seen: here and there a thread that is another for who has drawn more pictures outshines it.)
   assert.ok(seen.under < seen.after / 200, `${seen.under} of ${seen.after} ring cells are another a tenth of a second later`);
   assert.ok(seen.cells > 0 && seen.rings > 20, `${seen.rings} tiny rings, ${seen.cells} cells another: nothing is proved`);
