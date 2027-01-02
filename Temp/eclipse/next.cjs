@@ -1,0 +1,20 @@
+// THE NEXT ECLIPSE, foretold (cyclical/next-eclipse.ts), in the whole engine: is the one named on the map the first there is? Against a plain search of every moment of every world; then its mark is pressed, and it is waited for.
+//   node Temp/eclipse/next.cjs [--froms 0.9103,0.4944] [--minute 20]
+const K = require('../worlds-let-go/kit.cjs'), { darkest } = require('./dark.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, FACE = { rx: 1, ry: 0, rz: 0, ux: 0, uy: -1, uz: 0, fx: 0, fy: 0, fz: 1 };
+(async () => { let bad = 0; const say = (ok, t) => { if (!ok) bad += 1; console.log(`  ${ok ? 'ok ' : 'RED'} ${t}`); };
+  for (const from of opt('froms', '0.9103,0.5974,0.4944').split(',').map(Number)) {
+    const p = await K.open({ at: Date.UTC(2027, 0, 2, 12, Number(opt('minute', 20))), from, W: 600, H: 323 }); p.L('starfieldplus/world-pace.ts').ONE_TIME.on = true; const SW = p.L('starfieldplus/terrain/eclipse-switch.ts').ECLIPSE, N = p.L('cyclical/next-eclipse.ts'), E = p.L('starfieldplus/eclipses.ts'), EC = p.L('starfieldplus/terrain/eclipse.ts'), ST = p.L('starfieldplus/state.ts'), { isBanded } = p.L('starfieldplus/edits.ts'), { sunHere } = p.L('starfieldplus/sun-now.ts'), g = p.g; SW.on = true;
+    const marks = () => p.G && p.L('cyclical/fated-hookup.ts').fatedCandidates(g, ST.simTime(g), 1, performance.now()).filter((c) => c.key.startsWith('fated:eclipse:')), told = []; let worst = 0, n = 0, mark;
+    const t0 = ST.simTime(g); for (; n < 400; n += 1) { const a = performance.now(); mark = marks()[0]; worst = Math.max(worst, performance.now() - a); if (SW.next !== null) { told.push(SW.next); SW.next = null; } const it = N.nextEclipse(g, 1); if (typeof it !== 'string' || it === 'none') break; }
+    const it = N.nextEclipse(g, 1); console.log(`from ${from}: after ${n} pictures: ${typeof it === 'string' ? it : `world ${it.k}:${it.p} in ${(it.at - t0).toFixed(0)} s, ${(it.left * 100).toFixed(1)} in 100 left, for ${it.lasts.toFixed(0)} s`}; the dearest picture ${worst.toFixed(1)} ms; told ${JSON.stringify(told.at(-1))}`);
+    // The plain search: every world, every 10 s, whole moments asked of `eclipseOf` itself.
+    let first = null; for (let dt = 0; dt < 2700 && first === null; dt += 10) g.systems.forEach((s, k) => { const sun = sunHere(g, k); if (g.sb.how[k] !== 0 || (sun !== null && sun.state !== 'shining')) return; s.planets.forEach((w, q) => { if (w.gone || w.lost || w.moons.length === 0 || isBanded(w)) return; const e = E.eclipseOf(g, k, q, g.drawnSize, FACE, 1, dt); if (e === undefined) return; const d = darkest(EC, e); if (d.left < 0.3 && d.day > 0.5 && first === null) first = { k, q, dt }; }); });
+    console.log(`  the plain search: ${first === null ? 'none in 45 minutes' : `world ${first.k}:${first.q}, begun by ${first.dt} s`}`);
+    if (typeof it === 'string') { say(first === null, 'neither finds one'); continue; }
+    say(first !== null && first.k === it.k && first.q === it.p && Math.abs(first.dt - (it.at - t0)) < it.lasts, 'the same world, the same moment');
+    const left = it.at - t0; if (left > 1750) { say(mark === undefined, 'no mark yet: over half an hour off'); continue; }
+    for (let i = 0; i < 20; i += 1) { p.step(); p.draw(); } p.state.cands = marks(); p.act(`${p.L('marks.ts').GO_ACTION}${p.state.cands[0]?.key}`); for (let i = 0; i < 900 && !(g.visit?.arrive >= 1); i += 1) { p.step(); if (i % 3 === 0) p.draw(); }
+    say(g.visit?.system === it.k && g.visit?.planet === it.p, `its mark pressed takes one to world ${g.visit?.system}:${g.visit?.planet}`);
+    p.later(Math.max(0, (it.at - ST.simTime(g)) * 1000 - 1000)); p.play(6); const d = p.drawn.view?.eclipse === undefined ? null : darkest(EC, p.drawn.view.eclipse); say(d !== null && d.left < it.left + 0.05, `at that moment the picture itself has its shadow: ${d === null ? 'none' : `${(d.left * 100).toFixed(1)} in 100 left`}`);
+  }
+  console.log(bad === 0 ? 'FORETOLD RIGHT' : `${bad} wrong`); process.exitCode = bad === 0 ? 0 : 1; })();

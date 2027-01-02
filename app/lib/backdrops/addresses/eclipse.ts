@@ -13,4 +13,10 @@ export const eclipse: Address = {
   },
   on: () => ECLIPSE.on,
   told: (what) => void (ECLIPSE.on = what === true),
+  // (The next one, for the corner: each word once.)
+  says: () => {
+    const next = ECLIPSE.next;
+    ECLIPSE.next = null;
+    return next;
+  },
 };

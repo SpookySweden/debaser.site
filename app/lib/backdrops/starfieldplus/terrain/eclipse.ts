@@ -79,6 +79,19 @@ export function leftAt(e: Eclipse, x: number, y: number, z: number): number {
   return (LEFT.left = all > 0 ? left / all : 1);
 }
 
+/** The darkest place of a world, where a shadow's middle meets it: how much is left there, how much day there is to lose, and the way to it from the world's middle (null: it meets it nowhere). */
+export function darkestOf(e: Eclipse): { left: number; day: number; at: readonly [number, number, number] | null } {
+  let out: ReturnType<typeof darkestOf> = { left: 1, day: 0, at: null };
+  for (const sun of e) for (const b of sun.before) {
+    const l = Math.hypot(sun.x - b.x, sun.y - b.y, sun.z - b.z), [x, y, z] = [(sun.x - b.x) / l, (sun.y - b.y) / l, (sun.z - b.z) / l];
+    // (Down the line from the sun through what stands before it, to the ground, or as near as it comes.)
+    const along = b.x * x + b.y * y + b.z * z, h = along * along - (b.x * b.x + b.y * b.y + b.z * b.z - 1), down = h >= 0 ? along - Math.sqrt(h) : along;
+    const [px, py, pz] = [b.x - down * x, b.y - down * y, b.z - down * z], far = Math.hypot(px, py, pz) || 1, left = leftAt(e, px / far, py / far, pz / far);
+    if (left < out.left) out = { left, day: LEFT.day, at: [px / far, py / far, pz / far] };
+  }
+  return out;
+}
+
 /**
  * THE EYE. What is left where the whole face is hidden: the light of the air outside the shadow, about a sixteen-thousandth of the day under air like ours, next to none without any. The picture shows light by its own power (`SHOWN`), against
  * what the eye has opened to, and the eye never makes up for all of it: the darkest noon still looks like deep dusk. The deeper the dark one stands in, the more the eye takes each part of what it sees for itself (`PARTS`): land far out
