@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * THE DEVICE, 40 seconds of it, from the page itself in a real browser (the built site on mock data: the live page's own code). The three keys are pressed, and what the screen shows is caught as it is drawn; then the
- * browser puts it together, each part at the pace said in CUT. Nothing is drawn over it.
+ * browser puts it together, each part at the pace said in CUT. While the universe ends the page's own SHOW view has its windows and keys put away, and brings them back at the last. Nothing is drawn over it.
  *
  *   node Temp/run-mock-drive.cjs scripts/film-omega-device.cjs --built --out Temp/shots/device.mp4
  */
@@ -15,7 +15,7 @@ setTimeout(() => { console.error('stopped at its 12-minute limit'); process.exit
 const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
 const [W, H] = [1280, 720];
 /** Seconds after the key that runs it on (`device-store.ts` PARTS: 12 to the end, 15 of black, 16 of the opening, 12 to the suns), and how long each part is in the film. */
-const CUT = [[-4, 0, 3], [0, 12, 6], [12, 27, 12], [27, 43, 13], [43, 55, 6]];
+const CUT = [[-4, 0.6, 3], [0.6, 12, 5], [12, 27, 12], [27, 43, 12], [43, 53, 4], [53, 57.5, 4]];
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), by = MOMENT - Date.now(), late = `;{ const real = Date.now.bind(Date); Date.now = () => real() + ${by}; }\n`;
@@ -36,9 +36,15 @@ const CUT = [[-4, 0, 3], [0, 12, 6], [12, 27, 12], [27, 43, 13], [43, 55, 6]];
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => { frames.push({ at: metadata.timestamp, data }); void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {}); });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
   await sleep(4500);
-  const zero = frames[frames.length - 1]?.at ?? 0;
   await press('device-outlast');
-  await sleep(56_500);
+  // (By the browser's own clock, which stamps the pictures: a busy page may take a while to hear the key.)
+  const zero = Date.now() / 1000;
+  const show = () => page.evaluate(() => document.querySelector('[data-omega-show-key]').click());
+  await sleep(600);
+  await show();
+  await sleep(53_000);
+  await show();
+  await sleep(4_500);
   await cdp.send('Page.stopScreencast');
   const word = await page.evaluate(() => `${document.querySelector('[data-device-years]')?.textContent} | ${document.querySelector('[data-device-ends]')?.textContent}`);
   console.log(`caught ${frames.length} pictures, ${(frames.length / (frames[frames.length - 1].at - frames[0].at)).toFixed(1)} a second; at the end: ${word}`);
