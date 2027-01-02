@@ -1,6 +1,6 @@
 /*
  * THE LOOK OF A CLOUD YOU GO INTO, six faults of 2026-12-25 seen on four clouds (docs/lanes/nebula-near/FEEDBACK.md, 22:22Z), each by the site's own code: from afar too soft; a dark red heart grey; a corner for want of fine dots; an eye round a star in bright haze; pale specks; flat rings.
- *   node Temp/check-omega-nebula-four.cjs [--plant soft|gone|cut|grey|anew|eye|specks|rings]     each plant must turn it red
+ *   node Temp/check-omega-nebula-four.cjs [--plant soft|gone|cut|grey|anew|again|before|eye|specks|rings]     each plant must turn it red
  */
 const { ROOT, loader, cloudOf, inksOf, norm } = require('./nebula-near/cloud.cjs');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
@@ -9,6 +9,8 @@ const K = 'starfieldplus/nebula/kept.ts', PLANTS = {
   gone: [[K, 'const far = Math.max(DEPTHS_WITHIN, middle);', 'const far = DEPTHS_WITHIN;']],
   grey: [[K, 'k === 0 ? REDS_BACK : 3', '3'], [K, 'n >= 0 && short > 1e-3;', 'n >= 9;']],
   anew: [['starfieldplus/nebula/live.ts', 'nth === 0 ? STAGES.rests : STAGES.wants', 'STAGES.wants * (nth + 0.4)']],
+  again: [['starfieldplus/nebula/live.ts', 'const isMade = (p: Ahead): boolean => {', 'const isMade = (p: Ahead): boolean => { if (p.x < 99) return false;'], ['starfieldplus/nebula/live.ts', '|| holds(p, nth === 0 ? STAGES.rests : STAGES.wants)', '']],
+  before: [['starfieldplus/nebula/live.ts', 's === undefined ? by : Math.min(by, 0.8 * doesHold(s));', 'void s, by;'], ['starfieldplus/nebula/live.ts', 'return s !== undefined && doesHold(s) < STAGES.vain;', 'return s === null;']],
   eye: [['starfieldplus/bloom.ts', 'if (haze !== null && lifts && isHaze', 'if (haze === null && lifts && isHaze']],
   cut: [],
   specks: [['starfieldplus/nebula/air.ts', 'light: [26, 40] };', 'light: [26, 130] };']],
@@ -88,16 +90,22 @@ const lit = (s) => s.reduce((n, q) => n + ((q & 0xffffff) !== 0 ? 1 : 0), 0);
   lines.push({ ok: flat / blocks < 0.3, say: `no flat rings: of ${blocks} patches of 4 by 4 cells on a slow slope of haze in wide dots ${(100 * flat / blocks).toFixed(0)}% are one flat tone (30 allowed)` });
 }
 // 3. Time for the fine dots: while one that is but a little worn stands where you stop, no new one is made for that very place.
+// (Till 2027-01-02: "no more than 3 new pictures a stop", of all stops together. Since the wheel glides (EVEN WHEEL) the ride ends at 0.67 of its size, right before dust, where one lasts a second while the view circles:
+// more are needed there. So now what it was written for is asked itself, none made AGAIN; the 3 holds for the stops farther out; and the one before the dust has a limit of its own.)
 // (A ride, and the dearest part: a plant that is not its own is not shown to it.)
-if (plant === null || plant === 'anew') {
-  const { ride } = require('./nebula-near/ride.cjs'), asked = [];
-  const say = console.log;
-  let n = 0, off = 9;
+if (plant === null || ['anew', 'again', 'before'].includes(plant)) {
+  const { ride } = require('./nebula-near/ride.cjs'), asked = [], ends = {}, LIVE = 'starfieldplus/nebula/live.ts';
+  const say = console.log, HERE = '  let long = 0.1;\n  const near = (p: Ahead)';
+  let n = 0, off = 9, again = 0, wanted = 0;
+  globalThis.__wanted = (had) => { if (off < 2.3) { wanted += 1; if (had) again += 1; } };
   console.log = (l) => { if (/asked look stage|asked look fires/.test(l)) asked.push([n, off, /fires/.test(l)]); };
-  ride({ told: '0', size: '240x130', met: 'near,inside', rest: 2.6, rests: 3, thin: 5, stop: 0.75, watch: '1', swaps: plant === null ? [] : PLANTS[plant] }, (_, i) => { n = i.n + 1; off = i.off; });
+  ride({ told: '0', size: '240x130', met: 'near,inside', rest: 2.6, rests: 3, thin: 5, stop: 0.75, watch: '1', swaps: [...(plant === null ? [] : PLANTS[plant]), [LIVE, HERE, `  (globalThis as unknown as { __wanted?: (had: boolean) => void }).__wanted?.(good.some((s) => { const f = turned(look_, from.by); return Math.hypot(s.x - from.x, s.y - from.y, s.z - from.z) < 0.02 && Math.acos(Math.min(1, s.fx * f.x + s.fy * f.y + s.fz * f.z)) < 0.06; }));\n${HERE}`]] }, (_, i) => { ends[n] = i.off; n = i.n + 1; off = i.off; });
   console.log = say;
-  const stops = [...new Set(asked.filter((q) => q[1] < 2.3).map((q) => q[0]))], fires = stops.filter((k) => asked.some((q) => q[0] === k && q[2])).length, per = asked.filter((q) => q[1] < 2.3 && !q[2]).length / Math.max(1, stops.length);
-  lines.push({ ok: stops.length >= 3 && fires >= stops.length * 0.6 && per <= 3, say: `time for the fine dots: at ${fires} of ${stops.length} stops from 2.3 of its sizes inward they are asked for within three seconds (60% wanted), and ${per.toFixed(1)} new pictures a stop (3 allowed)` });
+  const stops = [...new Set(asked.filter((q) => q[1] < 2.3).map((q) => q[0]))], fires = stops.filter((k) => asked.some((q) => q[0] === k && q[2])).length, made = (k) => asked.filter((q) => q[0] === k && !q[2]).length, far = stops.filter((k) => ends[k] >= 0.75), before = stops.filter((k) => ends[k] < 0.75), per = far.reduce((s, k) => s + made(k), 0) / Math.max(1, far.length), list = stops.map((k) => `${ends[k].toFixed(2)}: ${made(k)}`).join(', ');
+  lines.push({ ok: stops.length >= 3 && fires >= stops.length * 0.6, say: `time for the fine dots: at ${fires} of ${stops.length} stops from 2.3 of its sizes inward they are asked for within three seconds (60% wanted)` });
+  lines.push({ ok: wanted >= 8 && again <= 2, say: `and none is made again for a place that has a good one: ${again} of ${wanted} asked for (2 allowed)` });
+  lines.push({ ok: far.length >= 2 && per <= 3, say: `and at the stops farther out ${per.toFixed(1)} new pictures each (3 allowed; ${list})` });
+  lines.push({ ok: before.length >= 1 && before.every((k) => made(k) <= 8), say: `and right before the dust ${before.map(made).join(', ') || 'no stop'} (8 allowed)` });
 }
 for (const { ok, say } of lines) console.log(`${ok ? 'ok  ' : 'FAIL'} ${say}`);
 const bad = lines.filter((q) => !q.ok).length;
