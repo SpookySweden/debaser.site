@@ -43,33 +43,42 @@ function onRun(run: Uint32Array, s: number, by: number): number {
 }
 const held = (v: number): number => Math.round(Math.min(255, Math.max(0, v)));
 
+/** One of a colour's three (`v`), so many times as bright and then this much paler. */
+const paler = (v: number, by: number, pale: number): number => held(v * by + (255 - v * by) * pale);
+
+// (No lists and no functions made for a dot: some ten thousand are lit in one picture.)
 /** An ink of its own, lighter by `much` (0 to 1): its colour stays, and the brighter it is the more it pales a little instead. */
 export function lighter(ink: number, much: number): number {
   if (!(much > 0)) return ink;
-  const [r, g, b] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
+  const r = ink & 255;
+  const g = (ink >>> 8) & 255;
+  const b = (ink >>> 16) & 255;
   const full = Math.max(r, g, b) / 255;
   const more = FIRE.gain * much;
   const by = (1 + more) / (1 + more * full);
   const pale = FIRE.pales * much * full;
-  const to = (v: number): number => held(v * by + (255 - v * by) * pale);
-  return pixel(to(r), to(g), to(b));
+  return pixel(paler(r, by, pale), paler(g, by, pale), paler(b, by, pale));
 }
 /** An ink of a ring as it burns hotter by `much` (0 to 1). (`ground`: what a dim dot lets through is not its fire.) */
 export function hotter(ink: number, much: number, ground = 0): number {
   if (!(much > 0)) return ink;
   const through = 1 - (ink & 255) / 255;
-  const [r, g, b] = [0, 8, 16].map((by) => Math.max(0, ((ink >>> by) & 255) - through * ((ground >>> by) & 255)));
-  const own = lighter(ink, much);
+  const r = Math.max(0, (ink & 255) - through * (ground & 255));
+  const g = Math.max(0, ((ink >>> 8) & 255) - through * ((ground >>> 8) & 255));
+  const b = Math.max(0, ((ink >>> 16) & 255) - through * ((ground >>> 16) & 255));
   // (Other ways of seeing have runs of their own, from any colour to any other: there a ring is simply lighter.)
-  if (HEATED.now !== HEATED.natural || r < 1 || g > r || b > r) return own;
+  if (HEATED.now !== HEATED.natural || r < 1 || g > r || b > r) return lighter(ink, much);
   const run = HEATED.natural;
   const s = whereOn(run)[Math.round((g / r) * STEPS)];
   const light = Math.min(1, r / onRun(run, s, 0));
   const off = Math.abs(b - light * onRun(run, s, 16)) / r / FIRE.off;
-  if (off >= 1) return own;
+  if (off >= 1) return lighter(ink, much);
   const up = s + FIRE.climb * much * (1 - s) * (0.5 + s);
   const more = FIRE.lift * much;
   const lit = (light * (1 + more)) / (1 + light * more);
-  const to = (was: number, by: number): number => held(lit * onRun(run, up, by) + was - light * onRun(run, s, by));
-  return mix(pixel(to(r, 0), to(g, 8), to(b, 16)), own, off);
+  const red = held(lit * onRun(run, up, 0) + r - light * onRun(run, s, 0));
+  const green = held(lit * onRun(run, up, 8) + g - light * onRun(run, s, 8));
+  const blue = held(lit * onRun(run, up, 16) + b - light * onRun(run, s, 16));
+  const hot = pixel(red, green, blue);
+  return off > 0 ? mix(hot, lighter(ink, much), off) : hot;
 }
