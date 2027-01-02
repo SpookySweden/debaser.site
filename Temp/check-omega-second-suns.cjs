@@ -760,6 +760,42 @@ function hold(a, from, out, steps, kept) {
     assert.equal(of.sun?.id, e.id, '11: a press on it, in the view from its mark, takes hold of it');
     of.sun = null;
   }
+  // Its mark clicked from the open galaxy, and while another sun is visited (near it, and from far out): both suns are in the picture and lit, and nothing leaps as the flight begins.
+  for (const [from, out] of [['the open galaxy', 0], ['another sun', 1], ['another sun, from far out', 400]]) {
+    const st = into(e.at + 20 / 3600);
+    const g = st.galaxy;
+    const of = H.FATED_OF.get(g);
+    const sky = H.fatedSky(g);
+    let t = 180;
+    const on = (n) => { for (let j = 0; j < n; j += 1) stepAt(st, (t += 1 / 60)); };
+    const me = g.systems[e.system];
+    const away = (q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z);
+    const other = g.systems.reduce((best, q, k) => (k !== e.system && g.sb.how[k] === 0 && (best < 0 || away(q) < away(g.systems[best])) ? k : best), -1);
+    g.visit = null;
+    if (out > 0) SP.goTo(g, other, v);
+    on(700);
+    if (out > 1) { g.visit.zoom *= out; on(300); }
+    D.omegaEngine.render(st, v, pixels, palette, env);
+    D.omegaEngine.marks(st, v, env);
+    const eye = () => { const c = SP.galaxyCameraOf(g); return [c.x, c.y, c.z, c.yaw, c.pitch]; };
+    const was = eye();
+    D.omegaEngine.action(st, `${loadTs(at('marks.ts')).GO_ACTION}fated:${e.id}`, v, env);
+    assert.ok(st.go !== undefined, `11: from ${from}: its mark is flown to`);
+    eye().forEach((n, i) => assert.ok(Math.abs(n - was[i]) < 1e-3, `11: from ${from}: the click moves nothing by itself (${(n - was[i]).toFixed(4)})`));
+    // (Drawn at every step, as a page does: how wide a system is drawn is settled by the drawing, and the flight stands off by it.)
+    for (let j = 0; j < 600; j += 1) {
+      on(1);
+      D.omegaEngine.render(st, v, pixels, palette, env);
+    }
+    const second = L.fatedSeen(of, sky, g.camera, 320, 180).suns[0];
+    if (process.env.SUNS_SAY) console.log('FLOWN', from, JSON.stringify({ visit: g.visit?.system ?? null, ruler: g.ruler.of, dist: st.go?.dist, gear: g.gear[e.system], at: second?.at, host: second?.host }));
+    for (const [who, p] of [['it', second?.at], ['the sun it goes round', second?.host]]) {
+      assert.ok(p != null && p.x > 2 && p.y > 2 && p.x < 317 && p.y < 177, `11: from ${from}: ${who} is in the picture (${JSON.stringify(p ?? null)})`);
+      let most = 0;
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) most = Math.max(most, light(pixels[(Math.floor(p.y) + y) * 320 + Math.floor(p.x) + x]));
+      assert.ok(most > 300, `11: from ${from}: ${who} can be seen there (light ${most} of 765)`);
+    }
+  }
   // On a theme's tinted desk an empty cell shows the desk: its glow is laid over that, and leaves no dark patch.
   {
     const tinted = E.pixel(48, 20, 6);
