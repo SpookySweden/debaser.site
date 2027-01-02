@@ -91,7 +91,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
       </nav>
       <p className="way-also">
         <Link href="/m/media?live=1" data-explain="Shows what is live right now, on Twitch and YouTube. The phone's back leads here again.">
-          Live now
+          Live
         </Link>
         {YOUTUBE_LINK_ON ? (
           <Link href="/m/media?home=youtube" data-explain="Shows new videos from the channels you follow on YouTube, and your likes. Only you see it.">

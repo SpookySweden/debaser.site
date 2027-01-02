@@ -1028,17 +1028,18 @@ async function record(browser) {
     const inWatch = () => until(() => has(page, `${UP} .way-parts`));
     const small = await page.evaluate(() => [...document.querySelectorAll('.way-also a')].map((each) => each.getBoundingClientRect()).filter((each) => each.height < 44 || each.right > window.innerWidth).length);
     ok('the quiet line: every word 44 px high, and on the screen', small === 0);
+    ok('and it is one line', (await page.evaluate(() => new Set([...document.querySelectorAll('.way-also a')].map((each) => Math.round(each.getBoundingClientRect().top))).size)) === 1);
     await shot('r-watch-list');
     const words = await page.locator('.way-also a').allTextContents();
-    ok('it leads to what is live, to YOUR YOUTUBE and to everything', words.join() === 'Live now,Your YouTube,Everything', words.join());
-    const wants = { 'Live now': '?live=1', 'Your YouTube': '?home=youtube', Everything: '?type=all' };
+    ok('it leads to what is live, to YOUR YOUTUBE and to everything', words.join() === 'Live,Your YouTube,Everything', words.join());
+    const wants = { Live: '?live=1', 'Your YouTube': '?home=youtube', Everything: '?type=all' };
     for (const word of words) {
       await page.locator('.way-also a', { hasText: word }).tap();
       const came = await theList();
       await sleep(900);
       const at = new URL(page.url());
       const says = (await page.locator(`${UP} .phone-chip[aria-pressed="true"]`).allTextContents()).join();
-      const wanted = word === 'Live now' ? /LIVE NOW/ : word === 'Everything' ? /ALL/ : /YOUR YOUTUBE/;
+      const wanted = word === 'Live' ? /LIVE NOW/ : word === 'Everything' ? /ALL/ : /YOUR YOUTUBE/;
       ok(`${word}: one touch, and it is there`, came && wanted.test(says), `${at.search} ${says}`);
       await shot(`r-${word.replace(/\W+/g, '-').toLowerCase()}`);
       await page.goBack();
@@ -1069,7 +1070,7 @@ async function record(browser) {
     await page.locator('.way-doors > button', { hasText: 'WATCH' }).tap();
     await page.waitForSelector('.way-also a', { timeout: 15000 });
     await sleep(600);
-    await page.locator('.way-also a', { hasText: 'Live now' }).tap();
+    await page.locator('.way-also a', { hasText: 'Live' }).tap();
     await theList();
     await sleep(900);
     // (An empty box searched: the list's own address is the plain one then.)
@@ -1095,6 +1096,8 @@ async function record(browser) {
   ok('the plain address asks first', await until(() => has(page, `${UP} .way`), 30000));
   await go('/m/disc/media?try=off');
   ok('try=off: the list', await list());
+  // (The server's own page shows it before the phone has read a word: it is remembered a moment later.)
+  await until(() => page.evaluate(() => window.sessionStorage.getItem('debaser.media.try') === 'off'), 30000);
   await go('/m/disc/media');
   ok('and still, at the plain address', await list());
   await go('/m/disc/media?try=m');
