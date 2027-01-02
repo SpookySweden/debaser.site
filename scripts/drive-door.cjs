@@ -13,6 +13,7 @@
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
+const { execFileSync } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { phone, until, sleep, ok, sideways, results, errors, PART, THEME, args, findChrome, chromium } = require('./drive-disc.cjs');
@@ -495,9 +496,19 @@ const PARTS = {
   /** With accounts behind it (`--try real`), on the mock's own accounts: made, kept, come back to. Nothing of it is the sketch's. */
   async real(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
-    const auth = () => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[]}'));
-    const profile = async (name) => page.evaluate((id) => JSON.parse(localStorage.getItem('debaser.profile.mock.v1') ?? '{}').profiles?.[id] ?? null, (await auth()).users.find((each) => each.displayName === name)?.id);
-    const out = () => page.evaluate(() => { const all = JSON.parse(localStorage.getItem('debaser.auth.mock.v1')); for (const key of Object.keys(all)) if (/session|current/i.test(key)) all[key] = null; localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(all)); });
+    // On the mock, or on a throwaway database (Temp/db/door-real.sh): what is asked is the same.
+    const DB = process.env.DOOR_DB;
+    const sql = (words) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', DB, '-c', words], { encoding: 'utf8' }).trim();
+    const versions = (table, more) => `(select coalesce(json_agg(json_build_object('src', v.src${more}) order by v.version), '[]') from ${table} v where v.user_id = p.id)`;
+    const profile = async (name) => {
+      if (DB !== undefined) return JSON.parse(sql(`select json_build_object('displayName', p.display_name, 'status', p.status, 'avatar', json_build_object('versions', ${versions('public.profile_avatar_versions', '')}), 'song', json_build_object('versions', ${versions('public.profile_song_versions', ", 'title', v.title, 'credit', v.credit")})) from public.profiles p where p.display_name = '${name}'`) || 'null');
+      return page.evaluate((who) => { const read = (key) => JSON.parse(localStorage.getItem(key) ?? '{}'); return read('debaser.profile.mock.v1').profiles?.[(read('debaser.auth.mock.v1').users ?? []).find((each) => each.displayName === who)?.id] ?? null; }, name);
+    };
+    const out = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (/^sb-.*auth-token/.test(key)) localStorage.removeItem(key);
+      const all = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? 'null');
+      if (all !== null) localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...all, sessionUserId: null }));
+    });
     await go('/m/disc?try=real');
     await door(page);
     await sleep(1200);
@@ -505,9 +516,12 @@ const PARTS = {
     await page.fill('[data-door-name]', 'mara');
     await sleep(500);
     await walkIn(page, async () => undefined);
-    await press(page, '[data-door-google]');
-    ok('a way that does not answer says so, and the walk stays', (await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000)) === true && (await standing(page)));
-    await look(page, 'fault');
+    // (Against the real sign-in server the key would lead away to Google itself.)
+    if (DB === undefined) {
+      await press(page, '[data-door-google]');
+      ok('a way that does not answer says so, and the walk stays', (await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000)) === true && (await standing(page)));
+      await look(page, 'fault');
+    }
     await page.goBack();
     await sleep(700);
     ok('the phone’s back goes one step', (await page.getAttribute('.door', 'data-step')) === 'song');
@@ -564,8 +578,26 @@ const PARTS = {
     const again = await profile('MARA');
     ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 2, 'here for the trams']));
 
-    // A page somebody was sent: read first, then in, and back on it.
     await out();
+    if (DB !== undefined) {
+      ok('the picture lies in the site’s own storage', again.avatar.versions.some((each) => each.src.includes('/storage/v1/object/public/avatars/')), again.avatar.versions.map((each) => each.src).join(' '));
+      // Somebody new whom the sign-in knows by a full name, as Google does, and who has chosen none: that name is not left on the site.
+      const made = await page.evaluate(async ([url, key]) => (await fetch(`${url}/auth/v1/signup`, { method: 'POST', headers: { apikey: key, 'content-type': 'application/json' }, body: JSON.stringify({ email: 'otto@example.com', password: 'a made-up one', data: { full_name: 'Otto Made Up' } }) })).status, [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY]);
+      const first = sql("select display_name from public.profiles p join auth.users u on u.id = p.id where u.email = 'otto@example.com'");
+      console.log(`made by the sign-in alone (${made}): ${first}`);
+      await go('/m/disc');
+      await door(page);
+      await page.click('[data-door-before]');
+      await press(page, '[data-door-by-mail]');
+      await page.fill('[data-door-ask="mail"]', 'otto@example.com');
+      await page.fill('[data-door-ask="password"]', 'a made-up one');
+      await press(page, '[data-door-ask-go]');
+      await until(async () => !(await standing(page)), 30000);
+      const then = sql("select display_name from public.profiles p join auth.users u on u.id = p.id where u.email = 'otto@example.com'");
+      ok('a full name the sign-in knows is not left standing', then === 'SOMEBODY NEW', `${first} -> ${then}`);
+      await out();
+    }
+    // A page somebody was sent: it can be read first.
     await go('/m/disc/thread/mock-thread-1?try=real');
     await sleep(2500);
     ok('a page somebody was sent can be read', !(await standing(page)) && (await page.locator('[data-door-folded]').count()) === 1);
