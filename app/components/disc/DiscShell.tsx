@@ -15,6 +15,8 @@ import { guardedBack, guardedGo, leaveGuarded } from '../../lib/phone/leave-guar
 import { phoneHref } from '../../lib/phone/phone-href';
 import '../../lib/phone/sign-in-landing';
 import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
+import { isAppleSound } from '../../lib/audio/apple-song';
+import { SongName } from '../AppleSong';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import PhoneCommsBanner from '../phone/PhoneCommsBanner';
 import PhonePrivacyFirstLook from '../phone/PhonePrivacyFirstLook';
@@ -517,7 +519,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
   const onPlaying = open && shownPlace.key === 'music' && spot?.part === 0;
   // While the record is only being pulled near, the page lying on it may still be another place's: that one stays out of sight.
   const lies = spot !== null && SIDES[spot.side][spot.place].key === shownPlace.key;
-  const song = player.track !== undefined && !onPlaying ? { title: player.track.title, playing: player.playing, toggle: player.toggle } : null;
+  const song = player.track !== undefined && !onPlaying ? { title: player.track.title, src: player.track.src, playing: player.playing, toggle: player.toggle } : null;
   const dye = light ? shownPlace.bright : shownPlace.dark;
   const style = { '--disc-dye': `var(${dye.name})`, '--disc-on-dye': `var(--dye-${dye.ink})`, '--disc-rim-dye': `var(${shownPlace.dark.name})` } as React.CSSProperties;
 
@@ -619,7 +621,7 @@ export default function DiscShell({ first }: { first: { path: string; search: st
         {alive && song !== null && !open ? (
           <div className="disc-key-right disc-keys" data-disc-free>
             <p role="status" data-disc-song>
-              {stuck === null ? song.title : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
+              {stuck === null ? <SongName title={song.title} src={song.src} cut /> : stuck.why === 'theirs' ? 'ONLY THEY CAN SKIP' : 'NO OTHER SONG'}
             </p>
             <button type="button" className="disc-key" onClick={() => calls.current.flick(-1)} data-disc-prev data-explain="Goes back to the song before this one.">
               PREV
@@ -636,6 +638,12 @@ export default function DiscShell({ first }: { first: { path: string; search: st
           <button type="button" className="disc-key disc-key-right" onClick={song.toggle} aria-label={song.playing ? `Pause ${song.title}` : `Play ${song.title}`} data-disc-free data-disc-play data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
             {song.playing ? 'PAUSE' : 'PLAY'}
           </button>
+        ) : null}
+
+        {!alive && song !== null && !open && isAppleSound(song.src) ? (
+          <p className="disc-apple" data-disc-free>
+            <SongName title={song.title} src={song.src} cut />
+          </p>
         ) : null}
 
         <div className="disc-video">

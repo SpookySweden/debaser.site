@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { isAppleSound } from '../../lib/audio/apple-song';
 import type { Person } from '../../lib/door/try-people';
+import { SongName } from '../AppleSong';
 import Dyes from './Dyes';
 import DoorSheet from './DoorSheet';
 import Face, { dyeOf } from './Face';
@@ -50,6 +52,11 @@ export default function PersonPage({ person, own }: { person: Person; own: boole
       ) : null}
       {open === 'song' ? (
         <DoorSheet title="YOUR SONG" onClose={shut}>
+          {person.song !== null && isAppleSound(person.song.hear ?? '') ? (
+            <p className="door-sheet-song">
+              <SongName title={person.song.title} src={person.song.hear} cut />
+            </p>
+          ) : null}
           <SongLookUp taken={person.song} onTake={(song) => keep({ song })} />
         </DoorSheet>
       ) : null}

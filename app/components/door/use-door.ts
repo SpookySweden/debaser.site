@@ -1,16 +1,38 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { getAuthRepository } from '../../lib/auth/auth-repository';
 import { PEOPLE } from '../../lib/door/try-people';
+import { useSketch } from '../../lib/door/try-store';
 
 /** One line at a time of what is going on inside, so that a stranger sees there is somebody in. */
-export function useLately(every = 4200): { who: string; words: string } {
+export function useLately(every = 4200): { who: string; words: string } | null {
   const [at, setAt] = useState(0);
+  // With accounts behind the door nobody is made up: the last that was written, by whom. Nothing at all where nothing is.
+  const { which, written = [] } = useSketch();
   useEffect(() => {
-    const timer = window.setInterval(() => setAt((before) => (before + 1) % PEOPLE.length), every);
+    const timer = window.setInterval(() => setAt((before) => before + 1), every);
     return () => window.clearInterval(timer);
   }, [every]);
-  return { who: PEOPLE[at].name, words: PEOPLE[at].lately };
+  if (which === 'real') return written.length === 0 ? null : written[at % written.length];
+  const made = PEOPLE[at % PEOPLE.length];
+  return { who: made.name, words: made.lately };
+}
+
+/** The names people have here, asked once, while somebody chooses theirs. Without an answer no name counts as taken. */
+export function useNames(asked: boolean): readonly { name: string }[] {
+  const [names, setNames] = useState<readonly { name: string }[]>([]);
+  useEffect(() => {
+    if (!asked) return;
+    let here = true;
+    void Promise.resolve(getAuthRepository().listAccounts?.() ?? [])
+      .then((all) => (here ? setNames(all.map((each) => ({ name: each.displayName }))) : undefined))
+      .catch(() => undefined);
+    return () => {
+      here = false;
+    };
+  }, [asked]);
+  return names;
 }
 
 /** How high the part of the screen over the keyboard is (Safari lays its keyboard over the page and says so only here). */

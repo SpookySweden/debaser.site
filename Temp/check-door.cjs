@@ -1,6 +1,6 @@
 /*
  * Scratch check for THE DOOR's sketch (app/components/door, app/lib/door), run from the root:
- *   npx tsc app/components/door/DoorStage.tsx app/components/door/DoorHost.tsx app/lib/door/ways.ts app/lib/door/need-name.ts --rootDir app --outDir Temp/door-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks --noCheck
+ *   npx tsc app/components/door/DoorStage.tsx app/components/door/DoorHost.tsx app/lib/door/ways.ts app/lib/door/need-name.ts app/lib/audio/project-song.ts --rootDir app --outDir Temp/door-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks --noCheck
  *   node Temp/check-door.cjs
  *
  * Which ways into the site ask who one is first, how far a page somebody was sent reaches, that nobody meets the door without the
@@ -64,6 +64,66 @@ const draw = (at, component = DoorStage) => {
   pathname = at;
   return asBrowser(() => renderToStaticMarkup(el(component, { pathname: at, way: wayOf(at) })));
 };
+
+const keep = require(path.join(OUT, 'lib', 'door', 'keep.js'));
+const { DYES } = require(STORE);
+test('with accounts behind it: only an account made just now and still bare is filled from the walk', () => {
+  const now = Date.parse('2027-01-02T12:00:00Z');
+  const bare = { avatar: { versions: [] }, song: { versions: [] }, tags: [{ label: 'NEW HERE' }] };
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', bare, now), true);
+  assert.equal(keep.isNew('2026-12-01T11:59:00Z', bare, now), false, 'an old account');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, tags: [] }, now), false, 'one that came back after it was lost');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, avatar: { versions: [{}] } }, now), false, 'one with a picture');
+  assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, song: { versions: [{}] } }, now), false, 'one with a song');
+});
+test('a song from Apple carries the way to itself, and only Apple’s does', () => {
+  const { withAppleSong, appleSongPage } = require(path.join(OUT, 'lib', 'audio', 'apple-song.js'));
+  const sound = 'https://audio-ssl.itunes.apple.com/itunes-assets/x/y.m4a';
+  assert.equal(appleSongPage(withAppleSong(sound, 1039800298)), 'https://music.apple.com/gb/song/1039800298');
+  assert.equal(appleSongPage(sound), null);
+  assert.equal(withAppleSong(sound, undefined), sound);
+  for (const other of [null, 'https://x.example/a.mp3#apple=5', 'https://itunes.apple.com.x.example/a#apple=5', `${sound}#apple=javascript:1`]) assert.equal(appleSongPage(other), null, String(other));
+});
+test('half a minute from Apple goes into no room, queue, playlist or post', () => {
+  const { isBarOnlySong, isProjectSong, refuseProjectSongInPost } = require(path.join(OUT, 'lib', 'audio', 'project-song.js'));
+  const sound = 'https://audio-ssl.itunes.apple.com/itunes-assets/x/y.m4a#apple=5';
+  assert.equal(isBarOnlySong(sound), true);
+  assert.equal(isProjectSong(sound), false);
+  for (const free of ['/assets/audio/theme.mp3', 'https://upload.wikimedia.org/a.mp3', null, undefined]) assert.equal(isBarOnlySong(free), false, String(free));
+  assert.throws(() => refuseProjectSongInPost({ track: { src: sound } }), /APPLE/);
+});
+test('a tab that refuses a large picture holds everything else, and says that the picture is gone', () => {
+  const put = global.window.sessionStorage.setItem;
+  const load = () => { delete require.cache[require.resolve(STORE)]; return require(STORE); };
+  const held = () => JSON.parse(memory.get('debaser.door.try.v2')).draft;
+  const big = { src: 'x'.repeat(5000), small: '', moves: false, title: '', by: '' };
+  global.window.location.search = '?try=real';
+  global.window.sessionStorage.setItem = (key, value) => { if (value.length > 3000) throw new Error('full'); put(key, value); };
+  try {
+    const store = load();
+    store.walk({ name: 'mara', picture: big, song: { title: 'A', credit: 'B', cover: null, hear: 'https://x' }, joining: { from: '/m/disc', what: '', back: false, at: 1 } });
+    assert.equal(held().picture, null);
+    assert.equal(held().dropped, true);
+    assert.equal(held().joining.at, 1, 'that they went for the key is held');
+    assert.equal(held().song.title, 'A');
+    store.walk({ picture: { ...big, src: 'small' } });
+    assert.equal(held().dropped, false, 'another picture is held again');
+    store.walk({ picture: big });
+    global.window.location.search = '';
+    const again = load();
+    again.walk({ joining: null });
+    assert.equal(held().dropped, true, 'after loading it is still known');
+  } finally {
+    global.window.sessionStorage.setItem = put;
+    global.window.location.search = '';
+    memory.clear();
+    load();
+  }
+});
+test('every colour of the door has one for a name, and comes back as itself', () => {
+  assert.equal(new Set(DYES.map(keep.colourOfDye)).size, DYES.length);
+  for (const dye of DYES) assert.ok(/^#[0-9a-f]{6}$/.test(keep.colourOfDye(dye)) && keep.dyeOfColour(keep.colourOfDye(dye), 'X') === dye, dye);
+});
 
 test('MEDIA, a room by its link and signing in are open; the front is the door', () => {
   for (const at of ['/media', '/m/media', '/m/disc/media', '/m/disc/room/x1', '/stream', '/account', '/m/disc/account']) assert.equal(wayOf(at), 'open', at);
@@ -139,6 +199,18 @@ for (const which of ['a', 'b']) {
 
 /** Somebody reading a page, asked for a name by what they did there. */
 async function asked() {
+  const told = await (async () => {
+    const { pageOf } = require(path.join(OUT, 'lib', 'door', 'bring.js'));
+    const none = () => 'new';
+    const broken = async () => { throw new Error('no'); };
+    assert.equal(await pageOf(broken, none, [0, 1, 1]), null);
+    assert.equal(await pageOf(() => new Promise(() => undefined), none, [0, 1], 5), null);
+    assert.equal(await pageOf(async () => null, none, [0, 1, 1]), 'new');
+    assert.equal(await pageOf(async () => 'page', none, [0]), 'page');
+    let asked = 0;
+    assert.equal(await pageOf(async () => (++asked === 1 ? null : 'page'), none, [0, 1]), 'page');
+  })().catch((error) => error);
+  test('a page that does not answer is told apart from one that is not there yet', () => assert.equal(told, undefined));
   const { lookUpSongs, READY } = require(path.join(OUT, 'lib', 'door', 'lookup.js'));
   const { SHELF } = require(path.join(OUT, 'lib', 'door', 'shelf.js'));
   const answers = async (fetched, words) => {

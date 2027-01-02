@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { barrGate, barredSrcs, skipIndex, subscribeToBarrs } from '../lib/audio/barrs';
 import { clipRepeats } from '../lib/audio/clip-loop';
-import { isProjectSong } from '../lib/audio/project-song';
+import { isBarOnlySong } from '../lib/audio/project-song';
 import { enqueueTrack } from '../lib/audio/up-next';
 import { OPENING_PLACE, clampVolume, moveOnShelf, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
 import { followState, isFollowing, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
@@ -1026,7 +1026,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       }
 
       // In a room the room moves on (WatchRoom listens to this element's `ended` itself).
-      if (roomRef.current !== null && !isProjectSong(queue[index]?.src)) {
+      if (roomRef.current !== null && !isBarOnlySong(queue[index]?.src)) {
         // Your own room's screen is drawn even folded away, where nobody sees its UP NEXT: the end is noted, so the bar
         // can show the cards instead (BarUpNext.tsx).
         if (roomRef.current.roomId === ownRef.current?.roomId && queue[index] !== undefined) noteBarRanOut(queue[index].src);
@@ -1274,7 +1274,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const next = useCallback(() => {
     setError(null);
     // The host's NEXT is the room's skip: the room puts on what it plays next.
-    if (hostingRoom() && !isProjectSong(queue[index]?.src)) {
+    if (hostingRoom() && !isBarOnlySong(queue[index]?.src)) {
       roomRef.current?.onNext();
       return;
     }
@@ -1290,7 +1290,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const previous = useCallback(() => {
     setError(null);
     // The host's back arrow is the room's (ROOMSYNC): what played before starts again.
-    if (hostingRoom() && !isProjectSong(queue[index]?.src)) {
+    if (hostingRoom() && !isBarOnlySong(queue[index]?.src)) {
       roomRef.current?.onPrevious();
       return;
     }
@@ -1310,7 +1310,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       // The host picking a song off the shelf plays it in the room. A project's song stays on the host's own bar.
       if (hostingRoom()) {
         const picked = queue[Math.min(Math.max(target, 0), Math.max(queue.length - 1, 0))];
-        if (!isProjectSong(picked?.src)) {
+        if (!isBarOnlySong(picked?.src)) {
           if (picked !== undefined) roomRef.current?.onPlay([picked]);
           return;
         }
@@ -1382,7 +1382,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   // An off-queue play while hosting a room: it goes into the room's queue as playing (the room then cues it).
   const play = useCallback(
     (wanted: AudioTrack, origin?: PlayOrigin, start?: PlayStart) => {
-      if (start?.follow !== true && hostingRoom() && !isProjectSong(wanted.src)) {
+      if (start?.follow !== true && hostingRoom() && !isBarOnlySong(wanted.src)) {
         roomRef.current?.onPlay([wanted]);
         return;
       }
@@ -1395,7 +1395,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     (tracks: AudioTrack[], origin?: PlayOrigin) => {
       const [first, ...rest] = tracks;
       if (first === undefined) return;
-      if (hostingRoom() && !isProjectSong(first.src)) {
+      if (hostingRoom() && !isBarOnlySong(first.src)) {
         roomRef.current?.onPlay(tracks);
         return;
       }
