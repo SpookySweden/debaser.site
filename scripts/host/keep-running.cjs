@@ -74,6 +74,18 @@ function services() {
 // The program each service runs now and when it started (the site watch reads the site's).
 const RUNNING = {};
 
+/*
+ * HOW SOON A STOPPED PROGRAM IS STARTED AGAIN. One that ran ten minutes: at once. One that keeps dying: 10, 20, 40, 60 s and
+ * then 2, 4, 8, 16, every 30 minutes (2027-01-02: one was started 7,568 times, each minute for ten days, for nothing).
+ * The site and the tunnel are never left longer than a minute: half an hour there is the site gone.
+ */
+const SOON = ['tunnel', 'site'];
+function nextDelay(name, ranMs, delay) {
+  if (ranMs > 10 * 60 * 1000) return 5000;
+  if (delay < 60000) return Math.min(delay * 2, 60000);
+  return SOON.includes(name) ? 60000 : Math.min(delay * 2, 30 * 60 * 1000);
+}
+
 function run(name, delay = 5000) {
   const svc = services().find((s) => s.name === name);
   if (!svc) return log('keep-running', `${stamp()} ${name}: no longer listed, not restarted\n`);
@@ -94,7 +106,7 @@ function run(name, delay = 5000) {
       setTimeout(() => run(name, 5000), 500);
       return;
     }
-    const next = Date.now() - started > 10 * 60 * 1000 ? 5000 : Math.min(delay * 2, 60000);
+    const next = nextDelay(name, Date.now() - started, delay);
     log('keep-running', `${stamp()} ${name} stopped (code ${code}); restarting in ${next / 1000} s\n`);
     setTimeout(() => run(name, next), next);
   });
@@ -567,6 +579,35 @@ async function runFix(st, sign) {
   return fail('the probe file still does not read 2 minutes after the remount and restart');
 }
 
+// ---- The shadow proxy's watch ---------------------------------------------------------------------------------------
+// It is started by the task DebaserShadowProxy at sign-in (minimised, as its note wants), not from the list above: two
+// starters meant one dying every minute. So that it does not stay dead till the next sign-in: asked once a minute, and
+// after three silent ones the TASK is run, never a copy of its own. A file shadow.paused in G:\DEBASER-HOST stops it.
+const SHADOW = { url: 'http://127.0.0.1:8787/health', everyMs: 60 * 1000, misses: 3, againMs: 5 * 60 * 1000, task: 'DebaserShadowProxy', paused: join(HOST, 'shadow.paused') };
+function decideShadow(state, answered, now) {
+  if (answered) return { misses: 0, actedAt: state.actedAt, act: false };
+  const misses = state.misses + 1;
+  if (misses >= SHADOW.misses && now - (state.actedAt ?? 0) >= SHADOW.againMs) return { misses: 0, actedAt: now, act: true };
+  return { misses, actedAt: state.actedAt, act: false };
+}
+function watchShadow({ url = SHADOW.url, everyMs = SHADOW.everyMs, start = () => spawn('schtasks', ['/Run', '/TN', SHADOW.task], { windowsHide: true, stdio: 'ignore' }).on('error', () => {}), say = (text) => log('keep-running', `${stamp()} shadow: ${text}\n`), skip = () => existsSync(SHADOW.paused) || services().some((s) => s.name === 'shadow-proxy') } = {}) {
+  let state = { misses: 0 };
+  return setInterval(async () => {
+    try {
+      if (skip()) return;
+      let answered = false;
+      try { answered = (await fetch(url, { signal: AbortSignal.timeout(10_000) })).ok; } catch { /* silent */ }
+      state = decideShadow(state, answered, Date.now());
+      if (state.act) {
+        say(`8787 did not answer ${SHADOW.misses} times: running the task ${SHADOW.task}`);
+        start();
+      }
+    } catch (error) {
+      say(`watch error: ${error.message}`);
+    }
+  }, everyMs);
+}
+
 // (2026-12-06) The DebaserHost task starts this at task priority 7, Windows "below normal", and every child inherits it:
 // the site, tunnel and engine then got the CPU last during heavy builds. Raising this process to Normal first means
 // everything it starts runs at Normal, as a hand start does. Never lower: a failure leaves the priority as it was.
@@ -577,7 +618,7 @@ function raisePriority() {
   } catch { /* keep running at whatever priority it was given */ }
 }
 
-module.exports = { decideDocker, engineAnswers, DOCKER, decideSite, siteAnswers, sitePort, SITE, raisePriority, decideStore, storeRead, storeAlertFile, STORE, decideFix, maybeFix, runFix, staleSign, FIX_IO, STORE_FIX };
+module.exports = { nextDelay, decideShadow, watchShadow, SHADOW, decideDocker, engineAnswers, DOCKER, decideSite, siteAnswers, sitePort, SITE, raisePriority, decideStore, storeRead, storeAlertFile, STORE, decideFix, maybeFix, runFix, staleSign, FIX_IO, STORE_FIX };
 
 // Only when run as the program (start-hidden.vbs), never when a check loads decideDocker.
 if (require.main === module) {
@@ -590,5 +631,6 @@ if (require.main === module) {
     watchDocker();
     watchSite();
     watchStore();
+    watchShadow();
   });
 }
