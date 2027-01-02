@@ -84,7 +84,7 @@ if (only === '11') {
     return { old, grew, where, took: n / SECOND, came: came < 0 ? null : came / SECOND };
   };
   const one = fly(k, p); threadsMute = true; const dumb = fly(0, 3);
-  must(11, one.old > 2 && one.old <= 0.05 * W && one.came !== null && one.came > 1 && one.grew <= 1.08 && one.took < 12 && dumb.came === null && dumb.took > 8 && dumb.took < 12.5 && dumb.grew <= 1.08, `rolled to from its sun, its air is here after ${one.came === null ? 'NOT AT ALL' : `${one.came.toFixed(1)} s`} and one is there after ${one.took.toFixed(1)} s; till then today's ball is never over ${one.old.toFixed(0)} cells across its radius, and none grows by more than ${(100 * (one.grew - 1)).toFixed(0)} in 100 in a picture (${one.where}); an air that never comes is waited for till ${dumb.took.toFixed(1)} s, ${(100 * (dumb.grew - 1)).toFixed(0)} in 100 at the most (${dumb.where})`);
+  must(11, one.old <= 0.05 * W && one.came !== null && one.came > 1 && one.grew <= 1.08 && one.took < one.came + 4 && dumb.came === null && dumb.took > 8 && dumb.took < 12.5 && dumb.grew <= 1.08, `rolled to from its sun, its air is here after ${one.came === null ? 'NOT AT ALL' : `${one.came.toFixed(1)} s`} and one is there after ${one.took.toFixed(1)} s; till then today's ball is never over ${one.old.toFixed(0)} cells across its radius, and none grows by more than ${(100 * (one.grew - 1)).toFixed(0)} in 100 in a picture (${one.where}); an air that never comes is waited for till ${dumb.took.toFixed(1)} s, ${(100 * (dumb.grew - 1)).toFixed(0)} in 100 at the most (${dumb.where})`);
 }
 if (only === '1' || only === '2') {
   if (PLANT === 'heap') RINGS.tellRings = () => true; // (Its threads don't know the world when it is first drawn: rows and rings fall to the page.)

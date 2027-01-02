@@ -165,7 +165,7 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
  */
 export const HOLDS = { full: 0.025, quick: 4, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.3 };
 const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
-/** How large the world one goes to was drawn in the last picture (the checks). */
+/** How large the world one goes to was drawn in the last picture, and when that was. */
 export const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
 /** While a flight is held so, or was: by how much of itself the ball may grow in this picture, as a logarithm, however the flight brings it nearer (null: it was not held). `waits`: the air isn't here yet. */
 export function gasGrows(state: StarState): { most: number; waits: boolean } | null {
@@ -179,7 +179,9 @@ export function gasPace(state: StarState, r: number): number {
   const one = gasKnown(state.systems, visit.system, visit.planet), skin = one === null ? null : hereOf(one.key);
   let has = SLOWED.get(visit);
   if (has === undefined) SLOWED.set(visit, (has = { pace: 1, grow: HOLDS.quick, waited: 0, r: 0, arrive: visit.arrive }));
-  const done = (skin !== null && clock - (came.get(skin) ?? clock) >= COMES) || has.waited >= HOLDS.most || !canGrow();
+  // (Its air is here and laid out. Where today's ball stood already it has gone over by then; where the world was still a point of light there is nothing to go over.)
+  const here = skin !== null && isReady(skin) && (came.has(skin) ? clock - (came.get(skin) as number) >= COMES : clock - STOOD.at > 0.1);
+  const done = here || has.waited >= HOLDS.most || !canGrow();
   const near = Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, r / (HOLDS.full * state.w))) / Math.log(16)));
   const way = visit.arrive - has.arrive, steep = r > 0 && has.r > 0 && way > 0 ? Math.max(0, Math.log(r / has.r)) / way : 0;
   Object.assign(has, { r, arrive: visit.arrive });
