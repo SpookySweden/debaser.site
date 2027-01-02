@@ -19,6 +19,13 @@ const thread = (hand) => () => {
 };
 e.lib('cyclical/mass-dust-helper.ts').dustThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-dust-hand.ts').dustHand());
 e.lib('cyclical/mass-rings-helper.ts').ringsThread.start = thread(engine(null, { watch: 'real' }).lib('cyclical/mass-rings-hand.ts').ringsHand());
+// (How many pictures took what the helpers had made.)
+const used = { dust: 0, rings: 0 };
+for (const [what, file, ready] of [['dust', 'mass-dust-helper', 'dustReady'], ['rings', 'mass-rings-helper', 'ringsReady']]) {
+  const lib = e.lib(`cyclical/${file}.ts`);
+  const own = lib[ready];
+  lib[ready] = (...a) => { const got = own(...a); if (got !== null) used[what] += 1; return got; };
+}
 const env = { w: W, h: H, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
 const values = e.values({ minutes: 10 });
 const px = new Uint32Array(W * H);
@@ -27,6 +34,7 @@ for (const m of opt('at', '42,46,47.5,48.5,50').split(',').map(Number)) {
   e.clock.now = e.moment(N, m / 60, 10);
   const state = e.V.surveyEngine.init(env, values);
   const spent = [];
+  Object.assign(used, { dust: 0, rings: 0 });
   for (let k = 0; k < pictures + 30; k += 1) {
     for (const job of line.splice(0)) job();
     e.clock.now += 1000 / 60;
@@ -37,6 +45,6 @@ for (const m of opt('at', '42,46,47.5,48.5,50').split(',').map(Number)) {
     if (k >= 30) spent.push(performance.now() - t);
   }
   spent.sort((a, b) => a - b);
-  said.push(`${m} ${spent[spent.length >> 1].toFixed(1)}/${spent[Math.floor(spent.length * 0.95)].toFixed(1)}`);
+  said.push(`${m} ${spent[spent.length >> 1].toFixed(1)}/${spent[Math.floor(spent.length * 0.95)].toFixed(1)}${which === 'on' ? ` (helped: dust ${used.dust}, rings ${used.rings} of ${pictures + 30})` : ''}`);
 }
 console.log(`COST ${name} ${which}: ${said.join(' · ')}`);
