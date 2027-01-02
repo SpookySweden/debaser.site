@@ -2,13 +2,14 @@
 /*
  * THE DOOR's sketch (`?try=a`, app/components/door/**; `?try=b` leads to the same), driven as a stranger against a LOCAL mock dev server only. Each part
  * is its own run, so that they can go side by side:
- *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps|songs> [--theme dark|default]
+ *   node Temp/run-mock-drive.cjs scripts/drive-door.cjs --try <a|b> --part <phone|desk|film|deskfilm|ways|keeps|songs|iphone> [--theme dark|default]
  *
  *   phone     a stranger comes in on a phone and makes the page their own: every step looked at, 360 to 430 wide, the keyboard up
  *   desk      the same on a desktop
  *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
  *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
  *   songs     the song step with the search switched off, with nothing found, and with no sound: nobody is ever stuck on it
+ *   iphone    our own shelf heard in the iPhone's kind of browser (needs `npx playwright-core install --with-deps webkit` first)
  *   real      (--try real) accounts behind the door, the mock's: made, filled, changed, come back to
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
@@ -120,6 +121,49 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
 }
 
 const PARTS = {
+  async iphone() {
+    const { webkit, devices } = require('playwright-core');
+    const browser = await webkit.launch();
+    const context = await browser.newContext({ ...devices['iPhone 13'] });
+    await context.addInitScript(() => {
+      localStorage.setItem('debaser.tour.v2', 'skipped');
+      const Made = window.Audio;
+      window.sounds = [];
+      window.Audio = function (...given) { const one = new Made(...given); window.sounds.push(one); return one; };
+    });
+    await context.route('**/itunes.apple.com/**', (route) => route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(`${BASE}/m/disc?try=${TRY}`, { waitUntil: 'domcontentloaded' });
+      await door(page);
+      await sleep(1500);
+      await page.fill('[data-door-name]', 'mara');
+      await sleep(600);
+      await page.locator('[data-door-go]').tap();
+      await found(page);
+      await page.locator('[data-door-thing="1"]').tap();
+      await page.locator('[data-door-go]').tap();
+      await found(page);
+      const many = await page.locator('[data-door-thing]').count();
+      ok('our shelf lies ready', many === 8, `${many}`);
+      for (let i = 0; i < many; i += 1) {
+        const one = page.locator(`[data-door-thing="${i}"]`);
+        await one.tap();
+        const now = () => page.evaluate(() => { const sound = window.sounds.at(-1); return { at: sound?.currentTime ?? 0, still: sound?.paused ?? true, fault: sound?.error?.message ?? null, long: Math.round(sound?.duration || 0), src: decodeURIComponent(sound?.src ?? '').split('/').pop() }; });
+        await until(async () => { const each = await now(); return each.at > 1 || each.fault !== null; }, 20000);
+        const each = await now();
+        ok(`it is heard: ${(await one.innerText()).replace(/\s+/g, ' ')}`, each.at > 1 && !each.still, JSON.stringify(each));
+        if (i === 0) await look(page, 'heard');
+      }
+    } catch (error) {
+      await look(page, 'where-it-stopped').catch(() => {});
+      throw error;
+    } finally {
+      await browser.close();
+    }
+  },
   async phone(browser) {
     const { page, go } = await phone(browser, { signedIn: false });
     await go(`/m/disc?try=${TRY}`);
@@ -595,6 +639,24 @@ const PARTS = {
     const again = await profile('MARA');
     ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 2, 'here for the trams']));
 
+    if (DB !== undefined) {
+      // A museum's picture comes through this site's own picture maker: it is kept in the storage like the others, not by that address.
+      await page.route('**/api.openverse.org/**', (route) => route.abort());
+      const museum = page.waitForResponse('**/openaccess-api.clevelandart.org/**', { timeout: 30000 });
+      await go('/m/disc/you');
+      await press(page, '[data-door-change="face"]');
+      await page.locator('.door-sheet [data-door-look]').fill('horse');
+      await museum;
+      await sleep(1500);
+      await found(page);
+      const shown = await page.locator('.door-sheet [data-door-thing="1"] img').getAttribute('src');
+      await press(page, '.door-sheet [data-door-thing="1"]');
+      const kept = async () => (await profile('MARA')).avatar.versions.find((each) => !again.avatar.versions.some((old) => old.src === each.src));
+      await until(async () => (await kept()) !== undefined, 20000);
+      const last = await kept();
+      ok('a museum’s picture is kept in the site’s own storage', shown.startsWith('/_next/image') && last !== undefined && last.src.includes('/storage/v1/object/public/avatars/'), `${shown.slice(0, 90)} -> ${last?.src}`);
+      ok('and is there', await page.evaluate(async (src) => { const answer = await fetch(src); return answer.ok && (answer.headers.get('content-type') ?? '').startsWith('image/'); }, last?.src ?? ''));
+    }
     await out();
     if (DB !== undefined) {
       ok('the picture lies in the site’s own storage', again.avatar.versions.some((each) => each.src.includes('/storage/v1/object/public/avatars/')), again.avatar.versions.map((each) => each.src).join(' '));
