@@ -136,12 +136,16 @@ export function pokeMass(age: number): number {
 // in five seconds (at 20, a 300 ms frame never stepped down).
 /**
  * (By beats missed, 2027-01-02: fewer galaxies is another universe, so none goes while the picture keeps up. It went by a middle frame over 8 ms, from when the map was drawn on the page's own thread and the page
- * needed the rest; there, `page`, it still does. `beat`: a frame this long is late for its beat (16.7, less the handing over), and this share of beats may be missed. `over`: what it climbs by. `settles`: a sky just made
+ * needed the rest; there, `page`, it still does. `beat`: a frame this long is late for its beat (16.7, less the handing over), and this share of beats may be missed. `window`: fifteen seconds of them, or one stumble of a few would cost half the galaxies (the gaming PC, 2 in 100 missed over a minute, lost them so). `over`: what it climbs by. `settles`: a sky just made
  * is still getting ready: only frames over two beats count in its first seconds.)
  * THE DOTS GO FIRST (Luke, 2026-12-22: up to 6 pixels on a slow computer; the coordinator, 2027-01-02): `dots`: one size larger, every galaxy kept: the same universe seen coarser. Once, never two, and never back while
  * the page is open; only what is late even so loses galaxies, and WHAT IS REAL says both.
  */
+<<<<<<< HEAD
 export const AUTO = { on: true, level: 0, dots: false, window: 5_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
+=======
+export const AUTO = { on: true, level: 0, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
+>>>>>>> claude/auto-beats
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
 /** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
 const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'undefined' ? { budgetMs: AUTO.over, beat: AUTO.beat } : { budgetMs: AUTO.page }), window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
