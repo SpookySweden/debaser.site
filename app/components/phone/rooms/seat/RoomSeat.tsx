@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { guestReturnDraft, forgetGuestReturn } from '../../../../lib/watch/guest-return';
 import { momentWords } from '../../../../lib/watch/remarks';
 import { upcoming } from '../../../../lib/watch/rules';
@@ -16,10 +16,10 @@ import { softly, toNewest, useGivingWay } from './giving-way';
 import { More, NextList } from './More';
 import type { RoomPieces, RoomWords } from './room-pieces';
 import { RoomSheet } from './RoomSheet';
-import { newestFirst, spoken, spokenAgain, type Spoken } from './talk';
+import type { Spoken } from './talk';
 import { Talk } from './Talk';
-import { useAgain } from './use-again';
 import { SeatLeave } from './use-seat';
+import { useNames, useTalk } from './use-talk';
 import Writer from './Writer';
 import './seat.css';
 
@@ -125,17 +125,10 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
   }, [say.identity?.kind]);
 
   const leave = useContext(SeatLeave);
-  const { shows, markFor } = useModeration();
-  const again = useAgain(visitorRoom ? undefined : entry, read.messages, videoRef);
+  const { markFor } = useModeration();
   const play = read.room.currentEntryId;
-  const lines = useMemo(() => {
-    const now = new Date();
-    const said = read.messages.filter((message) => shows('room_line', message.id, message.authorId, message.hidden)).map((message) => spoken(message, me, now));
-    const come = again.flatMap(({ line, since }) => spokenAgain(line, me, since, play ?? '', now) ?? []);
-    return newestFirst([...said, ...come]);
-  }, [read.messages, again, shows, me, play]);
-  const queueNames = read.queue.map((row) => `${row.id}\t${room.titleOf(row)}`).join('\n');
-  const names = useMemo(() => new Map(queueNames.split('\n').map((each) => each.split('\t') as [string, string])), [queueNames]);
+  const lines = useTalk(read.messages, visitorRoom ? undefined : entry, me, videoRef);
+  const names = useNames(read.queue.map((row) => ({ id: row.id, name: room.titleOf(row) })));
   const last = lines[0];
 
   // Who is here, each once: accounts, and guests by their name.

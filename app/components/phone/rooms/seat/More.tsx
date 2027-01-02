@@ -17,8 +17,9 @@ const factsOf = (row: WatchQueueEntry) => (row.link === null ? 'from FILES' : (K
 
 /** One line to touch: what it is, and how it stands. */
 function Line({ word, value, onPress, explain }: { word: string; value?: string; onPress: () => void; explain: string }) {
+  const explainProps = { 'data-explain': explain };
   return (
-    <button type="button" className={value === undefined ? 'rt-line' : 'rt-line rt-choice'} onClick={onPress} data-rt-line-of={word} data-explain={explain}>
+    <button type="button" className={value === undefined ? 'rt-line' : 'rt-line rt-choice'} onClick={onPress} data-rt-line-of={word} {...explainProps}>
       {word} {value === undefined ? null : <strong>{value}</strong>}
     </button>
   );
@@ -27,9 +28,10 @@ function Line({ word, value, onPress, explain }: { word: string; value?: string;
 /** A line that unfolds into its choices, right where it stands. */
 function Choices({ word, value, choices, explain }: { word: string; value: string; choices: { id: string; name: string; on: boolean; pick: () => void }[]; explain: string }) {
   const [open, setOpen] = useState(false);
+  const explainProps = { 'data-explain': explain };
   return (
     <div data-rt-choices={word}>
-      <button type="button" className="rt-line rt-choice" aria-expanded={open} onClick={() => setOpen(!open)} data-explain={explain}>
+      <button type="button" className="rt-line rt-choice" aria-expanded={open} onClick={() => setOpen(!open)} {...explainProps}>
         {word} <strong>{value}</strong>
       </button>
       {open ? (
