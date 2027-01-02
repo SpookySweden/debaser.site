@@ -7,6 +7,8 @@
  *   PASTE    a body made another: its card reads the same, its orbit stays; one undo takes all of it back; a sun can't be made of rock
  *   GONE     a step on a body swallowed since is passed over
  *   ONE FREE an edit that sets one body loose: the rest of its system goes on round its sun on its own orbits, to a hair, and the card says so; its moons stay with it; a heavy body dropped among them, and they let go
+ *   AHEAD    the path shown before a number is kept: nothing of the sky changes for it; kept, the body goes where it said, falls into what it said, at the second it said
+ *   KEYS     [ STOP ], [ LET LOOSE ], [ REMOVE ], [ BLOW UP ], on rails and off them, each taken back
  * node Temp/check-omega-editor.cjs [--plants]
  */
 'use strict';
@@ -24,6 +26,11 @@ const PLANTS = {
   'all of them free': ['edit-live.ts', '  keepOrbits(live);\n  live.taken = true;', '  live.taken = true;', /ONE FREE/],
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
+  'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
+  'the path falls slower': ['edit-ahead.ts', '  const mu = G * (moon', '  const mu = 0.9 * G * (moon', /AHEAD/],
+  'a try is done': ['edit-live.ts', '  live.trying = { key, value, es,', '  editLive(live, galaxy, key, value); live.trying = { key, value, es,', /AHEAD/],
+  'the blown sun keeps its worlds': ['edit-model.ts', 'export const NOVA_KICK = 7;', 'export const NOVA_KICK = 0;', /KEYS/],
+  'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /KEYS/],
   'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && to.bound.has(id),', '    there: () => true,', /GONE/],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -265,6 +272,110 @@ function run(plant) {
     for (const g of sky.sb.free) g.alive = false;
     step(1);
     return `${id} thrown out; ${rails.length - 1} others on their orbits ten seconds on, ${drift.toExponential(1)} off; one lets go beside a hole`;
+  });
+  named('AHEAD', () => {
+    const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && sky.systems[a.k].planets.length >= 3)[1];
+    const id = `s${k}p${p}`;
+    const live = openOn(k, id);
+    const made = numbers(k);
+    const SPEED = row(live, 'speed').value;
+    EL.tryLive(live, sky, 'speed', SPEED * 1.1);
+    const wide = sent(live);
+    assert.match(wide.ahead, /^ONCE ROUND .+ IN .+ YEARS|DAYS/, `an orbit: ${wide.ahead}`);
+    assert.ok(Math.abs(wide.card.rows.find((r) => r.key === 'speed').value / SPEED - 1.1) < 1e-6, 'the card reads as it would');
+    EL.tryLive(live, sky, 'speed', SPEED * 3);
+    assert.match(sent(live).ahead, /^LEAVES .+ FOR GOOD$/);
+    EL.tryLive(live, sky, 'speed', SPEED * 0.02);
+    const said = sent(live).ahead;
+    const { ahead } = live.trying;
+    const name = E.cardOf(live.es, `s${k}`).name;
+    assert.ok(said.startsWith(`FALLS INTO ${name} IN `), said);
+    assert.equal(numbers(k), made, 'only shown: nothing of the sky is another');
+    assert.ok(!live.taken && sent(live).undo === undefined, 'and nothing to undo');
+    // Kept: it falls as it said.
+    set(live, 'speed', SPEED * 0.02);
+    assert.ok(live.taken && live.trying === undefined);
+    const h = 1 / 60;
+    let t = 0;
+    let most = 0;
+    const way = [];
+    while (live.bound.get(id)?.alive && t < ahead.seconds * 2) {
+      const [f, sun] = [live.bound.get(id), live.bound.get(`s${k}`)];
+      way.push([f.x - sun.x, f.y - sun.y, f.z - sun.z]);
+      step(1);
+      t += h;
+    }
+    assert.ok(Math.abs(t - ahead.seconds) < 0.06 * ahead.seconds + 2 * h, `it fell in after ${t.toFixed(2)} s, ${ahead.seconds.toFixed(2)} said`);
+    const start = Math.hypot(...way[0]);
+    for (let n = 0; n < ahead.path.length; n += 3) {
+      const q = ahead.path.slice(n, n + 3);
+      most = Math.max(most, Math.min(...way.map((a) => Math.hypot(a[0] - q[0], a[1] - q[1], a[2] - q[2]))));
+    }
+    assert.ok(most < 0.05 * start, `its way is the one shown (${(most / start).toFixed(3)} of its start off at the most)`);
+    EL.resetLive(live, sky);
+    step(2);
+    // Aimed at another world: the path ends in it.
+    const two = airy.map((a) => a.k).concat([k]).flatMap((j) => sky.systems[j].planets.length < 2 || sky.sb.how[j] !== P.WHOLE ? [] : [j])[0];
+    const es = E.makeEditState(sky.systems, bodies, two, ST.simTime(sky));
+    const [a, b] = es.bodies.filter((x) => x.role === 'planet');
+    const loose = { ...b, loose: true, orbit: null };
+    const T = 1.5;
+    const to = own.lib('starfieldplus/universe.ts').placeOnOrbit(a.orbit, es.time + T, { x: 0, y: 0, z: 0 });
+    Object.assign(loose, { x: to.x * 1.3, y: to.y * 1.3, z: to.z * 1.3 });
+    Object.assign(loose, { vx: (to.x - loose.x) / T, vy: (to.y - loose.y) / T, vz: (to.z - loose.z) / T });
+    const A = own.lib('cyclical/edit-ahead.ts');
+    const big = { ...es, bodies: es.bodies.map((x) => (x.id === b.id ? loose : x.id === a.id ? { ...x, r: Math.hypot(to.x, to.y, to.z) * 0.12 } : x)) };
+    const meets = A.aheadOf(big, b.id, () => 1e-3);
+    assert.equal(meets.end, 'falls');
+    assert.equal(meets.who, a.name, 'and says into whom');
+    return `${id}: ${said}; fell in after ${t.toFixed(2)} s where ${ahead.seconds.toFixed(2)} was said, ${(100 * most / start).toFixed(1)} in 100 off its way`;
+  });
+  named('KEYS', () => {
+    const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && sky.systems[a.k].planets.length >= 3)[2];
+    const id = `s${k}p${p}`;
+    const live = openOn(k, id);
+    const made = numbers(k);
+    const many = sky.systems[k].planets.length;
+    const worlds = () => [...live.bound].filter(([name, f]) => /p\d+$/.test(name) && f.alive).length;
+    for (const [key, value] of [['round', 'stop'], ['round', 'loose'], ['end', 'remove'], ['end', 'nova']]) {
+      set(live, key, value);
+      assert.ok(live.taken, `${value}: off its rails`);
+      const f = live.bound.get(id);
+      if (key === 'end') assert.ok(f === undefined && worlds() === many - 1, `${value}: gone, the others there`);
+      else assert.ok(f.rail === undefined, `${value}: on no orbit`);
+      if (value === 'nova') assert.ok(sky.sb.flashes.length > 0, 'with a flash');
+      step(20);
+      EL.undoLive(live, sky);
+      assert.ok(!live.taken && live.id === id, `${value} taken back`);
+      step(1);
+      assert.equal(numbers(k), made, `${value} taken back: as made`);
+    }
+    // Off its rails already.
+    const other = [...Array(many).keys()].find((q) => q !== p);
+    live.id = `s${k}p${other}`;
+    set(live, 'round', 'loose');
+    live.id = id;
+    const moons = [...live.bound.keys()].filter((name) => name.startsWith(`${id}m`)).length;
+    set(live, 'end', 'remove');
+    assert.equal(live.bound.has(id), false);
+    step(10);
+    EL.undoLive(live, sky);
+    assert.ok(live.bound.get(id)?.alive && live.bound.get(id).rail !== undefined, 'REMOVE taken back: there, on its orbit');
+    assert.equal([...live.bound.keys()].filter((name) => name.startsWith(`${id}m`)).length, moons, 'with its moons');
+    EL.undoLive(live, sky);
+    assert.equal(numbers(k), made);
+    // A sun.
+    live.id = `s${k}`;
+    const from = E.makeEditState(sky.systems, bodies, k, ST.simTime(sky)).bodies.filter((b) => b.role === 'planet').map((b) => Math.hypot(b.x, b.y, b.z));
+    set(live, 'end', 'nova');
+    assert.equal(row(live, 'type').text, 'DWARF', 'a white dwarf is left');
+    step(120);
+    const out = [...live.bound].filter(([name]) => /p\d+$/.test(name)).map(([name, f]) => { const sun = live.bound.get(`s${k}`); return Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z) / from[Number(/p(\d+)$/.exec(name)[1])]; });
+    assert.ok(out.length > 0 && out.filter((d) => d > 1.5).length >= out.length * 0.6, `its worlds are thrown out (${out.map((d) => d.toFixed(1)).join(', ')} times as far)`);
+    EL.undoLive(live, sky);
+    step(1);
+    assert.equal(numbers(k), made, 'and all of it taken back');
+    return `${id} stopped, let loose, removed and blown up, its sun blown up (worlds ${out.map((d) => d.toFixed(1)).join(', ')} times as far after 2 s), each taken back`;
   });
   named('GONE', () => {
     const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE)[5];

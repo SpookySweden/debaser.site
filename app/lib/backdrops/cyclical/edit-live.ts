@@ -3,7 +3,7 @@ import type { BodyKind } from '../starfieldplus/bodies';
 import { railsNow, reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
-import { addFree, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
+import { addFree, burst, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
 import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, orbitTime, seenPlace, type StarState } from '../starfieldplus/sim';
 import { livedBy } from '../starfieldplus/sun-now';
 import { RATIOS } from '../starfieldplus/stretch';
@@ -11,6 +11,9 @@ import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfie
 import { leaveVisit } from '../starfieldplus/flights';
 import type { Visit } from '../starfieldplus/state';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
+import { TRIED } from './edit-words';
+import type { Palette } from '../engine';
+import { aheadOf, aheadWords, drawAhead, type Ahead } from './edit-ahead';
 import { keepOn, letGo } from './keep-rails';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
@@ -32,7 +35,7 @@ import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /** The card the page shows, with whether `[ FOLLOW ]` is offered (a body of a system, on its rails or off them). */
 /** BODY EDITOR B8: `undo`: what `[ UNDO ]` takes back next (none: nothing to); `copied`: what `[ PASTE ]` puts here, `fits`: whether it can; `said`: what the last of these keys did. */
-export type EditCard = { card: Card; follow: boolean; undo?: string; said?: string; copied?: string; fits?: boolean };
+export type EditCard = { card: Card; follow: boolean; /** BODY EDITOR B7: where it goes from here, in words. */ ahead?: string; undo?: string; said?: string; copied?: string; fits?: boolean };
 
 export type EditLive = {
   /** The system (-1: a body POWERS added, on its own). */
@@ -45,6 +48,12 @@ export type EditLive = {
   bound: Map<string, Free>;
   /** BODY EDITOR B8: what `[ UNDO ]`, `[ COPY ]` or `[ PASTE ]` just did, in words, till the next change. */
   said?: string;
+  /** BODY EDITOR B9: the edit under way is `[ BLOW UP ]`. */
+  blows?: boolean;
+  /** BODY EDITOR B7: a row's value tried while its slider is held, the card's bodies as they would be, and where this one would go. */
+  trying?: { key: RowKey; value: number; es: EditState; ahead: Ahead | null };
+  /** ...and where a loose one goes as it is, worked out again every so many cards. */
+  goes?: { id: string; ahead: Ahead | null; cards: number };
   /** A lone added body as it was when its card opened, for `[ RESET ]`. */
   was: { kind: number; m: number; r: number; heat: number; vx: number; vy: number; vz: number } | null;
   /** Bumped by every change; the page is sent the card when it differs from `sent`, and every `LIVE_EVERY` steps while taken. */
@@ -658,6 +667,17 @@ function looks(live: EditLive, galaxy: StarState, before: EditState): void {
   if (f !== undefined && Object.keys(look).length > 0) f.look = { ...f.look, ...look };
 }
 
+/** Where and what the card's body was as it was blown up (`before`), to burst there; null: it was only taken away. */
+function endedAt(live: EditLive, galaxy: StarState, before: EditState): Free | null {
+  const b = before.bodies.find((one) => one.id === live.id);
+  if (b === undefined || live.blows !== true) return null;
+  const f = live.bound.get(b.id);
+  if (f !== undefined) return { ...f };
+  centreOf(galaxy.sb, galaxy.systems[live.k], live.k, here);
+  const v = galaxy.sb.vel;
+  return { kind: kindOf(b), x: here.x + b.x, y: here.y + b.y, z: here.z + b.z, vx: v[live.k * 3] + b.vx, vy: v[live.k * 3 + 1] + b.vy, vz: v[live.k * 3 + 2] + b.vz, m: b.m, r: b.r, tone: 0, heat: b.heat, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+}
+
 /** The sky's kind of body `id` in `state`. */
 function typeIn(state: EditState, id: string): number | undefined {
   const b = state.bodies.find((one) => one.id === id);
@@ -685,6 +705,7 @@ const LIT_FLASH = 6;
  * change takes the system off its rails; after that the body's numbers go onto its free body.
  */
 export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: number | string | boolean): void {
+  live.blows = key === 'end' && value === 'nova';
   const run = (): boolean => change(live, galaxy, key, (state) => applyEdit(state, live.id, key, value));
   if (key === 'hold') {
     fresh(live, galaxy);
@@ -729,7 +750,9 @@ function record(live: EditLive, galaxy: StarState, key: string, what: string, ru
   const now = UNDO.now();
   // (A moon more or less is a step of its own, each.)
   const same = last !== undefined && last.id === live.id && last.key === key && key !== 'moons' && now - last.at < UNDO.same;
-  const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey)) : onRails(live, galaxy)) };
+  const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey) || key === 'end', key === 'end') : onRails(live, galaxy)) };
+  delete live.trying;
+  delete live.goes;
   if (!run()) return;
   delete live.said;
   step.at = now;
@@ -761,7 +784,7 @@ function onRails(live: EditLive, galaxy: StarState): Way {
 type Was = { b: EditBody; rail?: Free['rail']; railM?: number; railBy?: number; kind: number; m: number; r: number; heat: number; look?: Look; held: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
 /** The way back for a body off its rails: its numbers as they were (and, where the edit moved it, its place and speed against what it goes round), a moon taken away there again, one added gone. What fell into it meanwhile stays fallen. */
-function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
+function offRails(live: EditLive, galaxy: StarState, moved: boolean, all = false): Way {
   const { id } = live;
   const had = new Set(live.bound.keys());
   const book = bookNow(live.es);
@@ -769,7 +792,7 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
   const round = (b: EditBody): Free | undefined => (b.parent === null ? undefined : live.bound.get(b.parent));
   for (const b of live.es.bodies) {
     const f = live.bound.get(b.id);
-    if (f === undefined || (b.id !== id && b.parent !== id)) continue;
+    if (f === undefined || (!all && b.id !== id && b.parent !== id)) continue;
     const p = round(b);
     was.set(b.id, { b, rail: f.rail, railM: f.railM, railBy: f.railBy, kind: f.kind, m: f.m, r: f.r, heat: f.heat, look: f.look, held: moonLinkOf(f) !== undefined, x: f.x - (p?.x ?? 0), y: f.y - (p?.y ?? 0), z: f.z - (p?.z ?? 0), vx: f.vx - (p?.vx ?? 0), vy: f.vy - (p?.vy ?? 0), vz: f.vz - (p?.vz ?? 0) });
   }
@@ -777,8 +800,8 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
   let away: string[] = [];
   return {
     loose: true,
-    done: (to) => void (away = [...was.keys()].filter((one) => one !== id && !to.bound.has(one))),
-    there: (to) => to.taken && to.bound.has(id),
+    done: (to) => void (away = [...was.keys()].filter((one) => !to.bound.has(one))),
+    there: (to) => to.taken && (to.bound.has(id) || away.includes(id)),
     back: (to) => {
       const sb = galaxy.sb;
       for (const [one, f] of to.bound) {
@@ -793,15 +816,19 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
         const v = { x: (p?.vx ?? 0) + o.vx, y: (p?.vy ?? 0) + o.vy, z: (p?.vz ?? 0) + o.vz };
         if (away.includes(one) && p !== undefined) {
           put(to, galaxy, o.b, at, v);
+          const again = to.bound.get(one) as Free;
+          if (o.look !== undefined) again.look = o.look;
+          if (o.rail !== undefined) keepOn(again, o.rail, to.es.time, p.m);
           bodies.push(o.b);
           if (o.held) linkMoon(sb, to.bound.get(one) as Free, { planet: p, system: [...to.bound.values()], k: to.k });
           continue;
         }
         const f = to.bound.get(one);
-        if (f !== undefined && o.rail !== undefined && p !== undefined && (one === id || f.rail !== undefined)) {
+        if (f !== undefined && o.rail !== undefined && p !== undefined && (one === id || all || f.rail !== undefined)) {
           keepOn(f, o.rail, to.es.time, p.m);
           Object.assign(f, { railM: o.railM, railBy: o.railBy });
         } else if (f !== undefined && one === id) letGo(f);
+        if (f !== undefined && all && one !== id) Object.assign(f, { vx: v.x, vy: v.y, vz: v.z });
         if (one !== id || f === undefined) continue;
         Object.assign(f, { kind: o.kind, m: o.m, r: o.r, heat: o.heat });
         if (o.look === undefined) delete f.look;
@@ -825,6 +852,8 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
 export function undoLive(live: EditLive, galaxy: StarState): void {
   refresh(live, galaxy);
   live.version += 1;
+  delete live.trying;
+  delete live.goes;
   const step = lastStep(live, galaxy);
   if (step === undefined) return;
   stepsOf(live, galaxy).pop();
@@ -856,6 +885,49 @@ export function pasteLive(live: EditLive, galaxy: StarState): void {
   live.said = `${name} MADE LIKE ${from.name}`;
 }
 
+/** BODY EDITOR B7: row `key` at `value`, shown and not done: the card as it would read, and where the body would go. */
+export function tryLive(live: EditLive, galaxy: StarState, key: RowKey, value: number): void {
+  if (!TRIED.has(key)) return;
+  fresh(live, galaxy);
+  const es = applyEdit(live.es, live.id, key, value);
+  live.trying = { key, value, es, ahead: aheadOf(es, live.id, pullOfBody) };
+  live.version += 1;
+}
+/** The slider let go of with nothing to keep: as it is. */
+export function letTry(live: EditLive): void {
+  delete live.trying;
+  live.version += 1;
+}
+/** Where the card's body goes, tried or loose; null: on its orbit and nothing tried, or it goes round nothing. */
+function goesTo(live: EditLive): Ahead | null {
+  if (live.trying !== undefined) return live.trying.ahead;
+  if (live.k < 0 || !live.taken || live.es.bodies.find((b) => b.id === live.id)?.loose !== true) return null;
+  if (live.goes === undefined || live.goes.id !== live.id || (live.goes.cards += 1) > GOES_EVERY) live.goes = { id: live.id, ahead: aheadOf(live.es, live.id, pullOfBody), cards: 0 };
+  return live.goes.ahead;
+}
+/** Cards between two workings-out of a loose body's way (about a second). */
+const GOES_EVERY = 10;
+/** That way drawn over the sky, dot by dot. */
+export function drawGoes(live: EditLive, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
+  const ahead = live.trying !== undefined ? live.trying.ahead : live.goes?.id === live.id ? live.goes.ahead : null;
+  if (ahead === null || live.k < 0) return;
+  const sun = live.taken ? live.bound.get(`s${live.k}`) : undefined;
+  if (live.taken && sun === undefined) return;
+  drawAhead(ahead, sun ?? centreOf(galaxy.sb, galaxy.systems[live.k], live.k, here), galaxy, pixels, palette, w, h);
+}
+/** `[ BLOW UP ]`: the flash and the sparks where `f` was (a world's the smaller). */
+function blast(galaxy: StarState, f: Free): void {
+  const sun = f.kind !== PLANET;
+  burst(galaxy.sb, f, { x: f.vx, y: f.vy, z: f.vz }, sun ? 420 : 160, sun ? 26 : 8, sun ? f.heat * 0.4 : 0.1, () => dice(galaxy));
+  flash(galaxy.sb, f, sun ? 14 : 3, sun ? f.heat : 0.2);
+}
+/** (Its own dice, so a blast is no draw of the universe's.) */
+const DICE = { at: 1 };
+function dice(_: StarState): number {
+  DICE.at = (Math.imul(DICE.at, 1664525) + 1013904223) >>> 0;
+  return DICE.at / 4294967296;
+}
+
 /** An edit of the open body, `make`, done in the sky: whether it changed anything. `key`: the row it goes by. */
 function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: EditState) => EditState): boolean {
   const before = live.es;
@@ -876,14 +948,17 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
   }
   live.es = next;
   live.version += 1;
+  const ends = key === 'end' ? endedAt(live, galaxy, before) : null;
   if (!live.taken) {
     take(live, galaxy);
+    if (ends !== null) blast(galaxy, ends);
     looks(live, galaxy, before);
     keepView(live, galaxy, typeIn(next, live.id) !== typeIn(before, live.id));
     lightUp(live, galaxy, before, key);
     return true;
   }
   const sb = galaxy.sb;
+  if (ends !== null) blast(galaxy, ends);
   // Bodies the edit took away (a moon removed): gone from the sky too.
   for (const [id, f] of live.bound) {
     if (next.bodies.some((b) => b.id === id)) continue;
@@ -901,6 +976,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
       put(live, galaxy, b, { x: pf.x + b.x - parent.x, y: pf.y + b.y - parent.y, z: pf.z + b.z - parent.z }, { x: pf.vx + (b.vx - parent.vx) * s, y: pf.vy + (b.vy - parent.vy) * s, z: pf.vz + (b.vz - parent.vz) * s });
       continue;
     }
+    if (key === 'end' && frame(live, galaxy)) [f.vx, f.vy, f.vz] = [originV.x + b.vx, originV.y + b.vy, originV.z + b.vz];
     // Only the edited body's numbers change (what goes round it was loosened by the edit and keeps moving as it was).
     if (b.id !== live.id) continue;
     f.kind = kindOf(b);
@@ -938,6 +1014,8 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   const sb = galaxy.sb;
   live.version += 1;
   delete live.said;
+  delete live.trying;
+  delete live.goes;
   stepsOf(live, galaxy).length = 0;
   if (live.k < 0) {
     const f = live.bound.get(live.id);
@@ -995,15 +1073,22 @@ function putOnRails(live: EditLive, galaxy: StarState): void {
  */
 export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | undefined {
   live.since += 1;
-  if (live.version === live.sent && !(live.taken && live.since >= LIVE_EVERY)) return undefined;
+  if (live.version === live.sent && !((live.taken || live.trying !== undefined) && live.since >= LIVE_EVERY)) return undefined;
   refresh(live, galaxy);
   live.sent = live.version;
   live.since = 0;
-  const card = cardOf(live.es, live.id);
+  // (A value tried goes on being tried as the bodies move on.)
+  if (live.trying !== undefined) {
+    tryLive(live, galaxy, live.trying.key, live.trying.value);
+    live.sent = live.version;
+  }
+  const goes = goesTo(live);
+  const card = cardOf(live.trying?.es ?? live.es, live.id);
   // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
   if (card === null) return null;
   const undo = lastStep(live, galaxy)?.what;
-  return { card, follow: live.k >= 0, ...(undo === undefined ? {} : { undo }), ...(live.said === undefined ? {} : { said: live.said }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
+  const sun = live.es.bodies.find((b) => b.id === live.es.bodies.find((one) => one.id === live.id)?.parent)?.name ?? 'ITS SUN';
+  return { card, follow: live.k >= 0, ...(goes === null ? {} : { ahead: aheadWords(goes, sun) }), ...(undo === undefined ? {} : { undo }), ...(live.said === undefined ? {} : { said: live.said }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
 }
 
 /** Whether anything on the card differs from its rails (for the check). */

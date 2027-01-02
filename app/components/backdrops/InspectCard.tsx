@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { AS_MADE, type Card, type Group, type Row, type RowKey } from '../../lib/backdrops/cyclical/edit-model';
 import { nudged, SLIDER_PLACES, sliderAt, sliderValue } from '../../lib/backdrops/cyclical/edit-slider';
 import { readRow, readTyped } from '../../lib/backdrops/cyclical/edit-type';
+import { TRIED } from '../../lib/backdrops/cyclical/edit-words';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
@@ -23,6 +24,10 @@ export type InspectCardProps = {
   card: Card | null;
   onEdit: (key: RowKey, value: number | string | boolean) => void;
   onReset: () => void;
+  /** BODY EDITOR B7. `onTry`: a motion row's value while its slider is held, to be shown and not done (let go, it goes out through `onEdit`); `onLet`: let go of with nothing to keep. `ahead`: where the body goes, in words. */
+  onTry?: (key: RowKey, value: number) => void;
+  onLet?: () => void;
+  ahead?: string;
   /** BODY EDITOR B8. `undo`: what `[ UNDO ]` takes back (none: its key is off). `copied`: what was copied last; `onPaste` given: it can be put on this body. */
   undo?: string;
   /** What the last of these keys did, in words (till the next change). */
@@ -80,17 +85,26 @@ function Mark({ on }: { on: boolean }) {
   );
 }
 
+/** What each of those keys does, and what comes of it. */
+const DOES: Record<string, readonly [string, string]> = {
+  round: ['MAKES ITS ORBIT A CIRCLE FROM WHERE IT IS', 'ON ITS RAILS, THE RAIL BECOMES THAT CIRCLE; A LOOSE BODY IS SET GOING ROUND'],
+  stop: ['STOPS IT WHERE IT IS', 'STANDING STILL IT IS ON NO ORBIT: IT FALLS'],
+  loose: ['TAKES IT OFF ITS ORBIT', 'IT FLIES ON AS IT WAS MOVING, AND WHATEVER COMES NEAR CAN PULL IT AWAY'],
+  nova: ['BLOWS IT UP', 'A SUN THROWS ITS WORLDS OUT AND LEAVES A WHITE DWARF; A WORLD IS GONE WITH ITS MOONS'],
+  remove: ['TAKES IT AWAY WITHOUT A SPARK', 'ITS MOONS GO WITH IT; THE OTHERS STAY ON THEIR ORBITS'],
+};
+
 function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: string; onEdit: InspectCardProps['onEdit']; drag: Pick<Drag, 'min' | 'max'> | null; onDrag: () => void }) {
   if (row.kind === 'worked') return <span className="inspect-control text-ink-quiet">{row.follows === undefined ? '' : 'FOLLOWS MASS'}</span>;
   if (row.kind === 'key') {
-    // BODY EDITOR B9: one key that does one thing (`[ ROUND ORBIT ]`).
-    const option = row.options?.[0];
-    if (option === undefined) return <span className="inspect-control" />;
+    // BODY EDITOR B9: keys that each do one thing (`[ ROUND ORBIT ]`, `[ STOP ]`, `[ REMOVE ]`).
     return (
       <span className="inspect-control">
-        <button type="button" className={PLATE} onClick={() => onEdit(row.key, option.value)} {...explain(row.tip, 'ON ITS RAILS, THE RAIL BECOMES THAT CIRCLE; A LOOSE BODY IS SET GOING ROUND')}>
-          [ {option.label} ]
-        </button>
+        {row.options?.map((option) => (
+          <button key={option.value} type="button" className={PLATE} data-inspect-does={option.value} onClick={() => onEdit(row.key, option.value)} {...explain(DOES[option.value]?.[0] ?? row.tip, DOES[option.value]?.[1] ?? row.tip)}>
+            [ {option.label} ]
+          </button>
+        ))}
       </span>
     );
   }
@@ -159,7 +173,7 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
   );
 }
 
-export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo, onCopy, copied, onPaste, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
+export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead, undo, said, onUndo, onCopy, copied, onPaste, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
   const [tab, setTab] = useState<Group>(initialTab ?? memory.tab);
   // Bumped by a unit picked (the picks themselves are the page's memory).
   const [, setPicks] = useState(0);
@@ -170,14 +184,29 @@ export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo,
   const done = useRef(false);
   const root = useRef<HTMLElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // BODY EDITOR B7: what the slider in hand has tried last, kept when it is let go of.
+  const tried = useRef<{ key: RowKey; value: number } | null>(null);
+  const keep = useRef({ onEdit, onLet });
+  useEffect(() => {
+    keep.current = { onEdit, onLet };
+  });
   useEffect(() => {
     if (drag === null) return;
-    const drop = () => setDrag(null);
+    const end = (kept: boolean) => () => {
+      const last = tried.current;
+      tried.current = null;
+      if (last !== null) {
+        if (kept) keep.current.onEdit(last.key, last.value);
+        else keep.current.onLet?.();
+      }
+      setDrag(null);
+    };
+    const [drop, lose] = [end(true), end(false)];
     window.addEventListener('pointerup', drop);
-    window.addEventListener('pointercancel', drop);
+    window.addEventListener('pointercancel', lose);
     return () => {
       window.removeEventListener('pointerup', drop);
-      window.removeEventListener('pointercancel', drop);
+      window.removeEventListener('pointercancel', lose);
     };
   }, [drag]);
   useLayoutEffect(() => {
@@ -202,6 +231,11 @@ export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo,
   /** A row's own change. A SIZE still dragged when the body fell in is not the hole's size: let go of till the next press. */
   const edit = (row: Row): InspectCardProps['onEdit'] => (key, value) => {
     if (dragOf(row)?.hole === false && hole && key !== 'mass') return;
+    if (onTry !== undefined && dragOf(row) !== null && typeof value === 'number' && TRIED.has(key)) {
+      tried.current = { key, value };
+      onTry(key, value);
+      return;
+    }
     onEdit(key, value);
   };
   const unitKey = (row: Row): string => `${row.key}:${row.unit}`;
@@ -418,6 +452,11 @@ export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo,
       {open === 'body' && card.link !== undefined && (
         <div className="px-1" id={LINK_ID} data-inspect-link="">
           {card.link}
+        </div>
+      )}
+      {ahead !== undefined && card.gone !== true && (
+        <div className="px-1 text-accent-ink" role="status" data-inspect-ahead="">
+          {drag !== null && tried.current !== null ? `LET GO AND IT ${ahead}` : `IT ${ahead}`}
         </div>
       )}
       {card.gone !== true && (
