@@ -21,7 +21,7 @@ import type { Body, BodyKind } from './bodies';
 import { airOf } from './closeup';
 import { ownAir } from './terrain/climate-first';
 import { bodiesOf } from './layers';
-import { resetTurning, setTurning, turningNow } from './turns';
+import { resetTurning, setTurning, turnIn, turningNow, turnOut } from './turns';
 import type { Orbit, Planet, StarSystem } from './universe';
 
 /**
@@ -193,7 +193,11 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
   if (look.mass !== undefined) masses.set(body, look.mass);
   // SPIN and AXIS through TURNS (T5 folds in here), which keeps its own made values.
   if (m < 0 && (look.spin !== undefined || look.axis !== undefined)) setTurning(systems, k, p, look.spin ?? body.spin, look.axis ?? body.axis);
-  else if (look.spin !== undefined || look.axis !== undefined) Object.assign(body, { spin: look.spin ?? body.spin, axis: look.axis ?? body.axis });
+  else if (look.spin !== undefined || look.axis !== undefined) {
+    // (A moon's has no made values of its own there: kept here, for `[ RESET ]` and a saved scene.)
+    keep(systems, k, body, ['spin', 'axis']);
+    Object.assign(body, { spin: look.spin ?? body.spin, axis: look.axis ?? body.axis });
+  }
   return true;
 }
 
@@ -232,6 +236,111 @@ export function resetLook(systems: readonly StarSystem[], k: number): void {
     masses.delete(target as Body);
   }
   made.get(systems)?.delete(k);
+}
+
+/* ------------------------------------------------------------------------------------- BODY EDITOR B10: kept in a saved scene */
+
+/** What is set on one body of a system on its rails, as plain data: its `Look`, and beside it whether it is drawn banded and how far round it had turned (`KeptTurn`). */
+export type KeptLook = Look & { k: number; id: string; band?: boolean; on?: number };
+
+const NUMBERS = { radius: 0, heat: 0, air: 0, mass: 0, spin: -Infinity, axis: -Infinity } as const;
+const KINDS: readonly string[] = ['rocky', 'gas', 'moon', 'metal', 'anomaly'] satisfies BodyKind[];
+const TYPES: readonly string[] = ['rock', 'ice', 'gas', 'metal', 'anomaly'];
+const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/** An ellipse out of a saved scene, or null. */
+export function readRail(raw: unknown): Orbit | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const rail = {} as Orbit;
+  for (const f of RAIL_FIELDS) {
+    const n = (raw as Record<string, unknown>)[f];
+    if (!isNum(n)) return null;
+    rail[f] = n;
+  }
+  return rail.a > 0 && rail.e >= 0 && rail.e < 1 ? rail : null;
+}
+/** An ellipse as plain numbers. */
+export const railOut = (from: Orbit): Orbit => Object.fromEntries(RAIL_FIELDS.map((f) => [f, from[f]])) as unknown as Orbit;
+
+/** A look out of a saved scene: what in it is none is left out. */
+export function readLook(raw: unknown): Look {
+  const look: Look = {};
+  if (typeof raw !== 'object' || raw === null) return look;
+  const from = raw as Record<string, unknown>;
+  for (const f of Object.keys(NUMBERS) as (keyof typeof NUMBERS)[]) {
+    const n = from[f];
+    if (isNum(n) && n >= NUMBERS[f] && (n > 0 || (f !== 'radius' && f !== 'mass'))) look[f] = n;
+  }
+  if (typeof from.rings === 'boolean') look.rings = from.rings;
+  if (typeof from.kind === 'string' && KINDS.includes(from.kind)) look.kind = from.kind as BodyKind;
+  if (typeof from.type === 'string' && TYPES.includes(from.type)) look.type = from.type;
+  const rail = readRail(from.rail);
+  if (rail !== null) look.rail = rail;
+  return look;
+}
+
+/**
+ * Every edit on the rails of `systems`, as they stand on them now (`loose.ts`'s `onTheirRails`), body by body: only what differs from what the universe made, so what was put back is no edit.
+ * A rail that differs in its width alone is no edit's (one goes with its pace): fate draws a doomed world's in, and does so again by itself (`cyclical/fated-live.ts`).
+ */
+export function looksOut(systems: readonly StarSystem[]): KeptLook[] {
+  const out: KeptLook[] = [];
+  for (const [k, list] of made.get(systems) ?? []) {
+    const system = systems[k];
+    const was = new Map(list.map((m) => [m.target, m.was]));
+    const differs = (target: object | undefined, field: string): boolean => {
+      const one = target === undefined ? undefined : was.get(target);
+      return one !== undefined && field in one && one[field] !== (target as Record<string, unknown>)[field];
+    };
+    const sun: Look = {};
+    for (const f of ['radius', 'heat', 'mass'] as const) if (differs(system, f)) sun[f] = system[f];
+    if (Object.keys(sun).length > 0) out.push({ k, id: `s${k}`, ...sun });
+    for (const body of bodiesOf(systems)[k]?.bodies ?? []) {
+      const { planet: p, moon: m } = body;
+      const planet = system.planets[p];
+      const id = m < 0 ? `s${k}p${p}` : `s${k}p${p}m${m}`;
+      if (planet === undefined || !reaches(systems, k, id)) continue;
+      const look: Omit<KeptLook, 'k' | 'id'> = {};
+      const rail: Orbit | undefined = m < 0 ? planet : (body.orbit ?? planet.moons[m]);
+      if (differs(body, 'radius')) look.radius = body.radius;
+      if (differs(body, 'kind')) look.kind = body.kind;
+      if (differs(body, 'rings')) look.rings = body.rings;
+      const air = m < 0 ? airs.get(planet) : differs(body, 'air') ? body.air : undefined;
+      if (air !== undefined) look.air = air;
+      const [type, mass] = [typed.get(body), masses.get(body)];
+      if (type !== undefined) look.type = type;
+      if (mass !== undefined) look.mass = mass;
+      if (rail !== undefined && RAIL_FIELDS.some((f) => f !== 'a' && differs(rail, f))) look.rail = railOut(rail);
+      if (m < 0) {
+        const first = was.get(planet)?.radius;
+        const band = bands.get(planet);
+        if (band !== undefined && band !== (isNum(first) ? first : planet.radius) > 0.36) look.band = band;
+        Object.assign(look, turnOut(systems, k, p) ?? {});
+      } else for (const f of ['spin', 'axis'] as const) if (differs(body, f)) look[f] = body[f];
+      if (Object.keys(look).length > 0) out.push({ k, id, ...look });
+    }
+  }
+  return out;
+}
+
+/** Every edit on the rails of `systems` undone. */
+export function resetLooks(systems: readonly StarSystem[]): void {
+  for (const k of [...(made.get(systems)?.keys() ?? [])]) resetLook(systems, k);
+}
+
+/** One of `looksOut`'s set again on a body that is as made; what is none of this universe's is left out. */
+export function lookIn(systems: readonly StarSystem[], raw: unknown): void {
+  if (typeof raw !== 'object' || raw === null) return;
+  const { k, id, band, on } = raw as Record<string, unknown>;
+  if (!isNum(k) || typeof id !== 'string' || !reaches(systems, k, id)) return;
+  const { spin, axis, ...look } = readLook(raw);
+  const at = ID.exec(id) as RegExpExecArray;
+  const moon = at[3] !== undefined;
+  setLook(systems, k, id, moon ? { ...look, ...(spin === undefined ? {} : { spin }), ...(axis === undefined ? {} : { axis }) } : look);
+  if (at[2] === undefined || moon) return;
+  const p = Number(at[2]);
+  if (typeof band === 'boolean') bands.set(systems[k].planets[p], band);
+  if (spin !== undefined && axis !== undefined) turnIn(systems, k, p, { spin, axis, ...(isNum(on) ? { on } : {}) });
 }
 
 /** The air the sky draws round a world: as an edit set it, else from its size and tone (`closeup.ts`'s `airOf`). */

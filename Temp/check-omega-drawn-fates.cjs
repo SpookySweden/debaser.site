@@ -34,7 +34,7 @@ const PLANTS = {
   'the twin goes': [7, 'rim-look.ts', 'discAcross(mass[h]) + discAcross(mass[heaviest]) ?', '-1 ?'],
   'the holes back late': [8, 'rim-look.ts', 'rise: 0.93,', 'rise: 0.9795,'],
   'a hole lighter in the crunch': [8, 'rails.ts', "  for (const list of lists) list.sort();", "  for (const list of lists) list.sort();\n  if (!fed && joins.some((v) => v < Infinity)) lists[lists.reduce((m, l, k) => (l.length > lists[m].length ? k : m), 0)].fill(9, 0);"],
-  'a sharp rim': [9, 'rim-look.ts', 'BAND = { lead: 0.06, after: 0.005,', 'BAND = { lead: 0.0001, after: 0.00001,'],
+  'a sharp rim': [9, 'rim-look.ts', "BAND = { lead: 0.06, /** THE ONE CENTRE's (`ending.ts`): what it takes comes to it, so it goes in little time. */ centre: 0.016, after: 0.005,", "BAND = { lead: 0.0001, /** THE ONE CENTRE's (`ending.ts`): what it takes comes to it, so it goes in little time. */ centre: 0.016, after: 0.00001,"],
   'a clean circle': [9, 'drawing-in.ts', 'REACH_OUT = { share: 1 }', 'REACH_OUT = { share: 0 }'],
   'a hole lit by what the edge takes': [4, 'hole-look.ts', '  const list = cycle.feeds[k];\n  const upTo', '  const list = cycle.takes[k];\n  const upTo'],
   'NEXT IN counts what the edge takes': [4, 'hole-look.ts', '  const list = cycle.feeds[k];\n  const at =', '  const list = cycle.takes[k];\n  const at ='],

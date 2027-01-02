@@ -8,7 +8,7 @@ import { playlistId, validatePlaylistName, type LikedTrack, type Playlist, type 
 import type { WatchLink } from '../watch/types';
 import { readPlaylistItems } from '../playlists/import-draft';
 import type { CreateFolderInput, LibraryRead, MusicFolder, MusicRepository, OwnQueue, PublishQueueInput, UploadTrackInput } from './repository';
-import { PROJECT_SONG_STAYS, isProjectSong, withoutProjectSongs } from './project-song';
+import { isBarOnlySong, isProjectSong, songStays, withoutProjectSongs } from './project-song';
 import { normaliseAudioTags } from './tags';
 import type { AudioTrack, DescribedAudio, StoredAudio } from './tracks';
 import { tracksFromStorage } from './tracks';
@@ -720,7 +720,7 @@ class SupabaseMusicRepository implements MusicRepository {
 
   async togglePlaylistTrack(input: { ownerId: string; playlistId: string; trackId: string; link?: WatchLink }): Promise<Playlist> {
     // A playlist can be made public, so a project's song never goes into one.
-    if (isProjectSong(input.trackId) || isProjectSong(input.link?.url)) throw new Error(`${PROJECT_SONG_STAYS}.`);
+    for (const each of [input.trackId, input.link?.url]) if (isBarOnlySong(each)) throw new Error(`${songStays(each)}.`);
     const lists = (await this.listPlaylists(input.ownerId)).items;
     const list = lists.find((entry) => entry.id === input.playlistId);
 

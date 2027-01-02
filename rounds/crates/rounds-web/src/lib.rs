@@ -21,6 +21,8 @@ struct Run {
     game: Game,
     inputs: Vec<Input>,
     picture: Vec<f32>,
+    /// What has happened in the last frame: 6 numbers each.
+    marks: Vec<f32>,
     /// Packets, in and out, pass through here.
     packet: Vec<u8>,
 }
@@ -139,6 +141,7 @@ fn begin(game: Game, players: usize) {
         game,
         inputs: vec![Input::default(); players],
         picture: Vec::new(),
+        marks: Vec::new(),
         packet: vec![0; PACKET_ROOM],
     }));
 }
@@ -217,6 +220,32 @@ pub extern "C" fn replayed() -> u32 {
     with_far(|session, _| session.replayed())
 }
 
+/// How many things have happened in the last frame, for the eye and the ear. They lie at `marks`, 6 numbers each: what
+/// (rounds-core, `What`), who, x y, and two more that depend on it. To be asked after each `advance`.
+#[no_mangle]
+pub extern "C" fn noted() -> u32 {
+    with_run(|run| {
+        let marks = run.world().marks().to_vec();
+        run.marks.clear();
+        for m in &marks {
+            run.marks.extend([
+                m.what as u8 as f32,
+                m.who as f32,
+                m.at[0],
+                m.at[1],
+                m.a,
+                m.b,
+            ]);
+        }
+        marks.len() as u32
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn marks() -> *const f32 {
+    with_run(|run| run.marks.as_ptr())
+}
+
 #[no_mangle]
 pub extern "C" fn checksum() -> u64 {
     with_run(|run| run.world().checksum())
@@ -229,7 +258,7 @@ pub extern "C" fn checksum() -> u64 {
 /// far the block is back (0 to 1), points, rounds, how many bullets there can be. Then 6 for each bullet: whose, x y, its speed x y, its radius. Then 4 for each
 /// field: what it is (rounds-data, `Does::number`), x y, and how far it reaches. Then 6 for each thing: what it is
 /// (rounds-data, `THINGS`; 100 a platform, 101 a smasher), x y, how it is turned, how wide and high (high 0: a ball, and
-/// wide its radius). Then 4 for each rope: its two ends.
+/// wide its radius). Then 5 for each rope: its two ends, and 1 for a chain.
 #[no_mangle]
 pub extern "C" fn picture() -> *const f32 {
     with_run(|run| {

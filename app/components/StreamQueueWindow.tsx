@@ -10,7 +10,7 @@ import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { useWatchingIn } from '../lib/watch/use-watching';
 import { artSlot } from '../lib/ui/art/slots';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
-import { fetchEmbedTitle, isEmbedKind } from '../lib/watch/embeds';
+import { fetchEmbedTitle, hasTitleToAsk } from '../lib/watch/embeds';
 import { LINK_REFUSALS, LINK_TITLE_MAX, linkTitle, recognizeLink } from '../lib/watch/links';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture } from '../lib/watch/pictures';
@@ -450,8 +450,8 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     return () => window.clearTimeout(timer);
   }, [linkState]);
 
-  // A YouTube or Vimeo video's real title, from its site, unless the adder has typed their own.
-  const embedded = verdict?.ok && isEmbedKind(verdict.link.kind) ? verdict.link : null;
+  // A YouTube or Vimeo video's real title, or an Internet Archive file's, from its site, unless the adder has typed their own.
+  const embedded = verdict?.ok && hasTitleToAsk(verdict.link) ? verdict.link : null;
   const embeddedUrl = embedded?.url ?? null;
   const embeddedKind = embedded?.kind;
   useEffect(() => {
@@ -512,7 +512,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     }
     if (!verdict.ok) return;
     // ADD pressed before the site's title came back: ask once more rather than keep the placeholder.
-    const named = !nameTyped && isEmbedKind(verdict.link.kind) && linkName === verdict.link.title ? ((await fetchEmbedTitle(verdict.link)) ?? linkName) : linkName;
+    const named = !nameTyped && hasTitleToAsk(verdict.link) && linkName === verdict.link.title ? ((await fetchEmbedTitle(verdict.link)) ?? linkName) : linkName;
     const link: WatchLink = { ...verdict.link, title: linkTitle(named, verdict.link.title) };
     try {
       const words = await put({ link }, straight);

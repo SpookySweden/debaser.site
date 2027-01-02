@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { formatClock } from '../../../lib/audio/format';
 import { keepableSong } from '../../../lib/audio/up-next';
 import type { MusicTab } from '../../../lib/phone/music/tabs';
+import SongName from '../../SongName';
 import { useMusicLibrary } from '../../MusicLibraryProvider';
 import { useMusicPlayer } from '../../MusicPlayerProvider';
 import PhoneArtSlot from '../PhoneArtSlot';
@@ -49,7 +50,7 @@ export default function PhoneNowPlaying({ onTab }: { onTab: (tab: MusicTab) => v
         <PhoneArtSlot src={NOW_PLAYING_ART} size={160} />
       </div>
       <h2 className="phone-now-title" data-now-title>
-        {track.title}
+        <SongName title={track.title} src={track.src} />
       </h2>
       <p className="phone-now-credit">{track.credit}</p>
       {player.heardFrom?.where ? <p className="phone-music-line">FROM {player.heardFrom.where}</p> : null}

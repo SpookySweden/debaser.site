@@ -27,6 +27,8 @@ function stand(which, { on = false, root, w = W, h = H, minutes = 10, turn = 0.3
   D.omegaEngine.step(state, values, env); D.dive(state, who.dot, values, env);
   for (let k = 0; k < 2000 && state.rung !== 'galaxy'; k += 1) { tick += 1000 / 60; D.omegaEngine.step(state, values, env); }
   if (state.rung !== 'galaxy') throw new Error('never in the galaxy');
+  /* (STILL_SUN=disc: another sun of the same galaxy, the one nearest the disc's middle from 20,000 to 30,000 light-years out; =giant: its most swollen.) */
+  if (process.env.STILL_SUN) { const all = state.galaxy.systems.map((s, k) => ({ k, up: Math.abs(s.y) * LY, out: Math.hypot(s.x, s.z) * LY, size: K.at('starfieldplus/sun-now').sunHere(state.galaxy, k)?.size ?? 1 })); who.sun = (process.env.STILL_SUN === 'giant' ? all.sort((a, b) => b.size - a.size) : all.filter((s) => s.out > 2e4 && s.out < 3e4).sort((a, b) => a.up - b.up))[0].k; }
   const g = state.galaxy, gv = () => D.galaxyValues(state, values), sun = g.systems[who.sun], yaw = Math.atan2(-sun.x, -sun.z) + turn;
   const T = { K, A, D, Wh, g, who, sun, env, values, pixels, took, w, h, ground,
     draw() { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); },

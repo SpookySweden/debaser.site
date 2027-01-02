@@ -86,6 +86,15 @@ function dotOf({ cosmos }: OmegaState, seed: number): number {
 }
 /** Whether the universe there is now is the one it was sealed in. */
 const ownUniverse = (state: OmegaState, held: Held, values: Values): boolean => state.cosmos.n === held.n && minutesOf(values) === held.minutes && THROUGH.line === held.line;
+/** Whether the universe there is now is the one it was let or laid into. */
+const inItsNew = (state: OmegaState, held: Held, values: Values): boolean => state.cosmos.n === held.into && minutesOf(values) === held.minutes && THROUGH.line === held.line;
+/** The share of that universe's cycle it was let in at. */
+const letInAt = (held: Held): number => cycleAt(held.at, held.minutes).f;
+/** Which system of the galaxy one is in it is, while it is there: within, its own; let in, the one it was let in as; else -1. */
+function seatOf(state: OmegaState, d: DeviceSky, held: Held, values: Values): number {
+  if (d.inside) return held.k;
+  return held.state === 'open' && held.to?.seed === state.seed && inItsNew(state, held, values) ? held.to.slot : -1;
+}
 /** The dot of its galaxy while that is on the map; -1: it is not, any more. */
 function dotStill(state: OmegaState, held: Held, values: Values): number {
   if (!ownUniverse(state, held, values)) return -1;
@@ -225,7 +234,8 @@ export function deviceHears(state: OmegaState, action: string, values: Values, e
     }
     d.ahead = false;
     d.answer = { device: d.held, why: '' };
-  } else if (action === DEVICE_SAYS.ahead) lookAhead(state, d, values, env);
+  } else if (action === DEVICE_SAYS.open) letInto(state, d, values, env);
+  else if (action === DEVICE_SAYS.ahead) lookAhead(state, d, values, env);
 }
 
 /** The page's record, said again every second: the same one (`seed`, `k`, `sealed`) keeps what has been seen within since. */
@@ -249,6 +259,7 @@ function takeRecord(state: OmegaState, text: string, values: Values, env: Engine
   const into = d ?? newDevice();
   state.device = into;
   const was = into.held;
+  if (was?.state !== held.state) LAID.now = null;
   const same = was !== null && was.seed === held.seed && was.k === held.k && was.sealed === held.sealed && was.n === held.n;
   if (!same) {
     LAID.now = null;
@@ -258,7 +269,7 @@ function takeRecord(state: OmegaState, text: string, values: Values, env: Engine
   into.book = null;
   // (Let go of: it is a part of what is round it again; where nothing is, one is out above the map.)
   if (into.inside && held.state !== 'sealed') {
-    if (into.alone || held.state === 'laid') goOut(state, into, values, env);
+    if (into.alone || held.state === 'laid' || held.to?.seed !== held.seed || held.to.slot !== held.k) goOut(state, into, values, env);
     else into.inside = false;
   }
 }
@@ -369,7 +380,10 @@ function goInto(state: OmegaState, dot: number, seed: number, k: number, values:
 /* ---------------------------------------------------------------- its pattern in another universe */
 
 /** The galaxy its pattern has grown in, with it in it (one sky a thread: kept here). */
-const LAID: { now: { seed: number; n: number; of: object; k: number; dot: number; systems: StarSystem[] } | null } = { now: null };
+const LAID: { now: { seed: number; n: number; of: object; k: number; dot: number; systems: StarSystem[]; /** It itself was let in there as one more sun, which no dial hides. */ seats: readonly number[] } | null } = { now: null };
+const NO_SEATS: readonly number[] = [];
+/** The suns of galaxy `seed` that no dial may hide: it, where it was let in. */
+export const seatsIn = (seed: number): readonly number[] => (LAID.now !== null && LAID.now.seed === seed ? LAID.now.seats : NO_SEATS);
 /** Galaxy `seed`'s systems: with the pattern in them where it was laid. Whoever makes that galaxy's sky asks. */
 export const laidHere = (seed: number, systems: StarSystem[]): StarSystem[] => (LAID.now !== null && LAID.now.seed === seed ? LAID.now.systems : systems);
 
@@ -390,7 +404,73 @@ export function layDown(state: OmegaState, held: Held, place: { x: number; y: nu
   if (k < 0) return null;
   const systems = laidInto(held.pattern, made, k);
   setCore(systems, count);
-  return (LAID.now = { seed, n, of: cycle, k, dot, systems });
+  return (LAID.now = { seed, n, of: cycle, k, dot, systems, seats: NO_SEATS });
+}
+/** It itself in the galaxy it was let into: in its own place there, or as the last of that galaxy's list, a sun only the SKY dial's richest shows, at that one's place. */
+function seated(state: OmegaState, held: Held): typeof LAID.now {
+  const { cosmos } = state;
+  const { cycle, n } = cosmos;
+  if (LAID.now !== null && LAID.now.of === cycle) return LAID.now;
+  LAID.now = null;
+  const { to } = held;
+  const dot = to === undefined ? -1 : dotOf(state, to.seed);
+  if (to === undefined || dot < 0) return null;
+  if (held.spec !== null && held.seed !== to.seed) rememberGalaxy(held.seed, held.spec);
+  const own = enterGalaxy(held.seed).systems[held.k];
+  rememberGalaxy(to.seed, specOfDot(cycle, cycle.matter, dot, to.seed));
+  const { systems: made } = enterGalaxy(to.seed);
+  leaveGalaxy(to.seed);
+  if (own === undefined || made[to.slot] === undefined) return null;
+  const home = to.seed === held.seed && to.slot === held.k;
+  const systems = home ? made : made.map((s, j) => (j === to.slot ? { ...own, x: s.x, y: s.y, z: s.z } : s));
+  if (!home) setCore(systems, coreOf(made));
+  return (LAID.now = { seed: to.seed, n, of: cycle, k: to.slot, dot, systems, seats: [to.slot] });
+}
+
+/** The shell opened, into the universe there is, at this moment of it: in its own place where that is empty, else among the suns of the galaxy that stands where it stood. */
+function letInto(state: OmegaState, d: DeviceSky, values: Values, env: EngineEnv): void {
+  const held = d.held as Held;
+  if (held.state !== 'sealed') return no(d, 'IT IS OPEN ALREADY');
+  mapNow(state, values, env);
+  const { cosmos } = state;
+  const now = nowOf(state, values);
+  const own = ownUniverse(state, held, values);
+  const dot = own ? dotStill(state, held, values) : dotToWatch(cosmos.cycle, d.place.x, d.place.y);
+  const stage = dot < 0 ? 'swallowed' : dotPlace(cosmos, dot, values).stage;
+  if (dot < 0 || stage === 'unlit' || stage === 'swallowed' || goneAt(lifeOf(cosmos, dot), now)) return no(d, 'NO GALAXY STANDS AT ITS PLACE AT THIS MOMENT. DRAG THE STRIP TO ONE WITH SUNS');
+  const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
+  // (Before the moment it was sealed at, its first self still stands in its place: then there are two.)
+  const home = own && now.f >= held.sealed;
+  rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
+  const slot = home ? held.k : enterGalaxy(seed).systems.length - 1;
+  const moment = momentOf(cosmos);
+  const open = (): Held => ({ ...(d.held as Held), state: 'open', into: cosmos.n, to: { seed, slot }, own: ownAt(held, moment), at: moment, rate: 1, runs: true, minutes: minutesOf(values), line: THROUGH.line });
+  LAID.now = null;
+  d.ahead = false;
+  if (d.inside && !d.alone && home) {
+    // (Nothing on the screen changes: its shell is no more, that is all.)
+    Object.assign(d, { held: open(), inside: false, book: null });
+    seated(state, d.held as Held);
+  } else {
+    if (d.inside) goOut(state, d, values, env);
+    d.held = open();
+    d.book = null;
+    if (seated(state, d.held) === null) return no(d, 'IT FOUND NO PLACE THERE');
+    goInto(state, dot, seed, slot, values, env);
+    state.dark = 0;
+  }
+  d.answer = { device: d.held, why: '' };
+}
+/** To where it was let in, from the moment it was on. */
+function goToIt(state: OmegaState, d: DeviceSky, held: Held, values: Values, env: EngineEnv): void {
+  const at = letInAt(held);
+  const there = inItsNew(state, held, values) ? seated(state, held) : null;
+  if (there === null) return no(d, 'THAT UNIVERSE IS NOT THE ONE THERE IS');
+  if (nowOf(state, values).f < at) return void (d.answer = { device: held, why: '', at: at + 0.005 });
+  goInto(state, there.dot, there.seed, there.k, values, env);
+  state.dark = 0;
+  d.ahead = false;
+  d.answer = { device: held, why: state.galaxy === null ? 'ITS GALAXY IS GONE BY THIS MOMENT: DRAG THE STRIP BACK' : '' };
 }
 
 /** When to look at sun `k` of the galaxy one is in: null, it shines now; else a share of the cycle a third of the way through its life there, its galaxy's end at the latest. */
@@ -407,6 +487,7 @@ function lookAhead(state: OmegaState, d: DeviceSky, values: Values, env: EngineE
   const held = d.held as Held;
   if (d.inside) goOut(state, d, values, env);
   mapNow(state, values, env);
+  if (held.state === 'open') return goToIt(state, d, held, values, env);
   if (ownUniverse(state, held, values)) return no(d, 'THIS IS THE UNIVERSE IT IS FROM');
   const laid = layDown(state, d.held as Held, d.place);
   if (laid === null) return no(d, 'NO GALAXY EVER LIGHTS AT ITS PLACE IN THIS UNIVERSE');
@@ -424,7 +505,7 @@ export function deviceStep(state: OmegaState, values: Values, env: EngineEnv): v
   const d = state.device ?? null;
   const held = d?.held ?? null;
   if (d === null || held === null) return;
-  if (held.state === 'laid' && state.cosmos.n === held.into) layDown(state, held, d.place);
+  if (held.state !== 'sealed' && inItsNew(state, held, values)) (held.state === 'laid' ? layDown(state, held, d.place) : seated(state, held));
   if (!d.inside || state.rung !== 'galaxy' || state.galaxy === null || state.seed !== held.seed) {
     d.inside = false;
     emptied(state, held, values);
@@ -478,9 +559,11 @@ function shinesIn(state: OmegaState, d: DeviceSky, env: EngineEnv): void {
   state.sky = skyNow(state, env) ?? [];
 }
 
-/** From outside that system is not there, in the galaxy one is in or the one seen on the web. */
+/** From outside that system is not there from the moment it was sealed on, in the galaxy one is in or the one seen on the web; unless it was let back into its own place. */
 function emptied(state: OmegaState, held: Held, values: Values): void {
-  if (held.state !== 'sealed' || !ownUniverse(state, held, values)) return;
+  if (!ownUniverse(state, held, values)) return;
+  const { f } = nowOf(state, values);
+  if (f < held.sealed - 1e-9 || (held.state === 'open' && held.into === held.n && held.to?.seed === held.seed && held.to.slot === held.k && f >= letInAt(held))) return;
   const { stand: seen } = state;
   for (const galaxy of [state.seed === held.seed ? state.galaxy : null, seen && seen.seed === held.seed ? seen.galaxy : null]) {
     if (galaxy === null) continue;
@@ -502,26 +585,30 @@ export function ownSun(state: OmegaState, values: Values): void {
   const d = state.device ?? null;
   const held = d?.held ?? null;
   const { galaxy } = state;
-  if (d === null || held === null || galaxy === null || state.rung !== 'galaxy' || state.seed !== held.seed || held.state === 'laid') return;
-  if (!d.inside) {
-    if (held.state === 'sealed') return emptied(state, held, values);
-    if (!ownUniverse(state, held, values)) return;
-  }
+  if (d === null || held === null || galaxy === null || state.rung !== 'galaxy') return;
+  if (!d.inside) emptied(state, held, values);
+  const k = seatOf(state, d, held, values);
+  if (k < 0) return;
   const own = ownAt(held, momentOf(state.cosmos));
   const f = Math.max(0, Math.min(1, shareNow(state.cosmos, values)));
+  if (!d.inside && f < letInAt(held)) {
+    // (Not there yet; but in its own place its first self is, till that was sealed.)
+    if (k !== held.k || state.seed !== held.seed || f >= held.sealed) [galaxy.sb.how[k], galaxy.agedDwarf[k]] = [GONE, 0];
+    return;
+  }
   const told = d.alone ? null : (livedBy(galaxy)?.book ?? null);
   // (Its galaxy's book is still being written: every sun as it was dealt, a picture or two.)
   if (!d.alone && told === null) return;
-  if (d.book === null || d.book.own !== held || d.book.of !== told) d.book = bookFor(held, told);
+  if (d.book === null || d.book.own !== held || d.book.of !== told || d.book.k !== k) d.book = bookFor(held, told, k);
   const book = d.alone ? d.book : readAt(d.book, own, f);
   const at = d.alone ? own : f;
   livesIn(galaxy, book, at);
   const { sb } = galaxy;
   // (Off its rails: its bodies are their own, `edit-live.ts`.)
-  if (sb.free.some((one) => one.part?.k === held.k)) return;
-  const { state: is } = sunNow(book, held.k, at, here);
-  sb.how[held.k] = is === 'ember' ? DWARF : is === 'gone' ? GONE : WHOLE;
-  galaxy.agedDwarf[held.k] = is === 'ember' || is === 'gone' ? 1 : 0;
+  if (sb.free.some((one) => one.part?.k === k)) return;
+  const { state: is } = sunNow(book, k, at, here);
+  sb.how[k] = is === 'ember' ? DWARF : is === 'gone' ? GONE : WHOLE;
+  galaxy.agedDwarf[k] = is === 'ember' || is === 'gone' ? 1 : 0;
 }
 
 /* ---------------------------------------------------------------- what `dive.ts` asks */
