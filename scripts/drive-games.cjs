@@ -15,6 +15,7 @@
  *                                                  --part swap      from one game straight into the other
  *                                                  --part no-lock   a browser that keeps ESC for itself in full screen (Firefox)
  *                                                  --part deaf      the site's own keys do nothing while it is out of sight
+ *                                                  --part pictures  no proof: what it looks like at 1920 x 1080, at minute 27 of a cycle
  *                                                  --part nobody    without the address nothing of it is there
  * ESC in a browser's own full screen can't be pressed by a script: that is Temp/games/esc-proof.cjs, in a real Edge.
  * `Temp/games/plants.cjs` plants a fault for each claim and wants it caught here.
@@ -56,7 +57,7 @@ function silence(seconds = 120) {
   return b;
 }
 
-async function open(browser, { path = '/forum?games=1', backdrop = 'cyclical', ...options } = {}) {
+async function open(browser, { path = '/forum?games=1', backdrop = 'cyclical', before = null, made = null, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, ...options });
   await context.addInitScript(
     ([key, backdrop, video, sound]) => {
@@ -78,7 +79,9 @@ async function open(browser, { path = '/forum?games=1', backdrop = 'cyclical', .
   );
   await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
   await context.route(`${SOUND}*`, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: silence() }));
+  if (before !== null) await before(context);
   const page = await context.newPage();
+  if (made !== null) made(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(`${BASE}${path}`, { waitUntil: 'load', timeout: 180_000 });
@@ -221,6 +224,8 @@ const parts = {
     const words = await page.locator('[data-dock-window="aquarium"]').innerText();
     say(['RESUME', 'SHOW THE SITE', 'FULL SCREEN', 'CLOSE GAME', 'ESC SETTINGS · TAB THE SITE · F11 FULL SCREEN'].every((word) => words.includes(word)), 'they hold the four ways and the line of keys', words.slice(0, 200));
     say((await look(page)).windowsSeen.length === 0, 'nothing else of the site came with them');
+    const keysTop = await page.evaluate(() => Math.round(document.querySelector('[data-game-key="resume"]').getBoundingClientRect().top));
+    say(keysTop > 98, `RESUME and CLOSE GAME stand under the browser's own line (${keysTop} down)`);
     say((await page.locator('[data-game-escape]').getAttribute('data-game-escape')) === (await page.evaluate(() => (typeof navigator.keyboard?.lock === 'function' ? 'ours' : 'leaves'))), 'and say whose ESC is in this browser');
     await page.screenshot({ path: join(SHOTS, '3-settings.png') });
     await page.keyboard.press('Escape');
@@ -416,6 +421,13 @@ const parts = {
   },
 
   async rounds(browser) {
+    // (Over the universe too: its corner words must not stand in ROUNDS.)
+    const over = await open(browser);
+    await begin(over.page, 'rounds');
+    await until(over.page, 'away');
+    await sleep(900);
+    say((await over.page.evaluate(() => [...document.querySelectorAll('[data-sandbox-keep]')].filter((each) => each.getClientRects().length > 0 && getComputedStyle(each).visibility !== 'hidden').length)) === 0 && (await over.page.locator('[data-cyclical-readout]').count()) > 0, 'over the universe, none of its words stand in ROUNDS');
+    await over.context.close();
     const { page, errors } = await open(browser, { backdrop: 'mystify' });
     console.log('ROUNDS IN ITS FRAME');
     await begin(page, 'rounds');
@@ -426,6 +438,7 @@ const parts = {
     let now = await look(page);
     say(now.game === 'rounds' && now.away && now.windowsSeen.length === 0 && now.full, 'it is the background, the site out of the way, the screen full', now);
     say(now.chosen === 'mystify' && now.scene === 'mystify', 'the background under it is the chosen one', now.scene);
+    say((await page.evaluate(() => [...document.querySelectorAll('[data-sandbox-keep]')].filter((each) => each.getClientRects().length > 0 && getComputedStyle(each).visibility !== 'hidden').length)) === 0, 'nothing of the universe stands over it');
     const says = () => game().evaluate(() => document.getElementById('says').textContent);
     /** (Software drawing takes its time over a picture: it is asked until it says so.) */
     const goesOn = () => game().waitForFunction(() => document.getElementById('says').textContent !== 'PAUSED', null, { timeout: 10_000 }).then(() => true, () => false);
@@ -683,6 +696,41 @@ const parts = {
     const got = await page.evaluate(() => window.__heard.join());
     say(got === 'w,ArrowLeft,+', 'the universe\'s keys go through, and no others', got);
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
+  },
+
+  async pictures(browser) {
+    const EPOCH = Date.UTC(2026, 11, 5), HOUR = 3_600_000;
+    const by = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1.45) * HOUR - Date.now();
+    const shift = (by) => { const real = Date.now.bind(Date); Date.now = () => real() + by; };
+    const { page } = await open(browser, {
+      viewport: { width: 1920, height: 1080 },
+      before: async (context) => {
+        await context.addInitScript(shift, by);
+        await context.addInitScript(() => localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', cell: 4 })));
+      },
+      made: (page) => page.on('worker', (worker) => worker.evaluate(shift, by).catch(() => {})),
+    });
+    const shot = (name) => page.screenshot({ path: join(SHOTS, `picture-${name}.png`) });
+    await page.locator('[data-side-panel] button', { hasText: 'GAMES' }).click();
+    await page.waitForSelector('[data-play-list]', { timeout: 15_000 });
+    await sleep(6000);
+    await shot('1-list');
+    await page.locator('[data-play-key="cyclical"]').click();
+    await until(page, 'away');
+    await sleep(3500);
+    await shot('2-entering');
+    await page.keyboard.press('Escape');
+    await until(page, 'settings');
+    await sleep(1500);
+    await shot('3-settings');
+    await page.keyboard.press('Escape');
+    await until(page, 'settings', false);
+    await page.mouse.move(700, 900);
+    await page.mouse.move(700, 1079, { steps: 4 });
+    await until(page, 'foot');
+    await sleep(3500);
+    await shot('4-bar');
+    say(true, 'four pictures');
   },
 
   async nobody(browser) {

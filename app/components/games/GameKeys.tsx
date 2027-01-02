@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { askToCloseGame, gameNow, gameOnServer, resumeGame, showSite, siteLifted, subscribeToGame } from '../../lib/games/background-game';
+import { askToCloseGame, gameNow, gameOnServer, gameRunning, resumeGame, showSite, siteLifted, subscribeToGame } from '../../lib/games/background-game';
 import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { escapeLeaves, subscribeToEscape, toggleGameScreen } from '../../lib/games/game-keys';
@@ -9,6 +9,18 @@ import { screenIsFull, screenIsTheBrowsers, siteCanFullscreen, subscribeToScreen
 import KeyWords from './KeyWords';
 
 const never = () => () => undefined;
+
+/**
+ * How far down the browser's own line reaches ("To exit full screen, press and hold Esc", Chrome and Edge: 46 to 98 pixels from the top, in
+ * the middle), which it shows for some seconds as the screen goes full, over everything. A game's settings stand under it, or RESUME and
+ * CLOSE GAME would lie beneath it just when they are first looked for (`headroom`, ../DockWindow.tsx).
+ */
+const BROWSERS_LINE = 108;
+export function useRoomForTheBrowsersLine(): number | undefined {
+  const running = useSyncExternalStore(subscribeToGame, gameRunning, () => false);
+  const full = useSyncExternalStore(subscribeToScreen, screenIsFull, () => false);
+  return running && full ? BROWSERS_LINE : undefined;
+}
 
 /**
  * The head of a running game's settings: back into it, the site, the full screen, and out of it, each by the mouse alone, and the line

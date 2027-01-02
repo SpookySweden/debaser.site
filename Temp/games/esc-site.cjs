@@ -120,8 +120,12 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     await until("!document.documentElement.hasAttribute('data-game')");
     await sleep(1200);
     is = await now();
-    say(is.game === null && !is.full && !is.really, 'CLOSE GAME: the window as it was', is);
-    await press("document.querySelector('[data-site-fullscreen-key=\"enter\"]')");
+    // (An app window goes full screen with its first press: it was full before the game, and stays so.)
+    if (WINDOW === 'app') say(is.game === null && is.full, 'CLOSE GAME: full as it was before the game', is);
+    else {
+      say(is.game === null && !is.full && !is.really, 'CLOSE GAME: the window as it was', is);
+      await press("document.querySelector('[data-site-fullscreen-key=\"enter\"]')");
+    }
     await until('document.fullscreenElement !== null');
     await sleep(800);
     is = await tap(ESC, 1000);

@@ -74,7 +74,7 @@ import { BandStrip, MINI, MINI_ON, Sparkline, XYPad } from './backdrops/Backdrop
 import OmegaSettings from './backdrops/OmegaSettings';
 import { OMEGA_SIZE } from '../lib/backdrops/cyclical/settings-sheet';
 import DockWindow from './DockWindow';
-import GameKeys from './games/GameKeys';
+import GameKeys, { useRoomForTheBrowsersLine } from './games/GameKeys';
 import { gameNow, gameOnServer, subscribeToGame } from '../lib/games/background-game';
 import { explain } from '../lib/ui/explain';
 
@@ -807,6 +807,7 @@ export default function BackdropSettingsWindow() {
   const { open, seeThrough } = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState);
   const { id: backdrop } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
   const playing = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer).id === 'cyclical';
+  const headroom = useRoomForTheBrowsersLine();
   const { user, status } = useAuth();
   const person = status === 'signed-in' && user !== null ? user.id : null;
   // On a computer the head goes on the title line, beside [ 50% ] (R1201-10); on a phone it stays over the sheet.
@@ -836,6 +837,7 @@ export default function BackdropSettingsWindow() {
       minSize={{ w: 300, h: 240 }}
       seeThrough={seeThrough}
       ofGame={playing}
+      headroom={playing ? headroom : undefined}
       titleKeys={
         <>
         {wide ? <BackdropHead key={scene} id={scene} inTitle /> : null}

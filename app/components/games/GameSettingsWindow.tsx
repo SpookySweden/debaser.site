@@ -6,14 +6,15 @@ import { setFrameSetting } from '../../lib/games/frame-words';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import DockWindow from '../DockWindow';
-import GameKeys from './GameKeys';
+import GameKeys, { useRoomForTheBrowsersLine } from './GameKeys';
 
 /** A framed game's settings: the ways in and out (`./GameKeys.tsx`), and under them whatever the game itself offers, as it names it. */
 export default function GameSettingsWindow() {
   const game = useSyncExternalStore(subscribeToGame, gameNow, gameOnServer);
+  const headroom = useRoomForTheBrowsersLine();
   if (game.id === null) return null;
   return (
-    <DockWindow id="game" layoutId={`game-${game.id}`} title={playTitle(game.id)} onClose={closeGameSettings} dock="top" defaultSize={{ w: 640, h: 400 }} minSize={{ w: 320, h: 200 }} ofGame>
+    <DockWindow id="game" layoutId={`game-${game.id}`} title={playTitle(game.id)} onClose={closeGameSettings} dock="top" defaultSize={{ w: 640, h: 400 }} minSize={{ w: 320, h: 200 }} headroom={headroom} ofGame>
       <GameKeys />
       <div className={TITLE_BAR_INACTIVE}>
         <span>SETTINGS</span>

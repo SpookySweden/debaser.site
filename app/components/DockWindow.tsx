@@ -403,7 +403,8 @@ export default function DockWindow({
       data-game-keep={ofGame ? '' : undefined}
       data-grouped={grouped ? 'true' : undefined}
       data-minimized={away ? 'true' : undefined}
-      data-headroom={headroom}
+      // (A game's settings only stand under the browser's own line: no companion stands on them.)
+      data-headroom={ofGame ? undefined : headroom}
     >
       {/* `data-surface`: a CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`). */}
       <div data-surface="window" className={`frame bg-sun-pale flex ${managed ? 'h-full' : 'max-h-full'} flex-col`}>
