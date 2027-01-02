@@ -49,6 +49,7 @@ const main = async () => {
   for (const [v, n] of [['..', '681'], ['1', '../681'], ['1', '681.tmap'], ['0', '681'], ['1', '0681'], ['1', ''], ['1', '-1'], ['1', '681.0'], ['1', ' 681'], ['2', '681'], ['1000', '681']]) assert.equal(S.tableFile(v, n, now, dir), null, `${v}/${n} leads nowhere`);
   process.argv.push('--dir', shelf);
   const P = require('../scripts/omega-tables.cjs'), zlib = require('node:zlib'), packs = new Map(), pack = (n) => packs.get(n) ?? packs.set(n, zlib.gzipSync(Buffer.from(whole(n)), { level: 1 })).get(n);
+  assert.deepEqual(P.ranAt('https://github.com/another/debaser.site/actions/runs/123'), { repo: 'another/debaser.site', id: '123' }, 'the files are fetched from where the run was'); assert.equal(P.ranAt(''), null);
   fs.mkdirSync(from);
   for (const [name, file] of [['681', pack(681)], ['682', pack(681)], ['683', pack(683).subarray(0, 200_000)], ['684', Buffer.from('no table')], ['656', pack(656)], ['658', pack(658)], ['674', pack(674)]]) fs.writeFileSync(path.join(from, `${name}.tmap`), file);
   const log = console.log; console.log = () => {};
