@@ -24,7 +24,9 @@ import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
-import { cradleOf, drawEnds, drawShining, drawSwollen, sparksTo } from './draw-ends';
+import { cradleOf, drawEnds, drawFaced, drawShining, drawSwollen, sparksTo, strongOf } from './draw-ends';
+import { grownAt } from './sun-face';
+import { SUN_FACE } from './sun-face-switch';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
@@ -392,9 +394,11 @@ export function drawBodies(f: AddBodies) {
           if (lived === null) return;
           // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
           const k = s.which[n];
-          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera), camera, swells);
+          const seen = (heat: number): number => sunColour(heat / cool, 0, k);
+          const colour = SUN_FACE.on ? strongOf(seen, grownAt(r, CLOSE.sun)) : seen;
+          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), colour, f.farGround, still, towardPartner(state, k, camera), camera, swells);
           // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
-          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
+          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, SUN_FACE.on ? 5 : 0, 2.1, colour(heatNow(lived, state.systems[k].heat, AGE_COOL)), 0, 0, 0, 1, 0);
         };
         if (swells >= 1) {
           swollen();
@@ -409,8 +413,9 @@ export function drawBodies(f: AddBodies) {
         if (shining !== null && state.features.omega && r >= 2.5) {
           const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
           const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
-          drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
-          if (glow > 0) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);
+          if (SUN_FACE.on) drawFaced(state, pixels, w, h, s.which[n], mate < 0 ? s.which[n] : mate, shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, (burning.heat * 7.3) % 1, mate < 0 ? s.which[n] : mate), f.farGround, still, camera, glow);
+          else drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
+          if (glow > 0 && !SUN_FACE.on) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);
         } else if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) {
