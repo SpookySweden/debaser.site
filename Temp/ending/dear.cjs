@@ -6,6 +6,7 @@
  *           page   as on a page today: whole milliseconds, and each picture half a millisecond early or late at most
  *           beat   the screen's even beat as the universe's clock: a page's clock, but each picture takes the moment of its beat (never more than half a beat from the clock, and it does not drift)
  *   --late 0.1     one answer in ten comes a picture later than it should (a computer with few cores)
+ *   --prof         of the pictures in which the helpers did everything: what the dearest fifth does and the cheaper half does not, by function (milliseconds of its own a picture), and how far apart the dear ones come
  * Hold together only what one machine said.
  */
 'use strict';
@@ -36,12 +37,40 @@ if (typeof great.meetingsSoon === 'function') {
   great.meetingsSoon = (...a) => { const t = performance.now(), got = own(...a); did.meets = (did.meets ?? 0) + performance.now() - t; return got; };
 }
 const values = e.values({ minutes: 10 }), px = new Uint32Array(W * H), BEAT = 1000 / 60;
+const prof = process.argv.includes('--prof'), session = prof ? new (require('node:inspector').Session)() : null, post = (what, more = {}) => { let got; session.post(what, more, (error, result) => { if (error) throw error; got = result; }); return got; };
+if (prof) { session.connect(); post('Profiler.enable'); post('Profiler.setSamplingInterval', { interval: 200 }); }
+/** (The profiler's clock and this one are the same: microseconds since the machine began.) */
+const micros = () => Number(process.hrtime.bigint() / 1000n);
+/** What the dear ones do and the cheap ones don't. */
+function apart({ nodes, samples, timeDeltas, startTime }, all) {
+  const names = new Map(nodes.map(({ id, callFrame: c }) => [id, `${c.functionName || 'nameless'}:${c.lineNumber + 1}`])), plain = all.filter((o) => !o.bend && !o.rings && !o.dust), by = [...plain].sort((a, b) => a.ms - b.ms);
+  const cheap = new Set(by.slice(0, by.length >> 1)), dear = new Set(by.slice(Math.floor(by.length * 0.8))), own = new Map();
+  let [t, k] = [startTime, 0];
+  for (let i = 0; i < samples.length; i += 1) {
+    t += timeDeltas[i];
+    while (k < all.length && all[k].to < t) k += 1;
+    if (k >= all.length) break;
+    if (t < all[k].from) continue;
+    const which = dear.has(all[k]) ? 1 : cheap.has(all[k]) ? 0 : -1;
+    if (which < 0) continue;
+    const name = names.get(samples[i]), one = own.get(name) ?? [0, 0];
+    one[which] += (timeDeltas[i + 1] ?? 0) / 1000;
+    own.set(name, one);
+  }
+  const mean = (set) => ([...set].reduce((s, o) => s + o.ms, 0) / Math.max(1, set.size)).toFixed(1);
+  console.log(`   PROF the dearest fifth ${mean(dear)} ms a picture, the cheaper half ${mean(cheap)}`);
+  for (const [name, [c, d]] of [...own].map(([name, [c, d]]) => [name, [c / cheap.size, d / dear.size]]).sort((a, b) => b[1][1] - b[1][0] - a[1][1] + a[1][0]).slice(0, 16)) console.log(`   PROF ${name}: ${d.toFixed(2)} where the cheap have ${c.toFixed(2)}`);
+  const where = plain.map((o, i) => (dear.has(o) ? i : -1)).filter((i) => i >= 0), gaps = new Map();
+  where.slice(1).forEach((v, i) => gaps.set(v - where[i], (gaps.get(v - where[i]) ?? 0) + 1));
+  console.log(`   PROF from one dear picture to the next: ${[...gaps].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([gap, n]) => `${gap} (${n} times)`).join(', ')}`);
+}
 const at = (list, u) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(u * list.length))].toFixed(1) : '-');
 for (const m of opt('at', '46,47.5').split(',').map(Number)) {
   const from = e.moment(N, m / 60, 10) - (pictures / 2) * BEAT;
   e.clock.now = from;
   const state = e.V.surveyEngine.init(env, values), all = [];
   let most = 0;
+  if (prof) post('Profiler.start');
   for (let k = 1; k <= pictures + 30; k += 1) {
     for (const one of line.splice(0)) if ((one.due -= 1) > 0) line.push(one); else one.job();
     const even = from + k * BEAT, page = Math.round(even + (chance() * 2 - 1) * 0.5);
@@ -49,13 +78,14 @@ for (const m of opt('at', '46,47.5').split(',').map(Number)) {
     e.clock.now = clock === 'even' ? even : clock === 'page' ? page : from + Math.round((page - from) / BEAT) * BEAT;
     most = Math.max(most, Math.abs(e.clock.now - page));
     did = {};
-    const here = HOLE.BEND_AHEAD?.here ?? 0, t = performance.now();
+    const here = HOLE.BEND_AHEAD?.here ?? 0, began = micros(), t = performance.now();
     e.V.surveyEngine.step(state, values, env);
     px.fill(0);
     e.V.surveyEngine.render(state, values, px, e.palette, env);
     const ms = performance.now() - t;
-    if (k > 30) all.push({ ms, ...did, bend: HOLE.BEND_AHEAD !== undefined && HOLE.BEND_AHEAD.here > here });
+    if (k > 30) all.push({ ms, from: began, to: micros(), ...did, bend: HOLE.BEND_AHEAD !== undefined && HOLE.BEND_AHEAD.here > here });
   }
+  if (prof) apart(post('Profiler.stop').profile, all);
   const ms = all.map((one) => one.ms), over = all.filter((one) => one.ms > limit);
   console.log(`DEAR ${name} ${N} minute ${m}, clock ${clock}${late ? `, ${late} late` : ''}: middle ${at(ms, 0.5)}, one in twenty ${at(ms, 0.95)}, over ${limit} ms ${((100 * over.length) / all.length).toFixed(1)} in 100; at most ${most.toFixed(2)} ms off the page's clock`);
   for (const [what, is] of [['nothing itself', (o) => !o.bend && !o.dust && !o.rings], ['only the bend itself', (o) => o.bend && !o.dust && !o.rings], ['the rings itself', (o) => o.rings && !o.dust], ['the dust itself', (o) => o.dust]]) {
