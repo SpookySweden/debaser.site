@@ -1081,7 +1081,7 @@ async function record(browser) {
     ok('the list stays under the hand that uses it', await has(page, `${UP} [data-phone-media]`), page.url());
     await shot('r-list');
     await page.locator('[data-media-way]').tap();
-    ok('its own line leads to the first page', await until(() => has(page, `${UP} .way`)), page.url());
+    ok('its own line leads to the three, not to where one was', await until(() => has(page, `${UP} .way-doors`)), page.url());
     ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
     await context.close();
   }
@@ -1092,6 +1092,25 @@ async function record(browser) {
   ok('a search address has the list', await list(), page.url());
   await go('/m/disc/media?type=video');
   ok('so has a kind (MY ROOM opens MEDIA on videos)', await list(), page.url());
+  // (The lives are slow here: the feed waits a second for them, and says that it reads.)
+  await page.route('**/api/web/live*', async (route) => {
+    await sleep(6000);
+    await route.continue().catch(() => undefined);
+  });
+  await page.addInitScript(() => {
+    window.__blank = 0;
+    const look = () => {
+      const list = document.querySelector('.disc-page[data-up] [data-phone-media-list]');
+      if (list !== null && list.querySelector('.phone-media-line, .phone-media-cards > li') === null) window.__blank += 1;
+      setTimeout(look, 50);
+    };
+    look();
+  });
+  await go('/m/disc/media?type=all');
+  ok('every kind: its cards come', await until(() => has(page, `${UP} .phone-media-cards > li`), 30000));
+  const blank = await page.evaluate(() => window.__blank);
+  ok('and it never stands empty without a word', blank <= 1, `${blank} looks`);
+  await page.unroute('**/api/web/live*');
   await go('/m/disc/media');
   ok('the plain address asks first', await until(() => has(page, `${UP} .way`), 30000));
   await go('/m/disc/media?try=off');
