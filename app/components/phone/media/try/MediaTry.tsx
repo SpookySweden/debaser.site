@@ -49,8 +49,8 @@ export default function MediaTry({ children }: { children: ReactNode }) {
   return (
     <>
       <p className="phone-media-line">
-        {/* (Where one was last is let go: the three stand there, not the view one came from.) */}
-        <Link href="/m/media" onClick={() => keepKind(null)} className="inline-flex min-h-tap items-center underline" data-media-way data-explain="Goes to MEDIA's first page, where you choose to watch, read or listen.">
+        {/* (Where one was last is let go: the three stand there, not the view one came from. On the way down: the record takes the press there, and this line is gone before it comes up again.) */}
+        <Link href="/m/media" onClickCapture={() => keepKind(null)} className="inline-flex min-h-tap items-center underline" data-media-way data-explain="Goes to MEDIA's first page, where you choose to watch, read or listen.">
           ‹ Watch, read, listen
         </Link>
       </p>
