@@ -330,10 +330,11 @@ async function quick(page, what) {
   await told();
   const wrong = [];
   const gaps = [];
-  for (let n = args.includes('--done-only') ? QUICK : 0; n < QUICK && (await shown()) === 1; n += 1) {
+  // (So many within 50 ms: a computer that is slow for a moment begins one later, which has to be drawn just the same.)
+  const soon = () => gaps.filter((each) => each <= 50).length;
+  for (let n = args.includes('--done-only') ? 2 * QUICK : 0; n < 2 * QUICK && soon() < QUICK && (await shown()) === 1; n += 1) {
     const from = [[box.width * 0.2, high], [3, high], [30, high - 40], [box.width * 0.9, high], [14, high + 30]][n % 5];
     await hand.tap(draw);
-    await sleep(10);
     await hand.line(from, [n % 5 === 3 ? 30 : box.width * 0.85, high + 10]);
     await sleep(250);
     const times = await page.evaluate(() => ({ up: window.__seen.find((each) => each.what.startsWith('touchend'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
@@ -346,7 +347,7 @@ async function quick(page, what) {
     await sleep(250);
     await told();
   }
-  ok(`QUICK ${what}: ${QUICK} strokes begun right after DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0 && gaps.every((each) => each < 50), `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
+  ok(`QUICK ${what}: ${QUICK} strokes begun within 50 ms of DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0 && (args.includes('--done-only') || soon() >= QUICK), `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
   if ((await shown()) !== 1) return;
 
   const drawings = async () => (await mine(page)).notes.filter((each) => each.drawing !== undefined).length;
