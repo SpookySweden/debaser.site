@@ -59,7 +59,7 @@ export const Talk = memo(function Talk({
                     {each.who}
                   </button>
                 )}{' '}
-                {each.guest ? 'guest, ' : null}
+                {each.guest && !each.mine ? 'guest, ' : null}
                 {each.at === null ? null : 'comment, '}
                 {each.when}
               </p>

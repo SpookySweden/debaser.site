@@ -99,6 +99,8 @@ async function going(page) {
   else if ((await page.locator('.rt-time [data-rt-play]').count()) > 0) await page.locator('.rt-time [data-rt-play]').tap();
   return (await until(() => playing(page), 6000)) === true;
 }
+/** The line under the picture, moved as a thumb moves it. */
+const seek = (page, to) => page.evaluate((at) => { const line = document.querySelector('.rt-at input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, String(at)); line.dispatchEvent(new Event('input', { bubbles: true })); }, to);
 async function write(page, words, key) {
   await page.locator('[data-rt-say]').tap();
   await page.fill('[data-rt-field]', words);
@@ -119,6 +121,7 @@ const PARTS = {
     ok('LEAVE ROOM stands in their head, not in mine', (await friend.locator('[data-rt-leave]').count()) === 1 && (await page.locator('[data-rt-leave]').count()) === 0);
     const apart = async () => Math.abs((await now(page)) - (await now(friend)));
     ok('both are at the same place of it', (await until(async () => (await apart()) < 2, 10000)) === true, `${await now(page)} and ${await now(friend)}`);
+    await seek(page, 2);
     ok('what was left here on another evening comes again at its moment, for both', (await until(async () => (await lines(page)).some((each) => each.again && each.at === '7') && (await lines(friend)).some((each) => each.again && each.at === '7'), 20000)) === true, JSON.stringify((await lines(page)).slice(0, 2)));
     ok('and only what was left, not the talk of that evening', !(await lines(page)).some((each) => /Only talk/.test(each.words)));
 
@@ -133,7 +136,7 @@ const PARTS = {
     await write(friend, '10:30 I am off to bed', '[data-rt-send]');
     ok('a time somebody only talks about is chat', (await until(async () => { const [first] = await lines(page); return first.kind === 'chat' && first.words === '10:30 I am off to bed'; }, 6000)) === true, JSON.stringify((await lines(page))[0]));
 
-    await page.evaluate(() => { const line = document.querySelector('.rt-at input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, '200'); line.dispatchEvent(new Event('input', { bubbles: true })); });
+    await seek(page, 200);
     ok('I go further on and they come along', (await until(async () => (await now(friend)) > 198 && (await apart()) < 2.5, 10000)) === true, `${await now(page)} and ${await now(friend)}`);
     await page.locator('.rt-time [data-rt-play]').tap();
     ok('I hold it: theirs stands too, and both are told', (await until(async () => !(await playing(friend)) && /HELD FOR EVERYBODY/.test(await page.locator('.rt-at').innerText()) && /HELD FOR EVERYBODY/.test(await friend.locator('.rt-at').innerText()), 8000)) === true, `${await page.locator('.rt-at').innerText()} / ${await friend.locator('.rt-at').innerText()}`);
@@ -146,7 +149,7 @@ const PARTS = {
     ok('one touch and the next one is on, for both', (await until(async () => (await title(page)) === 'Spring' && (await title(friend)) === 'Spring', 10000)) === true, `${await title(page)} / ${await title(friend)}`);
     ok('what was said before stands under what was on then', (await until(() => page.evaluate(() => /^While Big Buck Bunny was on$/.test(document.querySelector('.rt-while')?.textContent ?? '')), 5000)) === true);
     await friend.locator('[data-rt-leave]').tap();
-    ok('they leave: they are among the rooms', (await until(() => /\/m\/disc\/stream/.test(friend.url()), 8000)) === true, friend.url());
+    ok('they leave: they are among the rooms', (await until(async () => /\/m\/disc\/stream/.test(friend.url()), 8000)) === true, friend.url());
     ok('and I see it', (await until(async () => /^YOUR ROOM, only you$/.test(await people(page)), 20000)) === true, await people(page));
     await context.close();
   },
