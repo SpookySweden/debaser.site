@@ -2,7 +2,7 @@
 /**
  * GALAXIES THAT LIVE, what they cost in a real browser: one spiral at one moment of its life, seen whole, with `?galaxies=1` and without, by turns. Nothing live.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built [--at 900:3.15] [--dot 5429 --seed 2211127895] [--rolls 11] [--seconds 10] [--rounds 2] [--window 1920x1080] [--detail auto] [--gpu] [--shots <folder>]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built [--at 900:3.15,900:4.3] [--dot 5429 --seed 2211127895] [--rolls 11] [--seconds 10] [--rounds 2] [--window 1920x1080] [--detail auto] [--gpu] [--shots <folder>]
  *
  * The galaxy is opened by the page's own word for a saved scene, so both sides have the very same one; then the wheel brings it to a good part of the window, and it stands for a while, so that its gas is there.
  *   at rest    beats of the screen with no new picture, of a hundred; and how long the thread that draws works at a picture
@@ -15,10 +15,11 @@ const { chromium } = require('playwright-core'), { findChrome } = require('./bro
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms)), opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const BASE = opt('--base', null);
 if (BASE === null) { console.error('drive-omega-galaxies-ride: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built`'); process.exit(2); }
-const [CYCLE, MINUTE] = opt('--at', '900:3.15').split(':').map(Number), [WIDE, TALL] = opt('--window', '1920x1080').split('x').map(Number), [SECONDS, ROUNDS, ROLLS] = [Number(opt('--seconds', 10)), Number(opt('--rounds', 2)), Number(opt('--rolls', 11))];
+const MOMENTS = opt('--at', '900:3.15').split(',').map((one) => one.split(':').map(Number)), [WIDE, TALL] = opt('--window', '1920x1080').split('x').map(Number), [SECONDS, ROUNDS, ROLLS] = [Number(opt('--seconds', 10)), Number(opt('--rounds', 2)), Number(opt('--rolls', 11))];
 const [DOT, SEED, DETAIL, SHOTS] = [Number(opt('--dot', 5429)), Number(opt('--seed', 2211127895)), opt('--detail', 'auto'), opt('--shots', null)];
 // (The same zero as `cyclical/cycle.ts` CYCLE_EPOCH.)
-const MOMENT = Date.UTC(2026, 11, 5) + (CYCLE + MINUTE / 10) * 600_000;
+let [CYCLE, MINUTE] = MOMENTS[0];
+const momentNow = () => Date.UTC(2026, 11, 5) + (CYCLE + MINUTE / 10) * 600_000;
 setTimeout(() => { console.error('drive-omega-galaxies-ride: stopped at its 9-minute limit'); process.exit(3); }, 9 * 60_000).unref();
 const at = (v, u) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(u * v.length))] ?? NaN;
 /** In each thread, before the site's own scripts: when a picture was put on the sky's canvas, and how long the thread worked at it. */
@@ -67,9 +68,10 @@ function empties(beats, puts, period) {
   return { many: has.length, empty: has.filter((one) => !one).length };
 }
 async function main() {
-  const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] }), all = { without: [], with: [] }, wrong = [];
+  const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--gpu') ? ['--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] }), wrong = [];
+  let all = { without: [], with: [] };
   const ride = async (way, round) => {
-    const by = MOMENT - Date.now() - 20_000, context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
+    const by = momentNow() - Date.now() - 20_000, context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
     await context.addInitScript(watcher, { by, detail: DETAIL });
     await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})(${by});\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -102,8 +104,12 @@ async function main() {
     if (errors.length) wrong.push(`${way}: the page threw: ${[...new Set(errors)].slice(0, 2).join(' | ')}`);
     all[way].push({ rest, rolling });
   };
+  for (const moment of MOMENTS) {
+  [CYCLE, MINUTE] = moment;
+  all = { without: [], with: [] };
   for (let n = 1; n <= ROUNDS; n += 1) for (const way of n % 2 ? ['without', 'with'] : ['with', 'without']) await ride(way, n);
   for (const way of ['without', 'with']) for (const what of ['rest', 'rolling']) { const list = all[way].map((r) => r[what]), took = list.flatMap((r) => r.took), sum = (k) => list.reduce((t, r) => t + r[k], 0); console.log(`RIDE ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${DETAIL}, ${way}, ${what === 'rest' ? 'at rest' : 'rolling'}: ${((100 * sum('empty')) / Math.max(1, sum('many'))).toFixed(1)} beats in 100 with nothing new; the thread at a picture ${at(took, 0.5).toFixed(1)} ms in the middle, one in twenty over ${at(took, 0.95).toFixed(1)}, longest ${at(took, 1).toFixed(1)} (${took.length} pictures)`); }
+  }
   await browser.close();
   console.log(wrong.length ? `RED:\n  ${wrong.join('\n  ')}` : 'GREEN');
   process.exit(wrong.length ? 1 : 0);
