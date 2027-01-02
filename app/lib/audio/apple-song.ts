@@ -11,8 +11,11 @@ export const withAppleSong = (src: string, id: number | undefined): string => (i
 /** Whether this sound is Apple's. */
 export const isAppleSound = (src: string): boolean => SOUND.test(src);
 
+/** The song's number at Apple, or null for any other sound. */
+export const appleSongNumber = (src: string | null): string | null => (src === null || !isAppleSound(src) ? null : (NUMBER.exec(src)?.[1] ?? null));
+
 /** The song's own page at Apple, or null for any other sound. */
 export function appleSongPage(src: string | null): string | null {
-  const id = src === null || !isAppleSound(src) ? undefined : NUMBER.exec(src)?.[1];
-  return id === undefined ? null : `https://music.apple.com/gb/song/${id}`;
+  const id = appleSongNumber(src);
+  return id === null ? null : `https://music.apple.com/gb/song/${id}`;
 }
