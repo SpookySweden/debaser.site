@@ -214,6 +214,15 @@ const PARTS = {
     ok('WHAT COMES NEXT: the next, the episodes as one, what was before', /Spring[\s\S]*The Lamp[\s\S]*3 episodes[\s\S]*WHAT WAS ON BEFORE[\s\S]*Sintel/.test(list), list.replace(/\n+/g, ' / '));
     await page.locator('[data-rt-shut]').tap();
     await until(async () => (await page.locator('[data-rt-sheet]').count()) === 0, 3000);
+    // A film's own name for a file of the Archive's (its answer is given here).
+    await context.route('https://archive.org/metadata/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"result":"Elephants Dream"}' }));
+    await page.locator('[data-rt-then]').tap();
+    await page.locator('[data-rt-line-of="THE WHOLE LIST"]').tap();
+    await page.fill('#stream-queue-search', 'https://archive.org/download/ElephantsDream/ed_1024_512kb.mp4');
+    ok('a file of the Archive goes by its own name, not its file name', (await until(async () => (await page.inputValue('#stream-queue-link-title')) === 'Elephants Dream', 6000)) === true, await page.inputValue('#stream-queue-link-title'));
+    await page.keyboard.press('Escape');
+    await until(async () => (await page.locator('#stream-queue-search').count()) === 0, 3000);
+    if ((await page.locator('[data-rt-sheet]').count()) > 0) { await page.locator('[data-rt-shut]').tap(); await until(async () => (await page.locator('[data-rt-sheet]').count()) === 0, 3000); }
     // Writing.
     await page.locator('[data-rt-say]').tap();
     ok('one touch and one can write', (await until(() => page.evaluate(() => document.activeElement?.hasAttribute('data-rt-field')), 3000)) === true);
@@ -283,6 +292,9 @@ const PARTS = {
     await ask.locator('button', { hasText: 'END STREAM' }).tap();
     ok('and the end of it leaves the room', (await until(async () => (await host.page.locator('[data-room-seat]').count()) === 0, 8000)) === true, host.page.url());
     await host.context.close();
+    const older = await ready(browser, { address: '/m/disc/room?try=0', shows: '.disc-my-room [data-phone-room]' });
+    ok('?try=0 still shows the older layout', (await older.page.locator('[data-room-seat]').count()) === 0);
+    await older.context.close();
     // Nothing on.
     const empty = await ready(browser, { rooms: { blank: true } });
     ok('nothing on: it says so and where to find something', /NOTHING IS ON/.test(await empty.page.locator('.rt-nothing').innerText()) && (await empty.page.locator('[data-rt-put]').count()) === 1);
