@@ -701,8 +701,9 @@ async function sideways(browser) {
   await page.goBack();
   await sleep(500);
   // READ, and FIND in it.
-  await page.locator('.disc-foot button', { hasText: 'LISTEN' }).tap();
-  await sleep(500);
+  await page.goBack();
+  await sleep(700);
+  ok("the phone's back from a view just chosen leads to the three doors", (await page.locator('.way-doors > button').count()) === 3, page.url());
   await page.locator('.way-doors > button').nth(1).tap();
   await page.waitForSelector('.way-news li a', { timeout: 5000 });
   await sleep(400);

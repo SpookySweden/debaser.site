@@ -28,8 +28,9 @@ export function useSteps(depth: number, out: () => void) {
     const before = was.current;
     was.current = depth;
     const at = heading ?? behind();
+    // (A view that comes in at a depth came by a door, and that is a touch too: back leads to the doors.)
     // (Deeper only by a touch: a step nobody made would be skipped by the browser. Less deep by our own keys: the address follows.)
-    if (before !== null && depth > before) for (let n = at + 1; n <= depth; n += 1) window.history.pushState({ wayDepth: n }, '');
+    if (depth > (before ?? 0)) for (let n = at + 1; n <= depth; n += 1) window.history.pushState({ wayDepth: n }, '');
     else if (at > depth) goBackTo(depth, at);
   }, [depth]);
   useEffect(() => {
