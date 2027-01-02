@@ -162,7 +162,7 @@ export default function ShowcasePickerWindow({ picked, onPick, onClose }: { pick
                   className={PLATE}
                   disabled={isPicked(choice.pick)}
                   onClick={() => onPick(choice.pick)}
-                  {...explain(`Puts this ${SHOWCASE_LABELS[choice.pick.kind]} in your SHOWCASE.`, 'Its maker gets no notice. Nothing is saved until SAVE LAYOUT.')}
+                  {...explain(`Puts this ${SHOWCASE_LABELS[choice.pick.kind]} in your SHOWCASE.`, 'Its maker gets no notice. In the layout editor nothing is saved until SAVE LAYOUT.')}
                 >
                   {isPicked(choice.pick) ? '[ PICKED ]' : '[ PICK ]'}
                 </button>

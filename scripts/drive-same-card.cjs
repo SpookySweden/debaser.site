@@ -372,7 +372,7 @@ const PARTS = {
       await cardOf(page, title).locator('[data-card-dots]').focus();
       await page.keyboard.press('b');
     };
-    const NAMES = { music: 'MUSIC BAR', stream: 'STREAM BAR' };
+    const NAMES = { music: 'PERSONAL BAR', stream: 'ROOM BAR' };
     const asks = async (send, title, bar) => {
       await shut();
       const before = page.url();
@@ -404,7 +404,7 @@ const PARTS = {
       for (const [title, what, bar] of [[film, 'a video', 'music'], ...bars.map((bar) => [nothing, 'an item with nothing to play', bar])]) {
         await step(`bar: ${what}, ${way} to the ${bar} bar: it says so in words, with only OK`, async () => {
           const said = await asks(send, title, bar);
-          assert.match(said.cannot, bar === 'music' ? /THE MUSIC BAR PLAYS SOUND ONLY/ : /THE STREAM BAR TAKES WHAT YOUR ROOM CAN PLAY/);
+          assert.match(said.cannot, bar === 'music' ? /THE PERSONAL BAR CANNOT PLAY THIS/ : /THE ROOM BAR TAKES WHAT YOUR ROOM CAN PLAY/);
           assert.deepEqual(said.keys, ['cancel']);
         });
       }

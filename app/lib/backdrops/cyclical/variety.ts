@@ -23,7 +23,7 @@ import type { Moon, Orbit, Planet, StarSystem, Vec } from '../starfieldplus/univ
  */
 
 /** How often a sun is born a pair, per sun dealt (a spiral of 224: about 9 close, 19 wide, 4 triples). */
-export const RATE = { close: 1 / 24, wide: 1 / 12, triple: 1 / 60 };
+export const RATE = { close: 1 / 24, wide: 1 / 12, triple: 1 / 60 }; /* REAL C11 */
 /**
  * A cold sun: its heat at or under this (about 4,200 K). Of the cold suns born alone, this share have a tight system (about half
  * of all the cold suns: some of them are born pairs).
@@ -45,7 +45,7 @@ export const BIG = 0.6;
  * Moons by size: small worlds 0 to 1, small giants 0 to 3, big giants 2 to 12, as many as the room round each lets (about one
  * big giant in ten is dealt ten or more, about 8 a spiral: those are packed closer, down to MOON_GAP, to fit).
  */
-export const MOONS = { small: [0, 1], giant: [0, 3], big: [2, 12], bigBend: 2.6 } as const;
+export const MOONS = { small: [0, 1], giant: [0, 3], big: [2, 12], bigBend: 2.6 } as const; /* REAL D12 */
 /** A planet round a close pair keeps its nearest pass at least this many times the pair's widest apart (circumbinary rule). */
 export const CLEAR_PAIR = 3;
 /** Round one sun of a wide pair, a world keeps its farthest within this share of the pair's nearest apart (and so do its partner's). */

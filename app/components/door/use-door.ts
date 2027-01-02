@@ -3,20 +3,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getAuthRepository } from '../../lib/auth/auth-repository';
 import { authorLabel } from '../../lib/auth/author';
+import { onFeed } from '../../lib/forum/board-query';
+import type { ForumThread } from '../../lib/forum/types';
+import { isStreamThread } from '../../lib/watch/rules';
 import { useForum } from '../ForumProvider';
+
+/** The posts somebody wrote last, as FEED has them; the record of a stream is none of them, also where it was answered. */
+export const writtenLast = (threads: readonly ForumThread[]): { who: string; words: string }[] =>
+  threads
+    .filter((each) => onFeed(each) && !isStreamThread(each))
+    .sort((one, two) => two.createdAt.localeCompare(one.createdAt))
+    .slice(0, 5)
+    .map((each) => ({ who: authorLabel(each.author), words: `wrote: ${each.title}` }));
 
 /** One line at a time of what was really written last on the site, and by whom. Nothing at all where nothing is. */
 export function useLately(every = 4200): { who: string; words: string } | null {
   const [at, setAt] = useState(0);
   const { threads } = useForum();
-  const written = useMemo(
-    () =>
-      [...threads]
-        .sort((one, two) => two.createdAt.localeCompare(one.createdAt))
-        .slice(0, 5)
-        .map((each) => ({ who: authorLabel(each.author), words: `wrote: ${each.title}` })),
-    [threads],
-  );
+  const written = useMemo(() => writtenLast(threads), [threads]);
   useEffect(() => {
     const timer = window.setInterval(() => setAt((before) => before + 1), every);
     return () => window.clearInterval(timer);

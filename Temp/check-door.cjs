@@ -17,13 +17,14 @@ const el = React.createElement;
 const noop = () => undefined;
 let pathname = '/m/disc';
 let guest = null;
+let threads = [];
 
 const load = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request.endsWith('.css')) return {};
   if (request === 'next/navigation') return { __esModule: true, usePathname: () => pathname, useRouter: () => ({ push: noop, back: noop }) };
   if (request === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => el('a', { href, ...rest }, children) };
-  if (request.endsWith('/ForumProvider')) return { __esModule: true, useForum: () => ({ threads: [] }) };
+  if (request.endsWith('/ForumProvider')) return { __esModule: true, useForum: () => ({ threads }) };
   if (request.endsWith('/use-room-guest')) return { __esModule: true, useRoomGuest: () => guest };
   if (request.endsWith('/use-public-profile')) return { __esModule: true, usePublicProfile: () => ({ ready: true, read: true, profile: { displayName: 'DRIVE B', status: 'out walking', bio: 'A line.', avatar: { versions: [], currentVersionId: null }, song: { versions: [], currentVersionId: null } } }) };
   if (request === 'next/dynamic') return { __esModule: true, default: () => () => el('div', { 'data-stage': '' }) };
@@ -66,6 +67,21 @@ const draw = (at, component = DoorStage) => {
   return asBrowser(() => renderToStaticMarkup(el(component, { pathname: at, way: wayOf(at) })));
 };
 
+const { writtenLast } = require('./door-render/components/door/use-door.js');
+test('the line at the door is what somebody wrote: never the record of a stream, a private one least of all', () => {
+  const filed = (title, day, more) => ({ id: title, title, body: 'Four words of it.', author: { displayName: 'MARA' }, anchor: { kind: 'board', id: 'board' }, comments: [], tags: [], tracks: [], createdAt: `2027-01-${day}T12:00:00Z`, ...more });
+  const stream = (title, day, comments) => filed(title, day, { body: '', anchor: { kind: 'board', id: `watch:${day}` }, comments });
+  const planted = [stream('STREAM :: PRIVATE :: 2027-01-09', '09', []), stream('STREAM :: PRIVATE :: 2027-01-08', '08', [{ id: 'answer' }]), stream('STREAM :: MARA :: 2027-01-07', '07', [])];
+  threads = [...planted, filed('What is this place ?', '01'), filed('A later one', '02')];
+  assert.deepEqual(writtenLast(threads).map((each) => each.words), ['wrote: A later one', 'wrote: What is this place ?']);
+  const drawn = draw('/m/disc', require('./door-render/components/door/DoorStage.js').default);
+  assert.match(drawn, /wrote: A later one/);
+  assert.doesNotMatch(drawn, /STREAM ::|PRIVATE ::/);
+  threads = planted;
+  assert.deepEqual(writtenLast(threads), []);
+  assert.doesNotMatch(draw('/m/disc'), /wrote:|STREAM ::/);
+  threads = [];
+});
 const keep = require(path.join(OUT, 'lib', 'door', 'keep.js'));
 const { DYES } = require(STORE);
 test('with accounts behind it: only an account made just now and still bare is filled from the walk', () => {
@@ -192,7 +208,7 @@ for (const which of ['a', 'b']) {
     assert.ok(/data-door-me/.test(inside) && />MARA</.test(inside) && !/role="dialog"/.test(inside));
     assert.match(draw('/profile/me', Stage), /data-door-person="me"/);
     assert.match(draw('/profile/sol', Stage), /WRITE A LETTER[\s\S]*REPORT OR BLOCK/);
-    assert.match(draw('/profile/me', Stage), /SEE IT AS OTHERS DO/);
+    assert.match(draw('/profile/me', Stage), /SEEN BY OTHERS/);
     const real = draw('/profile/somebody-here', Stage);
     assert.ok(/DRIVE B/.test(real) && /out walking/.test(real) && !/data-door-say/.test(real), 'somebody really here is shown as themselves');
   });

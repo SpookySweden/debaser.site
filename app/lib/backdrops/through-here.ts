@@ -1,13 +1,17 @@
 import { blockAsked } from './cyclical/block-words';
 import { CYCLE_MINUTES, cycleAt, keepPin, PINNED, universeMs } from './cyclical/cycle';
-import { THROUGH, throughAsked } from './cyclical/through-switch';
+import { THROUGH, THROUGH_AT, THROUGH_LINE, THROUGH_NEAR, throughAsked, throughWords } from './cyclical/through-switch';
+import type { Reading } from './engine';
 import { drawnValues } from './theme';
+
+const here = { /** Gone home: the address asks no more. */ home: false, /** How far out of the black, and at which moment, the sky last said one is. */ near: 0, at: NaN };
 
 /**
  * ANOTHER LINE OF CAUSES on a page (`?through=1`, `?through=-1`; `cyclical/through.ts` is the law). The tab is PINNED (`PINNED`, cycle.ts) to the start of the universe there is now, and runs on from there at the reader's own CYCLE. Once
- * asked for it stays, whatever a window does to the address; and it goes on into the universe after, in the same line. Not together with THE BLOCK, or with an address that pins the tab elsewhere (THE TRUE MAP, THE WHOLE, THE ONE CENTRE): those win.
+ * asked for it stays, whatever a window does to the address, until one goes home; and it goes on into the universe after, in the same line. It begins in the black (THE CROSSING, `cyclical/through-journey.ts`). Not together with THE BLOCK, or with an address that pins the tab elsewhere (THE TRUE MAP, THE WHOLE, THE ONE CENTRE): those win.
  */
 export function throughHere(search: string): boolean {
+  if (here.home) return false;
   const { minutes } = drawnValues('cyclical');
   const each = typeof minutes === 'number' ? minutes : CYCLE_MINUTES.default;
   if (THROUGH.line !== 0) {
@@ -17,6 +21,27 @@ export function throughHere(search: string): boolean {
   const line = throughAsked(search);
   if (line === 0 || PINNED.by !== null || blockAsked(search)) return false;
   THROUGH.line = line;
+  THROUGH.black = true;
   PINNED.by = { at: cycleAt(universeMs(Date.now()), each).n, from: Date.now(), minutes: each };
   return true;
+}
+/** Whether the sky still begins in the black, should it be made anew. */
+export const throughBlack = (): boolean => THROUGH.line !== 0 && here.near <= 0;
+/** What the sky has said (`throughEngine.meters`): the page's own clock and line go by it, and the top line's words are given. `apart`: the sky runs on a thread of its own (else the two have one clock already). */
+export function throughHeard(meters: readonly Reading[], apart: boolean): string {
+  const of = (id: string): number | undefined => meters.find((meter) => meter.id === id)?.value;
+  const [line, at, near] = [of(THROUGH_LINE), of(THROUGH_AT), of(THROUGH_NEAR)];
+  if (line !== undefined && at !== undefined && near !== undefined) {
+    here.near = near;
+    if (line === 0 && !here.home) Object.assign(here, { home: true });
+    if (!apart) return throughWords(line, near);
+    if (here.home) PINNED.by = null;
+    else if (at !== here.at) {
+      const { minutes } = drawnValues('cyclical');
+      PINNED.by = { at, from: Date.now(), minutes: typeof minutes === 'number' ? minutes : CYCLE_MINUTES.default };
+    }
+    here.at = at;
+    THROUGH.line = line;
+  }
+  return throughWords(THROUGH.line, here.near);
 }

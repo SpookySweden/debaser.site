@@ -24,13 +24,20 @@ const LUT = 33;
 /** What one thing to draw takes: place, size, turn, colour with its strength, kind. */
 const EACH = 10;
 const MOST = 4096;
-const [RECT, DISC, PICTURE, LINE, TAIL, PIE, FRAME, RING] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [RECT, DISC, PICTURE, LINE, TAIL, PIE, FRAME, RING, OVAL] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** Added to a kind: what is seen in it is the shapes inside the map, and the colour lies over that. */
 const WINDOW = 10;
 
 const linear = (colour) => colour.map(toLinear);
 /** PlayerSkinBank: the four players. */
 const SKINS = [[0.6415094, 0.289500237, 0.1724813], [0.1682983, 0.3126672, 0.5849056], [0.6313726, 0.270588279, 0.2741943], [0.2627451, 0.5372549, 0.326741636]].map(linear);
+/** Who asks for less movement gets the triangles on the bodies slower. */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** PlayerSkinParticle: triangles in shades of the player's own colour come and go on the body, between these two (as written, not as light). */
+const SHADES = [[[0.472, 0.197, 0.122], [0.726, 0.343, 0.236]], [[0.187, 0.258, 0.491], [0.281, 0.421, 0.736]]];
+const PLAIN = [[0.6415094, 0.289500237, 0.1724813], [0.1682983, 0.3126672, 0.5849056]];
+/** How many a second and how long, and the size and the field of them, in widths of the body. */
+const SKIN = { rate: 250, lives: 0.3, size: [3.08, 4.1], field: 5.13 };
 /** ColorHandler and the prefabs under 4 Map Objects: what lies over the shapes in a box, how much of it, and the rest. */
 const [GROUND, WOOD, WOOD_OVER] = [[0.216, 0.216, 0.216], [0.2627451, 0.215686277, 0.168627456], 0.882352948].map((c) => (Array.isArray(c) ? linear(c) : c));
 const BEHIND = linear([0.264150918, 0.214581087, 0.168209314]).map((n, i) => GROUND[i] + (n - GROUND[i]) * 0.41);
@@ -74,10 +81,12 @@ void main() {
   else if (shape == 4.0) { float x = 0.5 - at.x / whole.x; float w = x < 0.359 ? mix(1.0, 0.351, x / 0.359) : 0.351 * max(1.0 - (x - 0.359) / 0.34, 0.0); cover = clamp((h.y * w - abs(at.y)) / dot_ + 0.5, 0.0, 1.0) * step(0.0, x); }
   else if (shape == 5.0) { cover = clamp((h.x - length(at)) / dot_ + 0.5, 0.0, 1.0) * step(fract(atan(at.x, at.y) / 6.2831853 + 1.0), part); }
   else if (shape == 6.0) cover = box(at, h) * (1.0 - box(at, h * 0.766));
+  else if (shape == 8.0) { float r = length(at / h); cover = clamp((1.0 - r) * r / max(length(at / (h * h)), 1e-4) / dot_ + 0.5, 0.0, 1.0); }
   else { float r = length(at); cover = clamp((h.x - r) / dot_ + 0.5, 0.0, 1.0) * clamp((r - h.x + h.y) / dot_ + 0.5, 0.0, 1.0); }
   float strength = paint.a;
   if (what >= 10.0) { c = mix(texture(inside, gl_FragCoord.xy / screen).rgb, c, paint.a); strength = 1.0; }
-  colour = vec4(c, cover * strength);
+  // The game cuts light at 1 before its glow is made (measured in the real one, 2 January 2027): gold, and no red halo.
+  colour = vec4(min(c, 1.0), cover * strength);
 }`;
 /** What lies in the shadow of two edges, the light being a disc: how much of it each edge hides. */
 const SHADOW_VERTEX = `#version 300 es
@@ -274,7 +283,7 @@ export async function makeLook(canvas) {
   const mainTable = table(MAIN);
   const tables = new Map();
   CHOOSING.behind = ARTS[0].behind;
-  CHOOSING.inside = ARTS[6].inside;
+  CHOOSING.inside = [];
   const tableOf = (of) => { if (!tables.has(of)) tables.set(of, table(of.grade)); return tables.get(of); };
   /** The look of the next map is drawn by lot beforehand, and its colours worked out a little with each picture. */
   const byLot = () => ARTS[Math.floor(Math.random() * ARTS.length)];
@@ -354,13 +363,45 @@ export async function makeLook(canvas) {
     shade([[dx - ux * aside - uy * out, dy - uy * aside + ux * out], [dx - ux * aside + uy * out, dy - uy * aside - ux * out]]);
   }
 
+  /** A body: its colour and the triangles on it, as a picture that the body is then drawn with (`across`: how many dots). */
+  const facets = PLAIN.map(() => []);
+  const facetsDue = PLAIN.map(() => 0);
+  function drawSkin(number, across, time) {
+    const all = facets[number], dots = 2 ** Math.min(Math.max(Math.ceil(Math.log2(across)), 5), 10);
+    const pace = CALM ? time / 10 : time;
+    for (const one of all) one.age += pace;
+    while (all.length && all[0].age >= SKIN.lives) all.shift();
+    facetsDue[number] += pace * SKIN.rate;
+    const add = (age) => { const part = Math.random(), [dark, pale] = SHADES[number]; all.push({ age, x: between(-0.5, 0.5) * SKIN.field, y: between(-0.5, 0.5) * SKIN.field, size: between(...SKIN.size), turn: Math.random() * 6.2831853, colour: dark.map((n, i) => between(n, pale[i], part) * 1.059) }); };
+    if (!all.length) for (let i = 75; i > 0; i -= 1) add(i / 75 * SKIN.lives);
+    for (; facetsDue[number] >= 1; facetsDue[number] -= 1) add(0);
+    const skin = target(`skin${number}`, dots, dots, gl.RGBA8);
+    told = { view: [0.5, 0.5], screen: [dots, dots], dot_: 1 / dots, inside: pictures.light };
+    into(skin, [0, 0, 0, 0]);
+    gl.blendFunc(gl.ONE, gl.ZERO);
+    put(DISC, 0, 0, 1, 1, 0, PLAIN[number]);
+    send();
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    for (const { age, x, y, size, turn, colour } of all) { const part = age / SKIN.lives; putPicture('triangle', x, y, size, size, turn, colour, part < 0.5 ? part * 2 : 2 - part * 2); }
+    send();
+    pictures[`skin${number}`] = skin.texture;
+  }
+
   /** What each player's hands, health bar and face remember from one picture to the next. */
   const limbs = [0, 1, 2, 3].map(() => null);
+  /** What is drawn after the limbs: the bodies, and over the walls the health bars. */
+  let [bodies, bars] = [[], []];
+  /** HealthHandler: who is hurt turns white, 0.85 as written, and the triangles that come after bring the colour back. */
+  const FLASH = 0.1;
+  const WHITE = [0.85, 0.85, 0.85];
   function drawPlayer(numbers, number, time) {
     const [up, x, y, radius, health, hx, hy, kx, ky, fx, fy, gx, gy, gunX, gunY, wayX, wayY, bullets, reloaded, blocking, back, , , most] = numbers;
     if (!up) { limbs[number] = null; return; }
     const skin = SKINS[number], scale = radius / 0.53, thick = 0.1 * scale;
-    const was = limbs[number] ??= { x, y, hands: [[x - scale, y], [x + scale, y]], bar: [x, y, 0, 0], left: health, lost: health, since: 1 };
+    const was = limbs[number] ??= { x, y, hands: [[x - scale, y], [x + scale, y]], bar: [x, y, 0, 0], left: health, lost: health, since: 1, flash: 1 };
+    was.flash += time;
+    if (health < was.left - 1e-4 && was.flash > FLASH) { was.flash = 0; for (const one of facets[number]) one.colour = WHITE; }
+    const pale = Math.max(1 - was.flash / FLASH, 0), gun = linear(WHITE).map((n, i) => skin[i] + (n - skin[i]) * pale);
     const moved = time > 0 ? [(x - was.x) / time, (y - was.y) / time] : [0, 0];
     [was.x, was.y] = [x, y];
     if (Math.hypot(...moved) > 250) { was.hands = [[x - scale, y], [x + scale, y]]; was.bar = [x, y, 0, 0]; }
@@ -382,13 +423,15 @@ export async function makeLook(canvas) {
         if (back < 1) put(PIE, end[0], end[1], 0.32 * scale, 0.32 * scale, back, SHIELD);
       }
     }
-    put(DISC, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, skin);
-    putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
+    bodies.push(() => {
+      putPicture(`skin${number}`, x, y, 1.104 * 1.06 * scale, 1.104 * 1.06 * scale, 0, [1, 1, 1]);
+      putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
+    });
     // The gun: a barrel and a handle; then what is left in it, or how far it is loaded.
     const mirror = gunX - 0.1 < x ? -1 : 1, turn = Math.atan2(wayY, wayX);
     const on = (aside, along) => [gunX + wayX * along - wayY * aside * mirror, gunY + wayY * along + wayX * aside * mirror];
-    put(RECT, ...on(0.15, 0.4), 0.64, 0.15, turn, skin);
-    put(RECT, ...on(-0.01, 0.12), 0.352, 0.15, turn - mirror * (Math.PI / 2 + 0.26), skin);
+    put(RECT, ...on(0.15, 0.4), 0.64, 0.15, turn, gun);
+    put(RECT, ...on(-0.01, 0.12), 0.352, 0.15, turn - mirror * (Math.PI / 2 + 0.26), gun);
     if (reloaded < 1) { put(PIE, ...on(0.72, 0.44), 0.5, 0.5, reloaded, AMMO); }
     else for (let i = 0; i < Math.min(bullets, 24); i += 1) put(RECT, ...on(0.55 + Math.floor(i / 4) * 0.2, 0.44 + (i % 4 - (Math.min(most, 4) - 1) / 2) * 0.2), 0.16, 0.16, turn, AMMO);
     if (blocking) put(RING, x, y, 3.6 * radius, 0.12, 0, SHIELD.map((n) => n * 3));
@@ -400,8 +443,10 @@ export async function makeLook(canvas) {
     was.left = health; was.since += time;
     if (was.since > 0.5 || health > was.lost) was.lost += (health - was.lost) * (1 - Math.exp(-15 * time));
     const [bx, by, wide, high] = [bar[0], bar[1] + 0.851 * scale, 1.376 * scale, 0.092 * scale];
-    put(RECT, bx, by, 1.466 * scale, 0.182 * scale, 0, BAR.back);
-    for (const [part, colour] of [[was.lost, BAR.lost], [health, BAR.left]]) { const full = Math.min(Math.max(part, 0), 1); put(RECT, bx - wide * (1 - full) / 2, by, wide * full, high, 0, colour); }
+    bars.push(() => {
+      put(RECT, bx, by, 1.466 * scale, 0.182 * scale, 0, BAR.back);
+      for (const [part, colour] of [[was.lost, BAR.lost], [health, BAR.left]]) { const full = Math.min(Math.max(part, 0), 1); put(RECT, bx - wide * (1 - full) / 2, by, wide * full, high, 0, colour); }
+    });
   }
 
   let [ground, rounds] = [[], []];
@@ -437,7 +482,7 @@ export async function makeLook(canvas) {
     limb(x + ahead * radius * 0.85, y + 1, x + ahead * (radius + 9), y - 2, reach[0], reach[1], thick, skin);
     limb(x - ahead * radius * 0.85, y + 1, x - ahead * (radius + 6), y - 6, x - ahead * (radius + 9.5), -13, thick, skin);
     put(DISC, x - ahead * (radius + 9.5), -13, 6.6, 6.6, 0, SHIELD);
-    put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, skin, 0.8);
+    putPicture(`skin${number}`, x, y, 2 * radius, 2 * radius, 0, [1, 1, 1]);
     putPicture(`face${number}`, x, y, 1.5 * scale, 1.5 * scale, 0, [1, 1, 1]);
   }
 
@@ -473,6 +518,9 @@ export async function makeLook(canvas) {
       drawShapes(false);
     }
 
+    if (choosing) drawSkin(seen.picker, 2 * LARGE.radius * unit, time);
+    else for (let i = 0; i < seen.count; i += 1) if (seen.player(i)[0]) drawSkin(i, seen.player(i)[3] * 2.3 * unit, time);
+
     shadowMany = 0;
     if (choosing) shadeDisc(0, LARGE.top - LARGE.radius, LARGE.radius);
     else {
@@ -499,26 +547,32 @@ export async function makeLook(canvas) {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     told = { view, screen: [wide, high], dot_: 1 / unit, inside: inside.texture };
     if (choosing) drawChooser(seen.picker, choosing, time);
-    else drawPlay(seen, time);
-    effects?.({ put, line, kinds: { RECT, DISC, LINE, RING }, skins: SKINS });
+    else drawPlay(seen, time, effects);
     send();
     glowAndGrade(main, [fullWide, fullHigh], jolt);
   }
 
   /** The map, what moves on it, and everybody on it. */
-  function drawPlay(seen, time) {
+  function drawPlay(seen, time, effects) {
+    const kit = { put, line, kinds: { RECT, DISC, OVAL, RING }, skins: SKINS };
     for (let i = 0; i < seen.ropes; i += 1) { const [ax, ay, bx, by, chain] = seen.rope(i); if (chain) line(ax, ay, bx, by, 0.2, CHAIN, 1); else line(ax, ay, bx, by, 0.1, ROPE, 0.549); }
     for (let i = 0; i < seen.things; i += 1) { const [kind, x, y, , w, h] = seen.thing(i); if (kind >= 10 && kind < 14) { const size = (h || 2 * w) * 1.37; putPicture('saw', x, y, size, size, turned, SAW); } }
     for (let i = 0; i < seen.things; i += 1) { const [kind, x, y, turn, w, h] = seen.thing(i); if (kind === 8 || kind === 9) put(RECT, x, y, w, h, turn, BEHIND); }
-    for (const [x, y, w, h, turn] of ground) put(WINDOW + RECT, x, y, w, h, turn, WOOD, 0);
-    for (const [x, y, radius] of rounds) put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, WOOD, 0);
-    for (let i = 0; i < seen.things; i += 1) { const thing = seen.thing(i); if (thing[0] !== 8 && thing[0] !== 9) drawThing(thing); }
+    // The game's layers, as its recording shows them: smoke, arms and guns and bullets, fire, bodies, and the walls over all of it.
+    effects?.(kit, true);
+    [bodies, bars] = [[], []];
     for (let i = 0; i < seen.count; i += 1) drawPlayer(seen.player(i), i, time);
     for (let i = 0; i < seen.shots; i += 1) {
       const [, x, y, vx, vy, radius] = seen.bullet(i), fast = Math.hypot(vx, vy), long = Math.max(fast * 0.03, radius * 2), turn = Math.atan2(vy, vx);
       put(TAIL, x - Math.cos(turn) * long / 2, y - Math.sin(turn) * long / 2, long, radius * 1.1, turn, TRAIL);
       put(DISC, x, y, radius * 1.1, radius * 1.1, 0, TRAIL);
     }
+    effects?.(kit, false);
+    for (const body of bodies) body();
+    for (const [x, y, w, h, turn] of ground) put(WINDOW + RECT, x, y, w, h, turn, WOOD, 0);
+    for (const [x, y, radius] of rounds) put(WINDOW + DISC, x, y, 2 * radius, 2 * radius, 0, WOOD, 0);
+    for (let i = 0; i < seen.things; i += 1) { const thing = seen.thing(i); if (thing[0] !== 8 && thing[0] !== 9) drawThing(thing); }
+    for (const bar of bars) bar();
     for (let i = 0; i < seen.fields; i += 1) {
       const [what, x, y, wide] = seen.field(i), colour = FIELDS[what] ?? SHIELD;
       if (what === BOMB) { put(DISC, x, y, 2 * wide, 2 * wide, 0, colour.map((n) => n * (1 + 3 * (Math.sin(clock * 30) > 0)))); continue; }

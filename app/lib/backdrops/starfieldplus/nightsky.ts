@@ -127,7 +127,7 @@ const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : 
 /* ------------------------------------------------------------------ the faint field */
 
 /** The very many stars too faint to know one by one: single cells, thick where the galaxy is, hardly any out of it. */
-export const FIELD = { count: 30000, light: 0.66 };
+export const FIELD = { count: 30000, light: 0.66 }; /* REAL C22 */
 type FieldStars = { seed: number; way: Float32Array; rank: Float32Array; bright: Float32Array; heat: Float32Array; /** How much of the galaxy lies behind each, and for which sky that was worked out. */ behind: Float32Array; asked: Float64Array };
 let field: FieldStars | null = null;
 const fieldOf = (seed: number): FieldStars => (field?.seed === seed ? field : allOf(dealField(seed)));
@@ -194,7 +194,7 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
 
 export const SMALL = {
   /** How many are painted in all round, behind the map's own. */
-  count: 3400,
+  count: 3400, /* REAL C23 */
   /** The half length of one near enough to have a shape, the least and the most, in cells (the map's nearest few alone: `nightmap.ts` `shapes`). Every other is one cell. */
   least: 1.2,
   cells: 3,

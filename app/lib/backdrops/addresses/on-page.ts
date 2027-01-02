@@ -4,7 +4,7 @@ import * as halves from './page-list';
 
 /** THE PAGE'S SIDE of the one list of addresses (`address.ts` says how): who was asked for, what the thread is told, what the corner says. Never loaded by the thread. */
 /** What an address with a life of its own on the page may do: speak to its half on the thread (`hears`), and have the corner's line said anew. */
-export type Hands = { tell: (what: unknown) => void; say: () => void };
+export type Hands = { tell: (what: unknown) => void; say: () => void; /** The sky runs on a thread, and not on the page. */ apart: boolean };
 export type Live = { /** What its half on the thread said (`says`). */ hear?: (what: unknown) => void; words?: () => string; close: () => void };
 /** An address's page half: what it needs the page for, and whose it is. */
 export type PageHalf = Partial<Pick<Address, 'ask' | 'tell' | 'words'>> & {
