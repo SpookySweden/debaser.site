@@ -705,7 +705,8 @@ function straight(sim, v = low) {
     g = run(3, 200, values, g);
     assert.ok(grown(values) && S.AUTO.level === 0, 'however quick it is now');
     S.resetAuto();
-    g = run(20, 27, values);
+    // (Just past the window's end: the new grid's own time begins there.)
+    g = run(20, 25.3, values);
     run(20, 24, values, g);
     assert.equal(S.AUTO.level, 0, 'the new grid gets ready in its turn before anything is judged');
     run(20, 3, values, g);
