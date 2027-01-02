@@ -1,5 +1,5 @@
 /**
- * ONE BLACK HOLE (`one-hole.ts`, `one-hole-map.ts`), its switch by itself, so that a page can read it without carrying the holes. On for everybody since 2 January 2027 (Luke: "the exmaples look good kep working"), for OMEGA alone; with it all that is
+ * ONE BLACK HOLE (`one-hole.ts`, `one-hole-map.ts`), its switch by itself, so that a page can read it without carrying the holes. On for everybody since 2 January 2027, for OMEGA alone; with it all that is
  * the new holes': their rings, the bend behind them, THE SHARED PULSE and its light going outward. Off: every picture is as it was before them. For a week an address with `?holes=0` shows the old ones in that tab, to compare.
  */
 export const ONE_HOLE = { on: true };
