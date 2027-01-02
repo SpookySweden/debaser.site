@@ -139,17 +139,27 @@ export function pokeMass(age: number): number {
  * needed the rest; there, `page`, it still does. `beat`: a frame this long is late for its beat (16.7, less the handing over), and this share of beats may be missed. `window`: fifteen seconds of them, or one stumble of a few would cost half the galaxies (the gaming PC, 2 in 100 missed over a minute, lost them so). `over`: what it climbs by. `settles`: a sky just made
  * is still getting ready: only frames over two beats count in its first seconds.)
  * THE DOTS GO FIRST (Luke, 2026-12-22: up to 6 pixels on a slow computer; the coordinator, 2027-01-02): `dots`: one size larger, every galaxy kept: the same universe seen coarser. Once, never two, and never back while
- * the page is open; only what is late even so loses galaxies, and WHAT IS REAL says both.
+ * the page is open; only what is late even so loses galaxies, and WHAT IS REAL says both. Where it is `plain`, over a third of the beats missed for five seconds, they grow at once, and not only after the sky has got ready. The
+ * page remembers it (`dots-kept.ts`) and says so as it opens.
  */
-export const AUTO = { on: true, level: 0, dots: false, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
+export const AUTO = { on: true, level: 0, dots: false, window: 15_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8, plain: { from: 5_000, window: 5_000, missed: 1 / 3 } };
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
 /** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
 const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'undefined' ? { budgetMs: AUTO.over, beat: AUTO.beat } : { budgetMs: AUTO.page }), window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
+/** Whether it is plain that the dots must grow. */
+const PLAIN = newGovernor({ rungs: 2, budgetMs: AUTO.over, beat: { ms: AUTO.beat.ms, missed: AUTO.plain.missed }, window: AUTO.plain.window, least: AUTO.least });
 /** AUTO back at HIGH with its first window to come (the checks, between their runs). */
 export function resetAuto(): void {
   reset(GOVERNOR);
   AUTO.level = rungOf(GOVERNOR);
   AUTO.dots = false;
+  reset(PLAIN);
+}
+/** What the page knows as it opens, or as the window changes: the dots begin grown, or all is to be judged anew. */
+export function tellDots(grown: boolean): void {
+  if (grown === AUTO.dots) return;
+  resetAuto();
+  AUTO.dots = grown;
 }
 
 /** What a black hole's mass is in suns, for the hover label (masses run from about 0.3 to 40 and more: a few hundred million to tens of billions; `places.ts` holds the figure, one for the seats' hearts too). */
@@ -1536,6 +1546,13 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
 /** How far from the ground toward moon-ink the panes' dotted dividers are. */
 const DIVIDER = 0.6;
 
+/** The dots one size larger: the page lays the new grid, and the same sky gets ready on it; it is judged again after that. */
+function growDots(root: Root): void {
+  AUTO.dots = true;
+  hold(GOVERNOR, AUTO.level);
+  root.watched = undefined;
+}
+
 /**
  * AUTO's ladder (`AUTO`): this frame's time (from its first step to the end of its picture) is fed to the governor, which says
  * when DETAIL steps down or back up.
@@ -1550,16 +1567,13 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   if (root.sandbox.on || gliding(root.sandbox.clock, CYCLICAL_CLOCK.now())) return;
   const t = CYCLICAL_CLOCK.perf();
   root.watched ??= t;
+  if (!AUTO.dots && mayGrow(values) && t - root.watched >= AUTO.plain.from && (feed(PLAIN, t - from, t) ?? 0) > 0) return growDots(root);
   if (t - root.watched < AUTO.settles && t - from < 2 * AUTO.beat.ms) return;
   const moved = feed(GOVERNOR, t - from, t);
   if (moved === null) return;
   if (moved > AUTO.level && !AUTO.dots && mayGrow(values)) {
-    // (The page lays the new grid, and the same sky gets ready on it: it is judged again after that.)
-    AUTO.dots = true;
-    hold(GOVERNOR, AUTO.level);
-    root.watched = undefined;
-  } else if (values.detail === 'auto') AUTO.level = moved;
-  else hold(GOVERNOR, AUTO.level);
+    growDots(root);
+  } else AUTO.level = moved;
 }
 
 /** The web's gas where it is brightest: what falls into a hole somebody drops. */

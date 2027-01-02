@@ -2,6 +2,7 @@
  * THE PICKER's list (docs/lanes/picker/REPORT.md): what the sky says of the system one is at, and the words the page's list sends back. Plain data and plain words; no sky, no page.
  * The sky says it only when something in it has changed (`cyclical/system-says.ts`); `SystemList.tsx` draws it.
  */
+import { DOTS_TOLD } from './cyclical/dots-kept';
 export type ListedWorld = {
   /** Its number in its system, as `Visit.planet` has it. */ p: number;
   name: string;
@@ -29,7 +30,7 @@ export const WORLD_HUSH = 'world-hush:';
 /** `?picker=1`: all of it for this tab, told to the sky so. */
 export const PICKER_ON = 'world-picker-on';
 /** What the page tells of itself, and no hand did: it ends nothing that is going on. */
-export const pageTells = (action: string): boolean => action === PICKER_ON || action.startsWith(WORLD_OVER) || action.startsWith(WORLD_HUSH);
+export const pageTells = (action: string): boolean => action === PICKER_ON || action.startsWith(WORLD_OVER) || action.startsWith(WORLD_HUSH) || action.startsWith(DOTS_TOLD);
 export const pickerAsked = (search: string): boolean => new URLSearchParams(search).get('picker') === '1';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const;
