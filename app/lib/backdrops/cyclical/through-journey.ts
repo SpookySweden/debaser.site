@@ -25,11 +25,13 @@ import { wholeDoor } from './whole-door';
  */
 export const CROSSING = {
   /** The first step out of the black is so far from the edge (half-widths); and by so many times that much the ball is less than a dot. */
-  first: 0.01, all: Math.log(40000),
+  first: 1e-4, all: Math.log(4e6),
   /** A roll of the wheel (the distance's logarithm); how soon the eye follows, and how fast it goes at most. */
-  notch: 0.4, soft: 0.07, most: 0.07,
+  notch: 0.6, soft: 0.07, most: 0.1,
   /** The hour at the edge's distance `at` (a logarithm) is `by`, a share of the cycle, and how it goes there; later than `till` no roll takes it. */
-  hour: { at: 6.55, by: 0.03, power: 2.55, till: 0.036 },
+  hour: { at: 11.16, by: 0.03, power: 4.9, till: 0.036 },
+  /** At the edge all the light there is stands at one's back, in one small round: so the eye looks away from the ball at first, and between these distances turns round to it. */
+  turns: { from: 6, to: 10.8 },
   /** From here on the ball closes by itself, and by there it has. */
   closes: 0.036, closed: 0.048,
   /** Steps the map takes to come up at home; and steps after which, if nobody could be set beside the centre, it is the map as ever. */
@@ -39,6 +41,8 @@ export const CROSSING = {
 export const hourAt = (q: number): number => Math.min(CROSSING.hour.till, CROSSING.hour.by * (Math.max(0, q) / CROSSING.hour.at) ** CROSSING.hour.power);
 /** How far off the ball has gone by itself by the hour `f`. */
 const goneBy = (f: number): number => CROSSING.all * ease((f - CROSSING.closes) / (CROSSING.closed - CROSSING.closes));
+/** How far the eye is turned away from the ball at the distance `q`. */
+export const lookAt = (q: number): number => Math.PI * (1 - ease((q - CROSSING.turns.from) / (CROSSING.turns.to - CROSSING.turns.from)));
 /** How many half-widths from the ball's middle the eye is at `q`. */
 export const radiiAt = (q: number): number => 1 + CROSSING.first * Math.exp(q);
 
@@ -156,7 +160,7 @@ function render(...[state, values, pixels, palette, env]: Parameters<Engine<Omeg
     for (let i = 0; i < pixels.length; i += 1) if (!isUp(i, way.comes)) pixels[i] = BLACK;
     return;
   }
-  BALL.by = ballAt(radiiAt(way.q));
+  Object.assign(BALL, { by: ballAt(radiiAt(way.q)), look: lookAt(way.q) });
   try {
     wholeDoor.render(state, values, pixels, palette, env);
   } finally {

@@ -116,6 +116,12 @@ function belongsAt(d: Vec3, from: Vec3, short: number): Vec3 {
   for (let k = 0; k < 5; k += 1) is = at + short * Math.sin(is);
   return turnedTo(d, from, at, is);
 }
+/** The eye turned to its right by `by` (radians). */
+function turnedEye(eye: Eye, by: number): Eye {
+  const { fx, fy, fz, rx, ry, rz } = eye;
+  const [c, s] = [Math.cos(by), Math.sin(by)];
+  return { ...eye, fx: fx * c + rx * s, fy: fy * c + ry * s, fz: fz * c + rz * s, rx: rx * c - fx * s, ry: ry * c - fy * s, rz: rz * c - fz * s };
+}
 /** The way the light has come that is met at `d`, past the ball that lies towards `from`. */
 function pastBall(ball: Ball, d: Vec3, from: Vec3): Vec3 {
   const at = angleTo(d, from);
@@ -398,6 +404,7 @@ const SINCE = new WeakMap<object, number>();
  */
 export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cycle: World, f: number, x: number, y: number, palette: Palette, pageGiven: number, clock: number, calm: boolean, from: Vec3): boolean {
   if (!stillOpens(f)) return false;
+  if (BALL.by !== null && BALL.look !== 0) eye = turnedEye(eye, BALL.look);
   // (Under the soup nothing of it changes but its beat, and it is soon covered: its picture is made ten times a second.)
   if (f > SOUP.from && SOUP.on && SEEING.layer !== 'weight') {
     f = SOUP.from;
