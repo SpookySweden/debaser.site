@@ -1,6 +1,6 @@
 'use client';
 
-import PublicProfileWindow from '../PublicProfileWindow';
+import ProfileAt from '../ProfileAt';
 import PhoneLinks from './PhoneLinks';
 
 /**
@@ -12,7 +12,7 @@ import PhoneLinks from './PhoneLinks';
 export default function PhoneProfile({ userId }: { userId: string }) {
   return (
     <PhoneLinks className="phone-profile">
-      <PublicProfileWindow userId={userId} />
+      <ProfileAt userId={userId} />
     </PhoneLinks>
   );
 }

@@ -9,7 +9,7 @@
  *   again, it is still stopped.
  * A picture at each. Nothing reaches the live database.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-second-suns.cjs [--built] [--only pass|caught]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-second-suns.cjs [--built] [--only pass|caught] [--cycle <n>]
  *
  * They are off as the site comes (`fated.ts`'s BRIEF): the page is opened at `?passing=1`, which deals them, so this proves the address too.
  */
@@ -72,11 +72,12 @@ function into(ms, dot) {
   if (seed === G.HOME_SEED) return null;
   D.dive(state, dot, v, env);
   for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
-  D.omegaEngine.step(state, v, env);
+  for (let k = 0; k < 2000 && (k === 0 || (state.galaxy !== null && H.fatedWaits(state.galaxy))); k += 1) D.omegaEngine.step(state, v, env);
   const live = state.rung === 'galaxy' ? H.FATED_OF.get(state.galaxy) : undefined;
   return live === undefined ? null : { live, galaxy: state.galaxy, seed };
 }
-const n = C.cycleAt(Date.now(), 60).n + 1;
+// (`--cycle 689`: that universe, whatever the hour, so that what one ride saw can be looked at again.)
+const n = process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : C.cycleAt(Date.now(), 60).n + 1;
 const momentOf = (e) => C.CYCLE_EPOCH + (n + e.at) * CYCLE_MS;
 
 /** An event of `kind` in an ordinary galaxy that can be gone into just before it, at a living sun. */
@@ -251,6 +252,15 @@ async function drive(browser, kind) {
     view.cell = await view.cellNow();
     return (await view.seen())?.suns?.find((x) => x.id === e.id) ?? null;
   };
+  /** How much light there is on the screen itself round cell `p` (green and blue, of 510: the red x stands there too): what an eye would find, not the sky's word for it. */
+  const lightAt = async (view, p) => {
+    if (p === null || p === undefined) return 0;
+    const clip = { x: Math.max(0, p.x * view.cell - 12), y: Math.max(0, p.y * view.cell - 12), width: 24, height: 24 };
+    const { data, info } = await require('sharp')(await view.page.screenshot({ clip })).raw().toBuffer({ resolveWithObject: true });
+    let most = 0;
+    for (let i = 0; i < data.length; i += info.channels) most = Math.max(most, data[i + 1] + data[i + 2]);
+    return most;
+  };
   /** The view from its mark has the two suns in the middle of the picture. */
   const atIt = async (view) => {
     const sun = await sunOf(view);
@@ -297,7 +307,14 @@ async function drive(browser, kind) {
           if (!inView(sun, view)) missed.push(`${view.since().toFixed(0)}s ${sun.at === null ? 'behind' : `${sun.at.x.toFixed(0)},${sun.at.y.toFixed(0)}`} light ${sun.light.toFixed(2)}`);
         }
       }
-      if (at2.length > 0 && view.since() > at2[0]) await shot(view, `at-${at2.shift()}`);
+      if (at2.length > 0 && view.since() > at2[0]) {
+        if (at2[0] === 90) {
+          const here = await sunOf(view);
+          const [its, hosts] = [await lightAt(view, here?.at), await lightAt(view, here?.host)];
+          say(its > 150 && hosts > 150, `both suns can be seen there (light ${its} and ${hosts} of 510)`);
+        }
+        await shot(view, `at-${at2.shift()}`);
+      }
       await sleep(250);
     }
     say(step > 0 && step < 0.12, `it brightens and fades, never switched on (${step.toFixed(3)} at most between two looks)`);
@@ -314,6 +331,8 @@ async function drive(browser, kind) {
     await shot(view, 'held-by-its-sun');
     const sun = await sunOf(view);
     say(inView(sun, view), `the view from its mark has it (${JSON.stringify(sun?.at)})`);
+    const [its, hosts] = [await lightAt(view, sun?.at), await lightAt(view, sun?.host)];
+    say(its > 150 && hosts > 150, `both suns can be seen there (light ${its} and ${hosts} of 510)`);
     if (inView(sun, view)) {
       const [x, y] = [sun.at.x * view.cell, sun.at.y * view.cell];
       // (Out is away from the sun it goes round, where that is drawn: toward it, it is held on its own orbit, as it must be.)

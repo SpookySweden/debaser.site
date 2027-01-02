@@ -7,6 +7,7 @@ import { PER_MARK, WHAT } from './effects.js';
 import { SOUNDS } from './sounds.js';
 
 const KEY = 'rounds.quiet';
+const KEY_LOUD = 'rounds.loud';
 /** As loud as all of it is at most, how many at once, and how soon the same one may come again, seconds. */
 const [LOUD, VOICES, AGAIN] = [0.7, 28, 0.03];
 /** SoundContainer.spatialBlend 0.5: half as far aside as it is on the map. */
@@ -21,7 +22,14 @@ export function makeSound() {
   let out;
   let buffer;
   let quiet = false;
-  try { quiet = localStorage.getItem(KEY) === '1'; } catch { /* nothing is kept here: then it is heard */ }
+  /** 0 to 1, of what it is at most; and whether it is held back while the game waits. */
+  let loud = 1;
+  let hushed = false;
+  try {
+    quiet = localStorage.getItem(KEY) === '1';
+    loud = Math.min(Math.max(Number(localStorage.getItem(KEY_LOUD) ?? 1) || 0, 0), 1);
+  } catch { /* nothing is kept here: then it is heard */ }
+  const level = () => { if (out) out.gain.value = quiet || hushed ? 0 : LOUD * loud; };
   const [last, when] = [{}, {}];
   let voices = 0;
 
@@ -30,7 +38,7 @@ export function makeSound() {
     if (context) { if (context.state === 'suspended') void context.resume(); return; }
     context = new AudioContext();
     out = context.createGain();
-    out.gain.value = quiet ? 0 : LOUD;
+    level();
     const even = context.createDynamicsCompressor();
     out.connect(even).connect(context.destination);
     fetch(`/rounds/sounds.ogg${new URL(import.meta.url).search}`).then((answer) => { if (!answer.ok) throw new Error(String(answer.status)); return answer.arrayBuffer(); }).then((bytes) => context.decodeAudioData(bytes)).then((made) => { buffer = made; }).catch((error) => console.warn('ROUNDS without sound:', error));
@@ -95,10 +103,17 @@ export function makeSound() {
 
   function toggle() {
     quiet = !quiet;
-    if (out) out.gain.value = quiet ? 0 : LOUD;
+    level();
     try { localStorage.setItem(KEY, quiet ? '1' : '0'); } catch { /* it lasts until the page is closed */ }
   }
+  /** How loud, 0 to 1. */
+  function setLoud(to) {
+    loud = Math.min(Math.max(Number(to) || 0, 0), 1);
+    level();
+    try { localStorage.setItem(KEY_LOUD, String(loud)); } catch { /* as above */ }
+  }
+  function hush(on) { hushed = on; level(); }
   /** For the drive: whether it can be heard, and what has been played. */
-  const told = () => ({ awake: Boolean(context), ready: Boolean(buffer), quiet, played: Object.keys(when) });
-  return { wake, note, hear, toggle, told };
+  const told = () => ({ awake: Boolean(context), ready: Boolean(buffer), quiet, loud, hushed, played: Object.keys(when) });
+  return { wake, note, hear, toggle, setLoud, hush, told };
 }

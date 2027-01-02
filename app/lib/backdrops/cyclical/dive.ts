@@ -11,7 +11,7 @@ import { drawLandMark } from '../land-for-all-mark';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
-import { hearthSeen } from '../starfieldplus/hearth-live';
+import { gasSoon, hearthSeen } from '../starfieldplus/hearth-live';
 import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
 import { HEARTH } from '../starfieldplus/hearth';
 import { waysAhead } from '../starfieldplus/ways-ahead';
@@ -92,6 +92,8 @@ import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
+import { formValues, heartValues, type Form, type HeartLife } from './form-look';
+import { GALAXIES_LIVE } from './galaxies-switch';
 import { GLOW, glowOf, glowValues, type Glow } from './glow';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { gasSaid } from '../starfieldplus/gas/live';
@@ -105,7 +107,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { tellDots, allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { tellDots, allMeetings, formNow, heartLifeNow, grownTo, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { DOTS_TOLD, dotsTold } from './dots-kept';
 import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
 import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
@@ -361,6 +363,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   a.view.px = p.x;
   a.view.py = p.y;
   a.view.zoom = cosmos.root.camTo.z;
+  if (GALAXIES_LIVE.on) gasAhead(cosmos, going, a.idx, a.cols, n, p.x, p.y, env);
   const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
   if (seed !== null) {
     // What the galaxy is comes from the dot it is made for (`galaxies.ts` `specOfDot`).
@@ -375,6 +378,21 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   }
 }
 
+/**
+ * GALAXIES THAT LIVE: a young spiral's gas takes some seconds to run, and one is in the galaxy before that. So it is asked for from the map: first of all for the one a click chose, and when the helper is free for the nearest few
+ * to the pointer, from where they are more than specks.
+ */
+const SOON = { zoom: 10, few: 4 } as const;
+function gasAhead(cosmos: CyclicalState, going: number, idx: Int32Array, cols: { readonly x: Float32Array; readonly y: Float32Array; readonly seed: Float64Array }, n: number, px: number, py: number, env: EngineEnv): void {
+  const young = (dot: number): number => (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral' ? formNow(cosmos, dot).rag : -1);
+  // (The one clicked, whether or not the rest of it is made already.)
+  const to = going >= 0 ? going : clickedTo(cosmos.root);
+  if (to >= 0 && to < cosmos.cycle.matter.n && cosmos.rails.matterIn[to] !== 1 && young(to) >= 0) gasSoon(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, to), young(to), false);
+  if (env.still === true || cosmos.root.camTo.z < SOON.zoom) return;
+  const near = Array.from({ length: n }, (_, k) => k).sort((a, b) => (cols.x[a] - px) ** 2 + (cols.y[a] - py) ** 2 - (cols.x[b] - px) ** 2 - (cols.y[b] - py) ** 2).slice(0, SOON.few);
+  // (One at a time: the nearest that hasn't its own yet.)
+  for (const k of near) if (cosmos.rails.matterIn[idx[k]] !== 1 && young(idx[k]) >= 0 && !gasSoon(cols.seed[k], young(idx[k]), true)) return;
+}
 /** The galaxy a click chose, while it is still to be made (once it is, the one under the pointer has its turn again); -1: none. */
 function clickedAhead(cosmos: CyclicalState): number {
   const dot = clickedTo(cosmos.root);
@@ -714,7 +732,10 @@ function galaxyRate(values: Values): number {
 
 /** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
 const MIST_OF = new WeakMap<Place, Glow>();
+/** GALAXIES THAT LIVE: and the shape its life has given it (`form.ts`), the same way. */
+const FORM_OF = new WeakMap<Place, { readonly form: Form; readonly heart: HeartLife }>();
 export function mistAt(place: Place, cosmos: CyclicalState, dot: number, values: Values): void {
+  if (GALAXIES_LIVE.on && dot >= 0) FORM_OF.set(place, { form: { ...formNow(cosmos, dot) }, heart: heartLifeNow(cosmos, dot) });
   if (!GLOW.on || dot < 0) return;
   const { cycle } = cosmos;
   MIST_OF.set(place, glowOf(cycle, patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), shareNow(cosmos, values), allMeetings(cycle), (m, patch) => passOf(cycle, m, patch)));
@@ -728,6 +749,8 @@ export function layFor(place: Place, seed: number, values: Values): { laid: Valu
   // (DOTS AND GLOW: how misty its gas and dust make it, where they have been asked: `mistAt`.)
   const mist = MIST_OF.get(place);
   if (GLOW.on && mist !== undefined) Object.assign(out.values, glowValues(mist));
+  const lives = FORM_OF.get(place);
+  if (lives !== undefined) Object.assign(out.values, formValues(lives.form), heartValues(lives.heart));
   // (No shooting stars or flares once a hole has it.)
   if (place.stage === 'swallowed') out.values.moments = 0;
   // (SUNS LIVE AND DIE: how many suns there are is their own lives' to say, not its age's, till a hole has them.)
@@ -947,7 +970,10 @@ const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
 /** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
   const { sb } = galaxy;
-  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  let top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
+  // (Nor the one a flight to a mark goes to, which visits nobody: past the dial's line one flew to a red x with no sun under it.)
+  const to = galaxy.ruler.attend;
+  if (to >= 0 && to < galaxy.systems.length) [PIN_NOW[to], top] = [1, Math.max(top, to)];
   let same = top === sb.pinTop;
   for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
   if (!same) {
@@ -1856,7 +1882,7 @@ export function grainsLeft(state: OmegaState, dot: number, share: number, palett
   const zoom = dotZoom(cosmos, dot);
   const { half } = webOvalOf(cosmos, dot, zoom);
   webColours(cosmos, palette, env.ground ?? 0);
-  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * half * half;
+  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * (half / grownTo(cosmos, dot)) ** 2;
   let has = 0;
   for (let n = 0; n < stood.length; n += 1) if (stood[n] !== 0 && spots[n] < share) has += lightOf(stood[n]);
   // (And none at the last, whatever its sky has.)

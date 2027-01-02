@@ -79,7 +79,7 @@ export function makeWatch(): LandWatch {
   const sendForHand = (its: HourWorld): void => {
     sent = true;
     import('./land-for-all-on').then(
-      (all) => { sent = false; if (one !== its || refused || LAND.hand !== null) return; hand = all.makeAllHand(its, fetchMore(its), refuse); LAND.hand = hand; },
+      (all) => { sent = false; if (one !== its || refused || LAND.hand !== null) return; hand = all.makeAllHand({ galaxy: its.galaxy, system: its.system, planet: its.planet, hour: its }, fetchMore(its), refuse); LAND.hand = hand; },
       () => { sent = false; if (one === its) refuse('its code did not come'); },
     );
   };

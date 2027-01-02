@@ -252,7 +252,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (!rest.fresh(id)) return;
       setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
     };
-    // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
+    // FLY THE LAND: `?land=show` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
     const even = omega && EVEN_WHEEL.on;
     let line: HTMLElement | null = null;

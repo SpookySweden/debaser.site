@@ -127,7 +127,9 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | File | What it does |
 |---|---|
 | `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |
+| `cyclical/clouds-switch.ts` | THE CLOUDS FROM NEAR: their four switches (`MET`: near, inside, dark, the wheel's aim at a cloud), all off; `?nebulae=1` all on for one tab, `?nebulae=0` all off |
 | `nebula/kept.ts` | a kept picture: painted by the helper, laid on the screen by the page |
+| `nebula/laying.ts` | the kernel that lays pictures kept in depths and looks through soft gas (text in `laying-kernel.ts`; from `Temp/nebula-near/laying.c`, by `build-laying.sh`) |
 | `nebula/helper.ts`, `nebula.worker.ts`, `boot.ts` | the helper thread, its messages, where it starts |
 | `nebula/volume.ts`, `makers.ts`, `march.ts` | a cloud: its gas, when its suns' front reaches each place, its light; the kinds; what a line of sight goes through |
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |

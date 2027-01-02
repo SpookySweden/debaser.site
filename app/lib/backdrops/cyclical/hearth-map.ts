@@ -12,11 +12,30 @@ import { RADIUS, type Kind } from './layout';
 /** How long the maps' one is in the galaxy's units: its radius as built; a dwarf's smear is longer than what it is dealt as. */
 export const unitOf = (kind: Kind, radius: number): number => radius * (kind === 'dwarf' ? 1.5 : 1);
 
+/** How many places a side a map has (GALAXIES THAT LIVE: twice as many as `SIDE`, `hearth-gas.ts` LIVE_SIDE). */
+export const sideOf = (map: Float32Array): number => Math.round(Math.sqrt(map.length / MAPS));
+/** A map with twice as many places a side, run smooth between: what a living one wears till its own gas has run. */
+export function finer(map: Float32Array): Float32Array {
+  const n = sideOf(map);
+  const out = new Float32Array(map.length * 4);
+  for (let y = 0, q = 0; y < 2 * n; y += 1) {
+    const v = Math.max(0, Math.min(n - 1.001, y / 2 - 0.25));
+    const [V, b] = [Math.floor(v), v - Math.floor(v)];
+    for (let x = 0; x < 2 * n; x += 1) {
+      const u = Math.max(0, Math.min(n - 1.001, x / 2 - 0.25));
+      const [U, a] = [Math.floor(u), u - Math.floor(u)];
+      const c = (V * n + U) * MAPS;
+      for (let k = 0; k < MAPS; k += 1, q += 1) out[q] = (map[c + k] * (1 - a) + map[c + MAPS + k] * a) * (1 - b) + (map[c + n * MAPS + k] * (1 - a) + map[c + (n + 1) * MAPS + k] * a) * b;
+    }
+  }
+  return out;
+}
 /** Each of the five against its mean between these two shares of the radius (a dwarf has no hollow middle: from its middle). */
 const MEAN = { from: 0.25, to: 0.85 };
 /** Kept in steps this fine: a last place that differs from machine to machine is the same place on all of them. */
 const FINE = 4096;
 export function evened(map: Float32Array, kind: Kind): Float32Array {
+  const SIDE = sideOf(map);
   const [r0, r1] = [((kind === 'dwarf' ? 0 : MEAN.from) / BOX) * SIDE, (MEAN.to / BOX) * SIDE];
   for (let k = 0; k < MAPS; k += 1) {
     let s = 0;
@@ -168,14 +187,16 @@ type Listed = { readonly x: number; readonly z: number; readonly heat: number };
 /** `map` with the light of the young suns one can go to, each where it stands: so that the bright places from outside are places to go. (A new one; the other is kept as it is.) */
 export function withSuns(map: Float32Array, unit: number, suns: readonly Listed[]): Float32Array {
   const out = Float32Array.from(map);
+  const SIDE = sideOf(map);
+  const wide = SIDE / 256;
   for (const { x, z, heat } of suns) {
     if (heat < YOUNG.from) continue;
     const [u, v] = [(x / unit / BOX + 0.5) * SIDE - 0.5, (z / unit / BOX + 0.5) * SIDE - 0.5];
     if (Math.hypot(x, z) < 0.12 * unit) continue;
-    const reach = 5;
+    const reach = 5 * wide;
     for (let b = Math.ceil(v - reach); b <= v + reach; b += 1) for (let a = Math.ceil(u - reach); a <= u + reach; a += 1) {
       if (a < 0 || b < 0 || a >= SIDE || b >= SIDE) continue;
-      const d2 = (a - u) ** 2 + (b - v) ** 2;
+      const d2 = ((a - u) ** 2 + (b - v) ** 2) / (wide * wide);
       const q = (b * SIDE + a) * MAPS;
       // (Only where there is a galaxy: one far out by itself is a sun, not a cloud.)
       const here = Math.min(1, map[q] + 0.5 * map[q + 4]);
