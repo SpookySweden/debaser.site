@@ -18,7 +18,7 @@ import { mix, pixel, type Palette } from '../engine';
 import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
-import { grownInks, type Grown } from './terrain/alive';
+import { bareInks } from './terrain/alive';
 import { BIOME, BIOMES } from './terrain/biome';
 import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
@@ -92,11 +92,12 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`; `hw` (the hue rule's reading of it) when
  * its land may be drawn in its own colour.
  */
-export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null, grown?: Grown): number {
+export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null, bare?: { bears: boolean }): number {
   const faces = hw?.first !== undefined ? facesOf(hw.first) : kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
-  const land = grownInks(look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun }), grown, () => paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }));
+  const inks = (look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun }));
+  const land = bare === undefined ? inks : bareInks(inks, bare.bears, () => paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }));
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
@@ -168,7 +169,7 @@ export function bareInk(ts: TerrainState, systems: readonly StarSystem[], k: num
   if (kept === undefined) BARE.set(ts, (kept = new Map()));
   const was = kept.get(k * 16 + p);
   if (was !== undefined && was.look === LOOK.version && was.palette === palette && was.own === own && was.sun === sun) return was.ink;
-  const ink = faceInk(worldKindOf(ts, systems, k, p), palette, own, sun, hueWorldAt(ts, systems, k, p), { share: 0, sea: 0, bears });
+  const ink = faceInk(worldKindOf(ts, systems, k, p), palette, own, sun, hueWorldAt(ts, systems, k, p), { bears });
   kept.set(k * 16 + p, { look: LOOK.version, palette, own, sun, ink });
   return ink;
 }

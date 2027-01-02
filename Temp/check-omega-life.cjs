@@ -2,24 +2,24 @@
 /*
  * LIFE SEEN FROM AFAR (`?life=1`; app/lib/life/worlds.ts, cyclical/life-live.ts, terrain/alive.ts), in plain node on OMEGA's own engine.
  *   node Temp/check-omega-life.cjs [--only 1,2] [--plants]
- *   1 the law: nothing without its causes, and each refusal says which   2 a life goes one way, in small steps, and is the same twice   3 off: no word, no mark, not a cell   4 on: a bare world's globe has the inks of its bare ground, a grown one is today's
+ *   1 the law: nothing without its causes, and each refusal says which   2 a life goes one way, in small steps, and is the same twice   3 off: no word, no mark, not a cell   4 on: a land bare, then taken spot by spot from its shores to its heights, then today's
  *   5 the hover says what the picture shows   6 marks come off with the key, and only suns on show have them
  */
 const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { story } = require('./THE-DEVICE/bench.cjs');
-const [LAW, SKY, GROUND] = ['life/worlds.ts', 'cyclical/life-live.ts', 'terrain/alive.ts'];
+const [LAW, SKY, GROUND, LAND] = ['life/worlds.ts', 'cyclical/life-live.ts', 'terrain/alive.ts', 'terrain/alive-land.ts'];
 const PLANTS = {
   'life without air': [1, LAW, "  if (!facts.thick) return none('air');\n", ''],
   'life on fire': [1, LAW, "  if (habitability({ ...facts, outAt: null }, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');\n", ''],
   'green at once': [2, LAW, '=> (u <= 0 ? 0 : u >= 1 ? 1 : u);', '=> (u > 0 ? 1 : 0);'],
-  'the plains before the shore': [4, GROUND, '[BIOME.GRASS, DRY_COOL]', '[BIOME.GRASS, [0, 0.1]]'],
-  'a shore alive before anything is': [4, GROUND, 'smooth(sea)); }', '1); }'],
-  'never over': [2, LAW, "  if (w.endsAt !== null && years >= w.endsAt) return 'OVER';\n", ''],
-  'on for everybody': [3, 'cyclical/life-switch.ts', 'LIFE = { on: false }', 'LIFE = { on: true }'],
-  'green before its time': [4, GROUND, 'if (grown === undefined || grown.share >= 1) return pal;', 'return pal;'],
-  'a grown world still half bare': [4, GROUND, 'own[at], share);', 'own[at], share * 0.5);'],
-  'a bare world in the colour of its life': [4, GROUND, '  if (bears) {', '  if (false) {'],
+  'the heights before the shore': [4, LAND, 'TURN.height * Math.sqrt(Math.min(1, Math.max(0, height) / TURN.high))', 'TURN.height * (1 - Math.sqrt(Math.min(1, Math.max(0, height) / TURN.high)))'],
+  'no patches': [4, LAND, 'return Math.min(1, Math.max(0, 0.5 + 0.75 * sum));', 'return 0.5;'],
+  'a shore alive before anything is': [4, LAND, '(full === BIOME.SHELF ? grown.sea : grown.share)', '(full === BIOME.SHELF ? 1 : grown.share)'],
+  'green before its time': [4, LAND, 'if (kept.shown[k] === now) continue;', 'if (true) continue;'],
+  'never whole again': [4, LAND, "    BARED.delete(wt);\n    grown = { share: 1, sea: 1, bears: true };", "    return false;"],
+  'a tile made anew forgets': [4, LAND, 'kept === undefined || kept.of !== t.biome', 'kept === undefined'],
+  'a bare world in the colour of its life': [4, GROUND, 'mix(rock[k], pal[half * BIOMES * TONES + k], step);', 'pal[half * BIOMES * TONES + k];'],
   'no life under a sun that stands still': [1, 'life/where.ts', 'return clamp01(w.living) * wet;', 'return clamp01(w.living) * wet * (w.water < 0.4 ? 0.25 : 1);'],
   'the hover by another clock': [5, SKY, 'return world === undefined ? words : `${words} · ${whyOf(world, years)}`;', 'return world === undefined ? words : `${words} · ${whyOf(world, 0)}`;'],
   'marks that stay': [6, SKY, '  if (!LIFE.on || !SHOWS.marks) return;\n', '  if (!LIFE.on) return;\n'],
@@ -82,23 +82,35 @@ if (asked(4)) {
   const known = LL.livingWorlds(state.galaxy), now = s.M.livedBy(state.galaxy).f, years = C.yearsAt(now);
   const told = known.worlds.filter((one) => one.never !== 'air' && one.never !== 'ground');
   ok(told.length > 50 && told.every((one) => state.galaxy.terrain.alive(one.system, one.planet).share === W.greenOf(one, years)) && known.worlds.filter((one) => one.never === 'air').every((one) => state.galaxy.terrain.alive(one.system, one.planet) === undefined), `each of ${told.length} worlds with air tells its ground how far it has grown; the airless say nothing`);
-  const inks = Uint32Array.from({ length: BM.BIOMES * 2 * P.TONES }, (_, i) => 0xff000000 | (i * 7919));
-  const plain = Uint32Array.from({ length: BM.BIOMES * P.TONES }, (_, i) => 0xff000000 | (i * 104729 + 17));
-  const [none, all] = [A.grownInks(inks, { share: 0, sea: 0, bears: false }, () => plain), A.grownInks(inks, { share: 1, sea: 1, bears: true }, () => plain)];
-  const place = (b, half, n) => (half * BM.BIOMES + b) * P.TONES + n;
-  let [off, other] = [0, 0];
-  const live = new Set(A.UNDER.map(([b]) => b));
-  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (none[place(b, half, n)] !== inks[place(under, half, n)]) off += 1; if (!live.has(b) && none[place(b, half, n)] !== inks[place(b === BM.BIOME.SHELF ? BM.BIOME.SEA : b, half, n)]) other += 1; }
-  ok(off === 0 && other === 0, `nothing grown: meadow and wood in the ink of the ground under them, the shallows clear as the open sea, ice and sand untouched (${off}, ${other})`);
-  const coming = A.grownInks(inks, { share: 0, sea: 0, bears: true }, () => plain);
-  let hued = 0;
-  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (coming[place(b, half, n)] !== (b <= BM.BIOME.SEA_ICE ? inks[place(b === BM.BIOME.SHELF ? BM.BIOME.SEA : b, half, n)] : plain[under * P.TONES + n])) hued += 1; }
-  ok(hued === 0, `a world life has yet to come to is plain rock and sand under its own seas, whatever colour it is to have (${hued})`);
-  const halfway = A.grownInks(inks, { share: 0.999999, sea: 1, bears: true }, () => plain);
-  const B = BM.BIOME, order = [B.WETLAND, B.JUNGLE, B.FOREST, B.BOREAL, B.TUNDRA, B.GRASS, B.SAVANNA].map((b) => { for (let v = 0; v <= 100; v += 1) if (A.turnOf(b, 0, v / 100) >= 0.5) return v; return 101; });
-  const shore = A.grownInks(inks, { share: 0, sea: 1, bears: false }, () => plain);
-  ok(order.every((v, n) => n === 0 || v > order[n - 1]) && order[0] < 15 && order[6] > 75 && shore[place(B.SHELF, 0, 2)] === inks[place(B.SHELF, 0, 2)] && shore[place(B.WETLAND, 0, 2)] !== inks[place(B.WETLAND, 0, 2)], `first the shallows, then the land: marsh, rainforest, wood, cold wood, tundra, grass, dry plain, half taken at ${order.join(', ')} in 100`);
-  ok(all === inks && differ(halfway, inks) < 40, 'all grown: the very table there is today, and just before that as good as it');
+  const B = BM.BIOME, place = (b, half, n) => (half * BM.BIOMES + b) * P.TONES + n, live = new Set(A.UNDER.map(([b]) => b));
+  const inks = Uint32Array.from({ length: BM.BIOMES * 2 * P.TONES }, (_, i) => 0xff000000 | (i * 7919)), plain = Uint32Array.from({ length: BM.BIOMES * P.TONES }, (_, i) => 0xff000000 | (i * 104729 + 17));
+  const rock = A.rockInks(inks, A.inkStep({ share: 0, sea: 0, bears: true }), () => plain);
+  let wrong = 0;
+  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) if (rock[place(b, half, n)] !== (b <= B.SEA_ICE || live.has(b) ? inks[place(b, half, n)] : plain[b * P.TONES + n])) wrong += 1;
+  ok(wrong === 0 && A.rockInks(inks, A.inkStep({ share: 1, sea: 1, bears: true }), () => plain) === inks && A.rockInks(inks, A.inkStep({ share: 0, sea: 0, bears: false }), () => plain) === inks, `till its life comes a world's bare land is plain rock and sand, whatever colour it is to have; after, and where none ever comes, the very inks of today (${wrong})`);
+  // A true world's ground, grown step by step in the tiles themselves.
+  const one = known.worlds.find((each) => each.kind === 'temperate' && each.never === null), [T, AL] = ['starfieldplus/terrain/tiles', 'starfieldplus/terrain/alive-land'].map((name) => s.lib(`${name}.ts`));
+  const ground = s.lib('starfieldplus/terrain/globe.ts').terrainWorld({ ...state.galaxy.terrain, sliced: false, riversAtOnce: true, worlds: new Map(), bodies: null, frame: 0 }, state.galaxy.systems, one.system, one.planet);
+  const wt = T.makeWorldTiles(ground, true, false), all = () => wt.roots.flatMap((t) => [...t.biome]), heights = wt.roots.flatMap((t) => [...t.height]);
+  const today = all(), under = new Map(A.UNDER), grow = (share, sea) => { AL.growLand(wt, { share, sea, bears: true }); return all(); };
+  const bare = grow(0, 0), shallow = grow(0, 1);
+  ok(bare.every((kind, k) => kind === (under.get(today[k]) ?? today[k])) && shallow.every((kind, k) => kind === (today[k] === B.SHELF || !under.has(today[k]) ? today[k] : under.get(today[k]))), `before its life not a spot of it is green and its shallows are clear; first they live, and nothing on the land (${today.filter((kind) => under.has(kind)).length} of ${today.length} spots will live)`);
+  let [was, back, most, patches] = [shallow, 0, 0, 0];
+  const at = new Map(), lands = today.map((kind, k) => k).filter((k) => under.has(today[k]) && today[k] !== B.SHELF);
+  for (let n = 1; n <= 100; n += 1) { const now = grow(n / 100, 1); let came = 0; for (const k of lands) { if (now[k] === today[k] && was[k] !== today[k]) { came += 1; at.set(k, n); } if (now[k] !== today[k] && was[k] === today[k]) back += 1; } most = Math.max(most, came / lands.length); was = now; }
+  const mean = (list) => list.reduce((sum, k) => sum + at.get(k), 0) / Math.max(1, list.length), sorted = [...lands].sort((p, q) => heights[p] - heights[q]), fifth = Math.floor(sorted.length / 5);
+  const [low, high] = [mean(sorted.slice(0, fifth)), mean(sorted.slice(-fifth))];
+  for (const k of lands) { const near = lands.filter((q) => Math.abs(heights[q] - heights[k]) < 0.02 && today[q] === today[k]); if (near.length > 3 && Math.max(...near.map((q) => at.get(q))) - Math.min(...near.map((q) => at.get(q))) >= 8) patches += 1; }
+  ok(at.size === lands.length && back === 0 && most < 0.08, `spot by spot, a hundredth of its way at a time: at most ${(most * 100).toFixed(1)} in 100 of the land at once, and none goes back`);
+  ok(high - low > 15 && patches > lands.length * 0.5, `the shores and low plains at ${low.toFixed(0)} in 100, the heights at ${high.toFixed(0)}; and spots alike in height and kind come at different times (${patches} of ${lands.length})`);
+  ok(JSON.stringify(was) === JSON.stringify(today) && AL.growLand(wt, { share: 1, sea: 1, bears: true }) === false, 'all grown it is the ground of today, and nothing is asked of it any more');
+  grow(0.5, 1);
+  wt.roots[0].biome = Uint8Array.from(wt.roots[0].full ?? today.slice(0, wt.roots[0].biome.length));
+  const again = grow(0.5, 1), twin = T.makeWorldTiles(ground, true, false);
+  AL.growLand(twin, { share: 0.5, sea: 1, bears: true });
+  ok(JSON.stringify(again) === JSON.stringify(twin.roots.flatMap((t) => [...t.biome])), 'a piece of ground made anew is as far on as its neighbours, and worked out twice it is the same');
+  AL.growLand(wt, undefined);
+  ok(JSON.stringify(all()) === JSON.stringify(today), 'the key put away: the whole ground of today');
 }
 if (asked(5)) {
   const state = at();
