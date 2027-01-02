@@ -6,7 +6,7 @@
  *  law:    it comes only from the whole map; in the web's own hours only where there is a body of that universe, in the others always;
  *  fog:    from outside the fog is a ball that wears the map's own picture, gone when it has cleared, and one stands outside through the turn of a cycle;
  *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
- *  laws:   the tables of `whole-laws.ts` are the scale they are made from, and light is the same in whatever order the points come;
+ *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
  *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through
@@ -33,7 +33,7 @@ const e = block(plant === null ? null : (file, source) => {
   assert.equal(text.split(plant[1]).length, 2, `the plant ${planted} has no place in ${plant[0]}`);
   return text.replace(plant[1], () => plant[2]);
 });
-const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), L = e.lib('cyclical/whole-laws.ts'), V = e.lib('cyclical/whole-view.ts');
+const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), L = e.lib('cyclical/whole-ink.ts'), V = e.lib('cyclical/whole-view.ts');
 const claims = {};
 const claim = (name, act) => { if (only === null || only === name) claims[name] = act; };
 const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
@@ -180,7 +180,7 @@ claim('same', () => {
 claim('laws', () => {
   // One unit and the whole scale, as they were meant: each level says the doublings, the tone and the ink of the light in it.
   for (const units of [1, 37, 900, 4096, 70_001, 2 ** 21, 2 ** 25]) {
-    const i = L.levelOf(units) * 4, lg = Math.log2(units / L.LAWS.unit + 0.02), t = Math.max(0, Math.min(1, (lg - L.LAWS.thin) / (L.LAWS.top - L.LAWS.thin)));
+    const i = L.levelOf(units) * 4, lg = Math.log2(units / L.SCALE.unit + 0.02), t = Math.max(0, Math.min(1, (lg - L.SCALE.thin) / (L.SCALE.top - L.SCALE.thin)));
     assert.ok(Math.abs(L.LEVELS[i] / 1024 - 6 - lg) < 0.03, `${units} units lie at ${(L.LEVELS[i] / 1024 - 6).toFixed(3)}, not ${lg.toFixed(3)}`);
     assert.ok(Math.abs(L.LEVELS[i + 3] / 64 - 0.9 * 256 * t ** 1.5) < 1.5, `the ink of ${units} units`);
   }
@@ -224,7 +224,7 @@ claim('dark', () => {
       off += Math.abs(a - b);
       const [px, py] = [((i % w) + 0.5 - w / 2) / (eye.per * eye.far), (Math.floor(i / w) + 0.5 - h / 2) / (eye.per * eye.far)];
       const t = (px * cx + py * cy + cz) / Math.hypot(px, py, 1);
-      if (a > 0 && cx * cx + cy * cy + cz * cz - t * t < (ball.r * 0.9) ** 2 && (plain[i * 4 + 2] / a) * (256 / 255) * L.LAWS.deepOver + L.LAWS.deepFrom > cz - eye.far) behind += 1;
+      if (a > 0 && cx * cx + cy * cy + cz * cz - t * t < (ball.r * 0.9) ** 2 && (plain[i * 4 + 2] / a) * (256 / 255) * L.SCALE.deepOver + L.SCALE.deepFrom > cz - eye.far) behind += 1;
     }
     assert.ok(sum > 0 && off / sum < 0.006, `the kernel lays ${((off / sum) * 100).toFixed(2)} in 100 of the light elsewhere`);
     assert.equal(behind, 0, 'something shows from behind the dark');

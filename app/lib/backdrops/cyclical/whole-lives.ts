@@ -1,10 +1,11 @@
 import { STILL_FROM, timeOfGrowth } from './cycle';
 import { KNOT_GROWTH, THREAD_GROWTH } from './places';
 import { CYCLICAL_SEED, hash, IGNITE, LAG } from './rails';
+import { ASKS, keyOf, mixed, shareOf } from './whole-laws';
 import { BODY, MOMENTS, type Table } from './whole-points';
 
 /**
- * THE WHOLE (`whole-words.ts`), ITS GALAXIES: every one is a grain of the one cloth. It begins at a place in a piece of it, between eight dots, and goes where they go; so it stands where matter is, at every hour and from every side.
+ * THE WHOLE (`whole-words.ts`), ITS GALAXIES, one at a time: every one is a grain of the one cloth. It begins at a place in a piece of it, between eight dots, and goes where they go; so it stands where matter is, at every hour and from every side.
  *
  * ITS ADDRESS says which it is: the universe, the piece it began in (`x`, `y`, `z` of the lattice), and which of that piece (`g`). How many a piece has, where in it each begins, its seed and its luck come from that alone, by whole numbers: so they are the same
  * for everybody, whatever browser, hour or view, and one can be asked for alone. (Of 3 million some pairs have one seed: a galaxy is known by its address, never by its seed.)
@@ -13,21 +14,18 @@ import { BODY, MOMENTS, type Table } from './whole-points';
  */
 export type Address = { n: number; x: number; y: number; z: number; g: number };
 
-/** `each`: how many galaxies a piece has where matter is even, in 65536ths: as many to a room as the map has on its sheet (18,050 on a cut a 24th of a map width thick), at 64 pieces to a map width. `sheet`: half that cut. */
-export const GRAINS = { each: Math.round((18050 / (0.5 * (0.5 / 12)) / 64 ** 3) * 65536), sheet: 1 / 48 };
-/** What is asked of an address's numbers. */
-const ASKS = { many: 1, place: 2, seed: 3, lights: 4, burns: 5, void: 6 };
-const numberOf = ({ n, x, y, z, g }: Address, which: number): number => hash(CYCLICAL_SEED, 0x3b01e, n, x, y, z, g, which);
-/** How many galaxies began in a piece. */
-export const grainsIn = (n: number, x: number, y: number, z: number): number => (GRAINS.each + (numberOf({ n, x, y, z, g: 0 }, ASKS.many) & 0xffff)) >>> 16;
-export const seedOf = (at: Address): number => numberOf(at, ASKS.seed) || 1;
-const luck = (at: Address, which: number): number => numberOf(at, which) / 4294967296;
+/** Half as thick as the cut the map's galaxies lie on (map widths). */
+const SHEET = 1 / 48;
+/** A share of its own, by the law the drawers place it by (`whole-laws.ts`): 0 to 2 where in its piece it began, 3 how great, 4 how old it looks; here 5 when it lights, 6 how long it burns, 7 a hollow's. */
+const shareAt = ({ n, x, y, z, g }: Address, which: number): number => shareOf(mixed(keyOf(x, y, z, n), ASKS.galaxies + g * ASKS.each + which));
+/** What it is made from (`structure.ts`). */
+export const seedOf = ({ n, x, y, z, g }: Address): number => hash(CYCLICAL_SEED, 0x3b01e, n, x, y, z, g) || 1;
 
 /** Where a dot of the lattice began, from the body's middle (map widths). */
 const began = (v: number, side: number): number => ((v + 0.25) * BODY.box) / side - 1;
 /** Whether a piece began where the map's own sheet did. */
 export function onSheet({ off, side }: Pick<Table, 'off' | 'side'>, x: number, y: number, z: number): boolean {
-  return Math.abs(began(z + 0.5, side)) < GRAINS.sheet && Math.abs(began(x + 0.5, side) + off[0]) < 0.5 && Math.abs(began(y + 0.5, side) + off[1]) < 0.25;
+  return Math.abs(began(z + 0.5, side)) < SHEET && Math.abs(began(x + 0.5, side) + off[0]) < 0.5 && Math.abs(began(y + 0.5, side) + off[1]) < 0.25;
 }
 
 /** A grain on its way: where it stands at each of the file's moments (x, y, z, map widths from the body's middle), and the growth at which the cloth folds there the first way and the second (the file's own count; Infinity: never). */
@@ -48,8 +46,7 @@ export function grainAt(table: Table, address: Address): Grain | null {
   const { x, y, z } = address;
   const { side, unit, gone } = table;
   if (!cornersOf(table, x, y, z, corners)) return null;
-  const dealt = numberOf(address, ASKS.place);
-  const by = [(dealt & 1023) + 0.5, ((dealt >>> 10) & 1023) + 0.5, ((dealt >>> 20) & 1023) + 0.5].map((v) => v / 1024);
+  const by = [0, 1, 2].map((c) => shareAt(address, c));
   const at = new Float64Array(MOMENTS * 3);
   for (let k = 0; k < MOMENTS; k += 1) for (let q = 0; q < 3; q += 1) {
     let sum = 0;
@@ -89,9 +86,9 @@ function foldsAt({ side, unit, gone, grow }: Table): { first: number; second: nu
 export type Life = { kind: 0 | 1 | 2; ignite: number; tau: number };
 export function lifeOf(address: Address, first: number, second: number, burn: number): Life {
   const [one, two] = [timeOfGrowth(first) + LAG, timeOfGrowth(second) + LAG];
-  const [r, long] = [luck(address, ASKS.lights), luck(address, ASKS.burns)];
+  const [r, long] = [shareAt(address, 5), shareAt(address, 6)];
   const kind = second <= KNOT_GROWTH ? 2 : first <= THREAD_GROWTH ? 1 : 0;
   if (two <= STILL_FROM) return { kind, ignite: Math.max(IGNITE.from, two + 0.01) + IGNITE.knot * r, tau: (0.035 + 0.025 * long) / burn };
   if (one <= STILL_FROM) return { kind, ignite: Math.max(IGNITE.from, one + 0.02) + IGNITE.sheet * r, tau: (0.07 + 0.05 * long) / burn };
-  return { kind, ignite: r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * luck(address, ASKS.void), tau: (0.12 + 0.08 * long) / burn };
+  return { kind, ignite: r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * shareAt(address, 7), tau: (0.12 + 0.08 * long) / burn };
 }

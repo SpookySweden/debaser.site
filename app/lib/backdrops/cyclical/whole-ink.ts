@@ -1,7 +1,7 @@
 import { STREW, thickOf } from './whole-points';
 
 /**
- * THE WHOLE (`whole-words.ts`), ITS LAWS OF LIGHT AND INK: one file, with no page, no kernel and no graphics card in it, read by everything that draws it (`whole-paint.ts`, `scripts/whole-kernel/lay.c`, the card's drawer). Two drawers that keep these give the
+ * THE WHOLE (`whole-words.ts`), ITS INK: how light is counted, and what colour it has. No page, no kernel and no graphics card in it; read by everything that draws (`whole-paint.ts` with `scripts/whole-kernel/lay.c`; `whole-grains.ts` and `whole-card.ts`, whose laws of place are `whole-laws.ts`). Two drawers that keep these give the
  * same picture, cell for cell, but for a point that falls within a hair of a cell's edge.
  *
  * 1. CELL. A place is told from what one looks at; it falls in the cell its two numbers, rounded down, name.
@@ -9,7 +9,7 @@ import { STREW, thickOf } from './whole-points';
  *    matter in which order points come. Three companions go beside it, each the point's own units times a byte, divided by 256 and rounded down BEFORE it is added: how hot it is, how far back it lies, how near the dark it stands.
  * 3. NO POWER, ROOT OR LOGARITHM WHILE DRAWING. They are in tables made here once: `LIGHT` by thickness, `LEVELS` by how much a cell has gathered, `inksAt` by the hour. From the sums on all is counted in whole numbers, but for three divisions.
  */
-export const LAWS = {
+export const SCALE = {
   /** So many units are the light at which a cell stands at 1 on the scale (`thin` and `top` are doublings from there); no point gives more than `most`. */
   unit: 4096, most: 0xffffff,
   /** How steeply light goes by how thick matter lies about a point, and no thicker than this counts. */
@@ -27,11 +27,11 @@ export const LAWS = {
 };
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** Units of light by the byte of a point's thickness (`thickOf`), for a share of 1, at `LAWS.per` cells to a map width. */
+/** Units of light by the byte of a point's thickness (`thickOf`), for a share of 1, at `SCALE.per` cells to a map width. */
 export const LIGHT = new Float32Array(256);
 /** How near one is: so many times the light, for each map width goes over so many cells more. The same table, for this picture. */
 export const lightAt = (per: number, to: Float32Array = new Float32Array(256)): Float32Array => {
-  const near = (per / LAWS.per) ** 2;
+  const near = (per / SCALE.per) ** 2;
   for (let b = 0; b < 256; b += 1) to[b] = LIGHT[b] * near;
   return to;
 };
@@ -47,7 +47,7 @@ export const LEVELS = new Uint16Array(STEP * DOUBLINGS * 4);
 export const WARM = { /** hot is told from 0 to 240 */ heat: 0, cold: 0 };
 /** (Asked again only by a bench that tries another scale.) */
 export const lights = (): void => {
-  const L = LAWS;
+  const L = SCALE;
   for (let b = 0; b < 256; b += 1) LIGHT[b] = Math.min(L.cap, thickOf(b)) ** L.power * (STREW.full / 255) * L.unit;
   for (let i = 0; i < STEP * DOUBLINGS; i += 1) {
     const lg = Math.log2((2 ** Math.floor(i / STEP) * (1 + ((i % STEP) + 0.5) / STEP)) / L.unit + 0.02);
@@ -89,6 +89,8 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
  * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
  */
 const HOUR = { ink: 0.64, light: 0.74, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72, /** And the young universe, grey and blue, has so much more light, to be seen. */ young: 1.5 };
+/** So many steps of how strongly it burns, and of what is left, are told apart. */
+export const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
 export const NEARS = 8;
 const GOLD = [255, 196, 84];
@@ -120,7 +122,7 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
   });
 };
 /** How much of an ink a cell shows, by how many of its tones are filled (256ths); `light`: how much of the web there is at all. */
-export const shadesAt = (light: number): Uint32Array => Uint32Array.from({ length: LAWS.tones + 1 }, (_, n) => Math.round((n / LAWS.tones) * clamp(light) * 256));
+export const shadesAt = (light: number): Uint32Array => Uint32Array.from({ length: SCALE.tones + 1 }, (_, n) => Math.round((n / SCALE.tones) * clamp(light) * 256));
 
 /**
  * ONE CELL, from what it has gathered to its colour; `round`: the units of the 25 cells about it, together. `many`: how many points there are for each one laid. (The kernel and the card have the same lines, in their own words.)
@@ -130,7 +132,7 @@ export function inkOf(units: number, hot: number, deep: number, near: number, ro
   const about = levelOf(Math.fround(Math.fround(round) * Math.fround(many * 0.04))) * 4;
   const fine = Math.max(0, Math.min(4096, ((LEVELS[own] - LEVELS[about]) * FINE) >> 2));
   const part = Math.min(4096, LEVELS[own + 1] + ((LEVELS[own + 2] * fine) >> 12));
-  const shade = shades[Math.min(LAWS.tones, (part * LAWS.tones + BAYER[at]) >> 12)];
+  const shade = shades[Math.min(SCALE.tones, (part * SCALE.tones + BAYER[at]) >> 12)];
   const of = (sum: number): number => Math.floor(Math.fround(Math.min(255, Math.fround(Math.fround(Math.fround(sum) * 256) / Math.fround(units))) + 0.5));
   const scale = Math.floor((of(near) * (NEARS - 1) + 127) / 255);
   const ink = inks[scale * 257 + Math.max(0, Math.min(256, (LEVELS[own + 3] + ((WARM.heat * of(hot)) >> 8) - ((WARM.cold * of(deep)) >> 8) + 32) >> 6))];
@@ -138,4 +140,14 @@ export function inkOf(units: number, hot: number, deep: number, near: number, ro
   const bare = 255 - Math.max(R, G, B);
   const ground = (c: number): number => (c * bare * 257 + 32896) >>> 16;
   return (0xff000000 | ((B + ground(b)) << 16) | ((G + ground(g)) << 8) | (R + ground(r))) >>> 0;
+}
+
+/** A colour with a galaxy's dot over it. `r`, `g`, `b`: what the dots of a cell have gathered, 256 to one of an ink's own steps; a full one leaves `1 - DOTS / 256` of what was there. */
+export const DOTS = 154;
+export function dotOver(under: number, r: number, g: number, b: number): number {
+  const most = Math.min(65280, Math.max(r, g, b));
+  if (most === 0) return under;
+  const keep = 65280 - ((most * DOTS) >>> 8);
+  const of = (c: number, more: number): number => Math.min(255, Math.floor((((under >>> c) & 255) * keep + Math.min(65280, more) * 255) / 65280));
+  return (0xff000000 | (of(16, b) << 16) | (of(8, g) << 8) | of(0, r)) >>> 0;
 }

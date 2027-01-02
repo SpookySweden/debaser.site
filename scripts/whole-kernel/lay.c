@@ -1,5 +1,5 @@
 /*
- * THE WHOLE's kernel: the sums of `layPlain` in app/lib/backdrops/cyclical/whole-paint.ts, four points at a time; and of `inkOf` in whole-laws.ts, four cells at a time. Light is counted in whole numbers: whole-laws.ts says why, and what everything here means.
+ * THE WHOLE's kernel: the sums of `layPlain` in app/lib/backdrops/cyclical/whole-paint.ts, four points at a time; and of `inkOf` in whole-ink.ts, four cells at a time. Light is counted in whole numbers: whole-ink.ts says why, and what everything here means.
  * Built by `node scripts/whole-kernel/build.cjs` (clang, wasm-ld) into whole-kernel.ts.
  */
 #include <wasm_simd128.h>
