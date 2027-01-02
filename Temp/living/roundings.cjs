@@ -1,0 +1,22 @@
+// EVERY SHARE OF A STORE in the living law that was once taken in whole counts and rounded to one side: [name, file, how it was, how it is]. `small.cjs` puts each back alone and must see it; ROUNDED=1 (lib.cjs) puts all of them back: the law as it was before the history SPRINGS.
+module.exports = [
+  ['springs', 'living/water.ts', 'Math.floor(table[c] / LIVE.springs)', 'part(table[c] / LIVE.springs, c, m.day)'],
+  ['rock gives', 'living/water.ts', 'Math.floor(rock[c] / LIVE.rock.days)', 'part(rock[c] / LIVE.rock.days, c, m.day + 823)'],
+  ['sinks', 'living/water.ts', 'Math.floor(((s - keep) * LIVE.sinks) / 100)', 'Math.min(s - keep, part(((s - keep) * LIVE.sinks) / 100, c, m.day + 211))'],
+  ['drinks', 'living/water.ts', 'Math.floor((LIVE.drinks * T[c] * w.light * leaf * can) / 12000)', 'part((LIVE.drinks * T[c] * w.light * leaf * can) / 12000, c, m.day + 433)'],
+  ['thaw', 'living/water.ts', 'Math.floor((LIVE.melts * MM * T[c]) / 10)', 'part((LIVE.melts * MM * T[c]) / 10, c, m.day + 89)'],
+  ['rain on snow', 'living/water.ts', 'Math.floor((r * T[c]) / 800)', 'part((r * T[c]) / 800, c, m.day + 619)'],
+  ['beyond', 'living/water.ts', 'Math.floor(all * share(slow, dt))', 'Math.min(all, part(all * share(slow, dt), c, m.day * 307 + s))'],
+  ['ground takes', 'living/water.ts', 'Math.max(1, Math.floor((rate * dt) / 3600))', 'Math.floor((rate * dt * (s + 1)) / 3600) - Math.floor((rate * dt * s) / 3600)'],
+  ['scour', 'living/water.ts', 'Math.floor(Math.min(ran[c], 400 * MM) * bare * (Math.min(60, P.steep[c]) / 30))', 'part(Math.min(ran[c], 400 * MM) * bare * (Math.min(60, P.steep[c]) / 30), c, m.day + 727)'],
+  ['silt', 'living/water.ts', 'Math.floor(wants[b] > m.mud[b] * 0.5 ? (v * m.mud[b] * 0.5) / wants[b] : v)', 'part(wants[b] > m.mud[b] * 0.5 ? (v * m.mud[b] * 0.5) / wants[b] : v, c, m.day + 149)'],
+  ['pool soaks', 'living/lying.ts', 'Math.max(1, Math.floor(soaks))', 'part(soaks, c, turn + s)'],
+  ['pool dries', 'living/lying.ts', 'Math.floor((LIVE.drinks * T[c] * light) / 120)', 'part((LIVE.drinks * T[c] * light) / 120, c, m.day + 331)'],
+  ['flesh', 'living/herds.ts', '-Math.min(B.body, Math.ceil((-over * H.grows) / 100))', '-Math.min(B.body, part((-over * H.grows) / 100, B.no, m.day + 17))'],
+  ['grows', 'living/herds.ts', 'Math.floor((over * H.grows) / 100)', 'part((over * H.grows) / 100, B.no, m.day + 17)'],
+  ['dung', 'living/herds.ts', 'Math.floor((green * H.through[0] + straw * H.through[1]) / 100)', 'part((green * H.through[0] + straw * H.through[1]) / 100, B.no, m.day + 5)'],
+  ['green or straw', 'living/herds.ts', 'Math.floor((t * a) / Math.max(1, a + s))', 'part((t * a) / Math.max(1, a + s), c, m.day + 541)'],
+  ['starves', 'living/herds.ts', '1 + Math.floor(B.many / 50)', 'part(B.many / 50, B.no, m.day + 3)'],
+  ['thirsts', 'living/herds.ts', '1 + Math.floor(B.many / 10)', 'part(B.many / 10, B.no, m.day + 7)'],
+  ['rots', 'living/herds.ts', 'Math.ceil((d * Math.min(200, warm[c])) / 15000)', 'part((d * Math.min(200, warm[c])) / 15000, c, m.day + 61)'],
+];

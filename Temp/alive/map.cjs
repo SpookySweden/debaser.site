@@ -1,0 +1,21 @@
+// The piece from straight above, by the laws alone (no drawer): meadow by how high its grass stands, wood, stone, water, one light; paths, herds. node Temp/alive/map.cjs [day] [out.png]
+const path = require('node:path'), { code, land, OUT } = require('./lib.cjs'), { png } = require('../world-ladder/lib.cjs');
+const INK = { tall: [70, 122, 58], mid: [96, 148, 66], short: [168, 184, 96], straw: [190, 176, 104], wood: [28, 68, 58], stone: [124, 118, 116], reed: [92, 112, 62], water: [52, 108, 172], bare: [122, 84, 56], pressed: [118, 140, 72], herd: [250, 244, 224], shade: [22, 26, 40], drink: [240, 120, 60] };
+/** Cells of `per` pixels; `box`: [x, y, wide, high] in cells. */
+function draw(A, l, L, Ys, day, { per = 4, box = [0, 0, 256, 256], herds = [], drinks = false, ways = true } = {}) {
+  const P = l.piece, N = 256, w = box[2] * per, h = box[3] * per, px = new Uint8Array(w * h * 3), S = Ys[0]?.S, wear = ways && Ys.length ? A.wearAt(L, Ys, day) : new Int32Array(N * N), K = l.W.code().LAND;
+  const took = new Map(); for (const Y of Ys) for (const [c, v] of Y.took) took.set(c, v);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const u = box[0] + x / per, v = box[1] + (h - 1 - y) / per, cx = Math.floor(u), cy = Math.floor(v), c = cy * N + cx, s = l.squares[`6/${P.f}/${P.i * 4 + (cx >> 6)}/${P.j * 4 + (cy >> 6)}`], o = (Math.floor((v % 64) * 2) + 4) * 136 + Math.floor((u % 64) * 2) + 4, kind = s.kind[o], wood = (s.cover[o] & 127) > 63;
+    let ink = INK.tall; if (kind >= K.FRESH && kind <= K.DEEP) ink = INK.water; else if (wood) ink = INK.wood; else if (kind === K.ROCK || kind === K.SCREE || kind === K.SOIL || kind === K.SAND) ink = INK.stone; else if (kind === K.MARSH) ink = INK.reed; else if (S) { const g = A.grassAt(P, S, took, c, day); ink = g.high < 7 ? INK.short : S.thirst[day] > 85 && P.wet[c] < 110 ? INK.straw : g.high < 14 ? INK.mid : INK.tall; }
+    const da = (s.h[o + 1] - s.h[o - 1]) / 31, db = (s.h[o + 136] - s.h[o - 136]) / 33, lit = 1 - 0.9 * (da * 0.7 - db * 0.5), m = lit > 1.1 ? 1.16 : lit < 0.82 ? 0.72 : 1; const k = (y * w + x) * 3; for (let q = 0; q < 3; q += 1) px[k + q] = Math.min(255, ink[q] * m);
+    if (wear[c] >= A.LAWS.pressed && ink !== INK.water && ink !== INK.wood) { const f = [u - cx - 0.5, v - cy - 0.5]; let on = 1; for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]) if ((wear[c + a + b * N] ?? 0) >= A.LAWS.pressed) { const t = Math.max(0, Math.min(0.5, (f[0] * a + f[1] * b) / (a * a + b * b))); on = Math.min(on, Math.hypot(f[0] - a * t, f[1] - b * t)); } if (on < (wear[c] >= A.LAWS.bare ? 0.7 : 0.5) / per + 0.12) for (let q = 0; q < 3; q += 1) px[k + q] = (wear[c] >= A.LAWS.bare ? INK.bare : INK.pressed)[q]; }
+  }
+  const at = (u, v) => [Math.floor((u - box[0]) * per), h - 1 - Math.floor((v - box[1]) * per)], dot = (u, v, r, ink) => { const [x0, y0] = at(u, v); for (let y = y0 - r; y <= y0 + r; y += 1) for (let x = x0 - r; x <= x0 + r; x += 1) if (x >= 0 && y >= 0 && x < w && y < h) for (let q = 0; q < 3; q += 1) px[(y * w + x) * 3 + q] = ink[q]; };
+  for (const s of Object.values(l.squares)) for (let k = 0; k < s.lines.length; k += 6) { if (s.lines[k + 4] < 0.8) continue; const ox = (s.i - P.i * 4) * 64, oy = (s.j - P.j * 4) * 64, [a, b, c, d, half] = s.lines.subarray(k, k + 5), n = 1 + Math.ceil(Math.hypot(c - a, d - b) * per), r = half > 5 ? 1 : 0; for (let q = 0; q <= n; q += 1) dot(ox + (a + ((c - a) * q) / n) / 2, oy + (b + ((d - b) * q) / n) / 2, r, INK.water); }
+  if (drinks) for (const c of L.drinks) dot((c % N) + 0.5, Math.floor(c / N) + 0.5, 2, INK.drink);
+  for (const [u, v, r = 1, ink = INK.herd] of herds) { if (r > 0) dot(u + 1 / per, v - 1 / per, r, INK.shade); dot(u, v, r, ink); }
+  return { px, w, h };
+}
+module.exports = { draw, INK };
+if (require.main === module) (async () => { const A = code(), l = await land(A), L = A.placesOf(l.piece), Ys = L.herds.map((h) => A.yearOf(L, h, 1)), day = +(process.argv[2] ?? 200); const herds = Ys.map((Y) => { const p = A.herdAt(L, Y, day, 600); return [p.x + 0.5, p.y + 0.5, 3]; }); const r = draw(A, l, L, Ys, day, { herds, drinks: true }); png(process.argv[3] ?? path.join(OUT, `map-${day}.png`), r.px, r.w, r.h); })();

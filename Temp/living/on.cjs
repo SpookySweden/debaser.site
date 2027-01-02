@@ -1,0 +1,5 @@
+// The bench's switches, turned in the files themselves on a computer that is thrown away after (never at home): rivers by their water, the trees without the country, woods closed. node Temp/living/on.cjs
+const fs = require('node:fs'), path = require('node:path'), T = path.join(__dirname, '..', '..', 'app/lib/backdrops/starfieldplus/terrain'); if (!process.env.FLEET) throw new Error('only on a computer of the fleet: it changes files');
+const WATER = process.argv.includes('--water') ? [['round/water-law.ts', 'WATER_ON: boolean = false', 'WATER_ON: boolean = true']] : []; // (--water: the drawer's own water, and not the pure colour the bench paints over)
+for (const [f, a, b] of [...WATER, ['living/living-switch.ts', 'LIVING_ON: boolean = false', 'LIVING_ON: boolean = true'], ['round/crown-switch.ts', 'ALONE: boolean = false', 'ALONE: boolean = true'], ['metre/lists.ts', 'on: false, come: 1.7', 'on: true, come: 1.7']]) { const p = path.join(T, f), t = fs.readFileSync(p, 'utf8'); if (t.split(a).length !== 2) throw new Error(`not once in ${f}`); fs.writeFileSync(p, t.replace(a, b)); }
+console.log('switches on');
