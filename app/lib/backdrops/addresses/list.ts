@@ -6,6 +6,7 @@ export { galaxies } from './galaxies';
 export { gas } from './gas';
 export { holes } from './holes';
 export { living } from './living';
+export { life } from './life';
 export { lookback } from './lookback';
 export { nebulae } from './nebulae';
 export { onetime } from './onetime';

@@ -56,6 +56,8 @@ import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
 import { drawHomeShow, homeShowOf, showReadings, takeShow, withLife, type ShowAsk } from './home-show-sky';
+import { drawLife, lifeHears, lifeReadings, lifeStep, withLifeWords } from './life-live';
+import { LIFE } from './life-switch';
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
@@ -1622,6 +1624,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     if (state.rung === 'galaxy' && !isWithin(state)) fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     if (state.rung === 'galaxy' || state.rung === 'in') joinSuns(galaxy, state.seed, sunsFate(state), shareNow(state.cosmos, values));
     ownSun(state, values);
+    lifeStep(galaxy);
     if (NEBULAE.on && !isAlone(state) && (state.rung === 'galaxy' || state.rung === 'in')) joinNebulae(galaxy, shareNow(state.cosmos, values), state.seed === HOME_SEED, state.phase?.life ? fateOf(state.phase.life.fate) : null);
     if (state.rung === 'galaxy') sparkleNow(state, galaxy, values, false);
     // (Not in the frame a dive makes it in: `renderOmega`.)
@@ -1810,6 +1813,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.seed === HOME_SEED) drawHomeGuide(state, galaxy, pixels, palette, env);
   // HOME's LIFE and ENTROPY keys (`home-show-sky.ts`).
   if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
+  // LIFE SEEN FROM AFAR: its marks (`life-live.ts`), once one is all the way in.
+  if (LIFE.on && state.rung === 'galaxy') drawLife(galaxy, scaleOf(state) >= 2, typeof gv.systems === 'number' ? Math.round(gv.systems) : galaxy.systems.length, (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   groundLook(galaxy, env.still === true);
   const post = there >= 1 ? postAsked(state, gv) : null;
@@ -2084,6 +2089,8 @@ let stillRoll = 0;
 const DEEDS = /^(nova|hole|shower|clear|edit|add|throw|pull)/;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   if (action.startsWith(DEVICE_WORD)) return deviceHears(state, action, values, env);
+  // LIFE SEEN FROM AFAR (`?life=1`), told by the page on a timer: never a touch.
+  if (lifeHears(action)) return;
   if (PACE.on && DEEDS.test(action)) {
     didDeed((CYCLICAL_CLOCK.real() - CYCLE_EPOCH) / 1000);
     if (SHARED.on && !state.cosmos.root.sandbox.clock.own) SHARED.deed = true;
@@ -2551,6 +2558,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     if (scaleOf(state) === 3) out.push(...groundReadings(galaxy));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
+    if (LIFE.on) out.push(...lifeReadings(galaxy, Number(galaxyValues(state, values).systems) || galaxy.systems.length));
     if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') out.push(...showReadings(state, showAsk(state, galaxy, galaxyValues(state, values), values)));
   }
   // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL). None once
@@ -3210,7 +3218,7 @@ export const omegaEngine: Engine<OmegaState> = {
     if (saysName(state.galaxy, bodyUnder(state.galaxy, x, y))) return null;
     // (A sun or a world that has come under the hand since is what lies there now.)
     const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) ?? lightWords(state, state.galaxy, x, y, values, env);
-    return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
+    return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : withLifeWords(state.galaxy, LIFE.on ? bodyUnder(state.galaxy, x, y) : null, words);
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];

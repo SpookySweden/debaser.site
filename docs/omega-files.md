@@ -370,6 +370,21 @@ The same universe again from its start, with one cause changed: the same web, an
 
 Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
 
+## Life seen from afar (`?life=1`)
+A world is bare until its life comes, greens, and goes bare again when its sun swells: by its own sun's book, never by a number given. Off without the address: no word, no mark, no cell changed.
+
+| File | What |
+|---|---|
+| `../../life/where.ts` | what life needs (light, air, water, enough of it mild, time) and its dates. Pure |
+| `../../life/worlds.ts` | THE ONE SHAPE of a living world (`LivingWorld`): when it stirs, greens, is over, or why it never lives; `stageOf`, `greenOf`, `seaOf`, `whyOf` at an age. Pure. Whoever lives there is hung on its `id` |
+| `life-switch.ts`, `../addresses/life.ts` | the switch, its words to the sky, the corner's line |
+| `life-live.ts` | the sky's half: a galaxy's worlds out of its book, the hover's words, the counts, the marks (a map's, put away by the corner's key) |
+| `../starfieldplus/terrain/alive.ts` | what the ground is told (`TerrainState.alive`: undefined where nobody asks), what lies bare under each living kind, a world's inks till its life comes |
+| `../starfieldplus/terrain/alive-land.ts` | each spot's turn, by height, kind and patches of chance; written into the tiles' own kinds, so an edge of green moves over the land |
+
+To be told how far a world has grown, ask `alive(system, planet)` on the drawing thread when one comes to it; it is set anew each step. The new land does not ask yet: with `?land=1` a bare world is still green there.
+Proof: `Temp/check-omega-life.cjs` (`--plants`); pictures `Temp/LIFE/stills.cjs`; the count of worlds `Temp/LIFE/census.cjs`; in a browser `scripts/drive-omega-life-key.cjs`.
+
 ## One system that outlives its universe (THE DEVICE, `?device=1`)
 
 In SANDBOX alone, kept in that browser alone (`localStorage`, `debaser.omega.device.v1`). The address opens SANDBOX with the device's row; without it no key, no word, and the sky waits for a word that never comes. The shell is held up

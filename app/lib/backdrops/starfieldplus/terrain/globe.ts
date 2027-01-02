@@ -35,7 +35,7 @@ import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
+import { GLOWS, LAND_COLOURS, SOFT_AT, TONES, huedPaletteOf, mixBelts, paletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -47,6 +47,8 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
+import { aliveOf, inkStep, rockInks, type Alive } from './alive';
+import { growLand } from './alive-land';
 import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { CLOUD_DAY, CLOUD_DEEP, CLOUD_ONE, DOTS_UP, LEVEL_BY, ONE_DOTS, ONE_LIGHT, REACH_BY, SLOPES, STEP_BY, STEP_FINE, STILL, airInk, airLeast, airTables, cloudFrame, cloudStep, dotsFrame, oneInks, oneShare } from './one-light';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
@@ -90,6 +92,8 @@ type Seen = {
 };
 
 export type TerrainState = {
+  /** How far what grows on a planet has come up by now (`alive.ts`); unset: all of it. */
+  alive?: Alive;
   seen: Map<string, Seen>;
   /** The universe's bodies (bodies.ts), made the first time a world is asked for. */
   bodies: SystemBodies[] | null;
@@ -762,15 +766,18 @@ const heatHere = (w: World, v: GlobeView): number | undefined => (!BY_SUN.on || 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
   const heat = heatHere(w, v);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}:${heat ?? ''}`;
+  // (Rock by cause, with that switch on, is a bare world's true colour: no plain rock in its place.)
+  const coming = heat === undefined ? inkStep(aliveOf(ts.alive, w.key)) : undefined;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}:${heat ?? ''}${coming === undefined ? '' : `:${coming}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
   const read = w.read;
   const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near, heat ?? null), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near, heat ?? null));
-  const pal = inkedOf(false);
-  const palNear = inkedOf(true);
+  const grownOf = (near: boolean): Uint32Array => (v.inks === undefined ? rockInks(inkedOf(near), coming, () => paletteOf(w, v.palette, inks, LAND_COLOURS.mode, near, null)) : inkedOf(near));
+  const pal = grownOf(false);
+  const palNear = grownOf(true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
@@ -2336,6 +2343,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming || lift !== null ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // LIFE SEEN FROM AFAR: this ground as far grown as life has come over it; a view held at rest is taken anew for it.
+  if (!warming && growLand(wt, aliveOf(ts.alive, w.key))) ts.rest = undefined;
   // FIRE AND TIME: the land's past, worked out in a helper for where the view stands (nothing of it is drawn yet).
   if (GROWN_FIRE.on && w.grown && !warming && ts.whole !== true && now.camera !== undefined) firePast.now?.look(w, wt.rivers, now.camera.px, now.camera.py, now.camera.pz, now.airClock ?? now.clock, (now.now ?? now0)() / 1000);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
