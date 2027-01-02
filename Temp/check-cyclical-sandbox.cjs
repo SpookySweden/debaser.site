@@ -695,10 +695,12 @@ function straight(sim, v = low) {
     assert.equal(S.AUTO.level, 0, 'fast frames over the first five seconds leave AUTO at HIGH');
     // 6b. THE DOTS GO FIRST: late pictures make them one size larger, once, with every galaxy kept; only what is late even so loses galaxies; they never go back.
     const grown = (v) => S.AUTO.dots && N.mayGrow(v);
+    // (One in four late: a fifth of the beats. Over a third is plain: below.)
+    const LATE = (k) => (k % 4 === 0 ? 20 : 12);
     S.resetAuto();
-    let g = run(20, 34, values);
+    let g = run(LATE, 34, values);
     assert.ok(!S.AUTO.dots, 'a sky still getting ready: the dots stay');
-    g = run(20, 3, values, g);
+    g = run(LATE, 3, values, g);
     assert.ok(grown(values) && S.AUTO.level === 0, 'late pictures: the dots one size larger, and every galaxy kept');
     g = run(12, 300, values, g);
     assert.ok(grown(values) && S.AUTO.level === 0, 'in time now: they stay so (never back while one looks), and no galaxy goes');
@@ -706,10 +708,10 @@ function straight(sim, v = low) {
     assert.ok(grown(values) && S.AUTO.level === 0, 'however quick it is now');
     S.resetAuto();
     // (Just past the window's end: the new grid's own time begins there.)
-    g = run(20, 35.3, values);
-    run(20, 34, values, g);
+    g = run(LATE, 35.3, values);
+    run(LATE, 34, values, g);
     assert.equal(S.AUTO.level, 0, 'the new grid gets ready in its turn before anything is judged');
-    run(20, 3, values, g);
+    run(LATE, 3, values, g);
     assert.equal(S.AUTO.level, 1, 'late even with larger dots: now fewer galaxies, the last way out');
     S.resetAuto();
     run(20, 60, { ...values, detail: 'high' });
@@ -718,6 +720,26 @@ function straight(sim, v = low) {
     run(20, 120, { ...values, detail: 'high' });
     assert.ok(S.AUTO.dots && S.AUTO.level === 0, 'unless it is let grow for HIGH too: then the dots alone');
     N.ON_HIGH.on = false;
+    // Plain at once: over a third of the beats missed for five seconds, once the sky's first five are over.
+    S.resetAuto();
+    g = run(20, 9, values);
+    assert.ok(!S.AUTO.dots, 'the first seconds of a sky, and a window not yet full: the dots stay');
+    g = run(20, 2, values, g);
+    assert.ok(grown(values) && S.AUTO.level === 0, 'every picture late for five seconds: the dots grow without waiting for the sky to be ready');
+    S.resetAuto();
+    run((k) => (k < 145 ? 20 : 12), 60, values);
+    assert.ok(!S.AUTO.dots, 'late only in its first five seconds: the dots stay');
+    // What the page remembers: they begin grown, and the next step is the last way out; told to ask anew, all is judged from the start.
+    S.resetAuto();
+    S.tellDots(true);
+    g = run(LATE, 34, values);
+    assert.ok(grown(values) && S.AUTO.level === 0, 'begun grown, and the sky gets ready');
+    run(LATE, 3, values, g);
+    assert.equal(S.AUTO.level, 1, 'late even so: fewer galaxies');
+    S.tellDots(true);
+    assert.equal(S.AUTO.level, 1, 'told again what it knows: nothing changes');
+    S.tellDots(false);
+    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'another window: judged anew, with every galaxy');
     // (Fewer galaxies is another universe: none goes while the picture keeps up with the screen. It went at 8 ms until 2 January 2027.)
     S.resetAuto();
     run(14, 60);

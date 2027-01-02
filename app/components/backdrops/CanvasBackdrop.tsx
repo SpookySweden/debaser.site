@@ -6,7 +6,8 @@ import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
-import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
+import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
+import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
@@ -197,8 +198,20 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // OMEGA's AUTO, its last step near something (`../../lib/backdrops/cyclical/auto-near.ts`): dots one size bigger while its readings ask for
     // it. Nothing is written to the settings.
     let said: readonly Reading[] = [];
-    const readings = (list: readonly Reading[]) => (said = list);
-    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null));
+    // (On the whole map it is remembered in this browser for the window's size, and the next visit begins so: `dots-kept.ts`.)
+    let size: readonly [number, number] = [window.innerWidth, window.innerHeight];
+    let kept = engine.id === 'cyclical' && dotsKept(...size);
+    /** When the sky was last told (ms): a reading still on its way from before it is not of this window. */
+    let toldAt = 0;
+    const readings = (list: readonly Reading[]) => {
+      said = list;
+      if (engine.id === 'cyclical' && !kept && performance.now() - toldAt > 1_500 && list.some((each) => each.id === AUTO_DOTS && each.value === MAP_DOTS)) {
+        keepDots(...size);
+        kept = true;
+      }
+      return list;
+    };
+    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null, kept));
     let cell = cellNow();
     let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
     let state: State | null = null;
@@ -367,7 +380,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         settle();
       });
     };
+    const sayDots = () => {
+      if (engine.id !== 'cyclical') return;
+      toldAt = performance.now();
+      if (thread !== null) tell({ type: 'action', name: dotsTold(kept) });
+      else if (state !== null) engine.action?.(state, dotsTold(kept), values, env);
+    };
     build();
+    sayDots();
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -565,7 +585,19 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     window.addEventListener('pointerup', releaseAnywhere, { capture: true, passive: true });
     window.addEventListener('pointercancel', releaseAnywhere, { capture: true, passive: true });
     window.addEventListener('keydown', releaseAnywhere, { capture: true, passive: true });
-    window.addEventListener('resize', build);
+    // A window of another size is another picture to work out: what is known of that size, or judged anew.
+    const resized = () => {
+      const now = [window.innerWidth, window.innerHeight] as const;
+      if (engine.id === 'cyclical' && !sameSize(size, now)) {
+        size = now;
+        kept = dotsKept(...now);
+        said = [];
+        sayDots();
+        cell = cellNow();
+      }
+      build();
+    };
+    window.addEventListener('resize', resized);
 
     let frame = 0;
     let last = performance.now();
@@ -726,7 +758,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('pointerup', releaseAnywhere, { capture: true });
       window.removeEventListener('pointercancel', releaseAnywhere, { capture: true });
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });
-      window.removeEventListener('resize', build);
+      window.removeEventListener('resize', resized);
       setBackdropMeters([]);
       line?.remove();
       if (hourly !== null) {

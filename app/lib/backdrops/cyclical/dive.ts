@@ -65,7 +65,7 @@ import { BY_EDGE } from './drawing-in';
 import { mapSpread, massPlace, trueRails } from './drawing-out';
 import { lightAt, lightOf, ONE_LIGHT } from './one-light';
 import type { MarkOut } from '../marks';
-import { AUTO_DOTS, mayGrow, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
+import { AUTO_DOTS, MAP_DOTS, mayGrow, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -98,7 +98,8 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { tellDots, allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { DOTS_TOLD, dotsTold } from './dots-kept';
 import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
 import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
 import { thenOf } from './looking-back';
@@ -897,7 +898,7 @@ function frameDone(state: OmegaState, values: Values): void {
 function paceReadings(values: Values): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
   // AUTO's last step near something, and its first on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
-  if (mayGrow(values) && (NEAR_WATCH.dot || AUTO.dots)) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
+  if (mayGrow(values) && (NEAR_WATCH.dot || AUTO.dots)) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: AUTO.dots ? MAP_DOTS : 1, most: MAP_DOTS, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
 }
@@ -2029,6 +2030,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
+  // (The page's word on the dots: no touch either.)
+  if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
   if (action === MAP_ON) {
     if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
