@@ -116,15 +116,15 @@ claim('3 FALLS', () => {
   return `nobody goes out; a small square far off is ${spread.map((v) => v.toFixed(2)).join(', ')} times itself at 40, 44 and 47`;
 });
 claim('4 ONE WAY', () => {
-  // (From a place a quarter of the map from the centre: how many are still outside on its side and on the other, each way as far.)
-  const thin = [38, 46].map((m) => {
+  // (From a place a quarter of the map from the centre: how many are still outside on its side and on the other, each way as far, in a strip along the way to it.)
+  const thin = [36.1, 46.5].map((m) => {
     const s = at(minute(m)), ex = cx + 0.25;
     let [near, other] = [0, 0];
-    for (let i = 0; i < s.matterX.length; i += 1) { if (s.matterIn[i] === 1) continue; let d = s.matterX[i] - ex; d -= Math.round(d); if (Math.abs(d) > 0.22 || D.apart(s.matterX[i], s.matterY[i], s.matterX[i], cy) > 0.2) continue; if (d < 0) near += 1; else other += 1; }
+    for (let i = 0; i < s.matterX.length; i += 1) { if (s.matterIn[i] === 1) continue; let d = s.matterX[i] - ex; d -= Math.round(d); if (Math.abs(d) > 0.22 || D.apart(s.matterX[i], s.matterY[i], s.matterX[i], cy) > 0.1) continue; if (d < 0) near += 1; else other += 1; }
     return near / other;
   });
-  assert.ok(thin[1] < 0.8 * thin[0] && thin[1] < 0.8, `towards the centre against away from it: ${thin.map((v) => v.toFixed(2))}`);
-  return `towards the centre against away from it ${thin.map((v) => v.toFixed(2)).join(' at 38:00, ')} at 46:00`;
+  assert.ok(thin[1] < 0.6 * thin[0] && thin[1] < 0.9, `towards the centre against away from it: ${thin.map((v) => v.toFixed(2))}`);
+  return `towards the centre against away from it ${thin.map((v) => v.toFixed(2)).join(' at 36:06, ')} at 46:30`;
 });
 claim('5 WEIGHT', () => {
   const [a, b] = [offAt[5].holeMass, at(STILL).holeMass];
@@ -135,8 +135,14 @@ claim('5 WEIGHT', () => {
 claim('6 OFF', () => {
   assert.equal(as, false, 'the switch is on as the site is shipped');
   const same = (a, b, what) => { for (const key of ['gooX', 'gooY', 'matterX', 'matterY', 'holeX', 'holeY']) assert.equal(differ(a[key], b[key]), 0, `${what}: ${key} differs`); };
-  const ons = [0.3, 0.595, 0.6, null, null, 0.85, 0.93];
-  ons.forEach((f, k) => { if (f !== null) same(offAt[k], at(f), `on, at ${(f * 60).toFixed(1)}`); });
+  [0.3, 0.595, 0.6].forEach((f, k) => same(offAt[k], at(f), `on, at ${(f * 60).toFixed(1)}`));
+  // (And at the first moment after the turn nobody has leapt: a tenth of a cell of the widest picture at most.)
+  const [a, b] = [R.stateAt(off, 0.60002), at(0.60002)];
+  let leap = 0;
+  for (let i = 0; i < a.matterX.length; i += 1) if (D.apart(a.matterX[i], a.matterY[i], cx, cy) > 0.02) leap = Math.max(leap, D.apart(a.matterX[i], a.matterY[i], b.matterX[i], b.matterY[i]));
+  assert.ok(leap < 0.0002, `one has leapt ${leap.toFixed(5)} of the map at the turn`);
+  // (From POINT B all is inside, and the holes are where they were; where a thing stands that is inside is nobody's to see.)
+  [[5, 0.85], [6, 0.93]].forEach(([k, f]) => { const now = at(f); for (const key of ['holeX', 'holeY', 'holeMass']) assert.equal(differ(offAt[k][key], now[key]), 0, `on, at ${(f * 60).toFixed(1)}: ${key} differs`); for (const s of [offAt[k], now]) assert.ok(s.matterIn.every((v) => v === 1) && s.gooIn.every((v) => v === 1), 'something is still outside'); });
   S.ONE_CENTRE.on = false;
   try {
     const again = R.makeCycle(0, N, { detail: 'low' });

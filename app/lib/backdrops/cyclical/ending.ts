@@ -22,10 +22,12 @@ import { H, LAST_SWALLOW, W } from './rails';
 /** The table: a quarter of the map about the centre (the other three are its mirror images), and so many steps of pull. */
 const [COLS, ROWS, STEPS, MOST] = [33, 17, 64, 1.1];
 const NODES = COLS * ROWS;
+/** And the finer one of when the dark is at each place. */
+const [DATE_COLS, DATE_ROWS] = [97, 49];
 const SERIES = 900;
 type Law = {
   of: string;
-  /** For each step and place: how far off it is then, squared (below 0: fallen in so long ago), and how far it has turned aside on its way. */
+  /** For each step and place: how much less far off it is then than at the turn, both squared (so that nothing is moved by the table's own coarseness: at the turn it is nothing; more than all of it: fallen in so long ago), and how far it has turned aside on its way. */
   off: Float64Array;
   turn: Float64Array;
   /** By even steps from the turn to POINT B: how much pull there has been, and how far the dark reaches. */
@@ -56,14 +58,14 @@ function pullAt(x: number, y: number, out: [number, number]): void {
 }
 
 /** A table of the quarter read at a place in it, straight between its nodes. */
-function readAt(table: Float64Array, from: number, x: number, y: number): number {
-  const u = Math.min(COLS - 1, (x / (W / 2)) * (COLS - 1));
-  const v = Math.min(ROWS - 1, (y / (H / 2)) * (ROWS - 1));
-  const c = Math.min(COLS - 2, u | 0);
-  const r = Math.min(ROWS - 2, v | 0);
+function readAt(table: Float64Array, from: number, x: number, y: number, cols = COLS, rows = ROWS): number {
+  const u = Math.min(cols - 1, (x / (W / 2)) * (cols - 1));
+  const v = Math.min(rows - 1, (y / (H / 2)) * (rows - 1));
+  const c = Math.min(cols - 2, u | 0);
+  const r = Math.min(rows - 2, v | 0);
   const [a, b] = [u - c, v - r];
-  const k = from + r * COLS + c;
-  return (table[k] * (1 - a) + table[k + 1] * a) * (1 - b) + (table[k + COLS] * (1 - a) + table[k + COLS + 1] * a) * b;
+  const k = from + r * cols + c;
+  return (table[k] * (1 - a) + table[k + 1] * a) * (1 - b) + (table[k + cols] * (1 - a) + table[k + cols + 1] * a) * b;
 }
 
 function lawNow(): Law {
@@ -79,7 +81,7 @@ function lawNow(): Law {
     let [x, y, far] = [x0, y0, x0 * x0 + y0 * y0];
     let aside = 0;
     for (let k = 0; k <= STEPS; k += 1) {
-      off[k * NODES + i] = far;
+      off[k * NODES + i] = far - (x0 * x0 + y0 * y0);
       turn[k * NODES + i] = aside;
       for (let left = step; left > 0; ) {
         // (Near the centre a fall is the plain one: the square of how far off it is goes down evenly. So it goes on past the centre, and the table stays smooth there.)
@@ -98,7 +100,7 @@ function lawNow(): Law {
       }
     }
   }
-  const made: Law = { of, off, turn, drawn: new Float64Array(SERIES + 1), reach: new Float64Array(SERIES + 1), taken: new Float64Array(SERIES + 1), date: new Float64Array(NODES) };
+  const made: Law = { of, off, turn, drawn: new Float64Array(SERIES + 1), reach: new Float64Array(SERIES + 1), taken: new Float64Array(SERIES + 1), date: new Float64Array(DATE_COLS * DATE_ROWS) };
   // How much has gone in, by places spread evenly.
   const [wide, tall] = [48, 24];
   const start = Float64Array.from({ length: wide * tall * 2 }, (_, j) => ((j % 2 === 0 ? ((j >> 1) % wide) + 0.5 : Math.floor((j >> 1) / wide) + 0.5) / (j % 2 === 0 ? wide : tall)) * (j % 2 === 0 ? W / 2 : H / 2));
@@ -124,8 +126,8 @@ function lawNow(): Law {
     made.reach[k] = reach;
     made.taken[k] = taken;
   }
-  for (let i = 0; i < NODES; i += 1) {
-    const [x, y] = [((i % COLS) / (COLS - 1)) * (W / 2), (Math.floor(i / COLS) / (ROWS - 1)) * (H / 2)];
+  for (let i = 0; i < DATE_COLS * DATE_ROWS; i += 1) {
+    const [x, y] = [((i % DATE_COLS) / (DATE_COLS - 1)) * (W / 2), (Math.floor(i / DATE_COLS) / (DATE_ROWS - 1)) * (H / 2)];
     let [lo, hi] = [0, SERIES];
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
@@ -142,7 +144,7 @@ function offAt({ off }: Law, drawn: number, x: number, y: number): number {
   const u = (drawn / MOST) * STEPS;
   const k = Math.min(STEPS - 1, u | 0);
   const a = readAt(off, k * NODES, x, y);
-  return a + (readAt(off, (k + 1) * NODES, x, y) - a) * (u - k);
+  return x * x + y * y + a + (readAt(off, (k + 1) * NODES, x, y) - a) * (u - k);
 }
 const along = (series: Float64Array, f: number): number => {
   const u = Math.min(1, Math.max(0, (f - WIDTH.turn) / (STILL_FROM - WIDTH.turn))) * SERIES;
@@ -157,7 +159,7 @@ export const reachAt = (f: number): number => (f <= WIDTH.turn ? 0 : along(lawNo
 /** How much of everything is in the dark at `f`, 0 to 1. */
 export const takenAt = (f: number): number => (f <= WIDTH.turn ? 0 : along(lawNow().taken, f));
 /** When the dark is at what stood (`dx`, `dy`) off the centre at the turn, the short way round: a share of the cycle. */
-export const centreDate = (dx: number, dy: number): number => WIDTH.turn + readAt(lawNow().date, 0, Math.abs(dx), Math.abs(dy));
+export const centreDate = (dx: number, dy: number): number => WIDTH.turn + readAt(lawNow().date, 0, Math.abs(dx), Math.abs(dy), DATE_COLS, DATE_ROWS);
 
 /** Where everything falls to at one moment: the table of that moment alone, and the centre. */
 export type Flow = { f: number; of: string; off: Float64Array; turn: Float64Array };
@@ -189,7 +191,7 @@ export function fallTo(flow: Flow, cx: number, cy: number, x: number, y: number)
   dx -= W * Math.round(dx / W);
   dy -= H * Math.round(dy / H);
   const far = dx * dx + dy * dy;
-  const off = readAt(flow.off, 0, Math.abs(dx), Math.abs(dy));
+  const off = far + readAt(flow.off, 0, Math.abs(dx), Math.abs(dy));
   if (!(off > 0) || far === 0) {
     FELL.x = cx;
     FELL.y = cy;
@@ -220,8 +222,8 @@ export function fallMany({ off, turn }: Flow, cx: number, cy: number, xs: Float3
     const b = v - r;
     const [k00, k10, k01, k11] = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
     const k = r * COLS + c;
-    const left = off[k] * k00 + off[k + 1] * k10 + off[k + COLS] * k01 + off[k + COLS + 1] * k11;
     const far = dx * dx + dy * dy;
+    const left = far + off[k] * k00 + off[k + 1] * k10 + off[k + COLS] * k01 + off[k + COLS + 1] * k11;
     let x = cx;
     let y = cy;
     if (left > 0 && far > 0) {
