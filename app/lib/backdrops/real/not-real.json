@@ -19,6 +19,16 @@
     "LEAP",
     "LIGHT",
     "ROWS"
+   ],
+   "look": [
+    "ANY_SUN.turning.ends",
+    "ANY_SUN.turning.from",
+    "ANY_SUN.turning.most",
+    "ANY_SUN.turning.open"
+   ],
+   "ms": [
+    "RISES",
+    "SOON"
    ]
   },
   "app/lib/backdrops/cyclical/book.ts": {
@@ -164,6 +174,11 @@
     "FLY.places",
     "FLY.steps",
     "SOFT2"
+   ],
+   "look": [
+    "POINTER.arm",
+    "POINTER.gap",
+    "POINTER.out"
    ]
   },
   "app/lib/backdrops/cyclical/edit-model.ts": {
@@ -212,6 +227,9 @@
     "UNITS_OF.density[][]",
     "UNITS_OF.gravity[][]",
     "UNITS_OF.year[][]"
+   ],
+   "look": [
+    "MOST_HOSTS"
    ]
   },
   "app/lib/backdrops/cyclical/fate.ts": {

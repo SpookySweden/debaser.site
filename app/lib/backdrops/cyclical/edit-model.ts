@@ -1331,7 +1331,7 @@ function reachesTo(state: EditState, b: EditBody): number {
 /** How far from `host` world `b` is set to go round it: clear of the moons and rings of both. */
 const standOff = (state: EditState, b: EditBody, host: EditBody): number => 1.2 * (reachesTo(state, host) + reachesTo(state, b));
 /** The share of the space round a world where it outpulls its sun (its Hill radius) that what goes round it the way it goes itself can keep to for good. */
-const KEEPS = 0.49;
+const KEEPS = 0.49; /* REAL D17 */
 /** How many times as heavy a world has to be to hold another: nearer alike, neither goes round the other. */
 const HEAVIER = 2;
 /** How many heavier worlds are offered. */
