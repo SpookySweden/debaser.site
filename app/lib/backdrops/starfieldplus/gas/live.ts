@@ -167,6 +167,11 @@ export const HOLDS = { from: 4, full: 16, quick: 6, creep: 0.05, goes: 3, on: 0.
 const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
 /** How large the world one goes to stood in the last picture. */
 const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
+/** While a flight is held so, or was: by how much of itself the ball may grow in this picture, as a logarithm, however the flight brings it nearer (null: it was not held). `waits`: the air isn't here yet. */
+export function gasGrows(state: StarState): { most: number; waits: boolean } | null {
+  const has = state.visit === null ? undefined : SLOWED.get(state.visit);
+  return has === undefined || has.waited === 0 ? null : { most: has.grow / 60, waits: has.grow < HOLDS.goes };
+}
 /** The share of its pace the flight goes on by in this step. */
 export function gasPace(state: StarState): number {
   const { visit, clock } = state;

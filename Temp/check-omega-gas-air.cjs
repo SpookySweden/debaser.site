@@ -71,8 +71,8 @@ const start = RINGS.ringThread.start; RINGS.ringThread.start = () => { const it 
 const w = P.open(W, H), px = new Uint32Array(W * H);
 const pic = (state) => { did = {}; clock += 1; const { made = 0, maps = 0 } = TOPS.LAID ?? {}; threads(state); world.run(w, state, 1); SEE.seeThrough(w.values); px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); SEE.seeThrough(null); const l = TOPS.LAID; if (l && l.made + l.maps > made + maps) add('a kernel laid out', Math.min(1, l.made - made + l.maps - maps)); return heavy(); };
 const must = (n, ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}: ${what}`); process.exit(ok ? 0 : 1); };
-// (6 to 10 are of an air that isn't waited for: it comes over a large ball.)
-if (LIVE.HOLDS && ['6', '7', '8', '9', '10'].includes(only)) LIVE.HOLDS.most = 0;
+// (2 is of when the air is ordered, 6 to 10 of one that isn't waited for: it comes over a large ball.)
+if (LIVE.HOLDS && ['2', '6', '7', '8', '9', '10'].includes(only)) LIVE.HOLDS.most = 0;
 const state = w.make(); for (let n = 0; n < 20; n += 1) pic(state);
 if (only === '11') {
   if (PLANT === 'in-sight') LIVE.HOLDS.most = 0;
