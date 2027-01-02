@@ -5,7 +5,7 @@ const own = L.engine((file, text) => (file.replace(/\\/g, '/').endsWith('cyclica
 const B = own.lib('cyclical/one-hole-map.ts'), O = own.lib('cyclical/one-hole.ts'), { FIRE } = own.lib('cyclical/own-fire.ts'), { roomAt, RING } = O;
 O.ONE_HOLE.on = true; own.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
 const luma = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255), colour = (p) => { const v = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255], t = Math.max(...v); return t === 0 ? 0 : (t - Math.min(...v)) / t; };
-const WAYS = [['no light going out', 0.67, 0.8, 0], ['first', 0.67, 0.8, 0.75], ['climb less', 0.55, 0.8, 0.75], ['lift more', 0.67, 1, 0.75], ['lift less', 0.67, 0.6, 0.75], ['second', 0.8, 1, 0.75]];
+const WAYS = [['lift 2.4', 0.67, 2.4, 0.75], ['lift 4', 0.67, 4, 0.75], ['lift 6', 0.67, 6, 0.75], ['lift 4, climb .75', 0.75, 4, 0.75], ['lift 4, alone', 0.67, 4, 0]];
 for (const [q, [N, f, zoom]] of [[3950, 0.55, 6], [505, 0.6, 3], [3950, 0.5, 1]].entries()) {
   if (q % parts !== part) continue;
   const from = own.moment(N, f, 10), E = own.V.surveyEngine, epoch = own.C.CYCLE_EPOCH; let pulse = 0;

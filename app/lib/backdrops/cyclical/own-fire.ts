@@ -8,9 +8,9 @@ import { HEATED } from './one-hole';
  */
 export const FIRE = {
   /** How far up the run (0 to 1) at the most; less for who is at its end already. */
-  climb: 0.8,
-  /** How much of what is missing to its full light comes back. */
-  lift: 1,
+  climb: 0.67,
+  /** How much of its light comes back to a dim one: were it ever so dim so many times as much, less one; who has more of it has less to gain, so that two never become one. */
+  lift: 4,
   /** How much lighter all else is, were it ever so dark: so many times as bright, less one. What is bright already has less room, and grows by less, so that two inks never become one. */
   gain: 2.4,
   /** The brightest pales by this share toward white at the most; what is darker by less. */
@@ -68,7 +68,8 @@ export function hotter(ink: number, much: number, ground = 0): number {
   const off = Math.abs(b - light * onRun(run, s, 16)) / r / FIRE.off;
   if (off >= 1) return own;
   const up = s + FIRE.climb * much * (1 - s) * (0.5 + s);
-  const lit = light + (1 - light) * FIRE.lift * much;
+  const more = FIRE.lift * much;
+  const lit = (light * (1 + more)) / (1 + light * more);
   const to = (was: number, by: number): number => held(lit * onRun(run, up, by) + was - light * onRun(run, s, by));
   return mix(pixel(to(r, 0), to(g, 8), to(b, 16)), own, off);
 }
