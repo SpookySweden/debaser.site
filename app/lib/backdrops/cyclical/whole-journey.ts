@@ -103,8 +103,8 @@ const inHour = (minute: number): boolean => minute >= SEEN.web && minute < SEEN.
 const matterNow = ({ bodies: { here, cloth } }: Out, n: number): { off: readonly [number, number] } | null => (cloth?.n === n ? cloth : here?.n === n ? here : null);
 /** Whether there is something to stand outside of: the web's own hours need the body of this universe, the others the map's picture alone. */
 const stands = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || !(out.bodies.failed && out.bodies.asked === state.cosmos.n);
-/** Whether all that is to be seen now is here. */
-const readyNow = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || matterNow(out, state.cosmos.n) !== null;
+/** Whether all that is to be seen now is here, and somebody to draw it: the cloth wants the card. */
+const readyNow = (state: OmegaState, out: Out): boolean => !inHour(minuteOf(state)) || out.bodies.here?.n === state.cosmos.n || (out.bodies.cloth?.n === state.cosmos.n && out.drawer?.state === 'card');
 
 export function chartOf(state: OmegaState, env: EngineEnv): Chart {
   const { x0, y0, bw, bh } = fitBox(env.w, env.h, env.solids);
