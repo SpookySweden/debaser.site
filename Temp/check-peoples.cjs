@@ -24,7 +24,7 @@ const PLANTS = {
   'front-in-the-dark': [3, `${G}history.ts`, 'open: dark ? -1 : fronts.length });\n    if (!dark) fronts.push(', 'open: fronts.length });\n    fronts.push('],
   'guilt-off': [4, `${G}choose.ts`, 'return wrong * (to === null ? 1 : 1 + opinion(f, to) / 20);', 'return 0 * wrong;'],
   'young-by-lot': [4, `${G}choose.ts`, "  pickBest(options, BRAIN.topWindow, BRAIN.topMost, roll(s, f))?.do();\n}", '  options[Math.floor(roll(s, f) * options.length)].do();\n}'],
-  'war-by-the-clock': [5, `${G}choose.ts`, "['hunger', des * gain * 1.2, f.hunger],", "['hunger', s.year % 30_000 < 3_000 ? 3 : 0, f.hunger],"],
+  'war-by-the-clock': [5, `${G}choose.ts`, "['hunger', Math.max(des * 1.2, short ? clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * 1.1 : 0) * gain, -3],", "['hunger', s.year % 30_000 < 3_000 ? 3 : 0, -3],"],
   'a-kind-unsaid': [6, `${G}words.ts`, "'rich-lane': (who, _, sun) => `${who} wanted the goods that pass ${sun}`", "'rich-lane': (who, _, sun, c) => `${who} wanted ${(c as unknown as { goods?: string }).goods} ${sun}`"],
   'the-browsers-own-wave': [7, `${G}history.ts`, 's.swing[k] = swingAt(s, k, s.year, sin);', 's.swing[k] = swingAt(s, k, s.year, Math.sin);'],
 };

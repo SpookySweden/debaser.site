@@ -220,9 +220,10 @@ function sickness(s: State): void {
   }
   // Whom it takes: lives, and with them hearts, what was known, and what held them together.
   const struck = new Map<number, number>();
-  for (const [k] of next) {
+  for (const [k, cause] of next) {
     s.spared[k] = s.year + SICK.spared;
     const f = s.folk[s.owner[k]];
+    f.blow = { cause, year: s.year };
     struck.set(f.id, (struck.get(f.id) ?? 0) + s.numbers[k] / Math.max(0.01, f.numbers));
     s.numbers[k] *= 1 - SICK.dies;
     if (s.youngAt[k] >= 0) s.folk[s.youngAt[k]].young *= 1 - SICK.dies;
@@ -378,7 +379,7 @@ function partings(s: State): void {
     // Grown loose: what lies farthest goes first, however near it is.
     const loose = f.one < ONE.apart && f.suns.length >= ONE.suns ? f.suns.filter((k) => k !== f.home && s.numbers[k] >= PART.numbers / 2).reduce((a, k) => (a < 0 || reach.years[k] > reach.years[a] ? k : a), -1) : -1;
     if (loose >= 0) {
-      const cause = because(s, 'came-apart', { whom: f.id, sun: loose, much: 1 - f.one, because: f.hunger });
+      const cause = because(s, 'came-apart', { whom: f.id, sun: loose, much: 1 - f.one, because: f.blow !== null && s.year - f.blow.year < 8_000 ? f.blow.cause : f.hunger });
       part(s, f, loose, cause, f.know * ONE.keeps);
       f.know *= ONE.keeps;
       f.one = ONE.after;
@@ -513,7 +514,7 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
 }
 
 /** What only happened in somebody's head, and led to nothing, is let go: the causes that no row and no other cause points at, but for those that are deeds themselves. */
-const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled']);
+const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled', 'sickness', 'forgot']);
 function told(all: PeoplesHistory): PeoplesHistory {
   // (A row that ended in the year it began held for nobody.)
   const lasted = <T extends { from: number; to: number }>(list: T[]): T[] => list.filter((r) => r.to > r.from);
