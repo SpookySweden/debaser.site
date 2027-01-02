@@ -15,7 +15,7 @@ import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, re
 import { starInks } from '../seeing/looking';
 import { alongOf, formRows, readyForms, type Ran } from '../cyclical/form-map';
 import { LIVE_SIDE, QUIET_HEART, WHOLE, YOUNG_MAPS, leansTo, thickOf, type Form, type HeartLife } from '../cyclical/form-look';
-import { flown, namedBy, sharesOf, standsBy, staysBy, stood, swarmOf, type Lies, type Shares, type Stand, type Swarm } from './hearth-suns';
+import { dealtLie, flown, namedBy, sharesOf, standsBy, staysBy, stood, swarmOf, type Lies, type Shares, type Stand, type Swarm } from './hearth-suns';
 import { GALAXIES_LIVE } from '../cyclical/galaxies-switch';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -80,7 +80,7 @@ type Look = {
   /** GALAXIES THAT LIVE: the maps of its own young gas and where its suns stand in them (null: not run yet), and for how many pictures they have been coming; each sun's shares, and for what its places are. */
   own: { readonly quick: Run; readonly whole: Run } | null; readonly stands: { named: string; kept: (Stand | null)[][]; at: (Stand | null)[] };
   /** GALAXIES THAT LIVE: whether its grown gas's whole run has been asked for (the small one's maps are there first). */ whole: boolean;
-  shares: Shares | null; stand: string; swarm: Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null;
+  dealt: Float32Array | null; shares: Shares | null; stand: string; swarm: Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null;
   dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
   last: number;
@@ -97,7 +97,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, whole: false, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, tintAt: 0, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, whole: false, dealt: null, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, tintAt: 0, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -121,6 +121,11 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
   waitsNow();
   leavesNow();
   yield;
+  // (GALAXIES THAT LIVE: where its suns stand till its gas has run.)
+  if (look.side !== SIDE) {
+    look.dealt ??= dealtLie(seed);
+    yield;
+  }
   look.points ??= pointsOf(grains, unitOf(kind, radius));
   if (!GLOW.on) return;
   yield;
@@ -281,8 +286,12 @@ function ranOf(run: Run | undefined, most: number, under: readonly [Ran, Ran] | 
   if (run === undefined || (share === 0 && under === null)) return null;
   return [{ maps: run.maps, share, quick: under?.[0] ?? null }, { maps: run.few, share, quick: under?.[1] ?? null }];
 }
-/** The same runs, for where its suns stand. (One that has not begun to come is not told of.) */
-const liesOf = ({ own }: Look): Lies[] => (own === null ? [] : [{ lies: own.quick.lies, share: 1 }, { lies: own.whole.lies, share: Math.floor((own.whole.come / OWN_COMES) * 24) / 24 }]);
+/** The same runs, for where its suns stand, over the lumps it is dealt. */
+const liesOf = (look: Look): Lies[] => {
+  const { own } = look;
+  const dealt = (look.dealt ??= dealtLie(look.seed));
+  return [{ lies: Array.from({ length: YOUNG_MAPS }, () => dealt), share: 1 }, ...(own === null ? [] : [{ lies: own.quick.lies, share: Math.floor((own.quick.come / QUICK_COMES) * 12) / 12 }, { lies: own.whole.lies, share: Math.floor((own.whole.come / OWN_COMES) * 24) / 24 }])];
+};
 /** In so many pictures the small run comes over the dealt lumps. */
 const QUICK_COMES = 30;
 /** In so many pictures its own young gas comes over the dealt lumps (two seconds). */
@@ -362,9 +371,7 @@ function heartOn({ a, reach, flat }: Heart, slant: number): number {
   return s * Math.PI * (reach / many ** 2) ** 2 * Math.sqrt(down + (1 - down) / (flat * flat));
 }
 /** GALAXIES THAT LIVE: how many of a spiral's suns are seen one by one whatever its glow is (as if that share of it were gone): fewer while it is lumps, for fewer are born; never next to none. ESTIMATES, by eye. */
-const SUNS = { young: 0.22, grown: 0.34 } as const;
-/** How much of its suns is there: while it is lumps, as much as of its own young gas they stand on. */
-const thereIn = (look: Look, formed: Fit['formed']): number => (look.kind !== 'spiral' || formed === undefined || formed === null || formed.form.rag <= 0 ? 1 : Math.max(formed.ran?.share ?? 0, formed.ran?.quick?.share ?? 0, 1 - 4 * formed.form.rag));
+const SUNS = { young: 0.16, grown: 0.34 } as const;
 /** Its suns brought to where they stand by now: in steps too small to see, for it goes on for minutes. */
 function standing(look: Look, form: Form | null | undefined, portrait: Portrait, unit: number): void {
   if (look.kind !== 'spiral' || !GALAXIES_LIVE.on) return;
@@ -386,7 +393,7 @@ export function swarmNow(portrait: Portrait, form: Form | null): Swarm<PortraitG
   if (!GALAXIES_LIVE.on || form === null || field?.kind !== 'spiral') return null;
   const look = LOOKS.get(field.seed);
   const arms = Math.min(form.arms, 1 - form.round);
-  if (look === undefined || look.kind !== 'spiral' || (form.rag > 0 && look.own === null) || (form.rag <= 0 && form.size > 0.999 && arms > 0.999)) return null;
+  if (look === undefined || look.kind !== 'spiral' || (form.rag <= 0 && form.size > 0.999 && arms > 0.999)) return null;
   const unit = unitOf('spiral', portrait.radius);
   if (look.swarm === null || look.swarm.of !== portrait.grains) look.swarm = swarmOf(portrait.grains, unit);
   const runs = form.rag > 0 ? liesOf(look) : [];
@@ -402,7 +409,7 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
   if (own === undefined) look.sown.set(d, (own = newSown(look.dots.n)));
   const spent = look.kind !== 'spiral' || of.formed === undefined || of.formed === null ? 0 : 1 - of.formed.form.arms;
   const { shares } = look;
-  sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own, thereIn(look, of.formed), spent, spent > 0 && shares !== null ? (n, far) => staysBy(shares, n, far, spent) : null);
+  sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own, 1, spent, spent > 0 && shares !== null ? (n, far) => staysBy(shares, n, far, spent) : null);
   // (What the glow loses as it goes, by every fourth place of the maps: the same dress with all of it, and with less; and the heart's. By a dress's own step of the glow it would jump with each new dress.)
   if (look.few?.of !== of.map) look.few = { of: of.map, map: fewer(of.map) };
   const less = Math.min(0.8, of.left.glow);

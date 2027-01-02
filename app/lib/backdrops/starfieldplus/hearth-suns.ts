@@ -6,7 +6,7 @@
  * Every sun has a share of its own for good: how far out it is among its sort, and how far round among those as far out (`sharesOf`, by where it stands when grown). At any age the same share is the place it has then, by
  * how that age's suns lie (`../cyclical/hearth-gas.ts` lieOf). So between two ages each goes a short way, inward or outward and round its circle, each in its own time.
  */
-import { LIE, LIE_ROW } from '../cyclical/form-look';
+import { LIE, LIE_ROW, lumpsOf } from '../cyclical/form-look';
 import type { Dots } from './hearth-dots';
 import { BOX } from './hearth';
 
@@ -67,6 +67,34 @@ export function standOf({ sort, out, round }: Shares, lie: Float32Array): Stand 
   return { far, turn };
 }
 
+const [COS, SIN] = [Math.cos, Math.sin].map((of) => Float32Array.from({ length: LIE.round }, (_, k) => of(((k + 0.5) / LIE.round) * TAU)));
+/** Where its suns stand in the lumps it is dealt (`../cyclical/form-look.ts` lumpsOf), as `lieOf` has it of a run's maps: till its own gas has run, or for some seconds it was clouds without a sun. */
+export function dealtLie(seed: number): Float32Array {
+  const lumps = lumpsOf(seed, 1);
+  const out = new Float32Array(LIE.sorts * LIE.rings * LIE_ROW);
+  for (let sort = 0; sort < LIE.sorts; sort += 1) {
+    let all = 0;
+    for (let ring = 0; ring < LIE.rings; ring += 1) {
+      const row = (sort * LIE.rings + ring) * LIE_ROW;
+      const r = ((ring + 0.5) / LIE.rings) * (BOX / 2);
+      let sum = 0;
+      for (let k = 1; k <= LIE.round; k += 1) {
+        const X = r * COS[k - 1];
+        const Y = r * SIN[k - 1];
+        let here = sort === 0 ? 1e-4 : Math.exp(-r / 0.3) + (r < 1 ? 0.03 : 1e-6);
+        if (sort === 0) for (const { x, y, wide, much } of lumps) {
+          const d = ((X - x) * (X - x) + (Y - y) * (Y - y)) / (1.5 * wide * wide);
+          if (d < 6) here += much * Math.exp(-d);
+        }
+        sum = out[row + k] = sum + here * r;
+      }
+      for (let k = 1; k <= LIE.round; k += 1) out[row + k] /= sum;
+      all = out[row] = all + sum;
+    }
+    for (let ring = 0; ring < LIE.rings; ring += 1) out[(sort * LIE.rings + ring) * LIE_ROW] /= all;
+  }
+  return out;
+}
 /** Two runs of the same gas, `share` of the way from the small one to the whole one: each sun goes over in its own time. */
 function mixedStand({ when }: Shares, a: Stand, b: Stand, share: number): Stand {
   const n = when.length;
