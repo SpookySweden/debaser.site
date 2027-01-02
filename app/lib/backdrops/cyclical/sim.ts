@@ -2248,7 +2248,8 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   STAMP_NOW.core = form === null || form.rag <= 0.5;
   // (GALAXIES THAT LIVE: its suns are as bright together however small the room they stand in: one just lit burns hardest of all, so they stand the thicker.)
   const gathered = form === null ? 1 : 1 / (form.size * form.size);
-  const lies = LIES * Math.min(3, gathered);
+  // (But never so thick that they close up: lumps are a few small places, each with black between its suns.)
+  const lies = LIES * Math.min(1.5, gathered);
   // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
   STAMP_NOW.gain = 1;
   if (swarms) {

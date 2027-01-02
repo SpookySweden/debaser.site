@@ -252,12 +252,13 @@ function lumpyPlace(giant: Giant, seed: number, rag: number): Swarm['place'] {
     dealFor(seed ^ 0x6c75, n);
     if (luck() >= rag) return;
     const lump = lumps[Math.floor(luck() * lumps.length) % lumps.length];
-    const out = 1.25 * lump.wide * Math.sqrt(luck());
+    // (Thick in its middle, and thinning out to nothing: a crowd of suns, not a patch.)
+    const out = 1.9 * lump.wide * luck() * Math.sqrt(luck());
     const turn = 2 * Math.PI * luck();
     into[0] = lump.x + out * Math.cos(turn);
     into[1] = lump.y + out * Math.sin(turn);
     // (Young, and no heart of its own yet.)
-    into[2] = 0.5;
+    into[2] = luck() < 0.2 ? 0.1 : 0.5;
   };
 }
 export function dwarfSwarm(seed: number): Swarm {
