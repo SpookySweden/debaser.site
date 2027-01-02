@@ -183,13 +183,16 @@ export function meet(s: State, a: Folk, b: Folk, cause = -1): void {
 
 /* ------------------------------------------------------------------ peoples */
 
-const ORDER = ['', 'LATER ', 'THIRD ', 'FOURTH ', 'FIFTH ', 'SIXTH ', 'SEVENTH ', 'EIGHTH ', 'NINTH '];
-/** A people is called by the sun it began at; the second to begin there is the LATER one. */
+const ENDS = ['', 'I', 'AN', 'OR', 'ESH', 'UL', 'ARI', 'ENN', 'OTH', 'IS', 'UMA', 'EK'];
+/** A people is called by the sun it began at; each later one of that name says it a little otherwise, as tongues do. */
 function named(s: State, sun: number): string {
-  const word = s.realm.places[sun].name.split(/[- ]/)[0];
-  const nth = s.names.get(word) ?? 0;
-  s.names.set(word, nth + 1);
-  return `${ORDER[nth] ?? `${nth + 1}TH `}${word}`;
+  const [first, second = ''] = s.realm.places[sun].name.split(' ');
+  const word = (second || first).replace(/-.*/, '');
+  const taken = (name: string): boolean => s.names.has(name);
+  const tries = [word, ...(second ? [first + second.toLowerCase()] : []), ...ENDS.slice(1).map((e) => word.replace(/[AEIOUY]+$/, '') + e)].map((t) => t.toUpperCase());
+  const name = tries.find((t) => !taken(t)) ?? `${word} ${s.out.peoples.length}`;
+  s.names.set(name, 1);
+  return name;
 }
 
 export function begin(s: State, home: number, values: Values, know: number, parent: number, cause: number): Folk {

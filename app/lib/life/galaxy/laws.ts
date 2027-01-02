@@ -91,6 +91,7 @@ export const MEMORY = {
   shieldedMe: { value: 3, lastsMs: 40_000 },
   taughtMe: { value: 4.5, lastsMs: 50_000 },
   usedMe: { value: -6, lastsMs: 60_000 },
+  reared: { value: 5, lastsMs: 60_000 },
   letMeGo: { value: 3, lastsMs: 50_000 },
 } as const;
 export type MemoryName = keyof typeof MEMORY;

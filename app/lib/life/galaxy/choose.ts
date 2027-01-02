@@ -306,7 +306,10 @@ function atWar(s: State, f: Folk, options: Choice[]): void {
       },
     });
   }
-  // Called on and not come: an ally at war, and this one still at peace with the foe.
+}
+
+/** Called on and not come: an ally attacked long since, and this one still at peace with the foe, though it could reach it. */
+function keptFaith(s: State, f: Folk): void {
   for (const a of [...f.bonds]) {
     const bond = s.out.bonds[a];
     if (bond.kind !== 'ally') continue;
@@ -426,6 +429,7 @@ function comingOfAge(s: State, f: Folk): void {
     leaveWithin(s, f, ev);
     setHolder(s, row.sun, f, ev);
     remember(s, f, old, 'letMeGo', ev);
+    remember(s, old, f, 'reared', ev);
     return;
   }
   const des = Math.max(desperate(f), row.stance === 'use' ? 0.6 : 0);
@@ -520,6 +524,7 @@ export function think(s: State, f: Folk): void {
     s.picked?.(f, pick, options);
     pick.do();
   }
+  keptFaith(s, f);
   for (const k of f.suns) {
     const y = s.youngAt[k];
     if (y >= 0 && s.out.within[s.folk[y].within].from < s.year - 5_000 && !lately(s, f, TRIED.regard + y, 5_000)) {
