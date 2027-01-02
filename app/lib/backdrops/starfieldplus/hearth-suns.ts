@@ -78,7 +78,7 @@ const STAYS = { near: 0.9, long: 0.38 } as const;
 export const staysBy = (shares: Shares, i: number, far: number, spent: number): number =>
   shares.sort[i] !== 0 || spent <= 0 ? 1 : Math.max(0, Math.min(1, 4 * (STAYS.near * Math.exp(-far / STAYS.long) + (1 - spent) * 1.25 - shares.ends[i])));
 /**
- * The places themselves, into `at` (three numbers a sun; its height stays): the suns of a galaxy `along` the way from one of `stands` to the next (the grown one after the last; a stand not known yet is passed over), with so
+ * The places themselves, into `at` (three numbers a sun; its height stays): the suns of a galaxy `along` the way from one of `stands` to the next (the grown one after the last; for one not known yet the nearest known one before it stands in, or else the next), with so
  * much of its arms left. (`from`, `to`: these of them alone.)
  */
 export function stood(shares: Shares, stands: readonly (Stand | null)[], along: number, arms: number, at: Float32Array, from = 0, to = shares.sort.length): void {
@@ -86,7 +86,12 @@ export function stood(shares: Shares, stands: readonly (Stand | null)[], along: 
   const last = stands.length;
   const first = Math.min(last, Math.floor(along));
   const grown: Stand = { far, turn };
-  const [a, b] = [stands[first] ?? stands[first + 1] ?? grown, first + 1 >= last ? grown : stands[first + 1] ?? stands[first] ?? grown];
+  const known = (k: number): Stand => {
+    if (k >= last) return grown;
+    for (let q = k; q >= 0; q -= 1) if (stands[q]) return stands[q] as Stand;
+    return stands.find((one) => one !== null) ?? grown;
+  };
+  const [a, b] = [known(first), known(first + 1)];
   const on = first >= last ? 0 : along - first;
   for (let i = from; i < to; i += 1) {
     const t = Math.max(0, Math.min(1, (on - (1 - GOES) * when[i]) / GOES));
