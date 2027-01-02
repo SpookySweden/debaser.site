@@ -567,7 +567,7 @@ const momentNow = (clouds: ReadonlyMap<string, Cloud>, views: readonly View[]): 
 function asOf(m: Moment): void {
   HERE.as(m.here);
   for (const { c, e, stands } of m.clouds) {
-    c.e.as(e);
+    Object.assign(c.e, e);
     Object.assign(c.stands, stands);
   }
   // (One that has another picture by now shows that.)

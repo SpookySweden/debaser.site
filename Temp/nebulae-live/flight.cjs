@@ -53,6 +53,13 @@ function moment() {
   page.on('worker', (w) => w.evaluate(shift, by).then(() => w.evaluate(() => void (globalThis.__debaserDriveSeen = {}))).catch(() => {}));
   const seen = async () => { for (const w of page.workers()) { const v = await w.evaluate(() => globalThis.__debaserDriveSeen?.nebulae ?? null).catch(() => null); if (v !== null) return v; } return null; };
   const drawn = async (n) => { const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k, was + n, { polling: 30, timeout: 15000 }); };
+  /** (THE BRIGHT HALF is what one points at: where the cloud shines most, of a picture of it, in pixels from its middle. By its middle this one is gone into through a wall of brown dust.) */
+  const brightest = async (m) => {
+    const size = m.cells * CELL, cx = WIDE / 2 + Math.tan(m.right) * 0.55 * WIDE, cy = TALL / 2 - Math.tan(m.up) * 0.55 * WIDE, sharp = require('sharp'), { data, info } = await sharp(await page.locator('.backdrop-canvas').first().screenshot()).resize(WIDE / 32, TALL / 32, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let best = [-1, 0, 0];
+    for (let j = 1; j + 1 < info.height; j += 1) for (let i = 1; i + 1 < info.width; i += 1) { const [dx, dy] = [(i + 0.5) * 32 - cx, (j + 0.5) * 32 - cy]; if (Math.hypot(dx, dy) > 0.7 * size) continue; let sum = 0; for (let q = -1; q <= 1; q += 1) for (let p = -1; p <= 1; p += 1) { const at = ((j + q) * info.width + i + p) * 3; sum += data[at] + 2 * data[at + 2]; } if (sum > best[0]) best = [sum, dx, dy]; }
+    return [cx + best[1], cy + best[2]];
+  };
   /** The sky by itself. */
   const shot = async (name) => { const t = await page.addStyleTag({ content: 'body * { visibility: hidden !important; } .backdrop-canvas { visibility: visible !important; }' }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); await t.evaluate((e) => e.remove()); };
   await page.goto(`${BASE}/forum?nebulae=1`, { waitUntil: 'load', timeout: 60000 });
@@ -91,7 +98,7 @@ function moment() {
     was = m?.off ?? was;
     if (m && (m.name !== name || !aimed || m.cells < 40 || stuck > 2)) { name = m.name; aimed = await aim(stuck > 2 ? stuck : 0); }
     if (m) { least = Math.min(least, m.off); said.push(m.off.toFixed(2)); }
-    if (!near && m?.off < 1.7) { near = true; await sleep(3500); v = await seen(); console.log(`${gone()} s: before it, ${v.most?.off.toFixed(2)} of its sizes off`); await shot('1-before'); }
+    if (!near && m?.off < 1.7) { near = true; const [x, y] = await brightest(m); await page.mouse.move(Math.max(40, Math.min(WIDE - 40, x)), Math.max(60, Math.min(TALL - 40, y))); console.log(`its bright half at ${Math.round(x)}, ${Math.round(y)}`); await sleep(3500); v = await seen(); console.log(`${gone()} s: before it, ${v.most?.off.toFixed(2)} of its sizes off`); await shot('1-before'); }
   }
   console.log(`rolled: ${said.join(' ')}`);
   await sleep(6000);
