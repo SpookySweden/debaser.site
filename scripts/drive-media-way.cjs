@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|sideways|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * read   the same for READ: news, essays, books, old papers, FIND, the reader and back
  * lookread  a picture of each state of READ; books and papers come from the libraries themselves, through this site's own route
  * listen  the same for LISTEN: a touch plays, it plays on by itself, music videos and their filter, chapters, go on, FIND
  * looklisten  a picture of each state of LISTEN; the lists come from the Internet Archive, through this site's own route
+ * sideways  a finger going sideways: from list to list, from what plays to the next; and where it must not
  * feel   frames while it moves, the processor slowed four times (on a built site: --built)
  * play   the first film for real, muted: how many touches on its picture until its clock runs (at home only)
  * The lists are the site's own recorded answers where a folder Temp/way-answers holds them, else made up here (always for `hold`).
@@ -26,7 +27,7 @@ const THEME = opt('--theme', 'dark');
 const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
 // (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
 const KEPT = join(__dirname, '..', 'Temp/way-answers');
-const ANSWERS = !['hold', 'read', 'listen'].includes(PART) && existsSync(KEPT) ? KEPT : '';
+const ANSWERS = !['hold', 'read', 'listen', 'sideways'].includes(PART) && existsSync(KEPT) ? KEPT : '';
 const OUT = join(__dirname, '..', 'Temp/shots/media-way');
 mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -144,13 +145,13 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       });
       await page.route(/^https:\/\/(covers\.openlibrary\.org\/|archive\.org\/services\/img\/)/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
     }
-    if (PART === 'listen')
+    if (PART === 'listen' || PART === 'sideways')
       await page.route(/\/api\/web\/audio\//, async (route) => {
         const [, , , , , id, n] = new URL(route.request().url()).pathname.split('/');
         const song = id.startsWith('songs');
         await sleep(wait);
         // (A song is over in four seconds, so that one sees what comes after it.)
-        if (n !== undefined) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body: silence(song ? 4 : 120) }).catch(() => undefined);
+        if (n !== undefined) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body: silence(song && PART === 'listen' ? 4 : 120) }).catch(() => undefined);
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ title: id, creator: 'The Band', files: song ? [{ title: '', seconds: 189 }] : range(1, 5, (each) => ({ title: `Part ${each}`, seconds: 120 })) }) }).catch(() => undefined);
       });
     if (ANSWERS === '') await page.route(/^https:\/\/(image\.tmdb\.org|i\.ytimg\.com)\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
@@ -173,9 +174,18 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     }
     await touch('touchEnd', x1, y1, from + ms + 4);
   };
+  /** A finger put down, drawn so far, and held there. */
+  const pull = async (x0, y, x1) => {
+    await touch('touchStart', x0, y, Date.now());
+    for (let n = 1; n <= 12; n += 1) {
+      await sleep(16);
+      await touch('touchMove', x0 + ((x1 - x0) * n) / 12, y, Date.now());
+    }
+    return () => touch('touchEnd', x1, y, Date.now());
+  };
   const shot = (name) => page.screenshot({ path: join(OUT, `${THEME === 'default' ? 'light' : THEME}-${WIDTH}-${name}.png`) });
   const scrolled = () => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]')?.scrollTop ?? -1));
-  return { context, page, cdp, errors, swipe, shot, scrolled, asked };
+  return { context, page, cdp, errors, swipe, pull, shot, scrolled, asked };
 }
 const has = (page, selector) => page.locator(selector).count().then((n) => n > 0);
 
@@ -562,6 +572,155 @@ async function listen(browser) {
   await p.context.close();
 }
 
+async function sideways(browser) {
+  const p = await phone(browser);
+  const { page, swipe, pull, shot, scrolled, errors } = p;
+  const on = () => page.locator('.way-parts [aria-pressed="true"]').textContent();
+  const after = (y = 0.7) => swipe(WIDTH * 0.8, HEIGHT * y, WIDTH * 0.25, HEIGHT * y).then(() => sleep(700));
+  const before = (y = 0.7) => swipe(WIDTH * 0.25, HEIGHT * y, WIDTH * 0.8, HEIGHT * y).then(() => sleep(700));
+  const name = async () => (await page.locator('.way-show h2').textContent({ timeout: 3000 }).catch(() => null)) ?? (await shot('s-lost'), `NOTHING OPEN ${errors.slice(0, 2).join(' | ')} ${(await page.evaluate(() => window.__touches ?? [])).slice(-12).join(' | ')}`);
+  const down = async (times) => {
+    for (let n = 0; n < times; n += 1) {
+      await swipe(WIDTH / 2, HEIGHT * 0.75, WIDTH / 2, HEIGHT * 0.3);
+      await sleep(900);
+    }
+    for (let last = -1; last !== (await scrolled()); ) {
+      last = await scrolled();
+      await sleep(300);
+    }
+  };
+  await sleep(1500);
+  await page.locator('.way-doors > button').first().tap();
+  await page.waitForSelector('.way-flip button', { timeout: 5000 });
+  await sleep(900);
+  const flip = await page.locator('.way-flip').boundingBox();
+  const inFlip = (flip.y + 80) / HEIGHT;
+  await after(inFlip);
+  ok('on a row that goes sideways itself, the row goes and the list stays', (await on()) === 'KINO' && (await page.locator('.way-flip').evaluate((each) => each.scrollLeft)) > 50);
+  await down(2);
+  const at = await scrolled();
+  ok('up and down is up and down', at > 300 && (await on()) === 'KINO', String(at));
+  await swipe(8, HEIGHT * 0.6, WIDTH * 0.7, HEIGHT * 0.6);
+  await sleep(600);
+  ok("from the very edge it is the phone's own back, not ours", (await on()) === 'KINO');
+  await swipe(WIDTH * 0.5, HEIGHT * 0.6, WIDTH * 0.44, HEIGHT * 0.6, 300);
+  await sleep(500);
+  ok('a little way and let go: it stays, and nothing opens', (await on()) === 'KINO' && !(await has(page, '.way-show')) && (await page.locator('.way-goes').evaluate((each) => each.style.transform)) === '');
+  const go = await pull(WIDTH * 0.8, HEIGHT * 0.6, WIDTH * 0.25);
+  const card = await page.evaluate(() => { const each = document.querySelector('.way-aside'); const box = each.getBoundingClientRect(); return { says: each.textContent, sure: each.hasAttribute('data-sure'), in: box.left < window.innerWidth && box.right <= window.innerWidth + 1, goes: document.querySelector('.way-goes').getBoundingClientRect().left }; });
+  await shot('s1-pulled');
+  ok('the list goes along with the finger, and the name of the next comes in', card.says === 'YOUTUBE' && card.sure && card.in && card.goes < -100, JSON.stringify(card));
+  await page.evaluate(() => { window.__touches = []; for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(type, (event) => window.__touches.push(`${type.slice(5)} ${Math.round((event.touches[0] ?? event.changedTouches[0]).clientX)} ${type === 'touchstart' ? `${event.target.nodeName}.${event.target.className}` : ''}`), true); });
+  await page.evaluate(() => document.addEventListener('click', (event) => window.__touches.push(`CLICK ${event.target.textContent.slice(0, 30)}`), true));
+  await go();
+  await sleep(700);
+  ok('let go: YOUTUBE, and the strip says so', (await on()) === 'YOUTUBE' && (await scrolled()) < 5, `${await on()} ${await scrolled()}`);
+  await before();
+  ok('back again: KINO, at the spot one left', (await on()) === 'KINO' && Math.abs((await scrolled()) - at) <= 4, `${at} > ${await scrolled()}, ${await on()} ${(await page.evaluate(() => window.__touches)).join(' | ')}`);
+  await before();
+  ok('before the first comes the last', (await on()) === 'ALL', await on());
+  await after();
+  // What plays: films by the list, a series by its episodes.
+  await page.locator('.disc-page[data-up]').evaluate((each) => each.scrollTo(0, 0));
+  await sleep(400);
+  await page.locator('.way-flip button').nth(1).evaluate((each) => each.click());
+  await sleep(700);
+  const first = await name();
+  await after();
+  const second = await name();
+  ok('a film, sideways: the next one of the list plays', second !== first && (await page.locator('iframe').evaluateAll((all, t) => all.some((each) => each.title === t), second)), `${first} > ${second}`);
+  await before();
+  ok('and back to the one before', (await name()) === first, await name());
+  await before();
+  const end = await pull(WIDTH * 0.25, HEIGHT * 0.7, WIDTH * 0.8);
+  const says = await page.locator('.way-show .way-aside').textContent();
+  await shot('s2-first');
+  await end();
+  await sleep(500);
+  ok('before the first there is nothing, and it says so', says === 'This is the first' && (await has(page, '.way-show')), says);
+  await page.goBack();
+  await sleep(500);
+  ok("the phone's back still leads to the list, in one", !(await has(page, '.way-show')) && (await on()) === 'KINO');
+  await page.locator('.way-line button', { hasText: 'Series' }).tap();
+  await page.waitForFunction(() => document.querySelector('.way-flip button')?.textContent?.startsWith('Series'), null, { timeout: 5000 });
+  await sleep(300);
+  await page.locator('.way-flip button').nth(1).evaluate((each) => each.click());
+  await sleep(700);
+  await after();
+  ok('a series, sideways: its next episode', (await page.locator('.way-facts').first().textContent())?.startsWith('Season 1, episode 2') === true, await page.locator('.way-facts').first().textContent());
+  await page.goBack();
+  await sleep(500);
+  // LISTEN.
+  await page.locator('.disc-foot button', { hasText: 'WATCH' }).tap();
+  await sleep(500);
+  await page.locator('.way-doors > button').nth(2).tap();
+  await page.waitForSelector('.way-sound', { timeout: 5000 });
+  await sleep(900);
+  const runs = (src) => page.waitForFunction((want) => window.__sounds.some((each) => !each.paused && each.currentSrc.includes(want) && each.currentTime > 0.1), src, { timeout: 8000 }).then(() => true, () => false);
+  await page.locator('.way-sound > button').first().tap();
+  await runs('songs-10/0');
+  const line = await page.locator('.way-now-name').boundingBox();
+  const inLine = (line.y + line.height / 2) / HEIGHT;
+  await swipe(WIDTH * 0.55, HEIGHT * inLine, WIDTH * 0.15, HEIGHT * inLine);
+  ok('the line of what is on, sideways: the next song', await runs('songs-11/0'));
+  await page.locator('.way-now-name').tap();
+  await sleep(600);
+  ok('opened: the song that is on, by its name', (await name()) === 'Song Number 11', await name());
+  await after(0.8);
+  ok('sideways: the next song, and it is shown', (await runs('songs-12/0')) && (await name()) === 'Song Number 12', await name());
+  await before(0.8);
+  ok('and the one before', (await runs('songs-11/0')) && (await name()) === 'Song Number 11', await name());
+  await page.evaluate(() => window.__sounds.find((each) => !each.paused).dispatchEvent(new Event('ended')));
+  await runs('songs-12/0');
+  await sleep(300);
+  ok('a song over: the next one is shown by itself', (await name()) === 'Song Number 12', await name());
+  const slider = await page.locator('.way-hear input[type="range"]').boundingBox();
+  await swipe(WIDTH * 0.2, slider.y + slider.height / 2, WIDTH * 0.8, slider.y + slider.height / 2);
+  await sleep(600);
+  ok('on the line of how far it is, it stays this song', (await name()) === 'Song Number 12');
+  await page.goBack();
+  await sleep(500);
+  await after();
+  ok('MUSIC, sideways: RADIO', (await on()) === 'RADIO', await on());
+  await page.waitForSelector('.way-sounds[data-large] .way-sound', { timeout: 5000 });
+  await sleep(300);
+  await page.locator('.way-sound > button').first().tap();
+  await page.waitForSelector('.way-hear-parts button', { timeout: 6000 });
+  await runs('radio-10/0');
+  await after(0.8);
+  ok('a radio show, sideways: its next part', (await runs('radio-10/1')) && (await page.locator('.way-hear-part').textContent())?.startsWith('2 of 5') === true);
+  await page.goBack();
+  await sleep(500);
+  // READ, and FIND in it.
+  await page.locator('.disc-foot button', { hasText: 'LISTEN' }).tap();
+  await sleep(500);
+  await page.locator('.way-doors > button').nth(1).tap();
+  await page.waitForSelector('.way-news li a', { timeout: 5000 });
+  await sleep(400);
+  await after();
+  ok('NEWS, sideways: ESSAYS, and no story opened', (await on()) === 'ESSAYS' && p.context.pages().length === 1, await on());
+  await before();
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('number', { delay: 25 });
+  await page.waitForSelector('.way-find .way-book', { timeout: 8000 }).catch(() => undefined);
+  await sleep(900);
+  ok('FIND: what is not news is said in one line, and the books stand under it', (await has(page, '.way-find-not')) && !(await has(page, '.way-find .way-none')) && (await has(page, '.way-find .way-book')));
+  await after();
+  ok('FIND stays where it is', await has(page, '.way-find'));
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.disc-page[data-up]')].map((each) => each.scrollWidth - each.clientWidth));
+  ok('nothing sideways at rest', wide.every((each) => each <= 0), wide.join(','));
+  ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+  await p.context.close();
+  const q = await phone(browser, { still: true, before: { kind: 'read', parts: { read: 'books' }, begun: [], opened: [], heard: [], newsSeen: null } });
+  await sleep(1500);
+  const held = await q.pull(WIDTH * 0.8, HEIGHT * 0.6, WIDTH * 0.35);
+  const rests = await q.page.locator('.way-goes').evaluate((each) => each.style.transform);
+  await held();
+  await sleep(300);
+  ok('for who wants nothing to move: nothing does, and it turns', rests === '' && (await q.page.locator('.way-parts [aria-pressed="true"]').textContent()) === 'OLD PAPERS', rests);
+  await q.context.close();
+}
+
 async function looklisten(browser) {
   const p = await phone(browser);
   const { page, shot } = p;
@@ -702,7 +861,7 @@ async function play(browser) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
-  await { look, hold, read, lookread, listen, looklisten, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await { look, hold, read, lookread, listen, looklisten, sideways, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
   await browser.close();
   console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);
