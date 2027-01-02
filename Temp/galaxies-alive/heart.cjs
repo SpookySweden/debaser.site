@@ -17,4 +17,4 @@ for (let j = 0; j < 120; j += 1) { me.step(); me.draw(); }
 drawn = 0; me.draw(); const first = Uint32Array.from(me.px); png(path.join(out, 'heart-with.png'), me.px, w, h, 2);
 shut = true; me.draw(); png(path.join(out, 'heart-without.png'), me.px, w, h, 2);
 let differs = 0; for (let i = 0; i < first.length; i += 1) if (first[i] !== me.px[i]) differs += 1;
-console.log(`jets: a heart of ${r} (they begin at ${J.JETS_FROM}), ${drawn} grains drawn; ${differs} cells differ without them; holes ${me.state.holes.filter((x) => x.giant).map((x) => x.r)}`);
+console.log(`jets: a heart of ${r} (they begin at ${J.JETS_FROM}), ${drawn} grains drawn; ${differs} cells differ without them`);
