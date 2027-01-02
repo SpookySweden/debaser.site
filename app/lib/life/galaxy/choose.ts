@@ -249,7 +249,7 @@ function force(s: State, f: Folk, des: number, crowd: number, good: number, opti
         },
       });
     }
-    if (lately(s, f, TRIED.war + q, WAR.again * (1 + (f.tried.get(TRIED.cost + q) ?? 0)))) continue;
+    if (lately(s, f, TRIED.war + q, WAR.again * (1 + (f.tried.get(TRIED.cost + q) ?? 0)) ** 2)) continue;
     const shut = f.shut.get(q);
     // (-2: the cause behind it is that they press on us: told only if it comes to something.)
     const reasons: [CauseKind, number, number][] = [
@@ -412,7 +412,7 @@ export function regard(s: State, f: Folk, young: Folk, sun: number): void {
   as('shield', score(CHOICE.stance, [clamp01(0.3 + f.values.LIFE / 120)]), 'LIFE');
   as('teach', score(CHOICE.stance, [clamp01(0.3 + f.values.SHARING / 110 + like / 30), f.know]), 'SHARING');
   as('use', hardScore(CHOICE.stance, [clamp01(0.55 + des)], guilt(f, 'use', null), des), 'STRENGTH');
-  as('overlook', CHOICE.stance * 0.4, null);
+  as('overlook', CHOICE.stance * (0.45 + 0.25 * (1 - young.know) * clamp01(f.suns.length / 20)), null);
   pickBest(options, BRAIN.topWindow, BRAIN.topMost, roll(s, f))?.do();
 }
 
@@ -490,7 +490,7 @@ function goodsGoOn(s: State, f: Folk): void {
 
 /** One people thinks. */
 export function think(s: State, f: Folk): void {
-  if (s.year - f.remembered >= 2_000) {
+  if (s.year - f.remembered >= 3_000) {
     f.mind.update(s.year);
     f.remembered = s.year;
   }

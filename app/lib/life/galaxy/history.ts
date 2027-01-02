@@ -478,6 +478,33 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
     }
     ask.look?.(s);
   }
-  return s.out;
+  return told(s.out);
+}
+
+/** What only happened in somebody's head, and led to nothing, is let go: the causes that no row and no other cause points at, but for those that are deeds themselves. */
+const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled']);
+function told(all: PeoplesHistory): PeoplesHistory {
+  // (A row that ended in the year it began held for nobody.)
+  const lasted = <T extends { from: number; to: number }>(list: T[]): T[] => list.filter((r) => r.to > r.from);
+  const h: PeoplesHistory = {
+    ...all, holds: lasted(all.holds), ways: lasted(all.ways), lights: lasted(all.lights), within: lasted(all.within), bonds: lasted(all.bonds), closed: lasted(all.closed), works: all.works, burnt: lasted(all.burnt),
+    wars: lasted(all.wars).map((w) => ({ ...w, fronts: lasted(w.fronts) })),
+  };
+  const keep = h.causes.map((c) => DEEDS.has(c.kind));
+  const rows = [h.peoples, h.holds, h.ways, h.wars, h.lights, h.within, h.bonds, h.closed, h.works, h.burnt] as { cause: number; end?: number }[][];
+  for (const list of rows) for (const r of list) {
+    if (r.cause >= 0) keep[r.cause] = true;
+    if (r.end !== undefined && r.end >= 0) keep[r.end] = true;
+  }
+  for (let k = h.causes.length - 1; k >= 0; k -= 1) if (keep[k] && h.causes[k].because >= 0) keep[h.causes[k].because] = true;
+  let n = 0;
+  const now = keep.map((k) => (k ? n++ : -1));
+  for (const list of rows) for (const r of list) {
+    if (r.cause >= 0) r.cause = now[r.cause];
+    if (r.end !== undefined && r.end >= 0) r.end = now[r.end];
+  }
+  const causes = h.causes.filter((_, k) => keep[k]);
+  for (const c of causes) if (c.because >= 0) c.because = now[c.because];
+  return { ...h, causes };
 }
 

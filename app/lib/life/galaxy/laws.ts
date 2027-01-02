@@ -14,7 +14,7 @@ export const CENTURIES = TIME.step / 100;
  * 150 million years, and a people lasts some hundred thousand: with a wait as long as that no two peoples would ever meet. `first`: the
  * year the first of them wakes. Dark works within two lanes and goods passing through wake a world sooner (`works`, `traffic` times).
  */
-export const WAKE = { mean: 700_000, first: 1_000, works: 5, traffic: 2.5, held: 0.5, numbers: 0.02, every: 1_000 } as const;
+export const WAKE = { mean: 700_000, first: 1_000, works: 2.5, traffic: 2.5, held: 0.5, numbers: 0.02, every: 1_000 } as const;
 
 /** Light years one travels in a year on a lane: at first, and how much more at its height; a trunk, a trace, the dark beside them. */
 export const PACE = { least: 10, more: 30, trunk: 1.5, trace: 0.5, dark: 0.2, darkReach: 900, darkWays: 3, darkFrom: 0.5 } as const;
@@ -30,12 +30,12 @@ export const GROW = { most: 0.1, from: 0.9, starve: 0.05, listless: 0.25 } as co
 export const KNOW = { start: 0.04, gain: 0.0022, leaves: 0.25, grown: 0.34, learn: 0.01, taught: 3, lost: 0.985 } as const;
 
 /** THE SKY'S SWING: lean and good ages on a world; a world without a moon to hold it steady swings harder, and so does a cold one. */
-export const SWING = { steady: 0.14, moonless: 0.3, cold: 0.1, periods: [4_300, 11_000, 41_000], every: 400 } as const;
+export const SWING = { steady: 0.14, moonless: 0.3, cold: 0.1, periods: [4_300, 11_000, 41_000], every: 600 } as const;
 /** THE GROUND tires when more live on it than it bears easily, and heals when left. A burnt world begins again from `burnt`. */
 export const GROUND = { easy: 0.8, tires: 0.0035, heals: 0.0022, least: 0.25, burnt: 0.05, bears: 0.4 } as const;
 
 /** How a people's HEART follows what it has to eat (the characters' heart: full at 1, hard times under `hardtimes.json` below). */
-export const HEART = { from: 0.45, up: 0.05, down: 0.06 } as const;
+export const HEART = { from: 0.55, up: 0.05, down: 0.06 } as const;
 
 /** PARTING: years from home at which a far sun begins to live its own life, for how long it must, and the fewest who can. */
 export const PART = { far: 950, loyal: 160, after: 2_500, numbers: 0.12, every: 600 } as const;
@@ -66,7 +66,7 @@ export const CROWD = { plain: 1.06, full: 0.22 } as const;
 export const CHOICE = { every: 2_400, least: 600, atWar: 800, /** Years before it goes back to a sun it gave up, or moves house again. */ back: 20_000, tend: 0.3, close: 0.6, open: 0.6, war: 0.95, peace: 0.95, leave: 0.55, flee: 0.8, build: 0.6, stance: 0.7 } as const;
 
 /** WORKS: what it takes to build, what each does, how near one leans those who wake beside it. */
-export const WORKS = { know: 0.9, years: 12_000, again: 40_000, swarm: { light: 0.5, room: 0.6, food: 0.5, dims: 0.45 }, ring: { room: 1.2, food: 0.9 }, lean: 0.2, most: 3, lasts: 400_000 } as const;
+export const WORKS = { know: 0.9, years: 12_000, again: 40_000, swarm: { light: 0.5, room: 0.6, food: 0.5, dims: 0.45 }, ring: { room: 1.2, food: 0.9 }, lean: 0.2, most: 3, lasts: 150_000 } as const;
 
 /** What a people remembers of another: what it is worth (-10 to 10 in all) and how many years it lasts (none: for good). */
 export const MEMORY = {
@@ -74,8 +74,8 @@ export const MEMORY = {
   traded: { value: 1.2, lastsMs: 8_000, stack: 4 },
   fedMe: { value: 3, lastsMs: 15_000, stack: 3 },
   /** How like its own the other's ways are, and the other's crowds at a border lane: renewed while it lasts. */
-  ways: { value: 1, lastsMs: 4_000 },
-  pressesOnUs: { value: -0.8, lastsMs: 4_000 },
+  ways: { value: 1, lastsMs: 6_000 },
+  pressesOnUs: { value: -0.8, lastsMs: 6_000 },
   gotThereFirst: { value: -1.5, lastsMs: 9_000, stack: 3 },
   refusedMe: { value: -2, lastsMs: 9_000, stack: 3 },
   shutMeOut: { value: -3.5, lastsMs: 16_000, stack: 2 },
@@ -97,7 +97,7 @@ export const MEMORY = {
 export type MemoryName = keyof typeof MEMORY;
 
 /** `alike`: how far apart two peoples' four values may lie, on the mean, before each finds the other strange; `most`: what it is worth. `pressed`: numbers against food at which a neighbour presses. */
-export const NEIGHBOURS = { alike: 38, most: 2.5, pressed: 1.08, lanes: 4, every: 2_000 } as const;
+export const NEIGHBOURS = { alike: 38, most: 2.5, pressed: 1.08, lanes: 4, every: 3_500 } as const;
 
 /** What others think of a deed, as `data/acts.json` has it for the characters' own. */
 export const ACTS = {
