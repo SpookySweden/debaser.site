@@ -3,17 +3,17 @@ import { landFile } from '../../../../../lib/backdrops/land-shelf';
 import { clientAddress, makeRateLimiter } from '../../../../../lib/web/search/rate-limit';
 
 /**
- * A prepared land for the page to fly over (app/lib/backdrops/fly-the-land-file.ts), ten files of some 50 MB in all:
+ * A prepared land for the page to fly over (app/lib/backdrops/fly-the-land-file.ts), some sixteen files, 50 MB or so in all:
  *
  *   GET /api/omega/land/<land>-<version>/<file>?v=<its sum>
  *     -> 200 with the file, kept by the browser for a year (version and sum are in the address); 404 for anything else;
- *        429 past 60 a minute or 400 a day from one address (six whole lands a minute, forty a day).
+ *        429 past 90 a minute or 600 a day from one address (five whole lands a minute, some thirty-five a day).
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const perMinute = makeRateLimiter(60, 60_000);
-const perDay = makeRateLimiter(400, 24 * 3600 * 1000);
+const perMinute = makeRateLimiter(90, 60_000);
+const perDay = makeRateLimiter(600, 24 * 3600 * 1000);
 
 const words = (status: number, text: string) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
