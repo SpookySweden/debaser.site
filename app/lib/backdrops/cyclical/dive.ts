@@ -11,7 +11,7 @@ import { drawLandMark } from '../land-for-all-mark';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
-import { hearthSeen } from '../starfieldplus/hearth-live';
+import { gasSoon, hearthSeen } from '../starfieldplus/hearth-live';
 import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
 import { HEARTH } from '../starfieldplus/hearth';
 import { waysAhead } from '../starfieldplus/ways-ahead';
@@ -354,6 +354,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   a.view.px = p.x;
   a.view.py = p.y;
   a.view.zoom = cosmos.root.camTo.z;
+  if (GALAXIES_LIVE.on) gasAhead(cosmos, going, a.idx, a.cols, n, p.x, p.y, env);
   const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
   if (seed !== null) {
     // What the galaxy is comes from the dot it is made for (`galaxies.ts` `specOfDot`).
@@ -368,6 +369,19 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   }
 }
 
+/**
+ * GALAXIES THAT LIVE: a young spiral's gas takes some seconds to run, and one is in the galaxy before that. So it is asked for from the map: first of all for the one a click chose, and when the helper is free for the nearest few
+ * to the pointer, from where they are more than specks.
+ */
+const SOON = { zoom: 10, few: 4 } as const;
+function gasAhead(cosmos: CyclicalState, going: number, idx: Int32Array, cols: { readonly x: Float32Array; readonly y: Float32Array; readonly seed: Float64Array }, n: number, px: number, py: number, env: EngineEnv): void {
+  const young = (dot: number): number => (specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)).kind === 'spiral' ? formNow(cosmos, dot).rag : 0);
+  if (going >= 0) gasSoon(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, going), young(going), false);
+  if (env.still === true || cosmos.root.camTo.z < SOON.zoom) return;
+  const near = Array.from({ length: n }, (_, k) => k).sort((a, b) => (cols.x[a] - px) ** 2 + (cols.y[a] - py) ** 2 - (cols.x[b] - px) ** 2 - (cols.y[b] - py) ** 2).slice(0, SOON.few);
+  // (One at a time: the nearest that hasn't its own yet.)
+  for (const k of near) if (cosmos.rails.matterIn[idx[k]] !== 1 && !gasSoon(cols.seed[k], young(idx[k]), true)) return;
+}
 /** The galaxy a click chose, while it is still to be made (once it is, the one under the pointer has its turn again); -1: none. */
 function clickedAhead(cosmos: CyclicalState): number {
   const dot = clickedTo(cosmos.root);

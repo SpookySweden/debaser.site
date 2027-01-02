@@ -9,7 +9,7 @@
  */
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, finer, sideOf, unitOf, withSuns } from '../cyclical/hearth-map';
-import { askGas, askYoung, gasAsked, youngAsked } from './hearth-helper';
+import { askGas, askYoung, gasAsked, gasIdle, youngAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
@@ -254,6 +254,35 @@ function formStep(look: Look, ask: HearthAsk, goesOn = true): Formed | null {
   return { seed: look.seed, form: of, heart, ran: whole?.[0] ?? null, few: whole?.[1] ?? null };
 }
 const noRun = (come: number): Run => ({ maps: Array.from({ length: YOUNG_MAPS }, () => null), few: Array.from({ length: YOUNG_MAPS }, () => null), lies: Array.from({ length: YOUNG_MAPS }, () => null), come });
+/**
+ * Spiral `seed`'s young gas asked for while one is still on the map: the small run of the two ages it stands between, so that it is there when one arrives; and kept with the galaxy, for the way back. `perhaps`: it is only one of
+ * those one might go to, so only when the helper has nothing else to do. Whether it is there already (or none is needed).
+ */
+export function gasSoon(seed: number, rag: number, perhaps: boolean): boolean {
+  if (!HEARTH.on || !GALAXIES_LIVE.on || rag <= 0) return true;
+  const known = LOOKS.get(seed);
+  const wants = agesOf(rag).find((k) => (known?.own?.quick.maps[k] ?? null) === null && (known?.own?.whole.maps[k] ?? null) === null);
+  if (wants === undefined) return true;
+  if (youngAsked(seed, wants, true) || (perhaps && !gasIdle())) return false;
+  askYoung(seed, wants, true, (map, lie) => held(lookOf('spiral', seed), wants, true, map, lie));
+  return false;
+}
+/** So many galaxies' young gas is kept at once (some ten megabytes each). */
+const HELD = 4;
+/** What of galaxy `look`'s young gas has run, put where it belongs; the longest not looked at of too many lets its own go. */
+function held(look: Look, which: number, quick: boolean, map: Float32Array, lie: Float32Array): void {
+  // (Come while nobody looks, it is simply there.)
+  const at = look.last === 0;
+  if (look.own === null) {
+    const others = [...LOOKS.values()].filter((each) => each !== look && each.own !== null);
+    for (const each of others.slice(0, Math.max(0, others.length - HELD + 1))) if (each.last === 0) each.own = null;
+  }
+  const runs = (look.own ??= { quick: noRun(at ? QUICK_COMES : 0), whole: noRun(at ? OWN_COMES : 0) });
+  const to = quick ? runs.quick : runs.whole;
+  to.maps[which] = map;
+  to.few[which] = fewer(map);
+  to.lies[which] = lie;
+}
 /** Which of its young ages it stands between (the grown one is the last). */
 const agesOf = (rag: number): readonly number[] => {
   const first = Math.min(YOUNG_MAPS - 1, Math.floor(alongOf(rag, YOUNG_MAPS)));
@@ -268,15 +297,7 @@ function youngAhead(look: Look, rag: number, still: boolean): void {
   const small = needs.find((k) => lacks(own?.quick, k) && lacks(own?.whole, k));
   const wants = small ?? [...needs, after].find((k) => k < YOUNG_MAPS && lacks(own?.whole, k));
   const quick = small !== undefined;
-  if (wants !== undefined && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) askYoung(look.seed, wants, quick, (map, lie) => {
-    // (Come while nobody looks, it is simply there.)
-    const at = look.last === 0;
-    const runs = (look.own ??= { quick: noRun(at ? QUICK_COMES : 0), whole: noRun(at ? OWN_COMES : 0) });
-    const to = quick ? runs.quick : runs.whole;
-    to.maps[wants] = map;
-    to.few[wants] = fewer(map);
-    to.lies[wants] = lie;
-  });
+  if (wants !== undefined && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) askYoung(look.seed, wants, quick, (map, lie) => held(look, wants, quick, map, lie));
   if (own === null) return;
   for (const [run, most] of [[own.quick, QUICK_COMES], [own.whole, OWN_COMES]] as const) if (run.come < most && needs.every((k) => run.maps[k] !== null)) run.come = still || look.last === 0 ? most : run.come + 1;
 }

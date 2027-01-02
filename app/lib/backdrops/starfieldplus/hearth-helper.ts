@@ -41,6 +41,8 @@ function lost(): void {
   stop();
   out.clear();
 }
+/** Whether the helper has nothing to do. */
+export const gasIdle = (): boolean => out.size === 0;
 /** Whether spiral `seed`'s gas is on its way. */
 export const gasAsked = (seed: number): boolean => out.has(seed);
 /** GALAXIES THAT LIVE: whether its maps at one of its young ages are; and asks for them. */

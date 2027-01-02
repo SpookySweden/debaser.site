@@ -18,8 +18,18 @@ import { armsOf, RADIUS } from './layout';
 
 /** How many places a side a map has: a grown galaxy's as HEARTH has them (`SIDE`), a living one's twice as many. */
 const sideOf = (map: Float32Array, each = 1): number => Math.round(Math.sqrt(map.length / each));
-/** GALAXIES THAT LIVE: on twice as many squares a side (`form-look.ts` LIVE_SIDE) it runs with so many dots. */
-const LIVE_DOTS = 150_000;
+/**
+ * GALAXIES THAT LIVE, the whole run, on twice as many squares a side (`form-look.ts` LIVE_SIDE): it is the small run's own last steps again. It takes that run's gas so many steps before its end, each dot of it in so many parts,
+ * and the suns it has borne, and goes on from there; so what was a smooth cloud falls into finer ones where it is, and nothing is anywhere else. (Run by itself from the beginning it made other clouds, and took four times as long.)
+ */
+const CARRY = { steps: 60, parts: 4, kept: 6 } as const;
+type Carried = { readonly step: number; readonly time: number; readonly usual: Float64Array; readonly gas: readonly Float32Array[]; readonly suns: readonly Float32Array[] };
+const CARRIED = new Map<string, Carried>();
+function carry(key: string, carried: Carried): void {
+  CARRIED.delete(key);
+  CARRIED.set(key, carried);
+  if (CARRIED.size > CARRY.kept) CARRIED.delete(CARRIED.keys().next().value as string);
+}
 /** So many dots of gas, so many steps, and the laws they go by (the bench that found them: THINK GALAXY and THINK FAST, 2026-12-24). */
 const RUN = { dots: 40_000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05, most: 260_000 } as const;
 /**
@@ -154,17 +164,25 @@ function beginnings(seed: number, M: number, lump: (arm: number, r: number) => n
 
 /** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. (`fine`, GALAXIES THAT LIVE, its maps on `LIVE_SIDE` squares: `small`, the same run smoothed to them, which is there as soon as ever; `whole`, run on them.) */
 export function* gasSteps(seed: number, fine: 'small' | 'whole' | null = null): Generator<void, Float32Array, void> {
-  const map = yield* runSteps(seed, null, fine === 'whole' ? LIVE_SIDE : SIDE);
-  return fine === 'small' ? finer(map) : map;
+  if (fine === null) return yield* runSteps(seed, null);
+  const key = `${seed}|grown`;
+  if (fine === 'small') return finer(yield* runSteps(seed, null, key));
+  if (!CARRIED.has(key)) yield* runSteps(seed, null, key);
+  return yield* runSteps(seed, null, key, CARRIED.get(key) ?? null);
 }
 /**
- * GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. (`quick`: run on a quarter of the squares with a quarter of the dots, in a tenth of the time, and its maps
- * smoothed to the same size: what one sees on arriving, till the whole run is there.)
+ * GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. (`quick`: the small run, its maps smoothed to the same size: what one sees on arriving, till the
+ * whole one, which goes on from it, is there.)
  */
 export function* youngSteps(seed: number, which: number, quick = false): Generator<void, { readonly map: Float32Array; readonly lie: Float32Array }, void> {
-  const map = yield* runSteps(seed, YOUNG[which], quick ? SIDE : LIVE_SIDE);
-  const lie = lieOf(map);
-  return { map: quick ? finer(map) : map, lie };
+  const key = `${seed}|${which}`;
+  if (quick) {
+    const small = yield* runSteps(seed, YOUNG[which], key);
+    return { map: finer(small), lie: lieOf(small) };
+  }
+  if (!CARRIED.has(key)) yield* runSteps(seed, YOUNG[which], key);
+  const map = yield* runSteps(seed, YOUNG[which], key, CARRIED.get(key) ?? null);
+  return { map, lie: lieOf(map) };
 }
 
 /** WHERE ITS SUNS STAND at a young age, by its maps (`form-look.ts` LIE says how it is written): the ones just born on the gas they came from, the older ones drifted off and spread all round. */
@@ -196,9 +214,11 @@ function lieOf(map: Float32Array): Float32Array {
   return out;
 }
 
-function* runSteps(seed: number, young: Young | null, M: number): Generator<void, Float32Array, void> {
+/** One run. (`key`: what it is like some steps before its end is kept under that, for a whole run to go on from; `from`: it is the whole run, and goes on from that.) */
+function* runSteps(seed: number, young: Young | null, key: string | null = null, from: Carried | null = null): Generator<void, Float32Array, void> {
   const { dt } = RUN;
-  const [CELLS, CELL, N] = [M * M, BOX / M, M === SIDE ? RUN.dots : LIVE_DOTS];
+  const M = from === null ? SIDE : LIVE_SIDE;
+  const [CELLS, CELL, N] = [M * M, BOX / M, from === null ? RUN.dots : RUN.dots * CARRY.parts];
   const random = seeded((seed ^ 0x51f3) >>> 0);
   const field = fieldFor('spiral', seed, RADIUS.spiral, 'young');
   // (Rounded: the field's own sines are the browser's.)
@@ -227,7 +247,19 @@ function* runSteps(seed: number, young: Young | null, M: number): Generator<void
   // The gas as it comes: a thin sheet, uneven as clouds are, none in the very middle.
   const lumps = young !== null ? lumpsBegin(seed).map(({ out, turns, wide, much }) => ({ x: out * quickSin(turns * TAU + TAU / 4), z: out * quickSin(turns * TAU), wide, much: much * wide, vx: normal() * DRIFT, vz: normal() * DRIFT, turns: 0.35 + 0.5 * random() })) : [];
   const heavy = lumps.reduce((s, l) => s + l.much, 0);
-  for (let i = 0; i < N;) {
+  if (from !== null) {
+    const [x0, z0, u0, w0] = from.gas;
+    const apart = BOX / SIDE;
+    for (let i = 0; i < N; i += 1) {
+      const k = Math.floor(i / CARRY.parts);
+      px[i] = x0[k] + (random() - 0.5) * apart;
+      pz[i] = z0[k] + (random() - 0.5) * apart;
+      vx[i] = u0[k] + (random() - 0.5) * RUN.cold * 0.5;
+      vz[i] = w0[k] + (random() - 0.5) * RUN.cold * 0.5;
+      if (i % 16000 === 15999) yield;
+    }
+  }
+  for (let i = from === null ? 0 : N; i < N;) {
     if (young !== null && random() < young.loose) {
       let [v, k] = [random() * heavy, 0];
       while (k < lumps.length - 1 && (v -= lumps[k].much) > 0) k += 1;
@@ -296,17 +328,36 @@ function* runSteps(seed: number, young: Young | null, M: number): Generator<void
     usual[r] += smooth[y * M + u];
     many[r] += 1;
   }
+  const thin = from === null ? Float64Array.from(usual, (v, r) => v / Math.max(1, many[r])) : from.usual;
   const [limit, luck] = [floats(7, CELLS), floats(8, CELLS)];
   for (let i = 0; i < CELLS; i += 1) {
-    limit[i] = RUN.thick * (1.45 - 0.75 * rich[i]) * Math.max(0.0015, usual[ring[i]] / Math.max(1, many[ring[i]]));
+    limit[i] = RUN.thick * (1.45 - 0.75 * rich[i]) * Math.max(0.0015, thin[ring[i]]);
     // (`rich` 0.15 to 1: few places bear many, and most bear few, or the arms look like beads. To the power 1.8.)
     luck[i] = RUN.births * dt * 0.35 * (0.05 + 2.1 * expOf(1.8 * logOf(Math.max(1e-6, rich[i]))));
   }
   yield;
   const whole = young === null ? null : Float32Array.from(still);
-  const piece = M === SIDE ? PIECE : LIVE_PIECE;
-  for (let step = 0; step < (young?.steps ?? RUN.steps); step += piece) {
-    if (young !== null && whole !== null && step % PIECE === 0) {
+  const piece = from === null ? PIECE : LIVE_PIECE;
+  const steps = young?.steps ?? RUN.steps;
+  const ints = (): Int32Array => new Int32Array(x.memory.buffer, at, 6);
+  const clock = (): Float32Array => new Float32Array(x.memory.buffer, at + 28 + 40, 1);
+  if (from !== null) {
+    // (The suns borne so far, each in as many parts as the gas, a little apart.)
+    const had = from.suns[0].length;
+    const all = Math.min(RUN.most, had * CARRY.parts);
+    const to = [18, 19, 20, 21, 22].map((k) => floats(k, all));
+    for (let i = 0; i < all; i += 1) for (let k = 0; k < 5; k += 1) to[k][i] = from.suns[k][i % had] + (k < 2 && i >= had ? (random() - 0.5) * (BOX / SIDE) : 0);
+    ints()[3] = all;
+    ints()[5] = from.step;
+    clock()[0] = from.time;
+    yield;
+  }
+  for (let step = from?.step ?? 0; step < steps; step += piece) {
+    if (key !== null && from === null && step === steps - CARRY.steps) {
+      const had = Math.min(RUN.most, ints()[3]);
+      carry(key, { step, time: clock()[0], usual: thin, gas: [px, pz, vx, vz].map((a) => Float32Array.from(a)), suns: [18, 19, 20, 21, 22].map((k) => Float32Array.from(floats(k, had))) });
+    }
+    if (young !== null && whole !== null && (step % PIECE === 0 || step === from?.step)) {
       // (Its arms come gently, as its gas is used up.)
       const [arms, spent] = [ease(young.from, young.by, step * dt), young.spends ? ease(young.from * 0.5, young.by * 0.8, step * dt) : 0];
       const own = floats(6, 2 * CELLS);
