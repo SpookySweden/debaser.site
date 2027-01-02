@@ -13,7 +13,7 @@ import type { OmegaState } from './dive';
 import { trueRails } from './drawing-out';
 import { advance, H, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { speedNow } from './sandbox';
-import { CYCLICAL_CLOCK, minutesOf, panesShown, sparkleOn, type CyclicalState } from './sim';
+import { CYCLICAL_CLOCK, minutesOf, panesShown, sparkleOn, settleAll, type CyclicalState } from './sim';
 import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } from './survey';
 
 /**
@@ -710,6 +710,7 @@ const ROLLS: ReadonlySet<string> = new Set(['wheel-in', 'wheel-out', 'zoom-in', 
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1] };
 
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
+  if (OURS.has(name)) settleAll(state.cosmos);
   let b = BLOCKS.get(state);
   if (name === BLOCK.on) {
     if (b === undefined) {

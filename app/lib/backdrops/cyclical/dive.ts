@@ -98,7 +98,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, lifeInk, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, settleAll, type CyclicalState , UNIVERSE_LY } from './sim';
 import { behindUnder, nightOf, oldestLight, shareAlight, skyLit, withBehind } from './nightmap';
 import { OLDEST_READING, seenAsWords, yearsAgo } from './light-words';
 import { thenOf } from './looking-back';
@@ -545,6 +545,7 @@ export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | nu
 /** The web's camera over the hole that has that galaxy, or over where it stood if the edge of the dark has it; over the whole web at the cycle's end and once it has turned. */
 function overHole(state: OmegaState, life: Life | null, why: Why): void {
   const { cosmos } = state;
+  settleAll(cosmos);
   const { root, cycle, rails } = cosmos;
   const h = why !== 'hole' || life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
   const at = why === 'edge' && life?.edge ? webPlaceAt(cycle, life.edge.x, life.edge.y, Math.max(0, rails.t - LAG)) : h < 0 ? null : { x: rails.holeX[h], y: rails.holeY[h] };
@@ -2029,6 +2030,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (EVEN_WHEEL.on) wheelHeard(action);
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
+  settleAll(state.cosmos);
   // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
   if (action === MAP_ON) {
     if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };

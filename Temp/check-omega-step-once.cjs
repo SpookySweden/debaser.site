@@ -4,6 +4,9 @@
  *   2 galaxies at rest on the web wait one picture at most: each stands within a fiftieth of a cell of its true place, what falls into a hole exactly at it, what is left and burns as the whole has it
  *   3 seen from near, where a fiftieth of a cell is soon gone, none waits
  *   4 held still, every one stands exactly where the whole cycle worked out afresh has it
+ *   5 who never waits: HOME, the galaxy under the hand, both of every meeting, whatever stands beside its hole: each exactly where the whole cycle has it, at every picture
+ *   6 the picture: over 600 pictures fewer than 1 cell in 1,000 is another than with every galaxy placed anew, and what is another has only gone one cell aside
+ *   7 whoever asks (a word under the hand, a key, a press) finds every galaxy placed
  * Run: node Temp/check-omega-step-once.cjs [--only 1,2] [--plants]
  */
 'use strict';
@@ -14,7 +17,12 @@ const PLANTS = {
   twice: ['cyclical/sim.ts', 'const again = state.undrawn === true &&', 'const again = (state.undrawn as unknown) === 7 &&', '1'],
   frozen: ['cyclical/sim.ts', 'const AGAIN_MS = 5;', 'const AGAIN_MS = 5000;', '1'],
   forgotten: ['cyclical/rails.ts', 'const waits = half ? part & 1 : 2;', 'const waits = half ? 1 : 2;', '2'],
-  falling: ['cyclical/rails.ts', 'if ((i & 1) === waits && left >= FALL) {', 'if ((i & 1) === waits && left > 0) {', '2'],
+  falling: ['cyclical/rails.ts', 'cycle.swallow[i] - t >= 2 * FALL) {', 'cycle.swallow[i] - t > 0) {', '2'],
+  never: ['cyclical/rails.ts', 'if ((i & 1) === waits && beside[i] === 0', 'if (i === (globalThis as unknown as { NEVER: number }).NEVER || (i & 1) === waits && beside[i] === 0', '2'],
+  unchosen: ['cyclical/sim.ts', 'parts: GOO_PARTS, ...(going ? { cells: view.s, chosen: chosenOf(state) } : {})', 'parts: GOO_PARTS, ...(going ? { cells: view.s } : {})', '5'],
+  hole: ['cyclical/rails.ts', '< BESIDE ? 1 : 0;', '< BESIDE ? 0 : 0;', '5'],
+  coarse: ['cyclical/rails.ts', 'const waits = half ? part & 1 : 2;', 'const waits = half && t * 1e5 % 40 > 1 ? 1 : 2;', '6'],
+  asked: ['cyclical/sim.ts', '    settleAll(state);\n    return probeCyclical', '    return probeCyclical', '7'],
   lost: ['cyclical/rails.ts', '      potential += state.potential[i];\n', '', '2'],
   near: ['cyclical/rails.ts', '* slice.cells < HALF.cells', '* 1 < HALF.cells', '3'],
 };
@@ -24,11 +32,12 @@ const edit = plant === null ? null : (file, text) => {
   assert.equal(text.split(from).length, 2, `the plant ${plant} finds its place ${text.split(from).length - 1} times`);
   return text.replace(from, () => to);
 };
+// (Another engine beside it, every galaxy placed at every picture: each opens its skies before the next is made.)
 const own = L.engine(edit), R = own.lib('cyclical/rails.ts'), { trueRails } = own.lib('cyclical/drawing-out.ts');
 const BEAT = 1000 / 60, [w, h] = [600, 323], [wide, tall] = [1, 0.5], near = (d, span) => d - span * Math.round(d / span);
 /** The map as a visitor has it at share `f` of universe `N`'s hour; `go(ms)` steps it once at that many ms after, and draws it. */
-function open(N, f) {
-  const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0 }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h), from = own.moment(N, f, 10);
+function open(N, f, pointer = null) {
+  const env = { w, h, pointer, solids: [], random: L.random(7), ground: 0 }, values = own.values({ minutes: 10 }), px = new Uint32Array(w * h), from = own.moment(N, f, 10);
   own.clock.now = from;
   const state = own.V.surveyEngine.init(env, values), { root } = state.cosmos;
   root.cam = { x: 0.5, y: 0.25, z: 1 / own.spreadAt(f), lift: 0 };
@@ -36,7 +45,7 @@ function open(N, f) {
   root.roamed = true;
   const draw = () => own.V.surveyEngine.render(state, values, px, own.palette, env);
   const go = (ms, drawn = true) => { own.clock.now = from + ms; own.V.surveyEngine.step(state, values, env); if (drawn) draw(); };
-  return { state, go, draw, rails: () => trueRails(state.cosmos.rails), cycle: () => state.cosmos.cycle };
+  return { state, env, values, px, go, draw, rails: () => trueRails(state.cosmos.rails), cycle: () => state.cosmos.cycle };
 }
 const SCENES = [[3950, 0.566], [3950, 0.3], [3927, 0.51], [505, 0.68]];
 /** The farthest any galaxy stands from where the whole cycle has it now (the map's own measure): those at rest, those that fall; and how the sums differ. */
@@ -85,12 +94,17 @@ const claims = {
       // (Two rides of the same sky: in one it is only counted who waits, for the count marks them.)
       const count = open(N, f);
       for (let q = 1; q <= 20; q += 1) { if (placed(count, () => count.go(q * BEAT, false)) < 0.75) waited += 1; count.draw(); }
-      const one = open(N, f), cells = Math.max(w / wide, h / tall) / own.spreadAt(f);
-      for (let q = 1; q <= 90; q += 1) {
-        // (Now and then a picture comes late and takes two steps.)
-        one.go(q * BEAT, q % 7 !== 3);
-        if (q % 7 === 3) one.go(q * BEAT + 2.4);
-        if (q % 10 > 1) continue;
+      const one = open(N, f), cells = Math.max(w / wide, h / tall) / own.spreadAt(f), m = one.cycle().matter;
+      // (For the plant: the one that goes farthest and is not soon to fall.)
+      let far = 0; globalThis.NEVER = -1;
+      for (let i = 0; i < m.n; i += 1) { const d = one.rails().t < m.d1[i] ? 0 : 1, way = Math.hypot(m.px[i], m.py[i]); if (d === 0 && way > far && one.cycle().swallow[i] - one.rails().t > 0.1) { far = way; globalThis.NEVER = i; } }
+      for (let q = 1; q <= 600; q += 1) {
+        // (Now and then a picture comes late and takes two steps. Drawn only now and then: that a picture was drawn is told.)
+        one.go(q * BEAT, false);
+        if (q % 7 === 3) one.go(q * BEAT + 2.4, false);
+        if (q % 60 === 0) one.draw();
+        one.state.cosmos.undrawn = false;
+        if (q % 50 > 1) continue;
         const now = off(one), said = `universe ${N} at ${f}, picture ${q}`;
         rest = Math.max(rest, now.rest * cells); falls = Math.max(falls, now.falls * cells); falling += now.falling; left = Math.max(left, now.left); burn = Math.max(burn, now.burn);
         assert.ok(now.rest * cells < 0.021, `${said}: a galaxy at rest stands ${(now.rest * cells).toFixed(4)} cells off`);
@@ -127,6 +141,64 @@ const claims = {
     }
     return `${SCENES.length} skies held still: every galaxy exactly where the cycle worked out afresh has it`;
   },
+  5() {
+    const { pairsAt } = own.lib('cyclical/pair-map.ts'), { homeDotOf } = own.lib('cyclical/sim.ts'), seen = { home: 0, hand: 0, meeting: 0, beside: 0, others: 0 };
+    for (const [N, f] of SCENES) {
+      const one = open(N, f, { x: 300, y: 161, down: false });
+      for (let q = 1; q <= 40; q += 1) {
+        const hand = one.state.cosmos.root.hand ?? -1, meets = (pairsAt(one.state.cosmos)?.on ?? []).flatMap((meet) => [meet.host, meet.visitor]);
+        one.go(q * BEAT, false);
+        const rails = one.rails(), cycle = one.cycle(), whole = R.stateAt(cycle, rails.f), away = (i) => Math.hypot(rails.matterX[i] - whole.matterX[i], rails.matterY[i] - whole.matterY[i]);
+        const exact = (who, i) => { if (i < 0) return; seen[who] += 1; assert.equal(away(i), 0, `universe ${N} at ${f}, picture ${q}: ${who}, galaxy ${i}, stands ${away(i).toExponential(1)} off`); };
+        exact('home', homeDotOf(cycle)); exact('hand', hand); for (const i of meets) exact('meeting', i);
+        for (let i = 0; i < cycle.matter.n; i += 1) {
+          const k = cycle.owner[i];
+          // (A little within the reach itself: on its very edge one may just have come in.)
+          if (k >= 0 && rails.matterIn[i] !== 1 && Math.abs(near(whole.matterX[i] - whole.holeX[k], wide)) < 0.0195 && Math.abs(near(whole.matterY[i] - whole.holeY[k], tall)) < 0.0195) exact('beside', i);
+          else if (away(i) > 0) seen.others += 1;
+        }
+        one.draw();
+      }
+    }
+    for (const [who, many] of Object.entries(seen)) assert.ok(many > 20, `only ${many} of ${who} seen: nothing is proved of them`);
+    return `exactly placed at each of ${40 * SCENES.length} pictures: HOME, the galaxy under the hand (${seen.hand}), those meeting (${seen.meeting}), those beside their hole (${seen.beside}); the rest waited ${seen.others} times`;
+  },
+  6() {
+    const { HALF } = R, usual = HALF.cells;
+    const ride = (cells) => { HALF.cells = cells; return SCENES.map(([N, f]) => open(N, f)); };
+    // (Two rides side by side in one engine: what it gets ready by itself is the same for both.)
+    const half = ride(usual), all = ride(0); let other = 0, aside = 0, most = 0, count = 0, waited = 0;
+    const gap = (a, b) => Math.max(Math.abs((a & 255) - (b & 255)), Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)));
+    for (let s = 0; s < SCENES.length; s += 1) for (let q = 1; q <= 150; q += 1) {
+      HALF.cells = usual; half[s].go(q * BEAT); if (half[s].rails().late >= 0) waited += 1;
+      HALF.cells = 0; all[s].go(q * BEAT); count += 1;
+      const [a, b] = [half[s].px, all[s].px]; let here = 0;
+      for (let k = 0; k < a.length; k += 1) {
+        if (a[k] === b[k]) continue;
+        here += 1;
+        // (Gone aside by one: the same ink stands in the other picture one cell off, or this cell's other ink in this one.)
+        const x = k % w; let found = false;
+        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { const j = k + dy * w + dx; if (x + dx < 0 || x + dx >= w || j < 0 || j >= a.length) continue; found = gap(a[k], b[j]) <= 6 || gap(b[k], a[j]) <= 6; }
+        if (!found) aside += 1;
+      }
+      other += here; most = Math.max(most, here);
+    }
+    HALF.cells = usual;
+    const cells = count * w * h, said = `${count} pictures, ${waited} of them with galaxies waiting: ${((1e6 * other) / cells).toFixed(1)} cells in a million another (at most ${most} in one picture), ${aside} of ${other} by more than one place`;
+    assert.ok(waited > count * 0.9, said); assert.ok(other / cells < 1e-3, said); assert.equal(aside, 0, said);
+    return said;
+  },
+  7() {
+    for (const [what, ask] of [['a word under the hand', (one) => own.V.surveyEngine.probe(one.state, 200, 100, one.values, one.env)], ['a key', (one) => own.V.surveyEngine.action(one.state, 'left', one.values, one.env)], ['a press', (one) => own.V.surveyEngine.press(one.state, 200, 100, one.values, one.env, false)]]) {
+      const one = open(...SCENES[0]);
+      for (let q = 1; q <= 9; q += 1) one.go(q * BEAT);
+      assert.ok(off(one).rest > 0, 'none waited: nothing is proved');
+      ask(one);
+      const now = off(one);
+      assert.ok(now.rest === 0 && now.falls === 0, `${what}: a galaxy still stands ${now.rest.toExponential(1)} off`);
+    }
+    return 'a word, a key and a press find every galaxy placed';
+  },
 };
 if (argv.includes('--plants')) {
   let missed = 0;
@@ -140,7 +212,7 @@ if (argv.includes('--plants')) {
   process.exit(missed ? 1 : 0);
 }
 let red = 0;
-for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '1,2,3,4').split(',')) {
+for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '1,2,3,4,5,6,7').split(',')) {
   try { console.log(`ok  ${n}: ${claims[n]()}`); } catch (e) { red += 1; console.log(`RED ${n}: ${e.code === 'ERR_ASSERTION' ? e.message.split('\n')[0] : `crashed: ${e.stack}`}`); }
 }
 console.log(red ? 'RED' : 'GREEN');

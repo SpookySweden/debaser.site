@@ -30,7 +30,7 @@ import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, s
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
-import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, allPlaced, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -393,6 +393,8 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
+  /** The galaxy the hand was last found over (`goDotAt`; -1: none). */
+  hand?: number;
   /** WHOLE's own (`survey.ts`), while it draws: its picture is laid again beside itself, to the window's edges. */
   round?: Round;
 };
@@ -652,7 +654,9 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
   if (again) state.rails.movedParts = 0;
   else {
     const raw = trueRails(state.rails);
-    advance(state.cycle, raw, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS, cells: view.s } : undefined);
+    // (A picture by itself, or the first after a rest, has every galaxy placed anew.)
+    const going = env.still !== true && (f - state.rails.f) * minutes * 60000 < GOING_MS;
+    advance(state.cycle, raw, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS, ...(going ? { cells: view.s, chosen: chosenOf(state) } : {}) } : undefined);
     state.rails = seenRails(state.cycle, raw, state.rails);
     state.undrawn = true;
   }
@@ -680,6 +684,22 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
 const JUMP = 2e-4;
 /** Two steps within this many thousandths of a second of the map's clock, none drawn between, are one: a screen's beat is three times as long. */
 const AGAIN_MS = 5;
+/** Pictures at most this far apart (thousandths of a second of the map's clock) go on from one another, and galaxies at rest may wait one (`HALF`, rails.ts). */
+const GOING_MS = 60;
+/** Who never waits: HOME, the galaxy under the hand, the one followed or clicked, and both of every meeting. */
+function chosenOf(state: CyclicalState): number[] {
+  const { root, cycle } = state;
+  const out = [homeDotOf(cycle), root.hand ?? -1, root.aim?.dot ?? -1, clickedTo(root)];
+  for (const meet of pairsAt(state)?.on ?? []) out.push(meet.host, meet.visitor);
+  return out;
+}
+/** Every galaxy placed for the moment now, before anything reckons with where it stands (a word, a press, an action). */
+export function settleAll(state: CyclicalState): void {
+  for (const pane of [state, ...state.panes]) {
+    const raw = trueRails(pane.rails);
+    if (allPlaced(pane.cycle, raw)) pane.rails = seenRails(pane.cycle, raw, pane.rails);
+  }
+}
 
 /**
  * The goo counted afresh when the grid isn't the one it was counted for (a new cycle, a new size, the camera moved); true when
@@ -3062,8 +3082,7 @@ export function letWebGo(state: CyclicalState): void {
 export function goDotAt(state: CyclicalState, x: number, y: number, env: EngineEnv): number {
   if (panesShown(state) !== 1 || state.root.sandbox.on) return -1;
   const named = hoverDot(state, x, y, env);
-  if (named >= 0) return named;
-  return viewAt(env.w, env.h, state.root.cam, spreadOf(state)).z < ZOOM.smudgeFrom ? dotUnder(state, x, y, env, GO.still) : -1;
+  return (state.root.hand = named >= 0 ? named : viewAt(env.w, env.h, state.root.cam, spreadOf(state)).z < ZOOM.smudgeFrom ? dotUnder(state, x, y, env, GO.still) : -1);
 }
 
 /**
@@ -3844,9 +3863,18 @@ export const cyclicalEngine: Engine<CyclicalState> = {
   init: (_env, values) => build(null, values),
   step: (state, values, env) => stepCyclical(state, values, env),
   render: (state, values, pixels, palette, env) => renderCyclical(state, pixels, palette, env, values),
-  action: (state, action, _values, env) => actCyclical(state, action, env),
-  press: (state, x, y, values, env) => pressCyclical(state, x, y, values, env),
-  probe: (state, x, y, _values, env) => probeCyclical(state, x, y, env),
+  action: (state, action, _values, env) => {
+    settleAll(state);
+    actCyclical(state, action, env);
+  },
+  press: (state, x, y, values, env) => {
+    settleAll(state);
+    pressCyclical(state, x, y, values, env);
+  },
+  probe: (state, x, y, _values, env) => {
+    settleAll(state);
+    return probeCyclical(state, x, y, env);
+  },
   meters: (state) => cyclicalMeters(state),
   // The still frame is the moment now: nothing to settle.
   stillSteps: 1,

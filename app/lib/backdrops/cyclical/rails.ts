@@ -972,6 +972,10 @@ export type RailState = {
   frictionNow: number;
   /** The universe time at which every dot was last placed at once (-1 when a slice has left some behind). */
   settled: number;
+  /** Which galaxies wait for the next picture: the even (0) or the odd (1) ones at rest; -1: none (`HALF`). */
+  late: number;
+  /** Which galaxies stand beside their hole: those never wait. */
+  beside: Uint8Array;
   /**
    * Which goo the last call moved, for the picture's goo count: every `movedParts`-th dot from `movedPart` (1: all of it; 0:
    * none, the time stood still).
@@ -1000,6 +1004,8 @@ export function newState(cycle: Cycle): RailState {
     potentialLeft: 1,
     frictionNow: 0,
     settled: -1,
+    late: -1,
+    beside: new Uint8Array(cycle.matter.n),
     movedPart: 0,
     movedParts: 0,
   };
@@ -1039,10 +1045,76 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
   atY = holeY + (dx * s + dy * c) * k;
 }
 
+/** What a galaxy placed adds to what is left and to what burns (`placeOne`). */
+let outP = 0;
+let outF = 0;
+/** This near a hole (the map's own measure) a galaxy is placed anew at every picture. */
+const BESIDE = 0.02;
+/** Places galaxy `i` at universe time `t`, the matter as far along as `gm`; the holes stand there already. */
+function placeOne(cycle: Cycle & HolePlaces, state: RailState, i: number, t: number, gm: number): void {
+  const { matter } = cycle;
+  const left = cycle.swallow[i] - t;
+  const h = cycle.owner[i];
+  const falls = cycle.by[i] === BY_HOLE;
+  if (left <= 0) {
+    // Taken: it sits at its hole, all of it hidden, so it adds nothing to what is left outside. Its potential and burn are still worked out for the arrays.
+    const since = t - cycle.ignite[i];
+    const inverse = 1 / cycle.tau[i];
+    state.potential[i] = since >= 0 ? leftAt(since * inverse) : 1;
+    state.friction[i] = since >= 0 ? burnAt(since * inverse) * TAU_REF * inverse : 0;
+    state.matterIn[i] = 1;
+    if (falls) {
+      state.matterX[i] = state.holeX[h];
+      state.matterY[i] = state.holeY[h];
+    } else {
+      // (By the edge: it goes where it stands.)
+      webAt(matter, i, gm);
+      state.matterX[i] = wrapX(atX);
+      state.matterY[i] = wrapY(atY);
+    }
+    outP = outF = 0;
+    return;
+  }
+  webAt(matter, i, gm);
+  let x = atX;
+  let y = atY;
+  const since = t - cycle.ignite[i];
+  let p = 1;
+  let rate = 0;
+  if (since >= 0) {
+    const inverse = 1 / cycle.tau[i];
+    p = leftAt(since * inverse);
+    rate = burnAt(since * inverse) * TAU_REF * inverse;
+  }
+  state.potential[i] = p;
+  state.friction[i] = rate;
+  state.matterIn[i] = 0;
+  state.beside[i] = h >= 0 && Math.abs(nearX(x - state.holeX[h])) < BESIDE && Math.abs(nearY(y - state.holeY[h])) < BESIDE ? 1 : 0;
+  if (left < FALL && falls) {
+    fallInto(x, y, state.holeX[h], state.holeY[h], left);
+    x = atX;
+    y = atY;
+  }
+  outP = p;
+  outF = rate;
+  x = x < 0 ? x + W : x >= W ? x - W : x;
+  y = y < 0 ? y + H : y >= H ? y - H : y;
+  state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
+  state.matterY[i] = y < 0 || y >= H ? wrapY(y) : y;
+}
+/** Whoever still waits for the next picture (`HALF`) placed now: before anything reckons with where they stand. True when there were any. */
+export function allPlaced(cycle: Cycle & HolePlaces, state: RailState): boolean {
+  if (state.late < 0) return false;
+  const gm = carriedAt(cycle.n, Math.max(0, state.t - LAG));
+  for (let i = state.late; i < cycle.matter.n; i += 2) placeOne(cycle, state, i, state.t, gm);
+  state.late = -1;
+  return true;
+}
+
 /** Places every dot and hole at universe time `t` (positions are formulas of time). Masses are left to the caller. */
 // With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
 // cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
-// (`half`, with a slice: a galaxy at rest on the web waits for every second picture, half of them by turns; one that falls never does.)
+// (`half`, with a slice: a galaxy at rest on the web waits for every second picture, half of them by turns; one beside a hole, or soon to fall, never does.)
 function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1, half = false): void {
   const g = movesAt(cycle.n, t);
   const gg = carriedAt(cycle.n, t);
@@ -1097,59 +1169,18 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
   let potential = 0;
   let friction = 0;
   const waits = half ? part & 1 : 2;
+  const { beside } = state;
   for (let i = 0; i < matter.n; i += 1) {
-    const left = cycle.swallow[i] - t;
-    if ((i & 1) === waits && left >= FALL) {
+    if ((i & 1) === waits && beside[i] === 0 && cycle.swallow[i] - t >= 2 * FALL) {
       potential += state.potential[i];
       friction += state.friction[i];
       continue;
     }
-    const h = cycle.owner[i];
-    const falls = cycle.by[i] === BY_HOLE;
-    if (left <= 0) {
-      // Taken: it sits at its hole, all of it hidden, so it adds nothing to what is left outside. Its potential and burn are still worked out for the arrays.
-      const since = t - cycle.ignite[i];
-      const inverse = 1 / cycle.tau[i];
-      state.potential[i] = since >= 0 ? leftAt(since * inverse) : 1;
-      state.friction[i] = since >= 0 ? burnAt(since * inverse) * TAU_REF * inverse : 0;
-      state.matterIn[i] = 1;
-      if (falls) {
-        state.matterX[i] = state.holeX[h];
-        state.matterY[i] = state.holeY[h];
-      } else {
-        // (By the edge: it goes where it stands.)
-        webAt(matter, i, gm);
-        state.matterX[i] = wrapX(atX);
-        state.matterY[i] = wrapY(atY);
-      }
-      continue;
-    }
-    webAt(matter, i, gm);
-    let x = atX;
-    let y = atY;
-    const since = t - cycle.ignite[i];
-    let p = 1;
-    let rate = 0;
-    if (since >= 0) {
-      const inverse = 1 / cycle.tau[i];
-      p = leftAt(since * inverse);
-      rate = burnAt(since * inverse) * TAU_REF * inverse;
-    }
-    state.potential[i] = p;
-    state.friction[i] = rate;
-    state.matterIn[i] = 0;
-    if (left < FALL && falls) {
-      fallInto(x, y, state.holeX[h], state.holeY[h], left);
-      x = atX;
-      y = atY;
-    }
-    potential += p;
-    friction += rate;
-    x = x < 0 ? x + W : x >= W ? x - W : x;
-    y = y < 0 ? y + H : y >= H ? y - H : y;
-    state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
-    state.matterY[i] = y < 0 || y >= H ? wrapY(y) : y;
+    placeOne(cycle, state, i, t, gm);
+    potential += outP;
+    friction += outF;
   }
+  state.late = half ? waits : -1;
   state.potentialLeft = potential / matter.n;
   // A dot outside hides the share it has burned, a dot inside a hole all of it: what is not left.
   state.entropy = 1 - state.potentialLeft;
@@ -1198,7 +1229,7 @@ export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState =
  * from where it was, not again from the start (what the picture does every frame). Going back starts afresh. `slice` moves
  * only that share of the goo this time (see `place`); left out, all of it, and the answer is exactly `stateAt`'s.
  */
-export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, slice?: { part: number; parts: number; cells?: number }): RailState {
+export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, slice?: { part: number; parts: number; cells?: number; chosen?: readonly number[] }): RailState {
   if (state.f < 0 || f < state.f) return stateAt(cycle, f, state);
   const t = universeTime(f);
   if (t === state.t) {
@@ -1215,7 +1246,12 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
   }
   const parts = slice === undefined ? 1 : Math.max(1, Math.floor(slice.parts));
   const part = slice === undefined ? 0 : ((Math.floor(slice.part) % parts) + parts) % parts;
-  place(cycle, state, t, part, parts, parts > 1 && slice?.cells !== undefined && wayAtMost(cycle, state.t, t) * slice.cells < HALF.cells);
+  const half = parts > 1 && slice?.cells !== undefined && wayAtMost(cycle, state.t, t) * slice.cells < HALF.cells;
+  place(cycle, state, t, part, parts, half);
+  if (half && slice?.chosen !== undefined) {
+    const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
+    for (const i of slice.chosen) if (i >= 0 && i < cycle.matter.n) placeOne(cycle, state, i, t, gm);
+  }
   state.settled = parts === 1 ? t : -1;
   state.movedPart = part;
   state.movedParts = parts;
