@@ -5,9 +5,7 @@
 'use strict';
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path');
 const { bundle, CHROME } = require('./bundle.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-if (os.hostname().toUpperCase() === 'SERVER') throw Error('speed is never measured on SERVER');
 const [WW, WH] = opt('window', '2400x1292').split('x').map(Number), SIZES = opt('sizes', '600x323,480x258').split(',').map((s) => s.split('x').map(Number)), SECONDS = +opt('seconds', 4), ONLY = opt('only', '');
-setTimeout(() => { console.log('(stopped at 13 minutes)'); process.exit(3); }, 13 * 60_000).unref();
 
 function inPage() {
   const P = load('whole-points'), M = load('whole-matter'), C = load('whole-card'), L = load('whole-laws'), B = load('cloth-compute').BUFFER;
@@ -54,9 +52,13 @@ fn lo(v: u32) -> f32 { return f32(extractBits(i32(v), 0u, 16u)); } fn hi(v: u32)
     return { done: [at(whole, 0.5), at(whole, 0.95)].map((v) => +v.toFixed(1)), clock: clock ? +at(clock, 0.5).toFixed(2) : Object.fromEntries(Object.entries(parts).map(([name, l]) => [name, +at(l, 0.5).toFixed(2)])), none: +((100 * none) / beats).toFixed(1), rate: +((beats * 1000) / (now - first)).toFixed(1), ...(got ? { list: got.list } : {}) };
   };
 }
-const PAGE = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;image-rendering:pixelated;display:block}</style><canvas id="c"></canvas><script>${bundle(['whole-points', 'whole-matter', 'whole-card', 'whole-laws', 'cloth-compute'])}(${inPage})();</script>`;
-(async () => {
-  const { chromium } = require('playwright-core'), server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGE); }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const page = () => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;image-rendering:pixelated;display:block}</style><canvas id="c"></canvas><script>${bundle(['whole-points', 'whole-matter', 'whole-card', 'whole-laws', 'cloth-compute'])}(${inPage})();</script>`;
+/** (`laptop.cjs` takes the page from here; a page made before comes by --page.) */
+module.exports = { page };
+if (require.main === module) (async () => {
+  if (os.hostname().toUpperCase() === 'SERVER') throw Error('speed is never measured on SERVER');
+  setTimeout(() => { console.log('(stopped at 13 minutes)'); process.exit(3); }, 13 * 60_000).unref();
+  const PAGE = opt('page', '') ? fs.readFileSync(opt('page', ''), 'utf8') : page(), { chromium } = require('playwright-core'), server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGE); }); await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--hide-scrollbars'] });
   try { const page = await browser.newPage({ viewport: { width: WW, height: WH }, deviceScaleFactor: 1 }); page.on('console', (m) => console.log('   page:', m.text().slice(0, 900))); page.on('pageerror', (e) => console.log('   page error:', String(e).slice(0, 400))); await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const open = await page.evaluate(() => window.begin()); console.log(`POINTS on ${os.hostname()}, window ${WW} x ${WH}, no window on the desktop:`, JSON.stringify(open)); if (open.software || /swiftshader|basic render/i.test(open.card)) throw Error('this is no card');
