@@ -8,12 +8,12 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
-import { giveOnce, isReady, makeReady, practise } from './ahead';
+import { PRACTICE, ballLeft, dropSpare, giveOnce, isReady, makeReady, nearestLeft, practise, wakePractice } from './ahead';
 import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { hereOf, letGo, orderGas, skinOf } from './helper';
+import { canGrow, growing, hereOf, holdGas, letGo, orderGas, orderPractice, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
-import { tellRings } from './rings';
+import { LEAN, tellRings } from './rings';
 import type { Skin } from './skin';
 import { DEEP, GAS_NEAR, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -42,6 +42,38 @@ let orders: object | null = null;
 const marks = new WeakMap<StarState, object>();
 /** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
 const BUSY = 0.25;
+/** Till here in it all but the nearest waits for the air to be grown; on a slower machine it goes on beside it from here. */
+const WAITS_TILL = 0.72;
+/** (It is practised in a dyed look, as every world's is that is seen: in its undyed numbers, whole ones, the drawer was made ready for another kind of list.) */
+const INK = 0xffa0b060;
+/** The first gas world of system `k` (null: it has none). */
+function firstOf(systems: readonly StarSystem[], k: number): Known | null {
+  for (let p = 0; p < (systems[k]?.planets.length ?? 0) && p < 16; p += 1) { const one = gasKnown(systems, k, p); if (one !== null) return one; }
+  return null;
+}
+/**
+ * From how many cells across its radius on the ball as it always was is large in the picture, and when it last was: then nothing is practised, for what the eye sees comes first. (Rolled to from its own sun
+ * it stands large till the air is there: so all of it is practised before, on the way to that sun or resting there.)
+ */
+/** (`doneBy`: from there in the flight to a gas world whatever isn't practised yet gives way to the world's own air.) */
+export const PRACTISES = { waits: true, large: 60, doneBy: 0.88 };
+let largeAt = -Infinity;
+/**
+ * And while one ROLLS over that ball where it is dearest to draw (from `DEAR` cells across its radius to SKYLINE) the growing rests, for so many steps in all at one world: beside it the very same ball took the page a
+ * third longer. A late air is allowed, a jerking roll isn't; and who hangs still has it grown on.
+ */
+const DEAR = 170;
+export const RESTS = { most: 150, on: true };
+const REST = { of: null as Known | null, dearAt: -Infinity, rolledAt: -Infinity, steps: 0, at: 0 };
+function restNow(state: StarState, one: Known | null): boolean {
+  const { visit, clock } = state, r = REST;
+  if (one !== r.of) Object.assign(r, { of: one, steps: 0, rolledAt: -Infinity });
+  if (visit !== null && Math.abs(visit.zoom - visit.shown) > 0.01 * visit.shown) r.rolledAt = clock;
+  const rests = RESTS.on && one !== null && growing() && Math.abs(clock - r.dearAt) < 0.1 && Math.abs(clock - r.rolledAt) < 0.4 && r.steps < RESTS.most;
+  if (rests) r.steps += Math.min(6, Math.max(0, (clock - r.at) * 60));
+  r.at = clock;
+  return rests;
+}
 /**
  * Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. Then one piece, and never more,
  * of what is made ready out of sight (`ahead.ts`).
@@ -51,7 +83,20 @@ export function gasAhead(state: StarState): void {
   giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); orders = marks.get(state) ?? {}; marks.set(state, orders); } else if (orders !== null && orders === marks.get(state)) { letGo(); orders = null; }
-  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null && (visit?.arrive ?? 1) > BUSY) practise(one.look, state.clock, state.w, state.h);
+  // (Another sky's picture, that nobody is in, has nothing to say here.)
+  const near = visit === null ? null : one ?? firstOf(state.systems, visit.system);
+  if (visit !== null && near === null) dropSpare();
+  if (near !== null && PRACTICE.left > 0) orderPractice();
+  const arrive = visit?.arrive ?? 1, ball = Math.abs(state.clock - largeAt) < 0.1 && PRACTISES.waits;
+  const may = near !== null && PRACTICE.left > 0 && arrive > BUSY && !ball;
+  // One thing at a time beside the page: while the air grows nothing but the first near clouds is practised, for that keeps two threads more at work, and with three beside it the page's own was held up (a millisecond and more in every
+  // picture of the flight, forty in some). Is it here while one still flies, the practising comes first: what is met unpractised among the clouds is dearer than a few pictures more of the ball as it was, small yet.
+  if (may && wakePractice()) return;
+  const here = one === null ? null : hereOf(one.key);
+  LEAN.one = growing();
+  holdGas(restNow(state, one));
+  if (may && (arrive < PRACTISES.doneBy || one === null) && (here !== null || !growing() || nearestLeft() || ballLeft() || (one !== null && arrive > WAITS_TILL)) && practise(ownLook(near.look, INK), state.clock, state.w, state.h, here === null)) return;
+  makeReady(here, one !== null, state.w, state.h);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
@@ -90,6 +135,8 @@ function ownLook(look: GasLook, ink: number): GasLook {
 /** When each world's air came, so that it comes in over a moment and not at a blow: where the ball as it always was has just been seen (`wasOld`: the clock when it was last drawn so). */
 const came = new WeakMap<Skin, number>(), wasOld = new WeakMap<Known, number>();
 const COMES = 0.9;
+/** And its near clouds only when the two balls have gone over into each other (`from`: so long after that, seconds), rising out of their decks for so long (`in`): the first of a page's life in the middle of it were its dearest pictures. */
+export const RISES = { from: 0.03, in: 0.7 };
 /**
  * The two balls while one goes over into the other. Both drawn in every picture were twice a picture's work for a second on end: so, from `BOTH` cells across the radius up, they are drawn by turns, one a
  * picture, and the other's cells are those of a picture or two before. (`has`: the new one has been drawn.)
@@ -110,6 +157,43 @@ function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: bo
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (isOwn(x, y, part) === takes) pixels[y * w + x] = other[y * w + x];
 }
 
+/**
+ * NOTHING GOES OVER IN SIGHT. By the wheel one is at a gas world in some two seconds, and its air takes five to grow: today's ball stood there large, and then the other came over it. So while the air isn't here the ball grows ever more
+ * slowly the larger it stands (its radius from a sixteenth of `full` to `full`, a share of the picture's width; `quick` to `creep`: by how much of itself a second, as a logarithm), and never stops: the one goes over into the other while it is a small thing far off. Then it
+ * comes on, by `goes` at the most, reached in `on` seconds. The ball's growing is what is held and not the flight's share: nearly all of it lies in the last hundredths of the way. An air that doesn't come in `most` seconds isn't waited for,
+ * nor one that can't. An air that is here as the ball gets so large changes nothing.
+ */
+export const HOLDS = { full: 0.025, quick: 4, creep: 0.05, goes: 3, on: 0.9, most: 9, /** The most the pace changes by from one picture to the next. */ step: 0.3 };
+const SLOWED = new WeakMap<object, { pace: number; grow: number; waited: number; r: number; arrive: number }>();
+/** How large the world one goes to was drawn in the last picture, and when that was. */
+export const STOOD = { of: null as Known | null, r: 0, at: -Infinity };
+/** While a flight is held so, or was: by how much of itself the ball may grow in this picture, as a logarithm, however the flight brings it nearer (null: it was not held). `waits`: the air isn't here yet. */
+export function gasGrows(state: StarState): { most: number; waits: boolean } | null {
+  const has = state.visit === null ? undefined : SLOWED.get(state.visit);
+  return has === undefined || has.waited === 0 ? null : { most: has.grow / 60, waits: has.grow < HOLDS.goes };
+}
+/** The share of its pace the flight goes on by in this step. `r`: how many cells the world is across its radius from where one is, drawn as a ball yet or not: held only once it is one, it had grown too far by then. */
+export function gasPace(state: StarState, r: number): number {
+  const { visit, clock } = state;
+  if (visit === null || visit.arrive >= 1 || visit.planet < 0 || !goesIn(state, visit.system, visit.planet)) return 1;
+  const one = gasKnown(state.systems, visit.system, visit.planet), skin = one === null ? null : hereOf(one.key);
+  let has = SLOWED.get(visit);
+  if (has === undefined) SLOWED.set(visit, (has = { pace: 1, grow: HOLDS.quick, waited: 0, r: 0, arrive: visit.arrive }));
+  // (Its air is here and laid out. Where today's ball stood already it has gone over by then; where the world was still a point of light there is nothing to go over.)
+  const here = skin !== null && isReady(skin) && (came.has(skin) ? clock - (came.get(skin) as number) >= COMES : clock - STOOD.at > 0.1);
+  const done = here || has.waited >= HOLDS.most || !canGrow();
+  const near = Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, r / (HOLDS.full * state.w))) / Math.log(16)));
+  const way = visit.arrive - has.arrive, steep = r > 0 && has.r > 0 && way > 0 ? Math.max(0, Math.log(r / has.r)) / way : 0;
+  Object.assign(has, { r, arrive: visit.arrive });
+  if (done && has.waited === 0) return 1;
+  if (near > 0 && !done) has.waited += 1 / 60;
+  const aim = done ? HOLDS.goes : HOLDS.quick * (HOLDS.creep / HOLDS.quick) ** (near * near * (3 - 2 * near));
+  has.grow = Math.min(aim, has.grow * (HOLDS.goes / HOLDS.creep) ** (1 / 60 / HOLDS.on));
+  // (How much the ball would grow in this picture at the flight's own pace, as it grew in the last.)
+  const would = steep / 60 / visit.seconds, pace = would > 1e-9 ? Math.min(1, has.grow / 60 / would) : 1;
+  return (has.pace = Math.max(has.pace - HOLDS.step, Math.min(has.pace + HOLDS.step, pace)));
+}
+
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; ground: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
 /** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
 export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: StarState, here: GasHere, old: () => void): boolean {
@@ -119,7 +203,8 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   const one = gasKnown(state.systems, k, p);
   if (one === null) return false;
   const skin = skinOf(one), { clock } = state;
-  if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); return false; }
+  if (here.mine) Object.assign(STOOD, { of: one, r: s.rad[n], at: clock });
+  if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); if (s.rad[n] >= PRACTISES.large) largeAt = clock; if (here.mine && s.rad[n] >= DEAR && (state.visit?.under ?? 1) >= 0.1) REST.dearAt = clock; return false; }
   const v = viewOf(w, h, state, here);
   // (Seen whole already: the threads that make its windows, and near by the near clouds, are to know this world before they are asked.)
   if (here.mine && !here.still && v.height < WAKES) tellRings(skin);
@@ -128,6 +213,9 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (since === undefined) came.set(skin, (since = here.still || !(Math.abs(clock - (wasOld.get(one) ?? -Infinity)) < 0.25) ? -Infinity : clock));
   const part = Math.min(1, Math.max(0, (clock - since) / COMES));
   if (here.mine) GAS_NEAR.part = Math.min(1, Math.max(0, (v.r - 20) / 30));
+  // (Slowly at first: the nearest heads, the largest in the picture, are the first to rise.)
+  const t = (clock - since - COMES - RISES.from) / RISES.in, risen = t >= 1 ? 1 : t <= 0 ? 0 : t;
+  v.comes = risen ** 1.5; v.comesIn = risen < 1 ? (1.5 * Math.sqrt(risen)) / 60 / RISES.in : 0;
   const own = (): void => {
     const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
     if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
