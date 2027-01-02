@@ -6,7 +6,7 @@
  *   5 no blink, no step back, nothing standing still (coordinator, 2026-12-25: a colour may not jump back and forth): with an answer in time and one too late by turns, so that its own rings and the helper's come one after the other, a held picture and a slow roll in are the same as
  *     without it; and with time uneven no more cells go to another colour and back from one picture to the next than do without it
  *   6 on THE TRUE MAP the helper makes the very same cycle: it is given its table, once and no more, its rings are taken and the picture is the same; and a cycle asked without a table is made without one, though one is there
- *   7 how what stands behind the holes is bent comes from the helper too: taken in nearly every picture, and the picture is the same to the last cell as where the page adds it up itself; of bends that are not this picture's nothing is taken
+ *   7 how what stands behind the holes is bent comes from the helper too: taken in nearly every picture in which a hole has moved a cell, and the picture is the same to the last cell as where the page adds it up itself; of bends that are not this picture's nothing is taken
  * Run: node Temp/check-omega-ending-rings.cjs [--plants [names]] (each planted fault must be caught)
  */
 'use strict';
@@ -76,15 +76,15 @@ const claims = {
     return `${pics} pictures of the true map the same, ${took} of ${all} rings the helper's, its table sent once a sky; by turns with and without it the right cycle`;
   },
   7() {
-    let [taken, pics, uneven] = [0, 0, 0];
+    let [taken, needed, pics, uneven] = [0, 0, 0, 0];
     for (const universe of plant ? [456] : [456, 4100]) for (const m of plant ? [46] : [42, 46, 47.5, 50]) {
-      const v = { m, universe }, [a, b] = [sky({ ...v, how: {} }), sky({ ...v, how: {} })], [A, B] = [a, b].map((one) => one.e.lib('cyclical/one-hole.ts').BEND_AHEAD); A.on = false; let here = 0;
-      for (let k = 0; k < 12; k += 1) { const before = B.taken; a.go(); b.go(); if (B.taken > before) here += 1; const d = apart(a.px, b.px); assert.equal(d.off, 0, `universe ${universe}, minute ${m}, picture ${k}: ${d.off} cells are others than where the page adds the bend up itself`); pics += 1; }
-      assert.equal(A.taken, 0, 'switched off, and taken all the same'); assert.ok(here >= 9, `universe ${universe}, minute ${m}: the helper's bend in ${here} of 12 pictures`); taken += here;
+      const v = { m, universe }, [a, b] = [sky({ ...v, how: {} }), sky({ ...v, how: {} })], [A, B] = [a, b].map((one) => one.e.lib('cyclical/one-hole.ts').BEND_AHEAD); A.on = false; let need = 0;
+      for (let k = 0; k < 12; k += 1) { const before = A.here; a.go(); b.go(); need += A.here - before; const d = apart(a.px, b.px); assert.equal(d.off, 0, `universe ${universe}, minute ${m}, picture ${k}: ${d.off} cells are others than where the page adds the bend up itself`); pics += 1; }
+      assert.equal(A.taken, 0, 'switched off, and taken all the same'); assert.ok(B.here <= 3 && B.taken >= need - 3, `universe ${universe}, minute ${m}: a hole had moved in ${need} of 12 pictures, the helper's bend was taken in ${B.taken}, and ${B.here} times the page added it up itself`); if (m === 46 || m === 47.5) assert.ok(need >= 9 && B.taken >= 9, `universe ${universe}, minute ${m}: the helper's bend in ${B.taken} of 12 pictures, ${need} needed one`); taken += B.taken; needed += need;
       // (Time uneven: then it may be of a moment a little off, as its rings are.)
       const last = { px: null }; for (let k = 0; k < 8; k += 1) { const ms = 1000 / 60 + [0, 1.5, -1.5, 0.7][k % 4]; a.go(ms); b.go(ms); const d = apart(a.px, b.px), moves = last.px ? apart(last.px, a.px).cells : 100; last.px = a.px.slice(); assert.ok(d.cells <= moves * SHARE, `universe ${universe}, minute ${m}, time uneven, picture ${k}: ${d.cells.toFixed(3)} cells in 100 differ where ${moves.toFixed(2)} change in any case`); uneven = Math.max(uneven, d.cells / moves); }
     }
-    return `${pics} pictures the same to the last cell, the helper's bend in ${taken} of them; time uneven, ${(100 * uneven).toFixed(1)} in 100 of the cells that change in any case at the most`;
+    return `${pics} pictures the same to the last cell, a hole had moved in ${needed} of them and the helper's bend was taken in ${taken}; time uneven, ${(100 * uneven).toFixed(1)} in 100 of the cells that change in any case at the most`;
   },
 };
 if (require.main !== module) { module.exports = { sky, apart, PLANTS }; return; }

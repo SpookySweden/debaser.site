@@ -944,8 +944,8 @@ function addWays({ of, how }: Sums, w: number, h: number, { mx, my, ring, thins,
 }
 /** Sums made ahead for one picture by a helper thread (`mass-rings-hand.ts`): `of` and `how` as `Sums` has them, and whose they are (`list`: eight numbers a bend, as they were asked for). */
 export type BendMade = { readonly of: Int32Array; readonly how: Uint8Array; readonly list: Float64Array };
-/** The switch of it, and in how many pictures they were taken (the checks). */
-export const BEND_AHEAD = { on: true, taken: 0 };
+/** The switch of it; in how many pictures they were taken, and in how many the sums were worked out on the spot, for a hole had moved (the checks). */
+export const BEND_AHEAD = { on: true, taken: 0, here: 0 };
 /** Of all that is asked for (`bendOne`): its sums, into lists of their own, or those of `spare`. `own`: what stood for the picture before. */
 export function bendMade(w: number, h: number, own: Sums, spare: Pick<BendMade, 'of' | 'how'> | null): BendMade {
   const list = Float64Array.from(SUMS.now.flatMap(({ mx, my, ring, thins, a0, a1, b0, b1 }) => [mx, my, ring, thins ? 1 : 0, a0, a1, b0, b1]));
@@ -987,6 +987,7 @@ export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.an
   const stands = rests && own.pairs?.stands === true;
   if (stands) SUMS.now = [];
   const taken = !rests && made !== null && takeMade(own, w, h, made);
+  if (!rests && !taken) BEND_AHEAD.here += 1;
   if (taken || (!stands && !sumsNow(own, w, h) && !rests)) {
     if (own.pairs !== null) own.pairs.stands = false;
   } else {
