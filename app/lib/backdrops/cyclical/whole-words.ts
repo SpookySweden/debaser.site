@@ -10,7 +10,7 @@ export const wholeAsked = (search: string): boolean => new URLSearchParams(searc
 /** Its readings for the corner (`Engine.meters`), on the road alone: how many maps the window is across, in thousandths; whether all of it stands in the window; whether the body is still on its way. */
 export const WHOLE_ACROSS = 'whole-across';
 export const WHOLE_OUT = 'whole-outside';
-/** Who draws the road: 1, the graphics card; 0, the processor. */
+/** Who draws the road: 0, the processor; else the graphics card, and by one more than it has laid pictures so far. */
 export const WHOLE_CARD = 'whole-card';
 export const WHOLE_WAITS = 'whole-waits';
 /** At the whole map: one can roll on. */

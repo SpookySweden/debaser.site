@@ -96,9 +96,9 @@ const HOUR = { ink: 0.64, light: 0.74, /** Before the first suns there is nothin
 export const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
 export const NEARS = 8;
-const GOLD = [255, 196, 84];
+const GOLD = [255, 186, 84];
 /** Where matter is thin the gold is a dark one, and a dark yellow is olive to the eye: so it is amber there, and turns to gold as it thickens. */
-const AMBER = [255, 138, 46];
+const AMBER = [255, 118, 34];
 const GOES = [168, 26, 30];
 const DULL = [92, 62, 54];
 const DUST = [188, 192, 214];
@@ -125,7 +125,7 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
       if (near === 0) return Math.min(255, Math.round(own));
       // (As bright as it was, in the other ink: what is thin stays dim.)
       const bright = 0.25 + 0.75 * (i / 256);
-      const gold = own + ((AMBER[c] + (GOLD[c] - AMBER[c]) * Math.min(1, i / 170)) * bright - own) * clamp((through - BELTS.gold) / 0.16);
+      const gold = own + ((AMBER[c] + (GOLD[c] - AMBER[c]) * (i / 256) ** 2) * bright - own) * clamp((through - BELTS.gold) / 0.16);
       const red = gold + (GOES[c] * bright - gold) * clamp((through - BELTS.red + 0.06) / 0.14);
       const dull = red + (DULL[c] * bright - red) * clamp((through - BELTS.light + 0.04) / 0.1);
       return Math.min(255, Math.round(dull + (DUST[c] * bright - dull) * clamp((through - BELTS.was + 0.06) / 0.08)));
