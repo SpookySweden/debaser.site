@@ -84,7 +84,7 @@ function watcher({ mine }) {
   });
   await claim('5 picked by hand', async () => {
     const said = [];
-    for (const [own, want] of [[{ cell: 3 }, 3], [{ detail: 'high' }, 4]]) {
+    for (const [own, want] of [[{ cell: 3 }, 3], [{ detail: 'high' }, 5], [{ detail: 'medium' }, 4]]) {
       const page = await visit(context, WIDE, own);
       await sleep(3000);
       const list = await cells(page);
