@@ -18,7 +18,7 @@ const AT = TABLES.size + 257 * NEARS;
 const T = { ink: TABLES.size, levels: AT, shades: AT + LEVELS.length, all: AT + LEVELS.length + SCALE.tones + 1 };
 /** A thread with no more points in a piece than this lays them at once; the others go on the list, for which there is this much room. */
 const ATONCE = 6;
-const LIST = 1 << 20;
+const LIST = 1 << 21;
 /** Points to a place on the list, and places that are laid together: a card works sixty-four at a time, and a thread seldom has so many in one piece. Sixteen dots to a thread as well, so that the sixty-four fetch them together. */
 const PART = 16;
 const TOGETHER = 64 / PART;
@@ -260,8 +260,9 @@ export class WholeCard {
   took: [string, number][] = [];
   /** How many bunches of pieces the last picture asked about (`whole-blocks.ts`). */
   bunches = 0;
-  /** And how many points it laid. */
+  /** And how many points it laid, and how full its list was: over 1, and a part of the web is missing. */
   points = 0;
+  full = 0;
   private away = 0;
   private gone = false;
   private paper: GpuCanvas | null = null;
@@ -457,7 +458,8 @@ export class WholeCard {
     this.away = performance.now() - asked;
     const all = cart.getMappedRange();
     const cells = new Uint32Array(all.slice(0, size));
-    this.points = new Uint32Array(all, size, 4)[1];
+    const [listed, points] = new Uint32Array(all, size, 4);
+    Object.assign(this, { points, full: listed / LIST });
     cart.unmap();
     if (this.sized === s) this.carts.push(cart);
     else cart.destroy();
