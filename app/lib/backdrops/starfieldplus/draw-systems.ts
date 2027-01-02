@@ -117,6 +117,11 @@ export function drawSystems(f: DrawGas) {
   const armsCome = form === null ? 1 : 1 - wave * Math.min(1, 2.5 * form.rag);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
+    if (armsCome <= 0.02 && k !== visiting) {
+      state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
+      continue;
+    }
     const system = state.systems[k];
     const how = sb.how[k];
     // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
@@ -218,7 +223,7 @@ export function drawSystems(f: DrawGas) {
     if (ahead > 0 && k === visiting) Object.assign(SUN_TOLD, { light: light3, au: au3, rays: rays3 });
     // (Only one's own has a glow on the plate: the others are points, or all together they are a red mist.)
     const veiled = (rays3 * HAZE * mine * outBy) / (focal * 0.55);
-    const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (k === visiting ? 1 : armsCome) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     if (blooming && ahead > 0) {
       // (The mist each had among the arms fades where it is, as the band comes and one's own sun's rays grow: drawn in to a point it looked as if the suns went away, and the sky was dark for some rolls.)
       if (ahead < 1) glowing(wide * offBy, (1 - ahead * ahead) * (1 - mine));
