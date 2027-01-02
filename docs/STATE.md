@@ -216,8 +216,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   picture in hand, who meets whom asked once, galaxies placed by turns. Open: the new black holes (`ONE_HOLE.on`, off; branch `claude/holes-on`). Rides: `Temp/map-at-rest/`; `scripts/drive-omega-dots-kept.cjs`.
 - OMEGA, THE TRUE MAP (5902f2921, off): `?truemap=1` (or `=674`, `=678`, `=679`) opens one of three universes kept for looking, with galaxies, holes
   and threads where a table of gravity puts them (`public/truemap/`); without the address, today's map. `scripts/drive-omega-true-map.cjs`.
-- OMEGA, THE NEW BLACK HOLES (off; `?holes=1` turns them on for one tab, together with `?truemap=674` too): one law for all, a ring of what each eats, one pulse for all with its light going outward; a short line in the
-  corner says so. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. On for everybody only after the laptop's rides and the coordinator's word.
+- OMEGA, THE NEW BLACK HOLES: on for everybody since 2 January 2027 (one law for all, a ring of what each eats, one pulse for all in which each dot climbs its own fire, its light going outward). `?holes=0` shows the old ones in one tab,
+  until about 9 January 2027: then that address goes. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. HIGH, like AUTO, makes its dots one size larger once where a computer falls behind (`auto-near.ts` ON_HIGH), and never lets a galaxy go.
 - OMEGA, ONE WEB FOR EVERYBODY: which speck of the web's threads is lit goes by the moment's spread, on a ladder of ten rungs (`darkmatter.ts` LADDER), no longer by when a page opened; two pages in one size of window light the same
   cells but for the next set each goes over to in its own time. `Temp/check-omega-one-grid.cjs`. What is held to older code is asked with LADDER off (`Temp/no-hitch/kit.cjs` gridOff).
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
