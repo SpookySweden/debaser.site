@@ -5,7 +5,7 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-through-key.cjs --built [--shots Temp/shots]
  *
  * Three visits side by side, without the address and with each. By the corner's words and the picture:
- *   1 without it no word of a line   2 with it one begins in the black: NO SCALE, and the hour stands at 0:00   3 rolled out there is the black hole, and then the universe from its start, in line 1; its hour runs on
+ *   1 without it no word of a line   2 with it one begins in the black: NO SCALE, and the hour stands at 0:00   3 rolled out there is the black hole, and then the universe from its start, in line 1; its hour runs on. The ball stands in the middle of the picture
  *   4 by W one is home: no line, and everybody's minute   5 in the line below one rolls in   6 the page throws nothing
  */
 'use strict';
@@ -41,6 +41,15 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     await sleep(6000);
     return { context, page };
   };
+  /** How far the middle of what is black stands from the middle of the picture, in dots of the screen (from one's own canvas's place on the page, the corner's box and the bar left out). */
+  const ballAt = (page) => page.screenshot().then((shot) => page.evaluate(async (url) => {
+    const image = await createImageBitmap(await (await fetch(url)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext('2d'), [x0, y0, x1, y1] = [0, 90, 1430, 600];
+    pen.drawImage(image, 0, 0);
+    const { data } = pen.getImageData(0, 0, image.width, image.height);
+    let [x, y, many] = [0, 0, 0];
+    for (let b = y0; b < y1; b += 4) for (let a = x0; a < x1; a += 4) { const k = (b * image.width + a) * 4; if (data[k] + data[k + 1] + data[k + 2] === 0) { x += a; y += b; many += 1; } }
+    return { many, x: x / many - 800, y: y / many };
+  }, `data:image/png;base64,${shot.toString('base64')}`));
   const rolls = async (page, by, times) => { for (let k = 0; k < times; k += 1) { await page.mouse.wheel(0, by); await sleep(220); } };
   const one = async () => { const { context, page } = await open(''); const seen = await look(page, 'everybody'); await context.close(); return seen; };
   const above = async () => {
@@ -53,7 +62,7 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     seen.push(await look(page, 'c-round'));
     await rolls(page, 120, 9);
     await sleep(1500);
-    seen.push(await look(page, 'd-ball'));
+    seen.push({ ...(await look(page, 'd-ball')), ball: await ballAt(page) });
     await rolls(page, 120, 8);
     await sleep(4000);
     seen.push(await look(page, 'e-past'));
@@ -76,7 +85,8 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     assert.ok(round.seconds <= ball.seconds && ball.seconds <= past.seconds && past.seconds < 60, `seconds ${[round, ball, past].map((a) => a.seconds)}`);
     const went = later.seconds - past.seconds;
     assert.ok(went >= 3 && went <= 15, `in some 5 seconds its hour went on by ${went}`);
-    return `seconds ${[round, ball, past, later].map((a) => a.seconds).join(', ')}; ${past.top}`;
+    assert.ok(ball.ball.many > 300 && Math.abs(ball.ball.x) < 60, `the ball (${ball.ball.many} cells) stands ${ball.ball.x.toFixed(0)} dots to the side`);
+    return `the ball ${ball.ball.x.toFixed(0)} dots aside; seconds ${[round, ball, past, later].map((a) => a.seconds).join(', ')}; ${past.top}`;
   });
   claim('4 home by W', () => { assert.equal(home.line, null, `the corner says LINE ${home.line}`); assert.equal(home.top, null, `the top line says: ${home.top}`); const off = Math.abs(home.seconds - home.at); assert.ok(off < 5 || off > 595, `it is second ${home.seconds}, for everybody ${home.at.toFixed(0)}`); return `second ${home.seconds}, as for everybody`; });
   claim('5 the line below', () => { assert.ok(down[0].line === -1 && down[0].top?.includes('ROLL IN: INTO A BLACK HOLE'), `the top line says: ${down[0].top}`); assert.ok(down[1].top?.includes('THE LAST GALAXY') && down[1].seconds > 2 && down[1].seconds < 60, `second ${down[1].seconds}, ${down[1].top}`); return down[1].top; });
