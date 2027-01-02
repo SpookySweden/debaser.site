@@ -88,7 +88,9 @@ const everybody = () => ((Date.now() - Date.UTC(2026, 11, 5)) % 600_000) / 1000;
     assert.ok(ball.ball.many > 300 && Math.abs(ball.ball.x) < 60, `the ball (${ball.ball.many} cells) stands ${ball.ball.x.toFixed(0)} dots to the side`);
     return `the ball ${ball.ball.x.toFixed(0)} dots aside; seconds ${[round, ball, past, later].map((a) => a.seconds).join(', ')}; ${past.top}`;
   });
-  claim('4 home by W', () => { assert.equal(home.line, null, `the corner says LINE ${home.line}`); assert.equal(home.top, null, `the top line says: ${home.top}`); const off = Math.abs(home.seconds - home.at); assert.ok(off < 5 || off > 595, `it is second ${home.seconds}, for everybody ${home.at.toFixed(0)}`); return `second ${home.seconds}, as for everybody`; });
+  claim('4 home by W', () => { assert.equal(home.line, null, `the corner says LINE ${home.line}`); assert.equal(home.top, null, `the top line says: ${home.top}`); const off = Math.abs(home.seconds - home.at); // (From second 510 on everybody's universe is past its end, and the corner gives no time.)
+    if (home.at > 512 && home.at < 598) { assert.equal(home.seconds, null, `it is second ${home.seconds}, where everybody has none`); return 'no time, as for everybody at the end'; }
+    assert.ok(off < 5 || off > 595 || (home.at >= 505 && home.seconds === null), `it is second ${home.seconds}, for everybody ${home.at.toFixed(0)}`); return `second ${home.seconds}, as for everybody`; });
   claim('5 the line below', () => { assert.ok(down[0].line === -1 && down[0].top?.includes('ROLL IN: INTO A BLACK HOLE'), `the top line says: ${down[0].top}`); assert.ok(down[1].top?.includes('THE LAST GALAXY') && down[1].seconds > 2 && down[1].seconds < 60, `second ${down[1].seconds}, ${down[1].top}`); return down[1].top; });
   claim('6 no error', () => { assert.deepEqual(errors, []); return 'the page threw nothing'; });
   await browser.close();
