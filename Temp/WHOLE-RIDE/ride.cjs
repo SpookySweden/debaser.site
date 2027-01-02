@@ -24,9 +24,11 @@ setTimeout(() => { console.log('(stopped at 12 minutes)'); process.exit(3); }, 1
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
     const read = () => page.evaluate(() => { const at = document.querySelector('[data-cyclical-whole]'); return { line: at?.textContent ?? '', who: at?.getAttribute('data-cyclical-whole') ?? 'the web', told: Object.fromEntries((at?.getAttribute('data-cyclical-told') ?? '').split(' ').reduce((all, word, i, list) => (i % 2 ? [...all, [list[i - 1], Number(word)]] : all), [])), time: /TIME ([\d:]+)/.exec(document.body.innerText)?.[1] ?? '', now: performance.now() }; });
     const roll = async (way, times) => { for (let i = 0; i < times; i += 1) { await page.mouse.wheel(0, way * 100); await wait(260); } };
-    await wait(5000); await page.mouse.move(SIZE[0] * 0.5, SIZE[1] * 0.47); await page.keyboard.press('w'); await wait(3000);
-    await roll(1, 9); while (/GATHERING|^$/.test((await read()).line) && performance.now() - opened < 150_000) await wait(200);
+    await wait(1500); await page.mouse.move(SIZE[0] * 0.5, SIZE[1] * 0.47); await page.keyboard.press('w'); await wait(1500);
+    await roll(1, 2); while (/GATHERING|^$/.test((await read()).line) && performance.now() - opened < 150_000) await wait(200);
     console.log(`RIDE  ${os.hostname()}: the universe was there ${((performance.now() - opened) / 1000).toFixed(1)} s after the page was asked for; drawn by: ${(await read()).who}`);
+    // (And once more, as on any later visit: what was made ready is laid by in the browser.)
+    if (!process.argv.includes('--once')) { await wait(4000); const again = performance.now(); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 }); await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on')); await wait(1500); await page.mouse.move(SIZE[0] * 0.5, SIZE[1] * 0.47); await page.keyboard.press('w'); await wait(1500); await roll(1, 2); while (/GATHERING|^$/.test((await read()).line) && performance.now() - again < 150_000) await wait(50); console.log(`RIDE  the second time: ${((performance.now() - again) / 1000).toFixed(1)} s (of them about 3.5 the ride's own waiting)`); }
     for (let i = 0; i < 12 && !/ENTIRE/.test((await read()).line); i += 1) { await roll(1, 2); await wait(1500); }
     for (const stage of STAGES) {
       await roll(-1, NOTCHES[stage]); await wait(stage === 'whole' ? 1000 : 3500);
