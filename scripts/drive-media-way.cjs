@@ -176,12 +176,12 @@ async function phone(browser, { query = '', still = false, before = null } = {})
   };
   /** A finger put down, drawn so far, and held there. */
   const pull = async (x0, y, x1) => {
-    await touch('touchStart', x0, y);
+    await touch('touchStart', x0, y, Date.now());
     for (let n = 1; n <= 12; n += 1) {
       await sleep(16);
-      await touch('touchMove', x0 + ((x1 - x0) * n) / 12, y);
+      await touch('touchMove', x0 + ((x1 - x0) * n) / 12, y, Date.now());
     }
-    return () => touch('touchEnd', x1, y);
+    return () => touch('touchEnd', x1, y, Date.now());
   };
   const shot = (name) => page.screenshot({ path: join(OUT, `${THEME === 'default' ? 'light' : THEME}-${WIDTH}-${name}.png`) });
   const scrolled = () => page.evaluate(() => Math.round(document.querySelector('.disc-page[data-up]')?.scrollTop ?? -1));
@@ -578,7 +578,7 @@ async function sideways(browser) {
   const on = () => page.locator('.way-parts [aria-pressed="true"]').textContent();
   const after = (y = 0.7) => swipe(WIDTH * 0.8, HEIGHT * y, WIDTH * 0.25, HEIGHT * y).then(() => sleep(700));
   const before = (y = 0.7) => swipe(WIDTH * 0.25, HEIGHT * y, WIDTH * 0.8, HEIGHT * y).then(() => sleep(700));
-  const name = () => page.locator('.way-show h2').textContent();
+  const name = async () => (await page.locator('.way-show h2').textContent({ timeout: 3000 }).catch(() => null)) ?? (await shot('s-lost'), `NOTHING OPEN ${errors.slice(0, 2).join(' | ')} ${(await page.evaluate(() => window.__touches ?? [])).slice(-12).join(' | ')}`);
   const down = async (times) => {
     for (let n = 0; n < times; n += 1) {
       await swipe(WIDTH / 2, HEIGHT * 0.75, WIDTH / 2, HEIGHT * 0.3);
@@ -610,11 +610,13 @@ async function sideways(browser) {
   const card = await page.evaluate(() => { const each = document.querySelector('.way-aside'); const box = each.getBoundingClientRect(); return { says: each.textContent, sure: each.hasAttribute('data-sure'), in: box.left < window.innerWidth && box.right <= window.innerWidth + 1, goes: document.querySelector('.way-goes').getBoundingClientRect().left }; });
   await shot('s1-pulled');
   ok('the list goes along with the finger, and the name of the next comes in', card.says === 'YOUTUBE' && card.sure && card.in && card.goes < -100, JSON.stringify(card));
+  await page.evaluate(() => { window.__touches = []; for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(type, (event) => window.__touches.push(`${type.slice(5)} ${Math.round((event.touches[0] ?? event.changedTouches[0]).clientX)} ${type === 'touchstart' ? `${event.target.nodeName}.${event.target.className}` : ''}`), true); });
+  await page.evaluate(() => document.addEventListener('click', (event) => window.__touches.push(`CLICK ${event.target.textContent.slice(0, 30)}`), true));
   await go();
   await sleep(700);
   ok('let go: YOUTUBE, and the strip says so', (await on()) === 'YOUTUBE' && (await scrolled()) < 5, `${await on()} ${await scrolled()}`);
   await before();
-  ok('back again: KINO, at the spot one left', (await on()) === 'KINO' && Math.abs((await scrolled()) - at) <= 4, `${at} > ${await scrolled()}, ${await on()}`);
+  ok('back again: KINO, at the spot one left', (await on()) === 'KINO' && Math.abs((await scrolled()) - at) <= 4, `${at} > ${await scrolled()}, ${await on()} ${(await page.evaluate(() => window.__touches)).join(' | ')}`);
   await before();
   ok('before the first comes the last', (await on()) === 'ALL', await on());
   await after();
@@ -628,7 +630,7 @@ async function sideways(browser) {
   const second = await name();
   ok('a film, sideways: the next one of the list plays', second !== first && (await page.locator('iframe').evaluateAll((all, t) => all.some((each) => each.title === t), second)), `${first} > ${second}`);
   await before();
-  ok('and back to the one before', (await name()) === first);
+  ok('and back to the one before', (await name()) === first, await name());
   await before();
   const end = await pull(WIDTH * 0.25, HEIGHT * 0.7, WIDTH * 0.8);
   const says = await page.locator('.way-show .way-aside').textContent();

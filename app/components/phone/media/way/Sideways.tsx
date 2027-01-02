@@ -59,6 +59,16 @@ export default function Sideways({ slides, within, but, aim }: { slides: RefObje
     const width = () => ground.clientWidth;
     const far = () => Math.abs(across) >= width() * SHARE;
 
+    // What was touched may be gone before the finger is (a list that arrives): what the finger does is told to it alone, so it is asked.
+    let held: EventTarget | null = null;
+    const listen = (to: EventTarget | null) => {
+      for (const [type, heard] of [['touchmove', onMove], ['touchend', onEnd], ['touchcancel', onCancel]] as const) {
+        held?.removeEventListener(type, heard as EventListener);
+        to?.addEventListener(type, heard as EventListener, { passive: true });
+      }
+      held = to;
+    };
+
     const onStart = (event: TouchEvent) => {
       if (way !== null) {
         put(0, !still.matches);
@@ -72,6 +82,7 @@ export default function Sideways({ slides, within, but, aim }: { slides: RefObje
       const on = event.target instanceof Element ? event.target : null;
       if ((but !== undefined && on?.closest(but)) || edgeSwipeBlocked(on)) return;
       start = { x, y, t: event.timeStamp };
+      listen(event.target);
     };
     const onMove = (event: TouchEvent) => {
       if (start === null || event.touches.length !== 1) return;
@@ -134,14 +145,9 @@ export default function Sideways({ slides, within, but, aim }: { slides: RefObje
     };
     // (`touch-action: pan-y` leaves what goes sideways to us, so nothing here holds up a scroll.)
     ground.addEventListener('touchstart', onStart, { passive: true });
-    ground.addEventListener('touchmove', onMove, { passive: true });
-    ground.addEventListener('touchend', onEnd, { passive: true });
-    ground.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
       ground.removeEventListener('touchstart', onStart);
-      ground.removeEventListener('touchmove', onMove);
-      ground.removeEventListener('touchend', onEnd);
-      ground.removeEventListener('touchcancel', onCancel);
+      listen(null);
       window.clearTimeout(timer);
     };
   }, [slides, within, but]);
