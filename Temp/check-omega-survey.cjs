@@ -546,8 +546,11 @@ part('calm', () => {
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 // (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
-ok(/cyclical: omegaDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')) && ['block', 'block-door'].every((name) => /\.\.\.surveyEngine,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{omegaDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+// (The way to it, door by door: the page and its thread open at throughDoor, and each door hands on what isn't its own.)
+const DOOR = (name) => read(`app/lib/backdrops/cyclical/${name}.ts`), DOORS = [['through-door', 'wholeDoor'], ['whole-door', 'omegaDoor'], ['block-door', 'surveyEngine'], ['block', 'surveyEngine']];
+ok(DOORS.every(([name, next]) => DOOR(name).includes(`  ...${next},\n`)), 'each door hands on to the next, and the last to it');
+ok(/cyclical: throughDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{throughDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 

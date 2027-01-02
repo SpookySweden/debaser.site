@@ -7,7 +7,8 @@ function open(o = {}) {
   const code = has ? createHash('sha1').update(['torn', 'layout', 'hearth-sums'].map((f) => fs.readFileSync(`${o.root ?? ROOT}/app/lib/backdrops/cyclical/${f}.ts`)).join() + (o.plant?.[0] === 'cyclical/torn.ts' ? o.plant.join() : '')).digest('hex') : '', store = path.join(os.tmpdir(), 'torn-made'); fs.mkdirSync(store, { recursive: true });
   const making = (ask) => { const file = path.join(store, createHash('sha1').update(code + JSON.stringify(ask)).digest('hex')); if (fs.existsSync(file)) return v8.deserialize(fs.readFileSync(file)); const torn = T.makeTorn(ask); fs.writeFileSync(`${file}.${process.pid}`, v8.serialize(torn)); fs.renameSync(`${file}.${process.pid}`, file); return torn; };
   // (HOLES=1: with ONE BLACK HOLE on.)
-  if (process.env.HOLES === '1') K.at('cyclical/one-hole-switch').ONE_HOLE.on = true;
+  // (Torn was built for the holes as they were, and stays off while the new ones are on, torn-live.ts tornStep: so they are off here, unless asked for.)
+  if (fs.existsSync(`${o.root ?? ROOT}/app/lib/backdrops/cyclical/one-hole-switch.ts`)) K.at('cyclical/one-hole-switch').ONE_HOLE.on = process.env.HOLES === '1';
   if (has) { T.TORN.on = o.on ?? true; H.tornThread.here = o.here === false ? null : making; }
   const { w = 600, h = 323, minutes = 60, detail = 'high' } = o, LEN = minutes * 60_000, clock = { now: 0 }; S.CYCLICAL_CLOCK.now = S.CYCLICAL_CLOCK.perf = () => clock.now;
   const values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes, detail, cell: 4, moments: 0, spin: 0, drift: 0, flybys: 0 }, env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: K.ground, still: false }, px = new Uint32Array(w * h);
