@@ -83,13 +83,13 @@ fn sixteen(piece: u32, way: u32, slot: u32) {
 }
 fn toldAt(g: f32) -> f32 { return ease((log2(g * u.gap) - ${f(LAW.told)}) / ${f(LAW.telling)}); }
 fn roomFor(thick: u32, g: f32, away: f32, drawn: f32) -> f32 { return g * u.gap * u.gap * clamp(drawn, 0.3, 3.0) / (${f(3 * LAW.stand)} * away * T[${TABLES.root}u + thick]); }
-fn pointsOf(long: f32, g: f32, away: f32, thick: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * T[${TABLES.worth}u + u32(thick)] * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.weigh > 0 ? LAW.leastBy : LAW.least)}, ${f(LAW.most)}); }
+fn pointsOf(long: f32, g: f32, away: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.least)}, ${f(LAW.most)}); }
 fn rankOf(column: u32, s: u32) -> f32 { return f32(s) + share(mixed(column, ${ASKS.rank}u + s)); }
 fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(1023u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
 /* what a thread is in this piece, from the eight of its dots that are the piece's own corners */
 fn threadOf(piece: u32, way: u32, s: u32) -> Thread {
   let o = D[b0 + 4u]; let z = D[b0 + 11u]; let long = max(max(distance(D[b0 + 8u], o), distance(D[b0 + 5u], o)), max(distance(D[b0 + 6u], o), distance(z, o))); let away = max((o.z + z.z) * 0.5, ${f(LAW.passed)} * u.far); let g = u.scale / away;
-  let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); var lies8 = 0.0; for (var c = 4u; c < 12u; c++) { lies8 += E[b0 + c].x / 8.0; } let few = pointsOf(long, g, away, lies8) / 3.0;
+  let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); let few = pointsOf(long, g, away) / 3.0;
   let run = distance(mix(mix(D[b0 + 8u], D[b0 + 9u], p), mix(D[b0 + 10u], D[b0 + 11u], p), r), mix(mix(D[b0 + 4u], D[b0 + 5u], p), mix(D[b0 + 6u], D[b0 + 7u], p), r)) * g;
   let many = clamp(few + (max(1.0, run / ${f(LAW.step)}) - few) * told, 0.02, ${f(LAW.row)}); let begins = mixed(mine, ${ASKS.luck}u + s);
   return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins + u32(u.shift * 64.0) * 67108864u), u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
@@ -260,6 +260,7 @@ export class WholeCard {
   took: [string, number][] = [];
   /** How many bunches of pieces the last picture asked about (`whole-blocks.ts`). */
   bunches = 0;
+  private away = 0;
   private gone = false;
   private paper: GpuCanvas | null = null;
   private canvas: OffscreenCanvas | HTMLCanvasElement | null = null;
@@ -300,6 +301,8 @@ export class WholeCard {
   }
   private buffer(size: number, usage: number): GpuBuffer { return this.on.createBuffer({ size: Math.max(16, Math.ceil(size / 4) * 4), usage }); }
   get lost(): boolean { return this.gone; }
+  /** What the last picture that is known of took the card, ms: by its own clock, or where it has none by how long it was away. 0: none yet. */
+  ms(): number { return this.queries === null ? this.away : this.took.reduce((sum, [, ms]) => sum + ms, 0); }
 
   /** From now on it draws onto this canvas. */
   onto(canvas: OffscreenCanvas | HTMLCanvasElement): void {
@@ -442,11 +445,13 @@ export class WholeCard {
     const s = this.sized;
     if (s === null) throw new Error('no room made');
     const size = s.w * s.h * 4;
+    const asked = performance.now();
     const cart = this.carts.pop() ?? this.buffer(size, BUFFER.TO | BUFFER.READ);
     const e = this.on.createCommandEncoder();
     e.copyBufferToBuffer(s.shown, 0, cart, 0, size);
     this.on.queue.submit([e.finish()]);
     await cart.mapAsync(BUFFER.READ);
+    this.away = performance.now() - asked;
     const cells = new Uint32Array(cart.getMappedRange().slice(0, size));
     cart.unmap();
     if (this.sized === s) this.carts.push(cart);

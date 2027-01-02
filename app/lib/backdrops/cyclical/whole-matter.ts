@@ -1,4 +1,4 @@
-import { ballsOf } from './whole-blocks';
+import { Balls } from './whole-blocks';
 import { packed, partOf } from './whole-laws';
 import { BODY, MOMENTS, type Table } from './whole-points';
 
@@ -47,6 +47,7 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
     }
   }
   const pieces = all.slice(0, many);
+  const balls = new Balls(pieces, gap);
   const dots = new Uint32Array(count * 2 * MOMENTS);
   const at = new Float32Array(count * 3);
   const mesh = new Float32Array(MESH ** 3);
@@ -82,6 +83,7 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
         dy[c] = near(at[o + 1] - oy);
         dz[c] = near(at[o + 2] - oz);
       }
+      balls.piece(k, m, ox + dx[7] / 2, oy + dy[7] / 2, oz + dz[7] / 2, Math.max(dx[1] * dx[1] + dy[1] * dy[1] + dz[1] * dz[1], dx[2] * dx[2] + dy[2] * dy[2] + dz[2] * dz[2], dx[4] * dx[4] + dy[4] * dy[4] + dz[4] * dz[4], dx[7] * dx[7] + dy[7] * dy[7] + dz[7] * dz[7]));
       for (let p = 0; p < WEIGHED.length; p += 1) {
         const shares = WEIGHED[p];
         let x = 0;
@@ -103,8 +105,7 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
       dots[o + 1] = ((went[i * 3 + 2] & 65535) | (thick << 16) | (Math.min(255, hot[i] * 16) << 24)) >>> 0;
     }
   }
-  const made = { n, side, gap, step: 1 / unit, grow, off, count, home, which, dots, pieces };
-  return { ...made, balls: ballsOf(made) };
+  return { n, side, gap, step: 1 / unit, grow, off, count, home, which, dots, pieces, balls: balls.all };
 }
 
 /** Each square with a quarter of either neighbour along one way, in place, round the box. `s`: from one square to the next along it. Whole rows of `s` squares at once, as they lie in the store. */

@@ -7,79 +7,64 @@ import { BODY, MOMENTS } from './whole-points';
  * THE WHOLE ROAD, what the card need not even ask about: two million pieces of cloth hang in the box, and near in hardly any are in the window. They lie in the list by blocks (`whole-matter.ts`), and here each `BUNCH` of them has a ball that holds all of it at
  * each of the file's moments. A bunch is left out only where every piece in it would be turned away at the card by its own test (`DEAL` in `whole-card.ts`), so the picture is the same. Pure.
  */
-export const BUNCH = 512;
+const SHIFT = 9;
+export const BUNCH = 1 << SHIFT;
 /** For each bunch: the middle of where it began, and how far from it (4); then for each moment the middle of where it is, counted from there, how far about it the pieces' middles lie, and how long the longest piece is (5). */
 const WORDS = 4 + MOMENTS * 5;
 /** Nothing is rounded here as at the card: so much to spare (map widths). */
 const SPARE = 1e-3;
 const near = (d: number): number => d - BODY.box * Math.round(d / BODY.box);
 
-/** The balls of a universe's bunches. */
-export function ballsOf({ pieces, which, dots, home, side, gap, step, count }: Pick<Matter, 'pieces' | 'which' | 'dots' | 'home' | 'side' | 'gap' | 'step' | 'count'>): Float32Array {
-  const many = Math.ceil(pieces.length / BUNCH);
-  const out = new Float32Array(many * WORDS);
-  const from = new Float64Array(3);
-  const low = new Float64Array(3);
-  const high = new Float64Array(3);
-  const place = new Float64Array(BUNCH * 3);
-  const first = new Float64Array(3);
-  /** Where a dot is at moment `k`, along `c`, counted from `from`. */
-  const is = (k: number, dot: number, c: number): number => {
-    const a = (k * count + dot) * 2;
-    const went = c === 0 ? (dots[a] << 16) >> 16 : c === 1 ? dots[a] >> 16 : (dots[a + 1] << 16) >> 16;
-    return near((((home[dot] >>> (c * 10)) & 1023) + 0.25) * gap - 1 - from[c]) + went * step;
-  };
-  const middles = (there: number): void => {
-    for (let c = 0; c < 3; c += 1) {
-      low[c] = Infinity;
-      high[c] = -Infinity;
-    }
-    for (let i = 0; i < there; i += 1) for (let c = 0; c < 3; c += 1) {
-      low[c] = Math.min(low[c], place[i * 3 + c]);
-      high[c] = Math.max(high[c], place[i * 3 + c]);
-    }
-  };
-  const farthest = (there: number): number => {
-    let most = 0;
-    for (let i = 0; i < there; i += 1) most = Math.max(most, Math.hypot(place[i * 3] - (low[0] + high[0]) / 2, place[i * 3 + 1] - (low[1] + high[1]) / 2, place[i * 3 + 2] - (low[2] + high[2]) / 2));
-    return most;
-  };
-  for (let b = 0; b < many; b += 1) {
-    const begins = b * BUNCH;
-    const there = Math.min(BUNCH, pieces.length - begins);
-    const o = b * WORDS;
-    for (let c = 0; c < 3; c += 1) from[c] = (((pieces[begins] >>> (c * 10)) & 1023) + 0.75) * gap - 1;
-    for (let i = 0; i < there; i += 1) for (let c = 0; c < 3; c += 1) place[i * 3 + c] = near((((pieces[begins + i] >>> (c * 10)) & 1023) + 0.75) * gap - 1 - from[c]);
-    middles(there);
-    out[o + 3] = farthest(there) + SPARE;
-    for (let c = 0; c < 3; c += 1) {
-      from[c] += (low[c] + high[c]) / 2;
-      out[o + c] = from[c];
-    }
-    for (let k = 0; k < MOMENTS; k += 1) {
-      let long = 0;
-      for (let i = 0; i < there; i += 1) {
-        const piece = pieces[begins + i];
-        const [x, y, z] = [piece & 1023, (piece >>> 10) & 1023, (piece >>> 20) & 1023];
-        const corner = (c: number): number => which[(((z + (c >> 2)) % side) * side + ((y + ((c >> 1) & 1)) % side)) * side + ((x + (c & 1)) % side)];
-        const own = corner(0);
-        for (let c = 0; c < 3; c += 1) first[c] = is(k, own, c);
-        // (The piece's middle is halfway from its first corner to its last, and its length the longest of the four the card takes.)
-        for (const other of [1, 2, 4, 7]) {
-          const dot = corner(other);
-          const [dx, dy, dz] = [is(k, dot, 0) - first[0], is(k, dot, 1) - first[1], is(k, dot, 2) - first[2]];
-          long = Math.max(long, Math.hypot(dx, dy, dz));
-          if (other === 7) for (let c = 0; c < 3; c += 1) place[i * 3 + c] = first[c] + [dx, dy, dz][c] / 2;
-        }
-      }
-      middles(there);
-      const at = o + 4 + k * 5;
-      for (let c = 0; c < 3; c += 1) out[at + c] = (low[c] + high[c]) / 2;
-      out[at + 3] = farthest(there) + SPARE;
-      out[at + 4] = long + SPARE;
+/** The balls of a universe's bunches, as `whole-matter.ts` goes through its pieces: first `begin`, then for each moment every piece in its turn. */
+export class Balls {
+  readonly all: Float32Array;
+  private readonly place = new Float64Array(BUNCH * 3);
+  private long = 0;
+  constructor(private readonly pieces: Uint32Array, private readonly gap: number) {
+    this.all = new Float32Array(Math.ceil(pieces.length / BUNCH) * WORDS);
+    const { all, place } = this;
+    for (let b = 0, o = 0; o < all.length; b += 1, o += WORDS) {
+      const there = Math.min(BUNCH, pieces.length - b * BUNCH);
+      const from = [0, 1, 2].map((c) => this.began(pieces[b * BUNCH], c));
+      for (let i = 0; i < there; i += 1) for (let c = 0; c < 3; c += 1) place[i * 3 + c] = near(this.began(pieces[b * BUNCH + i], c) - from[c]);
+      this.close(there, o);
+      for (let c = 0; c < 3; c += 1) all[o + c] += from[c];
     }
   }
-  return out;
+  private began(piece: number, c: number): number { return (((piece >>> (c * 10)) & 1023) + 0.75) * this.gap - 1; }
+  /** The ball about the first `there` places: its middle and how far it reaches, at `o`. */
+  private close(there: number, o: number): void {
+    const { place, all } = this;
+    let reach = 0;
+    for (let c = 0; c < 3; c += 1) {
+      let [low, high] = [Infinity, -Infinity];
+      for (let i = c; i < there * 3; i += 3) {
+        if (place[i] < low) low = place[i];
+        if (place[i] > high) high = place[i];
+      }
+      all[o + c] = (low + high) / 2;
+    }
+    for (let i = 0; i < there * 3; i += 3) {
+      const [x, y, z] = [place[i] - all[o], place[i + 1] - all[o + 1], place[i + 2] - all[o + 2]];
+      reach = Math.max(reach, x * x + y * y + z * z);
+    }
+    all[o + 3] = Math.sqrt(reach) + SPARE;
+  }
+  /** The `m`-th piece at moment `k`: its middle, and the square of how long it is. */
+  piece(k: number, m: number, x: number, y: number, z: number, long2: number): void {
+    const { place, all } = this;
+    const b = m >> SHIFT;
+    const i = (m - (b << SHIFT)) * 3;
+    const o = b * WORDS;
+    if (i === 0) this.long = 0;
+    place[i] = near(x - all[o]);
+    place[i + 1] = near(y - all[o + 1]);
+    place[i + 2] = near(z - all[o + 2]);
+    if (long2 > this.long) this.long = long2;
+    if (i !== (BUNCH - 1) * 3 && m !== this.pieces.length - 1) return;
+    this.close(i / 3 + 1, o + 4 + k * 5);
+    all[o + 4 + k * 5 + 4] = Math.sqrt(this.long) + SPARE;
+  }
 }
 
 /** Which bunches the card has to ask about for this picture, into `list`; how many. */

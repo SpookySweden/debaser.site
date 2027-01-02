@@ -16,8 +16,6 @@ export const LAW = {
   many: 18050 / (0.5 * (0.5 / 12)),
   /** A piece's points while its threads can't be told apart: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258 (measured). */
   fine: 2.6, bend: 1.7, least: 1, most: 2500,
-  /** POINTS BY WEIGHT: to this power of the light it gives a piece has more or fewer of them, each so much fainter or brighter, and then at least so many (0: all alike). */
-  weigh: 0, leastBy: 0.06,
   /** Threads begin to be told apart where a piece is 2 ** `told` cells wide, and are wholly so over so many doublings more. */
   told: 3, telling: 2.5,
   /** So many cells they stand from one another then; at most so many of a column's, each of its three ways; a point every so many cells. */
@@ -106,8 +104,8 @@ export function comesFrom(away: number, far: number): number {
 export const ALL = 1.4;
 /** How much of a thing there is while only a layer about the map's sheet is shown: `z` from the sheet, `layer` to either side (`ALL` and over: everything). */
 export const inLayer = (z: number, layer: number): number => (layer >= ALL ? 1 : Math.max(0, 1 - Math.abs(z) / layer));
-/** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card; `worth`: how much light it gives against even matter, to the power the points go by it (1: all alike). */
-export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1, worth = 1): number => Math.max(LAW.weigh > 0 ? LAW.leastBy : LAW.least, Math.min(LAW.most, LAW.fine * fine * worth * (long * per) ** LAW.bend * (gap / away)));
+/** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card. */
+export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(LAW.least, Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
 
 /** How far threads can be told apart where a map width is `g` cells: 0 to 1. */
 export const toldAt = (g: number, gap: number): number => ease((Math.log2(g * gap) - LAW.told) / LAW.telling);
@@ -127,7 +125,7 @@ export function bendOf(x: number, told: number): readonly [number, number, numbe
  * thick is small, so that line goes through less of it (TAMED: by the root). `OLD`: how much older they look where it is thick. By a galaxy's own number: `GREAT`. By its age: `STAR`, its ink.
  */
 /** And for the threads, by how thick matter lies: `ROOT`, its root; `GLOW`, how bright one may be; `FOLD`, how much they show from near; `TIGHT`, how far a point lies on its thread; `DIM`, a galaxy's light. By a thread's own number: `LIKE`, how unlike the others it is. */
-export const TABLES = { light: 0, gap: 256, old: 512, great: 768, star: 1024, root: 1280, glow: 1536, fold: 1792, tight: 2048, dim: 2304, like: 2560, worth: 2816, size: 3072 } as const;
+export const TABLES = { light: 0, gap: 256, old: 512, great: 768, star: 1024, root: 1280, glow: 1536, fold: 1792, tight: 2048, dim: 2304, like: 2560, size: 2816 } as const;
 /** Young, middling, old: the map's own inks. */
 const STARS = [[126, 166, 255], [250, 248, 242], [255, 147, 104]] as const;
 export function tablesOf(): Float32Array {
@@ -139,7 +137,6 @@ export function tablesOf(): Float32Array {
     out[TABLES.old + b] = LAW.aged * Math.log2(1 + thick);
     const doublings = Math.log2(thick);
     out[TABLES.root + b] = Math.sqrt(thick);
-    out[TABLES.worth + b] = out[TABLES.light + b] ** LAW.weigh;
     out[TABLES.glow + b] = thick ** LAW.steep;
     out[TABLES.fold + b] = ease((doublings - LAW.folds) / LAW.folding);
     out[TABLES.tight + b] = ease((doublings - LAW.loose) / LAW.drawing);

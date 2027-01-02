@@ -156,9 +156,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let c = 0; c < 8; c += 1) thin = Math.min(thin, own[c * 5 + 3]);
     const most = roomFor(TABLE[TABLES.root + (thin | 0)], scale / close, close, 3, gap);
     const wholly = toldAt(scale / close, gap) >= 1;
-    let lies8 = 0;
-    for (let c = 0; c < 8; c += 1) lies8 += own[c * 5 + 3] / 8;
-    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine, TABLE[TABLES.worth + (lies8 | 0)]) / 3;
+    const few = pointsOf(long, g0, gap, Math.max(middle, nearest), fine) / 3;
     for (let way = 0; way < 3; way += 1) {
       const column = columnOf(X, Y, Z, n, way);
       const mine = keyOf(X, Y, Z, n + way);
