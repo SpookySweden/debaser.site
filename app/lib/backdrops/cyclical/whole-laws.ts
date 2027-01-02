@@ -23,7 +23,7 @@ export const LAW = {
   /** So far apart on the screen (cells) galaxies begin to be told apart, and over so much more they are wholly so; and so much of a thread's glow is its galaxies', and goes over to the dots. */
   apart: 1.6, over: 2.6, theirs: 0.6,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
-  dot: 0.16, great: 0.13,
+  dot: 0.16, great: 0.13, /** So much older they look for each doubling of how thick matter lies: gold on the threads, pale blue in the hollows. */ aged: 0.11,
   /** ON TRIAL, both off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light. */
   own: 0, hollow: 0,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
@@ -88,7 +88,7 @@ export function tablesOf(): Float32Array {
     const thick = thickOf(b);
     out[TABLES.light + b] = Math.min(SCALE.cap, thick) ** SCALE.power;
     out[TABLES.gap + b] = 1 / Math.sqrt(LAW.many * Math.sqrt(thick));
-    out[TABLES.old + b] = 0.04 * Math.log2(1 + thick);
+    out[TABLES.old + b] = LAW.aged * Math.log2(1 + thick);
     out[TABLES.great + b] = ((b + 0.5) / 256) ** -0.8;
     const old = b / 255;
     const [from, to, t] = old < 0.35 ? [STARS[0], STARS[1], old / 0.35] : [STARS[1], STARS[2], (old - 0.35) / 0.65];
