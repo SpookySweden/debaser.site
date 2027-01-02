@@ -139,12 +139,20 @@ const fold = foldOn;
 const halfOf = (trait: number, zoom: number): number => smudgeRadius(zoom, trait) * ((trait & 3) === 1 ? longOf(zoom) : 1);
 
 const MEETS = new WeakMap<object, Meets>();
+/** The cycle asked for last, and its meetings: every galaxy of a picture asks, and all of them ask of the same one. */
+let askedOf: object | null = null;
+let asked: Meets | null = null;
 
 /** A cycle's meetings as the map shows them, once its great list is there (made ahead, never waited for). */
 function meetsOf(state: CyclicalState): Meets | null {
   const { cycle } = state;
+  if (cycle === askedOf) return asked;
   const have = MEETS.get(cycle);
-  if (have !== undefined) return have;
+  if (have !== undefined) {
+    askedOf = cycle;
+    asked = have;
+    return have;
+  }
   const kept = keptMeetings(cycle);
   if (kept === null) return null;
   const list = [...kept].sort((a, b) => a.start - b.start || a.i - b.i);
