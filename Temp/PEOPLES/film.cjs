@@ -53,7 +53,7 @@ const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
   beat(o.from, o.from + 1_000, 3, `${the(old)} wake.`, h.peoples.every((p) => p.from >= o.from) ? 'The first people of this galaxy.' : `One people among ${h.peoples.filter((p) => p.from <= o.from && p.to > o.from).length}.`, old, [], o.home);
   let [best, when] = [0, o.from];
   for (const r of h.holds) if (r.people === old && r.from < y.from) { const n = sunsOf(old, r.from).length; if (n > best) [best, when] = [n, r.from]; }
-  beat(Math.max(o.from + 1_100, when - 1_200), when, 2.6, `${the(old)} hold ${many(best)}.`, 'Sun by sun, along the lanes.', old, []);
+  beat(Math.max(o.from + 1_100, when - 1_200), when, 2.6, `${the(old)} spread to ${many(best)}.`, 'Sun by sun, along the lanes.', old, []);
   const first = h.within.find((w) => w.people === young);
   const does = { teach: `${the(old)} teach them.`, shield: `${the(old)} keep them safe.`, use: `${the(old)} put them to work.`, overlook: `${the(old)} take no notice.` }[first.stance];
   beat(y.from, y.from + 1_500, 4.2, `Somebody young wakes among them: the ${short(young)}.`, does, young, [...sunsOf(old, y.from), y.home], y.home);

@@ -25,12 +25,25 @@ function asked(h, realm) {
     fearPacts: h.causes.filter((c) => c.kind === 'common-foe').length,
   };
 }
+/** How full it ever is, and the deepest fall from a height: a dark age, as the share of its lit suns a galaxy loses within 60,000 years. */
+function peaksOf(h) {
+  const lit = [];
+  for (let y = 0; y < h.years; y += 10_000) lit.push(h.holds.reduce((a, r) => a + (r.from <= y && y < r.to ? 1 : 0), 0));
+  let fall = 0;
+  for (let i = 6; i < lit.length; i += 1) { const was = Math.max(...lit.slice(i - 6, i)); if (was >= 20) fall = Math.max(fall, 1 - lit[i] / was); }
+  return { most: Math.max(...lit), fall };
+}
 const out = [];
+// --sky: galaxies of the real sky, each with its own suns' dates, at minutes 2.6 to 6 of the hour (sky.cjs); else every sun lit with the first.
+const sky = process.argv.includes('--sky') ? require('./sky.cjs').skyGalaxies({ count: of, part, parts }) : null;
 for (let i = part - 1; i < of; i += parts) {
-  const kind = i % 5 < 3 ? 'spiral' : i % 5 === 3 ? 'giant' : 'dwarf';
-  const seed = 1000 + 7919 * i;
-  const galaxy = W.galaxyFacts(seed, ST.buildGalaxy(seed, { kind, heart: null }));
-  const realm = R.realmOf(galaxy, 450e6);
+  const real = sky?.[(i - part + 1) / parts];
+  if (sky !== null && real === undefined) break;
+  const kind = real?.kind ?? (i % 5 < 3 ? 'spiral' : i % 5 === 3 ? 'giant' : 'dwarf');
+  const seed = real?.seed ?? 1000 + 7919 * i;
+  const galaxy = real?.galaxy ?? W.galaxyFacts(seed, ST.buildGalaxy(seed, { kind, heart: null }));
+  ask.from = real?.from ?? 450e6;
+  const realm = R.realmOf(galaxy, ask.from);
   const t = process.cpuUsage();
   const h = H.historyOf(galaxy, ask);
   const u = process.cpuUsage(t);
@@ -49,7 +62,7 @@ for (let i = part - 1; i < of; i += parts) {
   const moved = h.wars.filter((w) => h.causes.some((c) => (c.kind === 'taken' || c.kind === 'burnt') && c.year >= w.from && c.year <= w.to && w.sides.includes(c.who) && w.sides.includes(c.whom))).length;
   const LIFE = (id) => h.peoples[id].values[0];
   out.push({
-    kind, seed, suns: realm.places.length, green: realm.places.filter((p) => p.green > 0).length, cpu: Math.round((u.user + u.system) / 1000), rows: Object.values(h).filter(Array.isArray).reduce((a, l) => a + l.length, 0),
+    kind, seed, minute: real?.minute ?? 0, sickness: h.causes.filter((c) => c.kind === 'sickness').length, forgot: h.causes.filter((c) => c.kind === 'forgot').length, peaks: peaksOf(h), suns: realm.places.length, green: realm.places.filter((p) => p.green > 0).length, cpu: Math.round((u.user + u.system) / 1000), rows: Object.values(h).filter(Array.isArray).reduce((a, l) => a + l.length, 0),
     woke: h.peoples.filter((p) => p.parent < 0).length, parted: h.peoples.filter((p) => p.parent >= 0).length, gone: ended.length, life: mid(ended.map(span)), longest: Math.max(0, ...h.peoples.map(span)), lives: ended.map(span),
     ends: tally(ended, (p) => kindOf(p.end)), wars: h.wars.length, why: tally(h.wars, (w) => kindOf(w.cause)), over: tally(h.wars.filter((w) => w.end >= 0), (w) => kindOf(w.end)), long: mid(h.wars.filter((w) => w.end >= 0).map(span)), moved,
     oftenest: Math.max(0, ...Object.values(pairs)), stance: tally(h.within.filter((w, k) => h.within.findIndex((x) => x.people === w.people) === k), (w) => w.stance), within: new Set(h.within.map((w) => w.people)).size, left: tally(h.within.filter((w) => w.end >= 0 && ['let-go', 'freedom', 'outgrew'].includes(kindOf(w.end))), (w) => kindOf(w.end)),
@@ -59,7 +72,7 @@ for (let i = part - 1; i < of; i += parts) {
     chains: mid(h.wars.map((w) => { let n = 0; for (let k = w.cause; k >= 0; k = h.causes[k].because) n += 1; return n; })),
   });
   const o = out.at(-1);
-  console.log(`${kind} ${seed}: ${o.cpu} ms, rows ${o.rows}, green ${o.green}/${o.suns}, woke ${o.woke}, parted ${o.parted}, gone ${o.gone} (life ${o.life}), wars ${o.wars} ${JSON.stringify(o.why)}`);
+  console.log(`${kind} ${seed}: ${o.cpu} ms, rows ${o.rows}, minute ${o.minute}, green ${o.green}/${o.suns}, most held ${o.peaks.most}, deepest fall ${(100 * o.peaks.fall).toFixed(0)}%, sickness ${o.sickness}, woke ${o.woke}, parted ${o.parted}, gone ${o.gone} (life ${o.life}), wars ${o.wars} ${JSON.stringify(o.why)}`);
 }
 console.log(`ADD ${JSON.stringify(out)}`);
 const file = opt('--out', '');

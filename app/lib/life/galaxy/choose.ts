@@ -3,7 +3,7 @@ import { approval, type Act, type ValueName } from '../core/sim/Values';
 import { ACTS, CHOICE, CROWD, GOODS, KNOW, LIKES, NEIGHBOURS, RAID, WAR, WORKS, type ActName } from './laws';
 import { across, DARK, trail, walk, yearsAlong } from './realm';
 import {
-  alongWay, arms, because, bind, bondWith, BRAIN, clamp01, closeTo, deed, desperate, endBond, endWar, grudge, HARD, layWaste, leaveWithin, makeWar, meet, openAgain, opinion, passingBy, reachOf, remember, roll, setHolder,
+  alongWay, arms, because, bind, bondWith, BRAIN, clamp01, closeTo, deed, desperate, endBond, endWar, goodsOf, grudge, HARD, hungerOf, isShort, layWaste, leaveWithin, makeWar, meet, openAgain, opinion, passingBy, reachOf, remember, roll, setHolder,
   takeIn, touches, TRIED, warWith, type Folk, type State,
 } from './state';
 import type { CauseKind, Stance } from './facts';
@@ -210,7 +210,7 @@ function gates(s: State, f: Folk, options: Choice[]): void {
         let lost = 0;
         for (const r of rows) {
           const bond = s.out.bonds[r];
-          lost += GOODS.gain * Math.min(s.folk[bond.sides[0]].numbers, s.folk[bond.sides[1]].numbers);
+          lost += goodsOf(s, r);
           closeTo(s, f, q, bond.way, ev);
           endBond(s, r, ev);
         }
@@ -251,12 +251,13 @@ function force(s: State, f: Folk, des: number, crowd: number, good: number, opti
     }
     if (lately(s, f, TRIED.war + q, WAR.again * (1 + (f.tried.get(TRIED.cost + q) ?? 0)) ** 2)) continue;
     const shut = f.shut.get(q);
-    // (-2: the cause behind it is that they press on us: told only if it comes to something.)
+    // (-2: the cause behind it is that they press on us; -3: what has made us hungry: told only if it comes to something.)
+    const short = isShort(f);
     const reasons: [CauseKind, number, number][] = [
       ['rich-lane', clamp01((s.passes[aim] / Math.max(0.1, f.numbers)) * 4) * (0.85 - f.values.SHARING / 250), s.out.bonds[s.passes[aim] > 0 ? ([...s.bonds].find((b) => s.out.bonds[b].way.includes(aim)) ?? 0) : 0]?.cause ?? -1],
-      ['hunger', des * gain * 1.2, f.hunger],
+      ['hunger', Math.max(des * 1.2, short ? clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * 1.1 : 0) * gain, -3],
       ['choke', shut === undefined ? 0 : shut.much * (s.year - shut.year < 12_000 ? 1 : 0.5), shut?.cause ?? -1],
-      ['penned-in', good > 0 ? 0 : clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * (crowd > CROWD.plain ? 1 : 0) * gain * 1.1, f.hunger >= 0 ? f.hunger : f.pressed.has(q) ? -2 : -1],
+      ['penned-in', good > 0 || short ? 0 : clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * (crowd > CROWD.plain ? 1 : 0) * gain * 1.1, f.pressed.has(q) ? -2 : -1],
       ['old-wrong', like > LIKES.hate ? 0 : clamp01(-like / 8), grudge(f, o)],
       // (A neighbour that has grown past them: feared the more, the less it is liked, and not at all by friends.)
       ['fear', clamp01((arms(o) / Math.max(0.01, arms(f)) - 1) / 1.2) * clamp01(0.35 - like / 9), f.pressed.has(q) ? -2 : grudge(f, o)],
@@ -275,7 +276,7 @@ function force(s: State, f: Folk, des: number, crowd: number, good: number, opti
     options.push({
       kind: 'war', on: q, score: hardScore(CHOICE.war, [much, chance, 1 - f.weary], guilt(f, 'war', o) * (kind === 'word-kept' ? 0.6 : 1), des) * tip(f, 'armour'),
       do: () => {
-        const root = behind === -2 ? because(s, 'pressed', { who: q, whom: f.id, ...alongWay(s, ways[0]), much: f.pressed.get(q) ?? 0.5, because: o.hunger }) : behind;
+        const root = behind === -2 ? because(s, 'pressed', { who: q, whom: f.id, ...alongWay(s, ways[0]), much: f.pressed.get(q) ?? 0.5, because: isShort(o) ? hungerOf(s, o) : -1 }) : behind === -3 ? hungerOf(s, f) : behind;
         const cause = because(s, kind, { who: f.id, whom: q, sun: aim, ...alongWay(s, ways.find((w) => s.realm.ways[w].a === aim || s.realm.ways[w].b === aim) ?? ways[0]), value: kind === 'word-kept' ? 'LOYALTY' : loudest(f, 'war'), much, because: root });
         if (kind === 'word-kept') for (const a of f.bonds) {
           const bond = s.out.bonds[a];
@@ -382,7 +383,8 @@ function atHome(s: State, f: Folk, des: number, crowd: number, options: Choice[]
       const lead = (['LIFE', 'SHARING', 'LOYALTY', 'STRENGTH'] as const).reduce((a, b) => (f.values[b] > f.values[a] ? b : a));
       const needs = clamp01((crowd - CROWD.plain + 0.05) / CROWD.full);
       const kind = needs > 0.3 && (p.light < WORKS.swarm.light || p.dim) ? 'swarm' : needs > 0.3 && f.values.SHARING > 15 ? 'ring' : 'mark';
-      const why = kind === 'mark' ? clamp01((f.values[lead] - 10) / 70) : needs;
+      // (One mark is enough to be remembered by.)
+      const why = kind === 'mark' ? (f.suns.some((k) => s.works[k].some((w) => s.out.works[w].kind === 'mark' && s.out.works[w].people === f.id)) ? 0 : clamp01((f.values[lead] - 10) / 70)) : needs;
       options.push({
         kind: 'build', on: mine, score: score(CHOICE.build, [why, clamp01((f.heart - 0.4) / 0.4), f.know]),
         do: () => {
@@ -514,7 +516,7 @@ function goodsGoOn(s: State, f: Folk): void {
       const by = s.owner[bar];
       const war = warWith(s, f, by) >= 0 ? warWith(s, f, by) : warWith(s, o, by);
       const ev = because(s, 'lost-goods', { who: by, whom: f.id, sun: bar, much: 0.5, because: s.out.wars[war].cause });
-      const much = GOODS.gain * Math.min(f.numbers, o.numbers);
+      const much = goodsOf(s, r);
       endBond(s, r, ev);
       for (const x of [f, o]) x.lostGoods = { cause: ev, year: s.year, much: much / Math.max(0.05, x.numbers) };
       continue;

@@ -21,7 +21,8 @@ export function galaxyFacts(seed: number, built: Built, lit: Lit = () => ({ from
       if (body.moon !== -1) out.moons += 1;
       else if (body.kind === 'gas') out.giants += 1;
       else if (body.kind !== 'anomaly') {
-        const basics = worldBasics(body, of.suns[0], seed);
+        // (Asked as the globe asks it, so that a world green from afar is green on landing.)
+        const basics = worldBasics(body, of.suns[0]);
         out.worlds.push({
           // (A world with one face to its sun lives in its twilight band: LIVING already counts only that.)
           facts: { seed: basics.seed, litAt: when.from, outAt: when.to, water: basics.water, living: LIVING[basics.kind] ?? 0, thick: basics.thick > 0 },

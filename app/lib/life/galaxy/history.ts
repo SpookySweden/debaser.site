@@ -3,10 +3,10 @@ import { log, sin } from '../core/sim/steady';
 import { childValues, startValues, type Values } from '../core/sim/Values';
 import { seeded } from '../where';
 import { think, regard, prize } from './choose';
-import { CENTURIES, FOOD, GOODS, GROUND, GROW, HEART, KNOW, ONE, PART, ROOM, SWING, TEMPER, TIME, WAKE, WAR, WORKS } from './laws';
+import { CENTURIES, FOOD, GOODS, GROUND, GROW, HEART, KNOW, ONE, PART, ROOM, SICK, SWING, TEMPER, TIME, WAKE, WAR, WORKS } from './laws';
 import { across, DARK, realmOf, type GalaxyFacts } from './realm';
 import {
-  arms, because, begin, clamp01, deed, end, endFront, endWar, HARD, layWaste, leaveWithin, makeWar, meet, opinion, reachOf, remember, setHolder, setLight, shareOf, swingAt, VALUES, type Campaign, type Folk, type State,
+  arms, because, begin, clamp01, deed, end, endFront, endWar, goodsOf, HARD, hungerOf, layWaste, leaveWithin, makeWar, meet, opinion, reachOf, remember, setHolder, setLight, shareOf, swingAt, VALUES, type Campaign, type Folk, type State,
 } from './state';
 import type { CauseKind, Light, PeoplesHistory } from './facts';
 
@@ -57,9 +57,8 @@ function skies(s: State): void {
 function wakings(s: State, mean: number, turns: Int32Array): void {
   s.passes.fill(0);
   for (const b of s.bonds) {
-    const { sides, way } = s.out.bonds[b];
-    const goods = GOODS.gain * Math.min(s.folk[sides[0]].numbers, s.folk[sides[1]].numbers);
-    for (const k of way) s.passes[k] += goods;
+    const goods = goodsOf(s, b);
+    for (const k of s.out.bonds[b].way) s.passes[k] += goods;
   }
   for (let k = 0; k < s.owner.length; k += 1) {
     const p = s.realm.places[k];
@@ -137,7 +136,7 @@ function living(s: State): void {
       const bond = s.out.bonds[r];
       if (bond.kind !== 'trade') continue;
       const o = s.folk[bond.sides[0] === f.id ? bond.sides[1] : bond.sides[0]];
-      const goods = Math.min(GOODS.gain * Math.min(f.numbers, o.numbers), f.numbers * 0.12);
+      const goods = Math.min(goodsOf(s, r), f.numbers * GOODS.share);
       f.food += goods;
       if (bond.sides[0] === f.id) {
         let last = -1;
@@ -152,31 +151,9 @@ function living(s: State): void {
       if (f.raid[i].to <= s.year) f.raid.splice(i, 1);
       else f.food -= f.raid[i].takes;
     }
+    f.food *= 1 - WAR.eats * Math.min(2, f.wars.length);
+    f.wont += (f.wont === 0 ? 1 : 0.05 * CENTURIES) * (f.food - f.wont);
   }
-}
-
-/** The worst that has befallen a people's table, when hard times begin. */
-function hungerOf(s: State, f: Folk): number {
-  let [lean, tired, best] = [0, 0, 0];
-  const at = f.within >= 0 ? [f.seat] : f.suns;
-  let [worst, low] = [at[0] ?? f.home, 9];
-  for (const k of at) {
-    const g = s.realm.places[k].green;
-    best += g;
-    lean += g * (1 - s.swing[k]);
-    tired += g * (1 - s.ground[k]);
-    if (g > 0 && s.swing[k] * s.ground[k] < low) [worst, low] = [k, s.swing[k] * s.ground[k]];
-  }
-  const fresh = <T extends { year: number; much: number }>(l: T | null): number => (l === null || s.year - l.year > 5_000 ? 0 : l.much);
-  const ways: [CauseKind, number, number][] = [
-    ['lean-age', lean / Math.max(0.05, best), -1],
-    ['tired-ground', tired / Math.max(0.05, best), -1],
-    ['lost-goods', fresh(f.lostGoods) * 1.5, f.lostGoods?.cause ?? -1],
-    ['lost-suns', fresh(f.lostSuns) * 1.5, f.lostSuns?.cause ?? -1],
-    ['too-many', 0.06, -1],
-  ];
-  const [kind, much, behind] = ways.reduce((a, b) => (b[1] > a[1] ? b : a));
-  return because(s, kind, { who: f.id, sun: worst, much, because: behind });
 }
 
 function growing(s: State): void {
@@ -204,8 +181,62 @@ function growing(s: State): void {
       const o = s.folk[bond.sides[0] === f.id ? bond.sides[1] : bond.sides[0]];
       if (o.know > f.know) f.know += (o.know - f.know) * KNOW.learn * CENTURIES;
     }
+    // What few heads, or none to learn from, cannot keep is forgotten.
+    const keeps = Math.min(1, KNOW.bare + KNOW.heads * Math.min(1, f.numbers / 3) + KNOW.others * Math.min(1, (f.bonds.length + f.suns.length / 6) / 2));
+    if (f.know > keeps) {
+      const was = f.know;
+      f.know -= CENTURIES * KNOW.forgets * (f.know - keeps);
+      // (Told once; again only if they had learnt it all anew in between.)
+      if (was >= KNOW.most && f.know < KNOW.most && f.within < 0 && !f.forgot) f.forgot = because(s, 'forgot', { who: f.id, sun: f.home, much: 1 - keeps, because: f.lostGoods?.cause ?? f.lostSuns?.cause ?? -1 }) >= 0;
+    } else if (f.know > 0.9) f.forgot = false;
     if (f.heart < 0.3) f.know = Math.max(KNOW.start, f.know * (1 - (1 - KNOW.lost) * CENTURIES));
   }
+}
+
+/** Sickness, every so many years: where it breaks out, whom it takes, and where the goods and a people's own ships carry it. */
+function sickness(s: State): void {
+  const next = new Map<number, number>();
+  for (const [k, cause] of s.sick) {
+    const f = s.owner[k] < 0 ? null : s.folk[s.owner[k]];
+    if (f === null) continue;
+    for (const w of s.realm.near[k]) {
+      const way = s.realm.ways[w];
+      const c = across(way, k);
+      if (s.owner[c] < 0 || s.spared[c] > s.year || s.sick.has(c) || next.has(c)) continue;
+      // (It goes where one goes: among their own, and with goods; an enemy's border is shut to both.)
+      const own = s.owner[c] === f.id;
+      if (!own && !(s.passes[k] > 0 && s.passes[c] > 0)) continue;
+      if (seeded(s.realm.seed + k * 7907, s.year / SICK.every + c) >= SICK.goes) continue;
+      const t = s.folk[s.owner[c]];
+      next.set(c, own ? cause : because(s, 'sickness', { who: t.id, whom: f.id, sun: c, ...{ a: way.a, b: way.b }, much: SICK.dies, because: cause }));
+    }
+  }
+  for (const f of s.live) {
+    for (const k of f.suns) {
+      if (s.spared[k] > s.year || next.has(k) || s.sick.has(k) || s.passes[k] <= 0 || s.ground[k] > SICK.worn) continue;
+      const load = s.numbers[k] / Math.max(0.05, s.realm.green[k] + s.realm.bare[k] * f.know);
+      if (load < SICK.crowd || seeded(s.realm.seed + 104_729, s.year / SICK.every + k * 4096) >= SICK.breaks * load * (1.5 - s.ground[k])) continue;
+      next.set(k, because(s, 'sickness', { who: f.id, sun: k, much: SICK.dies, because: hungerOf(s, f) }));
+    }
+  }
+  // Whom it takes: lives, and with them hearts, what was known, and what held them together.
+  const struck = new Map<number, number>();
+  for (const [k, cause] of next) {
+    s.spared[k] = s.year + SICK.spared;
+    const f = s.folk[s.owner[k]];
+    f.blow = { cause, year: s.year };
+    struck.set(f.id, (struck.get(f.id) ?? 0) + s.numbers[k] / Math.max(0.01, f.numbers));
+    s.numbers[k] *= 1 - SICK.dies;
+    if (s.youngAt[k] >= 0) s.folk[s.youngAt[k]].young *= 1 - SICK.dies;
+  }
+  for (const [id, part_] of struck) {
+    const f = s.folk[id];
+    const part = Math.min(1, part_);
+    f.heart = Math.max(0, f.heart - SICK.heart * part);
+    f.one = Math.max(0, f.one - SICK.one * part);
+    f.know = Math.max(KNOW.start, f.know - SICK.know * part);
+  }
+  s.sick = next;
 }
 
 function arrivals(s: State): void {
@@ -349,7 +380,7 @@ function partings(s: State): void {
     // Grown loose: what lies farthest goes first, however near it is.
     const loose = f.one < ONE.apart && f.suns.length >= ONE.suns ? f.suns.filter((k) => k !== f.home && s.numbers[k] >= PART.numbers / 2).reduce((a, k) => (a < 0 || reach.years[k] > reach.years[a] ? k : a), -1) : -1;
     if (loose >= 0) {
-      const cause = because(s, 'came-apart', { whom: f.id, sun: loose, much: 1 - f.one, because: f.hunger });
+      const cause = because(s, 'came-apart', { whom: f.id, sun: loose, much: 1 - f.one, because: f.blow !== null && s.year - f.blow.year < 8_000 ? f.blow.cause : f.hunger });
       part(s, f, loose, cause, f.know * ONE.keeps);
       f.know *= ONE.keeps;
       f.one = ONE.after;
@@ -451,23 +482,22 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
     out: { seed: galaxy.seed, from, years, peoples: [], holds: [], ways: [], wars: [], lights: [], within: [], bonds: [], closed: [], works: [], burnt: [], causes: [] },
     folk: [], live: [], owner: new Int16Array(n).fill(-1), numbers: new Float64Array(n), room: new Float64Array(n).fill(0.02), ground: new Float64Array(n).fill(1), swing: new Float64Array(n).fill(1), youngAt: new Int16Array(n).fill(-1),
     hold: new Int32Array(n).fill(-1), light: new Int32Array(n).fill(-1), burnt: new Int32Array(n).fill(-1), way: new Int32Array(realm.ways.length).fill(-1), works: realm.places.map(() => []),
-    ripe: new Float64Array(n), wants: new Float64Array(n).fill(Infinity), passes: new Float64Array(n), parties: [], bonds: new Set(), passing: null, campaigns: [], met: new Map(), closed: new Map(), ground_: 0, names: new Map(), picked: ask.picked,
+    ripe: new Float64Array(n), wants: new Float64Array(n).fill(Infinity), passes: new Float64Array(n), parties: [], bonds: new Set(), passing: null, campaigns: [], sick: new Map(), spared: new Float64Array(n), met: new Map(), closed: new Map(), ground_: 0, names: new Map(), picked: ask.picked,
   };
-  // The first of them wakes at the history's beginning: the others are as much later as their worlds are slower.
+  // Each green world is somewhere on its way to minds, one that has been green for long anywhere, one newly green at its beginning.
   const turns = new Int32Array(n);
-  let first = Infinity;
   for (let k = 0; k < n; k += 1) {
-    if (realm.places[k].green <= 0) continue;
+    const p = realm.places[k];
+    if (p.green <= 0) continue;
     s.wants[k] = patience(s, k, 0);
-    first = Math.min(first, s.wants[k] / realm.places[k].ready);
+    s.ripe[k] = s.wants[k] * p.long * seeded(p.seed, 30);
   }
-  const head = Math.max(0, first - WAKE.first / mean);
-  for (let k = 0; k < n; k += 1) if (realm.places[k].green > 0) s.ripe[k] = head * realm.places[k].ready;
   const steps = Math.floor(years / TIME.step);
   for (let i = 0; i < steps; i += 1) {
     s.year = i * TIME.step;
     if (s.year % SWING.every === 0) skies(s);
     if (s.year % WAKE.every === 0) wakings(s, mean, turns);
+    if (s.year % SICK.every === 0) sickness(s);
     living(s);
     growing(s);
     arrivals(s);
@@ -485,7 +515,7 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
 }
 
 /** What only happened in somebody's head, and led to nothing, is let go: the causes that no row and no other cause points at, but for those that are deeds themselves. */
-const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled']);
+const DEEDS: ReadonlySet<CauseKind> = new Set<CauseKind>(['gift', 'refused', 'raid', 'word-broken', 'opened', 'taken', 'burnt', 'refuge', 'beaten-to-it', 'shut-out', 'lost-goods', 'cooled', 'sickness', 'forgot']);
 function told(all: PeoplesHistory): PeoplesHistory {
   // (A row that ended in the year it began held for nobody.)
   const lasted = <T extends { from: number; to: number }>(list: T[]): T[] => list.filter((r) => r.to > r.from);

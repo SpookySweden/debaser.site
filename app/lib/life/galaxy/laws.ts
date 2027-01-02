@@ -14,9 +14,10 @@ export const CENTURIES = TIME.step / 100;
  * offers (coasts: neither all land nor all sea), a moon that keeps its seasons steady; and old works near by, or the goods of others
  * passing in its sky, wake it sooner (`works`, `traffic` times). On a world with many ways of living a second people may wake beside the first
  * (`beside`). CHOSEN, not known, is the one number `mean`: the years the best of worlds needs. `where.ts` lets worlds go green over 150 million
- * years; with a wait as long as that, hardly two peoples would ever meet. `first`: the year the first of them wakes.
+ * years; with a wait as long as that, hardly two peoples would ever meet. Nobody is made to wake: where few worlds are green, or none has been so
+ * for long, a galaxy may stay silent.
  */
-export const WAKE = { mean: 450_000, settled: 100e6, moon: 1.5, coasts: 0.65, first: 1_000, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
+export const WAKE = { mean: 450_000, settled: 100e6, moon: 1.5, coasts: 0.65, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
 
 /** Light years one travels in a year on a lane: at first, and how much more at its height; a trunk, a trace, the dark beside them. */
 export const PACE = { least: 10, more: 30, trunk: 1.5, trace: 0.5, dark: 0.2, darkReach: 900, darkWays: 3, darkFrom: 0.5 } as const;
@@ -29,7 +30,7 @@ export const FOOD = { bare: 1.05, known: 0.75, domes: 0.35 } as const;
 /** GROWTH a century, and how fast the hungry die; a people with nothing left to reach for has fewer children. */
 export const GROW = { most: 0.1, from: 0.9, starve: 0.05, listless: 0.25 } as const;
 /** KNOWING, 0 to 1: a century's gain; what it takes to leave one's world; learning from those one deals with. */
-export const KNOW = { start: 0.04, gain: 0.0022, leaves: 0.25, grown: 0.34, learn: 0.01, taught: 3, lost: 0.985 } as const;
+export const KNOW = { most: 0.6, start: 0.04, gain: 0.0022, leaves: 0.25, grown: 0.34, learn: 0.01, taught: 3, lost: 0.985, /** What the few and the lonely can keep: `bare`, and more with heads and with others to learn from; what is past that is forgotten, slowly. */ bare: 0.3, heads: 0.35, others: 0.35, forgets: 0.004 } as const;
 
 /** THE SKY'S SWING: lean and good ages on a world; a world without a moon to hold it steady swings harder, and so does a cold one. */
 export const SWING = { steady: 0.14, moonless: 0.3, cold: 0.1, periods: [4_300, 11_000, 41_000], every: 600 } as const;
@@ -50,11 +51,18 @@ export const PART = { far: 950, loyal: 160, after: 2_500, numbers: 0.12, every: 
 export const ONE = { start: 0.85, binds: 0.004, loosens: 0.0011, loyal: 200, apart: 0.22, suns: 4, keeps: 0.62, after: 0.55, fades: 0.004 } as const;
 
 /** GOODS: what both sides gain in food, what a third takes for letting them through its ground, the fewest years between two tries. */
-export const GOODS = { gain: 0.16, toll: 0.3, /** What the goods that pass a sun add to its worth, each by its size, and the most. */ passing: 1.6, most: 1.2, again: 3_000, gift: 0.12 } as const;
+/** They grow together: after `deep` years of it goods are `more` times as much of what each lives by, and as much is missing when they stop. */
+export const GOODS = { gain: 0.16, deep: 20_000, more: 1.5, share: 0.3, toll: 0.3, /** What the goods that pass a sun add to its worth, each by its size, and the most. */ passing: 1.6, most: 1.2, again: 3_000, gift: 0.12 } as const;
+
+/**
+ * SICKNESS breaks out where too many live on worn ground and strangers' goods come by; it goes along the lanes with the goods and among a people's own suns,
+ * kills `dies` of those it finds, and does not come back to them for `spared` years. It takes more than lives: what a people held together by and what it knew.
+ */
+export const SICK = { every: 600, breaks: 0.0025, crowd: 0.95, worn: 0.75, goes: 0.55, dies: 0.38, spared: 30_000, heart: 0.35, one: 0.12, know: 0.05 } as const;
 
 /** WAR: how fast a front moves for a given odds, what ground is worth to who stands on it, how a war tires, who dies. */
 export const WAR = {
-  tide: 0.035, chance: 0.04, home: 1.35, supply: 900, fronts: 3, dies: 0.006, taken: 0.45, weary: 0.0035, perSun: 0.06, rests: 0.004, noFront: 2_500,
+  tide: 0.035, chance: 0.04, home: 1.35, supply: 900, fronts: 3, dies: 0.012, taken: 0.45, weary: 0.0035, perSun: 0.06, rests: 0.004, noFront: 2_500, /** The share of its food a war eats. */ eats: 0.07,
   /** Years before the same two fight again, more for each war that brought nothing. */
   again: 4_000, burnBelow: 10, burnHate: -6, surprise: 1.35, /** How long two peoples fight for the one world they both live on. */ oneWorld: 1_600,
 } as const;
