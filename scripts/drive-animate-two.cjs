@@ -170,6 +170,9 @@ async function drawAndKeep(page, y) {
 
 async function panel(page) {
   await page.keyboard.press('?');
+  // Both halves are said, each by its own name: "SAVED HERE" had been read as kept on the server.
+  const menu = await page.getByRole('dialog', { name: 'MENU' }).innerText();
+  if (!/SAVED IN THIS BROWSER|SAVING SOON/.test(menu) || !/ON THE SERVER( [0-9]| YET|\.\.\.|,)/.test(menu) || /SAVED HERE/.test(menu)) check('the menu says what is in this browser and what is on the server', false, menu.slice(0, 200).replace(/\s+/g, ' '));
   await page.locator('[data-animate-menu-item="file.server"]').click();
   const box = page.getByRole('dialog', { name: 'ON THE SERVER' });
   await box.waitFor();
