@@ -12,25 +12,27 @@ const FROM = "  const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;\
 const PLAIN = "  for (let i = 0; i < state.cycle.matter.n; i += 1) {\n    if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;\n    const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;\n    const d = met !== null ? Math.hypot(met.x - x, met.y - y) : Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;\n";
 const PLANTS = { seam: ['const dx = nearOn(rails.matterX[i] - at.x, W);', 'const dx = rails.matterX[i] - at.x;'], far: ['if (Math.abs(dx) * view.s >= bestD) continue;', 'if (Math.abs(dx) * view.s >= bestD * 0.7) continue;'], alone: ['if (flags !== null && flags[i] !== 0) {', 'if (flags !== null && flags[i] === 9) {'], taken: ['    if (rails.matterIn[i] === 1) continue;\n    let d: number;', '    let d: number;'] };
 const edit = (plain) => (file, text) => { if (path.basename(file) !== 'sim.ts' || !file.includes('cyclical')) return text; text = text.replace(/\r\n/g, '\n'); const a = text.indexOf(FROM), b = text.indexOf(TILL, a); if (a < 0 || b < 0) throw new Error('the search is no longer where it was'); if (plain) return text.slice(0, a) + PLAIN + text.slice(b); if (plant) { const [x, y] = PLANTS[plant], at = text.indexOf(x, a); if (at < 0 || at > b) throw new Error(`the place of ${plant} is not there`); return text.slice(0, at) + y + text.slice(at + x.length); } return text; };
-const sky = (plain) => L.engine(edit(plain)), [quick, old] = [sky(false), sky(true)], [w, h] = [600, 323];
+const SCENES = [[3950, 0.566], [3950, 0.2], [3927, 0.51], [3927, 0.83], [505, 0.35], [505, 0.68]], [w, h] = [600, 323];
 const open = (own, N, f) => { const env = { w, h, pointer: null, solids: [], random: L.random(7), ground: 0 }, values = own.values({ minutes: 10 }); own.clock.now = own.moment(N, f, 10); const state = own.V.surveyEngine.init(env, values); own.V.surveyEngine.step(state, values, env); return { own, env, state: state.cosmos }; };
+// (Each engine opens all its skies before the next is made: what it fetches late it must still find among its own files.)
+const [quick, old] = [false, true].map((plain) => { const own = L.engine(edit(plain)), skies = SCENES.map(([N, f]) => open(own, N, f)), met = own.lib('cyclical/pair-map.ts').inMeeting; return { own, skies, met }; });
 const claims = {
   1() {
     const rnd = L.random(5); let asked = 0, found = 0, met = 0;
-    for (const [N, f] of [[3950, 0.566], [3950, 0.2], [3927, 0.51], [3927, 0.83], [505, 0.35], [505, 0.68]]) {
-      const [a, b] = [open(quick, N, f), open(old, N, f)], home = 1 / quick.spreadAt(f);
+    for (const [k, [N, f]] of SCENES.entries()) {
+      const [a, b] = [quick.skies[k], old.skies[k]], home = 1 / quick.own.spreadAt(f);
       for (const z of [home, home * 1.4, home * 2.2, 2.5, 4]) for (let n = 0; n < 120; n += 1) {
         const cam = { x: n % 6 === 0 ? 0.002 : rnd(), y: n % 7 === 0 ? 0.499 : rnd() * 0.5, z, lift: 0 }; for (const one of [a, b]) { one.state.root.cam = { ...cam }; one.state.root.camTo = { ...cam }; }
         // (Half of them right at a galaxy, or nothing would be near for the small reach.)
         const m = a.state.cycle.matter.n, i = Math.floor(rnd() * m), at = n % 2 ? a.own.S.dotAt(a.state, i, a.env) : null, x = at && at.x > 0 && at.x < w ? at.x + rnd() * 3 : rnd() * w, y = at && at.y > 0 && at.y < h ? at.y + rnd() * 3 : rnd() * h, reach = [3, 12, 40, 400][n % 4];
-        const [p, q] = [a, b].map((one) => one.own.S.dotUnder(one.state, x, y, one.env, reach)); asked += 1; if (q >= 0) found += 1; if (q >= 0 && b.own.lib('cyclical/pair-map.ts').inMeeting(b.state, q)) met += 1;
+        const [p, q] = [a, b].map((one) => one.own.S.dotUnder(one.state, x, y, one.env, reach)); asked += 1; if (q >= 0) found += 1; if (q >= 0 && old.met(b.state, q)) met += 1;
         assert.equal(p, q, `universe ${N} at ${f}, zoom ${z.toFixed(2)}, place ${x.toFixed(1)} ${y.toFixed(1)}, reach ${reach}: galaxy ${p}, the plain search says ${q}`);
       }
     }
     assert.ok(found > asked / 2 && met >= 10, `only ${found} found, ${met} of them in a meeting`); return `${asked} places, the plain search's answer at each; ${found} a galaxy, ${met} of them in a meeting`;
   },
   2() {
-    const [a, b] = [open(quick, 3950, 0.566), open(old, 3950, 0.566)], took = [[], []];
+    const [a, b] = [quick.skies[0], old.skies[0]], took = [[], []];
     for (let r = 0; r < 14; r += 1) [a, b].forEach((one, k) => { const from = performance.now(); for (let n = 0; n < 60; n += 1) one.own.S.dotUnder(one.state, 300 + n, 161, one.env, 12); took[k].push((performance.now() - from) / 60); });
     const [p, q] = took.map((v) => [...v].sort((x, y) => x - y)[7]); assert.ok(p < q / 2, `${p.toFixed(3)} ms a search, the plain one ${q.toFixed(3)}`); return `${p.toFixed(3)} ms a search, the plain one ${q.toFixed(3)}`;
   },
