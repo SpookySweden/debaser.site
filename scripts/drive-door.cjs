@@ -928,13 +928,15 @@ async function appleOnPages(page, go, before) {
     await sleep(1800);
     await tiny(page, 'record-apple', '.disc-apple [data-apple-song]');
     // The older phone pages, for who has chosen them: the bar at the foot.
-    await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
-    await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
-    await sleep(1500);
-    if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
-    await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
-    await page.context().clearCookies({ name: 'debaser-layout' });
+    if (process.env.DOOR_DB === undefined) {
+      await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
+      await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
+      await sleep(1500);
+      if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
+      await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
+      await page.context().clearCookies({ name: 'debaser-layout' });
+    }
   }
   await go(before === '' ? '/profile/me' : `${before}/you`);
   await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });

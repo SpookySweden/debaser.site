@@ -1272,10 +1272,13 @@ button.door-person-face {
   visibility: hidden;
 }
 
-/* (Under the site's own questions to somebody new: those are answered over the page, not behind it.) */
 .door-desk {
-  z-index: var(--z-index-dock);
   background: none;
+}
+
+/* The site's own question to somebody new is answered over the page, not behind it. */
+:root:has(.door-desk) [data-dock-window='privacy-first-look'] {
+  z-index: calc(var(--z-index-overlay) + 1) !important;
 }
 
 /* On the light theme the record lies on one's own colour: what is chosen there is white on black. */
