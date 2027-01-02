@@ -24,6 +24,8 @@ const look = async (page, name) => {
   await page.screenshot({ path: join(SHOTS, `${PART}-${SCHEME}-${String(n).padStart(2, '0')}-${name}.png`) });
 };
 const PROFILES = 'debaser.profile.mock.v1';
+/** A minute of nothing, for a desktop to play. */
+const QUIET = (() => { const out = Buffer.alloc(44 + 960000); out.write('RIFF', 0); out.writeUInt32LE(out.length - 8, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22); out.writeUInt32LE(8000, 24); out.writeUInt32LE(16000, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(960000, 40); return out; })();
 const ME = { name: 'MARA', dye: 'tangerine', picture: { src: '/assets/concepts/concept-sheet-01.png', small: '/assets/concepts/concept-sheet-01.png', moves: false, title: '', by: '' }, words: 'new here', song: { title: 'Trams at Four', credit: 'The Night Staff', cover: null, hear: '/drive-audio/song-1.wav' }, kept: true };
 
 /** In the sketch already, as somebody; and what the people of the site have on their pages. */
@@ -51,7 +53,11 @@ async function desk(browser, which, patch) {
   await context.addInitScript((theme) => {
     if (window.location.protocol !== 'http:' || localStorage.getItem('debaser.tour.v2') !== null) return;
     for (const [key, value] of Object.entries({ 'debaser.tour.v2': 'skipped', 'debaser.lost-account.never.v1': '1', 'debaser.site.theme.v3': theme, 'debaser.site.backdrop.v3': 'tile' })) localStorage.setItem(key, value);
+    const named = (id, name) => [id, { userId: id, displayName: name, bio: 'A line about me.', tags: [], comments: [], updatedAt: new Date().toISOString(), privacySeen: true }];
+    localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: Object.fromEntries([named('drive-b', 'DRIVE B'), named('drive-c', 'DRIVE C')]) }));
   }, THEME);
+  await context.addInitScript(() => { window.__sounds = []; const { play } = HTMLMediaElement.prototype; HTMLMediaElement.prototype.play = function (...given) { if (!window.__sounds.includes(this)) window.__sounds.push(this); return play.apply(this, given); }; });
+  await context.route('**/drive-audio/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body: QUIET }));
   await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = 'nextjs-portal { display: none !important; }'; document.head.appendChild(style); }));
   await inside(context, which, patch);
   const page = await context.newPage();
@@ -99,11 +105,12 @@ const PARTS = {
     await sleep(300);
     ok('what is written is kept when the block is left', (await kept(page)).layout.find((each) => each.id === 'textbox-1').text.words.startsWith('Long walks'), await said(page));
     const size = () => page.evaluate((at) => parseFloat(getComputedStyle(document.querySelector(at)).fontSize), `${block('textbox-1')} .door-block-words`);
+    const little = await size();
     await page.click(`${block('textbox-1')} [data-block-touch]`);
     await key(page, 'LARGER');
     await key(page, 'DONE');
     const large = await size();
-    ok('larger words are larger', large > 24, `${large}px`);
+    ok('larger words are larger', large > little * 1.15, `${little} to ${large}px`);
     await page.click(`${block('textbox-1')} [data-block-touch]`);
     await key(page, 'UP');
     ok('up is one place up', (await order(page)).join() === 'textbox-1,bio', (await order(page)).join());
@@ -267,6 +274,7 @@ const PARTS = {
       await sleep(300);
       await page.click(`[data-blocks-kind="${kind}"]`);
       await sleep(900);
+      if (kind === 'room') ok('a block with nothing in it yet says what it is', /YOUR CHARACTER[\s\S]*Nothing here yet/.test(await page.locator(block('room')).innerText()), await page.locator(block('room')).innerText());
       await look(page, kind);
       await key(page, 'DONE');
     }
@@ -316,6 +324,17 @@ const PARTS = {
     ok('half a minute from Apple never begins by itself', (await page.evaluate(() => (window.__sounds ?? []).filter((each) => each.src.includes('apple')).length)) === 0);
     ok('has no switch for it, and keeps its link', (await page.locator('[data-songs-by-themselves]').count()) === 0 && (await page.locator('[data-door-person] [data-apple-song]').count()) === 1);
     await context.close();
+    // On a desktop the older page lies under the new one: still it is heard once, and the player at the foot is in reach.
+    const wide = await desk(browser, 'a', { 'drive-b': { song: song('/drive-audio/song-1.wav'), songAutoplay: true } });
+    await go(wide.page, '/profile/drive-b?try=a');
+    await here(wide.page);
+    await wide.page.locator('[data-door-person] .door-name').click();
+    await sleep(2500);
+    ok('on a desktop it plays, once', (await sounding(wide.page)).length === 1 && (await wide.page.locator('[data-door-play]').innerText()) === 'PAUSE', (await sounding(wide.page)).join());
+    const under = await wide.page.evaluate(() => { const page = document.querySelector('.door-desk').getBoundingClientRect(); return { page: page.bottom, high: window.innerHeight, on: document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 20)?.closest('.door-desk') !== null }; });
+    ok('and the site’s player is not under the page', under.page < under.high - 30 && !under.on, JSON.stringify(under));
+    await look(wide.page, 'desk');
+    await wide.context.close();
     const mine = await phone(browser, 'real', { 'drive-c': { song: song('/drive-audio/song-1.wav') } });
     await go(mine.page, '/m/disc/you?try=real');
     await here(mine.page);

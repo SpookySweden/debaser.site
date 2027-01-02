@@ -185,7 +185,7 @@ export default function Board({ name, dye, own, held, save, offered, show, pictu
               data-carried={carried?.how}
               data-before={(lifted !== null && lifted.place === null && lifted.before === each.id) || undefined}
             >
-              {content?.bare === true ? null : <h2>{content?.title ?? (own ? mine : theirs)}</h2>}
+              {content?.bare === true ? own ? <h2 data-spare>{mine}</h2> : null : <h2>{content?.title ?? (own ? mine : theirs)}</h2>}
               <div className="door-block-body" inert={own && !on} data-block-body>
                 {content?.node ?? null}
               </div>

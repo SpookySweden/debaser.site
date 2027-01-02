@@ -234,10 +234,10 @@ function RealBlocks({ person, userId, own }: { person: Person; userId: string; o
         return !mine && comments.length === 0 && !maySay
           ? null
           : {
-              bare: true,
+              bare: comments.length > 0,
               node: (
                 <>
-                  <CommentsSection owner={mine} visibility={profile.visibility} comments={comments} hiddenCount={mine ? hiddenProfileCommentCount(profile) : 0} userId={userId} repository={repository} />
+                  {comments.length === 0 ? <p className="door-block-words">Nobody has written here yet.</p> : <CommentsSection owner={mine} visibility={profile.visibility} comments={comments} hiddenCount={mine ? hiddenProfileCommentCount(profile) : 0} userId={userId} repository={repository} />}
                   {maySay ? (
                     <button type="button" className="door-blocks-key" onClick={() => setWriting(true)} data-blocks-say data-explain="Opens a place to write something on this page.">
                       SAY SOMETHING
