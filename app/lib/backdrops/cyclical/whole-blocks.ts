@@ -89,25 +89,39 @@ export function bunchesSeen({ balls, grow, gap }: Pick<Matter, 'balls' | 'grow' 
   const nearest = LAW.passed * far;
   // (Here the round cut has left nothing, however uneven it is.)
   const none = BODY.none + 2 * BODY.waves;
+  const p = 4 + k * 5;
+  const q = p + 5;
+  /** Whether a piece of the bunch at `o` may be in the window, its beginning's middle standing at x, y, z from what one looks at. */
+  const may = (o: number, dx: number, dy: number, dz: number): boolean => {
+    const x = dx + balls[o + p] + (balls[o + q] - balls[o + p]) * f;
+    const y = dy + balls[o + p + 1] + (balls[o + q + 1] - balls[o + p + 1]) * f;
+    const z = dz + balls[o + p + 2] + (balls[o + q + 2] - balls[o + p + 2]) * f;
+    const reach = balls[o + p + 3] + (balls[o + q + 3] - balls[o + p + 3]) * f;
+    const long = balls[o + p + 4] + (balls[o + q + 4] - balls[o + p + 4]) * f;
+    const Z = z * ct - x * st;
+    const away = far + Z * cp + y * sp;
+    if (away + reach + long < nearest) return false;
+    // (A thread bends past its piece's ends by less than that.)
+    if (away - reach - 2 * long - 0.05 > LAW.ends * far) return false;
+    const back = scale / Math.max(away + reach, nearest);
+    const wide = (long * scale) / Math.max(away - reach - long, nearest);
+    return (Math.abs(x * ct + z * st) - reach) * back <= w / 2 + wide && (Math.abs(y * cp - Z * sp) - reach) * back <= h / 2 + wide;
+  };
   let many = 0;
   for (let b = 0, o = 0; o < balls.length; b += 1, o += WORDS) {
-    const [dx, dy, dz] = [near(balls[o] - at[0]), near(balls[o + 1] - at[1]), near(balls[o + 2] - at[2])];
+    const dx = near(balls[o] - at[0]);
+    const dy = near(balls[o + 1] - at[1]);
+    const dz = near(balls[o + 2] - at[2]);
     const round = balls[o + 3];
     if (Math.hypot(dx, dy, dz) - round > none) continue;
-    // (Where the box closes, some of it stands on this side and some on the other: asked about.)
-    if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) + round + 2 * gap < 1) {
-      const [p, q] = [o + 4 + k * 5, o + 4 + (k + 1) * 5];
-      const mix = (j: number): number => balls[p + j] + (balls[q + j] - balls[p + j]) * f;
-      const [x, y, z, reach, long] = [dx + mix(0), dy + mix(1), dz + mix(2), mix(3), mix(4)];
-      const Z = z * ct - x * st;
-      const away = far + Z * cp + y * sp;
-      if (away + reach + long < nearest) continue;
-      // (A thread bends past its piece's ends by less than that.)
-      if (away - reach - 2 * long - 0.05 > LAW.ends * far) continue;
-      const back = scale / Math.max(away + reach, nearest);
-      const wide = (long * scale) / Math.max(away - reach - long, nearest);
-      if ((Math.abs(x * ct + z * st) - reach) * back > w / 2 + wide || (Math.abs(y * cp - Z * sp) - reach) * back > h / 2 + wide) continue;
+    // (Where the box closes, some of it stands on this side and some on the other: asked about as if all of it stood on either. A piece that has dots on both is torn, and nobody draws it.)
+    const over = 1 - round - 2 * gap;
+    let seen = false;
+    for (let i = 0; i < 8 && !seen; i += 1) {
+      if ((i & 1 && Math.abs(dx) < over) || (i & 2 && Math.abs(dy) < over) || (i & 4 && Math.abs(dz) < over)) continue;
+      seen = may(o, i & 1 ? dx - BODY.box * Math.sign(dx) : dx, i & 2 ? dy - BODY.box * Math.sign(dy) : dy, i & 4 ? dz - BODY.box * Math.sign(dz) : dz);
     }
+    if (!seen) continue;
     list[many] = b;
     many += 1;
   }
