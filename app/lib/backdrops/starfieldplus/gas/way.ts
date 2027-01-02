@@ -2,7 +2,9 @@
  * INTO A GAS WORLD, the way: its one switch, and how high the camera stands for a roll. From SKYLINE (1.1 radii) down each roll takes the same share off the height over the dark at the
  * way's end, so one glides down on the clouds, in among them, and ever slower into the deep; there is no ground and no wall, only no more light.
  */
-export const GAS_WAY = { on: false };
+export const GAS_WAY = { on: false as boolean };
+/** An address with `?gas=1` turns it on for that tab, for OMEGA alone. */
+export const gasAsked = (search: string): boolean => new URLSearchParams(search).get('gas') === '1';
 /** How large the gas world followed stands in the picture being drawn (0: small, or none; 1: some 50 cells across its radius): the page keeps no afterglow of it (`draw-last.ts`, which puts it back to 0). */
 export const GAS_NEAR = { part: 0 };
 

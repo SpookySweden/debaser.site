@@ -7,6 +7,8 @@ import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
+import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
+import { watchForLand } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -14,6 +16,7 @@ import { starfieldplusEngine } from './starfieldplus/sim';
 import { PACE, TURNS, type Turn } from './starfieldplus/shared-pace';
 import { ONE_TIME } from './starfieldplus/world-pace';
 import { SUNS } from './cyclical/suns-switch';
+import { GAS_WAY } from './starfieldplus/gas/way';
 import { MASS } from './cyclical/ending-switch';
 import { THROUGH } from './cyclical/through-switch';
 import { ONE_HOLE } from './cyclical/one-hole-switch';
@@ -55,6 +58,8 @@ export type ToBackdropThread =
     }
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot; /** EVEN WHEEL, only with its key: when the wheel was rolled (the event's `timeStamp`). */ at?: number }
+  /** INTO A GAS WORLD (`?gas=1`), said once after `init`. */
+  | { type: 'gas' }
   | { type: 'press'; x: number; y: number; move?: boolean }
   /** THE TRUE MAP: the table of a universe still to come. `again`: the map has left that universe, so it may be made anew by this. `running`: the universe of everybody's clock. */
   | { type: 'table'; file: ArrayBuffer; again: boolean; running: number }
@@ -186,6 +191,13 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
+      else LAND_WATCH.now?.end();
+      return;
+    }
+    if (message.type === 'gas') {
+      GAS_WAY.on = true;
       return;
     }
     if (message.type === 'table') {
@@ -210,6 +222,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (LAND_WATCH.now !== null && engine === ENGINES.cyclical) LAND_WATCH.now.step(state);
       if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {

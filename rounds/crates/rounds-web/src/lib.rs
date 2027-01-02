@@ -61,6 +61,17 @@ pub extern "C" fn ground_boxes(map: u32) -> u32 {
     MAPS[map as usize].ground.len() as u32
 }
 
+/// The round ground of a map, 3 numbers each: its middle and its radius.
+#[no_mangle]
+pub extern "C" fn rounds(map: u32) -> *const f32 {
+    MAPS[map as usize].rounds.as_ptr().cast()
+}
+
+#[no_mangle]
+pub extern "C" fn ground_rounds(map: u32) -> u32 {
+    MAPS[map as usize].rounds.len() as u32
+}
+
 /// `cards`: 0 for a game without them.
 #[no_mangle]
 pub extern "C" fn start(map: u32, seed: u32, players: u32, cards: u32) {
@@ -211,12 +222,14 @@ pub extern "C" fn checksum() -> u64 {
     with_run(|run| run.world().checksum())
 }
 
-/// What is to be drawn now. First 13 numbers: the map, who has won the game (-1: nobody yet), how many players, how many
+/// What is to be drawn now. First 15 numbers: the map, who has won the game (-1: nobody yet), how many players, how many
 /// bullets; who is choosing a card (-1: nobody), which of them is before them, whether it is taken (1 or 0), the five
-/// cards, and how many things lie or hang there. Then 24 for each player: up (1 or 0), body x y, its radius, health (0 to 1), the left hip, the right hip, the left foot,
+/// cards, how many fields lie or hang there, how many things of the map move, and how many ropes there are. Then 24 for each player: up (1 or 0), body x y, its radius, health (0 to 1), the left hip, the right hip, the left foot,
 /// the right foot, the gun x y, where it points x y, bullets in it, how far it is reloaded (0 to 1), blocking (1 or 0), how
 /// far the block is back (0 to 1), points, rounds, how many bullets there can be. Then 6 for each bullet: whose, x y, its speed x y, its radius. Then 4 for each
-/// thing: what it is (rounds-data, `Does::number`), x y, and how far it reaches.
+/// field: what it is (rounds-data, `Does::number`), x y, and how far it reaches. Then 6 for each thing: what it is
+/// (rounds-data, `THINGS`; 100 a platform, 101 a smasher), x y, how it is turned, how wide and high (high 0: a ball, and
+/// wide its radius). Then 4 for each rope: its two ends.
 #[no_mangle]
 pub extern "C" fn picture() -> *const f32 {
     with_run(|run| {
@@ -239,7 +252,10 @@ pub extern "C" fn picture() -> *const f32 {
         }
         run.picture.extend(choice);
         let fields: Vec<_> = run.world().seen_fields().collect();
-        run.picture.push(fields.len() as f32);
+        let things: Vec<_> = run.world().seen_things().collect();
+        let ropes: Vec<_> = run.world().seen_ropes().collect();
+        run.picture
+            .extend([fields.len(), things.len(), ropes.len()].map(|n| n as f32));
         for player in 0..run.inputs.len() {
             let seen = run.world().seen(player);
             let [x, y] = seen.body;
@@ -269,6 +285,12 @@ pub extern "C" fn picture() -> *const f32 {
         for (what, [x, y], reach) in fields {
             run.picture.extend([what.number() as f32, x, y, reach]);
         }
+        for thing in things {
+            let ([x, y], [wide, high]) = (thing.pos, thing.size);
+            run.picture
+                .extend([thing.kind as f32, x, y, thing.turn, wide, high]);
+        }
+        run.picture.extend(ropes.into_iter().flatten());
         run.picture.as_ptr()
     })
 }

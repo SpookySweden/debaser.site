@@ -23,6 +23,7 @@ import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { OLD_HOLES, OLD_WORDS, oldHolesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
+import { GAS_WAY, gasAsked } from '../../lib/backdrops/starfieldplus/gas/way';
 import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, trueMapHere, trueMapWords, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
@@ -266,6 +267,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
     // LOOK BACK, by `?lookback=1` in the address (once asked for it stays, whatever a window does to the address).
     if (engine.id === 'cyclical' && lookBackAsked(window.location.search)) LOOK_BACK.on = true;
+    // INTO A GAS WORLD, the same way.
+    if (engine.id === 'cyclical' && gasAsked(window.location.search)) GAS_WAY.on = true;
     // ONE TIME, by `?onetime=1`, the same way.
     if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
     // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
@@ -343,6 +346,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
         tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
+        // (INTO A GAS WORLD, in a word of its own.)
+        if (GAS_WAY.on && engine.id === 'cyclical') tell({ type: 'gas' });
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;

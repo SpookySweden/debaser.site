@@ -6,6 +6,8 @@
  * - one video has one key, whichever row or outside player it ran in; a copy kept offline has its file's
  * - put on again it comes to the front with the place it had; one with notes is never dropped
  * - it goes on where one was, from the top once seen to its end, and no older start stays in the address
+ * - a drawing comes back when the clock has come over its second: by running over it, once, or by a jump onto it
+ * - what is drawn is kept in parts of the picture, whatever its size
  * - a note belongs to the second one pressed at, or where the player then came to stand
  * - the search asks for every word, in the name or the notes
  * - the keys and the page never lie over the player where there is room beside it
@@ -20,6 +22,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 
 const OUT = join(__dirname, 'out-video-notes');
 const book = require(join(OUT, 'lib/video-notes/book.js'));
+const drawing = require(join(OUT, 'lib/video-notes/drawing.js'));
 const places = require(join(OUT, 'lib/video-notes/places.js'));
 const VideoNotesHost = require('./out-video-notes/components/video-notes/VideoNotesHost.js').default;
 const NotesPage = require('./out-video-notes/components/video-notes/NotesPage.js').default;
@@ -85,6 +88,21 @@ same(book.giveBack(off, { watched: full.watched[0], notes: [] }), off, 'one that
 same(book.readBook({ watched: [{ key: 1 }, held.watched[0]], notes: 'x' }), { watched: [held.watched[0]], notes: [] }, 'nonsense is left out');
 same(book.readBook(undefined), { watched: [], notes: [] }, 'nothing kept');
 
+// ---------------------------------------------------------------- drawings
+const over = (...clock) => clock.map((now, n) => drawing.cameOver(n === 0 ? null : clock[n - 1], now, 96.7)).map(Number).join('');
+same([over(95, 96, 97, 98, 99), over(95.2, 96.7, 97.7), over(90, 120, 121), over(120, 96.7, 97.7), over(120, 97.4, 98.4), over(50, 98.5, 99.5), over(97.2, 98.2), over(94, 98, 99)], ['00100', '010', '000', '010', '010', '000', '10', '010'], 'come over: run over, landed on, jumped past');
+same(over(95, 97, 95, 97), '0101', 'each time the video runs over it again');
+let stroke = { ink: 1, points: [] };
+for (const [x, y] of [[0.1, 0.2], [0.1001, 0.2], [0.5, 1.4], [-1, 0.5]]) stroke = drawing.withPoint(stroke, x, y);
+same(stroke.points, [0.1, 0.2, 0.5, 1, 0, 0.5], 'points in parts of the picture, a hand that stands still tells nothing');
+const lines = [];
+const context = { beginPath() {}, moveTo: (x, y) => lines.push([x, y]), lineTo: (x, y) => lines.push([x, y]), quadraticCurveTo() {}, stroke() {} };
+drawing.paint(context, 400, 400, { shape: 16 / 9, strokes: [{ ink: 2, points: [0, 0, 1, 1] }] }, ['a', 'b', 'c']);
+same([lines, context.strokeStyle], [[[0, 87.5], [400, 312.5]], 'c'], 'painted where the picture lies in its frame');
+same([drawing.readDrawing({ shape: 1.5, strokes: [{ ink: 9, points: [0, 0] }] }), drawing.readDrawing('x'), drawing.readDrawing({ shape: 1.5, strokes: [stroke] })], [undefined, undefined, { shape: 1.5, strokes: [stroke] }], 'nonsense is left out');
+const drawn = (id, text, what) => ({ id, video: 'v', seconds: 1, at: 1, text, drawing: what });
+same(book.readBook({ notes: [drawn('1', '', { shape: 1.5, strokes: [stroke] }), drawn('2', '', 'x'), drawn('3', 'words', 'x')] }).notes.map((each) => [each.id, each.drawing !== undefined]), [['1', true], ['3', false]], 'a note whose drawing is broken keeps its words');
+
 // ---------------------------------------------------------------- where it stands
 const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const rect = ({ x, y }, { w, h }) => ({ left: x, top: y, right: x + w, bottom: y + h });
@@ -111,16 +129,17 @@ for (const [name, player, screen, floor, inPage] of [
 same(renderToStaticMarkup(createElement(VideoNotesHost)), '', 'nothing is drawn by itself');
 const nothing = () => undefined;
 const on = (what, orders) => ({ mark: 'm', entry: what, key: 'youtube:bbbbbbbbbbb', inRoom: false, orders, tells: what.player.timeFrom !== null, clock: () => null, listen: () => nothing, order: nothing });
-const drawn = (more) =>
-  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, on: on(B, true), book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
+const drawnPage = (more) =>
+  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, on: on(B, true), book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, onShow: nothing, onPutAway: null, ...more }))
     .replace(/<!-- -->/g, '')
     .replace(/<[^>]+>/g, '|');
 const has = (text, ...words) => words.map((word) => text.includes(word));
-same(has(drawn({}), '[ ▶ 00:12 ]', '[ ▶ 01:30 ]', 'about it all', 'THIS PLAYER'), [true, true, true, false], 'the notes with their times; nothing said of a player that can do all');
-same(has(drawn({ on: on(entry('c', frame('https://vidsrc.sh/embed/movie/603', 'vidsrc')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [true, false], 'a player that cannot be paused');
-same(has(drawn({ on: on(entry('c', frame('https://a.friend/1')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
-same(has(drawn({ view: 'watched' }), 'AT 12:34 OF 45:00', 'HOW FAR IS NOT KNOWN', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
-same(has(drawn({ keeps: false }), 'KEEPS NOTHING'), [true], 'a browser that keeps nothing says so');
+same(has(drawnPage({}), '[ ▶ 00:12 ]', '[ ▶ 01:30 ]', 'about it all', 'THIS PLAYER'), [true, true, true, false], 'the notes with their times; nothing said of a player that can do all');
+same(has(drawnPage({ on: on(entry('c', frame('https://vidsrc.sh/embed/movie/603', 'vidsrc')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [true, false], 'a player that cannot be paused');
+same(has(drawnPage({ on: on(entry('c', frame('https://a.friend/1')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
+same(has(drawnPage({ view: 'watched' }), 'AT 12:34 OF 45:00', 'HOW FAR IS NOT KNOWN', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
+same(has(drawnPage({ keeps: false }), 'KEEPS NOTHING'), [true], 'a browser that keeps nothing says so');
+same(places.placeKeys({ left: 0, top: 10, right: 1000, bottom: 430 }, KEYS, { w: 1000, h: 660 }, 180, false), { x: 0, y: 432 }, 'hardly room under a window: the keys give up their gap, and lie over nothing of it');
 const room = places.placePage({ left: 287, top: 41, right: 952, bottom: 476 }, { w: 1366, h: 768 }, 98, 41);
 same([room.x >= 952, room.y, room.w >= 320], [true, 41, true], 'beside the picture of a room, under its window\'s keys');
 console.log(`video notes: ${passed} checks passed`);
