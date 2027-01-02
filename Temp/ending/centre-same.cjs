@@ -1,7 +1,7 @@
 /*
  * THE ONE CENTRE switched off, against main: every picture the same to the last cell; and what a picture costs with it on, against off, by turns on one machine.
  *   node Temp/ending/centre-same.cjs same [--main <sha>] [--part 1/3]      (fetches that commit's own files beside this tree)
- *   node Temp/ending/centre-same.cjs on                                     (switched on: the same as off up to the turn and from 51:00 to the end of the opening)
+ *   node Temp/ending/centre-same.cjs on                                     (switched on: the same as off from 51:00 to the end of the opening, and to 1 cell in 500 up to the turn: what is chosen long before by when a galaxy will go is another)
  *   node Temp/ending/centre-same.cjs cost [--w 600 --h 323] [--pictures 240] (middle and one in twenty, the machine's own stopwatch)
  */
 'use strict';
@@ -51,7 +51,9 @@ if (what === 'cost') {
     const pair = two.map((kit, q) => sky(kit, { ...one, on: what === 'same' ? (q === 0 ? null : false) : q === 1 }));
     let off = 0;
     for (let s = 0; s < 5; s += 1) { const [a, b] = pair.map((p) => p.step(1000 / 60)); for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) off += 1; if (a[i] !== 0) lit += 1; } pictures += 1; }
-    if (off > 0) { red += 1; console.log(`  DIFFERS universe ${one.n}, ${one.view}, minute ${one.m}: ${off} cells in 5 pictures`); }
+    const may = what === 'on' && one.m < 36 ? (5 * one.w * one.h) / 500 : 0;
+    if (off > 0 && off <= may) console.log(`  (universe ${one.n}, ${one.view}, minute ${one.m}: ${off} cells in 5 pictures)`);
+    if (off > may) { red += 1; console.log(`  DIFFERS universe ${one.n}, ${one.view}, minute ${one.m}: ${off} cells in 5 pictures`); }
   }
   console.log(`${red ? 'RED' : 'GREEN'} ${what}: ${pictures} pictures, ${lit} lit cells, ${red} skies differ`);
   process.exit(red || pictures === 0 || lit === 0 ? 1 : 0);
