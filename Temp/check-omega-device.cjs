@@ -14,7 +14,7 @@ const PLANTS = {
   'junk taken for a record': [3, LAW, "  if (pattern === null || (raw.state === 'laid' && !isNum(raw.into))) return null;", ''],
   'a size comes through': [4, LAW, 'const a = out * room;', 'const a = out * 20;'],
   'the order lost': [4, LAW, 'out: p.a / far,', 'out: 1 - 0.5 * (p.a / far),'],
-  'put out with everybody else': [6, DIVE, 'phase === undefined || isWithin(state)) return null;', 'phase === undefined) return null;'],
+  'put out with everybody else': [6, DIVE, 'phase === undefined || isWithin(state)) return null;', 'phase === undefined) return null;', SKY, 'if (dot < 0 !== d.alone) {', 'if (false) {'],
   'the others left standing': [6, SKY, '  if (alone) emptyRound(galaxy, k);', ''],
   'its sun by the clock out there': [7, SKY, 'const at = d.alone ? own : f;', 'const at = f;'],
   'its sun by the clock out there, while its galaxy stands': [7, SKY, 'd.alone ? d.book : readAt(d.book, own, f)', 'd.book'],
@@ -48,7 +48,7 @@ if (process.argv.includes('--plants')) {
   return;
 }
 const only = arg('--only')?.split(',').map(Number);
-const plant = process.env.DEVICE_PLANT === undefined ? null : PLANTS[process.env.DEVICE_PLANT].slice(1, 4);
+const plant = process.env.DEVICE_PLANT === undefined ? null : PLANTS[process.env.DEVICE_PLANT].slice(1).reduce((all, part, n) => { if (n % 3 === 0) all.push([]); all[all.length - 1].push(part); return all; }, []);
 let [bad, claims, claim] = [0, 0, 0];
 const ok = (yes, what) => { claims += 1; if (!yes) bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${claim}. ${what}`); };
 const asked = (n) => { claim = n; return only === undefined || only.includes(n); };
