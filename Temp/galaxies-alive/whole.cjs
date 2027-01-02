@@ -14,8 +14,8 @@ for (const f of opt('--at', '0.3,0.36,0.45,0.6').split(',').map(Number)) for (co
   const dot = dotBy(me, kind, Number(opt('--nth', 3))), L = me.L('starfieldplus/hearth-live.ts');
   const galaxy = into(me, dot);
   let [left, rolls] = [more, 0];
-  for (; rolls < 160 && left > 0 && me.state.rung === 'galaxy'; rolls += 1) { me.act('wheel-out'); for (let j = 0; j < 10; j += 1) { me.step(); if (j > 7) me.draw(); } const c = me.L('starfieldplus/whereabouts.ts').galaxyCameraOf(galaxy), u = me.L('cyclical/hearth-map.ts').unitOf(kind, galaxy.portrait.radius); if (L.outsideNow(kind, c, u) >= 1) left -= 1; }
-  for (let k = 0; k < 150 && me.state.rung === 'galaxy'; k += 1) { me.step(); me.draw(); }
+  for (; rolls < 160 && left >= 0 && me.state.rung === 'galaxy'; rolls += 1) { me.act('wheel-out'); for (let j = 0; j < 10; j += 1) { me.step(); if (j > 7) me.draw(); } const c = me.L('starfieldplus/whereabouts.ts').galaxyCameraOf(galaxy), u = me.L('cyclical/hearth-map.ts').unitOf(kind, galaxy.portrait.radius); if (L.outsideNow(kind, c, u) >= 1) left -= 1; }
+  for (let k = 0; k < 60 && me.state.rung === 'galaxy'; k += 1) { me.step(); me.draw(); }
   const F = me.S.formNow(me.state.cosmos, dot);
   png(path.join(out, `whole-${kind}-f${Math.round(f * 100)}-${on ? 'on' : 'off'}.png`), me.px, w, h, by);
   console.log(`f ${f} ${on ? 'on ' : 'off'} rolls ${rolls} rung ${me.state.rung}  size ${F.size.toFixed(2)} rag ${F.rag.toFixed(2)} arms ${F.arms.toFixed(2)} round ${F.round.toFixed(2)}`);

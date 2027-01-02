@@ -68,7 +68,8 @@ export function formInto(out: Form, life: Life, f: number): Form {
     const x = burnt(m.start);
     const stays = discLeft({ ratio, gas: gasAt(x), spin: 0, gap: 1, age: ageOf(x) });
     disc *= 1 + (stays - 1) * ease(0, 1, since);
-    if (since < 1) stirred = Math.max(stirred, FORM.stirred * Math.min(1, ratio) * 4 * since * (1 - since));
+    // (Most in its middle, and over when it is.)
+    stirred = Math.max(stirred, FORM.stirred * Math.min(1, ratio) * 4 * since * (1 - since));
   }
   const untidy = ease(FORM.lumps[1], FORM.lumps[0], gas);
   out.size = Math.sqrt(FORM.least * FORM.least + (1 - FORM.least * FORM.least) * (1 - gas));

@@ -17,7 +17,7 @@ const PLANTS = {
   shrinks: [FORM, '(1 - FORM.least * FORM.least) * (1 - gas)', '(1 - FORM.least * FORM.least) * gas', '2'],
   spiral: [FORM, "out.rag = kind === 'dwarf' ? 1 : 1 - (1 - untidy) * (1 - stirred);", 'out.rag = 0;', '2'],
   unmarked: [FORM, '    disc *= 1 + (stays - 1) * ease(0, 1, since);\n', '', '3'],
-  forever: [FORM, '    if (since < 1) stirred', '    if (since < 1e9) stirred', '3'],
+  forever: [FORM, '4 * since * (1 - since)', '4 * since * (since > 0.5 ? 0.5 : 1 - since)', '3'],
   chance: [FORM, '  let stirred = 0;\n', '  let stirred = (life.patch + Math.random()) * 1e-9;\n', '4'],
   steps: [LOOK, '(rest - arms) / (STEPS.arms + 1) / STEPS.rag', '(rest - arms) / STEPS.arms / STEPS.rag', '5'],
   other: [STAMPS, 'code !== CODE_WHOLE ? stepOf(code) : null', 'code >= 0 ? stepOf(0) : null', '5'],
