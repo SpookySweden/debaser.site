@@ -52,7 +52,7 @@ const REDS = {
 // (`--rise`: how the suns that stay end, and what the band gives for each share of it, roll by roll; is the sun gone to in the middle; and is a hand free.)
 const RISE = argv.includes('--rise'), FORCED = [0, 0.05, 0.1, 0.25, 0.5, 1];
 const RISES = [
-  ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f);', 'const own = stepSkyBand(f), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own; globalThis.__airy = f.airy;'],
+  ['starfieldplus/draw-last.ts', 'const banded = stepSkyBand(f) * (1 - bandNow.stays ** RISES);', 'const own = stepSkyBand(f) * (1 - bandNow.stays ** RISES), banded = globalThis.__band !== undefined && f.state.visit && !f.state.visit.heart && f.state.portrait?.skyField && f.state.age !== undefined ? globalThis.__band : own;\n  globalThis.__banded = own; globalThis.__airy = f.airy;'],
   [HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, keeps: look.keeps };\n'],
 ];
 const COLD = [['starfieldplus/posts-haze.ts', 'P.set([COLD_NEAR.from, 1 / (COLD_NEAR.full - COLD_NEAR.from), COLD_NEAR.floor], 51);', 'const c = globalThis.__cold ?? [COLD_NEAR.from, COLD_NEAR.full, COLD_NEAR.floor];\n  P.set([c[0], 1 / (c[1] - c[0]), c[2]], 51);']];
