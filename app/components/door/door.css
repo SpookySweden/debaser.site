@@ -503,6 +503,22 @@
   text-align: left;
 }
 
+/* (A song taken: the frame lies on its cover, and its words stand on one's colour, so that it cuts into none of them.) */
+.door-look-songs .door-things button[aria-pressed='true'] {
+  color: var(--dye-black);
+  background: var(--who);
+}
+
+.door-look-songs .door-things button[aria-pressed='true']::after {
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+}
+
+.door-look-songs .door-things button[aria-pressed='true'] em {
+  color: var(--dye-white);
+  background: var(--dye-black);
+}
+
 /* A song's cover, over its name in large letters. */
 .door-cover {
   position: relative;
@@ -1190,7 +1206,7 @@ button.door-person-face {
 }
 
 /* On the light theme the record lies on one's own colour: what is chosen there is white on black. */
-:root[data-scheme='light'] .door-look-kinds [aria-pressed='true'].door-word {
+:root[data-scheme='light'] .door .door-look-kinds [aria-pressed='true'].door-word {
   color: var(--dye-white);
   background: var(--dye-black);
 }
@@ -1269,6 +1285,10 @@ button.door-person-face {
   }
 
   .door :is(.door-word, .door-walk button, .door-look-from) {
+    font-size: var(--text-display);
+  }
+
+  .door .door-small {
     font-size: var(--text-display);
   }
 

@@ -170,7 +170,8 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
           <>
             <SongCover of={each} />
             <span className="door-look-song">
-              <strong>{each.title}</strong>
+              {/* (Without a cover its name is written there already, large.) */}
+              {each.cover === null ? null : <strong>{each.title}</strong>}
               <span>
                 {heard !== null && heard === each.hear ? <em>PLAYING</em> : null} {each.credit}
               </span>

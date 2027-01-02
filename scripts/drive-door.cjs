@@ -229,7 +229,7 @@ const PARTS = {
 
   async desk(browser) {
     const { page, go } = await desk(browser);
-    await go(`/forum?try=${TRY}`);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
     await door(page);
     await sleep(2500);
     await look(page, 'door');
@@ -285,7 +285,7 @@ const PARTS = {
     await ownPictures(page);
     await go('/profile/sol?try=off');
     await sleep(1500);
-    await go(`/forum?try=${TRY}`);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
     await door(page);
     await filmed(browser, page, cdp, { maxWidth: 1440, maxHeight: 900 }, async () => {
       await sleep(1500);
@@ -479,7 +479,7 @@ const PARTS = {
     await go('/m/disc/stream');
     await sleep(1500);
     ok('the rooms stay open', !(await standing(page)) && (await page.locator('[data-door-folded]').count()) === 0);
-    await go(`/forum?try=${TRY}`);
+    await page.goto(`${BASE}/forum?try=${TRY}`, { waitUntil: "domcontentloaded" }).catch(() => null);
     ok('a phone that came by the desktop’s address is at the phone’s door', (await until(async () => new URL(page.url()).pathname === '/m/disc' && (await standing(page)), 60000)) === true, page.url());
     await go('/m/disc');
     await door(page);
