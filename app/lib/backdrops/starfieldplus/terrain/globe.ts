@@ -27,6 +27,7 @@ import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BY_SUN } from './by-sun-switch';
 import { heatBySun, litBySun, whiteBySun } from './by-sun';
+import { type Eclipse, shade } from './eclipse';
 import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
@@ -35,7 +36,7 @@ import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
+import { GLOWS, LAND_COLOURS, SOFT_AT, TONES, huedPaletteOf, mixBelts, paletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -47,6 +48,8 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
+import { aliveOf, inkStep, rockInks, type Alive } from './alive';
+import { growLand } from './alive-land';
 import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { CLOUD_DAY, CLOUD_DEEP, CLOUD_ONE, DOTS_UP, LEVEL_BY, ONE_DOTS, ONE_LIGHT, REACH_BY, SLOPES, STEP_BY, STEP_FINE, STILL, airInk, airLeast, airTables, cloudFrame, cloudStep, dotsFrame, oneInks, oneShare } from './one-light';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
@@ -90,6 +93,8 @@ type Seen = {
 };
 
 export type TerrainState = {
+  /** How far what grows on a planet has come up by now (`alive.ts`); unset: all of it. */
+  alive?: Alive;
   seen: Map<string, Seen>;
   /** The universe's bodies (bodies.ts), made the first time a world is asked for. */
   bodies: SystemBodies[] | null;
@@ -475,6 +480,8 @@ export type GlobeView = {
   fovHalf?: number;
   /** GRAND part 6: its own sun's disc on the screen (cells), already drawn: it shows through the air by day. */
   sunDisc?: { x: number; y: number; r: number };
+  /** A TRUE ECLIPSE (eclipse.ts): its suns and what stands before them, where any shadow falls on this world now; none: no shadow does. */
+  eclipse?: Eclipse;
   /** SECOND SUNS: its other sun (`two.ts`): its light, and where it and any other stand in the picture, already drawn. None: a world of one sun. */
   second?: SecondSun;
   /** SECOND SUNS 4: what lights its night: its moons and whatever else is bright there, each where it is, up or not (`nightlight.ts`). */
@@ -762,15 +769,18 @@ const heatHere = (w: World, v: GlobeView): number | undefined => (!BY_SUN.on || 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
   const heat = heatHere(w, v);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}:${heat ?? ''}`;
+  // (Rock by cause, with that switch on, is a bare world's true colour: no plain rock in its place.)
+  const coming = heat === undefined ? inkStep(aliveOf(ts.alive, w.key)) : undefined;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}:${heat ?? ''}${coming === undefined ? '' : `:${coming}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
   const read = w.read;
   const inkedOf = (near: boolean): Uint32Array => v.inks ?? (read ? fourInks(w, huedPaletteOf(w, v.palette, inks, near, heat ?? null), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255)) : huedPaletteOf(w, v.palette, inks, near, heat ?? null));
-  const pal = inkedOf(false);
-  const palNear = inkedOf(true);
+  const grownOf = (near: boolean): Uint32Array => (v.inks === undefined ? rockInks(inkedOf(near), coming, () => paletteOf(w, v.palette, inks, LAND_COLOURS.mode, near, null)) : inkedOf(near));
+  const pal = grownOf(false);
+  const palNear = grownOf(true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
@@ -2310,6 +2320,8 @@ export function dropDrawer(ts: TerrainState, key?: string): void {
 
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
+  const hidden = warming ? undefined : now.eclipse;
+  const sunBehind = hidden === undefined || now.camera === undefined ? null : pixels.slice();
   const frame = ts.frame;
   // (A WORLD FROM AFAR: with that key, whoever draws a world near says how it looks from afar.)
   if (LAND.hand !== null && !warming && LAND.hand.afar(w, now, pixels, width, height)) return { cells: 0, baked: 0, tiles: 0, wanted: 0, deepest: 0, near: false };
@@ -2336,6 +2348,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming || lift !== null ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // LIFE SEEN FROM AFAR: this ground as far grown as life has come over it; a view held at rest is taken anew for it.
+  if (!warming && growLand(wt, aliveOf(ts.alive, w.key))) ts.rest = undefined;
   // FIRE AND TIME: the land's past, worked out in a helper for where the view stands (nothing of it is drawn yet).
   if (GROWN_FIRE.on && w.grown && !warming && ts.whole !== true && now.camera !== undefined) firePast.now?.look(w, wt.rivers, now.camera.px, now.camera.py, now.camera.pz, now.airClock ?? now.clock, (now.now ?? now0)() / 1000);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
@@ -5933,6 +5947,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (darkens) darkRow(bj);
     if (evening) warmRow(bj);
   }
+  // A TRUE ECLIPSE: the whole of it in what light the shadow leaves.
+  if (hidden !== undefined) {
+    const eyeAt = viaCam ? CE : Float64Array.of(0, 0, -(persp ? D : 1000), 1, 0, 0, 0, 1, 0, 0, 0, 1);
+    shade(pixels, hidden, {
+      cam: eyeAt, k: viaCam ? camK : persp ? kp : 1 / Math.sqrt(1000 * 1000 - 1), cx, cy, r, width, height, x0, y0, x1, y1, thick, airTop: reach - 1, skyIn, dusk, white, inks: [v.sun, ...(v.second?.suns ?? []).map((o) => o.ink)], behind: sunBehind,
+      ...(rayOn ? { skyline: (x: number): number => { const at = Math.min(GW - 2, Math.floor((x - x0) / SN)); const [a, b] = [raySky[at], raySky[at + 1]]; return (a === Infinity ? b : b === Infinity ? a : a + (b - a) * ((x - x0) / SN - at)) + y0; } } : {}),
+      ...(deck === null ? {} : { clouded: (x: number, y: number): boolean => sDeck[Math.round((y - y0) / SN) * GW + Math.round((x - x0) / SN)] >= DECK_LEAST }),
+    });
+  }
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);
   // (HOLD THE DRAWER: every function of this scope, or the one left out is slow again after a clearing. `check-terrain-held-drawer` counts them.)
@@ -6108,10 +6131,15 @@ function asBright(hue: number, ink: number): number {
 const CLOUD_OUT = 0.15;
 /** CLIMATE FIRST: how far the map bends where the grid is read under the winds' law (cells; belts stay belts); from what cover on the sky shuts, and how fast. */
 const BENDS = 1.6;
-const SHUTS = 0.55;
-const SHUT_BY = 1.3;
+const SHUTS = 0.76;
+const SHUT_BY = 3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
+/**
+ * ...and BROKEN CLOUD: where the air holds much water the great fronts don't run together (a sky keeps its gaps, `../climate.ts` `FILLS`), but between them stand small ones, in fields, torn, and thin veils: more of the sky is cloud, and it has as much edge for it
+ * as before. `from`, `full`: of the weather's cover; `level`, `more`: how high the map must stand for one, and how much less where there is much water; `small`: how many times smaller than the fronts; `thick`: how soon thin is thick.
+ */
+export const BROKEN = { from: 0.38, full: 0.7, level: 0.82, more: 0.34, small: 4, thick: 0.9 };
 /** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
 const LANES = 0.45;
 const LANE_WIDE = 0.06;
@@ -6198,7 +6226,15 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
     const lane = Math.abs(bend - 0.5) / LANE_WIDE;
     if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
   }
-  return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
+  d -= 0.72 - 0.42 * cover * 0.85;
+  // (Not in a great storm, whose air is all its own.)
+  if (winds && more === 0 && cover > BROKEN.from && d < BROKEN.thick) {
+    const t = Math.min(1, (cover - BROKEN.from) / (BROKEN.full - BROKEN.from));
+    const one = detailRead(detail, u * BROKEN.small + 61, mirror(vv * BROKEN.small));
+    const broken = ((one < 1 ? one : 1) - BROKEN.level + BROKEN.more * t * t * (3 - 2 * t)) * BROKEN.thick;
+    if (broken > d) d = broken;
+  }
+  return d - out * out * 1.4;
 }
 
 /**

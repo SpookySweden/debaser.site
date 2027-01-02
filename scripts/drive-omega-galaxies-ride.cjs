@@ -123,7 +123,7 @@ async function main() {
   for (const moment of MOMENTS) {
   [CYCLE, MINUTE] = moment;
   all = { without: [], with: [] };
-  for (let n = 1; n <= ROUNDS; n += 1) for (const way of n % 2 ? ['without', 'with'] : ['with', 'without']) await ride(way, n);
+  for (let n = 1; n <= ROUNDS; n += 1) for (const way of (n % 2 ? ['without', 'with'] : ['with', 'without']).filter((one) => opt('--only', one) === one)) await ride(way, n);
   if (!process.argv.includes('--look')) for (const way of ['without', 'with']) for (const what of ['rest', 'rolling']) { const list = all[way].map((r) => r[what]), took = list.flatMap((r) => r.took), sum = (k) => list.reduce((t, r) => t + r[k], 0); console.log(`RIDE ${CYCLE}:${MINUTE}, ${WIDE} x ${TALL}, ${DETAIL}, ${way}, ${what === 'rest' ? 'at rest' : 'rolling'}: ${((100 * sum('empty')) / Math.max(1, sum('many'))).toFixed(1)} beats in 100 with nothing new; the thread at a picture ${at(took, 0.5).toFixed(1)} ms in the middle, one in twenty over ${at(took, 0.95).toFixed(1)}, longest ${at(took, 1).toFixed(1)} (${took.length} pictures)`); }
   }
   await browser.close();

@@ -1,5 +1,5 @@
 /* OMEGA's picture, 1: the colours, the camera and the sizes every later part reads. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
-import { type EngineEnv, type Palette, dye, pixel, wheel } from '../engine';
+import { type EngineEnv, type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
@@ -7,7 +7,7 @@ import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { nearly } from './near-ways';
 import { LAND } from '../fly-the-land';
 import { ownInk } from './own-ink';
-import { rockOf, trueInk } from './true-colour';
+import { bareInk, rockOf, trueInk } from './true-colour';
 import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
 import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
@@ -87,8 +87,12 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
     const own = ownColour(k, p);
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
-    const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), heatBySun(heatOver(k) ?? undefined) ?? null);
-    return SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
+    const under = heatBySun(heatOver(k) ?? undefined) ?? null;
+    const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), under);
+    const seen = SEEING.layer === 'natural' && (nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far;
+    // (What grows there not all grown yet: so much of it over the bare world's own.)
+    const grown = state.terrain.alive?.(k, p);
+    return grown === undefined || grown.share >= 1 ? seen : mix(bareInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k), under, grown.bears), seen, grown.share);
   };
   const white = dye(palette, 'white');
   const size = sizeOf(state, values);

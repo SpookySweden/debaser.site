@@ -18,6 +18,7 @@ import { mix, pixel, type Palette } from '../engine';
 import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
+import { bareInks } from './terrain/alive';
 import { BIOME, BIOMES } from './terrain/biome';
 import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
@@ -93,11 +94,13 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`; `hw` (the hue rule's reading of it) when
  * its land may be drawn in its own colour.
  */
-export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null, heat: number | null = heatBySun(hw?.sunHeat) ?? null): number {
+export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null, heat: number | null = heatBySun(hw?.sunHeat) ?? null, bare?: { bears: boolean }): number {
   const faces = hw?.first !== undefined ? facesOf(hw.first) : kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
-  const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }, LAND_COLOURS.mode, false, heat) : huedPaletteOf(hw, palette, { world: own, sun }, false, heat);
+  const inks = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }, LAND_COLOURS.mode, false, heat) : huedPaletteOf(hw, palette, { world: own, sun }, false, heat);
+  // (Nothing grown on it yet. Its rock by cause, where its sun colours the land, stands as it is; else plain rock till its life comes.)
+  const land = bare === undefined ? inks : bareInks(inks, bare.bears && heat === null, () => paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }, LAND_COLOURS.mode, false, heat));
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
@@ -172,4 +175,17 @@ export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: num
   }
   if (known.palette !== palette || known.own !== own || known.sun !== sun || known.heat !== heat) Object.assign(known, { palette, own, sun, heat, ink: faceInk(known.kind, palette, own, sun, known.hw, heat) });
   return known.ink;
+}
+
+type Bare = { look: number; palette: Palette; own: number; sun: number; heat: number | null; ink: number };
+const BARE = new WeakMap<TerrainState, Map<number, Bare>>();
+/** The colour of planet `p` of system `k` from afar with nothing grown on it yet (`terrain/alive.ts`): its face, in the inks of its bare ground. Worked out once, as `trueInk` is. */
+export function bareInk(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette, own: number, sun: number, heat: number | null, bears: boolean): number {
+  let kept = BARE.get(ts);
+  if (kept === undefined) BARE.set(ts, (kept = new Map()));
+  const was = kept.get(k * 16 + p);
+  if (was !== undefined && was.look === LOOK.version && was.palette === palette && was.own === own && was.sun === sun && was.heat === heat) return was.ink;
+  const ink = faceInk(worldKindOf(ts, systems, k, p), palette, own, sun, hueWorldAt(ts, systems, k, p), heat, { bears });
+  kept.set(k * 16 + p, { look: LOOK.version, palette, own, sun, heat, ink });
+  return ink;
 }

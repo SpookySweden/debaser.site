@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from './AuthProvider';
 import MarqueeText from './MarqueeText';
 import { PLATE_ON_BLACK } from '../lib/ui/controls';
+import { keepGuestRoom } from '../lib/ui/guest-room';
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import { explain } from '../lib/ui/explain';
 
@@ -49,6 +50,10 @@ export default function GuestPrompt() {
   const { status } = useAuth();
   const strip = useRef<HTMLDivElement>(null);
   useEdgeReserve(strip, '--top-bar', status === 'anonymous');
+  // The next page loaded keeps this much room free before the strip is drawn, so nothing moves when it comes (guest-room.ts).
+  useEffect(() => {
+    if (strip.current !== null) keepGuestRoom(strip.current.getBoundingClientRect().bottom);
+  }, [status]);
 
   if (status !== 'anonymous') return null;
 

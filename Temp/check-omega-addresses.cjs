@@ -10,7 +10,7 @@
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), ts = require('typescript'), { execFileSync } = require('node:child_process'), ROOT = path.join(__dirname, '..'), LIB = path.join(ROOT, 'app/lib/backdrops'), D = path.join(LIB, 'addresses');
 /** What comes along with an address on purpose. (How each is asked for stands in its own row: `example`.) */
-const ALONG = { pace: ['onetime'], shared: ['onetime', 'pace'] }, ALWAYS = ['holes'] /* (on for everybody) */;
+const ALONG = { eclipse: ['onetime'], pace: ['onetime'], shared: ['onetime', 'pace'] }, ALWAYS = ['holes'] /* (on for everybody) */;
 const PLANTS = {
   'a line twice': ['lines', { 'addresses/list.ts': (t) => `${t}export { suns } from './suns';\n` }], 'a broken line': ['lines', { 'addresses/list.ts': (t) => t.replace("from './suns';", "from './suns'") }], 'a file nobody lists': ['lines', { 'addresses/list.ts': (t) => t.replace("export { seas } from './seas';\n", '') }], 'a key that is not its name': ['lines', { 'addresses/suns.ts': (t) => t.replace("key: 'suns'", "key: 'sun'") }],
   'the page names a switch': ['alone', { '../../components/backdrops/CanvasBackdrop.tsx': (t) => `import { SUNS } from '../../lib/backdrops/cyclical/suns-switch';\n${t}` }], 'the thread loads the settings': ['alone', { 'addresses/ending.ts': (t) => `import '../ending-here';\n${t}` }],
@@ -48,6 +48,7 @@ const ASK = {
   words() { const say = (search) => { const S = side(search), P = S.load('addresses/on-page.ts'); P.askAll({ search, still: false, stage: false }, true); return P.cornerOf(P.beginLives(() => ({ tell() {}, say() {} }))); }; assert.equal(say(''), '', 'words without an address'); assert.ok(/AS THEY WERE/.test(say('?holes=0'))); const e = say('?ending=1'); assert.ok(e !== '' && !e.includes(' · · · '), `the ending alone: ${e}`); assert.equal(say('?shared=1'), 'TOGETHER'); assert.ok(say('?through=1&holes=0').includes(' · · · ')); return `none without an address; "${e}"`; },
 };
 const one = (name) => { try { return { ok: true, said: ASK[name]() }; } catch (e) { return { ok: false, crash: e.code !== 'ERR_ASSERTION', said: String(e.message).split('\n')[0].slice(0, 260) }; } };
-let bad = 0; if (!process.argv.includes('--plants')) for (const name of Object.keys(ASK)) { const r = one(name); if (!r.ok) bad += 1; console.log(`${r.ok ? '  ' : 'RED '}${name}: ${r.said}`); }
-else for (const [what, [name, edits]] of Object.entries(PLANTS)) { planted = edits; for (const [f, e] of Object.entries(edits)) { const t = fs.readFileSync(path.join(LIB, f), 'utf8').replace(/\r\n/g, '\n'); if (e(t) === t) { bad += 1; console.log(`NO SUCH TEXT: ${what}`); } } const r = one(name); planted = {}; if (r.ok || r.crash) bad += 1; console.log(`${r.ok ? 'MISSED' : r.crash ? 'BROKE' : 'caught'}: ${what}, by ${name}: ${r.said}`); }
+/* (With `--plants` too: on claims that don't hold every plant looks caught.) */
+let bad = 0; for (const name of Object.keys(ASK)) { const r = one(name); if (!r.ok) bad += 1; console.log(`${r.ok ? '  ' : 'RED '}${name}: ${r.said}`); }
+if (process.argv.includes('--plants')) for (const [what, [name, edits]] of Object.entries(PLANTS)) { planted = edits; for (const [f, e] of Object.entries(edits)) { const t = fs.readFileSync(path.join(LIB, f), 'utf8').replace(/\r\n/g, '\n'); if (e(t) === t) { bad += 1; console.log(`NO SUCH TEXT: ${what}`); } } const r = one(name); planted = {}; if (r.ok || r.crash) bad += 1; console.log(`${r.ok ? 'MISSED' : r.crash ? 'BROKE' : 'caught'}: ${what}, by ${name}: ${r.said}`); }
 console.log(bad ? `check-omega-addresses: ${bad} RED` : 'check-omega-addresses: all held'); process.exit(bad ? 1 : 0);

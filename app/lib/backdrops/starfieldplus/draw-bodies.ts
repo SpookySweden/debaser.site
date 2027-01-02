@@ -30,6 +30,8 @@ import { wildAt } from './mix';
 import { SUN_FACE } from './sun-face-switch';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { BY_SUN } from './terrain/by-sun-switch';
+import { ECLIPSE } from './terrain/eclipse-switch';
+import { eclipseOf } from './eclipses';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
 import {
@@ -41,7 +43,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, orbitTime } from './state';
+import { PLANET_SPIN, type StarState, airClock, dayTime, gasTime, holeTime, num, orbitTime } from './state';
 import { terrainAway } from './step-ground';
 import { skyAir } from './edits';
 import { gone } from './loose';
@@ -544,13 +546,18 @@ export function drawBodies(f: AddBodies) {
         // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
         const dots = ring >= 0 && r < 22;
         if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
-        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => { drawPlanetOld(close); goingSky(); });
         if (gassy) {
           if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
         }
       }
       drawPlanetOld(close);
+    };
+    // (While the ball goes over into the new one, today's sky over its horizon goes with it: else it was gone in one picture.)
+    const goingSky = (): void => {
+      const d = AIR.on && mine && s.air[n] > 0 ? descentOf(followedAway) : 0;
+      if (d > 0) airSky(pixels, w, h, s.sx[n], s.sy[n], r, d, rungOf(state.rungs, -1 - s.which[n], state.clock, still, (was) => Math.max(0, was)).rung, s.colour[n], s.air[n], day, black, pale);
     };
     const drawPlanetOld = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
@@ -585,6 +592,8 @@ export function drawBodies(f: AddBodies) {
           sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(heatSeen(state, s.system[n], system.heat), (system.heat * 7.3) % 1, s.system[n])),
           // (WORLDS BY THEIR SUN: what that light makes of its land, its sea and its air.)
           ...(BY_SUN.on ? { sunHeat: heatOver(s.system[n]) } : {}),
+          // (A TRUE ECLIPSE: what stands before its suns now.)
+          ...(ECLIPSE.on ? { eclipse: eclipseOf(state, s.system[n], (s.which[n] - 1) % 16, size, terraHere && terrainNow !== null ? terrainNow.face : realCamera, (state.simRate ?? num(values, 'time')) * state.ease) } : {}),
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}

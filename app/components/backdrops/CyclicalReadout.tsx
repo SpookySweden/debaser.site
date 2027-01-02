@@ -13,6 +13,7 @@ import { blackTitle, inBlack } from '../../lib/backdrops/cyclical/through-switch
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
+import { lifeAsked, LIFE_SAYS, lifeWords } from '../../lib/backdrops/cyclical/life-switch';
 import { passingAsked, PASSING_ON } from '../../lib/backdrops/cyclical/passing-key';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { nextLens, nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
@@ -98,6 +99,24 @@ function whereRows(where: string) {
   );
 }
 
+/** `?life=1` (`life-switch.ts`), once asked for in the address it stays for the tab: LIFE's key and its words, and the sky told every second what is up (a sky begun anew forgets). Null without it. */
+let lifeOnce = false;
+const lifeWanted = (): boolean => typeof window !== 'undefined' && (lifeOnce ||= lifeAsked(window.location.search));
+function useLifeMarks(ours: boolean): readonly [marks: boolean, press: (event: MouseEvent<HTMLButtonElement>) => void] {
+  const [marks, setMarks] = useState(true);
+  useEffect(() => {
+    if (!ours || !lifeWanted()) return;
+    const say = () => fireBackdropAction('cyclical', marks ? LIFE_SAYS.marked : LIFE_SAYS.plain);
+    say();
+    const timer = window.setInterval(say, 1000);
+    return () => window.clearInterval(timer);
+  }, [ours, marks]);
+  return [marks, (event) => {
+    setMarks((was) => !was);
+    if (event.detail > 0) event.currentTarget.blur();
+  }];
+}
+
 const LEAVE_MS = 6_000;
 function LeaveLine() {
   const [said, setSaid] = useState(true);
@@ -123,6 +142,7 @@ export default function CyclicalReadout() {
   const [card, setCard] = useState(false);
   const cardKey = useRef<HTMLButtonElement>(null);
   const shutCard = useCallback(() => setCard(false), []);
+  const [lifeMarks, pressLife] = useLifeMarks(ours);
   // (SHOW VIEW says the corner's words whatever READOUT says.)
   const shown = ours && (values.readout !== 'off' || showing);
   // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
@@ -230,6 +250,8 @@ export default function CyclicalReadout() {
   const { where, way } = webWords(meters, moment, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   // LOOK BACK: at a star, how old the oldest light about it is (its reading comes only with that switched on).
   const oldest = oldestLine(meters);
+  // LIFE SEEN FROM AFAR: the worlds of the galaxy one is in (its readings come only with the address).
+  const living = lifeWords(meters);
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
@@ -297,6 +319,7 @@ export default function CyclicalReadout() {
         {width === null || across !== undefined ? null : <div data-cyclical-width="">{width}</div>}
         <div data-cyclical-sky="">{skyLine(f)}</div>
         {oldest === null ? null : <div data-cyclical-oldest="">{oldest}</div>}
+        {living === null ? null : <div data-cyclical-life="">{living}</div>}
         {way === null || across !== undefined ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
@@ -314,6 +337,11 @@ export default function CyclicalReadout() {
           <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
             [ SHOW ]
           </button>
+          {living !== null && !showing ? (
+            <button type="button" className="seen-in" onClick={pressLife} aria-pressed={lifeMarks} data-omega-life-key="" {...explain('Marks the suns whose worlds bear life, and at a sun those worlds, or takes the marks off. They are a map’s marks: nothing there shines so.', 'MANY DOTS: GREEN. FOUR: LIFE STIRS. TWO: IT IS OVER. HOLD THE POINTER ON A WORLD AND IT SAYS WHY')}>
+              [ LIFE ]
+            </button>
+          ) : null}
           {picking && !showing ? (
             <button type="button" className="seen-in" onClick={pressWorlds} aria-pressed={!worldsOut} data-omega-worlds-key="" {...explain('Puts the list of a sun’s worlds and their names away, or has them back.', 'AT A SUN, L GOES INTO THE LIST')}>
               [ WORLDS ]

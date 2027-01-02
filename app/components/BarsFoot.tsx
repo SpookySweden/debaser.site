@@ -27,7 +27,7 @@ import { layoutTop } from '../lib/ui/window-layout';
 import { footFloor } from '../lib/ui/use-float-frame';
 import { installModulesBarStore } from '../lib/ui/bar-float-store';
 import { useBarRoving } from '../lib/ui/bar-roving';
-import { barAt, barDrag, barPrompt, setBarDrag, subscribeBarDrop } from '../lib/ui/bar-drop';
+import { barAt, cardIsCarried, setBarDrag, subscribeBarDrop } from '../lib/ui/bar-drop';
 import { requestCarry } from '../lib/ui/bar-carry-store';
 import {
   barLayoutState,
@@ -171,7 +171,7 @@ export default function BarsFoot({ personal, room }: Props) {
   const floats = useSyncExternalStore(subscribeToBarFloat, barFloatState, barFloatState);
   const bodies: Record<BarKey, ReactNode | null> = { personal, room };
   // A media card is being carried (or its prompt is up) with only one bar up: the missing bar's space opens, named, to take the drop.
-  const cardCarried = useSyncExternalStore(subscribeBarDrop, () => barDrag() !== null || barPrompt() !== null, () => false);
+  const cardCarried = useSyncExternalStore(subscribeBarDrop, cardIsCarried, () => false);
   const spaceFor = (name: BarKey): boolean => cardCarried && bodies[name] === null && (personal !== null || room !== null);
   const both = personal !== null && room !== null;
   const any = personal !== null || room !== null;

@@ -26,6 +26,9 @@ const WHITE = linear(0.8, 0.8, 0.8);
 /** The blasts of cards, by the number of the card's effect (`Does::number`): a colour each; the fire ones have none. */
 const BLASTS = { 8: linear(0.45, 0.8, 1), 9: linear(0.6, 0.45, 1), 10: linear(0.5, 0.35, 1), 11: linear(1, 0.25, 0.25), 12: linear(0.35, 0.8, 1), 13: linear(1, 0.45, 0.9), 33: linear(0.5, 0.35, 1), 34: linear(1, 0.3, 0.3) };
 
+/** AddShake on them, as far as it is not that of an explosion (0.25 of its size). */
+const JOLTS = { 8: 3, 11: 3, 13: 5, 42: 2 };
+
 const between = (a, b) => a + (b - a) * Math.random();
 const along = (curve, t) => {
   for (let i = 1; i < curve.length; i += 1) if (t <= curve[i][0]) { const [[t0, v0], [t1, v1]] = [curve[i - 1], curve[i]]; return v0 + (v1 - v0) * (t - t0) / (t1 - t0); }
@@ -40,8 +43,33 @@ const LINGERS = [[0, 9.93], [0.05, 15.38], [0.1, 12.44], [0.33, 11.72], [0.48, 1
 export function makeEffects() {
   let all = [];
   let rings = [];
-  /** The jolt: how far the picture is off, and how fast. */
-  const jolt = { x: 0, y: 0, vx: 0, vy: 0 };
+  /**
+   * The jolts (GamefeelManager): each shot, hit and blast gives one, and three things feel it. Screenshaker moves the camera,
+   * and, from 1 on, the light, far and slowly, so that all shadows swing; ChomaticAberrationFeeler splits the colours.
+   */
+  const camera = { x: 0, y: 0, vx: 0, vy: 0, spring: 3000, damper: 30, force: -10, from: 0 };
+  const light = { x: 0, y: 0, vx: 0, vy: 0, spring: 15, damper: 15, force: -30, from: 1 };
+  const split = { now: 0, speed: 0 };
+  /** TimeHandler: 0.85 of a frame of 60. */
+  const BEAT = 1 / 60;
+  const PASSES = 0.85 / 60;
+  let due = 0;
+  function feel(way, hard) {
+    for (const one of [camera, light]) if (hard >= one.from) { one.vx += Math.cos(way) * Math.min(hard, 100) * one.force; one.vy += Math.sin(way) * Math.min(hard, 100) * one.force; }
+    const told = hard < 1 ? 0.3 : Math.min(hard, 50);
+    split.speed += told * told;
+  }
+  function swing(one) {
+    const fast = Math.hypot(one.vx, one.vy), brake = fast > 0 ? fast ** 0.8 * one.damper * PASSES / fast : 0;
+    one.vx -= one.vx * brake + one.x * PASSES * one.spring; one.vy -= one.vy * brake + one.y * PASSES * one.spring;
+    one.x += one.vx * PASSES; one.y += one.vy * PASSES;
+  }
+  function beat() {
+    swing(camera); swing(light);
+    split.speed *= 0.9;
+    // (0.9 a picture, and 0.9 again fifty times a second.)
+    split.now = split.now * 0.9 * 0.9 ** (50 / 60) + split.speed * PASSES;
+  }
 
   /** `way` and `cone` in radians; `own`: numbers of one particle system. */
   function burst(x, y, many, way, cone, { life, speed, size, curve = SHRINKS, colour, damp = 0.1, falls = 0, streaks = 0, box = false, spins = 0, edge = 0, square = 0, under = false }) {
@@ -53,7 +81,6 @@ export function makeEffects() {
       all.push({ x: x + c * edge, y: y + s * edge, vx, vy, age: 0, life: between(...life), size: between(...size), curve, under, colour: Array.isArray(colour[0]) ? colour[0].map((n, k) => n + (colour[1][k] - n) * part) : colour, damp, falls, streaks, box, turn: between(0, 6.28), spins: between(-spins, spins) });
     }
   }
-  const shake = (way, hard) => { jolt.vx += Math.cos(way) * hard; jolt.vy += Math.sin(way) * hard; };
   const sparks = (x, y, way, damage, colour = SPARK) => burst(x, y, 2 + Math.min(Math.round(damage / 18), 12), way, 0.61, { life: [0.167, 0.667], speed: [45, 150], size: [0.05, 0.4], colour, damp: 0.386, streaks: 0.017, edge: 0.3 });
   const smoke = (x, y, many, way, cone, size, colour, speed = [0, 35]) => burst(x, y, many, way, cone, { life: [0.2, 1.1], speed, size: [size, 3 * size], curve: PUFF, colour: colour.map((n) => n * 0.26), damp: 0.1 });
   function fire(x, y, size) {
@@ -68,36 +95,35 @@ export function makeEffects() {
     for (let i = 0; i < many; i += 1) {
       const [what, who, x, y, a, b] = marks.subarray(i * PER_MARK, (i + 1) * PER_MARK);
       const skin = skins[who] ?? WHITE;
-      if (what === WHAT.shot) { sparks(x + Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, a, b / 4); shake(a + Math.PI, Math.min(b / 55, 3) * 2.5); }
+      if (what === WHAT.shot) { sparks(x + Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, a, b / 4); feel(a, Math.min(0.2 + b * 0.00975, 3)); }
       else if (what === WHAT.hit) {
         burst(x, y, 6 + Math.min(Math.round(b / 6), 22), a, 0.55, { life: [0.4, 1.5], speed: [4, 62], size: [0.15, 0.85], colour: skin, damp: 0.12, falls: 0.25 });
         sparks(x, y, a + Math.PI, b / 2);
-        shake(a, Math.min(b / 55, 4) * 9);
-      } else if (what === WHAT.ends) { sparks(x, y, a, b); smoke(x, y, 4, a, 1, 0.35, WHITE, [0, 14]); shake(a + Math.PI, Math.min(b / 55, 3) * 2.5); }
+        feel(a, b * 0.039);
+      } else if (what === WHAT.ends) { sparks(x, y, a, b); smoke(x, y, 4, a, 1, 0.35, WHITE, [0, 14]); feel(a + Math.PI, b * 0.013); }
       else if (what === WHAT.bounces) sparks(x, y, a, 10);
       else if (what === WHAT.blast) {
         const colour = BLASTS[who];
         if (colour) { rings.push({ x, y, size: a, age: 0, life: 0.45, colour }); burst(x, y, 26, 0, Math.PI, { life: [0.3, 0.9], speed: [a, 9 * a], size: [0.15, 0.5], colour: colour.map((n) => n * 2.5), damp: 0.16, streaks: 0.03 }); } else fire(x, y, a / 4);
-        shake(between(0, 6.28), 5 + 2.2 * a);
+        feel(Math.PI / 2, JOLTS[who] ?? (colour ? 0 : 0.25 * Math.min(a / 4, 1)));
       } else if (what === WHAT.jump) { smoke(x, y - 0.9, 12, -Math.PI / 2, 0.6, 0.18, skin, [0, 22]); burst(x, y - 0.8, 5, -Math.PI / 2, 1, { life: [0.3, 0.9], speed: [0, 15], size: [0.1, 0.25], colour: skin, damp: 0.15 }); }
-      else if (what === WHAT.land) { const hard = Math.min(a, 1.2); smoke(x, y - 1, Math.round(6 + 16 * hard), Math.PI / 2, 1.5, 0.12 + 0.3 * hard, skin, [2, 12 + 26 * hard]); if (a > 0.5) shake(-Math.PI / 2, (a - 0.5) * 9); }
-      else if (what === WHAT.block) { rings.push({ x, y, size: 2, age: 0, life: 0.35, colour: WHITE.map((n) => n * 2.5) }); }
-      else if (what === WHAT.shielded) { sparks(x, y, a + Math.PI, b, WHITE.map((n) => n * 2.6)); shake(a, 4); }
+      else if (what === WHAT.land) { const hard = Math.min(a, 1.2); smoke(x, y - 1, Math.round(6 + 16 * hard), Math.PI / 2, 1.5, 0.12 + 0.3 * hard, skin, [2, 12 + 26 * hard]); if (a > 0.5) feel(-Math.PI / 2, Math.min(a - 0.5, 4)); }
+      else if (what === WHAT.block) { feel(between(0, 6.28), 1); rings.push({ x, y, size: 2, age: 0, life: 0.35, colour: WHITE.map((n) => n * 2.5) }); }
+      else if (what === WHAT.shielded) { sparks(x, y, a + Math.PI, b, WHITE.map((n) => n * 2.6)); feel(a, 1); }
       else if (what === WHAT.dies) {
         burst(x, y, 34, 0, Math.PI, { life: [0.5, 2], speed: [15, 76], size: [0.35, 1.1], colour: skin, damp: 0.05, falls: 0.9 });
         burst(x, y, 15, 0, Math.PI, { life: [0.4, 1.4], speed: [20, 150], size: [0.25, 0.5], colour: WHITE.map((n) => n * 1.7), damp: 0.2, streaks: 0.03 });
         burst(x, y, 15, 0, Math.PI, { life: [0.2, 0.5], speed: [0, 50], size: [0.06, 0.24], curve: FIRE, colour: WHITE.map((n) => n * 1.5), damp: 0.2 });
-        shake(between(0, 6.28), 26);
+        feel(between(0, 6.28), 3);
       } else if (what === WHAT.breaks) { burst(x, y, 9, Math.PI / 2, Math.PI, { life: [0.4, 1.2], speed: [3, 26], size: [a * 0.2, a * 0.42], colour: WOOD, damp: 0.03, falls: 1, box: true, spins: 12, edge: a * 0.25 }); smoke(x, y, 6, 0, Math.PI, 0.3, WOOD, [0, 15]); }
-      else if (what === WHAT.cut) { sparks(x, y, between(0, 6.28), 60); if (who >= 0) burst(x, y, 24, 0, Math.PI, { life: [0.4, 1.4], speed: [10, 70], size: [0.2, 0.8], colour: skin, damp: 0.1, falls: 0.4 }); shake(between(0, 6.28), 14); }
-      else if (what === WHAT.thud) { smoke(x, y, 3, Math.PI / 2, 1.6, 0.2, WOOD, [0, 9]); shake(-Math.PI / 2, Math.min(a / 400_000, 8)); }
-      else if (what === WHAT.smash) { smoke(x, y, 20, Math.PI / 2, 1.5, 0.4, WHITE, [5, 40]); shake(-Math.PI / 2, 22); }
+      else if (what === WHAT.cut) { sparks(x, y, between(0, 6.28), 60); if (who >= 0) burst(x, y, 24, 0, Math.PI, { life: [0.4, 1.4], speed: [10, 70], size: [0.2, 0.8], colour: skin, damp: 0.1, falls: 0.4 }); feel(between(0, 6.28), 2); }
+      else if (what === WHAT.thud) { smoke(x, y, 3, Math.PI / 2, 1.6, 0.2, WOOD, [0, 9]); feel(-Math.PI / 2, Math.min(a / 1_000_000, 3)); }
+      else if (what === WHAT.smash) { smoke(x, y, 20, Math.PI / 2, 1.5, 0.4, WHITE, [5, 40]); feel(Math.PI / 2, 1); }
       else if (what === WHAT.teleport) for (const [px, py] of [[x, y], [a, b]]) burst(px, py, 16, 0, Math.PI, { life: [0.2, 0.7], speed: [2, 30], size: [0.15, 0.5], colour: skin.map((n) => n * 2.5), damp: 0.15 });
     }
   }
 
   function step(time) {
-    const calm = Math.min(time, 0.05);
     for (const one of all) {
       one.age += time;
       one.vy += GRAVITY * one.falls * time;
@@ -109,8 +135,7 @@ export function makeEffects() {
     all = all.filter((one) => one.age < one.life);
     for (const ring of rings) ring.age += time;
     rings = rings.filter((ring) => ring.age < ring.life);
-    jolt.vx += (-jolt.x * 900 - jolt.vx * 22) * calm; jolt.vy += (-jolt.y * 900 - jolt.vy * 22) * calm;
-    jolt.x += jolt.vx * calm; jolt.y += jolt.vy * calm;
+    for (due = Math.min(due + time, 0.1); due >= BEAT; due -= BEAT) beat();
   }
 
   /** Puts all of it into the picture (`look.js` calls it). */
@@ -125,5 +150,7 @@ export function makeEffects() {
       else put(box ? RECT : DISC, x, y, wide, wide, box ? turn : 0, colour);
     }
   }
-  return { note, step, draw, jolt, clear: () => { all = []; rings = []; } };
+  /** How far the picture is off, where the light has swung to, and how far the colours lie apart. */
+  const jolts = () => ({ jolt: [-camera.x, -camera.y], swung: [light.x, light.y], split: split.now });
+  return { note, step, draw, jolts, feel, clear: () => { all = []; rings = []; } };
 }

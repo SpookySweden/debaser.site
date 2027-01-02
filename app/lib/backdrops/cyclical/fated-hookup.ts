@@ -13,6 +13,8 @@ import { EVERY_SUN } from '../starfieldplus/world-pace';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { AFTER_S, WANDER_AT, WANDER_KEY } from './crash-go';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
+import { eclipseMark } from './next-eclipse';
+import { ECLIPSE } from '../starfieldplus/terrain/eclipse-switch';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, rehost, targetWords, whatWords, type FatedEvent } from './fated';
@@ -245,11 +247,13 @@ export type FatedWords = { what: string; left: number; stopped: number };
 export function fatedCandidates(galaxy: StarState, now: number, rate: number, real: number): Candidate[] {
   WORDS.clear();
   const live = FATED_OF.get(galaxy);
-  if (live === undefined || Number.isNaN(live.s) || !Number.isFinite(live.s)) return [];
+  // (A TRUE ECLIPSE: the next one hangs there as a fated event does, where a fate stands or not.)
+  const eclipse = ECLIPSE.on ? eclipseMark(galaxy, now, (galaxy.simRate ?? rate) * galaxy.ease, real) : null, out: Candidate[] = eclipse === null ? [] : [eclipse.candidate];
+  if (eclipse !== null) WORDS.set(eclipse.candidate.key, { what: eclipse.what, left: eclipse.left, stopped: -1 });
+  if (live === undefined || Number.isNaN(live.s) || !Number.isFinite(live.s)) return out;
   let clock = CLOCK_OF.get(galaxy);
   if (clock === undefined) CLOCK_OF.set(galaxy, (clock = { s: live.s, real, off: 0 }));
   const sky = fatedSky(galaxy);
-  const out: Candidate[] = [];
   // The soonest red one drawn last, on top where two meet (drive 32: at the far view a fall 43 s off and a ring 3 minutes
   // off sat on the same cell, and the ring's covered the fall's); the purple ones already end with the latest.
   const marks = fatedMarks(live, sky, live.s, live.minutes, redOn(clock, live.s, live.minutes, real));
