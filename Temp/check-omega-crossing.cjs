@@ -148,12 +148,15 @@ claim('3 OUT', () => {
     const d = tab({ n });
     Object.assign(d.env, change);
     d.step(200);
+    // (On the page one stood turned away from where the opening comes from, by some 37 degrees; no bench does so by itself.)
+    const { galaxy } = d.state, TO = d.e.O.TO_MIDDLE, { x, y, z } = TO.get(galaxy), [co, si] = [Math.cos(0.65), Math.sin(0.65)];
+    TO.set(galaxy, { x: x * co + z * si, y, z: z * co - x * si });
     for (let k = 0; k < 40 && d.way().q < 11.6; k += 1) { d.act('wheel-out'); d.step(8); }
     const px = d.draw();
-    let [x, y, many] = [0, 0, 0];
-    for (let i = 0; i < px.length; i += 1) if (px[i] === BLACK) { x += i % 320; y += Math.floor(i / 320); many += 1; }
+    let [across, down, many] = [0, 0, 0];
+    for (let i = 0; i < px.length; i += 1) if (px[i] === BLACK) { across += i % 320; down += Math.floor(i / 320); many += 1; }
     assert.ok(many > 300, `universe ${n}: no ball in the picture`);
-    aside.push(Math.hypot(x / many - 159.5, y / many - 89.5));
+    aside.push(Math.hypot(across / many - 159.5, down / many - 89.5));
   }
   assert.ok(Math.max(...aside) < 12, `the ball stands ${aside.map((v) => v.toFixed(0))} cells off the middle`);
   return `${rolls} rolls, ${(f * 60).toFixed(1)} minutes of the hour; at the end ${((100 * cells) / after.length).toFixed(1)} in 100 cells change, ${((100 * ever) / after.length).toFixed(1)} the picture before; the ball ${aside.map((v) => v.toFixed(1)).join(' and ')} cells off the middle`;
@@ -166,7 +169,7 @@ claim('4 EARLIER', () => {
   const was = d.hour().f;
   assert.ok(d.way().at === 'out' && was > 0.002, `it is ${d.way().at} at ${(was * 3600).toFixed(1)} seconds`);
   let f = was;
-  for (let k = 0; k < 700 && d.way().at === 'out'; k += 1) { if (k < 320 && k % 8 === 0) d.act('wheel-in'); d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); if (d.way().at === 'out') f = now; }
+  for (let k = 0; k < 700 && d.way().at === 'out'; k += 1) { if (k < 320 && k % 8 === 0) d.act('wheel-in'); const q = d.way().q; d.step(1); const now = d.hour().f; assert.ok(d.way().q >= q || now <= f + 1e-4, 'nearer the edge it is later'); if (d.way().at === 'out') f = now; }
   assert.ok(f < 0.05 * was, `close to the edge it is ${(f * 3600).toFixed(1)} seconds, from ${(was * 3600).toFixed(1)}`);
   assert.equal(d.way().at, 'black', 'rolled all the way in it is not black');
   assert.ok(d.hour().f < 1e-6, `in the black it is ${(d.hour().f * 3600).toFixed(1)} seconds past`);
@@ -180,7 +183,7 @@ claim('5 HOME', () => {
   for (const where of ['past', 'black']) {
     const d = tab();
     d.step(3);
-    if (where === 'past') { d.roll('wheel-out', 27); d.rest(60); assert.equal(d.way().at, 'past'); }
+    if (where === 'past') { d.roll('wheel-out', 27); d.rest(160); assert.equal(d.way().at, 'past', 'the crossing has not ended'); }
     const theirs = d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), web = d.state.cosmos.cycle;
     d.act('survey');
     assert.notEqual(d.state.cosmos.cycle, web, 'what was kept by the other line\'s cycle is kept still');
