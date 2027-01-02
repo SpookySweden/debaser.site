@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
+import { SongCover } from './LookUp';
 import { goDeck } from '../../lib/disc/route';
 import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
 
@@ -123,8 +124,7 @@ export function SongOf({ song }: { song: Song }) {
   };
   return (
     <div className="door-song">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {song.cover === null ? null : <img src={song.cover} alt="" draggable={false} referrerPolicy="no-referrer" />}
+      <SongCover of={song} />
       <button type="button" className="door-play" aria-pressed={on} onClick={press} aria-label={`${on ? 'Pause' : 'Play'} ${song.title}`} data-door-play data-explain="Plays or pauses the song on this page.">
         {on ? 'PAUSE' : 'PLAY'}
       </button>
@@ -138,7 +138,7 @@ export function SongOf({ song }: { song: Song }) {
 
 /** What somebody has written here, and what was written to them; a name leads to the person. */
 export function Lately({ person, own }: { person: Person; own: boolean }) {
-  const { me, which } = useSketch();
+  const { me } = useSketch();
   const address = usePersonAddress();
   const phone = usePathname().startsWith('/m');
   const router = useRouter();
@@ -215,7 +215,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           data-door-again
           data-explain="For this sketch only: forgets you and shows the door again."
         >
-          Sketch {which?.toUpperCase()}: start again at the door
+          Sketch: start again at the door
         </button>
       ) : null}
     </div>
