@@ -1,4 +1,4 @@
-import { between, cosTurn, glowOf, heated, innerAt, litOf, luck, putDot, RING, roomAt, sheetOf, sinTurn, soft, turning, wayRound, widthOf, type Hole, type Meal } from './one-hole';
+import { cosTurn, glowOf, heated, innerAt, litOf, luck, putDot, RING, roomAt, sheetOf, sinTurn, soft, turning, wayRound, widthOf, type Hole, type Meal } from './one-hole';
 import { bendOf } from './one-hole-light';
 
 /**
@@ -48,6 +48,19 @@ const c01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const FIRST = 4096;
 const STEPS = 32;
 const ROUND = new Float64Array(STEPS + 1);
+/** What is a star's own for good: six lucks, and where it stands in a galaxy that neither leans nor is flat (two arms and a heart, as its thread's stars stand). Worked out once; each galaxy reads them from a place of its own on. */
+const OWN = { stars: 4096, each: 8, made: false, of: new Float64Array(4096 * 8) };
+function ownOf(): Float64Array {
+  if (OWN.made) return OWN.of;
+  for (let n = 0; n < OWN.stars; n += 1) {
+    const [l1, l2, l3] = [luck(1, FIRST + n, 1), luck(1, FIRST + n, 2), luck(1, FIRST + n, 3)];
+    const out = l1 < 0.22 ? l1 * 0.9 : (l1 - 0.22) / 0.78;
+    const turn = l1 < 0.22 ? l2 : (l2 < 0.5 ? 0 : 0.5) + 0.42 * out + 0.22 * (l3 - 0.5);
+    OWN.of.set([l1, l2, l3, luck(1, FIRST + n, 4), luck(1, FIRST + n, 6), luck(1, FIRST + n, 10), out * cosTurn(turn), out * sinTurn(turn)], n * OWN.each);
+  }
+  OWN.made = true;
+  return OWN.of;
+}
 /** (As the thread's: `starsOf` in `one-hole.ts`.) */
 const inward = (u: number): number => soft(u * (0.45 + 0.55 * u));
 
@@ -83,16 +96,16 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
   const [mx, my] = [meal.mx ?? 0, meal.my ?? 0];
   const lean = luck(meal.id, 77);
   const [lc, ls] = [cosTurn(lean), sinTurn(lean)];
+  const of = ownOf();
+  const first = Math.floor(luck(meal.id, FIRST, 1) * OWN.stars);
+  const [tc, ts] = [cosTurn(meal.id * 0.37), sinTurn(meal.id * 0.37)];
   const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
   for (let n = 0; n < all; n += 1) {
-    const q = FIRST + n;
-    if (meal.comes !== undefined && meal.comes < 1 && luck(meal.id, q, 10) >= meal.comes) continue;
-    const [l1, l2, l3, l4] = [luck(meal.id, q, 1), luck(meal.id, q, 2), luck(meal.id, q, 3), luck(meal.id, q, 4)];
-    // Two arms and a heart, as its thread's stars stand.
-    const out = l1 < 0.22 ? l1 * 0.9 : (l1 - 0.22) / 0.78;
-    const turn = l1 < 0.22 ? l2 : (l2 < 0.5 ? 0 : 0.5) + 0.42 * out + 0.22 * (l3 - 0.5) + meal.id * 0.37;
-    const [gx, gy] = [out * cosTurn(turn), out * sinTurn(turn) * meal.flat];
-    const [ox, oy] = [(gx * lc - gy * ls) * meal.size, (gx * ls + gy * lc) * meal.size];
+    const at = ((first + n) % OWN.stars) * OWN.each;
+    if (meal.comes !== undefined && meal.comes < 1 && of[at + 5] >= meal.comes) continue;
+    const l1 = of[at], l2 = of[at + 1], l3 = of[at + 2], l4 = of[at + 3];
+    const gx = of[at + 6] * tc - of[at + 7] * ts, gy = (of[at + 6] * ts + of[at + 7] * tc) * meal.flat;
+    const ox = (gx * lc - gy * ls) * meal.size, oy = (gx * ls + gy * lc) * meal.size;
     const ahead = -(ox * meal.dx + oy * meal.dy) / (Math.max(1e-6, meal.size) * D * r);
     const side = (ox * nx + oy * ny) / Math.max(1e-6, meal.size);
     const own = u + stretch * RING.lag * (drawn * ahead + 0.25 * (l2 + l3 - 1));
@@ -103,14 +116,23 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
     let light = 1;
     let on = 1;
     let hot = 0;
+    let { ax, ay, az, bx, by, bz } = plane;
     if (own < 1) {
       const v = Math.max(0, own), k = Math.min(STEPS - 1, Math.floor(v * STEPS));
       rho = D + (inner + (rest - inner) * broad - D) * inward(v);
       turns = (ROUND[k] + (ROUND[k + 1] - ROUND[k]) * (v * STEPS - k)) * scale;
       on = soft(v * 1.25);
+      if (on < 1) {
+        ax = sheet.ax + (plane.ax - sheet.ax) * on;
+        ay = sheet.ay + (plane.ay - sheet.ay) * on;
+        az = sheet.az + (plane.az - sheet.az) * on;
+        bx = sheet.bx + (plane.bx - sheet.bx) * on;
+        by = sheet.by + (plane.by - sheet.by) * on;
+        bz = sheet.bz + (plane.bz - sheet.bz) * on;
+      }
     } else {
       const age = (own - 1) * meal.fall;
-      const l = luck(meal.id, q, 6), life = (WHOLE_FALL.life + WHOLE_FALL.longer * l * l) * cycle;
+      const l = of[at + 4], life = (WHOLE_FALL.life + WHOLE_FALL.longer * l * l) * cycle;
       if (age >= life) continue;
       // Flung out and back, a little less each time round: a broad ring by and by.
       const flung = Math.min(0.5, WHOLE_FALL.flung * S * (0.25 + Math.abs(ahead))) * soft(age / (0.35 * RING.turn)) * (1 - soft(age / (0.8 * life)));
@@ -120,14 +142,13 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
       hot = 0.45 * c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - inner)) * soft(age / (0.4 * RING.turn));
       light = soft((life - age) / (0.35 * life)) * (1 + (lit - 1) * soft(age / RING.turn));
     }
-    const [c, s] = [cosTurn(turns), sinTurn(turns)];
-    const [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
-    const f = on >= 1 ? plane : on <= 0 ? sheet : between(sheet, plane, on);
+    const c = cosTurn(turns), s = sinTurn(turns);
+    const a = rho * (c0 * c - s0 * s), b = rho * (s0 * c + c0 * s);
     const lift = RING.thick * (1 + 3 * S) * (l3 - 0.5) * rho * on;
     const keep = 1 - soft(own * 1.15);
-    const x = a * f.ax + b * f.bx + ((ox + mx) * keep) / r - lift * f.bx * 0.4 + hx * (1 - on);
-    const y = a * f.ay + b * f.by + ((oy + my) * keep) / r + lift + hy * (1 - on);
-    const z = a * f.az + b * f.bz;
+    const x = a * ax + b * bx + ((ox + mx) * keep) / r - lift * bx * 0.4 + hx * (1 - on);
+    const y = a * ay + b * by + ((oy + my) * keep) / r + lift + hy * (1 - on);
+    const z = a * az + b * bz;
     // Its light goes round the hole as the ring's does.
     const beta = Math.max(1e-4, Math.sqrt(x * x + y * y)), R = Math.sqrt(beta * beta + z * z);
     const far = ((beta + Math.sqrt(beta * beta + 4 * on * bendOf(0.5 - (0.5 * z) / R, R))) / 2) * (1 + (room - 1) * on);

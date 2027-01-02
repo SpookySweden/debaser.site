@@ -30,7 +30,7 @@ const PLANTS = {
   'mixes an open ink': ['hot > 0 ? heated(ink, hot * glowOf(feast), hot) : ink', 'hot > 0 ? (ink >>> 1) : ink', 'LATER'],
   'a jump into the ring': ['turns = came + round * (1 - 0.35 * flung);', 'turns = came + 0.1 + round * (1 - 0.35 * flung);', 'STEPS'],
   'gone at once': ['light = soft((life - age) / (0.35 * life))', 'light = 1', 'STEPS'],
-  'into the hole': ['Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S', 'Math.max(0, RING.ring - 2 + WHOLE_FALL.wide * S', 'CLEAR'],
+  'into the hole': ['Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S', 'Math.max(0.5, RING.ring - 2 + WHOLE_FALL.wide * S', 'CLEAR'],
   'as wide for all': ['RING.ring + WHOLE_FALL.wide * S * (0.75', 'RING.ring + WHOLE_FALL.wide * 0.3 * (0.75', 'WIDTH'],
   'it stops short': ['WHOLE_FALL.longer) * cycle;\n  if', 'WHOLE_FALL.longer * 0.05) * cycle;\n  if', 'FADES'],
   'beside the web\'s own': ['luck(meal.id, q, 10) >= meal.comes', 'false', 'SEAM'],
@@ -66,7 +66,7 @@ const edits = (bench) => (file, text) => {
   const at = path.basename(file);
   if (at !== FILE) return text;
   if (plant !== null && plant[2] !== 'ADDS') { assert.equal(text.split(plant[0]).length, 2, `the plant finds its place ${text.split(plant[0]).length - 1} times`); text = text.replace(plant[0], () => plant[1]); }
-  if (bench) { const was = 'Math.min(1, light), meal.id);'; assert.equal(text.split(was).length, 2, 'the last line has moved'); text = text.replace(was, 'Math.min(1, light), q);'); }
+  if (bench) { const was = 'Math.min(1, light), meal.id);'; assert.equal(text.split(was).length, 2, 'the last line has moved'); text = text.replace(was, 'Math.min(1, light), FIRST + n);'); }
   return text;
 };
 
