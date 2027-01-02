@@ -1,6 +1,6 @@
 /*
  * WHICH LINES the way into a cloud and out again spends its time on, by a processor's profile of the ride (`nebula-near/ride.cjs`, its true clock): self time by function and by line, the clouds' files alone; and what the clearing of memory takes.
- *   node Temp/nebulae-live/where-own.cjs [size=600x323] [leg=out|in] [top=22]
+ *   node Temp/nebulae-live/where-own.cjs [size=600x323] [leg=out|in] [from=0 to=3 (only so many of its sizes off)] [top=22]
  */
 globalThis.__timing = true;
 const inspector = require('node:inspector'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))), { ride } = require('../nebula-near/ride.cjs'), session = new inspector.Session(), ask = (m, p = {}) => new Promise((done, no) => session.post(m, p, (e, r) => (e ? no(e) : done(r))));
@@ -11,9 +11,9 @@ session.connect();
   ride({ told: '0', thin: 4, every: 20, stop: 0.2, out: 30, size: opt.size ?? '600x323', met: 'near,inside', dark: '1', watch_: true }, () => {}, (p) => {
     if (p.it === undefined) return;
     const off = p.cell(p.it).off / p.it.size, v = p.sky().visit; if (v !== null) { if (off < 1 && v.zoom > zoom * 1.05) back = true; zoom = v.zoom; }
-    const now = off < 3 && back === (want === 'out');
+    const now = off < Number(opt.to ?? 3) && off >= Number(opt.from ?? 0) && back === (want === 'out');
     if (now && !on) { session.post('Profiler.start'); on = true; }
-    if (!now && on && got === null) { session.post('Profiler.stop', (e, r) => { got = r.profile; }); on = false; }
+    if (!now && on && got === null && off >= Number(opt.to ?? 3)) { session.post('Profiler.stop', (e, r) => { got = r.profile; }); on = false; }
     if (on) pictures += 1;
   });
   if (got === null) got = (await ask('Profiler.stop')).profile;
