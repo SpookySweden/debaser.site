@@ -2,9 +2,10 @@
 /**
  * GALAXIES THAT LIVE, what they cost in a real browser: one spiral at one moment of its life, seen whole, with `?galaxies=1` and without, by turns. Nothing live.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built [--at 900:3.15,900:4.3] [--dot 5429 --seed 2211127895] [--rolls 11] [--seconds 10] [--rounds 2] [--window 1920x1080] [--detail auto] [--gpu] [--shots <folder>]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built [--at 900:3.15,900:4.3] --web <x,y;x,y: one for each moment> [--rolls 11] [--seconds 10] [--rounds 2] [--window 1920x1080] [--detail auto] [--gpu] [--shots <folder>]
  *
- * The galaxy is opened by the page's own word for a saved scene, so both sides have the very same one; then the wheel brings it to a good part of the window, and it stands for a while, so that its gas is there.
+ * The map is put over that galaxy by the page's own word for a saved scene (--web x,y: where it stands at that moment, `Temp/galaxies-alive/where.cjs`), so both sides have the very same one; then one goes in as a visitor does, by a click
+ * and the wheel (opened as a scene itself, one stands too flat to the disc to see it whole), and it stands for a while, so that its gas is there.
  *   at rest    beats of the screen with no new picture, of a hundred; and how long the thread that draws works at a picture
  *   rolling    the same while the wheel goes on and back, twelve rolls
  * (Counted where a picture is put on the canvas, in its own thread, against the screen's even beats: `scripts/drive-omega-in-hand.cjs`, whose counting this is. One page open at a time.)
@@ -16,7 +17,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms)), opt = (name, 
 const BASE = opt('--base', null);
 if (BASE === null) { console.error('drive-omega-galaxies-ride: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-ride.cjs --built`'); process.exit(2); }
 const MOMENTS = opt('--at', '900:3.15').split(',').map((one) => one.split(':').map(Number)), [WIDE, TALL] = opt('--window', '1920x1080').split('x').map(Number), [SECONDS, ROUNDS, ROLLS] = [Number(opt('--seconds', 10)), Number(opt('--rounds', 2)), Number(opt('--rolls', 11))];
-const [DOT, SEED, DETAIL, SHOTS] = [Number(opt('--dot', 5429)), Number(opt('--seed', 2211127895)), opt('--detail', 'auto'), opt('--shots', null)];
+const [DETAIL, SHOTS] = [opt('--detail', 'auto'), opt('--shots', null)], WEBS = opt('--web', '').split(';').map((one) => one.split(',').map(Number));
 // (The same zero as `cyclical/cycle.ts` CYCLE_EPOCH.)
 let [CYCLE, MINUTE] = MOMENTS[0];
 const momentNow = () => Date.UTC(2026, 11, 5) + (CYCLE + MINUTE / 10) * 600_000;
@@ -53,7 +54,7 @@ function watcher({ by, detail }) {
   };
   localStorage.setItem('debaser.site.screen-beat', '16.67');
   localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail, cell: 4, readout: 'off' }));
+  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail, cell: 4 }));
   addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
 }
 function grid(beats) {
@@ -84,8 +85,16 @@ async function main() {
     await page.waitForFunction(() => window.__ride.sky !== null && window.__ride.puts.length > 30, null, { timeout: 60_000 });
     await sleep(5000);
     const act = (name) => page.evaluate((n) => window.__ride.sky.postMessage({ type: 'action', name: n }), name);
-    await act(`scene-load|${JSON.stringify({ galaxy: SEED, bodies: [], sky: { web: null, galaxy: { t: 0, along: 0, dot: DOT, place: null, visit: null, hold: null, systems: [] } } })}`);
+    const [x, y] = WEBS[MOMENTS.findIndex(([c, m]) => c === CYCLE && m === MINUTE)];
+    await act(`scene-load|${JSON.stringify({ galaxy: null, bodies: [], sky: { web: { x, y, z: 48 }, galaxy: null } })}`);
+    const here = () => page.evaluate(() => ['title', 'galaxy', 'where'].map((k) => document.querySelector(`[data-cyclical-${k}]`)?.textContent).filter(Boolean).join(' | '));
+    await page.mouse.move(WIDE / 2, TALL / 2);
     await sleep(2500);
+    await page.mouse.click(WIDE / 2, TALL / 2);
+    await sleep(3000);
+    for (let k = 0; k < 20 && !/· GALAXY/.test(await here()); k += 1) { await page.mouse.wheel(0, -120); await sleep(450); }
+    if (!/· GALAXY/.test(await here())) wrong.push(`${way} at ${MINUTE}: never in a galaxy`);
+    await sleep(1500);
     // (--look: a picture at every roll and nothing timed, to choose --rolls by.)
     if (process.argv.includes('--look')) {
       fs.mkdirSync(SHOTS ?? '.', { recursive: true });
