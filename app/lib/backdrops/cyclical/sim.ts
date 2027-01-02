@@ -45,6 +45,7 @@ import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
 import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swarm } from './giants';
 import { formInto, meetingsOfPatch } from './form';
+import { lieOfStep, lieStep } from './lie';
 import { codeOf, leansTo, newForm, thickOf, type Form } from './form-look';
 import { GALAXIES_LIVE } from './galaxies-switch';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
@@ -1738,7 +1739,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
   const home = 1 | (1 << 2) | ((hash(CYCLICAL_SEED, 32, patchIndexOf(W / 2, H / 2)) & 31) << 3);
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
-    out[i] = places.home[patch] === 1 ? home : traitOf(places.kind[patch], patch) | (live && places.kind[patch] === 1 ? (1 + (hash(CYCLICAL_SEED, 34, patch) % 31)) << 11 : 0);
+    out[i] = places.home[patch] === 1 ? home : traitOf(places.kind[patch], patch) | (live && places.kind[patch] === 1 ? lieStep(galaxySeed(cycle.u, cycle.n, m, i)) << 11 : 0);
   }
   (live ? TRAITS_LIVE : TRAITS).set(cycle, out);
   return out;
@@ -1811,13 +1812,8 @@ export function smudgeRadius(zoom: number, trait: number): number {
   return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * sizeOf(trait) * boost);
 }
 
-/**
- * GALAXIES THAT LIVE: EACH LIES ITS OWN WAY. Till now every spiral had one lie (`SMUDGE.flat`: half as high as long, a third at the nearest), nearly side-on. Seen from one place, things that turn any way at all lie so that the
- * sine of their angle is spread evenly: so each has its own, in its trait (bits 11 to 15; 0: the one lie there was). DEALT from its patch, for the web is flat and gives its matter no turn of its own. `LIES_FROM`: none is dealt
- * nearer to its edge than this, where a galaxy seen whole is still only grey dots (`hearth-live.ts` HANDS.flat): an edge of its own is still to be made.
- */
-const LIES_FROM = 0.22;
-export const lieOf = (trait: number): number => ((trait & 3) === 1 && trait >> 11 > 0 ? LIES_FROM + ((1 - LIES_FROM) * ((trait >> 11) - 0.5)) / 31 : 0);
+/** GALAXIES THAT LIVE: how the galaxy of this trait lies (`lie.ts`), the sine of its angle to the eye; 0: as they all did. */
+export const lieOf = (trait: number): number => ((trait & 3) === 1 ? lieOfStep(trait >> 11) : 0);
 /** A spiral's short half against its long one, `long` times its old length. */
 export const flatOf = (trait: number, long: number): number => lieOf(trait) || SMUDGE.flat / long;
 /** The step of it in its trait. */
