@@ -17,8 +17,18 @@ export const ONE = {
   /** The band before its edge in which things are seen to go: so much of its reach, and of what is left up to the last place no more than `leaves`, so that to the very end something in there is as it was. */
   band: 0.18, leaves: 0.45,
 };
-/** The heaviest knot of the whole, by universe; from the run that makes its matter (`Temp/WHOLE-UNIVERSE/centre.cjs`). */
-export const CENTRES: Record<number, Spot> = {};
+/**
+ * The place everything falls to, by universe: THE DEEPEST of its gravity (`Temp/WHOLE-UNIVERSE/centre.cjs`, from the run that makes its matter). Always the deepest: that is the law. What is ours to choose is where in the whole a map's sheet is laid, and it is to
+ * lie some 0.7 of a map or more from that place, or it would be dark minutes before everything else.
+ */
+export const CENTRES: Record<number, Spot> = {
+  // (OURS, until the matter of these two is made again with their sheets laid farther off: the SECOND deepest, 0.89 and 0.92 as deep as the first, which lies 0.35 and 0.55 of a map from the sheet.)
+  674: [0.023, -0.711, -0.617],
+  679: [-0.227, -0.258, -0.742],
+  678: [0.352, -0.914, 0.648],
+};
+/** Of these it is our choice and not the law: to be said on the page. */
+export const CHOSEN: ReadonlySet<number> = new Set([674, 679]);
 
 /** Through points that only rise, without a corner and without going back (Fritsch and Carlson). */
 function rising(points: readonly (readonly [number, number])[]): (at: number) => number {
