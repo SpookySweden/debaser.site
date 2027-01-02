@@ -114,7 +114,7 @@ import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
-import { clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, lonelyValues, ownSun, rollsOut, type DeviceSky } from './device-live';
+import { clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, lonelyValues, noSoup, ownSun, rollsOut, standBefore, type DeviceSky } from './device-live';
 import { DEVICE_WORD } from './device-switch';
 
 /**
@@ -1747,6 +1747,9 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
       return (soup?.(sky, w, h, camera) ?? false) || any || there < 1;
     };
   }
+  // (THE DEVICE: what is within stands before all that.)
+  const filled = isAlone(state) ? farSky.soup : undefined;
+  if (filled !== undefined) farSky.soup = noSoup;
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
@@ -1756,6 +1759,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.share = undefined;
     farSky.soup = undefined;
   }
+  if (filled !== undefined) standBefore(pixels, (sky) => filled(sky, env.w, env.h, galaxyCameraOf(galaxy)));
   drawAround(state, values, pixels, palette, env);
   if (bare !== null) bareSky(pixels, bare, env.w, env.h, there);
   // (WEIGHT draws no sky to lay it on: over its chart, which comes as it thins.)

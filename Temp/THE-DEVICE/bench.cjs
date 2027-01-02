@@ -9,6 +9,8 @@ const { bench, png } = require('../OPENING-INSIDE/bench.cjs');
 function story({ plant = null, w = 320, h = 180, N = 60, ...rest } = {}) {
   const b = bench({ plant, w, h, N, ...rest });
   const [L, X, V] = ['device.ts', 'device-switch.ts', 'device-live.ts'].map((name) => b.lib(`cyclical/${name}`));
+  // (Each engine has its own copy of every file: asked for now, before another one is loaded.)
+  const M = b.lib('starfieldplus/sun-now.ts'), G = b.lib('cyclical/galaxies.ts');
   const { E, values, env, clock, moment } = b;
   let record = null;
   const ask = (state, word) => { E.action(state, word, values, env); const said = E.scene(state); if (said !== undefined && said.device !== null) record = said.device; return said; };
@@ -23,7 +25,10 @@ function story({ plant = null, w = 320, h = 180, N = 60, ...rest } = {}) {
     const said = ask(state, X.DEVICE_SAYS.seal);
     return { state, found, said };
   };
-  return { ...b, L, X, V, ask, tell, begin, sealed, get record() { return record; } };
+  /** (One sheet for every picture, as on a page: one way of seeing passes into the next from what is on it.) */
+  const sheet = new Uint32Array(w * h);
+  const draw = (state) => { E.render(state, values, sheet, b.palette, env); return sheet.slice(); };
+  return { ...b, draw, L, X, V, M, G, ask, tell, begin, sealed, get record() { return record; } };
 }
 module.exports = { story, png };
 
@@ -32,7 +37,7 @@ if (require.main === module) {
   const [w, h] = opt('size', '600x323').split('x').map(Number);
   const N = Number(opt('n', '60')), out = opt('out', path.join(__dirname, 'out'));
   const s = story({ w, h, N });
-  const save = (name, state) => { let px = null; for (let k = 0; k < 50; k += 1) { s.step(state, 1, 0); px = s.draw(state); } png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); const g = state.galaxy; console.log(name, state.rung, `cycle ${state.cosmos.n} at ${state.cosmos.rails.f.toFixed(4)}`, g === null ? 'on the map' : `system ${g.visit?.system} ${g.systems[g.visit?.system ?? 0]?.name}`, 'lit cells', px.reduce((n, c) => n + (c !== 0 && c !== s.ground ? 1 : 0), 0)); };
+  const save = (name, state) => { let px = null; for (let k = 0; k < 50; k += 1) { s.step(state, 1, 1000 / 60); px = s.draw(state); } png(path.join(out, `${name}.png`), px, w, h, 2, s.ground); const g = state.galaxy; console.log(name, state.rung, `cycle ${state.cosmos.n} at ${state.cosmos.rails.f.toFixed(4)}`, g === null ? 'on the map' : `system ${g.visit?.system} ${g.systems[g.visit?.system ?? 0]?.name}`, 'lit cells', px.reduce((n, c) => n + (c !== 0 && c !== s.ground ? 1 : 0), 0)); };
   const { state, found, said } = s.sealed(Number(opt('at', '0.4')));
   console.log('found', found?.why, '| sealed', said?.why, said?.device && { name: said.device.name, rate: said.device.rate, own: said.device.own, sun: said.device.sun, worlds: said.device.pattern.worlds.length });
   const held = said.device;

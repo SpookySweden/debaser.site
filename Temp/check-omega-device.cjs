@@ -108,9 +108,14 @@ if (asked(5)) {
   const t = twin.begin();
   const found = twin.ask(t, X.DEVICE_SAYS.find);
   twin.step(t, 30);
-  const before = twin.draw(t);
   const said = twin.ask(t, X.DEVICE_SAYS.seal);
+  for (let n = 0; n < 5; n += 1) twin.step(t);
   const after = twin.draw(t);
+  const not = fresh();
+  const u = not.begin();
+  not.ask(u, X.DEVICE_SAYS.find);
+  not.step(u, 35);
+  const before = not.draw(u);
   ok(found?.why === '' && said?.device !== null && said.why === '', `a sun is found and sealed (${found?.why}${said?.why}; ${said?.device?.name}, ${said?.device?.pattern.worlds.length} worlds)`);
   ok(differ(before, after) === 0, `and not a cell of the picture changes for it (${differ(before, after)})`);
   ok(JSON.stringify(said.device) === JSON.stringify(held), 'twice the same: the same record to the last number');
@@ -121,8 +126,8 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
   const { state } = begun;
   const dies = Math.min(0.85, state.phase?.life?.fate?.[2] ?? 0.85);
   const suns = () => state.galaxy.systems.filter((_, k) => state.galaxy.sb.how[k] !== 1).length;
-  const reads = () => { const { book, f } = s.lib('starfieldplus/sun-now.ts').livedBy(state.galaxy) ?? {}; const { sunNow } = s.lib('starfieldplus/sun-now.ts'); return book === undefined ? null : sunNow(book, held.k, f, s.lib('starfieldplus/sun-now.ts').newSunNow()); };
-  const should = () => { const m = s.lib('starfieldplus/sun-now.ts'); return m.sunNow(L.bookFor(held, null), held.k, L.ownAt(held, s.clock.now), m.newSunNow()); };
+  const reads = () => { const { book, f } = s.M.livedBy(state.galaxy) ?? {}; return book === undefined ? null : s.M.sunNow(book, held.k, f, s.M.newSunNow()); };
+  const should = () => s.M.sunNow(L.bookFor(held, null), held.k, L.ownAt(held, s.clock.now), s.M.newSunNow());
   const same = (a, b) => a !== null && ['state', 'size', 'old', 'age', 'light', 'red'].every((key) => (typeof a[key] === 'number' ? near(a[key], b[key], 1e-6) : a[key] === b[key]));
   s.go(state, N, dies - 0.004, 400);
   if (asked(7)) ok(held.rate < 1 && same(reads(), should()), `while its galaxy stands its own sun goes by the shell's clock (${held.rate}; ${JSON.stringify({ is: reads()?.old.toFixed(3), should: should().old.toFixed(3) })})`);
@@ -157,7 +162,7 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     const other = back.begin(0.45);
     back.tell(t, held);
     const { matter } = t.cosmos.cycle;
-    const { galaxySeed } = back.lib('cyclical/galaxies.ts');
+    const { galaxySeed } = back.G, O = back.O;
     let dot = -1;
     for (let i = 0; i < matter.n && dot < 0; i += 1) if (galaxySeed(0, N, matter, i) === held.seed) dot = i;
     for (const one of [t, other]) { back.clock.now = back.moment(N, 0.45); O.dive(one, dot, back.values, back.env); back.step(one, 40); }
@@ -168,9 +173,9 @@ if (begun !== null && (only === undefined || only.some((n) => n === 6 || n === 7
     const said = s.ask(state, X.DEVICE_SAYS.ahead);
     s.step(state, 5);
     const at = state.galaxy?.visit?.system ?? -1;
-    ok(said?.why === '' && state.rung === 'galaxy' && at >= 0 && state.galaxy.systems[at].planets.length === held.pattern.worlds.length, `looking ahead one is at a sun with its ${held.pattern.worlds.length} worlds (${state.galaxy?.systems[at]?.name})`);
+    ok(said?.why === '' && state.rung === 'galaxy' && at >= 0 && state.galaxy !== null && state.galaxy.systems[at].planets.length === held.pattern.worlds.length, `looking ahead one is at a sun with its ${held.pattern.worlds.length} worlds (${state.galaxy?.systems[at]?.name})`);
     // Whoever rolls into that galaxy from the map finds the very same.
-    const there = JSON.stringify(state.galaxy.systems);
+    const there = JSON.stringify(state.galaxy?.systems);
     const now = s.clock.now;
     const by = s.begin(0.4, N + 1);
     s.clock.now = now;

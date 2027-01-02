@@ -1,14 +1,15 @@
 /*
- * Without the device's address every picture is as it was: one ride with today's dive.ts and one with main's (`--main <file>`, its text), cell for cell, and the readings too.
- *   git show <main>:app/lib/backdrops/cyclical/dive.ts > /tmp/main-dive.ts; node Temp/THE-DEVICE/same.cjs --main /tmp/main-dive.ts
+ * Without the device's address every picture is as it was: one ride with today's dive.ts and one with main's (`--main <folder>`, its files' text), cell for cell, and the readings too.
+ *   sh Temp/THE-DEVICE/same.sh
  */
 'use strict';
 const fs = require('node:fs');
-const main = fs.readFileSync(process.argv[process.argv.indexOf('--main') + 1], 'utf8').replace(/\r\n/g, '\n');
+const at = process.argv[process.argv.indexOf('--main') + 1];
+const FILES = ['cyclical/dive.ts', 'starfieldplus/draw-behind.ts', 'starfieldplus/state.ts'];
 const load = require('../SOUP-2/load.cjs');
 const { bench } = require('../OPENING-INSIDE/bench.cjs');
 const ride = (old) => {
-  if (old) load.borrow('cyclical/dive.ts', main);
+  if (old) for (const name of FILES) load.borrow(name, fs.readFileSync(`${at}/${name.split('/')[1]}`, 'utf8').replace(/\r\n/g, '\n'));
   const b = bench({ w: 320, h: 180, N: 60 });
   const said = [], pictures = [];
   const take = (state) => { pictures.push(b.draw(state)); said.push(JSON.stringify([b.E.meters(state, b.values, b.env), b.E.scene(state) ?? null])); };

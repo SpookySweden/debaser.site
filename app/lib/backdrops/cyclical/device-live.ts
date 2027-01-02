@@ -156,7 +156,7 @@ function emptyRound(galaxy: StarState, k: number): void {
   sb.moving = sb.moving.filter((j) => j === k);
   // (Its own bodies, and what had been thrown in among its worlds.)
   sb.free = sb.free.filter((f) => f.part?.k === k || Math.hypot(f.x - at.x - sb.off[k * 3], f.y - at.y - sb.off[k * 3 + 1], f.z - at.z - sb.off[k * 3 + 2]) < 2 * reach);
-  Object.assign(galaxy, { holes: [], holesBorn: [], portrait: null, sky: null, age: undefined });
+  Object.assign(galaxy, { holes: [], holesBorn: [], portrait: null, sky: null, age: undefined, alone: true });
   STRUCTURE_OF.delete(galaxy);
 }
 
@@ -287,24 +287,32 @@ function seal(state: OmegaState, d: DeviceSky, values: Values): void {
 
 /** How many of the nearest galaxies are looked through for one to show. */
 const LOOKED_AT = 24;
+/** One whose galaxy stands a good while yet (a share of the cycle), if there is one; else any that does not go at once. */
+const STANDS_ON = [0.2, 0.02] as const;
 /** A galaxy alight near where one is, and in it a sun with worlds and a good part of its life before it. */
 function findOne(state: OmegaState, d: DeviceSky, values: Values, env: EngineEnv): void {
   if (d.inside) return no(d, 'YOU ARE WITHIN THE SHELL');
   mapNow(state, values, env);
+  const { cycle, root, rails: seen } = state.cosmos;
+  const { x, y } = root.cam;
+  const rails = trueRails(seen);
+  const near: { i: number; off: number }[] = [];
+  for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) near.push({ i, off: Math.hypot(rails.matterX[i] - x, rails.matterY[i] - y) });
+  near.sort((one, two) => one.off - two.off);
+  if (STANDS_ON.some((more) => foundAmong(state, near, more, values, env))) d.answer = { device: null, why: '' };
+  else no(d, 'NO SUN WITH WORLDS IS ALIGHT HERE AT THIS MOMENT. DRAG THE STRIP TO FRICTION AND TRY AGAIN');
+}
+/** At the first good sun of the nearest spirals that stand `more` of a cycle yet: whether there is one. */
+function foundAmong(state: OmegaState, near: readonly { i: number }[], more: number, values: Values, env: EngineEnv): boolean {
   const { cosmos } = state;
   const { cycle, n, u } = cosmos;
   const now = nowOf(state, values);
-  const { x: cx, y: cy } = cosmos.root.cam;
-  const rails = trueRails(cosmos.rails);
-  const near: { i: number; off: number }[] = [];
-  for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) near.push({ i, off: Math.hypot(rails.matterX[i] - cx, rails.matterY[i] - cy) });
-  near.sort((a, b) => a.off - b.off);
+  const then = { n: now.n, f: Math.min(STILL_FROM - 0.01, now.f + more) };
   let tried = 0;
   for (const { i } of near) {
-    if (tried >= LOOKED_AT) break;
-    const life = lifeOf(cosmos, i);
-    const place = dotPlace(cosmos, i, values);
-    if (life === null || goneAt(life, { n: now.n, f: now.f + 0.02 }) || (place.stage !== 'young' && place.stage !== 'burning')) continue;
+    if (tried >= LOOKED_AT) return false;
+    const { stage } = dotPlace(cosmos, i, values);
+    if ((stage !== 'young' && stage !== 'burning') || goneAt(lifeOf(cosmos, i), then)) continue;
     const seed = galaxySeed(u, n, cycle.matter, i);
     if (specOfDot(cycle, cycle.matter, i, seed).kind !== 'spiral') continue;
     tried += 1;
@@ -313,10 +321,9 @@ function findOne(state: OmegaState, d: DeviceSky, values: Values, env: EngineEnv
     const k = book === null || state.galaxy === null ? -1 : bestOf(state.galaxy.systems, book, now.f);
     if (k < 0) continue;
     goInto(state, i, seed, k, values, env);
-    d.answer = { device: null, why: '' };
-    return;
+    return true;
   }
-  no(d, 'NO SUN WITH WORLDS IS ALIGHT HERE AT THIS MOMENT. DRAG THE STRIP TO FRICTION AND TRY AGAIN');
+  return false;
 }
 /** Of a galaxy's own suns, the one like ours with the most worlds and the most of its life to come (-1: none shines). */
 function bestOf(systems: readonly StarSystem[], book: Book, f: number): number {
@@ -495,6 +502,29 @@ export function ownSun(state: OmegaState, values: Values): void {
 export const isAlone = ({ device }: OmegaState): boolean => device !== undefined && device !== null && device.inside && device.alone;
 /** Within: nobody is put out (`goneNow`). */
 export const isWithin = ({ device }: OmegaState): boolean => device !== undefined && device !== null && device.inside;
+
+let behind = new Uint32Array(0);
+/** The sky has no soup of its own, within: it is laid here. */
+export const noSoup = (sky: Uint32Array): boolean => {
+  sky.fill(0);
+  return true;
+};
+/** From how bright on a cell is a body, an orbit or a name, and not the glow about a sun. */
+const SOLID = 96;
+/** What fills the whole sky out there (the opening, the soup) laid behind what is within: that stands before it, however bright it is out there. */
+export function standBefore(pixels: Uint32Array, lay: (sky: Uint32Array) => boolean): void {
+  if (behind.length !== pixels.length) behind = new Uint32Array(pixels.length);
+  behind.fill(0);
+  if (!lay(behind)) return;
+  for (let i = 0; i < pixels.length; i += 1) {
+    const light = behind[i];
+    const c = pixels[i];
+    if (light === 0) continue;
+    const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+    if (r >= SOLID || g >= SOLID || b >= SOLID) continue;
+    pixels[i] = (0xff000000 | (Math.max(b, (light >>> 16) & 255) << 16) | (Math.max(g, (light >>> 8) & 255) << 8) | Math.max(r, light & 255)) >>> 0;
+  }
+}
 
 /** The clock one lives by: within, the shell's. (At LIVE's own multiples worlds go as quick as their step takes, in the shell as anywhere.) */
 const SCALED = new WeakMap<SimClock, { rate: number; clock: SimClock }>();
