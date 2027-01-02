@@ -14,7 +14,8 @@ import { H, LAST_SWALLOW, W } from './rails';
  *
  * ONE_CENTRE's numbers are chosen, none is measured: `first`, the centre's share of everything at the turn; `pull`, how strong gravity is; `wide`, how far the dark reaches
  * once it holds everything (map widths, at the universe's first width); `light`, the most its edge can run (map widths a cycle, the same way);
- * `holds`, how near to another hole (in the holes' spacing) a thing has to be for that hole to keep hold of it once space spreads out round the centre: what is farther goes to the centre. They are set so that the last of
+ * `holds`, how near to another hole (in the holes' spacing) a thing has to be for that hole to keep hold of it once space spreads out round the centre: what is farther goes to the centre;
+ * `meal`, how far round it a hole eats once more, in its last minute before the dark has it, as all about it is pressed together (`LAST_MEAL`, drawing-in.ts). They are set so that the last of
  * everything is in by `LAST_SWALLOW`, as it always was.
  *
  * Pure: no clock, no random, nothing drawn. Nothing is read as the file loads (`drawing-in.ts` says why).

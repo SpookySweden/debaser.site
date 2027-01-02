@@ -169,6 +169,9 @@ export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: 
   before?: DrawnIn;
 };
 
+/** THE ONE CENTRE: from how long before its joining till how long before it a hole has its last meal, in shares of the cycle (72 seconds and 7 of the hour). */
+const LAST_MEAL = { from: 0.02, to: 0.002 };
+
 /** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
 export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
   const edge = edgeDateAt(coast, x, y);
@@ -183,6 +186,12 @@ export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | '
     // (And what would be the centre's own is taken by its dark as it gets there: it is the same hole.)
     // (So is what another hole does not hold closely: with space spreading out round the centre, it never falls that far.)
     if (h === coast.heaviest || distance > ONE_CENTRE.holds * coast.spacing) own = Infinity;
+    // (But for its last meal: as the dark comes near, what is about it is pressed in on it, the nearest first.)
+    const near = distance / (ONE_CENTRE.meal * coast.spacing);
+    if (h !== coast.heaviest && own === Infinity && near < 1) {
+      const last = joins[h] - LAST_MEAL.from + (LAST_MEAL.from - LAST_MEAL.to) * near;
+      if (last > WIDTH.turn + FALL_IN && last < edge) own = last;
+    }
   }
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
