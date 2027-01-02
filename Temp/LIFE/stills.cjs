@@ -49,7 +49,7 @@ if (part === 'all' || part === 'system') {
 if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all' ? ['not', 'fully'] : [part.slice(6)]) {
   const state = at(), world = worldOf(state, look);
   if (world === undefined) { console.log('no such world', look); continue; }
-  for (const [name, years] of [['0-before', world.greenAt - 5e6], ['1-a-third', world.greenAt + 58e6], ['2-two-thirds', world.greenAt + 92e6], ['3-green', world.greenAt + 400e6]]) {
+  for (const [name, years] of [['0-before', world.stirsAt + 1e6], ['1-shallows', world.greenAt], ['2-woods', world.greenAt + 180e6], ['3-green', world.greenAt + 460e6]]) {
     const f = C.fOfYears(years);
     s.go(state, N, f, 200);
     say(state, SW.LIFE_SAYS.plain);
@@ -61,20 +61,21 @@ if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all
 }
 // One face of a world at four moments of its greening: the world held still, and only its life goes on. (It turns meanwhile, truly; so that one can compare.)
 if (part === 'face') for (const look of ['not', 'fully']) {
-  const state = at(), world = worldOf(state, look), f = C.fOfYears(world.greenAt + 400e6);
+  const state = at(), world = worldOf(state, look), f = C.fOfYears(world.greenAt + 460e6);
   s.go(state, N, f, 200);
   say(state, SW.LIFE_SAYS.plain);
   ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
   s.clock.now = s.moment(N, f);
   toDay(state);
-  const strip = new Uint32Array(w * h * 4).fill(0);
-  [-5e6, 58e6, 92e6, 400e6].forEach((more, n) => {
-    const share = W.greenOf(world, world.greenAt + more);
-    state.galaxy.terrain.alive = () => ({ share, bears: true });
+  const strip = new Uint32Array(w * h * 3).fill(0);
+  const moments = [world.stirsAt, world.greenAt, world.greenAt + 90e6, world.greenAt + 180e6, world.greenAt + 290e6, world.greenAt + 450e6];
+  moments.forEach((years, n) => {
+    const [share, sea] = [W.greenOf(world, years), W.seaOf(world, years)];
+    state.galaxy.terrain.alive = () => ({ share, sea, bears: true });
     let px = null;
     for (let k = 0; k < 40; k += 1) px = s.draw(state);
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) strip[(y + (n >> 1) * h) * w + x + (n & 1) * (w / 2)] = px[y * w + x + w / 4];
   });
-  png(path.join(out, `face-${look}.png`), strip, w, h * 2, 2, s.ground);
-  console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face four times: 5 million years before it greens, 58 after, 92 after, 400 after`);
+  png(path.join(out, `face-${look}.png`), strip, w, h * 3, 2, s.ground);
+  console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face six times: its sun just lit; its shallows alive; the land 90, 180, 290 and 450 million years on`);
 }

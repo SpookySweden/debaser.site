@@ -30,8 +30,11 @@ export type WorldAsk = { id: string; system: number; planet: number; kind: strin
 const STOPS: Readonly<Record<string, Never>> = { ice: 'frozen', volcanic: 'burning', desert: 'dry', salt: 'dry', eye: 'locked', shattered: 'torn' };
 const GROUNDLESS: ReadonlySet<string> = new Set(['gas', 'anomaly']);
 
-/** How long a whole world takes to turn green, and to go bare again once its sun swells. (The span the first biospheres take, `LIFE_YEARS`; and a third of it. A wave over a world, never a switch.) */
-export const SPREAD = { green: LIFE_YEARS.greenTo - LIFE_YEARS.greenFrom, fades: (LIFE_YEARS.greenTo - LIFE_YEARS.greenFrom) / 3 } as const;
+/**
+ * How long life takes over a world's land, from its first wet ground to its last dry one: on Earth some 450 million years, from the first plants on a shore to the grasslands (and which ground comes when: `terrain/alive.ts`). Once its sun
+ * swells it all goes again, the last to come first, in a third of that.
+ */
+export const SPREAD = { green: 450e6, fades: 150e6 } as const;
 
 export function livingWorld(ask: WorldAsk): LivingWorld {
   const { id, system, planet, kind, litAt, outAt } = ask;
@@ -56,13 +59,21 @@ export function stageOf(w: LivingWorld, years: number): Stage {
   return w.greenAt !== null && years >= w.greenAt ? 'GREEN' : 'STIRRING';
 }
 
-const smooth = (u: number): number => { const t = u <= 0 ? 0 : u >= 1 ? 1 : u; return t * t * (3 - 2 * t); };
-/** How green its ground is, 0 to 1: it comes up over `SPREAD.green` years, and goes over `SPREAD.fades` once its sun swells. */
+const held = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u);
+/** How far life has come over its land, 0 to 1: over `SPREAD.green` years, and back over `SPREAD.fades` once its sun swells. */
 export function greenOf(w: LivingWorld, years: number): number {
   if (w.never !== null || w.greenAt === null || years < w.greenAt) return 0;
-  const up = (at: number): number => smooth((at - (w.greenAt as number)) / SPREAD.green);
+  const up = (at: number): number => held((at - (w.greenAt as number)) / SPREAD.green);
   if (w.endsAt === null || years < w.endsAt) return up(years);
-  return up(w.endsAt) * (1 - smooth((years - w.endsAt) / SPREAD.fades));
+  return up(w.endsAt) * (1 - held((years - w.endsAt) / SPREAD.fades));
+}
+/** How far life has come in its shallow seas, 0 to 1: first of all, from the day it stirs until the land begins (or a hundred million years, where it never does); gone with its land. */
+export function seaOf(w: LivingWorld, years: number): number {
+  if (w.never !== null || w.stirsAt === null || years < w.stirsAt) return 0;
+  const until = w.greenAt ?? w.stirsAt + 100e6;
+  const up = (at: number): number => held((at - (w.stirsAt as number)) / Math.max(1, until - (w.stirsAt as number)));
+  if (w.endsAt === null || years < w.endsAt) return up(years);
+  return up(w.endsAt) * (1 - held((years - w.endsAt) / SPREAD.fades));
 }
 
 const NEVER: Readonly<Record<Never, string>> = {

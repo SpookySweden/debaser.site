@@ -758,7 +758,7 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
   const grown = aliveOf(ts.alive, w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}${grown === undefined ? '' : `:${grown.share}:${grown.bears}`}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}${grown === undefined ? '' : `:${grown.share}:${grown.sea}:${grown.bears}`}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)

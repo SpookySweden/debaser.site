@@ -12,7 +12,9 @@ const [LAW, SKY, GROUND] = ['life/worlds.ts', 'cyclical/life-live.ts', 'terrain/
 const PLANTS = {
   'life without air': [1, LAW, "  if (!facts.thick) return none('air');\n", ''],
   'life on fire': [1, LAW, "  if (habitability({ ...facts, outAt: null }, litAt) < HABIT.line) return none(STOPS[kind] ?? 'dry');\n", ''],
-  'green at once': [2, LAW, 'return t * t * (3 - 2 * t); };', 'return u > 0 ? 1 : 0; };'],
+  'green at once': [2, LAW, '=> (u <= 0 ? 0 : u >= 1 ? 1 : u);', '=> (u > 0 ? 1 : 0);'],
+  'the plains before the shore': [4, GROUND, '[BIOME.GRASS, DRY_COOL]', '[BIOME.GRASS, [0, 0.1]]'],
+  'a shore alive before anything is': [4, GROUND, 'smooth(sea)); }', '1); }'],
   'never over': [2, LAW, "  if (w.endsAt !== null && years >= w.endsAt) return 'OVER';\n", ''],
   'on for everybody': [3, 'cyclical/life-switch.ts', 'LIFE = { on: false }', 'LIFE = { on: true }'],
   'green before its time': [4, GROUND, 'if (grown === undefined || grown.share >= 1) return pal;', 'return pal;'],
@@ -64,6 +66,8 @@ if (asked(2)) {
   for (let y = 6.9e9; y < 12.4e9; y += 2e6) { const g = W.greenOf(one, y), now = order[W.stageOf(one, y)]; most = Math.max(most, Math.abs(g - was)); if (now < stage) back += 1; [was, stage] = [g, now]; }
   ok(most < 0.07 && back === 0 && stage === 3 && was === 0, `two million years at a time nothing jumps (${(most * 100).toFixed(1)} in 100 at most), no stage comes twice, and it ends bare`);
   const [a, b] = [at(), at()].map((state) => JSON.stringify(LL.livingWorlds(state.galaxy).worlds));
+  const sea = world({}), years = [7.0e9, 7.05e9, sea.greenAt, sea.greenAt + 225e6, sea.greenAt + 450e6];
+  ok(JSON.stringify(years.map((y) => [W.seaOf(sea, y) > 0, W.seaOf(sea, y) === 1, W.greenOf(sea, y)])) === JSON.stringify([[false, false, 0], [true, false, 0], [true, true, 0], [true, true, 0.5], [true, true, 1]]), 'the sea first and the land after: none of it while the shallows fill, half of it 225 million years on, all of it after 450');
   ok(a === b && a.length > 1e5, `worked out twice a galaxy's worlds are the same to the last number (${a.length} letters)`);
 }
 if (asked(3)) {
@@ -80,17 +84,20 @@ if (asked(4)) {
   ok(told.length > 50 && told.every((one) => state.galaxy.terrain.alive(one.system, one.planet).share === W.greenOf(one, years)) && known.worlds.filter((one) => one.never === 'air').every((one) => state.galaxy.terrain.alive(one.system, one.planet) === undefined), `each of ${told.length} worlds with air tells its ground how far it has grown; the airless say nothing`);
   const inks = Uint32Array.from({ length: BM.BIOMES * 2 * P.TONES }, (_, i) => 0xff000000 | (i * 7919));
   const plain = Uint32Array.from({ length: BM.BIOMES * P.TONES }, (_, i) => 0xff000000 | (i * 104729 + 17));
-  const [none, all] = [A.grownInks(inks, { share: 0, bears: false }, () => plain), A.grownInks(inks, { share: 1, bears: true }, () => plain)];
+  const [none, all] = [A.grownInks(inks, { share: 0, sea: 0, bears: false }, () => plain), A.grownInks(inks, { share: 1, sea: 1, bears: true }, () => plain)];
   const place = (b, half, n) => (half * BM.BIOMES + b) * P.TONES + n;
   let [off, other] = [0, 0];
   const live = new Set(A.UNDER.map(([b]) => b));
-  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (none[place(b, half, n)] !== inks[place(under, half, n)]) off += 1; if (!live.has(b) && none[place(b, half, n)] !== inks[place(b, half, n)]) other += 1; }
-  ok(off === 0 && other === 0, `nothing grown: meadow and wood in the ink of the ground under them, sea and ice and sand untouched (${off}, ${other})`);
-  const coming = A.grownInks(inks, { share: 0, bears: true }, () => plain);
+  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (none[place(b, half, n)] !== inks[place(under, half, n)]) off += 1; if (!live.has(b) && none[place(b, half, n)] !== inks[place(b === BM.BIOME.SHELF ? BM.BIOME.SEA : b, half, n)]) other += 1; }
+  ok(off === 0 && other === 0, `nothing grown: meadow and wood in the ink of the ground under them, the shallows clear as the open sea, ice and sand untouched (${off}, ${other})`);
+  const coming = A.grownInks(inks, { share: 0, sea: 0, bears: true }, () => plain);
   let hued = 0;
-  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (coming[place(b, half, n)] !== (b <= BM.BIOME.SEA_ICE ? inks[place(b, half, n)] : plain[under * P.TONES + n])) hued += 1; }
+  for (let half = 0; half < 2; half += 1) for (let b = 0; b < BM.BIOMES; b += 1) for (let n = 0; n < P.TONES; n += 1) { const under = A.UNDER.find(([one]) => one === b)?.[1] ?? b; if (coming[place(b, half, n)] !== (b <= BM.BIOME.SEA_ICE ? inks[place(b === BM.BIOME.SHELF ? BM.BIOME.SEA : b, half, n)] : plain[under * P.TONES + n])) hued += 1; }
   ok(hued === 0, `a world life has yet to come to is plain rock and sand under its own seas, whatever colour it is to have (${hued})`);
-  const halfway = A.grownInks(inks, { share: 0.999999, bears: true }, () => plain);
+  const halfway = A.grownInks(inks, { share: 0.999999, sea: 1, bears: true }, () => plain);
+  const B = BM.BIOME, order = [B.WETLAND, B.JUNGLE, B.FOREST, B.BOREAL, B.TUNDRA, B.GRASS, B.SAVANNA].map((b) => { for (let v = 0; v <= 100; v += 1) if (A.turnOf(b, 0, v / 100) >= 0.5) return v; return 101; });
+  const shore = A.grownInks(inks, { share: 0, sea: 1, bears: false }, () => plain);
+  ok(order.every((v, n) => n === 0 || v > order[n - 1]) && order[0] < 15 && order[6] > 75 && shore[place(B.SHELF, 0, 2)] === inks[place(B.SHELF, 0, 2)] && shore[place(B.WETLAND, 0, 2)] !== inks[place(B.WETLAND, 0, 2)], `first the shallows, then the land: marsh, rainforest, wood, cold wood, tundra, grass, dry plain, half taken at ${order.join(', ')} in 100`);
   ok(all === inks && differ(halfway, inks) < 40, 'all grown: the very table there is today, and just before that as good as it');
 }
 if (asked(5)) {

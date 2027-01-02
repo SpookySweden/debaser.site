@@ -1,4 +1,4 @@
-import { greenOf, livingWorld, stageOf, whyOf, type LivingWorld, type Stage } from '../../life/worlds';
+import { greenOf, livingWorld, seaOf, stageOf, whyOf, type LivingWorld, type Stage } from '../../life/worlds';
 import { dye, mix, type Palette, type Reading } from '../engine';
 import { END } from './sun-fate';
 import { bodiesOf } from '../starfieldplus/layers';
@@ -89,7 +89,7 @@ export function lifeStep(galaxy: StarState): void {
   galaxy.terrain.alive = (system, planet) => {
     const world = known.at.get(keyOf(system, planet));
     // (Without air there is nothing green to be bare of; a giant has no ground.)
-    return world === undefined || world.never === 'air' || world.never === 'ground' ? undefined : { share: greenOf(world, years), bears: world.never === null };
+    return world === undefined || world.never === 'air' || world.never === 'ground' ? undefined : { share: greenOf(world, years), sea: seaOf(world, years), bears: world.never === null };
   };
 }
 

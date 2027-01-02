@@ -168,7 +168,7 @@ export function bareInk(ts: TerrainState, systems: readonly StarSystem[], k: num
   if (kept === undefined) BARE.set(ts, (kept = new Map()));
   const was = kept.get(k * 16 + p);
   if (was !== undefined && was.look === LOOK.version && was.palette === palette && was.own === own && was.sun === sun) return was.ink;
-  const ink = faceInk(worldKindOf(ts, systems, k, p), palette, own, sun, hueWorldAt(ts, systems, k, p), { share: 0, bears });
+  const ink = faceInk(worldKindOf(ts, systems, k, p), palette, own, sun, hueWorldAt(ts, systems, k, p), { share: 0, sea: 0, bears });
   kept.set(k * 16 + p, { look: LOOK.version, palette, own, sun, ink });
   return ink;
 }
