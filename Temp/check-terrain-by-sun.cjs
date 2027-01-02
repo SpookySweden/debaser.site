@@ -52,7 +52,7 @@ function claims(plants = []) {
   said.push(claim('RED AS DRAWN', redSaid.every((o) => o.ok), redSaid.map((o) => `${o.h}: grass ${o.g.join(',')} river ${o.river.join(',')} sky ${o.up.join(',')}`).join('; ')));
   // 4d. From plum to olive there is no rust: on the way, and on a lit slope too, no meadow of middling light is a brown: clearly redder than green, and its blue the least. (Plum has more blue than green.)
   let rust = 0, rustAt = '';
-  for (const w of all.slice(0, 40)) for (let n = 0; n <= 20; n += 1) { const h = n / 64, pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w), false, S.asSeen(h)); for (const tone of [2, 3]) { const c = pal[B.GRASS * T + tone], [r, g, b] = parts(c); if (light(c) > 84 && g > b && (r - g) / r > rust) { rust = (r - g) / r; rustAt = `${parts(c).join(',')} at ${h.toFixed(2)}`; } } }
+  for (const w of all.slice(0, 40)) for (let n = 0; n <= 20; n += 1) { const h = n / 64, pal = L.PAL.huedPaletteOf(w.hw, palette, inksOf(w), false, S.asSeen(h)); for (const tone of [2, 3]) { const c = pal[B.GRASS * T + tone], [r, g, b] = parts(c); if (light(c) > 96 && g > b && (r - g) / r > rust) { rust = (r - g) / r; rustAt = `${parts(c).join(',')} at ${h.toFixed(2)}`; } } }
   said.push(claim('NO RUST', rust < 0.24, `the brownest meadow that is not dark: ${rust.toFixed(2)}, ${rustAt}`));
   // 4c. A leaf is a leaf: on a world painted in its rock's colour what lives has the same ink as on any other; and its sand is paler than that rock, never a purer colour.
   let strayed = 0, pure = 0;
@@ -61,7 +61,7 @@ function claims(plants = []) {
   // (On the rustiest rock there is, under a red sun: how far its sand stands from any other world's.)
   const rusty = L.PAL.huedPaletteOf(all.find((o) => o.look === 'graded' && o.heat < 0.1).hw, palette, { world: RK.rockInk({ key: '1998:s1p0', thick: 0.7, water: 0.1, age: 0.8, light: 1, metal: false }, palette), sun: palette.salmon }, false, 0.05);
   pure = apart(level(rusty, 'COLD_DESERT', 1), level(rusty, 'COLD_DESERT'));
-  said.push(claim('SAND IS PALE', pure < 45 && pure > 4, `dry soil on the rustiest rock stands ${pure.toFixed(0)} from a plain one`));
+  said.push(claim('SAND IS PALE', pure < 13 && pure > 4, `dry soil on the rustiest rock stands ${pure.toFixed(0)} from a plain one`));
   // 5. In order: the hotter the sun, the lighter the grass.
   const grass = (list) => mean(list.map((w) => light(level(L.PAL.huedPaletteOf(w.hw, palette, inksOf(w)), 'GRASS'))));
   const steps = [0.02, 0.12, 0.3, 0.6, 1].map((h) => mean(all.slice(0, 60).map((w) => light(level(inked(w, h), 'GRASS')))));

@@ -19,7 +19,7 @@ export const OURS = 0.4;
  * A SUN THAT IS SEEN RED COUNTS AS RED. The tables have their red at a heat of 0.05 and orange from 0.1; the sky draws every sun under a sixth in its reddest ink (`../draw-marks.ts` SUN_HEAT, six of them): under suns as red as those leaves were
  * bronze and rivers blue. So the tables are read a little further down there, evenly; from 0.3 up a heat is itself.
  */
-const READ_AT: readonly (readonly [number, number])[] = [[0, 0], [0.1, 0.05], [1 / 6, 0.1], [0.22, 0.18], [0.3, 0.3], [1, 1]];
+const READ_AT: readonly (readonly [number, number])[] = [[0, 0], [0.1, 0.05], [0.16, 0.1], [0.24, 0.2], [0.3, 0.3], [1, 1]];
 export function asSeen(heat: number): number {
   let n = 1;
   while (n < READ_AT.length - 1 && heat > READ_AT[n][0]) n += 1;
