@@ -24,8 +24,10 @@ const PARTS = {
 };
 const PARTS_RUN = argv.includes('--parts');
 // (By a told clock, so that two rides are the same to the dot and only the part taken away is other.)
+// (The page's own clock by the told time, 16.7 ms a step, or a quick computer saw the clouds half up; what a picture takes is timed by the computer's.)
 let tick = 1000;
-if (PARTS_RUN) performance.now = () => (tick += 0.01);
+const REAL = () => Number(process.hrtime.bigint()) / 1e6;
+performance.now = () => (tick += 0.001);
 
 function ride(which, sunAt) {
   tick = 1000;
@@ -41,7 +43,12 @@ function ride(which, sunAt) {
   const late = [];
   const BH = me.L('starfieldplus/band-helper.ts'), make = me.L('starfieldplus/band-make.ts').skySteps, field = me.L('cyclical/field.ts').fieldFor;
   BH.bandThread.start = () => { const it = { onmessage: null, onerror: null, terminate: () => { late.length = 0; }, postMessage: (m) => { late.length = 0; late.push({ left: 45, done: () => { const { of } = m, work = make(field(of.kind, of.seed, of.radius, of.stage), of.radius, of.x, of.y, of.z, of.age); let s = work.next(); while (s.done !== true) s = work.next(); it.onmessage?.({ data: { id: m.id, sky: s.value } }); } }); } }; return it; };
-  const draw = () => { me.draw(); for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
+  // (The clouds' thread, answered by hand between two pictures, as `Temp/near-ways/kit.cjs` does: without it node showed no cloud at all.)
+  const HLN = me.L('starfieldplus/nebula/helper.ts'), said = [], heard = []; let thread = null, hand = null;
+  HLN.nebulaThread.start = () => { hand = HLN.makeHelper((m) => heard.push(m), () => tick); return (thread = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => said.push(structuredClone(m)), terminate: () => { said.length = 0; thread = null; } }); };
+  const pump = () => { while (said.length > 0) hand.take(said.shift()); while (hand !== null && hand.more()) hand.goOn(); while (heard.length > 0 && thread !== null) thread.onmessage?.({ data: heard.shift() }); };
+  const step = () => { tick += 1000 / 60; me.step(); };
+  const draw = () => { me.draw(); pump(); for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
   for (let k = 0; k < 4; k += 1) { me.step(); draw(); }
   const g = into(me, dotBy(me, kind, nth)), R = g.portrait.radius, W = me.L('starfieldplus/whereabouts.ts'), H = me.L('cyclical/hearth-map.ts');
   // (One sun of the disc, some half way out: the same in every side, for the galaxy is the same.)
@@ -54,8 +61,8 @@ function ride(which, sunAt) {
   const rolls = [];
   for (let roll = 0; roll <= most; roll += 1) {
     if (roll > 0) { aim(); me.act('wheel-in'); }
-    for (let j = 0; j < 90; j += 1) { me.step(); if (j % 3 === 2) draw(); }
-    const took = []; for (let j = 0; j < 30; j += 1) { me.step(); const t = performance.now(); draw(); took.push(performance.now() - t); }
+    for (let j = 0; j < 90; j += 1) { step(); if (j % 3 === 2) draw(); }
+    const took = []; for (let j = 0; j < 30; j += 1) { step(); const t = REAL(); draw(); took.push(REAL() - t); }
     took.sort((a, b) => a - b);
     const [ly, wide] = dist(), [light, colour] = see();
     rolls.push({ roll, ly, wide, light, colour, mid: took[15], long: took[29], px: me.px.slice() });
@@ -99,4 +106,5 @@ for (const which of opt('--sides', 'on,bare').split(',')) {
   }
   for (const [name, n] of picks) { const r = got.rolls[Math.min(n, got.rolls.length - 1)]; png(path.join(out, `${age}-${name}-${which}.png`), r.px, w, h, by); console.log(`  ${name}: roll ${r.roll}, ${r.ly.toFixed(0)} light-years`); }
   sheet(path.join(out, `${age}-all-rolls-${which}.png`), got.rolls);
+  for (const n of opt('--stills', '').split(',').filter(Boolean).map(Number)) if (got.rolls[n]) png(path.join(out, `${age}-roll-${n}-${which}.png`), got.rolls[n].px, w, h, by);
 }
