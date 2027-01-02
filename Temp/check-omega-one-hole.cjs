@@ -17,6 +17,9 @@
  *   SHORT WAY: the stars settled in a ring are worked out by a shorter way: the same dots, to the last bit, on the map and in the ending;
  *   KERNELS: the stars and THE DRAWING OUT's dust by the small kernels, and by the plain way: the same pictures, cell for cell;
  *   DIFFER: rings differ by what fell in lately for the hole's weight: one that has just taken much is nearly white, a hungry one dull red, but as full (15:29Z and 16:02Z, 25 December: darker, not a wire);
+ *   DRAWN AGAIN: one moment drawn twice (a tiny ring shows one of its two steps in the first picture of a view, both from the second on: `TINY`): the two differ in cells of the tiny rings alone, and each dot that is another lies no farther from one that was
+ *          there than a step can carry it; no hole's place or size is another, nor a word said of it; and a tenth of a second later whoever drew it once, whoever drew it twice and whoever only comes then have one picture (check-omega-rolls and -home-off draw a
+ *          moment twice, and do it without the two steps: this is what they don't see);
  *   TAKES OVER: near by a galaxy gives way to its own stars over half a second, some at each picture, never all at once.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole.cjs
  */
@@ -46,6 +49,8 @@ const PLANTS = {
   'all rings alike': ['one-hole-map.ts', 'return Math.min(1, FEEDS.most * v * Math.sqrt(v));', 'return 0.7;', /DIFFER/],
   'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],
   'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
+  'one step behind for good': ['one-hole-map.ts', 'if (kept.is.at !== is) Object.assign(kept,', 'if (kept.is.at < is - (kept.long.is ? 2 : 1)) Object.assign(kept,', /DRAWN AGAIN/],
+  'the second drawing moves the holes': ['one-hole-map.ts', '  const { w, h } = ask;\n  PULSED.much =', '  const { w, h } = ask;\n  for (const one of shown) if (TINIES.get(cycle)?.all.get(one.id)?.next != null) one.discs[0].x += 1;\n  PULSED.much =', /DRAWN AGAIN/],
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
 const plant = PLANTS[process.env.HOLE_PLANT ?? ''];
@@ -133,6 +138,43 @@ function sky(e, m, { w = 480, h = 270, whole = false, z = 0, x = 0.5, y = 0.25, 
 }
 const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+
+if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny rings alone, by no more than a step, and is one again a tenth of a second later', () => {
+  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0 };
+  // (The deep field behind the web is read a slice a picture, and the map's marks have a claim of their own: neither is a ring's.)
+  e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
+  const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
+  for (const [n, m] of [[456, 20], [456, 32], [456, 44], [3950, 34], [3927, 31]]) {
+    const at = (frames, to) => sky(e, to, { n, frames }), once = at(1, m), twice = at(1, m), { cycle } = twice.state.cosmos;
+    const ids = () => new Map(map.LAST.shown.map((one) => [one.id, { discs: one.discs.map((d) => [d.x, d.y, d.r]), dots: map.tinyDots(cycle, one.id), r: one.discs[0].r }]));
+    const first = twice.px.slice(), was = ids(), { ws, hs } = map.LAST.ask;
+    const words = () => [...was.values()].slice(0, 12).map(({ discs: [[x, y]] }) => e.V.surveyEngine.probe(twice.state, x, y, e.values({ minutes: 10 }), twice.env));
+    const said = words();
+    twice.go(m);
+    const second = twice.px, is = ids(), ring = new Uint8Array(W2 * H2);
+    assert.deepEqual([...is].map(([id, one]) => [id, one.discs]), [...was].map(([id, one]) => [id, one.discs]), `universe ${n}, minute ${m}: a hole stands elsewhere, or is another size, in the second drawing`);
+    assert.deepEqual(words(), said, `universe ${n}, minute ${m}: another word is said of a hole`);
+    seen.words += said.filter((text) => text !== null).length;
+    for (const [id, now] of is) {
+      const then = was.get(id);
+      if (now.dots === undefined || then.dots === undefined) continue;
+      seen.rings += 1;
+      // (The quickest are at the inner edge: how far they go in a step, a long one where the ring is small. And a cell for where in its own it stood.)
+      const inner = RING.inner * roomAt(now.r), pace = (2 * Math.PI * inner * now.r) / (RING.turn * (RING.inner / RING.ring) ** 1.5), step = TINY.step * (now.r < TINY.small ? 2 : 1), most = pace * step + 1.5;
+      const list = ({ n: many, x, y }) => Array.from({ length: many }, (_, k) => [x[k], y[k]]), [a, b] = [list(then.dots), list(now.dots)];
+      for (const [x, y] of [...a, ...b]) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) { const [cx, cy] = [Math.floor(x + kx * ws), Math.floor(y + ky * hs)]; if (cx >= 0 && cy >= 0 && cx < W2 && cy < H2) ring[cy * W2 + cx] = 1; }
+      for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); assert.ok(far <= most, `universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells): a dot ${far.toFixed(1)} cells from any of the other drawing, where a step is ${(pace * step).toFixed(1)}`); }
+    }
+    let other = 0;
+    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another, and no tiny ring's`); }
+    seen.cells += other; seen.pictures += 1;
+    // A tenth of a second later: once, twice, and who comes then (and has two pictures of it, as anybody has a moment after).
+    const later = m + TENTH, [p, q] = [once, twice].map((one) => { one.go(m + TENTH / 2); return one.go(later).slice(); }), anew = at(2, later).px;
+    for (const [what, px] of [['drawn twice', q], ['only come then', anew]]) { let off = 0; for (let k = 0; k < p.length; k += 1) if (p[k] !== px[k]) off += 1; assert.equal(off, 0, `universe ${n}, minute ${m}, a tenth of a second later: who has ${what} sees ${off} other cells`); }
+  }
+  assert.ok(seen.cells > 0 && seen.rings > 20, `${seen.rings} tiny rings, ${seen.cells} cells another: nothing is proved`);
+  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step; ${seen.words} words the same; one picture again a tenth of a second later`;
+});
 
 if (PART >= 1 && PART <= 4) {
   const mass = PART > 2;

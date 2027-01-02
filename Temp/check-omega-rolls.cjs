@@ -90,6 +90,8 @@ require(path.join(OUT, 'cyclical/deepfield.js')).DEEP.from = Infinity;
 // ONE BLACK HOLE: a tiny ring shows one of its steps in the first picture of a view and both from the second on (`one-hole-map.ts` TINY), so a second drawing of one moment differs from
 // the first by that. Off here, as the deep field is in check-omega-rolls; check-omega-one-hole owns it.
 require(path.join(OUT, 'cyclical/one-hole-map.js')).TINY.on = false;
+// (OMEGA_ROLLS_PLANT=foreign: one cell over the web that is not the web's, in every picture of OMEGA's: claim 4 must be red.)
+if (process.env.OMEGA_ROLLS_PLANT === 'foreign') { const own = engine.render; engine.render = (...rest) => { own(...rest); rest[2][4321] = (rest[2][4321] ^ 0x00ffffff) >>> 0; }; }
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
