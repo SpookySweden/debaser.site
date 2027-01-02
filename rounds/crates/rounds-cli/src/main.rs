@@ -3,6 +3,7 @@
 //!   rounds-cli make <trace>                      writes a made-up trace
 //!   rounds-cli diff <trace> [--epsilon <n>]      plays its inputs again and names the first frame and field that differ
 //!   rounds-cli checksum <trace>                  plays its inputs again and prints the checksum after every tick
+//!   rounds-cli maps <trace>                      plays its last inputs on every map, and prints the checksum of each
 //!
 //! Ends with 0 (the same), 1 (a difference) or 2 (it could not judge).
 
@@ -17,6 +18,8 @@ const PLAYERS: usize = 4;
 const MAP: u32 = 9;
 /// Half a minute: the cards are chosen first.
 const TICKS: u32 = 5400;
+/// On every map, 3 1/3 seconds: what moves there has begun to, and been shot at.
+const ON_EACH_MAP: usize = 600;
 
 /// Plays the inputs through the core: each frame, and the checksum after it.
 fn play<'a>(map: u32, seed: u32, inputs: impl Iterator<Item = &'a [Input]>) -> Vec<(Frame, u64)> {
@@ -130,6 +133,16 @@ fn run(args: &[&str]) -> Result<ExitCode, String> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        ["maps", path] => {
+            let trace = read(path)?;
+            let last = &trace.frames[trace.frames.len().saturating_sub(ON_EACH_MAP)..];
+            for map in 0..rounds_data::maps::MAPS.len() as u32 {
+                let mut world = World::new(map, trace.seed, last[0].inputs.len());
+                last.iter().for_each(|f| world.advance(&f.inputs));
+                println!("{map} {:016x}", world.checksum());
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         ["diff", path, rest @ ..] => {
             let epsilon = match rest {
                 [] => 0.0,
@@ -158,7 +171,9 @@ fn run(args: &[&str]) -> Result<ExitCode, String> {
                 }
             }
         }
-        _ => Err("make <trace> | diff <trace> [--epsilon <n>] | checksum <trace>".into()),
+        _ => Err(
+            "make <trace> | diff <trace> [--epsilon <n>] | checksum <trace> | maps <trace>".into(),
+        ),
     }
 }
 

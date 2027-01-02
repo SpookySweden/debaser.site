@@ -46,6 +46,19 @@ function whereItIs(id: string | null, inRoom: boolean): Place {
   return held !== null ? { ...nowhere, around: held } : { around: layer, row: box, picture: null };
 }
 
+/** Where the picture is, for the sheet over it: what clips it, and the frame it lies in. Null while it is out of sight. */
+export function pictureIn(id: string, inRoom: boolean): { outer: HTMLElement; frame: HTMLElement; inPage: boolean } | null {
+  const { around, row } = whereItIs(id, inRoom);
+  if (around === null) return null;
+  if (inRoom) {
+    const frame = document.querySelector<HTMLElement>('[data-room-picture] :is([data-watch-video], [data-watch-embed])');
+    return frame === null ? null : { outer: frame, frame, inPage: false };
+  }
+  const outer = document.querySelector<HTMLElement>('[data-floating-player]');
+  const frame = outer?.querySelector<HTMLElement>('iframe, video') ?? null;
+  return outer === null || frame === null ? null : { outer, frame, inPage: row !== null };
+}
+
 /**
  * Keeps the keys beside the player and the page of notes in the free part of the screen. Written straight to the elements each
  * frame, as the player's own layer is (`FloatingPlayer.tsx`), because rows push a video about without anything scrolling.
@@ -53,7 +66,7 @@ function whereItIs(id: string | null, inRoom: boolean): Place {
  * In a row of the page the row's box is given room at its foot for the keys, so they lie over nothing: from the start, so that
  * nothing moves when they come. Until the video has begun (`begun`) they stand in the corner.
  */
-export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, inRoom: boolean, begun: boolean, open: boolean): void {
+export function usePlaces(keysRef: RefObject<HTMLElement | null>, moreRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, inRoom: boolean, begun: boolean, open: boolean): void {
   useLayoutEffect(() => {
     let raf = 0;
     let roomed: HTMLElement | null = null;
@@ -79,6 +92,15 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       bar.style.top = `${at.y}px`;
       // Under a player that is part of the page, the keys are too: the site's windows lie over both.
       bar.style.zIndex = inPage && begun ? '1' : '';
+      // The second row of keys, which comes and goes: under the first or over it, never where the player is, and it moves nothing.
+      const more = moreRef.current;
+      if (more !== null) {
+        const under = at.y + size.h;
+        const free = under + more.offsetHeight <= screen.h - floor && (beside === null || under >= beside.bottom || at.x >= beside.right || at.x + more.offsetWidth <= beside.left);
+        more.style.left = `${Math.max(0, Math.min(at.x, screen.w - more.offsetWidth))}px`;
+        more.style.top = `${free ? under : at.y - more.offsetHeight}px`;
+        more.style.zIndex = bar.style.zIndex;
+      }
       const sheet = pageRef.current;
       if (sheet === null) return;
       const clear = picture?.getBoundingClientRect() ?? around;
@@ -102,5 +124,5 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       window.cancelAnimationFrame(raf);
       giveRoom(null, 0);
     };
-  }, [keysRef, pageRef, id, inRoom, begun, open]);
+  }, [keysRef, moreRef, pageRef, id, inRoom, begun, open]);
 }

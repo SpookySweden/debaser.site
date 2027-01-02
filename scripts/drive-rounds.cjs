@@ -21,6 +21,8 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   const browser = await chromium.launch({ executablePath: findChrome() });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (error) => wrong.push(`page error: ${error}`));
+  const asked = [];
+  page.on('request', (request) => { if (/\/rounds\/.*\.(js|css|wasm)/.test(request.url())) asked.push(request.url().replace(/^.*\/rounds\//, '')); });
   page.on('response', (answer) => { if (answer.status() >= 400) wrong.push(`${answer.status()} ${answer.url()}`); });
   const loaded = await page.goto(`${BASE}/arcade/rounds`, { timeout: 120_000 });
   ask('search engines are told to stay out', /noindex/.test(loaded.headers()['x-robots-tag'] ?? ''));
@@ -107,6 +109,43 @@ setTimeout(() => { console.error('drive-rounds: stopped at its 4-minute limit');
   await page.screenshot({ path: `${OUT}/5-blocks.png` });
   await page.mouse.up({ button: 'right' });
   ask('the right button blocks', shield === 1);
+
+  // A map that moves: platforms that go by themselves, and one that carries a player; then a bridge on ropes.
+  const moving = (map) => page.evaluate((to) => {
+    const { game, look } = globalThis.ROUNDS;
+    // (Two, as the page counts now.)
+    game.start(to, 5, 2, 0);
+    const seen = look();
+    return { things: seen.things, ropes: seen.ropes, at: [...seen.thing(0)].map((n) => Math.round(n * 100) / 100) };
+  }, map);
+  const platforms = await moving(46);
+  await page.waitForTimeout(5000);
+  const later = await page.evaluate(() => { const s = globalThis.ROUNDS.look(); return [...s.thing(0)].map((n) => Math.round(n * 100) / 100); });
+  ask(`platforms move: ${platforms.things}, the first from ${platforms.at[2]} to ${later[2]}`, platforms.things === 15 && Math.abs(later[2] - platforms.at[2]) > 5);
+  await page.screenshot({ path: `${OUT}/6-platforms.png` });
+  const bridge = await moving(30);
+  await page.waitForTimeout(2500);
+  ask(`a bridge hangs: ${JSON.stringify(bridge)}`, bridge.things > 40 && bridge.ropes > 40);
+  await page.screenshot({ path: `${OUT}/7-bridge.png` });
+  // An old script with a new game reads it wrongly (2 January 2027): each is asked for by its version.
+  ask(`every file is asked for by its version: ${[...new Set(asked)].join(' ')}`, asked.length >= 5 && asked.every((name) => /\?v=\w+$/.test(name)));
+  // The game's memory grows while the page is asking for something: what the page held of it is gone then. (It stood still
+  // so on 2 January 2027, in a game between two browsers.) Grown here forty times, each time an answer is being read.
+  const growing = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  growing.on('pageerror', (error) => wrong.push(`memory that grows: ${error}`));
+  await growing.addInitScript(() => {
+    const { instantiate } = WebAssembly;
+    globalThis.grown = 0;
+    WebAssembly.instantiate = async (...given) => {
+      const made = await instantiate.apply(WebAssembly, given), real = made.instance.exports, game = { ...real };
+      for (const name of ['picture', 'owned', 'packet', 'ground', 'rounds', 'marks']) if (real[name]) game[name] = (...told) => { const answer = real[name](...told); if (globalThis.grown < 40) { real.memory.grow(1); globalThis.grown += 1; } return answer; };
+      return { module: made.module, instance: { exports: game } };
+    };
+  });
+  await growing.goto(`${BASE}/arcade/rounds?plain`, { timeout: 120_000 });
+  await growing.waitForTimeout(4000);
+  const through = await growing.evaluate(() => ({ grown: globalThis.grown, up: globalThis.ROUNDS?.look().player(0)[0], says: document.getElementById('says').textContent }));
+  ask(`it plays on while its memory grows: ${JSON.stringify(through)}`, through.grown === 40 && through.up === 1 && through.says === '');
   await browser.close();
   if (wrong.length) { console.error(`drive-rounds: ${wrong.length} WRONG\n${wrong.join('\n')}`); process.exit(1); }
   console.log('drive-rounds: all as it should be');

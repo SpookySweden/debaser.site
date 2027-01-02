@@ -1,7 +1,7 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
 import { centreDate, falling, reachAt, takenAt } from './ending';
-import { ONE_CENTRE } from './ending-switch';
+import { MASS, ONE_CENTRE } from './ending-switch';
 import { CYCLICAL_SEED, FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, hash, patchesAt, type Ripples } from './rails';
 
 /**
@@ -169,6 +169,9 @@ export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: 
   before?: DrawnIn;
 };
 
+/** THE ONE CENTRE: from how long before its joining till how long before it a hole has its last meal, in shares of the cycle (72 seconds and 7 of the hour). */
+const LAST_MEAL = { from: 0.02, to: 0.002 };
+
 /** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
 export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
   const edge = edgeDateAt(coast, x, y);
@@ -181,7 +184,14 @@ export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | '
     const was = edgeDate(edgeWay(coast, x, y));
     if (Math.min(own, was) < WIDTH.turn + FALL_IN) return was < own ? [was, BY_EDGE] : [own, BY_HOLE];
     // (And what would be the centre's own is taken by its dark as it gets there: it is the same hole.)
-    if (h === coast.heaviest) own = Infinity;
+    // (So is what another hole does not hold closely: with space spreading out round the centre, it never falls that far.)
+    if (h === coast.heaviest || distance > ONE_CENTRE.holds * coast.spacing) own = Infinity;
+    // (But for its last meal: as the dark comes near, what is about it is pressed in on it, the nearest first.)
+    const near = distance / (ONE_CENTRE.meal * coast.spacing);
+    if (h !== coast.heaviest && own === Infinity && near < 1) {
+      const last = joins[h] - LAST_MEAL.from + (LAST_MEAL.from - LAST_MEAL.to) * near;
+      if (last > WIDTH.turn + FALL_IN && last < edge) own = last;
+    }
   }
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
@@ -248,12 +258,9 @@ export function momentsOf(cycle: Ripples): Moments {
 
 /**
  * THE DRAWING OUT (docs/lanes/drawing-out/BRIEF.md; the why: docs/cosmology.md, "The ending"): from the turn the whole map falls towards one
- * side, so it is drawn out long along the fall and together across it, and one straight edge of dark comes in from there. Lengths are widths of
- * the map as it stands at the turn, counted from where the fall goes to: `far`, how far off the map's middle is; `end`, the farthest there is
- * anything; `share`, how much of its own fall that has done by the last swallow; `first`, the edge's weight before anything is in it.
- * Off: every date and every picture is as before. (None of these numbers is ever said on the screen.)
+ * side, so it is drawn out long along the fall and together across it, and one straight edge of dark comes in from there. (Its switch and its numbers: `ending-switch.ts`.)
  */
-export const MASS = { on: false, far: 5, end: 6.5, share: 0.74, first: 0.02 };
+export { MASS };
 /** Whether cycle `n` is drawn out by this law. */
 export const massFrom = (n: number): boolean => MASS.on && drawnFrom(n);
 /** Whether the map of cycle `n` stands drawn out at `f`: from the turn to POINT B. */

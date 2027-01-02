@@ -38,6 +38,9 @@ if (what === 'cost') {
     // (Each its own engine, a picture of the one and a picture of the other, so that a busy machine is as busy for both.)
     const pair = [false, true].map((on) => sky(load(ROOT), { w, h, n: 4093, m, view, on, watch: 'real' })), took = [[], []];
     for (let k = 0; k < pictures + 60; k += 1) for (const q of k % 2 ? [0, 1] : [1, 0]) { const t = performance.now(); pair[q].step(1000 / 60); if (k >= 60) took[q].push(performance.now() - t); }
+    // (And each alone: two engines by turns are slower both, for the computer holds only so much at hand.)
+    const alone = [false, true].map((on) => { const one = sky(load(ROOT), { w, h, n: 4093, m, view, on, watch: 'real' }), list = []; for (let k = 0; k < pictures + 60; k += 1) { const t = performance.now(); one.step(1000 / 60); if (k >= 60) list.push(performance.now() - t); } return `${at(list, 0.5)} / ${at(list, 0.95)}`; });
+    console.log(`${view.padEnd(5)} ${m}:00  alone: today ${alone[0]}   one centre ${alone[1]}`);
     console.log(`${view.padEnd(5)} ${m}:00  today ${at(took[0], 0.5)} / ${at(took[0], 0.95)}   one centre ${at(took[1], 0.5)} / ${at(took[1], 0.95)}`);
   }
 } else {

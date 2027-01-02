@@ -61,3 +61,8 @@ The checks unzip them with Node's own zlib"). Together 6,854,618 bytes unzipped,
 | `mirror_entity.log.gz` | `data/mirror_entity.log` | 655,648 | 48,665 | 5,408 | `55394a2889aa461c696b70c9c699993b578628b96d43991695b70ba559a1a9ae` |
 | `mulligans-10357.log.gz` | `data/mulligans-10357.log` | 247,817 | 22,489 | 2,793 | `c7d049b6a44a5392a3b7211fc2627c94ac05132f0c03212bc5607fc504e4d098` |
 | `secrets.log.gz` | `data/secrets.log` | 759,902 | 57,350 | 6,263 | `cef318b820885b2bf441ccbab0e6218221aebbd3208e63c96b513ef8075acde9` |
+
+## counts-sample.json
+
+A made-up table of counted games in the shape `scripts/cardbot-counts.mjs` writes (`counts/table.ts`), for the mock site
+and the checks: one Hunter and two Priest decks that do not exist, with numbers nobody played. No real count is in the repo.
