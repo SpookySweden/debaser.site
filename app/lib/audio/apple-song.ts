@@ -1,5 +1,5 @@
 /**
- * Half a minute of a song, heard from Apple: wherever it can be heard there is a link to that very song there (Luke, 2 January 2027; `AppleBox.tsx`).
+ * Half a minute of a song, heard from Apple: wherever it can be heard there is a link to that very song there (`AppleBox.tsx`).
  * The song's number stands behind the sound's address, after a `#`, which a browser keeps to itself: so it goes wherever the address
  * goes, and a profile needs no place of its own for it. The address of the link is made here, never taken from what was kept.
  */
