@@ -3,7 +3,7 @@
  * ready is taken, and where nothing is, or not of near enough a moment, the picture works its rings out itself (`one-hole-map.ts`, `drawBodies`), as everywhere there is no thread. The line that starts it is in `mass-rings-boot.ts`.
  */
 import type { RingsAsked, RingsMade } from './mass-rings-hand';
-import { DOTS, type Later } from './one-hole';
+import { type BendMade, DOTS, type Later } from './one-hole';
 import type { TrueTable } from './true-map';
 
 /** Where the thread is started from (`mass-rings-boot.ts` fills it in; a check puts its own there); the switch. */
@@ -24,6 +24,8 @@ let asked: (Of & { id: number }) | null = null;
 let made: (Of & { rings: RingsMade; at: Map<number, number> }) | null = null;
 /** THE TRUE MAP's table this thread was given last: it is not sent again. */
 let given: TrueTable | null = null;
+/** The lists of the bend of a picture that is over: they go back with the next question, so that no new megabyte is made for each. */
+let spare: Pick<BendMade, 'of' | 'how'> | null = null;
 
 function stop(): void {
   if (worker !== null) {
@@ -33,7 +35,7 @@ function stop(): void {
   }
   worker = null;
   if (idle !== null) clearTimeout(idle);
-  [idle, asked, made, given] = [null, null, null, null];
+  [idle, asked, made, given, spare] = [null, null, null, null, null];
 }
 function lost(): void {
   failed += 1;
@@ -62,6 +64,7 @@ function heard({ data }: MessageEvent<RingsMade>): void {
   }
   const at = new Map<number, number>();
   for (let k = 0; k < data.of.length; k += 3) at.set(data.of[k], k);
+  if (made?.rings.bend != null) spare = made.rings.bend;
   made = { whose, key, f, rings: data, at };
 }
 /** Whether it would take another one now: only then need it be worked out what to ask. */
@@ -79,7 +82,7 @@ export function ringsFree(): boolean {
   return false;
 }
 /** Asks for the rings on `whose` map as they will be at `what.f`. `table`: the one its cycle was made by (null: none). */
-export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id' | 'byTable' | 'table'>, table: TrueTable | null): void {
+export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id' | 'byTable' | 'table' | 'spare'>, table: TrueTable | null): void {
   try {
     if (worker === null) {
       worker = (ringsThread.start as () => Worker)();
@@ -93,7 +96,8 @@ export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id'
     asked = { id: ids, whose, key, f: what.f };
     waited = 0;
     busy = true;
-    worker.postMessage({ ...what, id: ids, byTable: table !== null, ...(table === null || table === given ? {} : { table }) } satisfies RingsAsked);
+    worker.postMessage({ ...what, id: ids, byTable: table !== null, ...(table === null || table === given ? {} : { table }), ...(spare === null ? {} : { spare: { of: spare.of, how: spare.how } }) } satisfies RingsAsked, spare === null ? [] : ([spare.of.buffer, spare.how.buffer] as ArrayBuffer[]));
+    spare = null;
     if (table !== null) given = table;
     rest();
   } catch {
@@ -120,6 +124,8 @@ export function ringsReady(whose: object, key: string, f: number, within: number
     return rings;
   };
 }
+/** How the picture of that same moment is bent (`bendRound`). */
+export const ringsBend = (): BendMade | null => made?.rings.bend ?? null;
 /** The moment they are of. */
 export const ringsMoment = (): number => made?.f ?? -1;
 /** Ends the helper (the checks). */

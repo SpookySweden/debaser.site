@@ -9,7 +9,7 @@ import { type Held } from './one-hole-deep';
 import { hotter, lighter } from './own-fire';
 import { opensAt, pullsAt, seenAt, turnOf } from './one-hole-pair';
 import { add, begin, done, lay } from './one-hole-fast';
-import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, gasInto, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { brightOf, layList, type Laid, putDot, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, type BendMade, bendOne, BENDS, CLIP, discAt, DOTS, gasInto, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, sheetOf, between, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -746,13 +746,17 @@ export function glassesInto(held: Held, cycle: Cycle & HolePlaces, ask: HolesAsk
 }
 
 const BENT = new WeakMap<object, Sums>();
-/** What is on the picture already, bent round every hole of it (its threads, its dust), by all of them together. */
-export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[]): void {
-  const lenses = shown.flatMap((one) => one.lenses).filter((l) => l.r >= 1);
-  for (const l of lenses) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null));
+/** What is on the picture already, bent round every hole of it (its threads, its dust), by all of them together. `made`: how, worked out ahead (`bendMade`). */
+export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[], made: BendMade | null = null): void {
+  bendsAsked(ask, shown);
   let sums = ask.of === undefined ? undefined : BENT.get(ask.of);
   if (sums === undefined && ask.of !== undefined) BENT.set(ask.of, (sums = sumsFor()));
-  bendAll(pixels, ask.w, ask.h, sums, ask.near === true);
+  bendAll(pixels, ask.w, ask.h, sums, ask.near === true, made);
+}
+/** All that bends on a picture, asked for (`bendOne`). */
+export function bendsAsked(ask: HolesAsk, shown: readonly Shown[]): void {
+  const lenses = shown.flatMap((one) => one.lenses).filter((l) => l.r >= 1);
+  for (const l of lenses) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null));
 }
 
 /**

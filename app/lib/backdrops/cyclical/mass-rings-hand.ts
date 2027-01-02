@@ -1,7 +1,7 @@
 import { DRAWN, MASS } from './drawing-in';
 import { greatDisc, layLineOf, nowOf, onesOf, type MassView } from './mass-holes';
-import { CLIP, DOTS, HEATED, LATER, ONE_HOLE } from './one-hole';
-import { ringOf } from './one-hole-map';
+import { type BendMade, bendMade, CLIP, DOTS, HEATED, LATER, ONE_HOLE, sumsFor } from './one-hole';
+import { bendsAsked, ringOf } from './one-hole-map';
 import { makeCycle, type Cycle, type CycleOptions, type HolePlaces } from './rails';
 import { holdTable, TRUE_MAP, type TrueTable } from './true-map';
 
@@ -23,9 +23,11 @@ export type RingsAsked = {
   /** THE TRUE MAP: whether the map's cycle was made by a table; and the table, a megabyte, only when this thread has not had it yet. */
   readonly byTable: boolean;
   readonly table?: TrueTable;
+  /** Lists of a picture that is over, to be written into again. */
+  readonly spare?: Pick<BendMade, 'of' | 'how'>;
 };
 /** Each ring's dots, one ring after another as they were laid into `DOTS`: `of` has three numbers a ring: which body, from which dot, how many. `of` null: it could not. The galaxies' own colours are the picture's: `code`, `heat` and `share` say what an ink that is left open is made of (`LATER`). */
-export type RingsMade = { readonly id: number; readonly of: Int32Array | null; readonly x: Float64Array; readonly y: Float64Array; readonly z: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array };
+export type RingsMade = { readonly id: number; readonly of: Int32Array | null; readonly x: Float64Array; readonly y: Float64Array; readonly z: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array; /** How what stands behind the holes is bent on that picture (`bendRound`). */ readonly bend: BendMade | null };
 
 const MARKS = new WeakMap<Cycle, number>();
 /** A cycle in one number: two that were not made alike do not come to the same. */
@@ -42,9 +44,10 @@ export function markOf(cycle: Cycle & HolePlaces): number {
 export function ringsHand(): (asked: RingsAsked) => RingsMade {
   let key = '';
   let cycle: (Cycle & HolePlaces) | null = null;
+  const sums = sumsFor();
   return (asked) => {
     const { id, u, n, made, laws, mark, f, w, h, view } = asked;
-    const none = (): RingsMade => ({ id, of: null, x: new Float64Array(0), y: new Float64Array(0), z: new Float32Array(0), light: new Float32Array(0), ink: new Uint32Array(0), code: new Uint32Array(0), heat: new Uint8Array(0), share: new Float64Array(0) });
+    const none = (): RingsMade => ({ id, of: null, x: new Float64Array(0), y: new Float64Array(0), z: new Float32Array(0), light: new Float32Array(0), ink: new Uint32Array(0), code: new Uint32Array(0), heat: new Uint8Array(0), share: new Float64Array(0), bend: null });
     if (asked.table !== undefined) holdTable(asked.table);
     const by = JSON.stringify([u, n, made, laws, asked.byTable]);
     if (by !== key || cycle === null) {
@@ -64,6 +67,8 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
       ink: () => 0, size: () => asked.size, one: (i) => one.has(i), ws: 0, hs: 0,
     }, asked.zoom);
     layLineOf(now, h, ones.darks, ones.marks);
+    bendsAsked(ones.ask, ones.shown);
+    const bend = bendMade(w, h, sums, asked.spare ?? null);
     // (All of them in one long list: `ringOf` lays on from where the last one ended.)
     DOTS.n = 0;
     Object.assign(CLIP, { w, h });
@@ -78,6 +83,6 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
     CLIP.w = 0;
     LATER.on = false;
     const all = DOTS.n;
-    return { id, of: Int32Array.from(of), x: DOTS.x.slice(0, all), y: DOTS.y.slice(0, all), z: DOTS.z.slice(0, all), light: DOTS.light.slice(0, all), ink: DOTS.ink.slice(0, all), code: Uint32Array.from(LATER.code), heat: Uint8Array.from(LATER.heat), share: Float64Array.from(LATER.share) };
+    return { id, of: Int32Array.from(of), x: DOTS.x.slice(0, all), y: DOTS.y.slice(0, all), z: DOTS.z.slice(0, all), light: DOTS.light.slice(0, all), ink: DOTS.ink.slice(0, all), code: Uint32Array.from(LATER.code), heat: Uint8Array.from(LATER.heat), share: Float64Array.from(LATER.share), bend };
   };
 }

@@ -7,7 +7,7 @@ import { dotsBy, dustBy, type DustAsk } from './mass-dust';
 import { toneOf } from './mass-dust-hand';
 import { askDust, dustFree, dustMoment, dustReady } from './mass-dust-helper';
 import { markOf } from './mass-rings-hand';
-import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from './mass-rings-helper';
+import { askRings, ringsBend, ringsFree, ringsMoment, ringsReady, type RingsReady } from './mass-rings-helper';
 import { tiltOfHole } from './hole-look';
 import { HEATED, ONE_HOLE } from './one-hole';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
@@ -570,7 +570,8 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
   if (ones !== null) {
     for (const one of ones.shown) for (const d of one.discs) clear(d.x, d.y, d.r + 0.7, (i) => (pixels[i] = 0));
-    bendRound(pixels, ones.ask, ones.shown);
+    // (As the rings: of the moment they were made for, or worked out here.)
+    bendRound(pixels, ones.ask, ones.shown, rings === null ? null : ringsBend());
     layBehinds(pixels, ones.ask, ones.bents);
   } else if (GREAT_DARK.bend > 0) {
     for (const d of bends) round(d, d.r + 0.7, (i) => (pixels[i] = 0));

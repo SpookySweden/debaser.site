@@ -942,14 +942,52 @@ function addWays({ of, how }: Sums, w: number, h: number, { mx, my, ring, thins,
     how[i] |= HOW.is;
   }
 }
-/** (`shapes`: galaxies have a shape on this picture, and are drawn out whole: `hasShape`.) */
-export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.any, shapes = false): void {
+/** Sums made ahead for one picture by a helper thread (`mass-rings-hand.ts`): `of` and `how` as `Sums` has them, and whose they are (`list`: eight numbers a bend, as they were asked for). */
+export type BendMade = { readonly of: Int32Array; readonly how: Uint8Array; readonly list: Float64Array };
+/** The switch of it, and in how many pictures they were taken (the checks). */
+export const BEND_AHEAD = { on: true, taken: 0 };
+/** Of all that is asked for (`bendOne`): its sums, into lists of their own, or those of `spare`. `own`: what stood for the picture before. */
+export function bendMade(w: number, h: number, own: Sums, spare: Pick<BendMade, 'of' | 'how'> | null): BendMade {
+  const list = Float64Array.from(SUMS.now.flatMap(({ mx, my, ring, thins, a0, a1, b0, b1 }) => [mx, my, ring, thins ? 1 : 0, a0, a1, b0, b1]));
+  sumsNow(own, w, h);
+  const fits = spare !== null && spare.of.length === w * h && spare.how.length === w * h;
+  const [of, how] = fits ? [spare.of, spare.how] : [new Int32Array(w * h), new Uint8Array(w * h)];
+  of.set(own.of);
+  how.set(own.how);
+  return { of, how, list };
+}
+/**
+ * Takes sums that were made ahead in place of working them out: when they are of the very bends that are asked for (the same to the last bit), or of a moment so near that no hole is more than a cell from where it is now: the rings round them were
+ * made for that same moment then, and go with them. False: they are of something else, and nothing is changed.
+ */
+function takeMade(sums: Sums, w: number, h: number, { of, how, list }: BendMade): boolean {
+  const { now } = SUMS;
+  if (!BEND_AHEAD.on || of.length !== w * h || list.length !== now.length * 8) return false;
+  for (let n = 0; n < now.length; n += 1) {
+    const [one, k] = [now[n], n * 8];
+    if (Math.abs(one.mx - list[k]) > 1 || Math.abs(one.my - list[k + 1]) > 1 || Math.abs(one.ring - list[k + 2]) > one.ring / 32 || (one.thins ? 1 : 0) !== list[k + 3]) return false;
+  }
+  const room = bendRoom(w, h, BACK, SIX);
+  if (room !== null) {
+    room.owner = sums;
+    Object.assign(sums, { of: room.of, how: room.how, w, h });
+  } else if (sums.w !== w || sums.h !== h) Object.assign(sums, { of: new Int32Array(w * h), how: new Uint8Array(w * h), w, h });
+  sums.of.set(of);
+  sums.how.set(how);
+  sums.was = now.map((_, n) => { const [mx, my, ring, thins, a0, a1, b0, b1] = list.subarray(n * 8, n * 8 + 8); return { mx, my, ring, thins: thins === 1, a0, a1, b0, b1 }; });
+  SUMS.now = [];
+  BEND_AHEAD.taken += 1;
+  return true;
+}
+/** (`shapes`: galaxies have a shape on this picture, and are drawn out whole: `hasShape`. `made`: its sums made ahead, if there are any.) */
+export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.any, shapes = false, made: BendMade | null = null): void {
   if (SUMS.now.length === 0) return;
   // (At rest: all that is moved is read first, and written then. No copy of the whole picture, and no box gone through.)
   const rests = own.w === w && own.h === h && alike(own.was, SUMS.now);
   const stands = rests && own.pairs?.stands === true;
   if (stands) SUMS.now = [];
-  if (!stands && !sumsNow(own, w, h) && !rests) {
+  const taken = !rests && made !== null && takeMade(own, w, h, made);
+  if (taken || (!stands && !sumsNow(own, w, h) && !rests)) {
     if (own.pairs !== null) own.pairs.stands = false;
   } else {
     if (own.pairs === null || !own.pairs.stands) own.pairs = pairsOf(own);

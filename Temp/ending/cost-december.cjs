@@ -14,7 +14,7 @@ law.MASS.on = which === 'on';
 e.lib('cyclical/one-hole.ts').ONE_HOLE.on = which !== 'off';
 const line = [];
 const thread = (hand) => () => {
-  const it = { onmessage: null, onerror: null, terminate() {}, postMessage(said) { const mine = structuredClone(said); line.push(() => it.onmessage?.({ data: hand(mine) })); } };
+  const it = { onmessage: null, onerror: null, terminate() {}, postMessage(said, give = []) { const mine = structuredClone(said, { transfer: give }); line.push(() => it.onmessage?.({ data: hand(mine) })); } };
   return it;
 };
 // (All that is this engine's is asked for BEFORE the helpers' own engines are made: `lib` gives what was loaded last. Asked for after, the rings' helper was nobody's, and the picture made its rings itself.)
