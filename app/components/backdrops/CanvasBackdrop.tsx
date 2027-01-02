@@ -200,18 +200,18 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let said: readonly Reading[] = [];
     // (On the whole map it is remembered in this browser for the window's size, and the next visit begins so: `dots-kept.ts`.)
     let size: readonly [number, number] = [window.innerWidth, window.innerHeight];
-    let kept = engine.id === 'cyclical' && dotsKept(...size);
+    let grown = engine.id === 'cyclical' && dotsKept(...size);
     /** When the sky was last told (ms): a reading still on its way from before it is not of this window. */
     let toldAt = 0;
     const readings = (list: readonly Reading[]) => {
       said = list;
-      if (engine.id === 'cyclical' && !kept && performance.now() - toldAt > 1_500 && list.some((each) => each.id === AUTO_DOTS && each.value === MAP_DOTS)) {
+      if (engine.id === 'cyclical' && !grown && performance.now() - toldAt > 1_500 && list.some((each) => each.id === AUTO_DOTS && each.value === MAP_DOTS)) {
         keepDots(...size);
-        kept = true;
+        grown = true;
       }
       return list;
     };
-    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null, kept));
+    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null, grown));
     let cell = cellNow();
     let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
     let state: State | null = null;
@@ -383,8 +383,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const sayDots = () => {
       if (engine.id !== 'cyclical') return;
       toldAt = performance.now();
-      if (thread !== null) tell({ type: 'action', name: dotsTold(kept) });
-      else if (state !== null) engine.action?.(state, dotsTold(kept), values, env);
+      if (thread !== null) tell({ type: 'action', name: dotsTold(grown) });
+      else if (state !== null) engine.action?.(state, dotsTold(grown), values, env);
     };
     build();
     sayDots();
@@ -590,7 +590,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       const now = [window.innerWidth, window.innerHeight] as const;
       if (engine.id === 'cyclical' && !sameSize(size, now)) {
         size = now;
-        kept = dotsKept(...now);
+        grown = dotsKept(...now);
         said = [];
         sayDots();
         cell = cellNow();
