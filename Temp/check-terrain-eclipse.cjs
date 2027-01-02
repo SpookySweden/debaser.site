@@ -50,7 +50,7 @@ const PLANTS = [
   ['EYE', 'eclipse.ts', 'KEEPS = 0.12,', 'KEEPS = 0,'],
   ['QUICK', 'eclipse.ts', 'smooth(0.3, 2, seconds)', 'smooth(0.01, 2, seconds + 1)'],
   ['PICTURE', 'eclipse.ts', 'if (red > 0) out = mix(out, times(d.dusk, f), 0.8 * red);', ''],
-  ['NEVER BACK', 'eclipse.ts', 'const eye = Math.exp((told / (wide * tall)) * within);', 'const eye = here;'],
+  ['NEVER BACK', 'eclipse.ts', 'Math.min(left ** KEEPS, shownAt(left, eye))', 'Math.min(1, shownAt(left, eye))'],
   ['ELSEWHERE', 'eclipse.ts', 'if (c >= a + b) return 1;', 'if (c >= a + b) return 0.9;'],
 ];
 const { red, said } = claims(); console.log(said.join('\n')); let bad = red.length;
