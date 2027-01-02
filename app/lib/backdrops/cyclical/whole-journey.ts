@@ -542,11 +542,13 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (still) step(state, values, env);
 }
 
-/** How many pictures have been laid, of how many points each, how many of them stand together in what one sees, and the card's own time for it. */
+/** How many pictures have been laid, of how many points each, how many of them stand together in what one sees, the card's own time for it, and how evenly they come (the middle gap between two, and the one in twenty). */
 function toldOf(drawer: Drawer | null): Reading[] {
   const card = drawer?.card ?? null;
   if (drawer === null || card === null) return [];
-  const told: [string, number][] = [['laid', HAND.laid], ['fine', drawer.fine], ['points', card.points], ['rests', drawer.rests], ['ms', card.ms()], ...card.took];
+  const gaps = [...HAND.gaps.subarray(0, Math.min(HAND.laid, HAND.gaps.length))].sort((a, b) => a - b);
+  const gap = (share: number): number => gaps[Math.floor((gaps.length - 1) * share)] ?? 0;
+  const told: [string, number][] = [['laid', HAND.laid], ['fine', drawer.fine], ['points', card.points], ['rests', drawer.rests], ['beats', drawer.beats], ['ms', card.ms()], ['gap', gap(0.5)], ['late', gap(0.95)], ...card.took];
   return told.map(([name, value]) => ({ id: `${WHOLE_TOLD}${name}`, label: name, value, most: 1e9, quiet: true }));
 }
 const isAway = (state: OmegaState): boolean => {

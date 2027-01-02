@@ -7,7 +7,7 @@ const { findChrome } = require(fs.existsSync(path.join(__dirname, 'browser.cjs')
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, soft = process.argv.includes('--soft');
 const BASE = opt('base'), OUT = opt('out', fs.existsSync(path.join(process.cwd(), 'out')) ? 'out' : 'Temp/WHOLE-RIDE/out'), SIZE = opt('size', '2400x1292').split('x').map(Number), SECONDS = +opt('seconds', 5), STAGES = opt('stages', 'whole,one,half').split(','), NOTCHES = { whole: 0, one: 6, half: 3, quarter: 3 };
 if (!soft && os.hostname().toUpperCase() === 'SERVER') throw Error('speed is never measured on SERVER');
-setTimeout(() => { console.log('(stopped at 12 minutes)'); process.exit(3); }, 12 * 60_000).unref();
+setTimeout(() => { console.log('(stopped at 20 minutes)'); process.exit(3); }, 20 * 60_000).unref();
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: findChrome(), args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] : ['--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--hide-scrollbars'] });
@@ -39,16 +39,19 @@ setTimeout(() => { console.log('(stopped at 12 minutes)'); process.exit(3); }, 1
       const rest = await many(() => wait(SECONDS * 1000));
       const [x, y] = [SIZE[0] * 0.5, SIZE[1] * 0.47];
       await page.mouse.move(x, y); await page.mouse.down();
-      const fines = [];
-      let taken = false; const moving = await many(async () => { const t0 = performance.now(); for (let n = 1; performance.now() - t0 < SECONDS * 1000 + 3100; n += 1) { await page.mouse.move(x + 260 * Math.sin(n / 40), y + 40 * Math.sin(n / 55)); await wait(8); if ((performance.now() - t0) / 500 > fines.length) { const { told } = await read(); fines.push(`${(told.fine ?? 0).toFixed(2)}/${((told.points ?? 0) / 1e6).toFixed(2)}M/${(told.ms ?? 0).toFixed(1)}`); } if (!taken && performance.now() - t0 > SECONDS * 500) { taken = true; await page.screenshot({ path: path.join(OUT, `${P}${stage}-moving.png`) }); } } });
+      const fines = []; let last = {};
+      // (The drawer needs some seconds of turning before it has settled: those are not counted.)
+      await page.mouse.move(SIZE[0] * 0.5, SIZE[1] * 0.47); await page.mouse.down(); for (const t0 = performance.now(), n = { at: 0 }; performance.now() - t0 < 6000; n.at += 1) { await page.mouse.move(SIZE[0] * 0.5 + 260 * Math.sin(n.at / 40), SIZE[1] * 0.47 + 40 * Math.sin(n.at / 55)); await wait(8); } await page.mouse.up();
+      let taken = false; const moving = await many(async () => { const t0 = performance.now(); for (let n = 1; performance.now() - t0 < SECONDS * 1000 + 3100; n += 1) { await page.mouse.move(x + 260 * Math.sin(n / 40), y + 40 * Math.sin(n / 55)); await wait(8); if ((performance.now() - t0) / 500 > fines.length) { const { told } = await read(); fines.push(`${(told.fine ?? 0).toFixed(2)}/${((told.points ?? 0) / 1e6).toFixed(2)}M/${(told.ms ?? 0).toFixed(1)}/${told.beats ?? '?'}`); last = told; } if (!taken && performance.now() - t0 > SECONDS * 500) { taken = true; await page.screenshot({ path: path.join(OUT, `${P}${stage}-moving.png`) }); } } });
       // (From the moment the eye stands: what one sees after half a second, one and two.)
       await page.mouse.up(); const stood = performance.now(), after = [];
       for (const s of [0.5, 1, 2]) { while (performance.now() - stood < s * 1000) await wait(20); await page.screenshot({ path: path.join(OUT, `${P}${stage}-rest-${s}.png`) }); const { told } = await read(); after.push(`${((performance.now() - stood) / 1000).toFixed(1)} s: ${told.rests ?? '?'} pictures together, ${((told.points ?? 0) / 1e6).toFixed(2)}M points, ${(told.ms ?? 0).toFixed(1)} ms`); }
       console.log(`RIDE  ${stage}: cycle 674, minute ${words.time}, ${wide} across, the place under the window's middle; pictures a second: moving ${moving.toFixed(1)}, at rest ${rest.toFixed(1)}; ${words.who}`);
+      { const beats = last.beats ?? 1, goal = 60 / beats; console.log(`RIDE  ${stage}, turning: a picture at every ${beats === 1 ? '' : `${beats}nd `}beat (${goal} a second wanted), ${Math.max(0, 100 * (1 - moving / goal)).toFixed(0)} in 100 of them missed; from one picture to the next ${(last.gap ?? 0).toFixed(1)} ms in the middle, one in twenty over ${(last.late ?? 0).toFixed(1)}`); }
       const { told } = await read();
-      console.log(`RIDE  ${stage}, turning, every half second, points' share / points / the card's ms: ${fines.join(' ')}`);
+      console.log(`RIDE  ${stage}, turning, every half second, points' share / points / the card's ms / beats: ${fines.join(' ')}`);
       console.log(`RIDE  ${stage}, standing: ${after.join(' · ')}`);
-      console.log(`RIDE  ${stage}, the card's passes, ms: ${Object.entries(told).filter(([k]) => !['laid', 'fine', 'points', 'rests', 'ms'].includes(k)).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ') || 'its clock is silent'}`);
+      console.log(`RIDE  ${stage}, the card's passes, ms: ${Object.entries(told).filter(([k]) => !['laid', 'fine', 'points', 'rests', 'beats', 'ms', 'gap', 'late'].includes(k)).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ') || 'its clock is silent'}`);
     }
     if (errors.length) { console.log('FAIL errors on the page:', errors.join(' | ')); process.exitCode = 1; }
     await context.close();

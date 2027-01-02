@@ -11,7 +11,7 @@ async function there(dir, rest) {
   // (The line to SERVER gone: nobody waits for it any more.)
   process.stdin.on('end', () => end(4)); process.stdin.on('error', () => end(4)); process.stdin.resume();
   for (;;) { delete require.cache[require.resolve(rules)]; taken = require(rules).takeSlot({ kind: 'speed', group: 'WHOLE-RIDE', alone: true, resources: ['here:omega-fast'], needGB: 2 }, { id: path.basename(dir) }); if (taken.slot) break; console.log(`waiting for the laptop (${taken.why})`); if (Date.now() - t0 > 60 * 60000) { console.log('NOT MEASURED: not free for an hour'); end(3); } await sleep(30000); }
-  console.log(`its turn after ${Math.round((Date.now() - t0) / 1000)} s`); setTimeout(() => { console.log('(stopped at 14 minutes: the laptop is shared)'); end(4); }, 14 * 60000).unref();
+  console.log(`its turn after ${Math.round((Date.now() - t0) / 1000)} s`); setTimeout(() => { console.log('(stopped at 22 minutes: the laptop is shared)'); end(4); }, 22 * 60000).unref();
   const whole = (p) => ['next/dist/bin/next', 'playwright-core/package.json', 'react/package.json'].every((f) => fs.existsSync(path.join(p, f)));
   const packages = fs.readdirSync(path.join(LAPTOP, 'lane')).filter((l) => !l.startsWith('.')).map((l) => path.join(LAPTOP, 'lane', l, 'node_modules')).find(whole); if (!packages) { console.log('NOT MEASURED: no lane there has all packages'); return end(3); }
   process.env.NODE_PATH = packages; fs.symlinkSync(packages, link, 'junction'); const port = 3393, env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', OMEGA_WHOLE_DIR: path.join(dir, 'shelf') };
