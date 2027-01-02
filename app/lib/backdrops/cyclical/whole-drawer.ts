@@ -13,6 +13,8 @@ import type { Sheet } from './whole-paint';
 export type Drawer = { /** `looks`: not known yet; `none`: no card, or it was taken away. */ state: 'looks' | 'card' | 'none'; why: string; card: WholeCard | null; matter: Matter | null; at: number; /** What the last picture was of: where nothing has changed nothing is drawn. */ of: string; /** From where it was seen, and how many pictures from there are in what stands. */ from: string; rests: number; /** More or fewer points, by what the card has needed for them. */ fine: number; /** 1: a picture at every beat; 2: at every second one. */ beats: 1 | 2; /** How many pictures in a row have asked for the other. */ asks: number; /** When the last was asked for. */ last: number; /** The map's own picture that was in it. */ sheet: Sheet | null };
 /** AT REST the eye stands, and each picture lays other points of the same threads (`shiftOf`): what one sees is the mean of them, and it fills up within a second. As soon as the eye moves it is the one picture alone again. While time runs on, a picture lives only so long in that mean (half a second at thirty a second), so that nothing that moves has a tail; where time stands, all of them stay. */
 const LIVES = 16;
+/** THE SAND of the one picture alone is taken out of it (`sifted`), and as others join it less and less is: half after so many, and none after eight times that. */
+const SIFTS = 6;
 /** AS MANY POINTS AS THIS MACHINE CARRIES: a picture at every beat of a screen of sixty while the eye moves, if the card can have it in `ms`; if it can't even with the fewest points, one at every second beat and never between, in `slow` ms and with more points: a steady thirty is better than forty that stumble. By that `fine`, from the least that is still this web to the most there is room for; a little at a time, so that nobody sees it change. */
 const PACE = { ms: 13, slow: 25, /** So long between two pictures then, ms, and always at rest, where nobody waits for one; and so many pictures in a row have to ask for the change. */ apart: 28, asks: 24, first: 0.33, least: 0.1, most: 2, by: 1.06, /** Nor so many that the card's list is fuller than this. */ full: 0.7 };
 const MOST = 2;
@@ -71,7 +73,7 @@ export function drawnByCard(drawer: Drawer, matter: Matter, ask: GrainAsk): bool
     drawer.fine = Math.max(PACE.least, Math.min(PACE.most, drawer.fine * Math.max(1 / PACE.by, Math.min(PACE.by, room))));
   }
   card.size(w, h);
-  card.draw({ ...ask, fine: drawer.fine * (ask.fine ?? 1), shift: shiftOf(rests), kept: of === drawer.of ? rests : Math.min(rests, LIVES) }, false);
+  card.draw({ ...ask, fine: drawer.fine * (ask.fine ?? 1), shift: shiftOf(rests), kept: of === drawer.of ? rests : Math.min(rests, LIVES), sift: rests < SIFTS * 8 ? SIFTS / (SIFTS + rests) : 0 }, false);
   Object.assign(drawer, { of, from, rests, sheet, last: now });
   drawer.at += 1;
   card.picture().then((cells) => landed(cells, w, h)).catch(() => { /* the card is gone: `lost` says so */ }).finally(() => void (drawer.at -= 1));

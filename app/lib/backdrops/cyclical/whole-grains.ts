@@ -11,14 +11,14 @@ import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
-export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Other points of the same rows, for a picture gathered from several (`shiftOf`): each row moved on by this share of a step. */ shift?: number; /** Of so many pictures before it, from the same place, this one is to hold the mean (the card's: `WholeCard`; none told: none). */ kept?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
+export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Other points of the same rows, for a picture gathered from several (`shiftOf`): each row moved on by this share of a step. */ shift?: number; /** So much of the sand of few points is taken out of it (`sifted`; 0, and none told: nothing). */ sift?: number; /** Of so many pictures before it, from the same place, this one is to hold the mean (the card's: `WholeCard`; none told: none). */ kept?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
   /** How far before and behind the map's sheet matter shows, map widths (none said, or `ALL` and over: all of it). */ layer?: number;
   /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
   /** So many times its own light it is shown with (`gainAt`; none said: once): what was gathered, before it becomes ink. */ gain?: number;
   /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[]; /** It lies square to the eye, about what one looks at, and not in the map's own plane: `off` is then the place of it in the picture's middle. */ faces?: boolean } | null; maps?: number;
   /** THE ONE DARK inside it: its middles (places as the eye's own `at`), how far it reaches from each, and the band before its edge where things are seen to go. ONE middle from outside. From within it is the same one, met from every side, for all of it closes
    * on itself: eight of them, about the place farthest off, where the last light is. */ dark?: { at: readonly (readonly [number, number, number])[]; r: number; band: number } | null };
-export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; /** The map's own dots': the same three, and how much of the cell they cover. */ sheet: Uint32Array; points: number; galaxies: number };
+export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** How many points are in each cell. */ many?: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; /** The map's own dots': the same three, and how much of the cell they cover. */ sheet: Uint32Array; points: number; galaxies: number };
 
 const TABLE = tablesOf();
 /** Between two moments of the file: which, and how far on. */
@@ -69,6 +69,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const now = eyeDots(matter, ask.grown, ask.eye);
   const sums = new Uint32Array(w * h * 4);
   const over = new Uint32Array(w * h * 3);
+  const many = new Uint32Array(w * h);
   const scale = per * far;
   const mass = massOf(gap);
   const own = new Float32Array(8 * 5);
@@ -235,6 +236,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
           sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
           sums[o + 2] += (units * deepOf(away, far)) >>> 8;
           sums[o + 3] += (units * Math.floor(255 * nearOf(through))) >>> 8;
+          many[o / 4] += 1;
           points += 1;
         }
       }
@@ -262,7 +264,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       galaxies += 1;
     }
   }
-  return { sums, dots: over, sheet: laySheet(ask), points, galaxies };
+  return { sums, many, dots: over, sheet: laySheet(ask), points, galaxies };
 }
 
 /** The map's own dots, where they stand in space: each a cell at the map itself, closer together farther off. */
@@ -287,10 +289,42 @@ function laySheet({ sheet, maps = 0, w, h, eye: { at, cosTurn: ct, sinTurn: st, 
   return out;
 }
 
+/**
+ * THE SAND OF FEW POINTS. While the eye moves a picture has few, and in a hollow one lies here and there: each stands out as a grain, where there is a faint haze. What a cell holds is the surer the more points it is of (`LAW.sure`). What is not sure of it is shared out over the
+ * five cells each way about it; or along a line of five through them, where that holds far more than the square: then it is a thread, and a gap in it is closed. What is sure stays where it is, so knots and ropes are as crisp as they were. `by`: so much of it.
+ */
+export function sifted(sums: Uint32Array, many: Uint32Array, w: number, h: number, by: number): Uint32Array {
+  const out = new Uint32Array(sums.length);
+  const gives = Float64Array.from(many, (n) => (n > 0 ? (by * LAW.sure) / (n + LAW.sure) : 0));
+  const flat = new Float64Array(4);
+  const lines = new Float64Array(16);
+  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+    flat.fill(0);
+    lines.fill(0);
+    for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) {
+      if (x + a < 0 || y + b < 0 || x + a >= w || y + b >= h) continue;
+      const j = (y + b) * w + x + a;
+      for (let c = 0; c < 4; c += 1) {
+        const given = sums[j * 4 + c] * gives[j];
+        flat[c] += given / 25;
+        if (b === 0) lines[c] += given / 5;
+        if (a === 0) lines[4 + c] += given / 5;
+        if (a === b) lines[8 + c] += given / 5;
+        if (a === -b) lines[12 + c] += given / 5;
+      }
+    }
+    let best = 0;
+    for (let k = 1; k < 4; k += 1) if (lines[k * 4] > lines[best * 4]) best = k;
+    const is = flat[0] > 0 ? Math.max(0, Math.min(1, (lines[best * 4] / flat[0] - LAW.thread) / LAW.threads5)) : 0;
+    for (let c = 0; c < 4; c += 1) out[i * 4 + c] = Math.round(sums[i * 4 + c] * (1 - gives[i]) + flat[c] + (lines[best * 4 + c] - flat[c]) * is);
+  }
+  return out;
+}
+
 /** What was gathered as a picture: the web by its own scale, and over it the galaxies that stand alone. */
-export function inkGrains({ sums, dots, sheet }: GrainCells, { w, h, lit, left, ground, light = 1, gain = 1 }: GrainAsk): Uint32Array {
+export function inkGrains({ sums, many, dots, sheet }: GrainCells, { w, h, lit, left, ground, light = 1, gain = 1, sift = 0 }: GrainAsk): Uint32Array {
   const out = new Uint32Array(w * h);
-  tonePlain(sums, out, w, h, gain, light, ground, lit, left);
+  tonePlain(sift > 0 && many ? sifted(sums, many, w, h, sift) : sums, out, w, h, gain, light, ground, lit, left);
   for (let i = 0; i < w * h; i += 1) out[i] = dotOver(out[i], dots[i * 3], dots[i * 3 + 1], dots[i * 3 + 2]);
   for (let i = 0, o = 0; i < w * h; i += 1, o += 4) {
     const there = sheet[o + 3] / LAW.covers;

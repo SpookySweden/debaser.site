@@ -32,7 +32,7 @@ const MIDDLES = 8;
 const WORDS = 160 + MIDDLES * 16;
 
 const HEAD = `
-struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, gain: f32, faces: f32, reach: f32, band: f32, darks: u32, kept: f32, shift: f32, spare0: f32, spare1: f32, spare2: f32, mids: array<vec4f, ${MIDDLES}> };
+struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, gain: f32, faces: f32, reach: f32, band: f32, darks: u32, kept: f32, shift: f32, sift: f32, spare1: f32, spare2: f32, mids: array<vec4f, ${MIDDLES}> };
 @group(0) @binding(0) var<uniform> u: U;
 fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn ease(x: f32) -> f32 { let t = clamp01(x); return t * t * (3.0 - 2.0 * t); }
@@ -127,7 +127,7 @@ fn point(h: Thread, i: u32) {
   let near = g / ${f(LAW.per)}; let full = h.each * T[${TABLES.light}u + thick] * near * near / (1.0 - R + R * min(1.0, may)); let cap = ${f(LAW.bright)} * h.great * T[${TABLES.glow}u + thick] / max(0.001, R * R);
   let l = full * cap / (full + cap) * (1.0 - ${f(LAW.theirs)} * clear(thick, g, q.z)) * come * part * shows * ${f(LAW.whole)};
   let units = min(u32(l + 0.5), ${SCALE.most}u); let deep = u32(255.0 * clamp01((clamp(q.z / u.far - 1.0, -1.0, 1.0) * 0.5 - ${f(SCALE.deepFrom)}) / ${f(SCALE.deepOver)}));
-  atomicAdd(&cells[o], units); atomicAdd(&cells[o + 1], (units * u32(w.y)) >> 8u); atomicAdd(&cells[o + 2], (units * deep) >> 8u); if (u.darks > 0u) { atomicAdd(&cells[o + 3], (units * u32(255.0 * clamp01((through - ${f(BELTS.gold)}) / ${f(1 - BELTS.gold)}))) >> 8u); }
+  atomicAdd(&cells[o], units); if (u.sift > 0.0) { atomicAdd(&cells[o + 7], 1u); } atomicAdd(&cells[o + 1], (units * u32(w.y)) >> 8u); atomicAdd(&cells[o + 2], (units * deep) >> 8u); if (u.darks > 0u) { atomicAdd(&cells[o + 3], (units * u32(255.0 * clamp01((through - ${f(BELTS.gold)}) / ${f(1 - BELTS.gold)}))) >> 8u); }
 }`;
 
 const DEAL = `${LAYS('private', 1)}
@@ -222,10 +222,21 @@ const SHEET = `${HEAD}
 }`;
 /** What the cells have gathered of light, goes into what is kept of them: the mean of this picture and of `kept` before it, all of one place. With none before it that is the picture itself. */
 const STAY = `${HEAD}
-@group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read_write> held: array<vec4f>;
+@group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read_write> held: array<vec4f>; @group(0) @binding(3) var<storage, read_write> many: array<f32>;
 @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= arrayLength(&held)) { return; } let o = i * ${CELL}u; let new4 = vec4f(f32(cells[o]), f32(cells[o + 1u]), f32(cells[o + 2u]), f32(cells[o + 3u]));
-  if (u.kept < 1.0) { held[i] = new4; } else { held[i] += (new4 - held[i]) / (u.kept + 1.0); }
+  if (u.kept < 1.0) { held[i] = new4; many[i] = f32(cells[o + 7u]); } else { held[i] += (new4 - held[i]) / (u.kept + 1.0); many[i] += (f32(cells[o + 7u]) - many[i]) / (u.kept + 1.0); }
+}`;
+/** `sifted` of `whole-grains.ts`, line for line: the sand of few points taken out. (`many` is the mean of its pictures: as many of them are in the cell.) */
+const SIFT = `${HEAD}
+@group(0) @binding(1) var<storage, read> held: array<vec4f>; @group(0) @binding(2) var<storage, read> many: array<f32>; @group(0) @binding(3) var<storage, read_write> sifted: array<vec4f>;
+fn gives(i: i32) -> f32 { let n = many[i] * (u.kept + 1.0); return select(0.0, u.sift * ${f(LAW.sure)} / (n + ${f(LAW.sure)}), n > 0.0); }
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let w = vec2i(u.size); let p = vec2i(id.xy); if (p.x >= w.x || p.y >= w.y) { return; } let i = p.y * w.x + p.x; var flat4 = vec4f(0.0); var lines: array<vec4f, 4>;
+  for (var b = -2; b <= 2; b++) { for (var a = -2; a <= 2; a++) { let q = p + vec2i(a, b); if (q.x < 0 || q.y < 0 || q.x >= w.x || q.y >= w.y) { continue; } let j = q.y * w.x + q.x; let given = held[j] * gives(j); flat4 += given / 25.0;
+    if (b == 0) { lines[0] += given / 5.0; } if (a == 0) { lines[1] += given / 5.0; } if (a == b) { lines[2] += given / 5.0; } if (a == -b) { lines[3] += given / 5.0; } } }
+  var best = lines[0]; for (var k = 1; k < 4; k++) { if (lines[k].x > best.x) { best = lines[k]; } }
+  let is = select(0.0, clamp((best.x / max(flat4.x, 1e-9) - ${f(LAW.thread)}) / ${f(LAW.threads5)}, 0.0, 1.0), flat4.x > 0.0); sifted[i] = held[i] * (1.0 - gives(i)) + mix(flat4, best, is);
 }`;
 /** `inkOf` and `dotOver` of `whole-ink.ts`, line for line: from equal sums the same colours. */
 const INK = `${HEAD}
@@ -254,9 +265,9 @@ const SHOW = `${HEAD}
 @vertex fn v(@builtin(vertex_index) k: u32) -> @builtin(position) vec4f { return vec4f(vec2f(f32(k & 1u), f32(k >> 1u)) * 4.0 - 1.0, 0.0, 1.0); }
 @fragment fn f(@builtin(position) at: vec4f) -> @location(0) vec4f { return unpack4x8unorm(shown[u32(at.y) * u32(u.size.x) + u32(at.x)]); }`;
 
-const PASSES = ['eye', 'deal', 'room', 'lay', 'sheet', 'stay', 'ink'] as const;
+const PASSES = ['eye', 'deal', 'room', 'lay', 'sheet', 'stay', 'sift', 'ink'] as const;
 type Name = (typeof PASSES)[number];
-type Sized = { w: number; h: number; cells: GpuBuffer; held: GpuBuffer; shown: GpuBuffer };
+type Sized = { w: number; h: number; cells: GpuBuffer; held: GpuBuffer; many: GpuBuffer; sifted: GpuBuffer; shown: GpuBuffer };
 
 export class WholeCard {
   /** What each part of the last picture took the card, in ms, where the browser tells and `timed` asks. */
@@ -275,7 +286,7 @@ export class WholeCard {
   private sized: Sized | null = null;
   /** The map's own dots as they lie at the card, and room for how many. */
   private sheet: { of: Sheet | null; off: string; room: number; at: GpuBuffer };
-  private groups: (Record<Name, object> & { show: object }) | null = null;
+  private groups: (Record<Name, object> & { show: object; inkSifted: object }) | null = null;
   private inked = '';
   private readonly fixed: { u: GpuBuffer; tables: GpuBuffer; list: GpuBuffer; listed: GpuBuffer; much: GpuBuffer };
   private readonly words = new ArrayBuffer(WORDS);
@@ -291,8 +302,8 @@ export class WholeCard {
     const mod = (label: string, code: string) => on.createShaderModule({ label, code });
     const sum = (label: string, code: string) => on.createComputePipelineAsync({ label, layout: 'auto', compute: { module: mod(label, code) } });
     const show = mod('show', SHOW);
-    const [eye, deal, room, lay, sheet, stay, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('sheet', SHEET), sum('stay', STAY), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
-    return new WholeCard(on, { eye, deal, room, lay, sheet, stay, ink, show: shows }, clock);
+    const [eye, deal, room, lay, sheet, stay, sift, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('sheet', SHEET), sum('stay', STAY), sum('sift', SIFT), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
+    return new WholeCard(on, { eye, deal, room, lay, sheet, stay, sift, ink, show: shows }, clock);
   }
   private constructor(private readonly on: GpuDevice, private readonly lines: Record<Name | 'show', GpuPipeline>, clock: boolean) {
     const B = BUFFER;
@@ -334,16 +345,18 @@ export class WholeCard {
     if (this.sized?.w === w && this.sized.h === h) return;
     this.sized?.cells.destroy();
     this.sized?.held.destroy();
+    this.sized?.many.destroy();
+    this.sized?.sifted.destroy();
     this.sized?.shown.destroy();
     for (const cart of this.carts.splice(0)) cart.destroy();
-    this.sized = { w, h, cells: this.buffer(w * h * CELL * 4, BUFFER.STORAGE | BUFFER.TO), held: this.buffer(w * h * 16, BUFFER.STORAGE), shown: this.buffer(w * h * 4, BUFFER.STORAGE | BUFFER.FROM) };
+    this.sized = { w, h, cells: this.buffer(w * h * CELL * 4, BUFFER.STORAGE | BUFFER.TO), held: this.buffer(w * h * 16, BUFFER.STORAGE), many: this.buffer(w * h * 4, BUFFER.STORAGE), sifted: this.buffer(w * h * 16, BUFFER.STORAGE), shown: this.buffer(w * h * 4, BUFFER.STORAGE | BUFFER.FROM) };
     this.groups = null;
     if (this.canvas !== null) Object.assign(this.canvas, { width: w, height: h });
   }
   private bind(s: Sized, m: NonNullable<WholeCard['matter']>): NonNullable<WholeCard['groups']> {
     const { u, tables, list, listed, much } = this.fixed;
     const group = (name: Name | 'show', ...what: GpuBuffer[]) => this.on.createBindGroup({ layout: this.lines[name].getBindGroupLayout(0), entries: what.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed, m.bunches), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), sheet: group('sheet', u, this.sheet.at, s.cells), stay: group('stay', u, s.cells, s.held), ink: group('ink', u, s.cells, tables, s.shown, s.held), show: group('show', u, s.shown) };
+    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed, m.bunches), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), sheet: group('sheet', u, this.sheet.at, s.cells), stay: group('stay', u, s.cells, s.held, s.many), sift: group('sift', u, s.held, s.many, s.sifted), ink: group('ink', u, s.cells, tables, s.shown, s.held), inkSifted: group('ink', u, s.cells, tables, s.shown, s.sifted), show: group('show', u, s.shown) };
   }
 
   /** What the card has to know of this picture. */
@@ -366,7 +379,7 @@ export class WholeCard {
     new Float32Array(this.words, 116).set([ease((0.34 - ask.left) / 0.29), ask.gain ?? 1, ask.sheet?.faces ? 1 : 0, ask.dark?.r ?? 0, ask.dark?.band ?? 1]);
     const darks = (ask.dark?.at ?? []).slice(0, MIDDLES);
     new Uint32Array(this.words, 136).set([darks.length]);
-    new Float32Array(this.words, 140).set([ask.kept ?? 0, ask.shift ?? 0]);
+    new Float32Array(this.words, 140).set([ask.kept ?? 0, ask.shift ?? 0, ask.sift ?? 0]);
     darks.forEach((p, i) => {
       const [x, y, z] = [0, 1, 2].map((c) => p[c] - at[c]);
       const Z = z * cosTurn - x * sinTurn;
@@ -404,11 +417,11 @@ export class WholeCard {
     const { groups } = this;
     const e = this.on.createCommandEncoder();
     const clock = this.timed ? this.queries : null;
-    const go = (name: Name, run: (c: GpuPass) => void): void => {
+    const go = (name: Name, run: (c: GpuPass) => void, group: object = groups[name]): void => {
       const n = PASSES.indexOf(name);
       const c = e.beginComputePass(clock === null ? {} : { timestampWrites: { querySet: clock.set, beginningOfPassWriteIndex: n * 2, endOfPassWriteIndex: n * 2 + 1 } });
       c.setPipeline(this.lines[name]);
-      c.setBindGroup(0, groups[name]);
+      c.setBindGroup(0, group);
       run(c);
       c.end();
     };
@@ -422,7 +435,9 @@ export class WholeCard {
     // (Asked even where there is none of it, so that the clock has all its parts.)
     go('sheet', (c) => sheet && (ask.maps ?? 0) > 0 && c.dispatchWorkgroups(Math.ceil(sheet.its.count / 256)));
     go('stay', (c) => c.dispatchWorkgroups(Math.ceil((s.w * s.h) / 256)));
-    go('ink', (c) => c.dispatchWorkgroups(Math.ceil(s.w / 8), Math.ceil(s.h / 8)));
+    const sifts = (ask.sift ?? 0) > 0;
+    go('sift', (c) => sifts && c.dispatchWorkgroups(Math.ceil(s.w / 8), Math.ceil(s.h / 8)));
+    go('ink', (c) => c.dispatchWorkgroups(Math.ceil(s.w / 8), Math.ceil(s.h / 8)), sifts ? groups.inkSifted : groups.ink);
     if (show && this.paper !== null) {
       const c = e.beginRenderPass({ colorAttachments: [{ view: this.paper.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
       c.setPipeline(this.lines.show);

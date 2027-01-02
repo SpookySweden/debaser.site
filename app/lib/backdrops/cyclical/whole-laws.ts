@@ -12,6 +12,8 @@ import type { Eye } from './whole-view';
  * one coming in by a fraction, so that nothing pops. The galaxies are the cloth's too, so many to a piece.
  */
 export const LAW = {
+  /** THE SAND OF FEW POINTS (`sifted` in `whole-grains.ts`): with so many points in a cell half of its light is sure; and where a line of cells holds so many times what the square about it does it is a thread, wholly so over so much more. */
+  sure: 8, thread: 1.8, threads5: 1.6,
   /** Galaxies to a cubic map width, everywhere as many as the map has on its sheet: 18,050 on a cut as thick as the map's own block (a twelfth of half a map). A sum. */
   many: 18050 / (0.5 * (0.5 / 12)),
   /** A piece's points while its threads can't be told apart: `fine` x (its width in cells) ** `bend` x (its gap / its distance), for the farther it is the more of them lie behind one another; at least, at most. `fine` is for a small card: about a million of them in a picture of 480 x 258 (measured). */
