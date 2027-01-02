@@ -21,7 +21,7 @@ export const isValley = (key: LandKey | null): key is ValleyKey => key !== null 
 /** So much of the sky's time has gone by, when so much has on the clock: THE VALLEY stands still, and so does its sky from the eighth minute on (left to run, its galaxy ends some minutes later, and the valley with it). */
 export const landTime = (key: LandKey | null | undefined, passed: number): number => (isValley(key ?? null) ? Math.min(passed, 480_000) : passed);
 export function landAsked(search: string): LandKey | null {
-  const valley = new URLSearchParams(search).get('valley'); if (valley !== null && VALLEY[valley] !== undefined) return VALLEY[valley];
+  const valley = new URLSearchParams(search).get('valley'); if (valley !== null && Object.hasOwn(VALLEY, valley)) return VALLEY[valley];
   const said = new URLSearchParams(search).get('land');
   return said === '1' ? 'card' : said === 'soft' ? 'soft' : null;
 }
