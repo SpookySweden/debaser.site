@@ -25,28 +25,46 @@ export const PAINT = {
   /** The map's own dots, as they run together far off. */
   dots: 1.15,
 };
-const INKS = [[88, 65, 168], [136, 69, 169], [191, 76, 161], [232, 86, 136], [255, 128, 110], [255, 240, 0], [250, 248, 242]] as const;
+type Inks = readonly (readonly [number, number, number])[];
+const INKS: Inks = [[88, 65, 168], [136, 69, 169], [191, 76, 161], [232, 86, 136], [255, 128, 110], [255, 240, 0], [250, 248, 242]];
+/** The same seven steps at its other ages: before any sun, only the goo; lit by its first suns, all of them young and blue; and old, when only small red ones are left. */
+const GREY: Inks = [[70, 72, 84], [92, 94, 106], [114, 116, 127], [136, 138, 148], [160, 162, 170], [184, 186, 192], [208, 210, 214]];
+const BLUE: Inks = [[44, 62, 128], [62, 88, 166], [84, 116, 198], [112, 146, 224], [148, 178, 242], [192, 212, 252], [244, 248, 255]];
+const RED: Inks = [[74, 34, 84], [112, 38, 84], [156, 46, 78], [200, 62, 66], [232, 96, 62], [248, 150, 80], [255, 206, 148]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** The scale as a table: 256 steps of ink. */
-const INK = new Float32Array(257 * 3);
-for (let i = 0; i <= 256; i += 1) {
-  const v = (i / 256) * 6;
+/** The scales as tables: 256 steps of ink. */
+const tabled = (inks: Inks): Float32Array => Float32Array.from({ length: 257 * 3 }, (_, n) => {
+  const v = (Math.floor(n / 3) / 256) * 6;
   const k = Math.min(5, Math.floor(v));
-  for (let c = 0; c < 3; c += 1) INK[i * 3 + c] = INKS[k][c] + (INKS[k + 1][c] - INKS[k][c]) * (v - k);
-}
+  return inks[k][n % 3] + (inks[k + 1][n % 3] - inks[k][n % 3]) * (v - k);
+});
+const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
 /**
- * THE HOUR IN IT: gold and white are the light of suns. Before the first of them burn, and again as the last go out, the thickest matter is no more than a dull rose, and all of it is dimmer. `lit`: how strongly the universe burns now, against its best.
+ * THE HOUR IN IT. `lit`: how strongly the universe burns now, against its best: with less, all of it is dimmer, and the thickest matter duller. `left`: how much of what it had to burn is left (POTENTIAL, as the corner says it), and by that its colour: grey
+ * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
  */
 const HOUR = { ink: 0.5, light: 0.62 };
-/** So many steps of `lit` are told apart. */
-const LITS = 48;
-const inksAt = (lit: number): Uint32Array => Uint32Array.from({ length: 257 }, (_, i) => {
-  const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
-  const by = HOUR.light + (1 - HOUR.light) * lit;
-  return Math.round(INK[k] * by) | (Math.round(INK[k + 1] * by) << 8) | (Math.round(INK[k + 2] * by) << 16);
-});
+/** So many steps of both are told apart. */
+const LITS = 64;
+const inksAt = (lit: number, left: number): Uint32Array => {
+  const soft = (from: number, to: number): number => {
+    const t = clamp((left - from) / (to - from));
+    return t * t * (3 - 2 * t);
+  };
+  const [burned, grown, old] = [soft(1, 0.97), soft(0.95, 0.72), soft(0.42, 0.12)];
+  return Uint32Array.from({ length: 257 }, (_, i) => {
+    const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
+    const by = HOUR.light + (1 - HOUR.light) * lit;
+    const of = (c: number): number => {
+      const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
+      const aged = lived + (INK_RED[k + c] - lived) * old;
+      return Math.round((INK_GREY[k + c] + (aged - INK_GREY[k + c]) * burned) * by);
+    };
+    return of(0) | (of(1) << 8) | (of(2) << 16);
+  });
+};
 /** A logarithm to two good to a hundredth, read from how the number is kept. */
 const F = new Float32Array(1);
 const I = new Int32Array(F.buffer);
@@ -80,7 +98,7 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
   return out;
 }
 
-export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, 0 to 1. */ lit: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
+export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How strongly the universe burns now, and how much it has left to burn, 0 to 1. */ lit: number; left: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
 
 const LIGHT = new Float32Array(256);
 /** (Asked again only by a bench that tries another scale.) */
@@ -197,9 +215,9 @@ function about(a: Float32Array, w: number, h: number): Float32Array {
 }
 
 /** What was gathered as light and ink, on the ground. (Held against the kernel, as `layPlain` is.) */
-export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: number, by: number, light: number, ground: readonly number[], lit = 1): void {
+export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: number, by: number, light: number, ground: readonly number[], lit = 1, left = 0.6): void {
   const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
-  const inks = inksAt(lit);
+  const inks = inksAt(lit, left);
   const round = about(cells, w, h);
   const [r, g, b] = ground;
   const bare = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
@@ -222,13 +240,13 @@ export function tonePlain(cells: Float32Array, to: Uint32Array, w: number, h: nu
   }
 }
 /** How the kernel is asked for it: the order of `Tone` in lay.c. */
-function tone(p: Picture, count: number, per: number, light: number, ground: readonly number[], lit: number): void {
+function tone(p: Picture, count: number, per: number, light: number, ground: readonly number[], lit: number, left: number): void {
   const { front, kernel, w, h } = p;
   const by = (count / Math.max(1, front.laid)) * (per / PAINT.per) ** 2;
-  if (kernel === null) return tonePlain(front.cells, p.web, w, h, by, light, ground, lit);
+  if (kernel === null) return tonePlain(front.cells, p.web, w, h, by, light, ground, lit, left);
   const { memory, ask, ink, run, across, to } = kernel;
   const { thin, top, floor, hairs, cold, warm, tones } = PAINT;
-  new Uint32Array(memory.buffer, ink, 257).set(inksAt(lit));
+  new Uint32Array(memory.buffer, ink, 257).set(inksAt(lit, left));
   new Int32Array(memory.buffer, ask, 7).set([front.at, ink, run, across, to, w, h]);
   new Float32Array(memory.buffer, ask + 28, 12).set([by, thin, 1 / (top - thin), floor, hairs, warm, cold, tones, light, ...ground]);
   kernel.tone(ask);
@@ -239,7 +257,7 @@ let over = new Float32Array(0);
 export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, ask: Ask): void {
   const { body, eye, still, light, sheet, maps } = ask;
   const ground = ask.ground.map((v) => Math.floor(v));
-  const lit = Math.round(clamp(ask.lit) * LITS) / LITS;
+  const [lit, left] = [ask.lit, ask.left].map((v) => Math.round(clamp(v) * LITS) / LITS);
   const cells = w * h;
   if (p.w !== w || p.h !== h || (body !== null && p.body !== body)) {
     // (The points go over into the kernel's room, and are kept there alone.)
@@ -273,8 +291,8 @@ export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, as
         p.toned = '';
       }
     }
-    const toned = `${of} ${light} ${lit} ${ground.join()} ${p.front.laid}`;
-    if (toned !== p.toned || still) tone(p, body.count, eye.per, light, ground, lit);
+    const toned = `${of} ${light} ${lit} ${left} ${ground.join()} ${p.front.laid}`;
+    if (toned !== p.toned || still) tone(p, body.count, eye.per, light, ground, lit, left);
     p.toned = toned;
     pixels.set(p.web);
   } else {

@@ -2,6 +2,7 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-wheel';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
+import { WIDTH, widthAt } from './cosmology';
 import type { OmegaState } from './dive';
 import { H, movesAt, W } from './rails';
 import { charted, fitBox, SURVEY_ACTION } from './survey';
@@ -172,6 +173,9 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 const BEST = 0.8;
 const litAt = (state: OmegaState): number => Math.min(1, Math.sqrt(Math.max(0, state.cosmos.rails.frictionNow) / BEST));
 
+/** How wide the universe is now, against its widest. In steps, so that where one stands the picture can come to rest. */
+const wideAt = (state: OmegaState): number => Math.round((widthAt(state.cosmos.rails.f) / WIDTH.widest) * 400) / 400;
+
 /** What the whole hangs in: the dark of the site's darkest ground. */
 const DARK = [3, 7, 5] as const;
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -198,7 +202,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const dark = ease(k / Math.log(1.35));
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
-  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h, freeOf(env)), layer: layerAt(k), lit: litAt(state), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h, freeOf(env), wideAt(state)), layer: layerAt(k), lit: litAt(state), left: state.cosmos.rails.potentialLeft, light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);

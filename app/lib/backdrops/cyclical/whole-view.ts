@@ -38,10 +38,11 @@ export type Free = { mid: number; high: number };
 /** What the painter needs: a place `p` stands `d = far + (p - at)·ahead` before the eye, and `per * far / d` cells to a map width across. */
 export type Eye = { at: readonly [number, number]; cosTurn: number; sinTurn: number; cosTip: number; sinTip: number; far: number; per: number };
 /** `free`: what the bars right across the window leave of its height: the shape hangs in the middle of that, and fills it. */
-export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h / 2, high: h }): Eye {
+/** `wide`: how wide the universe is at this moment against its widest (`widthAt`): the map is always fitted to the window, whatever it measures; from outside one sees it grow, and draw in again. */
+export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h / 2, high: h }, wide = 1): Eye {
   const far = farOf(chart.per, free.high);
-  const per = chart.per * Math.exp(-pose.k);
   const t = ease((pose.k / far - 0.3) / 0.7);
+  const per = chart.per * Math.exp(-pose.k) * (1 + (wide - 1) * t);
   const turn = pose.turn + VIEW.turn * t;
   const tip = Math.max(-1.45, Math.min(1.45, pose.tip + VIEW.tip * t));
   // (What one looks at goes from the window's own middle to the body's.)

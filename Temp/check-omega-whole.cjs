@@ -77,7 +77,7 @@ claim('sheet', () => {
   const sheet = X.sheetOf(map.slice(), chart, w, h, ground);
   assert.ok(sheet.count > 2000, `only ${sheet.count} lit cells on the map`);
   const got = new Uint32Array(w * h);
-  X.laidOn(X.newPicture(), got, w, h, { body: null, grown: 0.1, eye: V.eyeOf(chart, V.newPose(), h), layer: 0.03, light: 0, lit: 1, maps: 1, sheet, ground: [0, 8, 16].map((k) => (ground >>> k) & 255), still: false });
+  X.laidOn(X.newPicture(), got, w, h, { body: null, grown: 0.1, eye: V.eyeOf(chart, V.newPose(), h), layer: 0.03, light: 0, lit: 1, left: 0.6, maps: 1, sheet, ground: [0, 8, 16].map((k) => (ground >>> k) & 255), still: false });
   const want = map.map((v) => (v === 0 ? ground : v));
   assert.equal(count(want, got), 0, 'the map carried out is not the map, cell for cell');
 });
@@ -130,7 +130,7 @@ claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
   for (const k of [0.15, V.farOf(chart.per, h)]) {
     // (A moment that is no half between two: there a thickness stands on the edge between two steps, and single numbers and double ones round it each their own way.)
-    const ask = { body: { ...body }, grown: 0.157, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    const ask = { body: { ...body }, grown: 0.157, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, left: 0.6, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
     assert.notEqual(p.kernel, null, 'there is no kernel');
