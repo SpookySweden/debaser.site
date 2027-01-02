@@ -16,7 +16,8 @@ function worlds(g) { const out = []; g.systems.forEach((s, k) => { if (g.sb.how[
 const shift = (g, dt) => { g.t += dt; g.simT += dt; };
 const first = Math.floor((began - C.CYCLE_EPOCH) / len), n0 = C.cycleAt(began, minutes).n;
 console.log(`pace ${W.ONE_TIME.on ? 'onetime' : 'plain'}; now ${new Date(began).toISOString()}, universe ${n0} (${first})`);
-const ms0 = C.CYCLE_EPOCH + (n0 + 0.4) * len < began ? C.CYCLE_EPOCH + (n0 + 1.4) * len : C.CYCLE_EPOCH + (n0 + 0.4) * len, web = into(ms0, -1), places = Array.from({ length: web.matter.n }, (_, d) => (web.state.cosmos.rails.matterIn[d] === 1 ? null : S.dotAt(web.state.cosmos, d, ENV)));
+// (--ahead 0, 1, 2...: this many universes on.)
+const ms0 = C.CYCLE_EPOCH + (n0 + 1.35 + Number(opt('ahead', 0))) * len, web = into(ms0, -1), places = Array.from({ length: web.matter.n }, (_, d) => (web.state.cosmos.rails.matterIn[d] === 1 ? null : S.dotAt(web.state.cosmos, d, ENV)));
 const shown = places.map((_, d) => d).filter((d) => { const p = places[d]; return p !== null && p.x > 120 && p.x < 480 && p.y > 80 && p.y < 226 && places.every((q, e) => e === d || q === null || Math.hypot(p.x - q.x, p.y - q.y) > 6); });
 console.log(`${shown.length} galaxies to point at, of ${places.filter((p) => p !== null).length} of ${web.matter.n}; ${JSON.stringify(places.find((p) => p !== null))}`);
 let asked = 0; for (const [nth, d] of shown.entries()) { if (nth % Number(opt('of', 1)) !== Number(opt('share', 0))) continue; if (asked >= most || Date.now() - began > 200_000) break; const it = into(ms0, d); if (it === null) continue; asked += 1; const g = it.galaxy, all = worlds(g), rate = (k) => ST.orbitTime(g, k, 1) - ST.orbitTime(g, k, 0);
