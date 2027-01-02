@@ -24,7 +24,7 @@ const PLANTS = {
   'its hour stands still meanwhile': ['through-journey.ts', '  way.own = ownHour(way, values);\n  const all = allBack(way);\n  // (A', '  const all = allBack(way);\n  // (A', /AGAIN/],
   'turned another way': ['through-journey.ts', 'turn: way.road.turn, tip: way.road.tip', 'turn: way.road.turn + 1, tip: way.road.tip', /UP/],
   'the pin is lost': ['through-journey.ts', 'whole: true, pin: PINNED.by }', 'whole: true, pin: null }', /KEPT/],
-  'home then, not now': ['through-journey.ts', "if (name === SURVEY_ACTION || name === 'wide') stopAgain(state, way);", '', /HOME/],
+  'home in the other line': ['through-journey.ts', '  THROUGH.line = 0;\n  PINNED.by = way.pin;\n', '  PINNED.by = way.pin;\n', /HOME/],
   'it says nothing': ['through-journey.ts', 'had.push({ id: THROUGH_ON', '[].push({ id: THROUGH_ON', /WORDS/],
   'from anywhere': ['through-journey.ts', "if (!OUTWARD.has(name) || THROUGH.line !== 0 || !standsWhole(state, env)) return", "if (!OUTWARD.has(name) || THROUGH.line !== 0 || outOf(state)?.road == null) return", /OFF/],
 };
