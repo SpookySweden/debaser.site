@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dyeFor, useSketch } from '../../lib/door/try-store';
+import AppleSongLink from '../AppleSongLink';
+import { dyeFor } from '../../lib/door/try-store';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { lookUpPictures, lookUpSongs, mayAsk, READY, stillOf, type Found, type Look } from '../../lib/door/lookup';
 import type { Picture, Song } from '../../lib/door/try-store';
@@ -145,8 +146,6 @@ export function FaceLookUp({ taken, onTake }: { taken: Picture | null; onTake: (
 
 export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (song: Song) => void }) {
   const { asked, field } = useWords('song');
-  // What is kept on a profile is played there for its own sake: with accounts behind the door only songs that are free for that.
-  const shelfOnly = useSketch().which === 'real';
   const answer = useLookUp(asked, () => (mayAsk(asked) ? lookUpSongs(asked) : Promise.resolve({ things: [], from: '' })));
   const things = useHad(asked, answer?.things, taken, sameSong);
   const heard = useHeard();
@@ -158,7 +157,7 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
   };
   return (
     <div className="door-look door-look-songs">
-      {shelfOnly ? null : field}
+      {field}
       <Things
         asked={asked}
         waiting={answer === null || answer.key !== asked}
@@ -186,19 +185,9 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
       />
       <div className="door-look-from door-look-apple">
         <span>{answer?.from ?? ''}</span>
-        {taken === null ? null : <AtApple song={taken} />}
+        {taken === null ? null : <AppleSongLink src={taken.hear} title={taken.title} className="door-word door-apple" />}
       </div>
     </div>
-  );
-}
-
-/** The way to a song's own page at Apple, under Apple's own badge, as it asks wherever half a minute of one is heard. */
-export function AtApple({ song }: { song: Song }) {
-  return song.page === undefined ? null : (
-    <a className="door-apple" href={song.page} target="_blank" rel="noreferrer" data-door-apple data-explain="Opens this song at Apple Music, in a new tab.">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us" alt={`Listen to ${song.title} on Apple Music`} draggable={false} referrerPolicy="no-referrer" />
-    </a>
   );
 }
 

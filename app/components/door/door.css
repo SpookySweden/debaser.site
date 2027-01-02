@@ -494,11 +494,6 @@
   min-height: var(--spacing-tap);
 }
 
-.door-apple img {
-  width: auto;
-  height: 2.25rem;
-}
-
 .door-things {
   flex: 1;
   min-height: 0;

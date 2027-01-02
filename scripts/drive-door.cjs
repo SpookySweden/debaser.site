@@ -111,15 +111,14 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
   await found(page);
   await sleep(wait * 2);
   await shot('3-song-shelf');
-  // (With accounts behind it there is our own shelf and no search.)
-  if (TRY !== 'real') {
-    await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
-    await sleep(700);
-    await found(page);
-  }
+  await page.locator('[data-door-look]').pressSequentially('space oddity', { delay: typing });
+  await sleep(700);
+  await found(page);
   await press(page, '[data-door-thing="1"]');
   await sleep(wait * 6);
   await shot('3-song');
+  const way = page.locator('.door [data-apple-song]');
+  ok('the chosen song has its link to Apple, a thumb high', /^https:\/\/music\.apple\.com\/gb\/song\/\d+$/.test((await way.getAttribute('href').catch(() => '')) ?? '') && ((await way.boundingBox())?.height ?? 0) >= 43.5, await way.getAttribute('href').catch(() => 'none'));
   await press(page, '[data-door-go]');
   await sleep(wait * 4);
   await shot('4-key');
@@ -128,8 +127,6 @@ async function walkIn(page, shot, wait = 350, typing = 40) {
 const PARTS = {
   async realdesk(browser) {
     const { page } = await desk(browser);
-    let asked = 0;
-    page.on('request', (request) => (request.url().includes('itunes.apple.com') ? (asked += 1) : undefined));
     await page.goto(`${BASE}/forum?try=real`, { waitUntil: 'domcontentloaded' }).catch(() => null);
     await door(page);
     await sleep(2500);
@@ -143,7 +140,6 @@ const PARTS = {
       const seen = await large(page);
       ok(`${name}: large, and several whole at a glance`, seen.width >= 220 && seen.whole >= 3, JSON.stringify(seen));
     });
-    ok('no search for songs, and Apple is not asked', asked === 0);
     await press(page, '[data-door-by-mail]');
     await page.fill('[data-door-ask="mail"]', 'mara@example.com');
     await page.fill('[data-door-ask="password"]', 'a made-up one');
@@ -160,6 +156,7 @@ const PARTS = {
     const own = await page.locator('[data-door-person="me"]').innerText();
     ok('the name and the song are on it', /MARA/.test(own) && (await page.locator('[data-door-person="me"] [data-door-play]').count()) === 1, own.replace(/\n/g, ' ').slice(0, 200));
     await dress(page, (name) => look(page, name));
+    await appleOnPages(page, (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }), '');
     await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
     await sleep(3000);
     ok('back in the forum nothing is asked', !(await standing(page)));
@@ -734,6 +731,7 @@ const PARTS = {
     await dress(page, async () => undefined, 700);
     await sleep(1500);
     const changed = await profile('MARA');
+    await appleOnPages(page, go, '/m/disc');
     ok('a change on one’s own page is kept on the profile', changed.avatar.versions.length === 2 && changed.song.versions.length === 2 && changed.status === 'here for the trams', `${changed.avatar.versions.length} pictures, ${changed.song.versions.length} songs, ${changed.status}`);
     await look(page, 'own-changed');
     await go('/m/disc');
@@ -760,7 +758,7 @@ const PARTS = {
     ok('the right one, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
     await sleep(1500);
     const again = await profile('MARA');
-    ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 2, 'here for the trams']));
+    ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 3, 'here for the trams']));
 
     if (DB !== undefined) {
       // A museum's picture comes through this site's own picture maker: it is kept in the storage like the others, not by that address.
@@ -809,6 +807,36 @@ const PARTS = {
     ok('MEDIA by its address asks nothing', !(await standing(page)));
   },
 };
+
+/** A song from Apple, put on one's own page by a search: its link is there, and on the whole page too, where it waits for a touch. */
+async function appleOnPages(page, go, before) {
+  await press(page, '[data-door-change="song"]');
+  await found(page);
+  await page.locator('.door-sheet [data-door-look]').fill('blue monday');
+  await sleep(900);
+  await found(page);
+  await press(page, '.door-sheet [data-door-thing="1"]');
+  await sleep(1500);
+  await press(page, '[data-door-shut]');
+  await sleep(2500);
+  const link = page.locator('[data-door-person="me"] [data-apple-song]');
+  ok('on one’s own page the song has its link to Apple', (await link.count()) === 1 && ((await link.boundingBox())?.height ?? 0) >= 43.5, await link.getAttribute('href').catch(() => 'none'));
+  await link.scrollIntoViewIfNeeded().catch(() => undefined);
+  await look(page, 'own-apple');
+  const whole = await page.locator('[data-door-whole]').getAttribute('href');
+  await go(whole);
+  const there = page.locator('[data-profile-song-key] ~ [data-apple-song]');
+  ok('and on their whole page', (await until(async () => (await there.count()) > 0, 60000)) === true, whole);
+  await there.first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await sleep(800);
+  await look(page, 'whole-apple');
+  ok('where it plays at a touch', (await page.locator('[data-profile-song-key]').first().getAttribute('data-profile-song-key')) === 'play');
+  await page.locator('[data-profile-song-key]').first().click();
+  ok('and it does play', (await until(async () => (await page.locator('[data-profile-song-key="pause"]').count()) > 0, 15000)) === true);
+  await go(before === '' ? '/profile/me' : `${before}/you`);
+  await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
+  await sleep(1500);
+}
 
 /** One's own page afterwards: another face by the same look-up, a line of one's own, another song. */
 async function dress(page, shot, wait = 350) {

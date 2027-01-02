@@ -76,6 +76,14 @@ test('with accounts behind it: only an account made just now and still bare is f
   assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, avatar: { versions: [{}] } }, now), false, 'one with a picture');
   assert.equal(keep.isNew('2027-01-02T11:59:00Z', { ...bare, song: { versions: [{}] } }, now), false, 'one with a song');
 });
+test('a song from Apple carries the way to itself, and only Apple’s does', () => {
+  const { withAppleSong, appleSongPage } = require(path.join(OUT, 'lib', 'audio', 'apple-song.js'));
+  const sound = 'https://audio-ssl.itunes.apple.com/itunes-assets/x/y.m4a';
+  assert.equal(appleSongPage(withAppleSong(sound, 1039800298)), 'https://music.apple.com/gb/song/1039800298');
+  assert.equal(appleSongPage(sound), null);
+  assert.equal(withAppleSong(sound, undefined), sound);
+  for (const other of [null, 'https://x.example/a.mp3#apple=5', 'https://itunes.apple.com.x.example/a#apple=5', `${sound}#apple=javascript:1`]) assert.equal(appleSongPage(other), null, String(other));
+});
 test('a tab that refuses a large picture holds everything else, and says that the picture is gone', () => {
   const put = global.window.sessionStorage.setItem;
   const load = () => { delete require.cache[require.resolve(STORE)]; return require(STORE); };

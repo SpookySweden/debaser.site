@@ -5,7 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
-import { AtApple, SongCover } from './LookUp';
+import AppleSongLink from '../AppleSongLink';
+import { SongCover } from './LookUp';
 import { goDeck } from '../../lib/disc/route';
 import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
 
@@ -138,9 +139,8 @@ export function SongOf({ song }: { song: Song }) {
       <p>
         <strong>{song.title}</strong>
         <span>{song.credit}</span>
-        {song.page === undefined ? null : <span>Heard by courtesy of iTunes</span>}
       </p>
-      <AtApple song={song} />
+      <AppleSongLink src={song.hear} title={song.title} className="door-word door-apple" />
     </div>
   );
 }

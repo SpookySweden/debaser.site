@@ -14,7 +14,8 @@ import {
 import type { ProfileCommentKind, ProfileRepository, PublicProfile } from '../lib/profile/types';
 import { canCommentOnProfile } from '../lib/profile/visibility';
 import { HYPER_LABEL, HYPER_MARK, HYPER_STRIP, HYPER_TEXT } from '../lib/ui/hypertext';
-import { PLATE_MEDIUM } from '../lib/ui/controls';
+import { PLATE_LINK, PLATE_MEDIUM } from '../lib/ui/controls';
+import AppleSongLink from './AppleSongLink';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import PopoutWindow from './PopoutWindow';
 import ProfileAvatar from './ProfileAvatar';
@@ -171,6 +172,7 @@ function AspectPreview({
           >
             {playing ? '[ ❚❚ PAUSE ]' : '[ ▶ PLAY ]'}
           </button>
+          <AppleSongLink src={shown.src} title={shown.title} className={PLATE_LINK} />
         </>
       ) : (
         <p className="w-56 text-label font-bold text-ink">{ASPECT_NOTE[aspect]}</p>

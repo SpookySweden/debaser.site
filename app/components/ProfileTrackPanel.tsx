@@ -4,8 +4,9 @@ import { profileContext } from '../lib/audio/track-context';
 import { elementAsTrack } from '../lib/audio/profile-track';
 import type { ProfileElement } from '../lib/profile/elements';
 import type { PublicProfile } from '../lib/profile/types';
-import { PLATE, PLATE_MAIN, PLATE_MEDIUM, PLATE_PRESSED } from '../lib/ui/controls';
+import { PLATE, PLATE_LINK, PLATE_MAIN, PLATE_MEDIUM, PLATE_PRESSED } from '../lib/ui/controls';
 import { setAutoplayChoice, type ProfileAutoplay } from '../lib/profile/use-profile-autoplay';
+import AppleSongLink from './AppleSongLink';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { explain } from '../lib/ui/explain';
 
@@ -74,6 +75,7 @@ export default function ProfileTrackPanel({ profile, element, owner, autoplay }:
           >
             {playing ? '[ ❚❚ PAUSE ]' : glow ? '[ ▶ PLAY THEIR SONG ]' : '[ ▶ PLAY ]'}
           </button>
+          <AppleSongLink src={element.src} title={element.title} className={PLATE_LINK} />
         </div>
       )}
 
