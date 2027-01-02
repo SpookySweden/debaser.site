@@ -63,10 +63,16 @@ export default function DoorStage({ pathname, way }: { pathname: string; way: Wa
   const own = phone ? '/m/disc/you' : '/profile/me';
   const onOwn = pathname === own;
   const deck = pathname === '/m/disc';
+  // Done with the walk one is on one's own page; whoever was in the middle of something is back at that.
+  const onIn = () => {
+    if (what !== null && what !== '') return;
+    if (phone) goDisc('/you');
+    else router.push(own);
+  };
 
   return (
     <div ref={box} className="door-root" data-door-try={which ?? undefined} data-door-phone={phone || undefined}>
-      {stands ? which === 'a' ? <DoorA phone={phone} onAway={onAway} /> : <DoorB phone={phone} onAway={onAway} /> : null}
+      {stands ? which === 'a' ? <DoorA phone={phone} onAway={onAway} onIn={onIn} /> : <DoorB phone={phone} onAway={onAway} onIn={onIn} /> : null}
       {folded ? <Folded end={endOf(pathname)} onAsk={() => void askWho('')} /> : null}
       {me !== null && then !== null ? (
         <p className="door-then" role="status" data-door-then>

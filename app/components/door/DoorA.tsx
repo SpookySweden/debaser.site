@@ -43,7 +43,7 @@ function restOf(step: Step, w: number, h: number, panel: number): Lies {
   return low ? { x: w / 2, y: -90, R: 80 } : { x: w / 2, y: HEAD + 90, R: 80 };
 }
 
-export default function DoorA({ phone, onAway }: { phone: boolean; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
+export default function DoorA({ phone, onAway, onIn }: { phone: boolean; /** The last step is done. */ onIn: () => void; /** Back to the page one was reading, where there is one. */ onAway?: () => void }) {
   const { draft, step, name, taken, ready, at, on } = useWalk();
   const over = useStepBack(at, onAway !== undefined);
   const lately = useLately();
@@ -131,7 +131,11 @@ export default function DoorA({ phone, onAway }: { phone: boolean; /** Back to t
     over();
     setGoing(true);
     gone.current = performance.now();
-    window.setTimeout(() => comeIn(), stillAsked() ? 20 : IN_MS);
+    // (Never at once: the walk's own step back has to be gone first.)
+    window.setTimeout(() => {
+      comeIn();
+      onIn();
+    }, stillAsked() ? 200 : IN_MS);
   };
 
   return (
