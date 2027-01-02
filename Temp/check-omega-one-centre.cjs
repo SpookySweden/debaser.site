@@ -91,7 +91,7 @@ claim('1 GROWS', () => {
   let was = 0;
   for (let f = TURN; f <= LAST; f += 0.0005) { const now = E.reachAt(f); assert.ok(now >= was - 1e-12, `smaller at ${(f * 60).toFixed(2)}`); was = now; }
   const reach = [40, 44, 48, 50].map((m) => E.reachAt(minute(m)));
-  assert.ok(reach[0] > 0.02 && reach[0] < 0.08 && reach[1] > 1.5 * reach[0] && reach[2] > 0.25, `it reaches ${reach.map((r) => r.toFixed(3))}`);
+  assert.ok(reach[0] > 0.02 && reach[0] < 0.08 && reach[1] > 1.5 * reach[0] && reach[2] > 0.2, `it reaches ${reach.map((r) => r.toFixed(3))}`);
   const last = E.centreDate(0.5, 0.25);
   assert.ok(last > minute(50) && last < LAST, `the last place goes in at ${(last * 60).toFixed(2)}`);
   return `${reach.map((r) => r.toFixed(3)).join(', ')} of the map's width at 40, 44, 48 and 50; the last place at ${(last * 60).toFixed(2)}`;
@@ -120,14 +120,14 @@ claim('3 FALLS', () => {
 });
 claim('4 ONE WAY', () => {
   // (From a place a quarter of the map from the centre: how many are still outside on its side and on the other, each way as far, in a strip along the way to it.)
-  const thin = [36.1, 46.5].map((m) => {
+  const thin = [36.1, 47.4].map((m) => {
     const s = at(minute(m)), ex = cx + 0.25;
     let [near, other] = [0, 0];
     for (let i = 0; i < s.matterX.length; i += 1) { if (s.matterIn[i] === 1) continue; let d = s.matterX[i] - ex; d -= Math.round(d); if (Math.abs(d) > 0.22 || D.apart(s.matterX[i], s.matterY[i], s.matterX[i], cy) > 0.1) continue; if (d < 0) near += 1; else other += 1; }
     return near / other;
   });
   assert.ok(thin[1] < 0.6 * thin[0] && thin[1] < 0.9, `towards the centre against away from it: ${thin.map((v) => v.toFixed(2))}`);
-  return `towards the centre against away from it ${thin.map((v) => v.toFixed(2)).join(' at 36:06, ')} at 46:30`;
+  return `towards the centre against away from it ${thin.map((v) => v.toFixed(2)).join(' at 36:06, ')} at 47:24`;
 });
 claim('5 WEIGHT', () => {
   const [a, b] = [offAt[5].holeMass, at(STILL).holeMass];

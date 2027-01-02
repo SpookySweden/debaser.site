@@ -13,8 +13,8 @@ import { H, W, type Cycle, type HolePlaces, type RailState } from './rails';
  * `gatherBand` before the web is drawn says which galaxies the web leaves to it (`BANDED`); `paintBand` after. Pure: no clock, no random (`luck` is seeded by the galaxy).
  */
 
-/** How wide the way in is, in map widths: it grows with the dark, up to `most`; and it is never more than `left` of the way from the edge to the last place, so that what is left stays lit to the end. */
-const WIDE = { from: 0.022, by: 0.36, most: 0.115, left: 0.42 };
+/** How wide the way in is, in map widths: it grows with the dark, up to `most`; and it is never more than `left` of the way from the edge to the last place, so that the inner part of what is left stays as it was to the end, with every step before it in its order. */
+const WIDE = { from: 0.03, by: 0.62, most: 0.19, left: 0.62 };
 /** Where together is counted: squares of the map. */
 const [GW, GH] = [200, 100];
 let counts = new Float32Array(GW * GH);
@@ -25,15 +25,8 @@ export let BANDED: Uint8Array | null = null;
 let flags = new Uint8Array(0);
 /** Those in it: which, how far through, how strong the flare may be there, which way is out. */
 let [which, steps, flares, outX, outY] = [new Int32Array(0), new Float32Array(0), new Float32Array(0), new Float32Array(0), new Float32Array(0)];
-/** (And how warm the last light makes each.) */
-let warms = new Float32Array(0);
 let many = 0;
 
-/**
- * THE LAST LIGHT: once the dark has come round and there is only an island left, all of it is pulled from every side, and warms: the more the nearer to the edge, by how far the dark has come (map widths). So the last
- * there is to see is the brightest. `most`: how far towards gold.
- */
-const ISLE = { from: 0.34, to: 0.47, most: 1 };
 /** Where in the band the flare is. */
 const flareAt = (s: number): number => soft((s + 0.2) / 0.2) * (1 - soft((s - 0.13) / 0.11));
 
@@ -49,13 +42,10 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
   if (flags.length !== n) {
     flags = new Uint8Array(n);
     [which, steps, flares, outX, outY] = [new Int32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
-    warms = new Float32Array(n);
   } else flags.fill(0);
   counts.fill(0);
   const wide = Math.max(0.006, Math.min(WIDE.most, WIDE.from + WIDE.by * reach, WIDE.left * (Math.hypot(W / 2, H / 2) - reach)));
-  const isle = ISLE.most * soft((reach - ISLE.from) / (ISLE.to - ISLE.from));
-  const last = Math.hypot(W / 2, H / 2);
-  const far = isle > 0 ? last + 1 : reach + wide * 1.32;
+  const far = reach + wide * 1.32;
   const { matterX, matterY, matterIn } = rails;
   for (let i = 0; i < n; i += 1) {
     if (matterIn[i] === 1) continue;
@@ -71,12 +61,10 @@ export function gatherBand(cycle: Cycle & HolePlaces, rails: RailState): void {
     const own = BAND_OUT.own * (luck(i, 2) - 0.5);
     const s = 1 - (d - reach) / wide;
     const flare = Math.max(flareAt(s + own), 0);
-    const warm = isle > 0 ? isle * (1 - 0.4 * c01((d - reach) / Math.max(0.01, last - reach))) * (0.7 + 0.3 * luck(i, 9)) : 0;
-    if (!(s + own > BAND_OUT.long) && !(flare > 0) && !(warm > 0.02)) continue;
+    if (!(s + own > BAND_OUT.long) && !(flare > 0)) continue;
     flags[i] = 1;
     which[many] = i;
     steps[many] = Math.max(-0.3, Math.min(1, s + own));
-    warms[many] = warm;
     flares[many] = flare;
     outX[many] = d > 0 ? dx / d : 1;
     outY[many] = d > 0 ? dy / d : 0;
@@ -147,7 +135,7 @@ export function paintBand(pixels: Uint32Array, w: number, h: number, { s: per, o
     const long = soft((s - L) / 0.14);
     const red = soft((s - R) / 0.1);
     const dull = soft((s - D) / 0.09);
-    const hot = Math.max(flares[n] * BAND_OUT.flare * soft((together - 0.5) / 2.2), warms[n] * (1 - red));
+    const hot = flares[n] * BAND_OUT.flare * soft((together - 0.5) / 2.2);
     const fresh = ink(i);
     const heated = hot > 0 ? mix(fresh, HEAT[Math.round(64 * Math.min(1, 0.4 + 0.6 * hot * (0.85 + 0.15 * luck(i, 8))))], Math.min(1, 2 * hot)) : fresh;
     const colour = mix(mix(heated, RED, 0.94 * red), DULL, dull);
@@ -158,13 +146,6 @@ export function paintBand(pixels: Uint32Array, w: number, h: number, { s: per, o
     if (hot > 0.35 && luck(i, 12) < hot) {
       lay(x + 1, y, colour, 1);
       lay(x, y + 1, colour, 0.8);
-    }
-    // (The last there are burn larger: a few cells each, whole ones.)
-    if (warms[n] > 0.5 && red < 0.5) {
-      lay(x + 1, y, colour, 1);
-      lay(x, y + 1, colour, 1);
-      lay(x + 1, y + 1, colour, 0.9);
-      if (luck(i, 13) < (warms[n] - 0.5) * 2) for (const [dx, dy] of [[-1, 0], [2, 1], [0, -1], [1, 2]]) lay(x + dx, y + dy, colour, 0.6);
     }
   }
 }
