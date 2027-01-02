@@ -321,7 +321,14 @@ export function SubsKey({
 
   if (tracks.length === 0) {
     if (burnedIn === null) {
-      return inPlayer && source?.subtitlesKnown !== true ? (
+      // The server's player listed this film's subtitles and there are none: said, so nobody goes looking.
+      if (source?.subtitlesKnown === true)
+        return (
+          <span className="shrink-0" data-watch-subs="none" title="This film has no subtitles" {...explain('This film on the server has no subtitles.')}>
+            SUBS: NONE
+          </span>
+        );
+      return inPlayer ? (
         <span className="shrink-0" data-watch-subs="in-player" title="Subtitles are in the video's own player" {...explain('This video\'s own player switches its subtitles, if this video has them.', 'The site can\'t switch them there, so use the player\'s own controls.')}>
           SUBS: IN THE PLAYER
         </span>
