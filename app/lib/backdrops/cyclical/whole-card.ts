@@ -262,6 +262,8 @@ export class WholeCard {
   private readonly tables = new Float32Array(T.all);
   private readonly queries: { set: object; into: GpuBuffer } | null;
   private readonly spare: GpuBuffer[] = [];
+  /** Room for pictures on their way back from the card, all of one size. */
+  private readonly carts: GpuBuffer[] = [];
 
   /** Throws where there is no such card. `force`: also one that is only reckoned in software (a check's). */
   static async make(force = false): Promise<WholeCard> {
@@ -310,6 +312,7 @@ export class WholeCard {
     if (this.sized?.w === w && this.sized.h === h) return;
     this.sized?.cells.destroy();
     this.sized?.shown.destroy();
+    for (const cart of this.carts.splice(0)) cart.destroy();
     this.sized = { w, h, cells: this.buffer(w * h * CELL * 4, BUFFER.STORAGE | BUFFER.TO), shown: this.buffer(w * h * 4, BUFFER.STORAGE | BUFFER.FROM) };
     this.groups = null;
     if (this.canvas !== null) Object.assign(this.canvas, { width: w, height: h });
@@ -415,6 +418,22 @@ export class WholeCard {
       told.unmap();
       this.spare.push(told);
     }).catch(() => { /* the card is gone: `lost` says so */ });
+  }
+  /** The last picture asked for, a word a cell, once the card has it. */
+  async picture(): Promise<Uint32Array<ArrayBuffer>> {
+    const s = this.sized;
+    if (s === null) throw new Error('no room made');
+    const size = s.w * s.h * 4;
+    const cart = this.carts.pop() ?? this.buffer(size, BUFFER.TO | BUFFER.READ);
+    const e = this.on.createCommandEncoder();
+    e.copyBufferToBuffer(s.shown, 0, cart, 0, size);
+    this.on.queue.submit([e.finish()]);
+    await cart.mapAsync(BUFFER.READ);
+    const cells = new Uint32Array(cart.getMappedRange().slice(0, size));
+    cart.unmap();
+    if (this.sized === s) this.carts.push(cart);
+    else cart.destroy();
+    return cells;
   }
   /** The last picture, a word a cell; how long its list was (over `LIST`: some of it was left out), and how many points it asked for. */
   async read(): Promise<{ px: Uint32Array; list: number; room: number; points: number }> {

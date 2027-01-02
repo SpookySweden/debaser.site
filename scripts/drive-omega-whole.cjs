@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
+const { litOf, LEAST } = require('./omega-lit.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const [BASE, OUT, SIZE] = [opt('--base', null), opt('--shots', 'Temp/WHOLE-UNIVERSE/page'), opt('--size', '2400x1292').split('x').map(Number)];
 if (BASE === null) throw new Error('run it through Temp/run-mock-drive.cjs');
@@ -53,7 +54,14 @@ async function main() {
       const corner = () => page.evaluate(() => document.querySelector('[data-cyclical-clock]')?.closest('div')?.parentElement?.innerText?.replace(/\s+/g, ' ').slice(0, 260) ?? '');
       const told = [];
       const who = () => page.evaluate(() => document.querySelector('[data-cyclical-whole]')?.getAttribute('data-cyclical-whole') ?? 'the web');
-      const look = async (what) => { const words = `[${await who()}] ${await line()} | ${await corner()}`; told.push(`${what}: ${words}`); say(what, words); await shot(what); };
+      const look = async (what) => {
+        const words = `[${await who()}] ${await line()} | ${await corner()}`;
+        await shot(what);
+        const lit = await litOf(path.join(OUT, `${name}-${what}.png`));
+        if (lit < LEAST) wrong.push(`${what} is black`);
+        told.push(`${what}: ${lit.toFixed(2)} in 100 lit, ${words}`);
+        say(what, `${lit.toFixed(2)} in 100 lit`, words);
+      };
       await page.waitForTimeout(6000);
       for (let n = 1; n <= 7; n += 1) { await look(`out-${n}`); if (/ENTIRE UNIVERSE/.test(await line())) break; await roll(1, 2); await page.waitForTimeout(2500); }
       if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push('all the way out it is not the whole');
