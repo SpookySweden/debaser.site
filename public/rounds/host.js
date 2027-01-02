@@ -39,6 +39,8 @@ export function makeHost({ does, tells }) {
   // Before anything else in the page hears them. In a text box TAB keeps its own work, and ESC leaves the box first.
   addEventListener('keydown', (event) => {
     if (!UP.includes(event.key)) return;
+    // A screen that the browser itself has made full, only the browser can leave: that press stays its own.
+    if (event.key === 'F11' && site.document.fullscreenElement === null && matchMedia('(display-mode: fullscreen)').matches) return;
     const box = event.target instanceof HTMLInputElement;
     if (box && event.key === 'Tab') return;
     event.preventDefault();
