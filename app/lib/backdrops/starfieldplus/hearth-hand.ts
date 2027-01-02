@@ -4,8 +4,8 @@
  */
 import { gasSteps, youngSteps } from '../cyclical/hearth-gas';
 
-/** GALAXIES THAT LIVE. `fine`: on twice as many squares a side; `young`: its maps at that one of its young ages, not the grown one's, and where its suns stand then (`lie`); `quick`: a small run of the same, that is there at once. */
-export type GasAsked = { readonly seed: number; readonly fine?: true; readonly young?: number; readonly quick?: true };
+/** GALAXIES THAT LIVE. `fine`: its maps on twice as many squares a side, by the small run or by the whole one; `young`: its maps at that one of its young ages, not the grown one's, and where its suns stand then (`lie`); `quick`: a small run of the same, that is there at once. */
+export type GasAsked = { readonly seed: number; readonly fine?: 'small' | 'whole'; readonly young?: number; readonly quick?: true };
 export type GasMade = { readonly seed: number; readonly map: Float32Array | null; readonly young?: number; readonly quick?: true; readonly lie?: Float32Array };
 
 /** The helper's own hand: `take` a seed, `goOn` a piece; what is done is said. */
@@ -14,7 +14,7 @@ export function gasHand(say: (made: GasMade) => void): { take(asked: GasAsked): 
   return {
     take({ seed, fine = undefined, young = undefined, quick = undefined }) {
       const begun = line.findIndex((job) => job.seed === seed && job.young === young && job.quick === quick);
-      line.push(begun >= 0 ? line.splice(begun, 1)[0] : { seed, young, quick, work: young !== undefined ? youngSteps(seed, young, quick === true) : gasSteps(seed, fine === true) });
+      line.push(begun >= 0 ? line.splice(begun, 1)[0] : { seed, young, quick, work: young !== undefined ? youngSteps(seed, young, quick === true) : gasSteps(seed, fine ?? null) });
     },
     goOn() {
       const job = line[line.length - 1];

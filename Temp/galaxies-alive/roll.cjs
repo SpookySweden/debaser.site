@@ -17,9 +17,9 @@ for (const which of opt('--sides', 'on,off').split(',')) {
     me.act('wheel-in');
     for (let j = 0; j < 12; j += 1) { me.step(); if (j > 9) me.draw(); }
     if (!asked.includes(roll)) continue;
-    const took = []; for (let j = 0; j < 150; j += 1) { me.step(); const t = performance.now(); me.draw(); took.push(performance.now() - t); }
+    const took = []; for (let j = 0; j < 300; j += 1) { me.step(); const t = performance.now(); me.draw(); took.push(performance.now() - t); }
     const last = took.slice(-30).sort((a, b) => a - b), c = me.L('starfieldplus/whereabouts.ts').galaxyCameraOf(galaxy), u = me.L('cyclical/hearth-map.ts').unitOf(kind, galaxy.portrait.radius), off = Math.hypot(c.x, c.y, c.z);
     png(path.join(out, `roll-${kind}-f${Math.round(f * 100)}-${String(roll).padStart(2, '0')}-${which}.png`), me.px, w, h, by);
-    console.log(`${which.padEnd(3)} f ${f} roll ${roll}: rung ${me.state.rung}, whole ${L.outsideNow(kind, c, u).toFixed(2)}, ${Math.round((2 * u * c.focal) / off)} cells wide of ${w}, a picture ${last[15].toFixed(1)} ms, longest of 150 ${Math.max(...took).toFixed(1)}`);
+    console.log(`${which.padEnd(3)} f ${f} roll ${roll}: rung ${me.state.rung}, whole ${L.outsideNow(kind, c, u).toFixed(2)}, ${Math.round((2 * u * c.focal) / off)} cells wide of ${w}, a picture ${last[15].toFixed(1)} ms, longest of 300 ${Math.max(...took).toFixed(1)}`);
   }
 }

@@ -79,6 +79,7 @@ type Look = {
   few: { readonly of: Float32Array; readonly map: Float32Array } | null;
   /** GALAXIES THAT LIVE: the maps of its own young gas and where its suns stand in them (null: not run yet), and for how many pictures they have been coming; each sun's shares, and for what its places are. */
   own: { readonly quick: Run; readonly whole: Run } | null; readonly stands: { named: string; kept: (Stand | null)[][]; at: (Stand | null)[] };
+  /** GALAXIES THAT LIVE: whether its grown gas's whole run has been asked for (the small one's maps are there first). */ whole: boolean;
   shares: Shares | null; stand: string; swarm: Swarm<PortraitGrains & { readonly far?: Uint8Array }> | null;
   dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
@@ -96,7 +97,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, side: GALAXIES_LIVE.on && kind === 'spiral' ? LIVE_SIDE : SIDE, whole: false, shares: null, stand: '', stands: { named: '', kept: [], at: [] }, swarm: null, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, own: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -130,7 +131,7 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
 export function hearthAhead(kind: Kind, seed: number): void {
   if (!HEARTH.on || kind !== 'spiral') return;
   const look = lookOf(kind, seed);
-  if (look.gas === null && !gasAsked(seed)) askGas(seed, (map) => void (look.gas = map), look.side !== SIDE);
+  if (look.gas === null && !gasAsked(seed)) askGas(seed, (map) => void (look.gas = map), look.side === SIDE ? null : 'small');
 }
 
 const over = ([a, b]: readonly [number, number], v: number): number => {
@@ -465,6 +466,11 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
   if (look.kind === 'spiral' && look.gas === null) hearthAhead(look.kind, look.seed);
   // (The gas's maps, with the suns' light in them; as they came they are not needed any more.)
   if (look.gas !== null && look.lit === null) look.gas = look.lit = withSuns(look.gas, unit, state.systems);
+  // (GALAXIES THAT LIVE: once the small run's maps are on it, and it is near enough to grown to wear them, the whole run's come over them as those came.)
+  if (look.side !== SIDE && !look.whole && look.lit !== null && look.map === look.lit && (ask.form?.rag ?? 0) < 0.34 && !gasAsked(look.seed) && ![0, 1, 2].some((k) => youngAsked(look.seed, k, true) || youngAsked(look.seed, k, false))) {
+    look.whole = true;
+    askGas(look.seed, (map) => void Object.assign(look, { gas: map, lit: null }), 'whole');
+  }
   const coarse = (kind: Kind): Float32Array => (look.side === SIDE ? coarseMap(kind, look.seed) : finer(coarseMap(kind, look.seed)));
   look.map ??= look.lit ?? withSuns(look.kind === 'dwarf' ? dwarfMap(look.seed, portrait.radius, portrait.grains) : coarse(look.kind), unit, state.systems);
   if (way !== 'natural' && look.olds?.of !== look.map) {

@@ -42,8 +42,9 @@ const meanOf = (map: Float32Array, k: number): number => {
   for (let q = k; q < map.length; q += MAPS) if (map[q] > 0) [s, many] = [s + map[q], many + 1];
   return many > 0 ? s / many : 0;
 };
-/** Steps between two pauses. */
+/** Steps between two pauses (on twice as many squares far fewer, or whoever asks next waits for seconds), and after so many the arms' pull is laid anew. */
 const PIECE = 10;
+const LIVE_PIECE = 2;
 
 type Kernel = { memory: WebAssembly.Memory; begin(m: number, n: number, most: number): void; lay(): void; forces(): void; go(steps: number): void; state(): number; room(bytes: number): number; suns(x: number, z: number, longest: number): void };
 let code: WebAssembly.Module | null = null;
@@ -151,9 +152,10 @@ function beginnings(seed: number, M: number, lump: (arm: number, r: number) => n
   return { pot, old, rich };
 }
 
-/** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. (`fine`: GALAXIES THAT LIVE, on `LIVE_SIDE` squares.) */
-export function* gasSteps(seed: number, fine = false): Generator<void, Float32Array, void> {
-  return yield* runSteps(seed, null, fine ? LIVE_SIDE : SIDE);
+/** Spiral `seed`'s five maps when its gas has run (`hearth.ts`'s; what `coarseMap` has smooth). A pause every few milliseconds. (`fine`, GALAXIES THAT LIVE, its maps on `LIVE_SIDE` squares: `small`, the same run smoothed to them, which is there as soon as ever; `whole`, run on them.) */
+export function* gasSteps(seed: number, fine: 'small' | 'whole' | null = null): Generator<void, Float32Array, void> {
+  const map = yield* runSteps(seed, null, fine === 'whole' ? LIVE_SIDE : SIDE);
+  return fine === 'small' ? finer(map) : map;
 }
 /**
  * GALAXIES THAT LIVE: the maps it has at one of its young ages (`which` of `YOUNG`), and where its suns stand then. (`quick`: run on a quarter of the squares with a quarter of the dots, in a tenth of the time, and its maps
@@ -302,8 +304,9 @@ function* runSteps(seed: number, young: Young | null, M: number): Generator<void
   }
   yield;
   const whole = young === null ? null : Float32Array.from(still);
-  for (let step = 0; step < (young?.steps ?? RUN.steps); step += PIECE) {
-    if (young !== null && whole !== null) {
+  const piece = M === SIDE ? PIECE : LIVE_PIECE;
+  for (let step = 0; step < (young?.steps ?? RUN.steps); step += piece) {
+    if (young !== null && whole !== null && step % PIECE === 0) {
       // (Its arms come gently, as its gas is used up.)
       const [arms, spent] = [ease(young.from, young.by, step * dt), young.spends ? ease(young.from * 0.5, young.by * 0.8, step * dt) : 0];
       const own = floats(6, 2 * CELLS);
@@ -312,7 +315,7 @@ function* runSteps(seed: number, young: Young | null, M: number): Generator<void
       numbers[7] = (young.gasy + (RUN.gasy - young.gasy) * spent) / N / (CELL * CELL);
       numbers[9] = young.blow;
     }
-    x.go(PIECE);
+    x.go(piece);
     yield;
   }
   const born = Math.min(RUN.most, new Int32Array(x.memory.buffer, at, 7)[3]);
@@ -347,7 +350,7 @@ function* runSteps(seed: number, young: Young | null, M: number): Generator<void
     map[q + 4] = gas[i] * strands[i];
   }
   yield;
-  if (young === null) return evened(onTheirArms(map, seed), 'spiral');
+  if (young === null) return evened(yield* onTheirArms(map, seed), 'spiral');
   // (A few knots of a young one's gas are so close that they held most of it: on the maps' one scale all the rest was thin, and each knot a black hole in a white ring. Past some times the mean it counts for less and less:
   // there it is thicker than one sees through anyway. Its light and its births the same way, or a knot of them was a pink square.)
   const [thick, lit, fires] = [meanOf(map, 4), meanOf(map, 2), meanOf(map, 3)];
@@ -373,7 +376,7 @@ const PLACES = 22;
  * How far past an arm the gas piles up is never quite the same (`BEFORE`). So each arm's bright ridge is measured, all along it,
  * and everything but the old suns is laid back on the line: moved in or out along the radius, evenly between one arm and the next.
  */
-function onTheirArms(map: Float32Array, seed: number): Float32Array {
+function* onTheirArms(map: Float32Array, seed: number): Generator<void, Float32Array, void> {
   const M = sideOf(map, MAPS);
   const [CELLS, CELL, times] = [M * M, BOX / M, M / SIDE];
   const [aside, apart] = [ASIDE * times, APART * times];
@@ -454,7 +457,10 @@ function onTheirArms(map: Float32Array, seed: number): Float32Array {
     moves[y * M + x] = (one + (two - one) * share * share * (3 - 2 * share)) * ease(0.1, 0.3, r);
   }
   // (Run smooth: where two arms all but touch, what lies between them would be drawn out into bars.)
-  soft(moves, 60 * times * times);
+  for (let t = 0; t < 60 * times * times; t += 10) {
+    soft(moves, 10);
+    yield;
+  }
   const out = Float32Array.from(map);
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
     const r = fromMiddle(x, y, M) || 1;

@@ -16,7 +16,7 @@ let last = null;
 V.hearthNow = (...a) => { last = a; return own(...a); };
 into(me, dot);
 for (let roll = 0; roll < 16 && (last === null || last[6].wave < 1 || roll < 9); roll += 1) { me.act('wheel-in'); for (let j = 0; j < 12; j += 1) { me.step(); if (j > 9) me.draw(); } }
-for (let j = 0; j < 150; j += 1) { me.step(); me.draw(); }
+for (let j = 0; j < 420; j += 1) { me.step(); me.draw(); }
 png(path.join(out, `age-${name}-page.png`), me.px, w, h, 2);
 if (last === null) throw new Error('hearthNow was never asked');
 const [state, portrait, , , , , ask] = [last[0], last[1], 0, 0, 0, 0, last[6]], unit = me.L('cyclical/hearth-map.ts').unitOf('spiral', portrait.radius);

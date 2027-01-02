@@ -47,7 +47,7 @@ export const gasAsked = (seed: number): boolean => out.has(seed);
 export const youngAsked = (seed: number, young: number, quick: boolean): boolean => out.has(keyOf(seed, young, quick));
 export const askYoung = (seed: number, young: number, quick: boolean, then: (map: Float32Array, lie: Float32Array) => void): void => ask(keyOf(seed, young, quick), quick ? { seed, young, quick } : { seed, young }, ({ map, lie }) => map !== null && lie !== undefined && then(map, lie));
 /** Asks for spiral `seed`'s maps; `then` hears of it once. (Twice failed, it is not asked again: the smooth ones stay.) */
-export const askGas = (seed: number, then: (map: Float32Array) => void, fine = false): void => ask(seed, fine ? { seed, fine } : { seed }, ({ map }) => map !== null && then(map));
+export const askGas = (seed: number, then: (map: Float32Array) => void, fine: 'small' | 'whole' | null = null): void => ask(seed, fine === null ? { seed } : { seed, fine }, ({ map }) => map !== null && then(map));
 function ask(key: number, what: GasAsked, then: (made: GasMade) => void): void {
   if (failed >= 2 || out.has(key)) return;
   if (hearthThread.start === null) {
