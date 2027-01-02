@@ -17,7 +17,7 @@ setTimeout(() => process.exit(3), 12 * 60_000).unref();
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--card') ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), args: process.argv.includes('--card') ? ['--ignore-gpu-blocklist', '--enable-gpu', '--no-sandbox', '--mute-audio', '--hide-scrollbars'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const wrong = [];
   const say = (...a) => console.log((performance.now() / 1000).toFixed(1), ...a);
   const ends = process.argv.includes('--ending');
@@ -34,6 +34,7 @@ async function main() {
     context.on('request', (request) => void (/omega\/whole\/|whole-journey/.test(request.url()) && asked.push(request.url())));
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('console', (message) => { if (/THE WHOLE|WebGPU|card/i.test(message.text())) say('   page:', message.text().slice(0, 400)); });
     await page.goto(`${BASE}/forum${search}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
@@ -51,10 +52,13 @@ async function main() {
     if (road) {
       const corner = () => page.evaluate(() => document.querySelector('[data-cyclical-clock]')?.closest('div')?.parentElement?.innerText?.replace(/\s+/g, ' ').slice(0, 260) ?? '');
       const told = [];
-      const look = async (what) => { const words = `${await line()} | ${await corner()}`; told.push(`${what}: ${words}`); say(what, words); await shot(what); };
+      const who = () => page.evaluate(() => document.querySelector('[data-cyclical-whole]')?.getAttribute('data-cyclical-whole') ?? 'the web');
+      const look = async (what) => { const words = `[${await who()}] ${await line()} | ${await corner()}`; told.push(`${what}: ${words}`); say(what, words); await shot(what); };
       await page.waitForTimeout(6000);
       for (let n = 1; n <= 7; n += 1) { await look(`out-${n}`); if (/ENTIRE UNIVERSE/.test(await line())) break; await roll(1, 2); await page.waitForTimeout(2500); }
       if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push('all the way out it is not the whole');
+      // (Without a card the old way draws, and all would look well.)
+      if (process.argv.includes('--card') && (await who()) !== 'card') wrong.push(`the card does not draw: ${await page.evaluate(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? `${a.info?.vendor} ${a.info?.architecture}` : 'no WebGPU here'; })}`);
       await page.mouse.move(SIZE[0] * 0.44, SIZE[1] * 0.42);
       let inside = false;
       for (let n = 1; n <= 22; n += 1) {

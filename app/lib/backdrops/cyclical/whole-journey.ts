@@ -23,7 +23,7 @@ import { sliceRound } from './whole-near';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
 import { eyeOn, fullOf, outward, pickAt, placeAt, ROAD, toward, type Place, type Road } from './whole-road';
 import { ease, farOf, VIEW, type Chart, type Eye, type Free } from './whole-view';
-import { WHOLE, WHOLE_ACROSS, WHOLE_ON, WHOLE_OUT, WHOLE_WAITS } from './whole-words';
+import { WHOLE, WHOLE_ACROSS, WHOLE_CARD, WHOLE_ON, WHOLE_OUT, WHOLE_WAITS } from './whole-words';
 
 /**
  * THE WHOLE ROAD (`whole-words.ts`): OMEGA with a way on past the whole map. The chart (`survey.ts`) stands beneath it all the while, untouched. One roll out more, and the slice the map is opens into the thickness it was cut from: the same places, seen by the
@@ -527,6 +527,7 @@ export const wholeEngine: Engine<OmegaState> = {
       ...had,
       { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(wide * 1000)), most: 10000, quiet: true },
       { id: WHOLE_OUT, label: 'OUTSIDE', value: wide > allOf(state, env) * 0.97 ? 1 : 0, most: 1, quiet: true },
+      { id: WHOLE_CARD, label: 'CARD', value: out.drawer?.state === 'card' ? 1 : 0, most: 1, quiet: true },
       { id: WHOLE_WAITS, label: 'WAITS', value: readyNow(state, out) ? 0 : 1, most: 1, quiet: true },
     ];
   },
