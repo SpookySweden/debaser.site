@@ -95,5 +95,5 @@ export const airUnder = (ink: number, heat: number, dusty: boolean): number => (
 export const whiteBySun = (white: number, heat: number | undefined): number => (heat === undefined ? white : whiteUnder(white, heat));
 /** A thing's own colour in that sun's light; itself with no heat given, and under ours (`inLight` holds what is nearly white a little under it: no more than that sun is far from ours). */
 export const litBySun = (ink: number, heat: number | undefined): number => (heat === undefined ? ink : mix(ink, inLight(ink, heat), leafWins(heat)));
-/** How far a sun is from ours, 0 to 1: how much of a land painted in its world's own colour its living part leaves for the leaf's. */
-export const leafWins = (heat: number): number => 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2));
+/** How far a sun is from ours, 0 to 1: how much of a thing's turning there is. */
+const leafWins = (heat: number): number => 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2));
