@@ -2088,7 +2088,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
-  if (action.startsWith('edit')) {
+  if (action.startsWith('edit') || action.startsWith('try|')) {
     actEdit(state, action, values);
     return;
   }

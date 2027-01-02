@@ -360,6 +360,11 @@ async function main() {
       };
       assert.equal(await ahead(), '', 'on its orbit and nothing tried: nothing said');
       const calm = await lit(at);
+      // (Stood back from the world, so that its way is in the picture and not only its face.)
+      await page.mouse.move(at.x, at.y);
+      for (let n = 0; n < 10; n += 1) { await page.mouse.wheel(0, 120); await sleep(350); }
+      await sleep(1500);
+      assert.ok((await card()) !== null, 'its card stays open');
       await hold('distance', (low, high, now) => now + (high - low) * 0.06);
       const round = await ahead();
       assert.match(round, /^LET GO AND IT ONCE ROUND|^LET GO AND IT GOES ONCE ROUND/, `DISTANCE held: ${round}`);

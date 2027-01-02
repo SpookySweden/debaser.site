@@ -531,7 +531,8 @@ export type RowKey =
   | 'reach'
   | 'day'
   | 'round'
-  /** BODY EDITOR B9: `[ BLOW UP ]` and `[ REMOVE ]`. */
+  /** BODY EDITOR B9: `[ LET LOOSE ]`; `[ BLOW UP ]` and `[ REMOVE ]`. */
+  | 'rails'
   | 'end'
   | 'gravity'
   | 'escape'
@@ -653,7 +654,8 @@ const WORLD_TYPES = [
 ] as const;
 const CLASS_OPTIONS = STAR_CLASSES.map((c) => ({ value: c.value, label: c.value }));
 /** BODY EDITOR B9: the ORBIT row's one key, and the stretch under which its orbit reads ROUND. */
-const ROUND_KEY = [{ value: 'round', label: 'ROUND ORBIT' }, { value: 'stop', label: 'STOP' }, { value: 'loose', label: 'LET LOOSE' }] as const;
+const ROUND_KEY = [{ value: 'round', label: 'ROUND ORBIT' }, { value: 'stop', label: 'STOP' }] as const;
+const RAILS_KEY = [{ value: 'loose', label: 'LET LOOSE' }] as const;
 const END_WORLD = [{ value: 'nova', label: 'BLOW UP' }, { value: 'remove', label: 'REMOVE' }] as const;
 const END_SUN = [{ value: 'nova', label: 'BLOW UP' }] as const;
 /** How fast a sun that blows up throws its worlds out (`powers.ts`'s own nova: 7). */
@@ -1030,7 +1032,8 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('year', b.role === 'moon' ? 'MONTH' : 'YEAR', 'WORKED OUT: ONCE ROUND; — WHEN IT IS LEAVING', 'YEARS', yearOf(state, b) * UNITS.yearsPerSecond));
     // BODY EDITOR B9: `[ ROUND ORBIT ]`, Universe Sandbox's Auto Orbit: a circle from where it stands now.
     const text = !closed ? 'LEAVING' : el.e < ROUND_UNDER ? 'ROUND' : 'STRETCHED';
-    rows.push({ key: 'round', label: 'ORBIT', tip: 'A CIRCLE FROM WHERE IT IS, OR NO ORBIT AT ALL', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: b.loose ? ROUND_KEY.slice(0, 2) : ROUND_KEY, group: 'motion' });
+    rows.push({ key: 'round', label: 'ORBIT', tip: 'A CIRCLE FROM WHERE IT IS, OR NO ORBIT AT ALL', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: ROUND_KEY, group: 'motion' });
+    if (!b.loose) rows.push({ key: 'rails', label: 'ITS RAILS', tip: 'ON ITS RAILS IT KEEPS TO ITS ORBIT', unit: '', kind: 'key', value: 0, text: 'ON', min: 0, max: 0, step: 0, options: RAILS_KEY, group: 'motion' });
   }
   const world = b.role === 'planet' || b.role === 'moon';
   const asMade = madeList(state).find((r) => r.id === b.id);
@@ -1408,10 +1411,6 @@ function edit(state: EditState, id: string, key: RowKey, value: number | string 
       // BODY EDITOR B9: where it stands, moving round its parent at the speed of a circle there, the way it was going round
       // (in the plane of its motion now; with none to speak of, its system's). On its rails, the rail is that circle.
       if (parent === undefined) break;
-      if (value === 'loose') {
-        loosen(b);
-        break;
-      }
       if (value === 'stop') {
         // (Standing still it is on no orbit: it falls.)
         [b.vx, b.vy, b.vz] = [parent.vx, parent.vy, parent.vz];

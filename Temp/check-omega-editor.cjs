@@ -337,7 +337,7 @@ function run(plant) {
     const made = numbers(k);
     const many = sky.systems[k].planets.length;
     const worlds = () => [...live.bound].filter(([name, f]) => /p\d+$/.test(name) && f.alive).length;
-    for (const [key, value] of [['round', 'stop'], ['round', 'loose'], ['end', 'remove'], ['end', 'nova']]) {
+    for (const [key, value] of [['round', 'stop'], ['rails', 'loose'], ['end', 'remove'], ['end', 'nova']]) {
       set(live, key, value);
       assert.ok(live.taken, `${value}: off its rails`);
       const f = live.bound.get(id);
@@ -353,7 +353,7 @@ function run(plant) {
     // Off its rails already.
     const other = [...Array(many).keys()].find((q) => q !== p);
     live.id = `s${k}p${other}`;
-    set(live, 'round', 'loose');
+    set(live, 'rails', 'loose');
     live.id = id;
     const moons = [...live.bound.keys()].filter((name) => name.startsWith(`${id}m`)).length;
     set(live, 'end', 'remove');

@@ -186,6 +186,7 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
   const [drag, setDrag] = useState<Drag | null>(null);
   // BODY EDITOR B7: what the slider in hand has tried last, kept when it is let go of.
   const tried = useRef<{ key: RowKey; value: number } | null>(null);
+  const [trying, setTrying] = useState(false);
   const keep = useRef({ onEdit, onLet });
   useEffect(() => {
     keep.current = { onEdit, onLet };
@@ -199,6 +200,7 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
         if (kept) keep.current.onEdit(last.key, last.value);
         else keep.current.onLet?.();
       }
+      setTrying(false);
       setDrag(null);
     };
     const [drop, lose] = [end(true), end(false)];
@@ -233,6 +235,7 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
     if (dragOf(row)?.hole === false && hole && key !== 'mass') return;
     if (onTry !== undefined && dragOf(row) !== null && typeof value === 'number' && TRIED.has(key)) {
       tried.current = { key, value };
+      setTrying(true);
       onTry(key, value);
       return;
     }
@@ -456,7 +459,7 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
       )}
       {ahead !== undefined && card.gone !== true && (
         <div className="px-1 text-accent-ink" role="status" data-inspect-ahead="">
-          {drag !== null && tried.current !== null ? `LET GO AND IT ${ahead}` : `IT ${ahead}`}
+          {trying ? `LET GO AND IT ${ahead}` : `IT ${ahead}`}
         </div>
       )}
       {card.gone !== true && (

@@ -46,19 +46,21 @@ export function aheadOf(state: EditState, id: string, pull: (b: EditBody) => num
   return fly(state, b, round, pull);
 }
 
-type Other = { b: EditBody; orbit: Orbit; m: number; r: number; near: number; far: number };
+type Other = { b: EditBody; orbit: Orbit; m: number; r: number; far: number };
 /** How near to `b`'s middle another is swallowed by it: a hole reaches out. */
 const reachOf = (b: EditBody, r: number): number => (b.type === 'hole' ? b.r * HOLE_REACH : b.r) + r;
 
 function fly(state: EditState, b: EditBody, round: EditBody, pull: (b: EditBody) => number): Ahead {
   // (A moon is held by its world alone, as in the sandbox: with all its moon-holding mass. `holdMoons`.)
   const moon = b.role === 'moon';
-  const mu = G * (moon ? Math.max(round.m, MASS_PER_RADIUS * round.r) : pull(round));
+  // (Seen from its sun, which it pulls too, with all its moons: the two fall toward each other.)
+  const own = moon ? 0 : [b, ...state.bodies.filter((one) => one.parent === b.id)].reduce((sum, one) => sum + pull(one), 0);
+  const mu = G * ((moon ? Math.max(round.m, MASS_PER_RADIUS * round.r) : pull(round)) + own);
   const others: Other[] = [];
   for (const one of state.bodies) {
     if (one.id === b.id || one.parent !== round.id || moon) continue;
     const orbit = !one.loose && one.orbit !== null ? one.orbit : refit(one, round, round.m, state.time);
-    if (orbit !== null) others.push({ b: one, orbit, m: G * pull(one), r: reachOf(one, b.r), near: orbit.a * (1 - orbit.e), far: orbit.a * (1 + orbit.e) });
+    if (orbit !== null) others.push({ b: one, orbit, m: G * pull(one), r: reachOf(one, b.r), far: orbit.a * (1 + orbit.e) });
   }
   const widest = Math.max(4 * Math.hypot(b.x - round.x, b.y - round.y, b.z - round.z), ...others.map((o) => o.far * 1.3));
   const p = { x: b.x - round.x, y: b.y - round.y, z: b.z - round.z };
@@ -74,16 +76,17 @@ function fly(state: EditState, b: EditBody, round: EditBody, pull: (b: EditBody)
     [a.x, a.y, a.z] = [p.x * k, p.y * k, p.z * k];
     if (r < reachOf(round, b.r)) hit = round;
     for (const o of others) {
-      // (Only those near its way: a world's pull is a few hundredths of its sun's.)
-      if (r < o.near - 0.5 * o.orbit.a || r > o.far + 0.5 * o.orbit.a) continue;
       railMotion(o.orbit, state.time + t, at);
       const [dx, dy, dz] = [at.x - p.x, at.y - p.y, at.z - p.z];
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < o.r * o.r) hit = o.b;
       const q = o.m / ((d2 + SOFT2) * Math.sqrt(d2 + SOFT2));
-      a.x += dx * q;
-      a.y += dy * q;
-      a.z += dz * q;
+      // (...less what it pulls the sun by.)
+      const s2 = at.x * at.x + at.y * at.y + at.z * at.z + SOFT2;
+      const s = o.m / (s2 * Math.sqrt(s2));
+      a.x += dx * q - at.x * s;
+      a.y += dy * q - at.y * s;
+      a.z += dz * q - at.z * s;
     }
     return r;
   };
