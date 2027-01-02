@@ -37,8 +37,8 @@ export const ANY_SUN = {
   near: 9,
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
   passes: 0.3,
-  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), and from how many dots a picture on it is wholly so. */
-  turning: { open: 0.5, most: 6, from: 1.5 },
+  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread, and from how many dots a picture on it is wholly so. */
+  turning: { open: 0.5, most: 6, dulls: 0, from: 1.5 },
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
@@ -237,6 +237,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   new Uint32Array(k.memory.buffer, k.at(0), 64)[16] = ground >>> 0;
   P[28] = ANY_SUN.turning.open;
   P[29] = ANY_SUN.turning.most;
+  P[30] = ANY_SUN.turning.dulls;
   const D = longs(k, 1, 32);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
