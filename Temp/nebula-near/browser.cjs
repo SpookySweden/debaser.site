@@ -26,6 +26,8 @@ const [CELL, W, H, MINUTES, CYCLE] = [4, 600, 323, 180, 253];
 if (R === undefined) throw new Error(`no ride ${name}`);
 const LIB = 'app/lib/backdrops/';
 const change = (f, from, to) => { const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
+// (The size of the dots stays as it is set: a slow computer would change it on the way, and the pointer's places with it: 2026, a ride that went past its cloud.)
+change(`${LIB}cyclical/sim.ts`, 'export const AUTO = { on: true, level: 0', 'export const AUTO = { on: false as boolean, level: 0');
 // On the map: every galaxy that is there, its kind, its stage and where it stands; and the one gone for, in every picture.
 change(`${LIB}cyclical/dive.ts`, 'function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {\n', `function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   {
