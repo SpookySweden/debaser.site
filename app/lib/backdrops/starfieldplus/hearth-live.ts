@@ -801,7 +801,8 @@ export const armsLook = (seed: number): { readonly seed: number; readonly map: F
 
 /**
  * GALAXY ARMS: the maps the march, the clouds and the suns go by: the galaxy's own, or as its life has made them by now (GALAXIES THAT LIVE), so that what is flown into is what was seen whole. A new sheet for each
- * new shape, made some rows a picture; while one is looked into (`hold`) the last whole one stands, or the clouds and the suns would be dealt anew in the middle of the way.
+ * new shape, made some rows a picture; while one is looked into (`hold`) the last whole one stands, or the clouds and the suns would be dealt anew in the middle of the way. It stands too while the next is made: a young
+ * galaxy changes its shape faster than all of that is made, and with nothing meanwhile the way was turned down roll after roll and came all at once, with two thirds of the light gone.
  */
 function wayMapOf(look: Look, hold: boolean): Float32Array | null {
   const map = look.lit ?? look.map;
@@ -815,7 +816,7 @@ function wayMapOf(look: Look, hold: boolean): Float32Array | null {
   const to = Math.min(SIDE, it.row + ROWS / 2);
   formRows(map, SIDE, it.formed.seed, { ...it.formed.form, size: 1 }, it.map, it.row, to, it.formed.ran);
   it.row = to;
-  if (to < SIDE) return null;
+  if (to < SIDE) return has?.map ?? null;
   look.wayMap = it;
   look.wayMaking = null;
   return it.map;
@@ -833,7 +834,8 @@ function throughNow(state: StarState, camera: Camera, unit: number, size: number
   const to = visit === null || visit.arrive < 1 ? undefined : visit.heart ?? visit.spot ?? state.systems[visit.system];
   const away = visit !== null && visit.planet >= 0 ? 0 : to === undefined ? undefined : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z) / unit;
   const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit * size)];
-  const map = wayMapOf(look, whole > 0 && deep > 0 && look.last > 0);
+  // (Till the march, the clouds and the suns have all taken the first sheet, no other is made: each would begin anew with it, and none would ever be done.)
+  const map = wayMapOf(look, (whole > 0 && deep > 0 && look.last > 0) || !SINCE.has(look.seed));
   if (map === null) return NO_WAY;
   if (!hazeReady(look.seed, map, leftNow(look, ask), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
   if (ARMS.on && !cloudsReady(look.seed & 0xffff, map, foldsMade(), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
