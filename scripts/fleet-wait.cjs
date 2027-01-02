@@ -99,13 +99,31 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
     }
   }
 
+  /** The branches under `prefix`, as [sha, name]; null when it could not be asked. (No `git ls-remote`: that starts six programs, the password helper among them.) */
+  async function refs(prefix) {
+    const list = await ask(`git/matching-refs/heads/${prefix}`, { tries: 1 });
+    return Array.isArray(list) ? list.map((one) => [one.object.sha, one.ref.replace('refs/heads/', '')]) : null;
+  }
+
+  /** Deletes the branch there: whether GitHub did (one that is gone already counts as done). */
+  async function remove(branch) {
+    try {
+      const response = await fetch(`https://api.github.com/repos/${repo}/git/refs/heads/${branch}`, { method: 'DELETE', headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+      note(response);
+      await drop(response);
+      return response.ok || response.status === 422;
+    } catch {
+      return false;
+    }
+  }
+
   /** How long to wait before the next look at a run this old. */
   function pause(age) {
     const usual = left !== null && left < FEW_LEFT ? 90000 : age > 300000 ? 30000 : 20000;
     return Math.max(usual, held - now());
   }
 
-  return { ask, letGo, pause, denied: () => denied };
+  return { ask, letGo, refs, remove, pause, denied: () => denied };
 }
 
 /**

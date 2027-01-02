@@ -1,6 +1,6 @@
 import { ease, STILL_FROM } from './cycle';
 import { WIDTH } from './cosmology';
-import { apart, BY_EDGE, coastWay, drawnIn, massFrom, shownAt } from './drawing-in';
+import { apart, BY_EDGE, centreFrom, coastWay, drawnIn, massFrom, shownAt } from './drawing-in';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
@@ -15,7 +15,7 @@ import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails
  */
 
 /** Shares of the cycle: how long before its date a thing begins to go, how long after it a stroke is left; and each kind's lead against that. */
-export const BAND = { lead: 0.06, after: 0.005, kind: { dwarf: 0.75, spiral: 1, giant: 1.25 } };
+export const BAND = { lead: 0.06, /** THE ONE CENTRE's (`ending.ts`): what it takes comes to it, so it goes in little time. */ centre: 0.016, after: 0.005, kind: { dwarf: 0.75, spiral: 1, giant: 1.25 } };
 /** At its date a galaxy has this much of its light, is this many of the ramp's 32 steps cooler, and this many times as long. */
 export const GOING = { light: 0.25, cooler: 3, long: 3 };
 /** How long a hole's disc and ring take to go once the edge is there. */
@@ -50,7 +50,7 @@ export function bandAt(cycle: Cycle, f: number): Band | null {
     const { kind } = placesOf(cycle);
     band = { from: new Float32Array(matter.n).fill(Infinity), until: new Float32Array(matter.n).fill(-Infinity) };
     for (let i = 0; i < matter.n; i += 1) if (by[i] === BY_EDGE) {
-      band.from[i] = swallow[i] - leadOf(swallow[i], BAND.lead * BAND.kind[KIND_IDS[kind[patchIndexOf(matter.qx[i], matter.qy[i])]]]);
+      band.from[i] = swallow[i] - leadOf(swallow[i], (centreFrom(cycle.n) ? BAND.centre : BAND.lead) * BAND.kind[KIND_IDS[kind[patchIndexOf(matter.qx[i], matter.qy[i])]]]);
       band.until[i] = swallow[i] + BAND.after;
     }
   }
@@ -80,7 +80,7 @@ export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, { show
 
 /** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
 export const dustShown = (cycle: Cycle, i: number, f: number): number =>
-  !massFrom(cycle.n) && cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
+  !massFrom(cycle.n) && cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], centreFrom(cycle.n) ? BAND.centre : BAND.lead), f) : 1;
 
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
 export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;

@@ -20,6 +20,9 @@
  * and every line should read `applied` in the remote column.
  */
 const { execFileSync } = require('node:child_process');
+const { guard, saidBy } = require('./db-quiet.cjs');
+
+guard();
 const { readdirSync, readFileSync, existsSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -94,7 +97,7 @@ if (ref === undefined) {
       console.log(`  applied  ${stamp}`);
     } catch (error) {
       failed += 1;
-      const detail = `${error.stdout?.toString() ?? ''}${error.stderr?.toString() ?? ''}`.trim();
+      const detail = saidBy(error);
       console.log(`  FAILED   ${stamp}  ${detail.split('\n')[0]}`);
     }
   }

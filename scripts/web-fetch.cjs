@@ -22,6 +22,9 @@
  * be asked, 3 the hourly run is due within minutes (wait for that one instead).
  */
 const { execFileSync } = require('node:child_process');
+const { guard, saidBy } = require('./db-quiet.cjs');
+
+guard();
 const { join } = require('node:path');
 
 const DB = join(__dirname, 'db.cjs');
@@ -40,8 +43,7 @@ function db(flag, sql) {
   try {
     out = execFileSync(process.execPath, [DB, flag, sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
-    const detail = `${error.stdout ?? ''}\n${error.stderr ?? ''}`.trim().split('\n').slice(-3).join(' ');
-    finish(2, `COULD NOT ASK THE DATABASE: ${detail || error.message}`);
+    finish(2, `COULD NOT ASK THE DATABASE: ${saidBy(error).split('\n').slice(-3).join(' ')}`);
   }
   const at = out.search(/^\{/m); // the CLI's JSON starts on a line of its own, after db.cjs's one-line summary
   if (at === -1) return [];
