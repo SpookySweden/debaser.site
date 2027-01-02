@@ -1024,9 +1024,11 @@ async function record(browser) {
     await page.waitForSelector('.way-also a', { timeout: 15000 });
     await sleep(900);
     const theList = () => until(async () => (await has(page, `${UP} [data-phone-media]`)) && !(await has(page, `${UP} .way`)), 30000);
+    const deep = () => page.evaluate(() => window.history.state?.wayDepth ?? 0);
     const inWatch = () => until(() => has(page, `${UP} .way-parts`));
     const small = await page.evaluate(() => [...document.querySelectorAll('.way-also a')].map((each) => each.getBoundingClientRect()).filter((each) => each.height < 44 || each.right > window.innerWidth).length);
     ok('the quiet line: every word 44 px high, and on the screen', small === 0);
+    await shot('r-watch-list');
     const words = await page.locator('.way-also a').allTextContents();
     ok('it leads to what is live, to YOUR YOUTUBE and to everything', words.join() === 'Live now,Your YouTube,Everything', words.join());
     const wants = { 'Live now': '?live=1', 'Your YouTube': '?home=youtube', Everything: '?type=all' };
@@ -1042,6 +1044,7 @@ async function record(browser) {
       await page.goBack();
       ok(`${word}: back leads to WATCH`, (await inWatch()) && wants[word] !== undefined && new URL(page.url()).search === '', page.url());
       await sleep(900);
+      ok(`${word}: one step behind it the three, as before`, (await deep()) === 1, String(await deep()));
     }
     // FIND, everywhere, and back to FIND with its words, and to the same spot of the list under it.
     await page.evaluate(() => document.querySelector('.disc-page[data-up]').scrollTo({ top: 1200, behavior: 'instant' }));
@@ -1061,7 +1064,7 @@ async function record(browser) {
     await sleep(600);
     ok('where one was in it', spot > 600 && Math.abs((await scrolled()) - spot) < 60, `${spot} > ${await scrolled()}`);
     await page.goBack();
-    ok('back: the three',await until(() => has(page, `${UP} .way-doors`)));
+    ok('back: the three', await until(() => has(page, `${UP} .way-doors`)));
     // The list cleans its own address while one uses it: it stays. And it has a way to the first page.
     await page.locator('.way-doors > button', { hasText: 'WATCH' }).tap();
     await page.waitForSelector('.way-also a', { timeout: 15000 });
@@ -1069,7 +1072,10 @@ async function record(browser) {
     await page.locator('.way-also a', { hasText: 'Live now' }).tap();
     await theList();
     await sleep(900);
-    await page.locator(`${UP} .phone-chip`, { hasText: /^ALL$/ }).tap();
+    // (An empty box searched: the list's own address is the plain one then.)
+    await page.locator(`${UP} #phone-media-search`).fill('');
+    await page.locator(`${UP} .phone-media-go`).tap();
+    ok('its box emptied: the plain address', await until(() => new URL(page.url()).search === ''), page.url());
     await sleep(1200);
     ok('the list stays under the hand that uses it', await has(page, `${UP} [data-phone-media]`), page.url());
     await shot('r-list');

@@ -33,12 +33,16 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
     return isPart(kept) ? kept : 'kino';
   });
   const [today] = useState(() => Date.now());
-  // (How one stood here when one left for the whole list, LIVE or YOUR YOUTUBE: the phone's back leads to that again.)
-  const [left, setLeft] = useHeld<{ deep: boolean; typed: string | null } | null>('watch:left', null);
-  const [back] = useState(() => (behind() > 0 ? left : null));
-  const deep = chosen || back?.deep === true;
-  const leave = (typed: string | null) => setLeft({ deep, typed });
-  const [finding, setFinding] = useState(back !== null && back.typed !== null);
+  // (Back from LIVE, YOUR YOUTUBE or the whole list: FIND is as it was left, with its words. Held as one goes: the record takes a
+  // link, and this view with it, before a click on it is heard here.)
+  const [found, setFound] = useHeld<string | null>('watch:find', null);
+  const [back] = useState(() => ({ chosen: behind() > (found === null ? 0 : 1), finding: found !== null && behind() > 0 }));
+  const [finding, setOpen] = useState(back.finding);
+  const setFinding = (on: boolean) => {
+    setOpen(on);
+    setFound(on ? '' : null);
+  };
+  const deep = chosen || back.chosen;
   const [word, setWord] = useHeld<string | null>('kino:word', null);
   const [now, setNow] = useState<{ now: Now; among: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -86,15 +90,15 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
         ))}
       </nav>
       <p className="way-also">
-        <Link href="/m/media?live=1" onClick={() => leave(null)} data-explain="Shows what is live right now, on Twitch and YouTube. The phone's back leads here again.">
+        <Link href="/m/media?live=1" data-explain="Shows what is live right now, on Twitch and YouTube. The phone's back leads here again.">
           Live now
         </Link>
         {YOUTUBE_LINK_ON ? (
-          <Link href="/m/media?home=youtube" onClick={() => leave(null)} data-explain="Shows new videos from the channels you follow on YouTube, and your likes. Only you see it.">
+          <Link href="/m/media?home=youtube" data-explain="Shows new videos from the channels you follow on YouTube, and your likes. Only you see it.">
             Your YouTube
           </Link>
         ) : null}
-        <Link href="/m/media?type=all" onClick={() => leave(null)} data-explain="Opens the one long list of everything, with a box that searches every source at once.">
+        <Link href="/m/media?type=all" data-explain="Opens the one long list of everything, with a box that searches every source at once.">
           Everything
         </Link>
       </p>
@@ -102,7 +106,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
         {part === 'kino' ? <Kino today={today} word={word} setWord={setWord} play={play} /> : <Videos key={part} which={part} today={today} play={play} />}
       </div>
       <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
-      {finding ? <Find part={part} today={today} had={back?.typed ?? ''} onPlay={play} onLeave={leave} /> : null}
+      {finding ? <Find part={part} today={today} had={back.finding ? (found ?? '') : ''} onTyped={setFound} onPlay={play} /> : null}
       {now !== null ? (
         <Showing
           now={now.now}
