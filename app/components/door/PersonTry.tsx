@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { personOf, type Person } from '../../lib/door/try-people';
 import { dyeFor, useSketch } from '../../lib/door/try-store';
 import { DEFAULT_AVATAR_SRC } from '../../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visibility';
+import { useAuth } from '../AuthProvider';
 import PersonPage from './Person';
 import './door.css';
 
@@ -14,16 +17,25 @@ const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: '
 /** A person's page in the door's sketches: somebody's (`userId`), or one's own (`null`). */
 export default function PersonTry({ userId }: { userId: string | null }) {
   const { which, me } = useSketch();
+  const { user } = useAuth();
+  const phone = usePathname().startsWith('/m');
   const [others, setOthers] = useState(false);
   if (which === null) return null;
-  const own: Person | null = me === null ? null : { ...MINE, ...me };
+  const real = which === 'real';
+  const own: Person | null = me === null ? null : { ...MINE, ...me, ...(real ? { said: [], real: true } : {}) };
   const made = userId === null ? own : personOf(userId);
   if (userId !== null && made === null) return <RealPerson key={userId} userId={userId} />;
   if (made === null) return <p className="door-read door-nobody">Choose a name first.</p>;
   const mine = userId === null;
   return (
     <>
-      {mine ? (
+      {mine && real ? (
+        <div className="door-eyes">
+          <Link className="door-word" href={`${phone ? '/m/disc' : ''}/profile/${user?.id ?? ''}`} data-door-whole data-explain="Opens your page as it is on the site, with everything else that is on it.">
+            YOUR WHOLE PAGE
+          </Link>
+        </div>
+      ) : mine ? (
         <div className="door-eyes">
           {others ? <span>OTHERS SEE THIS</span> : null}
           <button type="button" className="door-word" aria-pressed={others} onClick={() => setOthers(!others)} data-door-eyes data-explain="Shows your page as everybody else sees it, or as you change it.">

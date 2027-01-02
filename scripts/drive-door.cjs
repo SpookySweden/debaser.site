@@ -9,6 +9,7 @@
  *   film      the phone as a film, under 40 seconds   deskfilm  the desktop as a film
  *   keeps     a guest who comes in keeps what is theirs; answering a thread leads through the walk and back; the phone's back on the walk
  *   songs     the song step with the search switched off, with nothing found, and with no sound: nobody is ever stuck on it
+ *   real      (--try real) accounts behind the door, the mock's: made, filled, changed, come back to
  *   ways      who meets the door and who does not: the list in app/lib/door/ways.ts, a site without `?try=`, Escape and back
  * Pictures and films: Temp/shots/door/. Everybody in them is made up.
  */
@@ -490,6 +491,87 @@ const PARTS = {
     await look(page, 'back');
     await press(page, '[data-door-google]');
     ok('somebody who was here before is themselves again', (await inside(page)) === true && (await page.locator('[data-door-me]').textContent()).includes('SOL'));
+  },
+  /** With accounts behind it (`--try real`), on the mock's own accounts: made, kept, come back to. Nothing of it is the sketch's. */
+  async real(browser) {
+    const { page, go } = await phone(browser, { signedIn: false });
+    const auth = () => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[]}'));
+    const profile = async (name) => page.evaluate((id) => (JSON.parse(localStorage.getItem('debaser.profile.mock.v1') ?? '{}').profiles ?? []).find((each) => each.userId === id) ?? null, (await auth()).users.find((each) => each.displayName === name)?.id);
+    const out = () => page.evaluate(() => { const all = JSON.parse(localStorage.getItem('debaser.auth.mock.v1')); for (const key of Object.keys(all)) if (/session|current/i.test(key)) all[key] = null; localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(all)); });
+    await go('/m/disc?try=real');
+    await door(page);
+    await sleep(1200);
+    ok('nobody is made up on a real door', !/NOVA|PIM|ODA|Eleven Lamps/.test(await page.locator('.door').innerText()), (await page.locator('.door').innerText()).replace(/\n/g, ' '));
+    await page.fill('[data-door-name]', 'mara');
+    await sleep(500);
+    await walkIn(page, async () => undefined);
+    await press(page, '[data-door-google]');
+    ok('a way that does not answer says so, and the walk stays', (await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000)) === true && (await standing(page)));
+    await look(page, 'fault');
+    await page.goBack();
+    await sleep(700);
+    ok('the phone’s back goes one step', (await page.getAttribute('.door', 'data-step')) === 'song');
+    await press(page, '[data-door-go]');
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'short');
+    await press(page, '[data-door-ask-go]');
+    await sleep(700);
+    ok('a password too short is said', /PASSWORD/i.test(await page.locator('[data-door-fault]').innerText()));
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    const few = await small(page, '.door');
+    ok('the key step: a thumb high, nothing sideways', few.length === 0 && (await sideways(page)) <= 0, few.join(', '));
+    await look(page, 'mail');
+    await press(page, '[data-door-ask-go]');
+    ok('the last step, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });
+    ok('and they are on their own page', page.url().endsWith('/m/disc/you'), page.url());
+    await sleep(2500);
+    await look(page, 'own');
+    const made = await profile('MARA');
+    ok('there is an account of that name', made !== null);
+    ok('the picture is kept on it', made?.avatar.versions.length === 1, made?.avatar.versions[0]?.src);
+    ok('and the song, with its maker', made?.song.versions.length === 1 && made.song.versions[0].src.startsWith('https://') && made.song.versions[0].credit !== '', JSON.stringify(made?.song.versions[0]));
+    ok('the walk is forgotten', await page.evaluate(() => { const all = JSON.parse(sessionStorage.getItem('debaser.door.try.v2')); return all.me === null && all.draft.picture === null && !all.draft.joining; }));
+    await dress(page, async () => undefined, 700);
+    await sleep(1500);
+    const changed = await profile('MARA');
+    ok('a change on one’s own page is kept on the profile', changed.avatar.versions.length === 2 && changed.song.versions.length === 2 && changed.status === 'here for the trams', `${changed.avatar.versions.length} pictures, ${changed.song.versions.length} songs, ${changed.status}`);
+    await look(page, 'own-changed');
+    await go('/m/disc');
+    await sleep(2500);
+    ok('somebody with an account never meets the walk', !(await standing(page)) && (await page.locator('[data-door-me]').count()) === 1);
+    await look(page, 'deck');
+    // Signed out, and back by the same key: everything is as it was.
+    await out();
+    await go('/m/disc');
+    await door(page);
+    await page.fill('[data-door-name]', 'Mara ');
+    await until(async () => (await page.locator('[data-door-thats-me]').count()) > 0, 15000);
+    ok('a name somebody has is said', (await page.locator('[data-door-thats-me]').count()) === 1);
+    await page.click('[data-door-thats-me]');
+    await press(page, '[data-door-by-mail]');
+    await page.fill('[data-door-ask="mail"]', 'mara@example.com');
+    await page.fill('[data-door-ask="password"]', 'not this one');
+    await press(page, '[data-door-ask-go]');
+    await until(async () => (await page.locator('[data-door-fault]').count()) > 0, 8000);
+    ok('a wrong password is said, and nobody is in', (await standing(page)) && (await page.locator('[data-door-fault]').count()) > 0);
+    await look(page, 'back');
+    await page.fill('[data-door-ask="password"]', 'a made-up one');
+    await press(page, '[data-door-ask-go]');
+    ok('the right one, and they are in', (await until(async () => !(await standing(page)), 30000)) === true);
+    await sleep(1500);
+    const again = await profile('MARA');
+    ok('and nothing of theirs was changed by coming back', JSON.stringify([again.displayName, again.avatar.versions.length, again.song.versions.length, again.status]) === JSON.stringify(['MARA', 2, 2, 'here for the trams']));
+
+    // A page somebody was sent: read first, then in, and back on it.
+    await out();
+    await go('/m/disc/thread/mock-thread-1?try=real');
+    await sleep(2500);
+    ok('a page somebody was sent can be read', !(await standing(page)) && (await page.locator('[data-door-folded]').count()) === 1);
+    await go('/m/disc/media');
+    await sleep(2000);
+    ok('MEDIA by its address asks nothing', !(await standing(page)));
   },
 };
 

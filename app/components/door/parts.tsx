@@ -74,7 +74,8 @@ export function InPlace({ value, empty, label, max, className, big = false, onKe
 
 /** What was changed last, for a few seconds, with the way back. */
 export function useKept() {
-  const { me } = useSketch();
+  const { which, me } = useSketch();
+  const [fault, setFault] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ patch: Parameters<typeof change>[0]; n: number } | null>(null);
   useEffect(() => {
     if (undo === null) return;
@@ -84,11 +85,17 @@ export function useKept() {
   const keep = (patch: Parameters<typeof change>[0]) => {
     if (me === null) return;
     const before = Object.fromEntries(Object.keys(patch).map((key) => [key, me[key as keyof typeof me]]));
-    change(patch);
-    setUndo((was) => ({ patch: before, n: (was?.n ?? 0) + 1 }));
+    setFault(null);
+    void change(patch).then((wrong) => {
+      setFault(wrong);
+      // (A first picture or song can't be put back to none on the site, so there is no way back to offer.)
+      const back = wrong === null && !(which === 'real' && Object.values(before).some((each) => each === null));
+      setUndo((was) => (back ? { patch: before, n: (was?.n ?? 0) + 1 } : null));
+    });
   };
   const note = (
     <div className="door-kept" role="status">
+      {fault === null ? null : <p data-door-fault>{fault}</p>}
       {undo === null ? null : (
         <p key={undo.n}>
           KEPT.{' '}
@@ -96,7 +103,7 @@ export function useKept() {
             type="button"
             className="door-word"
             onClick={() => {
-              change(undo.patch);
+              void change(undo.patch).then(setFault);
               setUndo(null);
             }}
             data-door-undo
@@ -203,7 +210,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           {reached === '' ? null : <p role="status">{reached} (Not in the sketch.)</p>}
         </div>
       )}
-      {own ? (
+      {own && !person.real ? (
         <button
           type="button"
           className="door-again"
