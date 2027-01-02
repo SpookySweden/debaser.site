@@ -14,7 +14,7 @@ export type Drawer = { /** `looks`: not known yet; `none`: no card, or it was ta
 /** AT REST the eye stands, and each picture lays other points of the same threads (`shiftOf`): what one sees is the mean of them, and it fills up within a second. As soon as the eye moves it is the one picture alone again. While time runs on, a picture lives only so long in that mean (half a second at thirty a second), so that nothing that moves has a tail; where time stands, all of them stay. */
 const LIVES = 16;
 /** AS MANY POINTS AS THIS MACHINE CARRIES: so many ms of the card's time for a picture while the eye moves, and by that `fine`, from the least that is still this web to the most there is room for; a little at a time, so that nobody sees it change. */
-const PACE = { ms: 9, first: 0.33, least: 0.2, most: 2, by: 1.06, /** Nor so many that the card's list is fuller than this. */ full: 0.7 };
+const PACE = { ms: 13, first: 0.33, least: 0.1, most: 2, by: 1.06, /** Nor so many that the card's list is fuller than this. */ full: 0.7 };
 const MOST = 2;
 
 export function newDrawer(force = false): Drawer {
