@@ -212,6 +212,7 @@ const PEAK = AFTER.rise / 2;
   const energy = [];
   const cells = [];
   const waveCells = [];
+  const waveFar = [];
   const intos = [];
   let t = first + 8 * 16;
   while (t < pulseAt + SETTLE + 1200) {
@@ -228,9 +229,11 @@ const PEAK = AFTER.rise / 2;
     }
     let m = 0;
     let drawn = 0;
-    for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) { m += 1; if (g[i] + g[i + 1] + g[i + 2] === 0) drawn += 1; }
+    let [near, far] = [0, 0];
+    for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) { m += 1; if (g[i] + g[i + 1] + g[i + 2] === 0) drawn += 1; const k = i / 3; const away = Math.hypot((k % SIZE[0]) + 0.5 - SIZE[0] / 2, Math.floor(k / SIZE[0]) + 0.5 - SIZE[1] / 2); if (away < 30) { near += 1; far += away; } }
     assert.equal(drawn, 0, `the wave lights ${drawn} empty cells at ${t - pulseAt} ms: it is light on what stands there, and no ring`);
     waveCells.push(m);
+    waveFar.push(near > 0 ? far / near : 0);
     energy.push(e);
     cells.push(n);
     intos.push(t - pulseAt);
@@ -268,6 +271,10 @@ const PEAK = AFTER.rise / 2;
   });
   assert.ok(wat(300) > 20 && wat(1000) > 20 && wat(2000) > 20, 'the wave is not in the picture while it runs');
   assert.ok(wat(1000) > wat(300) * 1.1, `the wave does not run outward (${wat(300)} cells at 300 ms, ${wat(1000)} at 1000 ms)`);
+  // (And by where it falls, round the hole in the middle of the picture: farther and farther out.)
+  const out = (ms) => waveFar[intos.findIndex((v) => v >= ms)];
+  console.log(`   how far from the hole it falls: at 300 ms ${out(300).toFixed(1)} cells, 1000 ms ${out(1000).toFixed(1)}, 2000 ms ${out(2000).toFixed(1)}`);
+  assert.ok(out(1000) > out(300) * 1.2 && out(2000) > out(1000) * 1.1, `the light does not run outward: it falls ${out(300).toFixed(1)} cells off at 300 ms, ${out(1000).toFixed(1)} at 1000 ms, ${out(2000).toFixed(1)} at 2000 ms`);
   const afterRise = energy.filter((e, i) => intos[i] > AFTER.rise && intos[i] < SETTLE && e > 0).length;
   assert.ok(afterRise > 100, `the light does not last: only ${afterRise} frames differ after the pulse's own third of a second`);
   console.log(`5. in the picture: equal before and from ${SETTLE} ms; ${afterRise} frames carry the light on; top ${top} at ${intos[peakAt]} ms, worst frame step ${(worstStep / top).toFixed(3)} of it`);

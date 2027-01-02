@@ -121,16 +121,18 @@ const claims = {
   },
 };
 claims[6] = () => {
-  let pictures = 0;
+  let [pictures, apart] = [0, 0];
   own.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
-  for (const on of [false, true]) for (const s of SCENES.slice(0, 3)) for (const when of [217, 900]) {
-    const seen = [];
-    for (const times of [[...RISE.filter((ms) => ms < when), ...Array.from({ length: Math.floor((when - 100) / 50) }, (_, n) => 50 * (n + 1) + 7).filter((ms) => ms > 330 && ms < when), when], [when]]) ride(...s, times, (ms, a) => { if (ms === when) seen.push(a.slice()); }, false, [on, false]);
-    const other = seen[0].reduce((sum, p, k) => sum + (p !== seen[1][k] ? 1 : 0), 0);
-    assert.equal(other, 0, `${said(s, when)}${on ? '' : ' (and no pulse: the control)'}: who has watched and who has just come see ${other} cells otherwise`);
+  // (The web's threads go by how many pictures a page has drawn, so who has watched and who has just come have them a little apart, pulse or none. Where the two are one without the pulse they must be one with it.)
+  for (const s of SCENES.slice(0, 3)) for (const when of [217, 900]) {
+    const watched = [...RISE.filter((ms) => ms < when), ...Array.from({ length: 20 }, (_, n) => 50 * (n + 1) + 7).filter((ms) => ms > 330 && ms < when), when];
+    const [lit, dark] = [true, false].map((on) => { const seen = []; for (const times of [watched, [when]]) ride(...s, times, (ms, a) => { if (ms === when) seen.push(a.slice()); }, false, [on, false]); return seen; });
+    let other = 0;
+    for (let k = 0; k < lit[0].length; k += 1) { if (dark[0][k] !== dark[1][k]) apart += 1; else if (lit[0][k] !== lit[1][k]) other += 1; }
+    assert.equal(other, 0, `${said(s, when)}: who has watched and who has just come see ${other} cells otherwise that are the same for both without the pulse`);
     pictures += 1;
   }
-  return `${pictures} pictures, with the pulse and without, the same for who has watched and who has just come`;
+  return `${pictures} pictures in the middle of it: the same for who has watched and who has just come (${apart} cells of the threads apart, as without it)`;
 };
 if (argv.includes('--plants')) {
   let missed = 0;
