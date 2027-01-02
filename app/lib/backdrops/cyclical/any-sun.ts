@@ -193,15 +193,15 @@ export function inksNow(): Float32Array {
  * WHERE THE EYE WAS A PICTURE AGO, kept by each galaxy's own state: a quick sun's light lies along the way it went since (the kernel's `deal`). None after a leap, or where the crowd was not there a moment ago: then suns are dots.
  * (The same moment drawn twice has the same way.)
  */
-/** (`kept`: how quick the turn was before this picture, in dots a picture, going down since; `left`: the same after it.) */
-type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array; kept: number; left: number };
+/** (`kept`: how quick the turn was before this picture, in dots a sixtieth of a second, going down since; `left`: the same after it; `pace`: how much of the way since the last picture falls in one sixtieth, so that a slow computer, which draws fewer, loses no more light in a turn than a quick one.) */
+type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array; kept: number; left: number; pace: number };
 const WAYS = new WeakMap<object, Way>();
 /** Farther than so many light-years in one picture is a leap; longer ago than so many seconds was another flight. */
 const LEAP = 600, AGO = 0.25;
 /** ...into the kernel's numbers, from 17 on. */
 function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
   let way = WAYS.get(state);
-  if (way === undefined) WAYS.set(state, (way = { at: Number.NaN, has: false, now: new Float64Array(13), was: new Float64Array(13), kept: 0, left: 0 }));
+  if (way === undefined) WAYS.set(state, (way = { at: Number.NaN, has: false, now: new Float64Array(13), was: new Float64Array(13), kept: 0, left: 0, pace: 1 }));
   const at = state.t + state.heldT;
   if (at !== way.at) {
     const then = way.now;
@@ -211,6 +211,7 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
     way.kept = way.has ? way.left * Math.exp((way.at - at) / ANY_SUN.turning.ends) : 0;
     if (way.kept < 0.05) way.kept = 0;
     way.left = way.kept;
+    way.pace = way.has ? Math.min(1, 1 / (60 * (at - way.at))) : 1;
     way.at = at;
     const e = way.now;
     [e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]] = [camera.x, camera.y, camera.z, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal];
@@ -232,10 +233,11 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
     if (a !== b) turned = Math.max(turned, Math.abs(v));
   }
   D[30] = o[12];
-  const dots = Math.max(turned * e[12], way.kept), much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
+  const dots = Math.max(turned * e[12] * way.pace, way.kept), much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
   way.left = dots;
   D[31] = much * much * (3 - 2 * much);
   D[32] = way.kept;
+  D[33] = way.pace;
   D[20] = dots > 0.05 ? 2 : 1;
 }
 
@@ -268,7 +270,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[28] = ANY_SUN.turning.open;
   P[29] = ANY_SUN.turning.most;
   P[30] = ANY_SUN.turning.dulls;
-  const D = longs(k, 1, 33);
+  const D = longs(k, 1, 34);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
   k.begin();
