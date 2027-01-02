@@ -2,6 +2,7 @@
 /*
  * A room's own link (`/forum?join=<secret>`), opened against a LOCAL mock dev server only:
  *   node Temp/run-mock-drive.cjs scripts/drive-room-link.cjs
+ *   NEXT_PUBLIC_GUESTS_BY_LINK=1 node Temp/run-mock-drive.cjs scripts/drive-room-link.cjs --guests    somebody without an account comes in by it, under a name
  *
  * On a phone it opens the phone's own room, on the record (/m/disc) and in the older phone view (/m); on a desktop the room's window.
  * Somebody with an account comes in; signed out it says to log in; a wrong link and one cut short say so in one line, with a way on;
@@ -58,10 +59,37 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
   return { context, page };
 }
 
+/** Somebody without an account: a name, and they are in, on a phone and on a desktop; a wrong link lets nobody in and is never asked a name for nothing twice. */
+async function guests(browser) {
+  for (const kind of ['phone', 'older-phone', 'desk']) {
+    const desk = kind === 'desk';
+    const older = kind === 'older-phone';
+    const asks = desk ? '[data-join-by-link="signed-out"] [data-guest-name]' : '[data-phone-join="who"] [data-guest-name]';
+    const came = await visit(browser, { name: `guest-${kind}-asked`, signedIn: false, desk, older, link: SECRET, want: asks });
+    ok(`guest, ${kind}: nobody is in before they say a name`, (await members(came.page)) === 1);
+    await came.page.locator('[data-guest-name]').fill('admin');
+    await came.page.locator('[data-guest-name-save]').click();
+    ok(`guest, ${kind}: a name of the house is refused, in words`, await until(async () => (await came.page.locator('[data-guest-name-fault]').count()) === 1, 8000));
+    await came.page.locator('[data-guest-name]').fill('Moth');
+    await came.page.locator('[data-guest-name-save]').click();
+    const inside = desk ? '[data-dock-window="stream"]' : `[data-phone-room="${ROOM}"] .phone-room-body`;
+    ok(`guest, ${kind}: in the room`, await came.page.waitForSelector(inside, { timeout: 60000 }).then(() => true, () => false));
+    await sleep(1200);
+    await came.page.screenshot({ path: join(SHOTS, `guest-${kind}-in.png`) });
+    const label = await came.page.evaluate((id) => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{}').members ?? []).filter((row) => row.roomId === id).map((row) => row.label).join(), ROOM);
+    ok(`guest, ${kind}: under the name they typed`, label === 'NIGHT OWL,Moth [GUEST]', label);
+    ok(`guest, ${kind}: no secret in the address`, !came.page.url().includes('join='), came.page.url().slice(0, 60));
+    await came.page.goto(`${BASE}/forum?join=${'f'.repeat(64)}`, { waitUntil: 'domcontentloaded' });
+    ok(`guest, ${kind}: a wrong link says so, and asks no name again`, await came.page.waitForSelector(desk ? '[data-join-by-link="dead"]' : '[data-phone-join="dead"]', { timeout: 60000 }).then(() => true, () => false));
+    await came.context.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const older of [false, true]) {
+    if (args.includes('--guests')) await guests(browser);
+    else for (const older of [false, true]) {
       const kind = older ? 'older-phone' : 'phone';
       const at = older ? '/m' : '/m/disc';
       const inside = await visit(browser, { name: `${kind}-in`, signedIn: true, older, link: SECRET, want: `[data-phone-room="${ROOM}"] .phone-room-body` });
@@ -90,12 +118,14 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
         await dead.context.close();
       }
     }
+    if (!args.includes('--guests')) {
     const desk = await visit(browser, { name: 'desk-in', desk: true, signedIn: true, link: SECRET, want: '[data-dock-window="stream"]' });
     ok('desk: the room\'s window over the board, and no secret in the address', (await address(desk.page)) === '/forum' && (await members(desk.page)) === 2, await address(desk.page));
     await desk.context.close();
     await (await visit(browser, { name: 'desk-signed-out', desk: true, signedIn: false, link: SECRET, want: '[data-join-by-link="signed-out"]' })).context.close();
     await (await visit(browser, { name: 'desk-wrong', desk: true, signedIn: true, link: 'f'.repeat(64), want: '[data-join-by-link="dead"]' })).context.close();
     await (await visit(browser, { name: 'desk-cut-short', desk: true, signedIn: false, link: SECRET.slice(0, 20), want: '[data-join-by-link="dead"]' })).context.close();
+    }
   } catch (error) {
     ok('the run came to its end', false, String(error.stack ?? error.message).split('\n').slice(0, 5).join(' '));
   }

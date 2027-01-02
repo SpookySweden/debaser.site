@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 import { PHONE_ROOT } from '../../../lib/phone/paths';
 import { phoneRoomAddress, phoneStreamAddress } from '../../../lib/phone/rooms';
 import { getWatchRepository } from '../../../lib/watch/repository';
-import { isJoinSecret, joinAskedFromSearch } from '../../../lib/watch/watch-window';
+import { GUESTS_BY_LINK, isJoinSecret, joinAskedFromSearch } from '../../../lib/watch/watch-window';
 import { useAuth } from '../../AuthProvider';
+import GuestNameForm from '../../GuestNameForm';
+import { useRoomIdentity } from '../../use-room-identity';
 import PhoneScreen from '../PhoneScreen';
 
 /**
@@ -19,15 +21,17 @@ import PhoneScreen from '../PhoneScreen';
 export default function PhoneJoin() {
   const router = useRouter();
   const words = useSearchParams()?.toString() ?? '';
-  const { status, user } = useAuth();
+  const { status } = useAuth();
+  const identity = useRoomIdentity();
   // Kept from the first look: the address moves on before this screen goes.
   const [secret] = useState(() => joinAskedFromSearch(`?${words}`) ?? '');
   const whole = isJoinSecret(secret);
-  const accountId = user?.id ?? null;
+  // An account; or, where the database lets them (`GUESTS_BY_LINK`), somebody who has given a name in the rooms.
+  const who = identity !== null && (identity.kind === 'account' || (GUESTS_BY_LINK && identity.named)) ? identity.id : null;
   const [dead, setDead] = useState(!whole);
 
   useEffect(() => {
-    if (!whole || accountId === null) return;
+    if (!whole || status === 'loading' || who === null) return;
     let alive = true;
     void getWatchRepository()
       .joinByLink(secret)
@@ -40,9 +44,9 @@ export default function PhoneJoin() {
     return () => {
       alive = false;
     };
-  }, [secret, whole, accountId, router]);
+  }, [secret, whole, status, who, router]);
 
-  const state = dead ? 'dead' : status === 'loading' || accountId !== null ? 'asking' : 'signed-out';
+  const state = dead ? 'dead' : status === 'loading' || who !== null ? 'asking' : GUESTS_BY_LINK ? 'who' : 'signed-out';
   return (
     <PhoneScreen title="JOIN A ROOM">
       <div data-phone-join={state}>
@@ -58,6 +62,16 @@ export default function PhoneJoin() {
             <div className="phone-room-keys">
               <Link href={phoneStreamAddress()} replace className="phone-key" data-explain="Goes to the rooms that are open now.">
                 SEE THE OPEN ROOMS
+              </Link>
+            </div>
+          </>
+        ) : state === 'who' ? (
+          <>
+            <p className="phone-room-note">SAY WHO YOU ARE, AND YOU ARE IN. IT IS A NAME FOR THIS BROWSER, WITH [GUEST] AFTER IT.</p>
+            <GuestNameForm />
+            <div className="phone-room-keys">
+              <Link href={`${PHONE_ROOT}/account`} className="phone-key" data-explain="Goes to ACCOUNT to log in. Open the room's link again afterwards.">
+                I HAVE AN ACCOUNT
               </Link>
             </div>
           </>

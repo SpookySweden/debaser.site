@@ -24,6 +24,7 @@ import {
   roomWindowWasOpen,
   subscribeToWatchWindow,
   watchWindowServerState,
+  GUESTS_BY_LINK,
   isJoinSecret,
   joinAskedFromSearch,
   watchFocusFromSearch,
@@ -35,6 +36,7 @@ import { useRoomIdentity } from './use-room-identity';
 import DockWindow from './DockWindow';
 import { isPhonePath } from '../lib/phone/paths';
 import { useLedgeHeadroom } from '../lib/companion/use-ledge-headroom';
+import GuestNameForm from './GuestNameForm';
 import RoomDoor from './RoomDoor';
 import WatchRoom from './WatchRoom';
 import { closeFloating, floatingState, roomScreenOf, subscribeToFloating } from '../lib/ui/floating-player';
@@ -338,10 +340,13 @@ const noPlayAsk = () => null;
 function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: boolean; onDone: () => void }) {
   // A link cut short on its way is told so at once, whoever opens it: there is nothing to ask the room.
   const whole = isJoinSecret(secret);
+  // Somebody who has given a name in the rooms comes in under it (`GUESTS_BY_LINK`).
+  const identity = useRoomIdentity();
+  const may = signedIn || (GUESTS_BY_LINK && identity !== null && identity.named);
   const [answer, setAnswer] = useState<'asking' | 'dead'>(whole ? 'asking' : 'dead');
 
   useEffect(() => {
-    if (!signedIn || !whole) return;
+    if (!may || !whole) return;
     let alive = true;
     void getWatchRepository()
       .joinByLink(secret)
@@ -362,12 +367,22 @@ function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: bo
       alive = false;
     };
     // `onDone` is a new function each render; the join is asked once per secret and sign-in.
-  }, [secret, whole, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [secret, whole, may]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <PopoutWindow title="JOIN A ROOM" onClose={onDone}>
-      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={signedIn || !whole ? answer : 'signed-out'}>
-        {!signedIn && whole ? (
+      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={may || !whole ? answer : 'signed-out'}>
+        {!may && whole && GUESTS_BY_LINK ? (
+          <>
+            <p>SAY WHO YOU ARE, AND YOU ARE IN. IT IS A NAME FOR THIS BROWSER, WITH [GUEST] AFTER IT.</p>
+            <GuestNameForm />
+            <p>
+              <Link href="/account" className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Open the room\'s link again afterwards.')}>
+                [ I HAVE AN ACCOUNT ]
+              </Link>
+            </p>
+          </>
+        ) : !may && whole ? (
           <p>
             <Link href="/account" className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Joining someone\'s room needs an account. Open the room\'s link again afterwards.')}>
               [ LOG IN ]
