@@ -21,6 +21,7 @@ const fs = require('node:fs'), path = require('node:path'), LAW = 'cyclical/suns
   gone: [LAW, '* bornOf(k, e, t.lit) *', '*'],
   clock: ['cyclical/any-sun.ts', 'SWOLLEN[n], t.lit]', 'SWOLLEN[n], LIT]'],
   turn: ['cyclical/any-sun.ts', 'D[20] = dots > 0.05 ? 2 : 1;', 'D[20] = 1;'],
+  ends: ['cyclical/any-sun.ts', 'D[32] = way.kept;', 'D[32] = 0;'],
   dull: ['cyclical/any-sun.ts', 'P[30] = ANY_SUN.turning.dulls;', 'P[30] = 0;'],
   leap: ['cyclical/any-sun.ts', 'far > LEAP * LEAP', 'far < 0'],
 };
@@ -66,5 +67,10 @@ for (const [step, lit] of [[560.3, 300], [860.3, 300], [860.3, 470]]) { const w 
       if (o.m > 29.9) continue; /* (As bright as any is laid: more is not known here.) */ const m = ((o.m + A.ANY_SUN.faint) * dull) / Math.max(1, len) - A.ANY_SUN.faint, g = got.get(a); if (g === undefined) { if (m > 0.021) lost += 1; continue; } if (Math.abs(g.m - m) > 0.002 * Math.max(1, len) + 0.001 * m) lost += 1; if (Math.hypot(g.dx - dx, g.dy - dy) > 0.02 + 0.001 * len) off += 1;
       if (len > 3 && m > 0.1) { lines += 1; for (let k = 0.5; k < Math.ceil(len); k += 1) { const back = 1 - k / Math.ceil(len), x = Math.floor(now[0] - dx * back), y = Math.floor(now[1] - dy * back); if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; asked += 1; let near = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (lit[(y + j) * w + x + i] !== 0) near = 1; if (near === 0) unlit += 1; } } }
     const more = [...got.keys()].filter((a) => !dots.has(a)).length; if (off + lost + more + unlit > 0 || got.size < 500 || (!still && name.includes('40') && lines < 50)) wrong7 += 1; words.push(`${name}: ${got.size} of ${dots.size} show, ${lines} lines${off + lost + more + unlit > 0 ? ` (${off} lie wrong, ${lost} of the wrong light, ${more} too many, ${unlit} of ${asked} places unlit)` : ''}`); }
-  say(wrong7 === 0 && longest > 1 && longest <= A.ANY_SUN.turning.most, `7 along the way they went: ${words.join('; ')}; the longest line while turning ${longest.toFixed(1)} dots`); }
+  say(wrong7 === 0 && longest > 1 && longest <= A.ANY_SUN.turning.most, `7 along the way they went: ${words.join('; ')}; the longest line while turning ${longest.toFixed(1)} dots`);
+  /* (A turn of some 20 dots a picture that stops at once: the light comes back little by little, and all of it.) */
+  const s = fresh7(), went = [], step = (n, by) => { s.t = n / 60; let all = 0; for (const o of draw(s, eyeAt(base.x + n * 1e-4, base.y, base.z, yaw + by)).values()) all += o.m; went.push(all); };
+  for (let n = 0; n < 8; n += 1) step(n, n * 0.06); for (let n = 8; n < 120; n += 1) step(n, 7 * 0.06);
+  const rest = went.at(-1), leap = Math.max(...went.slice(8).map((v, i) => v - went[7 + i])) / rest, again = went.findIndex((v, n) => n > 7 && v > 0.97 * rest) - 7;
+  say(went[7] < 0.6 * rest && leap < 0.08 && again < 90, `8 a turn that stops at once: ${((100 * went[7]) / rest).toFixed(0)} in 100 of their light while it lasted, back within ${again} pictures, at most ${(100 * leap).toFixed(1)} in 100 in one`); }
 console.log(red === 0 ? 'THE LAW HOLDS' : `${red} RED`); process.exit(red === 0 ? 0 : 1);
