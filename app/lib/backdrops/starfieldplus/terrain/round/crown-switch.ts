@@ -12,3 +12,5 @@ const CROWNS: boolean = true;
 export const TREES_NAME = 'THE FAR TREES';
 const told = (): boolean => { const own = globalThis as { landHasTrees?: boolean; name?: unknown }; return own.landHasTrees === true || own.name === TREES_NAME; };
 export const CROWNS_ON: boolean = CROWNS && (COUNTRY_ON || told());
+/** ...and there straw is straw close by too: its files say where a meadow is dry (`kind` 1), and without this a meadow went from gold to green where the fine ground begins. */
+export const STRAW_ON: boolean = told();
