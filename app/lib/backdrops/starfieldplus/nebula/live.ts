@@ -1077,8 +1077,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
-  // (WHERE ALL BUT STANDS STILL only whole rounds of rows are shown: a third of them laid a picture, and one picture giving way to another meanwhile, each row was of another moment than the next, and a wall was combed in level stripes, 2027-01-02. So it is as it was for two pictures more, all of it.)
-  held.whole = !anyMet() || turns < 3 || big || bands > 0 || held.bare ? null : whole || held.row === turns - 1 ? lastRound(w * h, sheet) : held.whole;
+  // (WITH CLOUDS THAT CAN BE GONE INTO only whole rounds of rows are shown: a third of them laid a picture, and one picture giving way to another meanwhile, each row was of another moment than the next, and a wall was combed in level stripes, 2027-01-02. So it is as it was for two pictures more, all of it.)
+  held.whole = !anyMet() || big || bands > 0 || held.bare ? null : whole || held.row === turns - 1 ? lastRound(w * h, sheet) : held.whole;
   if (drawn > 0 && !held.bare) putSheet(pixels, held.whole ?? sheet);
   // (On the way to a cloud that is looked through: the kernel is made in pictures that have nothing of it to lay yet.)
   if (anyMet() && [...clouds.values()].some((c) => goesIn(c) && (c.softly || c.soft !== null))) readyDepths(w, h);
