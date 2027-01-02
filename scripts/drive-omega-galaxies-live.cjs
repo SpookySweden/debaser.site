@@ -2,7 +2,8 @@
 /**
  * GALAXIES THAT LIVE in the real page (`?galaxies=1`), by CYCLE 10, DETAIL HIGH, DOT SIZE 4, 2400 x 1290, gone in to as a visitor goes: the pointer over the map till the page says A YOUNG SPIRAL, a click, and the wheel.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs [--share 0.3] [--shots Temp/browse/galaxies-live]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs [--share 0.3] [--shots Temp/browse/galaxies-live] [--only on] [--deep]
+ *   `--only`: one of the two rides. `--deep`: rolled on into it, and how many pictures a second every third roll.
  *
  * 1. The page's first word to the thread that draws carries the switch with the address, and not without it.
  * 2. A young spiral is found by its label, and stands whole in the picture a few rolls on, with the address and without: pictures to look at. (Not held dot for dot: the map drifts by itself and a wheel's rolls
@@ -13,6 +14,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), opt = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
 const BASE = opt('--base', null), SHARE = Number(opt('--share', 0.31)), SHOTS = path.resolve(ROOT, opt('--shots', 'Temp/browse/galaxies-live'));
+const ONLY = opt('--only', null), DEEP = process.argv.includes('--deep');
 if (BASE === null) { console.error('drive-omega-galaxies-live: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-galaxies-live.cjs`'); process.exit(2); }
 setTimeout(() => { console.error('drive-omega-galaxies-live: stopped at its 14-minute limit'); process.exit(3); }, 14 * 60_000).unref();
 const { chromium } = require('playwright-core'), { findChrome } = require('./browser.cjs'), sharp = require('sharp');
@@ -87,6 +89,12 @@ async function ride(browser, asked, name) {
     for (const more of [7, 2, 2]) { await roll(more); await sleep(6000); await shot(`in-${more === 7 ? 7 : whole ? 11 : 9}`); whole = whole || more === 2; }
     console.log(`  ${name}: ${await words()}`);
     whole = /· GALAXY/.test(await words());
+    for (let n = 14; DEEP && n <= 38; n += 3) {
+      await roll(3);
+      await sleep(4000);
+      console.log(`  ${name}: in ${n}: ${(await drawn(6000)).toFixed(1)} pictures a second | ${await words()}`);
+      await shot(`in-${n}`);
+    }
   }
   const late = await drawn(3000);
   await context.close();
@@ -94,14 +102,14 @@ async function ride(browser, asked, name) {
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), all = {};
-  for (const [name, asked] of [['off', false], ['on', true]]) {
+  for (const [name, asked] of [['off', false], ['on', true]].filter(([name]) => ONLY === null || name === ONLY)) {
     const r = (all[name] = await ride(browser, asked, name));
     say(r.errors.length === 0, `${name}: nothing thrown ${r.errors.slice(0, 2).join(' / ')}`);
     say(r.told === asked, `${name}: the thread that draws is ${r.told ? '' : 'not '}told`);
     say(r.whole, `${name}: in a young spiral, by its label`);
     say(r.late > 1, `${name}: goes on drawing at the end, ${r.late.toFixed(1)} a second`);
   }
-  console.log(`  pictures a second on the map: without ${all.off.rate.toFixed(1)}; with ${all.on.rate.toFixed(1)}`);
+  console.log(`  pictures a second on the map: ${Object.entries(all).map(([name, r]) => `${name} ${r.rate.toFixed(1)}`).join('; ')}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-galaxies-live: PASS' : `drive-omega-galaxies-live: ${bad} BAD`);
   process.exit(bad === 0 ? 0 : 1);
