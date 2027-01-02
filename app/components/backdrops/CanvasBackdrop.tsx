@@ -24,9 +24,12 @@ import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-
 import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { BY_SUN, bySunAsked } from '../../lib/backdrops/starfieldplus/terrain/by-sun-switch';
+import { GROWN as SEAS, seasAsked } from '../../lib/backdrops/starfieldplus/terrain/grown/seas-switch';
 import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
+import { throughHere } from '../../lib/backdrops/through-here';
+import { THROUGH, throughWords } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -154,6 +157,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     }
     // THE ONE CENTRE, by `?ending=1`: the tab is pinned to a moment just before the turn.
     const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
+    // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
+    const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
     // keeps the clock, the pointer and the windows and sends them over; the thread steps, colours and draws. Not for a
     // settled still frame, and not once a thread has failed here: then the engine runs on the page, as it always did.
@@ -271,6 +276,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
     // WORLDS BY THEIR SUN, by `?bysun=1`, the same way.
     if (engine.id === 'cyclical' && bySunAsked(window.location.search)) BY_SUN.on = true;
+    // THE SEAS THAT SHRINK, by `?seas=1`, the same way.
+    if (engine.id === 'cyclical' && seasAsked(window.location.search)) SEAS.seas = true;
     // ONE BLACK HOLE, by `?holes=1`, the same way.
     if (engine.id === 'cyclical' && holesAsked(window.location.search)) ONE_HOLE.on = true;
     const byHoles = engine.id === 'cyclical' && ONE_HOLE.on;
@@ -338,7 +345,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(BY_SUN.on && engine.id === 'cyclical' ? { bysun: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(SEAS.seas && engine.id === 'cyclical' ? { seas: true } : {}), ...(BY_SUN.on && engine.id === 'cyclical' ? { bysun: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -410,8 +417,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
     // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : [])].join(' · · · ');
-    if (byTable || byHoles || byEnding) landLine(cornerWords());
+    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : []), ...(byThrough ? [throughWords(THROUGH.line)] : [])].join(' · · · ');
+    if (byTable || byHoles || byEnding || byThrough) landLine(cornerWords());
     const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
@@ -555,7 +562,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           waiting = null;
           const was = values;
           values = drawnValues(engine.id);
-          if ((byTable || byEnding) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+          if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
           // (Only what it is seen through: the same world looked at another way, never made again.)
           const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
           if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
@@ -663,7 +670,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       values = drawnValues(engine.id);
-      if ((byTable || byEnding) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+      if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
       retheme();
       // A new grain size is a new grid: the world starts again at it.
       const wanted = cellNow();

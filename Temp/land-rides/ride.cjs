@@ -1,6 +1,6 @@
 // @serial: a stopwatch. What a landed piece costs: the commit before it and the commit with it, by turns, each ride a process of its own, on this machine's own clock, at a screen's pace, the ground's helpers as real threads.
 //   node Temp/land-rides/ride.cjs --was <commit> --now <commit> --kind worlds|wheel [--pairs 2] [--size 600x323]     Nothing beside it.
-//      --on onetime: the second copy with that switch turned on (the same commit twice: what the switch itself costs); --on both: turned on in both (two commits that have it)
+//      --on onetime|pace|seas|bysun: the second copy with that switch turned on (the same commit twice: what the switch itself costs); --on both: turned on in both (two commits that have it)
 //   node Temp/worlds-let-go/cost.cjs --sum <log> <log> ...      the verdict by the timing rule (it reads the legs out of the logs)
 // `worlds`: WORLDS LET GO's ride (six worlds flown to, orbited, gone down to, two again). `wheel`: EVEN WHEEL's own places, rolled in and out again at four a second.
 // Both sides run from a folder of their own (that commit's app/lib), the benches being these ones on both.
@@ -54,6 +54,8 @@ else {
       o = end + 2 + bytes;
     }
     if ((side === 'now' && arg('--on') === 'onetime') || arg('--on') === 'both') { const f = path.join(dir, 'app/lib/backdrops/starfieldplus/world-pace.ts'), t = fs.readFileSync(f, 'utf8'), a = 'ONE_TIME = { on: false'; if (t.split(a).length !== 2) throw new Error('the switch is not there'); fs.writeFileSync(f, t.replace(a, 'ONE_TIME = { on: true')); }
+    if (side === 'now' && arg('--on') === 'bysun') { const f = path.join(dir, 'app/lib/backdrops/starfieldplus/terrain/by-sun-switch.ts'), t = fs.readFileSync(f, 'utf8'), a = 'BY_SUN = { on: false'; if (t.split(a).length !== 2) throw new Error('the switch is not there'); fs.writeFileSync(f, t.replace(a, 'BY_SUN = { on: true')); }
+    if (side === 'now' && arg('--on') === 'seas') { const f = path.join(dir, 'app/lib/backdrops/starfieldplus/terrain/grown/seas-switch.ts'), t = fs.readFileSync(f, 'utf8'), a = '= { seas: false }'; if (t.split(a).length !== 2) throw new Error('the switch is not there'); fs.writeFileSync(f, t.replace(a, '= { seas: true }')); }
     if (side === 'now' && arg('--on') === 'pace') for (const [name, a, b] of [['world-pace.ts', 'ONE_TIME = { on: false', 'ONE_TIME = { on: true'], ['shared-pace.ts', 'PACE = { on: false', 'PACE = { on: true']]) { const f = path.join(dir, 'app/lib/backdrops/starfieldplus', name), t = fs.readFileSync(f, 'utf8'); if (t.split(a).length !== 2) throw new Error(`the switch is not there: ${name}`); fs.writeFileSync(f, t.replace(a, b)); }
     for (const bench of ['soft-landing', 'worlds-let-go', 'even-wheel', 'no-hitch', 'land-rides']) fs.cpSync(path.join(ROOT, 'Temp', bench), path.join(dir, 'Temp', bench), { recursive: true });
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');

@@ -52,7 +52,7 @@ function claims(plants = []) {
   said.push(claim('IN ORDER', steps.every((v, n) => n === 0 || v > steps[n - 1] - 1), `grass from the reddest sun to the bluest: ${steps.map((v) => v.toFixed(0)).join(' ')} (as dealt: red ${grass(reds).toFixed(0)}, orange ${grass(oranges).toFixed(0)}, hot ${grass(hots).toFixed(0)})`));
   // 6. Water is never lost beside what lives: apart as colours, under every sun.
   let least = 999, where = '';
-  for (const w of all.slice(0, 80)) for (const h of [0.02, 0.08, 0.15, 0.25, 0.4, 0.7, 1]) { const pal = inked(w, h); for (const k of ['GRASS', 'FOREST', 'BOREAL', 'SAVANNA']) for (const s of ['SEA', 'SHELF']) { const d = apart(level(pal, k), level(pal, s)); if (d < least) { least = d; where = `${k} beside ${s} under ${h}`; } } }
+  for (const w of all.slice(0, 80)) for (const h of [0.02, 0.08, 0.15, 0.25, 0.4, 0.7, 1]) { const pal = L.PAL.huedPaletteOf({ ...w.hw, seas: {} }, palette, inksOf(w), false, h); for (const k of ['GRASS', 'FOREST', 'BOREAL', 'SAVANNA']) for (const s of ['SEA', 'SHELF', 'BRINE', 'BRINE_DEEP']) { const d = apart(level(pal, k), level(pal, s)); if (d < least) { least = d; where = `${k} beside ${s} under ${h}`; } } }
   said.push(claim('WATER', least >= 24, `the nearest: ${least.toFixed(0)} apart, ${where}`));
   // 7. The sky: blue under ours, redder than blue under a red sun, blue again under a hot one; dust keeps its own colour.
   const skies = [0.02, 0.15, 0.4, 1].map(skyOf).map(parts);
@@ -72,7 +72,7 @@ function claims(plants = []) {
   said.push(claim('CAUSED', warm(of({})) > warm(of({ thick: 0 })) + 30 && Math.abs(warm(of({ thick: 0 }))) < 25, `rock under air ${of({}).join(',')}, the same without ${of({ thick: 0 }).join(',')}`));
   const ices = all.filter((w) => w.kind === 'ice').map((w) => ({ c: inksOf(w).world, ice: level(inked(w, 0.4), 'ICE') }));
   const nearest = Math.min(...ices.map((o) => apart(o.c, o.ice)));
-  said.push(claim('ROCK IN ICE', nearest > 60, `${ices.length} ice worlds, the nearest their rock comes to their ice: ${nearest.toFixed(0)}`));
+  said.push(claim('ROCK IN ICE', nearest > 90, `${ices.length} ice worlds, the nearest their rock comes to their ice: ${nearest.toFixed(0)}`));
   BY_SUN.on = false;
   return { red, said };
 }
@@ -80,7 +80,7 @@ const PLANTS = [
   ['OFF', 'by-sun.ts', '(BY_SUN.on ? sunHeat : undefined)', '(sunHeat)'],
   ['OURS', 'by-sun.ts', 'export const OURS = 0.4;', 'export const OURS = 0.2;'],
   ['OWN SUN', 'palette.ts', "if (heat !== undefined) base = mode === 'natural' ? kindUnder(b, base, heat) : litBySun(base, heat);", ''],
-  ['DARK LEAVES', 'palette.ts', 'mix(b[k], a[k], leafWins(heat))', 'b[k]'],
+  ['DARK LEAVES', 'by-sun.ts', 'Math.min(1, Math.max(0, (0.3 - heat) / 0.18, (heat - 0.5) / 0.25))', '0'],
   ['LEAST LIGHT', 'by-sun.ts', 'export const LEAST = 0.15;', 'export const LEAST = 0;'],
   ['IN ORDER', 'by-sun.ts', 'const now = litBy(heat)[row]', 'const now = litBy(1 - heat)[row]'],
   ['SKY', 'atmosphere.ts', 'heat === undefined ? ink : airUnder(ink, heat, dusty)', 'ink'],
