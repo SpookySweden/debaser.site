@@ -7,7 +7,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { spawnSync } = require('node:child_process'), L = require('./THE-VIEW/load.cjs'), [w, h] = [600, 323], DARK = 'darkmatter.ts';
-const PLANTS = { off: ['LOOSE = { on: true,', 'LOOSE = { on: false,'], bright: ['Math.ceil(all / (1 + loose * (by * by - 1)))', 'all'], whole: ['if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);', 'if (loose === 0) return laySets(own, pixels, w, h, view, part, LOOSE.on ? all - 8 : all, inks, light);'], columns: ['[[gridX, gridY, w, h, w, 1], [gridY, gridX, h, w, 1, w]]', '[[gridX, gridY, w, h, w, 1]]'] };
+const PLANTS = { off: ['LOOSE = { on: true,', 'LOOSE = { on: false,'], bright: ['Math.ceil(all / (1 + loose * (by - 1)) ** 2)', 'all'], whole: ['if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);', 'if (loose === 0) return laySets(own, pixels, w, h, view, part, LOOSE.on ? all - 8 : all, inks, light);'], columns: ['[[gridX, gridY, w, h, w, 1], [gridY, gridX, h, w, 1, w]]', '[[gridX, gridY, w, h, w, 1]]'] };
 PLANTS.still = ['const key = cells[before];', 'const key = before;'];
 const at = process.argv.indexOf('--plant'), plant = at < 0 ? null : PLANTS[process.argv[at + 1]];
 if (process.argv.includes('--plants')) { let missed = 0; for (const name of Object.keys(PLANTS)) { const r = spawnSync(process.execPath, [__filename, '--plant', name], { encoding: 'utf8' }), red = new RegExp(`^RED ${{ off: 1, bright: 2, whole: 3, columns: 1, still: 4 }[name]}`, 'm').test(r.stdout); // (Each by the claim it breaks, no other.)

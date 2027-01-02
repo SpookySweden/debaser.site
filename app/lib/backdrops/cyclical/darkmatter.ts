@@ -970,7 +970,7 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   if (loose === 0) return laySets(own, pixels, w, h, view, part, all, inks, light);
   if (others.length !== w * h) others = new Uint8Array(w * h);
   for (let i = 0; i < others.length; i += 1) others[i] = pixels[i] === 0 ? 0 : 1;
-  laySets(own, pixels, w, h, view, part, Math.ceil(all / (1 + loose * (by * by - 1))), inks, light);
+  laySets(own, pixels, w, h, view, part, Math.ceil(all / (1 + loose * (by - 1)) ** 2), inks, light);
   if (gridX.length !== w || gridY.length !== h) [gridX, gridY] = [new Int32Array(w), new Int32Array(h)];
   gridOn(gridX, own.shown.wide, by, fold(view.ox, view.ws), Math.round(view.ws));
   gridOn(gridY, own.shown.tall, by, fold(view.oy, view.hs), Math.round(view.hs));
