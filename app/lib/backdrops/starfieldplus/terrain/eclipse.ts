@@ -215,7 +215,7 @@ function face(pixels: Uint32Array, sun: Faced, d: Drawn, ink: number, here: numb
     let c = dark > 0 && away < s.r + 11 ? mix(was[at], without, dark * smooth(s.r + 11, s.r + 5, away)) : was[at];
     if (d.clouded?.(x, y) === true) { pixels[at] = c; continue; }
     let [bright, air, hidden] = [0, 0, 0];
-    const fine = away < Math.max(s.r, ...over.map((b) => b.r)) + 3 ? 5 : 1, all = fine * fine;
+    const fine = away < Math.max(s.r, ...over.map((b) => b.r)) + 3 ? 9 : 1, all = fine * fine;
     for (let q = 0; q < all; q += 1) {
       const [px, py] = [x + ((q % fine) + 0.5) / fine, y + (Math.floor(q / fine) + 0.5) / fine], out = Math.hypot(px - s.x, py - s.y) / s.r;
       if (over.some((b) => Math.hypot(px - b.x, py - b.y) < b.r)) { if (out < 1) hidden += 1; continue; }
@@ -226,8 +226,8 @@ function face(pixels: Uint32Array, sun: Faced, d: Drawn, ink: number, here: numb
     // (Its outer air is light added to the sky's own, and shown as that is: by day it is lost in it.)
     const more = dark * 0.75 * (shownAt(air / all / DAY_SKY + Math.max(1e-7, here), eye) - shownAt(Math.max(1e-7, here), eye));
     if (more > 0.01) c = mix(c, pearl, Math.min(1, more));
-    // (A cell a third full of its face is as bright as one full of it: so bright a thing always is.)
-    if (bright > 0) c = mix(c, pale, Math.min(1, (bright / all) * 3));
+    // (The last sliver of its face still blinds: it is thirty thousand times as bright as the sky beside it.)
+    if (bright > 0) c = mix(c, pale, Math.min(1, (bright / all) * 30));
     pixels[at] = c;
   }
 }
