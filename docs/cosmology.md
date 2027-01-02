@@ -34,6 +34,9 @@ It is **not a bounce**: nothing rebounds, and no black hole comes through whole.
 - **Black holes never evaporate, shrink or leak.**
 - **The goo** gives no light and nothing collides with it. It is known by what it bends. It is one smooth thing, no cloud of grains. It leads and ordinary matter follows. Don't write "ordinary matter has no effect on it" as a fact.
 - **Goo and ordinary matter.** What had been in a black hole before the one horizon came comes out as goo; what went straight in comes out ordinary (reading of his idea). So a universe's life sets the share of the NEXT one. Within one universe it never changes. About 85 to 15 today.
+  - **The share is a result, never a setting** (maybe: the author holds that it may be another in every universe; how it is counted is our reading). Nobody picks it. Count everything that went through a hole before the one horizon had it, against all there is; dust and old goo count too.
+  - **What moves it, strongest first** (counted on the site's own holes, 48 universes): when the one horizon comes (later: more goo), then how the weight lies among the holes (many strewn about: more; a few giants: less). How many holes there are and how fast suns burn hardly matter.
+  - **It does not come out by itself yet**: counted over everything, today's holes give about 60 in 100, where the real sky has about 84. That gap is said, and not tuned away. Nothing on the site goes by this share so far.
 - **The web is no accident.** The pattern left by the old holes, by how far each was and how much it was stretched, seeds the new one. Every universe is new, and takes after the last.
 - **The goo brings order sooner.** No galaxy is born a spiral: they start small and untidy, and settle sooner where the goo is thick.
 - **Life.** First minds without bodies, early, fading between 100 and 200 million years. Bodily life from about 200 million years.
@@ -49,7 +52,7 @@ Draw it as wider hollows AND thicker threads and knots, or it looks empty instea
 
 | Stop | Width | What it is |
 |---|---|---|
-| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. A ROOM and not a skin: the centre lies buried in web on every side, and the dark is born inside. That the whole closes on itself is his working assumption for now (24 December): go straight on for ever and you come back; so there is a last island. Not settled for good, and called an assumption in any words for physicists. One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
+| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. A ROOM and not a skin: the centre lies buried in web on every side, and the dark is born inside. **The whole closes on itself**: the author holds this as all but certain (27 December; until then a working assumption). Go straight on for ever and you come back; so there is a last island. And it is what a black hole is like from within: a space with no edge inside and no way out, so the two ideas fit one another. In words for physicists it is still called an assumption: it has not been measured. One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
 | ALL THAT CAN BE SEEN | 93 billion light-years today | A ball round one place. The only honest edge: the edge of sight |
 | THE PIECE | About 2 billion light-years | The map the site has today, in its own style, which stays |
 

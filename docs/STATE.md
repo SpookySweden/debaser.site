@@ -209,6 +209,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- **ROUNDS** (2027-01-02; `rounds/README.md`): the first playable, at `/arcade/rounds`, linked from nowhere. One player and the moving alone, in plain shapes, on 15 of the game's maps. Waits on the answer to "Does it move like ROUNDS?". No recording of the real game has been compared. Next: gun, block and score (built, not shown), online, cards, art and sound, the arcade. After a change in `rounds/`, `public/rounds/rounds.wasm` has to be built anew (top of `rounds/prove.mjs`); the site's build doesn't do it.
 - THE WHOLE MAP AT REST (LIVE 2027-01-01, b79dedce): the web's threads are laid by a helper thread, not in the picture (`cyclical/threads-helper.ts`); where it can't start, the page lays them as before. Same cells.
   Since 2027-01-02 DETAIL AUTO on the map goes by beats missed (over a tenth through 15 seconds), not by 8 ms a picture: a computer that keeps up keeps every galaxy (7c742265). One that doesn't first gets dots one size larger, once, with every
   galaxy kept (f5dc5b26), and its browser remembers it for a week by the window's size (49e2c8b3); only what is late even so loses galaxies, and WHAT IS REAL says both. DETAIL HIGH is never touched. The galaxy under the mouse is found at once (a33e8b94).
@@ -216,6 +217,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   picture in hand, who meets whom asked once, galaxies placed by turns. Open: the new black holes (`ONE_HOLE.on`, off; branch `claude/holes-on`). Rides: `Temp/map-at-rest/`; `scripts/drive-omega-dots-kept.cjs`.
 - OMEGA, THE TRUE MAP (5902f2921, off): `?truemap=1` (or `=674`, `=678`, `=679`) opens one of three universes kept for looking, with galaxies, holes
   and threads where a table of gravity puts them (`public/truemap/`); without the address, today's map. `scripts/drive-omega-true-map.cjs`.
+- OMEGA, THE WHOLE (off for everybody; `?whole=1` for one tab, in the three universes kept for the true map): one roll out past the whole map goes on, out to the entire universe as a body one can turn; roll in, W or ESC is home.
+  Made ahead by gravity (on SERVER in `I:\DEBASER\web-wholes\1`, some 5 MB a universe, through `/api/omega/whole`; maker `Temp/WHOLE-UNIVERSE/`). Check `check-omega-whole.cjs`, drive `scripts/drive-omega-whole.cjs`.
 - OMEGA, THE NEW BLACK HOLES (off; `?holes=1` turns them on for one tab, together with `?truemap=674` too): one law for all, a ring of what each eats, one pulse for all with its light going outward; a short line in the
   corner says so. Switch `cyclical/one-hole-switch.ts`; drive `scripts/drive-omega-holes-key.cjs`. On for everybody only after the laptop's rides and the coordinator's word.
 - OMEGA, ONE WEB FOR EVERYBODY: which speck of the web's threads is lit goes by the moment's spread, on a ladder of ten rungs (`darkmatter.ts` LADDER), no longer by when a page opened; two pages in one size of window light the same
