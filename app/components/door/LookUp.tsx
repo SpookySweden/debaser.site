@@ -184,8 +184,21 @@ export function SongLookUp({ taken, onTake }: { taken: Song | null; onTake: (son
         )}
         label={(each) => `${each.title}, ${each.credit}`}
       />
-      <p className="door-look-from">{answer?.from ?? ''}</p>
+      <div className="door-look-from door-look-apple">
+        <span>{answer?.from ?? ''}</span>
+        {taken === null ? null : <AtApple song={taken} />}
+      </div>
     </div>
+  );
+}
+
+/** The way to a song's own page at Apple, under Apple's own badge, as it asks wherever half a minute of one is heard. */
+export function AtApple({ song }: { song: Song }) {
+  return song.page === undefined ? null : (
+    <a className="door-apple" href={song.page} target="_blank" rel="noreferrer" data-door-apple data-explain="Opens this song at Apple Music, in a new tab.">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us" alt={`Listen to ${song.title} on Apple Music`} draggable={false} referrerPolicy="no-referrer" />
+    </a>
   );
 }
 

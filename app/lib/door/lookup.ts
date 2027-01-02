@@ -65,7 +65,7 @@ export async function lookUpPictures(words: string, look: Look): Promise<Found<P
   return free(words, look);
 }
 
-type AppleAnswer = { results?: { trackName?: string; artistName?: string; artworkUrl100?: string; previewUrl?: string; trackId?: number }[] };
+type AppleAnswer = { results?: { trackName?: string; artistName?: string; artworkUrl100?: string; previewUrl?: string; trackViewUrl?: string }[] };
 
 /** What our own shelf holds: in the code itself, so it is there whatever else is not. */
 const shelf = (note?: string): Found<Song> => ({ things: [...SHELF], from: 'Free, by Wikimedia Commons', note });
@@ -80,7 +80,7 @@ export async function lookUpSongs(words: string): Promise<Found<Song>> {
     const key = `${each.trackName?.replace(/\s*[([].*$/, '')} ${each.artistName}`.toLowerCase();
     if (each.trackName === undefined || each.previewUrl === undefined || each.artworkUrl100 === undefined || seen.has(key)) return [];
     seen.add(key);
-    return [{ title: each.trackName, credit: each.artistName ?? '', cover: each.artworkUrl100.replace('100x100', '400x400'), hear: each.previewUrl }];
+    return [{ title: each.trackName, credit: each.artistName ?? '', cover: each.artworkUrl100.replace('100x100', '400x400'), hear: each.previewUrl, ...(each.trackViewUrl?.startsWith('https://music.apple.com/') === true ? { page: each.trackViewUrl } : {}) }];
   });
   if (things.length === 0) return shelf(`Nothing found for “${words}”. Another word, or one of ours:`);
   return { things, from: 'Heard by courtesy of iTunes' };

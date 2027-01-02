@@ -15,7 +15,7 @@ export type Which = 'a' | 'real';
 /** The door is the way in for everybody. Off until its owner says so. */
 const FOR_ALL = process.env.NEXT_PUBLIC_DOOR === '1';
 export type Picture = { src: string; /** A small one to choose by. */ small: string; /** A moving one's first picture, for a face among many. */ still?: string | null; moves: boolean; title: string; by: string };
-export type Song = { title: string; credit: string; cover: string | null; /** Half a minute of it. */ hear: string | null };
+export type Song = { title: string; credit: string; cover: string | null; /** Half a minute of it. */ hear: string | null; /** Its own page at Apple, where it came from there. */ page?: string };
 export type Me = { name: string; dye: string; picture: Picture | null; words: string; song: Song | null; /** Has a way back from another device. */ kept: boolean };
 
 /** The walk in: a step a screen, in this order. What each holds is kept as one goes, so that loading again loses nothing. */

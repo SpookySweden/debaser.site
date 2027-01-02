@@ -475,6 +475,30 @@
   font-size: var(--text-title);
 }
 
+.door-look-apple {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 2);
+}
+
+.door-look-apple:has(.door-apple) {
+  min-height: var(--spacing-tap);
+}
+
+.door-apple {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  order: 3;
+  min-height: var(--spacing-tap);
+}
+
+.door-apple img {
+  width: auto;
+  height: 2.25rem;
+}
+
 .door-things {
   flex: 1;
   min-height: 0;
