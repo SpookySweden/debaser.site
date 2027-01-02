@@ -10,7 +10,7 @@ import type { StarState } from '../starfieldplus/state';
 import type { Camera } from '../starfieldplus/universe';
 import type { Field } from './field';
 import { LY_PER_UNIT } from './layout';
-import { bornOf, KINDS, LIT, STEPS, SWOLLEN, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
+import { bornOf, KINDS, LIT, STEPS, SWOLLEN, TIP, YOUNG_FROM, SIDE, tablesBy, type Tables } from './suns-by-address';
 import { CROWD } from './suns-by-address-kernel';
 import { SUNS } from './suns-switch';
 
@@ -131,15 +131,35 @@ function risen(field: Field, at: number): number {
 }
 /** How bright suns are to the eye by their weight (the Sun 1): absolute magnitudes of Allen's table, between them by the weight's logarithm. */
 const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const;
+/** What a swollen sun's light loses to the eye by being red (its heat in kelvin: bolometric corrections of giants, as measured): most of it is heat. */
+const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const;
+const between = (list: ReadonlyArray<readonly [number, number]>, at: number, by: (v: number) => number): number => {
+  let n = 1;
+  while (n < list.length - 1 && list[n][0] < at) n += 1;
+  const [[a, va], [b, vb]] = [list[n - 1], list[n]];
+  return va + (vb - va) * Math.max(0, Math.min(1, by(at / a) / by(b / a)));
+};
+/** What the glare asks of a sun (`sun-now.ts` SunNow). */
+type Shone = { readonly weight: number; readonly state: string; readonly size: number; readonly bare: number; readonly beat: number; readonly dust: number };
+/**
+ * HOW BRIGHT A SUN IS NOW (absolute magnitude): by its weight while it only shines; swollen, by how wide it is and how hot. A giant is so many of our Sun wide as it was times what it has swollen, and the wider the cooler (the giants' branch: 4,800 kelvin at ten
+ * of our Sun's radii, about 3,200 at two hundred): light goes by width twice and heat four times. So a sun like ours, weak all its life, ends outshining all but the greatest. (Arcturus, Aldebaran and Betelgeuse come out within half a magnitude.)
+ */
+export function magnitudeOf(sun: Shone): number {
+  const own = between(MAGNITUDES, sun.weight, Math.log), grown = Math.log(Math.max(1, sun.size)) / Math.log(4);
+  if (grown <= 0) return own;
+  const wide = sun.size * sun.weight ** (sun.weight < 1 ? 0.8 : 0.57), heat = Math.max(2900, Math.min(5800, 4800 * (wide / 10) ** -0.14 * sun.weight ** 0.1));
+  const giant = 4.74 - 5 * Math.log10(wide) - 10 * Math.log10(heat / 5772) + between(REDDER, heat, (v) => v - 1), t = Math.min(1, grown);
+  return own + (giant - own) * t * t * (3 - 2 * t);
+}
 /**
  * THE GLARE OF A GREAT SUN, in dots: one of today's suns among the crowd glares as a crowd's sun of its light does (the kernel's `lay`: how far it spills over its dot), so the greatest keep a glow from afar, the lesser the farther off one is, and the many are points.
- * `weight`: what it was born weighing; `units`: how far off, in the galaxy's own. (1.3: what the glow's drawing is asked for to be seen so wide.)
+ * By its light as it is now (`magnitudeOf`): in an old galaxy the red giants. An ember is no more than a point. `units`: how far off, in the galaxy's own. (1.3: what the glow's drawing is asked for to be seen so wide.)
  */
-export function glareOf(weight: number, units: number): number {
-  let n = 1;
-  while (n < MAGNITUDES.length - 1 && MAGNITUDES[n][0] < weight) n += 1;
-  const [[w0, m0], [w1, m1]] = [MAGNITUDES[n - 1], MAGNITUDES[n]], bright = m0 + (m1 - m0) * Math.max(0, Math.min(1, Math.log(weight / w0) / Math.log(w1 / w0)));
-  const light = ((ANY_SUN.shines * 10 ** (-0.2 * bright)) / Math.max(1, units * LY_PER_UNIT)) ** LIGHT - ANY_SUN.faint;
+export function glareOf(sun: Shone, units: number): number {
+  // (What its heart still gives as it is laid bare is mostly no light for the eye.)
+  const shows = Math.max(0, sun.beat * (1 - sun.dust) * (sun.state === 'ember' ? 1 - sun.bare : 1));
+  const light = ((ANY_SUN.shines * 10 ** (-0.2 * magnitudeOf(sun)) * Math.sqrt(shows)) / Math.max(1, units * LY_PER_UNIT)) ** LIGHT - ANY_SUN.faint;
   if (light <= 1) return 0;
   const r = Math.sqrt(light);
   return 1.3 * Math.min(ANY_SUN.spill, 1.05 * r * (1 + (0.03 * (r - 1)) / (1 + 0.12 * r))) * Math.min(1, (light - 1) / 2);
@@ -231,7 +251,7 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   if (now.of !== t) {
     new Uint16Array(k.memory.buffer, k.at(4), t.lies.length).set(t.lies);
     new Uint8Array(k.memory.buffer, k.at(5), t.dust.length).set(t.dust);
-    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], t.lit], n * 8));
+    KINDS.forEach((kind, n) => longs(k, 2, KINDS.length * 8).set([kind.box, kind.each, kind.high, kind.lasts, kind.shines, n === TIP ? 2 : n >= YOUNG_FROM ? 1 : 0, SWOLLEN[n], t.lit], n * 8));
     // (Nothing the kernel keeps from one picture to the next is from another galaxy.)
     k.galaxy();
     now.of = t;

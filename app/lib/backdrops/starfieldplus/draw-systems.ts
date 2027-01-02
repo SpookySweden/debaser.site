@@ -201,7 +201,7 @@ export function drawSystems(f: DrawGas) {
     const own = farNow.along > 0 ? ownSun(k) : 0;
     const about = Math.hypot(bx - camera.x, by - camera.y, bz - camera.z) * SUN_ABOUT;
     // (EVERY SPECK A SUN: a great sun glares from afar, by its light: `glareOf`.)
-    const glare = crowd > 0 && sun !== null ? crowd * sun.light * glareOf(sun.weight, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)) : 0;
+    const glare = crowd > 0 && sun !== null ? crowd * sun.light * glareOf(sun, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)) : 0;
     const wide = Math.max(Math.max(system.reach, 6) * bloomGear * glowBy, (glare * about) / (SUN_ABOUT * focal));
     const off = 1 / (1 + 11 * farNow.along);
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;

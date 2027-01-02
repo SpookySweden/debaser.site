@@ -15,7 +15,7 @@
  */
 import type { FieldAt } from './field';
 
-export const LAW_VERSION = 3;
+export const LAW_VERSION = 4;
 
 /** One brightness. `bright`: its absolute magnitude; `box`: how wide its boxes are; `each`: how many one holds where suns lie as thick as 26,000 light-years out (in 65,536ths); `high`: how far they lie out of the disc's middle; `lasts`: how long one shines, in steps of the book (`book.ts` STEPS, by its 'root' law: the one that leaves time to see them); `shines`: its light as the eye has it from one distance (the faintest kind: 1). */
 export type Kind = { readonly bright: number; readonly box: number; readonly each: number; readonly high: number; readonly lasts: number; readonly shines: number };
@@ -31,6 +31,8 @@ export const KINDS: readonly Kind[] = [
 ];
 /** From this kind on they are young: they lie by the arms' gas. */
 export const YOUNG_FROM = 2;
+/** ...but the brightest that a small old sun can swell to (the tip of the red giants, about two magnitudes over Vega): the swollen ones of this kind are old suns, and go on coming when no more suns are made. */
+export const TIP = 2;
 /** The steps of a cycle (`book.ts` STEPS). */
 export const STEPS = 1200;
 /** When a galaxy's first suns light if nobody says otherwise (`rails.ts` IGNITE), and how many steps after its own it is an old one: then its disc has been stirred up, and it makes no more suns to speak of. */
@@ -110,19 +112,20 @@ export const upOf = (up: number, high: number): number => { const v = up / high,
 const MOST_STIRRED = 2;
 export function highOf(k: number, e: number, lit: number): number {
   const { high, lasts } = KINDS[k], years = ((e + 0.5) * lasts - lit) / OLD;
-  return k >= YOUNG_FROM || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
+  return (k >= YOUNG_FROM && k !== TIP) || years <= 1 ? high : high * Math.min(MOST_STIRRED, years);
 }
 /** How far out of the disc's middle a kind can ever be found. */
-export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM ? 1 : MOST_STIRRED);
+export const topOf = (k: number): number => KINDS[k].high * FLAT * (k >= YOUNG_FROM && k !== TIP ? 1 : MOST_STIRRED);
 
 /**
  * NO MORE ARE MADE: a galaxy that has used its gas makes hardly any new suns, and the bright short-lived ones are the first to be missed (`field.ts` YOUNG_LINE: none from six tenths of its life on). So of the young kinds fewer and fewer are born once it is `OLD`, and
- * after `FADES_OUT` steps only `STRAYS` of them, where a little gas was left. (Those that are still born are the same suns as ever.)
+ * after `FADES_OUT` steps only `STRAYS` of them, where a little gas was left. (Those that are still born are the same suns as ever.) Of the red giants at their brightest (`TIP`) as many as were old suns all along.
  */
 const FADES_OUT = 120, STRAYS = 0.03;
 export function bornOf(k: number, e: number, lit: number): number {
   const past = ((e + 0.5) * KINDS[k].lasts - lit - OLD) / FADES_OUT;
-  return k < YOUNG_FROM || past <= 0 ? 1 : past >= 1 - STRAYS ? STRAYS : 1 - past;
+  const left = k === TIP ? SWOLLEN[k] / 256 : STRAYS;
+  return k < YOUNG_FROM || past <= 0 ? 1 : past >= 1 - left ? left : 1 - past;
 }
 
 /** How many suns box (a, b, c) of a kind holds of life `e`. */
@@ -169,12 +172,12 @@ export type FarSun = {
 const KNOTTED = 110;
 export const SWOLLEN = [150, 118, 90, 70, 60, 50, 40] as const;
 /**
- * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds, once it is `OLD`.
+ * ...and how many of those that live their life `e`. In a galaxy that makes no more suns the white and blue ones are gone one life later, and only swollen ones carry its light: so of the two faintest kinds and of `TIP`, once it is `OLD`.
  * (Of the brighter kinds hardly any are left then: `bornOf`.)
  */
 export function swollenOf(k: number, e: number, lit: number): number {
   const { lasts } = KINDS[k], past = ((e + 0.5) * lasts - lit - OLD) / lasts;
-  return k >= YOUNG_FROM || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
+  return (k >= YOUNG_FROM && k !== TIP) || past <= 0 ? SWOLLEN[k] : SWOLLEN[k] + Math.floor((256 - SWOLLEN[k]) * Math.min(1, past));
 }
 /** Sun `i` of a box whose own number is `h`. */
 function sunIn(t: Tables, k: number, a: number, b: number, c: number, e: number, i: number): FarSun {

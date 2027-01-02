@@ -19,15 +19,15 @@ extern u8 __heap_base;
 #define SQUARE 512
 #define MIDDLE 65536.0
 /* STIRRED UP (suns-by-address.ts highOf, topOf): how high a kind lies in its life `e`, and how high it ever can. */
-#define TOP(q) ((q)[2] * 4.5 * ((q)[5] > 0.5 ? 1 : 2))
-static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - q[7]) / 330; return q[5] > 0.5 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
+#define TOP(q) ((q)[2] * 4.5 * ((q)[5] == 1 ? 1 : 2))
+static inline double highOf(const double *q, int e) { const double years = ((e + 0.5) * q[3] - q[7]) / 330; return q[5] == 1 || years <= 1 ? q[2] : q[2] * (years < 2 ? years : 2); }
 /* ...how much of it is still born (bornOf). */
-static inline double bornOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / 120; return q[5] < 0.5 || past <= 0 ? 1 : past >= 1 - 0.03 ? 0.03 : 1 - past; }
+static inline double bornOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / 120, left = q[5] == 2 ? q[6] / 256 : 0.03; return q[5] < 0.5 || past <= 0 ? 1 : past >= 1 - left ? left : 1 - past; }
 /* ...and how many in 256 of it are swollen (swollenOf). */
-static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / q[3]; return q[5] > 0.5 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
+static inline int swollenOf(const double *q, int e) { const double past = ((e + 0.5) * q[3] - q[7] - 330) / q[3]; return q[5] == 1 || past <= 0 ? (int)q[6] : (int)q[6] + (int)((256 - q[6]) * (past < 1 ? past : 1)); }
 #define ALL (SIDE * SIDE + SIDE * SIDE / 4 + SIDE * SIDE / 16)
 /* P: 13 how much of it, 16 the page's ground (whole), 18 widest spill, 19 faintest, 21 crisp, 24 how thick the dust, 27 the least light (before it is sharpened) that shows, 28 how much of a picture's time the eye is open while the view is turned, 29 the longest line then, 30 how much of the light that its whole way across the picture would spread is then lost (0 to 1). */
-/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal, 31 how much it is being turned (0 to 1). KI, eight a kind: box, each, high, lasts, shines, young (1) or not, swollen ones in 256, the step the galaxy's first suns lit at. */
+/* D: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 the moment (steps), 14 how bright, 15 the galaxy's number, 16 how near they go out; the eye a picture ago: 17 how far it has come since(3), 20 whether it has (1; 2: and the view has turned), 21 its axes by these(9), 30 its focal, 31 how much it is being turned (0 to 1). KI, eight a kind: box, each, high, lasts, shines, young (1; 2: the brightest red giants, old suns among them) or not, swollen ones in 256, the step the galaxy's first suns lit at. */
 static f32 *P, *INKS, *GL, *UPTO, *SX, *SY, *SD, *SM, *SU, *SV; static f64 *D, *KI, *ADR; static u32 *SI, *PIX; static short *LIGHT; static u16 *LIES; static u8 *DUST; static i32 many, asked, boxes, GW, GH;
 /* (A fault laid in on purpose, for the check: 1 the hills' corners are never thrown anew, 2 a cluster is taken for another, 3 a quick sun's line lies before it, not behind.) */
 #ifndef PLANT
@@ -41,7 +41,7 @@ static i32 C_[8];
 #define TELL(n, v)
 #endif
 #define RING 2600000
-#define SLOTS 200000
+#define SLOTS 260000
 #define GROUPS 32768
 /* What is dealt once and kept (see DEALT ONCE AND KEPT). */
 typedef struct { i32 per, m, low, high, first; f64 size; } Lay;
