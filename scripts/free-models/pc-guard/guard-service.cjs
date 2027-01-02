@@ -247,7 +247,48 @@ async function gpuNow() {
 const run = (file, args) =>
   new Promise((done) => execFile(file, args, { windowsHide: true, timeout: 8000 }, (error, stdout) => done(error ? '' : String(stdout))));
 
-const processes = () => run('tasklist', ['/NH', '/FO', 'CSV']);
+/*
+ * WHAT RUNS, WITHOUT WMI (2027-01-02): `tasklist` asks WMI for every program, and was started every 3 s, day and night. One
+ * helper stays open instead and says every 3 s which of the programs we care about run (Get-Process: no WMI, nothing new
+ * started). It leaves when this guard does. While it says nothing, `tasklist` is asked as before.
+ */
+// (DEBASER_GUARD_NAMES: a test's own made-up name, so that no test pretends to be a game on the real machine.)
+const NAMES = (process.env.DEBASER_GUARD_NAMES || 'League of Legends,CrimsonDesert,ollama,llama-server').split(',');
+let helper = null;
+let heard = { at: 0, text: '' };
+function startHelper() {
+  const script = `$ErrorActionPreference = 'SilentlyContinue'
+while (Get-Process -Id ${process.pid}) {
+  $on = @(Get-Process -Name ${NAMES.map((n) => `'${n}'`).join(', ')} | Where-Object { -not $_.HasExited } | ForEach-Object { '"' + $_.ProcessName + '.exe"' })
+  [Console]::Out.WriteLine('AT ' + ($on -join ','))
+  [Console]::Out.Flush()
+  Start-Sleep -Seconds 3
+}`;
+  helper = spawn('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  let rest = '';
+  helper.stdout.on('data', (d) => {
+    const lines = (rest + d).split(/\r?\n/);
+    rest = lines.pop();
+    for (const line of lines) if (line.startsWith('AT ')) heard = { at: Date.now(), text: line.slice(3) || '"none.exe"' };
+  });
+  helper.on('error', () => {});
+  helper.on('exit', () => { helper = null; });
+}
+const processes = async () => {
+  if (process.platform !== 'win32') return '';
+  if (!helper) startHelper();
+  return Date.now() - heard.at < 10_000 ? heard.text : run('tasklist', ['/NH', '/FO', 'CSV']);
+};
+/** For the jobs and the guest (worker-slots.cjs): which game is on, if any, as of now. */
+function noteGames(running) {
+  if (!running) return; // not known: no note, and each asks for itself
+  const { league, crimson } = gamesIn(running);
+  try {
+    writeFileSync(join(HERE, 'games-now.json'), JSON.stringify({ at: Date.now(), on: league ? 'League of Legends.exe' : crimson ? 'CrimsonDesert.exe' : '' }));
+  } catch {
+    // The jobs ask for themselves then.
+  }
+}
 
 let child = null;
 
@@ -412,6 +453,7 @@ function log(line) {
 
 async function tick() {
   const running = await processes();
+  noteGames(running);
   const gpu = await gpuNow();
   watchFan(gpu);
   if (!fanTelling) {
@@ -476,5 +518,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, gamesIn, heatOf, fanWatch, HOT_REPEAT_AT, HOT_REPEAT_END, HOT_REPEAT_MS, CARD_SHUTDOWN, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
+module.exports = { processes, decide, gamesIn, heatOf, fanWatch, HOT_REPEAT_AT, HOT_REPEAT_END, HOT_REPEAT_MS, CARD_SHUTDOWN, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
 if (require.main === module) main();
