@@ -1,0 +1,106 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+/*
+ * A room's own link (`/forum?join=<secret>`), opened against a LOCAL mock dev server only:
+ *   node Temp/run-mock-drive.cjs scripts/drive-room-link.cjs
+ *
+ * On a phone it opens the phone's own room, on the record (/m/disc) and in the older phone view (/m); on a desktop the room's window.
+ * Somebody with an account comes in; signed out it says to log in; a wrong link and one cut short say so in one line, with a way on;
+ * the secret does not stay in the address, back does not return to it, and nothing the page asks another site for carries it.
+ * Pictures: Temp/shots/room-link/. Everybody in them is made up.
+ */
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { phone, until, sleep, ok, sideways, results, errors, args, findChrome, chromium } = require('./drive-disc.cjs');
+
+const BASE = (args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3362').replace(/\/$/, '');
+const SHOTS = join(__dirname, '..', 'Temp', 'shots', 'room-link');
+mkdirSync(SHOTS, { recursive: true });
+const SECRET = 'a1b2c3d4'.repeat(8);
+const ROOM = 'room-by-link';
+
+/** One private room of somebody else's, and its link, in the mock's own tables. */
+const room = ([id, secret]) => {
+  if (window.location.protocol !== 'http:' || window.localStorage.getItem('debaser.watch.v1') !== null) return;
+  const at = new Date().toISOString();
+  const host = { userId: 'drive-host', label: 'NIGHT OWL' };
+  window.localStorage.setItem('debaser.watch.v1', JSON.stringify({
+    rooms: [{ id, originalHostId: host.userId, originalHostLabel: host.label, hostId: host.userId, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: at, updatedAt: at, endedAt: null, origin: 'music', isPublic: false, privacy: 'private', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true }],
+    queue: [], messages: [], crowns: [], members: [{ roomId: id, ...host, removedAt: null }], passwords: {}, attempts: [], privateRows: [], links: { [id]: secret },
+  }));
+};
+const members = (page) => page.evaluate((id) => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{}').members ?? []).filter((row) => row.roomId === id && row.removedAt === null).length, ROOM);
+const address = (page) => page.evaluate(() => location.pathname + location.search);
+
+async function visit(browser, { name, signedIn, desk = false, older = false, link, want }) {
+  const held = desk ? null : await phone(browser, { signedIn });
+  let { context, page } = held ?? {};
+  if (desk) {
+    // The same made-up people as the phone's, on a desktop.
+    const seeded = await phone(browser, { signedIn });
+    await seeded.page.goto(`${BASE}/m/disc`, { waitUntil: 'domcontentloaded' });
+    const state = await seeded.context.storageState();
+    await seeded.context.close();
+    context = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: { ...state, cookies: [] } });
+    page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (error) => errors.push(error.message));
+  }
+  await context.addInitScript(room, [ROOM, SECRET]);
+  if (older) await context.addCookies([{ name: 'debaser_layout', value: 'phone-always', url: BASE }]);
+  const told = [];
+  page.on('request', (request) => { if (!request.url().startsWith(BASE) && `${request.url()} ${request.headers().referer ?? ''} ${request.postData() ?? ''}`.includes(SECRET)) told.push(request.url()); });
+  await page.goto(`${BASE}/forum?join=${link}`, { waitUntil: 'domcontentloaded' });
+  const there = await page.waitForSelector(want, { timeout: 90000 }).then(() => true, () => false);
+  await sleep(1200);
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  ok(`${name}: as it should be`, there, `${want} at ${(await address(page)).slice(0, 40)}`);
+  ok(`${name}: nobody else is told the secret`, told.length === 0, told[0] ?? '');
+  return { context, page };
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    for (const older of [false, true]) {
+      const kind = older ? 'older-phone' : 'phone';
+      const at = older ? '/m' : '/m/disc';
+      const inside = await visit(browser, { name: `${kind}-in`, signedIn: true, older, link: SECRET, want: `[data-phone-room="${ROOM}"] .phone-room-body` });
+      ok(`${kind}: the phone's own room, and no secret in the address`, (await address(inside.page)) === `${at}/room/${ROOM}`, await address(inside.page));
+      ok(`${kind}: they belong to it`, (await members(inside.page)) === 2);
+      ok(`${kind}: no desktop window over it`, (await inside.page.locator('[data-dock-window="stream"], [data-join-by-link]').count()) === 0);
+      ok(`${kind}: nothing wider than the phone`, (await sideways(inside.page)) <= 0, `${await sideways(inside.page)}`);
+      await inside.page.evaluate(() => history.back());
+      await sleep(1500);
+      ok(`${kind}: back does not return to the link`, !inside.page.url().includes('join='), inside.page.url().slice(0, 60));
+      await inside.context.close();
+
+      const out = await visit(browser, { name: `${kind}-signed-out`, signedIn: false, older, link: SECRET, want: '[data-phone-join="signed-out"]' });
+      ok(`${kind}: signed out, nobody is let in`, (await members(out.page)) === 1);
+      await out.page.locator('[data-phone-join] a').click();
+      ok(`${kind}: LOG IN goes to ACCOUNT`, await until(async () => (await address(out.page)).startsWith(`${at}/account`), 20000), await address(out.page));
+      await out.context.close();
+
+      for (const [what, link] of [['wrong', 'f'.repeat(64)], ['cut-short', SECRET.slice(0, 20)]]) {
+        const dead = await visit(browser, { name: `${kind}-${what}`, signedIn: what === 'wrong', older, link, want: '[data-phone-join="dead"]' });
+        ok(`${kind}, ${what}: nobody is let in`, (await members(dead.page)) === 1);
+        const key = await dead.page.locator('[data-phone-join] a').boundingBox();
+        ok(`${kind}, ${what}: the way on is a thumb high`, key !== null && key.height >= 44, `${key?.height}`);
+        await dead.page.locator('[data-phone-join] a').click();
+        ok(`${kind}, ${what}: and leads to the open rooms`, await until(async () => (await address(dead.page)) === `${at}/stream`, 20000), await address(dead.page));
+        await dead.context.close();
+      }
+    }
+    const desk = await visit(browser, { name: 'desk-in', desk: true, signedIn: true, link: SECRET, want: '[data-dock-window="stream"]' });
+    ok('desk: the room\'s window over the board, and no secret in the address', (await address(desk.page)) === '/forum' && (await members(desk.page)) === 2, await address(desk.page));
+    await desk.context.close();
+    await (await visit(browser, { name: 'desk-signed-out', desk: true, signedIn: false, link: SECRET, want: '[data-join-by-link="signed-out"]' })).context.close();
+    await (await visit(browser, { name: 'desk-wrong', desk: true, signedIn: true, link: 'f'.repeat(64), want: '[data-join-by-link="dead"]' })).context.close();
+    await (await visit(browser, { name: 'desk-cut-short', desk: true, signedIn: false, link: SECRET.slice(0, 20), want: '[data-join-by-link="dead"]' })).context.close();
+  } catch (error) {
+    ok('the run came to its end', false, String(error.stack ?? error.message).split('\n').slice(0, 5).join(' '));
+  }
+  ok('no page errors', errors.length === 0, `${errors.slice(0, 2).join(' | ')}`);
+  await browser.close();
+  console.log(`${results.filter(Boolean).length} of ${results.length}`);
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();

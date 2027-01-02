@@ -24,7 +24,8 @@ import {
   roomWindowWasOpen,
   subscribeToWatchWindow,
   watchWindowServerState,
-  joinSecretFromSearch,
+  isJoinSecret,
+  joinAskedFromSearch,
   watchFocusFromSearch,
   watchWindowState,
 } from '../lib/watch/watch-window';
@@ -32,6 +33,7 @@ import PopoutWindow from './PopoutWindow';
 import { useAuth } from './AuthProvider';
 import { useRoomIdentity } from './use-room-identity';
 import DockWindow from './DockWindow';
+import { isPhonePath } from '../lib/phone/paths';
 import { useLedgeHeadroom } from '../lib/companion/use-ledge-headroom';
 import RoomDoor from './RoomDoor';
 import WatchRoom from './WatchRoom';
@@ -118,7 +120,7 @@ export default function WatchWindow() {
 
   return (
     <>
-      <WatchWindowBody state={state} ownRoomId={ownRoomId} asked={asked} accountId={accountId} close={close} collapse={collapse} onJoined={() => router.replace(pathname)} />
+      <WatchWindowBody state={state} ownRoomId={ownRoomId} asked={asked} onPhone={isPhonePath(pathname)} accountId={accountId} close={close} collapse={collapse} onJoined={() => router.replace(pathname)} />
       <PlayAskWindow />
       <OwnRoomComesBack state={state} ownRoomId={ownRoomId} />
     </>
@@ -129,6 +131,7 @@ function WatchWindowBody({
   state,
   ownRoomId,
   asked,
+  onPhone,
   accountId,
   close,
   collapse,
@@ -137,6 +140,8 @@ function WatchWindowBody({
   state: ReturnType<typeof watchWindowState>;
   ownRoomId: string | null;
   asked: string;
+  /** The phone asks a room's link on a screen of its own (`PhoneJoin.tsx`). */
+  onPhone: boolean;
   accountId: string | null;
   close: () => void;
   collapse: (pip?: boolean) => void;
@@ -145,7 +150,7 @@ function WatchWindowBody({
   const ownVisitor = useSyncExternalStore(subscribeToOwnRoom, ownRoomVisitorNow, noOwnRoomVisitor);
   const ownVisitorHost = useSyncExternalStore(subscribeToOwnRoom, ownRoomHostNow, noOwnRoom);
   // A link to somebody's own room (`?join=<secret>`): the way in is asked before any window opens.
-  const joining = joinSecretFromSearch(asked.length === 0 ? '' : `?${asked}`);
+  const joining = onPhone ? null : joinAskedFromSearch(asked.length === 0 ? '' : `?${asked}`);
   if (joining !== null) return <JoinByLink key={joining} secret={joining} signedIn={accountId !== null} onDone={onJoined} />;
 
   // No room window open: your own room's door, whenever it has something on (SPEC-rooms-queues.md, phase 2).
@@ -331,10 +336,12 @@ const noPlayAsk = () => null;
  * refreshed, or was never one, is told so plainly. Either way the address is spent, so the secret does not sit in it.
  */
 function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: boolean; onDone: () => void }) {
-  const [answer, setAnswer] = useState<'asking' | 'dead'>('asking');
+  // A link cut short on its way is told so at once, whoever opens it: there is nothing to ask the room.
+  const whole = isJoinSecret(secret);
+  const [answer, setAnswer] = useState<'asking' | 'dead'>(whole ? 'asking' : 'dead');
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !whole) return;
     let alive = true;
     void getWatchRepository()
       .joinByLink(secret)
@@ -355,12 +362,12 @@ function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: bo
       alive = false;
     };
     // `onDone` is a new function each render; the join is asked once per secret and sign-in.
-  }, [secret, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [secret, whole, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <PopoutWindow title="JOIN A ROOM" onClose={onDone}>
-      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={signedIn ? answer : 'signed-out'}>
-        {!signedIn ? (
+      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={signedIn || !whole ? answer : 'signed-out'}>
+        {!signedIn && whole ? (
           <p>
             <Link href="/account" className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Joining someone\'s room needs an account. Open the room\'s link again afterwards.')}>
               [ LOG IN ]
