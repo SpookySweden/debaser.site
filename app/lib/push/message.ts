@@ -1,3 +1,4 @@
+import { shownName } from '../auth/neutral-name';
 import { notificationHref } from '../notifications/links';
 import { isNotificationKind } from '../notifications/types';
 import { phoneHref } from '../phone/phone-href';
@@ -60,7 +61,7 @@ function bellUrl(row: PingRow): string {
     userId: '',
     kind: row.kind,
     actorId: null,
-    actorName: row.actor_name ?? '',
+    actorName: shownName(row.actor_name) ?? '',
     threadId: row.thread_id,
     threadTitle: row.place ?? '',
     body: row.words ?? '',
@@ -78,7 +79,7 @@ function bellUrl(row: PingRow): string {
 
 export function pingFrom(row: PingRow, source: 'bell' | 'message', id: string): Ping {
   const word = KIND_WORD[row.kind] ?? 'DEBASER';
-  const who = clip(row.actor_name, 60).toUpperCase();
+  const who = clip(shownName(row.actor_name), 60).toUpperCase();
   const place = clip(row.place, 60);
   const title = source === 'message' && place !== '' ? `${word} · ${who} IN ${place.toUpperCase()}` : who === '' ? word : `${word} · ${who}`;
   return {

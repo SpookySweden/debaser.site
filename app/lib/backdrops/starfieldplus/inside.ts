@@ -19,6 +19,7 @@
 import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
 import { hash } from './sky';
+import type { Law } from './storm-record';
 import { type Storms, type StormView, makeStorms, onGround, project, seen } from './storms';
 import { heightAt } from './terrain/heights';
 import { type TerrainState, rayLast } from './terrain/globe';
@@ -193,7 +194,7 @@ function noise(x: number, y: number, z: number): number {
 /* ================================================================== the storms as bodies of cloud */
 
 /** A storm near enough to matter: its middle on the ground (the planet's frame), how far it is over the ground from under you, and how it stands. */
-type Cloud = { name: string; x: number; y: number; z: number; ox: number; oy: number; oz: number; off: number; size: number; worst: number; eye: number; wide: number; /** The cosine of how far out its cloud ends. */ edge: number };
+type Cloud = { name: string; x: number; y: number; z: number; ox: number; oy: number; oz: number; off: number; size: number; worst: number; eye: number; wide: number; /** The cosine of how far out its cloud ends. */ edge: number; /** ONE TIME: what it is for everybody (`storm-record.ts`). */ law?: Law };
 export const clouds: Cloud[] = [];
 
 /** The angle whose cosine this is: `Math.acos` to a hundred-thousandth of it over the width of a storm, in a fraction of its time. */
@@ -231,7 +232,9 @@ function gather(storms: Storms, grid: Climate, view: InsideView, sunX: number, s
     const to = { x: s.x * cs + s.z * sn, y: s.y, z: s.z * cs - s.x * sn, size: s.size, top: s.top };
     const now = shown.get(s.name) ?? to;
     shown.set(s.name, now);
-    for (const key of ['x', 'y', 'z', 'size', 'top'] as const) now[key] += (to[key] - now[key]) * part;
+    // (ONE TIME: it goes evenly by itself, `storm-record.ts`.)
+    if (s.law !== undefined) Object.assign(now, to);
+    else for (const key of ['x', 'y', 'z', 'size', 'top'] as const) now[key] += (to[key] - now[key]) * part;
     const l = Math.hypot(now.x, now.y, now.z);
     const worst = s.light * clamp01((now.top - w0) / (w1 - w0));
     if (worst <= 0.01) continue;
@@ -240,13 +243,13 @@ function gather(storms: Storms, grid: Climate, view: InsideView, sunX: number, s
     const off = Math.acos(Math.max(-1, Math.min(1, cos)));
     // (The way to its middle along the ground from under you, as long as the way is.)
     const k = off / Math.max(1e-9, Math.sin(off));
-    clouds.push({ name: s.name, x: at.x, y: at.y, z: at.z, ox: (at.x - ux * cos) * k, oy: (at.y - uy * cos) * k, oz: (at.z - uz * cos) * k, off, size: now.size, worst, eye: s.light * smooth(e0, e1, now.top), wide: now.size * EYE_WIDE, edge: Math.cos(Math.min(Math.PI, now.size * EDGES[2])) });
+    clouds.push({ name: s.name, law: s.law, x: at.x, y: at.y, z: at.z, ox: (at.x - ux * cos) * k, oy: (at.y - uy * cos) * k, oz: (at.z - uz * cos) * k, off, size: now.size, worst, eye: s.light * smooth(e0, e1, now.top), wide: now.size * EYE_WIDE, edge: Math.cos(Math.min(Math.PI, now.size * EDGES[2])) });
   }
 }
 
-/** The wind over a point of the ground (the planet's frame), into `wind`: along the ground, radians a second. */
+/** The wind over a point of the ground (the planet's frame), into `wind` (or `to`): along the ground, radians a second. */
 const wind = new Float64Array(3);
-function windAt(grid: Climate, x: number, y: number, z: number, sunX: number, sunZ: number, globe: boolean): void {
+export function windAt(grid: Climate, x: number, y: number, z: number, sunX: number, sunZ: number, globe: boolean, to = wind): void {
   const from = Math.atan2(z, x) - Math.atan2(sunZ, sunX);
   const way = globe ? 1 : -1;
   const lon = grid.sunAt + way * from;
@@ -262,9 +265,9 @@ function windAt(grid: Climate, x: number, y: number, z: number, sunX: number, su
   const flat = Math.max(1e-6, Math.hypot(x, z));
   // (East along the ground; the grid's north is the frame's -y.)
   const [ex, ez] = [-z / flat, x / flat];
-  wind[0] = east * ex + north * ((x * y) / flat);
-  wind[1] = -north * flat;
-  wind[2] = east * ez + north * ((z * y) / flat);
+  to[0] = east * ex + north * ((x * y) / flat);
+  to[1] = -north * flat;
+  to[2] = east * ez + north * ((z * y) / flat);
 }
 
 /* ================================================================== lightning */
@@ -279,12 +282,51 @@ export function flashLight(age: number): number {
   return Math.max(Math.exp(-age / 0.09), again) * Math.min(1, (LASTS - age) / 0.15);
 }
 
+/**
+ * ONE TIME: lightning with no memory. Each storm throws its own dice, a slot of the air's clock at a time, so whoever is in it sees the same flash in the same second. Yours is that of the storm
+ * nearest you; the next one's only where yours is quiet before and after, so two are never nearer than `GAP`, which stays as each reader's own guard (with TIME quicker, or going from one to another).
+ */
+function lawful(storms: Storms, view: InsideView): number {
+  const { inside } = storms;
+  inside.real = view.real;
+  const slot = Math.floor(view.clock / SLOT);
+  // (Well inside its slot, with the time it takes.)
+  const late = (c: Cloud, n: number): number => 0.1 + 0.4 * hash(storms.key, n, (c.law?.dice ?? 0) * 8 + 1);
+  const throws = (c: Cloud, n: number): boolean => c.worst > 0.02 && hash(storms.key, n, (c.law?.dice ?? 0) * 8 + 2) < 0.15 + 0.85 * c.worst;
+  const strikes = (c: Cloud): boolean => throws(c, slot) && !(throws(c, slot - 1) && late(c, slot) < late(c, slot - 1));
+  const [mine, next] = [...clouds].sort((a, b) => a.off - b.off);
+  const one = strikes(mine) ? mine : next !== undefined && ![slot - 1, slot, slot + 1].some((n) => throws(mine, n)) && strikes(next) ? next : null;
+  const age = one === null ? NaN : view.clock - (slot + late(one, slot)) * SLOT;
+  if (one === null || !(age >= -LEAD && age < LASTS)) {
+    inside.age = Infinity;
+    return 0;
+  }
+  const fresh = inside.flash.slot !== slot;
+  // (Seen one a moment ago by your own clock: not this one.)
+  if (fresh && Math.abs(view.real - inside.struck) < 0.9 * GAP) return 0;
+  if (fresh || inside.age < 0) inside.count += age >= 0 ? 1 : 0;
+  if (fresh) inside.struck = view.real - age;
+  inside.age = age;
+  // Somewhere in the storm's cloud, out of its eye.
+  const flat = Math.max(1e-6, Math.hypot(one.x, one.z));
+  const [ax, az] = [-one.z / flat, one.x / flat];
+  const [bx, by, bz] = [one.y * az, one.z * ax - one.x * az, -one.y * ax];
+  const dice = (one.law?.dice ?? 0) * 8;
+  const [turn, out] = [hash(storms.key, slot, dice + 4) * Math.PI * 2, one.size * (0.12 + 0.75 * hash(storms.key, slot, dice + 5))];
+  const [c, d] = [Math.cos(turn) * out, Math.sin(turn) * out];
+  const [x, y, z] = [one.x + ax * c + bx * d, one.y + by * d, one.z + az * c + bz * d];
+  const l = Math.hypot(x, y, z);
+  Object.assign(inside.flash, { slot, x: x / l, y: y / l, z: z / l, bolt: hash(storms.key, slot, dice + 6) < 0.6, power: 0.55 + 0.45 * one.worst });
+  return flashLight(age) * inside.flash.power;
+}
+
 /** Farther off than this (radians) a storm is round the world's side: its lightning is neither seen nor heard from low down. */
 const IN_SIGHT = 0.7;
 /** The world's one flash now: chosen as its moment comes, from its storms by their strength. Returns its light. */
 function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number, sunZ: number, over: readonly [number, number, number], gone: number): number {
   const { inside } = storms;
   if (!INSIDE.flashes) return 0;
+  if (!view.still && clouds.some((c) => c.law !== undefined)) return lawful(storms, view);
   if (view.still) {
     // (Reduced motion: a slow glow in the worst of them, up and down in eight seconds.)
     const worst = clouds.reduce<Cloud | null>((a, b) => (a === null || b.worst > a.worst ? b : a), null);
@@ -518,7 +560,13 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   // THE CLOUD GOES WITH ITS STORM over the ground (the one most round you), and the wind blows it on from there: else, riding one across a turning world, all of it would stream past.
   let mine: Cloud | null = null;
   for (const c of clouds) if (mine === null || c.worst * (1.5 - c.off) > mine.worst * (1.5 - mine.off)) mine = c;
-  if (mine !== null) {
+  if (mine !== null && mine.law !== undefined) {
+    // (ONE TIME: where it stands less where it was born, and what the wind has blown at its own middle since: nothing of yours.)
+    const g = view.globe ? 0 : 3;
+    const now = [mine.x, mine.y, mine.z];
+    for (let n = 0; n < 3; n += 1) [inside.carried[n], inside.way[n], inside.blown[n]] = [now[n] - mine.law.home[g + n], mine.law.way[g + n], mine.law.blown[g + n]];
+    inside.whose = mine.name;
+  } else if (mine !== null) {
     const now = [mine.x, mine.y, mine.z] as const;
     if (inside.whose === mine.name) for (let n = 0; n < 3; n += 1) inside.carried[n] += now[n] - inside.stood[n];
     inside.whose = mine.name;
@@ -526,7 +574,7 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   }
   let storm = 0;
   for (const c of clouds) storm = Math.max(storm, c.worst * (1 - smooth(EDGES[0], EDGES[2], c.off / c.size)));
-  if (Math.abs(gone) < 1) for (let n = 0; n < 3; n += 1) inside.blown[n] += Number.isNaN(inside.way[n]) ? 0 : inside.way[n] * gone * (0.35 + 0.35 * storm + 0.5 * Math.min(1, speed / 0.3));
+  if (Math.abs(gone) < 1 && mine?.law === undefined) for (let n = 0; n < 3; n += 1) inside.blown[n] += Number.isNaN(inside.way[n]) ? 0 : inside.way[n] * gone * (0.35 + 0.35 * storm + 0.5 * Math.min(1, speed / 0.3));
   if (light > 0) {
     const flash = inside.flash;
     const off = Math.acos(Math.max(-1, Math.min(1, flash.x * ux + flash.y * uy + flash.z * uz)));

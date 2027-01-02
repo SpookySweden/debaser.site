@@ -3,7 +3,16 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 type Stepped = { wayDepth?: number } | null;
-const behind = () => (window.history.state as Stepped)?.wayDepth ?? 0;
+/** How many levels deep the browser's own memory says one is. */
+export const behind = () => (window.history.state as Stepped)?.wayDepth ?? 0;
+
+/** The level the browser is on its way back to: it goes there a moment after it is asked, and must not be asked twice. */
+let heading: number | null = null;
+function goBackTo(depth: number, from: number) {
+  heading = depth;
+  window.addEventListener('popstate', () => (heading = null), { once: true });
+  window.history.go(depth - from);
+}
 
 /**
  * The phone's own back steps out one level at a time (a film, FIND, a kind just chosen) before it leaves MEDIA. `depth` is how many
@@ -18,10 +27,10 @@ export function useSteps(depth: number, out: () => void) {
   useEffect(() => {
     const before = was.current;
     was.current = depth;
-    const at = behind();
+    const at = heading ?? behind();
     // (Deeper only by a touch: a step nobody made would be skipped by the browser. Less deep by our own keys: the address follows.)
     if (before !== null && depth > before) for (let n = at + 1; n <= depth; n += 1) window.history.pushState({ wayDepth: n }, '');
-    else if (at > depth) window.history.go(depth - at);
+    else if (at > depth) goBackTo(depth, at);
   }, [depth]);
   useEffect(() => {
     const popped = () => {

@@ -17,6 +17,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 const OUT = join(__dirname, '..', 'Temp', 'out-media-parts', 'lib', 'web');
 const parts = require(join(OUT, 'media-parts.js'));
 const films = require(join(OUT, 'films.js'));
+const tmdb = require(join(OUT, 'tmdb.js'));
 const { readFilms, archiveFilmsUrl, wikidataShelfQuery, wikidataNumbersQuery } = require(join(OUT, 'films-read.js'));
 const filters = require(join(OUT, 'web-filters.js'));
 const asserts = makeAsserts('MEDIA parts, MOVIES and SHOWS');
@@ -72,6 +73,12 @@ ok(!films.titleHolds('Scarface', 'car'), 'a whole word, not a piece of one');
 const query = (part, words) => new URL(archiveFilmsUrl(part, words, 1)).searchParams;
 ok(query('movies', '').get('q').includes('collection:(feature_films)') && query('movies', '').get('sort[]') === 'num_favorites desc', 'MOVIES: feature films, the Archive’s popular first');
 ok(query('shows', 'twilight zone').get('q').startsWith('title:(twilight AND zone) AND collection:(classic_tv)') && query('shows', 'twilight zone').get('sort[]') === null, 'SHOWS with words: classic television, every word in the title, best match');
+
+/* ---------------------------------------------------------------- films of ten years */
+const forties = new URL(tmdb.popularUrl('movie', 2, 1940)).searchParams;
+same([forties.get('primary_release_date.gte'), forties.get('primary_release_date.lte'), forties.get('page')], ['1940-01-01', '1949-12-31', '2'], 'a decade is asked for by its years');
+ok(new URL(tmdb.popularUrl('tv', 1, 1980)).searchParams.get('first_air_date.gte') === '1980-01-01' && new URL(tmdb.popularUrl('movie')).searchParams.get('primary_release_date.gte') === null, 'series by when they began; without a decade, what is popular now');
+ok(films.FILM_DECADES.includes(1940) && !films.FILM_DECADES.includes(1945), 'whole decades only');
 
 /* ---------------------------------------------------------------- each source on its own, with a fake internet */
 const reply = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': typeof body === 'string' ? 'text/html' : 'application/json' } });

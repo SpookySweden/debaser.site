@@ -16,6 +16,7 @@ import { endFlight, flyBack, goTo, leaveVisit } from './flights';
 import { SUNS_LIVE } from './sun-now';
 import { worldEnded } from './draw-ends';
 import { sunIn } from './whereabouts';
+import { stepRecord } from './storm-record';
 import { stepStorms } from './storms';
 import { outerStep, viewOut } from './framing';
 import { holdStep } from './hands';
@@ -147,7 +148,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     if (state.features.omega) stepSharedWeather(state.weather, state.systems, k, p, dayTime(state, k), STEPS_A_FRAME_OMEGA, back);
     else stepWeather(state.weather, state.systems, k, p, dayTime(state, k));
   }
-  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, dayTime(state, state.visit?.system ?? EVERY_SUN), state.systems);
+  // (ONE TIME: each storm as the weather alone makes it, the same for everybody.)
+  if (state.features.omega) (ONE_TIME.on ? stepRecord : stepStorms)(state.storms, state.weather, state.visit, dayTime(state, state.visit?.system ?? EVERY_SUN), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;

@@ -18,6 +18,7 @@ import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplu
 import { backdropThread } from '../../lib/backdrops/threads';
 import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdrops/even-wheel';
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
+import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
@@ -236,6 +237,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && lookBackAsked(window.location.search)) LOOK_BACK.on = true;
     // ONE TIME, by `?onetime=1`, the same way.
     if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
+    // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
+    if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
     // EVERY SPECK A SUN, by `?suns=1`, the same way.
     if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
     let line: HTMLElement | null = null;
@@ -277,6 +280,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.card !== undefined) setBackdropCard(reply.card);
         if (reply.scene !== undefined) tellBackdropScene(reply.scene);
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
+        // (THE SHARED PACE: its list, as the sky's thread has it, for the corner's hour.)
+        if (reply.turns !== undefined) TURNS.list = reply.turns;
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -300,7 +305,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;

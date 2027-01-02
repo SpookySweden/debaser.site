@@ -283,6 +283,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `step-fly.ts` | RUSH and the fly-bys | |
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `world-pace.ts` | ONE TIME (`ONE_TIME.on`: its one switch, off; `?onetime=1`): one calm day for each world, so nothing is slowed near its ground. What goes round on a rail asks `orbitTime`, what turns and its weather `dayTime` (`state.ts`); dates, ages, flights and gas keep `simTime`. Its proof, with the list of what may still ask `simTime`: `Temp/check-omega-one-time.cjs` | worlds with no ground (`giants.ts` `deckEase` still slows there); a quicker year (`YEAR_SCALE`) |
+| `shared-pace.ts` | THE SHARED PACE, its first step (`PACE.on`: its one switch, off; `?pace=1`): the universe runs quick while nobody acts in it and sinks to a calm pace while somebody does. One list, "from when, how far down"; the universe's moment (`cycle.ts` `universeMs`, behind `CYCLICAL_CLOCK.now`) and its rails are its closed sums. Here a page writes its own list; later one list for all | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `terrain/let-go.ts` | WORLDS LET GO: which worlds' ground stays (`WORLDS_KEPT`: 40 MB), what goes when, and a world flown back to made again on the way; an edited one is put aside whole (`globe.ts` `asideOf`). Proof: `Temp/check-terrain-let-go.cjs` | |
@@ -297,6 +298,7 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
 | `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
+| `storm-record.ts` | ONE TIME, THE SAME STORM FOR EVERYBODY (behind `ONE_TIME.on`): a world's storms worked out from its weather since the cycle began, never from a reader's coming: where each stands, its name, its wind, its dice for lightning. `step.ts` asks it instead of `stepStorms`; `inside.ts` draws by it (`Storm.law`) | |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 | `inside.ts` | INSIDE A STORM (`INSIDE.on`: its one switch): what you see through a storm's cloud, its decks, rain and lightning, over the planet just drawn; from orbit its flashes by night. Reads `storms.ts` and TERRAIN's last rays, changes neither (`docs/lanes/storm-inside/REPORT.md`) | how a storm looks |
 | `veil.ts` | which squares of a giant's disc lie under a storm's thick cloud: a row in eight of them is drawn and copied down. `inside.ts` writes it, `closeup.ts` and `ground.ts` read it | |
@@ -393,6 +395,8 @@ A file that makes a thing never asks which layer is on: it fills the description
 | `cyclical/clearing.ts` | its end: when each place clears, the bright lip, the light that flies off, the web coming out of the dark |
 | `cyclical/soup-grid.ts` | the squares it is worked out on; where each cell looks: on the map a row at a time, from inside on coarse nets (`aimRound`, `readRound`, `rowRound`; how coarse: `stepOf`); `WORKED` counts it (`Temp/SOUP-FAST/work.cjs`); what GASES makes of its light |
 | `cyclical/darkmatter.ts` | `drawUnseen` lays it on the map, `soupSky` on a galaxy's own sky (`dive.ts` hands it to `draw-last.ts`); making it, and coming up after a jump |
+| `cyclical/threads-hand.ts`, `-helper.ts`, `-boot.ts`, `threads.worker.ts` | the web's threads, laid anew every 97 pictures of the map: the laying itself (`nextThreads`, one hand for page and helper), and the helper thread that lays the next set beside the picture (`threadsBeside`; switch `threadsThread.on`). No thread, or one that fails or is silent: the page lays them, a piece a picture |
+| `cyclical/twins.ts`, `twins-kernel.ts` | which specks of a set lie too near another, eight at a time; the kernel is made from `Temp/map-at-rest/twins.c` by `build.sh` beside it, never written by hand |
 
 The opening before it (0:00 to 3:00) seen from inside, and who is taken in at the turn: `cyclical/opening-inside.ts` (`OPENING_INSIDE.on`, its one switch; what glides on after 0:14: `COAST` in `darkmatter.ts`) with `stayStep` and `waitStep` in `dive.ts`; its proof `Temp/check-omega-opening-inside.cjs`.
 
@@ -401,10 +405,11 @@ Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `co
 ## No hitch: work over many pictures (2026-12-24)
 
 What takes long is written once as steps with a pause between (`shared/slices.ts`: `...Steps`, a generator), and used two ways: a few steps a picture ahead of time, or all at once by
-whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`darkmatter.ts` `nextThreads`,
+whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`threads-hand.ts` `nextThreads`,
 its bites counted, not timed) and the warm-up (`dive.ts` `warming`; one small picture a stage at a time: `sim.ts` `renderSteps`, which is why `drawBehind` and `drawGas` have pauses).
 Who is worked for, and how much a picture: `dive.ts` `lookAhead`, `aheadNow`, `madeFor` (a galaxy is never made whole in the picture of the dive). A new long piece of work goes the same way.
 Its proof: `Temp/check-omega-no-hitch.cjs`; its times, old beside new: `Temp/no-hitch/laptop.cjs`; which function a long picture is: `Temp/no-hitch/prof.cjs`.
+The map at rest: `Temp/check-omega-threads-helper.cjs`, `check-omega-twins.cjs`; its times `Temp/map-at-rest/ride.cjs`; on the real page, and with a thread that fails, `scripts/drive-omega-map-at-rest.cjs`.
 
 ## Rules that keep it working
 

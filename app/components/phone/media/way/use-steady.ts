@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Watch } from './things';
-
 /** So long the lists that are mixed wait for one another; who comes later stands below. */
 const TOGETHER = 700;
 
@@ -11,8 +9,8 @@ const TOGETHER = 700;
  * would have had. `key`: another key is another list. `busy`: some of it is still on its way, and for a moment it is waited for, so
  * that answers that come together are mixed well.
  */
-export function useSteady(key: string, wanted: readonly Watch[], busy: boolean): Watch[] {
-  const [held, setHeld] = useState<{ key: string; list: Watch[] }>({ key, list: [] });
+export function useSteady<T extends { id: string }>(key: string, wanted: readonly T[], busy: boolean): T[] {
+  const [held, setHeld] = useState<{ key: string; list: T[] }>({ key, list: [] });
   const [late, setLate] = useState<string | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => setLate(key), TOGETHER);

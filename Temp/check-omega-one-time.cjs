@@ -8,11 +8,14 @@
  *   d  light    the lit side is the weather's warm side; the sun rises in the east wherever a world doesn't turn backwards; a middling day is ten minutes long.
  *   e  off      with the switch off each reading is today's clock, to the bit; a) is then RED (two people see two moments: what this is for).
  *   w  words    what the page says of a world's time is what one sees: the corner's pace (read off how far the sun really went), the EDIT card's DAY, YEAR and SPIN, and a fated mark's span; off: word for word today's.
+ *   s  storm    THE SAME STORM (`storm-record.ts`): one who has been at a world ten minutes and one just come, in one storm, given one view: every cell the same, its rings and names too, on a ground world
+ *                and on a gas world; and for half a minute the same wind and the same flashes, picture by picture. Over a hand-over of the weather's runs a storm keeps its name, and no cloud leaps, then or at a
+ *                step; time run back finds the same storms again at once. Nobody has a storm before its past is known.
  *   f  ledger   `simTime` and `worldClock` are left only where LEDGER says, each a date. (A rail put back on either, or a date taken off, is red here; where a rail shows, c is red too.)
  *
  * The pictures with the switch off against main's: `node Temp/SPLIT-OMEGA/same-sky.cjs <main> . --jobs 3` (all the same against 1c7cb380a, 2027-01-01).
  *
- *   node Temp/check-omega-one-time.cjs [--plants] [--part ground-0]
+ *   node Temp/check-omega-one-time.cjs [--plants] [--part ground-0,orbit]
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,19 +25,25 @@ const { spawn } = require('node:child_process');
 
 const LIB = path.join(__dirname, '..', 'app', 'lib');
 const BUILT = path.join(__dirname, 'one-time-out');
-const PARTS = ['ground-0', 'ground-1', 'ground-2', 'ground-3', 'ground-4', 'tossed', 'orbit', 'light', 'words', 'off', 'ledger'];
+const PARTS = ['ground-0', 'ground-1', 'ground-2', 'ground-3', 'ground-4', 'tossed', 'orbit', 'light', 'words', 'storm-ground', 'storm-gas', 'storm-seam', 'off', 'ledger'];
 const P = 'backdrops/starfieldplus/';
 /** [the part that must go red, whose code is spoiled (`both` pages, or only `come`, the one just arrived), then file, from, to...] */
 const PLANTS = {
   'the slowing is back': ['ground-0', 'both', [P + 'step.ts', 'if (ONE_TIME.on && terrain !== null) return 1;', ''], [P + 'step-ground.ts', 'if (ONE_TIME.on && state.features.omega) return { slowing: 0, day: Infinity };', '']],
   'the line is not followed near the ground': ['tossed', 'both', ['backdrops/cyclical/dive.ts', 'if (!free && galaxy.ease < 1 && !(ONE_TIME.on && galaxy.visit?.terrain)) return;', 'if (!free && (galaxy.ease < 1 || galaxy.visit?.terrain)) return;']],
-  "the weather's year at the day's time": ['light', 'both', [P + 'climate.ts', 'const year = time * yearShare();', 'const year = time;']],
+  "the weather's year at the day's time": ['light', 'both', [P + 'climate.ts', 'const year = yearAt(time);', 'const year = time;']],
   'one rail left on simTime (where a world is drawn)': ['orbit', 'both', [P + 'draw-worlds.ts', 'placeOnOrbit(planet, orbitTime(state, k), at);', 'placeOnOrbit(planet, state.simRate === undefined ? state.t : state.simT, at);']],
   'one rail left on simTime (by the ledger)': ['ledger', 'both', [P + 'draw-moons.ts', 'placeOnOrbit(rail, orbitTime(state, k), layerAt);', 'placeOnOrbit(rail, simTime(state), layerAt);']],
   "the corner's old pace": ['words', 'both', ['backdrops/cyclical/dive.ts', 'worldSecond(GALAXY_DAY_S)', 'GALAXY_DAY_S']],
   "the card's day by the year's clock": ['words', 'both', ['backdrops/cyclical/edit-model.ts', 'ONE_TIME.on ? DAY_SCALE / 86_400 : UNITS.yearsPerSecond * 365.25', 'UNITS.yearsPerSecond * 365.25']],
   'the spin as one watches today': ['words', 'both', ['backdrops/cyclical/edit-model.ts', "row.key === 'spin' && ONE_TIME.on ? SPIN_A_DAY : UNITS_OF[row.key]", 'UNITS_OF[row.key]']],
-  'the mark counts days': ['words', 'both', ['backdrops/marks.ts', 'ONE_TIME.on ? spanWords(s * WORLD_PACE) : `${s} DAYS`', '`${s} DAYS`']],
+  'the mark counts days': ['words', 'both', ['backdrops/marks.ts', 'ONE_TIME.on ? spanWords(worldSpan(s)) : `${s} DAYS`', '`${s} DAYS`']],
+  'storms watched from your own coming': ['storm-ground', 'both', [P + 'step.ts', '(ONE_TIME.on ? stepRecord : stepStorms)', '(stepStorms)']],
+  'the wind added up by each page': ['storm-ground', 'both', [P + 'inside.ts', 'mine.law.blown[g + n]]', 'inside.blown[n] + 0.01]']],
+  'lightning with a memory': ['storm-gas', 'both', [P + 'inside.ts', '0.1 + 0.4 * hash(storms.key, n,', '0.1 + 0.4 * hash(storms.key + inside.count, n,']],
+  'a name not handed on': ['storm-seam', 'both', [P + 'storm-record.ts', '    mine.who = row.who;', '']],
+  'the past not kept': ['storm-seam', 'both', [P + 'storm-record.ts', 'else if (k < n - 1 && ch.rows.size > RUN.mix)', 'else if (ch.rows.size > RUN.mix)']],
+  'from step to step with a hop': ['storm-seam', 'both', [P + 'storm-record.ts', '/ CLIMATE_DT - tick));', '/ CLIMATE_DT - tick)) * 0 + 1;']],
   'another pace for the one who comes': ['ground-0', 'come', [P + 'world-pace.ts', 'WORLD_PACE = 144;', 'WORLD_PACE = 145;']],
 };
 /** What is left on the clocks themselves, with why (`git grep`'s count a file, imports and comments left out). */
@@ -109,7 +118,7 @@ function dotOf(p, n) {
   throw new Error('no such galaxy');
 }
 /** Into a galaxy and to a world of it with ground and air, whose sun shines from now till the cycle's last quarter (the first, or the one named), in orbit. */
-function go(p, dot, where = null) {
+function go(p, dot, where = null, gas = false) {
   p.O.dive(p.state, dot, p.knobs, p.env);
   for (let n = 0; n < 200 && p.state.rung !== 'galaxy'; n += 1) p.step();
   assert.equal(p.state.rung, 'galaxy', 'dived in');
@@ -119,7 +128,7 @@ function go(p, dot, where = null) {
   for (let n = 0; n < 600 && livedBy(g) === null; n += 1) pass([p], 1 / 60);
   const { book, f } = livedBy(g);
   const shines = (k) => [f, 0.75].every((at) => sunNow(book, k, at).state === 'shining');
-  const good = (k, q) => shines(k) && g.sb.how[k] === 0 && p.M.climate.conditionsOf(g.systems, k, q) !== null && !p.M.edits.isBanded(g.systems[k].planets[q]) && p.M.turns.turnBody(g.systems, k, q).locked !== true && p.M['terrain/index'].terrainWorld(g.terrain, g.systems, k, q) !== null;
+  const good = (k, q) => shines(k) && g.sb.how[k] === 0 && (gas ? p.M.climate.conditionsOf(g.systems, k, q)?.gas === true : p.M.climate.conditionsOf(g.systems, k, q) !== null && !p.M.edits.isBanded(g.systems[k].planets[q]) && p.M.turns.turnBody(g.systems, k, q).locked !== true && p.M['terrain/index'].terrainWorld(g.terrain, g.systems, k, q) !== null);
   for (let k = 0; where === null && k < 120; k += 1) for (let q = 0; where === null && q < g.systems[k].planets.length; q += 1) if (good(k, q)) where = [k, q];
   assert.ok(where !== null, 'a world with ground and air under a sun that shines');
   p.M.flights.goTo(g, where[0], p.values(), where[1]);
@@ -176,11 +185,13 @@ function apart(a, b) {
 }
 
 /** One just come to `where`, given `a`'s view; both go on for some seconds; the pictures. */
-function beside(a, dir, on, dot, where) {
+function beside(a, dir, on, dot, where, stormy = null) {
   const b = open(dir, on);
   go(b, dot, where);
   // (Its weather is worked out in some twenty seconds, as for anybody.)
   pass([a, b], 30);
+  // (`stormy`: what the first does to get into a storm while the other is there already.)
+  stormy?.(a, b);
   given(a, b);
   pass([a, b], 4);
   // (Each picture standing alone, all of it made and in its place before it is shown, as for who asks for less motion. Otherwise the land of one just come is worked out over its first
@@ -198,8 +209,8 @@ function beside(a, dir, on, dot, where) {
     pass([a, b], 1 / 3);
     const whole = n === 4;
     for (const p of [a, b]) p.env.still = p.galaxy.terrain.whole = true;
-    for (const each of followed) each.on = whole;
-    for (const [from, name, was] of others) from[name] = whole ? was : () => 0;
+    for (const each of followed) each.on = whole || stormy !== null;
+    for (const [from, name, was] of others) from[name] = whole || (stormy !== null && name === 'stormRings') ? was : () => 0;
     [one, two] = [a.draw(), b.draw()];
     for (const each of followed) each.on = true;
     for (const [from, name, was] of others) from[name] = was;
@@ -208,7 +219,7 @@ function beside(a, dir, on, dot, where) {
     if (whole) all = differ(one, two);
     else if (n > 0) cells = Math.max(cells, differ(one, two));
   }
-  return { cells, all, inks: new Set(one).size, ...apart(a, b) };
+  return { b, cells, all, inks: new Set(one).size, ...apart(a, b) };
 }
 
 /* ------------------------------------------------------------------ the parts */
@@ -347,6 +358,116 @@ function part(name, mine, come) {
     const s = said(false);
     ok(s.pace.startsWith('ITS WORLDS 1 S = 1 DAY · ') && s.spin.unit.word === 'TURNS/MIN' && /AS YOU WATCH/.test(s.tip) && s.mark === 'FATED · IN 4:12 (252 DAYS)' && Math.abs(s.day / (s.dayS * 32.2634) - 1) < 1e-2, `switched off, today's words: ${s.pace.split(' · ')[0]}, ${s.spin.text} ${s.spin.unit.word}, ${s.mark}`);
   }
+  if (name === 'storm-ground' || name === 'storm-gas') {
+    const gas = name === 'storm-gas';
+    const a = first(1300);
+    const dot = dotOf(a, 0);
+    const where = go(a, dot, null, gas);
+    pass([a], 600, 10);
+    // (The first has seen lightning there before the other comes.)
+    if (gas) for (let n = 0; n < 900; n += 1) { pass([a], 1 / 30, 30); a.draw(); }
+    const before = a.galaxy.storms.inside.count;
+    let [felt, rode, blind] = [0, '', 0];
+    const into = (p, q) => {
+      // (Nobody is told of a storm whose past isn't known: the other, just come, was shown none of another name than the first has.)
+      const names = new Set(p.galaxy.storms.list.map((one) => one.name));
+      blind = q.galaxy.storms.list.filter((one) => !names.has(one.name)).length;
+      for (let n = 0; n < 12 && felt < 0.35; n += 1) {
+        // (FOLLOW rides the strongest storm named; with none there it would go on to the next world.)
+        for (let t = 0; t < 300 && !p.galaxy.storms.list.some((one) => !one.over && one.seen >= 25 && one.light > 0.5); t += 1) pass([p, q], 0.5, 10);
+        // (A gas world is looked at from orbit: down in its clouds time itself is still slowed for whoever is there, `giants.ts`, and the two would not be at one moment.)
+        if (gas) break;
+        if (p.galaxy.storms.ride === null) p.act('follow');
+        for (let t = 0; t < 40 && felt < 0.35; t += 1) { pass([p, q], 1, 30); p.draw(); if (p.galaxy.storms.ride !== null) [felt, rode] = [p.M.inside.FELT.storm, p.galaxy.storms.ride.storm.name]; }
+      }
+      // (Let go of, where it stands: a ride moves the view on, and only one of them rides.)
+      p.act('storm:');
+    };
+    const seen = beside(a, come, on, dot, where, into);
+    if (!gas) ok(felt >= 0.35, `a ground world (${where}): down in the storm ${rode}, ${Math.round(felt * 100)} in 100 of it all round`);
+    else ok(a.galaxy.storms.list.some((one) => one.light > 0.5), `a gas world (${where}), from orbit: ${a.galaxy.storms.list.length} storms`);
+    ok(blind === 0, 'one just come is shown no storm the other has not');
+    ok(seen.cells === 0 && seen.one && seen.inks > 20, `ten minutes there and one just come, in the one storm: ${seen.cells} of ${W * H} cells differ (${seen.inks} inks), ${seen.words}; with each one's own far galaxies and falling gas ${seen.all}`);
+    // The wind and the flashes, picture by picture, as for anybody (no less motion asked for).
+    const { b } = seen;
+    // (To a millionth: each page's clock is its own sum, and they part in the twelfth place.)
+    const now = (p) => { const { inside, list } = p.galaxy.storms; return JSON.stringify([inside.age > -0.07 && inside.age < 0.69 ? [inside.flash.slot, inside.age, inside.flash.x, inside.flash.bolt] : 0, inside.whose, inside.carried, inside.blown, inside.way, list.map((one) => [one.name, one.y, one.size, one.top, one.light])], (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v)); };
+    /** The same, but for the last digit of a rounding. */
+    const alike = (x, y) => { const [p, q] = [x, y].map((v) => v.split(/(-?\d+\.?\d*)/)); return p.length === q.length && p.every((v, i) => v === q[i] || Math.abs(Number(v) - Number(q[i])) < 2e-6); };
+    let [odd, lit, was, which] = [0, 0, NaN, ''];
+    // (Down in one a picture is dear: a quarter of a minute there.)
+    const many = gas ? 1800 : 900;
+    for (let n = 0; n < many; n += 1) {
+      pass([a, b], 1 / 60);
+      if (n % (gas ? 2 : 3) !== 0) continue;
+      a.draw();
+      b.draw();
+      if (!alike(now(a), now(b))) { odd += 1; which ||= [a, b].map(now).join(' | ').slice(0, 900); }
+      const { inside } = a.galaxy.storms;
+      if (inside.age >= 0 && inside.age < 0.7 && inside.flash.slot !== was) [lit, was] = [lit + 1, inside.flash.slot];
+    }
+    ok(odd === 0, `${many / 60} seconds on, ${odd} looks with another wind, another storm or another flash for one of the two${odd > 0 ? `; the first: ${which}` : ''}`);
+    if (gas) ok(before > 0 && lit > 0, `${lit} flashes in it, each in the same second for both (the first had seen ${before} before the other came)`);
+  }
+  if (name === 'storm-seam') {
+    const C = require(path.join(mine, 'backdrops/starfieldplus/climate.js')), R = require(path.join(mine, 'backdrops/starfieldplus/storm-record.js'));
+    const seam = C.RUN.serves * R.STEP_S;
+    let [stood, other, twice, leaps, most, none, steps, where, out, stuck, held] = [0, 0, 0, 0, 0, 0, 0, '', 0, 0, ''];
+    for (const [n, gas] of [[0, false], [1, true], [2, true], [3, false]]) {
+      const a = first(2 * seam - 200);
+      go(a, dotOf(a, n), null, gas);
+      pass([a], 60, 30);
+      const passed = new Map();
+      let last = new Map();
+      const dim = new WeakMap();
+      let [hourWas, hourNow] = [NaN, a.M.state.dayTime(a.galaxy, 0)];
+      const look = (fresh) => {
+        [hourWas, hourNow] = [hourNow, a.M.state.dayTime(a.galaxy, 0)];
+        const list = a.galaxy.storms.list;
+        steps += 1;
+        if (fresh && list.length === 0) none += 1;
+        // (Two at one place: one that the next run has too, and nobody knew it again.)
+        if (list.some((one, i) => one.light > 0.3 && !one.over && list.some((also, j) => j > i && also.light > 0.3 && !also.over && one.x * also.x + one.y * also.y + one.z * also.z > Math.cos(0.1)))) twice += 1;
+        // (One goes out in four seconds once it is over, and never before: none fades in a second because its past is being looked for.)
+        for (const one of list) { if (!one.over && dim.has(one) && dim.get(one) - one.light > 0.05) out += 1; dim.set(one, one.light); }
+        const now = new Map(list.map((one) => [one, [one.name, one.x, one.y, one.z, ...one.law.blown]]));
+        for (const [one, [name, x, y, z, ...blown]] of now) {
+          const was = last.get(one);
+          if (was === undefined) {
+            // (One that stands where another has just stood, grown already, is the same storm by another name.)
+            if (one.light > 0.1) for (const [gone, [old, x0, y0, z0]] of last) if (!now.has(gone) && old !== name && x * x0 + y * y0 + z * z0 > Math.cos(0.1)) other += 1;
+            continue;
+          }
+          const by = Math.max(...blown.map((v, i) => Math.abs(v - was[i + 4])));
+          most = Math.max(most, by);
+          // (One that is to be seen, while time goes on: as it turns round to run back it stands for a moment itself.)
+          if (by === 0 && one.light > 0.05 && Math.abs(hourNow - hourWas) > 1e-4) { stuck += 1; held ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(hourNow / C.CLIMATE_DT).toFixed(2)}, time went ${(hourNow - hourWas).toFixed(5)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, blown ${blown.map((v) => v.toFixed(2)).join(' ')}`; }
+          if (by > 0.3 || x * was[1] + y * was[2] + z * was[3] < Math.cos(0.05)) { leaps += 1; where ||= `${gas ? 'gas' : 'ground'} world ${n}, step ${(a.M.state.dayTime(a.galaxy, 0) / C.CLIMATE_DT).toFixed(1)}, ${name}, born ${one.law.who.born}, shows ${one.light.toFixed(2)}, over ${one.over}, wind blown by ${blown.map((v, i) => (v - was[i + 4]).toFixed(2)).join(' ')}, of ${blown.map((v) => v.toFixed(0)).join(' ')}, moved ${Math.acos(Math.min(1, x * was[1] + y * was[2] + z * was[3])).toFixed(3)}`; }
+        }
+        last = now;
+      };
+      // Over the seam, and a minute past it, ten looks a second.
+      const before = new Set();
+      for (let t = 0; t < 2600; t += 1) {
+        pass([a], 0.1, 10);
+        look(false);
+        if (t === 400) for (const one of a.galaxy.storms.list) if (!one.over && one.seen >= 25) before.add(one.name);
+        if (t >= 2200) passed.set(Math.round(a.M.state.dayTime(a.galaxy, 0) * 20), a.galaxy.storms.list.map((one) => one.name).sort().join());
+      }
+      stood += a.galaxy.storms.list.filter((one) => before.has(one.name)).length;
+      // Back again over the same half minute: the same storms.
+      a.knobs.backwards = true;
+      let met = 0;
+      for (let t = 0; t < 300; t += 1) { pass([a], 0.1, 10); const then = passed.get(Math.round(a.M.state.dayTime(a.galaxy, 0) * 20)); if (then === undefined) continue; if (then === a.galaxy.storms.list.map((one) => one.name).sort().join()) met += 1; else none += 1; }
+      assert.ok(met > 20, `time run back: ${met} moments met again`);
+      a.knobs.backwards = false;
+    }
+    ok(stood >= 4, `four worlds, each over a hand-over of the weather's runs: ${stood} storms stood before it and after it, by the same names`);
+    ok(other === 0 && twice === 0, `none took another name where it stood (${other}), nor stood there twice (${twice} looks)`);
+    ok(out === 0 && stuck === 0, `none went out before its time (${out} looks), and the wind never stood still in one (${stuck}${held && `; the first: ${held}`})`);
+    ok(leaps === 0, `in ${steps} looks no storm and no cloud leapt: the wind blew it ${most.toFixed(3)} at the most in a tenth of a second${leaps > 0 ? `; ${leaps} did, the first: ${where}` : ''}`);
+    ok(none < 12, `time run back half a minute: the same storms, at once (${none} moments otherwise, where one comes or goes)`);
+  }
   if (name === 'off') {
     const a = first(1300, false);
     const dot = dotOf(a, 0);
@@ -379,7 +500,7 @@ async function main() {
   const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   let red = 0;
   build(BUILT);
-  if (!process.argv.includes('--plants')) await several(PARTS.filter((name) => arg('--part') === null || name === arg('--part')).map((name) => async () => {
+  if (!process.argv.includes('--plants')) await several(PARTS.filter((name) => arg('--part') === null || arg('--part').split(',').includes(name)).map((name) => async () => {
     const got = await run(name, BUILT, BUILT);
     if (got.status !== 0) red += 1;
     console.log(got.status === 0 ? got.out.trimEnd() : `RED ${name}: ${(got.out.match(/AssertionError[^\n]*(\n(?! {4}at)[^\n]+)*/) ?? [got.out.slice(-1500)])[0].slice(0, 1200)}`);
@@ -401,5 +522,7 @@ async function main() {
   console.log(red === 0 ? 'check-omega-one-time: all held' : `check-omega-one-time: ${red} RED`);
   process.exit(red === 0 ? 0 : 1);
 }
-if (process.env.ONE_TIME_PART) console.log(part(process.env.ONE_TIME_PART, process.env.ONE_TIME_MINE, process.env.ONE_TIME_COME).join('\n'));
+// (Its pages, for the check of the shared pace.)
+if (require.main !== module) module.exports = { build, open, pass, dotOf, go, down, up, given, differ, hour, sunIn, clock, js, text, FRAME, W, H };
+else if (process.env.ONE_TIME_PART) console.log(part(process.env.ONE_TIME_PART, process.env.ONE_TIME_MINE, process.env.ONE_TIME_COME).join('\n'));
 else void main();

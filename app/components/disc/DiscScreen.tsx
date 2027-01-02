@@ -6,6 +6,7 @@ import { isReadable } from '../../lib/books/types';
 import { isDocId, titleFromSlug } from '../../lib/docs/rules';
 import PhoneLinks from '../phone/PhoneLinks';
 import MediaTry from '../phone/media/try/MediaTry';
+import RoomTry from '../phone/rooms/try/RoomTry';
 
 /**
  * The screen for an address on THE DISC (docs/disc.md). Every one is the phone layout's own, or the desktop inside that the
@@ -79,7 +80,7 @@ export default function DiscScreen({ path }: { path: string }) {
     case 'music':
       return <DiscMusic />;
     case 'room':
-      return id === '' ? <DiscMyRoom /> : <PhoneRoom roomId={id} />;
+      return <RoomTry>{id === '' ? <DiscMyRoom /> : <PhoneRoom roomId={id} />}</RoomTry>;
     case 'stream':
       return <DiscRooms />;
     case 'you':

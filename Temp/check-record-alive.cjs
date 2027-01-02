@@ -4,6 +4,8 @@
  *   ORDER    with two real threads, and with the list turned round: the same squares, none made twice, and none forgotten; no more pieces of land grown under them than one helper alone grows, but for one in ten
  *   DIES     one helper dies half way: the other brings all of them, the same
  *   LOST     both gone: what was there stays, the rest is null (the parent is drawn), nothing throws; one gone: the other is told
+ *   HALF     the picture wants nothing any more: no half level is handed out by that, and the helpers are told
+ *   FRO      wanted and not wanted by turns, ten times, as one turns to and fro: hardly a piece of land is grown twice for it
  *   DEAD     from 5 km, with helpers that never answer: cell for cell the parents' picture, no hole
  *   NEW      the ball of a world that has no file: all 102 squares come, none twice, and by two helpers they are to the last bit what one alone tells
  *   WASTE    the squares of a view, levels 4 to 7: hardly any land is let go and grown again: 2.6 pieces a square at the most (that was 650 for the 224 squares a view once had; told as a number it let the fault through when the view needed 174)
@@ -35,6 +37,12 @@ const CLAIMS = {
     const { RecordLand } = live(plant), a = fake(), L = new RecordLand({}, {}, none, a.start, 2, line), S = { l: 3, f: 0, i: 1, j: 1 }, bad = [], ok = (v, w) => { if (!v) bad.push(w); }; L.ask(['3/0/1/1', '4/0/4/4']); a.all[0].onmessage?.({ data: { type: 'record-square', name: '3/0/1/1', no: 1, square: S, ms: 1, grown: [0, 0] } }); L.ask(['3/0/1/1', '4/0/4/4']); ok(L.get(3, 0, 1, 1) === S, 'a square that came is handed out'); ok(L.get(4, 0, 4, 4) === null, 'one that did not is null');
     a.all[0].onerror({}); ok(a.all[0].ended && L.failed === null, 'one gone: it goes on'); ok(a.all[1].said.some((m) => m.type === 'record-alone'), 'the other is told'); L.ask(['4/0/4/4', '5/0/16/16']); ok(a.all[1].said.at(-1).type === 'record-want' && a.all[1].said.at(-1).got[0] === Infinity, 'and asked on'); a.all[1].onmessage({ data: { type: 'record-failed', why: 'an error' } }); ok(L.failed === 'an error', 'both gone: it says why'); L.ask(['4/0/4/4']); ok(L.get(3, 0, 1, 1) === S && L.get(4, 0, 4, 4) === null, 'what was there stays, the rest is null'); return [bad.length === 0, bad.length ? `not so: ${bad.join('; ')}` : 'one gone, both gone: nothing throws, nothing empty is handed out'];
   },
+  async HALF(plant) {
+    const { RecordLand } = live(plant), a = fake(), L = new RecordLand({ made: 1 }, null, none, a.start, 2, line), bad = [], ok = (v, w) => { if (!v) bad.push(w); }, comes = (n, no) => a.all[0].onmessage({ data: { type: 'record-square', name: n, no, square: { l: +n[0], f: 0, i: 1, j: 1 }, ms: 1, grown: [1, 1] } }), there = (n) => L.get(...n.split('/').map(Number)) !== null;
+    L.ask(['3/0/1/1', '4/0/9/9']); comes('4/0/9/9', 1); L.ask([]); L.ask([]); ok(!there('4/0/9/9'), 'the fine one handed out, the coarse one not there'); const said = a.all[0].said.at(-1); ok(said.type === 'record-want' && said.names.length === 0, 'the helpers are not told that nothing is wanted'); comes('3/0/1/1', 2); L.ask([]); ok(there('3/0/1/1') && there('4/0/9/9'), 'all there, and not handed out'); L.ask(['3/0/2/1', '4/0/8/9']); comes('4/0/8/9', 3); L.ask([]); L.ask(['4/0/8/9']); ok(there('4/0/8/9'), 'wanted again without the coarse one, and not handed out');
+    return [bad.length === 0, bad.join('; ') || 'an empty list hands out no half level, and the helpers hear of it'];
+  },
+  async FRO(plant) { void plant; const [a, b] = await Promise.all([run('threads.cjs', ['12']), run('threads.cjs', ['12', '--fro'])]), n = [a, b].map(([, t]) => +(/(\d+) pieces of land/.exec(t)?.[1] ?? 1e9)); return [a[0] && b[0] && n[1] <= n[0] * 1.1 + 2, `pieces of land grown: ${n[0]} without a stop, ${n[1]} turning to and fro ten times (${n[1] - n[0]} begun twice) || ${b[1]}`]; },
   async DEAD(plant) { return run('dead.cjs', plant ? ['--empty'] : []); },
   async NEW(plant) { const a = plant ? ['--plant', plant] : [], [p, q] = await Promise.all([run('ball-new.cjs', ['ocean:1', ...a]), run('ball-new.cjs', ['ocean:1', '--one'])]), w = (t) => t.trim().split(' ').pop(); return [p[0] && q[0] && w(p[1]) === w(q[1]), `${p[1]} || one alone: ${w(q[1])}`]; },
   async WASTE(plant) { const [ok, t] = await run('view.cjs', ['4567', ...(plant ? ['--plant', plant] : [])]), n = +(/(\d+) pieces grown/.exec(t)?.[1] ?? 1e9), all = /(\d+) of (\d+) squares/.exec(t); return [ok && all !== null && n <= 2.6 * +all[2] && all[1] === all[2], `${t} (${(n / +(all?.[2] ?? 1)).toFixed(2)} a square, 2.6 at the most)`]; },
@@ -82,6 +90,7 @@ const PLANTS = [
   { red: 'ORDER', what: 'nobody says what it has in hand', plant: "record-helper.ts|||else {\n        theirs.add(m.mine);|||else if (m.mine === '') {\n        theirs.add(m.mine);" },
   { red: 'DIES', what: 'what the dead one had in hand is waited for', plant: "record-helper.ts|||{ mate = null; theirs.clear(); }|||{ mate = null; }" },
   { red: 'LOST', what: 'the other is not told', plant: "for (const o of left) o.postMessage({ type: 'record-alone' });|||" },
+  { red: 'HALF', what: 'an empty list hands out whatever has come', plant: 'this.lacked = [...want]; else for|||this.lacked = [...want]; else if (names.length > 0) for' },
   { red: 'DEAD', what: 'an empty square handed out before it is made', plant: 'empty' },
   { red: 'NEW', what: 'a face handed over without its rivers', plant: 'record-helper.ts|||made.takeFace(m.face, m.told, m.courses)|||made.takeFace(m.face, m.told, new Float32Array(0))' },
   { red: 'WASTE', what: 'made in whatever order they are asked for', plant: 'record-helper.ts|||goals = inTurn(m.names.filter((n) => !sent.has(n)));|||void inTurn; goals = m.names.filter((n) => !sent.has(n));' },
@@ -100,7 +109,7 @@ const PLANTS = [
 ];
 (async () => {
   let red = 0; const want = (n) => !only || only.includes(n), t0 = Date.now(); if (want('SAME') || want('WASTE')) await ready();
-  if (!args.includes('--plants')) for (const group of [['LOST', 'REST', 'ROOM', 'PAGE', 'OFF'], ['STILL'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
+  if (!args.includes('--plants')) for (const group of [['LOST', 'HALF', 'REST', 'ROOM', 'PAGE', 'OFF'], ['FRO'], ['STILL'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
   else for (const p of PLANTS.filter((v) => want(v.red))) { let r; try { r = await CLAIMS[p.red](p.plant); } catch (e) { r = [null, String(e).slice(0, 300)]; } const seen = r[0] === false; if (!seen) red += 1; console.log(`${seen ? 'seen red' : 'NOT SEEN'} ${p.red}, ${p.what}: ${r[1].slice(0, 300)}`); }
   console.log(red ? `${red} not as it must be` : 'all as it must be', `(${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(red ? 1 : 0);
 })();

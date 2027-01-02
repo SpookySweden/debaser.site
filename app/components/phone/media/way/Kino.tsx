@@ -1,12 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Decades from './Decades';
 import GoOn from './GoOn';
 import Pic from './Pic';
 import Row from './Row';
 import { firstOf } from './Showing';
 import { factsOf, type Watch } from './things';
 import { askFilms, useList } from './use-lists';
+import { useHeld } from './use-held';
 import { useSteady } from './use-steady';
 import type { Play } from './WatchView';
 
@@ -16,7 +18,7 @@ const KINDS: Readonly<Record<Part, string>> = { movies: 'Films', shows: 'Series'
 /** Films and series: covers one flips through, then each with its name, its facts and what it is about. Any touch plays. */
 export default function Kino({ today, word, setWord, play }: { today: number; word: string | null; setWord: (word: string | null) => void; play: Play }) {
   const [part, setPart] = useState<Part>('movies');
-  const [years, setYears] = useState(false);
+  const [years, setYears] = useHeld('kino:years', false);
   const list = useList(`kino:${part}`, (page, signal) => askFilms(part, '', page, signal), true);
   const things = useSteady(`kino:${part}`, list.things, false);
   const words = useMemo(() => {
@@ -25,14 +27,6 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
     return [...count].sort((a, b) => b[1] - a[1]).map(([each]) => each);
   }, [things]);
   const fitting = word === null ? things : things.filter((thing) => thing.words.includes(word));
-  const decades = useMemo(() => {
-    const by = new Map<number, Watch[]>();
-    for (const thing of fitting) {
-      const at = thing.year === undefined ? 0 : Math.floor(thing.year / 10) * 10;
-      by.set(at, [...(by.get(at) ?? []), thing]);
-    }
-    return [...by].sort((a, b) => b[0] - a[0]);
-  }, [fitting]);
   const start = (thing: Watch) => play(firstOf(thing), fitting);
   const more = list.more === null ? null : (
     <button type="button" className="way-key" onClick={list.more} data-explain="Brings the next twenty of this list.">
@@ -49,11 +43,12 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
             {KINDS[each]}
           </button>
         ))}
-        <button type="button" className="way-right" aria-pressed={years} onClick={() => setYears((now) => !now)} data-explain="Puts this list in the order of its years, as a wall of covers.">
+        <button type="button" className="way-right" aria-pressed={years} onClick={() => setYears(!years)} data-explain="Shows films and series of ten years at a time, as a wall of covers. Touch it again for what many watch now.">
           By year
         </button>
       </p>
-      {words.length > 1 ? (
+      {years ? <Decades part={part} onPlay={(thing, among) => play(firstOf(thing), among)} /> : null}
+      {!years && words.length > 1 ? (
         <p className="way-words way-slide" role="group" aria-label="Of what sort">
           {word !== null && !words.includes(word) ? (
             <button type="button" aria-pressed onClick={() => setWord(null)} data-explain="Lets go of this word: everything comes back.">
@@ -67,21 +62,8 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
           ))}
         </p>
       ) : null}
-      {things.length === 0 ? (
+      {years ? null : things.length === 0 ? (
         <Waiting busy={list.busy} failed={list.failed} again={list.again} tall />
-      ) : years ? (
-        decades.map(([decade, those]) => (
-          <section key={decade}>
-            <h3>{decade === 0 ? 'Who knows when' : `${decade}s`}</h3>
-            <div className="way-posters">
-              {those.map((thing) => (
-                <button key={thing.id} type="button" onClick={() => start(thing)} aria-label={`Play ${thing.title}`} data-explain="Plays this at once, at the top of the screen.">
-                  <Pic thing={thing} />
-                </button>
-              ))}
-            </div>
-          </section>
-        ))
       ) : (
         <>
           {word === null ? (
@@ -103,7 +85,7 @@ export default function Kino({ today, word, setWord, play }: { today: number; wo
           {fitting.length === 0 ? <p className="way-none">None of this sort among the first {things.length}. MORE looks further.</p> : null}
         </>
       )}
-      {things.length > 0 ? (list.busy ? <Waiting busy failed={null} again={list.again} /> : more) : null}
+      {!years && things.length > 0 ? (list.busy ? <Waiting busy failed={null} again={list.again} /> : more) : null}
     </>
   );
 }

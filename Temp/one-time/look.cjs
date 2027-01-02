@@ -5,8 +5,9 @@
 // Says what the page's own state was all the while (how far the sun went, whether time is slowed, the corner's words) and every error.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), { execFileSync } = require('node:child_process'), { open } = require('../gas-way/page-open.cjs');
-const [folder, to, what = 'ride'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [1280, 720];
-const SEC = what === 'gas' ? { orbit: 14 } : { orbit: 10, ground: 16, after: 6 };
+const [folder, to, what = 'ride', key = 'onetime'] = process.argv.slice(2), nap = (ms) => new Promise((r) => setTimeout(r, ms)), [WIDE, TALL] = [1280, 720];
+// (`pace`: THE SHARED PACE lets go half a minute after one has gone up again, over twenty seconds: to be waited for.)
+const SEC = what === 'gas' ? { orbit: 14 } : key === 'pace' ? { orbit: 10, ground: 16, after: 62 } : { orbit: 10, ground: 16, after: 6 };
 fs.mkdirSync(to, { recursive: true });
 
 /** A minute of this hour, a galaxy and a world in it that both pages go to. */
@@ -20,8 +21,10 @@ async function choose() {
     s.later(300_000);
     list = list.filter(([k]) => s.lit(k));
     // (The one whose day is nearest the middling one: 0.09 radians a second of its own, ten minutes with the switch on.)
+    // (A warm one with sea and air, where there is one.)
+    if (what === 'ride' && key === 'pace') { const { terrainWorld } = s.L('starfieldplus/terrain/index.ts'); list = list.filter(([k, p]) => ['temperate', 'ocean'].includes(terrainWorld(s.g.terrain, s.g.systems, k, p)?.kind)); }
     const spin = ([k, p]) => { const b = s.L('starfieldplus/turns.ts').turnBody(s.g.systems, k, p); return b.locked ? 99 : Math.abs(Math.log(Math.abs(b.spin) / 0.09)); };
-    if (what === 'ride') { list.sort((a, b) => spin(a) - spin(b)); if (list.length > 0 && spin(list[0]) > 0.15) list = []; }
+    if (what === 'ride') { list.sort((a, b) => spin(a) - spin(b)); if (list.length > 0 && spin(list[0]) > (key === 'pace' ? 0.5 : 0.15)) list = []; }
     if (list.length > 0) return { minute: m, dot: s.dot, world: list[0] };
   }
   throw new Error('no world in the light');
@@ -77,15 +80,15 @@ function reel(r, from, until, out) {
 
 (async () => {
   const pick = await choose(); console.log(`going to ${JSON.stringify(pick)}`);
-  const all = []; for (const [name, address] of [['today', '/forum'], ['onetime', '/forum?onetime=1']]) all.push(await film(name, address, pick));
+  const all = []; for (const [name, address] of [['today', '/forum'], ['onetime', `/forum?${key}=1`]]) all.push(await film(name, address, pick));
   if (what === 'gas') for (const r of all) await ticks(r);
   // Each part of the way begins at the same moment in both halves.
-  const words = { today: 'TODAY', onetime: 'ONE TIME' }, parts = what === 'gas' ? [['orbit', 'orbit-end']] : [['orbit', 'orbit-end'], ['orbit-end', 'ground'], ['ground', 'ground-end'], ['ground-end', 'up-end']];
+  const words = { today: 'TODAY', onetime: key === 'pace' ? 'THE SHARED PACE' : 'ONE TIME' }, parts = what === 'gas' ? [['orbit', 'orbit-end']] : [['orbit', 'orbit-end'], ['orbit-end', 'ground'], ['ground', 'ground-end'], ['ground-end', 'up-end']];
   for (const r of all) await sharp(Buffer.from(`<svg width="960" height="44"><rect width="100%" height="100%" fill="#222"/><text x="12" y="32" font-family="DejaVu Sans Mono,monospace" font-size="26" font-weight="bold" fill="#ffd070">${words[r.name]}</text></svg>`)).png().toFile(path.join(to, `bar-${r.name}.png`));
   const cuts = [];
   for (const [n, [a, b]] of parts.entries()) { const made = all.map((r) => { const m = (w) => r.marks.find((x) => x.word === w).at, out = path.join(to, `part-${n}-${r.name}.mp4`); reel(r, m(a), m(b), out); return { out, long: m(b) - m(a) }; }), long = Math.max(...made.map((x) => x.long)), cut = path.join(to, `part-${n}.mp4`); cuts.push(cut);
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', made[0].out, '-i', made[1].out, '-i', path.join(to, 'bar-today.png'), '-i', path.join(to, 'bar-onetime.png'), '-filter_complex', `[0]tpad=stop_mode=clone:stop_duration=${long}[a];[1]tpad=stop_mode=clone:stop_duration=${long}[b];[a][b]hstack[v];[2][3]hstack,format=yuv420p,loop=-1:1,fps=30[w];[w][v]vstack,format=yuv420p`, '-t', long.toFixed(2), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', cut]); for (const x of made) fs.rmSync(x.out); }
-  const list = path.join(to, 'cuts.txt'); fs.writeFileSync(list, cuts.map((c) => `file '${path.resolve(c)}'`).join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', path.join(to, `one-time-${what}.mp4`)]);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', made[0].out, '-i', made[1].out, '-i', path.join(to, 'bar-today.png'), '-i', path.join(to, 'bar-onetime.png'), '-filter_complex', `[0]tpad=stop_mode=clone:stop_duration=${long}[a];[1]tpad=stop_mode=clone:stop_duration=${long}[b];[a][b]hstack[v];[2][3]hstack,format=yuv420p,loop=-1:1,fps=30[w];[w][v]vstack,format=yuv420p`, '-t', long.toFixed(2), '-c:v', 'libx264', '-crf', '25', '-preset', 'slow', cut]); for (const x of made) fs.rmSync(x.out); }
+  const list = path.join(to, 'cuts.txt'); fs.writeFileSync(list, cuts.map((c) => `file '${path.resolve(c)}'`).join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', path.join(to, `${key === 'pace' ? 'shared-pace' : 'one-time'}-${what}.mp4`)]);
   for (const f of [...cuts, list]) fs.rmSync(f); for (const r of all) { fs.rmSync(r.dir, { recursive: true }); fs.rmSync(path.join(to, `bar-${r.name}.png`)); }
   const red = all.flatMap((r) => r.errors).length; console.log(red ? `RED ${red} errors` : 'no error on either page'); process.exit(red ? 1 : 0);
 })().catch((e) => { console.log('RED', e.stack); process.exit(1); });
