@@ -25,8 +25,8 @@ import { wholeDoor } from './whole-door';
  * What it looks out of is the galaxy beside the centre that lights first, as at any turn (`stayStep`, `dive.ts`): once the ball has closed all is OMEGA as it was. CHOSEN, and no law: how far a roll goes, how the hour goes with it.
  */
 export const CROSSING = {
-  /** The first step out of the black is so far from the edge (half-widths); and by so many times that much the ball is less than a dot. */
-  first: 1e-4, all: Math.log(4e6),
+  /** The first step out of the black is so far from the edge (half-widths). By `dot` times that much the ball is less than a dot, and the rest goes by itself: by `all` its bend, which reaches much farther than it does, is less than a cell. */
+  first: 1e-4, dot: Math.log(4e6), all: Math.log(3e9),
   /** A roll of the wheel (the distance's logarithm); how soon the eye follows, and how fast it goes at most. */
   notch: 0.6, soft: 0.07, most: 0.1,
   /** The hour at the edge's distance `at` (a logarithm) is `by`, a share of the cycle, and how it goes there; later than `till` no roll takes it. */
@@ -124,6 +124,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     way.f += went;
     const was = way.q;
     way.to = Math.max(way.to, goneBy(way.f));
+    if (way.to >= CROSSING.dot) way.to = CROSSING.all;
     if (env.still === true) way.q = way.to;
     else {
       const { soft, most } = CROSSING;
@@ -217,7 +218,7 @@ export const throughEngine: Engine<OmegaState> = {
     const way = WAYS.get(state);
     if (way === undefined) return had;
     const { n, f } = momentNow(values);
-    const near = way.at === 'black' ? 0 : way.at === 'out' ? Math.min(99, 1 + (98 * way.q) / CROSSING.all) : 100;
+    const near = way.at === 'black' ? 0 : way.at === 'out' ? Math.min(99, 1 + (98 * way.q) / CROSSING.dot) : 100;
     return [...had, { id: THROUGH_LINE, label: 'LINE', value: THROUGH.line, most: 1, quiet: true }, { id: THROUGH_AT, label: 'AT', value: n + f, most: Math.max(1, n + 1), quiet: true }, { id: THROUGH_NEAR, label: 'OUT', value: near, most: 100, quiet: true }];
   },
   marks: (state, values, env) => {

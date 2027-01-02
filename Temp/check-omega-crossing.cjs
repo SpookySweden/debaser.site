@@ -123,7 +123,7 @@ claim('2 BLACK', () => {
 const seen = [];
 claim('3 OUT', () => {
   if (c === null) { c = tab(); c.step(3); }
-  let [q, f, last] = [0, 0, null], after = null, rolls = 0;
+  let [q, f, last, before] = [0, 0, null, null], after = null, rolls = 0;
   for (; rolls < 40 && c.way().at !== 'past'; rolls += 1) {
     c.act('wheel-out');
     for (let k = 0; k < 8 && c.way().at !== 'past'; k += 1) {
@@ -131,7 +131,7 @@ claim('3 OUT', () => {
       const now = c.hour().f;
       if (c.way().at === 'past') break;
       assert.ok(c.way().q >= q - 1e-9 && now >= f - 1e-9, `at roll ${rolls} it goes back`);
-      [q, f, last] = [c.way().q, now, c.draw()];
+      [q, f, before, last] = [c.way().q, now, last, c.draw()];
       seen.push(blackOf(last));
     }
   }
@@ -139,8 +139,9 @@ claim('3 OUT', () => {
   after = c.draw();
   assert.ok(seen.some((b) => b > 0.4 && b < 0.6) && seen.some((b) => b > 0.03 && b < 0.3), 'no picture is half black, or has a ball in it');
   assert.ok(blackOf(after) < 0.001, 'there is black left');
-  const cells = differ(last, after);
-  assert.ok(cells < 0.05 * after.length, `at its end ${cells} of ${after.length} cells leap`);
+  // (The opening's colours run on meanwhile: so against what changes from one picture to the next just before.)
+  const [cells, ever] = [differ(last, after), differ(before, last)];
+  assert.ok(cells < 1.5 * ever + 0.02 * after.length, `at its end ${cells} of ${after.length} cells change, ${ever} the picture before`);
   assert.ok(f < c.e.lib('cyclical/soup.ts').SOUP.from, 'the soup has begun');
   const aside = [];
   for (const [n, change] of [[674, {}], [4123, { pointer: { x: 180, y: 80, down: false }, solids: [{ x0: 3, y0: 120, x1: 120, y1: 158 }, { x0: 0, y0: 162, x1: 320, y1: 180 }] }]]) {
@@ -155,7 +156,7 @@ claim('3 OUT', () => {
     aside.push(Math.hypot(x / many - 159.5, y / many - 89.5));
   }
   assert.ok(Math.max(...aside) < 12, `the ball stands ${aside.map((v) => v.toFixed(0))} cells off the middle`);
-  return `${rolls} rolls, ${(f * 60).toFixed(1)} minutes of the hour; at the end ${((100 * cells) / after.length).toFixed(1)} in 100 cells change`;
+  return `${rolls} rolls, ${(f * 60).toFixed(1)} minutes of the hour; at the end ${((100 * cells) / after.length).toFixed(1)} in 100 cells change, ${((100 * ever) / after.length).toFixed(1)} the picture before; the ball ${aside.map((v) => v.toFixed(1)).join(' and ')} cells off the middle`;
 });
 claim('4 EARLIER', () => {
   const d = tab();
@@ -166,7 +167,8 @@ claim('4 EARLIER', () => {
   assert.ok(d.way().at === 'out' && was > 0.002, `it is ${d.way().at} at ${(was * 3600).toFixed(1)} seconds`);
   let f = was;
   for (let k = 0; k < 40 && d.way().at === 'out'; k += 1) { d.act('wheel-in'); d.step(8); }
-  for (let k = 0; k < 400 && d.way().at === 'out'; k += 1) { d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); f = now; }
+  for (let k = 0; k < 400 && d.way().at === 'out'; k += 1) { d.step(1); const now = d.hour().f; assert.ok(now <= f + 1e-4, 'nearer the edge it is later'); if (d.way().at === 'out') f = now; }
+  assert.ok(f < 0.05 * was, `close to the edge it is ${(f * 3600).toFixed(1)} seconds, from ${(was * 3600).toFixed(1)}`);
   assert.equal(d.way().at, 'black', 'rolled all the way in it is not black');
   assert.ok(d.hour().f < 1e-6, `in the black it is ${(d.hour().f * 3600).toFixed(1)} seconds past`);
   assert.equal(blackOf(d.draw()), 1);
@@ -195,8 +197,10 @@ claim('5 HOME', () => {
     other.step(1);
     other.act('survey');
     other.rest(149);
-    const cells = differ(mine, other.draw());
-    assert.ok(cells < 0.002 * mine.length, `${cells} of ${mine.length} cells are not everybody's`);
+    const theirs2 = other.draw(), cells = differ(mine, theirs2), tiles = new Map();
+    for (let i = 0; i < mine.length; i += 1) if (mine[i] !== theirs2[i]) { const key = `${Math.floor((i % 320) / 20) * 20},${Math.floor(i / 320 / 20) * 20}`; tiles.set(key, (tiles.get(key) ?? 0) + 1); }
+    const most = [...tiles].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${v} at ${k}`).join('; ');
+    assert.ok(cells < 0.002 * mine.length, `${where}: ${cells} of ${mine.length} cells are not everybody's (${most}; of ${tiles.size} squares)`);
     said.push(`${cells}`);
   }
   return `the whole map at everybody's moment, but for ${said.join(' and ')} cells of 57600`;
@@ -236,8 +240,10 @@ claim('7 NET', () => {
 claim('8 OFF', () => {
   const a = tab({ line: 0 }), shots = (x, E) => [0.02, 0.4, 0.75].map((f) => { x.e.clock.now = x.e.moment(674, f, 10); const s = E.init(x.env, x.values), px = new Uint32Array(x.w * x.h); for (let k = 0; k < 10; k += 1) { x.e.clock.now += 16; E.step(s, x.values, x.env); } E.render(s, x.values, px, x.e.palette, x.env); return { px, words: JSON.stringify(E.meters(s, x.values, x.env)) }; });
   assert.equal(a.e.fresh.by, null, 'there is a ball as the site is shipped');
+  // (Once for nothing: what the files keep of a first picture is then kept for both.)
+  shots(a, a.E);
   const mine = shots(a, a.E), b = tab({ line: 0 }), plain = shots(b, b.D.wholeDoor);
-  mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); assert.equal(one.words, plain[k].words, `words ${k} are others`); });
+  mine.forEach((one, k) => { assert.equal(differ(one.px, plain[k].px), 0, `picture ${k} is another`); const [p, q] = [JSON.parse(one.words), JSON.parse(plain[k].words)], other = p.filter((m, i) => JSON.stringify(m) !== JSON.stringify(q[i])).map((m) => `${m.id} ${m.value}`); assert.ok(p.length === q.length && other.length === 0, `words ${k} are others: ${other.slice(0, 4).join(', ')}`); });
   return 'three pictures and their words, the same';
 });
 process.exit(failed === 0 ? 0 : 1);
