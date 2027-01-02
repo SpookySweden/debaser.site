@@ -27,6 +27,7 @@ function send([made, ...rest]) {
   if (ssh(`mkdir "${dir}\\scripts" & mkdir "${dir}\\Temp"`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); process.exitCode = 2; return; }
   const sent = copy([made], 'next.tgz') && copy([path.join(__dirname, 'drive.cjs'), path.join(root, 'scripts/browser.cjs'), ...tables], 'scripts/') && copy([__filename], 'Temp/');
   const away = () => { ssh(`if exist "${dir}\\node_modules" rmdir "${dir}\\node_modules"`); ssh(`if not exist "${dir}\\node_modules" rmdir /s /q "${dir}"`); console.log(`left there: ${ssh(`dir /b "${LAPTOP}\\speed"`).stdout.trim().split(/\s+/).join(', ') || 'nothing'}`); };
+  console.log(`sent to ${dir}`);
   if (!sent) { console.log('NOT MEASURED: the page did not get there'); away(); process.exitCode = 2; return; }
   const c = spawn('ssh', ['-o', 'BatchMode=yes', HOST, `cd /d "${dir}" & tar -xf next.tgz & del next.tgz & node Temp\\laptop.cjs --there "${dir}" ${rest.join(' ')}`], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
   c.on('close', (code) => { away(); process.exitCode = code ?? 1; });

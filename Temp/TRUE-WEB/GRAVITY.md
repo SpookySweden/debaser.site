@@ -63,3 +63,7 @@ Nobody is told TAKEN at a minute that isn't so (0 wrong on six universes), and w
 
 ## The file made small, the heights, the word for where it stands (2 January 2027, 02:30Z)
 The file is packed by gzip and 464 kB (x and y at eight moments, one height a piece at 27:00, 8,192 to a map's width: a seventeenth of a cell). `built.cjs` is run again with it, same limits. The heights are the true ones (Ultra's choice by the stills). IN A KNOT, ON A THREAD, IN A VOID go by where a galaxy does stand at 27:00 (`where.cjs`): by the ripples the word was another for 43 in 100.
+
+### With the small file, and on the laptop (2 January 2027)
+Limits again, 674 to 679: 1.9 to 2.2 in the middle, 4.8 to 5.8 at nine in ten, 95 to 96 in 100 on the same thread. Planted: 27 / 48, 26.
+The laptop in a real browser (`ride/`), 2400 x 1292, HIGH, by turns, beats in 100 with nothing new, today and true: 674 at 27:00, three rounds: at rest 19.4 and 9.6, turning 30.6 and 16.9. At 45:00, two rounds: 4.1 and 3.6, 25.3 and 18.0. A picture takes 13.5 and 11.7 ms, 11.4 and 10.7. `agree.cjs`: one hole for all, 6 of 6.
