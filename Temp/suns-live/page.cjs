@@ -27,13 +27,13 @@ async function fly(name, address) {
   const drawn = await page.evaluate(() => window.__drawn).catch(() => 0), errors = await it.end(); return { name, told, errors, drawn };
 }
 (async () => {
-  for (const [name, address] of [['suns', '/forum?suns=1'], ['plain', '/forum']]) {
+  for (const [name, address] of [['suns', '/forum?suns=1'], ['plain', '/forum?suns=0']]) {
     const r = await fly(name, address), of = (leg) => r.told.filter((s) => s.leg === leg), top = (l, k) => Math.max(0, ...l.map((s) => s[k])), out = of('out'), turn = of('turning');
     console.log(`PAGE ${minute} ${name}: ${r.drawn} pictures; ${['there', 'held', 'over', 'before the turn', 'turned'].map((l) => { const s = of(l)[0]; return s ? `${l} ${s.many} suns (${s.rung}, ${s.ly === null ? '-' : Math.round(s.ly)} ly)` : `${l}: never`; }).join('; ')}; on the way out at most ${top(out, 'many')} suns, ${top(out, 'lines')} lines at once; while turning ${Math.min(...turn.map((s) => s.many))} to ${top(turn, 'many')} suns, at most ${top(turn, 'lines')} lines, the view from ${turn[0]?.yaw?.toFixed(2)} to ${turn.at(-1)?.yaw?.toFixed(2)}`);
     for (const e of r.errors) console.log(`  ${e}`);
     say(r.errors.length === 0, `${name}: no error`);
     if (name === 'suns') { say(r.told.every((s) => s.on), 'suns: the switch is on in this tab'); say(top(out, 'many') > 300, 'suns: there are suns on the way out'); say((of('over')[0]?.many ?? 1) === 0 || of('over')[0].rung !== 'galaxy', 'suns: over the galaxy the way out ends'); say(turn.length > 20 && Math.min(...turn.map((s) => s.many)) > 0.5 * Math.min(of('before the turn')[0]?.many ?? 1e9, of('turned')[0]?.many ?? 1e9) && Math.abs(turn.at(-1).yaw - turn[0].yaw) > 0.2, 'suns: the view turns, and the sky does not empty'); }
-    else say(r.told.length > 50 && r.told.every((s) => s.on === false && s.many === 0), `plain: no address, never a sun of these (looked ${r.told.length} times)`);
+    else say(r.told.length > 50 && r.told.every((s) => s.on === false && s.many === 0), `plain: ?suns=0, never a sun of these (looked ${r.told.length} times)`);
   }
   console.log(red === 0 ? 'THE PAGE FLIES' : `${red} RED`); process.exit(red === 0 ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
