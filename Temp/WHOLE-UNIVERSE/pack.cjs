@@ -1,9 +1,9 @@
-/* THE WHOLE, its file for the page: of the run's dots one of every eight, those that began in the ball, each with how far it has gone at four moments (2,048 to a map width), and how hot it is in the end.
+/* THE WHOLE, its file for the page: of the run's dots one of every eight, those that began in the ball, each with how far it has gone at four moments (1,024 to a map width), and how hot it is in the end.
    Each number is written as what it differs from its neighbours (and each moment as what it differs from the one before), low bytes first, so that it packs small. node Temp/WHOLE-UNIVERSE/pack.cjs --in dir --n 674 --out file */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-const dir = opt('in', path.join(__dirname, 'out')), n = opt('n', '674'), meta = JSON.parse(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8')), L = meta.p, D = meta.side / L, KEEP = [1, 3, 5, 7], UNIT = +opt('unit', 2048);
+const dir = opt('in', path.join(__dirname, 'out')), n = opt('n', '674'), meta = JSON.parse(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8')), L = meta.p, D = meta.side / L, KEEP = [1, 3, 5, 7], UNIT = +opt('unit', 1024);
 const own = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), sheets = KEEP.map((k) => new Int16Array(own(fs.readFileSync(path.join(dir, `${n}-${k}.sheet`))))), hot = new Float32Array(own(fs.readFileSync(path.join(dir, `${n}-5.hot`))));
 /** The ball: a dot is in it if it, or a piece of cloth it is a corner of, began within REACH of the middle. (`whole-body.ts` has the same law.) */
 const REACH = 1.0, inBall = (x, y, z) => Math.hypot((x + 0.25) * D - 1, (y + 0.25) * D - 1, (z + 0.25) * D - 1) < REACH + D;

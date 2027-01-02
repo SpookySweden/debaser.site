@@ -3,7 +3,7 @@ import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-whe
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { H, W } from './rails';
+import { H, movesAt, W } from './rails';
 import { charted, fitBox, SURVEY_ACTION } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
@@ -16,8 +16,8 @@ import { WHOLE, WHOLE_ACROSS, WHOLE_WAITS } from './whole-words';
  * its picture, its hand, its words.
  */
 const PACE = {
-  /** The chart is drawn anew for the way out at most once in so many pictures; the body, where nothing moves, grows finer picture by picture and then stands so long. */
-  chart: 20, stands: 90,
+  /** The chart is drawn anew for the way out at most once in so many pictures. */
+  chart: 20,
   /** The most a step may go (without EVEN WHEEL: how soon, and how fast). */
   most: 0.05, soft: 0.09,
   /** Steps for the whole way home by W; how a turn let go of glides on, and how fast at most. */
@@ -29,6 +29,8 @@ const PACE = {
   /** Steps at the map after which what was made is let go of. */
   rests: 7200,
 };
+/** The growth in a file against the map's own (as the true map's tables have it: `true-map.ts`). */
+const GROWS = 2;
 /** The minutes of the hour there is a whole to be seen: from the web's first threads till all has stopped. */
 export const SEEN = { from: 4.8, to: 50 };
 
@@ -46,12 +48,11 @@ type Out = {
   sheet: Sheet | null;
   sheetAge: number;
   picture: Picture;
-  /** What the last picture showed, and how many pictures it has stood. */
+  /** What the last picture showed. */
   of: string;
-  stood: number;
 };
 const OUTS = new WeakMap<OmegaState, Out>();
-const newOut = (): Out => ({ bodies: newBodies(), pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, picture: newPicture(), of: '', stood: 0 });
+const newOut = (): Out => ({ bodies: newBodies(), pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, picture: newPicture(), of: '' });
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
 const away = (out: Out): boolean => out.pose.k > 0 || out.to > 0;
@@ -67,7 +68,7 @@ export function chartOf(state: OmegaState, env: EngineEnv): Chart {
 }
 
 function atHome(out: Out): void {
-  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, rests: 0, sheet: null, of: '', stood: 0 });
+  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, rests: 0, sheet: null, of: '' });
 }
 function goHome(out: Out, still: boolean, far: number): void {
   if (still) return atHome(out);
@@ -116,7 +117,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     if (!past || !charted(state)) return;
   } else {
     // (Fetched as one comes to the whole map, so it is there by the time one rolls on.)
-    askBody(out.bodies, state.cosmos.n, minute, still);
+    askBody(out.bodies, state.cosmos.n);
     if (!past) return;
   }
   const chart = chartOf(state, env);
@@ -167,7 +168,6 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   out.sheetAge += 1;
   const of = `${k} ${out.pose.turn} ${out.pose.tip} ${chart.x} ${chart.y} ${chart.per} ${w} ${h} ${out.come} ${env.ground} ${palette.orchid}`;
   const same = of === out.of;
-  out.stood = same ? out.stood + 1 : 0;
   // (The map's own picture, which the way out carries along: as it was when one left, drawn anew only where one stands and it can still be seen.)
   if (maps > 0 && (out.sheet === null || out.sheet.w !== w || out.sheet.h !== h || still || (same && out.sheetAge > PACE.chart))) {
     const drawn = out.sheet?.w === w && out.sheet.h === h ? out.sheet.pixels : new Uint32Array(w * h);
@@ -175,16 +175,13 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     omegaDoor.render(state, values, drawn, palette, { ...env, pointer: null });
     out.sheet = sheetOf(drawn, chart, w, h, env.ground ?? 0);
     out.sheetAge = 0;
-    out.stood = 0;
   }
   if (maps <= 0) out.sheet = null;
   out.of = of;
-  // (Where nothing moves the web is as it was; the universe goes on, so after a while it is laid anew.)
-  if (out.stood >= PACE.stands) out.stood = 0;
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const dark = ease(k / Math.log(1.35));
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
-  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, minute: minuteOf(state), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, pass: still ? -1 : out.stood });
+  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);

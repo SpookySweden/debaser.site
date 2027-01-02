@@ -18,6 +18,7 @@ import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { pickerWanted, putWorldsAway, subscribeToWorldsAway, worldsAway } from '../../lib/backdrops/system-away';
+import { WHOLE_ACROSS, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -209,6 +210,9 @@ export default function CyclicalReadout() {
   const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)), slowed?.years);
   // WHOLE (`survey.ts`): the words say so, and how to get back.
   const survey = meters.some((meter) => meter.id === 'survey' && meter.value === 1);
+  // THE WHOLE (`whole-journey.ts`): past the map, how much of everything is in the window (its readings come only out there).
+  const across = meters.find((meter) => meter.id === WHOLE_ACROSS);
+  const waits = meters.some((meter) => meter.id === WHOLE_WAITS && meter.value === 1);
   return (
     <>
       {extras}
@@ -227,7 +231,11 @@ export default function CyclicalReadout() {
         ) : (
         <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
-        {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
+        {across !== undefined ? (
+          <div className="font-strong" data-cyclical-whole="">{wholeLine(across.value / 100, waits)}</div>
+        ) : survey ? (
+          <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div>
+        ) : null}
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">
             {said.line}

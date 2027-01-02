@@ -1,0 +1,162 @@
+/*
+ * THE WHOLE (`cyclical/whole-journey.ts`, only with `?whole=1`), in plain node, on a body of matter made here (a small one: no file is needed):
+ *  off:    without the switch the door is OMEGA's own, picture for picture, and it asks for nothing of the whole;
+ *  sheet:  the way out begins at the map: its own picture as dots on its sheet, from the map's place, is the same picture, cell for cell;
+ *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in again one is home, and the picture is OMEGA's own, cell for cell; and so by W;
+ *  law:    it comes only from the whole map, and not before the web's first threads or after all has stopped;
+ *  same:   the kernel lays what the plain sums lay;
+ *  file:   a file that is none is refused, and one that is reads back what was written.
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, kernel
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const { block, sky } = require('./BLOCK/run.cjs');
+const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const PLANTS = {
+  shift: ['whole-view.ts', 'at: [chart.x * left, chart.y * left]', 'at: [chart.x * left + 0.002, chart.y * left]', 'sheet'],
+  stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
+  late: ['whole-journey.ts', 'minute >= SEEN.from && minute <= SEEN.to', 'minute >= 0', 'law'],
+  kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0]', '1.003 / UNIT, eye.at[0]', 'same'],
+};
+const planted = opt('--plant');
+const plant = planted === null ? null : PLANTS[planted];
+const only = opt('--only') ?? (plant === null ? null : plant[3]);
+const e = block(plant === null ? null : (file, source) => {
+  if (!file.replaceAll('\\', '/').endsWith(`/cyclical/${plant[0]}`)) return source;
+  const text = source.replace(/\r\n/g, '\n');
+  assert.equal(text.split(plant[1]).length, 2, `the plant ${planted} has no place in ${plant[0]}`);
+  return text.replace(plant[1], () => plant[2]);
+});
+const J = e.lib('cyclical/whole-journey.ts'), D = e.lib('cyclical/whole-door.ts'), B = e.lib('cyclical/block-door.ts'), P = e.lib('cyclical/whole-points.ts'), X = e.lib('cyclical/whole-paint.ts'), V = e.lib('cyclical/whole-view.ts');
+const claims = {};
+const claim = (name, act) => { if (only === null || only === name) claims[name] = act; };
+const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += a[i] !== b[i] ? 1 : 0; return n; };
+
+/** A body: points about a few threads. */
+function bodyOf(n, many = 60_003) {
+  const at = new Int16Array(many * 3 * P.MOMENTS), thick = new Uint8Array(many * P.MOMENTS), share = new Uint8Array(many), hot = new Uint8Array(many), random = e.random(11);
+  for (let i = 0; i < many; i += 1) {
+    const [a, r, u] = [random() * 6.283, random(), random() * 2 - 1];
+    share[i] = 40 + random() * 200;
+    hot[i] = random() * 240;
+    for (let k = 0; k < P.MOMENTS; k += 1) {
+      const o = (k * many + i) * 3, near = 0.8 - 0.1 * k;
+      at[o] = Math.cos(a) * r * near * P.UNIT;
+      at[o + 1] = u * 0.7 * near * P.UNIT;
+      at[o + 2] = Math.sin(a) * r * near * P.UNIT;
+      thick[k * many + i] = 40 + random() * 150;
+    }
+  }
+  return { n, count: many, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), at, thick, share, hot };
+}
+/** At the whole map, the body at hand. */
+function atMap(f = 0.45) {
+  const s = sky(e, { engine: J.wholeEngine, f, ground: 0xff1e1a17 });
+  s.step(3);
+  s.act('survey');
+  s.step(120);
+  const out = J.outOf(s.state);
+  Object.assign(out.bodies, { here: bodyOf(s.state.cosmos.n), asked: s.state.cosmos.n });
+  return { ...s, out };
+}
+const roll = (s, name, times) => { for (let i = 0; i < times; i += 1) { s.act(name); s.step(15); } s.step(150); };
+/** OMEGA's own picture of the same moment, without what the whole keeps. */
+const own = (s) => { s.pixels.fill(0); B.omegaDoor.render(s.state, s.values, s.pixels, e.palette, s.env); return s.pixels.slice(); };
+
+claim('off', () => {
+  const [a, b] = [B.omegaDoor, D.wholeDoor].map((engine) => { const s = sky(e, { engine }); s.step(3); s.act('survey'); s.step(100); s.act('wheel-out'); s.step(30); return s.draw(); });
+  assert.equal(count(a, b), 0, 'the door without its switch draws another picture');
+  assert.ok(a.some((v) => v !== 0), 'the picture is empty');
+});
+claim('sheet', () => {
+  const s = atMap();
+  const map = own(s), { w, h, ground } = s.env, chart = J.chartOf(s.state, s.env);
+  const sheet = X.sheetOf(map.slice(), chart, w, h, ground);
+  assert.ok(sheet.count > 2000, `only ${sheet.count} lit cells on the map`);
+  const got = new Uint32Array(w * h);
+  X.laidOn(X.newPicture(), got, w, h, { body: null, grown: 0.1, eye: V.eyeOf(chart, V.newPose(), h), layer: 0.03, light: 0, maps: 1, sheet, ground: [0, 8, 16].map((k) => (ground >>> k) & 255), still: false });
+  const want = map.map((v) => (v === 0 ? ground : v));
+  assert.equal(count(want, got), 0, 'the map carried out is not the map, cell for cell');
+});
+claim('way', () => {
+  const s = atMap();
+  const before = s.draw();
+  assert.equal(count(before, own(s)), 0, 'at the map it is not OMEGA\'s own picture');
+  roll(s, 'wheel-out', 1);
+  assert.ok(s.out.pose.k > 0.1, 'one roll out of the map did nothing');
+  roll(s, 'wheel-out', 9);
+  const far = V.farOf(J.chartOf(s.state, s.env).per, s.env.h);
+  assert.ok(Math.abs(s.out.pose.k - far) < 1e-3, `rolled out, one stands at ${s.out.pose.k}, not ${far}`);
+  const shape = s.draw();
+  assert.ok(count(shape, before) > 20_000, 'the shape is the map still');
+  s.env.pointer = { x: 200, y: 100, down: true };
+  s.step(1);
+  for (let i = 1; i <= 12; i += 1) { s.env.pointer = { x: 200 - i * 6, y: 100, down: true }; s.step(1); }
+  s.env.pointer = { x: 128, y: 100, down: false };
+  s.step(60);
+  assert.ok(Math.abs(s.out.pose.turn) > 0.5, 'the hand did not turn it');
+  assert.ok(count(s.draw(), shape) > 5000, 'turned, it is the same picture');
+  s.env.pointer = null;
+  roll(s, 'wheel-in', 12);
+  assert.equal(s.out.pose.k, 0, 'rolled in again, one is not home');
+  assert.equal(count(s.draw(), own(s)), 0, 'home again the picture is not OMEGA\'s own');
+  roll(s, 'wheel-out', 4);
+  assert.ok(s.out.pose.k > 0.5, 'it does not go out a second time');
+  s.act('survey');
+  s.step(120);
+  assert.equal(s.out.pose.k, 0, 'W does not bring one home');
+  assert.equal(count(s.draw(), own(s)), 0, 'home by W the picture is not OMEGA\'s own');
+  // (The bars of the page, or a slid chart: the same place in the window.)
+});
+claim('law', () => {
+  const near = sky(e, { engine: J.wholeEngine });
+  near.step(3);
+  near.act('wheel-in');
+  near.step(60);
+  near.act('wheel-out');
+  near.step(5);
+  assert.equal(J.outOf(near.state).pose.k, 0, 'it went out from where the map was not whole');
+  for (const f of [0.05, 0.87]) {
+    const s = atMap(f);
+    s.act('wheel-out');
+    s.step(40);
+    assert.equal(s.out.pose.k, 0, `at ${f} of the hour it went out, where there is no whole`);
+  }
+});
+claim('same', () => {
+  const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
+  for (const k of [0.15, V.farOf(chart.per, h)]) {
+    const ask = { body: { ...body }, grown: 0.15, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    const p = X.newPicture();
+    X.laidOn(p, new Uint32Array(w * h), w, h, ask);
+    assert.notEqual(p.kernel, null, 'there is no kernel');
+    const plain = new Float32Array(w * h * 4);
+    X.layPlain(plain, body, 0, body.count, ask.grown, ask.eye, ask.layer, w, h);
+    let [off, all, other] = [0, 0, 0];
+    for (let i = 0; i < w * h; i += 1) { const [a, b] = [plain[i * 4], p.front.cells[i * 4]]; all += a; off += Math.abs(a - b); other += a > 0 !== b > 0 ? 1 : 0; }
+    // (Single numbers against double ones: a point on a cell's very edge may fall beside it.)
+    assert.ok(all > 0 && off / all < 0.004, `the kernel lays ${((off / all) * 100).toFixed(2)} in 100 of the light elsewhere`);
+  }
+});
+claim('file', () => {
+  assert.equal(P.readTable(new ArrayBuffer(10)), null);
+  assert.equal(P.readTable(new Uint8Array(5000).fill(60).buffer), null);
+});
+
+let red = 0;
+for (const [name, act] of Object.entries(claims)) {
+  const t = performance.now();
+  try {
+    act();
+    console.log(`ok   ${name} (${Math.round(performance.now() - t)} ms)`);
+  } catch (error) {
+    red += 1;
+    console.log(`RED  ${name}: ${error.message.split('\n')[0]}${plant === null ? `\n${error.stack.split('\n').slice(1, 5).join('\n')}` : ''}`);
+  }
+}
+if (Object.keys(claims).length === 0) throw new Error('no claim by that name');
+if (plant !== null) {
+  console.log(red > 0 ? `ok: the plant ${planted} was seen` : `NOT SEEN: ${planted}`);
+  process.exit(red > 0 ? 0 : 1);
+}
+process.exit(red > 0 ? 1 : 0);

@@ -1,4 +1,5 @@
-import { MOMENTS, momentOf, thickOf, UNIT, type Points } from './whole-points';
+import { MOMENTS, momentOf, STREW, thickOf, UNIT, type Points } from './whole-points';
+import { WHOLE_KERNEL } from './whole-kernel';
 import type { Chart, Eye } from './whole-view';
 
 /**
@@ -44,11 +45,13 @@ const log2 = (v: number): number => {
   return (I[0] >> 23) - 127 + LOG[(I[0] >> 12) & 2047];
 };
 
-/** What one laying gathers: light, and of it how much was warm, and how much lay how far back. */
-type Gathered = { light: Float32Array; warm: Float32Array; deep: Float32Array; laid: number };
-export type Picture = { w: number; h: number; front: Gathered; next: Gathered | null; web: Float32Array; of: string; stood: number; body: Points | null };
-const gathered = (n: number): Gathered => ({ light: new Float32Array(n), warm: new Float32Array(n), deep: new Float32Array(n), laid: 0 });
-export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Float32Array(0), of: '', stood: 0, body: null });
+/** What one laying gathers, four numbers a cell: light, and of it how much was warm, and how much lay how far back. `at`: where it is in the kernel's room (0: there is none). */
+type Gathered = { cells: Float32Array; laid: number; at: number };
+/** THE KERNEL (`scripts/whole-kernel/lay.c`): `layPlain`, four points at a time. Its room holds the points themselves, which are kept nowhere else then, and two pictures' cells. */
+type Kernel = { lay: (ask: number, from: number, to: number) => void; memory: WebAssembly.Memory; body: Points; points: number; lights: number; ask: number; cells: [number, number] };
+export type Picture = { w: number; h: number; /** What is shown; what is being laid behind it, and the room for that. */ front: Gathered; next: Gathered | null; web: Float32Array; of: string; stood: number; body: Points | null; kernel: Kernel | null; other: Gathered | null };
+const gathered = (n: number): Gathered => ({ cells: new Float32Array(n * 4), laid: 0, at: 0 });
+export const newPicture = (): Picture => ({ w: 0, h: 0, front: gathered(0), next: null, web: new Float32Array(0), of: '', stood: 0, body: null, kernel: null, other: null });
 
 /** The map's own picture as dots on its sheet: where each lit cell is (map widths from the map's middle), and its colour. `beside`: it is the map shown again beside itself. */
 export type Sheet = { w: number; h: number; pixels: Uint32Array; count: number; x: Float32Array; y: Float32Array; ink: Uint32Array; beside: Uint8Array };
@@ -69,9 +72,14 @@ export function sheetOf(pixels: Uint32Array, chart: Chart, w: number, h: number,
 export type Ask = { body: Points | null; /** The growth of this moment, as the file counts it. */ grown: number; eye: Eye; /** How far before and behind the map's sheet matter shows. */ layer: number; /** How much of the web there is, and of the map's own picture. */ light: number; maps: number; sheet: Sheet | null; ground: readonly number[]; still: boolean };
 
 const LIGHT = new Float32Array(256);
-for (let b = 0; b < 256; b += 1) LIGHT[b] = Math.min(PAINT.cap, thickOf(b)) ** PAINT.power / 255;
+/** (Asked again only by a bench that tries another scale.) */
+export const lights = (): void => {
+  for (let b = 0; b < 256; b += 1) LIGHT[b] = Math.min(PAINT.cap, thickOf(b)) ** PAINT.power * (STREW.full / 255);
+};
+lights();
 
-function lay(into: Gathered, { at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number): void {
+/** The points `from` to `to`, each laid in its cell. (Held against the kernel: `Temp/check-omega-whole.cjs`.) */
+export function layPlain(cells: Float32Array, { at, thick, share, hot, count, grow }: Points, from: number, to: number, grown: number, eye: Eye, layer: number, w: number, h: number): void {
   const moment = Math.max(-1, momentOf(grow, grown));
   const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
   const f = clamp(moment - k);
@@ -81,7 +89,6 @@ function lay(into: Gathered, { at, thick, share, hot, count, grow }: Points, fro
   const by = 1 / UNIT;
   const scale = eye.per * far;
   const [atX, atY] = eye.at;
-  const { light, warm, deep } = into;
   const open = layer < 1.4;
   const back = (1 - PAINT.back) / 2;
   for (let i = from, o = from * 3; i < to; i += 1, o += 3) {
@@ -104,23 +111,61 @@ function lay(into: Gathered, { at, thick, share, hot, count, grow }: Points, fro
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
     const c = (Y | 0) * w + (X | 0);
     l *= 1 - back * clamp((d + 1) / 2) * 2;
-    light[c] += l;
-    warm[c] += l * hot[i];
-    deep[c] += l * d;
+    cells[c * 4] += l;
+    cells[c * 4 + 1] += l * hot[i];
+    cells[c * 4 + 2] += l * d;
   }
-  into.laid = to;
 }
 
-/** A field run together over 5 squares each way. */
+/** How the kernel is asked: the order of `Ask` in lay.c. */
+function kernelOf(body: Points, n: number): Kernel | null {
+  if (typeof WebAssembly === 'undefined') return null;
+  try {
+    const { count } = body;
+    const round = (bytes: number): number => Math.ceil(bytes / 16) * 16 + 16;
+    const [at, bytes, cells] = [round(count * 3 * MOMENTS * 2), round(count * (MOMENTS + 2)), round(n * 16)];
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((at + bytes + cells * 2 + 32768 + 4096) / 65536) });
+    const code = Uint8Array.from(atob(WHOLE_KERNEL), (c) => c.charCodeAt(0));
+    const its = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as { lay: Kernel['lay']; __heap_base: WebAssembly.Global };
+    const ask = Math.ceil((its.__heap_base.value as number) / 16) * 16;
+    const lights = ask + 128;
+    const points = lights + 1024;
+    const moved: Points = { ...body, at: new Int16Array(memory.buffer, points, count * 3 * MOMENTS), thick: new Uint8Array(memory.buffer, points + at, count * MOMENTS), share: new Uint8Array(memory.buffer, points + at + count * MOMENTS, count), hot: new Uint8Array(memory.buffer, points + at + count * (MOMENTS + 1), count) };
+    for (const k of ['at', 'thick', 'share', 'hot'] as const) moved[k].set(body[k]);
+    return { lay: its.lay, memory, body: moved, points, lights, ask, cells: [points + at + bytes, points + at + bytes + cells] };
+  } catch {
+    return null;
+  }
+}
+function lay(p: Picture, into: Gathered, body: Points, to: number, grown: number, eye: Eye, layer: number, w: number, h: number): void {
+  const { kernel } = p;
+  const from = into.laid;
+  into.laid = to;
+  if (kernel === null) return layPlain(into.cells, body, from, to, grown, eye, layer, w, h);
+  const { memory, ask, points, body: { count } } = kernel;
+  const moment = Math.max(-1, momentOf(body.grow, grown));
+  const k = Math.max(0, Math.min(MOMENTS - 2, Math.floor(moment)));
+  const thick = points + Math.ceil((count * 3 * MOMENTS * 2) / 16) * 16 + 16;
+  const ints = new Int32Array(memory.buffer, ask, 11);
+  ints.set([points + k * count * 6, points + (k + 1) * count * 6, thick + k * count, thick + (k + 1) * count, thick + MOMENTS * count, thick + (MOMENTS + 1) * count, kernel.lights, into.at, w, h, layer < 1.4 ? 1 : 0]);
+  new Float32Array(memory.buffer, ask + 44, 12).set([clamp(moment - k), 1 / UNIT, eye.at[0], eye.at[1], eye.cosTurn, eye.sinTurn, eye.cosTip, eye.sinTip, eye.far, eye.per * eye.far, layer, (1 - PAINT.back) / 2]);
+  new Float32Array(memory.buffer, kernel.lights, 256).set(LIGHT);
+  // (In fours, and the few at the end by the page's own hand.)
+  const fours = from + ((to - from) >> 2) * 4;
+  kernel.lay(ask, from, fours);
+  if (fours < to) layPlain(into.cells, body, fours, to, grown, eye, layer, w, h);
+}
+
+/** The light of each cell run together over 5 squares each way. */
 let [run, across] = [new Float32Array(0), new Float32Array(0)];
 function about(a: Float32Array, w: number, h: number): Float32Array {
-  if (run.length !== a.length) [run, across] = [new Float32Array(a.length), new Float32Array(a.length)];
+  if (run.length !== w * h) [run, across] = [new Float32Array(w * h), new Float32Array(w * h)];
   for (let y = 0; y < h; y += 1) {
     const o = y * w;
-    let sum = a[o] + a[o + 1];
+    let sum = a[o * 4] + a[(o + 1) * 4];
     for (let x = 0; x < w; x += 1) {
-      if (x + 2 < w) sum += a[o + x + 2];
-      if (x > 2) sum -= a[o + x - 3];
+      if (x + 2 < w) sum += a[(o + x + 2) * 4];
+      if (x > 2) sum -= a[(o + x - 3) * 4];
       across[o + x] = sum;
     }
   }
@@ -138,13 +183,13 @@ function about(a: Float32Array, w: number, h: number): Float32Array {
 }
 
 /** What was gathered as light: three numbers a cell, 0 to 255, to be laid on the ground. */
-function tone(p: Picture, { light, warm, deep, laid }: Gathered, count: number, per: number): void {
+function tone(p: Picture, { cells, laid }: Gathered, count: number, per: number): void {
   const { w, h, web } = p;
   const by = (count / Math.max(1, laid)) * (per / PAINT.per) ** 2;
   const { thin, top, curve, floor, hairs, cold, tones } = PAINT;
-  const round = about(light, w, h);
-  for (let i = 0, o = 0; i < light.length; i += 1, o += 3) {
-    const l = light[i];
+  const round = about(cells, w, h);
+  for (let i = 0, o = 0; i < w * h; i += 1, o += 3) {
+    const l = cells[i * 4];
     if (l <= 0) {
       web[o] = web[o + 1] = web[o + 2] = 0;
       continue;
@@ -153,9 +198,9 @@ function tone(p: Picture, { light, warm, deep, laid }: Gathered, count: number, 
     const t = clamp((lg - thin) / (top - thin));
     const fine = clamp((lg - log2(round[i] * by + 0.02)) / 3.2);
     const t16 = t * Math.sqrt(t) * (1 + 0.1 * (t - 1));
-    const part = Math.min(1, floor + 1.02 * t16 + hairs * fine * (1 - t));
-    const heat = clamp(warm[i] / l / 240);
-    const ink = Math.round(256 * clamp(PAINT.warm * heat + 0.9 * (curve === 1.5 ? t * Math.sqrt(t) : t ** curve) - cold * clamp((deep[i] / l + 0.3) / 1.2))) * 3;
+    const part = Math.min(1, floor * clamp(t * 12) + 1.02 * t16 + hairs * fine * (1 - t));
+    const heat = clamp(cells[i * 4 + 1] / l / 240);
+    const ink = Math.round(256 * clamp(PAINT.warm * heat + 0.9 * (curve === 1.5 ? t * Math.sqrt(t) : t ** curve) - cold * clamp((cells[i * 4 + 2] / l + 0.3) / 1.2))) * 3;
     const b = BAYER[(((i / w) & 3) << 2) | (i % w & 3)];
     const step = Math.min(1, Math.floor(part * tones + b) / tones);
     web[o] = INK[ink] * step;
@@ -169,34 +214,37 @@ let over = new Float32Array(0);
 export function laidOn(p: Picture, pixels: Uint32Array, w: number, h: number, ask: Ask): void {
   const { body, eye, still, light, sheet, maps, ground } = ask;
   const cells = w * h;
-  if (p.w !== w || p.h !== h) Object.assign(p, { w, h, front: gathered(cells), next: null, web: new Float32Array(cells * 3), of: '' });
+  if (p.w !== w || p.h !== h || (body !== null && p.body !== body)) {
+    // (The points go over into the kernel's room, and are kept there alone.)
+    const kernel = body === null ? null : kernelOf(body, cells);
+    if (kernel !== null && body !== null) Object.assign(body, kernel.body);
+    const [front, other] = [0, 1].map((k): Gathered => (kernel === null ? gathered(body === null ? 0 : cells) : { cells: new Float32Array(kernel.memory.buffer, kernel.cells[k], cells * 4), laid: 0, at: kernel.cells[k] }));
+    Object.assign(p, { w, h, front, other, next: null, web: new Float32Array(cells * 3), of: '', body, kernel, stood: 0 });
+  }
   const of = `${eye.at.join()} ${eye.cosTurn} ${eye.cosTip} ${eye.sinTurn} ${eye.sinTip} ${eye.per} ${ask.layer}`;
   const clear = (g: Gathered): void => {
-    g.light.fill(0);
-    g.warm.fill(0);
-    g.deep.fill(0);
+    g.cells.fill(0);
     g.laid = 0;
   };
   if (body !== null && light > 0) {
-    const lays = (g: Gathered, many: number): void => lay(g, body, g.laid, Math.min(body.count, g.laid + many), ask.grown, eye, ask.layer, w, h);
-    if (of !== p.of || body !== p.body || still) {
+    const lays = (g: Gathered, many: number): void => lay(p, g, body, Math.min(body.count, g.laid + many), ask.grown, eye, ask.layer, w, h);
+    if (of !== p.of || still) {
       clear(p.front);
       lays(p.front, still ? body.count : PAINT.moving);
       tone(p, p.front, body.count, eye.per);
-      Object.assign(p, { of, body, stood: 0, next: null });
+      Object.assign(p, { of, stood: 0, next: null });
     } else if (p.front.laid < body.count) {
       lays(p.front, PAINT.more);
       tone(p, p.front, body.count, eye.per);
     } else if ((p.stood += 1) > PAINT.stands) {
       // (The next one is laid behind it, a part a picture, and takes its place whole.)
-      if (p.next === null) p.next = gathered(cells);
+      if (p.next === null) {
+        p.next = p.other as Gathered;
+        clear(p.next);
+      }
       lays(p.next, PAINT.more);
       if (p.next.laid >= body.count) {
-        const was = p.front;
-        p.front = p.next;
-        clear(was);
-        p.next = was;
-        p.stood = 0;
+        Object.assign(p, { front: p.next, other: p.front, next: null, stood: 0 });
         tone(p, p.front, body.count, eye.per);
       }
     }

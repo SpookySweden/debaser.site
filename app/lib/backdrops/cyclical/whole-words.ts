@@ -5,13 +5,15 @@
 export const WHOLE = { on: 'whole-on', off: 'whole-off' } as const;
 export const wholeAsked = (search: string): boolean => new URLSearchParams(search).get('whole') === '1';
 
-/** Its readings for the corner (`Engine.meters`): how many maps wide the view is, in hundredths (0: one is at the map), and whether the body is still on its way. */
+/** Its readings for the corner (`Engine.meters`): how many maps high the view is, in hundredths (0: one is at the map), and whether the body is still on its way. */
 export const WHOLE_ACROSS = 'whole-across';
 export const WHOLE_WAITS = 'whole-waits';
 
-/** The corner's line while one is past the map. `across`: maps, `maps`: how many the body itself is. */
-export function wholeLine(across: number, waits: boolean, maps: number): string {
+/** So many maps high the view is where all of it stands in the window. */
+const ALL = 2;
+/** The corner's line while one is past the map. `across`: how many maps high the view is. */
+export function wholeLine(across: number, waits: boolean): string {
   if (waits) return 'GATHERING THE WHOLE UNIVERSE';
-  if (across >= maps) return 'THE ENTIRE UNIVERSE, A MODEL: NOBODY CAN STAND OUT HERE. DRAG TO TURN IT. W TAKES YOU HOME';
-  return `PAST THE MAP: ${across.toFixed(1)} MAPS WIDE. W TAKES YOU HOME`;
+  if (across >= ALL) return 'THE ENTIRE UNIVERSE, A MODEL: NOBODY CAN STAND OUT HERE. DRAG TO TURN IT. W TAKES YOU HOME';
+  return `PAST THE MAP: ${Math.round(Math.min(1, across / ALL) * 100)} IN 100 OF THE WHOLE UNIVERSE'S WIDTH. W TAKES YOU HOME`;
 }

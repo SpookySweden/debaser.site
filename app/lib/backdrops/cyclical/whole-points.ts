@@ -64,8 +64,8 @@ export function readTable(file: ArrayBuffer): Table | null {
   return { n, side, unit, grow: Float32Array.from({ length: MOMENTS }, (_, k) => head.getFloat32(24 + k * 4, true)), count, gone, hot, which };
 }
 
-/** `stroke`: a piece of cloth this wide (map widths) is one point, a wider one more, to `most`. */
-export const STREW = { stroke: 0.0105, more: 1.35, most: 6 };
+/** `stroke`: a piece of cloth this wide (map widths) is one point, a wider one more, to `most`; of those drawn together to much less only so many are laid (`least`), each for the ones left out too. `full`: so many pieces' matter is the most one point can stand for. */
+export const STREW = { stroke: 0.013, more: 1.35, most: 5, least: 0.34, full: 3 };
 /** How many squares each way matter is weighed in. */
 const MESH = 256;
 /** The thickness as a byte: eight steps to a doubling, from a sixteenth of the even on. */
@@ -103,16 +103,26 @@ export function strew({ n, side, unit, grow, gone, hot, which }: Table): Points 
       const [a, b] = [corner[0] * 3, corner[c] * 3];
       long = Math.max(long, Math.hypot((last[b] - last[a]) / unit + (c & 1 ? d : 0), (last[b + 1] - last[a + 1]) / unit + (c & 2 ? d : 0), (last[b + 2] - last[a + 2]) / unit + (c & 4 ? d : 0)));
     }
-    return Math.max(1, Math.min(STREW.most, Math.round((long / STREW.stroke) ** STREW.more)));
+    return Math.max(STREW.least, Math.min(STREW.most, (long / STREW.stroke) ** STREW.more));
   };
-  const each = (act: (x: number, y: number, z: number, there: number, points: number) => void): void => {
+  const mark = (x: number, y: number, z: number): number => {
+    let v = Math.imul(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ n, 0x5bd1e995);
+    v = Math.imul(v ^ (v >>> 15), 0x85ebca6b);
+    return ((v ^ (v >>> 13)) >>> 0) / 4294967296;
+  };
+  /** `share`: how much of a piece's matter each of its points stands for. */
+  const each = (act: (x: number, y: number, z: number, share: number, points: number) => void): void => {
     for (let z = 0; z < side - 1; z += 1) for (let y = 0; y < side - 1; y += 1) for (let x = 0; x < side - 1; x += 1) {
       const there = thereOf(begin(x + 0.5), begin(y + 0.5), begin(z + 0.5));
-      if (there > 0.004 && hangs(x, y, z)) act(x, y, z, there, many());
+      if (there <= 0.02 || !hangs(x, y, z)) continue;
+      const wants = many();
+      // (A part of a point is a point for some of them, and by the piece's own number, so they are the same ones whenever it is asked.)
+      const points = Math.floor(wants + mark(x, y, z));
+      if (points > 0) act(x, y, z, there / wants, points);
     }
   };
   let count = 0;
-  each((x, y, z, there, points) => void (count += points));
+  each((x, y, z, part, points) => void (count += points));
   const at = new Int16Array(count * 3 * MOMENTS);
   const share = new Uint8Array(count);
   const warm = new Uint8Array(count);
@@ -122,11 +132,11 @@ export function strew({ n, side, unit, grow, gone, hot, which }: Table): Points 
   while (common(step, count) !== 1) step += 2;
   let to = 0;
   const random = dice(n * 7919 + 17);
-  each((x, y, z, there, points) => {
+  each((x, y, z, part, points) => {
     for (let s = 0; s < points; s += 1) {
       const [u, v, w] = [random(), random(), random()];
       to = (to + step) % count;
-      share[to] = Math.max(1, Math.round((there / points) * 255));
+      share[to] = Math.max(1, Math.min(255, Math.round((part / STREW.full) * 255)));
       let heat = 0;
       for (let c = 0; c < 8; c += 1) {
         const by = (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? w : 1 - w);
@@ -146,7 +156,7 @@ export function strew({ n, side, unit, grow, gone, hot, which }: Table): Points 
   const mesh = new Float32Array(MESH ** 3);
   const square = (v: number): number => Math.max(1, Math.min(MESH - 2, Math.floor((v / UNIT + 1.28) * (MESH / 2.56))));
   // (One dot of the lattice, in even matter, is so much in one square.)
-  const even = (255 * (side / BODY.box) ** 3 * (2.56 / MESH) ** 3);
+  const even = ((255 / STREW.full) * (side / BODY.box) ** 3 * (2.56 / MESH) ** 3);
   for (let k = 0; k < MOMENTS; k += 1) {
     mesh.fill(0);
     for (let i = 0, o = k * count * 3; i < count; i += 1, o += 3) mesh[(square(at[o + 2]) * MESH + square(at[o + 1])) * MESH + square(at[o])] += share[i] / even;

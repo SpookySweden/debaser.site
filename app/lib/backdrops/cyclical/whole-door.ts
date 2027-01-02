@@ -12,8 +12,10 @@ let coming = false;
 function fetchWhole(): void {
   if (coming || its !== null) return;
   coming = true;
-  void import('./whole-journey')
-    .then((file) => void (its = file))
+  // (Where its helper thread is made. Where there are no threads to be had, as in the Node checks, there is none to make.)
+  const boot = typeof Worker === 'undefined' ? null : import('./whole-boot');
+  void Promise.all([import('./whole-journey'), boot])
+    .then(([file]) => void (its = file))
     .catch(() => undefined)
     .finally(() => void (coming = false));
 }
