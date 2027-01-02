@@ -2,6 +2,7 @@
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
  * `--stays 23`: what the suns that stay are handed at a roll.
+ * `--red`: roll 23 with each thing that reddens taken away alone.
  * `--gives 0.62:0.23:1,0.7:0.25:1.4`: the ride once for each (the disc gives way from:to, the march so many times as bright), and what falls in each.
  * `--scale`: at rolls 14 to 20, the same eye with the flat disc alone and with the march alone, in both of its looks. `--back 18`: the hour held still, in past roll 18 and out again to it, and the two side by side.
  * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
@@ -40,10 +41,18 @@ let tick = 1000;
 const REAL = () => Number(process.hrtime.bigint()) / 1e6;
 performance.now = () => (tick += 0.001);
 
+/** What reddens a picture, each taken away alone. */
+const REDS = {
+  'as-it-is': [],
+  'no-age-on-the-disc-inks-of-the-suns-that-stay': [[HL, 'const inks = inksAt((n) => dye(ask.palette, n), age, look.kind', 'const inks = inksAt((n) => dye(ask.palette, n), 0, look.kind']],
+  'no-age-on-their-heat': [[HL, '64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25', '64, 0.25']],
+  'their-own-ink-alone': [[HL, '0.25 + 0.65 * grown, share', '1, share']],
+  'no-age-on-the-grains': [['starfieldplus/draw-behind.ts', 'const ARMS = { cool: 0.5, fade: 0.55,', 'const ARMS = { cool: 0, fade: 0,']],
+};
 function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: REDS[which] ? REDS[which] : SCALE ? SCALES : part?.plant ? [part.plant] : opt('--stays', '') ? [[HL, '  const { grown } = look;\n', '  const { grown } = look;\n  globalThis.__stays = { share, grown, keeps: look.keeps, tells: look.tells, young: ask.young, age: ask.age, gas: ask.gas, own: look.suns?.length };\n']] : [] });
   let hour = null;
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
@@ -119,6 +128,17 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (argv.includes('--red')) {
+  let sunOf = null;
+  for (const name of Object.keys(REDS)) {
+    const got = ride(name, sunOf);
+    sunOf = got.sun;
+    const r = got.rolls[Math.min(23, got.rolls.length - 1)];
+    png(path.join(out, `${age}-roll-23-${name}.png`), r.px, w, h, by);
+    console.log(`${age} roll ${r.roll}, ${name}: light ${r.light.toFixed(1)}, colour ${r.colour.toFixed(1)}`);
+  }
+  process.exit(0);
+}
 if (opt('--gives', '')) {
   let sunOf = null;
   for (const text of opt('--gives').split(',')) {
