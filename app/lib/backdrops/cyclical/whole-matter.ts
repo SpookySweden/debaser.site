@@ -1,3 +1,4 @@
+import { packed, partOf } from './whole-laws';
 import { BODY, MOMENTS, type Table } from './whole-points';
 
 /**
@@ -6,7 +7,7 @@ import { BODY, MOMENTS, type Table } from './whole-points';
  */
 export type Matter = {
   n: number; side: number; /** From dot to dot, map widths; one step of `dots`, map widths. */ gap: number; step: number; grow: Float32Array; off: readonly [number, number];
-  /** How many dots there are; where each began in the lattice (x, y, z, eight bits each); where each is in the lists. */
+  /** How many dots there are; where each began in the lattice (x, y, z: `packed`); where each is in the lists. */
   count: number; home: Uint32Array; which: Int32Array;
   /** Two words a dot, one moment after another: how far it has gone, x and y; z, how thick (a byte), how hot (a byte). */
   dots: Uint32Array;
@@ -30,8 +31,8 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
   const corner = (x: number, y: number, z: number, c: number): number => which[(((z + (c >> 2)) % side) * side + ((y + ((c >> 1) & 1)) % side)) * side + ((x + (c & 1)) % side)];
   for (let z = 0, i = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1, i += 1) {
     if (which[i] < 0) continue;
-    home[which[i]] = x | (y << 8) | (z << 16);
-    if (EIGHT.every((c) => corner(x, y, z, c) >= 0)) list.push((x | (y << 8) | (z << 16) | (255 << 24)) >>> 0);
+    home[which[i]] = packed(x, y, z);
+    if (EIGHT.every((c) => corner(x, y, z, c) >= 0)) list.push(packed(x, y, z));
   }
   const pieces = Uint32Array.from(list);
   const dots = new Uint32Array(count * 2 * MOMENTS);
@@ -43,10 +44,10 @@ export function matterOf({ n, side, unit, grow, count, gone, hot, which, off }: 
   const rows = [1, MESH, MESH * MESH];
   for (let k = 0; k < MOMENTS; k += 1) {
     const went = gone[k];
-    for (let i = 0; i < count; i += 1) for (let c = 0; c < 3; c += 1) at[i * 3 + c] = begin((home[i] >>> (c * 8)) & 255) + went[i * 3 + c] / unit;
+    for (let i = 0; i < count; i += 1) for (let c = 0; c < 3; c += 1) at[i * 3 + c] = begin(partOf(home[i], c)) + went[i * 3 + c] / unit;
     mesh.fill(0);
     for (const piece of pieces) {
-      for (const c of EIGHT) eight[c] = corner(piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255, c) * 3;
+      for (const c of EIGHT) eight[c] = corner(partOf(piece, 0), partOf(piece, 1), partOf(piece, 2), c) * 3;
       for (const shares of WEIGHED) {
         let [x, y, z] = [0, 0, 0];
         for (let c = 0; c < 8; c += 1) {

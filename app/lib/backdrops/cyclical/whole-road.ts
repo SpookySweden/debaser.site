@@ -1,6 +1,6 @@
 import { ONE } from './one-dark';
 import { SCALE } from './whole-ink';
-import { comesFrom, LAW, TABLES, tablesOf } from './whole-laws';
+import { comesFrom, LAW, partOf, TABLES, tablesOf } from './whole-laws';
 import { betweenOf } from './whole-grains';
 import type { Matter } from './whole-matter';
 import { VIEW, type Eye, type Free } from './whole-view';
@@ -84,9 +84,9 @@ export function pickAt(matter: Matter, grown: number, x: number, y: number, eye:
       const a = (k * count + i) * 2;
       const b = a + count * 2;
       const begun = home[i];
-      const X = round(((begun & 255) + 0.25) * gap - 1 - at[0]) + (low(dots[a]) + (low(dots[b]) - low(dots[a])) * f) * step;
-      const Y = round((((begun >>> 8) & 255) + 0.25) * gap - 1 - at[1]) + ((dots[a] >> 16) + ((dots[b] >> 16) - (dots[a] >> 16)) * f) * step;
-      const Z0 = round((((begun >>> 16) & 255) + 0.25) * gap - 1 - at[2]) + (low(dots[a + 1]) + (low(dots[b + 1]) - low(dots[a + 1])) * f) * step;
+      const X = round((partOf(begun, 0) + 0.25) * gap - 1 - at[0]) + (low(dots[a]) + (low(dots[b]) - low(dots[a])) * f) * step;
+      const Y = round((partOf(begun, 1) + 0.25) * gap - 1 - at[1]) + ((dots[a] >> 16) + ((dots[b] >> 16) - (dots[a] >> 16)) * f) * step;
+      const Z0 = round((partOf(begun, 2) + 0.25) * gap - 1 - at[2]) + (low(dots[a + 1]) + (low(dots[b + 1]) - low(dots[a + 1])) * f) * step;
       const Z = Z0 * ct - X * st;
       const away = far + Z * cp + Y * sp;
       if (away <= LAW.passed * far) continue;

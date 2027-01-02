@@ -47,7 +47,7 @@ fn hi(v: u32) -> f32 { return f32(i32(v) >> 16u); }
 @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= u.count) { return; }
   let a = dots[u.k * u.count + i]; let b = dots[(u.k + 1u) * u.count + i]; let h = home[i];
-  let from0 = (vec3f(f32(h & 255u), f32((h >> 8u) & 255u), f32((h >> 16u) & 255u)) + 0.25) * u.gap - 1.0 - u.at; let began = from0 - 2.0 * floor(from0 * 0.5 + 0.5);
+  let from0 = (vec3f(f32(h & 1023u), f32((h >> 10u) & 1023u), f32((h >> 20u) & 1023u)) + 0.25) * u.gap - 1.0 - u.at; let began = from0 - 2.0 * floor(from0 * 0.5 + 0.5);
   let p = began + mix(vec3f(lo(a.x), hi(a.x), lo(a.y)), vec3f(lo(b.x), hi(b.x), lo(b.y)), u.f) * u.step;
   let Z = p.z * u.turn.x - p.x * u.turn.y; let ta = f32((a.y >> 16u) & 255u); let tb = f32((b.y >> 16u) & 255u);
   let e = vec3f(p.x * u.turn.x + p.z * u.turn.y, p.y * u.turn.z - Z * u.turn.w, u.far + Z * u.turn.z + p.y * u.turn.w);
@@ -64,7 +64,7 @@ const LAYS = (kept: string, many: number) => `${HEAD}
 var<${kept}> D: array<vec3f, ${16 * many}>; var<${kept}> E: array<vec2f, ${16 * many}>; /* (where this one's sixteen begin) */ var<private> b0: u32;
 struct Thread { mine: u32, begins: u32, s: u32, rank: f32, p: f32, r: f32, told: f32, many: f32, luck: f32, each: f32, great: f32 };
 fn keyOf(c: vec3u, n: u32) -> u32 { return (c.x * 73856093u) ^ (c.y * 19349663u) ^ (c.z * 83492791u) ^ (n * 0x5bd1e995u); }
-fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 255u, (piece >> 8u) & 255u, (piece >> 16u) & 255u); }
+fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 1023u, (piece >> 10u) & 1023u, (piece >> 20u) & 1023u); }
 fn axis(way: u32) -> vec3i { return vec3i(select(0, 1, way == 0u), select(0, 1, way == 1u), select(0, 1, way == 2u)); }
 /* (the box closes on itself) */
 fn slotAt(v: vec3i) -> u32 { let s = i32(u.side); let w = (v + s) % s; return which[u32((w.z * s + w.y) * s + w.x)]; }
@@ -84,7 +84,7 @@ fn toldAt(g: f32) -> f32 { return ease((log2(g * u.gap) - ${f(LAW.told)}) / ${f(
 fn roomFor(thick: u32, g: f32, away: f32, drawn: f32) -> f32 { return g * u.gap * u.gap * clamp(drawn, 0.3, 3.0) / (${f(3 * LAW.stand)} * away * T[${TABLES.root}u + thick]); }
 fn pointsOf(long: f32, g: f32, away: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.least)}, ${f(LAW.most)}); }
 fn rankOf(column: u32, s: u32) -> f32 { return f32(s) + share(mixed(column, ${ASKS.rank}u + s)); }
-fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(255u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
+fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(1023u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
 /* what a thread is in this piece, from the eight of its dots that are the piece's own corners */
 fn threadOf(piece: u32, way: u32, s: u32) -> Thread {
   let o = D[b0 + 4u]; let z = D[b0 + 11u]; let long = max(max(distance(D[b0 + 8u], o), distance(D[b0 + 5u], o)), max(distance(D[b0 + 6u], o), distance(z, o))); let away = max((o.z + z.z) * 0.5, ${f(LAW.passed)} * u.far); let g = u.scale / away;

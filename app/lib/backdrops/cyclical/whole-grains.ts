@@ -1,7 +1,7 @@
 import { BELTS } from './one-dark';
 import { EATS, lightIn, longIn, nearOf } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
-import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
+import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, partOf, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain, type Sheet } from './whole-paint';
 import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
@@ -45,7 +45,7 @@ export function eyeDots({ count, home, dots, gap, step, grow }: Matter, grown: n
     const b = a + count * 2;
     const begun = home[i];
     const way = (one: number, two: number, c: number): number => {
-      const from = (((begun >>> (c * 8)) & 255) + 0.25) * gap - 1 - at[c];
+      const from = (partOf(begun, c) + 0.25) * gap - 1 - at[c];
       return from - BOX * Math.round(from / BOX) + (one + (two - one) * f) * step;
     };
     const x = way(low(dots[a]), low(dots[b]), 0);
@@ -126,7 +126,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   /** (Its galaxies grow old with it: red and dim when next to nothing is left to burn.) */
   const late = ease((0.34 - ask.left) / 0.29);
   for (const piece of pieces) {
-    const [X, Y, Z] = [piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255];
+    const [X, Y, Z] = [partOf(piece, 0), partOf(piece, 1), partOf(piece, 2)];
     for (let c = 0; c < 8; c += 1) {
       const from = which[corner(X, Y, Z, c)] * 5;
       for (let j = 0; j < 5; j += 1) own[c * 5 + j] = now[from + j];

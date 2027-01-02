@@ -51,6 +51,9 @@ export function mixed(a: number, b: number): number {
   v = Math.imul(v ^ (v >>> 13), 0xc2b2ae35);
   return (v ^ (v >>> 16)) >>> 0;
 }
+/** WHERE IN THE LATTICE a dot began, and a piece lies: one whole number, ten bits for each of its three ways, so that a cloth up to sixteen times as fine as the widest one has room in it. */
+export const packed = (x: number, y: number, z: number): number => x | (y << 10) | (z << 20);
+export const partOf = (place: number, c: number): number => (place >>> (c * 10)) & 1023;
 /** A piece's own number: its place in the lattice, and its universe's. */
 export const keyOf = (x: number, y: number, z: number, n: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(n, 0x5bd1e995)) >>> 0;
 /**
@@ -66,8 +69,8 @@ export function alongOf(begins: number, i: number, level: number): number {
 /** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
  * its greatness. For a piece and a way and a thread: where its row begins. And for a point of it, by its place along: where it lies while there is no thread; from `long` on, how far the dark draws it long. */
 export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, /** (beyond every place along a thread) */ long: 0x1000000 } as const;
-/** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (255: no piece is there.) */
-export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 255 : x, way === 1 ? 255 : y, way === 2 ? 255 : z, n + way);
+/** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (1023: no piece is there.) */
+export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 1023 : x, way === 1 ? 1023 : y, way === 2 ? 1023 : z, n + way);
 /** Of 2 ** 32, a share that both can count with exactly. */
 export const shareOf = (v: number): number => (v >>> 8) / 16777216;
 

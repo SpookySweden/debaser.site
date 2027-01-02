@@ -239,7 +239,7 @@ claim('road', () => {
   }
   // A thread before and a knot behind it under one pointer: the knot has the most light, and its depth is found.
   const side = 32, gap = 2 / side, home = [], places = [], thick = [], random = dice(5);
-  const put = (x, y, z, b) => { const at = [x, y, z], own = at.map((v) => Math.max(0, Math.min(side - 1, Math.round((v + 1) / gap - 0.25)))); home.push(own[0] | (own[1] << 8) | (own[2] << 16)); places.push(at.map((v, c) => Math.round((v - ((own[c] + 0.25) * gap - 1)) * 1024))); thick.push(b); };
+  const put = (x, y, z, b) => { const at = [x, y, z], own = at.map((v) => Math.max(0, Math.min(side - 1, Math.round((v + 1) / gap - 0.25)))); home.push(own[0] | (own[1] << 10) | (own[2] << 20)); places.push(at.map((v, c) => Math.round((v - ((own[c] + 0.25) * gap - 1)) * 1024))); thick.push(b); };
   for (let i = 0; i < 4000; i += 1) put(random() * 1.2 - 0.6, 0.1 + random() * 0.01, -0.35, 70);
   for (let i = 0; i < 4000; i += 1) put(0.1 + random() * 0.02, 0.1 + random() * 0.02, 0.3 + random() * 0.02, 130);
   const count = home.length, dots = new Uint32Array(count * 2 * P.MOMENTS);
