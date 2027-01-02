@@ -8,7 +8,7 @@
  * And in figures: what of the two is the same.
  */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { execFileSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { execFile, execFileSync } = require('node:child_process');
 const { bench, png } = require('../OPENING-INSIDE/bench.cjs');
 const opt = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
 const out = opt('out', path.join(__dirname, 'out')), [W, H, N] = [600, 323, 674];
@@ -24,7 +24,7 @@ part('whole', () => {
   const raw = zlib.gunzipSync(fs.readFileSync(opt('whole')));
   const table = P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
   const body = P.strew(table), far = V.farOf(W, H);
-  for (const [name, minute, lit, left, label] of [['1-the-whole', 24, 0.99, 0.68, '1  THE WHOLE, 24:00'], ['2-half-as-wide', 9.82, 0, 1, '2  ONE DOUBLING OUT: 9:49, HALF AS WIDE']]) {
+  for (const [name, minute, lit, left, label] of [['1-the-whole', 24, 0.99, 0.68, '1  THE WHOLE, 24:00'], ['2-half-as-wide', 9.82, 0, 1, '2  9:49, HALF AS WIDE']]) {
     const px = new Uint32Array(W * H), wide = CO.widthAt(minute / 60) / CO.WIDTH.widest;
     D.laidOn(D.newPicture(), px, W, H, { body, grown: 2 * R.movesAt(table.n, minute / 60), eye: V.eyeOf({ x: 0, y: 0, per: W }, { k: far, turn: 0, tip: 0 }, H, undefined, wide), layer: V.layerAt(far), light: 1, lit, left, maps: 0, sheet: null, ground: [3, 7, 5], still: true });
     facts[name] = { minute, wide: +wide.toFixed(3) };
@@ -61,9 +61,11 @@ part('ball', () => {
   // (The share of black, found by the same law the picture is drawn by, against the plain formula.)
   facts.black = Object.fromEntries([1.05, 1.5, 3, 8].map((r) => { let [lo, hi] = [0, Math.PI]; for (let k = 0; k < 40; k += 1) { const mid = (lo + hi) / 2; if (cameFrom(r, mid) === null) lo = mid; else hi = mid; } const s = Math.min(1, ((1.5 * Math.sqrt(3)) / r) * Math.sqrt(1 - 1 / r)), plain = r < 1.5 ? Math.PI - Math.asin(s) : Math.asin(s); return [r, { drawn: +((1 - Math.cos(lo)) / 2).toFixed(4), formula: +((1 - Math.cos(plain)) / 2).toFixed(4) }]; }));
   const S = 768, faces = [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]];
-  for (const [name, r, f, side, label] of [['3-half-black', 1.5, 0.008, true, '3  OUT OF NO SCALE: HALF THE SKY IS BLACK'], ['4-the-ball', 8, 0.0036, false, '4  THE CENTRAL BLACK HOLE, 0:13']]) {
+  for (const [name, r, f, side, label] of [['3-half-black', 1.5, 0.008, true, '3  0:29, HALF BLACK'], ['4-the-ball', 8, 0.0036, false, '4  0:13, THE BALL']]) {
     // (The sky all round, as six pictures; straight ahead is where the ball is, and the opening comes out of there.)
     const six = faces.map(([F, R, U]) => { const sky = new Uint32Array(S * S); if (!b.I.openingSky(sky, S, S, { focal: S / 2, fx: F[0], fy: F[1], fz: F[2], rx: R[0], ry: R[1], rz: R[2], ux: U[0], uy: U[1], uz: U[2] }, cycle, f, at.x, at.y, b.palette, 0, 0, false, { x: 0, y: 0, z: 1 })) throw Error('no opening then'); return sky; });
+    // (The left and the front face as the site makes them: whether a seam is the opening's own or comes of the six.)
+    if (!side) { png(path.join(out, 'sky-left.png'), six[3], S, S, 1, 0); png(path.join(out, 'sky-front.png'), six[0], S, S, 1, 0); }
     const px = new Uint32Array(W * H), rows = 4096, table = Float64Array.from({ length: rows + 1 }, (_, i) => cameFrom(r, (Math.PI * i) / rows) ?? NaN), focal = H / 2 / Math.tan((25 * Math.PI) / 180);
     let dark = 0;
     for (let y = 0, i = 0; y < H; y += 1) for (let x = 0; x < W; x += 1, i += 1) {
@@ -109,18 +111,27 @@ part('lines', () => {
   facts.galaxies = `${others} of ${lives.swallow.length} are made from another number`;
   const maps = [[b, one.state], [bb, two.state]].map(([x, s]) => { x.step(s, 30); return x.draw(s); });
   facts.map = `${unlike(maps[0], maps[1])} of ${maps[0].length} cells of the map unlike`;
-  keep('5-the-same-web', '5  THE SAME WEB, 24:00, IN EITHER LINE', maps[1], 0xff000000);
-  // One galaxy, lit for long and not yet taken, in the one line and in the other.
-  let dot = -1;
-  for (let i = 0; i < cycle.matter.n && dot < 0; i += 1) if (cycle.ignite[i] < 0.3 && cycle.swallow[i] > 0.6 && G.specOfDot(cycle, cycle.matter, i, G.galaxySeed(0, N, cycle.matter, i)).kind === 'spiral') dot = i;
-  const halves = [[b, G], [bb, GG]].map(([x, g]) => { const s = x.rolled(dot, N, minute); x.step(s, 240); for (let k = 0; k < 30; k += 1) x.draw(s); const seed = g.galaxySeed(0, N, s.cosmos.cycle.matter, dot), made = g.galaxyOf?.(seed); return { px: x.draw(s), seed, suns: made?.systems?.length ?? null }; });
-  facts.galaxy = { dot, numbers: halves.map((h) => h.seed), suns: halves.map((h) => h.suns) };
-  const px = new Uint32Array(W * H);
-  // (The middle half of each, side by side.)
-  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) px[y * W + x] = x === W / 2 ? 0xffffffff : halves[x < W / 2 ? 0 : 1].px[y * W + (x < W / 2 ? x + W / 4 : x - W / 4)];
-  keep('6-other-suns', '6  ONE GALAXY: OUR LINE, AND THE OTHER', px, 0xff000000);
+  keep('5-the-same-web', '5  THE SAME WEB', maps[1], 0xff000000);
+  // (And by THE ONE CENTRE's law, which is behind a switch: there the last island is another.)
+  b.lib('cyclical/ending-switch.ts').ONE_CENTRE.on = true;
+  const late = b.Rails.makeCycle(0, N), latest = b.Rails.patchRailsOf(late), swallow = Array.from(latest.swallow), end = swallow.reduce((m, v) => (Number.isFinite(v) && v > m ? v : m), 0);
+  facts.causeByTheOneCentre = { takenAt: clock(end), atTheSameMoment: swallow.filter((v) => v === end).length, patch: swallow.indexOf(end) };
 });
 
+/* One galaxy of cycle 420 (the bench of its suns), in our line and in the other: a process each, side by side. */
+const pair = [0, 1].map((line) => new Promise((done) => execFile(process.execPath, [path.join(__dirname, 'galaxy.cjs'), String(line), out], { encoding: 'utf8' }, (error, said, err) => done(error ? { failed: String(err).slice(-900) } : JSON.parse(said.trim().split('\n').pop())))));
+void Promise.all(pair).then((two) => {
+  facts.galaxy = two;
+  const halves = [0, 1].map((line) => { const file = path.join(out, `line-${line}.raw`); return fs.existsSync(file) ? new Uint32Array(new Uint8Array(fs.readFileSync(file)).buffer) : null; });
+  if (halves.some((h) => h === null)) process.exitCode = 1;
+  else {
+    const px = new Uint32Array(W * H);
+    // (The middle half of each, side by side.)
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) px[y * W + x] = x === W / 2 ? 0xffffffff : halves[x < W / 2 ? 0 : 1][y * W + (x < W / 2 ? x + W / 4 : x - W / 4)];
+    keep('6-other-suns', '6  OUR LINE | THE OTHER', px, 0xff000000);
+  }
+  for (const line of [0, 1]) fs.rmSync(path.join(out, `line-${line}.raw`), { force: true });
 fs.writeFileSync(path.join(out, 'facts.json'), JSON.stringify(facts, null, 1));
-console.log(JSON.stringify(facts, null, 1));
-execFileSync('python3', [path.join(__dirname, '..', 'OPENING-INSIDE', 'sheet.py'), path.join(out, 'sheet.png'), '2', '900', ...items], { stdio: 'inherit' });
+  console.log(JSON.stringify(facts, null, 1));
+  execFileSync('python3', [path.join(__dirname, '..', 'OPENING-INSIDE', 'sheet.py'), path.join(out, 'sheet.png'), '2', '900', ...items], { stdio: 'inherit' });
+});
