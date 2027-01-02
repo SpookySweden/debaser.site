@@ -1,13 +1,13 @@
 /*
  * A PATCH OF A TRUTH, as fine as the page's own cells, with any number of the law changed: to try a law in seconds (scenes: `haze.cjs`).
- *   node Temp/nebula-near/patch.cjs <out.png> at=<cloud>:<stop>:x,y,w,h[;...] [law=calm:0,spent:1.1,rims:1[;...]] [big=2]     a column for each place, a row for each law (`march.ts` NEARER; LOOK as L.name; `makers.ts` EDDY as E.name; age:0.3: the cloud at another age)
+ *   node Temp/nebula-near/patch.cjs <out.png> at=<cloud>:<stop>:x,y,w,h[;...] [law=calm:0,spent:1.1,rims:1[;...]] [big=2]     a column for each place, a row for each law (`march.ts` NEARER; LOOK as L.name; `makers.ts` EDDY as E.name; age:0.3: the cloud at another age; `kept.ts` INK as I.name; kernel:0: by the plain text of the look, for a number the kernel doesn't know)
  */
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), { spawn } = require('node:child_process'), { ROOT, loader } = require('../nebula-body/world.cjs'), { png } = require('../NEBULAE/png.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const places = opt.at.split(';').map((q) => { const [g, k, box] = q.split(':'); return { g, k: Number(k), box: box.split(',').map(Number) }; }), laws = (opt.law ?? '').split(';');
 if (opt.one !== undefined) {
   const [l, n] = opt.one.split(',').map(Number), L = loader(ROOT), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), M = of('march'), { g, k, box: [x0, y0, w, h] } = places[n];
-  for (const q of laws[l].split(',').filter(Boolean)) { const [name, v] = q.split(':'); if (name === 'age') continue; if (name.startsWith('L.')) M.LOOK[name.slice(2)] = Number(v); else if (name.startsWith('E.')) of('makers').EDDY[name.slice(2)] = Number(v); else M.NEARER[name] = Number(v); }
+  for (const q of laws[l].split(',').filter(Boolean)) { const [name, v] = q.split(':'); if (name === 'age') continue; if (name === 'kernel') { of('looking').LOOKS.kernel = v !== '0'; continue; } if (name.startsWith('I.')) { of('kept').INK[name.slice(2)] = Number(v); continue; } if (name.startsWith('L.')) M.LOOK[name.slice(2)] = Number(v); else if (name.startsWith('E.')) of('makers').EDDY[name.slice(2)] = Number(v); else M.NEARER[name] = Number(v); }
   const s = v8.deserialize(fs.readFileSync(path.join(ROOT, `Temp/shots/near/haze/scene-${g}.v8`)))[k], age_ = laws[l].split(',').find((q) => q.startsWith('age:')), c = s.eye, f = c.focal, [W, H] = [600, 323], K = of('kept'), A = of('air');
   if (l === 0) console.log(`SUNS cloud ${g}: ${s.making.lamps.map((q, n_) => `heat ${q.heat.toFixed(2)} power ${q.power.toFixed(2)}${s.on[n_] ? "" : " (out)"}`).join(", ")}`);
   if (age_ !== undefined) s.age = Number(age_.slice(4));

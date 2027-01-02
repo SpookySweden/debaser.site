@@ -56,6 +56,8 @@ export const LOOK = {
   folds: 7,
   /** How much harder the light is that glows where a sun strips oxygen too, against where it strips hydrogen alone. */
   oxygen: 0.42,
+  /** ...which is so much of it: plain hydrogen's (`matter.ts` `hard`: 0 deep red, 0.4 rose). */
+  plain: 0.38,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
   /** ...and how strong the smallest threads are to one right before them; and how far off (half blocks) they are too small to see. */
@@ -630,7 +632,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
         const [skins, fills] = [glow * stream * lumps * share * here[5] * (rims > 0 ? expOf(rims * (NEARER.strands * (fine + finer) - NEARER.dims)) : 1), LOOK.hollow * hollow * hollow * share * near];
         glows(skins, 0.32 + 0.1 * pale);
-        glows(fills, 0.38 + LOOK.oxygen * pale);
+        glows(fills, LOOK.plain + LOOK.oxygen * pale);
         haze = LOOK.haze * hollow * (1 - cold);
       }
       // (And dust in it, whether or not it glows: it is what is seen where nothing does.)
