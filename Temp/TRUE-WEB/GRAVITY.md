@@ -67,3 +67,12 @@ The file is packed by gzip and 464 kB (x and y at eight moments, one height a pi
 ### With the small file, and on the laptop (2 January 2027)
 Limits again, 674 to 679: 1.9 to 2.2 in the middle, 4.8 to 5.8 at nine in ten, 95 to 96 in 100 on the same thread. Planted: 27 / 48, 26.
 The laptop in a real browser (`ride/`), 2400 x 1292, HIGH, by turns, beats in 100 with nothing new, today and true: 674 at 27:00, three rounds: at rest 19.4 and 9.6, turning 30.6 and 16.9. At 45:00, two rounds: 4.1 and 3.6, 25.3 and 18.0. A picture takes 13.5 and 11.7 ms, 11.4 and 10.7. `agree.cjs`: one hole for all, 6 of 6.
+
+## The second ride on the laptop (2 January, 674 at minute 20, 2400 x 1292, HIGH, three rounds)
+| | today | the true map |
+|---|---|---|
+| at rest, beats with nothing new, in 100 (rounds) | 15.6 (29.9, 9.6, 7.3) | 6.0 (5.1, 7.9, 5.0) |
+| turning | 18.4 | 15.2 |
+| a hand that stops and starts | 4.1, 28 jumps | 3.7, 34 jumps |
+| the thread at a picture, ms (one in twenty) | 11.9 (18.4) | 10.0 (14.2) |
+Today's first round was a bad one: without round 1 on both sides it is 8.5 against 6.5. The thread is quicker at a picture in every round (9.7, 10.1, 10.2 against 14.1, 11.7, 11.6 ms). Turning is even: in rounds 1 and 3 today's was a hair better (13.5 and 15.4 against 14.1 and 16.4), and the whole difference comes from round 2. A few more jumps with the true map, too few to call. How much quicker at rest is not settled by this.
