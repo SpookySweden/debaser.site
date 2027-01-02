@@ -1,3 +1,4 @@
+import { CODE_WHOLE, lumpsOf, stepOf } from './form-look';
 import { thickAt, thickOf } from './one-light';
 import { armAngle, armsOf, BAR, RADIUS, type Kind } from './layout';
 
@@ -49,9 +50,9 @@ const ANGLE_SIGMA = 0.28;
 
 /**
  * Galaxy `seed`'s stamp of look `look` (kind `kind` deals its arms) for an oval of long half `cells` cells (made at that, at most
- * `STAMPS.half`), short over long `flat`, turned `tilt` radians.
+ * `STAMPS.half`), short over long `flat`, turned `tilt` radians. `code` (GALAXIES THAT LIVE, `form.ts`): the step of its life it is made at; its whole self when none is said.
  */
-export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number): Stamp {
+export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, code = CODE_WHOLE): Stamp {
   const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
   const n = half * 2 + 1;
   const dens = new Uint8Array(n * n);
@@ -67,6 +68,8 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
   const turnSin = Math.sin(arms.turn);
   const barLong = BAR.length;
   const barShort = BAR.length / BAR.stretch;
+  const form = spiral && code !== CODE_WHOLE ? stepOf(code) : null;
+  const lumps = form !== null && form.rag > 0 ? lumpsOf(seed, form.rag) : [];
   for (let j = 0; j < n; j += 1) {
     for (let i = 0; i < n; i += 1) {
       const dx = i - half;
@@ -102,6 +105,24 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
         d = clamp01(1.5 * (disc * (0.28 + 0.9 * arm) + 0.75 * bulge + 1.2 * bar) * Math.sqrt(1 - rho));
         // Older toward the middle: the core two steps, the swell and the bar's middle one; young grains on the arms out in the disc.
         s = rho < 0.14 ? 2 : rho < 0.28 || bar > 0.5 ? 1 : arm > 0.5 ? -1 : 0;
+        if (form !== null) {
+          // (As its arms go their light lies evenly over the disc: a plain oval with a heart.)
+          const even = disc * (0.28 + 0.9 * arm * form.arms + 0.34 * (1 - form.arms));
+          d = clamp01(1.5 * (even + 0.75 * bulge + 1.2 * bar) * Math.sqrt(1 - rho));
+          if (form.arms < 0.5 && s < 0) s = 0;
+          // What its meetings took of the disc goes round as a swarm, thick in the middle and old.
+          if (form.round > 0) {
+            d += (Math.pow(1 - rho, 2.2) * (0.15 + 0.85 * Math.exp(-rho / 0.14)) * 1.6 - d) * form.round;
+            if (form.round > 0.5) s = Math.max(s, 1);
+          }
+          if (form.rag > 0) {
+            let thick = 0;
+            for (const lump of lumps) thick += lump.much * Math.exp(-((u - lump.x) ** 2 + (v - lump.y) ** 2) / (lump.wide * lump.wide));
+            d += (clamp01(0.1 * disc + 0.95 * thick) * Math.min(1, 3 * (1 - rho)) - d) * form.rag;
+            if (form.rag > 0.5) s = thick > 0.3 ? -1 : 0;
+          }
+          d = clamp01(d);
+        }
       } else if (look === 'elliptical') {
         d = Math.pow(1 - rho, 2.2) * (0.15 + 0.85 * Math.exp(-rho / 0.14));
         s = 1;
@@ -187,27 +208,36 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
  * (41 ms in one picture). After `begin` so many cells are made and no more: whoever is left keeps the stamp it has, read to its size by `stampAt`,
  * and has its own a picture or two later; one that has none yet gets its smallest. A size far off goes before. `whole`: made now, whatever it takes.
  */
-export function makeCache(): { begin(cells: number): void; get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, whole?: boolean): Stamp; size(): number } {
+export function makeCache(): { begin(cells: number): void; get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, whole?: boolean, code?: number): Stamp; size(): number } {
   // (By number, and a galaxy that wants what it had last is answered at once: hundreds ask in every picture, and nothing is to be left over for the computer to clear away.)
   const kept = new Map<number, Stamp>();
+  /** (GALAXIES THAT LIVE: those made at another step of their life than their whole self, by that step.) */
+  const lived = new Map<number, Map<number, Stamp>>();
+  const keptAt = (code: number): Map<number, Stamp> => {
+    if (code === CODE_WHOLE) return kept;
+    let own = lived.get(code);
+    if (own === undefined) lived.set(code, (own = new Map()));
+    return own;
+  };
   /** Each galaxy's last one, of whatever size, and what it is kept by. */
-  const last = new Map<number, { key: number; stamp: Stamp }>();
+  const last = new Map<number, { key: number; code: number; stamp: Stamp }>();
   let spare = Infinity;
   const letGo = (map: Map<number, unknown>): void => {
     if (map.size > STAMPS.cache) map.delete(map.keys().next().value as number);
   };
   /** Size, tilt, flatness, look and kind in nineteen bits, under the galaxy's thirty-two. */
   const keyOf = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): number => (seed >>> 0) * 524288 + ((((half << 5) | tiltStep) << 5) | flatStep) * 16 + LOOKS.indexOf(look) * 4 + KINDS.indexOf(kind);
-  const find = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): Stamp => {
+  const find = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number, code: number): Stamp => {
     const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
+    const kept = keptAt(code);
     const had = kept.get(key);
     if (had !== undefined) kept.delete(key);
     else spare -= costOf(half, flatStep / 20);
-    const stamp = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
+    const stamp = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32, code);
     kept.set(key, stamp);
     letGo(kept);
     last.delete(seed);
-    last.set(seed, { key, stamp });
+    last.set(seed, { key, code, stamp });
     letGo(last);
     return stamp;
   };
@@ -215,17 +245,17 @@ export function makeCache(): { begin(cells: number): void; get(look: Look, kind:
     begin(cells) {
       spare = cells;
     },
-    get(look, kind, seed, cells, flat, tilt, whole = false) {
+    get(look, kind, seed, cells, flat, tilt, whole = false, code = CODE_WHOLE) {
       const tiltStep = ((Math.round((tilt * 32) / Math.PI) % 32) + 32) % 32;
       const flatStep = Math.round(flat * 20);
       const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
       const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
       const now = last.get(seed);
-      if (now?.key === key) return now.stamp;
-      if (whole || spare >= costOf(half, flat) || kept.has(key)) return find(look, kind, seed, half, tiltStep, flatStep);
-      const near = now?.stamp ?? find(look, kind, seed, STAMPS.least, tiltStep, flatStep);
+      if (now?.key === key && now.code === code) return now.stamp;
+      if (whole || spare >= costOf(half, flat) || keptAt(code).has(key)) return find(look, kind, seed, half, tiltStep, flatStep, code);
+      const near = now?.stamp ?? find(look, kind, seed, STAMPS.least, tiltStep, flatStep, code);
       const far = Math.max(half / near.half, near.half / half) > 1.25;
-      return far && spare + STAMPS.more >= costOf(half, flat) ? find(look, kind, seed, half, tiltStep, flatStep) : near;
+      return far && spare + STAMPS.more >= costOf(half, flat) ? find(look, kind, seed, half, tiltStep, flatStep, code) : near;
     },
     size: () => kept.size,
   };
