@@ -46,7 +46,7 @@ const [INK, INK_GREY, INK_BLUE, INK_RED] = [INKS, GREY, BLUE, RED].map(tabled);
  * THE HOUR IN IT. `lit`: how strongly the universe burns now, against its best: with less, all of it is dimmer, and the thickest matter duller. `left`: how much of what it had to burn is left (POTENTIAL, as the corner says it), and by that its colour: grey
  * while nothing has burned yet, blue with its first suns, violet, rose and gold through the long middle, and red when only the small suns are left.
  */
-const HOUR = { ink: 0.5, light: 0.62 };
+const HOUR = { ink: 0.5, light: 0.62, /** Before the first suns there is nothing brighter to be dim beside. */ goo: 0.95, gooInk: 0.72 };
 /** So many steps of both are told apart. */
 const LITS = 64;
 /** So many steps of how near the dark a thing stands: each has the ink with a little more of GOLD in it, then of red, then of nothing. */
@@ -62,8 +62,9 @@ const inksAt = (lit: number, left: number): Uint32Array => {
   return Uint32Array.from({ length: 257 * NEARS }, (_, n) => {
     const i = n % 257;
     const near = Math.floor(n / 257) / (NEARS - 1);
-    const k = Math.round(i * (HOUR.ink + (1 - HOUR.ink) * lit)) * 3;
-    const by = HOUR.light + (1 - HOUR.light) * lit;
+    const [dull, dim] = [HOUR.gooInk + (HOUR.ink - HOUR.gooInk) * burned, HOUR.goo + (HOUR.light - HOUR.goo) * burned];
+    const k = Math.round(i * (dull + (1 - dull) * lit)) * 3;
+    const by = dim + (1 - dim) * lit;
     const of = (c: number): number => {
       const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
       const aged = lived + (INK_RED[k + c] - lived) * old;
