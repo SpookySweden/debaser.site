@@ -1,3 +1,4 @@
+import { EATS } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
 import { ALL, ASKS, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, massOf, mixed, pointsOf, shareOf, sheetShare, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
@@ -11,7 +12,9 @@ import { MOMENTS, momentOf, thickOf } from './whole-points';
 export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
   /** How far before and behind the map's sheet matter shows, map widths (none said, or `ALL` and over: all of it). */ layer?: number;
   /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
-  /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[] } | null; maps?: number };
+  /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[] } | null; maps?: number;
+  /** THE ONE DARK inside it: its middles (places as the eye's own `at`), how far it reaches from each, and the band before its edge where things are seen to go. ONE middle from outside. From within it is the same one, met from every side, for all of it closes
+   * on itself: eight of them, about the place farthest off, where the last light is. */ dark?: { at: readonly (readonly [number, number, number])[]; r: number; band: number } | null };
 export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; /** The map's own dots': the same three, and how much of the cell they cover. */ sheet: Uint32Array; points: number; galaxies: number };
 
 const TABLE = tablesOf();
@@ -71,6 +74,36 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   const shown = (): number => (layer >= ALL ? 1 : inLayer(at[2] + ((q[2] - far) * cosTip - q[1] * sinTip) * cosTurn + q[0] * sinTurn, layer));
   /** How much it stands clear of its neighbours on the screen. */
   const clear = (thick: number, g: number, away: number): number => ease(((g * TABLE[TABLES.gap + thick]) / Math.sqrt(away) - LAW.apart) / LAW.over);
+  const middles = (ask.dark?.at ?? []).map((p) => {
+    const [x, y, z] = [0, 1, 2].map((c) => p[c] - at[c]);
+    const Z = z * cosTurn - x * sinTurn;
+    return [x * cosTurn + z * sinTurn, y * cosTip - Z * sinTip, far + Z * cosTip + y * sinTip] as const;
+  });
+  const { r: reach, band } = ask.dark ?? { r: 0, band: 1 };
+  /** What the dark does to what lies at `q` (`whole-paint.ts`, `layPlain`, has the same for one): draws it in, and says how near it is, 0 to 1; -1: it is in it, or behind it. */
+  const darkened = (): number => {
+    if (middles.length === 0) return 0;
+    let gap = Infinity;
+    let by = middles[0];
+    for (const m of middles) {
+      const d = Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) - reach;
+      if (d < gap) [gap, by] = [d, m];
+    }
+    if (gap <= 0) return -1;
+    if (gap < EATS.falls) {
+      const t = 1 - gap / EATS.falls;
+      const keep = 1 - (gap * EATS.pull * t * t) / (gap + reach);
+      for (let c = 0; c < 3; c += 1) q[c] = by[c] + (q[c] - by[c]) * keep;
+    }
+    const pp = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
+    for (const m of middles) {
+      const pc = q[0] * m[0] + q[1] * m[1] + q[2] * m[2];
+      if (pc > 0 && pc < pp && m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - (pc * pc) / pp < reach * reach) return -1;
+    }
+    return Math.max(0, 1 - gap / band);
+  };
+  /** (Its galaxies grow old with it: red and dim when next to nothing is left to burn.) */
+  const late = ease((0.34 - ask.left) / 0.29);
   for (const piece of pieces) {
     const [X, Y, Z] = [piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255];
     const first = (Z * side + Y) * side + X;
@@ -102,8 +135,10 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let s = 0; s < many; s += 1) {
       const [u, v, t] = [0, 1, 2].map((c) => shareOf(LAW.loose > 0 ? mixed(row[c], s) : (row[c] + Math.imul(s, STRIDE[c])) >>> 0));
       place(u, v, t);
+      const near = darkened();
+      if (near < 0) continue;
       const away = q[2];
-      const comes = comesFrom(away, far) * shown();
+      const comes = comesFrom(away, far) * shown() * Math.min(1, (1 - near) * 3) * (1 + EATS.glows * near);
       if (comes <= 0) continue;
       const g = scale / away;
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
@@ -115,6 +150,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
       sums[o] += units;
       sums[o + 1] += (units * Math.floor(q[4])) >>> 8;
       sums[o + 2] += (units * deepOf(away, far)) >>> 8;
+      sums[o + 3] += (units * Math.floor(255 * near)) >>> 8;
       points += 1;
     }
     if (ask.noDots) continue;
@@ -122,16 +158,18 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     for (let m = 0; m < mine; m += 1) {
       const from = ASKS.galaxies + m * ASKS.each;
       place(shareOf(mixed(key, from)), shareOf(mixed(key, from + 1)), shareOf(mixed(key, from + 2)));
+      const near = darkened();
+      if (near < 0) continue;
       const away = q[2];
-      const comes = comesFrom(away, far) * shown();
+      const comes = comesFrom(away, far) * shown() * (1 - near);
       if (comes <= 0) continue;
       const g = scale / away;
       const thick = q[3] | 0;
       const [x, y] = [w / 2 + q[0] * g, h / 2 + q[1] * g];
       const alone = clear(thick, g, away);
       if (alone <= 0 || x < 0 || y < 0 || x >= w || y >= h) continue;
-      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * light * LAW.wholeDots * (LAW.hollow > 0 ? thickOf(thick) / (thickOf(thick) + LAW.hollow) : 1);
-      const old = Math.min(1, 0.1 + 0.5 * shareOf(mixed(key, from + 4)) + TABLE[TABLES.old + thick]);
+      const lit = Math.min(1, (LAW.dot + LAW.great * TABLE[TABLES.great + (mixed(key, from + 3) >>> 24)]) * alone) * Math.sqrt(comes) * light * LAW.wholeDots * (LAW.hollow > 0 ? thickOf(thick) / (thickOf(thick) + LAW.hollow) : 1) * (1 - 0.5 * late);
+      const old = Math.min(1, 0.1 + 0.5 * shareOf(mixed(key, from + 4)) + TABLE[TABLES.old + thick] + 0.7 * late);
       const ink = TABLE[TABLES.star + Math.floor(old * 255 + 0.5)];
       const o = ((y | 0) * w + (x | 0)) * 3;
       for (let c = 0; c < 3; c += 1) over[o + c] += Math.floor(((ink >>> (c * 8)) & 255) * lit + 0.5);
