@@ -53,6 +53,7 @@ const PLANTS = [
   // 6. AUTO's ladder.
   { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
   { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
+  { name: 'a few bad seconds are enough', file: SIM, from: /window: 15_?000/, to: 'window: 5000' },
   { name: 'judged while a new sky gets ready', file: SIM, from: /settles: 20_?000/, to: 'settles: 0' },
   { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
   { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
