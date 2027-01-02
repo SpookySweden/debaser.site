@@ -24,8 +24,8 @@ export const LAW = {
   apart: 1.6, over: 2.6, theirs: 0.6,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
   dot: 0.16, great: 0.13,
-  /** ON TRIAL, both off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light. */
-  own: 0, hollow: 0,
+  /** ON TRIAL, all off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light; and 1: each point of a row by its own number, not by an even step (the even ones show as fringes where matter lies thin). */
+  own: 0, hollow: 0, loose: 0,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
   whole: SCALE.unit, wholeDots: 256, /** How much of a cell the map's own dots cover: so many are all of it. */ covers: 4096,
   /** The map's own dots as one leaves it: so much more of them than of the map, as they run together; and so far in from its edge (map widths) they have their full light. */

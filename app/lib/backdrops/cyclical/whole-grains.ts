@@ -100,7 +100,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
     const many = pointsOf(long, g0, gap, Math.max(middle, nearest), fine);
     const row = [0, 1, 2].map((c) => mixed(key, ASKS.row + c));
     for (let s = 0; s < many; s += 1) {
-      const [u, v, t] = [0, 1, 2].map((c) => shareOf((row[c] + Math.imul(s, STRIDE[c])) >>> 0));
+      const [u, v, t] = [0, 1, 2].map((c) => shareOf(LAW.loose > 0 ? mixed(row[c], s) : (row[c] + Math.imul(s, STRIDE[c])) >>> 0));
       place(u, v, t);
       const away = q[2];
       const comes = comesFrom(away, far) * shown();
