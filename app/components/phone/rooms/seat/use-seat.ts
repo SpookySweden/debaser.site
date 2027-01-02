@@ -4,13 +4,13 @@ import { useSearchParams } from 'next/navigation';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { DiscHomeContext } from '../../../disc/DiscFoot';
 
-/** The one line that gives the room as it is laid out here (RoomSeat.tsx) to everybody with a phone; `false` keeps it to `?try=b`. */
-const FOR_ALL: boolean = false;
+/** The way back is this one line: `false` gives everybody the older layout of a room again, and keeps this one (RoomSeat.tsx) to `?try=b`. */
+const FOR_ALL: boolean = true;
 
-/** Which room this tab asked for (`?try=a|b`, kept for the tab; `?try=off` ends it). MEDIA's sketches keep theirs under another name. */
-export type RoomAsked = 'a' | 'b';
+/** Which room this tab asked for: `?try=0` the older layout, until about 9 January 2027, `?try=a` sketch A, `?try=b` this one. Kept for the tab; `?try=off` ends it. MEDIA's sketches keep theirs under another name. */
+export type RoomAsked = '0' | 'a' | 'b';
 const KEPT = 'debaser.room.try';
-const isOne = (value: string | null): value is RoomAsked => value === 'a' || value === 'b';
+const isOne = (value: string | null): value is RoomAsked => value === '0' || value === 'a' || value === 'b';
 const never = () => () => undefined;
 const kept = () => {
   try {
@@ -40,5 +40,5 @@ export const SeatLeave = createContext<(() => void) | null>(null);
 /** Whether a room on this phone is the seat: on the record only (the older phone layout at /m keeps its own). */
 export function useSeat(): boolean {
   const asked = useRoomAsked();
-  return useContext(DiscHomeContext) !== null && (FOR_ALL || asked === 'b');
+  return useContext(DiscHomeContext) !== null && asked !== '0' && (FOR_ALL || asked === 'b');
 }

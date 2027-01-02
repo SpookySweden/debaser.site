@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { ageWords } from '../../lib/backdrops/cyclical/cosmology';
-import { endsOutlasted, energyAt, ownAt, paceToOutlast, RATES, universesLeft, yearsLeft } from '../../lib/backdrops/cyclical/device';
+import { endsOutlasted, energyAt, ownAt, paceToOutlast, RATES, STEP_YEARS, universesLeft, yearsLeft } from '../../lib/backdrops/cyclical/device';
 import { ahead, cross, deviceMinutes, devicePage, find, isRunning, layDown, letGo, NO_DEVICE, outlast, seal, setRate, startDevice, subscribeToDevice, universeAt } from '../../lib/backdrops/cyclical/device-store';
 import { DEVICE_READING, WHERE } from '../../lib/backdrops/cyclical/device-switch';
 import { simNow, type SimClock } from '../../lib/backdrops/cyclical/sandbox';
@@ -67,12 +67,12 @@ export default function DeviceShelf({ shown, clock, real, minutes }: { shown: bo
             <Key id="ahead" label="[ LOOK AHEAD ]" explain="INTO THE NEXT UNIVERSE, TO WHERE ITS PATTERN WOULD GROW AGAIN: THE SAME WORLDS IN THE SAME ORDER, AT ANOTHER SIZE. DRAG THE STRIP THROUGH ITS HOUR" act={() => void ahead()} busy={busy} />
           </>
         )}
-        {held?.state === 'laid' && <Key id="visit" label="[ GO TO IT ]" explain="TO WHERE ITS PATTERN GROWS" act={() => void ahead()} busy={busy} />}
+        {held !== null && !sealed && <Key id="visit" label="[ GO TO IT ]" explain={held.state === 'open' ? 'TO WHERE IT STANDS, IN THE UNIVERSE YOU LET IT INTO' : 'TO WHERE ITS PATTERN GROWS'} act={() => void ahead()} busy={busy} />}
         {held !== null && (
           <Key
             id="let-go"
-            label={sure ? '[ SURE? ]' : sealed ? '[ LET GO ]' : '[ FORGET ]'}
-            explain={sealed ? 'OPENS THE SHELL. IN ITS OWN UNIVERSE IT IS A PART OF IT AGAIN; AFTER THAT ONE HAS ENDED IT IS GONE. IT ASKS ONCE MORE FIRST' : 'THIS ROW FORGETS IT. IT ASKS ONCE MORE FIRST'}
+            label={sure ? '[ SURE? ]' : sealed ? '[ LET IT IN HERE ]' : '[ FORGET ]'}
+            explain={sealed ? 'OPENS THE SHELL AT THE MOMENT THE STRIP STANDS AT, IN THIS UNIVERSE: FROM THEN ON IT IS A PART OF IT, AND HAS BEEN EVER SINCE. THE EARLIER YOU LET IT IN, THE MORE OF ITS SUN HAS BURNT BY NOW. IT ASKS ONCE MORE FIRST' : 'THIS ROW FORGETS IT. IT ASKS ONCE MORE FIRST'}
             act={letGo}
             busy={busy}
           />
@@ -100,6 +100,16 @@ export default function DeviceShelf({ shown, clock, real, minutes }: { shown: bo
           {RATES.map((rate) => (
             <Key key={rate} id={`rate-${rate}`} label={RATE_WORDS[String(rate)]} explain={rate === 1 ? 'WITHIN, TIME GOES AS IT DOES OUTSIDE' : rate < 1 ? 'SLOWER THAN OUTSIDE: IT LASTS LONGER OUT THERE, AND AS MANY YEARS ARE LIVED WITHIN' : 'QUICKER THAN OUTSIDE: MORE IS LIVED WITHIN BEFORE THE UNIVERSE ENDS, AND IT IS SOONER OVER'} act={() => setRate(rate)} on={rate === held.rate} busy={busy} />
           ))}
+        </div>
+      )}
+      {held !== null && held.state === 'open' && held.into !== undefined && (
+        <div className="sandbox-row" data-device-says="" data-device-into={held.into}>
+          <span className={`text-headline ${energy < 0.1 ? 'sandbox-short' : 'text-ink-bar'}`} data-device-years="">
+            {!counted || n !== held.into ? `IN UNIVERSE ${held.into.toLocaleString('en-US')}` : sim < held.at ? 'NOT YET THERE' : energy > 0 ? `${ageWords(yearsLeft(held, own))} LEFT` : 'ITS SUN IS SPENT'}
+          </span>
+          <span className="text-ink-bar">
+            {held.name} · LET IN AT MINUTE {Math.floor(universeAt(held.at, held.minutes).f * held.minutes)} · {counted && n === held.into && sim >= held.at ? `IT HAS STOOD THERE FOR ${ageWords((own - held.own) * 1200 * STEP_YEARS)}` : 'DRAG THE STRIP, OR GO TO IT'}
+          </span>
         </div>
       )}
       {where === WHERE.ahead && held !== null && (

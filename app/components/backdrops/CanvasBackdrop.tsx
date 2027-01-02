@@ -26,10 +26,10 @@ import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, trueMapHere, trueMapWords, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
-import { throughHere } from '../../lib/backdrops/through-here';
-import { THROUGH, throughWords } from '../../lib/backdrops/cyclical/through-switch';
+import { throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
+import { THROUGH } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
-import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { backdropMeters, backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -270,8 +270,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
     // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
     if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
-    // EVERY SPECK A SUN, by `?suns=1`, the same way.
-    if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
+    // EVERY SPECK A SUN, by `?suns=1` or `?suns=0`, the same way.
+    if (engine.id === 'cyclical') SUNS.on = sunsAsked(window.location.search) ?? SUNS.on;
     // ONE BLACK HOLE: on for everybody; for a week the old ones by `?holes=0`, for that tab.
     if (engine.id === 'cyclical' && oldHolesAsked(window.location.search)) OLD_HOLES.tab = true;
     const byHoles = engine.id === 'cyclical' && !OLD_HOLES.tab;
@@ -284,6 +284,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
+      if (words === '') {
+        line?.remove();
+        line = null;
+        return;
+      }
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
@@ -342,7 +347,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, black: throughBlack(), pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -419,9 +424,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         byTable ? trueMapWords() : '',
         oldHoles ? OLD_WORDS : '',
         byEnding ? ENDING_WORDS : '',
-        byThrough ? throughWords(THROUGH.line) : '',
+        byThrough ? throughHeard(backdropMeters(), thread !== null) : '',
       ].filter((line) => line !== '');
-      if (words.length > 0) landLine(words.join(' · · · '));
+      // (THE CROSSING's goes once one is home.)
+      if (words.length > 0 || byThrough) landLine(words.join(' · · · '));
     };
     cornerLine();
     // (And the next universe's table, asked for while this one runs, goes to the thread as it comes. The page's own engine has it from the same hand that took it.)
@@ -431,6 +437,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       tables.give();
       cornerLine();
     }, 2000) : null;
+    // (THE CROSSING: the page's clock goes by what the sky says of it.)
+    const throughTimer = byThrough ? setInterval(cornerLine, 200) : null;
     /** SANDBOX gone to another universe: its table first, if it can be here within a second. */
     const leaps = byTable ? leaper(tables, (action) => act(action, undefined, true)) : null;
 
@@ -810,6 +818,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       setBackdropMeters([]);
       line?.remove();
       if (trueTimer !== null) clearInterval(trueTimer);
+      if (throughTimer !== null) clearInterval(throughTimer);
       leaps?.stop();
       if (hourly !== null) {
         clearInterval(hourly);

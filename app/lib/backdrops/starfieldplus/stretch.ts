@@ -49,7 +49,7 @@ export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };
  * file's law, starfieldplus/sim.ts's galaxy camera and zoomMost, CYCLICAL's road.ts cap and dive.ts's light-years) reads
  * RATIOS.STARS, so the depth and the drawing never disagree.
  */
-export const STARS_TRUE = 211;
+export const STARS_TRUE = 211; /* REAL C3 */
 export function gearStars(on: boolean): void {
   RATIOS.STARS = on ? STARS_TRUE : 1;
 }
