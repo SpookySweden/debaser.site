@@ -42,6 +42,6 @@ async function visit(name, address, pick) {
 }
 (async () => {
   const pick = await choose(); console.log(`going to ${JSON.stringify(pick)}`); let red = 0;
-  for (const [name, address] of [['today', '/forum'], ['weather', '/forum?weather=1'], ['weather-seas', '/forum?weather=1&seas=1']]) red += await visit(name, address, pick);
+  for (const [name, address] of [['today', '/forum'], ['weather', '/forum?weather=1'], ['all-three', '/forum?weather=1&seas=1&gas=1']]) red += await visit(name, address, pick);
   console.log(red === 0 ? 'no error on any page, the new weather where it was asked for and nowhere else' : `RED ${red}`); process.exit(red === 0 ? 0 : 1);
 })().catch((e) => { console.log('RED', e.stack); process.exit(1); });
