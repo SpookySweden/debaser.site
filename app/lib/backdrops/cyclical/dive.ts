@@ -863,9 +863,10 @@ export function nearPlace(state: OmegaState): NearPlace | 'web' | null {
 }
 function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
-  // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
-  if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
-  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, mayGrow(values) && !AUTO.dots, timeHeld(state.cosmos.root.sandbox.clock));
+  // (A DETAIL picked is kept to: nothing it had learnt is left on, and at the most the dots are watched.)
+  const auto = values.detail === 'auto';
+  if (!AUTO.on || !(auto || mayGrow(values))) resetNear(NEAR_WATCH);
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, mayGrow(values) && !AUTO.dots, timeHeld(state.cosmos.root.sandbox.clock), auto);
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     BESIDE.own = Math.max(0, cost - BESIDE.took);
@@ -897,7 +898,7 @@ function frameDone(state: OmegaState, values: Values): void {
 /** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
 function paceReadings(values: Values): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
-  // AUTO's last step near something, and its first on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
+  // AUTO's first step, near something and on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
   if (mayGrow(values) && (NEAR_WATCH.dot || AUTO.dots)) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: AUTO.dots ? MAP_DOTS : 1, most: MAP_DOTS, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
