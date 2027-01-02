@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
@@ -11,6 +12,9 @@ import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visi
 import { useOptionalAuth } from '../AuthProvider';
 import PersonPage from './Person';
 import './door.css';
+
+/** The blocks under the head, the look and the song that begins by itself: a piece of its own, fetched with the page. */
+const PersonBlocks = dynamic(() => import('./blocks/PersonBlocks'), { ssr: false });
 
 const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: 'me', lately: '', about: '', posts: [], said: [{ who: 'SOL', words: 'Hello! Good to have you here.' }] };
 
@@ -51,7 +55,9 @@ export default function PersonTry({ userId }: { userId: string | null }) {
           </button>
         </div>
       ) : null}
-      <PersonPage key={`${made.id}${others}`} person={made} own={mine && !others} />
+      {/* (What one wrote and the lines about one stand in blocks.) */}
+      <PersonPage key={`${made.id}${others}`} person={{ ...made, about: '', posts: [] }} own={mine && !others} />
+      <PersonBlocks key={`blocks ${made.id}${others}`} person={made} own={mine && !others} />
     </>
   );
 }
@@ -76,5 +82,10 @@ function RealPerson({ userId }: { userId: string }) {
     said: [],
     real: true,
   };
-  return <PersonPage person={person} own={false} />;
+  return (
+    <>
+      <PersonPage person={{ ...person, about: '' }} own={false} />
+      <PersonBlocks person={person} own={false} />
+    </>
+  );
 }

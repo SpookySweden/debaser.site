@@ -8,6 +8,7 @@ import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/do
 import { SongName } from '../AppleSong';
 import { SongCover } from './LookUp';
 import { goDeck } from '../../lib/disc/route';
+import { forgetTryPage } from '../../lib/door/try-page';
 import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
 
 export const WORDS_MAX = 60;
@@ -218,6 +219,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           type="button"
           className="door-again"
           onClick={() => {
+            forgetTryPage();
             startAgain();
             if (phone) goDeck();
             else router.push('/forum');
