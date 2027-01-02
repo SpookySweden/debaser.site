@@ -665,33 +665,48 @@ async function main() {
       for (let i = 0; i < data.length; i += info.channels) if (data[i] + data[i + 1] + data[i + 2] > 150) n += 1;
       return n;
     };
-    /** BODY EDITOR B9, GOES ROUND: from world to world (FOLLOW) till a card has the row; then round the world it names, its moons with it, and taken back. */
-    const theHost = async (first) => {
-      const leave = async () => {
-        await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click({ timeout: 1500 }).catch(() => {});
-        for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) { await page.keyboard.press('Escape'); await sleep(500); }
-      };
+    /**
+     * BODY EDITOR B9, GOES ROUND: from world to world till a card has the row; then round the world it names, and taken back. A saved scene takes one to each, by the visit written in it: SANDBOX is never left (outside it the
+     * settings' window came back and took the keys, and no second world was ever reached).
+     */
+    const theHost = async () => {
       const rounds = page.locator('[data-inspect-row="circles"] button');
-      let world = first;
+      await page.locator('[data-sandbox-key="scenes"]').click();
+      await page.locator('[data-scene-name]').fill('A WORLD');
+      await page.locator('[data-sandbox-key="scene-save"]').click();
+      await page.locator('[data-scene="A WORLD"]').waitFor({ timeout: 10000 });
+      /** The scene's visit made one to world `planet` of system `system`, in this browser's own store. */
+      const visit = (system, planet) => page.evaluate(([k, p]) => new Promise((done, no) => {
+        const open = indexedDB.open('debaser-cyclical-scenes');
+        open.onerror = () => no(open.error);
+        open.onsuccess = () => {
+          const table = open.result.transaction('scenes', 'readwrite').objectStore('scenes');
+          const got = table.get('A WORLD');
+          got.onsuccess = () => {
+            const scene = JSON.parse(got.result);
+            Object.assign(scene.sky.galaxy, { visit: { system: k, planet: p, yaw: 0.6, pitch: -0.3, zoom: 1 }, hold: null });
+            const put = table.put(JSON.stringify(scene), 'A WORLD');
+            put.onsuccess = () => { open.result.close(); done(); };
+          };
+        };
+      }), [system, planet]);
       const met = [];
-      for (let n = 0; n < 16; n += 1) {
-        if (world !== null) {
-          await page.locator('[data-inspect-tab="motion"]').click();
-          await sleep(200);
-          met.push(world.id);
-          if ((await rounds.count()) > 1) break;
-        }
-        world = null;
-        await leave();
-        // (Once round its worlds, then the next full system.)
-        if (n % 7 === 6) { await knob('big'); await sleep(6000); }
-        await knob('follow');
-        await sleep(4000);
-        await shut();
-        await sandbox();
-        world = await press((id) => !/^s[0-9]+b?$/.test(id) && !met.includes(id), 30);
+      let world = null;
+      for (let k = 0; k < 40 && world === null; k += 1) {
+        await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click({ timeout: 800 }).catch(() => {});
+        await visit(k, 0);
+        if ((await page.locator('[data-sandbox-scenes]').count()) === 0) await page.locator('[data-sandbox-key="scenes"]').click();
+        await page.locator('[data-scene="A WORLD"] [data-sandbox-key="scene-load"]').click({ timeout: 10000 });
+        await sleep(2500);
+        const open = await press((id) => id === `s${k}p0`, 18);
+        met.push(`${k}${open === null ? ' (not met)' : ''}`);
+        if (open === null) continue;
+        await page.locator('[data-inspect-tab="motion"]').click();
+        await sleep(300);
+        if ((await rounds.count()) > 1) world = open;
       }
-      assert.ok(world !== null && (await rounds.count()) > 1, `a world that can go round another, among ${met.join(', ')}`);
+      assert.ok(world !== null, `a world that can go round another, among the first of systems ${met.join(', ')}`);
+      if ((await page.locator('[data-sandbox-scenes]').count()) > 0) await page.locator('[data-sandbox-key="scenes"]').click();
       await oneLine('the motion tab with GOES ROUND');
       await picture('b9-card-goes-round');
       const was = { line: (await card()).line, distance: num(await rowText('distance')), year: num(await rowText('year')) };
