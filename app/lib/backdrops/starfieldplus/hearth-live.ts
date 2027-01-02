@@ -39,6 +39,11 @@ import type { Camera } from './universe';
  */
 export const HANDS = { flat: [7, 12], near: [0.2, 1], ball: [0.3, 1.4] } as const;
 /** How long the gas takes to arrive (seconds), and how long each place of it. */
+/**
+ * GALAXY ARMS: the flat disc gives way to the march by how far off what one goes to is (the galaxy's radii), over some five rolls, and by nothing else, so that out is in. Low in the disc the march, which looks through
+ * the dust, has a third of the light the flat sheet has: given over in one roll, two thirds of the light went with it.
+ */
+export const GIVES = { from: 0.62, to: 0.23 };
 export const ARRIVES = { all: 2, each: 1.4 };
 /** A slant is reckoned with in steps of this share, a new dress for each; and the flattest. */
 const SLANT_STEP = 1.02;
@@ -702,7 +707,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     tints: by < 1 ? tintsOf(look, portrait.grains, own) : null,
     last: () => undefined,
     draw() {
-      const deep = way.there * way.deep;
+      const deep = way.there * (ARMS.on && way.away !== undefined ? Math.min(way.deep, evenly([Math.log(GIVES.from), Math.log(GIVES.to)], Math.log(Math.max(1e-6, way.away)))) : way.deep);
       const real = SUNS_REAL.on && way.there > 0 ? crowdShare(state, camera, plain) : 0;
       if (deep < 1) {
         // (With the way there, all but a hair of it: that is the kernel's to draw, in half the time.)

@@ -208,6 +208,8 @@ const FAINT = 0.04;
 const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
+/** GALAXY ARMS: so many times as bright the march is laid as it is worked out. */
+export const MARCH = { lift: 1 };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
 const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2, /** ...and with GALAXY ARMS, where suns carry the light: opened wide, an old galaxy's last gas was a grey sheet. */ suns: 1.5 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
@@ -253,7 +255,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns + (EYE.most - EYE.suns) * Math.min(1, inside.young) : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
-  k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
+  k.lay(w, h, W, H, every, share, ground >>> 0, veil, ARMS.on ? opens * MARCH.lift : opens);
   pixels.set(picture);
   Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4), upto: new Float32Array(buffer, k.at(7), W * H * 4) });
   return true;

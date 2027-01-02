@@ -1,6 +1,7 @@
 /*
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
+ * `--gives 0.62:0.23:1,0.7:0.25:1.4`: the ride once for each (the disc gives way from:to, the march so many times as bright), and what falls in each.
  * `--scale`: at rolls 14 to 20, the same eye with the flat disc alone and with the march alone, in both of its looks. `--back 18`: the hour held still, in past roll 18 and out again to it, and the two side by side.
  * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
  * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `back`: the same with all that is painted giving way.
@@ -36,7 +37,7 @@ let tick = 1000;
 const REAL = () => Number(process.hrtime.bigint()) / 1e6;
 performance.now = () => (tick += 0.001);
 
-function ride(which, sunAt) {
+function ride(which, sunAt, tried = null) {
   tick = 1000;
   const part = PARTS[which];
   const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: SCALE ? SCALES : part?.plant ? [part.plant] : [] });
@@ -44,6 +45,7 @@ function ride(which, sunAt) {
   // (`back`: all that is painted standing back, to set beside what is kept.)
   if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
   if (part?.flag) me.L('starfieldplus/near-ways.ts').NEAR_WAYS[part.flag] = false;
+  if (tried) { Object.assign(me.L(HL).GIVES, { from: tried[0], to: tried[1] }); me.L('starfieldplus/posts-haze.ts').MARCH.lift = tried[2]; }
   me.L('cyclical/galaxies-switch.ts').GALAXIES_LIVE.on = true;
   if (which === 'bare') { me.L('starfieldplus/arms.ts').ARMS.way = false; me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = false; }
   if (which === 'suns' || which === 'back') me.L('cyclical/suns-switch.ts').SUNS.on = true;
@@ -113,6 +115,16 @@ function sheet(file, rolls) {
 
 let picks = null, sun = null;
 const age = `f${Math.round(f * 100)}`;
+if (opt('--gives', '')) {
+  let sunOf = null;
+  for (const text of opt('--gives').split(',')) {
+    const got = ride('on', sunOf, text.split(':').map(Number));
+    sunOf = got.sun;
+    const falls = (key) => got.rolls.filter((r, n) => n > 12 && got.rolls[n - 1][key] > 2 && r[key] < 0.8 * got.rolls[n - 1][key]).map((r) => `${r.roll}(${(r[key] / got.rolls[r.roll - 1][key]).toFixed(2)})`).join(' ') || 'none';
+    console.log(`${age} gives ${text}: light 13 on: ${got.rolls.slice(13).map((r) => r.light.toFixed(0)).join(' ')} | light falls ${falls('light')} | colour falls ${falls('colour')}`);
+  }
+  process.exit(0);
+}
 if (PARTS_RUN) {
   const all = ride('on', null), again = ride('on', all.sun);
   const differ = (a, b) => a.rolls.map((r, n) => { let d = 0; const o = b.rolls[n]; if (o) for (let i = 0; i < r.px.length; i += 1) if (r.px[i] !== o.px[i]) d += 1; return d; });
