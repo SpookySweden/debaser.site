@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /*
  * MEDIA on the phone, first what one does (`/m/disc/media?try=m`), driven as a phone against a LOCAL mock server only:
- *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <look|hold|read|lookread|listen|looklisten|reader|sideways|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-way.cjs --part <record|look|hold|read|lookread|listen|looklisten|reader|sideways|feel|play> [--theme dark|default] [--size 390x844] [--gpu]
+ * record  as anybody has it, without `try`: from the whole record into WATCH, READ and LISTEN, and out again by the phone's own back; and who still has the list
  * look   a picture of each state
  * hold   what must be so: touches until something plays, back at the same spot, nothing sideways or moving, 44 px, FIND, music videos
  * read   the same for READ: news, essays, books, old papers, FIND, the reader and back
@@ -29,7 +30,7 @@ const THEME = opt('--theme', 'dark');
 const [WIDTH, HEIGHT] = opt('--size', '390x844').split('x').map(Number);
 // (Recorded with the site's own public answers; not in the repository. Made up where they are missing, and always for `hold`.)
 const KEPT = join(__dirname, '..', 'Temp/way-answers');
-const ANSWERS = !['hold', 'read', 'listen', 'reader', 'sideways'].includes(PART) && existsSync(KEPT) ? KEPT : '';
+const ANSWERS = !['hold', 'read', 'listen', 'reader', 'sideways', 'record'].includes(PART) && existsSync(KEPT) ? KEPT : '';
 const OUT = join(__dirname, '..', 'Temp/shots/media-way');
 mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -94,7 +95,7 @@ function answerOf(url) {
 const COLOURS = ['#7a3b2e', '#2e5a7a', '#5a7a2e', '#7a2e6b', '#2e7a6a', '#8a7a2e'];
 const cover = (address) => `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"><rect width="342" height="513" fill="${COLOURS[[...address].reduce((sum, each) => sum + each.charCodeAt(0), 0) % 6]}"/></svg>`;
 
-async function phone(browser, { query = '', still = false, before = null } = {}) {
+async function phone(browser, { query = '', still = false, before = null, at = null } = {}) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: PART === 'play' ? 1 : 2, userAgent: UA, isMobile: true, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' });
   await context.addInitScript(([worn, kept]) => {
     if (window.location.protocol !== 'http:') return;
@@ -151,7 +152,7 @@ async function phone(browser, { query = '', still = false, before = null } = {})
       });
       await page.route(/^https:\/\/(covers\.openlibrary\.org\/|archive\.org\/services\/img\/)/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: cover(route.request().url()) }));
     }
-    if (PART === 'listen' || PART === 'sideways')
+    if (['listen', 'sideways', 'record'].includes(PART))
       await page.route(/\/api\/web\/audio\//, async (route) => {
         const [, , , , , id, n] = new URL(route.request().url()).pathname.split('/');
         const song = id.startsWith('songs');
@@ -165,8 +166,8 @@ async function phone(browser, { query = '', still = false, before = null } = {})
     if (PART !== 'play') await page.route(/^https:\/\/(vidsrc\.sh|vidlink\.pro|www\.nontongo\.win|www\.youtube-nocookie\.com|archive\.org)\//, (route) => (route.request().resourceType() === 'document' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#123">' }) : route.continue()));
   }
   const cdp = await context.newCDPSession(page);
-  await page.goto(`${BASE}/m/disc/media?try=m${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForSelector('.way', { timeout: 60000 });
+  await page.goto(`${BASE}${at ?? `/m/disc/media?try=m${query}`}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  if (at === null) await page.waitForSelector('.way', { timeout: 60000 });
   await page.waitForSelector('.disc-root[data-ready]', { timeout: 30000 });
   await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
   const touch = (type, x, y, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }], ...(at === undefined ? {} : { timestamp: at / 1000 }) });
@@ -967,9 +968,74 @@ async function play(browser) {
   await p.context.close();
 }
 
+async function record(browser) {
+  const near = (page) => page.evaluate(() => document.querySelector('.disc-root')?.dataset.near);
+  const until = async (test, ms = 15000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await test()) return true;
+    return false;
+  };
+  const UP = '.disc-page[data-up]';
+  const doors = {
+    WATCH: async (page) => {
+      await page.locator('.way-flip button').first().tap();
+      return [await until(() => has(page, '.way-show')), 2];
+    },
+    READ: async (page) => {
+      await page.locator('.way-parts button', { hasText: 'BOOKS' }).tap();
+      return [await until(() => has(page, '.way-book')), 1];
+    },
+    LISTEN: async (page) => {
+      await page.locator('.way-sound > button').first().tap();
+      return [await until(() => page.evaluate(() => window.__sounds.some((each) => !each.paused))), 1];
+    },
+  };
+  for (const [door, goes] of Object.entries(doors)) {
+    const { context, page, errors, shot } = await phone(browser, { at: '/m/disc' });
+    await until(async () => (await near(page)) === 'deck');
+    await page.locator('.disc-name', { hasText: /^MEDIA$/ }).evaluate((node) => node.click());
+    const asks = await until(async () => (await near(page)) === 'open' && (await has(page, `${UP} .way-doors`)));
+    await sleep(900);
+    ok(`${door}: from the record, MEDIA asks what one wants to do`, asks && new URL(page.url()).search === '', page.url());
+    if (door === 'WATCH') await shot('r0-doors');
+    await page.locator('.way-doors > button', { hasText: door }).tap();
+    await page.waitForSelector(`${UP} .way:not(.way-doors)`, { timeout: 15000 });
+    await sleep(900);
+    const [came, steps] = await goes(page);
+    await sleep(900);
+    await shot(`r-${door.toLowerCase()}`);
+    ok(`${door}: and something is there, or plays, at the next touch`, came);
+    for (let n = 1; n <= steps; n += 1) {
+      await page.goBack();
+      await sleep(900);
+      const there = await has(page, `${UP} .way-doors`);
+      ok(`${door}: back ${n} of ${steps} leads ${n === steps ? 'to the three' : 'to the list'}`, there === (n === steps) && (await near(page)) === 'open', page.url());
+    }
+    await page.goBack();
+    ok(`${door}: and the next back to the whole record`, await until(async () => (await near(page)) === 'deck' && new URL(page.url()).pathname === '/m/disc'), page.url());
+    ok(`${door}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | ').slice(0, 400));
+    await context.close();
+  }
+  // What asks for something has the list that answers it; `try=off` has it everywhere, for as long as the tab is open.
+  const { context, page } = await phone(browser, { at: '/m/disc/media?q=moon&type=video' });
+  const list = () => until(async () => (await has(page, `${UP} [data-phone-media]`)) && !(await has(page, `${UP} .way`)), 30000);
+  const go = (address) => page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  ok('a search address has the list', await list(), page.url());
+  await go('/m/disc/media?type=video');
+  ok('so has a kind (MY ROOM opens MEDIA on videos)', await list(), page.url());
+  await go('/m/disc/media');
+  ok('the plain address asks first', await until(() => has(page, `${UP} .way`), 30000));
+  await go('/m/disc/media?try=off');
+  ok('try=off: the list', await list());
+  await go('/m/disc/media');
+  ok('and still, at the plain address', await list());
+  await go('/m/disc/media?try=m');
+  ok('until try=m', await until(() => has(page, `${UP} .way`), 30000));
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', ...(args.includes('--gpu') ? [] : ['--use-angle=swiftshader'])] });
-  await { look, hold, read, lookread, listen, looklisten, reader, sideways, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
+  await { record, look, hold, read, lookread, listen, looklisten, reader, sideways, feel, play }[PART](browser).catch((error) => ok(`${PART}: ran to its end`, false, error.message.slice(0, 500)));
   await browser.close();
   console.log(bad === 0 ? 'ALL GOOD' : `${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);
