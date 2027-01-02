@@ -4,7 +4,7 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-sun-faces.cjs --built [--shots Temp/shots]
  *
- * As a visitor goes: a galaxy clicked, clicked again to go in, a sun in it clicked, and the wheel rolled in till that sun fills a good part of the window. Once with the address and once without, at the same hour.
+ * As a visitor goes: a galaxy clicked, clicked again to go in, and the wheel rolled in to the sun in its middle till that fills a good part of the window. Once with the address and once without, at the same hour.
  *   1 both come to a sun   2 with the address it is one strong colour, without it today's pale one   3 with the address its face moves in two seconds   4 the page throws nothing
  */
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
@@ -17,7 +17,7 @@ setTimeout(() => { console.error('drive-sun-faces: stopped at its 9-minute limit
 fs.mkdirSync(SHOTS, { recursive: true });
 execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/dive.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/engine.ts', '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--lib', 'es2023,dom,dom.iterable', '--skipLibCheck', '--strict', '--types', 'node'], { cwd: ROOT, stdio: 'inherit' });
 const mod = (file) => require(path.join(OUT, 'backdrops', 'cyclical', `${file}.js`));
-const [S, C, D] = ['sim', 'cycle', 'dive'].map(mod), { CYCLICAL_DEF } = mod('def');
+const [S, C, D] = ['sim', 'cycle', 'dive'].map(mod), { CYCLICAL_DEF } = mod('def'), { sunHere } = require(path.join(OUT, 'backdrops', 'starfieldplus', 'sun-now.js'));
 const [WIDE, TALL, MINUTES] = [1600, 900, 60], VALUES = { ...CYCLICAL_DEF.defaults, detail: 'high', minutes: MINUTES }, CELL = D.omegaEngine.cell(VALUES);
 const ENV = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: () => 0.5, ground: 0 };
 // (Minute 24 of a cycle an hour long: its galaxies alight, and it hardly moves on while one looks.)
@@ -26,7 +26,19 @@ S.CYCLICAL_CLOCK.now = () => moment;
 const web = D.omegaEngine.init(ENV, VALUES);
 D.omegaEngine.step(web, VALUES, ENV);
 const places = Array.from({ length: web.cosmos.cycle.matter.n }, (_, dot) => (web.cosmos.rails.matterIn[dot] === 1 ? null : S.dotAt(web.cosmos, dot, ENV)));
-const shown = places.filter((p, dot) => p !== null && p.x > ENV.w * 0.25 && p.x < ENV.w * 0.75 && p.y > ENV.h * 0.28 && p.y < ENV.h * 0.68 && places.every((q, k) => k === dot || q === null || Math.hypot(p.x - q.x, p.y - q.y) > 6));
+/** Whether the sun its galaxy is followed by shines at that hour, worked out by the engine itself. */
+const shines = (dot) => {
+  const env = { ...ENV, w: 60, h: 40 }, state = D.omegaEngine.init(env, VALUES);
+  D.omegaEngine.step(state, VALUES, env);
+  D.dive(state, dot, VALUES, env);
+  for (let k = 0; k < 1200 && (state.rung !== 'galaxy' || sunHere(state.galaxy, 0) === null); k += 1) D.omegaEngine.step(state, VALUES, env);
+  const sun = state.rung === 'galaxy' && state.galaxy.visit !== null ? sunHere(state.galaxy, state.galaxy.visit.system) : null;
+  return sun !== null && sun.state === 'shining' && sun.light === 1 && sun.clears === 0 && sun.weight < 1.2;
+};
+const clear = places.map((p, dot) => dot).filter((dot) => { const p = places[dot]; return  p !== null && p.x > ENV.w * 0.25 && p.x < ENV.w * 0.75 && p.y > ENV.h * 0.28 && p.y < ENV.h * 0.68 && places.every((q, k) => k === dot || q === null || Math.hypot(p.x - q.x, p.y - q.y) > 6); });
+const shown = [];
+for (const dot of clear) { if (shown.length >= 2) break; if (shines(dot)) shown.push(places[dot]); }
+console.log(`${shown.length} galaxies chosen of ${clear.length}`);
 let red = 0;
 const say = (right, text) => { if (!right) red += 1; console.log(`${right ? 'ok ' : 'RED'} ${text}`); };
 const shift = (by) => { if (self.__late) return; self.__late = true; const real = Date.now.bind(Date); Date.now = () => real() + by; };
@@ -60,7 +72,7 @@ const shift = (by) => { if (self.__late) return; self.__late = true; const real 
         return { lit: lit / cells.length, colour: colour / Math.max(1, lit), cells };
       }, `data:image/png;base64,${shot.toString('base64')}`)) };
     };
-    for (const p of shown.slice(0, 6)) {
+    for (const p of shown) {
       if (!/^(GALAXY|SYSTEM)$/.test(await scale())) {
         await page.mouse.click(p.x * cell, p.y * cell);
         await sleep(3500);
@@ -69,12 +81,7 @@ const shift = (by) => { if (self.__late) return; self.__late = true; const real 
       }
       if (/^(GALAXY|SYSTEM)$/.test(await scale())) break;
     }
-    // A sun of it: whatever is hit near the middle; and in, till it stands there large.
-    for (let k = 0; k < 24 && (await scale()) !== 'SYSTEM'; k += 1) {
-      const [a, far] = [k * 2.4, 40 + 14 * k];
-      await page.mouse.click(WIDE / 2 + Math.cos(a) * far, TALL / 2 + Math.sin(a) * far * 0.7);
-      await sleep(1500);
-    }
+    // (Gone into, a galaxy is followed by a sun of its own, in the middle: the wheel goes to that one. A click beside a sun would let it go.)
     await page.mouse.move(WIDE / 2, TALL / 2);
     let now = await middle();
     for (let k = 0; k < 90 && now.lit < 0.995; k += 1) { await page.mouse.wheel(0, -120); await sleep(180); if (k % 3 === 2) now = await middle(); }

@@ -38,7 +38,7 @@ if (process.argv[2] === 'one') {
 const BASE = process.env.BASE || 'origin/main', OLD = path.join(ROOT, 'Temp', 'SUN-FACES', 'old-tree');
 fs.rmSync(OLD, { recursive: true, force: true });
 fs.mkdirSync(OLD, { recursive: true });
-fs.cpSync(path.join(ROOT, 'app', 'lib', 'backdrops'), path.join(OLD, 'app', 'lib', 'backdrops'), { recursive: true });
+fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(OLD, 'app', 'lib'), { recursive: true });
 fs.mkdirSync(path.join(OLD, 'app', 'theme'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'app', 'theme', 'tokens.css'), path.join(OLD, 'app', 'theme', 'tokens.css'));
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
