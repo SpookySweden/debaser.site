@@ -13,6 +13,8 @@ export const TRUE_MAP = {
   on: false as boolean,
   /** Whether the universe of this moment has its table (the page's own, for what the card WHAT IS REAL may claim). */
   here: false as boolean,
+  /** The universe of the clock everybody has: its table is never let go, so coming back to now never waits. */
+  running: -1,
   /**
    * TAMED: how a hole's taking goes by how near a thing ends (as `GENTLE.nears`, which was tuned to dealt places). In the true places far more stands close about the holes: by the same number they would have taken
    * some 31 in 100 galaxies by 30:00, against 3 to 5 on today's map. Set (on universes 640, 648, 656 and 664) so that it stays as today until somebody decides otherwise.
@@ -21,13 +23,22 @@ export const TRUE_MAP = {
   /** The heights (`lift.ts`) from the table too, as they are half way through the hour: about a third of those the map has by its own law. Off (for a comparison): the map's own. */
   heights: true as boolean,
 };
+/** ON FOR EVERYBODY: the universe of now by its table wherever it has one. Off: only an address turns it on. */
+export const TRUE_FOR_ALL = { on: false as boolean };
 /** The universes that have a table on the site, kept for looking. */
 export const KEPT: readonly number[] = [674, 678, 679];
-/** Which of them the address asks for: `?truemap=1`, one of them, another every hour and the same for everybody; `?truemap=674`, that one. Null: none, and the page is as ever. */
-export function trueMapAsked(search: string, real: number): number | null {
-  // (THE WHOLE, `whole-words.ts`, is there for the same few universes, and the map is a sheet of it: so its address asks for the true map too.)
-  const said = new URLSearchParams(search);
-  const asked = said.get('truemap') ?? (said.get('whole') === '1' ? '1' : null);
+/** The CYCLEs, in minutes, whose universes get tables as they come (each counts its own). Any other keeps today's map. To drop one, take it out here: `scripts/omega-tables.cjs` goes by this list too. */
+export const TABLED: readonly number[] = [60, 10];
+/**
+ * Which tables go with this map. A table fits only the ripples it was made from: when those are dealt another way, or the maker works another way, this goes up by one and new tables are made (`Temp/check-omega-tables.cjs` is red until then).
+ * It is in every table's address, so an old one is never taken for a new one.
+ */
+export const TABLE_VERSION = 1;
+/** What the address asks for: `?truemap=now`, the universe of now, as everybody will have it; `?truemap=1`, one of those kept, another every hour; `?truemap=674`, that one; `?truemap=off`, today's map whatever everybody has. Null: nothing. */
+export function trueMapAsked(search: string, real: number): number | 'now' | 'off' | null {
+  // (THE WHOLE, `whole-words.ts`, is there for the three kept universes, and the map is a sheet of it: so its address asks for the true map too.)
+  const said = new URLSearchParams(search), asked = said.get('truemap') ?? (said.get('whole') === '1' ? '1' : null);
+  if (asked === 'now' || asked === 'off') return asked;
   return asked === '1' ? KEPT[Math.floor(real / 3_600_000) % KEPT.length] : (KEPT.find((n) => String(n) === asked) ?? null);
 }
 
@@ -42,6 +53,14 @@ const HALF_WAY = 27;
 /** The table's growth against the map's own (`GROW` in the web in depth). */
 const GROW = 2;
 const TABLES = new Map<number, TrueTable>();
+/**
+ * The last cycles made while the true map was on, and whether each goes by a table: one without stays without, whatever comes late. (One cycle is made several times over; half of it by a table and half without would be a mix.) Only the last few:
+ * the map holds the cycle it is in and the next one. One that SANDBOX has leapt to and left again may have its table when its own hour comes.
+ */
+export type Made = { readonly n: number; readonly by: boolean };
+let lately: readonly Made[] = [];
+/** The same, for the page to read (a new list whenever it changes). */
+export const madeLately = (): readonly Made[] => lately;
 
 /** A table's file, or null if it is none (the same bytes `pack` in `make.cjs` writes). */
 export function readTable(file: ArrayBuffer): TrueTable | null {
@@ -66,16 +85,34 @@ export function readTable(file: ArrayBuffer): TrueTable | null {
   return { n: head.getUint32(8, true), cols, rows, grow: Float32Array.from({ length: MOMENTS }, (_, k) => head.getFloat32(20 + k * 4, true)), sheet, high };
 }
 
-/** Keeps a table for when its cycle is made; the last few only. False: it is no table. */
+/** Keeps a table for when its cycle is made; the last few only. (For a helper thread that makes a cycle of its own: handed the very table the map went by, `cycle.true.table`.) */
+export function holdTable(table: TrueTable): void {
+  TABLES.delete(table.n);
+  TABLES.set(table.n, table);
+  for (const n of TABLES.keys()) if (TABLES.size > 6 && n !== TRUE_MAP.running) TABLES.delete(n);
+}
+/** The same from its file. False: it is no table. */
 export function putTable(file: ArrayBuffer): boolean {
   const table = readTable(file);
-  if (table === null) return false;
-  TABLES.set(table.n, table);
-  while (TABLES.size > 4) TABLES.delete(TABLES.keys().next().value as number);
-  return true;
+  if (table !== null) holdTable(table);
+  return table !== null;
 }
+/** The same for a table that comes while the map runs: not taken (false) if its cycle has been made without one, unless whoever gives it knows that the map has left that cycle (`again`). */
+export const giveTable = (file: ArrayBuffer, again = false): boolean => {
+  const table = readTable(file);
+  if (table === null || (!again && lately.some((made) => made.n === table.n && !made.by))) return false;
+  if (again) lately = lately.filter((made) => made.n !== table.n);
+  holdTable(table);
+  return true;
+};
 /** The table cycle `n` of universe `u` goes by, or null: today's places. (Only the one universe everybody has, made the usual way, has any.) */
-export const tableOf = (u: number, n: number, spread: number): TrueTable | null => (TRUE_MAP.on && u === 0 && spread === 0.5 ? (TABLES.get(n) ?? null) : null);
+export function tableOf(u: number, n: number, spread: number): TrueTable | null {
+  if (!TRUE_MAP.on || u !== 0 || spread !== 0.5) return null;
+  const table = TABLES.get(n) ?? null;
+  const last = lately[lately.length - 1];
+  if (last?.n !== n || last.by !== (table !== null)) lately = [...lately.filter((made) => made.n !== n), { n, by: table !== null }].slice(-3);
+  return table;
+}
 
 /** Where a growth of the map (`movesAt`) lies among the table's moments: 0 at the first, 7 at the last, -1 where nothing has moved yet. */
 export function momentOf(table: TrueTable, moves: number): number {

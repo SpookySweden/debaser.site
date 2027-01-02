@@ -6,8 +6,7 @@ import { dyeFor, useSketch } from '../../lib/door/try-store';
 import { DEFAULT_AVATAR_SRC } from '../../lib/profile/avatar-catalogue';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import { currentAvatarVersion, currentSongVersion } from '../../lib/profile/visibility';
-import PersonA from './PersonA';
-import PersonB from './PersonB';
+import PersonPage from './Person';
 import './door.css';
 
 const MINE: Pick<Person, 'id' | 'lately' | 'about' | 'posts' | 'said'> = { id: 'me', lately: '', about: '', posts: [], said: [{ who: 'SOL', words: 'Hello! Good to have you here.' }] };
@@ -19,7 +18,7 @@ export default function PersonTry({ userId }: { userId: string | null }) {
   if (which === null) return null;
   const own: Person | null = me === null ? null : { ...MINE, ...me };
   const made = userId === null ? own : personOf(userId);
-  if (userId !== null && made === null) return <RealPerson key={userId} userId={userId} which={which} />;
+  if (userId !== null && made === null) return <RealPerson key={userId} userId={userId} />;
   if (made === null) return <p className="door-read door-nobody">Choose a name first.</p>;
   const mine = userId === null;
   return (
@@ -32,13 +31,13 @@ export default function PersonTry({ userId }: { userId: string | null }) {
           </button>
         </div>
       ) : null}
-      {which === 'a' ? <PersonA key={`${made.id}${others}`} person={made} own={mine && !others} /> : <PersonB key={`${made.id}${others}`} person={made} mine={own} others={others} />}
+      <PersonPage key={`${made.id}${others}`} person={made} own={mine && !others} />
     </>
   );
 }
 
 /** Somebody who is really here, with what their own page shows everybody: face, name, line, song and a word about them. */
-function RealPerson({ userId, which }: { userId: string; which: 'a' | 'b' }) {
+function RealPerson({ userId }: { userId: string }) {
   const { profile, ready, read } = usePublicProfile(userId);
   if (!ready) return <p className="door-read door-nobody" role="status">One moment.</p>;
   if (!read || profile.banned === true) return <p className="door-read door-nobody">There is nothing to see of this person now.</p>;
@@ -57,5 +56,5 @@ function RealPerson({ userId, which }: { userId: string; which: 'a' | 'b' }) {
     said: [],
     real: true,
   };
-  return which === 'a' ? <PersonA person={person} own={false} /> : <PersonB person={person} mine={null} />;
+  return <PersonPage person={person} own={false} />;
 }

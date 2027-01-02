@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { YOUTUBE_LINK_ON } from '../../../../lib/web/youtube-link';
 import DiscFoot from '../../../disc/DiscFoot';
 import Find from './Find';
 import { keepPart, keptNow } from './kept';
@@ -8,8 +10,9 @@ import Kino from './Kino';
 import { startWatching, stopWatching, type Now } from './player';
 import Showing from './Showing';
 import Sideways from './Sideways';
-import { useSteps } from './steps';
+import { behind, useSteps } from './steps';
 import type { Watch } from './things';
+import { useHeld } from './use-held';
 import { NOT_THE_LIST, useTurns } from './use-turns';
 import Videos from './Videos';
 
@@ -30,8 +33,17 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
     return isPart(kept) ? kept : 'kino';
   });
   const [today] = useState(() => Date.now());
-  const [finding, setFinding] = useState(false);
-  const [word, setWord] = useState<string | null>(null);
+  // (Back from LIVE, YOUR YOUTUBE or the whole list: FIND is as it was left, with its words. Held as one goes: the record takes a
+  // link, and this view with it, before a click on it is heard here.)
+  const [found, setFound] = useHeld<string | null>('watch:find', null);
+  const [back] = useState(() => ({ chosen: behind() > (found === null ? 0 : 1), finding: found !== null && behind() > 0 }));
+  const [finding, setOpen] = useState(back.finding);
+  const setFinding = (on: boolean) => {
+    setOpen(on);
+    setFound(on ? '' : null);
+  };
+  const deep = chosen || back.chosen;
+  const [word, setWord] = useHeld<string | null>('kino:word', null);
   const [now, setNow] = useState<{ now: Now; among: readonly Watch[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -59,7 +71,7 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
   });
   useEffect(() => () => void (playing.current !== null && stopWatching(playing.current)), []);
 
-  useSteps((chosen ? 1 : 0) + (finding ? 1 : 0) + (now === null ? 0 : 1), () => (now !== null ? close() : finding ? setFinding(false) : onDoors()));
+  useSteps((deep ? 1 : 0) + (finding ? 1 : 0) + (now === null ? 0 : 1), () => (now !== null ? close() : finding ? setFinding(false) : onDoors()));
 
   const list = useRef<HTMLDivElement>(null);
   const put = useCallback((to: WatchPart) => {
@@ -77,11 +89,24 @@ export default function WatchView({ chosen, onDoors, goes }: { /** Gone on with 
           </button>
         ))}
       </nav>
+      <p className="way-also">
+        <Link href="/m/media?live=1" data-explain="Shows what is live right now, on Twitch and YouTube. The phone's back leads here again.">
+          Live
+        </Link>
+        {YOUTUBE_LINK_ON ? (
+          <Link href="/m/media?home=youtube" data-explain="Shows new videos from the channels you follow on YouTube, and your likes. Only you see it.">
+            Your YouTube
+          </Link>
+        ) : null}
+        <Link href="/m/media?type=all" data-explain="Opens the one long list of everything, with a box that searches every source at once.">
+          Everything
+        </Link>
+      </p>
       <div ref={list} className="way-goes">
         {part === 'kino' ? <Kino today={today} word={word} setWord={setWord} play={play} /> : <Videos key={part} which={part} today={today} play={play} />}
       </div>
       <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
-      {finding ? <Find part={part} today={today} onPlay={play} /> : null}
+      {finding ? <Find part={part} today={today} had={back.finding ? (found ?? '') : ''} onTyped={setFound} onPlay={play} /> : null}
       {now !== null ? (
         <Showing
           now={now.now}

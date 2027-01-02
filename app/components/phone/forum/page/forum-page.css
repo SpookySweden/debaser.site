@@ -35,9 +35,11 @@
   margin: 0;
 }
 
+/* (When the time falls under the name, it does not stand on the words below.) */
 .fp-by {
   display: flex;
   flex: 1;
+  padding-bottom: calc(var(--spacing) * 1);
   flex-wrap: wrap;
   align-items: center;
   column-gap: calc(var(--spacing) * 2.5);
@@ -94,6 +96,21 @@
   list-style: none;
   margin: calc(var(--spacing) * 4) 0 0;
   padding: 0;
+}
+
+/* A pinned post one has read: its name, and the way to read it again. */
+.fp-short {
+  padding-bottom: calc(var(--spacing) * 2);
+}
+
+.fp-short .fp-title {
+  margin-bottom: 0;
+}
+
+/* The card of what a post is about has letters of its own: its key is as large as the small words here. */
+.fp-post [data-thread-thing] :is(a, button) {
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
 }
 
 .fp-said {
@@ -397,4 +414,18 @@ a.fp-name {
 :is(.fp-page, .fp-sheet) :is(button, a, summary):focus-visible {
   outline: var(--border-width-thick) solid var(--color-ink);
   outline-offset: calc(var(--border-width-thick) * -1);
+}
+
+/* On its side the phone is low: the parts stand beside the place's name, in its one row, and the page has the rest. */
+.disc-root[data-sideways][data-row]:not([data-keyboard]):has(.disc-page[data-up] .fp-page) {
+  --disc-row: 0px;
+}
+
+.disc-root[data-sideways]:has(.disc-page[data-up] .fp-page) .disc-parts {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  right: calc(var(--spacing) * 20);
+  left: calc(var(--spacing) * 36);
+  align-items: center;
+  height: calc(var(--disc-head, 0px) - env(safe-area-inset-top));
 }

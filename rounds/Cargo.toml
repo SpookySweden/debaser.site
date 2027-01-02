@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/rounds-data", "crates/rounds-core", "crates/rounds-net", "crates/rounds-cli", "crates/rounds-web"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+rounds-data = { path = "crates/rounds-data" }
+rounds-core = { path = "crates/rounds-core" }
+rounds-net = { path = "crates/rounds-net" }
+# No "std" here: see the note on top of rounds-core.
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+# float_roundtrip: a number written to a trace is read back as exactly the same number.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+libm = "0.2"
+
+# The page downloads the game: one piece, nothing in it that isn't needed.
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -5,7 +5,7 @@ import { barrGate, barredSrcs, skipIndex, subscribeToBarrs } from '../lib/audio/
 import { clipRepeats } from '../lib/audio/clip-loop';
 import { isProjectSong } from '../lib/audio/project-song';
 import { enqueueTrack } from '../lib/audio/up-next';
-import { OPENING_PLACE, clampVolume, moveOnShelf, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
+import { OPENING_PLACE, clampVolume, moveOnShelf, startIndexFor } from '../lib/audio/format';
 import { followState, isFollowing, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
 import { LOOP_SAMPLE_MS, rememberPlay, type LoopOrigin } from '../lib/audio/loops';
 import { getMusicRepository } from '../lib/audio/repository';
@@ -16,7 +16,7 @@ import { twoBarsHere, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { prepareForAnalysis, reloadingPlainly, willReloadPlainly } from '../lib/watch/audio-tap';
 import { noteHistory } from '../lib/recommender/history';
 import { radioState } from '../lib/audio/radio';
-import { barEnd, noteBarRanOut } from '../lib/watch/up-next-bar';
+import { barEnd, besideOnShelf, noteBarRanOut } from '../lib/watch/up-next-bar';
 import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 import { notePlay } from '../lib/history/plays';
 import { autoplayEndNote, createListenCounter, keptSrc, remembersPlay, stopsAtEnd, tellsOwnRoom, type ListenCounter } from '../lib/profile/autoplay';
@@ -99,8 +99,11 @@ export type MusicPlayerValue = {
    * the shelf's switch - and what it is persisted as - is untouched.
    */
   play: (track: AudioTrack, origin?: PlayOrigin, start?: PlayStart) => void;
-  /** Plays the first of these and queues the rest straight after it, in order (a WEB audiobook's chapters). */
-  playList: (tracks: AudioTrack[], origin?: PlayOrigin) => void;
+  /**
+   * Plays the first of these and queues the rest straight after it, in order (a WEB audiobook's chapters). `before`, given: what
+   * stands above them in the list one sees, and the list is kept to: NEXT and back walk it too, as the end of a song does.
+   */
+  playList: (tracks: AudioTrack[], origin?: PlayOrigin, before?: AudioTrack[]) => void;
   /**
    * Plays or pauses *for the queue follower*, without counting as the reader taking the controls.
    *
@@ -538,6 +541,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const ownRef = useRef<OwnRoomBinding | null>(null);
   /** The files of the list last pressed as one (`playList`), in its order; empty for one thing. */
   const pressedList = useRef<string[]>([]);
+  /** That list is kept to by NEXT and back as well (`playList`'s `before`). */
+  const listHolds = useRef(false);
   /** The file that was last handed over (`assign`): `handedOver` outlives its song when the shelf walks on from it. */
   const handedSrc = useRef<string | null>(null);
   const [allowedSrc, setAllowedSrc] = useState<string | null>(null);
@@ -980,6 +985,16 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     return 'song';
   }, [chosen, index, queue]);
 
+  /** NEXT's place and back's, from the one that is on: the list's own where one is kept to, else the shelf's. */
+  const beside = useCallback(
+    (way: 1 | -1) => {
+      const shelf = queue.map((one) => one.src);
+      const held = listHolds.current ? pressedList.current : null;
+      return (current: number) => besideOnShelf(shelf, current, held, way);
+    },
+    [queue],
+  );
+
   const enqueue = useCallback((wanted: AudioTrack, where: 'end' | 'next') => {
     noteBarRanOut(null);
     // While you host a room your up-next is its queue.
@@ -1179,16 +1194,16 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       'nexttrack',
       mine(() => {
         const took = playUpNext();
-        if (took === 'none') setIndex((current) => nextIndex(current, queue.length));
+        if (took === 'none') setIndex(beside(1));
         else if (took === 'other') setPlaying(false);
       }),
     );
     navigator.mediaSession.setActionHandler(
       'previoustrack',
-      mine(() => setIndex((current) => previousIndex(current, queue.length))),
+      mine(() => setIndex(beside(-1))),
     );
     // `roomChannel`: these keys are taken back when the room's song lets go of them (its own effect, further down).
-  }, [playUpNext, playing, queue.length, track, touchAutoplayed, roomChannel]);
+  }, [beside, playUpNext, playing, track, touchAutoplayed, roomChannel]);
 
 
   const bindRoom = useCallback((binding: RoomBinding | null) => {
@@ -1283,9 +1298,9 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     setAllowedSrc(null);
     const took = playUpNext();
     // From the empty bar, NEXT lands on where the shelf stands rather than the one after it.
-    if (took === 'none') setIndex(chosen ? (current) => nextIndex(current, queue.length) : index);
+    if (took === 'none') setIndex(chosen ? beside(1) : index);
     else if (took === 'other') setPlaying(false);
-  }, [chosen, hostingRoom, index, playUpNext, queue]);
+  }, [beside, chosen, hostingRoom, index, playUpNext, queue]);
 
   const previous = useCallback(() => {
     setError(null);
@@ -1297,8 +1312,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     pendingStart.current = null;
     stopFollowing('');
     setAllowedSrc(null);
-    setIndex(chosen ? (current) => previousIndex(current, queue.length) : index);
-  }, [chosen, hostingRoom, index, queue]);
+    setIndex(chosen ? beside(-1) : index);
+  }, [beside, chosen, hostingRoom, index, queue]);
 
   const playAt = useCallback(
     (target: number) => {
@@ -1333,9 +1348,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * audiobook's later chapters. Pressed as one list, it plays through to its own end (`pressedList`, `barEnd`).
    */
   const startTracks = useCallback(
-    (wanted: AudioTrack, rest: AudioTrack[], origin?: PlayOrigin, start?: PlayStart) => {
+    (wanted: AudioTrack, rest: AudioTrack[], origin?: PlayOrigin, start?: PlayStart, before?: AudioTrack[]) => {
       if (start?.follow !== true) stopFollowing('');
-      pressedList.current = rest.length === 0 ? [] : [wanted, ...rest].map((one) => one.src);
+      const above = before ?? [];
+      pressedList.current = rest.length === 0 && before === undefined ? [] : [...above, wanted, ...rest].map((one) => one.src);
+      listHolds.current = before !== undefined;
 
       // A song pressed again is asked about again, if it is barred: the allowance was for one play.
       setAllowedSrc(null);
@@ -1366,7 +1383,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       setOwnLoop(ownRepeatFor(wanted));
 
       const missing: AudioTrack[] = [];
-      for (const entry of [wanted, ...rest]) {
+      for (const entry of [...above, wanted, ...rest]) {
         if (!queue.some((held) => held.src === entry.src) && !missing.some((held) => held.src === entry.src)) missing.push(entry);
       }
       const nextQueue = missing.length === 0 ? queue : [...queue, ...missing];
@@ -1392,14 +1409,14 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   );
 
   const playList = useCallback(
-    (tracks: AudioTrack[], origin?: PlayOrigin) => {
+    (tracks: AudioTrack[], origin?: PlayOrigin, before?: AudioTrack[]) => {
       const [first, ...rest] = tracks;
       if (first === undefined) return;
       if (hostingRoom() && !isProjectSong(first.src)) {
         roomRef.current?.onPlay(tracks);
         return;
       }
-      startTracks(first, rest, origin);
+      startTracks(first, rest, origin, undefined, before);
     },
     [hostingRoom, startTracks],
   );
@@ -1597,14 +1614,14 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     if (took === 'other') setPlaying(false);
     if (took !== 'none') return;
 
-    const target = skipIndex(index, queue.length);
-    if (target === null) {
+    const target = listHolds.current ? beside(1)(index) : skipIndex(index, queue.length);
+    if (target === null || target === index) {
       setPlaying(false);
       return;
     }
 
     setIndex(target);
-  }, [index, playUpNext, queue.length]);
+  }, [beside, index, playUpNext, queue.length]);
 
   const setVolume = useCallback((value: number) => setVolumeState(clampVolume(value)), []);
   // Muted from DEVICES or let go: the element is told at once, as the track's own effect tells it on every load.

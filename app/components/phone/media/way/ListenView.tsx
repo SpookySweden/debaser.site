@@ -81,8 +81,8 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
   }, []);
   const { turn, aim } = useTurns(top, PARTS, part, put);
   const show = (sound: Sound) => setOpen({ sound });
-  // (A song opened gives way to the one after it, as the player does.)
-  const shown = open === null ? null : open.sound?.kind === 'song' && hearing.on !== null && hearing.coming === null && hearing.none !== open.sound.id ? hearing.on : open.sound;
+  // (What is opened gives way to the one after it, as in the player: what is on is what one sees, unless another was touched and comes.)
+  const shown = open === null ? null : open.sound !== null && (hearing.onId === open.sound.id || hearing.coming === open.sound.id || hearing.none === open.sound.id) ? open.sound : hearing.on;
   return (
     <div ref={top} className="way way-listen" data-hears={player.track !== undefined || undefined}>
       <nav className="way-parts" aria-label="What to hear">
@@ -97,7 +97,7 @@ export default function ListenView({ chosen, onDoors, hearing, goes }: { hearing
       </div>
       <Sideways slides={list} within=".disc-page" but={NOT_THE_LIST} aim={aim} />
       {finding ? <FindListen part={part} today={today} hearing={hearing} play={play} onPressed={show} /> : null}
-      {open !== null ? <HearingNow sound={shown} hearing={hearing} onSound={show} /> : null}
+      {open !== null ? <HearingNow sound={shown} hearing={hearing} /> : null}
       {video !== null ? <Showing now={video.now} among={video.among} today={today} onChange={(next) => play(next, video.among)} onWord={null} /> : null}
       {open === null && video === null ? <NowLine hearing={hearing} onOpen={() => setOpen({ sound: hearing.on ?? keptNow().heard.find((each) => each.thing.id === hearing.onId)?.thing ?? null })} /> : null}
       <DiscFoot

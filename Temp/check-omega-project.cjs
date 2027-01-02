@@ -4,7 +4,7 @@
  *   npx tsc app/lib/projects/debaser.ts app/lib/projects/omega.ts app/lib/watch/links.ts app/lib/project-space/rules.ts app/components/projects/OmegaProjectBody.tsx app/components/projects/OmegaReferenceBody.tsx app/components/projects/OmegaLinksBody.tsx --rootDir app --outDir Temp/omega-project-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-omega-project.cjs
  *
- *   1. PROJECTS lists DEBASER, then CYCLICAL OMEGA with its line;
+ *   1. PROJECTS lists DEBASER, then CYCLICAL OMEGA with its line, then BEDROCK HORIZONS;
  *   2. the four videos, in order, each with its title, maker, length and what to look at, each a video the queue takes,
  *      and each ONE LINE of the data file (adding a video is one line);
  *   3. the reading link;
@@ -25,7 +25,7 @@ const { queueRefusal, youtubeIdOf } = require('./omega-project-out/lib/watch/lin
 const { RESERVED_ADDRESSES, isProjectAddress, projectAddress } = require('./omega-project-out/lib/project-space/rules.js');
 
 // 1. The row.
-assert.deepEqual(ARCHIVE_PROJECTS.map((project) => project.id), ['debaser', 'cyclical-omega']);
+assert.deepEqual(ARCHIVE_PROJECTS.map((project) => project.id), ['debaser', 'cyclical-omega', 'bedrock-horizons']);
 assert.equal(CYCLICAL_OMEGA_PROJECT.title, 'CYCLICAL OMEGA');
 assert.equal(CYCLICAL_OMEGA_PROJECT.summary, 'The universe behind the site. What we look at while we build it.');
 assert.equal(CYCLICAL_OMEGA_PROJECT.href, '/projects/cyclical-omega');

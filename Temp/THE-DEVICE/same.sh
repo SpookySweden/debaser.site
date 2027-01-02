@@ -1,0 +1,6 @@
+# Main's own files beside today's, and the one ride with each (same.cjs).
+set -e
+git fetch -q --depth 1 origin main
+mkdir -p Temp/main-files
+for f in cyclical/dive starfieldplus/draw-behind starfieldplus/state; do git show FETCH_HEAD:app/lib/backdrops/$f.ts > Temp/main-files/$(basename $f).ts; done
+node Temp/THE-DEVICE/same.cjs --main Temp/main-files

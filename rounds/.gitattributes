@@ -1,0 +1,3 @@
+# Rust sources and the files it checks are the same on every computer.
+* text=auto eol=lf
+*.wasm binary

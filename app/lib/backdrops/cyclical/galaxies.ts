@@ -5,6 +5,8 @@ import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, 
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
+import { inLine } from './through';
+import { THROUGH } from './through-switch';
 import { buildSteps, finishBuild, homeAhead, homeBuilt, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
@@ -55,7 +57,9 @@ export function isHomePatch(c: number, r: number): boolean {
 /** The galaxy in patch (`c`, `r`) of cycle `n` of universe `u`. */
 export function patchSeed(u: number, n: number, c: number, r: number): number {
   if (isHomePatch(c, r)) return HOME_SEED;
-  const seed = hash(CYCLICAL_SEED, 12, u, n, c, r);
+  const own = hash(CYCLICAL_SEED, 12, u, n, c, r);
+  // (ANOTHER LINE OF CAUSES, `through.ts`: in everybody's line its own.)
+  const seed = THROUGH.line === 0 ? own : inLine(THROUGH.line, u, n, own);
   return seed === HOME_SEED ? seed + 1 : seed;
 }
 

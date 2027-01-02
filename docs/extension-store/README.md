@@ -174,6 +174,11 @@ when the user switches it on, notes what they play on a few media sites for thei
 - debaser.site itself (0.9.6, inside the leave above since 0.9.7): the browser applies the request rule above (debaser.site's own requests
   to a site whose sign-in is copied go with no cookies) only where the extension has leave for the page making the request.
 - Optional `history`: asked for only when the user presses IMPORT FROM THIS BROWSER, used once to list site names, and given back at once.
+  And (0.9.10) for YOUR BROWSER'S OWN HISTORY, off until the user presses BRING MY
+  HISTORY and then YES on the extension's own page and allows it in the browser's box: while it is on and debaser.site is open with the user
+  signed in, each visited page's address, title and time (90 days back, then each new one) goes to the user's own HISTORY on their debaser.site
+  account, read by that user alone. Never sign-in, bank or payment pages, home-network addresses or a page's words; keys and mail addresses are
+  cut. The extension keeps none of it. STOP READING IT gives the permission back; DELETE WHAT IT BROUGHT also deletes it on debaser.site.
 - The same optional host permissions, for nine media sites only (YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud and
   three PeerTube servers, https only), asked for only when the user presses YES, NOTE THEM for MEDIA IN ORDINARY TABS (0.9.5). That leave
   is kept apart: those sites are not added to the user's list, are never shown inside BROWSER or given a sign-in copy by it, and the leave
@@ -194,7 +199,9 @@ when the user switches it on, notes what they play on a few media sites for thei
   keeps them on the user's own account for 90 days (read by that user alone; CLEAR deletes them). Held in the extension until then, at
   most 14 days; STOP NOTING forgets them. And (0.9.6), only when the user presses READ WATCH LATER AND HISTORY on debaser.site: each
   video's id, title, channel and length on the user's YouTube Watch Later and watch history, handed to that debaser.site page in the same
-  browser, which keeps them in the browser for a week and never sends them to debaser.site's server.
+  browser, which keeps them in the browser for a week and never sends them to debaser.site's server. And (0.9.10), only while the user has
+  switched YOUR BROWSER'S OWN HISTORY on: the browsing history as described under Optional `history` above, kept on the user's own account until
+  they delete it.
 - Website content: yes, when the user switches it on (since 0.8.2). KEEP OWN EYE'S PAGES is off by default and is turned on only by two
   presses on the extension's own page, after the plain words of what is stored. While on, the visible words of a page the user is
   looking at inside debaser.site's BROWSER are told to that page, which keeps them on the user's own debaser.site account, private to

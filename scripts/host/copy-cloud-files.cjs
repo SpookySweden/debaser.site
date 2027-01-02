@@ -36,8 +36,8 @@ const enc = (name) => name.split('/').map(encodeURIComponent).join('/');
 
 function pcRows() {
   const pw = env('G:\\DEBASER-HOST\\supabase\\.env', 'POSTGRES_PASSWORD');
-  const out = execFileSync(DOCKER, ['exec', '-e', `PGPASSWORD=${pw}`, 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c',
-    "select coalesce(json_agg(json_build_object('b',bucket_id,'n',name,'v',version,'s',(metadata->>'size')::bigint,'e',replace(metadata->>'eTag','\"',''),'t',metadata->>'mimetype','c',metadata->>'cacheControl')),'[]') from storage.objects"], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const out = execFileSync(DOCKER, ['exec', '-e', 'PGPASSWORD', 'supabase-db', 'psql', '-h', 'localhost', '-U', 'supabase_admin', '-d', 'postgres', '-At', '-c',
+    "select coalesce(json_agg(json_build_object('b',bucket_id,'n',name,'v',version,'s',(metadata->>'size')::bigint,'e',replace(metadata->>'eTag','\"',''),'t',metadata->>'mimetype','c',metadata->>'cacheControl')),'[]') from storage.objects"], { env: { ...process.env, PGPASSWORD: pw }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return JSON.parse(out);
 }
 

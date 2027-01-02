@@ -122,6 +122,15 @@ export const TAB_WATCH_WORDS = {
   gone: 'MEDIA IN ORDINARY TABS: ON, BUT THE EXTENSION NO LONGER HAS YOUR BROWSER\'S LEAVE FOR SOME OF THOSE SITES (TAKEN BACK IN THE BROWSER\'S SETTINGS, OR WITH A SITE REMOVED HERE), SO NOTHING IS NOTED ON THEM. [ ASK AGAIN ] ASKS FOR THEM ONCE MORE.',
 };
 
+/** YOUR BROWSER'S OWN HISTORY (0.9.10; SPEC-bring-your-history.md step 3), as the SITES page says it. */
+export const OWN_HISTORY_WORDS = {
+  off: 'YOUR BROWSER\'S OWN HISTORY: OFF. NOTHING OF IT IS READ.',
+  ask: 'WHILE IT IS ON, AND DEBASER.SITE IS OPEN HERE WITH YOU SIGNED IN, EVERY PAGE THIS BROWSER REMEMBERS VISITING (THE LAST 90 DAYS FIRST, THEN EACH NEW ONE) GOES TO YOUR OWN HISTORY ON DEBASER.SITE: ITS ADDRESS, ITS TITLE AND WHEN. IT IS KEPT ON THE SITE\'S SERVER AND IN ITS BACKUPS. ONLY YOUR ACCOUNT CAN READ IT. IT MAY SHAPE WHAT IS SUGGESTED TO YOU. NEVER THE WORDS OF A PAGE, NEVER COOKIES, NEVER A PRIVATE WINDOW, NEVER A SIGN-IN, BANK OR PAYMENT PAGE, NEVER AN ADDRESS ON YOUR OWN NETWORK. KEYS AND CODES ARE CUT OUT OF ADDRESSES; WORDS YOU SEARCHED FOR STAY IN THEM, AND A TITLE IS AS YOUR BROWSER HAS IT, A MAIL\'S SUBJECT TOO. NOTHING LEAVES THIS COMPUTER BEFORE YOU SAY YES.',
+  on: (name, last) => 'YOUR BROWSER\'S OWN HISTORY: ON, AS ' + name + '. ' + (last === null ? 'NOTHING READ YET: OPEN DEBASER.SITE, SIGNED IN.' : 'LAST READ ' + new Date(last).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).toUpperCase() + '.'),
+  gone: 'YOUR BROWSER\'S OWN HISTORY: STOPPED. YOUR BROWSER NO LONGER LETS THE EXTENSION READ IT.',
+  wipe: ' WHAT IT BROUGHT IS STILL TO BE DELETED: OPEN DEBASER.SITE, SIGNED IN AS BEFORE, AND IT IS DONE.',
+};
+
 /** READ WATCH LATER AND HISTORY (0.9.6; SPEC-up-next.md step 9), as the SITES page says it. */
 export const YOUTUBE_WORDS = {
   off: 'YOUTUBE.COM: NOT READ. YOUR YOUTUBE ON DEBASER.SITE CAN LIST YOUR WATCH LATER AND HISTORY ONCE THE EXTENSION MAY READ YOUTUBE.COM.',
@@ -144,6 +153,12 @@ export const KEY_WORDS = {
   copy: "Turns SIGN-IN COPY back on: as BROWSER on debaser.site shows a site you allowed, this browser copies that site's sign-in into a copy it keeps for debaser.site alone, so the page there is signed in as you. The copy is never sent to any other site, never to debaser.site's server, and never touches the original. Sign-in, bank and payment pages are never copied.",
   copyStop: 'Stops SIGN-IN COPY and takes every copy away at once: sites shown inside BROWSER are then signed in only where they let their own sign-in work inside another site. Your sign-ins in ordinary tabs are not touched.',
   addGroup: 'Adds every site this company signs you in across, in one press, so its sign-in works here. Nothing asks unless your browser withholds the extension\'s leave for every site (its site access setting); then it asks in its own box.',
+  ownHistory: 'Shows exactly what would be read and where it would go. Nothing is read and nothing is asked until you say yes on the next press.',
+  ownHistoryYes: 'Turns it on, in this browser only. Your browser then asks, in its own box, whether the extension may read its history. Say no there and it stays off.',
+  ownHistoryNo: 'Leaves it off. Nothing is read.',
+  ownHistoryStop: 'Stops it at once and gives your browser\'s leave back. What was brought already stays in your HISTORY on debaser.site.',
+  ownHistoryDelete: 'Stops it, and deletes from debaser.site everything this browser brought. It is done by debaser.site the next time it is open here with you signed in; this page says so until then. What came any other way stays.',
+  ownHistoryDeleteYes: 'Press to do it. It can\'t be undone on debaser.site; your browser\'s own history is not touched.',
   tabWatch: 'MEDIA IN ORDINARY TABS: notes what you play for 30 seconds or more on a few media sites in ordinary tabs (address, title, seconds), for your own suggestions on debaser.site. Off until you turn it on here, in two presses. The next press shows exactly what is noted; nothing happens until you say yes.',
   tabWatchYes: 'Turns it on, in this browser only. Nothing asks unless your browser withholds the extension\'s leave for every site (its site access setting); then it asks in its own box. Never the words of a page, never what you type, never cookies, never a private window.',
   tabWatchNo: 'Leaves it off. Nothing is noted.',

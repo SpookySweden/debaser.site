@@ -77,6 +77,13 @@ paths:
   id, title, channel and length; nothing kept by the extension; a page it can't read says so, never an empty list. Its leave (www.youtube.com)
   asked by its own press on the SITES page and kept apart (`unnamed`, as above). A change to it re-runs `scripts/drive-see-youtube.cjs`
   and its mutant `guess` (must fail), and changes /privacy in the same push.
+- YOUR BROWSER'S OWN HISTORY (0.9.10, SPEC-bring-your-history.md step 3; asked for 2026-12-17, to read by itself once switched on): `extension/ownhistory.js` hands debaser.site's top frame each visit's
+  address, title and time, 90 days back and then each new one. Off for everybody, per browser, on only by two presses on the SITES page and
+  the browser's own box (`history`, optional); the site can switch it off, never on. Never a never-list page, a home address or debaser.site;
+  keys cut from addresses by the same rule as `visitAddress`, mail addresses cut from titles. To one account alone, the first that kept a hand-over.
+  The extension stores how far it read, never an address. While HISTORY is paused nothing is taken, and what is visited meanwhile never comes.
+  A change to it re-runs `Temp/check-own-history.cjs` and `scripts/drive-see-ownhistory.cjs` with their mutants (`before`, `never`, `anybody`,
+  `frame`; each must fail), and changes /privacy in the same push.
 - + ROOM in OWN EYE (0.9.6, BROWSER HOOKED IN stage 3; Luke, 2026-11-30: "the media button is basically hidden and obscured ... easily
   adding to a room or queue"): `extension/roomkey.js` draws a key on each big player only in the one frame BROWSER made in that tab (as
   its tools), never on a never-list page or an ordinary tab, when BROWSER's page asks (`room-keys`); a trusted press only says the player's

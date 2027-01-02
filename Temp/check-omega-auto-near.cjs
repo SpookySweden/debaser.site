@@ -124,7 +124,8 @@ const steps = (went) => went.map(([, s]) => s);
   for (let k = 0; k < 20; k += 1) { stay(v, 'world', 0.3, 5); stay(v, 'star', 0.3, 5); }
   assert.equal(v.n.place, 'star', 'the edge between two places is not a place');
   const auto = { detail: 'auto', cell: 4 }; const asks = [{ id: A.AUTO_DOTS }];
-  assert.deepEqual([A.autoDots(asks, auto), A.autoDots([], auto), A.autoDots(asks, { ...auto, cell: 3 }), A.autoDots(asks, { ...auto, cell: 5 }), A.autoDots(asks, { ...auto, detail: 'high' }), A.autoDots(asks, null)], [1, 0, 0, 0, 0, 0], 'a DOT SIZE or a DETAIL picked is kept');
+  assert.deepEqual([A.autoDots(asks, auto), A.autoDots([], auto), A.autoDots(asks, { ...auto, cell: 3 }), A.autoDots(asks, { ...auto, cell: 5 }), A.autoDots(asks, { ...auto, detail: 'medium' }), A.autoDots(asks, { ...auto, detail: 'low' }), A.autoDots(asks, { ...auto, detail: 'high', cell: 3 }), A.autoDots(asks, null)], [1, 0, 0, 0, 0, 0, 0, 0], 'a DOT SIZE or a DETAIL picked is kept');
+  assert.equal(A.autoDots(asks, { ...auto, detail: 'high' }), 1, 'but for HIGH: its dots may go one size larger too (Luke, 2 January 2027)');
   assert.equal(L.of('cyclical/def.ts').CYCLICAL_DEF.defaults.cell, A.COMES, 'DOT SIZE as it comes');
 }
 
@@ -194,7 +195,7 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
   assert.equal(A.autoDots(old, p.v), 1, 'AUTO has the dots at 5');
   Object.assign(p.v, { detail: 'high' }); p.frame();
   assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.ground, p.st.galaxy.gov.night ?? 1], [0, 0, 1], 'HIGH picked: what AUTO let go is back');
-  assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [0, false, 0], 'and the dots are 4 again at once, before the readings say so and after; AUTO picked again starts at 4');
+  assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [1, false, 0], 'and the dots are 4 again as soon as the readings say so, half a second at the most (at once it was until HIGH\'s own dots could grow, 2 January 2027); AUTO picked again starts at 4');
   p.frame(); Object.assign(p.v, { detail: 'auto' }); p.frame(); assert.deepEqual([said(p), O.NEAR_WATCH.dot, A.stepOf(O.NEAR_WATCH)], [false, false, 0], 'nothing AUTO had learnt is left');
   process.env.NIGHT_SKY_TREE = TREE;
   const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); const M = (f) => N.L.of(f);

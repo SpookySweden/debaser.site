@@ -173,7 +173,9 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
 
   claim('fleet.cjs starts `gh` for the sign-in alone, and ends "not known" as not run (exit 2)', () => {
     const fleet = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fleet.cjs'), 'utf8');
-    assert.deepEqual(fleet.match(/spawnSync\('gh', \[[^\]]*\]/g), ["spawnSync('gh', ['auth', 'token']"]);
+    // (The token is asked in one place, scripts/fleet-token.cjs, with a time limit; the waiter starts no gh of its own.)
+    assert.doesNotMatch(fleet, /spawn(Sync)?\('gh'/);
+    assert.deepEqual(fs.readFileSync(path.join(path.dirname(require.resolve(path.join(__dirname, '..', 'scripts', 'fleet-token.cjs'))), 'fleet-token.cjs'), 'utf8').match(/spawn\('gh', \[[^\]]*\]/g), ["spawn('gh', ['auth', 'token']"]);
     assert.match(fleet, /if \(lost\) return giveUp\(/);
     assert.match(fleet, /process\.exitCode = 2/);
     assert.doesNotMatch(fleet.slice(fleet.indexOf('await waitForRun(')), /process\.exit\(|\brefuse\(/, 'nothing exits outright after a fetch');

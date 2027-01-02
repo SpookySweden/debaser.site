@@ -74,7 +74,7 @@ export const VISIBILITIES = Object.keys(VISIBILITY_WORDS) as ProjectVisibility[]
 /* --- addresses ----------------------------------------------------------------------------------------- */
 
 /** The projects written in code (`lib/projects/debaser.ts`) keep their addresses; `new` is kept back for a page of its own. */
-export const RESERVED_ADDRESSES = ['debaser', 'cyclical-omega', 'new'];
+export const RESERVED_ADDRESSES = ['debaser', 'cyclical-omega', 'bedrock-horizons', 'new'];
 
 /** The address a new project gets: from its name, with `-2`, `-3`... where that one is taken or kept back. */
 export function projectAddress(name: string, taken: (slug: string) => boolean): string {

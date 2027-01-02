@@ -1,10 +1,10 @@
 /*
- * Scratch check for THE DOOR's two sketches (app/components/door, app/lib/door), run from the root:
+ * Scratch check for THE DOOR's sketch (app/components/door, app/lib/door), run from the root:
  *   npx tsc app/components/door/DoorStage.tsx app/components/door/DoorHost.tsx app/lib/door/ways.ts app/lib/door/need-name.ts --rootDir app --outDir Temp/door-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks --noCheck
  *   node Temp/check-door.cjs
  *
  * Which ways into the site ask who one is first, how far a page somebody was sent reaches, that nobody meets the door without the
- * word in the address, and what each sketch draws for a stranger and for somebody who is in. How it feels: scripts/drive-door.cjs.
+ * word in the address, and what it draws for a stranger and for somebody who is in. How it feels: scripts/drive-door.cjs.
  */
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -69,6 +69,7 @@ test('MEDIA, a room by its link and signing in are open; the front is the door',
   for (const at of ['/media', '/m/media', '/m/disc/media', '/m/disc/room/x1', '/stream', '/account', '/m/disc/account']) assert.equal(wayOf(at), 'open', at);
   for (const at of ['/', '/forum', '/m/disc', '/m', '/m/disc/forum', '/m/disc/room', '/files', '/m/disc/you', '/mediator']) assert.equal(wayOf(at), 'door', at);
   assert.equal(wayOf('/forum', '?watch=r1'), 'open');
+  assert.equal(wayOf('/forum', '?join=s1'), 'open', "a room's own link");
   assert.equal(wayOf('/forum', '?arcade=1'), 'door');
   assert.equal(wayOf('/forum', '', '#thread-x'), 'peek');
 });
@@ -103,9 +104,9 @@ test('the word belongs to MEDIA, the ROOM and FORUM on their own addresses: it o
   memory.clear();
 });
 
-// From here on somebody has asked for a sketch: each in a store of its own, which reads the address once.
+// From here on somebody has asked for the sketch, by its word or by the second one's, which leads to the same: each in a store of its own.
 for (const which of ['a', 'b']) {
-  test(`sketch ${which}: a stranger meets four steps, one thing to write, and a way for who was here before`, () => {
+  test(`?try=${which}: a stranger meets four steps, one thing to write, and a way for who was here before`, () => {
     for (const key of Object.keys(require.cache)) if (key.startsWith(OUT)) delete require.cache[key];
     window.location.search = `?try=${which}`;
     memory.clear();
@@ -117,6 +118,7 @@ for (const which of ['a', 'b']) {
     assert.match(one, /I HAVE BEEN HERE BEFORE/);
     fresh.walk({ name: ' mara ', step: 'face' });
     assert.match(draw('/m/disc', Stage), /PICK YOUR FACE/);
+    assert.equal(JSON.parse(memory.get('debaser.door.try.v2')).which, 'a');
     fresh.walk({ step: 'song' });
     assert.match(draw('/m/disc', Stage), /PICK YOUR SONG/);
     fresh.walk({ step: 'key' });
@@ -137,6 +139,23 @@ for (const which of ['a', 'b']) {
 
 /** Somebody reading a page, asked for a name by what they did there. */
 async function asked() {
+  const { lookUpSongs, READY } = require(path.join(OUT, 'lib', 'door', 'lookup.js'));
+  const { SHELF } = require(path.join(OUT, 'lib', 'door', 'shelf.js'));
+  const answers = async (fetched, words) => {
+    global.fetch = fetched;
+    return lookUpSongs(words);
+  };
+  const never = () => { throw new Error('asked'); };
+  const json = (value) => async () => ({ ok: true, json: async () => value });
+  const [first, down, refused, none, some] = [await answers(never, READY), await answers(async () => { throw new Error('no net'); }, 'x y'), await answers(async () => ({ ok: false, status: 503 }), 'x y'), await answers(json({ results: [] }), 'x y'), await answers(json({ results: [{ trackName: 'T', artistName: 'A', previewUrl: 'p', artworkUrl100: 'c' }] }), 'x y')];
+  test('songs lie ready with no search asked; a search that is down or finds nothing leaves the shelf, and says so', () => {
+    assert.ok(SHELF.length >= 6 && SHELF.every((song) => song.hear.startsWith('https://upload.wikimedia.org/') && song.hear.endsWith('.mp3')));
+    assert.equal(first.things.length, SHELF.length);
+    assert.equal(first.note, undefined);
+    for (const each of [down, refused, none]) assert.ok(each.things.length === SHELF.length && each.note.length > 0);
+    assert.match(none.note, /Nothing found/);
+    assert.ok(some.things.length === 1 && some.note === undefined);
+  });
   for (const key of Object.keys(require.cache)) if (key.startsWith(OUT)) delete require.cache[key];
   window.location = { pathname: '/m/disc/thread/x', search: '?try=a' };
   memory.clear();
@@ -147,11 +166,11 @@ async function asked() {
   const go = (href) => went.push(href);
   const said = [];
   const press = () => needName('ANSWER', { named: false, go }).then((yes) => said.push(yes));
-  const first = press();
+  const pressed = press();
   const up = draw('/m/disc/thread/x', Stage);
   const back = /NOT NOW/.test(up) && /Then: (<!-- -->)?ANSWER/.test(up);
   store.answerWho(false);
-  await first;
+  await pressed;
   const second = press();
   store.walk({ name: 'mara' });
   store.comeIn();

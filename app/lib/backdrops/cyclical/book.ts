@@ -94,6 +94,8 @@ export type Book = {
   readonly metal: Uint8Array;
   readonly years: Float64Array;
   readonly marks: Uint8Array;
+  /** Which rule decided its end (`sun-fate.ts` WHY). */
+  readonly why: Uint8Array;
 };
 export const NEVER = 2e9;
 
@@ -198,6 +200,7 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   const yearsBy = new Float64Array(n * kinds);
   const endBy = new Uint8Array(n * kinds);
   const marksBy = new Uint8Array(n * kinds);
+  const whyBy = new Uint8Array(n * kinds);
   const waitBy = new Int32Array(n * kinds).fill(NEVER); // from its birth till the pair blows up
   // How ready its gas is to fall together: the more gas the readier, and gas is lumpy.
   const ready = new Float64Array(n);
@@ -220,6 +223,7 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
       massBy[at] = whole(born.mass * 1000);
       yearsBy[at] = whole(born.years / 1000);
       endBy[at] = born.end;
+      whyBy[at] = born.why;
       marksBy[at] = (born.merged ? 1 : 0) + (born.taken === 'partner' ? 2 : born.taken === 'passing' ? 4 : 0);
       if (second === undefined || near === undefined || born.merged) continue;
       const waits = lateWait(massBy[at] / 1000, second, near);
@@ -264,6 +268,7 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   const metal = new Uint8Array(n);
   const years = new Float64Array(n);
   const marks = new Uint8Array(n);
+  const why = new Uint8Array(n);
   const birth = new Int32Array(n).fill(-1); // the number of its birth's line
   const shell = new Int32Array(n).fill(-1); // and of its shell's
   const pushed = new Float64Array(n); // how hard its gas is pushed now (whole)
@@ -328,13 +333,14 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
       while (m < kinds - 1 && has >= ASH.from[m + 1]) m += 1;
       const at = best * kinds + m;
       [metal[best], mass[best], end[best], years[best], marks[best]] = [m, massBy[at], endBy[at], yearsBy[at], marksBy[at]];
+      why[best] = whyBy[at];
       dies[best] = s + lifeBy[at];
       if (waitBy[at] < NEVER) late[best] = s + waitBy[at];
       birth[best] = write(s, 'BORN', best, pushed[best] > RULE.cause ? pusher[best] : -1, { crowd: gas[best] });
     }
     yield;
   }
-  return { lines, from: first, until: last, born, dies, mass, gas, late, end, metal, years, marks };
+  return { lines, from: first, until: last, born, dies, mass, gas, late, end, metal, years, marks, why };
 }
 
 /** The book as `Lives`: one life a place (none where no sun was born). A death past the book's end but inside the cycle is told all the same. */

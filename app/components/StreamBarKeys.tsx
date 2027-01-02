@@ -92,6 +92,12 @@ export function SpeakerKey({
  */
 let preferredLabel: string | null = null;
 
+/** A pick on QUALITY, here or in the phone's room: this player's now, and the next video's that has the same. */
+export function pickQuality(source: QualityControl, choice: { id: string; label: string }) {
+  preferredLabel = choice.id === AUTO_QUALITY ? null : choice.label;
+  source.setQuality(choice.id);
+}
+
 /**
  * Whether a key is on the single bar along the foot, which lies under the dock: its list is then drawn on the page's top
  * layer (AboveAnchor), or the dock covers it. Inside the two-bar foot's `...` panel it is up there already, and has to stay
@@ -178,8 +184,7 @@ export function QualityKey({ source }: { source: QualityControl | null }) {
                 className={`${PLATE_ON_BLACK} text-left`}
                 {...explain(choice.id === AUTO_QUALITY ? 'Lets the player pick the quality for your connection.' : `Plays this video at ${choice.label}.`, 'Only your screen changes.')}
                 onClick={() => {
-                  preferredLabel = choice.id === AUTO_QUALITY ? null : choice.label;
-                  source.setQuality(choice.id);
+                  pickQuality(source, choice);
                   setOpen(false);
                 }}
               >
@@ -212,6 +217,13 @@ let pickedPlay: string | null = null;
 
 function markPicked(play: string | null) {
   pickedPlay = play;
+}
+
+/** A pick on SUBS, here or in the phone's room: it stands for this play, and goes along inside a series. */
+export function pickSubtitle(source: SubtitleControl | null, play: string | null, seriesId: string | null, track: ListedSubtitle | null) {
+  markPicked(play);
+  source?.setSubtitle(track === null ? null : track.id);
+  if (seriesId !== null) carry(seriesId, choiceOf(track), track?.note);
 }
 
 /**
@@ -321,7 +333,14 @@ export function SubsKey({
 
   if (tracks.length === 0) {
     if (burnedIn === null) {
-      return inPlayer && source?.subtitlesKnown !== true ? (
+      // The server's player listed this film's subtitles and there are none: said, so nobody goes looking.
+      if (source?.subtitlesKnown === true)
+        return (
+          <span className="shrink-0" data-watch-subs="none" title="This film has no subtitles" {...explain('This film on the server has no subtitles.')}>
+            SUBS: NONE
+          </span>
+        );
+      return inPlayer ? (
         <span className="shrink-0" data-watch-subs="in-player" title="Subtitles are in the video's own player" {...explain('This video\'s own player switches its subtitles, if this video has them.', 'The site can\'t switch them there, so use the player\'s own controls.')}>
           SUBS: IN THE PLAYER
         </span>
@@ -337,9 +356,7 @@ export function SubsKey({
   const showing = tracks.find((track) => track.id === current) ?? null;
   const name = showing === null ? 'OFF' : `${subtitleName(showing)}${showing.auto ? ' (AUTO)' : ''}${showing.note ? ` ${showing.note}` : ''}`;
   const pick = (track: ListedSubtitle | null) => {
-    markPicked(play);
-    source?.setSubtitle(track === null ? null : track.id);
-    if (seriesId !== null) carry(seriesId, choiceOf(track), track?.note);
+    pickSubtitle(source, play, seriesId, track);
     setOpen(false);
   };
 

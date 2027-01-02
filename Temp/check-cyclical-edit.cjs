@@ -1133,7 +1133,10 @@ const sameNumbers = (a, b, what) => {
   assert.equal((html.match(/data-inspect-hold=""/g) || []).length, 3, '12. HOLD on MASS, SIZE and DENSITY');
   assert.equal((html.match(/data-inspect-as-made=""/g) || []).length, 2, '12. AS MADE on MASS and SIZE');
   assert.equal((html.match(/data-inspect-mark=""/g) || []).length, 4, '12. MASS and SIZE marked, with GRAVITY and ESCAPE (DENSITY held: not)');
-  assert.ok(!/\[ (UNDO|PAUSE|PLAY|COPY|PASTE|NOVA|REMOVE) \]/.test(html), '12. no key with nothing behind it');
+  assert.ok(!/\[ (UNDO|PAUSE|PLAY|COPY|PASTE)/.test(html), '12. no key with nothing behind it');
+  assert.ok(html.includes('data-inspect-does="nova"') && html.includes('data-inspect-does="remove"'), '12. BODY EDITOR B9: BLOW UP and REMOVE, which are rows of its own');
+  const keys = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(read(7), PL), initialTab: 'body', onEdit: noop, onReset: noop, onClose: noop, onUndo: noop, onCopy: noop, copied: 'KORE', undo: 'MASS OF KORE', said: 'KORE COPIED', ahead: 'LEAVES KORE FOR GOOD' }));
+  assert.ok(/<button[^>]*data-inspect-undo=""[^>]*>\[ UNDO \]/.test(keys) && keys.includes('>[ COPY ]<') && /<button[^>]*disabled=""[^>]*data-inspect-paste=""/.test(keys) && keys.includes('KORE COPIED') && keys.includes('IT LEAVES KORE FOR GOOD'), '12. BODY EDITOR B7, B8: UNDO, COPY, a PASTE that does not fit off, what was done and where it goes');
   console.log('12. BODY EDITOR B5: *2 doubles MASS, sums, units and silly numbers; a unit changes the number only; SIZE held: MASS x2 is DENSITY x2; marks and AS MADE on every kind of row; a sun one page, a world three; GONE');
 }
 

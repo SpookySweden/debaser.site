@@ -3,10 +3,10 @@ import { queueTabRequested, queuesRequested } from '../audio/queue-window';
 import { arcadeFocusFromSearch, type ArcadeFocus } from '../games/arcade-window';
 import { letterIdFromSearch } from '../letters/letter-window';
 import { searchRequested } from '../search/site-search';
-import { watchFocusFromSearch } from '../watch/watch-window';
+import { joinAskedFromSearch, watchFocusFromSearch } from '../watch/watch-window';
 import { musicTabAddress } from './music/tabs';
 import { PHONE_ROOT, isPhonePath } from './paths';
-import { phoneRoomAddress } from './rooms';
+import { phoneJoinAddress, phoneRoomAddress } from './rooms';
 
 /**
  * A desktop window opened from an address, and its phone screen (R1201-18's last piece; step 8c onwards). On a computer
@@ -66,8 +66,10 @@ export function isPageAddress(pathname: string): boolean {
 export function phoneWindowAddress(pathname: string, search: string): string | null {
   if (!isPageAddress(pathname) || isPhonePath(pathname)) return null;
   const words = new URLSearchParams(search);
-  // A private room's link (`?join=<secret>`, with or without `?watch=`) and a room not on yet (`?watch=new`) are not on
-  // the phone: the whole address keeps the desktop page, whatever other window it also names, so the room is never lost.
+  // A room's own link (`?join=<secret>`, with or without `?watch=`), before any other window it also names, so the room is never lost.
+  const join = joinAskedFromSearch(search);
+  if (join !== null) return phoneJoinAddress(join);
+  // A room not on yet (`?watch=new`) is not on the phone: the whole address keeps the desktop page, for the same reason.
   if (words.has('join') || words.get('watch') === 'new') return null;
 
   // A letter (step 8c): its own screen, from whatever page the link names (a profile, the board, a message).

@@ -445,7 +445,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       // The side that comes toward us is brighter.
       const toward = pair === null ? -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az)) : (b * f.az - a * f.bz) / Math.max(1e-6, Math.sqrt(a * a + b * b));
       light *= Math.min(1, meal.stars - q);
-      if (rim > 0 && e === 0 && on >= 1) rimDot(at, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, l1, l3);
+      if (rim > 0 && e === 0 && on >= 1) rimDot(at, hole.pull, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, l1, l3);
       // (Coming toward us, a touch hotter to see as well as brighter.)
       const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
       light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
@@ -492,7 +492,7 @@ export function gasInto(hole: Hole, id: number, clock: number, inks: readonly [n
  */
 export const RIM = { from: 4, full: 8, light: 0.9, least: 0.7 };
 export const rimAt = (r: number): number => RIM.light * soft((r - RIM.from) / (RIM.full - RIM.from));
-function rimDot({ x, y, r }: { x: number; y: number; r: number }, ex: number, ey: number, t: number, R: number, light: number, toward: number, away: number, hot: number, feast: number, meal: Meal, l1: number, l3: number): void {
+function rimDot({ x, y, r }: { x: number; y: number; r: number }, pull: Hole['pull'], ex: number, ey: number, t: number, R: number, light: number, toward: number, away: number, hot: number, feast: number, meal: Meal, l1: number, l3: number): void {
   // (Never on the disc, which is laid over it: where it is thinner than a cell it is a cell.)
   const far = Math.max(r * otherOf(t, R), r + RIM.least);
   // (That light set off the other way: what comes toward us goes from it.)
@@ -500,7 +500,12 @@ function rimDot({ x, y, r }: { x: number; y: number; r: number }, ex: number, ey
   const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * from) : 0;
   const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
   const ink = l1 < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
-  putDot(x - ex * far, y - ey * far, -1, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light * (away + (0.5 - 0.5 * from) * (0.5 - 0.5 * from) * (1 - away) * 1.2)), meal.id);
+  // (At the edge of a great dark it goes as the ring does: no bright line is left lying in there.)
+  SPOT.x = x - ex * far;
+  SPOT.y = y - ey * far;
+  if (pull != null) light *= pull(SPOT);
+  if (pull != null && !(light > 0.03)) return;
+  putDot(SPOT.x, SPOT.y, -1, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light * (away + (0.5 - 0.5 * from) * (0.5 - 0.5 * from) * (1 - away) * 1.2)), meal.id);
 }
 
 /** (Off: every star by the long way, for the check.) */
@@ -598,7 +603,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
       y = ey * far;
       const toward = -(-s * (c0 * az + s0 * bz) + c * (c0 * bz - s0 * az));
       light *= Math.min(1, stars - q);
-      if (rim > 0 && e === 0) rimDot(hole, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, from[at], l3);
+      if (rim > 0 && e === 0) rimDot(hole, hole.pull, ex, ey, t, R, light * rim, toward, away, hot, feast, meal, from[at], l3);
       const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
       light *= 1 + ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
       SPOT.x = hole.x + x * r;

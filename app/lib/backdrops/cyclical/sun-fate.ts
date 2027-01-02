@@ -56,6 +56,10 @@ export const END_WORDS: Readonly<Record<End, string>> = {
   6: 'falls in and goes dark',
 };
 
+/** WHICH RULE decided the end: one for each branch of `lifeFrom`, set there and nowhere else, so what is said of a sun (`why.ts`) can't drift from what is done to it. */
+export const WHY = { small: 0, faint: 1, middle: 2, stripped: 3, torn: 4, great: 5, partner: 6, window: 7, ownLight: 8, cleanGreat: 9, cleanVast: 10 } as const;
+export type Why = (typeof WHY)[keyof typeof WHY];
+
 /** How many years a sun of this mass, of gas with these metals, shines. */
 export function yearsOf(mass: number, metals: number): number {
   const z = Math.log10(Math.max(7e-5, Math.min(0.03, metals)));
@@ -83,6 +87,7 @@ export type Life = {
   readonly years: number;
   readonly mass: number;
   readonly end: End;
+  readonly why: Why;
   /** It is two that became one; its skin was taken, by a partner or by one that passed. */
   readonly merged: boolean;
   readonly taken: '' | 'partner' | 'passing';
@@ -112,14 +117,29 @@ export function lifeFrom(b: Born, metals: number): Life {
   const taken = partner ? 'partner' : torn ? 'passing' : '';
   const dusty = metals >= METALS[LINES.dusty];
   let end: End;
-  if (b.mass < LINES.least && !merged) end = END.outlives;
-  else if (mass >= LINES.heavy) {
-    if (mass >= LINES.bares) end = dusty ? END.bare : mass >= LINES.falls ? END.dark : END.blast;
-    else if (LINES.dark.some(([from, to]) => mass >= from && mass < to) && spin < LINES.flung) end = END.dark;
-    else end = taken === 'partner' ? END.bare : END.blast;
-  } else if (taken !== '') end = END.bared;
-  else end = mass < LINES.faint ? END.fades : END.ring;
-  return { years, mass, end, merged, taken };
+  let why: Why;
+  if (b.mass < LINES.least && !merged) {
+    end = END.outlives;
+    why = WHY.small;
+  } else if (mass >= LINES.heavy) {
+    if (mass >= LINES.bares) {
+      end = dusty ? END.bare : mass >= LINES.falls ? END.dark : END.blast;
+      why = dusty ? WHY.ownLight : mass >= LINES.falls ? WHY.cleanVast : WHY.cleanGreat;
+    } else if (LINES.dark.some(([from, to]) => mass >= from && mass < to) && spin < LINES.flung) {
+      end = END.dark;
+      why = WHY.window;
+    } else {
+      end = taken === 'partner' ? END.bare : END.blast;
+      why = taken === 'partner' ? WHY.partner : WHY.great;
+    }
+  } else if (taken !== '') {
+    end = END.bared;
+    why = taken === 'partner' ? WHY.stripped : WHY.torn;
+  } else {
+    end = mass < LINES.faint ? END.fades : END.ring;
+    why = mass < LINES.faint ? WHY.faint : WHY.middle;
+  }
+  return { years, mass, end, why, merged, taken };
 }
 
 /** That life in shares of the cycle. */

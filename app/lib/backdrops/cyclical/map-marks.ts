@@ -114,7 +114,7 @@ const brightness = (v: number): number => 0.3 * (v & 255) + 0.59 * ((v >>> 8) & 
  * A dotted ring round (cx, cy): STARFIELDPLUS's sun ring (`dottedRing`), every dot a cell (`size` 2: a 2 by 2 block). Where the
  * ground round a dot is bright, the cells beside it (not another dot) are set to `dark`, so the ring reads on a bright galaxy.
  */
-function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, dark: number, size = 1): Set<number> {
+export function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, dark: number, size = 1): Set<number> {
   const dots = Math.max(12, Math.min(400, Math.round(r * 3.1)));
   const cells = new Set<number>();
   const half = (size - 1) / 2;

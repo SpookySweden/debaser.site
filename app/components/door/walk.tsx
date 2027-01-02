@@ -125,6 +125,7 @@ const FIELDS: Record<Ask, { label: string; go: string; type: string; mode: 'emai
 export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const asked = ask === null ? null : FIELDS[ask];
+  const name = tidyName(useSketch().draft.name).toUpperCase();
   return (
     <>
       {way === 'new' && asked === null ? <ComesAlong /> : null}
@@ -150,7 +151,7 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
         </form>
       ) : (
         <div className="door-ways">
-          <button type="button" className="door-go" onClick={onDone} data-door-google data-explain="Uses your Google account. Its name is not shown to anybody.">
+          <button type="button" className="door-go" onClick={onDone} data-door-google data-explain="Uses your Google account: nothing new to remember.">
             WITH GOOGLE
           </button>
           <button type="button" className="door-go" onClick={() => setAsk('mail')} data-door-by-mail data-explain="Sends six figures to your e-mail address.">
@@ -163,7 +164,7 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
           ) : null}
         </div>
       )}
-      <p className="door-small">Nobody here sees your address or your Google name.</p>
+      {way === 'new' ? <p className="door-small">On the site you are called {name}.</p> : null}
     </>
   );
 }

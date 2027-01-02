@@ -65,6 +65,12 @@ assert.equal(places.finishedAfter(0.5, null, NOW), null, 'part way: not finished
 assert.equal(places.finishedAfter(1, null, NOW), NOW.toISOString(), 'the last page: finished now');
 assert.equal(places.finishedAfter(0.999, '2026-11-01T00:00:00.000Z', NOW), '2026-11-01T00:00:00.000Z', 'already finished: the first date stays');
 assert.equal(places.finishedAfter(0.3, '2026-11-01T00:00:00.000Z', NOW), null, 'read again from earlier: back in CONTINUE READING');
+// MARK AS READ: a book never opened here has no page, and stands under READ; taken off, it stands nowhere.
+const paper = places.placeFromStored('books:OL9W', places.storedPlace({ cfi: null, page: 0, title: 'On Paper', progress: 0, finishedAt: NOW.toISOString() }, null, NOW));
+assert.equal(paper.title, 'On Paper');
+assert.deepEqual(places.shelves([...found, paper]).read.map((place) => place.title), ['On Paper', 'C']);
+assert.deepEqual(places.shelves([...found, paper]).reading.map((place) => place.title), ['B', 'A'], 'and never under CONTINUE READING');
+assert.equal(places.placeFromStored('books:OL9W', places.storedPlace({ ...paper, finishedAt: null }, paper, NOW)), null);
 console.log('  ok    CONTINUE READING and READ');
 
 /* 3. Your own file --------------------------------------------------------------------------------- */

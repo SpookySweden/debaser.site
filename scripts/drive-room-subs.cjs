@@ -496,8 +496,10 @@ async function standIns(context) {
       await page.waitForSelector(`${BAR} [data-room-server-bar]`, { timeout: 20000 });
       await frameOf(page, 23).evaluate(() => window.__start());
       await filmUntil(page, 23, 'no subtitles: the bar still goes', (now) => now.bar === false);
-      assert.equal(await page.locator(`${BAR} [data-watch-subs]`).count(), 0, 'no key and no pointer');
-      pass('a film with no subtitles: no key, no pointer, the server bar hidden');
+      await page.waitForSelector(`${BAR} [data-watch-subs="none"]`, { timeout: 20000 });
+      assert.equal((await page.locator(`${BAR} [data-watch-subs]`).first().textContent()).trim(), 'SUBS: NONE');
+      assert.equal(await page.locator(`${BAR} [data-watch-subs] button`).count(), 0, 'nothing to press');
+      pass('a film with no subtitles: the bar says so, the server bar hidden');
 
       await putOn(page, server(25));
       await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });

@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { backdropCard, subscribeToBackdropCard } from '../../lib/backdrops/card';
 import type { Card } from '../../lib/backdrops/cyclical/edit-model';
-import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, editAction } from '../../lib/backdrops/cyclical/edit-words';
+import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, editAction, tryAction } from '../../lib/backdrops/cyclical/edit-words';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import InspectCard from './InspectCard';
 
 /** What CYCLICAL OMEGA's `Engine.card` sends (`edit-live.ts`'s `EditCard`). */
-type Sent = { card: Card; follow: boolean; undo?: string; said?: string; copied?: string; fits?: boolean };
+type Sent = { card: Card; follow: boolean; ahead?: string; undo?: string; said?: string; copied?: string; fits?: boolean };
 
 const isSent = (value: unknown): value is Sent => typeof value === 'object' && value !== null && 'card' in value && 'follow' in value;
 
@@ -118,7 +118,7 @@ export default function OmegaInspect() {
   }, [shown]);
 
   if (!isSent(sent)) return null;
-  const { card, follow, undo, said, copied, fits } = sent;
+  const { card, follow, ahead, undo, said, copied, fits } = sent;
 
   const grab = (event: ReactPointerEvent<HTMLElement>) => {
     const box = holder.current;
@@ -158,6 +158,9 @@ export default function OmegaInspect() {
         card={card}
         onEdit={(key, value) => fireBackdropAction('cyclical', editAction(card.id, key, value))}
         onReset={() => fireBackdropAction('cyclical', EDIT_RESET)}
+        ahead={ahead}
+        onTry={(key, value) => fireBackdropAction('cyclical', tryAction(card.id, key, value))}
+        onLet={() => fireBackdropAction('cyclical', EDIT_LET)}
         undo={undo}
         said={said}
         onUndo={() => fireBackdropAction('cyclical', EDIT_UNDO)}

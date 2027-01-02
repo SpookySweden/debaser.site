@@ -204,12 +204,18 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
   const covered = lying.fresh.filter((each) => visit.settled.fresh.includes(each.id) && wantedHere(each));
   const here = accounts.filter((each) => each.id !== me && !isSiteAccount(each.id) && presence.statusFor(each.id) === 'online');
 
+  /** A pinned post that lies short is whole for who goes to it. */
+  const unfold = (id: string) => {
+    if (forum.pinForThread(id) !== undefined) changeVisit((old) => (old.whole.includes(id) ? {} : { whole: [...old.whole, id] }));
+  };
   const answerTo = (thread: ForumThread, one?: ForumComment) => {
     setTo((old) => ({ ...old, [thread.id]: one }));
+    unfold(thread.id);
     glideToField(thread.id);
   };
   /** To a post wherever it lies, also among the folded ones. */
   const show = (id: string) => {
+    unfold(id);
     const at = before.findIndex((each) => each.id === id);
     // With a few after it, so that it can come up to the head.
     if (at >= visit.open) changeVisit(() => ({ open: at + 5 }));
@@ -224,6 +230,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
       me={me}
       now={now}
       whole={visit.whole.includes(each.id)}
+      alone={each.id === postId}
       waits={lying.on.includes(each.id)}
       pinned={pinned(each)}
       onReach={(what) => setSheet({ kind: 'more', ...what })}
@@ -240,7 +247,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
   return (
     <PhoneLinks className="fp-page">
       {forum.loadError !== null ? <p className="fp-small">{forum.loadError}</p> : null}
-      {postId === undefined ? (
+      {postId === undefined && tags.length === 0 ? (
         <section className="fp-cover" aria-label="What is new">
           {here.length > 0 ? <p className="fp-small">HERE NOW: {here.map((each) => each.displayName).join(', ')}</p> : null}
           <p className="fp-small">{covered.length > 0 ? `${covered.length} NEW SINCE YOU WERE HERE` : Object.keys(visit.settled.marks).length === 0 ? 'THE NEWEST FIRST, DOWN TO THE VERY FIRST POST.' : 'NOTHING NEW SINCE YOU WERE HERE.'}</p>
@@ -260,7 +267,7 @@ export default function ForumOnePage({ postId }: { postId?: string }) {
       ) : null}
       {tags.length > 0 ? (
         <button type="button" className="fp-line" onClick={() => router.replace(pathname, { scroll: false })} data-explain="Shows every post again.">
-          ONLY #{tags.join(' #')}. SHOW ALL ×
+          {fresh.length + before.length} WITH #{tags.join(' #')}. SHOW ALL ×
         </button>
       ) : null}
       {address?.kind === 'comment' && answer === null && forum.ready ? <p className="fp-small">THAT ANSWER IS NOT HERE ANY MORE.</p> : null}

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import DiscShell from '../../../components/disc/DiscShell';
-import { SIDES, spotOf } from '../../../lib/disc/places';
+import { nameOf, SIDES, spotOf } from '../../../lib/disc/places';
 import '../disc.css';
 
 /**
@@ -20,7 +20,7 @@ async function read({ params, searchParams }: Asked): Promise<{ path: string; se
 export async function generateMetadata(asked: Asked): Promise<Metadata> {
   const { path, search } = await read(asked);
   const spot = spotOf(path, search);
-  return { title: `${spot === null ? 'THE DISC' : SIDES[spot.side][spot.place].label} | DEBASER`, robots: { index: false } };
+  return { title: `${spot === null ? 'THE DISC' : nameOf(SIDES[spot.side][spot.place], path)} | DEBASER`, robots: { index: false } };
 }
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };

@@ -21,13 +21,15 @@ import { EVEN_WHEEL, rollMoment, wheelAsked, wheelTime } from '../../lib/backdro
 import { LOOK_BACK, lookBackAsked } from '../../lib/backdrops/look-back-key';
 import { PACE, paceAsked, TURNS } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { ONE_TIME, oneTimeAsked } from '../../lib/backdrops/starfieldplus/world-pace';
-import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
+import { OLD_HOLES, OLD_WORDS, oldHolesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/one-hole-switch';
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
-import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
+import { fetchTables, leaper, tablesAhead, tablesHere, tableGiver, tablesMade, trueMapHere, trueMapWords, trueMapRuns } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
 import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
+import { throughBlack, throughHeard, throughHere } from '../../lib/backdrops/through-here';
+import { THROUGH } from '../../lib/backdrops/cyclical/through-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
-import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { backdropMeters, backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -139,7 +141,7 @@ const drawnHere = new WeakSet<HTMLCanvasElement>();
  */
 function Running<State>({ engine, still, stage, onPage, restart }: { engine: Engine<State>; still: boolean; stage: boolean; onPage: boolean; restart: (onPage: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  /** THE TRUE MAP, by `?truemap=1`: its tables have been asked for (the world is made after that; nobody else waits). */
+  /** THE TRUE MAP: this universe's table has been asked for (the world is made after that; nobody else waits). */
   const [tabled, setTabled] = useState(false);
 
   useEffect(() => {
@@ -151,8 +153,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       void fetchTables().then(() => void (gone || setTabled(true)));
       return () => void (gone = true);
     }
-    // THE ONE CENTRE, by `?ending=1`: the tab is pinned to a moment just before the turn.
+    // THE ENDING, by `?ending=1` (the new black holes with it): the tab is pinned to a moment just before the turn.
     const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
+    // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
+    const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
     // FLUID's world on a thread of its own where the browser can (PERF 1b: `../../lib/backdrops/backdrop.worker.ts`): this
     // keeps the clock, the pointer and the windows and sends them over; the thread steps, colours and draws. Not for a
     // settled still frame, and not once a thread has failed here: then the engine runs on the page, as it always did.
@@ -268,9 +272,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
     // EVERY SPECK A SUN, by `?suns=1`, the same way.
     if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
-    // ONE BLACK HOLE, by `?holes=1`, the same way.
-    if (engine.id === 'cyclical' && holesAsked(window.location.search)) ONE_HOLE.on = true;
-    const byHoles = engine.id === 'cyclical' && ONE_HOLE.on;
+    // ONE BLACK HOLE: on for everybody; for a week the old ones by `?holes=0`, for that tab.
+    if (engine.id === 'cyclical' && oldHolesAsked(window.location.search)) OLD_HOLES.tab = true;
+    const byHoles = engine.id === 'cyclical' && !OLD_HOLES.tab;
+    ONE_HOLE.on = byHoles;
+    const oldHoles = engine.id === 'cyclical' && OLD_HOLES.tab;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -278,6 +284,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
+      if (words === '') {
+        line?.remove();
+        line = null;
+        return;
+      }
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
@@ -312,6 +323,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         // (THE SHARED PACE: its list, as the sky's thread has it, for the corner's hour.)
         if (reply.turns !== undefined) TURNS.list = reply.turns;
+        if (reply.made !== undefined) tablesMade(reply.made);
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -335,7 +347,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by } } : {}) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(even ? { wheel: true } : {}), ...(LOOK_BACK.on ? { lookback: true } : {}), ...(ONE_TIME.on && engine.id === 'cyclical' ? { onetime: true } : {}), ...(PACE.on && engine.id === 'cyclical' ? { pace: true } : {}), ...(SUNS.on && engine.id === 'cyclical' ? { suns: true } : {}), ...(byHoles ? { holes: true } : {}), ...(byEnding ? { ending: { pin: PINNED.by } } : {}), ...(byThrough ? { through: { line: THROUGH.line, black: throughBlack(), pin: PINNED.by } } : {}), ...(byTable ? { truemap: { files: tablesHere(), pin: PINNED.by, running: trueMapRuns() } } : {}) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -406,10 +418,29 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     build();
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
-    // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : [])].join(' · · · ');
-    if (byTable || byHoles || byEnding) landLine(cornerWords());
-    const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
+    // (All that are asked for, each on a line of its own here, so that two who add one don't meet.)
+    const cornerLine = () => {
+      const words = [
+        byTable ? trueMapWords() : '',
+        oldHoles ? OLD_WORDS : '',
+        byEnding ? ENDING_WORDS : '',
+        byThrough ? throughHeard(backdropMeters(), thread !== null) : '',
+      ].filter((line) => line !== '');
+      // (THE CROSSING's goes once one is home.)
+      if (words.length > 0 || byThrough) landLine(words.join(' · · · '));
+    };
+    cornerLine();
+    // (And the next universe's table, asked for while this one runs, goes to the thread as it comes. The page's own engine has it from the same hand that took it.)
+    const tables = tableGiver(thread === null ? null : (file, again) => tell({ type: 'table', file, again, running: trueMapRuns() }));
+    const trueTimer = byTable ? setInterval(() => {
+      tablesAhead();
+      tables.give();
+      cornerLine();
+    }, 2000) : null;
+    // (THE CROSSING: the page's clock goes by what the sky says of it.)
+    const throughTimer = byThrough ? setInterval(cornerLine, 200) : null;
+    /** SANDBOX gone to another universe: its table first, if it can be here within a second. */
+    const leaps = byTable ? leaper(tables, (action) => act(action, undefined, true)) : null;
 
     // A press counts on the bare background: the desk round the site window, or (on a stage) the surround of a fullscreen picture.
     const onBare = (target: EventTarget | null) =>
@@ -441,7 +472,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       busyUntil = performance.now() + BUSY_AFTER_MS;
     };
     /** `at`: when the wheel was rolled (EVEN WHEEL). */
-    const act = (action: string, at?: number) => {
+    const act = (action: string, at?: number, leapt = false) => {
+      if (!leapt && leaps?.take(action) === true) return;
       if (thread !== null) {
         // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
         // thread of its own): one key, one file. A copy sent no shot makes no picture.
@@ -552,7 +584,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           waiting = null;
           const was = values;
           values = drawnValues(engine.id);
-          if ((byTable || byEnding) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+          if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
           // (Only what it is seen through: the same world looked at another way, never made again.)
           const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
           if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
@@ -660,7 +692,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       values = drawnValues(engine.id);
-      if ((byTable || byEnding) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
+      if ((byTable || byEnding || byThrough) && typeof values.minutes === 'number') keepPin(values.minutes, Date.now());
       retheme();
       // A new grain size is a new grid: the world starts again at it.
       const wanted = cellNow();
@@ -786,6 +818,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       setBackdropMeters([]);
       line?.remove();
       if (trueTimer !== null) clearInterval(trueTimer);
+      if (throughTimer !== null) clearInterval(throughTimer);
+      leaps?.stop();
       if (hourly !== null) {
         clearInterval(hourly);
         setPictureAt(null);

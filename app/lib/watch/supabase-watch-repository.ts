@@ -700,7 +700,8 @@ class SupabaseWatchRepository implements WatchRepository {
 
   async joinByLink(secret: string): Promise<string | null> {
     const { data, error } = await requireClient().rpc('watch_join_link', { link: secret });
-    if (error) return null;
+    // Only an answer says a link is dead: a request that failed says nothing about it.
+    if (error) throw refused(error, 'THE ROOM COULD NOT BE REACHED.');
     return typeof data === 'string' ? data : null;
   }
 

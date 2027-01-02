@@ -617,6 +617,8 @@ const PARTS = {
   async ways(browser) {
     const { page, swipe, say, go } = await phone(browser);
     await go('/m/disc');
+    // (MEDIA's own first view has no parts in its head: the list, which has, is what turns here.)
+    await page.evaluate(() => window.sessionStorage.setItem('debaser.media.try', 'off'));
     await swipe([195, 440], [195, 150], 220);
     ok('a pull up at the top of the record opens it', (await until(async () => (await say.near()) === 'open')) === true && (await say.address()) === '/m/disc/media', await say.address());
     await sleep(900);
