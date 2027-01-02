@@ -34,8 +34,7 @@ const S = new Float64Array(9);
 /** How far each of the eight dots has gone, at every moment; false: one of them is not in the file. */
 function cornersOf({ side, which }: Table, x: number, y: number, z: number, to: Int32Array): boolean {
   for (let c = 0; c < 8; c += 1) {
-    const [X, Y, Z] = [x + (c & 1), y + ((c >> 1) & 1), z + (c >> 2)];
-    if (X < 0 || Y < 0 || Z < 0 || X >= side || Y >= side || Z >= side) return false;
+    const [X, Y, Z] = [(x + (c & 1)) % side, (y + ((c >> 1) & 1)) % side, (z + (c >> 2)) % side];
     to[c] = which[(Z * side + Y) * side + X];
     if (to[c] < 0) return false;
   }
@@ -82,12 +81,17 @@ function foldsAt({ side, unit, gone, grow }: Table): { first: number; second: nu
   return { first: folds[0], second: folds[1] };
 }
 
-/** What a galaxy is by its place: 2 a knot's, 1 a thread's, 0 a hollow's; when it lights and how long it burns (shares of the cycle; Infinity: it never lights). THE MAP'S OWN LAW (`rails.ts` `evenRailsOf`, `block-life.ts`), asked for one alone. `first`, `second`: in the map's own growths. */
+/**
+ * The cloth's own growths in the map's: so many times the one is the other, for the first fold and for the second. Set (TAMED) so that among all galaxies there are as many of the knots, of the threads and of the hollows as the map has (11, 40 and 49 in 100 of universe
+ * 674): nobody can tell by their kinds where its sheet ends. One by one they need not agree, and don't: the map folds flat and the cloth in space. Where a galaxy is one of the map's own, the map's word holds and nobody asks here.
+ */
+export const FOLDS = { first: 1.18, second: 2.35 };
+/** What a galaxy is by its place: 2 a knot's, 1 a thread's, 0 a hollow's; when it lights and how long it burns (shares of the cycle; Infinity: it never lights). THE MAP'S OWN LAW (`rails.ts` `evenRailsOf`, `block-life.ts`), asked for one alone. `first`, `second`: as its `Grain` has them. */
 export type Life = { kind: 0 | 1 | 2; ignite: number; tau: number };
 export function lifeOf(address: Address, first: number, second: number, burn: number): Life {
-  const [one, two] = [timeOfGrowth(first) + LAG, timeOfGrowth(second) + LAG];
+  const [one, two] = [timeOfGrowth(first * FOLDS.first) + LAG, timeOfGrowth(second * FOLDS.second) + LAG];
   const [r, long] = [shareAt(address, 5), shareAt(address, 6)];
-  const kind = second <= KNOT_GROWTH ? 2 : first <= THREAD_GROWTH ? 1 : 0;
+  const kind = second * FOLDS.second <= KNOT_GROWTH ? 2 : first * FOLDS.first <= THREAD_GROWTH ? 1 : 0;
   if (two <= STILL_FROM) return { kind, ignite: Math.max(IGNITE.from, two + 0.01) + IGNITE.knot * r, tau: (0.035 + 0.025 * long) / burn };
   if (one <= STILL_FROM) return { kind, ignite: Math.max(IGNITE.from, one + 0.02) + IGNITE.sheet * r, tau: (0.07 + 0.05 * long) / burn };
   return { kind, ignite: r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * shareAt(address, 7), tau: (0.12 + 0.08 * long) / burn };

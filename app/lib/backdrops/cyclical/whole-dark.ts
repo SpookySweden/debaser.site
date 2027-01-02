@@ -1,3 +1,4 @@
+import { BELTS } from './one-dark';
 import { MOMENTS, momentOf, UNIT, type Points } from './whole-points';
 
 /**
@@ -38,3 +39,15 @@ export function ballOf({ off, at, share, count, grow }: Points, grown: number, {
   const r = ((n + (sums[n] > 0 ? (wants - sum) / sums[n] : 0)) / STEPS) * FAR;
   return { x, y, r, band: Math.min(EATS.most, EATS.band + EATS.more * r) };
 }
+
+const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const soft = (from: number, to: number, v: number): number => {
+  const t = clamp((v - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+/** How much light a thing has `through` the band (`one-dark.ts`, `BELTS`). Pressed together it has `EATS.glows` times its light more, and much of it where much lies: so threads flare, and what is thin does not. */
+export const lightIn = (through: number): number => (1 + EATS.glows * soft(BELTS.gold, BELTS.full, through) * (1 - soft(BELTS.goldEnds, BELTS.goldGone, through))) * (1 - 0.9 * soft(BELTS.light - 0.06, BELTS.light + 0.08, through)) * (1 - 0.7 * soft(BELTS.was - 0.06, BELTS.was + 0.1, through));
+/** How far it is drawn long, in widths of the band. */
+export const longIn = (through: number): number => 0.1 * soft(BELTS.long, BELTS.red, through) * (1 - soft(BELTS.form - 0.1, BELTS.form, through));
+/** The same as a share from where the gold begins to the edge: what a cell gathers of it, and the inks go by. */
+export const nearOf = (through: number): number => clamp((through - BELTS.gold) / (1 - BELTS.gold));

@@ -24,13 +24,15 @@ export const LAW = {
   apart: 1.6, over: 2.6, theirs: 0.6,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
   dot: 0.16, great: 0.13, /** So much older they look for each doubling of how thick matter lies: gold on the threads, pale blue in the hollows. */ aged: 0.11,
-  /** ON TRIAL, both off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light. */
-  own: 0, hollow: 0,
+  /** ON TRIAL, all off: how much a thing's light goes by how far its OWN piece of cloth is drawn together (a fold is sharp however near one comes), and not by all that lies about it; and how thick matter has to lie for a galaxy to have half its light; and 1: each point of a row by its own number, not by an even step (the even ones show as fringes where matter lies thin). */
+  own: 0, hollow: 0, loose: 0,
   /** Light is added up in whole numbers (`whole-ink.ts`), so many to one: the same whatever order it comes in, on the card and off it. */
   whole: SCALE.unit, wholeDots: 256, /** How much of a cell the map's own dots cover: so many are all of it. */ covers: 4096,
   /** The map's own dots as one leaves it: so much more of them than of the map, as they run together; and so far in from its edge (map widths) they have their full light. */
   together: 1.15, rim: 0.15,
 };
+/** So many times its own light a slice is shown with (`layer`: how far it reaches before and behind the sheet, map widths): a thin one holds little matter, and out of the map the first step would be a step into the dark. All of it has its own. */
+export const gainAt = (layer: number): number => Math.min(25, (1.4 / Math.min(1.4, Math.max(0.01, layer))) ** 0.85);
 /** How much matter a piece of the cloth stands for: one, where the dots stand a 64th of a map apart. */
 export const massOf = (gap: number): number => (gap * 64) ** 3;
 

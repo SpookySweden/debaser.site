@@ -1,3 +1,4 @@
+import { BELTS } from './one-dark';
 import { STREW, thickOf } from './whole-points';
 
 /**
@@ -95,6 +96,8 @@ export const LITS = 64;
 export const NEARS = 8;
 const GOLD = [255, 196, 84];
 const GOES = [168, 26, 30];
+const DULL = [92, 62, 54];
+const DUST = [188, 192, 214];
 /** The inks of an hour: `NEARS` scales of 257, each ink red | green << 8 | blue << 16. */
 export const inksAt = (lit: number, left: number): Uint32Array => {
   const soft = (from: number, to: number): number => {
@@ -105,6 +108,7 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
   return Uint32Array.from({ length: 257 * NEARS }, (_, n) => {
     const i = n % 257;
     const near = Math.floor(n / 257) / (NEARS - 1);
+    const through = BELTS.gold + near * (1 - BELTS.gold);
     const [dull, dim] = [HOUR.gooInk + (HOUR.ink - HOUR.gooInk) * burned, HOUR.goo + (HOUR.light - HOUR.goo) * burned];
     const k = Math.round(i * (dull + (1 - dull) * lit)) * 3;
     const by = (dim + (1 - dim) * lit) * (1 + (HOUR.young - 1) * (1 - grown));
@@ -115,8 +119,10 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
       if (near === 0) return Math.min(255, Math.round(own));
       // (As bright as it was, in the other ink: what is thin stays dim.)
       const bright = 0.25 + 0.75 * (i / 256);
-      const gold = own + (GOLD[c] * bright - own) * clamp(near * 2.2);
-      return Math.min(255, Math.round(gold + (GOES[c] * bright - gold) * clamp((near - 0.45) * 2.4)));
+      const gold = own + (GOLD[c] * bright - own) * clamp((through - BELTS.gold) / 0.16);
+      const red = gold + (GOES[c] * bright - gold) * clamp((through - BELTS.red + 0.06) / 0.14);
+      const dull = red + (DULL[c] - red) * clamp((through - BELTS.light + 0.04) / 0.1);
+      return Math.min(255, Math.round(dull + (DUST[c] - dull) * clamp((through - BELTS.was + 0.06) / 0.08)));
     };
     return of(0) | (of(1) << 8) | (of(2) << 16);
   });

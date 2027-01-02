@@ -36,4 +36,6 @@ function view(piece, thick, place, wide, galaxies, turn = 0.5, tip = 0.25) {
   for (let i = 0; i < W * H; i++) { const was = [px[i] & 255, (px[i] >>> 8) & 255, (px[i] >>> 16) & 255], most = Math.min(1, Math.max(over[i * 3], over[i * 3 + 1], over[i * 3 + 2]) / 255), v = was.map((e, k) => Math.min(255, e * (1 - 0.6 * most) + over[i * 3 + k])); px[i] = (0xff000000 | (v[2] << 16) | (v[1] << 8) | v[0]) >>> 0; }
   return { px, laid, shown };
 }
-module.exports = { thickness, knot, view, png };
+/** A still's perspective, a line beside it: cycle, minute, how much lies across the window, where the eye stands (Luke: every picture says it). `at`: what stands in the middle, map widths from the body's own; `off`: how far the eye is from it. */
+function perspective(dir, name, { n, minute, wide, at, turn, tip, off, more = '' }) { const ly = wide * 2000, line = `${name}: cycle ${n}, minute ${typeof minute === 'number' ? `${minute}:00` : minute}, ${wide.toFixed(3)} of a map across the window (${ly >= 1000 ? (ly / 1000).toFixed(1) + ' billion' : Math.round(ly) + ' million'} light-years), the eye ${off.toFixed(3)} maps off the place ${at.map((v) => v.toFixed(3)).join(', ')}, turned ${turn.toFixed(2)}, tipped ${tip.toFixed(2)}${more}`; fs.appendFileSync(path.join(dir, 'perspective.txt'), line + '\n'); return line; }
+module.exports = { thickness, knot, view, png, perspective };

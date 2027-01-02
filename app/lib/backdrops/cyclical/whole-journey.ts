@@ -8,12 +8,14 @@ import { darkAt } from './drawing-in';
 import { ONE_CENTRE } from './ending-switch';
 import type { OmegaState } from './dive';
 import { H, movesAt, W } from './rails';
+import { CENTRES } from './one-dark';
 import { charted, fitBox, SURVEY_ACTION } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
+import { gainAt } from './whole-laws';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
 import { eyeOn, fullOf, outward, pickAt, placeAt, ROAD, toward, type Place, type Road } from './whole-road';
 import { ease, farOf, VIEW, type Chart, type Eye, type Free } from './whole-view';
@@ -126,6 +128,8 @@ function allOf(state: OmegaState, env: EngineEnv): number {
 }
 /** What is seen from the road counts from the body's own middle, where it lies on the map. */
 const offOf = (state: OmegaState, out: Out): Place => [...(matterNow(out, state.cosmos.n)?.off ?? ([0, 0] as const)), 0];
+/** The place everything falls to, in the map's own places: what stands in the middle where all of it is in the window (the processor's points are a ball about a place of their own). */
+const heartOf = (state: OmegaState, out: Out): Place => (out.drawer?.state === 'card' ? (CENTRES[state.cosmos.n] ?? [0, 0, 0]) : offOf(state, out));
 const moved = (road: Road, by: Place, way: 1 | -1): Road => ({ ...road, at: [0, 1, 2].map((c) => road.at[c] + by[c] * way) as unknown as Place });
 
 /** TAMED: how much of the universe's growing one sees (1: all of it). By its true width the young one was a third of its widest: too small a thing to be read. And from outside alone: from within nothing near is ever narrower. */
@@ -247,7 +251,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   now = Math.min(all, now);
   if (!onRoad && now <= map + 2e-4 && out.to <= map) return atHome(out);
   const wide = Math.exp(now);
-  const off = offOf(state, out);
+  const off = heartOf(state, out);
   let road = moved(out.road, off, -1);
   if (!onRoad) {
     // (Out of the map and back to it by one line: it is the way one would have come in to where the map stands.)
@@ -335,15 +339,16 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const { cloth } = out.bodies;
   const sheet = maps > 0 ? out.sheet : null;
   const burns = { lit: litAt(state), left: rails.potentialLeft };
-  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
+  if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
-  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
   if (fog <= 0) return;
   // (The map's picture of this very moment: what the fog's skin wears. It is boiling, so it is drawn for every picture.)
   if (out.skin.length !== w * h) out.skin = new Uint32Array(w * h);
   out.skin.fill(0);
   omegaDoor.render(state, values, out.skin, palette, { ...env, pointer: null });
-  layFog(pixels, w, h, eye, [0, 0], off, out.skin, skinOf(state, env, chart), fog, ground);
+  const heart = heartOf(state, out);
+  layFog(pixels, w, h, eye, [0, 1, 2].map((c) => heart[c] - off[c]), heart, out.skin, skinOf(state, env, chart), fog, ground);
 }
 
 /** How the map's picture stands while the universe opens or draws into one (`drawChart` in `survey.ts`): it stays fitted till it is smaller than that by itself, about the window's middle, and goes round on every side. */

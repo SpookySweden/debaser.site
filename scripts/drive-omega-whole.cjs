@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand, rolled in again, and home by W; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
+ * THE WHOLE on the real page (`?whole=1`): rolled out past the whole map, held, turned by the hand; rolled in on a place, a picture at every doubling, and never back to the flat map; out again, and home by W; a roll out and at once back is home too; and without the address, where the same rolls must do nothing and no file of it may be fetched. Nothing live.
  * --ending: with `&ending=1` as well, at a CYCLE of 20 minutes, from just before the turn: out to the whole, and a picture every 40 seconds while the dark grows inside it; the corner must go on saying where one is.
  * Its files come from a shelf: OMEGA_WHOLE_DIR (`Temp/WHOLE-UNIVERSE/all.cjs --public 1` makes one).
  * Through Temp/run-mock-drive.cjs. Pictures into --shots (Temp/WHOLE-UNIVERSE/page). --size 2400x1292 (the window; his own cells are 4 pixels).
@@ -89,20 +89,37 @@ async function main() {
     await page.mouse.up();
     await page.waitForTimeout(4000);
     await shot('4-turned');
-    await roll(-1, 5);
-    await page.waitForTimeout(3000);
-    await shot('5-in-again');
-    await roll(-1, 8);
-    await page.waitForTimeout(3000);
-    if ((await line()) !== '') wrong.push(`rolled in again, one is not at the map: "${await line()}"`);
-    await shot('6-home');
-    await page.keyboard.press('w');
-    await page.waitForTimeout(3000);
-    await roll(1, 9);
-    await page.waitForTimeout(2500);
+    // In on a place beside the middle: a picture at every doubling, down to as near as there is matter for.
+    await page.mouse.move(SIZE[0] * 0.44, SIZE[1] * 0.42);
+    const across = async () => /WINDOW IS ([\d.]+) (BILLION|MILLION)/.exec(await line());
+    let was = Infinity;
+    for (let n = 1; n <= 6; n += 1) {
+      await roll(-1, 3);
+      await page.waitForTimeout(3500);
+      const said = await across();
+      if (said === null) { wrong.push(`rolled in ${n * 3} times the corner says "${await line()}"`); break; }
+      const wide = Number(said[1]) * (said[2] === 'BILLION' ? 1000 : 1);
+      say('in', n, await line());
+      await shot(`5-in-${n}`);
+      if (wide > was) wrong.push(`rolled in it grew from ${was} to ${wide} million light-years`);
+      if (wide === was) break;
+      was = wide;
+    }
+    if (!(was <= 1100)) wrong.push(`as near as one may come the window is ${was} million light-years across`);
+    await roll(1, 20);
+    await page.waitForTimeout(4000);
+    await shot('6-out-again');
+    if (!/ENTIRE UNIVERSE/.test(await line())) wrong.push(`out again, the corner says "${await line()}"`);
     await page.keyboard.press('w');
     await page.waitForTimeout(3500);
     if ((await line()) !== '') wrong.push(`W did not bring one home: "${await line()}"`);
+    await shot('6-home');
+    await roll(1, 1);
+    await page.waitForTimeout(1500);
+    if ((await line()) === '') wrong.push('a second time it does not go out');
+    await roll(-1, 2);
+    await page.waitForTimeout(3000);
+    if ((await line()) !== '') wrong.push(`rolled back at once, one is not at the map: "${await line()}"`);
     await shot('7-home-by-w');
     if (asked.length === 0) wrong.push('with the address nothing of the whole was fetched');
     if (errors.length > 0) wrong.push(`errors on the page: ${errors.join(' | ')}`);
@@ -113,7 +130,7 @@ async function main() {
     console.log(`FAIL\n${wrong.join('\n')}`);
     process.exit(1);
   }
-  console.log('OK: out past the whole map, turned, in again and home by W; without the address nothing of it');
+  console.log('OK: out past the whole map, turned, in on a place, out again and home by W; without the address nothing of it');
 }
 main().catch((error) => {
   console.error(error);
