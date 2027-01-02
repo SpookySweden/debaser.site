@@ -6101,6 +6101,11 @@ const SHUTS = 0.55;
 const SHUT_BY = 1.3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
+/**
+ * ...and A THICK SKY KEEPS ITS SHAPES: with more cover the same few patches only ran together, and stood there like a continent of sand. The more of the sky is cloud, the more its own finer shapes decide (`much`; the map's other half, which leans the same way,
+ * twice as many round the world): torn open along the winds, thick beside thin. `from`, `full`: of cover; `up`: how much is given back, so that as much of the sky stays cloud; `steep`: how much quicker thin grows thick.
+ */
+export const TORN = { from: 0.25, full: 0.6, much: 0.9, up: 0.06, steep: 0.8 };
 /** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
 const LANES = 0.45;
 const LANE_WIDE = 0.06;
@@ -6187,7 +6192,15 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
     const lane = Math.abs(bend - 0.5) / LANE_WIDE;
     if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
   }
-  return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
+  d -= 0.72 - 0.42 * cover * 0.85;
+  if (winds && cover > TORN.from && cover < 1) {
+    const t = Math.min(1, (cover - TORN.from) / (TORN.full - TORN.from));
+    // (A sky about to shut closes its tears too.)
+    const rich = t * t * (3 - 2 * t) * Math.min(1, (1 - cover) * 6);
+    const finer = detailRead(detail, u * 2 + 61, DETAIL_H - 1 - vv);
+    d = (d + rich * (TORN.much * ((finer < 1 ? finer : 1) - 0.5) + TORN.up)) * (1 + rich * TORN.steep);
+  }
+  return d - out * out * 1.4;
 }
 
 /**
