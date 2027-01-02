@@ -29,6 +29,7 @@ const path = require('node:path');
 // CYCLICAL_SANDBOX_OUT: only for the plants (Temp/cyclical/mutate-sandbox.cjs), never set by `npm run checks`.
 const OUT = process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out');
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+const N = require(path.join(OUT, 'cyclical/auto-near.js'));
 // (ONE BLACK HOLE on, whichever way it ships: what is asked of a hole here is asked of the new one.)
 require(path.join(OUT, 'cyclical/one-hole.js')).ONE_HOLE.on = true;
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
@@ -670,7 +671,8 @@ function straight(sim, v = low) {
   let p = 0;
   // D5 (Luke, 2026-12-18): DETAIL comes AUTO again, so the ladder below runs on the default itself, as a fresh visitor's sky does.
   assert.equal(values.detail, 'auto', 'DETAIL comes AUTO (D5): the default steps down on a slow machine');
-  const AUTO_VALUES = values;
+  // (A DOT SIZE picked: the dots never grow by themselves then, and the ladder of fewer galaxies is seen alone. As they come: below, 6b.)
+  const AUTO_VALUES = { ...values, cell: 5 };
   S.CYCLICAL_CLOCK.perf = () => p;
   const real = base + 0.4 * LENGTH;
   let frames = 0;
@@ -691,6 +693,30 @@ function straight(sim, v = low) {
     S.resetAuto();
     run(3, 6);
     assert.equal(S.AUTO.level, 0, 'fast frames over the first five seconds leave AUTO at HIGH');
+    // 6b. THE DOTS GO FIRST: late pictures make them one size larger, once, with every galaxy kept; only what is late even so loses galaxies; they never go back.
+    const grown = (v) => S.AUTO.dots && N.mayGrow(v);
+    S.resetAuto();
+    let g = run(20, 24, values);
+    assert.ok(!S.AUTO.dots, 'a sky still getting ready: the dots stay');
+    g = run(20, 3, values, g);
+    assert.ok(grown(values) && S.AUTO.level === 0, 'late pictures: the dots one size larger, and every galaxy kept');
+    g = run(12, 300, values, g);
+    assert.ok(grown(values) && S.AUTO.level === 0, 'in time now: they stay so (never back while one looks), and no galaxy goes');
+    g = run(3, 200, values, g);
+    assert.ok(grown(values) && S.AUTO.level === 0, 'however quick it is now');
+    S.resetAuto();
+    g = run(20, 27, values);
+    run(20, 24, values, g);
+    assert.equal(S.AUTO.level, 0, 'the new grid gets ready in its turn before anything is judged');
+    run(20, 3, values, g);
+    assert.equal(S.AUTO.level, 1, 'late even with larger dots: now fewer galaxies, the last way out');
+    S.resetAuto();
+    run(20, 60, { ...values, detail: 'high' });
+    assert.ok(!S.AUTO.dots && S.AUTO.level === 0, 'HIGH picked: nothing grows and nothing goes');
+    N.ON_HIGH.on = true;
+    run(20, 120, { ...values, detail: 'high' });
+    assert.ok(S.AUTO.dots && S.AUTO.level === 0, 'unless it is let grow for HIGH too: then the dots alone');
+    N.ON_HIGH.on = false;
     // (Fewer galaxies is another universe: none goes while the picture keeps up with the screen. It went at 8 ms until 2 January 2027.)
     S.resetAuto();
     run(14, 60);

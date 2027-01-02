@@ -59,6 +59,8 @@ function run(source = SOURCE) {
   assert.notEqual(card(90), card(60), '2: the cycle length changed and the card did not');
   const drawn = (oneIn) => W.realColumns(60, oneIn)[2].lines.join(' / ');
   assert.ok(drawn(2).includes('SHOWS ONE GALAXY IN 2') && drawn(4).includes('ONE GALAXY IN 4') && !drawn().includes('ONE GALAXY IN'), '2: fewer galaxies drawn, and the card does not say how many (or says it of them all)');
+  const grown = (larger) => W.realColumns(60, undefined, larger)[2].lines.join(' / ').includes('ONE SIZE LARGER ON THIS COMPUTER');
+  assert.ok(grown(true) && !grown(false), '2: the dots grew, and the card does not say so (or says it when they did not)');
   assert.ok(card().includes('36 MINUTES IN') && card().includes('93 BILLION'), '2: today it turns at minute 36 and is widest at 93 billion');
   assert.equal(bare(PANEL).match(/>[^<{}]*\d[^<{}]*</), null, '1: a number typed in the panel');
 }

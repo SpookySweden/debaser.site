@@ -1,5 +1,6 @@
 import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, practiseWeb, readWeb, webOf } from './deepfield';
-import { feed, newGovernor, reset, rungOf } from './governor';
+import { feed, hold, newGovernor, reset, rungOf } from './governor';
+import { mayGrow } from './auto-near';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
@@ -137,8 +138,10 @@ export function pokeMass(age: number): number {
  * (By beats missed, 2027-01-02: fewer galaxies is another universe, so none goes while the picture keeps up. It went by a middle frame over 8 ms, from when the map was drawn on the page's own thread and the page
  * needed the rest; there, `page`, it still does. `beat`: a frame this long is late for its beat (16.7, less the handing over), and this share of beats may be missed. `over`: what it climbs by. `settles`: a sky just made
  * is still getting ready: only frames over two beats count in its first seconds.)
+ * THE DOTS GO FIRST (Luke, 2026-12-22: up to 6 pixels on a slow computer; the coordinator, 2027-01-02): `dots`: one size larger, every galaxy kept: the same universe seen coarser. Once, never two, and never back while
+ * the page is open; only what is late even so loses galaxies, and WHAT IS REAL says both.
  */
-export const AUTO = { on: true, level: 0, window: 5_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
+export const AUTO = { on: true, level: 0, dots: false, window: 5_000, every: 60_000, over: 14, least: 5, beat: { ms: 16, missed: 0.1 }, settles: 20_000, page: 8 };
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
 /** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
 const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'undefined' ? { budgetMs: AUTO.over, beat: AUTO.beat } : { budgetMs: AUTO.page }), window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
@@ -146,6 +149,7 @@ const GOVERNOR = newGovernor({ rungs: LADDER.length, ...(typeof document === 'un
 export function resetAuto(): void {
   reset(GOVERNOR);
   AUTO.level = rungOf(GOVERNOR);
+  AUTO.dots = false;
 }
 
 /** What a black hole's mass is in suns, for the hover label (masses run from about 0.3 to 40 and more: a few hundred million to tens of billions; `places.ts` holds the figure, one for the seats' hearts too). */
@@ -1540,7 +1544,7 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   const root = state.root;
   const from = root.frameFrom;
   root.frameFrom = -1;
-  if (!AUTO.on || values === undefined || values.detail !== 'auto' || from < 0) return;
+  if (!AUTO.on || values === undefined || (values.detail !== 'auto' && (AUTO.dots || !mayGrow(values))) || from < 0) return;
   // SANDBOX's own time (x1M, a scrub, WATCH THE CYCLE) and the glide back move the whole sky at once each frame: not the calm
   // background's cost, so not counted (and the gap they leave starts the governor's window afresh: `JUMP_MS`).
   if (root.sandbox.on || gliding(root.sandbox.clock, CYCLICAL_CLOCK.now())) return;
@@ -1548,7 +1552,14 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
   root.watched ??= t;
   if (t - root.watched < AUTO.settles && t - from < 2 * AUTO.beat.ms) return;
   const moved = feed(GOVERNOR, t - from, t);
-  if (moved !== null) AUTO.level = moved;
+  if (moved === null) return;
+  if (moved > AUTO.level && !AUTO.dots && mayGrow(values)) {
+    // (The page lays the new grid, and the same sky gets ready on it: it is judged again after that.)
+    AUTO.dots = true;
+    hold(GOVERNOR, AUTO.level);
+    root.watched = undefined;
+  } else if (values.detail === 'auto') AUTO.level = moved;
+  else hold(GOVERNOR, AUTO.level);
 }
 
 /** The web's gas where it is brightest: what falls into a hole somebody drops. */

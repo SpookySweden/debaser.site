@@ -17,8 +17,11 @@ import { feed, JUMP_MS, newGovernor, reset, rungOf, type Governor } from './gove
 /** The reading that asks the page for the bigger dots, and what the page makes of it: only with DETAIL on AUTO and DOT SIZE as it comes (`COMES`, `def.ts`'s; one picked is kept), so 5 and never over Luke's 6. */
 export const AUTO_DOTS = 'auto-dot';
 export const COMES = 4;
-export const autoDots = (readings: readonly { id: string }[], own: Values | null): number =>
-  own !== null && own.detail === 'auto' && own.cell === COMES && readings.some((each) => each.id === AUTO_DOTS) ? 1 : 0;
+export const autoDots = (readings: readonly { id: string }[], own: Values | null): number => (own !== null && mayGrow(own) && readings.some((each) => each.id === AUTO_DOTS) ? 1 : 0);
+/** Whether the dots may grow by themselves for who picked DETAIL HIGH too (asked of Luke, 2027-01-02; off until he says yes). */
+export const ON_HIGH = { on: false };
+/** Whether the dots may grow by themselves: DETAIL on AUTO and DOT SIZE as it comes. */
+export const mayGrow = (own: Values): boolean => own.cell === COMES && (own.detail === 'auto' || (ON_HIGH.on && own.detail === 'high'));
 
 export type NearPlace = 'galaxy' | 'heart' | 'star' | 'world' | 'ground';
 const PLACES: readonly NearPlace[] = ['galaxy', 'heart', 'star', 'world', 'ground'];

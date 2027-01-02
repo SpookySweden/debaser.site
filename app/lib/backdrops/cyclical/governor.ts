@@ -96,6 +96,14 @@ export function rungOf(g: Governor): number {
   return g.rung;
 }
 
+/** Held at `rung`, its next window afresh (the caller did something else about the slow one). */
+export function hold(g: Governor, rung: number): void {
+  g.rung = rung;
+  g.from = -1;
+  g.n = 0;
+  g.calmFrom = -1;
+}
+
 /** Back to the best rung, the first quiet and an empty watch (the caller's grid changed, or the sky started again). */
 export function reset(g: Governor): void {
   g.rung = 0;

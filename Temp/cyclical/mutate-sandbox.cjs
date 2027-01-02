@@ -51,6 +51,12 @@ const PLANTS = [
   { name: 'a late answer is shown', file: PROBE, from: 'fresh: (id) => id === asking,', to: 'fresh: (id) => true,' },
   { name: 'the label is asked over and over', file: PROBE, from: /if \(asked \|\| time - at\.from < [\w.]*PROBE_REST_MS\)/, to: 'if (time - at.from < 500)' },
   // 6. AUTO's ladder.
+  { name: 'galaxies go before the dots grow', file: SIM, from: /if \(moved > ([\w.]*AUTO)\.level && /, to: 'if (false && ' },
+  { name: 'the new grid is judged while it gets ready', file: SIM, from: 'root.watched = undefined;', to: '' },
+  { name: 'a picture in time counts as late', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 10, missed: 0.1 }' },
+  { name: 'hardly ever late is too often', file: SIM, from: /beat: \{ ms: 16, missed: 0\.1 \}/, to: 'beat: { ms: 16, missed: 0.03 }' },
+  { name: 'HIGH picked loses galaxies when its dots may grow', file: SIM, from: /else if \(values\.detail === 'auto'\)\s*([\w.]*AUTO)\.level = moved;/, to: 'else $1.level = moved;' },
+  { name: 'judged while a new sky gets ready', file: SIM, from: 'settles: 20000', to: 'settles: 0' },
   { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
   { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
   { name: 'the dead band climbs (it flaps)', file: GOV, from: 'exports.CALM = 0.6;', to: 'exports.CALM = 1;' },
