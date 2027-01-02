@@ -98,7 +98,7 @@ export default function NotesPage({
       data-video-notes-page={view}
     >
       <div className="flex shrink-0 items-center gap-1 px-2">
-        <p role="group" aria-label="What to show" className="flex min-w-0 flex-1 gap-1">
+        <p role="group" aria-label="What to show" className="flex min-w-0 flex-1 flex-wrap gap-1">
           {tab('video', '[ NOTES ]', 'Shows your notes on the video that is on.')}
           {tab('watched', '[ WATCHED ]', 'Shows everything you watched here, newest first.')}
         </p>
