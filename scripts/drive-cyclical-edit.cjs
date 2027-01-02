@@ -564,7 +564,9 @@ async function main() {
         console.log(`      rest ${n}: ${came} names; ${await title()}`);
         if (came < 3) await sky('=');
       }
-      await sleep(1500);
+      // (The sky bare for its picture, as SANDBOX's own rule puts every window away; the pointer held off the sky's words.)
+      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+      await sleep(6000);
       await shot('chart-map');
       assert.ok(came >= 3, `at rest over a galaxy its map comes (${came} names; ${await title()})`);
       const corner = (await page.locator('[data-cyclical-readout]').innerText()).replace(/\s+/g, ' ');
