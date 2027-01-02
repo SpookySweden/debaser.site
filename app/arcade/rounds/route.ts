@@ -14,7 +14,7 @@ const SERVICE = `data-url="${attribute(process.env.NEXT_PUBLIC_SUPABASE_URL)}" d
  * game and misread it. By the commit in their addresses they always belong together (`play.js` hands it on to the game).
  */
 const VERSION = `?v=${attribute(process.env.DEBASER_BUILD_COMMIT).slice(0, 12) || 'local'}`;
-const MODULES = ['far.js', 'meet.js'];
+const MODULES = ['far.js', 'meet.js', 'look.js', 'effects.js', 'grade.js', 'art/arts.js'];
 const IMPORTS = JSON.stringify({ imports: Object.fromEntries(MODULES.map((name) => [`/rounds/${name}`, `/rounds/${name}${VERSION}`])) });
 
 const PAGE = `<!doctype html>
@@ -38,6 +38,7 @@ const PAGE = `<!doctype html>
 <button id="alone" type="button">ALONE</button>
 <button id="full" type="button">FULL GAME, 2 PLAYERS HERE</button>
 <button id="online" type="button">FULL GAME, ONLINE</button>
+<small>ROUNDS is a game by Landfall, rebuilt here with their permission.</small>
 </div>
 <div id="invite" hidden>
 <label for="link">Send this link to one person. The game begins when they open it.</label>
