@@ -182,7 +182,7 @@ export const AGE_STEP = 0.004;
 export const steppedAge = (age: number): number => Math.floor(age / AGE_STEP + 1e-9) * AGE_STEP;
 
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
-export const GALAXY_DAY_S = 86_400;
+export const GALAXY_DAY_S = 86_400; /* REAL D7 */
 
 /**
  * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
@@ -2398,10 +2398,10 @@ function chartReadings(seed: number, galaxy: StarState, structure: { kind: Kind;
 }
 
 /** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
-const RULER_AU_PER_UNIT = 0.25;
+const RULER_AU_PER_UNIT = 0.25; /* REAL C3 D5 */
 /** The ruler's galaxy camera (kept). */
 const RULER_CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
-const AU_PER_LY = 63_241;
+const AU_PER_LY = 63_241; /* REAL C3 */
 
 /**
  * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one

@@ -36,7 +36,7 @@ export const realNow = (): number => Date.now() + HOUR.off;
 export const universeMs = (real: number): number => (PINNED.by !== null ? pinnedMs(PINNED.by, real) : PACE.on ? CYCLE_EPOCH + momentAt((real - CYCLE_EPOCH) / 1000) * 1000 : real);
 
 /** One cycle, in minutes, as it comes (CYCLE knob: 10 minutes to 3 hours). */
-export const CYCLE_MINUTES = { least: 10, most: 180, default: 60 };
+export const CYCLE_MINUTES = { least: 10, most: 180, default: 60 }; /* REAL B1 */
 
 export type PhaseId = 'open' | 'pbh' | 'dark' | 'friction' | 'horizon' | 'pointb' | 'rescale';
 

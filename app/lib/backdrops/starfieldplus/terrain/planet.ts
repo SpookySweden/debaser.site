@@ -41,7 +41,7 @@ import { PAST, PASTS, pastAt, pastOf, standsStill, type Past } from './past';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
-export const RELIEF = 0.0012;
+export const RELIEF = 0.0012; /* REAL E1 E3 */
 
 /** What kind of world it is: picks its water, its craters and (biome.ts) its biome table. */
 export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye' | 'drowned' | 'salt' | 'shattered';
@@ -203,7 +203,7 @@ function factsOf(body: BasicBody, sun: Pick<Sun, 'heat'>, galaxySeed: number, ag
 const BASINS = 0.3;
 
 /** The plates: at least this many, at most this many more. */
-const PLATES_LEAST = 14;
+const PLATES_LEAST = 14; /* REAL E7 */
 const PLATES_MORE = 12;
 /** Spread of the blend across a plate's edge (in the dot-product gap between the nearest two). */
 const PLATE_BLEND = 0.09;

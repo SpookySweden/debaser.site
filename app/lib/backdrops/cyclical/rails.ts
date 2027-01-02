@@ -58,13 +58,13 @@ export type Detail = 'high' | 'medium' | 'low';
  * matter are 85 / 15 to within a fraction of a per cent at every detail.
  */
 export const LATTICES: Record<Detail, { goo: [number, number]; matter: [number, number] }> = {
-  high: { goo: [452, 226], matter: [190, 95] },
+  high: { goo: [452, 226], matter: [190, 95] }, /* REAL A2 A10 */
   medium: { goo: [320, 160], matter: [134, 67] },
   low: { goo: [226, 113], matter: [94, 47] },
 };
 
 /** The ripples' shape: rising with size up to a turnover (`k0`, in waves across the universe), falling past it. */
-export const SPECTRUM = { k0: 6, smooth: 1.4 };
+export const SPECTRUM = { k0: 6, smooth: 1.4 }; /* REAL A5 */
 /**
  * How strongly the web grows: by POINT B about two dots in three have collapsed at least one way, most of them during DARK
  * MATTER (a flat web saturates near 70%, so stronger only sharpens it).
@@ -75,7 +75,7 @@ export const AMP = { base: 3.5 };
  * collapse, sheets over `sheet`, voids from `void` over `voidSpread`. Tuned so burning peaks about a third of the way
  * through (SPEC: "Burning peaks about a third of the way through and then dies down").
  */
-export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 };
+export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 }; /* REAL B11 */
 /**
  * C7, THE SCARS (COSMOLOGY.md; his "each web grows along the last"): from cycle `from` on, the random part of a cycle's ripples
  * is its own fresh field and the fields of the `ages - 1` cycles before it, weighted `keep ^ age` (the same memory the holes and
@@ -105,7 +105,7 @@ export const GENTLE_FROM = 478;
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: true as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+export const GENTLE = { on: true as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 }; /* REAL B5 */
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
@@ -189,7 +189,7 @@ function birthsOf(u: number, m: number, spread: number): Birth[] {
     const x = random() * W;
     const y = random() * H;
     const life = Math.min(HOLES.longest, 1 + Math.floor(-Math.log(1 - random() * 0.999999) * HOLES.lifePace));
-    const mass0 = Math.exp(sigma * gauss(random));
+    const mass0 = Math.exp(sigma * gauss(random)); /* REAL A8 */
     out.push({ id: hash(u, m, j), x, y, life, mass0 });
   }
   return out;
@@ -955,7 +955,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     joins,
     takes,
     feeds,
-    unit: (2 * holes.length) / matter.n,
+    unit: (2 * holes.length) / matter.n, /* REAL A17 */
     frictionMost: 1,
     hx,
     hy,
@@ -1430,7 +1430,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     slide: new Float32Array(n),
     owner: new Int16Array(n),
     swallow: new Float32Array(n).fill(Infinity),
-    unit: (2 * holes.length) / n,
+    unit: (2 * holes.length) / n, /* REAL A17 */
     ignite: new Float32Array(n),
     tau: new Float32Array(n),
     by: new Uint8Array(n),

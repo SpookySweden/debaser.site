@@ -92,7 +92,7 @@ export const TAU_LEAST = 1e-6;
 /** How many years one whole cycle stands for: the one number, read by the words, the life inside a galaxy and the time-scale line
  * (the slow clock runs at it from dawn: `cosmology.ts` `rateAt`). A choice: long enough for suns to burn out and holes to swallow the rest (not 13.8 billion,
  * the age of the universe now: that is part way through a cycle). */
-export const YEARS_PER_CYCLE = 100e9;
+export const YEARS_PER_CYCLE = 100e9; /* REAL B2 */
 
 /** The words never read more than this many years (keeps the label within WORDS_MOST characters for any `f`). */
 const YEARS_MOST = 99.9e9;

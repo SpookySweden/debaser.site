@@ -20,7 +20,7 @@ import type { Planet, StarSystem } from '../starfieldplus/universe';
 export type Sort = 'dim' | 'barren' | 'giants' | 'full' | 'anchor';
 
 /** The share of the dealt systems each sort takes in the charted part (they total 0.97; the dealing scales them to 1). */
-export const SHARE = { dim: 0.4, barren: 0.18, giants: 0.12, full: 0.27 };
+export const SHARE = { dim: 0.4, barren: 0.18, giants: 0.12, full: 0.27 }; /* REAL C9 */
 /** FULL's share inside the uncharted part (what is unknown is richer). */
 export const UNKNOWN_FULL = 0.45;
 /** `wealth` (0 to 1) moves DIM against FULL by up to this much either way (so up to 10 points of the whole). */
@@ -163,7 +163,7 @@ export function sortSystems(input: readonly StarSystem[], opts: SortOpts): Sorte
     if (sort === 'dim') {
       mass = DIM.mass[0] + random() * (DIM.mass[1] - DIM.mass[0]);
       heat = DIM.heat[0] + random() * (DIM.heat[1] - DIM.heat[0]);
-      radius = 0.55 + mass * 0.42;
+      radius = 0.55 + mass * 0.42; /* REAL C12 */
       kept = indexed.filter((q) => q.planet.radius <= ROCKY).slice(0, Math.floor(random() * (DIM.worlds + 1)));
     } else if (sort === 'barren') {
       kept = indexed.filter((q) => q.planet.radius <= ROCKY).slice(0, Math.floor(random() * (KEEP.barren + 1)));

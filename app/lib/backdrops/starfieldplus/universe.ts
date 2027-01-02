@@ -158,20 +158,20 @@ export function* universeSteps(seed = UNIVERSE_SEED): Generator<void, StarSystem
   const random = seeded(seed);
   const systems: StarSystem[] = [];
   for (let s = 0; s < MOST_SYSTEMS; s += 1) {
-    const mass = 0.6 + random() ** 2 * 2.6;
-    const heat = Math.min(1, Math.max(0, (mass - 0.6) / 2.6 + (random() - 0.5) * 0.35));
+    const mass = 0.6 + random() ** 2 * 2.6; /* REAL C10 */
+    const heat = Math.min(1, Math.max(0, (mass - 0.6) / 2.6 + (random() - 0.5) * 0.35)); /* REAL D15 */
     const normal = direction(random);
-    const count = 1 + Math.floor(random() * 6.99);
+    const count = 1 + Math.floor(random() * 6.99); /* REAL D1 */
     const planets: Planet[] = [];
-    let a = 2.6 + random() * 1.5 + mass * 0.6;
+    let a = 2.6 + random() * 1.5 + mass * 0.6; /* REAL D6 */
     for (let n = 0; n < count; n += 1) {
-      const radius = 0.14 + random() ** 1.6 * (n > 1 ? 0.75 : 0.35);
+      const radius = 0.14 + random() ** 1.6 * (n > 1 ? 0.75 : 0.35); /* REAL D2 D3 */
       const e = random() ** 3 * 0.45;
       const planet: Planet = { ...orbitOf(a, e, tipped(normal, 0.09, random), mass, random), radius, tone: random(), ring: radius > 0.5 && random() < 0.45, moons: [] };
       const moons = radius > 0.32 ? Math.floor(random() * (radius > 0.6 ? 4 : 2.5)) : 0;
       for (let m = 0; m < moons; m += 1) {
         const ma = radius * 2.2 + 0.35 + m * (0.35 + random() * 0.3);
-        planet.moons.push({ ...orbitOf(ma, 0, tipped(normal, 0.25, random), radius * 4, random), radius: 0.05 + random() * 0.07, tone: random() });
+        planet.moons.push({ ...orbitOf(ma, 0, tipped(normal, 0.25, random), radius * 4, random), radius: 0.05 + random() * 0.07, tone: random() }); /* REAL D11 */
       }
       planets.push(planet);
       a = a * (1.3 + random() * 0.22) + planet.radius * 1.5;
