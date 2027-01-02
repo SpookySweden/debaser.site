@@ -6,6 +6,7 @@
  *   4 it is the ring that burns: far from every hole not a cell is another
  *   5 from POINT B on, and for who asks for less motion, there is none
  *   6 in the middle of it whoever has watched from its beginning and whoever has only just come see one picture (what is kept of the rings is kept unlit)
+ *   7 each burns in its own colours: in a near ring the pulse has no fewer inks than without it, and they are by no more than a stated part less colourful; what its light falls on outside keeps its own colour too
  * Run: node Temp/check-omega-pulse-rings.cjs [--only 1,3] [--plants]
  */
 'use strict';
@@ -17,11 +18,14 @@ const PLANTS = {
   never: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = 0;', '3'],
   stays: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = Math.max(0.1, pulse) * PULSE;', '1'],
   kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '6'],
-  tiny: [MAP, 'const list = pulsedList(dots, a, c);', 'const list = dots;', '3'],
+  tiny: [MAP, 'const list = pulsedList(dots, a, c, ground);', 'const list = dots;', '3'],
   darker: [MAP, 'return brightOf(to) > brightOf(ink) ? to : ink;', 'return mix(ink, 0xff000000, much);', '2'],
   flood: [MAP, '1 - soft((away - out) / (out * PULSED.edge))', '1', '4'],
   // (As it was for an hour: galaxies on their way in, a dozen half widths off, lit up with the ring.)
   wide: [MAP, 'edge: 0.25,', 'edge: 1.5,', '4'],
+  // (As it was on its first day: everything toward one cream, near by grey.)
+  cream: [MAP, 'const to = hotter(ink, much, ground);', 'const to = mix(ink, 0xffdaf6ff, much);', '7'],
+  white: [MAP, 'lighter(was, OUTWARD.much * strength * near)', 'mix(was, 0xffffffff, OUTWARD.much * strength * near)', '7'],
   still: [SIM, 'const pulse = env.still === true ? 0 : realmGlow(real);', 'const pulse = realmGlow(real);', '5'],
 };
 const edit = plant === null ? null : (file, text) => {
@@ -140,6 +144,27 @@ claims[6] = () => {
   }
   return `${pictures} pictures in the middle of it: the same for who has watched and who has just come (${apart} cells of the threads apart, as without it)`;
 };
+/** How colourful an ink is, 0 (grey) to 1. */
+const colour = (p) => { const v = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255], top = Math.max(...v); return top === 0 ? 0 : (top - Math.min(...v)) / top; };
+/** The most that a near ring's colour may fall in the pulse, and that of what its light falls on outside. */
+const PALER = { ring: 0.25, outside: 0.25 };
+claims[7] = () => {
+  const said7 = [];
+  let [nears, outs] = [0, 0];
+  for (const s of [[3950, 0.55, 6], [3950, 0.5667, 9], [505, 0.6, 3], [3950, 0.5, 1]]) ride(...s, [167, 600, 1500], (ms, a, b, shown, ask) => {
+    const where = new Uint8Array(w * h);
+    for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const far = reach(d); for (let y = Math.max(0, Math.floor(d.y - far)); y <= Math.min(h - 1, d.y + far); y += 1) for (let x = Math.max(0, Math.floor(d.x - far)); x <= Math.min(w - 1, d.x + far); x += 1) if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) <= far) where[y * w + x] = 1; }
+    const sum = [0, 1].map(() => ({ n: 0, was: 0, is: 0, lit: 0, dim: 0, before: new Set(), in: new Set() }));
+    for (let k = 0; k < a.length; k += 1) { if (a[k] === b[k] || luma(b[k]) === 0) continue; const one = sum[where[k]]; one.n += 1; one.was += colour(b[k]); one.is += colour(a[k]); one.dim += luma(b[k]); one.lit += luma(a[k]); one.before.add(b[k]); one.in.add(a[k]); }
+    const [out, ring] = sum, tell = (one) => `${one.n} cells, inks ${one.before.size} to ${one.in.size}, colour ${(one.was / one.n).toFixed(2)} to ${(one.is / one.n).toFixed(2)}, ${(one.lit / one.dim).toFixed(2)} times as bright`;
+    console.log(`    ${said(s, ms)}: rings ${tell(ring)}; outside ${tell(out)}`);
+    if (s[2] > 1 && ring.n > 200) { nears += 1; if (ring.in.size < ring.before.size) said7.push(`${said(s, ms)}: a near ring has ${ring.in.size} inks in the pulse and ${ring.before.size} without it`); if (ring.is < (1 - PALER.ring) * ring.was) said7.push(`${said(s, ms)}: a near ring's colour falls from ${(ring.was / ring.n).toFixed(2)} to ${(ring.is / ring.n).toFixed(2)}`); }
+    if (out.n > 200) { outs += 1; if (out.is < (1 - PALER.outside) * out.was) said7.push(`${said(s, ms)}: what the light falls on pales from ${(out.was / out.n).toFixed(2)} to ${(out.is / out.n).toFixed(2)}`); }
+  });
+  assert.equal(said7.length, 0, `${said7.length} times: ${said7[0]}`);
+  assert.ok(nears >= 4 && outs >= 3, `only ${nears} near rings and ${outs} ripples looked at`);
+  return `${nears} near rings with no fewer inks and at least ${1 - PALER.ring} of their colour, ${outs} ripples with at least ${1 - PALER.outside} of it`;
+};
 if (argv.includes('--plants')) {
   let missed = 0;
   for (const [name, [, , , claim]] of Object.entries(PLANTS)) {
@@ -152,7 +177,7 @@ if (argv.includes('--plants')) {
   process.exit(missed ? 1 : 0);
 }
 let red = 0;
-for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '0,1,2,3,4,5,6').split(',')) {
+for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '0,1,2,3,4,5,6,7').split(',')) {
   try { console.log(`ok  ${n}: ${claims[n]()}`); } catch (e) { red += 1; console.log(`RED ${n}: ${e.code === 'ERR_ASSERTION' ? e.message.split('\n')[0] : `crashed: ${e.stack}`}`); }
 }
 console.log(red ? 'RED' : 'GREEN');

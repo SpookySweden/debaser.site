@@ -1,0 +1,74 @@
+import { mix, pixel } from '../engine';
+import { HEATED } from './one-hole';
+
+/**
+ * EACH ITS OWN FIRE (the coordinator, 2027-01-02: "fire that brightens never turns grey"): how a dot looks as it burns brighter. On a ring it climbs the run of heat every ring is drawn by, from where it stands on it: dark red to red, red to
+ * orange, orange to gold, and only the hottest to cream-white; and what it was dimmed by is lifted with it. All else (a galaxy's stars, a thread of the web, a ring in another way of seeing) is its own colour, lighter. Never darker, never greyer
+ * than its own fire is. Read from the ink alone, as it lies on the picture, so that it is the same however a ring is laid.
+ */
+export const FIRE = {
+  /** How far up the run (0 to 1) at the most; less for who is at its end already. */
+  climb: 0.67,
+  /** How much of what is missing to its full light comes back. */
+  lift: 0.8,
+  /** How much lighter all else is: so many times as bright, less one. */
+  gain: 1.6,
+  /** What is past the brightest a colour can be lets it pale: by so much for every time over, and never by more than `most`. */
+  pales: 0.3,
+  most: 0.35,
+  /** How far off the run's own colours (its blue against its red) an ink may be and still be counted to it. */
+  off: 0.3,
+};
+/** Where on the run an ink stands goes by its green against its red, which is the same however dim it is: the run's own, from its coolest to its hottest, in so many steps. */
+const STEPS = 512;
+let table: { readonly of: Uint32Array; readonly at: Float32Array } | null = null;
+function whereOn(run: Uint32Array): Float32Array {
+  if (table !== null && table.of === run) return table.at;
+  const ratio = Array.from(run, (ink) => ((ink >>> 8) & 255) / Math.max(1, ink & 255));
+  const last = run.length - 1;
+  const at = Float32Array.from({ length: STEPS + 1 }, (_, n) => {
+    const q = n / STEPS;
+    let k = 0;
+    while (k < last - 1 && ratio[k + 1] < q) k += 1;
+    return Math.min(1, Math.max(0, (k + Math.min(1, Math.max(0, (q - ratio[k]) / Math.max(1e-6, ratio[k + 1] - ratio[k])))) / last));
+  });
+  table = { of: run, at };
+  return at;
+}
+/** One colour of the run at `s` (0 to 1): its red, green or blue (`by`: 0, 8, 16). */
+function onRun(run: Uint32Array, s: number, by: number): number {
+  const v = s * (run.length - 1);
+  const k = Math.min(run.length - 2, Math.floor(v));
+  const a = (run[k] >>> by) & 255;
+  return a + (((run[k + 1] >>> by) & 255) - a) * (v - k);
+}
+const held = (v: number): number => Math.round(Math.min(255, Math.max(0, v)));
+
+/** An ink of its own, lighter by `much` (0 to 1): its colour stays, and where it can be no brighter it pales a little. */
+export function lighter(ink: number, much: number): number {
+  if (!(much > 0)) return ink;
+  const by = 1 + FIRE.gain * much;
+  const [r, g, b] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
+  const room = 255 / Math.max(1, r, g, b);
+  const pale = Math.min(FIRE.most, FIRE.pales * Math.max(0, by / room - 1));
+  const to = (v: number): number => { const up = v * Math.min(by, room); return held(up + (255 - up) * pale); };
+  return pixel(to(r), to(g), to(b));
+}
+/** An ink of a ring as it burns hotter by `much` (0 to 1). (`ground`: what a dim dot lets through is not its fire.) */
+export function hotter(ink: number, much: number, ground = 0): number {
+  if (!(much > 0)) return ink;
+  const through = 1 - (ink & 255) / 255;
+  const [r, g, b] = [0, 8, 16].map((by) => Math.max(0, ((ink >>> by) & 255) - through * ((ground >>> by) & 255)));
+  const own = lighter(ink, much);
+  // (Other ways of seeing have runs of their own, from any colour to any other: there a ring is simply lighter.)
+  if (HEATED.now !== HEATED.natural || r < 1 || g > r || b > r) return own;
+  const run = HEATED.natural;
+  const s = whereOn(run)[Math.round((g / r) * STEPS)];
+  const light = Math.min(1, r / onRun(run, s, 0));
+  const off = Math.abs(b - light * onRun(run, s, 16)) / r / FIRE.off;
+  if (off >= 1) return own;
+  const up = s + FIRE.climb * much * (1 - s) * (0.5 + s);
+  const lit = light + (1 - light) * FIRE.lift * much;
+  const to = (was: number, by: number): number => held(lit * onRun(run, up, by) + was - light * onRun(run, s, by));
+  return mix(pixel(to(r, 0), to(g, 8), to(b, 16)), own, off);
+}
