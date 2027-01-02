@@ -110,8 +110,10 @@ export const inksAt = (lit: number, left: number): Uint32Array => {
     const near = Math.floor(n / 257) / (NEARS - 1);
     const through = BELTS.gold + near * (1 - BELTS.gold);
     const [dull, dim] = [HOUR.gooInk + (HOUR.ink - HOUR.gooInk) * burned, HOUR.goo + (HOUR.light - HOUR.goo) * burned];
-    const k = Math.round(i * (dull + (1 - dull) * lit)) * 3;
-    const by = (dim + (1 - dim) * lit) * (1 + (HOUR.young - 1) * (1 - grown));
+    // (A KNOT HAS A FIRE OF ITS OWN: however little the universe burns as a whole, where most lies pressed together it still does, once anything has burned at all.)
+    const fire = Math.max(lit, burned * (i / 256) ** 3);
+    const k = Math.round(i * (dull + (1 - dull) * fire)) * 3;
+    const by = (dim + (1 - dim) * fire) * (1 + (HOUR.young - 1) * (1 - grown));
     const of = (c: number): number => {
       const lived = INK_BLUE[k + c] + (INK[k + c] - INK_BLUE[k + c]) * grown;
       const aged = lived + (INK_RED[k + c] - lived) * old;
