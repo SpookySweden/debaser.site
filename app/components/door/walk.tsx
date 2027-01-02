@@ -151,7 +151,7 @@ export function Keys({ way, onDone }: { way: 'new' | 'back'; onDone: () => void 
         </form>
       ) : (
         <div className="door-ways">
-          <button type="button" className="door-go" onClick={onDone} data-door-google data-explain="Uses your Google account, so there is no password to remember.">
+          <button type="button" className="door-go" onClick={onDone} data-door-google data-explain="Uses your Google account: nothing new to remember.">
             WITH GOOGLE
           </button>
           <button type="button" className="door-go" onClick={() => setAsk('mail')} data-door-by-mail data-explain="Sends six figures to your e-mail address.">
