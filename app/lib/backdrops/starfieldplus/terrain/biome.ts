@@ -179,7 +179,7 @@ function heatAt(w: World, global: number, spread: number, s: number): number {
 }
 
 /** Degrees colder per height 1 (height 1 is RELIEF radii, about 7.6 km on an Earth: 6.5 degrees a kilometre). */
-export const LAPSE = 6.5 * (RELIEF * 6371);
+export const LAPSE = 6.5 * (RELIEF * 6371); /* REAL E8 */
 /** A world's mean temperature at sunlight 1 with middling air, and how the light moves it (degrees per doubling). */
 const GLOBAL_AT_1 = 14;
 const PER_DOUBLING = 38;

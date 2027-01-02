@@ -46,7 +46,7 @@ export const HEAVY = LINES.heavy;
  * (3.3 minutes of 60, for a sun of about 8), and the shorter a life truly is the shorter it is shown (by its fourth root: the heaviest under 2 minutes). Every other sun has
  * its true length, and how many blow up is the same.
  */
-export const SHOWN = { long: 0.055, years: 3.5e7, root: 0.25 } as const;
+export const SHOWN = { long: 0.055, years: 3.5e7, root: 0.25 } as const; /* REAL C14 */
 /**
  * WHAT THE DEAD GIVE BACK, in hundred-thousandths of a gas's weight that is metal by then (our Sun's gas: 1,400): `all` spreads through the galaxy by the time it has made
  * its last sun; `blast`, `crowd` and `shell` fall on the gas within reach of one. `from`: from how much of it which of `METALS` a birth has.

@@ -22,7 +22,7 @@ export type TurnKind = 'plain' | 'leaned' | 'side' | 'backwards' | 'locked';
  * its side (80 to 100: Uranus 98); to 0.97 backwards and slow (150 to 180, a tenth of its turning: Venus 177); over that a
  * rocky world in the inner third of its system keeps one face to its sun.
  */
-export const TURN_SHARES = { plain: 0.7, leaned: 0.82, side: 0.9, backwards: 0.97 };
+export const TURN_SHARES = { plain: 0.7, leaned: 0.82, side: 0.9, backwards: 0.97 }; /* REAL D10 */
 const DEG = Math.PI / 180;
 
 /** A number 0 to 1 from a world's place, apart from every stream the universe draws from (so nothing else moves). */
