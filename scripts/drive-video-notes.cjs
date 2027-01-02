@@ -13,6 +13,9 @@
  * NO ORDERS a player that takes none is not moved: the page says where to go
  * CLEAR    nothing of it lies over the player, its keys are 44 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
  * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
+ * `--part real`: the same with YouTube's own player and one long-lived film, as a phone, muted, at home only (an embed does not play on GitHub's
+ * computers): what the stand-ins may have got wrong.
+ *   node Temp/run-mock-drive.cjs scripts/drive-video-notes.cjs --gpu --part real
  * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take; in the
  * room it is the drives' own stand-in for YouTube (youtube-stand-in.cjs).
  */
@@ -28,6 +31,7 @@ const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('local servers only');
 const ONLY = opt('--only', '');
 const THEME = opt('--theme', 'dark');
+const REAL = opt('--part', '') === 'real';
 const OUT = join(__dirname, '..', 'Temp/shots/video-notes');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -79,6 +83,8 @@ const film = (n) => ({
   thumbnailUrl: `https://image.tmdb.org/t/p/w342/movie${n}.jpg`,
   media: { type: 'movie', tmdbId: n, copies: [], details: { title: `Film number ${n}`, date: '1999-05-01', overview: 'Somebody wants something, and somebody else does not want them to have it.', genres: ['Crime'], language: 'en', runtimeMinutes: 90 } },
 });
+/** Detour, 1945: free to all, and on YouTube for years. */
+const REAL_FILM = { ...clip(0), id: 'youtube:FJRAcsgrFV4', externalId: 'FJRAcsgrFV4', url: 'https://www.youtube.com/watch?v=FJRAcsgrFV4', canonicalUrl: 'https://www.youtube.com/watch?v=FJRAcsgrFV4', title: 'Detour', embedUrl: 'https://www.youtube-nocookie.com/embed/FJRAcsgrFV4', thumbnailUrl: 'https://i.ytimg.com/vi/FJRAcsgrFV4/hqdefault.jpg', durationSeconds: 4080 };
 const list = (make, from) => JSON.stringify({ items: Array.from({ length: 12 }, (_, n) => make(from + n)), statuses: [], next: null, nextCursor: null });
 const STILL = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#7a3b2e"/></svg>';
 
@@ -104,7 +110,8 @@ async function visit(browser) {
     },
     [THEME, USER],
   );
-  await context.route(/^https:\/\//, (route) => {
+  // (With the real player nothing outside is answered here but the search.)
+  if (!REAL) await context.route(/^https:\/\//, (route) => {
     const url = route.request().url();
     if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh|www\.nontongo\.win)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
     if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: YOUTUBE_STAND_IN });
@@ -113,6 +120,7 @@ async function visit(browser) {
   });
   await context.route(/\/api\/web\/(films|search)\?/, (route) => {
     const url = new URL(route.request().url());
+    if (REAL) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: url.searchParams.get('provider') === 'youtube' ? [REAL_FILM] : [], statuses: [], next: null, nextCursor: null }) });
     const films = url.pathname.endsWith('/films') && url.searchParams.get('source') === 'tmdb';
     if (url.pathname.endsWith('/search') && url.searchParams.get('provider') !== 'youtube') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], statuses: [], nextCursor: null }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: films ? list(film, 601) : list(clip, url.searchParams.get('source') === 'archive' ? 500 : 100) });
@@ -417,10 +425,94 @@ async function run(browser) {
   await context.close();
 }
 
+/** The real thing: what YouTube's own <video> does, read inside its frame. */
+async function real(browser) {
+  const { context, page, errors } = await visit(browser);
+  const film = () =>
+    until(async () => {
+      for (const frame of page.frames().filter((each) => /youtube/.test(each.url()))) {
+        const said = await Promise.race([frame.evaluate(() => { const v = document.querySelector('video'); return v === null ? null : { at: v.currentTime, runs: !v.paused, advert: document.querySelector('.ad-showing') !== null, length: v.duration }; }).catch(() => null), sleep(1500).then(() => null)]);
+        if (said !== null) return said;
+      }
+      return null;
+    }, 4000);
+  const says = (said) => (said === null ? 'no player' : `${said.at.toFixed(1)} s, ${said.runs ? 'running' : 'stopped'}${said.advert ? ', an advert' : ''}`);
+  /** Until it really runs; a touch on its picture where a browser wants one. */
+  const runs = async () => {
+    let touches = 0;
+    for (const end = Date.now() + 40000; Date.now() < end; ) {
+      const one = await film();
+      await sleep(1200);
+      const two = await film();
+      if (one !== null && two !== null && two.at > one.at + 0.5 && !two.advert) return { ...two, touches };
+      if (one !== null && !one.runs && touches < 3) {
+        const box = await page.locator('[data-floating-player]').boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        touches += 1;
+      }
+    }
+    return null;
+  };
+  await go(page, '&notes=1');
+  await page.locator('.way-doors > button').first().tap();
+  await page.locator('.way-parts button', { hasText: 'YOUTUBE' }).tap({ timeout: 15000 });
+  await page.locator('.disc-foot button', { hasText: 'FIND' }).tap();
+  await page.keyboard.type('detour', { delay: 30 });
+  await page.locator('.way-find .way-tube button', { hasText: 'Detour' }).first().tap({ timeout: 15000 });
+  const begun = await runs();
+  ok('REAL: the film runs', begun !== null, `${says(begun)}, ${begun?.touches} touches, ${begun?.length} s long`);
+  const bar = await until(() => page.locator('[data-video-note-new]').isVisible(), 8000);
+  ok('REAL: then the keys are there', bar === true);
+  await sleep(6000);
+  await shot(page, 'real-1-runs');
+
+  const before = await film();
+  await page.locator('[data-video-note-new]').tap();
+  await page.waitForSelector('[data-video-note-field] textarea', { timeout: 8000 });
+  await sleep(800);
+  const stops = await film();
+  await page.keyboard.type('The long road at night', { delay: 90 });
+  await sleep(2500);
+  const still = await film();
+  ok('REAL: NOTE stops it, and it stays stopped while one types', !stops.runs && !still.runs && Math.abs(still.at - stops.at) < 0.2, `pressed at ${says(before)}; then ${says(stops)}; after typing ${says(still)}`);
+  await shot(page, 'real-2-writing');
+  await page.locator('[data-video-note-keep]').tap();
+  const note = await until(async () => (await mine(page)).notes[0]);
+  ok('REAL: kept at the second it stands at', note && Math.abs(note.seconds - still.at) < 0.5, `the note at ${note?.seconds?.toFixed(1)}, the film at ${still.at.toFixed(1)}`);
+  await sleep(1500);
+  const goes = await film();
+  ok('REAL: KEEP lets it go on', goes.runs && goes.at > still.at, says(goes));
+  await sleep(9000);
+
+  const far = await film();
+  await page.locator('[data-video-note-jump]').first().tap();
+  await sleep(1200);
+  const jumped = await film();
+  ok('REAL: a press on the note takes it back there', far.at - note.seconds > 5 && Math.abs(jumped.at - note.seconds) < 2 && jumped.runs, `${says(far)} > ${says(jumped)}, the note at ${note.seconds.toFixed(1)}`);
+  await sleep(7000);
+  const left = await film();
+
+  await page.locator('[data-video-notes-open]').tap();
+  await page.goBack();
+  await sleep(1500);
+  ok('REAL: closed, nothing plays', (await page.locator('[data-floating-player]').count()) === 0);
+  const held = (await mine(page)).watched[0];
+  await go(page);
+  await watched(page);
+  await page.locator('[data-video-watched] button').first().tap({ timeout: 10000 });
+  const again = await runs();
+  ok('REAL: after a reload WATCHED plays it again from where it was', again !== null && again.at > left.at - 7 && again.at < left.at + 8, `left at ${says(left)}, kept as ${held?.seconds?.toFixed(1)}, on again at ${says(again)}`);
+  await shot(page, 'real-3-again');
+  ok('REAL: no page errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  if (REAL) where = `phone ${THEME}`;
+  if (REAL) await real(browser).catch((error) => ok('ran to its end', false, error.message.slice(0, 500)));
   for (const each of ['desktop', 'phone']) {
-    if (ONLY !== '' && ONLY !== each) continue;
+    if (REAL || (ONLY !== '' && ONLY !== each)) continue;
     where = `${each} ${THEME}`;
     await run(browser).catch(async (error) => {
       ok('ran to its end', false, error.message.slice(0, 500));
