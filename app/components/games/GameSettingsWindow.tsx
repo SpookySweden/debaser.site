@@ -60,7 +60,7 @@ function Row({ offer }: { offer: FrameSetting }) {
       ) : null}
       {offer.kind === 'choice'
         ? offer.options.map(([value, label]) => (
-            <button key={value} type="button" className={value === offer.value ? PLATE_PRESSED : PLATE} aria-pressed={value === offer.value} disabled={offer.locked} onClick={() => setFrameSetting(offer.id, value)} {...explain(`${offer.label}: ${label}.`)}>
+            <button key={value} type="button" className={value === offer.value ? PLATE_PRESSED : PLATE} aria-pressed={value === offer.value} disabled={offer.locked} onClick={() => setFrameSetting(offer.id, value)} {...explain(`Sets ${offer.label} to ${label} in the game.`, offer.restarts ? 'The game begins anew with it.' : undefined)}>
               [ {label} ]
             </button>
           ))

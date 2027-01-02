@@ -624,7 +624,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
             {user === null ? null : <GoLiveKey user={user} />}
             {/* The arcade's key is off the screen, its code kept (Luke, 2026-11-14; `ARCADE_KEY_SHOWN` in ./SiteNav.tsx). */}
             {games ? <ShelfKey item={SIDE_GAMES} isOpen={arcadeOpen} onPress={pressArcade} words={{ what: 'Opens GAMES: CYCLICAL OMEGA, ROUNDS and two small games.', why: 'A game you choose becomes the background of the site until you close it. Press again to close this window.' }} /> : null}
-            {ARCADE_KEY_SHOWN && !games ? <ShelfKey item={SIDE_ARCADE} isOpen={arcadeOpen} onPress={pressArcade} words={{ what: 'Opens the ARCADE window, the site\'s two-player games.', why: 'Play someone on the site, or answer a challenge. It opens over the page you are on. Press again to close it.' }} /> : null}
+            {ARCADE_KEY_SHOWN ? <ShelfKey item={SIDE_ARCADE} isOpen={arcadeOpen} onPress={pressArcade} words={{ what: 'Opens the ARCADE window, the site\'s two-player games.', why: 'Play someone on the site, or answer a challenge. It opens over the page you are on. Press again to close it.' }} /> : null}
             {/* READ, the reader's page (Luke, 2026-11-14: moved here from the top bar, where it is an off-by-default module). It wears a
                 book, a text character like its neighbours' marks (Luke, 2026-11-14: "give the 'read' button a book icon"). */}
             <Link href="/read" className="key flex w-full cursor-pointer items-center gap-2 px-2 py-1 text-label" {...explain('Goes to READ, your books in the site\'s own e-reader.', 'Open books found on MEDIA, or your own PDF and EPUB files, which stay in this browser and are never uploaded.')}>
