@@ -15,7 +15,7 @@ import { holeDisc, longOf, panesShown, sizeOf, SMUDGE, smudgeRadius, traitOf, ty
 import { ONE_HOLE } from './one-hole-switch';
 import { bodiesAhead, bodiesOf, bodyOf, type Body } from './one-hole-map';
 import { crossOf, heartAt, spinOf, TORN, type Torn, type TornAsk, type Way } from './torn';
-import { drawStroke, drawTorn, inPlane, seenAt, type Lies, type TornInks, type TornView } from './torn-draw';
+import { drawStroke, drawTorn, inPlane, seenAt, type Dark, type Lies, type TornInks, type TornView } from './torn-draw';
 import { askTorn, tornAsked, tornFree } from './torn-helper';
 
 /**
@@ -394,7 +394,7 @@ function inksOf(state: CyclicalState, fall: Fall, floor: number, light: number):
 }
 
 /** Drawn over the holes: what is behind one goes round it, and never on its disc. Returns how many bodies and strokes were. */
-export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView, floor: number): { bodies: number; strokes: number } {
+export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView, floor: number, darks: readonly Dark[] = []): { bodies: number; strokes: number } {
   const out = { bodies: 0, strokes: 0 };
   const sky = SKIES.get(state);
   if (!TORN.on || sky === undefined) return out;
@@ -408,7 +408,7 @@ export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView,
     // (What is thrown out the farthest is some twenty discs off; hardly any of it is past twelve.)
     if (!(r > 0) || x < -12 * r || y < -12 * r || x > view.w + 12 * r || y > view.h + 12 * r) continue;
     const there = holeThere(state.cycle, f, fall.hole) * live.come * Math.min(1, (t - TORN.from) / 9);
-    const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn, lies: fall.lies };
+    const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn, lies: fall.lies, others: darks.filter((one) => one.r > 0 && Math.hypot(one.x - x, one.y - y) > 0.6 * r) };
     const light = there * live.body * (1 - ease((t - TORN.to) / (HOUR.end - TORN.to))) * (1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW)));
     if (light > 0) {
       // (As bright as its picture was at first: it lights up as it is squeezed along its way.)

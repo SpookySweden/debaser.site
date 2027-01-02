@@ -2758,7 +2758,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     if (main && TORN.on) {
       const torn = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
       if (tornHeld.length > 0) drawTornHeld(state, pixels, w, h, torn, NO_BENDS);
-      drawFalls(state, pixels, liftView(w, h, { ...cam, lift: cam.lift ?? view.lift }, seen, view.k), torn);
+      drawFalls(state, pixels, liftView(w, h, { ...cam, lift: cam.lift ?? view.lift }, seen, view.k), torn, shown.flatMap((one) => one.discs));
     }
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
     drawTheEnding(state, pixels, w, h, low);

@@ -95,7 +95,16 @@ export function inPlane(x: number, y: number, away: number, view: Pick<TornView,
   return [u * c + b * s, -u * s + b * c, v * up + away * flat];
 }
 /** Where it is put: the hole's middle, disc and ring's lean; `turn` turns the way in within the ring's plane. */
-export type TornView = { w: number; h: number; cx: number; cy: number; r: number; tilt: number; turn: number; lies?: Lies };
+export type TornView = { w: number; h: number; cx: number; cy: number; r: number; tilt: number; turn: number; lies?: Lies; /** The other holes' discs on the picture: none of it is ever on one. */ others?: readonly Dark[] };
+export type Dark = { readonly x: number; readonly y: number; readonly r: number };
+const onDark = (others: readonly Dark[], x: number, y: number): boolean => {
+  for (let n = 0; n < others.length; n += 1) {
+    const o = others[n];
+    const [dx, dy] = [x + 0.5 - o.x, y + 0.5 - o.y];
+    if (dx * dx + dy * dy < o.r * o.r) return true;
+  }
+  return false;
+};
 /** What it is drawn in: a star's ink by its age (0 to 1), its dust's, white, the page's floor. `light`: 0 to 1, how much of it there is (less of it is fewer dots, not dimmer ones). */
 export type TornInks = { ink: (age: number) => number; dust: number; white: number; floor: number; light: number; gain?: number };
 
@@ -112,6 +121,7 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
   if (!(r > 0) || !(inks.light > 0)) return 0;
   if (cells.length < px.length) [sum, cells] = [new Float32Array(px.length * EACH), new Int32Array(px.length)];
   const { flat, up, way } = view.lies ?? LAY;
+  const others = view.others ?? [];
   const stand = standAt(torn, t, up * way, flat);
   const dots = dotsOf(torn);
   const many = Math.round(Math.max(TORN_LOOK.least, Math.min(TORN_LOOK.most, TORN_LOOK.dots * (r / TORN_LOOK.at) ** 2)));
@@ -161,7 +171,7 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
     }
     const X = Math.floor(cx + u * ca - v * sa);
     const Y = Math.floor(cy + u * sa + v * ca);
-    if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+    if (X < 0 || Y < 0 || X >= w || Y >= h || (others.length > 0 && onDark(others, X, Y))) continue;
     const cell = Y * w + X;
     const o = cell * EACH;
     if (acc[o] === 0 && acc[o + 4] === 0) {
@@ -231,7 +241,7 @@ export function drawStroke(px: Uint32Array, torn: Torn, t: number, view: TornVie
     const at = seenAt(stand.rho[i] * Math.cos(stand.turn[i]), stand.rho[i] * Math.sin(stand.turn[i]), stand.z[i], view);
     if (at.deep < 0 && Math.hypot(at.x, at.y) < 1.02) continue;
     const [x, y] = [Math.floor(cx + at.x * r), Math.floor(cy + at.y * r)];
-    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    if (x < 0 || y < 0 || x >= w || y >= h || onDark(view.others ?? [], x, y)) continue;
     const cell = y * w + x;
     px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], mix(inks.ink(torn.age[i]), inks.white, 0.65), inks.light);
     lit += 1;
