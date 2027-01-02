@@ -57,7 +57,7 @@ const found = [], follow = (N, M, z, many, cam, only = null) => {
   }
 };
 /** The camera that has galaxy `one` (as it was found with the hole in the middle) near its own middle, a little aside: there what comes past the eye is on the picture. */
-const beside = (one, z) => (p) => { const c = holeAt(p, 1, z), s = Math.max(w, h * 2) * z * p.own.lib('cyclical/sim.ts').spreadOf(p.state.cosmos); return { ...c, x: c.x + (one.x0 - w / 2 - 24) / s, y: c.y + (one.y0 - h / 2 - 10) / s }; };
+const beside = (one, z) => (p) => { const c = holeAt(p, 1, z), { zoomOf, heightOf, LIFT } = p.own.lib('cyclical/lift.ts'), s = Math.max(w, h * 2) * zoomOf(heightOf(z, 0), LIFT.floor) * p.own.lib('cyclical/sim.ts').spreadOf(p.state.cosmos); /* (by the holes' own depth, the lowest of all) */ return { ...c, x: c.x + (one.x0 - w / 2 - 24) / s, y: c.y + (one.y0 - h / 2 - 10) / s }; };
 if (!process.argv.includes('--film')) {
   follow(UNI, 30, ZOOM, PICTURES, (p) => holeAt(p, 1, ZOOM));
   // (And the largest of those behind the eye once more, each from where it comes past.)
