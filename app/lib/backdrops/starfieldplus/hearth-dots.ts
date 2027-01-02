@@ -180,7 +180,7 @@ function gainFor(gives: Float32Array, wanted: number, n: number): number {
 }
 
 /** GALAXIES THAT LIVE: with more dots than its glow leaves, each is at least so bright against its own ink. */
-const FAINT = 0.66;
+const FAINT = 0.5;
 /** The dots over the picture so far, `by` of them. `glow`: as it is now (not a dress's step of it): so many of them are there, and the next are on their way in. (`many`, GALAXIES THAT LIVE: so many are there whatever its glow is, as if that share of it were gone.) */
 export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, dots: Dots, sown: Sown, glow: number, by: number, ground: number, many = 0): void {
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];

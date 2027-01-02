@@ -392,7 +392,7 @@ function heartOn({ a, reach, flat }: Heart, slant: number): number {
   return s * Math.PI * (reach / many ** 2) ** 2 * Math.sqrt(down + (1 - down) / (flat * flat));
 }
 /** GALAXIES THAT LIVE: how many of a spiral's suns are seen one by one whatever its glow is (as if that share of it were gone): fewer while it is lumps, for fewer are born; never next to none. ESTIMATES, by eye. */
-const SUNS = { young: 0.16, grown: 0.34 } as const;
+const SUNS = { young: 0.11, grown: 0.3 } as const;
 /** Its suns brought to where they stand by now: in steps too small to see, for it goes on for minutes. */
 function standing(look: Look, form: Form | null | undefined, portrait: Portrait, unit: number): void {
   if (look.kind !== 'spiral' || !GALAXIES_LIVE.on) return;

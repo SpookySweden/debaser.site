@@ -492,7 +492,8 @@ export function* drawBehind(f: OpenFrame) {
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
       count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
-      haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
+      // (GALAXIES THAT LIVE: where the disc comes, its own glow is there: the haze of the grains, laid in an even pattern, was a grid over the gas.)
+      haze: body * (form === null ? 1 : Math.max(0, 1 - 4 * (1 - body))) * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,
       light: (1 - CARRIED * crowd) * (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
