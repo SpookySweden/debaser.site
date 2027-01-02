@@ -23,7 +23,7 @@ import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
 import { nearerAt, slidAt } from './ending';
 import { drawGreatDark, inGreatDark } from './ending-draw';
-import { BANDED, gatherBand, paintBand } from './ending-band';
+import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
@@ -883,6 +883,8 @@ function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: 
   if (centreAt(cycle, rails.f) === null) return;
   if (BY_CELLS.is) paintBand(pixels, w, h, view, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground, (i) => inkOf(state, i, null));
   drawGreatDark(pixels, w, h, low, cycle, rails);
+  // (Outside the dark, and along it: laid after it, so that a swelling beside it hides none.)
+  paintRecords(pixels, w, h, low, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground);
 }
 /** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
 function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
@@ -3030,8 +3032,8 @@ const SLID = new WeakMap<Root, number>();
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
   if (centre === null && !SLID.has(root)) return;
-  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? HOME_CAM.z) + 1e-6) return;
-  const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y);
+  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? openCam(mapSpread(cycle.n, rails.f)).z) * 1.004) return;
+  const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y, root.slides === true);
   const fresh = !SLID.has(root) || centre === null;
   const to = (cam: Cam): Cam => {
     const [dx, dy] = [nearOn(HOME_CAM.x + by.x - cam.x, W), nearOn(HOME_CAM.y + by.y - cam.y, H)];
@@ -3042,14 +3044,15 @@ function slideView({ root, cycle, rails }: CyclicalState): void {
     SLID.delete(root);
     // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
     const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
-    const z = Math.min(root.camTo.z, HOME_CAM.z);
+    const z = root.slides === true ? root.camTo.z : openCam(mapSpread(cycle.n, rails.f)).z;
     root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
     root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
     return;
   }
   // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
-  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? HOME_CAM.z) - 1e-6;
-  const z = rests ? HOME_CAM.z * nearerAt(rails.f) : HOME_CAM.z;
+  const open = openCam(mapSpread(cycle.n, rails.f)).z;
+  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? open) * 0.996;
+  const z = rests ? open * nearerAt(rails.f) : open;
   SLID.set(root, z);
   root.cam = { ...to(root.cam), ...(rests ? { z } : {}) };
   root.camTo = { ...to(root.camTo), ...(rests ? { z } : {}) };

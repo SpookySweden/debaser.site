@@ -1,5 +1,5 @@
 import { mix, pixel } from '../engine';
-import { centreAt } from './drawing-in';
+import { centreAt, drawnIn } from './drawing-in';
 import { reachAt } from './ending';
 import { BAND_OUT, c01, luck, soft } from './mass-holes';
 import { H, W, type Cycle, type HolePlaces, type RailState } from './rails';
@@ -149,5 +149,54 @@ export function paintBand(pixels: Uint32Array, w: number, h: number, { s: per, o
     }
   }
 }
+/**
+ * What is left of a black hole once it has joined: its record, pale dust along the edge at the spot where it went in (a horizon is not torn from outside: it joins, and then its record is drawn out). It starts as
+ * one thread, is drawn out both ways, frays and is gone: the earlier the hole was born the longer, the heavier the thicker. `minutes` are of an hour.
+ */
+export const RECORD = { stays: 1, drawn: 0.45, short: 0.03, long: 0.13, grains: 240, frays: 0.012 };
+const MINUTE = 1 / 60;
+export function paintRecords(pixels: Uint32Array, w: number, h: number, { s: per, ox, oy, ws, hs }: BandView, cycle: Cycle & HolePlaces, rails: RailState, ground: number): number {
+  const centre = centreAt(cycle, rails.f);
+  if (centre === null) return 0;
+  const { coast, joins } = drawnIn(cycle);
+  const reach = reachAt(rails.f);
+  const born = cycle.holes.map((hole) => hole.born);
+  const [first, last] = [Math.min(...born), Math.max(...born)];
+  let [laid, heaviest] = [0, 1];
+  for (let k = 0; k < cycle.holes.length; k += 1) if (k !== centre.hole) heaviest = Math.max(heaviest, cycle.holes[k].mass0 + cycle.feeds[k].length * cycle.unit);
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    const age = (rails.f - joins[k]) / MINUTE;
+    if (k === centre.hole || !(age >= 0) || age > RECORD.stays) continue;
+    let dx = coast.x[k] - coast.x[centre.hole];
+    let dy = coast.y[k] - coast.y[centre.hole];
+    dx -= W * Math.round(dx / W);
+    dy -= H * Math.round(dy / H);
+    const at = Math.atan2(dy, dx);
+    const early = last > first ? (last - born[k]) / (last - first) : 1;
+    const heavy = Math.sqrt((cycle.holes[k].mass0 + cycle.feeds[k].length * cycle.unit) / heaviest);
+    const half = (RECORD.short + (RECORD.long - RECORD.short) * early) * soft(0.15 + age / RECORD.drawn);
+    const gone = soft((age - RECORD.drawn) / (RECORD.stays - RECORD.drawn));
+    const grains = Math.round(RECORD.grains * (0.35 + 0.65 * heavy) * (0.5 + 0.5 * early));
+    const thick = 0.0016 + 0.003 * heavy;
+    for (let q = 0; q < grains; q += 1) {
+      if (luck(k, q, 51) < gone) continue;
+      const along = 2 * luck(k, q, 52) - 1;
+      // (One strand that wanders a little, and the dust about it that comes loose, most at its ends.)
+      const wander = 0.5 + 0.5 * Math.sin(along * 5 + k);
+      const out = thick * (0.4 + wander + 0.8 * luck(k, q, 53)) + RECORD.frays * luck(k, q, 54) ** 3 * (0.2 + gone + Math.abs(along) * soft(age / RECORD.drawn));
+      const turn = at + (along * half) / Math.max(reach, 0.05);
+      let x = (centre.x + Math.cos(turn) * (reach + out)) * per - ox;
+      let y = (centre.y + Math.sin(turn) * (reach + out)) * per - oy;
+      x -= ws * Math.floor(x / ws);
+      y -= hs * Math.floor(y / hs);
+      const [cx, cy] = [Math.floor(x), Math.floor(y)];
+      if (cx >= w || cy >= h) continue;
+      pixels[cy * w + cx] = mix(ground, PLACE, 0.95 - 0.45 * gone - 0.25 * Math.abs(along));
+      laid += 1;
+    }
+  }
+  return laid;
+}
+
 /** Who is in the band and how far through, as last gathered: for the check. */
 export const bandSeen = (): { i: number; s: number; flare: number }[] => Array.from({ length: many }, (_, n) => ({ i: which[n], s: steps[n], flare: flares[n] }));
