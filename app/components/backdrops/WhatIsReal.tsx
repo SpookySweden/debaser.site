@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore, type RefObject } from 'react';
+import { AUTO_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { REAL_FOOT, realColumns } from '../../lib/backdrops/cyclical/real-words';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { PLATE } from '../../lib/ui/controls';
@@ -25,7 +26,9 @@ export default function WhatIsReal({ minutes, close, opener }: { minutes: number
       key?.focus({ preventScroll: true });
     };
   }, [close, opener]);
-  const oneIn = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters).find((meter) => meter.id === 'one-in')?.value;
+  const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
+  const oneIn = meters.find((meter) => meter.id === 'one-in')?.value;
+  const larger = meters.some((meter) => meter.id === AUTO_DOTS);
   return (
     <div className="what-real z-sky-label frame bg-hardware text-title" role="dialog" aria-label="WHAT IS REAL" data-escape-first="" data-sandbox-keep="" data-what-real="">
       <div className="what-real-head">
@@ -35,7 +38,7 @@ export default function WhatIsReal({ minutes, close, opener }: { minutes: number
         </button>
       </div>
       <div className="what-real-columns">
-        {realColumns(minutes, oneIn).map((column) => (
+        {realColumns(minutes, oneIn, larger).map((column) => (
           <section key={column.title} aria-label={column.title} data-what-real-column={column.title}>
             <h3 className="font-strong">{column.title}</h3>
             <ul>

@@ -65,7 +65,7 @@ import { BY_EDGE } from './drawing-in';
 import { mapSpread, massPlace, trueRails } from './drawing-out';
 import { lightAt, lightOf, ONE_LIGHT } from './one-light';
 import type { MarkOut } from '../marks';
-import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
+import { AUTO_DOTS, mayGrow, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -864,7 +864,7 @@ function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
   // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
   if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
-  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES, timeHeld(state.cosmos.root.sandbox.clock));
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, mayGrow(values) && !AUTO.dots, timeHeld(state.cosmos.root.sandbox.clock));
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     BESIDE.own = Math.max(0, cost - BESIDE.took);
@@ -894,10 +894,10 @@ function frameDone(state: OmegaState, values: Values): void {
   PACE_METER.running = PACE_METER.running < 0 ? pace : PACE_METER.running + (pace - PACE_METER.running) * 0.1;
 }
 /** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
-function paceReadings(): Reading[] {
+function paceReadings(values: Values): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
-  // AUTO's last step near something: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
-  if (NEAR_WATCH.dot) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
+  // AUTO's last step near something, and its first on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
+  if (mayGrow(values) && (NEAR_WATCH.dot || AUTO.dots)) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
 }
@@ -3129,11 +3129,11 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
-    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings()];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings(values)];
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     // With the cycle they are of: once the turn has come they are the last one's, and the readout gives none (`readoutAt`).
     const bars = cosmos.filter((each) => each.id === 'cycle' || STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
-    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings(values)];
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, off its rung, or the picture going dark: said once, none.)
