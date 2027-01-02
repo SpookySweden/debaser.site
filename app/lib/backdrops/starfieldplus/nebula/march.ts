@@ -192,7 +192,7 @@ export const NEARER = {
   skin: 0.3,
   edge: 2.4,
   /** WITHIN, its dust has so many times the starlight, and what glows so much of its light: the brown, blue and grey of the dust beside the red of the gas, which alone was seen there. (All of it once you are in; from outside nothing.) */
-  lit: 2.5,
+  lit: 1.9,
   glows: 0.61,
 };
 /** How strongly dust in starlight shows, and torn gas glows, to one so far within. */
