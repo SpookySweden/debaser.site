@@ -1,11 +1,11 @@
 // THE PAGE ITSELF OPENED ONCE WITH THE SWITCH ON: its windows, its wheel, its mouse, by a real mouse in Chromium. Stills to look at, and what each hand did, each with what it must do.
-//   node Temp/gas-way/page-drive.cjs <the copy built with --on> <out folder> [the minute of the hour, 24]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
+//   node Temp/gas-way/page-drive.cjs <the copy built.cjs made> <out folder> [the minute of the hour, 24]      (Its planted fault is minute 25.5: the galaxy is young then and this world not born, so the hands all answer over an empty sky.)
 'use strict';
 setTimeout(() => process.exit(3), 175_000).unref();
 const fs = require('node:fs'), path = require('node:path'), { open, toGas, where, nap } = require('./page-open.cjs'), [folder, out, minute = '24'] = process.argv.slice(2);
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const it = await open(folder, { address: '/forum?arcade=1', minute: +minute }), { page, sky } = it, said = [], [cx, cy] = [960, 470];
+  const it = await open(folder, { address: '/forum?arcade=1&gas=1', minute: +minute }), { page, sky } = it, said = [], [cx, cy] = [960, 470];
   let shots = 0; const shot = async (name) => { await page.screenshot({ path: path.join(out, `${String(shots += 1).padStart(2, '0')}-${name}.png`) }); }, tell = (ok, what) => { said.push(ok); console.log(`${ok ? 'ok ' : 'RED'} ${what}`); };
   /** How much of the open picture (left of the arcade, over the corner's words) is black: an empty sky is nearly all of it. */
   const black = async () => { const { data, info } = await require('sharp')(await page.screenshot()).extract({ left: 0, top: 80, width: 1300, height: 680 }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let n = 0; for (let i = 0; i < data.length; i += info.channels) if (data[i] + data[i + 1] + data[i + 2] < 40) n += 1; return (n * info.channels) / data.length; };
