@@ -101,6 +101,51 @@ function choose(kind) {
   return null;
 }
 
+/**
+ * `--where`: no browser; only WHERE AND WHEN a second sun can be seen soonest, printed, for a visitor whose CYCLE is `--minutes` (10) and whose window is 600 x 323 cells: the clock time (UTC), the universe's number,
+ * where its galaxy stands on the web as it opens (from the left and the top), the sun's name, how long it is there and how it ends. For each of the next `--hours` (8), the first; one that STAYS if the hour has one.
+ */
+function where() {
+  const opt = (name, or) => (process.argv.includes(name) ? Number(process.argv[process.argv.indexOf(name) + 1]) : or);
+  const minutes = opt('--minutes', 10);
+  const len = minutes * 60_000;
+  const view = { ...ENV, w: 600, h: 323 };
+  VALUES.minutes = minutes;
+  ENV.w = view.w;
+  ENV.h = view.h;
+  const now = Date.now();
+  for (let hour = 0; hour < opt('--hours', 8); hour += 1) {
+    const from = now + 5 * 60_000 + hour * 3_600_000;
+    let found = null;
+    for (let m = C.cycleAt(from, minutes).n + 1; found === null && m < C.cycleAt(from, minutes).n + 4; m += 1) {
+      const ms = C.CYCLE_EPOCH + (m + 0.45) * len;
+      const { matter, state } = into(ms, -1);
+      const places = Array.from({ length: matter.n }, (_, dot) => (state.cosmos.rails.matterIn[dot] === 1 ? null : S.dotAt(state.cosmos, dot, view)));
+      const alone = (p, dot) => places.every((q, k) => k === dot || q === null || Math.hypot(p.x - q.x, p.y - q.y) > 6);
+      const shown = places.map((p, dot) => dot).filter((dot) => { const p = places[dot]; return p !== null && p.x > view.w * 0.2 && p.x < view.w * 0.8 && p.y > view.h * 0.25 && p.y < view.h * 0.7 && alone(p, dot); });
+      const all = [];
+      for (const dot of shown.slice(0, 14)) {
+        const g = into(ms, dot);
+        if (g === null) continue;
+        for (const e of g.live.events) {
+          if ((e.kind !== 'pass' && e.kind !== 'caught') || g.galaxy.sb.how[e.system] !== 0 || e.at < g.live.lives[0] + 0.04 || e.at + (e.minutes ?? 0) / minutes > Math.min(0.97, g.live.lives[1])) continue;
+          const system = g.galaxy.systems[e.system];
+          all.push({ m, dot, p: places[dot], e, end: W.wanderOf(e, system, system.companions).end, target: F.targetWords(e, g.galaxy.systems), at: C.CYCLE_EPOCH + (m + e.at) * len });
+        }
+      }
+      all.sort((a, b) => (a.end === 'stays' ? 0 : 1) - (b.end === 'stays' ? 0 : 1) || a.at - b.at);
+      found = all[0] ?? null;
+    }
+    if (found === null) continue;
+    const { e, p } = found;
+    console.log(`WHERE ${new Date(found.at).toISOString().slice(11, 19)}Z · universe ${found.m} · galaxy ${Math.round((100 * p.x) / view.w)}% across, ${Math.round((100 * p.y) / view.h)}% down the web · ${found.target} · ${e.kind} · ${found.end} · ${e.kind === 'pass' ? '3' : e.minutes.toFixed(1)} min`);
+  }
+}
+if (process.argv.includes('--where')) {
+  where();
+  process.exit(0);
+}
+
 async function drive(browser, kind) {
   const pick = choose(kind);
   if (pick === null) return say(false, `${kind}: none in the galaxies looked through`);
