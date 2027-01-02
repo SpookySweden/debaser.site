@@ -2790,7 +2790,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
-export const UNIVERSE_LY = 93e9;
+export const UNIVERSE_LY = 93e9; /* REAL A1 A3 A4 */
 
 const HOME_DOTS = new WeakMap<object, number>();
 /**

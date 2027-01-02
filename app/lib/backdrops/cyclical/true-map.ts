@@ -71,7 +71,8 @@ export function readTable(file: ArrayBuffer): TrueTable | null {
   const pieces = cols * rows;
   const size = pieces * 2;
   const all = size * MOMENTS + pieces;
-  if (pieces === 0 || file.byteLength !== 64 + all * 2) return null;
+  // (What stands after the heights is passed over: more can be told of a universe there, and the tables made without it stay good.)
+  if (pieces === 0 || file.byteLength < 64 + all * 2) return null;
   const bytes = new Uint8Array(file, 64);
   const at = (o: number): number => {
     const z = bytes[o] | (bytes[o + all] << 8);

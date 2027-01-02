@@ -4,6 +4,7 @@
 
 use crate::{
     checksum::Checksum,
+    marks::{Marks, What},
     math::{v2, V2},
     player::Player,
     shapes::{self, Hit},
@@ -130,6 +131,8 @@ pub(crate) struct Land {
     age: f32,
     /// Where the players were in the last step of the bodies.
     players_were: [V2; 4],
+    /// What has happened in this frame. (Here, because everything that happens has the land at hand.)
+    pub marks: Marks,
 }
 
 /// What a picture needs of a thing that moves.
@@ -210,6 +213,7 @@ impl Land {
             smashers: smashers.collect(),
             age,
             players_were: [V2::ZERO; 4],
+            marks: Marks::default(),
         }
     }
 
@@ -232,7 +236,12 @@ impl Land {
     pub fn frame_step(&mut self, time: f32) {
         self.age += FRAME;
         for smasher in &mut self.smashers {
+            let above = smasher.along < SMASHER_LANDS;
             smasher.frame_step(time);
+            if above && smasher.along >= SMASHER_LANDS {
+                let foot = smasher.at - V2::UP * smasher.long();
+                self.marks.note(What::Smash, -1, foot, 0.0, 0.0);
+            }
         }
         if !self.goes() {
             return;
@@ -332,6 +341,13 @@ impl Land {
             &still,
             BODY,
         );
+        for touch in self.touches.iter().filter(|touch| touch.fresh) {
+            let hard = touch.push();
+            if hard > THUD_FROM && self.pieces[touch.pair.0 as usize].kind < MOVERS {
+                let at = self.bodies[touch.pair.0 as usize].pos;
+                self.marks.note(What::Thud, -1, at, hard, 0.0);
+            }
+        }
         if playing {
             self.cut(players);
         }
@@ -348,7 +364,7 @@ impl Land {
             let Form::Ball(radius) = self.bodies[i].form else {
                 continue;
             };
-            for player in players.iter_mut() {
+            for (who, player) in players.iter_mut().enumerate() {
                 let to = player.pos - middle;
                 let touches = player.up() && to.length() <= radius + player.radius();
                 if touches && self.pieces[i].since_cut >= again {
@@ -360,6 +376,8 @@ impl Land {
                     if !player.block.on() {
                         player.take(damage, None, true);
                     }
+                    let edge = middle + to.unit() * radius;
+                    self.marks.note(What::Cut, who as i32, edge, 0.0, 0.0);
                 }
             }
             for n in 0..self.touches.len() {
@@ -372,6 +390,8 @@ impl Land {
                 let breaks = other < self.bodies.len() && self.pieces[other].health < f32::INFINITY;
                 if breaks && self.pieces[i].since_cut >= again {
                     self.pieces[i].since_cut = 0.0;
+                    let edge = middle + (self.bodies[other].pos - middle).unit() * radius;
+                    self.marks.note(What::Cut, -1, edge, 0.0, 0.0);
                     self.damage(other, damage);
                 }
             }
@@ -396,6 +416,12 @@ impl Land {
             return;
         }
         self.bodies[i].gone = true;
+        let (at, turn) = (self.bodies[i].pos, self.bodies[i].turn);
+        let size = match self.bodies[i].form {
+            Form::Box(half) => 2.0 * half.x,
+            Form::Ball(radius) => 2.0 * radius,
+        };
+        self.marks.note(What::Breaks, -1, at, size, turn);
         for tie in &self.ties {
             if tie.ends.contains(&i) {
                 for end in tie.ends {
@@ -664,8 +690,8 @@ impl Land {
         }))
     }
 
-    /// The two ends of each rope.
-    pub fn seen_ropes(&self, part: f32) -> impl Iterator<Item = [f32; 4]> + '_ {
+    /// The two ends of each rope, and 1 for a chain.
+    pub fn seen_ropes(&self, part: f32) -> impl Iterator<Item = [f32; 5]> + '_ {
         self.ties.iter().map(move |tie| {
             let end = |n: usize| match self.bodies.get(tie.ends[n]) {
                 None => tie.at[n],
@@ -675,7 +701,7 @@ impl Land {
                 }
             };
             let (a, b) = (end(0), end(1));
-            [a.x, a.y, b.x, b.y]
+            [a.x, a.y, b.x, b.y, f32::from(u8::from(!tie.spring))]
         })
     }
 
@@ -689,6 +715,7 @@ impl Land {
             smashers,
             age,
             players_were,
+            marks: _,
         } = self;
         for body in bodies {
             body.checksum(sum);

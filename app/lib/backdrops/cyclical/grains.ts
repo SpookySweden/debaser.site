@@ -22,7 +22,7 @@ import { darkOfSuns, sunsOfRadius } from './places';
  */
 
 /** How many grains a kind has (HOME is a spiral's). */
-export const GRAIN_COUNT: Record<Kind, number> = { dwarf: 8000, spiral: 28000, giant: 40000 };
+export const GRAIN_COUNT: Record<Kind, number> = { dwarf: 8000, spiral: 28000, giant: 40000 }; /* REAL C21 */
 /** How much of its ink a grain shows, and the share of the grains that show each. */
 export const GRAIN_LIGHT: readonly number[] = [0.22, 0.36, 0.55, 0.85];
 export const GRAIN_SHARE: readonly number[] = [0.7, 0.22, 0.07, 0.01];
