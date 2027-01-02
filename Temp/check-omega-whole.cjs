@@ -129,7 +129,8 @@ claim('law', () => {
 claim('same', () => {
   const [w, h] = [300, 170], body = bodyOf(500), chart = { x: 0.1, y: -0.05, per: 300 };
   for (const k of [0.15, V.farOf(chart.per, h)]) {
-    const ask = { body: { ...body }, grown: 0.15, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
+    // (A moment that is no half between two: there a thickness stands on the edge between two steps, and single numbers and double ones round it each their own way.)
+    const ask = { body: { ...body }, grown: 0.157, eye: V.eyeOf(chart, { k, turn: 0.4, tip: 0.2 }, h), layer: V.layerAt(k), light: 1, lit: 1, maps: 0, sheet: null, ground: [3, 7, 5], still: true };
     const p = X.newPicture();
     X.laidOn(p, new Uint32Array(w * h), w, h, ask);
     assert.notEqual(p.kernel, null, 'there is no kernel');
