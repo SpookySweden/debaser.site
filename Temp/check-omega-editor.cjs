@@ -268,6 +268,7 @@ function run(plant) {
     // The sun grows by a fifth: each goes on from where it is, as fast as it is.
     const sun = live.bound.get(`s${k}`);
     const places = () => rails.map((_, q) => live.bound.get(`s${k}p${q}`)).map((f, q) => (q === p ? null : [f.x - sun.x, f.y - sun.y, f.z - sun.z, f.vx - sun.vx, f.vy - sun.vy, f.vz - sun.vz]));
+    const other0 = rails.findIndex((_, q) => q !== p);
     const [was, weighed] = [places(), sun.m];
     sun.m *= 1.2;
     step(1);
@@ -275,6 +276,18 @@ function run(plant) {
     assert.equal(kept(), rails.length - 1, 'a sun that grows keeps its worlds');
     sun.m = weighed;
     step(1);
+    // One swells till it touches its sun and the others, and the sun till it reaches past the nearest orbit as it grows: on their rails nothing meets, and nobody lets go.
+    const [swells, wide, broad] = [live.bound.get(`s${k}p${other0}`), live.bound.get(`s${k}p${other0}`).r, sun.r];
+    swells.r = Math.hypot(swells.x - sun.x, swells.y - sun.y, swells.z - sun.z) * 1.05;
+    step(2);
+    swells.r = wide;
+    assert.equal(kept(), rails.length - 1, 'two kept worlds that touch each other, or their sun, do not meet');
+    sun.r = Math.hypot(swells.x - sun.x, swells.y - sun.y, swells.z - sun.z) * 1.05;
+    sun.m *= 1.003;
+    step(2);
+    [sun.r, sun.m] = [broad, weighed];
+    step(1);
+    assert.equal(kept(), rails.length - 1, 'one whose orbit the grown sun reaches stays on it');
     // In other systems too, where orbits lie close: a world thrown out of each, and ten seconds on every other one is there.
     // (And those six whose nearest world comes nearest to touching its sun.)
     const nearest = (j) => Math.min(...sky.systems[j].planets.map((o) => (o.a * (1 - o.e)) / (sky.systems[j].radius + o.radius)));
