@@ -274,9 +274,9 @@ export const widthOf = (feast: number): number => 0.85 + 0.3 * feast;
 export const LIT = { least: 0.1, full: 0.6 };
 /**
  * THE EMBERS: matter squeezed and stirred by a tide is heated, and glows though nothing new falls in. `tide`: how hard the great dark of THE DRAWING OUT pulls a ring apart against how hard it does at its own edge: by the cube of how far off it is, as every tide goes
- * (`mass-holes.ts`). `light`: how much of the light a well fed ring has such a one gets at the edge. That is our choice, by the last holes of the film that was chosen (50:12 of universe 456). It brings light and no heat: a hungry ring glows deep red.
+ * (`mass-holes.ts`). `light`: how much of the light a well fed ring has such a one gets at the edge. That is our choice, by the last holes of the film that was chosen (50:12 of universe 456: nine rings together 89 there and 91 so; `Temp/ending/embers-match.cjs`). It brings light and no heat: a hungry ring glows deep red.
  */
-export const EMBER = { light: 0.5 };
+export const EMBER = { light: 0.7 };
 export const litOf = (feast: number, tide = 0): number => {
   const fed = LIT.least + (1 - LIT.least) * Math.min(1, feast / LIT.full);
   return tide > 0 ? fed + (1 - fed) * Math.min(1, EMBER.light * tide) : fed;
