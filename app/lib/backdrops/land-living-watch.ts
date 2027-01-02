@@ -43,14 +43,16 @@ function wanted(galaxy: StarState): Wanted[] {
 
 export function makeLivingWatch(key: LivingKey): LandWatch {
   CARE.soft = key === 'soft';
-  let hand: AllHand | null = null, goal: Goal | null = null, sent = false, none = mayNot(), last = 0, asked = '', all: Wanted[] = [], isDressed: ((g: Goal) => boolean) | null = null;
+  let hand: AllHand | null = null, goal: Goal | null = null, sent = false, none = mayNot(), last = 0, asked = '', all: Wanted[] = [], isDressed: ((g: Goal) => boolean) | null = null, now_: Wanted | null = null;
   const letGo = (): void => { if (hand !== null) { hand.drop(); if (LAND.hand === hand) LAND.hand = null; hand = null; } goal = null; LIVES.goal = null; };
   const refuse = (why: string, forGood = false): void => { LIVES.refused = why; none ||= forGood; };
   const begin = (state: OmegaState, system: number, planet: number): void => {
     letGo(); const its: Goal = { galaxy: state.seed, system, planet, hour: null }; goal = its; LIVES.goal = its; LIVES.refused = null; sent = true;
     Promise.all([import('./last-hand'), import('./land-for-all-on')]).then(
       ([{ CARE: care }, its_]) => {
-        sent = false; isDressed = its_.dressed; if (goal !== its || LAND.hand !== null) return;
+        sent = false; isDressed = its_.dressed; if (goal !== its) return;
+        // (Meanwhile one may have gone on to another world, or somebody else's hand lies there: then this one is no goal any more, and the next picture asks anew.)
+        if (LAND.hand !== null || now_ === null || now_.system !== system || now_.planet !== planet) { goal = null; LIVES.goal = null; return; }
         if (!care.here() || care.card === null) return refuse('no card', true); if (key !== 'soft' && !holds(care.card)) return refuse('a small card', true);
         hand = its_.makeAllHand(its, null, refuse); LAND.hand = hand; LIVES.made += 1; hand.grows();
       },
@@ -68,7 +70,7 @@ export function makeLivingWatch(key: LivingKey): LandWatch {
       const found = all.length === 0 ? null : all[0].near === 'world' ? all[0] : (all.find((f) => isDressed === null || !isDressed({ galaxy: state.seed, system: f.system, planet: f.planet, hour: null })) ?? null);
       LIVES.near = all.length === 0 ? 'no' : all[0].near;
       if (all.length > 0) last = now;
-      if (sent) return;
+      now_ = found; if (sent || (hand === null && LAND.hand !== null)) return;
       if (found === null) { if (hand !== null && now - last > GROWS.left) letGo(); return; }
       if (goal !== null && goal.galaxy === state.seed && goal.system === found.system && goal.planet === found.planet) { if (hand !== null && !hand.holds && hand.wants) hand.grows(); return; }
       begin(state, found.system, found.planet);
