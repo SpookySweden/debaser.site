@@ -49,7 +49,9 @@ function run(plant) {
   const sent = (live) => { live.version += 1; return EL.cardLive(live, sky); };
   const row = (live, key) => sent(live).card.rows.find((r) => r.key === key);
   const set = (live, key, value) => { clock += 5000; EL.editLive(live, sky, key, value); };
-  const numbers = (k) => JSON.stringify([sky.systems[k], bodies[k]]);
+  // (And what an edit keeps beside them: the air and the bands a world is drawn with, its TYPE and MASS as set.)
+  const ED = at('starfieldplus/edits');
+  const numbers = (k) => JSON.stringify([sky.systems[k], bodies[k], sky.systems[k].planets.map((planet) => [ED.skyAir(planet), ED.isBanded(planet)]), bodies[k].bodies.map((b) => [ED.lookType(b), ED.lookMass(b)])]);
   const marks = (live) => sent(live).card.rows.filter((r) => r.changed || r.held).map((r) => `${r.key}${r.held ? ' held' : ''}`).join();
   const one = (k) => bodies[k].suns.length === 1;
   const all = (want) => sky.systems.flatMap((s, k) => (one(k) ? s.planets.map((_, p) => ({ k, p, b: bodies[k].bodies.find((b) => b.id === `s${k}p${p}`) })) : [])).filter(({ k, p, b }) => b !== undefined && want(b, sky.systems[k].planets[p], k));
