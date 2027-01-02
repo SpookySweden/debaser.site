@@ -12,6 +12,9 @@
  * A table that fails is reported and the rest carry on; the exit code says if any did, and the report names them.
  */
 const { execFileSync } = require('node:child_process');
+const { guard, saidBy } = require('./db-quiet.cjs');
+
+guard();
 const { mkdirSync, readdirSync, rmSync, writeFileSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { join, resolve } = require('node:path');
@@ -46,7 +49,7 @@ function main() {
       writeFileSync(join(here, `${s}.${t}.json`), JSON.stringify(rows));
       report.saved[`${s}.${t}`] = rows.length;
     } catch (error) {
-      report.failed[`${s}.${t}`] = String(error.message).slice(0, 200);
+      report.failed[`${s}.${t}`] = saidBy(error).slice(0, 200);
     }
   }
   try {
@@ -54,7 +57,7 @@ function main() {
     writeFileSync(join(here, 'storage.objects.json'), JSON.stringify(files));
     report.saved['storage.objects'] = files.length;
   } catch (error) {
-    report.failed['storage.objects'] = String(error.message).slice(0, 200);
+    report.failed['storage.objects'] = saidBy(error).slice(0, 200);
   }
   writeFileSync(join(here, 'report.json'), JSON.stringify(report, null, 1));
 

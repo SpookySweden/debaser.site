@@ -1,0 +1,198 @@
+//! The game's own numbers (ROUNDS, Steam build 21020021), each with the class and field it was read from: out of its
+//! scenes where a scene sets it, otherwise out of the method that uses it. Used by permission of Landfall.
+//!
+//! Lengths in Unity units, speeds per second, times in seconds of game time (real time x `SPEED`) unless they say real.
+
+use crate::curve::{Curve, Key};
+
+// Time. The game has two clocks: bodies and collision on the fixed step; jump, block, gun and bullets once per drawn
+// frame. Ours draws 180 a second whatever the screen does. In 1/4500 s both are whole numbers, so nothing drifts.
+/// Steps of `FRAME_TICKS` and `BODY_TICKS` in a second.
+pub const TICKS: u32 = 4500;
+/// A drawn frame: 1/180 s.
+pub const FRAME_TICKS: u32 = 25;
+/// Time.fixedDeltaTime: 0.014 s.
+pub const BODY_TICKS: u32 = 63;
+pub const FRAME: f32 = FRAME_TICKS as f32 / TICKS as f32;
+pub const BODY: f32 = 0.014;
+/// TimeHandler.baseTimeScale
+pub const SPEED: f32 = 0.85;
+
+/// PlayerVelocity.FixedUpdate: the steady gravity.
+pub const GRAVITY: f32 = 20.0;
+/// Gravity.gravityForce and .exponent: a second gravity that grows with the time in the air.
+pub const AIR_GRAVITY: f32 = 1000.0;
+pub const AIR_GRAVITY_POWER: f32 = 1.5;
+/// PlayerVelocity.AddForce: what a lasting force counts for. A push counts whole.
+pub const LASTING: f32 = 0.02;
+
+/// PlayerVelocity.mass and the Player's scale, until the first card is picked.
+pub const MASS: f32 = 100.0;
+pub const SCALE: f32 = 1.2;
+/// CircleCollider2D.radius on the Player, before its scale.
+pub const BODY_RADIUS: f32 = 0.53;
+
+/// PlayerMovement.force x the 0.01 in Move.
+pub const MOVE: f32 = 17000.0 * 0.01;
+/// PlayerMovement.Move: pressing down counts for this much.
+pub const MOVE_DOWN: f32 = 2.0;
+/// PlayerMovement.airControl: of the move and of the drag.
+pub const AIR_CONTROL: f32 = 0.8;
+/// PlayerMovement.extraDrag x the 0.01 x 0.1 in FixedUpdate.
+pub const DRAG: f32 = 200.0 * 0.001;
+
+/// PlayerJump.upForce; `JUMP_PUSH` is its 0.01 in Jump.
+pub const JUMP: f32 = 5500.0;
+pub const JUMP_PUSH: f32 = 0.01;
+/// PlayerJump.Jump: a jump from the ground also adds this x the sideways speed (sideForce 1 x 0.01).
+pub const JUMP_ALONG: f32 = 0.01;
+/// PlayerJump.Update: holding the key lifts on for this long, and counts double.
+pub const JUMP_HOLD: f32 = 0.2;
+pub const JUMP_HOLD_COUNTS: f32 = 2.0;
+/// PlayerJump.Jump
+pub const JUMP_AGAIN: f32 = 0.1;
+pub const WALL_JUMP_UP: f32 = 0.8;
+pub const WALL_JUMP_AWAY: f32 = 0.4;
+pub const WALL_JUMP_LATE: f32 = 0.1;
+/// CharacterData.jumps
+pub const JUMPS: i32 = 1;
+/// CharacterData.TouchGround: the jumps come back this long after one.
+pub const JUMPS_BACK: f32 = 0.2;
+/// CharacterData.TouchWall: a wall doesn't count this soon after a jump.
+pub const WALL_AFTER_JUMP: f32 = 0.15;
+/// CharacterData.Ground: nearer than this to a wall, the time in the air grows at half speed.
+pub const WALL_NEAR: f32 = 0.7;
+pub const WALL_AIR_TIME: f32 = 0.5;
+/// CharacterData.Ground: how fast a push upwards (a negative time in the air) wears off.
+pub const LIFT_WEARS_OFF: f32 = 15.0;
+
+// PlayerCollision.FixedUpdate
+pub const WALL_LEAN: f32 = 0.45;
+pub const WALL_PRESS: f32 = 0.1;
+pub const CORE: f32 = 0.75;
+pub const PUSH_OUT: f32 = 10.0;
+pub const SLOW_DOWN: f32 = 1.0;
+pub const THROWN_BACK: f32 = 0.5;
+
+// The legs: springs that hold the body up. LegRaycasters, its two rays, and IkLeg, which takes the steps.
+pub const LEG_SPRING: f32 = 1000.0;
+pub const LEG_DAMPING: f32 = 100.0;
+pub const LEG_RAY_ABOVE: f32 = 0.5;
+pub const LEG_RAY: f32 = 1.0;
+/// Ground is what leans less than 70 degrees: the cosine of it.
+pub const LEG_LEAN: f32 = 0.342_020_14;
+/// No ground this soon after a jump.
+pub const LEG_AFTER_JUMP: f32 = 0.2;
+/// Hips and feet as they stand on the Player, already x its scale of 1.2 (IkLeg.Start). The left leg; the right one is
+/// its mirror image.
+pub const HIP: [f32; 2] = [-0.2 * 1.2, -0.3 * 1.2];
+pub const FOOT: [f32; 2] = [-0.33 * 1.2, -1.272 * 1.2];
+/// Where the ray that looks for the next foothold starts (the leg's own place, which isn't scaled).
+pub const STEP_RAY_X: f32 = -0.2;
+/// IkLeg.legLenth, from its place to the foot.
+pub const LEG_LENGTH: f32 = 1.278_626 * 1.2;
+pub const STEP_RAY: f32 = 1.5;
+pub const STEP_SPEED: f32 = 10.0;
+/// IkLeg.prediction
+pub const STEP_AHEAD: f32 = 6.0;
+pub const STEP_SMOOTH: f32 = 15.0;
+/// IkLeg.DoStep: a foot is lifted when walking faster than this, or when the body has left it behind.
+pub const STEP_WALKING: f32 = 1.0;
+pub const STEP_LOST: f32 = 0.5;
+/// IkLeg.UpdateMiscVariables and AirFootMovement: how the feet hang in the air.
+pub const FOOT_HANGS: f32 = 0.7;
+pub const FOOT_TRAILS: f32 = 0.08;
+
+/// LegRaycasters.animationCurve: the spring, by how far the ground is from the hip.
+pub const LEG_BY_HEIGHT: Curve = Curve(&[
+    Key(-0.183_706_52, 0.158_366_11, -0.270_388_87),
+    Key(0.401_991_07, 0.0, -0.270_388_87),
+]);
+/// LegRaycasters.forceCurve: the bob of walking, by how far the step is.
+pub const LEG_BOB: Curve = Curve(&[
+    Key(0.0, -99.646_225, -1.580_522),
+    Key(0.5, 70.536_36, 0.0),
+    Key(1.0, -99.646_225, 1.015_483_3),
+]);
+/// IkLeg.upCurve and .forwardCurve: the way of a foot during a step.
+pub const STEP_UP: Curve = Curve(&[
+    Key(0.0, 0.0, 2.553_960_3),
+    Key(0.5, 0.5, 0.0),
+    Key(1.0, 0.0, -2.158_110_6),
+]);
+pub const STEP_FORWARD: Curve = Curve(&[
+    Key(0.0, 0.0, -0.076_016_13),
+    Key(0.498_189_5, 0.498_189_5, 1.534_126_6),
+    Key(1.0, 1.0, -0.029_872_844),
+]);
+
+// OutOfBoundsHandler.LateUpdate: the edge of the screen hits back.
+pub const EDGE: [f32; 2] = [35.56, 20.0];
+pub const EDGE_DAMAGE: f32 = 51.0;
+pub const EDGE_PUSH: f32 = 200.0;
+pub const EDGE_AGAIN: f32 = 0.1;
+
+/// CharacterData.health; a player dies below 0.
+pub const HEALTH: f32 = 100.0;
+/// HealthHandler.TakeForce: a push upwards also holds off the growing gravity, by its speed x this.
+pub const PUSH_LIFTS: f32 = 0.003;
+pub const PUSH_LIFTS_MOST: f32 = -0.5;
+
+// The gun. GeneralInput, Aim, Holding, WeaponHandler, Gun and GunAmmo on WeaponBase.
+/// GeneralInput.Update: the aim is lifted by this (/ the bullets' speed stat), before its length is made 1.
+pub const AIM_LIFT: f32 = 0.13;
+/// HandPos: where the hand is, along the aim, x the player's scale.
+pub const HAND: f32 = 1.0;
+/// Holding: the spring that pulls the gun to the hand, and how far it looks ahead.
+pub const GUN_SPRING: f32 = 500.0;
+pub const GUN_DAMPING: f32 = 25.0;
+pub const GUN_AHEAD: f32 = 0.04;
+/// Gun.recoil x the time between shots: a push on the gun alone, never on the player.
+pub const GUN_KICK: f32 = 150.0 * BETWEEN_SHOTS;
+/// Gun.attackSpeed
+pub const BETWEEN_SHOTS: f32 = 0.3;
+/// GunAmmo.maxAmmo and .reloadTime. An emptied gun reloads; so does one that hasn't fired for as long.
+pub const BULLETS: u32 = 3;
+pub const RELOAD: f32 = 2.0;
+
+// A bullet. MoveTransform, RayCastTrail, ProjectileHit and RemoveAfterSeconds on Bullet_Base.
+pub const BULLET_SPEED: f32 = 50.0;
+pub const BULLET_LIFT: f32 = 5.0;
+pub const BULLET_GRAVITY: f32 = 100.0;
+pub const BULLET_LIVES: f32 = 15.0;
+pub const BULLET_DAMAGE: f32 = 55.0;
+/// ProjectileHit.force, as the speed it gives a body of mass 100.
+pub const BULLET_PUSH: f32 = 5000.0 / MASS;
+/// RayCastTrail.Start: the radius that hits a player is damage ^ 0.85 / 400 + 0.3. The ground is met by its middle.
+pub const BULLET_RADIUS_POWER: f32 = 0.85;
+pub const BULLET_RADIUS_PART: f32 = 1.0 / 400.0;
+pub const BULLET_RADIUS: f32 = 0.3;
+/// Real time: it passes its own shooter this long, and whoever it met this long.
+pub const PASSES_SHOOTER: f32 = 0.2;
+pub const PASSES_MET: f32 = 0.3;
+/// ProjectileHit.RPCA_DoHit: who is hit loses this part of their speed first.
+pub const HIT_SLOWS: f32 = 0.1;
+
+// Block
+pub const BLOCK: f32 = 0.3;
+pub const BLOCK_AGAIN: f32 = 4.0;
+
+// A point and what follows it. GM_ArmsRace, TimeHandler, PlayerManager.Move.
+pub const POINTS_FOR_A_ROUND: u32 = 2;
+pub const ROUNDS_FOR_A_GAME: u32 = 5;
+/// Real time from the last death to the next map; then the players glide to their places.
+pub const NEXT_MAP_AFTER: f32 = 1.5;
+pub const GLIDE: f32 = 0.9;
+/// PlayerManager.playerMoveCurve
+pub const GLIDE_CURVE: Curve = Curve(&[
+    Key(0.0, 0.0, 0.0),
+    Key(0.39, 0.483_856_23, 5.912_307_3),
+    Key(0.799_999_95, 1.0, 0.0),
+]);
+/// TimeHandler.slowDown: the world slows when the point is decided.
+pub const SLOW_DOWN_CURVE: Curve = Curve(&[
+    Key(0.0, 1.0, -0.318_409_38),
+    Key(0.065, 0.729_965_4, -14.303_119),
+    Key(0.105_616_45, 0.264_166_27, -4.384_866),
+    Key(0.2, 0.15, 0.0),
+]);

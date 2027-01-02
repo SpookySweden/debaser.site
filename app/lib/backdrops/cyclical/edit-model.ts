@@ -290,6 +290,23 @@ export function reset(state: EditState): EditState {
   return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time), ...(state.book ? { book: state.book } : {}), ...(state.grow ? { grow: state.grow } : {}) };
 }
 
+/** BODY EDITOR B8: what was set by hand, held and forced so far, and the way to put that back (`[ UNDO ]`). */
+export function bookNow({ book }: EditState): () => void {
+  if (book === undefined) return () => undefined;
+  const { held, own, forced, hand, heat, fell, lit } = book;
+  const was = { held: [...held], own: [...own], forced: [...forced], hand: [...hand].map(([id, rows]) => [id, [...rows]] as const), heat: [...heat], fell: [...fell], lit: [...lit] };
+  return () => {
+    for (const kept of [held, own, forced, hand, heat, fell, lit]) kept.clear();
+    for (const [id, one] of was.held) held.set(id, one);
+    for (const id of was.own) own.add(id);
+    for (const id of was.forced) forced.add(id);
+    for (const [id, rows] of was.hand) hand.set(id, new Set(rows));
+    for (const [id, one] of was.heat) heat.set(id, one);
+    for (const [id, one] of was.fell) fell.set(id, one);
+    for (const id of was.lit) lit.add(id);
+  };
+}
+
 /** Whether anything differs from the rails (an edited, added or removed body). */
 export const edited = (state: EditState): boolean => state.bodies.length !== state.rails.length || state.bodies.some((b) => b.loose);
 
@@ -297,7 +314,7 @@ export const edited = (state: EditState): boolean => state.bodies.length !== sta
 // The rails
 
 /** A rail's place and speed at a time, relative to what it goes round (the place exactly as `placeOnOrbit` has it). */
-function railMotion(orbit: Orbit, time: number, out: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+export function railMotion(orbit: Orbit, time: number, out: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
   const at: Vec = { x: 0, y: 0, z: 0 };
   placeOnOrbit(orbit, time, at);
   const turn = Math.PI * 2;
@@ -909,6 +926,45 @@ const LINKS: Readonly<Record<Held | 'rule', string>> = {
   radius: 'SIZE IS HELD: MASS AND DENSITY MOVE TOGETHER',
   mass: 'MASS IS HELD: A SMALLER BODY IS A DENSER ONE',
 };
+
+/** BODY EDITOR B8, `[ COPY ]`: what a body is (in Earths, whatever its card reads in), not where it is or how it goes round. */
+export type Copied = { name: string; type: BodyType; earths: number; across: number; heat: number; spin: number; axis: number; air: number; rings: boolean };
+export function copyOf(state: EditState, id: string): Copied | null {
+  const b = find(state, id);
+  if (b === undefined) return null;
+  const now = shownOf(state, b);
+  const sun = sunMade(b);
+  return { name: b.name, type: b.type, earths: now.m * (sun ? EARTHS_PER_SUN : 1), across: now.r * (sun ? EARTHS_ACROSS_SUN : 1), heat: b.heat, spin: b.spin, axis: b.axis, air: b.air, rings: b.rings };
+}
+/** Whether body `id` can be made what was copied: its TYPE row has that kind (a sun can't be made of rock). */
+export const canPaste = (state: EditState, id: string, from: Copied): boolean => rowsOf(state, id).find((r) => r.key === 'type')?.options?.some((o) => o.value === from.type) === true;
+/** `[ PASTE ]`: body `id` made what was copied, by its own rows, one after another; it stays where it is, moving as it did. A row it hasn't got is left out. */
+export function pasteOn(state: EditState, id: string, from: Copied): EditState {
+  if (!canPaste(state, id, from)) return state;
+  let now = state;
+  const row = (key: RowKey): Row | undefined => rowsOf(now, id).find((r) => r.key === key);
+  const set = (key: RowKey, value: number | string | boolean): void => {
+    now = edit(now, id, key, value);
+  };
+  const sun = sunMade(find(state, id) as EditBody);
+  const [mass, size] = [from.earths / (sun ? EARTHS_PER_SUN : 1), from.across / (sun ? EARTHS_ACROSS_SUN : 1)];
+  if (find(now, id)?.type !== from.type) set('type', from.type);
+  // (First as heavy as it, as dense as it was, then as big: never so dense on the way that it falls in. More than once, for a row goes no further than the one that follows it.)
+  for (let n = 0; n < 4 && (differs(row('mass')?.value ?? mass, mass) || (from.type !== 'hole' && differs(row('radius')?.value ?? size, size))); n += 1) {
+    set('hold', 'density');
+    set('mass', mass);
+    if (from.type === 'hole') continue;
+    set('hold', 'mass');
+    set('radius', size);
+  }
+  set('hold', 'density');
+  if (row('kelvin') !== undefined) set('kelvin', kelvinOf(from.heat));
+  if (row('spin') !== undefined && differs(find(now, id)?.spin ?? from.spin, from.spin)) set('spin', (from.spin * 60) / (2 * Math.PI));
+  if (row('axis') !== undefined && differs(find(now, id)?.axis ?? from.axis, from.axis)) set('axis', from.axis * DEG);
+  if (row('air') !== undefined) set('air', from.air * 100);
+  if (row('rings') !== undefined) set('rings', from.rings);
+  return soiled(now);
+}
 
 /** Every row the card shows for body `id`, in real units. Empty when there is no such body. */
 export function rowsOf(state: EditState, id: string): Row[] {

@@ -1,6 +1,7 @@
 import { spreadAt, WIDTH } from './cosmology';
-import { drawnOut, fallen, MASS, massAt, massEdge, massFar, massSide } from './drawing-in';
-import { H, W, type Cycle, type RailState } from './rails';
+import { centreAt, drawnOut, fallen, MASS, massAt, massEdge, massFar, massSide } from './drawing-in';
+import { fallTo, FELL, flowAt } from './ending';
+import { H, W, type Cycle, type RailState, type Ripples } from './rails';
 
 /**
  * THE DRAWING OUT, where everything stands (the law: `drawing-in.ts`, `MASS`; how it looks: `mass-draw.ts`). Places are drawn out, things are not:
@@ -29,7 +30,13 @@ export function massMiddle(t: number): number {
 }
 
 /** Where place (`x`, `y`) of cycle `cycle`'s map is drawn at `f`: on the map's own measure, its middle at the middle. The place itself outside the drawing out. */
-export function massPlace(cycle: Pick<Cycle, 'u' | 'n'>, x: number, y: number, f: number): { x: number; y: number } {
+export function massPlace(cycle: Ripples, x: number, y: number, f: number): { x: number; y: number } {
+  // (THE ONE CENTRE: where it has fallen to. The rails have that already; this is for a place that was asked for by itself.)
+  const centre = centreAt(cycle, f);
+  if (centre !== null) {
+    fallTo(flowAt(f), centre.x, centre.y, x, y);
+    return { x: FELL.x - W * Math.floor(FELL.x / W), y: FELL.y - H * Math.floor(FELL.y / H) };
+  }
   if (!massAt(cycle.n, f)) return { x, y };
   const side = massSide(cycle);
   const X = massFar(side, x);

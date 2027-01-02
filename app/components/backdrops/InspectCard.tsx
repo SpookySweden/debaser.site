@@ -24,6 +24,14 @@ export type InspectCardProps = {
   card: Card | null;
   onEdit: (key: RowKey, value: number | string | boolean) => void;
   onReset: () => void;
+  /** BODY EDITOR B8. `undo`: what `[ UNDO ]` takes back (none: its key is off). `copied`: what was copied last; `onPaste` given: it can be put on this body. */
+  undo?: string;
+  /** What the last of these keys did, in words (till the next change). */
+  said?: string;
+  onUndo?: () => void;
+  onCopy?: () => void;
+  copied?: string;
+  onPaste?: () => void;
   /** Shown when given: follow the body with the camera. */
   onFollow?: () => void;
   /** Shown when given: put the card away. */
@@ -157,7 +165,7 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
   );
 }
 
-export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
+export default function InspectCard({ card, onEdit, onReset, undo, said, onUndo, onCopy, copied, onPaste, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
   const [tab, setTab] = useState<Group>(initialTab ?? memory.tab);
   // Bumped by a unit picked (the picks themselves are the page's memory).
   const [, setPicks] = useState(0);
@@ -262,6 +270,11 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
             [ FOLLOW ]
           </button>
         )}
+        {onUndo !== undefined && (
+          <button type="button" className={PLATE} disabled={undo === undefined} data-inspect-undo="" onClick={() => { setWord(null); onUndo(); }} {...explain('TAKES BACK YOUR LAST CHANGE (CTRL + Z)', undo === undefined ? 'NOTHING HAS BEEN CHANGED YET' : undo)}>
+            [ UNDO ]
+          </button>
+        )}
         {card.lone !== true && (
           <button type="button" className={PLATE} onClick={() => { setWord(null); onReset(); }} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
             [ RESET ]
@@ -273,6 +286,18 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
           </button>
         )}
       </div>
+      {onCopy !== undefined && card.gone !== true && (
+        <div className="mt-1 flex flex-wrap gap-1" data-inspect-copy="">
+          <button type="button" className={PLATE} onClick={onCopy} {...explain('COPIES WHAT THIS BODY IS', 'ITS KIND, MASS, SIZE, HEAT, AIR, RINGS AND TURNING, NOT ITS ORBIT')}>
+            [ COPY ]
+          </button>
+          {copied !== undefined && (
+            <button type="button" className={PLATE} disabled={onPaste === undefined} data-inspect-paste="" onClick={onPaste} {...explain(`MAKES THIS BODY LIKE ${copied}`, onPaste === undefined ? 'NOT THIS ONE: A SUN CAN NOT BE MADE OF ROCK, ICE OR METAL' : 'IT STAYS WHERE IT IS, ON ITS OWN ORBIT')}>
+              [ PASTE {copied} ]
+            </button>
+          )}
+        </div>
+      )}
       {groups.length > 1 && (
         <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label="CARD PAGES">
           {groups.map((one) => (
@@ -408,7 +433,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
       )}
       {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
-          {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
+          {word !== null && word.card === card.id ? <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span> : said !== undefined && <span className="w-fit bg-bubble-pale px-1 text-ink-bar" data-inspect-said="">{said}</span>}
         </div>
       )}
     </section>
