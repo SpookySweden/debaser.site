@@ -1,14 +1,17 @@
 import { dotOver, SCALE } from './whole-ink';
 import { ASKS, comesFrom, deepOf, ease, galaxiesIn, keyOf, LAW, massOf, mixed, pointsOf, shareOf, STRIDE, TABLES, tablesOf, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
-import { tonePlain } from './whole-paint';
+import { tonePlain, type Sheet } from './whole-paint';
 import { MOMENTS, momentOf } from './whole-points';
 
 /**
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
-export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean };
+export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
+  /** How far before and behind the map's sheet matter shows, map widths (none said, or over 1.4: all of it). */ layer?: number;
+  /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
+  /** The map's own picture as dots on its sheet, where the body's middle lies on the map, and how much there is of it. */ sheet?: { its: Sheet; off: readonly number[] } | null; maps?: number };
 export type GrainCells = { /** Light, how warm, how far back, how near the dark: whole numbers (`whole-ink.ts`). */ sums: Uint32Array; /** The dots' red, green and blue. */ dots: Uint32Array; points: number; galaxies: number };
 
 const TABLE = tablesOf();

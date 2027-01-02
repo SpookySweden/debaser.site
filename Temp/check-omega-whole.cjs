@@ -2,7 +2,8 @@
  * THE WHOLE (`cyclical/whole-journey.ts`, only with `?whole=1`), in plain node, on a body of matter made here (a small one: no file is needed):
  *  off:    without the switch the door is OMEGA's own, picture for picture, and it asks for nothing of the whole;
  *  sheet:  the way out begins at the map: its own picture as dots on its sheet, from the map's place, is the same picture, cell for cell;
- *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in again one is home, and the picture is OMEGA's own, cell for cell; and so by W;
+ *  way:    rolled out from the whole map one comes to the shape; turned there by the hand it is another picture; rolled in there one goes on into the web and never back to the flat map; W, or a roll
+ *          back before the slice has opened, is home, and the picture is OMEGA's own, cell for cell;
  *  law:    it comes only from the whole map; in the web's own hours only where there is a body of that universe, in the others always;
  *  fog:    from outside the fog is a ball that wears the map's own picture, gone when it has cleared, and one stands outside through the turn of a cycle;
  *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
@@ -10,7 +11,7 @@
  *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const { block, random: dice, sky } = require('./BLOCK/run.cjs');
 const opt = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const PLANTS = {
   shift: ['whole-view.ts', 'at: [chart.x * left + off', 'at: [chart.x * left + 0.002 + off', 'sheet'],
-  stays: ['whole-journey.ts', "  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null", "  Object.assign(out, { pose: { ...newPose(), k: 0.01 }, to: 0, goes: 0, home: null", 'way'],
+  stays: ['whole-journey.ts', "  Object.assign(out, { road: null, open: 0, lean: 0,", "  Object.assign(out, { open: 0, lean: 0,", 'way'],
   late: ['whole-journey.ts', '!(out.bodies.failed && out.bodies.asked === state.cosmos.n)', 'true', 'law'],
   bare: ['whole-fog.ts', 'if (share <= 0) return;', 'if (share <= 2) return;', 'fog'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0] -', '1.003 / UNIT, eye.at[0] -', 'same'],
@@ -26,6 +27,7 @@ const PLANTS = {
   slides: ['whole-road.ts', 'anchor[c] + (road.at[c] - anchor[c]) * s', 'anchor[c] * 1.01 + (road.at[c] - anchor[c]) * s', 'road'],
   strays: ['whole-road.ts', 'const left = 1 - Math.min(1, wide / full);', 'const left = 1 - Math.min(1, wide / full) ** 2;', 'road'],
   deep: ['whole-road.ts', 'if (sum > best) [best, at0] = [sum, n];', 'if (sum > 0) [best, at0] = [sum, n];', 'road'],
+  flat: ['whole-journey.ts', 'const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;', 'const least = map;', 'way'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
@@ -70,6 +72,8 @@ function atMap(f = 0.45) {
   Object.assign(out.bodies, { here: bodyOf(s.state.cosmos.n), asked: s.state.cosmos.n });
   return { ...s, out };
 }
+/** How far out of the map one is: the logarithm of how many times its width (0: at it). */
+const outBy = (s) => (s.out.road === null ? 0 : Math.log((s.out.road.wide * J.chartOf(s.state, s.env).per) / s.env.w));
 const roll = (s, name, times) => { for (let i = 0; i < times; i += 1) { s.act(name); s.step(15); } s.step(150); };
 /** The map looked at for a while: what it eases from picture to picture (its holes at the seam) has come to rest, as it has for whoever looks. */
 const settled = (s) => { for (let i = 0; i < 40; i += 1) { s.step(1); s.draw(); } return s.draw(); };
@@ -96,31 +100,39 @@ claim('way', () => {
   const before = settled(s);
   assert.equal(count(before, own(s)), 0, 'at the map it is not OMEGA\'s own picture');
   roll(s, 'wheel-out', 1);
-  assert.ok(s.out.pose.k > 0.1, 'one roll out of the map did nothing');
+  assert.ok(outBy(s) > 0.1, 'one roll out of the map did nothing');
   roll(s, 'wheel-out', 9);
   const far = V.farOf(J.chartOf(s.state, s.env).per, s.env.h);
-  assert.ok(Math.abs(s.out.pose.k - far) < 1e-3, `rolled out, one stands at ${s.out.pose.k}, not ${far}`);
-  const shape = s.draw();
+  assert.ok(Math.abs(outBy(s) - far) < 1e-3, `rolled out, one stands at ${outBy(s)}, not ${far}`);
+  const shape = s.draw(), leans = s.out.road.turn;
   assert.ok(count(shape, before) > 20_000, 'the shape is the map still');
   s.env.pointer = { x: 200, y: 100, down: true };
   s.step(1);
   for (let i = 1; i <= 12; i += 1) { s.env.pointer = { x: 200 - i * 6, y: 100, down: true }; s.step(1); }
   s.env.pointer = { x: 128, y: 100, down: false };
   s.step(60);
-  assert.ok(Math.abs(s.out.pose.turn) > 0.5, 'the hand did not turn it');
+  assert.ok(Math.abs(s.out.road.turn - leans) > 0.5, 'the hand did not turn it');
   assert.ok(count(s.draw(), shape) > 5000, 'turned, it is the same picture');
   s.env.pointer = null;
-  // (Just as far as home: one roll more goes on into the map, as ever.)
-  for (let i = 0; i < 12 && s.out.to > 0; i += 1) { s.act('wheel-in'); s.step(15); }
-  s.step(150);
-  assert.equal(s.out.pose.k, 0, 'rolled in again, one is not home');
-  assert.equal(count(settled(s), own(s)), 0, 'home again the picture is not OMEGA\'s own');
-  roll(s, 'wheel-out', 4);
-  assert.ok(s.out.pose.k > 0.5, 'it does not go out a second time');
+  // In again: on into the web, as near as there are points for, and never the map.
+  // (Once the turn let go of has come to rest.)
+  s.step(240);
+  const turned = s.out.road.turn;
+  roll(s, 'wheel-in', 14);
+  assert.ok(s.out.road !== null && Math.abs(s.out.road.wide - 0.5) < 1e-3, `rolled in, one stands at ${s.out.road?.wide} of a map`);
+  assert.equal(s.out.road.turn, turned, 'the way in turns it');
+  assert.ok(s.draw().filter((v) => (v & 255) > 60).length > 300, 'within the web there is nothing to be seen');
   s.act('survey');
   s.step(120);
-  assert.equal(s.out.pose.k, 0, 'W does not bring one home');
+  assert.equal(s.out.road, null, 'W does not bring one home');
   assert.equal(count(settled(s), own(s)), 0, 'home by W the picture is not OMEGA\'s own');
+  // Out a little and back, before the slice has opened.
+  roll(s, 'wheel-out', 2);
+  assert.ok(outBy(s) > 0.3 && s.out.open < 1, 'it does not go out a second time');
+  for (let i = 0; i < 4 && s.out.road !== null && s.out.to > Math.log(s.env.w / J.chartOf(s.state, s.env).per); i += 1) { s.act('wheel-in'); s.step(15); }
+  s.step(150);
+  assert.equal(s.out.road, null, 'rolled back at once, one is not home');
+  assert.equal(count(settled(s), own(s)), 0, 'home again the picture is not OMEGA\'s own');
   // (The bars of the page, or a slid chart: the same place in the window.)
 });
 claim('law', () => {
@@ -130,18 +142,18 @@ claim('law', () => {
   near.step(60);
   near.act('wheel-out');
   near.step(5);
-  assert.equal(J.outOf(near.state).pose.k, 0, 'it went out from where the map was not whole');
+  assert.equal(J.outOf(near.state).road, null, 'it went out from where the map was not whole');
   const none = atMap();
   Object.assign(none.out.bodies, { here: null, failed: true, asked: none.state.cosmos.n });
   none.act('wheel-out');
   none.step(40);
-  assert.equal(none.out.pose.k, 0, 'it went out to a universe that has no body');
+  assert.equal(none.out.road, null, 'it went out to a universe that has no body');
 });
 claim('fog', () => {
   for (const [f, lit] of [[0.03, true], [0.065, true], [0.88, false]]) {
     const s = atMap(f);
     roll(s, 'wheel-out', 9);
-    assert.ok(s.out.pose.k > 1, `at ${f} of the hour one can't go out`);
+    assert.ok(outBy(s) > 1, `at ${f} of the hour one can't go out`);
     const { w, h } = s.env, pixels = s.draw(), dark = 0xff050703;
     const at = (x, y) => pixels[Math.floor(y * h) * w + Math.floor(x * w)];
     assert.ok([at(0.03, 0.04), at(0.97, 0.04), at(0.03, 0.96)].every((v) => v === dark), `at ${f} there is something beside the ball`);
@@ -156,7 +168,7 @@ claim('fog', () => {
   s.at(1.02);
   s.step(30);
   assert.equal(s.state.cosmos.n, was + 1, 'the cycle did not turn');
-  assert.ok(s.out.pose.k > 1, 'the turn of the cycle sent one home');
+  assert.ok(outBy(s) > 1, 'the turn of the cycle sent one home');
   assert.ok(s.draw().some((v) => (v & 255) > 120), 'the next opening is dark from outside');
 });
 claim('same', () => {
