@@ -118,8 +118,8 @@ fn byteOf(sum: u32, units: f32) -> i32 { return i32(min(255.0, f32(sum) * 256.0 
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let w = vec2i(u.size); let p = vec2i(id.xy); if (p.x >= w.x || p.y >= w.y) { return; } let n = p.y * w.x + p.x; let o = n * ${CELL}; let l = cells[o]; let ground = vec3u(u.ground); var c = ground;
   if (l > 0u) {
-    var s = 0u; for (var y = max(p.y - 2, 0); y <= min(p.y + 2, w.y - 1); y++) { for (var x = max(p.x - 2, 0); x <= min(p.x + 2, w.x - 1); x++) { s += cells[(y * w.x + x) * ${CELL}]; } }
-    let units = f32(l); let own = level(units); let about = level(f32(s) * 0.04); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
+    /* (broken numbers: of 25 heavy cells the sum can be over 32 bits) */ var s = 0.0; for (var y = max(p.y - 2, 0); y <= min(p.y + 2, w.y - 1); y++) { for (var x = max(p.x - 2, 0); x <= min(p.x + 2, w.x - 1); x++) { s += f32(cells[(y * w.x + x) * ${CELL}]); } }
+    let units = f32(l); let own = level(units); let about = level(s * 0.04); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
     let part = min(4096, i32(T[own + 1u]) + ((i32(T[own + 2u]) * fine) >> 12u)); var B = BAYER; let shade = u32(T[${T.shades}u + u32(min(${SCALE.tones}, (part * ${SCALE.tones} + B[(p.y & 3) * 4 + (p.x & 3)]) >> 12u))]);
     let near = (byteOf(cells[o + 3], units) * ${NEARS - 1} + 127) / 255; let step = clamp((i32(T[own + 3u]) + ((${WARM.heat} * byteOf(cells[o + 1], units)) >> 8u) - ((${WARM.cold} * byteOf(cells[o + 2], units)) >> 8u) + 32) >> 6u, 0, 256);
     let ink = u32(T[${T.ink}u + u32(near * 257 + step)]); let own3 = (vec3u(ink & 255u, (ink >> 8u) & 255u, (ink >> 16u) & 255u) * shade) >> vec3u(8u); let bare = (255u - max(max(own3.x, own3.y), own3.z)) * 257u;
