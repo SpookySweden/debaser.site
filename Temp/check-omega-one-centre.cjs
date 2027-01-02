@@ -26,7 +26,7 @@ const PLANTS = {
   'the dark comes late': ['ending.ts', 'made.date[i] = Math.min(hi * dt,', 'made.date[i] = Math.min(hi * dt * 0.8,', /HOLES/],
   'the view stays with the centre': ['ending.ts', 'return { x: x * there + on, y:', 'return { x: x * there, y:', /ONE SIDE/],
   'the switch left on': ['ending-switch.ts', 'on: false as boolean', 'on: true as boolean', /OFF/],
-  'it begins before the turn': ['ending.ts', 'f > WIDTH.turn && f < STILL_FROM;', 'f > WIDTH.turn - 0.05 && f < STILL_FROM;', /OFF/],
+  'all leaps at the turn': ['ending.ts', '(f - WIDTH.turn) / (STILL_FROM - WIDTH.turn))) * SERIES;', '(f + 0.04 - WIDTH.turn) / (STILL_FROM - WIDTH.turn))) * SERIES;', /OFF/],
 };
 const plant = PLANTS[process.env.ONE_CENTRE_PLANT ?? ''];
 if (process.env.ONE_CENTRE_CHILD !== '1') {
