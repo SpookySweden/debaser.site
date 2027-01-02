@@ -146,7 +146,7 @@ claims[6] = () => {
 };
 /** How colourful an ink is, 0 (grey) to 1. */
 const colour = (p) => { const v = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255], top = Math.max(...v); return top === 0 ? 0 : (top - Math.min(...v)) / top; };
-/** The most that a near ring's colour may fall in the pulse, and that of what its light falls on outside. */
+/** The most that a near ring's colour may fall in the pulse, and that of what its light falls on outside. (This limit, the steps of 8 an eye can tell apart, and that only rings of more than 200 cells are judged were all set after the first pictures had been measured, not before.) */
 const PALER = { ring: 0.25, outside: 0.25 };
 /** How many inks of a set an eye can tell apart. */
 const apart = (inks) => new Set([...inks].map((p) => (p >>> 3) & 0x1f1f1f)).size;
