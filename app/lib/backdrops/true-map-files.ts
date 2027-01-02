@@ -28,7 +28,8 @@ export async function fetchTables(first: boolean): Promise<ArrayBuffer[]> {
   const got = await Promise.all(wanted.filter((k) => !files.has(k)).map(async (k) => {
     try {
       const answer = await fetch(FILE(k), { signal: AbortSignal.timeout(15_000) });
-      const file = answer.ok ? await answer.arrayBuffer() : null;
+      // (The file is packed: unpacked here, so that no server has to know how.)
+      const file = answer.ok && answer.body !== null ? await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : null;
       if (file === null || !putTable(file)) return null;
       files.set(k, file);
       return file;

@@ -60,3 +60,6 @@ Off by 1.9 to 2.2 in the middle, 4.8 to 5.8 at nine in ten (3 / 8 allowed); 95 t
 Taken by 30:00, in 100, with the map's own law whole (an earlier "13 to 14 today, 32 to 34 by the table" left THE DRAWING IN out): today 3 to 5; by the table with today's number 25 to 31; with 0.2, 2 to 6. Half are taken by 41 to 43 minutes today and 42 to 44 by the table. HOME, where it is on, keeps its hour to the last digit (`home.cjs`).
 ## The words (`eat.cjs --words 1`)
 Nobody is told TAKEN at a minute that isn't so (0 wrong on six universes), and who MEETS stands within 2.4 cells of the other at that minute, as today. 6,100 to 7,000 meetings against 5,100 to 5,700.
+
+## The file made small, the heights, the word for where it stands (2 January 2027, 02:30Z)
+The file is packed by gzip and 464 kB (x and y at eight moments, one height a piece at 27:00, 8,192 to a map's width: a seventeenth of a cell). `built.cjs` is run again with it, same limits. The heights are the true ones (Ultra's choice by the stills). IN A KNOT, ON A THREAD, IN A VOID go by where a galaxy does stand at 27:00 (`where.cjs`): by the ripples the word was another for 43 in 100.

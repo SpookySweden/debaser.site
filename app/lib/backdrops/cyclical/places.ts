@@ -1,5 +1,6 @@
 import { HOME } from './home-switch';
-import { CYCLICAL_SEED, H, LATTICES, W, foldsAt, hash, patchAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
+import { CYCLICAL_SEED, H, LATTICES, W, foldsAt, hash, movesAt, patchAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
+import { thickOf } from './true-map';
 
 /**
  * CYCLICAL OMEGA's PLACES (DESIGN OMEGA-STRUCTURE, part 4; PORTABLE: pure, seeded, no clock, no browser, the same on every
@@ -103,6 +104,16 @@ export function placesOf(cycle: Cycle): Places {
       out.place[i] = place;
       out.kind[i] = out.home[i] ? 1 : place;
     }
+  }
+  // (THE TRUE MAP: the WORD for where a galaxy stands goes by where it does stand: the thickest are knots and the next threads, as many of each as the ripples say. What KIND it is, and when it lights, still goes by the ripples.)
+  const by = (cycle as Cycle & Partial<HolePlaces>).true;
+  if (by !== undefined) {
+    const at = Array.from({ length: n }, (_, i) => patchMiddle(i % cols, Math.floor(i / cols)));
+    const thick = thickOf(by.table, at.map((p) => p.x), at.map((p) => p.y), W, (share) => movesAt(cycle.n, share));
+    const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => thick[b] - thick[a] || a - b);
+    const knots = out.place.filter((p) => p === 2).length;
+    const threads = out.place.filter((p) => p === 1).length;
+    order.forEach((i, rank) => void (out.place[i] = rank < knots ? 2 : rank < knots + threads ? 1 : 0));
   }
   // Seats: the patch each hole was born in; a taken one (home, or another hole's) goes to the nearest free patch.
   for (let h = 0; h < cycle.holes.length; h += 1) {
