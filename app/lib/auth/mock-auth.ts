@@ -39,7 +39,7 @@ import type { CredentialErrors } from './validation';
  * owns these accounts. Switch to the Supabase backend for real accounts.
  */
 
-const STORAGE_KEY = 'debaser.auth.mock.v1';
+export const STORAGE_KEY = 'debaser.auth.mock.v1';
 
 type StoredUser = {
   id: string;

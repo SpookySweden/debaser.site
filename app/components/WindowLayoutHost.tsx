@@ -5,6 +5,7 @@ import { openMusic } from '../lib/audio/music-window';
 import { openQueues } from '../lib/audio/queue-window';
 import { openArcade } from '../lib/games/arcade-window';
 import { openExtensionWindow } from '../lib/ui/extension-window';
+import { settleGuestRoom } from '../lib/ui/guest-room';
 import { PREFERENCES_LAYOUT, openPreferences } from '../lib/ui/preferences-window';
 import {
   adoptLayouts,
@@ -56,6 +57,7 @@ export default function WindowLayoutHost() {
   // The screen, before anything opens: measured in a layout effect so a window opened by the address is
   // placed against the real viewport and not the store's placeholder.
   useLayoutEffect(() => {
+    if (status !== 'loading') settleGuestRoom(document.querySelector('[data-top-bar]') !== null);
     // Below `sm` the windows are bottom sheets: the store keeps the last desktop size, so narrowing a
     // browser does not squeeze (and re-bucket) the layout it will want back.
     const measure = () => {
