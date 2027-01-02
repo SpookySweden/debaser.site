@@ -14,6 +14,8 @@
  * DRAW     the video waits under a sheet that lies exactly on the picture; what is drawn is kept at its second in parts of the picture,
  *          comes back by itself when the video runs over it or is put on it, once, for 4 s, on the same spot at another size;
  *          PUT AWAY takes it off at once, COME BACK: NO keeps it away; nothing comes while one draws
+ * QUICK    (--part quick, and in every run on the phone) ten strokes begun within 50 ms of DRAW, from the left edge too, and twenty strokes each followed
+ *          at once by DONE: none closes the film, none is lost
  * CLEAR    nothing of it lies over the player, its keys are 48 px, its words 16 px, and the keys', the titles' and the notes' own 18 px, nothing is pushed sideways
  * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
  * `--part real`: the same with YouTube's own player and one long-lived film, as a phone, muted, at home only (an embed does not play on GitHub's
@@ -101,6 +103,7 @@ async function visit(browser) {
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' }
       : { viewport: { width: 1366, height: 768 } },
   );
+  await context.addInitScript(LOOKOUT);
   await context.addInitScript(
     ([theme, id]) => {
       if (window.location.protocol !== 'http:') return;
@@ -285,6 +288,87 @@ async function stroke(page, from, to) {
   await sleep(150);
 }
 
+/** Who was touched, pressed and sent back, written down in the page: what a red line of QUICK is explained by. */
+const LOOKOUT = () => {
+  const seen = (window.__seen = []);
+  const name = (each) => (each instanceof Element ? `${each.tagName.toLowerCase()}${[...each.attributes].filter((a) => a.name.startsWith('data-video')).map((a) => `[${a.name}]`).join('')}.${String(each.className).slice(0, 18)}` : 'the page');
+  const note = (what) => seen.push({ what, at: Math.round(performance.now()) });
+  for (const way of ['back', 'go', 'pushState', 'replaceState']) {
+    const real = window.history[way].bind(window.history);
+    window.history[way] = (...given) => { note(`history.${way}(${way === 'go' ? given[0] : ''}) by ${(new Error().stack ?? '').split('\n').slice(2, 4).map((line) => line.trim().slice(0, 90)).join(' < ')}`); return real(...given); };
+  }
+  window.addEventListener('popstate', () => note('popstate'));
+  for (const type of ['touchstart', 'touchend', 'touchcancel', 'pointercancel', 'click']) window.addEventListener(type, (event) => note(`${type} on ${name(event.target)}`), { capture: true, passive: true });
+};
+/** One finger, put down and lifted as fast as the browser takes it. */
+async function finger(page) {
+  if (!fingers.has(page)) fingers.set(page, await page.context().newCDPSession(page));
+  const cdp = fingers.get(page);
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+  const middle = async (selector) => { const { x, y, width, height } = await page.locator(selector).boundingBox(); return [x + width / 2, y + height / 2]; };
+  return {
+    middle,
+    tap: async (at) => { await touch('touchStart', at); await touch('touchEnd'); },
+    line: async ([x0, y0], [x1, y1]) => {
+      await touch('touchStart', [x0, y0]);
+      for (let n = 1; n <= 8; n += 1) { await sleep(12); await touch('touchMove', [x0 + ((x1 - x0) * n) / 8, y0 + ((y1 - y0) * n) / 8]); }
+      await touch('touchEnd');
+    },
+  };
+}
+const QUICK = args.includes('--strokes') ? Number(opt('--strokes', '10')) : 10;
+
+/** DRAW and the hand at once; the hand and DONE at once. */
+async function quick(page, what) {
+  const hand = await finger(page);
+  const shown = () => page.locator('.way-show').count();
+  const told = async () => (await page.evaluate(() => window.__seen.splice(0).map((each) => `${each.at} ${each.what}`))).slice(-14).join(' | ');
+  const draw = await hand.middle('[data-video-draw]');
+  const box = await page.locator('[data-floating-player]').boundingBox();
+  const high = box.y + box.height / 2;
+  await told();
+  const wrong = [];
+  const gaps = [];
+  for (let n = 0; n < QUICK && (await shown()) === 1; n += 1) {
+    const from = [[box.width * 0.2, high], [3, high], [30, high - 40], [box.width * 0.9, high], [14, high + 30]][n % 5];
+    await hand.tap(draw);
+    await hand.line(from, [n % 5 === 3 ? 30 : box.width * 0.85, high + 10]);
+    await sleep(250);
+    const times = await page.evaluate(() => ({ click: window.__seen.find((each) => each.what.startsWith('click'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
+    gaps.push(times.down - times.click);
+    const drawn = await page.locator('[data-video-drawing-done]:not([disabled])').count();
+    const log = await told();
+    if ((await shown()) !== 1 || drawn !== 1) wrong.push(`stroke ${n + 1} from x ${Math.round(from[0])}: ${(await shown()) === 1 ? 'not drawn' : 'THE FILM IS SHUT'} (${log})`);
+    if ((await page.locator('[data-video-drawing-cancel]').count()) === 1) await hand.tap(await hand.middle('[data-video-drawing-cancel]'));
+    await sleep(250);
+    await told();
+  }
+  ok(`QUICK ${what}: ${QUICK} strokes begun right after DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0, `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
+  if ((await shown()) !== 1) return;
+
+  const drawings = async () => (await mine(page)).notes.filter((each) => each.drawing !== undefined).length;
+  const before = await drawings();
+  const lost = [];
+  for (let n = 0; n < 2 * QUICK && (await shown()) === 1; n += 1) {
+    await hand.tap(draw);
+    await until(async () => (await sheet(page))?.state === 'drawing', 3000);
+    const done = await hand.middle('[data-video-drawing-done]');
+    await sleep(n % 2 === 0 ? 60 : 300);
+    await told();
+    await hand.line([box.width * 0.2, high - 50], [box.width * 0.8, high + 40]);
+    await hand.tap(done);
+    const gone = await until(async () => (await page.locator('[data-video-drawing-done]').count()) === 0, 1500);
+    const log = await told();
+    if (gone !== true) {
+      lost.push(`DONE ${n + 1} (${log})`);
+      await hand.tap(await hand.middle('[data-video-drawing-cancel]'));
+    }
+    await sleep(350);
+  }
+  const kept = (await until(async () => { const now = await drawings(); return now - before >= 2 * QUICK && now; }, 2000)) ?? (await drawings());
+  ok(`QUICK ${what}: ${2 * QUICK} strokes, each with DONE right after it, are all kept`, lost.length === 0 && kept - before === 2 * QUICK, `${kept - before} kept${lost.length === 0 ? '' : `; ${lost.join(' ;; ')}`}`);
+}
+
 async function pen(page) {
   await press(page.locator('[data-video-notes-open]'));
   await jump(page, 200);
@@ -370,9 +454,20 @@ async function pen(page) {
   await sleep(4500);
 }
 
+/** The phone's film, running. */
+async function openFilm(page) {
+  const doors = page.locator('.way-doors > button');
+  if ((await doors.count()) > 0) await doors.first().tap();
+  await page.locator('.way-parts button', { hasText: 'KINO' }).tap({ timeout: 15000 }).catch(() => undefined);
+  await page.locator('.way-flip button, .way-film > button').first().tap({ timeout: 15000 });
+  await until(async () => playerFrame(page)?.url().includes('vidsrc') && (await player(page)).at > 0, 30000);
+  await playerFrame(page).evaluate(() => window.begin());
+  await until(() => page.locator('[data-video-draw]').isVisible(), 8000);
+}
+
 async function run(browser) {
   // ------------------------------------------------------------ without the switch
-  {
+  if (opt('--part', '') !== 'quick') {
     const { context, page, errors, loaded } = await visit(browser);
     await go(page);
     ok('a video plays', await watch(page));
@@ -387,6 +482,16 @@ async function run(browser) {
 
   const { context, page, errors } = await visit(browser);
   await go(page, '&notes=1');
+  if (opt('--part', '') === 'quick') {
+    await openFilm(page);
+    await quick(page, 'over a film that runs');
+    await go(page);
+    await watch(page);
+    await until(() => page.locator('[data-video-draw]').isVisible());
+    await quick(page, 'over a video that waits');
+    await context.close();
+    return;
+  }
   ok('with nothing on, one key opens what one watched', (await until(() => page.locator(KEYS).innerText())) === '[ WATCHED ]');
   await clear(page, 'with nothing on');
   await shot(page, '1-nothing-on');
@@ -533,6 +638,8 @@ async function run(browser) {
     ok('DRAW: nothing comes back while one draws', (await player(page)).at > over2.seconds + 0.8 && meanwhile.every((each) => each?.state === 'drawing' && each.ink[3] === 0), `the film at ${(await player(page)).at.toFixed(1)}, the other drawing at ${over2.seconds.toFixed(1)}`);
     await press(page.locator('[data-video-drawing-cancel]'));
     ok('DRAW: CANCEL keeps nothing', (await mine(page)).notes.filter((each) => each.drawing !== undefined && each.video === filmNote.video).length === 1);
+
+    await quick(page, 'over a film that runs');
 
     await page.getByRole('button', { name: 'Player 3' }).tap({ timeout: 15000 });
     await until(async () => playerFrame(page)?.url().includes('nontongo'));
