@@ -231,10 +231,11 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
   return true;
 }
 
-/** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
-export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number, way: LightWay | null = lightWay(state, env, cell)): void {
+/** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. `given`: this one in place of the nearest light's. */
+export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number, given?: LightWay | null): void {
   // (While the map is drawn out into the dark the lit ones pass through the picture by themselves: a name came up for three pictures and was gone.)
   if (massAt(state.cycle.n, state.rails.f)) return;
+  const way = given === undefined ? lightWay(state, env, cell) : given;
   if (way === null) return;
   const { w, h } = env;
   const ink = dye(palette, 'moon-ink');
