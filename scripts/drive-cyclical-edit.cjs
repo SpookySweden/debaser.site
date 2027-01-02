@@ -556,6 +556,8 @@ async function main() {
         await sleep(300);
       }
       assert.match(await title(), / · GALAXY$/, 'the = key reaches a galaxy');
+      // (The sky bare from here, as SANDBOX's own rule puts every window away: the map is made on the sky its picture is of.)
+      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
       await page.mouse.move(W - 160, H - 220);
       let came = 0;
       for (let n = 0; n < 10 && came < 3; n += 1) {
@@ -564,10 +566,11 @@ async function main() {
         console.log(`      rest ${n}: ${came} names; ${await title()}`);
         if (came < 3) await sky('=');
       }
-      // (The sky bare for its picture, as SANDBOX's own rule puts every window away; the pointer held off the sky's words.)
-      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
-      await sleep(6000);
+      await sleep(3000);
       await shot('chart-map');
+      came = await names.count();
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('[data-post-names] [data-post-name]')].every((one) => one.getBoundingClientRect().right <= innerWidth)), 'no name hangs over the window');
+      assert.ok(await page.evaluate(() => document.querySelector('[data-cyclical-readout]').getBoundingClientRect().right <= innerWidth), 'the corner words stay in the window');
       assert.ok(came >= 3, `at rest over a galaxy its map comes (${came} names; ${await title()})`);
       const corner = (await page.locator('[data-cyclical-readout]').innerText()).replace(/\s+/g, ' ');
       assert.match(corner, /CHARTED SUNS/, `and the corner says the chart (${corner.slice(0, 200)})`);
