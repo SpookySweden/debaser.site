@@ -28,7 +28,7 @@ export const DOTS = {
   /** What an age of 1 takes of a sun's heat: the galaxy's body's own (`draw-behind.ts` ARMS.cool). */
   cool: 0.5,
 };
-export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; /** How many of the others in its small place come before it; and what share of the dots is so far down. */ readonly round: Uint8Array; readonly rounds: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
+export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; /** How many of the others in its small place come before it; and what share of the dots is so far down. */ readonly round: Uint8Array; readonly rounds: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array; /** GALAXIES THAT LIVE: those that stand on an arm (1). */ readonly onArm: Uint8Array };
 /** What each dot wears with a dress: its ink, and how much of it there is on this side of the disc and beyond it (0 to 255). */
 export type Sown = {
   readonly ink: Uint32Array; readonly near: Uint8Array; readonly past: Uint8Array;
@@ -93,7 +93,7 @@ export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, u
   const round = Uint8Array.from(of, (i) => Math.min(ROUNDS - 1, roundOf.get(i) as number));
   const rounds = new Float32Array(ROUNDS);
   for (const r of round) rounds[r] += 1 / of.length;
-  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
+  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf), onArm: Uint8Array.from(of, (i) => (far !== undefined && far[i] === 3 ? 1 : 0)) };
 }
 
 /** The suns' inks by their heat, in so many steps, from the coolest. */
@@ -118,8 +118,8 @@ export function leftInks(left: Float32Array): Uint32Array {
   return out;
 }
 
-/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. `unborn`, GALAXIES THAT LIVE: so much of a sun isn't there yet where its galaxy is still dark.) */
-export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, unborn = 0): void {
+/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. `unborn`, GALAXIES THAT LIVE: so much of a sun isn't there yet where its galaxy is still dark; `arms`: how much its arms stand out: as they go, all but one in six of the suns that stood for them go with them, or an old disc had an arm of dots.) */
+export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, unborn = 0, arms = 1): void {
   const { cells, n: side } = d;
   const k = side / box;
   const { gives } = out;
@@ -138,7 +138,7 @@ export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: n
     const top = dwarf || unborn > 0 ? Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) : 255;
     // (Few suns where it is dim, and where its arms will be but no light is yet, none: else they would stand there before it as an arm of dots.)
     const lit = Math.max(0, Math.min(1, (top - 30) / 110));
-    const thins = (dwarf ? 1 - glow * (1 - Math.min(1, top / 40)) : 1) * (1 - unborn * (1 - lit * lit));
+    const thins = (dwarf ? 1 - glow * (1 - Math.min(1, top / 40)) : 1) * (1 - unborn * (1 - lit * lit)) * (arms < 1 && dots.onArm[n] === 1 && luck > 0.16 ? arms : 1);
     const much = 255 * thins * (soft + (bold - soft) * (1 - glow));
     const ink = inks[(dots.heat[n] * cools + 0.5) | 0];
     out.ink[n] = ink;

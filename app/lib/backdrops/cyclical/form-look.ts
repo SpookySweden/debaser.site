@@ -34,14 +34,15 @@ const lot = (seed: number, n: number): number => {
 /** ...as they begin: how far out (by `sqrt` alone) and how far round (in turns), for whoever works out their places by sums of his own (`hearth-gas.ts`: the same in every browser). */
 export function lumpsBegin(seed: number): { readonly out: number; readonly turns: number; readonly wide: number; readonly much: number }[] {
   // (Many small ones over all its width, as the bench begins: a few great ones near the middle ran together into one tight ring.)
-  const many = 8 + Math.floor(lot(seed, 0) * 4);
+  const many = 11;
   // (Uneven round the middle, or they would stand as a flower.)
-  return Array.from({ length: many }, (_, k) => ({ out: 0.12 + 0.78 * Math.sqrt(lot(seed, 3 * k + 2)), turns: lot(seed, 1) + (k + 1.6 * (lot(seed, 3 * k + 3) - 0.5)) / many, wide: 0.09 + 0.12 * lot(seed, 3 * k + 4), much: 0.55 + 0.45 * lot(seed, 3 * k + 40) }));
+  return Array.from({ length: many }, (_, k) => ({ out: 0.12 + 0.8 * Math.sqrt(lot(seed, 3 * k + 2)), turns: lot(seed, 1) + (k + 1.6 * (lot(seed, 3 * k + 3) - 0.5)) / many, wide: 0.055 + 0.11 * lot(seed, 3 * k + 4) ** 1.5, much: 0.6 + lot(seed, 3 * k + 40) }));
 }
 export function lumpsOf(seed: number, rag: number): Lump[] {
   return lumpsBegin(seed).map(({ out: far, turns, wide, much }) => {
     const out = far * (0.35 + 0.65 * rag);
     const turn = turns * 2 * Math.PI + (1 - rag) * (1.2 / (0.3 + out));
-    return { x: out * Math.cos(turn), y: out * Math.sin(turn), wide, much };
+    // (Drawn a little wider than the gas begins: by the time it shines each has spread.)
+    return { x: out * Math.cos(turn), y: out * Math.sin(turn), wide: 0.05 + wide, much: 0.5 * much };
   });
 }

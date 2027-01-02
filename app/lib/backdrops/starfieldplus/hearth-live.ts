@@ -137,13 +137,39 @@ const over = ([a, b]: readonly [number, number], v: number): number => {
 const LOG_NEAR = [Math.log(HANDS.near[0]), Math.log(HANDS.near[1])] as const;
 const LOG_BALL = [Math.log(HANDS.ball[0]), Math.log(HANDS.ball[1])] as const;
 const evenly = ([a, b]: readonly [number, number], v: number): number => Math.max(0, Math.min(1, (v - a) / (b - a)));
-/** How much of the galaxy is drawn as a galaxy, from where `camera` stands (0 to 1): by how steeply one looks down on it, and how far off its nearest gas is. */
-export function outsideNow(kind: Kind, camera: { readonly x: number; readonly y: number; readonly z: number }, unit: number): number {
+/**
+ * GALAXIES THAT LIVE: HOW THICK IT IS. Its gas is stirred up and stands as high as it is wide by `THICK` while it is lumps, and lies down as a disc as they go. A round body pressed to q of its width looks, from an angle
+ * i over its plane, sqrt(sin^2 i + q^2 cos^2 i) as high as wide (any pressed ball's outline): its maps are one sheet, so the sheet is leaned toward the eye by as much. The camera itself is nobody's to move.
+ */
+const THICK = 0.62;
+export const thickOf = (kind: Kind, form: Form | null | undefined): number => (form === null || form === undefined || kind !== 'spiral' ? 0 : THICK * form.rag);
+const leansTo = (high: number, thick: number): number => Math.sqrt(Math.min(1, high * high + thick * thick * (1 - high * high)));
+/** The camera as it stands to a sheet leaned so (turned about the galaxy's middle by its own level line: the middle stays where it is on the screen). `by`: how much of that. */
+export function leaned(camera: Camera, thick: number, by: number): Camera {
+  const far = Math.hypot(camera.x, camera.y, camera.z);
+  if (thick <= 0 || by <= 0 || far < 1e-6) return camera;
+  const high = Math.abs(camera.y) / far;
+  const more = (Math.asin(leansTo(high, thick)) - Math.asin(Math.min(1, high))) * by;
+  if (more < 1e-4) return camera;
+  const { rx, ry, rz } = camera;
+  const up = rz * camera.x - rx * camera.z;
+  const s = Math.sin(more) * (up * (camera.y >= 0 ? 1 : -1) >= 0 ? 1 : -1);
+  const c = Math.cos(more);
+  const turned = (x: number, y: number, z: number): readonly [number, number, number] => {
+    const along = (rx * x + ry * y + rz * z) * (1 - c);
+    return [x * c + (ry * z - rz * y) * s + rx * along, y * c + (rz * x - rx * z) * s + ry * along, z * c + (rx * y - ry * x) * s + rz * along];
+  };
+  const [[x, y, z], [fx, fy, fz], [ux, uy, uz]] = [turned(camera.x, camera.y, camera.z), turned(camera.fx, camera.fy, camera.fz), turned(camera.ux, camera.uy, camera.uz)];
+  return { ...camera, x, y, z, fx, fy, fz, ux, uy, uz };
+}
+/** How much of the galaxy is drawn as a galaxy, from where `camera` stands (0 to 1): by how steeply one looks down on it, and how far off its nearest gas is. (`size`, `thick`: as its life has made it.) */
+export function outsideNow(kind: Kind, camera: { readonly x: number; readonly y: number; readonly z: number }, unit: number, size = 1, thick = 0): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / unit, Math.abs(camera.y) / unit];
   const far = Math.hypot(rho, high);
   if (kind === 'giant') return evenly(LOG_BALL, Math.log(Math.max(1e-6, far)));
-  const near = Math.hypot(Math.max(0, rho - 1), high);
-  return evenly(LOG_NEAR, Math.log(Math.max(1e-6, near))) * over(HANDS.flat, (Math.asin(high / Math.max(1e-6, far)) * 180) / Math.PI);
+  const near = size === 1 ? Math.hypot(Math.max(0, rho - 1), high) : Math.hypot(Math.max(0, rho - size), high) / size;
+  const steep = high / Math.max(1e-6, far);
+  return evenly(LOG_NEAR, Math.log(Math.max(1e-6, near))) * over(HANDS.flat, (Math.asin(thick > 0 ? leansTo(Math.min(1, steep), thick) : steep) * 180) / Math.PI);
 }
 
 /** How long each place of the maps waits before its gas arrives, 0 to 1: by lumps some ten places wide, so that it comes in patches and not as a curtain. */
@@ -240,10 +266,15 @@ function misted(look: Look, law: Glow | null, atOnce: boolean): void {
 const fiftieth = (v: number): number => Math.round(v * 50) / 50;
 /** So many pictures: fewer than the next dress takes to make, for it is made in the last one's place. (At once, a dot behind thick dust leapt by a seventh.) */
 const TURNS = 4;
+/**
+ * GALAXIES THAT LIVE: what of a young one's light is a glow whatever its dust: gas round suns just born shines by itself (that is what the rose and the pale blue of it are), and while it is lumps nearly all its suns are just born.
+ */
+const SHINES = 0.85;
 /** How much of everything a dress is made with, in steps of a fiftieth. (With a glow the young suns go by half steps: it takes from them too, and where both fell at once a birth leapt by a tenth.) */
-function leftNow({ mist }: Look, ask: HearthAsk): Left {
+function leftNow(look: Look, ask: HearthAsk): Left {
+  const { mist } = look;
   const young = fiftieth(ask.young);
-  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young: Math.round(ask.young * 100) / 100, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow) };
+  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young: Math.round(ask.young * 100) / 100, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow + (1 - mist.glow) * (GALAXIES_LIVE.on && ask.form ? SHINES * (look.kind === 'spiral' ? ask.form.rag : 0) : 0)) };
 }
 /** A galaxy's maps by every fourth place, and a dress for them. */
 const FEW = SIDE / 4;
@@ -271,7 +302,7 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
   look.suns ??= of.in === null ? sunInks(palette) : leftInks(of.in.inks.left);
   let own = look.sown.get(d);
   if (own === undefined) look.sown.set(d, (own = newSown(look.dots.n)));
-  sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own, unbornIn(of.formed));
+  sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own, unbornIn(of.formed), of.formed === undefined || of.formed === null ? 1 : of.formed.form.arms);
   // (What the glow loses as it goes, by every fourth place of the maps: the same dress with all of it, and with less; and the heart's. By a dress's own step of the glow it would jump with each new dress.)
   if (look.few?.of !== of.map) look.few = { of: of.map, map: fewer(of.map) };
   const less = Math.min(0.8, of.left.glow);
@@ -605,7 +636,9 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (!HEARTH.on || field?.kind === undefined) return NONE;
   const unit = unitOf(field.kind, portrait.radius);
   // (Never beside a sun one is at, however far out of the disc it stands.)
-  const by = over([0, 0.3], ask.wave) * outsideNow(field.kind, camera, unit);
+  const form = GALAXIES_LIVE.on ? ask.form : null;
+  const by = over([0, 0.3], ask.wave) * (form === null || form === undefined ? outsideNow(field.kind, camera, unit) : outsideNow(field.kind, camera, unit, form.size, thickOf(field.kind, form)));
+  const seen = leaned(camera, thickOf(field.kind, form), by);
   const kept = LOOKS.get(field.seed);
   if (by <= 0) {
     if (kept !== undefined) kept.last = 0;
@@ -619,7 +652,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     return NONE;
   }
   const look = lookOf(field.kind, field.seed);
-  readied(look, camera, state.clock, unit, state, portrait, ask);
+  readied(look, seen, state.clock, unit, state, portrait, ask);
   look.last = by;
   hearthSeen.by = by;
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
@@ -634,8 +667,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {
-      drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
-      if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share, ask.ground, ask.palette);
+      drawDisc(pixels, w, h, seen, unit, look.dress, look.heart, share, ask.ground);
+      if (share > 0) drawSuns(pixels, w, h, seen, unit, look, share, ask.ground, ask.palette);
     },
   };
 }

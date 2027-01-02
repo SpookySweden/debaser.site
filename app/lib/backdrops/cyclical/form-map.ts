@@ -90,9 +90,11 @@ export function formRows(map: Float32Array, n: number, seed: number, form: Form,
       out[q + k] = own + (all - own) * even;
     }
     if (rag <= 0) continue;
+    // (Faded evenly, two ages of its gas were one dull one: so it goes over place by place, by lumps some ten places wide.)
+    const turns = Math.max(0, Math.min(1, (between * 1.25 - clouds[((Math.floor(v * fine * 0.5) + sy) & (WIDE - 1)) * WIDE + ((Math.floor(u * fine * 0.5) + sx) & (WIDE - 1))]) / 0.25));
     if (early !== null) for (let k = 0; k < MAPS; k += 1) {
       const read = (m: Float32Array): number => (m[c + k] * (1 - a) + m[c + MAPS + k] * a) * (1 - b) + (m[c + n * MAPS + k] * (1 - a) + m[c + (n + 1) * MAPS + k] * a) * b;
-      GAS[k] = read(early) * (1 - between) + (late === null ? out[q + k] : read(late)) * between;
+      GAS[k] = read(early) * (1 - turns) + (late === null ? out[q + k] : read(late)) * turns;
     }
     if (dealt <= 0) {
       for (let k = 0; k < MAPS; k += 1) out[q + k] = GAS[k];
