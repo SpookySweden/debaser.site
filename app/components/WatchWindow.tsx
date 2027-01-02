@@ -25,13 +25,13 @@ import {
   subscribeToWatchWindow,
   watchWindowServerState,
   GUESTS_BY_LINK,
-  isJoinSecret,
   joinAskedFromSearch,
   watchFocusFromSearch,
   watchWindowState,
 } from '../lib/watch/watch-window';
 import PopoutWindow from './PopoutWindow';
 import { useAuth } from './AuthProvider';
+import { useJoinByLink } from './use-join-by-link';
 import { useRoomIdentity } from './use-room-identity';
 import DockWindow from './DockWindow';
 import { isPhonePath } from '../lib/phone/paths';
@@ -153,7 +153,7 @@ function WatchWindowBody({
   const ownVisitorHost = useSyncExternalStore(subscribeToOwnRoom, ownRoomHostNow, noOwnRoom);
   // A link to somebody's own room (`?join=<secret>`): the way in is asked before any window opens.
   const joining = onPhone ? null : joinAskedFromSearch(asked.length === 0 ? '' : `?${asked}`);
-  if (joining !== null) return <JoinByLink key={joining} secret={joining} signedIn={accountId !== null} onDone={onJoined} />;
+  if (joining !== null) return <JoinByLink key={joining} secret={joining} onDone={onJoined} />;
 
   // No room window open: your own room's door, whenever it has something on (SPEC-rooms-queues.md, phase 2).
   if (!state.open || state.focus === null) return <OwnRoomDoor />;
@@ -337,42 +337,16 @@ const noPlayAsk = () => null;
  * the person is signed in; the room's window then opens as for any room they belong to. A link that has been
  * refreshed, or was never one, is told so plainly. Either way the address is spent, so the secret does not sit in it.
  */
-function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: boolean; onDone: () => void }) {
-  // A link cut short on its way is told so at once, whoever opens it: there is nothing to ask the room.
-  const whole = isJoinSecret(secret);
-  // Somebody who has given a name in the rooms comes in under it (`GUESTS_BY_LINK`).
-  const identity = useRoomIdentity();
-  const may = signedIn || (GUESTS_BY_LINK && identity !== null && identity.named);
-  const [answer, setAnswer] = useState<'asking' | 'dead'>(whole ? 'asking' : 'dead');
-
-  useEffect(() => {
-    if (!may || !whole) return;
-    let alive = true;
-    void getWatchRepository()
-      .joinByLink(secret)
-      .then(
-        (roomId) => roomId,
-        () => null,
-      )
-      .then((roomId) => {
-        if (!alive) return;
-        if (roomId === null) {
-          setAnswer('dead');
-          return;
-        }
-        openWatch({ kind: 'room', roomId });
-        onDone();
-      });
-    return () => {
-      alive = false;
-    };
-    // `onDone` is a new function each render; the join is asked once per secret and sign-in.
-  }, [secret, whole, may]); // eslint-disable-line react-hooks/exhaustive-deps
+function JoinByLink({ secret, onDone }: { secret: string; onDone: () => void }) {
+  const { state, again } = useJoinByLink(secret, (roomId) => {
+    openWatch({ kind: 'room', roomId });
+    onDone();
+  });
 
   return (
     <PopoutWindow title="JOIN A ROOM" onClose={onDone}>
-      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={may || !whole ? answer : 'signed-out'}>
-        {!may && whole && GUESTS_BY_LINK ? (
+      <div className="flex flex-col gap-2 p-2 text-label font-bold text-ink" data-join-by-link={state === 'who' ? 'signed-out' : state}>
+        {state === 'who' && GUESTS_BY_LINK ? (
           <>
             <p>SAY WHO YOU ARE, AND YOU ARE IN. IT IS A NAME FOR THIS BROWSER, WITH [GUEST] AFTER IT.</p>
             <GuestNameForm />
@@ -382,15 +356,24 @@ function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: bo
               </Link>
             </p>
           </>
-        ) : !may && whole ? (
+        ) : state === 'who' ? (
           <p>
             <Link href="/account" className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Joining someone\'s room needs an account. Open the room\'s link again afterwards.')}>
               [ LOG IN ]
             </Link>{' '}
             TO JOIN THIS ROOM. THEN OPEN THE LINK AGAIN.
           </p>
-        ) : answer === 'asking' ? (
+        ) : state === 'asking' ? (
           <p role="status">ASKING THE ROOM...</p>
+        ) : state === 'lost' ? (
+          <>
+            <p role="alert">THE ROOM COULD NOT BE REACHED. YOUR LINK MAY STILL BE GOOD.</p>
+            <p>
+              <button type="button" onClick={again} className={PLATE} data-join-again {...explain('Asks the room again with the same link.', 'Nothing else changes.')}>
+                [ TRY AGAIN ]
+              </button>
+            </p>
+          </>
         ) : (
           <>
             <p role="alert">THAT LINK DOES NOT WORK ANY MORE. ASK FOR A NEW ONE.</p>

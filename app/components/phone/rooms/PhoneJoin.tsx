@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { PHONE_ROOT } from '../../../lib/phone/paths';
 import { phoneRoomAddress, phoneStreamAddress } from '../../../lib/phone/rooms';
-import { getWatchRepository } from '../../../lib/watch/repository';
-import { GUESTS_BY_LINK, isJoinSecret, joinAskedFromSearch } from '../../../lib/watch/watch-window';
-import { useAuth } from '../../AuthProvider';
+import { GUESTS_BY_LINK, joinAskedFromSearch } from '../../../lib/watch/watch-window';
 import GuestNameForm from '../../GuestNameForm';
-import { useRoomIdentity } from '../../use-room-identity';
+import { useJoinByLink } from '../../use-join-by-link';
 import PhoneScreen from '../PhoneScreen';
 
 /**
@@ -21,32 +19,10 @@ import PhoneScreen from '../PhoneScreen';
 export default function PhoneJoin() {
   const router = useRouter();
   const words = useSearchParams()?.toString() ?? '';
-  const { status } = useAuth();
-  const identity = useRoomIdentity();
   // Kept from the first look: the address moves on before this screen goes.
   const [secret] = useState(() => joinAskedFromSearch(`?${words}`) ?? '');
-  const whole = isJoinSecret(secret);
-  // An account; or, where the database lets them (`GUESTS_BY_LINK`), somebody who has given a name in the rooms.
-  const who = identity !== null && (identity.kind === 'account' || (GUESTS_BY_LINK && identity.named)) ? identity.id : null;
-  const [dead, setDead] = useState(!whole);
-
-  useEffect(() => {
-    if (!whole || status === 'loading' || who === null) return;
-    let alive = true;
-    void getWatchRepository()
-      .joinByLink(secret)
-      .catch(() => null)
-      .then((roomId) => {
-        if (!alive) return;
-        if (roomId === null) setDead(true);
-        else router.replace(phoneRoomAddress(roomId));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [secret, whole, status, who, router]);
-
-  const state = dead ? 'dead' : status === 'loading' || who !== null ? 'asking' : GUESTS_BY_LINK ? 'who' : 'signed-out';
+  const { state: asked, again } = useJoinByLink(secret, (roomId) => router.replace(phoneRoomAddress(roomId)));
+  const state = asked === 'who' && !GUESTS_BY_LINK ? 'signed-out' : asked;
   return (
     <PhoneScreen title="JOIN A ROOM">
       <div className="flex flex-col gap-3" data-phone-join={state}>
@@ -54,6 +30,17 @@ export default function PhoneJoin() {
           <p className="phone-room-note" role="status">
             ASKING THE ROOM...
           </p>
+        ) : state === 'lost' ? (
+          <>
+            <p className="phone-room-note" role="alert">
+              THE ROOM COULD NOT BE REACHED. YOUR LINK MAY STILL BE GOOD.
+            </p>
+            <div className="phone-room-keys">
+              <button type="button" onClick={again} className="phone-key" data-join-again data-explain="Asks the room again with the same link.">
+                TRY AGAIN
+              </button>
+            </div>
+          </>
         ) : state === 'dead' ? (
           <>
             <p className="phone-room-note" role="alert">

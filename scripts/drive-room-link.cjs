@@ -6,6 +6,7 @@
  *
  * On a phone it opens the phone's own room, on the record (/m/disc) and in the older phone view (/m); on a desktop the room's window.
  * Somebody with an account comes in; signed out it says to log in; a wrong link and one cut short say so in one line, with a way on;
+ * with no signal it says the room could not be reached, and TRY AGAIN comes in by the same link; an account is never shown LOG IN on the way;
  * the secret does not stay in the address, back does not return to it, and nothing the page asks another site for carries it.
  * Pictures: Temp/shots/room-link/. Everybody in them is made up.
  */
@@ -32,7 +33,7 @@ const room = ([id, secret]) => {
 const members = (page) => page.evaluate((id) => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{}').members ?? []).filter((row) => row.roomId === id && row.removedAt === null).length, ROOM);
 const address = (page) => page.evaluate(() => location.pathname + location.search);
 
-async function visit(browser, { name, signedIn, desk = false, older = false, link, want }) {
+async function visit(browser, { name, signedIn, desk = false, older = false, link, want, signal = true }) {
   const held = desk ? null : await phone(browser, { signedIn });
   let { context, page } = held ?? {};
   if (desk) {
@@ -47,6 +48,17 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
     page.on('pageerror', (error) => errors.push(error.message));
   }
   await context.addInitScript(room, [ROOM, SECRET]);
+  // Whether there is a signal, and every state the question was in on its way.
+  await context.addInitScript((on) => {
+    window.signal = on;
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => window.signal });
+    window.joinSaid = [];
+    new MutationObserver(() => {
+      const box = document.querySelector('[data-phone-join], [data-join-by-link]');
+      const said = box?.getAttribute('data-phone-join') ?? box?.getAttribute('data-join-by-link') ?? null;
+      if (said !== null && window.joinSaid.at(-1) !== said) window.joinSaid.push(said);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phone-join', 'data-join-by-link'] });
+  }, signal);
   if (older) await context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
   const told = [];
   page.on('request', (request) => { if (!request.url().startsWith(BASE) && `${request.url()} ${request.headers().referer ?? ''} ${request.postData() ?? ''}`.includes(SECRET)) told.push(request.url()); });
@@ -57,6 +69,26 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
   ok(`${name}: as it should be`, there, `${want} at ${(await address(page)).slice(0, 40)}`);
   ok(`${name}: nobody else is told the secret`, told.length === 0, told[0] ?? '');
   return { context, page };
+}
+
+/** No signal when the link is opened: the room could not be reached, which is not the link's fault, and TRY AGAIN with the signal back is in. */
+async function lost(browser, { kind, desk = false, older = false, inside }) {
+  const at = desk ? 'data-join-by-link' : 'data-phone-join';
+  const { context, page } = await visit(browser, { name: `${kind}-no-signal`, signedIn: true, desk, older, link: SECRET, want: `[${at}="lost"]`, signal: false });
+  ok(`${kind}, no signal: nobody is in, and the link is not called dead`, (await members(page)) === 1 && (await page.locator(`[${at}="dead"]`).count()) === 0);
+  if (!desk) {
+    const high = await page.locator('[data-join-again]').evaluate((on) => on.offsetHeight);
+    ok(`${kind}, no signal: TRY AGAIN is a thumb high`, high >= 44, `${high}`);
+  }
+  await page.locator('[data-join-again]').click();
+  await sleep(600);
+  ok(`${kind}, no signal: still none, it says so again`, await until(async () => (await page.locator(`[${at}="lost"]`).count()) === 1, 8000));
+  await page.evaluate(() => { window.signal = true; });
+  await page.locator('[data-join-again]').click();
+  ok(`${kind}, the signal back: TRY AGAIN is in the room`, await page.waitForSelector(inside, { timeout: 60000 }).then(() => true, () => false));
+  const seen = await page.evaluate(() => window.joinSaid);
+  ok(`${kind}: an account is never shown LOG IN on the way`, seen.includes('asking') && !seen.includes('signed-out') && !seen.includes('dead'), seen.join(' '));
+  await context.close();
 }
 
 /** Somebody without an account: a name, and they are in, on a phone and on a desktop; a wrong link lets nobody in and is never asked a name for nothing twice. */
@@ -102,6 +134,8 @@ async function guests(browser) {
       ok(`${kind}: back does not return to the link`, !inside.page.url().includes('join='), inside.page.url().slice(0, 60));
       await inside.context.close();
 
+      await lost(browser, { kind, older, inside: `[data-phone-room="${ROOM}"] .phone-room-body` });
+
       const out = await visit(browser, { name: `${kind}-signed-out`, signedIn: false, older, link: SECRET, want: '[data-phone-join="signed-out"]' });
       ok(`${kind}: signed out, nobody is let in`, (await members(out.page)) === 1);
       await out.page.locator('[data-phone-join] a').click();
@@ -123,6 +157,7 @@ async function guests(browser) {
     const desk = await visit(browser, { name: 'desk-in', desk: true, signedIn: true, link: SECRET, want: '[data-dock-window="stream"]' });
     ok('desk: the room\'s window over the board, and no secret in the address', (await address(desk.page)) === '/forum' && (await members(desk.page)) === 2, await address(desk.page));
     await desk.context.close();
+    await lost(browser, { kind: 'desk', desk: true, inside: '[data-dock-window="stream"]' });
     await (await visit(browser, { name: 'desk-signed-out', desk: true, signedIn: false, link: SECRET, want: '[data-join-by-link="signed-out"]' })).context.close();
     await (await visit(browser, { name: 'desk-wrong', desk: true, signedIn: true, link: 'f'.repeat(64), want: '[data-join-by-link="dead"]' })).context.close();
     await (await visit(browser, { name: 'desk-cut-short', desk: true, signedIn: false, link: SECRET.slice(0, 20), want: '[data-join-by-link="dead"]' })).context.close();

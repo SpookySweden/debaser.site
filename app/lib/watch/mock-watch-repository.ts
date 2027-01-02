@@ -699,6 +699,8 @@ class MockWatchRepository implements WatchRepository {
 
   /** As the database's `watch_join_link`: an account holding the current secret becomes a member; anything else is null. */
   async joinByLink(secret: string): Promise<string | null> {
+    // No signal, as the database's own request fails then.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('THE ROOM COULD NOT BE REACHED.');
     // A signed-out visitor (whose browser room reads as `visitor:...`) is told to log in, and a room's guest unless GUESTS_BY_LINK.
     const signedIn = await currentAccountOrNull();
     const guest = signedIn === null && GUESTS_BY_LINK ? readMockGuest() : null;
