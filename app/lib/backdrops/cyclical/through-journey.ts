@@ -65,9 +65,9 @@ const WAYS = new WeakMap<OmegaState, Way>();
 /** For the checks. */
 export const wayOf = (state: OmegaState): Way | undefined => WAYS.get(state);
 
-/** The universe of this tab at share `f` of cycle `n`, and running on from there. */
+/** The universe of this tab at share `f` of cycle `n`, and running on from there. (Never at nought itself: a clock's last figure could make it the end of the universe before.) */
 function pinTo(n: number, f: number, values: Values): void {
-  PINNED.by = { at: n + f, from: CYCLICAL_CLOCK.real(), minutes: minutesOf(values) };
+  PINNED.by = { at: n + Math.max(f, 2e-9), from: CYCLICAL_CLOCK.real(), minutes: minutesOf(values) };
 }
 const momentNow = (values: Values): { n: number; f: number } => cycleAt(CYCLICAL_CLOCK.now(), minutesOf(values));
 
