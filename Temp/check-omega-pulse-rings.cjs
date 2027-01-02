@@ -124,7 +124,8 @@ claims[6] = () => {
   let [pictures, apart] = [0, 0];
   own.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
   // (The web's threads go by how many pictures a page has drawn, so who has watched and who has just come have them a little apart, pulse or none. Where the two are one without the pulse they must be one with it.)
-  for (const s of SCENES.slice(0, 3)) for (const when of [217, 900]) {
+  // (On the whole map: there the rings are tiny, and only those are kept.)
+  for (const s of [SCENES[0], SCENES[2], [505, 0.6, 1]]) for (const when of [217, 900]) {
     const watched = [...RISE.filter((ms) => ms < when), ...Array.from({ length: 20 }, (_, n) => 50 * (n + 1) + 7).filter((ms) => ms > 330 && ms < when), when];
     const [lit, dark] = [true, false].map((on) => { const seen = []; for (const times of [watched, [when]]) ride(...s, times, (ms, a) => { if (ms === when) seen.push(a.slice()); }, false, [on, false]); return seen; });
     let other = 0;

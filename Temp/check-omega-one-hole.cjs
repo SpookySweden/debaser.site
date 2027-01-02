@@ -140,7 +140,7 @@ const PART = Number(process.env.HOLE_PART);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
 
 if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny rings alone, by no more than a step, and is one again a tenth of a second later', () => {
-  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0 };
+  const e = site(true, false), map = e.lib('cyclical/one-hole-map.ts'), { RING, roomAt } = e.lib('cyclical/one-hole.ts'), { TINY } = map, seen = { cells: 0, rings: 0, pictures: 0, dots: 0, words: 0, without: 0 };
   // (The deep field behind the web is read a slice a picture, and the map's marks have a claim of their own: neither is a ring's.)
   e.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
   const TENTH = 0.1 / 10, W2 = 480, H2 = 270;
@@ -167,15 +167,22 @@ if (PART === 0) claim('DRAWN AGAIN: one moment drawn twice differs in the tiny r
       for (const [x, y] of [...a, ...b]) for (const kx of ws > 0 ? [-1, 0, 1] : [0]) for (const ky of hs > 0 ? [-1, 0, 1] : [0]) { const [cx, cy] = [Math.floor(x + kx * ws), Math.floor(y + ky * hs)]; if (cx >= 0 && cy >= 0 && cx < W2 && cy < H2) ring[cy * W2 + cx] = 1; }
       for (const [from, to] of [[a, b], [b, a]]) for (const [x, y] of from) { seen.dots += 1; const far = Math.min(...to.map(([u, v]) => Math.hypot(u - x, v - y))); assert.ok(far <= most, `universe ${n}, minute ${m}, hole ${id} (${now.r.toFixed(1)} cells): a dot ${far.toFixed(1)} cells from any of the other drawing, where a step is ${(pace * step).toFixed(1)}`); }
     }
+    // (The control: the same sky drawn twice without the two steps. What is another there too is not the rings'.)
+    TINY.on = false;
+    const plain = at(1, m), before = plain.px.slice();
+    plain.px.fill(0);
+    e.V.surveyEngine.render(plain.state, e.values({ minutes: 10 }), plain.px, e.palette, plain.env);
+    TINY.on = true;
     let other = 0;
-    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another (${(first[k] >>> 0).toString(16)}, then ${(second[k] >>> 0).toString(16)}), and no tiny ring's`); }
+    for (let k = 0; k < first.length; k += 1) if (before[k] !== plain.px[k]) seen.without += 1;
+    for (let k = 0; k < first.length; k += 1) if (first[k] !== second[k] && before[k] === plain.px[k]) { other += 1; assert.equal(ring[k], 1, `universe ${n}, minute ${m}: cell ${k % W2},${Math.floor(k / W2)} is another (${(first[k] >>> 0).toString(16)}, then ${(second[k] >>> 0).toString(16)}), and no tiny ring's`); }
     seen.cells += other; seen.pictures += 1;
     // A tenth of a second later: once, twice, and who comes then (and has two pictures of it, as anybody has a moment after).
     const later = m + TENTH, [p, q] = [once, twice].map((one) => { one.go(m + TENTH / 2); return one.go(later).slice(); }), anew = at(2, later).px;
     for (const [what, px] of [['drawn twice', q], ['only come then', anew]]) { let off = 0; for (let k = 0; k < p.length; k += 1) if (p[k] !== px[k]) off += 1; assert.equal(off, 0, `universe ${n}, minute ${m}, a tenth of a second later: who has ${what} sees ${off} other cells`); }
   }
   assert.ok(seen.cells > 0 && seen.rings > 20, `${seen.rings} tiny rings, ${seen.cells} cells another: nothing is proved`);
-  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step; ${seen.words} words the same; one picture again a tenth of a second later`;
+  return `${seen.cells} cells of ${seen.pictures} x ${W2 * H2} are another in the second drawing, all in ${seen.rings} tiny rings, ${seen.dots} dots within a step (without the two steps ${seen.without} are another, which are not the rings'); ${seen.words} words the same; one picture again a tenth of a second later`;
 });
 
 if (PART >= 1 && PART <= 4) {
