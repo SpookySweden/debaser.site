@@ -5,7 +5,7 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH, keepPin, PINNED } from '../../lib/backdrops/cyclical/cycle';
-import { LAND_HOUR, isValley, landAsked } from '../../lib/backdrops/fly-the-land';
+import { LAND_HOUR, isValley, landAsked, landTime } from '../../lib/backdrops/fly-the-land';
 import { valleyCorner } from '../../lib/backdrops/valley-corner';
 import { AUTO_DOTS, autoDots, MAP_DOTS } from '../../lib/backdrops/cyclical/auto-near';
 import { dotsKept, dotsTold, keepDots, sameSize } from '../../lib/backdrops/cyclical/dots-kept';
@@ -271,7 +271,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
-    const tellHour = () => setPictureAt(CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - opened);
+    const tellHour = () => setPictureAt(CYCLE_EPOCH + LAND_HOUR * 3_600_000 + landTime(land, Date.now() - opened));
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     // (THE VALLEY says more than a line: what of it is worked out and what isn't.)

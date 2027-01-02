@@ -3,7 +3,7 @@ import { omegaDoor } from './cyclical/block-door';
 import { CYCLE_EPOCH, keepPin, PINNED, type Pin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
-import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
+import { LAND, LAND_HOUR, landTime, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { LOOK_BACK } from './look-back-key';
 import { sendForLand } from './fly-the-land-send';
@@ -172,8 +172,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
       if (message.land !== undefined && LAND.hand === null) {
         // FLY THE LAND: over a prepared world, whose suns are alight in one hour of the clock.
-        const from = Date.now();
-        CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - from;
+        const from = Date.now(), { land } = message;
+        CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + LAND_HOUR * 3_600_000 + landTime(land, Date.now() - from);
       }
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);

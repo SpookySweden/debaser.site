@@ -18,6 +18,8 @@ export type LandKey = 'card' | 'soft' | ValleyKey;
 /** `?valley=1`, `?valley=brook`; for the checks, whose machines have no card, `soft` and `brook-soft`. */
 const VALLEY: Readonly<Record<string, ValleyKey>> = { 1: 'valley', brook: 'valley-brook', soft: 'valley-soft', 'brook-soft': 'valley-brook-soft' };
 export const isValley = (key: LandKey | null): key is ValleyKey => key !== null && key.startsWith('valley');
+/** So much of the sky's time has gone by, when so much has on the clock: THE VALLEY stands still, and so does its sky from the eighth minute on (left to run, its galaxy ends some minutes later, and the valley with it). */
+export const landTime = (key: LandKey | null | undefined, passed: number): number => (isValley(key ?? null) ? Math.min(passed, 480_000) : passed);
 export function landAsked(search: string): LandKey | null {
   const valley = new URLSearchParams(search).get('valley'); if (valley !== null && VALLEY[valley] !== undefined) return VALLEY[valley];
   const said = new URLSearchParams(search).get('land');
