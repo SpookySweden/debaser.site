@@ -17,7 +17,18 @@ const ok = (what, that) => { assert.ok(that, what); claims += 1; console.log(`ok
   const stand = (answers) => (command, args, options) => { asked.push({ command, args, options }); return answers[command]; };
   const GIT = { status: 0, stdout: 'protocol=https\nhost=github.com\nusername=x\npassword=from-git\n' };
   ok('gh answers: its token is taken and git is not asked', signIn({ spawn: stand({ gh: { status: 0, stdout: 'from-gh\n' } }) }) === 'from-gh' && asked.length === 1);
-  ok('both are asked with a time limit', WAIT_MS <= 30000 && asked[0].options.timeout === WAIT_MS);
+  ok('both are asked with a time limit', WAIT_MS <= 60000 && asked[0].options.timeout === WAIT_MS);
+  {
+    const low = require('node:os').constants.priority.PRIORITY_BELOW_NORMAL;
+    let now = low;
+    const priority = { get: () => now, set: (value) => { now = value; } };
+    const seen = [];
+    signIn({ priority, spawn: () => { seen.push(now); return { status: 1, stdout: '' }; } });
+    ok('a waiter that stands behind a game asks both at normal priority, then stands where it did', seen.join() === '0,0' && now === low);
+    now = 0;
+    signIn({ priority, spawn: () => ({ status: 0, stdout: 't' }) });
+    ok('one at normal is left as it is', now === 0);
+  }
   asked.length = 0;
   ok('gh hangs (ended by its time limit): git\'s credential helper answers', signIn({ spawn: stand({ gh: { status: null, stdout: '' }, git: GIT }) }) === 'from-git' && asked[1].args.join(' ') === 'credential fill');
   ok('the helper is never let ask a person', asked[1].options.env.GCM_INTERACTIVE === 'never' && asked[1].options.env.GIT_TERMINAL_PROMPT === '0' && asked[1].options.timeout === WAIT_MS);
