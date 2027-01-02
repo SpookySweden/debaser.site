@@ -197,6 +197,39 @@ export function fallTo(flow: Flow, cx: number, cy: number, x: number, y: number)
   FELL.x = cx + (dx - dy * aside) * keep;
   FELL.y = cy + (dy + dx * aside) * keep;
 }
+/** `fallTo` for every `parts`-th place from `part`, in place, each within the map before and after. (The same sum, its steps laid open: it is asked for 26,000 places a picture.) */
+export function fallMany({ off, turn }: Flow, cx: number, cy: number, xs: Float32Array, ys: Float32Array, part: number, parts: number): void {
+  const [perX, perY] = [(COLS - 1) / (W / 2), (ROWS - 1) / (H / 2)];
+  for (let i = part; i < xs.length; i += parts) {
+    let dx = xs[i] - cx;
+    let dy = ys[i] - cy;
+    dx = dx > W / 2 ? dx - W : dx < -W / 2 ? dx + W : dx;
+    dy = dy > H / 2 ? dy - H : dy < -H / 2 ? dy + H : dy;
+    const u = (dx < 0 ? -dx : dx) * perX;
+    const v = (dy < 0 ? -dy : dy) * perY;
+    let c = u | 0;
+    let r = v | 0;
+    if (c > COLS - 2) c = COLS - 2;
+    if (r > ROWS - 2) r = ROWS - 2;
+    const a = u - c;
+    const b = v - r;
+    const [k00, k10, k01, k11] = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
+    const k = r * COLS + c;
+    const left = off[k] * k00 + off[k + 1] * k10 + off[k + COLS] * k01 + off[k + COLS + 1] * k11;
+    const far = dx * dx + dy * dy;
+    let x = cx;
+    let y = cy;
+    if (left > 0 && far > 0) {
+      const own = turn[k] * k00 + turn[k + 1] * k10 + turn[k + COLS] * k01 + turn[k + COLS + 1] * k11;
+      const aside = dx * dy < 0 ? -own : own;
+      const keep = Math.sqrt(left / (far * (1 + aside * aside)));
+      x += (dx - dy * aside) * keep;
+      y += (dy + dx * aside) * keep;
+    }
+    xs[i] = x < 0 ? x + W : x >= W ? x - W : x;
+    ys[i] = y < 0 ? y + H : y >= H ? y - H : y;
+  }
+}
 
 /**
  * THE VIEW (chosen: it is where one looks from, and no law): who has not moved it has the centre brought to the middle at first, and is then taken slowly across to the last place.

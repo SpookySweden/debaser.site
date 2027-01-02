@@ -5,7 +5,7 @@ import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
 import { BY_HOLE, byEdgeOrHole, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
-import { fallTo, FELL, flowAt, type Flow } from './ending';
+import { fallMany, flowAt } from './ending';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -1196,23 +1196,14 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
   const centre = centreAt(cycle, t);
   if (centre !== null) {
     const flow = flowAt(t);
-    fallAll(flow, centre, gooX, gooY, part, parts);
-    fallAll(flow, centre, state.matterX, state.matterY, 0, 1);
-    fallAll(flow, centre, state.holeX, state.holeY, 0, 1);
+    fallMany(flow, centre.x, centre.y, gooX, gooY, part, parts);
+    fallMany(flow, centre.x, centre.y, state.matterX, state.matterY, 0, 1);
+    fallMany(flow, centre.x, centre.y, state.holeX, state.holeY, 0, 1);
   }
   state.potentialLeft = potential / matter.n;
   // A dot outside hides the share it has burned, a dot inside a hole all of it: what is not left.
   state.entropy = 1 - state.potentialLeft;
   state.frictionNow = Math.min(1, friction / cycle.frictionMost);
-}
-
-/** Every `parts`-th place from `part`, moved to where it has fallen to. */
-function fallAll(flow: Flow, to: { x: number; y: number }, xs: Float32Array, ys: Float32Array, part: number, parts: number): void {
-  for (let i = part; i < xs.length; i += parts) {
-    fallTo(flow, to.x, to.y, xs[i], ys[i]);
-    xs[i] = wrapX(FELL.x);
-    ys[i] = wrapY(FELL.y);
-  }
 }
 
 const smooth = (u: number): number => {
@@ -1531,8 +1522,8 @@ export function patchesAt(cycle: Ripples, rails: PatchRails, f: number): PatchPl
   const centre = centreAt(cycle, t);
   if (centre !== null) {
     const flow = flowAt(t);
-    fallAll(flow, centre, out.x, out.y, 0, 1);
-    fallAll(flow, centre, out.holeX, out.holeY, 0, 1);
+    fallMany(flow, centre.x, centre.y, out.x, out.y, 0, 1);
+    fallMany(flow, centre.x, centre.y, out.holeX, out.holeY, 0, 1);
   }
   for (let h = 0; h < holes.length; h += 1) out.holeMass[h] = t < holes[h].born ? 0 : holes[h].mass0 + taken[h] * rails.unit;
   return out;

@@ -138,14 +138,11 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
 
 /** When the edge is at a place. */
 export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.centre === true ? centreMeets(coast, x, y) : coast.side !== undefined ? WIDTH.turn + massDate(massFar(coast.side, x)) : coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
-/** THE ONE CENTRE: when its dark is at a place. It reaches out to each hole ahead of it as the edge always did (`edgeWay`): there it is as if the place had begun that much nearer. */
-function centreMeets(coast: Coast, x: number, y: number): number {
-  if (coast.heaviest < 0) return Infinity;
-  const [cx, cy] = [coast.x[coast.heaviest], coast.y[coast.heaviest]];
-  const d = apart(x, y, cx, cy);
-  const near = d > 0 ? edgeWay(coast, x, y) / d : 1;
-  const [dx, dy] = [x - cx, y - cy];
-  return centreDate((dx - W * Math.round(dx / W)) * near, (dy - H * Math.round(dy / H)) * near);
+/** THE ONE CENTRE: when its dark is at what stood at a place. (It does not reach out to the holes ahead of it: they fall to it like all else, and how the two edges meet is drawn, `ending-draw.ts`.) */
+function centreMeets({ x: xs, y: ys, heaviest }: Coast, x: number, y: number): number {
+  if (heaviest < 0) return Infinity;
+  const [dx, dy] = [x - xs[heaviest], y - ys[heaviest]];
+  return centreDate(dx - W * Math.round(dx / W), dy - H * Math.round(dy / H));
 }
 /** Whether a place is inside the dark at `f`. */
 export const insideAt = (coast: Coast, x: number, y: number, f: number): boolean => edgeDateAt(coast, x, y) <= f;
@@ -179,6 +176,13 @@ export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | '
   let own = distance < coast.spacing ? byClock(start, share) : Infinity;
   // (THE DRAWING OUT: what a hole has now that the edge had before sets out for it at the turn, not in the moments before: until then every picture is as it was.)
   if (before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE) own = WIDTH.turn + FALL_IN;
+  if (coast.centre === true) {
+    // (What was setting out as the turn came goes as it would have: until then every picture is as it was.)
+    const was = edgeDate(edgeWay(coast, x, y));
+    if (Math.min(own, was) < WIDTH.turn + FALL_IN) return was < own ? [was, BY_EDGE] : [own, BY_HOLE];
+    // (And what would be the centre's own is taken by its dark as it gets there: it is the same hole.)
+    if (h === coast.heaviest) own = Infinity;
+  }
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
 

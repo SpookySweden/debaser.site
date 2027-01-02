@@ -23,6 +23,7 @@ import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
 import { slidAt } from './ending';
 import { drawGreatDark, inGreatDark } from './ending-draw';
+import { BANDED, gatherBand, paintBand } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
@@ -388,6 +389,8 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
+  /** THE ONE CENTRE: the whole map, moved by nobody yet: it goes along as the resting view does (`slideView`). */
+  slides?: boolean;
   /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
   charted?: boolean;
   sandbox: Sandbox;
@@ -873,6 +876,13 @@ function layAllHeld(state: CyclicalState, pixels: Uint32Array, held: Held, givin
   }
   HELD.ink = null;
   c.n = 0;
+}
+/** THE ONE CENTRE: what goes into its dark, and the dark. */
+function drawTheEnding(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, low: View): void {
+  const { cycle, rails } = state;
+  if (centreAt(cycle, rails.f) === null) return;
+  if (BY_CELLS.is) paintBand(pixels, w, h, view, cycle, rails, state.ground === 0 ? pixel(0, 0, 0) : state.ground, (i) => inkOf(state, i, null));
+  drawGreatDark(pixels, w, h, low, cycle, rails);
 }
 /** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
 function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
@@ -2043,9 +2053,10 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const pairs = pairsAt(state);
   const behinds = smudge === 0 ? behindHoles : null;
+  const banded = smudge === 0 ? BANDED : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     // (What the edge has taken is there a moment longer, a dotted stroke.)
-    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1)) continue;
+    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1) || (banded !== null && banded[i] === 1)) continue;
     let fx = rails.matterX[i] * s - ox;
     let fy = rails.matterY[i] * s - oy;
     // GALAXIES MEET: where the pass has it; the lighter one, once the two are one, not at all.
@@ -2128,9 +2139,13 @@ export const topInk = (state: CyclicalState): number => mix(state.matterLut[(POT
 /** THE DRAWING IN (`rim-look.ts`): how galaxy `i` stands as the edge of the dark comes for it, and an ink of its with the light it has then. */
 const RIM_NOW: { of: Cycle | null; f: number; band: Band | null } = { of: null, f: -1, band: null };
 function bandNow({ cycle, rails }: CyclicalState): Band | null {
+  // (THE ONE CENTRE has a way in of its own while every galaxy is a cell: `ending-band.ts`.)
+  if (BY_CELLS.is && centreAt(cycle, rails.f) !== null) return null;
   if (RIM_NOW.of !== cycle || RIM_NOW.f !== rails.f) Object.assign(RIM_NOW, { of: cycle, f: rails.f, band: bandAt(cycle, rails.f) });
   return RIM_NOW.band;
 }
+/** Whether the pane being drawn shows every galaxy as one cell. */
+const BY_CELLS = { is: false };
 export const goingNow = (state: CyclicalState, i: number): Going => goingOf(state.cycle, bandNow(state), i, state.rails.f);
 const dimmed = (state: CyclicalState, ink: number, going: Going): number => (going.light === 1 ? ink : mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, ink, going.light));
 /** UV1b: the frame's moment, and whether the sparkle is held still; and the last blue ones of the cycle being drawn (`of`), or null. */
@@ -2614,6 +2629,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     HELD.crowd.n = 0;
   }
   const held = holding;
+  BY_CELLS.is = view.z < ZOOM.smudgeFrom;
+  gatherBand(cycle, rails);
   try {
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   } finally {
@@ -2652,7 +2669,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
-    drawGreatDark(pixels, w, h, low, cycle, rails);
+    drawTheEnding(state, pixels, w, h, view, low);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);
     return;
@@ -2717,7 +2734,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
-  drawGreatDark(pixels, w, h, low, cycle, rails);
+  drawTheEnding(state, pixels, w, h, view, low);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
@@ -3013,7 +3030,7 @@ const SLID = new WeakSet<Root>();
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
   if (centre === null && !SLID.has(root)) return;
-  if (root.roamed || root.camTo.z > HOME_CAM.z + 1e-6) return;
+  if ((root.roamed && root.slides !== true) || root.camTo.z > HOME_CAM.z + 1e-6) return;
   const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y);
   const fresh = !SLID.has(root) || centre === null;
   const to = (cam: Cam): Cam => {
@@ -3023,8 +3040,10 @@ function slideView({ root, cycle, rails }: CyclicalState): void {
   };
   if (centre === null) {
     SLID.delete(root);
-    root.cam = { ...root.cam, x: HOME_CAM.x, y: HOME_CAM.y };
-    root.camTo = { ...root.camTo, x: HOME_CAM.x, y: HOME_CAM.y };
+    // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
+    const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
+    root.cam = { ...root.cam, x, y: HOME_CAM.y };
+    root.camTo = { ...root.camTo, x, y: HOME_CAM.y };
     return;
   }
   SLID.add(root);
@@ -3048,6 +3067,7 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
   root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
   root.roamed = true;
+  root.slides = false;
 }
 
 /**
