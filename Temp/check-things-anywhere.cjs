@@ -1,5 +1,5 @@
 // THINGS ANYWHERE (docs/lanes/things-anywhere/BRIEF.md): what stands and lies where one lands, made square by square. node Temp/check-things-anywhere.cjs [CLAIM ...] [--plants: each claim's planted fault, which must be seen]
-// Needs the bench's land once: the head of docs/lanes/things-anywhere/REPORT.md says how. Every claim runs in a process of its own, side by side.
+// Makes the bench's land itself, what of it is missing (some minutes on a fresh computer, kept in Temp/round-ground/out/), before any claim starts. Every claim runs in a process of its own, side by side.
 const { fork } = require('node:child_process'), os = require('node:os'), args = process.argv.slice(2), only = args.filter((a) => /^[A-Z]+$/.test(a));
 const PLANTS = [
   { red: 'PORT', what: 'gravel sorted by another size', at: [['things-made.ts', '[ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28,', '[ON.GRAVEL]: [0.75, 0.75, 0.6, 0.3,']] },
@@ -22,11 +22,22 @@ const PLANTS = [
   { red: 'LATE', what: 'far trees before what lies at one\'s feet', at: [['things-held.ts', 'A: [0.5, 3.5], B: [-0.25, 1], C: [0.2, 1.7], D: [0.35, 0.85], E: [0.4, 0.5], F: [0.5, 0.35]', 'A: [-9, 3], B: [-0.25, 1], C: [0.2, 1.7], D: [0.35, 0.85], E: [0.4, 0.5], F: [0.5, 0.35]']] },
   { red: 'THREAD', what: 'all classes looked round for in every picture', at: [['things-held.ts', '- v.r > reach) this.go(v); break;', '- v.r > reach) this.go(v);'], ['things-held.ts', 'CLASSES[c].reach * 0.1)', '-1)'], ['things-held.ts', 'if (this.frame % 2 === 1 && this.wants.size > 0) { this.wish(); return; }', 'this.wish();']] },
 ];
+/** THE BENCH'S LAND, made here and only what is missing, before the claims fork. A fresh computer has none of it: LOST, SEEN and BACK ended on a list that wasn't there, WATER looked into 1 great square of 5 and crossed no border, and claims side by side each
+ *  began the ball and the rivers anew. What is made: the ball and the great rivers; the fall's squares and their list (as check-calm-meadow); the great squares two each way round the landing (WATER, STANDS); the ground LATE and THREAD move over; what stands at the landing (SEEN). */
+async function land() {
+  const fs = require('node:fs'), path = require('node:path'), t = Date.now(), W = require('./round-ground/world.cjs'), C = W.code(), q = W.river(), F = require('./round-ground/fall.cjs');
+  await require('./land-record/ball.cjs').ready(W); await require('./ball-map/courses.cjs').ready(W);
+  const LIST = path.join(W.OUT, 'fall-squares.json'); if (!fs.existsSync(LIST)) { const { need } = require('./round-ground/need.cjs'); fs.writeFileSync(LIST, JSON.stringify(await need(C, F.eyes(C, q, 90)))); }
+  const { round8, way } = require('./things-anywhere/late.cjs'), { place } = require('./things-anywhere/claims.cjs'), p = place(C, q.at), i = Math.floor(p.a), j = Math.floor(p.b), around = []; for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) around.push(`8/${p.f}/${i + a}/${j + b}`);
+  const made = await W.many([...JSON.parse(fs.readFileSync(LIST)), ...around, ...round8(C, [q.at, way(q.at, q.yaw)(150)], 720)]); W.rest();
+  const things = !fs.existsSync(path.join(W.OUT, 'things.json')); if (things) require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'round-ground', 'things.cjs')], { stdio: 'ignore' });
+  console.log(`the bench's land: ${made} squares made${things ? ', and what stands at the landing' : ''} [${Date.now() - t} ms]`);
+}
 /** (Timed ones run by themselves, after the others.) */
 const ALONE = ['LATE', 'THREAD'];
 if (args[0] === '--one') { (async () => { const [, claim, plant] = args, all = { ...require('./things-anywhere/claims.cjs') }; const t = Date.now(); let r; try { r = await all[claim](plant ? PLANTS[+plant].at : []); } catch (e) { r = { ok: false, broke: true, say: String(e.stack ?? e).slice(0, 400) }; } process.send({ ...r, ms: Date.now() - t }, () => process.exit(0)); })(); }
 else (async () => {
-  const CLAIMS = ['PORT', 'SAME', 'BORDER', 'STANDS', 'WATER', 'LOST', 'SEEN', 'BACK', 'LATE', 'THREAD'].filter((c) => !only.length || only.includes(c)), jobs = args.includes('--plants') ? PLANTS.flatMap((p, k) => (CLAIMS.includes(p.red) ? [{ c: p.red, k, what: p.what }] : [])) : CLAIMS.map((c) => ({ c })); let bad = 0; const began = Date.now();
+  const CLAIMS = ['PORT', 'SAME', 'BORDER', 'STANDS', 'WATER', 'LOST', 'SEEN', 'BACK', 'LATE', 'THREAD'].filter((c) => !only.length || only.includes(c)), jobs = args.includes('--plants') ? PLANTS.flatMap((p, k) => (CLAIMS.includes(p.red) ? [{ c: p.red, k, what: p.what }] : [])) : CLAIMS.map((c) => ({ c })); let bad = 0; await land(); const began = Date.now();
   const go = (jobs, wide) => Promise.all(Array.from({ length: wide }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const r = await new Promise((ok) => { const p = fork(__filename, ['--one', j.c, ...(j.k === undefined ? [] : [String(j.k)])], { silent: true }); let said = null, err = ''; p.stderr.on('data', (d) => { err += d; }); p.on('message', (m) => { said = m; }); p.on('exit', () => ok(said ?? { ok: false, broke: true, say: `ended without a word: ${err.slice(0, 300)}` })); }); const good = j.k === undefined ? r.ok : !r.ok && !r.broke; if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${j.c}${j.what ? ` (planted: ${j.what}${good ? '; seen' : r.broke ? '; BROKE' : '; NOT SEEN'})` : ''}: ${r.say} [${r.ms} ms]`); } })); await go(jobs.filter((j) => !ALONE.includes(j.c)), Math.min(4, os.cpus().length)); await go(jobs.filter((j) => ALONE.includes(j.c)), 1);
   console.log(bad ? `${bad} FAILED` : 'all hold', `${Date.now() - began} ms`); process.exit(bad ? 1 : 0);
 })();
