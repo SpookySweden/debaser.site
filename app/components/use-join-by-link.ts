@@ -9,7 +9,7 @@ import { useRoomIdentity } from './use-room-identity';
 /** `who`: nobody is signed in, and the room can't be asked yet. `dead`: the room was asked, and the link opens nothing. `lost`: the room could not be reached, which says nothing about the link. */
 export type JoinState = 'asking' | 'who' | 'dead' | 'lost';
 
-/** How long an answer is waited for before it counts as not reached. */
+/** How long an answer is waited for before it counts as not reached: the room's, and before it the sign-in's own word on who this is. */
 const ANSWER_MS = 20000;
 
 /**
@@ -31,7 +31,8 @@ export function useJoinByLink(secret: string, onRoom: (roomId: string) => void):
   });
 
   useEffect(() => {
-    if (!whole || status === 'loading' || who === null) return;
+    const unknown = status === 'loading';
+    if (!whole || (who === null && !unknown)) return;
     let alive = true;
     const settle = (roomId: string | null | undefined) => {
       if (!alive) return;
@@ -42,9 +43,10 @@ export function useJoinByLink(secret: string, onRoom: (roomId: string) => void):
       else found.current(roomId);
     };
     const late = window.setTimeout(() => settle(undefined), ANSWER_MS);
-    getWatchRepository()
-      .joinByLink(secret)
-      .then(settle, () => settle(undefined));
+    if (!unknown)
+      getWatchRepository()
+        .joinByLink(secret)
+        .then(settle, () => settle(undefined));
     return () => {
       alive = false;
       window.clearTimeout(late);
@@ -56,6 +58,11 @@ export function useJoinByLink(secret: string, onRoom: (roomId: string) => void):
   return {
     state: !whole ? 'dead' : nobody ? 'who' : answer,
     again: () => {
+      // The sign-in is asked once, as the page opens: without its word the page is opened again, at the same link.
+      if (status === 'loading') {
+        window.location.reload();
+        return;
+      }
       setAnswer('asking');
       setTries((count) => count + 1);
     },

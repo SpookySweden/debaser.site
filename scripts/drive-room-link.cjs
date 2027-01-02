@@ -2,6 +2,7 @@
 /*
  * A room's own link (`/forum?join=<secret>`), opened against a LOCAL mock dev server only:
  *   node Temp/run-mock-drive.cjs scripts/drive-room-link.cjs
+ *   bash Temp/room-link-silent.sh    the sign-in itself never answers
  *   NEXT_PUBLIC_GUESTS_BY_LINK=1 node Temp/run-mock-drive.cjs scripts/drive-room-link.cjs --guests    somebody without an account comes in by it, under a name
  *
  * On a phone it opens the phone's own room, on the record (/m/disc) and in the older phone view (/m); on a desktop the room's window.
@@ -71,6 +72,30 @@ async function visit(browser, { name, signedIn, desk = false, older = false, lin
   return { context, page };
 }
 
+/**
+ * The sign-in itself never answers (--silent, with --base: a server of its own, on the real sign-in, whose address nobody answers).
+ * A session lies in the browser that does not say whose it is, so nobody knows who this is: that ends in words too, and TRY AGAIN opens the link again.
+ */
+async function silent(browser) {
+  for (const desk of [false, true]) {
+    const kind = desk ? 'desk' : 'phone';
+    const context = await browser.newContext(desk ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' });
+    const page = await context.newPage();
+    await page.route(/nobody\.supabase\.co/, () => {});
+    await page.addInitScript(() => {
+      localStorage.setItem('sb-nobody-auth-token', JSON.stringify({ access_token: 'a.b.c', refresh_token: 'd', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    });
+    await page.goto(`${BASE}/forum?join=${SECRET}`, { waitUntil: 'domcontentloaded' });
+    const at = desk ? 'data-join-by-link' : 'data-phone-join';
+    ok(`${kind}, the sign-in silent: it asks first`, await page.waitForSelector(`[${at}="asking"]`, { timeout: 90000 }).then(() => true, () => false));
+    ok(`${kind}, the sign-in silent: then it says the room could not be reached`, await page.waitForSelector(`[${at}="lost"]`, { timeout: 40000 }).then(() => true, () => false));
+    await page.screenshot({ path: join(SHOTS, `${kind}-silent.png`) });
+    await page.locator('[data-join-again]').click();
+    ok(`${kind}, the sign-in silent: TRY AGAIN asks again`, await page.waitForSelector(`[${at}="asking"]`, { timeout: 60000 }).then(() => true, () => false));
+    await context.close();
+  }
+}
+
 /** No signal when the link is opened: the room could not be reached, which is not the link's fault, and TRY AGAIN with the signal back is in. */
 async function lost(browser, { kind, desk = false, older = false, inside }) {
   const at = desk ? 'data-join-by-link' : 'data-phone-join';
@@ -120,7 +145,8 @@ async function guests(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    if (args.includes('--guests')) await guests(browser);
+    if (args.includes('--silent')) await silent(browser);
+    else if (args.includes('--guests')) await guests(browser);
     else for (const older of [false, true]) {
       const kind = older ? 'older-phone' : 'phone';
       const at = older ? '/m' : '/m/disc';
@@ -153,7 +179,7 @@ async function guests(browser) {
         await dead.context.close();
       }
     }
-    if (!args.includes('--guests')) {
+    if (!args.includes('--guests') && !args.includes('--silent')) {
     const desk = await visit(browser, { name: 'desk-in', desk: true, signedIn: true, link: SECRET, want: '[data-dock-window="stream"]' });
     ok('desk: the room\'s window over the board, and no secret in the address', (await address(desk.page)) === '/forum' && (await members(desk.page)) === 2, await address(desk.page));
     await desk.context.close();
