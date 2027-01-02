@@ -59,7 +59,7 @@ function putter(by) {
   };
 }
 /** In the page, before its own scripts: every message to and from the sky's threads, and every beat. */
-function watcher({ by }) {
+function watcher({ by, detail }) {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
   const seen = (window.__hand = { beats: [], stages: [], made: [], puts: [], shown: [], steps: [], rolls: [], shower: false });
@@ -74,6 +74,8 @@ function watcher({ by }) {
       super(...given);
       this.addEventListener('message', ({ data }) => {
         if (data?.type === 'drawn') seen.shown.push({ at: now(), due: data.due });
+        const level = data?.type === 'drawn' ? data.meters?.find((one) => one.id === 'detail')?.value : undefined;
+        if (level !== undefined) { const list = (window.__levels ??= []); if (list.at(-1)?.[1] !== level) list.push([Math.round(performance.now() / 100) / 10, level]); }
         if (data?.type === 'made') { seen.shower = true; seen.made.push(now()); }
         if (data?.type === 'made' || data?.type === 'drawn') seen.free = now();
       });
@@ -87,7 +89,7 @@ function watcher({ by }) {
   // (A screen of sixty, as if measured at the visit before.)
   localStorage.setItem('debaser.site.screen-beat', '16.67');
   localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4, colours: 'true' }));
+  localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail, cell: 4, colours: 'true' }));
   localStorage.setItem('debaser.site.theme.v3', 'signal');
   addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
 }
@@ -116,7 +118,7 @@ async function main() {
     const hand = way === 'on';
     const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
     const by = MOMENT - Date.now();
-    await context.addInitScript(watcher, { by });
+    await context.addInitScript(watcher, { by, detail: opt('--detail', 'high') });
     await context.route(/\/_next\/.*\.js(\?|$)/, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: `;(${putter})(${by});\n${await answer.text()}` }); });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage(), errors = [];
@@ -207,6 +209,7 @@ async function main() {
       await sleep(WARM * 1000);
       const r = await ride(one);
       threw[way].push(...one.errors);
+      console.log(`DETAIL asked ${opt('--detail', 'high')}, drawn at (s: 3 HIGH, 2 MEDIUM, 1 LOW): ${(await one.page.evaluate(() => window.__levels ?? [])).map(([s, l]) => `${s}: ${l}`).join(', ')}`);
       await one.context.close();
       all[way].push(r);
       console.log(`HAND ${way.padEnd(4)} round ${n + 1}: a beat is ${r.long.toFixed(2)} ms, the page heard ${r.heard} of ${r.many}; ${r.late} beats with nothing new (${((100 * r.late) / r.many).toFixed(1)} in 100)${way === 'on' ? '' : `, ${r.skipped} of them with the thread free`}; ${r.pictures} pictures, the thread at each ${at(r.takes, 0.5).toFixed(1)} ms, one in twenty ${at(r.takes, 0.95).toFixed(1)}; turning ${r.turning.empty} of ${r.turning.beats} with nothing new; a hand that stops and starts: ${r.starts.empty} of ${r.starts.beats} beats with nothing new, ${r.starts.jumps} jumps${r.over.length ? `; handing over ${at(r.over, 0.5).toFixed(2)} ms, one in twenty ${at(r.over, 0.95).toFixed(2)} (${r.over.length})` : ''}; the first answer to ${r.answers.length} rolls: middle ${at(r.answers, 0.5).toFixed(0)} ms, longest ${Math.max(...r.answers).toFixed(0)}`);
