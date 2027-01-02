@@ -30,5 +30,5 @@ export const SUN_PLACES: Readonly<Record<string, SunPlace>> = {
 /** What the address asks for: the faces alone ('1'), or a place by its name; null: neither. */
 export function facesAsked(search: string): string | null {
   const said = new URLSearchParams(search).get('faces');
-  return said === '1' || (said !== null && Object.hasOwn(SUN_PLACES, said)) ? said : null;
+  return said === '1' || (said !== null && Object.keys(SUN_PLACES).includes(said)) ? said : null;
 }

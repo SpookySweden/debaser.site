@@ -63,11 +63,11 @@
   "minute": 19.375
  },
  "giant": {
-  "nth": 230,
-  "sun": 45,
-  "name": "GALTEL-74",
-  "run": 31,
-  "minute": 55.425
+  "nth": 0,
+  "sun": 212,
+  "name": "DAN-56",
+  "run": 0,
+  "minute": 27
  },
  "ember": {
   "nth": 23,
