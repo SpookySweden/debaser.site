@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path'), K = require('../TRUE
 const WEB = path.join(__dirname, '..', 'TRUE-WEB', 'web'), BOXED = path.join(WEB, 'box-zoom.ts'), SIDE = 2;
 const from = fs.readFileSync(path.join(WEB, 'web-zoom.ts'), 'utf8'), line = 'above === null ? W / dim[0]';
 if (from.split(line).length !== 2) throw Error('web-zoom.ts has another line for its width');
-fs.writeFileSync(BOXED, from.replace(line, `above === null ? ${SIDE} / dim[0]`));
+fs.writeFileSync(BOXED, from.replace(line, `above === null ? ${SIDE} / dim[0]`).replace('const BLOCK = [W, H, D];', `const BLOCK = [${SIDE}, ${SIDE}, ${SIDE}];`));
 web('web-same').installSame(Math);
 const R = site('rails'), RI = web('web-ripples'), Z = web('box-zoom'), C = web('web-cloth'), { fft3 } = site('block-fields');
 Z.FALL.tame = 0;
@@ -46,11 +46,17 @@ function ripplesOf(rip) {
 
 const rip = RI.makeRipples(R.makeCycle(0, n)); say('ripples of', n);
 const room = Z.newRoom(4096), ripples = ripplesOf(rip); if (opt('ripples', '0') === '1') process.exit(0);
-const tile = { at: ripples, dim: [N, N, N], cell: SIDE / N }, law = { amp: rip.amp, tiles: [{ tile, slope: Z.slopeOf(room, tile) }], kernel: room, seed: () => 0 }; say('slopes');
+const tile = { at: ripples, dim: [N, N, N], cell: SIDE / N }, law = { amp: rip.amp, tiles: [{ tile, slope: Z.slopeOf(room, tile) }], kernel: room, seed: (k) => R.hash(R.CYCLICAL_SEED, 53, 0, n, k) }; web('web-zoom-law').TILE.cell = (k) => SIDE / N / (1 << k); say('slopes');
 const p = N / 2, q = new Int32Array(p ** 3 * 3); for (let z = 0, i = 0; z < p; z++) for (let y = 0; y < p; y++) for (let x = 0; x < p; x++, i += 3) { q[i] = x; q[i + 1] = y; q[i + 2] = z; }
 const d = SIDE / N, grow = MINUTES.map(C.movesAt), gs = [0.06 * grow[0]], ends = [];
 for (const g of grow) { const a = gs[gs.length - 1], parts = Math.max(1, Math.ceil(Math.log(g / a) / 0.09)); for (let i = 1; i <= parts; i++) gs.push(i === parts ? g : a * (g / a) ** (i / parts)); ends.push(gs.length); }
 fs.mkdirSync(out, { recursive: true });
+// A TEST (room.cjs): the room at minute 24, and pieces of finer cloth about one knot, each falling with the whole's own pull and finer ripples of its own.
+if (opt('room', '0') === '1') { const O = require('./room.cjs'), list = gs.slice(0, ends[5]), whole = Z.fall(law, { q, d, r: 2, middle: [1, 1, 1], dim: [N, N, N], sure: 0 }, null, list, true); say('the whole at minute 24,', list.length - 1, 'steps'); const thick = O.thickness(whole), place = O.knot(thick); say('the knot, from the map\'s middle:', place.map((v) => (v - 1).toFixed(3)).join(', '));
+  const eighth = new Float32Array(q.length / 3 * 4); for (let i = 0; i < q.length / 3; i++) eighth.set(whole.dots.subarray(i * 32, i * 32 + 4), i * 4); const beside = Z.besideOf(q), pieces = [['file', { d: d * 2, r: 1, q, beside, dots: eighth, middle: [1, 1, 1] }], ['x2', { ...whole, beside }]], look = (name, piece, wide, galaxies = true) => { const t = performance.now(), v = O.view(piece, thick, place, wide, galaxies); O.png(path.join(out, `room-1-${Math.round(1 / wide)}-${name}.png`), v.px); say('room', `1/${Math.round(1 / wide)}`, name, v.laid, 'points of cloth,', v.shown, 'galaxies as dots,', ((performance.now() - t) / 1000).toFixed(1), 's'); };
+  for (const wide of [0.5, 0.25, 0.125]) for (const [name, piece] of pieces) look(name, piece, wide); look('x2-no-galaxies', pieces[1][1], 0.25, false);
+  for (const [name, ball, finer, wides] of [['x4', 0.17, 2, [0.25, 0.125]], ['x8', 0.085, 4, [0.125, 0.0625]]]) { const { q: mine, sure } = Z.endsIn(whole, place, ball); say(name, 'parents', mine.length / 3, 'of them inside', sure); const piece = Z.fall(law, { q: mine, d: whole.d / finer, r: finer, middle: place, dim: [N, N, N], sure }, whole, list, false); say(name, piece.count, 'dots, made in', (piece.ms / 1000).toFixed(0), 's'); piece.beside = Z.besideOf(mine); for (const wide of wides) look(name, piece, wide); }
+  look('x2', pieces[1][1], 0.0625); process.exit(0); }
 /** One dot of every eight: how far it has gone (65,536 to a map width), and how hot it is. */
 let run = null; const P = p ** 3, heats = [];
 ends.forEach((e, k) => {
