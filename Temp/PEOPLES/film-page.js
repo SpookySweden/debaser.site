@@ -1,8 +1,15 @@
 /* Plays one galaxy's history on its own dots and lanes. DATA is put in front of this by film.cjs. Everything is read off the rows at a year: any moment can be asked for. */
-const W = 1600, H = 900, MAP = 900;
+const MAP = 900;
 const canvas = document.getElementById('sky');
-canvas.width = W;
-canvas.height = H;
+/* Wide: the words beside the galaxy. Narrow: under it, so that they stay large. */
+let W, H, X, TOP, tall;
+function shape() {
+  tall = document.documentElement.clientWidth < 1000;
+  [W, H, X, TOP] = tall ? [900, 1560, 30, 880] : [1600, 900, MAP + 46, 0];
+  canvas.width = W;
+  canvas.height = H;
+}
+shape();
 const g = canvas.getContext('2d');
 const BACK = '#07070d', WORD = '#f2f0e6', DIM = '#a5a8ba';
 const ease = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
@@ -65,18 +72,18 @@ const FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 function draw(t) {
   const y = Math.min(DATA.years - 1, yearAt(t));
   const c = cameraAt(t);
-  const px = (p) => [MAP / 2 + (p[0] - c.x) * c.s, H / 2 + (p[1] - c.z) * c.s];
+  const px = (p) => [MAP / 2 + (p[0] - c.x) * c.s, MAP / 2 + (p[1] - c.z) * c.s];
   const near = Math.sqrt(c.s / ALL.s);
   g.fillStyle = BACK;
   g.fillRect(0, 0, W, H);
   g.save();
   g.beginPath();
-  g.rect(0, 0, MAP, H);
+  g.rect(0, 0, MAP, MAP);
   g.clip();
   // The galaxy's own dust of suns.
   for (let i = 0; i < DATA.grains.length; i += 3) {
-    const x = MAP / 2 + (DATA.grains[i] - c.x) * c.s, z = H / 2 + (DATA.grains[i + 1] - c.z) * c.s;
-    if (x < -2 || x > MAP || z < -2 || z > H) continue;
+    const x = MAP / 2 + (DATA.grains[i] - c.x) * c.s, z = MAP / 2 + (DATA.grains[i + 1] - c.z) * c.s;
+    if (x < -2 || x > MAP || z < -2 || z > MAP) continue;
     g.fillStyle = DATA.grains[i + 2] > 120 ? 'rgba(150,170,220,0.34)' : 'rgba(210,170,140,0.28)';
     g.fillRect(x, z, 1.5, 1.5);
   }
@@ -112,16 +119,6 @@ function draw(t) {
   });
   // A young people on a world in another's ground: a ring of its own ink round the old one's sun.
   for (const r of DATA.within) if (on(r, y)) { const [x, z] = px(DATA.suns[r[2]]); g.strokeStyle = inkOf(r[3]); g.lineWidth = 3; g.beginPath(); g.arc(x, z, 12 * near, 0, 6.2832); g.stroke(); }
-  // Fronts: two inks press on one lane, and a white spark between them.
-  for (const r of DATA.fronts) if (on(r, y)) {
-    const [a, b] = [px(DATA.suns[r[2]]), px(DATA.suns[r[3]])];
-    const u = 0.5 + 0.28 * Math.sin(t * 5 + r[2]);
-    const [oa, ob] = [light.get(r[2])?.[3], light.get(r[3])?.[3]];
-    g.lineWidth = 5 * near;
-    for (const [from, to, v, o] of [[a, b, u, oa], [b, a, 1 - u, ob]]) { g.strokeStyle = o === undefined ? '#fff' : inkOf(o); g.beginPath(); g.moveTo(from[0], from[1]); g.lineTo(from[0] + (to[0] - from[0]) * v, from[1] + (to[1] - from[1]) * v); g.stroke(); }
-    g.fillStyle = '#fff';
-    dot(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (5 + 2 * Math.sin(t * 17 + r[3])) * near);
-  }
   // Somebody wakes: a ring runs out from their sun. Names stand at the homes of those the story is about.
   const k = beatAt(t);
   if (k >= 0 && beats[k].ring !== undefined) { const u = (t - beats[k].at) / 2.2; if (u >= 0 && u < 1) { const [x, z] = px(DATA.suns[beats[k].ring]); g.strokeStyle = beats[k].ink; g.globalAlpha = 1 - u; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 14 + 150 * ease(u), 0, 6.2832); g.stroke(); g.globalAlpha = 1; } }
@@ -140,22 +137,32 @@ function draw(t) {
     g.fillStyle = inkOf(n[4]);
     g.fillText(n[3], left, z + 11);
   }
+  // Fronts: two inks press on one lane, and a white spark between them.
+  for (const r of DATA.fronts) if (on(r, y)) {
+    const [a, b] = [px(DATA.suns[r[2]]), px(DATA.suns[r[3]])];
+    const u = 0.5 + 0.28 * Math.sin(t * 5 + r[2]);
+    const [oa, ob] = [light.get(r[2])?.[3], light.get(r[3])?.[3]];
+    g.lineWidth = 5 * near;
+    for (const [from, to, v, o] of [[a, b, u, oa], [b, a, 1 - u, ob]]) { g.strokeStyle = o === undefined ? '#fff' : inkOf(o); g.beginPath(); g.moveTo(from[0], from[1]); g.lineTo(from[0] + (to[0] - from[0]) * v, from[1] + (to[1] - from[1]) * v); g.stroke(); }
+    g.fillStyle = '#fff';
+    dot(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (5 + 2 * Math.sin(t * 17 + r[3])) * near);
+  }
   g.restore();
   // The words.
-  const X = MAP + 46, WIDE = W - X - 40;
+  const WIDE = W - X - 40;
   g.fillStyle = DIM;
   g.font = `400 30px ${FONT}`;
-  g.fillText('Year', X, 92);
+  g.fillText('Year', X, TOP + 92);
   g.fillStyle = WORD;
   g.font = `700 76px ${FONT}`;
-  g.fillText((Math.round(y / 1000) * 1000).toLocaleString('en-GB'), X, 166);
+  g.fillText((Math.round(y / 1000) * 1000).toLocaleString('en-GB'), X, TOP + 166);
   const pace = (yearAt(Math.min(TOTAL, t + 0.05)) - yearAt(Math.max(0, t - 0.05))) / (Math.min(TOTAL, t + 0.05) - Math.max(0, t - 0.05));
   g.fillStyle = DIM;
   g.font = `400 28px ${FONT}`;
-  g.fillText(pace > 2_500 ? 'the years rush by' : `one second here: ${Math.max(10, Math.round(pace / 10) * 10).toLocaleString('en-GB')} years`, X, 212);
+  g.fillText(pace > 2_500 ? 'the years rush by' : `one second here: ${Math.max(10, Math.round(pace / 10) * 10).toLocaleString('en-GB')} years`, X, TOP + 212);
   if (k >= 0) {
     g.globalAlpha = Math.min(1, Math.max(0, (t - beats[k].at + 0.15) / 0.4));
-    const end = wrap(beats[k].big, X, 350, WIDE, 52, 62, beats[k].ink, true);
+    const end = wrap(beats[k].big, X, TOP + (tall ? 292 : 350), WIDE, 52, 62, beats[k].ink, true);
     wrap(beats[k].small, X, end + 14, WIDE, 36, 48, WORD, false);
     g.globalAlpha = 1;
   }
@@ -191,5 +198,6 @@ function beat(ms) {
 }
 label();
 draw(0);
+addEventListener('resize', () => { shape(); draw(at); });
 window.FILM = { draw, TOTAL, yearAt, canvas };
 requestAnimationFrame(beat);
