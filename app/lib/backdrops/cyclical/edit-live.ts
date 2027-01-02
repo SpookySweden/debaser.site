@@ -937,7 +937,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
 export function resetLive(live: EditLive, galaxy: StarState): void {
   const sb = galaxy.sb;
   live.version += 1;
-  live.said = live.k < 0 ? undefined : 'EVERYTHING PUT BACK';
+  delete live.said;
   stepsOf(live, galaxy).length = 0;
   if (live.k < 0) {
     const f = live.bound.get(live.id);
