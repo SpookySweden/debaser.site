@@ -58,13 +58,13 @@ export const partOf = (place: number, c: number): number => (place >>> (c * 10))
 export const keyOf = (x: number, y: number, z: number, n: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(n, 0x5bd1e995)) >>> 0;
 /**
  * WHERE A THREAD'S POINTS LIE ALONG IT, of 2 ** 24: evenly, 2 ** `level` of them, and as one comes nearer the next ones halfway between, all coming in together by a fraction. None ever moves: who is there at one level is there at every finer one. So they lie in order, and
- * the card can leave out the stretches nobody sees. `begins`: the thread's own number in this piece; `i`: under 2 ** level those that are there, from there on the ones that come in.
+ * the card can leave out the stretches nobody sees. `shift`: the whole row moved on by this share of a step, for a picture that is gathered from several (`GrainAsk.shift`). `begins`: the thread's own number in this piece; `i`: under 2 ** level those that are there, from there on the ones that come in.
  */
 export const levelOfRow = (many: number): number => 31 - Math.clz32(Math.max(1, Math.floor(many)));
-export function alongOf(begins: number, i: number, level: number): number {
+export function alongOf(begins: number, i: number, level: number, shift = 0): number {
   const step = 24 - level;
   const comes = i >>> level;
-  return (((i & ((1 << level) - 1)) << step) | (((begins >>> 8) + (comes > 0 ? 1 << (step - 1) : 0)) & ((1 << step) - 1))) >>> 0;
+  return (((i & ((1 << level) - 1)) << step) | (((begins >>> 8) + (comes > 0 ? 1 << (step - 1) : 0) + Math.floor(shift * 2 ** step)) & ((1 << step) - 1))) >>> 0;
 }
 /** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
  * its greatness. For a piece and a way and a thread: where its row begins. And for a point of it, by its place along: where it lies while there is no thread; from `long` on, how far the dark draws it long. */
@@ -97,8 +97,8 @@ export function comesFrom(away: number, far: number): number {
 export const ALL = 1.4;
 /** How much of a thing there is while only a layer about the map's sheet is shown: `z` from the sheet, `layer` to either side (`ALL` and over: everything). */
 export const inLayer = (z: number, layer: number): number => (layer >= ALL ? 1 : Math.max(0, 1 - Math.abs(z) / layer));
-/** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card. */
-export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1): number => Math.max(LAW.least, Math.min(LAW.most, LAW.fine * fine * (long * per) ** LAW.bend * (gap / away)));
+/** How many points a piece gives: a broken number, the last of them so much fainter. `gap`: its dots' own; `fine`: more or fewer for a stronger or a weaker card; `worth`: how much light it gives against even matter, to the power the points go by it (1: all alike). */
+export const pointsOf = (long: number, per: number, gap: number, away: number, fine = 1, worth = 1): number => Math.max(worth === 1 ? LAW.least : 0.06, Math.min(LAW.most, LAW.fine * fine * worth * (long * per) ** LAW.bend * (gap / away)));
 
 /** How far threads can be told apart where a map width is `g` cells: 0 to 1. */
 export const toldAt = (g: number, gap: number): number => ease((Math.log2(g * gap) - LAW.told) / LAW.telling);
