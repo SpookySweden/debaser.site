@@ -72,6 +72,12 @@ export function keepBegun(begun: Begun) {
   write({ ...read(), begun: next === null ? rest : [{ thing: begun.thing, ...next, at: 0, when: begun.when }, ...rest].slice(0, MOST) });
 }
 
+export function episodeBefore(thing: Watch, season = 1, episode = 1): { season: number; episode: number } | null {
+  if (episode > 1) return { season, episode: episode - 1 };
+  const earlier = thing.seasons?.find((each) => each.season === season - 1);
+  return earlier === undefined ? null : { season: season - 1, episode: earlier.episodes };
+}
+
 export function nextEpisode(thing: Watch, season = 1, episode = 1): { season: number; episode: number } | null {
   const here = thing.seasons?.find((each) => each.season === season);
   if (here !== undefined && episode < here.episodes) return { season, episode: episode + 1 };

@@ -9,6 +9,7 @@ import Row from './Row';
 import { firstOf } from './Showing';
 import { toWatch, type Watch } from './things';
 import { askFilms, askVideos, useList } from './use-lists';
+import { useHeld } from './use-held';
 import { useSteady } from './use-steady';
 import type { Play } from './WatchView';
 
@@ -32,7 +33,7 @@ async function askSaved(places: readonly string[] | null, page: string | null) {
  * who made that, what the site has saved, and whole films that are free.
  */
 export default function Videos({ which, today, play }: { which: 'youtube' | 'all'; today: number; play: Play }) {
-  const [sieve, setSieve] = useState<Sieve>('all');
+  const [sieve, setSieve] = useHeld<Sieve>(`videos:${which}`, 'all');
   const { begun } = useSyncExternalStore(subscribeKept, keptNow, keptOnServer);
   // (Held still for the visit: the list must not change under the finger because something was watched.)
   const [maker] = useState(() => begun.find((each) => each.thing.kind === 'video' && each.thing.platform === 'youtube' && each.thing.maker !== undefined)?.thing.maker ?? null);

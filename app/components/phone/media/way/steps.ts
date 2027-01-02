@@ -14,6 +14,12 @@ function goBackTo(depth: number, from: number) {
   window.history.go(depth - from);
 }
 
+/** Out of every level by a key: the browser's memory follows, so that the next back is not an empty one. */
+export function stepAllOut() {
+  const at = heading ?? behind();
+  if (at > 0) goBackTo(0, at);
+}
+
 /**
  * The phone's own back steps out one level at a time (a film, FIND, a kind just chosen) before it leaves MEDIA. `depth` is how many
  * levels in one is, `out` leaves the innermost.
@@ -28,8 +34,9 @@ export function useSteps(depth: number, out: () => void) {
     const before = was.current;
     was.current = depth;
     const at = heading ?? behind();
+    // (A view that comes in at a depth came by a door, and that is a touch too: back leads to the doors.)
     // (Deeper only by a touch: a step nobody made would be skipped by the browser. Less deep by our own keys: the address follows.)
-    if (before !== null && depth > before) for (let n = at + 1; n <= depth; n += 1) window.history.pushState({ wayDepth: n }, '');
+    if (depth > (before ?? 0)) for (let n = at + 1; n <= depth; n += 1) window.history.pushState({ wayDepth: n }, '');
     else if (at > depth) goBackTo(depth, at);
   }, [depth]);
   useEffect(() => {
