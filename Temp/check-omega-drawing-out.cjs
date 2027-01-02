@@ -22,7 +22,7 @@ const PLANTS = {
   'the shortest way round': ['MASS.far - 0.5 + (side === 1 ? x : W - x)', 'MASS.far - 0.5 + Math.min(x, W - x)', /SIDE/],
   'the edge takes from the far side': ['(side === 1 ? x : W - x)', '(side === 1 ? W - x : x)', /SIDE/],
   'falls begun before the turn': ['own = WIDTH.turn + FALL_IN;', 'own += 0;', /BEFORE/],
-  'the switch left on': ['MASS = { on: false', 'MASS = { on: true', /OFF/],
+  'the switch left on': ['massFrom = (n: number): boolean => MASS.on && drawnFrom(n)', 'massFrom = (n: number): boolean => drawnFrom(n)', /OFF/],
 };
 const plant = PLANTS[process.env.OUT_PLANT ?? ''];
 if (process.env.OUT_CHILD !== '1') {

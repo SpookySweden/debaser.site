@@ -1,7 +1,7 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
 import { centreDate, falling, reachAt, takenAt } from './ending';
-import { ONE_CENTRE } from './ending-switch';
+import { MASS, ONE_CENTRE } from './ending-switch';
 import { CYCLICAL_SEED, FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, hash, patchesAt, type Ripples } from './rails';
 
 /**
@@ -258,14 +258,9 @@ export function momentsOf(cycle: Ripples): Moments {
 
 /**
  * THE DRAWING OUT (docs/lanes/drawing-out/BRIEF.md; the why: docs/cosmology.md, "The ending"): from the turn the whole map falls towards one
- * side, so it is drawn out long along the fall and together across it, and one straight edge of dark comes in from there. Lengths are widths of
- * the map as it stands at the turn, counted from where the fall goes to: `far`, how far off the map's middle is; `end`, the farthest there is
- * anything; `share`, how much of its own fall that has done by the last swallow; `first`, the edge's weight before anything is in it.
- * Off: every date and every picture is as before. (None of these numbers is ever said on the screen.)
- * OFF FOR GOOD since 2 January 2027: the mass lies on the map now, at its heaviest hole (`ONE_CENTRE`, ending.ts), and with this one on that one stays out (`centreFrom`). Kept, because parts of it are in use:
- * the steps at the edge (`BAND_OUT`, mass-holes.ts), `mapSpread` and `massPlace` (drawing-out.ts).
+ * side, so it is drawn out long along the fall and together across it, and one straight edge of dark comes in from there. (Its switch and its numbers: `ending-switch.ts`.)
  */
-export const MASS = { on: false, far: 5, end: 6.5, share: 0.74, first: 0.02 };
+export { MASS };
 /** Whether cycle `n` is drawn out by this law. */
 export const massFrom = (n: number): boolean => MASS.on && drawnFrom(n);
 /** Whether the map of cycle `n` stands drawn out at `f`: from the turn to POINT B. */

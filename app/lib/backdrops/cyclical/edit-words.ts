@@ -12,14 +12,21 @@ export const EDIT_UNDO = 'edit-undo';
 export const EDIT_COPY = 'edit-copy';
 export const EDIT_PASTE = 'edit-paste';
 
+/** BODY EDITOR B7: the slider let go of with nothing to keep. */
+export const EDIT_LET = 'edit-let';
+/** ...a row's value tried while the slider is held: shown, not done. */
+export const tryAction = (id: string, key: RowKey, value: number): string => `try|${id}|${key}|${JSON.stringify(value)}`;
+/** The rows that are tried first: those that change where a body goes. */
+export const TRIED: ReadonlySet<string> = new Set(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt']);
+
 /** One row set: `edit|<body>|<row>|<value as JSON>`. */
 export const editAction = (id: string, key: RowKey, value: number | string | boolean): string => `edit|${id}|${key}|${JSON.stringify(value)}`;
 
 export type EditWord = { id: string; key: RowKey; value: number | string | boolean };
 
 /** An `editAction` word read back, or null (another action, or a value that is not a number, word or switch). */
-export function readEditAction(action: string): EditWord | null {
-  if (!action.startsWith('edit|')) return null;
+export function readEditAction(action: string, word: 'edit' | 'try' = 'edit'): EditWord | null {
+  if (!action.startsWith(`${word}|`)) return null;
   const [, id, key, raw] = action.split('|');
   if (id === undefined || key === undefined || raw === undefined) return null;
   let value: unknown;
