@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":25,"keep":"","name":"2 together: npm run typecheck","command":"node scripts/fleet-pack.cjs WyJucG0gcnVuIHR5cGVjaGVjayIsIm5wbSBydW4gbGludCJd"},{"id":"job-1","os":"ubuntu-latest","minutes":25,"keep":"","name":"npm run build","command":"npm run build"}]
