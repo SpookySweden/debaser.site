@@ -5,7 +5,8 @@ import { announceCardBox } from '../../../../lib/phone/media/video-dock';
 import { registerBox } from '../../../../lib/ui/floating-player';
 import { episodeBefore, nextEpisode } from './kept';
 import Pic from './Pic';
-import { playIdOf, PLAYERS, usePlaying, type Now } from './player';
+import Languages from './Languages';
+import { begunAgain, playIdOf, PLAYERS, usePlaying, type Now } from './player';
 import Sideways, { noMore, type Aside, type Way } from './Sideways';
 import { factsOf, type Watch } from './things';
 
@@ -92,6 +93,7 @@ export default function Showing({ now, among, today, onChange, onWord }: { now: 
             ))}
           </p>
         ) : null}
+        {film ? <Languages made={thing.language} player={now.player} onSubtitles={() => onChange(begunAgain(now))} /> : null}
         {next !== null ? (
           <button type="button" className="way-key" onClick={() => onChange({ ...now, ...next, from: 0 })} data-explain="Plays the episode after this one.">
             Next: season {next.season}, episode {next.episode}
