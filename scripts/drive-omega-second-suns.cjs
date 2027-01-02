@@ -72,7 +72,7 @@ function into(ms, dot) {
   if (seed === G.HOME_SEED) return null;
   D.dive(state, dot, v, env);
   for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
-  D.omegaEngine.step(state, v, env);
+  for (let k = 0; k < 2000 && (k === 0 || (state.galaxy !== null && H.fatedWaits(state.galaxy))); k += 1) D.omegaEngine.step(state, v, env);
   const live = state.rung === 'galaxy' ? H.FATED_OF.get(state.galaxy) : undefined;
   return live === undefined ? null : { live, galaxy: state.galaxy, seed };
 }

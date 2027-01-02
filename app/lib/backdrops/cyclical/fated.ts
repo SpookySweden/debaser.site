@@ -300,6 +300,32 @@ function wandererOf(systems: readonly StarSystem[], random: () => number, at: nu
   return null;
 }
 
+/**
+ * A second sun comes to a sun that BURNS from its moment till it is gone (`burns`, from the book of its galaxy's suns; one that stays: to `lasts`). The list is dealt before that book is read, and a third of them went to suns not
+ * born yet: there is nothing to come to, and nothing of such a system is drawn. One dealt so goes to another, by its own id, so to the same for everybody: with worlds, and with no crash of its own; where there is none it does not come.
+ */
+export function rehost(events: readonly FatedEvent[], systems: readonly StarSystem[], burns: (k: number, from: number, to: number) => boolean, lasts: number): FatedEvent[] {
+  const comes = (e: FatedEvent): boolean => e.kind === 'pass' || e.kind === 'caught';
+  // (By the shortest CYCLE, where its minutes are the largest share: the same suns at any.)
+  const till = (e: FatedEvent): number => Math.min(lasts, e.end === 'stays' || e.end === 'sinks' ? lasts : e.at + ((e.minutes ?? PASS_MINUTES) + 2) / 10);
+  const kept = new Set(events.filter((e) => !comes(e) || burns(e.system, e.at, till(e))));
+  const taken = new Set([...kept].map((e) => e.system));
+  return events.flatMap((e) => {
+    if (kept.has(e)) return [e];
+    const can = systems.flatMap((s, k) => (s.planets.length > 0 && !taken.has(k) && burns(k, e.at, till(e)) ? [k] : []));
+    if (can.length === 0) return [];
+    let h = 2166136261;
+    for (let i = 0; i < e.id.length; i += 1) h = Math.imul(h ^ e.id.charCodeAt(i), 16777619);
+    const k = can[Math.floor(seeded((h ^ 0x5eed) >>> 0)() * can.length)];
+    taken.add(k);
+    const rest = { ...e };
+    delete rest.pair;
+    const pair = systems[k].planets.reduce((m, p) => Math.min(m, p.a), Infinity) / PAIR_CLEAR;
+    if (e.end !== 'sinks') return [{ ...rest, system: k }];
+    return [pair >= PAIR_TOUCH * systems[k].radius ? { ...rest, system: k, pair } : { ...rest, system: k, end: 'leaves' as const }];
+  });
+}
+
 /** A SPIKE: a fast comet into a moon of a world with moons. The galaxy's first (`aim`) takes the world with the most, with lumps enough for ten. */
 function spikeOf(systems: readonly StarSystem[], random: () => number, at: number, aim: boolean, taken: Set<string>, ringed: Set<string>, free: (key: string, at: number) => boolean): FatedEvent | null {
   const open = (k: number, p: number): boolean => systems[k].planets[p].moons.length > 0 && !taken.has(planetKey(k, p)) && !ringed.has(planetKey(k, p)) && free(planetKey(k, p), at);

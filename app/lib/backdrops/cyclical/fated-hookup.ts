@@ -8,13 +8,14 @@ import { BAYER } from '../starfieldplus/draw-marks';
 import { onPage } from '../starfieldplus/on-page';
 import { gearOfSystem, sunIn } from '../starfieldplus/whereabouts';
 import { RATIOS } from '../starfieldplus/stretch';
+import { livedBy, newSunNow, sunNow, SUNS_LIVE } from '../starfieldplus/sun-now';
 import { EVERY_SUN } from '../starfieldplus/world-pace';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { AFTER_S, WANDER_AT, WANDER_KEY } from './crash-go';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
-import { fatedOf, targetWords, whatWords } from './fated';
+import { fatedOf, rehost, targetWords, whatWords, type FatedEvent } from './fated';
 import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, spikeMoonsOf, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, wandererAt, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { spikeWords } from './spike-play';
@@ -67,6 +68,23 @@ export function fatedSky(galaxy: StarState): FatedSky {
 export const fatedBefore = (galaxy: StarState): void => fatedGuard(FATED_OF.get(galaxy), fatedSky(galaxy));
 export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(galaxy), fatedSky(galaxy));
 
+/** What a galaxy was dealt, while its second suns wait for the book of its suns. */
+const DEALT = new WeakMap<FatedLive, FatedEvent[]>();
+const comes = (e: FatedEvent): boolean => e.kind === 'pass' || e.kind === 'caught';
+/** Whether its second suns are still waiting (for the checks and drives). */
+export const fatedWaits = (galaxy: StarState): boolean => { const live = FATED_OF.get(galaxy); return live !== undefined && DEALT.has(live); };
+/** The book is there: each second sun comes to a sun that burns while it is there (`rehost`). Asked before a new cycle's list is made, whose own book is not read yet. */
+function hosted(galaxy: StarState, live: FatedLive | undefined, fate: Fate): void {
+  const dealt = live === undefined ? undefined : DEALT.get(live);
+  const lived = dealt === undefined ? null : livedBy(galaxy);
+  if (live === undefined || dealt === undefined || lived === null) return;
+  const at = newSunNow();
+  const shines = (k: number, f: number): boolean => { const sun = sunNow(lived.book, k, f, at); return sun.state === 'shining' && sun.light > 0.99; };
+  live.all = rehost(dealt, galaxy.systems, (k, from, to) => shines(k, from) && shines(k, to), Number.isNaN(fate.swallow) ? 1 : Math.min(1, fate.swallow));
+  live.cappedFor = Number.NaN;
+  DEALT.delete(live);
+}
+
 /**
  * One step of a galaxy's fate: `seed` and `n` its galaxy and cycle, `fate` its dot's (null: a galaxy put in by hand, which has
  * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME. (HOME's `fate` is
@@ -75,6 +93,7 @@ export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(g
 export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
   if (fate === null) return;
   let live = FATED_OF.get(galaxy);
+  hosted(galaxy, live, fate);
   if (live === undefined || live.seed !== seed || live.n !== n) {
     if (live !== undefined) fatedRestore(live);
     // HOME's systems are THE universe, made once a page and shared by every HOME entered: the fate last written onto them
@@ -88,6 +107,11 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null, [fate.ignite, Number.isNaN(fate.swallow) ? Infinity : fate.swallow]);
     FATED_OF.set(galaxy, live);
     WRITTEN.set(galaxy.systems, live);
+    // (Its second suns wait till the book of its suns is read, some steps on: then each comes to one that burns. A galaxy with no book has them as they were dealt.)
+    if (SUNS_LIVE.on && !home && galaxy.portrait?.field !== undefined && Number.isFinite(fate.ignite) && events.some(comes)) {
+      DEALT.set(live, events);
+      live.all = live.events = events.filter((e) => !comes(e));
+    }
   }
   GALAXY_OF.set(galaxy.sb, galaxy);
   KNOBS.set(galaxy, { orbits: Number(values.orbits) / 100, glow: Number(values.glow) / 100, ground: env.ground ?? pixel(0, 0, 0) });
