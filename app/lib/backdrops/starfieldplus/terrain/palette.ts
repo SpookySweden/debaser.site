@@ -294,6 +294,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const sunlit = heat === undefined ? sunned2 : (c: number, by: number) => mix(sunned2(c, by), litBy(c, inks.sun, by, white), leafWins(heat));
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, bright), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, bright), water ? 0.16 : 0.2), out[k + 3], white);
+    // (...and a leaf on a sunny slope is the same leaf in more light: so many times lighter, never whitened. A dash of white made dark plum a pale mauve, and its rivers were lost in it.)
+    if (heat !== undefined && lives(b)) for (const [n, more] of [[3, 1.3], [4, 1.5]] as const) out[k + n] = mix(out[k + n], atLeast(shade(base, more), out[k + n - 1], white), leafWins(heat));
     const crust = b === BIOME.CRUST;
     const salt = (w.kind === 'salt' || hasFloors(w)) && (b === BIOME.SALT || crust);
     const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
