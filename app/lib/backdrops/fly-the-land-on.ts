@@ -11,8 +11,8 @@ import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
 import { pixel, type EngineEnv, type Palette } from './engine';
 import { Book } from './fly-the-land-book';
 import { CARE, lastHand, letGo } from './last-hand';
-import type { LandHand, LandKey } from './fly-the-land';
-import { file, things as thingsOf } from './fly-the-land-file';
+import { isValley, type LandHand, type LandKey } from './fly-the-land';
+import { ofValley, file, things as thingsOf } from './fly-the-land-file';
 import type { Values } from './knobs';
 import { bodiesOf } from './starfieldplus/layers';
 import { goTo } from './starfieldplus/flights';
@@ -44,7 +44,7 @@ const N = SIDE * SIDE;
 
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
 export type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
-export type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
+export type Place = { /** Metres over the ground at the first sight of it (THE VALLEY). */ up?: number; at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
 /** The squares of one file, each made of its bytes when it is first asked for; null while the file is closed. */
 export function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square | null> {
   const M = heads.length, C = 34, out = new Map<string, () => Square | null>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
@@ -211,7 +211,7 @@ export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'seco
 }
 
 export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
-  CARE.soft = key === 'soft';
+  CARE.soft = key.endsWith('soft'); /* THE VALLEY's files have names of their own. */ const valley = isValley(key), named = (name: string): string => (valley ? ofValley(name) : name);
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
   /**
@@ -223,7 +223,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const drew = (drawer: Round): void => { if (drawer.drawn.length > 0) since += 1; const { card } = CARE, sync = card?.fenceSync(card.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null; if (card !== null && sync !== null) { card.flush(); fence = { gl: card, sync, whole: since > 0 && (drawer.told.waiting === 0 || since > 60) }; } };
   let opening: Generator<void, OmegaState> | null = null;
   let come = 0; const patches = makePatches();
-  let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
+  let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, begun = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
   let eye: Eye | null = null, owes = false, ready = false, ground = NaN, restHigh = 0, last = 0, steered = true, aimed = NaN, asked = NaN, heat = 0.4; const hours = new LightNow();
@@ -234,24 +234,24 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const sheets = new WeakMap<World, Uint16Array>(), sheetOf = (w: World): Uint16Array | null => (w === prepared ? sheet : (sheets.get(w) ?? null)), warmOf = (w: World): number => (w === prepared ? heat : (w.sunHeat ?? 0.4)), turnOf = (w: World): Turn => (w === prepared ? Q : SAME);
   const load = async (): Promise<void> => {
     say('THE NEW GROUND IS COMING');
-    const small = await file('small.bin'); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
-    sheet = new Uint16Array(small.body); place = (JSON.parse(small.head) as { place: Place }).place;
+    const small = await file(named('small.bin')); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
+    sheet = new Uint16Array(small.body); const at = JSON.parse(small.head) as { place: Place; brook?: Place }; place = key.startsWith('valley-brook') ? (at.brook ?? at.place) : at.place;
     await fetchLand();
   };
   /** Its land and all that stands on it: once at the beginning, and again when somebody comes back to it after `rest`. */
   let coming = false;
   const fetchLand = async (): Promise<void> => { coming = true; try { await bring(); } finally { coming = false; } };
   const bring = async (): Promise<void> => {
-    const [first, inks, onMap] = await Promise.all([file('ball.bin'), file('paper.bin'), file('map.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
+    const [first, inks, onMap] = await Promise.all([file(named('ball.bin')), file(named('paper.bin')), file(named('map.bin'))]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
     all.add(told.heads, first);
     void bootUp();
-    for (const name of told.more) { const f = await file(name); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
-    const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
+    for (const name of told.more) { const f = await file(named(name)); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
+    const s = await file(named(told.shares)); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     // (Made ready in a thread of its own; where there is none, here.)
-    const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(told.things); });
-    waiting = things = new Near(near ?? (await thingsOf(told.things)));
+    const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(named(told.things)); });
+    waiting = things = new Near(near ?? (await thingsOf(named(told.things))));
   };
   let waiting: Near | null = null, things: Near | null = null;
   const clock = makeClock(say);
@@ -422,7 +422,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
         } catch (e) { opened = true; give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; const galaxy = (state as OmegaState).galaxy as StarState; overLanding(t, sunWay ?? [1, 0, 0], place, planetTurn(t.face, galaxy, t.system, t.planet)); /* (The flight here is over: a turn it had left would be taken up again on the way out, past the ball.) */ if (galaxy.visit !== null) { galaxy.visit.behind = false; delete galaxy.visit.looked; } } }
-      if (fell !== t) { fell = t; aimed = asked = t.c.lhAim; }
+      if (fell !== t) { fell = t; aimed = asked = t.c.lhAim; /* (A prepared place may say from how high it wants to be seen first: one comes down that far by oneself.) */ if (place.up !== undefined && !begun) { begun = true; asked = Math.log(place.up / RADIUS); } }
       // (Rolled before the land is there: no lower than the small ball is good for, but how low the hand has asked to be is kept, and gone to as soon as it is.)
       if (!ready && on !== null && sheetOf(on) !== null) { if (t.c.lhAim !== aimed) asked = t.c.lhAim > aimed ? t.c.lhAim : asked + t.c.lhAim - aimed; asked = Math.max(Math.log(STAND / RADIUS), asked); t.c.lhAim = aimed = Math.max(asked, Math.log(STANDS_IN / RADIUS)); }
       if (!ready || on === null) return state;

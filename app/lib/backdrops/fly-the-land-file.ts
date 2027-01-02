@@ -1,11 +1,18 @@
 import { LAND_FILES } from './fly-the-land-names';
+import { VALLEY_AT, VALLEY_FILES } from './fly-the-land-names-valley';
 import type { Part, Things } from './starfieldplus/terrain/round/near';
 import { cutTiles } from './starfieldplus/terrain/round/call-up';
 import type { Three } from './starfieldplus/terrain/round/squares';
 
+/** A name as THE VALLEY's own: its files lie on SERVER (`land-shelf.ts`), not in `public/`. */
+export const ofValley = (name: string): string => `valley:${name}`;
 /** FLY THE LAND: how its files lie (`public/land/`): a number (how long the head is), the head as text, a gzipped body. */
 export async function file(name: string): Promise<Opened> {
   // (By what is in it: browsers and Cloudflare keep a file for hours under its name, and an old one beside new ones is no land.)
+  if (name.startsWith('valley:')) {
+    const own = name.slice(7), sum = VALLEY_FILES[own]; if (sum === undefined) throw new Error(`${own}: not one of this build's files`);
+    const came = await fetch(`/api/omega/land/${VALLEY_AT}/${own}?v=${sum}`); if (!came.ok) throw new Error(`${own}: ${came.status}`); return opened(await came.arrayBuffer());
+  }
   const sha = LAND_FILES[name];
   if (sha === undefined) throw new Error(`${name}: not one of this build's files`);
   const got = await fetch(`/land/${name}?v=${sha}`);

@@ -12,8 +12,14 @@ import type { GlobeView } from './starfieldplus/terrain/globe';
  */
 /** The hour of OMEGA's clock the page opens in with the key, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
 export const LAND_HOUR = 503.45;
-export type LandKey = 'card' | 'soft';
+/** ...and THE VALLEY, another prepared world: from above or on foot by its brook, with a real card or (`-soft`) an imitated one. */
+export type ValleyKey = 'valley' | 'valley-brook' | 'valley-soft' | 'valley-brook-soft';
+export type LandKey = 'card' | 'soft' | ValleyKey;
+/** `?valley=1`, `?valley=brook`; for the checks, whose machines have no card, `soft` and `brook-soft`. */
+const VALLEY: Readonly<Record<string, ValleyKey>> = { 1: 'valley', brook: 'valley-brook', soft: 'valley-soft', 'brook-soft': 'valley-brook-soft' };
+export const isValley = (key: LandKey | null): key is ValleyKey => key !== null && key.startsWith('valley');
 export function landAsked(search: string): LandKey | null {
+  const valley = new URLSearchParams(search).get('valley'); if (valley !== null && VALLEY[valley] !== undefined) return VALLEY[valley];
   const said = new URLSearchParams(search).get('land');
   return said === '1' ? 'card' : said === 'soft' ? 'soft' : null;
 }
