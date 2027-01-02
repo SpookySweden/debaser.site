@@ -8,7 +8,7 @@ import type { Picture, Song } from '../../lib/door/try-store';
 /**
  * Looking something up by a word and taking it by touching it: a face (still or moving) or a song, one that can be heard before it
  * is taken. Two ways to look through what was found: `grid`, many at once, a touch takes one (sketch A); `riffle`, one large at a
- * time, and the one in the middle is taken (sketch B). The same piece serves the walk in and one's own page afterwards.
+ * time, and the one a hand brings to the middle is taken (sketch B). Nothing is ever taken that was not touched. The same piece serves the walk in and one's own page afterwards.
  */
 type Way = 'grid' | 'riffle';
 const WORDS: Record<'face' | 'song', readonly string[]> = {
@@ -59,6 +59,20 @@ function useHad<Thing>(key: string, found: readonly Thing[] | undefined, taken: 
 const samePicture = (one: Picture, two: Picture) => one.src === two.src;
 const sameSong = (one: Song, two: Song) => one.title === two.title && one.credit === two.credit;
 
+/** Something else is looked for than before. */
+function useAnew(key: string, onAnew: (() => void) | undefined) {
+  const before = useRef(key);
+  const tell = useRef(onAnew);
+  useEffect(() => {
+    tell.current = onAnew;
+  });
+  useEffect(() => {
+    if (before.current === key) return;
+    before.current = key;
+    tell.current?.();
+  }, [key]);
+}
+
 /** The words looked for: what is typed once the hand rests, or a word that was touched, at once. */
 function useWords(what: 'face' | 'song') {
   const [typed, setTyped] = useState('');
@@ -95,10 +109,11 @@ function useWords(what: 'face' | 'song') {
   return { asked, field };
 }
 
-export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | null; onTake: (picture: Picture) => void }) {
+export function FaceLookUp({ how, taken, onTake, onAnew }: { how: Way; taken: Picture | null; onTake: (picture: Picture) => void; /** Other things are laid out now. */ onAnew?: () => void }) {
   const { asked, field } = useWords('face');
   const [look, setLook] = useState<Look>('picture');
   const key = `${look}:${asked}`;
+  useAnew(key, onAnew);
   const answer = useLookUp(key, () => (mayAsk(asked) ? lookUpPictures(asked, look) : Promise.resolve({ things: [], from: '' })));
   const things = useHad(key, answer?.things, taken, samePicture);
   const last = useRef('');
@@ -141,8 +156,9 @@ export function FaceLookUp({ how, taken, onTake }: { how: Way; taken: Picture | 
   );
 }
 
-export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | null; onTake: (song: Song) => void }) {
+export function SongLookUp({ how, taken, onTake, onAnew }: { how: Way; taken: Song | null; onTake: (song: Song) => void; /** Other things are laid out now. */ onAnew?: () => void }) {
   const { asked, field } = useWords('song');
+  useAnew(asked, onAnew);
   const answer = useLookUp(asked, () => (mayAsk(asked) ? lookUpSongs(asked) : Promise.resolve({ things: [], from: '' })));
   const things = useHad(asked, answer?.things, taken, sameSong);
   const heard = useHeard();
@@ -189,9 +205,14 @@ export function SongLookUp({ how, taken, onTake }: { how: Way; taken: Song | nul
 function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTake, draw, label }: { how: Way; asked: string; waiting: boolean; refused: boolean; things: readonly Thing[]; idOf: (thing: Thing) => string; taken: string | null; onTake: (thing: Thing) => void; draw: (thing: Thing) => React.ReactNode; label: (thing: Thing) => string }) {
   const box = useRef<HTMLDivElement>(null);
   const middle = useRef(-1);
+  /** Whether a hand has been on what lies here now. */
+  const handled = useRef(false);
+  const hand = () => {
+    handled.current = true;
+  };
   const settle = () => {
     const on = box.current;
-    if (how !== 'riffle' || on === null) return;
+    if (how !== 'riffle' || on === null || !handled.current) return;
     const centre = on.scrollLeft + on.clientWidth / 2;
     const gaps = [...on.children].map((each) => Math.abs((each as HTMLElement).offsetLeft + (each as HTMLElement).offsetWidth / 2 - centre));
     const near = gaps.indexOf(Math.min(...gaps));
@@ -199,17 +220,11 @@ function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTa
     middle.current = near;
     onTake(things[near]);
   };
-  const settled = useRef(settle);
-  useLayoutEffect(() => {
-    settled.current = settle;
-  });
-  // New things begin at their beginning. In a riffle the first lies in the middle, so it is the one taken.
+  // New things begin at their beginning, and none of them is taken yet.
   useLayoutEffect(() => {
     middle.current = -1;
+    handled.current = false;
     box.current?.scrollTo({ left: 0, top: 0, behavior: 'instant' });
-    if (waiting) return;
-    const first = window.requestAnimationFrame(() => settled.current());
-    return () => window.cancelAnimationFrame(first);
   }, [asked, things, waiting]);
   const resting = useRef(0);
   const touch = (index: number) => {
@@ -226,6 +241,9 @@ function Things<Thing>({ how, asked, waiting, refused, things, idOf, taken, onTa
       className="door-things"
       aria-busy={waiting}
       data-waiting={waiting || undefined}
+      onPointerDown={hand}
+      onWheel={hand}
+      onKeyDown={hand}
       onScroll={() => {
         window.clearTimeout(resting.current);
         resting.current = window.setTimeout(settle, 140);

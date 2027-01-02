@@ -3702,10 +3702,20 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   const at = cellToUniverse(view, x, y);
   let best = -1;
   let bestD = reach;
+  // (Asked at every picture while a hand rests on the map, and it is the whole web each time: 2 ms on a laptop. So the meetings are asked for once, and of a galaxy that is not in one the way across comes first: too far by that alone, as nearly all are, nothing more is worked out.)
+  const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
   for (let i = 0; i < state.cycle.matter.n; i += 1) {
-    if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
-    const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;
-    const d = met !== null ? Math.hypot(met.x - x, met.y - y) : Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
+    if (rails.matterIn[i] === 1) continue;
+    let d: number;
+    if (flags !== null && flags[i] !== 0) {
+      if (oneWith(state, i) !== i) continue;
+      const met = dotAt(state, i, env);
+      d = met !== null ? Math.hypot(met.x - x, met.y - y) : Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
+    } else {
+      const dx = nearOn(rails.matterX[i] - at.x, W);
+      if (Math.abs(dx) * view.s >= bestD) continue;
+      d = Math.hypot(dx, nearOn(rails.matterY[i] - at.y, H)) * view.s;
+    }
     if (d < bestD) {
       best = i;
       bestD = d;
