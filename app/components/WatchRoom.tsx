@@ -81,7 +81,7 @@ import { StageBackdrop } from './backdrops/LazyBackdrops';
 import StageKey from './StageKey';
 import { noteRoomStart, roomStartFor } from '../lib/watch/room-start';
 import { streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
-import { expandWatch, subscribeToWatchWindow, watchWindowState } from '../lib/watch/watch-window';
+import { expandWatch, openWatch, subscribeToWatchWindow, watchWindowState } from '../lib/watch/watch-window';
 import {
   MESSAGE_MAX_LENGTH,
   TAKE_OVER_RETRY_MS,
@@ -114,6 +114,7 @@ import {
   queueRights,
 } from '../lib/watch/rules';
 import { NOTHING_QUEUED, nextUpTitle } from '../lib/watch/queue-says';
+import { ownRoomWritten } from '../lib/watch/own-room-written';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
@@ -309,6 +310,19 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const accountHosts = me !== null && room.hostId === me.id;
   /** Somebody's music room (SPEC-music-queues.md): its owner always hosts, it is switched off rather than ended, and it is not on the board. */
   const music = room.origin === 'music';
+  // Your own room is written as soon as it is open in front of you: what is said in it, its settings and its board go to it by its id, and
+  // until then there is no such room (own-room-written.ts). Another of your devices may have made it meanwhile: the window goes there.
+  const openOwn = music && accountHosts && !visitorRoom;
+  useEffect(() => {
+    if (!openOwn) return;
+    void ownRoomWritten(roomId)
+      .then((held) => {
+        const shown = watchWindowState();
+        if (held !== roomId && shown.open && shown.focus?.kind === 'room' && shown.focus.roomId === roomId) openWatch({ kind: 'room', roomId: held });
+      })
+      // Out of reach: each thing written asks again, and says so.
+      .catch(() => undefined);
+  }, [openOwn, roomId]);
   /**
    * Announced (SPEC-rooms-perpetual.md): a stream room, or a main room after GO LIVE. Only then does the host keep the
    * 3-second beat (a private main room writes on play, pause and seek only), can the room be taken over, and does it
@@ -1041,18 +1055,19 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const playHere = useEffectEvent((source: MainRoomSource, startAt: number | null) => {
     if (me === null || !takeLead()) return;
     const queue = read.queue;
-    const added = source.link !== undefined
-      ? repository.addToQueue({ roomId, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, link: source.link })
-      : repository.addToQueue({ roomId, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, mediaItemId: source.mediaItemId });
-    void added
+    const added = (to: string) =>
+      source.link !== undefined
+        ? repository.addToQueue({ roomId: to, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, link: source.link })
+        : repository.addToQueue({ roomId: to, addedBy: me.id, position: nextQueuePosition(queue), inQueue: true, mediaItemId: source.mediaItemId });
+    void ownRoomWritten(roomId)
+      .then(added)
       .then((entry) => {
         // From where the viewer had got to, when the caller knew (`[ WATCH IN ROOM ]`).
         noteRoomStart(entry.id, startAt);
         hostEntry.current = entry.id;
         goingBlack.current = false;
-        return repository.startEntry(roomId, entry.id, nextPlayIndex(queue));
+        return repository.startEntry(entry.roomId, entry.id, nextPlayIndex(queue)).then(() => applyLocalChange(entry.roomId, { kind: 'refresh' }));
       })
-      .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
       .catch((failure: unknown) => {
         hostEntry.current = null;
         setFault(failure instanceof Error ? failure.message : 'THAT COULD NOT BE PUT ON.');
