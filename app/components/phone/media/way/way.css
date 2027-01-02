@@ -232,6 +232,7 @@
 
 /* ------------------------------------------------------------------------------------------ covers */
 .way-pic {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
@@ -251,6 +252,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* (Over the name that stands there until it comes.) */
+.way-pic > b + img {
+  position: absolute;
+  inset: 0;
 }
 
 .way-pic > b {

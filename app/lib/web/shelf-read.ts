@@ -9,7 +9,7 @@
  *
  * - `songs`, `aloud`, `radio`: what the Archive holds to hear, by sort, or by words of a name or of who made it.
  *
- * Read live and stored nowhere but in the day-long answer cache. An item's date is the day or year the thing came out (an Archive
+ * Read live; the shelves everybody sees are kept and renewed by shelf-keep.ts, a search rests in the day-long answer cache. An item's date is the day or year the thing came out (an Archive
  * row elsewhere on the site wears the day it was put up).
  */
 import { toWebItem as archiveItem, IA_FIELDS } from './adapters/internet-archive';

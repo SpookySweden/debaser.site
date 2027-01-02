@@ -78,5 +78,13 @@ export const SOUND_ALL: Readonly<Record<SoundShelf, string>> = { songs: '((media
 export const isSoundShelf = (value: unknown): value is SoundShelf => value === 'songs' || value === 'aloud' || value === 'radio';
 export const isSoundSort = (of: SoundShelf, sort: string): boolean => SOUND_SORTS[of].some((each) => each.id === sort);
 
+/** Our own copy of a book's cover, by Open Library's number of it (shelf-keep.ts). */
+export const coverAddress = (number: number): string => `/api/web/shelf/cover/${number}`;
+const COVER = /^https:\/\/covers\.openlibrary\.org\/b\/id\/([1-9]\d{0,9})-M\.jpg$/;
+export const coverNumber = (address: string | undefined): number | null => {
+  const number = COVER.exec(address ?? '')?.[1];
+  return number === undefined ? null : Number(number);
+};
+
 /** What the route answers. */
 export type ShelfAnswer = { items: import('./types').WebItem[]; next: string | null; problem: string | null };
