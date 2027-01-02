@@ -9,9 +9,10 @@
  *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
  *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
  *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
+ *  one:    the law of the one dark (`one-dark.ts`): it only grows, what it says it has taken is what lies within its reach, its edge comes to a place at the minute it says, and nothing falls over the edge;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep, flat, back, over
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -28,6 +29,8 @@ const PLANTS = {
   strays: ['whole-road.ts', 'const left = 1 - Math.min(1, wide / full);', 'const left = 1 - Math.min(1, wide / full) ** 2;', 'road'],
   deep: ['whole-road.ts', 'if (sum > best) [best, at0] = [sum, n];', 'if (sum > 0) [best, at0] = [sum, n];', 'road'],
   flat: ['whole-journey.ts', 'const least = onRoad ? Math.min(all, Math.log(leastOf(state, env, out))) : map;', 'const least = map;', 'way'],
+  back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
+  over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
@@ -237,6 +240,16 @@ claim('road', () => {
   const from = R.eyeOn({ at: [0, 0, 0], wide: 1.5, turn: 0, tip: 0 }, w, h), knot = [0.11, 0.11, 0.31], [x, y] = R.seenAt(knot, from, w, h);
   near(R.pickAt(matter, 0.15, x, y, from, w, h) ?? [9, 9, 9], knot, 0.09, 'what the pointer is on');
   assert.equal(R.pickAt(matter, 0.15, 590, 310, from, w, h), null, 'there is something where nothing is');
+});
+claim('one', () => {
+  const O = e.lib('cyclical/one-dark.ts'), random = dice(3), centre = [0.7, 0.5, 0.8], places = Array.from({ length: 40_000 }, () => [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1]);
+  let was = -1;
+  for (let m = 35; m <= 51; m += 0.05) { const r = O.reachBy(m); assert.ok(r >= was - 1e-9, `at ${m.toFixed(2)} it is smaller than before`); was = r; }
+  for (const m of [44, 47, 48.5, 50, 50.5]) { const r = O.reachBy(m), held = places.filter((p) => O.wayTo(centre, p).off < r).length / places.length; assert.ok(Math.abs(held - O.takenBy(m)) < 0.012, `at ${m} it says ${O.takenBy(m).toFixed(3)} and holds ${held.toFixed(3)}`); }
+  for (const p of places.slice(0, 200)) { const { off } = O.wayTo(centre, p); assert.ok(off <= Math.sqrt(3) + 1e-9, 'a place is farther off than there is room'); const m = O.minuteAt(off); if (m < 50.69 && m > 40) assert.ok(Math.abs(O.reachBy(m) - off) < 2e-3, `${off.toFixed(3)} off, it is had at ${m.toFixed(2)}, when the dark reaches ${O.reachBy(m).toFixed(3)}`); }
+  const last = O.wayTo(centre, O.lastOf(centre)).off; assert.ok(Math.abs(last - Math.sqrt(3)) < 1e-9, 'the last place is not the farthest');
+  let before = 0;
+  for (let off = 1.0001; off < 1.2; off += 0.0005) { const now = O.fallenTo(off, 1); assert.ok(now > 1 && now <= off && now > before, `what stood ${off.toFixed(4)} off falls to ${now.toFixed(4)}`); before = now; }
 });
 claim('dark', () => {
   // The ball holds the share it was told, nothing is lit where it is nor behind it, and the kernel lays what the plain sums lay.
