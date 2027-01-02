@@ -83,7 +83,7 @@ export const dustShown = (cycle: Cycle, i: number, f: number): number =>
   !massFrom(cycle.n) && cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], centreFrom(cycle.n) ? BAND.centre : BAND.lead), f) : 1;
 
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
-export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;
+export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512; /* REAL A6 A7 */
 
 /** The most a disc may take of the screen's height (DEPTH: a black screen is a dead end), reached slowly from `DISC.from`. */
 export const DISC = { from: 0.25, most: 0.36, soft: 0.2 };
