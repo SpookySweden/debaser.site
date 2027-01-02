@@ -30,18 +30,49 @@ function places(git) {
 /** A further place where a run has waited this long is not moving: it counts as full (2027-01-02: one began jobs after 4 to 20 minutes). */
 const STALE_MS = 10 * 60_000;
 
-/**
- * How many runs wait and run there, and how long the oldest waiting one has waited: two asks (`ask(path)`: that
- * repository's API). Null when it cannot be told.
+/*
+ * A NEW PLACE'S LIMIT CLIMBS (2027-01-02, counted job by job: 5 computers at once, then one more every ten minutes). So its
+ * limit of the moment is the most that ran there in the last ten minutes, never under the 5 it began with, and it is sent
+ * at most that plus 2: it stays full, so that it climbs, and nobody stands in its line for half an hour.
  */
-async function waiting(ask, now = Date.now) {
-  const queuedList = await ask('actions/runs?status=queued&per_page=100');
-  const queued = queuedList?.total_count;
-  const running = (await ask('actions/runs?status=in_progress&per_page=1'))?.total_count;
-  if (queued === undefined || running === undefined) return null;
-  const made = (queuedList.workflow_runs ?? []).map((run) => Date.parse(run.created_at)).filter(Number.isFinite);
-  return { queued, running, stale: made.length > 0 && now() - Math.min(...made) > STALE_MS };
+const FIRST_LIMIT = 5;
+const LOOK_MS = 10 * 60_000;
+
+/**
+ * What stands there now: { jobs: running or waiting, peak: most at one moment in the last ten minutes, stale }.
+ * `ask(path)`: that repository's API. Null when it cannot be told.
+ */
+async function loadAt(ask, now = Date.now) {
+  const runs = (await ask('actions/runs?per_page=40'))?.workflow_runs;
+  if (!runs) return null;
+  const since = now() - LOOK_MS;
+  let jobs = 0;
+  let stale = false;
+  const edges = [];
+  for (const run of runs) {
+    const open = run.status !== 'completed';
+    if (!open && Date.parse(run.updated_at) < since) continue;
+    const list = (await ask(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs;
+    if (!list) return null;
+    if (run.status === 'queued' && now() - Date.parse(run.created_at) > STALE_MS) stale = true;
+    // (A run whose jobs are not laid out yet is at least one.)
+    if (open) jobs += list.length === 0 ? 1 : list.filter((job) => job.status !== 'completed').length;
+    for (const job of list) {
+      if (!job.runner_name || !job.started_at) continue;
+      const from = Math.max(Date.parse(job.started_at), since);
+      const to = job.completed_at ? Date.parse(job.completed_at) : now();
+      if (to > from) edges.push([from, 1], [to, -1]);
+    }
+  }
+  edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let at = 0;
+  let peak = 0;
+  for (const [, step] of edges) { at += step; peak = Math.max(peak, at); }
+  return { jobs, peak, stale };
 }
+
+/** The most jobs a further place is given at a time: never more than the plan's own. */
+const capOf = (place) => Math.min(place.limit, Math.max(FIRST_LIMIT, place.load.peak) + 2);
 
 /**
  * How many JOBS run there now (many asks: for counting by hand, `fleet.cjs --count`). Null when it cannot be told.
@@ -65,16 +96,14 @@ async function jobsRunning(ask) {
 }
 
 /**
- * Which place gets the next run. `found`: [{ ...place, load: { queued, running } | null }]. This repository while nothing
- * waits there; else the place where least waits for each of its computers (a waiting run weighs more than a running one,
- * which may be nearly done). One that could not be asked is not chosen; a tie stays here.
+ * Which place gets a run of `need` jobs. `found`: [{ ...place, load }], this repository first. A further place takes it
+ * while it fits under its limit of the moment and nothing there has stood over ten minutes: the one with most room. Else
+ * it stays here. One that could not be asked is not chosen.
  */
-function choose(found) {
-  if (found.length < 2) return found[0];
-  const weight = (p) => (p.load === null ? Infinity : (3 * p.load.queued + p.load.running) / p.limit);
-  if (found[0].load && found[0].load.queued === 0) return found[0];
-  // (This repository stays the fallback however long its line is: a further place that does not move is never chosen.)
-  return found.slice(1).filter((p) => !p.load?.stale).reduce((best, p) => (weight(p) < weight(best) ? p : best), found[0]);
+function choose(found, need) {
+  const room = (p) => capOf(p) - p.load.jobs - need;
+  const fits = found.slice(1).filter((p) => p.load && !p.load.stale && room(p) >= 0);
+  return fits.length ? fits.reduce((best, p) => (room(p) > room(best) ? p : best)) : found[0];
 }
 
-module.exports = { LIMITS, SPARE_REMOTES, choose, jobsRunning, places, repoOf, waiting };
+module.exports = { FIRST_LIMIT, LIMITS, SPARE_REMOTES, capOf, choose, jobsRunning, loadAt, places, repoOf };

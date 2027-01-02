@@ -35,7 +35,7 @@ const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
 const { signIn } = require('./fleet-token.cjs');
-const { choose, jobsRunning, places, waiting: waitingAt } = require('./fleet-places.cjs');
+const { capOf, choose, jobsRunning, loadAt, places } = require('./fleet-places.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
 const { testedNothing, whose, why } = require('./fleet-main.cjs');
@@ -220,9 +220,10 @@ async function send() {
     goTo(named);
   } else if (PLACES.length > 1) {
     const found = [];
-    for (const p of PLACES) found.push({ ...p, load: await waitingAt((path) => hubs.get(p.remote).ask(path)) });
-    for (const p of found) console.log(`fleet: ${p.repo}: ${p.load ? `${p.load.running} run(s) going, ${p.load.queued} waiting` : 'could not be asked'} (${p.limit} computers)`);
-    goTo(PLACES.find((p) => p.remote === choose(found).remote));
+    // (This repository is the fallback and is not asked about: only the further places have a limit that moves.)
+    for (const p of PLACES) found.push({ ...p, load: p === PLACES[0] ? null : await loadAt((path) => hubs.get(p.remote).ask(path)) });
+    for (const p of found.slice(1)) console.log(`fleet: ${p.repo}: ${p.load ? `${p.load.jobs} job(s) there, takes ${capOf(p)} for now${p.load.stale ? ', but something has stood over ten minutes' : ''}` : 'could not be asked'}`);
+    goTo(PLACES.find((p) => p.remote === choose(found, plan.length).remote));
   }
   if (dry) return '';
   const push = () => spawnSync('git', ['push', '-q', place.remote, `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
