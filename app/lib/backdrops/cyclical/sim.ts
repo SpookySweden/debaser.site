@@ -20,7 +20,9 @@ import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
-import { BY_EDGE, massFrom } from './drawing-in';
+import { BY_EDGE, centreAt, massFrom } from './drawing-in';
+import { slidAt } from './ending';
+import { drawGreatDark, inGreatDark } from './ending-draw';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
@@ -639,6 +641,7 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   if (k === 1) {
     const was = followed(state, env);
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
+    slideView(state);
     // (After the step: the spread of the moment it moved to.)
     if (was !== null) follow(state, was);
     floorCam(root, spreadOf(state));
@@ -810,7 +813,7 @@ const comeOf = (cycle: Cycle & HolePlaces, f: number, k: number): number => smoo
 export const grownOf = (cycle: Cycle & HolePlaces, f: number, k: number): number => heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n) * comeOf(cycle, f, k);
 /** The holes there are, the biggest first by what is drawn of them now: one just born takes no other's place among those that bend the sky. */
 /** Whether hole `k` is on the map now: born, and not gone into the dark. */
-const stands = (cycle: Cycle & HolePlaces, rails: RailState, k: number): boolean => rails.holeMass[k] > 0 && holeThere(cycle, rails.f, k) > 0;
+const stands = (cycle: Cycle & HolePlaces, rails: RailState, k: number): boolean => rails.holeMass[k] > 0 && holeThere(cycle, rails.f, k) > 0 && !inGreatDark(cycle, rails, k);
 function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
   const size = Array.from(rails.holeMass, (mass, k) => (mass > 0 ? mass * grownOf(cycle, rails.f, k) : 0));
   const born: number[] = [];
@@ -2649,6 +2652,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
+    drawGreatDark(pixels, w, h, low, cycle, rails);
     if (SEEING.layer !== 'weight') return;
     weighLight(pixels, w, palette, state.ground);
     return;
@@ -2713,6 +2717,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
+  drawGreatDark(pixels, w, h, low, cycle, rails);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
@@ -3001,6 +3006,30 @@ export function follow(state: CyclicalState, was: Followed): void {
   const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
   root.cam = moved(root.cam);
   root.camTo = moved(root.camTo);
+}
+
+/** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
+const SLID = new WeakSet<Root>();
+function slideView({ root, cycle, rails }: CyclicalState): void {
+  const centre = centreAt(cycle, rails.f);
+  if (centre === null && !SLID.has(root)) return;
+  if (root.roamed || root.camTo.z > HOME_CAM.z + 1e-6) return;
+  const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y);
+  const fresh = !SLID.has(root) || centre === null;
+  const to = (cam: Cam): Cam => {
+    const [dx, dy] = [nearOn(HOME_CAM.x + by.x - cam.x, W), nearOn(HOME_CAM.y + by.y - cam.y, H)];
+    const part = fresh || Math.hypot(dx, dy) < 0.004 ? 1 : 0.08;
+    return { ...cam, x: fold(cam.x + dx * part, W), y: fold(cam.y + dy * part, H) };
+  };
+  if (centre === null) {
+    SLID.delete(root);
+    root.cam = { ...root.cam, x: HOME_CAM.x, y: HOME_CAM.y };
+    root.camTo = { ...root.camTo, x: HOME_CAM.x, y: HOME_CAM.y };
+    return;
+  }
+  SLID.add(root);
+  root.cam = to(root.cam);
+  root.camTo = to(root.camTo);
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
