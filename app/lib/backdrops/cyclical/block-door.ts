@@ -2,6 +2,8 @@ import type { Engine } from '../engine';
 import { BLOCK, type BlockSays } from './block-words';
 import type { OmegaState } from './dive';
 import { surveyEngine } from './survey';
+import { TORN } from './torn';
+import { TORN_ON } from './torn-word';
 
 /**
  * The way in to CYCLICAL OMEGA's block (`block.ts`). The page and the backdrop's thread run this one: WHOLE's engine, and nothing of the
@@ -39,6 +41,11 @@ export const omegaDoor: Engine<OmegaState> = {
   step: (state, values, env) => now().step(state, values, env),
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
+    // (`?torn=1`, for one tab: `OmegaTorn.tsx`.)
+    if (name === TORN_ON) {
+      TORN.on = true;
+      return;
+    }
     if (block === null && OURS.has(name)) {
       if (name === BLOCK.on) fetchBlock();
       return;
