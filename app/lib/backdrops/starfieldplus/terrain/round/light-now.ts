@@ -19,13 +19,14 @@ import { inLight, whiteUnder } from '../sun-hue';
 import { HERE, STEPS, airFrame, glowAt, glows, lit as litSky, sunlightAt, type SunLight } from '../sunair';
 import { eyeOf, type SecondSun } from '../two';
 import { lookOf } from './look';
+import { type Ball, type Eclipse, faceLeft, leftAt, standingIn } from '../eclipse';
 import type { Look } from './round';
 import { RADIUS, dot, type Three } from './squares';
 
 /** What else there is of light, for the card: the night sky's on level ground; the strongest light of the night; the lesser sun (`twoLit`: how bright a day it makes, 0 none); the air at night; how many times the far air is lighter than its place on the ball says. */
 export type Night = { sky: Three; lampWay: Three; lamp: Three; twoWay: Three; two: Three; twoLit: number; air: Three; haze: number; /** How much of the sky's light comes from where the sun glows: a third in the evening, none where the sky is even. */ side: number; /** What hangs in that sky and is up, for the water: the way to it, its light (its ink times how strong it is), how wide it shows (radians). */ moons: readonly { way: Three; light: Three; wide: number }[] };
 /** The suns and the night's lights over a world, in the land's own frame. `sun`: the greater; `heat`: its own, where it is known. */
-export type Lights = { sun: Three; heat: number | null; two: { way: Three; ink: number; lit: number } | null; nights: readonly { way: Three; ink: number; strength: number; /** A galaxy's heart: broad and soft. */ heart?: boolean }[] };
+export type Lights = { sun: Three; heat: number | null; two: { way: Three; ink: number; lit: number } | null; nights: readonly { way: Three; ink: number; strength: number; /** A galaxy's heart: broad and soft. */ heart?: boolean }[]; /** A TRUE ECLIPSE (`../eclipse.ts`): what stands before its suns now; none: nothing does. `near`: how much of it is this place's light: all of it under 300 km, none from 1,500 km up, where one sees a ball and a shadow is a spot on it. */ eclipse?: { suns: Eclipse; near: number } };
 
 const DEPTH = 0.85, clamp = (v: number): number => Math.min(1, Math.max(0, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, parts = (c: number): Three => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -112,6 +113,17 @@ const moonsAt = (q: Three, lights: Lights | null): Night['moons'] => (lights ===
 
 /** All of it for a place, a sun and a way one looks. */
 export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number, thick: number, lights: Lights | null = null): Look {
+  const look = lookWhole(palette, q, sun, way, heat, thick, lights); if (lights?.eclipse === undefined) return look;
+  // (A TRUE ECLIPSE: the land in what light is left at this place, its shadows fainter the less of that is the sun's own.)
+  const { suns, near } = lights.eclipse, left = leftAt(suns, q[0], q[1], q[2]), at = standingIn(left, thick), shown = 1 + (at.shown - 1) * near, less = (v: Three, k: number): Three => [v[0] * k, v[1] * k, v[2] * k];
+  // (Each sun's own light by what stands before that one, of all that is left: with the greater hidden the eye opens to the lesser.)
+  const own = (way: Three): number => 1 + (at.direct * Math.min(2, faceOf(suns, way, q) / Math.max(1e-6, left)) - 1) * near;
+  look.sunInk = less(look.sunInk, shown * own(sun)); look.skyInk = less(look.skyInk, shown); look.there = less(look.there, shown); look.round = less(look.round, shown); if (look.night !== undefined) look.night.two = less(look.night.two, shown * own(lights.two?.way ?? sun));
+  return look;
+}
+/** What is left of the face of the sun that stands that way. */
+const faceOf = (suns: Eclipse, way: Three, q: Three): number => { let most = -2, left = 1; for (const s of suns) { const c = (s.x * way[0] + s.y * way[1] + s.z * way[2]) / (Math.hypot(s.x, s.y, s.z) || 1); if (c > most) { most = c; left = faceLeft(s, q[0], q[1], q[2]); } } return left; };
+function lookWhole(palette: Palette, q: Three, sun: Three, way: Three, heat: number, thick: number, lights: Lights | null): Look {
   const s = skiesOf(palette, heat, thick), [e, n] = frameAt(q), local = (v: Three): Three => [dot(v, e), dot(v, n), dot(v, q)], two = lights?.two ?? null;
   s.noon ??= light(s.own, NOON, thick).light; if (s.night === null) { const o: Three = [0, 0, 0], l = light(s.own, [Math.SQRT1_2, 0, -Math.SQRT1_2], thick); for (let k = 0; k < ROUND; k += 1) l.low((k / ROUND) * 2 * Math.PI).forEach((v, c) => { o[c] += v / ROUND; }); s.night = thick > 0 ? o : [...NONE]; }
   const now = light(s.own, local(sun), thick, two === null ? null : { way: local(two.way), ink: two.ink, lit: two.lit }), round: Three = [0, 0, 0];
@@ -126,7 +138,12 @@ export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat:
 }
 
 /** The suns and lights of a view (`GlobeView`), brought into the land's frame by `to`; `sun`: its first sun there. */
-export function lightsOf(view: { second?: SecondSun; nightLights?: readonly NightLight[]; nightFrom?: { x: number; y: number; z: number } }, sun: Three, to: (x: number, y: number, z: number) => Three): Lights {
+export function lightsOf(view: { second?: SecondSun; nightLights?: readonly NightLight[]; nightFrom?: { x: number; y: number; z: number }; eclipse?: Eclipse; camera?: { px: number; py: number; pz: number }; away?: number }, sun: Three, to: (x: number, y: number, z: number) => Three): Lights {
+  const lights = sunsOf(view, sun, to); if (view.eclipse === undefined) return lights;
+  const up = ((view.camera === undefined ? view.away ?? Infinity : Math.hypot(view.camera.px, view.camera.py, view.camera.pz)) - 1) * RADIUS, near = 1 - smooth(3e5, 1.5e6, up); if (near <= 0) return lights;
+  const there = <B extends Ball>(b: B): B => { const [x, y, z] = to(b.x, b.y, b.z); return { ...b, x, y, z }; }; return { ...lights, eclipse: { suns: view.eclipse.map((s) => ({ ...there(s), before: s.before.map(there) })), near } };
+}
+function sunsOf(view: { second?: SecondSun; nightLights?: readonly NightLight[]; nightFrom?: { x: number; y: number; z: number } }, sun: Three, to: (x: number, y: number, z: number) => Three): Lights {
   const h = view.nightFrom, nights = (view.nightLights ?? []).map((l) => ({ way: to(l.x, l.y, l.z), ink: l.ink, strength: l.strength, heart: h !== undefined && (l.x * h.x + l.y * h.y + l.z * h.z) / (Math.hypot(h.x, h.y, h.z) || 1) > 0.99999 })), s = view.second; if (s === undefined || !(s.lit2 > 0)) return { sun, heat: null, two: null, nights };
   const l = Math.hypot(s.x, s.y, s.z) || 1, way = to(s.x / l, s.y / l, s.z / l), greater = s.lit2 > s.lit1;
   return greater ? { sun: way, heat: s.heats?.[1] ?? null, two: { way: sun, ink: WHITE, lit: eyeOf(s.lit1) }, nights } : { sun, heat: null, two: { way, ink: s.ink, lit: eyeOf(s.lit2) }, nights };
@@ -138,7 +155,7 @@ const WHITE = pixel(255, 244, 226);
 const EVERY = 100;
 /** THE LIGHT AS IT GOES ON, for one view: each picture asks it. */
 export class LightNow {
-  private key: { mu: number; side: number; along: number; two: number; nights: number; at: Three; palette: Palette; heat: number; thick: number } | null = null;
+  private key: { mu: number; side: number; along: number; two: number; nights: number; left: number; at: Three; palette: Palette; heat: number; thick: number } | null = null;
   private from: Look | null = null; private to: Look | null = null; private shown: Look | null = null; private since = 0; private last = 0; private done = true;
   /** How often it was reckoned, and how long the last took (ms). */
   readonly told = { reckoned: 0, ms: 0 };
@@ -146,11 +163,11 @@ export class LightNow {
   anew(): void { this.key = null; this.shown = null; }
   now(g: Three, way: Three, palette: Palette, heat: number, thick: number, L: Lights, clock = performance.now()): Look {
     const { sun } = L, mu = dot(g, sun), aside = [0, 1, 2].map((c) => sun[c] - mu * g[c]) as Three, turn = [g[1] * aside[2] - g[2] * aside[1], g[2] * aside[0] - g[0] * aside[2], g[0] * aside[1] - g[1] * aside[0]] as Three, two = L.two === null ? -2 : dot(L.two.way, g), nights = L.nights.reduce((n, l) => n + l.strength * upBy(dot(l.way, g)), 0);
-    const k = this.key, same = k !== null && k.palette === palette && k.heat === heat && k.thick === thick, off = k === null ? 9 : Math.max(Math.abs(k.mu - mu), Math.abs(k.side - dot(way, turn)), Math.abs(k.along - dot(way, aside)), Math.abs(k.two - two), Math.abs(k.nights - nights));
+    const left = L.eclipse === undefined ? 1 : 1 + (Math.max(1e-5, leftAt(L.eclipse.suns, g[0], g[1], g[2])) ** 0.12 - 1) * L.eclipse.near; const k = this.key, same = k !== null && k.palette === palette && k.heat === heat && k.thick === thick, off = k === null ? 9 : Math.max(Math.abs(k.mu - mu), Math.abs(k.side - dot(way, turn)), Math.abs(k.along - dot(way, aside)), Math.abs(k.two - two), Math.abs(k.nights - nights), Math.abs(k.left - left));
     // (A step so great is no gliding on: it is another place, or another hour.)
     const leap = !same || off > 0.12 || this.shown === null; if (leap || (off > 0.0004 && this.done && clock - this.since >= EVERY)) {
       const t = performance.now(); this.to = lookAt(palette, g, sun, way, heat, thick, L); this.told.reckoned += 1; this.told.ms = performance.now() - t;
-      this.key = { mu, side: dot(way, turn), along: dot(way, aside), two, nights, at: g, palette, heat, thick }; this.from = leap ? null : this.shown; this.since = Math.min(clock, this.last); /* (It glides from the last picture on: begun at this one, a machine whose every picture is slower than `EVERY` would begin anew each time and never go on.) */ this.done = this.from === null; if (this.done) this.shown = this.to;
+      this.key = { mu, side: dot(way, turn), along: dot(way, aside), two, nights, left, at: g, palette, heat, thick }; this.from = leap ? null : this.shown; this.since = Math.min(clock, this.last); /* (It glides from the last picture on: begun at this one, a machine whose every picture is slower than `EVERY` would begin anew each time and never go on.) */ this.done = this.from === null; if (this.done) this.shown = this.to;
     }
     if (!this.done) { const t = clamp((clock - this.since) / EVERY); this.shown = t >= 1 ? this.to : between(this.from as Look, this.to as Look, t); this.done = t >= 1; }
     this.last = clock;
