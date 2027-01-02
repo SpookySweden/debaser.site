@@ -19,13 +19,31 @@ function footNow(): number {
   return Math.min(floor, window.innerHeight / 2);
 }
 
+/** What the player stands in, and the row's box it lies in when it is part of the page. Nulls while it is out of sight. */
+function whereItIs(id: string | null, inRoom: boolean): { around: HTMLElement | null; row: HTMLElement | null } {
+  const nowhere = { around: null, row: null };
+  if (id === null) return nowhere;
+  if (inRoom) {
+    const picture = document.querySelector<HTMLElement>('[data-room-picture]');
+    if (picture?.dataset.roomPicture === 'floating') return { around: picture, row: null };
+    const held = picture?.closest<HTMLElement>('[data-dock-window]') ?? null;
+    return held === null || held.dataset.minimized === 'true' ? nowhere : { around: held, row: null };
+  }
+  const layer = document.querySelector<HTMLElement>('[data-floating-player]');
+  if (layer === null || layer.dataset.floatingTucked === 'true') return nowhere;
+  const box = floatingState().floating ? undefined : boxOf(id);
+  if (box === undefined) return { around: layer, row: null };
+  const held = box.closest<HTMLElement>('[data-dock-window]');
+  return held !== null ? { around: held, row: null } : { around: layer, row: box };
+}
+
 /**
  * Keeps the keys beside the player and the page of notes in the free part of the screen. Written straight to the elements each
  * frame, as the player's own layer is (`FloatingPlayer.tsx`), because rows push a video about without anything scrolling.
  *
  * In a row of the page the row's box is given room at its foot for the keys, so they lie over nothing.
  */
-export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, open: boolean): void {
+export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>, id: string | null, inRoom: boolean, open: boolean): void {
   useLayoutEffect(() => {
     let raf = 0;
     let roomed: HTMLElement | null = null;
@@ -40,14 +58,11 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       const screen = screenNow();
       const floor = footNow();
       const size = { w: bar.offsetWidth, h: bar.offsetHeight };
-      const layer = id === null ? null : document.querySelector<HTMLElement>('[data-floating-player]');
-      const unseen = layer === null || id === null || layer.dataset.floatingTucked === 'true';
-      const box = unseen || floatingState().floating ? undefined : boxOf(id);
-      const held = box?.closest('[data-dock-window]') ?? null;
-      const inPage = box !== undefined && held === null;
-      giveRoom(inPage && box.offsetWidth >= SMALLEST_ROW_BOX ? box : null, size.h);
-      const around: ClipRect | null = unseen ? null : (held ?? layer).getBoundingClientRect();
-      // (Nothing on: the keys stand in the corner.)
+      const { around: stands, row } = whereItIs(id, inRoom);
+      const inPage = row !== null;
+      giveRoom(inPage && row.offsetWidth >= SMALLEST_ROW_BOX ? row : null, size.h);
+      const around: ClipRect | null = stands?.getBoundingClientRect() ?? null;
+      // (Nothing on, or out of sight: the keys stand in the corner.)
       const at = placeKeys(around ?? { left: 0, right: 0, top: screen.h, bottom: screen.h }, size, screen, floor, inPage || around === null);
       bar.style.left = `${at.x}px`;
       bar.style.top = `${at.y}px`;
@@ -75,5 +90,5 @@ export function usePlaces(keysRef: RefObject<HTMLElement | null>, pageRef: RefOb
       window.cancelAnimationFrame(raf);
       giveRoom(null, 0);
     };
-  }, [keysRef, pageRef, id, open]);
+  }, [keysRef, pageRef, id, inRoom, open]);
 }

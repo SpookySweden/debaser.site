@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { explain } from '../../lib/ui/explain';
-import { floatingClock, floatingState, orderFloating, subscribeToFloatingClock } from '../../lib/ui/floating-player';
 import { momentOf, type Note } from '../../lib/video-notes/book';
 import { keepNote } from '../../lib/video-notes/store';
 import { formatMediaTime } from '../../lib/watch/rules';
 import { NOTE_FIELD, NOTE_KEY, NOTE_KEY_MAIN } from './keys';
+import type { OnNow } from './use-on-now';
 
 /** A note being written. */
 export type Draft = {
@@ -18,32 +18,33 @@ export type Draft = {
   text: string;
   /** The note as it was, when it is one being changed: its second stays. */
   old: Note | null;
-  /** The PLAY that goes on once this is done, because it ran when one began to write. */
-  goOn: number | null;
+  /** What goes on once this is done, because it ran when one began to write (`OnNow.mark`). */
+  goOn: string | null;
 };
 
-const noClock = () => null;
-
 /** Where the draft stands in its video now. A pause lands a little after the press, and the player says where about once a second. */
-function secondOf(draft: Draft): number | null {
-  const clock = draft.goOn === null || floatingState().entry?.play !== draft.goOn ? null : floatingClock();
+function secondOf(draft: Draft, waiting: OnNow | null): number | null {
+  const clock = waiting?.clock() ?? null;
   return draft.old === null ? momentOf(draft.pressed, clock) : draft.old.seconds;
 }
 
-export default function NoteField({ draft, onDraft }: { draft: Draft; onDraft: (next: Draft | null) => void }) {
-  useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
-  const second = secondOf(draft);
+const unheard = () => () => undefined;
+
+export default function NoteField({ draft, on, onDraft }: { draft: Draft; on: OnNow | null; onDraft: (next: Draft | null) => void }) {
+  /** The video that waits for this note, while it is still the one that is on. */
+  const waiting = on !== null && on.mark === draft.goOn ? on : null;
+  const second = useSyncExternalStore(waiting?.listen ?? unheard, () => secondOf(draft, waiting), () => draft.pressed);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), [draft.id]);
 
   const done = () => {
     onDraft(null);
-    if (draft.goOn !== null && floatingState().entry?.play === draft.goOn) orderFloating('play');
+    waiting?.order('play');
   };
   const empty = draft.text.trim() === '';
   const keep = () => {
     if (empty) return;
-    keepNote({ id: draft.id, video: draft.video, seconds: secondOf(draft), text: draft.text.trim(), at: draft.old?.at ?? Date.now() });
+    keepNote({ id: draft.id, video: draft.video, seconds: secondOf(draft, waiting), text: draft.text.trim(), at: draft.old?.at ?? Date.now() });
     done();
   };
 

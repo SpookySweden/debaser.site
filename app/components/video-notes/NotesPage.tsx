@@ -3,12 +3,15 @@
 import { useState, type Ref } from 'react';
 import { WINDOW_TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
-import { notePlace, orderFloating, playFloating, takesOrders, type FloatingEntry } from '../../lib/ui/floating-player';
+import { notePlace, playFloating } from '../../lib/ui/floating-player';
+import { isPhonePath } from '../../lib/phone/paths';
 import { askFrom, notesOf, type Book, type Note, type Watched } from '../../lib/video-notes/book';
 import { keepNote, takeNote } from '../../lib/video-notes/store';
+import { playInMainRoom } from '../../lib/watch/main-room-play';
 import { formatMediaTime } from '../../lib/watch/rules';
 import { NOTE_KEY } from './keys';
 import NoteField, { type Draft } from './NoteField';
+import type { OnNow } from './use-on-now';
 import WatchedList from './WatchedList';
 
 export type View = 'video' | 'watched';
@@ -19,8 +22,7 @@ export default function NotesPage({
   view,
   onView,
   onShut,
-  entry,
-  videoOn,
+  on,
   book,
   keeps,
   draft,
@@ -32,9 +34,7 @@ export default function NotesPage({
   view: View;
   onView: (next: View) => void;
   onShut: () => void;
-  entry: FloatingEntry | null;
-  /** The key of the video that is on. */
-  videoOn: string | null;
+  on: OnNow | null;
   book: Book;
   keeps: boolean;
   draft: Draft | null;
@@ -44,25 +44,33 @@ export default function NotesPage({
 }) {
   /** Where to go by hand, in a player that takes no orders. */
   const [byHand, setByHand] = useState<string | null>(null);
-  const notes = notesOf(book, videoOn);
+  const notes = notesOf(book, on?.key ?? null);
 
   const goTo = (seconds: number) => {
-    if (entry === null) return;
-    if (!takesOrders(entry)) {
+    if (on === null) return;
+    if (!on.orders) {
       setByHand(`THIS PLAYER CANNOT BE MOVED FROM HERE. GO TO ${formatMediaTime(seconds)} IN IT.`);
       return;
     }
-    orderFloating({ seek: seconds });
-    orderFloating('play');
+    on.order({ seek: seconds });
+    on.order('play');
   };
   const putOn = (watched: Watched, seconds: number) => {
     setByHand(null);
-    if (watched.key === videoOn && entry !== null && takesOrders(entry)) goTo(seconds);
-    else if (watched.ask !== null) {
-      // (One of our own files starts at the place its row had.)
-      notePlace(watched.ask.id, seconds);
-      playFloating(askFrom(watched.ask, seconds, window.location.origin));
+    const { ask } = watched;
+    if (watched.key === on?.key && on.orders) {
+      goTo(seconds);
+      return;
     }
+    if (ask === null) return;
+    // On a computer a video goes to one's own room, as PLAY on its row does; told here from which second.
+    if (ask.room !== undefined && ask.bar !== 'personal' && !isPhonePath(window.location.pathname)) {
+      const { link, mediaItemId } = ask.room;
+      if (playInMainRoom(link !== undefined ? { link } : { mediaItemId }, ask.title, seconds) !== 'none') return;
+    }
+    // (One of our own files starts at the place its row had.)
+    notePlace(ask.id, seconds);
+    playFloating(askFrom(ask, seconds, window.location.origin));
   };
   const tab = (to: View, words: string, why: string) => (
     <button type="button" aria-pressed={view === to} onClick={() => onView(to)} className={`${NOTE_KEY} aria-pressed:bg-ink! aria-pressed:text-paper!`} {...explain(why)}>
@@ -104,14 +112,14 @@ export default function NotesPage({
           />
         ) : (
           <>
-            <h2 className="my-2 font-strong text-heading break-words">{entry?.title ?? 'NO VIDEO IS ON.'}</h2>
+            <h2 className="my-2 font-strong text-heading break-words">{on?.entry.title ?? 'NO VIDEO IS ON.'}</h2>
             {draft === null ? null : (
               <>
-                {draft.video === videoOn ? null : <p>FOR: {draft.title}</p>}
-                <NoteField draft={draft} onDraft={onDraft} />
+                {draft.video === on?.key ? null : <p>FOR: {draft.title}</p>}
+                <NoteField draft={draft} on={on} onDraft={onDraft} />
               </>
             )}
-            <PlayerSays entry={entry} />
+            <PlayerSays on={on} />
             <p role="status" className={byHand === null ? '' : 'my-2 font-strong text-heading'} data-video-notes-by-hand>
               {byHand}
             </p>
@@ -147,7 +155,7 @@ export default function NotesPage({
                       type="button"
                       // (A draft with words in it is not thrown away for another.)
                       disabled={draft !== null && draft.text.trim() !== ''}
-                      onClick={() => onDraft({ id: note.id, video: note.video, title: entry?.title ?? '', pressed: note.seconds, text: note.text, old: note, goOn: null })}
+                      onClick={() => onDraft({ id: note.id, video: note.video, title: on?.entry.title ?? '', pressed: note.seconds, text: note.text, old: note, goOn: null })}
                       aria-label={`Change the note: ${note.text.slice(0, 40)}`}
                       className={NOTE_KEY}
                       {...explain('Opens this note in the field, to write it anew.', 'Its moment in the video stays.')}
@@ -179,8 +187,9 @@ export default function NotesPage({
 }
 
 /** What this video's player cannot do for notes, in plain words; nothing where it can do all. */
-function PlayerSays({ entry }: { entry: FloatingEntry | null }) {
-  if (entry === null || takesOrders(entry)) return null;
-  const silent = entry.player.kind === 'frame' && entry.player.timeFrom === null;
+function PlayerSays({ on }: { on: OnNow | null }) {
+  if (on === null || on.orders) return null;
+  const { player } = on.entry;
+  const silent = on.inRoom || (player.kind === 'frame' && player.timeFrom === null);
   return <p className="my-2">{silent ? 'THIS PLAYER DOES NOT SAY WHERE IT IS: NOTES ON IT HAVE NO TIME.' : 'THIS PLAYER CANNOT BE PAUSED FROM HERE: PAUSE IT YOURSELF.'}</p>;
 }

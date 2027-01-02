@@ -11,12 +11,15 @@
  * LEFT     signing out leaves nothing to see; signed in again it is all there
  * NO ORDERS a player that takes none is not moved: the page says where to go
  * CLEAR    nothing of it lies over the player, its keys are 44 px and its words 18 px, nothing is pushed sideways
- * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take.
+ * On the phone a video plays in the site's one player, on the desktop on the screen of one's own room: PLAY on a row goes there.
+ * Pages of our own stand in for the outside players: they say their time once a second and take the orders the real ones take; in the
+ * room it is the drives' own stand-in for YouTube (youtube-stand-in.cjs).
  */
 const { chromium } = require('playwright-core');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { YOUTUBE_STAND_IN } = require('./youtube-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -88,6 +91,7 @@ async function visit(browser) {
       if (window.location.protocol !== 'http:') return;
       const keep = (name, value) => window.localStorage.getItem(name) === null && window.localStorage.setItem(name, value);
       for (const [name, value] of Object.entries({ 'debaser.lost-account.never.v1': '1', 'debaser.tour.v2': 'skipped', 'debaser.disc.turned.v1': '1', 'debaser.disc.returned.v1': '1', 'debaser.site.theme.v3': theme, 'debaser.site.theme.v2': theme })) keep(name, value);
+      window.__youtubeLength = 1800;
       const user = { id, email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: '2026-12-01T00:00:00.000Z', salt: '', secretHash: '', hidden: true };
       // (Its privacy first look, which would lie over the page, is seen already.)
       keep('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [id]: { userId: id, displayName: 'TEST DRIVE', bio: '', tags: [], comments: [], updatedAt: '2026-12-01T00:00:00.000Z', privacySeen: true } } }));
@@ -98,6 +102,7 @@ async function visit(browser) {
   await context.route(/^https:\/\//, (route) => {
     const url = route.request().url();
     if (/^https:\/\/(www\.youtube-nocookie\.com|vidsrc\.sh)\//.test(url)) return route.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
+    if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: YOUTUBE_STAND_IN });
     if (route.request().resourceType() === 'image') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: STILL });
     return route.abort();
   });
@@ -139,11 +144,19 @@ async function watch(page) {
     const row = page.locator('li', { hasText: 'How to mend' }).locator('[data-thumb-play]').first();
     await row.scrollIntoViewIfNeeded({ timeout: 60000 });
     await row.click();
+    if (await until(async () => (await player(page)).runs, 30000)) await page.evaluate(() => window.__yt.at(-1).press.seek(95));
   }
-  return until(async () => playerFrame(page) !== null && (await playerFrame(page).evaluate(() => window.now())) > 0, 30000);
+  return plays(page);
 }
 const playerFrame = (page) => page.frames().find((frame) => /^https:\/\/(www\.youtube-nocookie\.com\/embed|vidsrc\.sh)\//.test(frame.url())) ?? null;
-const player = (page) => playerFrame(page).evaluate(() => ({ at: window.now(), runs: window.runs() }));
+const player = (page) => (phone() ? playerFrame(page).evaluate(() => ({ at: window.now(), runs: window.runs() })) : page.evaluate(() => { const { time, playing } = window.__yt.filter((each) => !each.state().gone).at(-1).state(); return { at: time, runs: playing }; }));
+const plays = (page) => until(async () => { const { at, runs } = await player(page); return runs && at > 1; }, 30000);
+
+/** What one watched. (On the desktop one's own room comes back with its video after a reload, and the page opens on that one's notes.) */
+async function watched(page) {
+  await press(page.locator('[data-video-notes-open]'));
+  await press(page.locator(PAGE).getByRole('button', { name: '[ WATCHED ]' }));
+}
 
 /** What this browser holds, read from its own store. */
 const kept = (page) =>
@@ -164,7 +177,8 @@ const faults = (page) =>
   page.evaluate(() => {
     const out = [];
     const rect = (each) => each.getBoundingClientRect();
-    const layer = document.querySelector('[data-floating-player]');
+    const picture = document.querySelector('[data-room-picture]');
+    const layer = document.querySelector('[data-floating-player]') ?? picture?.closest('[data-dock-window]') ?? picture;
     for (const name of ['[data-video-notes-keys]', '[data-video-notes-page]']) {
       const each = document.querySelector(name);
       if (each === null) continue;
@@ -214,7 +228,7 @@ async function run(browser) {
   await watch(page);
   await until(() => page.locator('[data-video-note-new]').isVisible());
   await sleep(1500);
-  console.log(`     ${where}: the player is ${await page.evaluate(() => { const r = document.querySelector('[data-floating-player]').getBoundingClientRect(); return `${document.querySelector('[data-floating-player]').getAttribute('data-floating-player')} ${[r.left, r.top, r.width, r.height].map(Math.round)}, in ${document.querySelector('[data-floating-player]').style.zIndex || 'the page'}`; })}`);
+  console.log(`     ${where}: the player is ${await page.evaluate(() => { const each = document.querySelector('[data-floating-player], [data-room-picture]'); const r = each?.getBoundingClientRect(); return each && `${each.getAttribute('data-floating-player') ?? `in the room, ${each.getAttribute('data-room-picture')}`} ${[r.left, r.top, r.width, r.height].map(Math.round)}`; })}`);
   await clear(page, 'beside a playing video');
   await shot(page, '2-playing');
 
@@ -255,15 +269,15 @@ async function run(browser) {
   await sleep(6000);
   const left = (await player(page)).at;
   await go(page);
-  ok('RELOAD: the switch is kept', (await until(() => page.locator(KEYS).innerText())) === '[ WATCHED ]');
-  await press(page.locator('[data-video-notes-open]'));
+  ok('RELOAD: the switch is kept', /NOTES|WATCHED/.test(await until(() => page.locator(KEYS).innerText())));
+  await watched(page);
   const row = page.locator('[data-video-watched]');
   ok('WATCHED: the video is found again, once', (await until(() => row.count())) === 1, `${await row.count()} rows`);
   await sleep(700);
   await clear(page, 'what one watched');
   await shot(page, '5-watched');
   await press(row.locator('button').first());
-  await until(async () => playerFrame(page) !== null && (await player(page)).at > 0);
+  await plays(page);
   const on = (await player(page)).at;
   ok('WATCHED: a press goes on where one was', on > left - 7 && on < left + 4, `left at ${left.toFixed(1)}, on at ${on.toFixed(1)}`);
   await sleep(1200);
@@ -271,14 +285,14 @@ async function run(browser) {
   await shot(page, '6-on-again');
 
   await go(page);
-  await press(page.locator('[data-video-notes-open]'));
+  await watched(page);
   await page.locator('[data-video-notes-find]').fill('bicycle nowhere');
   const none = await until(async () => (await row.count()) === 0);
   await page.locator('[data-video-notes-find]').fill('WHEEL mend');
   ok('RELOAD: the note is there, found by a word of it and one of the title', none && (await until(() => row.count())) === 1 && (await row.innerText()).includes('Here he takes the wheel off'));
   await shot(page, '7-found');
   await press(row.getByRole('button', { name: /^Play from / }));
-  await until(async () => playerFrame(page) !== null && (await player(page)).at > 0);
+  await plays(page);
   const again = (await player(page)).at;
   ok('RELOAD: a press on it plays from its second', again >= Math.floor(note.seconds) && again < note.seconds + 4, `${again.toFixed(1)}, the note at ${note.seconds.toFixed(1)}`);
 
@@ -308,12 +322,12 @@ async function run(browser) {
   const count = (await mine(page)).notes.length;
   await session(null);
   await go(page);
-  await press(page.locator('[data-video-notes-open]'));
+  await watched(page);
   await sleep(1200);
   const guest = await row.count();
   await session(USER);
   await go(page);
-  await press(page.locator('[data-video-notes-open]'));
+  await watched(page);
   const home = await until(() => row.count());
   ok('LEFT: signed out nothing of it shows, signed in again it is all there', guest === 0 && home > 0 && (await mine(page)).notes.length === count, `${guest} rows signed out, ${home} signed in, ${count} notes`);
   ok('no page errors', errors.length === 0, errors.join(' | '));

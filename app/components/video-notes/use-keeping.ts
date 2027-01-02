@@ -1,50 +1,46 @@
 'use client';
 
 import { useEffect } from 'react';
-import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../../lib/ui/floating-player';
-import { videoKey, worthKeeping } from '../../lib/video-notes/book';
 import { keepPlace, keepPutOn } from '../../lib/video-notes/store';
+import type { OnNow } from './use-on-now';
 
 /** How far one is, is written down this often: a browser that is shut loses no more than this. */
 const EVERY_MS = 5000;
 
-/** Writes down what the site's one player plays and how far one gets in it. `account`: whose notebook is open. */
-export function useKeeping(account: string | null): void {
+/** Writes down what is put on and how far one gets in it. `account`: whose notebook is open. */
+export function useKeeping(account: string | null, on: OnNow | null): void {
   useEffect(() => {
-    if (account === null) return;
-    let play = 0;
-    let now: { key: string; seconds: number; duration: number | null } | null = null;
+    if (account === null || on === null) return;
+    // (One's own room comes back after a reload with what it had on, standing still: that is not putting it on.)
+    let begun = !(on.inRoom && on.orders);
+    if (begun) keepPutOn(on.entry);
+    let now: { seconds: number; duration: number | null } | null = null;
     let kept = 0;
-    let keptAt = 0;
+    let keptAt = Date.now();
     const keep = () => {
       if (now === null || Math.abs(now.seconds - kept) < 1) return;
       kept = now.seconds;
       keptAt = Date.now();
-      keepPlace(now.key, now.seconds, now.duration);
+      keepPlace(on.key, now.seconds, now.duration);
     };
     const heard = () => {
-      const { entry } = floatingState();
-      if (entry?.play !== play) {
-        keep();
-        now = null;
-        kept = 0;
-        keptAt = Date.now();
-        play = entry?.play ?? 0;
-        if (worthKeeping(entry)) keepPutOn(entry);
-      }
-      const clock = floatingClock();
+      const clock = on.clock();
       // (A player says 0 before it has gone to where it was told to start: that is not where one is.)
-      if (!worthKeeping(entry) || clock === null || clock.seconds < 1) return;
-      now = { key: videoKey(entry), seconds: clock.seconds, duration: Number.isFinite(clock.duration) ? clock.duration : null };
+      if (clock === null || clock.seconds < 1) return;
+      if (!begun) {
+        if (clock.paused) return;
+        begun = true;
+        keepPutOn(on.entry);
+      }
+      now = clock;
       if (clock.paused || Date.now() - keptAt > EVERY_MS) keep();
     };
-    heard();
-    const quiet = [subscribeToFloating(heard), subscribeToFloatingClock(heard)];
+    const quiet = on.listen(heard);
     window.addEventListener('pagehide', keep);
     return () => {
-      for (const each of quiet) each();
+      quiet();
       window.removeEventListener('pagehide', keep);
       keep();
     };
-  }, [account]);
+  }, [account, on]);
 }

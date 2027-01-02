@@ -13,7 +13,7 @@ const dayOf = (at: number) => new Date(at).toLocaleString(undefined, { day: 'num
 
 function howFar(watched: Watched): string {
   const { seconds, duration } = watched;
-  if (seconds === null) return 'ITS PLAYER DID NOT SAY HOW FAR';
+  if (seconds === null) return 'HOW FAR IS NOT KNOWN';
   if (startOf(watched) === 0) return duration !== null && seconds > 1 ? 'SEEN TO THE END' : 'JUST BEGUN';
   return duration === null ? `AT ${formatMediaTime(seconds)}` : `AT ${formatMediaTime(seconds)} OF ${formatMediaTime(duration)}`;
 }

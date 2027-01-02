@@ -106,14 +106,15 @@ for (const [name, player, screen, floor, inPage] of [
 // ---------------------------------------------------------------- the pages as drawn
 same(renderToStaticMarkup(createElement(VideoNotesHost)), '', 'nothing is drawn by itself');
 const nothing = () => undefined;
+const on = (what, orders) => ({ mark: 'm', entry: what, key: 'youtube:bbbbbbbbbbb', inRoom: false, orders, clock: () => null, listen: () => nothing, order: nothing });
 const drawn = (more) =>
-  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, entry: B, videoOn: 'youtube:bbbbbbbbbbb', book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
+  renderToStaticMarkup(createElement(NotesPage, { ref: null, view: 'video', onView: nothing, onShut: nothing, on: on(B, true), book: full, keeps: true, draft: null, onDraft: nothing, taken: null, onTaken: nothing, ...more }))
     .replace(/<!-- -->/g, '')
     .replace(/<[^>]+>/g, '|');
 const has = (text, ...words) => words.map((word) => text.includes(word));
 same(has(drawn({}), '[ ▶ 00:12 ]', '[ ▶ 01:30 ]', 'about it all', 'THIS PLAYER'), [true, true, true, false], 'the notes with their times; nothing said of a player that can do all');
-same(has(drawn({ entry: entry('c', frame('https://vidsrc.sh/embed/movie/603', 'vidsrc')) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [true, false], 'a player that cannot be paused');
-same(has(drawn({ entry: entry('c', frame('https://a.friend/1')) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
-same(has(drawn({ view: 'watched' }), 'AT 12:34 OF 45:00', 'DID NOT SAY HOW FAR', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
+same(has(drawn({ on: on(entry('c', frame('https://vidsrc.sh/embed/movie/603', 'vidsrc')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [true, false], 'a player that cannot be paused');
+same(has(drawn({ on: on(entry('c', frame('https://a.friend/1')), false) }), 'CANNOT BE PAUSED', 'DOES NOT SAY'), [false, true], 'a player that says nothing');
+same(has(drawn({ view: 'watched' }), 'AT 12:34 OF 45:00', 'HOW FAR IS NOT KNOWN', '3 NOTES', 'KEEPS NOTHING'), [true, true, true, false], 'what one watched');
 same(has(drawn({ keeps: false }), 'KEEPS NOTHING'), [true], 'a browser that keeps nothing says so');
 console.log(`video notes: ${passed} checks passed`);
