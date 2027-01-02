@@ -15,5 +15,5 @@ async function make({ n, url, wants }: WholeAsked): Promise<WholeMade> {
 scope.onmessage = ({ data }) => {
   void make(data)
     .catch((): WholeMade => ({ n: data.n, body: null, cloth: null }))
-    .then((made) => scope.postMessage(made, [made.body?.at, made.body?.thick, made.body?.share, made.body?.hot, made.cloth?.home, made.cloth?.which, made.cloth?.dots, made.cloth?.pieces].flatMap((list) => (list === undefined ? [] : [list.buffer]))));
+    .then((made) => scope.postMessage(made, [made.body?.at, made.body?.thick, made.body?.share, made.body?.hot, made.cloth?.home, made.cloth?.which, made.cloth?.dots, made.cloth?.pieces, made.cloth?.balls].flatMap((list) => (list === undefined ? [] : [list.buffer]))));
 };

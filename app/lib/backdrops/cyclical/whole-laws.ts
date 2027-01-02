@@ -29,7 +29,7 @@ export const LAW = {
   /** Light is counted against so many cells to a map width, so it is the same in every window. */
   per: SCALE.per,
   /** By distance, against how far off what one looks at is: nearer than `passed` nothing; coming in from `near` over `soft`; behind it, fainter by a fall of `fades`. */
-  passed: 0.2, near: 0.3, soft: 0.35, fades: 0.9,
+  passed: 0.2, near: 0.3, soft: 0.35, fades: 0.9, /** So many times as far, and no light comes any more (there it is under half a hundredth, and goes out over two more of them). */ ends: 8,
   /** So far apart on the screen (cells) galaxies begin to be told apart, and over so much more they are wholly so; and so much of a thread's glow is its galaxies', and goes over to the dots. */
   apart: 1.2, over: 2.2, theirs: 0.5,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
@@ -91,7 +91,7 @@ export function sheetShare(inside: number, maps: number): number {
 export function comesFrom(away: number, far: number): number {
   const t = away / far;
   if (t < LAW.passed) return 0;
-  return ease((t - LAW.near) / LAW.soft) * (t > 1 ? Math.exp(-(t - 1) / LAW.fades) : 1);
+  return ease((t - LAW.near) / LAW.soft) * (t > 1 ? Math.exp(-(t - 1) / LAW.fades) * ease((LAW.ends - t) / 2) : 1);
 }
 /** What is further than this before or behind the map's sheet is there too: all of it. */
 export const ALL = 1.4;
