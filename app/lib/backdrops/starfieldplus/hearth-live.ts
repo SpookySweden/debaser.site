@@ -865,7 +865,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   // (They go by a share of each dot's own light, taken after that is at its most: off `tells`, which is up to four times what a dot can show, they stood at full and then were gone in one roll.)
   look.keeps = way.away === undefined ? 1 : 1 - nearer(STAYS.lets);
   if (look.keeps <= 0) look.tells = 0;
-  look.grown = way.away === undefined ? 0 : nearer(STAYS.grown) * Math.min(1, ask.young * 1.5);
+  look.grown = way.away === undefined ? 0 : nearer(STAYS.grown);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
   const own = unit * sizeOf(formStep(look, ask, false));
@@ -920,7 +920,7 @@ export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Arra
   const { grown } = look;
   drawStays(pixels, w, h, camera, unit, look.stays.crowds, grown > 0 ? grownInks(ask.palette, look.suns, grown) : look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25 + 0.65 * grown, share, ask.ground, grown, look.keeps);
 }
-/** A grown galaxy's suns by their heat, amber to white to blue, come in by `by` over the reds of `from`. */
+/** From near, a galaxy's suns by their own heat, amber to white to blue, come in by `by` over the place's colours in `from` (an old galaxy has no suns hot enough for the blue: `cools`). Its disc's own ink, brought up to full, was pink. */
 const GROWN = ['tangerine', 'daffodil', 'vellum', 'white', 'light-blue'] as const;
 const grownSheet = { inks: new Uint32Array(0) };
 function grownInks(palette: Palette, from: Uint32Array, by: number): Uint32Array {
