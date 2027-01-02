@@ -49,7 +49,7 @@ const [W, LL, SW, C, ST, A, P, BM, O] = ['../life/worlds', 'cyclical/life-live',
 const say = (state, word) => s.E.action(state, word, s.values, s.env);
 const differ = (a, b) => a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0);
 const at = () => { const state = s.begin(0.4); s.ask(state, s.X.DEVICE_SAYS.find); s.step(state, 40); return state; };
-const world = (more) => W.livingWorld({ id: 's1p1', system: 1, planet: 1, kind: 'temperate', seed: 12345, water: 0.6, air: 0.5, living: 0.7, litAt: 7e9, outAt: null, ...more });
+const world = (more) => W.livingWorld({ id: 's1p1', system: 1, planet: 1, kind: 'temperate', seed: 12345, water: 0.6, air: 0.5, living: 0.7, light: 1, moons: 1, suns: 1, litAt: 7e9, outAt: null, ...more });
 
 if (asked(1)) {
   const refused = [[{ air: 0 }, 'air'], [{ water: 0 }, 'water'], [{ kind: 'volcanic', living: 0.05 }, 'burning'], [{ kind: 'ice', living: 0.15 }, 'frozen'], [{ litAt: null }, 'sun'], [{ kind: 'gas' }, 'ground'], [{ litAt: 7e9, outAt: 6.9e9 }, 'short']];
@@ -96,12 +96,12 @@ if (asked(4)) {
   const bare = grow(0, 0), shallow = grow(0, 1);
   ok(bare.every((kind, k) => kind === (under.get(today[k]) ?? today[k])) && shallow.every((kind, k) => kind === (today[k] === B.SHELF || !under.has(today[k]) ? today[k] : under.get(today[k]))), `before its life not a spot of it is green and its shallows are clear; first they live, and nothing on the land (${today.filter((kind) => under.has(kind)).length} of ${today.length} spots will live)`);
   let [was, back, most, patches] = [shallow, 0, 0, 0];
-  const at = new Map(), lands = today.map((kind, k) => k).filter((k) => under.has(today[k]) && today[k] !== B.SHELF);
-  for (let n = 1; n <= 100; n += 1) { const now = grow(n / 100, 1); let came = 0; for (const k of lands) { if (now[k] === today[k] && was[k] !== today[k]) { came += 1; at.set(k, n); } if (now[k] !== today[k] && was[k] === today[k]) back += 1; } most = Math.max(most, came / lands.length); was = now; }
-  const mean = (list) => list.reduce((sum, k) => sum + at.get(k), 0) / Math.max(1, list.length), sorted = [...lands].sort((p, q) => heights[p] - heights[q]), fifth = Math.floor(sorted.length / 5);
+  const came1 = new Map(), lands = today.map((kind, k) => k).filter((k) => under.has(today[k]) && today[k] !== B.SHELF);
+  for (let n = 1; n <= 100; n += 1) { const now = grow(n / 100, 1); let came = 0; for (const k of lands) { if (now[k] === today[k] && was[k] !== today[k]) { came += 1; came1.set(k, n); } if (now[k] !== today[k] && was[k] === today[k]) back += 1; } most = Math.max(most, came / lands.length); was = now; }
+  const mean = (list) => list.reduce((sum, k) => sum + came1.get(k), 0) / Math.max(1, list.length), sorted = [...lands].sort((p, q) => heights[p] - heights[q]), fifth = Math.floor(sorted.length / 5);
   const [low, high] = [mean(sorted.slice(0, fifth)), mean(sorted.slice(-fifth))];
-  for (const k of lands) { const near = lands.filter((q) => Math.abs(heights[q] - heights[k]) < 0.02 && today[q] === today[k]); if (near.length > 3 && Math.max(...near.map((q) => at.get(q))) - Math.min(...near.map((q) => at.get(q))) >= 8) patches += 1; }
-  ok(at.size === lands.length && back === 0 && most < 0.08, `spot by spot, a hundredth of its way at a time: at most ${(most * 100).toFixed(1)} in 100 of the land at once, and none goes back`);
+  for (const k of lands) { const near = lands.filter((q) => Math.abs(heights[q] - heights[k]) < 0.02 && today[q] === today[k]); if (near.length > 3 && Math.max(...near.map((q) => came1.get(q))) - Math.min(...near.map((q) => came1.get(q))) >= 8) patches += 1; }
+  ok(came1.size === lands.length && back === 0 && most < 0.08, `spot by spot, a hundredth of its way at a time: at most ${(most * 100).toFixed(1)} in 100 of the land at once, and none goes back`);
   ok(high - low > 15 && patches > lands.length * 0.5, `the shores and low plains at ${low.toFixed(0)} in 100, the heights at ${high.toFixed(0)}; and spots alike in height and kind come at different times (${patches} of ${lands.length})`);
   ok(JSON.stringify(was) === JSON.stringify(today) && AL.growLand(wt, { share: 1, sea: 1, bears: true }) === false, 'all grown it is the ground of today, and nothing is asked of it any more');
   grow(0.5, 1);

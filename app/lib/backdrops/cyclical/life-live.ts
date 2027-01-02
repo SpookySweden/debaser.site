@@ -69,7 +69,7 @@ export function livingWorlds(galaxy: StarState): Known | null {
       let first = basics.get(key);
       if (first === undefined) basics.set(key, (first = basicsOf(body, sun)));
       const { lit, out } = quietOf(book, body.system);
-      const world = livingWorld({ id: body.id, system: body.system, planet: body.planet, kind: first.kind, seed: first.seed, water: first.water, air: first.thick, living: LIVING[first.kind] ?? 0, litAt: lit, outAt: out });
+      const world = livingWorld({ id: body.id, system: body.system, planet: body.planet, kind: first.kind, seed: first.seed, water: first.water, air: first.thick, living: LIVING[first.kind] ?? 0, light: first.light, moons: sys.bodies.filter((each) => each.planet === body.planet && each.moon >= 0).length, suns: sys.suns.length, litAt: lit, outAt: out });
       worlds.push(world);
       at.set(key, world);
     }

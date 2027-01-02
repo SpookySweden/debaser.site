@@ -32,6 +32,7 @@ if (part === 'all' || part === 'galaxy') {
 }
 // The sun with the most living worlds, and one of its worlds that turns green.
 const pick = () => { const state = at(); const { worlds } = LL.livingWorlds(state.galaxy), count = new Map(); for (const one of worlds) if (one.greenAt !== null) count.set(one.system, (count.get(one.system) ?? 0) + 1); const [k] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]; return { state, k, world: worlds.filter((one) => one.system === k && one.greenAt !== null)[0] }; };
+const worldsOf = (state, look) => { const TC = s.lib('starfieldplus/true-colour.ts'), HU = s.lib('starfieldplus/terrain/hue.ts'); return LL.livingWorlds(state.galaxy).worlds.filter((one) => one.kind === 'temperate' && one.greenAt !== null && one.greenAt < 30e9 && one.facts.water < 0.62 && HU.hueOf(TC.hueWorldAt(state.galaxy.terrain, state.galaxy.systems, one.system, one.planet)).look === look); };
 /** A world by name of its kind and look: a temperate one whose land is in natural inks, or in its own. */
 const worldOf = (state, look) => { const TC = s.lib('starfieldplus/true-colour.ts'), HU = s.lib('starfieldplus/terrain/hue.ts'); return LL.livingWorlds(state.galaxy).worlds.find((one) => one.kind === 'temperate' && one.greenAt !== null && one.greenAt < 30e9 && one.facts.water < 0.62 && HU.hueOf(TC.hueWorldAt(state.galaxy.terrain, state.galaxy.systems, one.system, one.planet)).look === look); };
 const bright = (px) => { let sum = 0; for (let y = (h * 0.3) | 0; y < h * 0.7; y += 2) for (let x = (w * 0.4) | 0; x < w * 0.6; x += 2) { const c = px[y * w + x]; sum += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); } return sum; };
@@ -61,21 +62,29 @@ if (part === 'all' || part.startsWith('orbit')) for (const look of part === 'all
 }
 // One face of a world at four moments of its greening: the world held still, and only its life goes on. (It turns meanwhile, truly; so that one can compare.)
 if (part === 'face') for (const look of ['not', 'fully']) {
-  const state = at(), world = worldOf(state, look), f = C.fOfYears(world.greenAt + 460e6);
-  s.go(state, N, f, 200);
-  say(state, SW.LIFE_SAYS.plain);
-  ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
+  // (Of the first few such worlds the one that stands best in the light.)
+  let [state, world, f, most] = [null, null, 0, -1];
+  for (const each of worldsOf(at(), look).slice(0, 7)) {
+    const one = at(), when = C.fOfYears(each.greenAt + 460e6);
+    s.go(one, N, when, 200);
+    if (one.galaxy === null) continue;
+    say(one, SW.LIFE_SAYS.plain);
+    ST.goTo(one.galaxy, each.system, laid(one), each.planet); s.step(one, 500, 0.001);
+    s.clock.now = s.moment(N, when);
+    toDay(one);
+    const much = bright(s.draw(one));
+    if (much > most) [state, world, f, most] = [one, each, when, much];
+  }
   s.clock.now = s.moment(N, f);
-  toDay(state);
-  const strip = new Uint32Array(w * h * 3).fill(0);
+  const strip = new Uint32Array(w * 1.5 * h * 2).fill(0);
   const moments = [world.stirsAt, world.greenAt, world.greenAt + 90e6, world.greenAt + 180e6, world.greenAt + 290e6, world.greenAt + 450e6];
   moments.forEach((years, n) => {
     const [share, sea] = [W.greenOf(world, years), W.seaOf(world, years)];
     state.galaxy.terrain.alive = () => ({ share, sea, bears: true });
     let px = null;
     for (let k = 0; k < 40; k += 1) px = s.draw(state);
-    for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) strip[(y + (n >> 1) * h) * w + x + (n & 1) * (w / 2)] = px[y * w + x + w / 4];
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w / 2; x += 1) strip[(y + Math.floor(n / 3) * h) * w * 1.5 + x + (n % 3) * (w / 2)] = px[y * w + x + w / 4];
   });
-  png(path.join(out, `face-${look}.png`), strip, w, h * 3, 2, s.ground);
+  png(path.join(out, `face-${look}.png`), strip, w * 1.5, h * 2, 2, s.ground);
   console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face six times: its sun just lit; its shallows alive; the land 90, 180, 290 and 450 million years on`);
 }

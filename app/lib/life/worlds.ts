@@ -16,6 +16,10 @@ export type LivingWorld = {
   readonly planet: number;
   readonly kind: string;
   readonly facts: WorldFacts;
+  /** What else of it may tell who comes to live there: its sunlight (about 1 for a mild world), how many moons it has, and how many suns. */
+  readonly light: number;
+  readonly moons: number;
+  readonly suns: number;
   /** The years its sun lights, life stirs, the ground is green, and it is over (its sun swells); null: never. */
   readonly litAt: number | null;
   readonly stirsAt: number | null;
@@ -24,7 +28,7 @@ export type LivingWorld = {
   readonly never: Never | null;
 };
 /** A world as the sky has it, and its sun's quiet life in years (null: it never lights; it never ends). */
-export type WorldAsk = { id: string; system: number; planet: number; kind: string; seed: number; water: number; air: number; living: number; litAt: number | null; outAt: number | null };
+export type WorldAsk = { id: string; system: number; planet: number; kind: string; seed: number; water: number; air: number; living: number; light: number; moons: number; suns: number; litAt: number | null; outAt: number | null };
 
 /** What stops life on a kind of world that has air and too little mild, wet ground. */
 const STOPS: Readonly<Record<string, Never>> = { ice: 'frozen', volcanic: 'burning', desert: 'dry', salt: 'dry', eye: 'locked', shattered: 'torn' };
@@ -37,9 +41,9 @@ const GROUNDLESS: ReadonlySet<string> = new Set(['gas', 'anomaly']);
 export const SPREAD = { green: 450e6, fades: 150e6 } as const;
 
 export function livingWorld(ask: WorldAsk): LivingWorld {
-  const { id, system, planet, kind, litAt, outAt } = ask;
+  const { id, system, planet, kind, light, moons, suns, litAt, outAt } = ask;
   const facts: WorldFacts = { seed: ask.seed, litAt, outAt, water: ask.water, living: ask.living, thick: ask.air > 0 };
-  const none = (never: Never): LivingWorld => ({ id, system, planet, kind, facts, litAt, stirsAt: null, greenAt: null, endsAt: null, never });
+  const none = (never: Never): LivingWorld => ({ id, system, planet, kind, facts, light, moons, suns, litAt, stirsAt: null, greenAt: null, endsAt: null, never });
   if (GROUNDLESS.has(kind)) return none('ground');
   if (!facts.thick) return none('air');
   if (litAt === null) return none('sun');
@@ -49,7 +53,7 @@ export function livingWorld(ask: WorldAsk): LivingWorld {
   const green = greenAt(facts);
   const stirsAt = Math.max(litAt, LIFE_YEARS.igniteFrom);
   if (green === null || (outAt !== null && stirsAt >= outAt)) return none('short');
-  return { id, system, planet, kind, facts, litAt, stirsAt, greenAt: outAt !== null && green >= outAt ? null : green, endsAt: outAt, never: null };
+  return { id, system, planet, kind, facts, light, moons, suns, litAt, stirsAt, greenAt: outAt !== null && green >= outAt ? null : green, endsAt: outAt, never: null };
 }
 
 export type Stage = 'BARE' | 'STIRRING' | 'GREEN' | 'OVER';
