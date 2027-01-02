@@ -2,7 +2,9 @@
 //   node Temp/nebula-near/browser.cjs --ride nebula-birth|nebula [--new: with `?nebulae=1` in the address, as a visitor asks for it] [--out Temp/shots] [--minutes 14] [--memory: no stills, but what the page holds: before the cloud, in it, and two minutes after]
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
-if (!fs.existsSync('THROWAWAY')) { console.log('only in a throwaway copy, with a file THROWAWAY in it: it changes the files it stands in'); process.exit(1); }
+// (`--make <tgz>`: the page with its probes, built and packed, and no ride. `--built --base <address>`: a page so made is ridden, nothing is changed here. `--beats`: no stills, but of the screen's beats how many had nothing new, on the way in, at rest in the cloud and on the way out; for a computer with a screen of its own.)
+const BUILT = process.argv.includes('--built'), BEATS = process.argv.includes('--beats');
+if (!BUILT && !fs.existsSync('THROWAWAY')) { console.log('only in a throwaway copy, with a file THROWAWAY in it: it changes the files it stands in'); process.exit(1); }
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 /** Each: the galaxy (kind and stage), the share of the cycle, the world wanted, and the way. */
 const RIDES = {
@@ -22,10 +24,10 @@ const name = arg('--ride', 'spiral-old'), R = RIDES[name];
 if (R !== undefined && arg('--worlds', null) !== null) R.worlds = arg('--worlds').split(',');
 if (R !== undefined && arg('--at', null) !== null) R.f = Number(arg('--at'));
 const out = path.join(arg('--out', 'Temp/shots'), arg('--as', name)), PORT = 4583;
-const [CELL, W, H, MINUTES, CYCLE] = [4, 600, 323, 180, 253];
+const CELL = Number(arg('--cell', 4)), [W, H] = arg('--cells', '600x323').split('x').map(Number), [MINUTES, CYCLE] = [180, 253];
 if (R === undefined) throw new Error(`no ride ${name}`);
 const LIB = 'app/lib/backdrops/';
-const change = (f, from, to) => { const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
+const change = (f, from, to) => { if (BUILT) return; const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
 // (The size of the dots stays as it is set: a slow computer would change it on the way, and the pointer's places with it: 2026, a ride that went past its cloud.)
 change(`${LIB}cyclical/sim.ts`, 'export const AUTO = { on: true, level: 0', 'export const AUTO = { on: false as boolean, level: 0');
 // On the map: every galaxy that is there, its kind, its stage and where it stands; and the one gone for, in every picture.
@@ -107,11 +109,13 @@ if (process.argv.includes('--new')) {
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
-fs.rmSync('.next', { recursive: true, force: true });
-const built = spawnSync(process.execPath, [next, 'build'], { env, encoding: 'utf8', maxBuffer: 1e9 });
+if (!BUILT) fs.rmSync('.next', { recursive: true, force: true });
+const built = BUILT ? { status: 0 } : spawnSync(process.execPath, [next, 'build'], { env, encoding: 'utf8', maxBuffer: 1e9 });
 if (built.status !== 0) { console.log((built.stdout + built.stderr).slice(-5000)); console.log('RED it does not build'); process.exit(1); }
 console.log('built |', name, JSON.stringify(R));
-const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env, stdio: 'ignore' });
+if (arg('--make', null) !== null) { const to = arg('--make'); fs.mkdirSync(path.dirname(to), { recursive: true }); const r = spawnSync('tar', ['-czhf', to, '--exclude=.next/cache', '--exclude=.next/dev', '--exclude=.next/node_modules', '.next', 'package.json', 'next.config.ts', ...['public/truemap'].filter((p) => fs.existsSync(p))], { encoding: 'utf8' }); console.log(r.status === 0 ? `packed: ${(fs.statSync(to).size / 1e6).toFixed(0)} MB` : `RED ${r.stderr}`); process.exit(r.status); }
+const BASE = arg('--base', `http://localhost:${PORT}`);
+const site = BUILT ? { kill() {} } : spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env, stdio: 'ignore' });
 fs.mkdirSync(out, { recursive: true });
 const LIST = [], WENT = {};
 const done = (code, why) => { fs.writeFileSync(path.join(out, 'stills.json'), JSON.stringify({ name, ride: R, went: WENT, stills: LIST }, null, 1)); site.kill(); console.log(`${code === 0 ? 'ok' : 'RED'} ${name}: ${LIST.length} stills${why ? `; ${why}` : ''}`); process.exit(code); };
@@ -169,23 +173,26 @@ function count(px, was, soon) {
 }
 
 (async () => {
-  for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
+  for (let n = 0; n < 60; n += 1) { if (await fetch(`${BASE}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
   const { chromium } = require('playwright-core');
-  const sharp = require('sharp');
-  const browser = await chromium.launch({ executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio'] });
+  const sharp = BEATS ? null : require('sharp');
+  const browser = await chromium.launch(process.platform === 'win32' ? { executablePath: require(path.resolve('scripts/browser.cjs')).findChrome(), args: ['--hide-scrollbars', '--mute-audio'] } : { executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio'] });
   const context = await browser.newContext({ viewport: { width: W * CELL, height: H * CELL } });
   const by = Date.UTC(2026, 11, 5) + (CYCLE + R.f) * MINUTES * 60_000 - Date.now();
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
   await context.addInitScript(shift, by);
-  await context.addInitScript((minutes) => {
+  await context.addInitScript(({ minutes, cell }) => {
     localStorage.setItem('debaser.site.theme.v3', 'signal');
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes, detail: 'high', cell: 4, colours: 'true' }));
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes, detail: 'high', cell, colours: 'true' }));
+    window.__beats = []; window.__news = [];
+    const beat = () => { window.__beats.push(performance.now()); requestAnimationFrame(beat); };
+    requestAnimationFrame(beat);
     const Real = window.Worker;
     window.Worker = class extends Real {
       constructor(...args) {
         super(...args);
-        this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); });
+        this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (e.data?.type === 'drawn') window.__news.push(performance.now()); });
         window.__thread ??= this;
         const kept = [];
         this.postMessage = (...all) => (window.__clockSet === true ? Real.prototype.postMessage.apply(this, all) : void kept.push(all));
@@ -193,13 +200,13 @@ function count(px, was, soon) {
         setTimeout(() => (window.__clockSet = true), 15_000);
       }
     };
-  }, MINUTES);
+  }, { minutes: MINUTES, cell: CELL });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   let thread = null;
   page.on('worker', (w) => { w.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})); });
-  await page.goto(`http://localhost:${PORT}/forum${process.argv.includes('--new') ? '?nebulae=1' : ''}`, { waitUntil: 'load', timeout: 120_000 });
+  await page.goto(`${BASE}/forum${process.argv.includes('--new') ? '?nebulae=1' : ''}`, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
   await page.addStyleTag({ content: '.bars-foot, .dock { visibility: hidden !important }' });
@@ -237,7 +244,7 @@ function count(px, was, soon) {
   };
   /** One still, and what is counted in it. */
   const still = async (what, leg, quick = false) => {
-    if (MEMORY) return;
+    if (MEMORY || BEATS) return;
     const px = await grab();
     let soon = null;
     if (!quick) { await sleep(700); soon = await grab(); }
@@ -337,6 +344,20 @@ function count(px, was, soon) {
     await inside((c) => { self.__cloud = c; }, best.name);
     await sleep(300);
     if (MEMORY) { await sleep(20_000); await memory('in the galaxy, before the cloud'); }
+    if (BEATS) {
+      // (Counted in the page: a beat has something new where a picture came since the one before.)
+      const mark = () => page.evaluate(() => { window.__beats.length = 0; window.__news.length = 0; });
+      const count_ = async (leg) => { const q = await page.evaluate(() => { let [n, none, most, run, k] = [0, 0, 0, 0, 0]; const { __beats: b, __news: s } = window; for (let i = 1; i < b.length; i += 1) { let has = false; while (k < s.length && s[k] < b[i]) { if (s[k] >= b[i - 1]) has = true; k += 1; } n += 1; if (has) run = 0; else { none += 1; run += 1; most = Math.max(most, run); } } const gaps = b.slice(1).map((v, i) => v - b[i]).sort((p, r) => p - r); return { n, none, most, gap: gaps[gaps.length >> 1], long: gaps[Math.floor(gaps.length * 0.95)] }; }); console.log(`BEATS ${process.argv.includes('--new') ? 'new  ' : 'today'} ${leg.padEnd(18)} ${q.none} of ${q.n} beats with nothing new (${((100 * q.none) / q.n).toFixed(1)}%), at most ${q.most} on end; a beat ${q.gap.toFixed(1)} ms, one in twenty ${q.long.toFixed(1)}`); };
+      const offNow = async () => { const c = (await look()).sky?.cloud; return c ? c.off / c.size : Infinity; };
+      for (let n = 0; n < 40 && (await offNow()) > 4; n += 1) { const { sun: s, cloud: c } = (await look()).sky; await point(heart ? s : c); await roll('in'); }
+      await sleep(2500); await mark();
+      for (let n = 0; n < 24 && (await offNow()) > 0.3; n += 1) { const { sun: s, cloud: c, visit: v } = (await look()).sky; if (!heart || v?.system !== heart.k || v.shown > 3) await point(heart ? s : c); await page.mouse.wheel(0, -100); await sleep(850); }
+      const deep = await offNow(); await count_(`in, to ${deep.toFixed(2)}`);
+      await sleep(2500); await mark(); await sleep(12_000); await count_('at rest in it'); await mark();
+      for (let n = 0; n < 24 && (await offNow()) < 3; n += 1) { await page.mouse.wheel(0, 100); await sleep(850); }
+      await count_(`out, to ${(await offNow()).toFixed(2)}`);
+      const failed = await page.evaluate(() => window.__failed ?? null); await browser.close(); done(errors.length > 0 || failed !== null || deep > 0.8 ? 1 : 0, errors[0] ?? failed ?? (deep > 0.8 ? 'never in the cloud' : undefined));
+    }
     let least = Infinity, past = 0;
     for (let n = 0; n < (heart ? 60 : 46) && past < (heart ? 60 : 12); n += 1) {
       const { cloud: c, sun: s, visit: v } = (await look()).sky;
