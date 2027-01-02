@@ -12,7 +12,7 @@ import { cycleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { bookFor, gathersAlong, laidInto, ownAt, patternOf, paceToOutlast, readAt, readHeld, stands, sunOfBook, type Held, type OwnBook } from './device';
 import { DEVICE_READING, DEVICE_SAYS, WHERE, type DeviceAnswer } from './device-switch';
 import { dotInVault, dotPlace, galaxyOf, layFor, leave, lifeOf, mistAt, PLACE_OF, sceneIn, sceneOut, shareNow, skyNow, type OmegaState } from './dive';
-import { fateOf } from './fate';
+import { fateOf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, leaveGalaxy, rememberGalaxy, specOf, specOfDot } from './galaxies';
 import { LAYOUT_VERSION } from './layout';
 import { dotToWatch } from './opening-inside';
@@ -46,6 +46,8 @@ export type DeviceSky = {
   /** What its galaxy held when one was last within, and where it stood: newer than the page's record. */
   kept: ScenePart | null;
   place: { x: number; y: number };
+  /** How far on in its life its galaxy was when it went: its worlds keep the colours they had then. */
+  was: Place | null;
   /** Its galaxy's systems, as they were handed to it (what was done to them on their rails is on them). */
   systems: readonly StarSystem[] | null;
   book: OwnBook | null;
@@ -54,7 +56,7 @@ export type DeviceSky = {
   tick: number;
   answer: DeviceAnswer | null;
 };
-const newDevice = (): DeviceSky => ({ held: null, inside: false, alone: false, ahead: false, kept: null, place: { x: 0, y: 0 }, systems: null, book: null, sky: null, tick: 0, answer: null });
+const newDevice = (): DeviceSky => ({ held: null, inside: false, alone: false, ahead: false, kept: null, place: { x: 0, y: 0 }, was: null, systems: null, book: null, sky: null, tick: 0, answer: null });
 
 /** From this far out (the visit's zoom: 1 is the whole system in view) one is out of the shell. */
 export const SHELL_AT = 8;
@@ -100,11 +102,22 @@ export function lonelyValues(values: Values): Values {
   return lonely;
 }
 
+/** The same, over the knobs as its galaxy last had them. */
+const LAST: { values: Values | null; was: Place | null; laid: Values } = { values: null, was: null, laid: {} };
+export function aloneValues({ device, seed }: OmegaState, values: Values): Values {
+  const was = device?.was ?? null;
+  if (was === null) return lonelyValues(values);
+  if (LAST.values !== values || LAST.was !== was) Object.assign(LAST, { values, was, laid: lonelyValues(layFor(was, seed, values).laid) });
+  return LAST.laid;
+}
+
 /** What is within, kept as a scene is. */
 function keepWithin(state: OmegaState, d: DeviceSky): void {
   const { held } = d;
   if (held === null || state.galaxy === null || state.seed !== held.seed) return;
   d.kept = sceneOut(state);
+  // (By itself it has no galaxy's hour any more: the one it had when that went.)
+  if (d.alone && d.kept.sky.galaxy !== null) d.kept.sky.galaxy.place = d.was;
   d.systems = state.galaxy.systems;
   d.held = { ...held, kept: d.kept, place: d.place, pattern: patternOf(state.galaxy.systems, held.k, coreOf(state.galaxy.systems)) };
 }
@@ -121,7 +134,9 @@ function stand(state: OmegaState, d: DeviceSky, dot: number, values: Values, env
   else if (held.spec !== null) rememberGalaxy(seed, held.spec);
   const place = alone ? null : dotPlace(cosmos, dot, values);
   if (place !== null) mistAt(place, cosmos, dot, values);
-  const { laid, age } = place === null ? { laid: lonelyValues(values), age: undefined } : layFor(place, seed, values);
+  // (Taken at its very last it is no longer lit: as it was just before.)
+  d.was = saved?.place?.stage === 'swallowed' ? { ...saved.place, stage: 'spent' } : (saved?.place ?? null);
+  const { laid, age } = place === null ? { laid: lonelyValues(values), age: d.was === null ? undefined : layFor(d.was, seed, values).age } : layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age, state.line?.orbit);
   if (!alone) inVault(galaxy, dotInVault(cosmos, dot));
   if (saved !== null) putBack(galaxy, saved, part.bodies);
@@ -156,7 +171,7 @@ function emptyRound(galaxy: StarState, k: number): void {
   sb.moving = sb.moving.filter((j) => j === k);
   // (Its own bodies, and what had been thrown in among its worlds.)
   sb.free = sb.free.filter((f) => f.part?.k === k || Math.hypot(f.x - at.x - sb.off[k * 3], f.y - at.y - sb.off[k * 3 + 1], f.z - at.z - sb.off[k * 3 + 2]) < 2 * reach);
-  Object.assign(galaxy, { holes: [], holesBorn: [], portrait: null, sky: null, age: undefined, alone: true });
+  Object.assign(galaxy, { holes: [], holesBorn: [], portrait: null, sky: null, alone: true });
   STRUCTURE_OF.delete(galaxy);
 }
 

@@ -114,7 +114,7 @@ import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
-import { clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, lonelyValues, noSoup, ownSun, rollsOut, standBefore, type DeviceSky } from './device-live';
+import { aloneValues, clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, noSoup, ownSun, rollsOut, standBefore, type DeviceSky } from './device-live';
 import { DEVICE_WORD } from './device-switch';
 
 /**
@@ -913,7 +913,7 @@ function paceReadings(values: Values): Reading[] {
 export function galaxyValues(state: OmegaState, values: Values): Values {
   const phase = state.phase;
   const clock = clockHere(state, state.cosmos.root.sandbox.clock);
-  if (phase === null || phase === undefined) return isAlone(state) ? lonelyValues(paced(values, paceTime(clock))) : paced(values, paceTime(clock));
+  if (phase === null || phase === undefined) return isAlone(state) ? aloneValues(state, paced(values, paceTime(clock))) : paced(values, paceTime(clock));
   const time = paceTime(clock);
   // (Going dark, it stays as it was.)
   if (!state.dark && (phase.own !== values || phase.time !== time)) {
