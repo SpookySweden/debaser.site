@@ -919,7 +919,7 @@ S.AUTO.on = false;
           // The rails give a hole its mass from about a quarter of the way in: before that a pane has none to light.
           const holes = Array.from(pane.rails.holeMass).some((m) => m > 0);
           if (still) assert.equal(changed, 0, `PARALLEL ${parallel}: the pane at POINT B (${pane.rails.f.toFixed(3)}) does not pulse`);
-          else if (one) assert.equal(changed, 0, `PARALLEL ${parallel}: pane ${i}, with one black hole: nothing of a hole's own shines, so nothing pulses (${changed} squares)`);
+          // (With ONE BLACK HOLE too, since 2 January 2027: its ring's own dots burn brighter; what of it and how is check-omega-pulse-rings'.)
           else if (!holes) assert.equal(changed, 0, `PARALLEL ${parallel}: pane ${i} has no black hole yet (${pane.rails.f.toFixed(3)}): nothing to light`);
           else {
             assert.ok(changed > 0, `PARALLEL ${parallel}: pane ${i} (${C.phaseAt(pane.rails.f).word}) pulses on the frame the others do (${changed} squares)`);
