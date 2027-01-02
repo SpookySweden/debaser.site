@@ -14,6 +14,7 @@ import { throughNebulae } from './nebula/live';
 import { bloomInk, looking } from '../seeing/looking';
 import { MOST_SYSTEMS, NEAR_PLANE, placeOnOrbit, project } from './universe';
 import { RATIOS, SUN_ROLLS, gearOf } from './stretch';
+import { formIn } from '../cyclical/form-look';
 import { farthest, gone } from './loose';
 import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
@@ -111,6 +112,9 @@ export function drawSystems(f: DrawGas) {
   IN_FRAME.on = true;
   if (SUNS_LIVE.on) noEnds(state);
   pickLines(state, still);
+  // (GALAXIES THAT LIVE: the suns one can go to have their places on the grown one's arms. Seen from outside while it is lumps they lay in strings beside its gas: so they come as its arms do. Among them, they are all there.)
+  const form = formIn(values);
+  const armsCome = form === null ? 1 : 1 - wave * Math.min(1, 2.5 * form.rag);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];
@@ -264,7 +268,7 @@ export function drawSystems(f: DrawGas) {
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = dead ? white : sunColour(heatNow, (system.heat * 7.3) % 1, k);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = shineNow * veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
+    const lit = (k === visiting ? 1 : armsCome) * shineNow * veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];
