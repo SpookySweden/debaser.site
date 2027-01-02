@@ -25,7 +25,7 @@ import { HOLES_WORDS, holesAsked, ONE_HOLE } from '../../lib/backdrops/cyclical/
 import { SUNS, sunsAsked } from '../../lib/backdrops/cyclical/suns-switch';
 import { fetchTables, tablesHere, trueMapHere, trueMapWords } from '../../lib/backdrops/true-map-files';
 import { endingHere } from '../../lib/backdrops/ending-here';
-import { ENDING_WORDS } from '../../lib/backdrops/cyclical/ending-switch';
+import { endingWords } from '../../lib/backdrops/cyclical/ending-switch';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
@@ -407,7 +407,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     sayDots();
     // THE TRUE MAP: its line, looked at again as one universe follows another.
     // (And ONE BLACK HOLE's: both where both are asked for.)
-    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byHoles ? [HOLES_WORDS] : []), ...(byEnding ? [ENDING_WORDS] : [])].join(' · · · ');
+    const cornerWords = () => [...(byTable ? [trueMapWords()] : []), ...(byEnding ? [endingWords(byHoles)] : byHoles ? [HOLES_WORDS] : [])].join(' · · · ');
     if (byTable || byHoles || byEnding) landLine(cornerWords());
     const trueTimer = byTable ? setInterval(() => landLine(cornerWords()), 2000) : null;
 

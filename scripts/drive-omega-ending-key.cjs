@@ -5,7 +5,7 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-ending-key.cjs --built [--shots Temp/shots] [--whole] [--with holes=1]
  *
  * One visit without the address, one with it. By the picture and by the corner's line:
- *   1 without it no line   2 with it a line that says what follows from the law and what we chose, and the tab opens just before the turn   3 the web is there at first, thins, and is all but gone by POINT B
+ *   1 without it no line   2 with it one short line, and the tab opens just before the turn   3 the web is there at first, thins, and is all but gone by POINT B
  *   4 in the middle of it there is one black place as large as the law says, where there was none before   5 the page throws nothing, and the sky never stands still
  */
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
@@ -67,7 +67,7 @@ const SAYS = 'THE ENDING';
   if (WHOLE) { await page.mouse.move(900, 450); for (let k = 0; k < 8; k += 1) { await page.mouse.wheel(0, 240); await sleep(150); } }
   await sleep(4000);
   const line = await words(page);
-  await claim('2 with ?ending=1', () => { assert.ok(line?.includes('BY GRAVITY') && line.includes('OUR CHOICE'), `the corner says: ${line}`); return line; });
+  await claim('2 with ?ending=1', () => { assert.ok(line === (WITH.includes('holes') ? 'THE ENDING, WITH THE NEW BLACK HOLES' : 'THE ENDING: ALL FALLS INTO ONE DARK'), `the corner says: ${line}`); return line; });
   // (At CYCLE 10 a minute of the hour is ten seconds; the tab opened at 35:30.)
   const at = {}, minute = () => 35.5 + (Date.now() - from) / 10_000;
   let [same, before] = [0, ''];

@@ -6,5 +6,10 @@ export const ONE_CENTRE = { on: false as boolean, first: 0.08, pull: 6, wide: 1.
 export const endingAsked = (search: string): boolean => new URLSearchParams(search).get('ending') === '1';
 /** Where in its universe such a tab opens: 35:30 of 60. */
 export const ENDING_OPENS = 35.5 / 60;
-/** What the corner says of it: what of it follows from the law, and what we chose. */
-export const ENDING_WORDS = 'THE ENDING · BY GRAVITY: ALL FALLS TO THE HEAVIEST HOLE, THE REST SPREADS OUT, THE FAR PLACE IS LAST · OUR CHOICE: HOW STRONG, HOW WIDE, HOW FAST, WHERE ONE LOOKS';
+/** What the corner says of it: one short line, with the new black holes' too where both are asked for. What of it follows from the law and what we chose is on the card WHAT IS REAL (`ENDING_REAL`, `real-words.ts`). */
+export const endingWords = (holes: boolean): string => (holes ? 'THE ENDING, WITH THE NEW BLACK HOLES' : 'THE ENDING: ALL FALLS INTO ONE DARK');
+export const ENDING_REAL = {
+  computed: 'THE ENDING: WHERE ALL FALLS TO, WHEN EACH GOES IN, AND WHICH PLACE IS LAST, BY GRAVITY',
+  chosen: 'THE ENDING: HOW STRONG, HOW WIDE, HOW FAST, AND WHERE ONE LOOKS',
+  drawn: 'THE ENDING: THE GOLD, THE RED AND THE DUST AT THE EDGE OF THE DARK',
+};

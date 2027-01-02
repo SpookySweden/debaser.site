@@ -7,6 +7,7 @@ import { AGES, ageWords, anchoredAges, WIDTH } from './cosmology';
 import { ZOOM_LN } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
 import { TRUE_MAP } from './true-map';
+import { ENDING_REAL, ONE_CENTRE } from './ending-switch';
 import { LOOK_BACK } from '../look-back-key';
 import { PACE, YEARS_POWER } from '../starfieldplus/shared-pace';
 import { POINT_B_LY, widthFigure } from './width-words';
@@ -22,7 +23,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
   return [
     {
       title: 'COMPUTED',
-      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", 'ONE CLOCK: THE SAME CYCLE LENGTH SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE: FROM THE AGE, AFTER THE TURN FROM THE WIDTH", ...(TRUE_MAP.here ? ['TRUE MAP: WHERE GALAXIES, HOLES AND THREADS STAND, BY GRAVITY ALONE, ONCE A UNIVERSE'] : [])],
+      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", 'ONE CLOCK: THE SAME CYCLE LENGTH SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE: FROM THE AGE, AFTER THE TURN FROM THE WIDTH", ...(TRUE_MAP.here ? ['TRUE MAP: WHERE GALAXIES, HOLES AND THREADS STAND, BY GRAVITY ALONE, ONCE A UNIVERSE'] : []), ...(ONE_CENTRE.on ? [ENDING_REAL.computed] : [])],
     },
     {
       title: 'CHOSEN',
@@ -33,6 +34,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
         `AGES IT IS ANCHORED TO: ${anchoredAges().map(([, years]) => ageWords(years + years * Number.EPSILON)).join(', ')}`,
         `AFTER THE FIRST SUNS, TIME RUNS AT ${ageWords(YEARS_PER_CYCLE)} A CYCLE`,
         ...(TRUE_MAP.here ? ['TRUE MAP: HOW FAST THE BLACK HOLES EAT, HELD BACK TO THE MAP BEFORE IT. LEFT ALONE THEY WOULD TAKE SOME SIX TIMES AS MANY GALAXIES BY HALF WAY'] : []),
+        ...(ONE_CENTRE.on ? [ENDING_REAL.chosen] : []),
         ...(PACE.on ? ['HOW SLOW IT RUNS WHILE SOMEBODY IS AT WORK', `GUESSED: YEARS SLOW MORE THAN DAYS, TO THE POWER ${YEARS_POWER}, SO THAT BOTH CAN BE SEEN`] : []),
       ],
     },
@@ -44,6 +46,7 @@ export function realColumns(minutes: number, oneIn?: number, larger = false): Re
         `THE ZOOM INTO THE NEXT CYCLE: DOWN TO ONE PART IN ${Math.round(Math.exp(ZOOM_LN))}`,
         'THE RINGS OF BENT LIGHT',
         'THE COLOURS',
+        ...(ONE_CENTRE.on ? [ENDING_REAL.drawn] : []),
         ...(TRUE_MAP.here ? ['TRUE MAP: EACH SINGLE SPECK, LAID ALONG THE THREADS'] : []),
         ...(LOOK_BACK.on ? ['THE FAINTEST GALAXIES: BRIGHTER THAN AN EYE WOULD SEE THEM, EACH WITH A LIFE LENT BY ONE ON THE MAP'] : []),
         `HOW FAST THE OPENING RUNS: FIRST SUNS ${minuteOf(firstSuns[0], minutes)}`,
