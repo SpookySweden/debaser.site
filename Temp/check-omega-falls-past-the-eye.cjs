@@ -53,7 +53,7 @@ for (const [N, M, z] of [[UNI, 30, ZOOM]]) {
       const old = was.get(i), zoom = zoomOf(height, lift[i]), name = `universe ${N}, zoom ${z}, minute ${(M + k / 600).toFixed(3)}, galaxy ${i}`, on = v.there > 0 && v.x > -v.size && v.x < w + v.size && v.y > -v.size && v.y < h + v.size;
       if (old === undefined) { if (v.u > 0.05 || k === 0) { now.delete(i); continue; } tally.follows += 1; if (zoom === 0) { tally.behind += 1; if (v.there !== 0) first.push(`${name}: behind the eye as its fall begins, and ${v.there.toFixed(2)} of it there at once`); } else { const want = zoom / low; if (Math.abs(v.nearer / want - 1) > 0.01 + 3 * v.u) start.push(`${name}: the web has it ${want.toFixed(2)} times as far out, its fall begins at ${v.nearer.toFixed(2)}`); } continue; }
       const many = dots.get(i) ?? 0, last = had.get(i) ?? 0; had.set(i, many); tally.most = Math.max(tally.most, many - last);
-      if ((zoom === 0 || v.u > 0.1) && many > 2 * last + 12) gains.push(`${name}: ${many} dots where it had ${last}, its fall ${v.u.toFixed(3)} done`);
+      if ((zoom === 0 || v.u > 0.1) && many > 2 * last + 12) gains.push(`${name}: ${many} dots where it had ${last}, its fall ${v.u.toFixed(3)} done, at ${v.x.toFixed(0)}, ${v.y.toFixed(0)} (before: ${old.x?.toFixed(0)}, ${old.y?.toFixed(0)}), ${v.size.toFixed(1)} cells wide, ${v.nearer?.toFixed(2)} times as near, ${v.there.toFixed(2)} of it there (before: ${old.there.toFixed(2)})`);
       if (old.there === 0 && v.there > 0) { tally.came += 1; if (on && v.there > 0.1) first.push(`${name}: ${v.there.toFixed(2)} of it at once, at ${Math.round(v.x)}, ${Math.round(v.y)}`); }
       if (on && old.there > 0.1 && v.there > 0.1 && v.deep && old.deep) { const far = Math.hypot(v.x - old.x, v.y - old.y); if (far > w / 20) leaps.push(`${name}: ${far.toFixed(0)} cells from one picture to the next`); tally.over = Math.max(tally.over, far); }
       if (old.u < 0.9 && v.u >= 0.9) { const off = Math.hypot(v.x - v.x0, v.y - v.y0); tally.late += 1; if (off > 0.1 * w) ends.push(`${name}: still ${off.toFixed(0)} cells off its way`); }
@@ -62,6 +62,7 @@ for (const [N, M, z] of [[UNI, 30, ZOOM]]) {
   }
 }
 globalThis.FELL = globalThis.LAID = undefined;
+if (process.argv.includes('--all')) for (const line of [...first, ...start, ...leaps, ...ends, ...gains].slice(0, 40)) console.log(`   ${line}`);
 const none = (list) => assert.equal(list.length, 0, `${list.length} times; ${list[0]}`);
 claim('1 none out of nothing', () => { if (ZOOM >= 12) assert.ok(tally.behind >= 3, `only ${tally.behind} began behind the eye: nothing is proved`); none(first); return `${tally.behind} of ${tally.follows} began behind the eye; ${tally.came} came past it, faint or off the picture`; });
 claim('2 taken over where the web has it', () => { assert.ok(tally.follows - tally.behind >= 10, 'hardly one began to fall'); none(start); return `${tally.follows - tally.behind} galaxies`; });
