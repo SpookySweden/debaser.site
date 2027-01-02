@@ -79,7 +79,7 @@ claim(2, 'the rows are what was promised', () => {
       until.set(r.sun, r.to);
     }
     const lanes = new Set(galaxies[i].lanes.map((l) => Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b)));
-    for (const w of h.ways) assert.ok(lanes.has(w.a * 4096 + w.b) && h.holds.some((r) => r.people === w.people && (r.sun === w.a || r.sun === w.b) && F.holdsAt(r, w.from)), 'a held lane is a lane, and its holder stands at an end of it');
+    for (const w of h.ways) assert.ok(lanes.has(w.a * 4096 + w.b) && h.holds.some((r) => r.people === w.people && (r.sun === w.a || r.sun === w.b) && F.holdsAt(r, Math.max(0, w.from))), 'a held lane is a lane, and its holder stands at an end of it');
     const rows = LISTS.reduce((a, l) => a + h[l].length, h.causes.length);
     assert.ok(rows < 20_000, `under 20,000 rows (${rows})`);
     most = Math.max(most, rows);
@@ -94,6 +94,8 @@ claim(3, 'fronts lie on lanes, and wars are between neighbours', () => {
     const realm = R.realmOf(galaxies[i], 450e6);
     const holder = (sun, year) => h.holds.find((r) => r.sun === sun && F.holdsAt(r, year))?.people ?? -1;
     for (const w of h.wars) {
+      // (What began before year 0 began on ground whose rows are not told.)
+      if (w.from < 0) continue;
       wars += 1;
       // (Or they share a world: the one lives in the other's ground until that very year.)
       const shared = h.within.some((x) => x.people === w.sides[0] && x.under === w.sides[1] && x.from <= w.from && x.to >= w.from);
