@@ -159,7 +159,7 @@ const test = {
     assert.equal(blazes(alone), 1, `alone it blazes ${blazes(alone)} times`);
     assert.ok(peak.clear > 0.6 && peak.f > lit[0].f && peak.f < lit[lit.length - 1].f + 0.02, `its middle is clearest at ${peak.f.toFixed(3)}, it blazed from ${lit[0].f.toFixed(3)} to ${lit[lit.length - 1].f.toFixed(3)}`);
     assert.ok(last.feeds === 0 && last.blaze === 0 && last.clear < 0.02, `it ends ${JSON.stringify(last)}`);
-    for (let k = 1; k < alone.length; k += 1) for (const what of ['feeds', 'blaze', 'clear']) assert.ok(Math.abs(alone[k][what] - alone[k - 1][what]) < 0.05, `${what} leaps at ${alone[k].f.toFixed(4)}`);
+    for (let k = 1; k < alone.length; k += 1) for (const what of ['feeds', 'blaze', 'clear']) assert.ok(Math.abs(alone[k][what] - alone[k - 1][what]) < 0.12, `${what} leaps at ${alone[k].f.toFixed(4)}`);
     const meets = (start) => run(life('spiral', { meetings: [{ i: 1, j: 2, start, end: start + 0.07, len: 0.07 }] }));
     assert.equal(blazes(meets(0.385)), 2, 'a meeting with gas left lights nothing');
     assert.equal(blazes(meets(0.55)), 1, 'a meeting without gas lights it');

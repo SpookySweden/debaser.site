@@ -5,7 +5,7 @@ import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
 import { drawOne, drawnHere, planeSeen } from './one-heart';
-import { drawJets } from './jets';
+import { JETS_FROM, drawJets } from './jets';
 import {
   CARE, DISC_PLANE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
@@ -518,7 +518,9 @@ export function* drawBehind(f: OpenFrame) {
     const feeds = form !== null && own?.kind === 'spiral' ? Math.max(0.55 * lives.feeds, lives.blaze) : 1;
     if (jetsOf !== undefined && feeds > 0) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
-      const jets = { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
+      // (GALAXIES THAT LIVE: a heart that feeds throws them however small it is.)
+      const thrower = form !== null && own?.kind === 'spiral' && jetsOf.r < JETS_FROM ? { ...jetsOf, r: JETS_FROM } : jetsOf;
+      const jets = { radius: portrait.radius, heart: thrower, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: feeds * (1 - 0.55 * settled(state.outer.p)) * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }; // (NIGHT SKY: they draw off with their hole, and go when it does.)
       if (jetsOf.truly === undefined) drawJets(pixels, w, h, camera, jets);
       else {
         // THE HOLE IS FAR: the galaxy's great jets are seen from outside it, as they were, out of a point (from a sun they would point at a thing too far off to see); and come right to the hole, their foot is, by the hole's own size.

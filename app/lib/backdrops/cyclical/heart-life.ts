@@ -46,5 +46,5 @@ export function heartAt(life: Life, f: number): HeartLife {
     const long = Math.min(step, f - at);
     clear = (clear + (1 - clear) * (1 - Math.exp((-long * ease(blazes[0], blazes[1], falling(life, at + long / 2))) / blows))) * Math.exp(-long / fills);
   }
-  return { feeds: ease(0.15, blazes[0], now), blaze: ease(blazes[0], blazes[1], now), clear: Math.min(1, 1.25 * clear) };
+  return { feeds: ease(0.02, blazes[0], now), blaze: ease(blazes[0], blazes[1], now), clear: Math.min(1, 1.25 * clear) };
 }

@@ -419,7 +419,7 @@ function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait
 /** DOTS AND GLOW: a spiral's heart keeps so much of its light whatever it has lost: it is a crowd of suns. */
 const HEART_KEEPS = 0.35;
 /** GALAXIES THAT LIVE: its heart is what has sunk to its middle: three parts in ten while it is lumps (the bench's own), and more with every meeting. */
-const heartBy = (look: Look, formed: { readonly form: Form; readonly heart: HeartLife } | null): number => (formed === null ? 1 : 1 + 1.6 * formed.heart.blaze - 0.35 * formed.heart.clear * (1 - formed.heart.blaze)) * (GALAXIES_LIVE.on && look.kind === 'spiral' ? 1 - (1 - HEART) * (formed?.form.arms ?? 1) : 1) * (formed === null ? 1 : (1 - 0.55 * formed.form.rag) * (1 + 0.8 * formed.form.round));
+const heartBy = (look: Look, formed: { readonly form: Form; readonly heart: HeartLife } | null): number => (formed === null ? 1 : 1 + 7 * formed.heart.blaze - 0.6 * formed.heart.clear * (1 - formed.heart.blaze)) * (GALAXIES_LIVE.on && look.kind === 'spiral' ? 1 - (1 - HEART) * (formed?.form.arms ?? 1) : 1) * (formed === null ? 1 : (1 - 0.55 * formed.form.rag) * (1 + 0.8 * formed.form.round));
 /** ...and with finer gas about it a whole one's heart is so much of HEARTH's: as bright as it was it stood as one flat ball before the clumps that go round it; as they go it has the middle to itself again. By eye. */
 const HEART = 0.5;
 const AMBER = 0.42;

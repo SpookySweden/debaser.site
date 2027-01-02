@@ -88,7 +88,7 @@ function pairOf(ran: Ran | null | undefined, along: number, grown: Float32Array)
 /** Between which two of `many` young ages a galaxy stands, and how far from the one to the other (the grown one after the last of them): whole lumps at the first, a whole disc at the end. */
 export const alongOf = (rag: number, many: number): number => (1 - rag) * many;
 /** How wide a middle its heart's blaze blows clear at the most (radii), how much is left there, and how much thicker the gas stands in the rim it was pushed to. */
-const HOLLOW = { wide: 0.24, left: 0.06, rim: 1.1, births: 2.5 } as const;
+const HOLLOW = { wide: 0.42, left: 0.05, rim: 1.4, births: 2.5 } as const;
 /** The rows just made with their middle blown clear. */
 function cleared(out: Float32Array, m: number, from: number, to: number, clear: number): void {
   const reach = HOLLOW.wide * Math.sqrt(clear);
