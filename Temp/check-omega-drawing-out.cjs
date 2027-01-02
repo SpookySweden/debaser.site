@@ -53,11 +53,12 @@ if (process.env.OUT_CHILD !== '1') {
   return;
 }
 
-const law = (file) => /cyclical[\\/]drawing-in\.ts$/.test(file);
+const law = (file) => /cyclical[\\/](drawing-in|ending-switch)\.ts$/.test(file);
 let found = plant === undefined;
 const e = engine((file, source) => {
   if (!law(file) || plant === undefined) return source;
-  found = source.split(plant[0]).length === 2;
+  // (The law, or its numbers: each plant is in one of the two.)
+  found ||= source.split(plant[0]).length === 2;
   return source.replace(plant[0], plant[1]);
 });
 const [D, R] = [e.lib('cyclical/drawing-in.ts'), e.lib('cyclical/rails.ts')];

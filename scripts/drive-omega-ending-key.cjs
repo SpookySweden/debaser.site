@@ -83,7 +83,8 @@ const SAYS = 'THE ENDING';
   await claim('3 the web stays, then goes', () => { assert.ok(at[36.5].lit > 1500, `${at[36.5].lit} lit cells at first`); assert.ok(at[47].lit > 0.3 * at[36.5].lit && at[51.5].lit < 0.03 * at[36.5].lit, `${at[36.5].lit}, ${at[47].lit}, ${at[51.5].lit} lit cells`); return `${at[36.5].lit}, then ${at[47].lit}, then ${at[51.5].lit}`; });
   await claim('4 one dark from one side', () => {
     const [a, , c] = at[49].thirds, left = a > c, near = (m) => at[m].thirds[left ? 0 : 2], far = (m) => at[m].thirds[left ? 2 : 0], said = [46, 48, 49, 50].map((m) => `${near(m)}/${far(m)}`).join(', ');
-    assert.ok(near(49) > 85 && far(49) < near(49) - 30 && near(49) > near(46) + 20, `empty squares on the ${left ? 'left' : 'right'} and across from it, in 100, at 46, 48, 49 and 50: ${said}`);
+    // (From the right it is looked at only as far as the road's words, and so less of what is dark is counted there.)
+    assert.ok(near(49) > 60 && near(50) > 85 && far(49) < near(49) - 30 && near(49) > near(46) + 20, `empty squares on the ${left ? 'left' : 'right'} and across from it, in 100, at 46, 48, 49 and 50: ${said}`);
     return `from the ${left ? 'left' : 'right'}; empty there and across from it, in 100, at 46, 48, 49 and 50: ${said}`;
   });
   await claim('5 it goes on', () => { assert.ok(same <= 1, `${same} pictures like the one before`); return 'every look is another'; });
