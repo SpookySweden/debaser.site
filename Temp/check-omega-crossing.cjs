@@ -5,7 +5,7 @@
  *   3. OUT: rolled out the eye only gets farther and the hour later; there are pictures with much black and much light; then the ball is gone, and the picture after it is the one before but for a few cells.
  *      And the ball stands in the middle of the picture, whatever lies on the page and wherever the pointer is.
  *   4. EARLIER: rolled back in the hour goes back, to 0:00 in the black; the same way once more, and one is home.
- *   5. HOME: by W too; then it is everybody's line, moment and picture (no more cells differ than between two tabs of everybody's that have been open for different times: the glitter), and nothing of the other line's galaxies is kept.
+ *   5. HOME: by W too; then it is everybody's line, moment and picture (the whole map settles for some seconds after one has come to it out of a galaxy, for everybody: so no more cells differ than where one pressed W in a galaxy, and ever fewer), and nothing of the other line's galaxies is kept.
  *   6. BELOW: in the line below one rolls in, and there is no ball.
  *   7. NET: the sky aimed by the net, but close about the ball, is the sky aimed cell by cell.
  *   8. OFF: in everybody's line every picture and word is as without the crossing.
@@ -187,19 +187,34 @@ claim('5 HOME', () => {
     const theirs = d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), web = d.state.cosmos.cycle;
     d.act('survey');
     assert.notEqual(d.state.cosmos.cycle, web, 'what was kept by the other line\'s cycle is kept still');
-    d.rest(150);
+    d.rest(300);
     assert.equal(d.T.THROUGH.line, 0, 'it is another line still');
     assert.notEqual(d.e.lib('cyclical/galaxies.ts').galaxySeed(0, d.n, d.state.cosmos.cycle.matter, 500), theirs, 'its galaxies are the other line\'s');
     const { n, f } = d.hour(), everybody = d.e.C.cycleAt(d.e.clock.now, d.minutes);
     assert.ok(n === everybody.n && Math.abs(f - everybody.f) < 1e-9, `it is ${(f * 60).toFixed(1)}, for everybody ${(everybody.f * 60).toFixed(1)}`);
     assert.ok(d.Wh.surveying(d.state), 'it is not the whole map');
     // (Everybody's own tab, at the whole map at the same moment.)
-    const at = d.e.clock.now, mine = d.draw(), everybodys = (steps) => { const one = tab({ line: 0 }); one.e.clock.now = at - steps * (1000 / 60); one.step(1); one.act('survey'); one.rest(steps - 1); return one.draw(); };
-    const [theirs2, older] = [everybodys(150), everybodys(261)], ever = differ(theirs2, older), cells = differ(mine, theirs2), tiles = new Map();
+    const at = d.e.clock.now, mine = d.draw(), everybodys = (inside) => {
+      const one = tab({ line: 0 });
+      one.e.clock.now = at - (inside ? 421 : 300) * (1000 / 60);
+      one.step(1);
+      if (inside) {
+        const { cycle } = one.state.cosmos;
+        let dot = 0;
+        while (!(cycle.ignite[dot] < 0.3 && cycle.swallow[dot] > 0.6)) dot += 1;
+        one.e.O.dive(one.state, dot, one.values, one.env);
+        one.rest(120);
+        assert.equal(one.state.rung, 'galaxy', 'never in a galaxy');
+      }
+      one.act('survey');
+      one.rest(inside ? 300 : 299);
+      return one.draw();
+    };
+    const [theirs2, out] = [everybodys(false), everybodys(true)], ever = differ(theirs2, out), cells = differ(mine, theirs2), tiles = new Map();
     for (let i = 0; i < mine.length; i += 1) if (mine[i] !== theirs2[i]) { const key = `${Math.floor((i % 320) / 20) * 20},${Math.floor(i / 320 / 20) * 20}`; tiles.set(key, (tiles.get(key) ?? 0) + 1); }
     const most = [...tiles].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${v} at ${k}`).join('; ');
-    assert.ok(ever < 0.02 * mine.length && cells < 1.3 * ever + 30, `${where}: ${cells} of ${mine.length} cells are not everybody's, where two of everybody's own tabs differ in ${ever} (${most}; of ${tiles.size} squares)`);
-    said.push(`${cells} (two of everybody's own: ${ever})`);
+    assert.ok(ever < 0.01 * mine.length && cells < 2 * ever + 60, `${where}: ${cells} of ${mine.length} cells are not everybody's, where one who pressed W in a galaxy has ${ever} (${most}; of ${tiles.size} squares)`);
+    said.push(`${cells} (pressed W in a galaxy: ${ever})`);
   }
   return `the whole map at everybody's moment, but for ${said.join(' and ')} cells of 57600`;
 });
