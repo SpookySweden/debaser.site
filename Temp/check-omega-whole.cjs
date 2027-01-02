@@ -7,9 +7,10 @@
  *  fog:    from outside the fog is a ball that wears the map's own picture, gone when it has cleared, and one stands outside through the turn of a cycle;
  *  same:   the kernel lays what the plain sums lay, in whole numbers, and from the same numbers it makes the same picture, cell for cell;
  *  laws:   the tables of `whole-ink.ts` are the scale they are made from, and light is the same in whatever order the points come;
+ *  road:   the place one goes to stays under the pointer, out again is the way one came, and what the pointer is on is found at its depth;
  *  dark:   the dark inside it holds the share it was told, hides what is behind it, and the kernel has it as the plain sums do;
  *  file:   a file that is none is refused, and one that is reads back what was written.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if its claim goes red: shift, stays, late, bare, kernel, inks, through, slides, strays, deep
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -22,6 +23,9 @@ const PLANTS = {
   bare: ['whole-fog.ts', 'if (share <= 0) return;', 'if (share <= 2) return;', 'fog'],
   kernel: ['whole-paint.ts', '1 / UNIT, eye.at[0] -', '1.003 / UNIT, eye.at[0] -', 'same'],
   through: ['whole-paint.ts', 'if (pc < pp && pc > 0 &&', 'if (false && pc < pp && pc > 0 &&', 'dark'],
+  slides: ['whole-road.ts', 'anchor[c] + (road.at[c] - anchor[c]) * s', 'anchor[c] * 1.01 + (road.at[c] - anchor[c]) * s', 'road'],
+  strays: ['whole-road.ts', 'const left = 1 - Math.min(1, wide / full);', 'const left = 1 - Math.min(1, wide / full) ** 2;', 'road'],
+  deep: ['whole-road.ts', 'if (sum > best) [best, at0] = [sum, n];', 'if (sum > 0) [best, at0] = [sum, n];', 'road'],
   inks: ['whole-paint.ts', 'WARM.heat, WARM.cold, ...ground', 'WARM.heat, 2 * WARM.cold, ...ground', 'same'],
 };
 const planted = opt('--plant');
@@ -190,6 +194,37 @@ claim('laws', () => {
   for (let i = body.count; i > 0; i -= 1000) X.layPlain(sums[1], body, i - 1000, i, 0.157, eye, 2, w, h);
   assert.equal(count(...sums), 0, 'laid in another order it is another picture');
   assert.ok(sums[0].some((v) => v > 0), 'nothing was laid');
+});
+claim('road', () => {
+  const R = e.lib('cyclical/whole-road.ts'), [w, h] = [600, 323], free = { mid: 150, high: 290 }, full = R.fullOf(w, free), near = (a, b, by, what) => assert.ok(Math.hypot(...a.map((v, c) => v - b[c])) < by, `${what}: ${a.map((v) => v.toFixed(4))} and not ${b.map((v) => v.toFixed(4))}`);
+  const start = { at: [0, 0, 0], wide: full, turn: 0.7, tip: -0.4 }, goal = [0.21, -0.17, 0.3];
+  // A place and its cell are each other's.
+  const eye = R.eyeOn({ ...start, at: [0.1, 0.2, -0.1], wide: 0.4 }, w, h, free), cell = R.seenAt(goal, eye, w, h);
+  near(R.placeAt(...cell, eye, w, h), goal, 1e-9, 'a place is not where its cell says');
+  // In, step by step, turned or not: it stays where it was in the window.
+  let road = start;
+  const stands = R.seenAt(goal, R.eyeOn(road, w, h, free), w, h);
+  for (const wide of [2, 1, 0.5, 0.2, 1 / 16]) {
+    road = R.toward(road, goal, wide);
+    near(R.seenAt(goal, R.eyeOn(road, w, h, free), w, h).slice(0, 2), stands.slice(0, 2), 1e-6, `at ${wide} of a map the place has slid`);
+  }
+  // Out again: at every width where one was on the way in.
+  let back = road;
+  for (const wide of [0.1, 0.5, 1, 2, full]) {
+    back = R.outward(back, wide, full);
+    near(back.at, R.toward(start, goal, wide).at, 1e-9, `out again, at ${wide}, one is elsewhere`);
+  }
+  // A thread before and a knot behind it under one pointer: the knot has the most light, and its depth is found.
+  const side = 32, gap = 2 / side, home = [], places = [], thick = [], random = dice(5);
+  const put = (x, y, z, b) => { const at = [x, y, z], own = at.map((v) => Math.max(0, Math.min(side - 1, Math.round((v + 1) / gap - 0.25)))); home.push(own[0] | (own[1] << 8) | (own[2] << 16)); places.push(at.map((v, c) => Math.round((v - ((own[c] + 0.25) * gap - 1)) * 1024))); thick.push(b); };
+  for (let i = 0; i < 4000; i += 1) put(random() * 1.2 - 0.6, 0.1 + random() * 0.01, -0.35, 70);
+  for (let i = 0; i < 4000; i += 1) put(0.1 + random() * 0.02, 0.1 + random() * 0.02, 0.3 + random() * 0.02, 130);
+  const count = home.length, dots = new Uint32Array(count * 2 * P.MOMENTS);
+  for (let k = 0; k < P.MOMENTS; k += 1) for (let i = 0; i < count; i += 1) { dots[(k * count + i) * 2] = (places[i][0] & 65535) | (places[i][1] << 16); dots[(k * count + i) * 2 + 1] = (places[i][2] & 65535) | (thick[i] << 16); }
+  const matter = { n: 1, side, gap, step: 1 / 1024, grow: Float32Array.from([0.05, 0.1, 0.2, 0.4]), off: [0, 0], count, home: Uint32Array.from(home), which: new Int32Array(0), dots, pieces: new Uint32Array(0) };
+  const from = R.eyeOn({ at: [0, 0, 0], wide: 1.5, turn: 0, tip: 0 }, w, h), knot = [0.11, 0.11, 0.31], [x, y] = R.seenAt(knot, from, w, h);
+  near(R.pickAt(matter, 0.15, x, y, from, w, h) ?? [9, 9, 9], knot, 0.09, 'what the pointer is on');
+  assert.equal(R.pickAt(matter, 0.15, 590, 310, from, w, h), null, 'there is something where nothing is');
 });
 claim('dark', () => {
   // The ball holds the share it was told, nothing is lit where it is nor behind it, and the kernel lays what the plain sums lay.
