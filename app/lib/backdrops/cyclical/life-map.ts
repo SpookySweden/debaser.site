@@ -4,7 +4,7 @@ import { yearsAt } from './cosmology';
 import { fateAt, fateOf, newFate } from './fate';
 import { LIFE, LIFE_MAP_READINGS } from './life-switch';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
-import { eachGalaxySeen, GALAXY_ALSO, lifeDotOf, webOvalOf, type CyclicalState } from './sim';
+import { eachGalaxySeen, GALAXY_ALSO, holesShown, lifeDotOf, webOvalOf, type CyclicalState } from './sim';
 
 /**
  * LIFE OVER THE WHOLE MAP (`?life=1`): which galaxies bear it, about how much, and since when, by `life/galaxies.ts` from each galaxy's own kind and the moment it lights. So the map goes green as its galaxies light, thread by thread, and dark again as they
@@ -60,7 +60,7 @@ function greenNow(state: CyclicalState): Lives {
  * nothing up to `from` times that, all of it (`full`) at `to` times. So on a full map the knots stand out, if it is they that are rich. While life is in few galaxies (under `many`) each of them is found by itself, with arms, `arm` of it: the first
  * life there is. Nearer in, where the map is no longer seen as one, each goes by its own number beside the `richest` galaxy; and one near enough to have a shape (its half `ring` cells) wears a ring: `dots`, and one more for every `each` green worlds.
  */
-export const MAP_LIFE = { reach: 5, from: 1.5, to: 9, least: 0.04, full: 0.95, arm: 0.75, many: 5000, ring: 2, dots: 4, each: 12, out: 3 } as const;
+export const MAP_LIFE = { reach: 5, from: 1.5, to: 9, least: 0.04, full: 0.95, arm: 0.75, many: 5000, ring: 2, dots: 4, each: 12, out: 3, dark: 1.15 } as const;
 /** How bright the mark is where there are `times` as many green worlds as on average. */
 export const markOf = (times: number): number => MAP_LIFE.full * Math.min(1, Math.max(0, (times - MAP_LIFE.from) / (MAP_LIFE.to - MAP_LIFE.from)));
 
@@ -106,9 +106,12 @@ export function drawLifeMap(state: CyclicalState, marks: boolean, pixels: Uint32
   };
   if (sums.length < w * h) [sums, round] = [new Float32Array(w * h), new Float32Array(w * h)];
   sums.fill(0, 0, w * h);
+  // (Nothing is seen in a black hole's dark, nor marked there: a galaxy falling in is counted until it is gone.)
+  const darks = holesShown(state, env).filter((hole) => hole.r > 1);
   const cells = eachGalaxySeen(state, env, (dot, x, y, zoom) => {
     const much = green[dot];
     if (much < 0.5) return;
+    if (darks.some((hole) => Math.hypot(x - hole.x, y - hole.y) < hole.r * MAP_LIFE.dark)) return;
     const reach = zoom > 0 ? webOvalOf(state, dot, zoom).half : 0;
     if (reach < MAP_LIFE.ring) {
       const [cx, cy] = [Math.round(x), Math.round(y)];

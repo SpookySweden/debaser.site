@@ -14,6 +14,7 @@ const PLANTS = {
   'green in what was swallowed': [2, MAP, ' && f < lives.end[i] && matterIn[i] !== 1', ''],
   'marks on the silent': [4, MAP, '    if (much < 0.5) return;\n', '    if (much < 0) return;\n'],
   'rich and poor alike': [4, MAP, 'markOf(round[y * w + x] / average)', 'MAP_LIFE.full'],
+  'life seen in the dark of a hole': [4, MAP, 'hole.r * MAP_LIFE.dark)', '0)'],
   'marks that stay': [4, MAP, 'if (!LIFE.on || !marks) return;', 'if (!LIFE.on) return;'],
   'the hover by another moment': [5, MAP, '`ABOUT ${roundly(green)} GREEN WORLDS`', '`ABOUT ${roundly(green * 2)} GREEN WORLDS`'],
 };
@@ -100,6 +101,12 @@ if (asked(4)) {
   const cellsOf = [...new Set(ours)].map((i) => ({ i, much: about(i), marked: rich[i] !== bare[i] })).sort((p, q) => p.much - q.much), tenth = Math.floor(cellsOf.length / 10), share = (list) => list.filter((one) => one.marked).length / list.length;
   const [poor, best, all] = [share(cellsOf.slice(0, tenth)), share(cellsOf.slice(-tenth)), share(cellsOf)];
   ok(poor === 0 && best > 0.95 && all < 0.75, `on a full map the mark says where life is rich: of the tenth of galaxies with least round them ${(poor * 100).toFixed(0)} in 100 are marked, of the richest tenth ${(best * 100).toFixed(0)}, of all ${(all * 100).toFixed(0)}`);
+  // Minute 6: great holes, and galaxies falling into them.
+  const late = s.begin(0.6), sky = s.draw(late), lit = sky.slice();
+  say(late, SW.LIFE_SAYS.marked);
+  LM.drawLifeMap(late.cosmos, true, lit, s.palette, s.env);
+  const holes = S.holesShown(late.cosmos, s.env).filter((hole) => hole.r > 1), within = lit.reduce((n, c, i) => n + (c !== sky[i] && holes.some((hole) => Math.hypot((i % w) - hole.x, Math.floor(i / w) - hole.y) < hole.r) ? 1 : 0), 0);
+  ok(holes.length > 3 && within === 0, `no mark in the dark of a black hole (${within} cells in ${holes.length} holes at minute 6)`);
   ok(off.every((c, i) => c === plain[i]), 'the key puts them away: the map of today');
 }
 if (asked(5)) {
