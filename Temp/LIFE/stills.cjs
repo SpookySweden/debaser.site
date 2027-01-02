@@ -88,3 +88,20 @@ if (part === 'face') for (const look of ['not', 'fully']) {
   png(path.join(out, `face-${look}.png`), strip, w * 1.5, h * 2, 2, s.ground);
   console.log(`PICTURE face-${look}: universe ${N}, ${state.galaxy.systems[world.system].name} ${world.id}, the same face six times: its sun just lit; its shallows alive; the land 90, 180, 290 and 450 million years on`);
 }
+// The same world from low down, bare and alive: what one finds who goes there.
+if (part === 'low') {
+  for (const [name, more] of [['bare', null], ['alive', 460e6]]) {
+    const state = at(), world = worldsOf(state, 'not')[2], years = more === null ? world.stirsAt + 1e6 : world.greenAt + more, f = C.fOfYears(years);
+    s.go(state, N, f, 200);
+    say(state, SW.LIFE_SAYS.plain);
+    ST.goTo(state.galaxy, world.system, laid(state), world.planet); s.step(state, 500, 0.001);
+    s.clock.now = s.moment(N, f);
+    toDay(state);
+    const far = state.galaxy.visit.zoom;
+    for (const [near, of] of [['near', 0.45], ['low', 0.3]]) {
+      Object.assign(state.galaxy.visit, { zoom: far * of, shown: far * of });
+      s.step(state, 260, 0.001);
+      save(`low-${near}-${name}`, state, () => `${world.id} from ${of} of the way it is seen from orbit: ${W.whyOf(world, years)}`, f);
+    }
+  }
+}
