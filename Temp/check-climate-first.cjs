@@ -187,7 +187,7 @@ const PLANTS = {
   GIVEN: [['climate.ts', 'Math.min(1, cover * (c.gives ?? 1))', 'cover']],
   GREAT: [['climate.ts', 'Math.cos((i + 0.5) * D_LON - eye.lon)', 'Math.cos((i + 0.5) * D_LON - eye.lon - 2)']],
   ONE_DOOR: [['terrain/globe.ts', ': cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - closeIn', ': cloudAt(weather, detail, qx, qy, qz, sunLon + 0.3, drift)) - closeIn']],
-  TWICE: [['climate.ts', 'const LAND_WET = 0.3;', 'let LAND_WET = 0.3;'], ['climate.ts', '  const ground = new Float32Array(CELLS);\n  for (let j = 0; j < LAT; j += 1) {\n    for (let i = 0; i < LON; i += 1) {\n      const lon', '  LAND_WET += 0.001;\n  const ground = new Float32Array(CELLS);\n  for (let j = 0; j < LAT; j += 1) {\n    for (let i = 0; i < LON; i += 1) {\n      const lon']],
+  TWICE: [['climate.ts', 'const LAND_WET = 0.3;', 'let LAND_WET = 0.3;'], ['climate.ts', '  let [sea, all] = [0, 0];', '  LAND_WET += 0.001;\n  let [sea, all] = [0, 0];']],
 };
 const args = process.argv.slice(2); const value = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined); const planted = args.includes('--plants'); const one = value('--one');
 if (one !== undefined) { try { const said = CLAIMS[one](planted ? PLANTS[one] : []); console.log(`${planted ? 'NOT SEEN' : 'ok'} ${one}: ${said}`); process.exitCode = planted ? 1 : 0; } catch (e) { const said = String(e.message ?? e).split('\n')[0].slice(0, 220); console.log(`${planted ? 'red as it should be' : 'RED'} ${one}: ${said}`); process.exitCode = planted && e.code === 'ERR_ASSERTION' && !/plant not found/.test(said) ? 0 : 1; } } else {
