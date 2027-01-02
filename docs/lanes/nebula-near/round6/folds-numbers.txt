@@ -1,0 +1,49 @@
+NEBULA FOLDS: truths only, a tenth of the thin gas in every row. Pictures: folds-cloud-0.jpg to -3.jpg.
+
+WHAT I WOULD TAKE: the last row (calm 0, light through the rims, only half of the light brought back).
+What isn't right in it: cloud 0 is brighter than today's page at 0.34 and by its star (139 and 146 of 255 for the brightest fifth, today 101 and 105; it was over
+that before as well, 120 and 127), cloud 2 at three stops of four, and cloud 1 at 0.6. One number for the law can't do both: at 0.46 and 0.43 cloud 1 is dark already with half of it back.
+- Brought back to the average of calm 0.5, as asked, cloud 1 is an empty room (brightest fifth 8 and 10, today 32 and 37): that average IS the empty room. So I added the last row.
+- Without the light through the rims cloud 3 stays rock, however the folds are: its walls are cold gas, and the folds only touch the thin.
+- With it: the rim thins out to nothing and throws its sun's light on, its skin is a third of what it was, and what streams off it is gathered into threads.
+  Fine edges fall by that (cloud 3 from 1.9 to 0.5 by the star): those were the cracks and the hard outlines.
+- The straight cuts in cloud 1 at 0.6 are mended: a line's step changed its length from one line to the next, and met other threads. In every row but today's.
+
+One number brings the light back: 1.112 for calm 0, 0.504 for calm 0.25 (half the logarithm of the mean, `folds.cjs mean`).
+
+
+CLOUD 0: 0.60, 0.45, 0.34, 0.17 of its size off (the last by the star). Darkest fifth / brightest fifth / fine edges
+  today's page                                  25.0 /120.4 /  5.4     41.1 /126.1 /  8.4      6.3 /100.6 /  4.8      8.9 /104.7 /  4.0
+  calm 0.5 (built now)                           8.1 / 95.2 /  4.6     11.1 /106.1 /  3.4     32.5 /119.9 /  3.2     19.1 /127.1 /  1.7
+  calm 0, light brought back                     8.0 / 95.3 /  4.6     11.0 /106.2 /  3.4     32.5 /119.9 /  3.2     17.3 /127.3 /  1.7
+  calm 0.25, light brought back                  8.1 / 95.3 /  4.6     11.0 /106.2 /  3.4     32.5 /119.9 /  3.2     18.0 /127.2 /  1.7
+  calm 0, half that light                        8.0 / 94.2 /  4.7     11.0 /105.1 /  3.4     31.2 /118.7 /  3.3     16.0 /126.1 /  1.7
+  calm 0, light back, light through the rims     6.9 /108.4 /  3.6     11.7 /121.2 /  2.9     44.9 /136.1 /  2.5     24.3 /143.0 /  0.8
+  the same, only half the light brought back     7.0 /111.7 /  3.4     11.9 /124.1 /  2.7     49.6 /138.7 /  2.4     28.1 /146.3 /  0.7
+
+CLOUD 1: 0.60, 0.52, 0.46, 0.43 of its size off (the last by the star). Darkest fifth / brightest fifth / fine edges
+  today's page                                   5.6 / 34.4 /  2.3      5.6 / 35.3 /  2.0      5.6 / 31.7 /  1.3      5.6 / 37.2 /  1.8
+  calm 0.5 (built now)                          10.5 / 42.1 /  0.0      5.6 / 19.9 /  0.0      5.6 /  7.3 /  0.0      5.6 /  8.7 /  0.0
+  calm 0, light brought back                     7.7 / 48.3 /  0.0      5.6 / 18.3 /  0.0      5.6 /  8.3 /  0.0      5.6 / 10.3 /  0.0
+  calm 0.25, light brought back                  8.9 / 45.1 /  0.0      5.6 / 18.9 /  0.0      5.6 /  7.7 /  0.0      5.6 /  9.5 /  0.0
+  calm 0, half that light                        6.3 / 38.3 /  0.0      5.6 / 13.6 /  0.0      5.6 /  6.3 /  0.0      5.6 /  7.3 /  0.0
+  calm 0, light back, light through the rims     7.7 / 49.7 /  0.0      5.6 / 20.2 /  0.0      5.6 /  8.6 /  0.0      5.6 / 11.3 /  0.0
+  the same, only half the light brought back    12.7 / 79.5 /  0.0      5.6 / 36.9 /  0.0      5.6 / 19.5 /  0.0      5.6 / 25.3 /  0.0
+
+CLOUD 2: 0.59, 0.52, 0.46, 0.42 of its size off (the last by the star). Darkest fifth / brightest fifth / fine edges
+  today's page                                   8.4 / 54.2 /  5.9      7.9 / 69.7 /  6.0      7.6 / 71.6 /  4.2     10.1 / 87.8 /  2.0
+  calm 0.5 (built now)                          13.9 / 63.5 /  2.0      6.1 / 52.2 /  1.4      5.6 / 44.5 /  1.2      5.6 / 67.8 /  1.6
+  calm 0, light brought back                    10.1 / 71.3 /  2.0      5.6 / 56.4 /  1.4      5.6 / 49.9 /  1.2      5.6 / 73.7 /  1.6
+  calm 0.25, light brought back                 12.0 / 67.5 /  2.0      5.6 / 54.6 /  1.4      5.6 / 47.5 /  1.2      5.6 / 71.0 /  1.6
+  calm 0, half that light                        7.7 / 58.5 /  2.2      5.6 / 46.1 /  1.5      5.6 / 40.8 /  1.2      5.6 / 66.4 /  1.7
+  calm 0, light back, light through the rims    10.0 / 76.5 /  1.7      5.6 / 63.6 /  1.0      5.6 / 54.5 /  0.7      5.6 / 80.5 /  0.9
+  the same, only half the light brought back    17.9 /109.2 /  1.4      5.8 / 91.2 /  1.0      5.6 / 79.0 /  0.8      7.3 /101.9 /  1.1
+
+CLOUD 3: 0.60, 0.50, 0.45, 0.42 of its size off (the last by the star). Darkest fifth / brightest fifth / fine edges
+  today's page                                  10.1 / 71.4 /  5.7      6.1 / 66.2 /  3.5      5.9 / 63.3 /  1.7      5.6 / 69.3 /  1.4
+  calm 0.5 (built now)                           6.0 / 53.4 /  2.1      5.6 / 39.4 /  0.8      5.6 / 39.7 /  1.3      5.6 / 48.6 /  1.9
+  calm 0, light brought back                     5.6 / 54.0 /  2.1      5.6 / 39.3 /  0.8      5.6 / 39.8 /  1.3      5.6 / 48.7 /  1.9
+  calm 0.25, light brought back                  5.7 / 53.7 /  2.1      5.6 / 39.3 /  0.8      5.6 / 39.8 /  1.3      5.6 / 48.7 /  1.9
+  calm 0, half that light                        5.6 / 52.4 /  2.1      5.6 / 38.8 /  0.8      5.6 / 39.4 /  1.3      5.6 / 48.2 /  1.9
+  calm 0, light back, light through the rims     5.9 / 59.5 /  0.9      6.0 / 41.2 /  0.2      5.6 / 37.9 /  0.3      5.7 / 45.9 /  0.5
+  the same, only half the light brought back     7.0 / 66.9 /  0.9      6.5 / 44.9 /  0.2      6.0 / 40.9 /  0.3      6.2 / 48.9 /  0.5

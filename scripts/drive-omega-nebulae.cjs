@@ -4,7 +4,7 @@
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70] [--cycle 425: the same moment of the same cycle again] [--find 2: how many great clouds to look at]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70] [--cycle 425: the same moment of the same cycle again] [--find 2: how many great clouds to look at] [--in: and right into one] [--address nebulae=1: what the page's address asks for]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,6 +27,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => { const real = Date.now.bind(Date); Date.now = () => real() + by; };
 let clockBy = 0;
 S.CYCLICAL_CLOCK.now = () => Date.now() + clockBy;
+/** What the address asks for: with `nebulae=1` the clouds are met from near, without it they are not. */
+const ASKED = arg('--address', '');
 let bad = 0;
 const say = (right, text) => { if (!right) bad += 1; console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`); };
 /** The ordinary spirals in the middle of their lives at `f` of the cycle, there to be rolled into. */
@@ -64,7 +66,7 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
   /** The page as it is, and (`alone`) the sky by itself. */
   const shot = async (name, alone = false) => { await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); if (alone) { const t = await page.addStyleTag({ content: 'body * { visibility: hidden !important; } .backdrop-canvas { visibility: visible !important; }' }); await page.screenshot({ path: path.join(SHOTS, `${name}-alone.png`) }); await t.evaluate((e) => e.remove()); } console.log(`       picture: ${name}.png`); };
   const words = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
-  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${BASE}/forum${ASKED === '' ? '' : `?${ASKED}`}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
@@ -90,6 +92,7 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
   await page.evaluate(() => { window.__gap = 0; });
   let v = null;
   for (let k = 0; k < 120 && !(v?.bytes > 0); k += 1) { v = await seen(); await sleep(30); }
+  say(v?.met === /(^|&)nebulae=1(&|$)/.test(ASKED), `the clouds from near are ${v?.met ? 'on' : 'off'}, with ${ASKED === '' ? 'nothing in the address' : `?${ASKED}`}`);
   say(v?.bytes > 0, `the clouds come: ${v?.clouds} of them, the first there within ${((Date.now() - t0) / 1000).toFixed(1)} s of the galaxy`);
   for (let k = 0; k < 200 && v?.waited > 0; k += 1) { v = await seen(); await sleep(100); }
   say(v?.waited === 0, `every one on the screen has its picture ${((Date.now() - t0) / 1000).toFixed(1)} s after`);
@@ -124,6 +127,27 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
     console.log(`       star ${k + 1}: ${JSON.stringify(v)}`);
     await shot(`2-cloud-${found}`, true);
     best = Math.max(best, v?.cells ?? 0);
+  }
+  // (`--in`: and right into one: on from star to star till one stands deep in a cloud; then left alone till the sky round it is there, and, where that is switched on (`nebula/live.ts` MET), open.)
+  if (process.argv.includes('--in')) {
+    let deep = null;
+    for (let k = 0; k < 40 && deep === null; k += 1) {
+      await press('next');
+      await sleep(4500);
+      await page.mouse.move(WIDE / 2, TALL / 2);
+      for (let n = 0; n < 5; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }
+      await sleep(1500);
+      v = await seen();
+      if (v?.within > 0 && v.most?.off < 0.7) deep = v;
+    }
+    const t1 = Date.now();
+    for (let k = 0; k < 90 && deep !== null && !(v?.open === true); k += 1) { await sleep(500); v = await seen(); }
+    say(deep !== null, `right in a cloud: ${v?.most?.off?.toFixed(2)} of its size from its middle, the sky round you ${v?.sky ? 'up' : 'not up'}, ${v?.open ? `open ${((Date.now() - t1) / 1000).toFixed(0)} s after, with ${v.grains} grains and wisps` : 'kept whole'}`);
+    await sleep(8000);
+    await shot('4-within', true);
+    await page.mouse.move(WIDE / 2, TALL * 0.45); await page.mouse.down(); await page.mouse.move(WIDE / 2 - 260, TALL * 0.45, { steps: 12 }); await page.mouse.up();
+    await sleep(3000);
+    await shot('5-within-turned', true);
   }
   say(best > 2000, `a great cloud in view: ${best} cells looked up`);
   const age = v?.most?.age, looks = v?.looks;
