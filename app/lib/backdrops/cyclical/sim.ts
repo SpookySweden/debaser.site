@@ -7,6 +7,7 @@ import { TORN } from './torn';
 import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held as TornHeld } from './torn-live';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
+import { SHARED, newId, refused } from '../shared-universe/deeds';
 import { EVEN_WHEEL, glide, glideEnds, glideSeen } from '../even-wheel';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
@@ -27,13 +28,13 @@ import { nearerAt, slidAt } from './ending';
 import { blown, drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand, paintRecords } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
-import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
+import { mapSpread, seenAt, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, luck, ONE_HOLE } from './one-hole';
 import { heldOf, holds, layHeld, ownAt, TILE, type Held } from './one-hole-deep';
 import { seeRings } from './ring-inks';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, pulseOutward, drawDropped, droppedAt, fallingAt, gatherBehind, addBehind, giveWay, givingWay, glassesInto, layBehinds, shownNow, type Behinds, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeMs, universeTime } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, realNow, STILL_FROM, universeMs, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, LATTICES, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
@@ -69,7 +70,7 @@ export { DISC, discOf } from './rim-look';
  * own time is laid over it (`./sandbox.ts`), and the realm's pulse stays on it whatever SANDBOX does. `perf`: what AUTO's ladder
  * times a frame with.
  */
-export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: (): number => Date.now() };
+export const CYCLICAL_CLOCK = { now: (): number => universeMs(CYCLICAL_CLOCK.real()), perf: (): number => performance.now(), /** The real clock itself (THE SHARED PACE: the universe's `now` may run slower). */ real: realNow };
 
 /**
  * The camera on the cosmos (SPEC-starfield-3, push 1): the middle of the screen in universe units, and the zoom (1: the whole
@@ -117,7 +118,7 @@ export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: numbe
 export const POKE = { fade: 180_000, most: 96, gap: 0.004, reach: 3, burn: 0.6, holeMass: 0.3, holeGrow: 0.02 };
 export const HEAT_W = 128;
 export const HEAT_H = 64;
-export type Poke = { kind: 'friction' | 'hole'; x: number; y: number; at: number };
+export type Poke = { kind: 'friction' | 'hole'; x: number; y: number; at: number; /** ONE SHARED UNIVERSE (`shared-universe/deeds.ts`): which hole of everybody's it is. */ id?: string };
 
 /** How much of a poke is left at this age (1 new, 0 gone), eased. */
 export function pokeFade(age: number): number {
@@ -2457,7 +2458,9 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     off: (i) => {
       if (pairs === null || pairs.flags[i] === 0) return null;
       const at = pairPlace(state, i, deep);
-      return at === null ? null : { x: at.x - (rails.matterX[i] * view.s - view.ox), y: at.y - (rails.matterY[i] * view.s - view.oy) };
+      if (at === null) return null;
+      const own = seenAt(rails, i);
+      return { x: at.x - (own.x * view.s - view.ox), y: at.y - (own.y * view.s - view.oy) };
     },
     disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
@@ -2939,6 +2942,30 @@ function stir(root: Root, view: View, x: number, y: number, real: number, force 
   addPoke(root, { kind: 'friction', x: at.x, y: at.y, at: real });
 }
 
+/** ONE SHARED UNIVERSE: everybody's holes among this page's own pokes, each at its moment of the universe; and the one just dropped here on its way to SERVER, once the press was no drag. */
+const LAID = new WeakMap<Root, number>();
+function laySharedHoles(root: Root): void {
+  if (SHARED.held !== null) {
+    const held = root.pokes.find((p) => p.id === SHARED.held);
+    // (A drag took it back: it was never dropped.)
+    if (held === undefined) refused(SHARED.held);
+    if (held === undefined || root.drag?.poke !== held) {
+      const hole = SHARED.waiting.find((h) => h.id === SHARED.held);
+      if (hole !== undefined) SHARED.out.push(hole);
+      SHARED.held = null;
+    }
+  }
+  if (LAID.get(root) === SHARED.seen) return;
+  LAID.set(root, SHARED.seen);
+  const had = new Map(root.pokes.filter((p) => p.id !== undefined).map((p) => [p.id, p]));
+  root.pokes = root.pokes.filter((p) => p.id === undefined);
+  for (const hole of [...SHARED.holes, ...SHARED.waiting]) {
+    const poke = had.get(hole.id) ?? { kind: 'hole' as const, x: hole.x, y: hole.y, at: 0, id: hole.id };
+    poke.at = universeMs(hole.at);
+    root.pokes.push(poke);
+  }
+}
+
 /** The stirring's heat laid on its grid again (it fades as the pokes do), and the pokes that have faded let go. */
 function heatUp(root: Root, real: number): void {
   root.pokes = root.pokes.filter((p) => real - p.at < POKE.fade);
@@ -3250,6 +3277,7 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
   }
   if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
   else easeCam(root);
+  if (SHARED.on) laySharedHoles(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
@@ -3504,7 +3532,14 @@ function pressNow(state: CyclicalState, x: number, y: number, values: Values, en
     if (values.showing === true) return; // (SHOW VIEW: a press drops no hole.)
     const at = cellToUniverse(lowView(env.w, env.h, view), x, y);
     const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };
-    addPoke(root, poke);
+    // (ONE SHARED UNIVERSE: it goes to everybody, once the hand has let go of it; not from a clock of one's own.)
+    if (SHARED.on && !root.sandbox.on && !root.sandbox.clock.own) {
+      poke.id = newId(Math.random);
+      SHARED.waiting.push({ id: poke.id, x: poke.x, y: poke.y, at: CYCLICAL_CLOCK.real() });
+      SHARED.mine.add(poke.id);
+      SHARED.held = poke.id;
+      root.pokes.push(poke);
+    } else addPoke(root, poke);
     if (root.drag !== null) root.drag.poke = poke;
   } else if (mode === 'friction') stir(root, view, x, y, real, true);
 }
@@ -3742,7 +3777,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const age = real - poke.at;
     const mass = pokeMass(age);
     if (!(mass > 0)) continue;
-    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
+    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5) return `BLACK HOLE · ${poke.id === undefined || SHARED.mine.has(poke.id) ? 'YOURS' : 'DROPPED BY ANOTHER HAND'} · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
   }
   let best = -1;
   let bestD = Infinity;

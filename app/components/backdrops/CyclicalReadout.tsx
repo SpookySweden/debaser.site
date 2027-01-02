@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { NO_MEASURE, actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, universeMs } from '../../lib/backdrops/cyclical/cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, realNow, universeMs } from '../../lib/backdrops/cyclical/cycle';
 import { PACE, paceWords, speedAt, yearsRate } from '../../lib/backdrops/starfieldplus/shared-pace';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { oldestLine } from '../../lib/backdrops/cyclical/light-words';
@@ -164,7 +164,7 @@ export default function CyclicalReadout() {
     }
     const tick = () => {
       // (Motion off: the moment of the still picture on the screen, and again as the next one is drawn.)
-      const clock = pictureAt() ?? Date.now();
+      const clock = pictureAt() ?? realNow();
       // (THE SHARED PACE: the universe's moment may run slower than the clock; why, and how fast it goes.)
       const at = universeMs(clock);
       const since = (clock - CYCLE_EPOCH) / 1000;
