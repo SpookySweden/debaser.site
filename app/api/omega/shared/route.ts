@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { CYCLE_EPOCH } from '../../../lib/backdrops/cyclical/cycle';
 import type { Ask } from '../../../lib/backdrops/shared-universe/deeds';
-import { newKeeper, newsOf, take, tick, type Keeper } from '../../../lib/backdrops/shared-universe/keeper';
+import { keep, readKept } from '../../../lib/backdrops/shared-universe/kept';
+import { newsOf, take, tick, type Keeper } from '../../../lib/backdrops/shared-universe/keeper';
 import { clientAddress, makeRateLimiter } from '../../../lib/web/search/rate-limit';
 
 /**
@@ -14,18 +15,18 @@ import { clientAddress, makeRateLimiter } from '../../../lib/web/search/rate-lim
  *   POST /api/omega/shared  { hole?: { id, x, y }, work?: 'world' | 'storm' | 'deed' | '' }
  *                                   -> 200 { ok: true } or { ok: false, why, wait }; 400 for anything else; 429 past 60 a minute from one address
  *
- * The list is in this process's memory alone: no table, and nothing of who did what is ever said or written down.
+ * The list is in this process's memory, and what stands of it in one small file over a restart (`kept.ts`): no table, and who did what is never said or written down.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const [BREATH, MOST, MOST_EACH] = [15_000, 400, 6];
 type Ear = { who: string; heard: number; say: (text: string) => void };
-type House = { keeper: Keeper; ears: Set<Ear>; here: number; beat: ReturnType<typeof setInterval> | null; breathed: number };
+type House = { keeper: Keeper; ears: Set<Ear>; here: number; beat: ReturnType<typeof setInterval> | null; breathed: number; /** What is to be written down, and when it last was. */ fresh: boolean; wrote: number };
 // (Kept on the process, not in the file: a page of the site built by itself has a copy of its own of every file.)
 const held = globalThis as { __sharedUniverse?: House };
-const house = (): House => (held.__sharedUniverse ??= { keeper: newKeeper(randomUUID().slice(0, 8)), ears: new Set(), here: 0, beat: null, breathed: 0 });
 const realNow = (): number => (Date.now() - CYCLE_EPOCH) / 1000;
+const house = (): House => (held.__sharedUniverse ??= { keeper: readKept(randomUUID().slice(0, 8), realNow()), ears: new Set(), here: 0, beat: null, breathed: 0, fresh: false, wrote: 0 });
 const perMinute = makeRateLimiter(60, 60_000);
 const HEADERS = { 'Cache-Control': 'no-store, no-transform', 'X-Content-Type-Options': 'nosniff' };
 const answer = (status: number, body: unknown): Response => Response.json(body, { status, headers: HEADERS });
@@ -40,12 +41,18 @@ function tell(h: House, real: number): void {
 /** Once a second while anybody listens: what has run out, and who came or went. */
 function beat(h: House): void {
   const real = realNow();
-  if (tick(h.keeper, real) || h.here !== h.ears.size) tell(h, real);
+  const turned = tick(h.keeper, real);
+  if (turned || h.here !== h.ears.size) tell(h, real);
+  h.fresh ||= turned;
+  if (h.fresh && Date.now() - h.wrote > 5000) {
+    [h.fresh, h.wrote] = [false, Date.now()];
+    keep(h.keeper);
+  }
   if (Date.now() - h.breathed > BREATH) {
     h.breathed = Date.now();
     for (const ear of h.ears) ear.say(':\n\n');
   }
-  if (h.ears.size === 0 && h.keeper.work.size === 0 && h.beat !== null) {
+  if (h.ears.size === 0 && h.keeper.work.size === 0 && !h.fresh && h.beat !== null) {
     clearInterval(h.beat);
     h.beat = null;
   }
@@ -117,6 +124,7 @@ export async function POST(request: Request): Promise<Response> {
   const h = house(), real = realNow();
   const said = take(h.keeper, who, ask, real);
   if (said.ok) {
+    h.fresh = true;
     h.beat ??= setInterval(() => beat(h), 1000);
     tell(h, real);
   }

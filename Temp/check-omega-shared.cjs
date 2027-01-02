@@ -19,11 +19,12 @@ const PLANTS = {
   'a change told as it begins': ['two', U + 'keeper.ts', 'LEAD = 0.5;', 'LEAD = -1.5;'],
   'a place outside the web': ['keeper', U + 'keeper.ts', '!(hole.x >= 0 && hole.x < W)', 'false'],
   'a drag drops one too': ['hand', 'backdrops/cyclical/sim.ts', 'if (held === undefined) refused(SHARED.held);', ''],
+  'the names written down': ['keeper', U + 'kept.ts', 'k.holes.map(({ id, at, x, y }) => ({ id, at, x, y }))', 'k.holes'],
   'sent without the address': ['off', 'backdrops/cyclical/sim.ts', 'if (SHARED.on && !root.sandbox.on && !root.sandbox.clock.own) {', 'if (!root.sandbox.on && !root.sandbox.clock.own) {'],
   'the others\' holes are mine': ['hand', 'backdrops/cyclical/sim.ts', 'poke.id === undefined || SHARED.mine.has(poke.id)', 'true'],
 };
 /** The sky's files, and the keeper's beside them. */
-function build(out) { P1.build(out); const code = ts.transpileModule(P1.text(U + 'keeper.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText; fs.writeFileSync(path.join(out, U + 'keeper.js'), code); }
+function build(out) { P1.build(out); for (const f of ['keeper', 'kept']) fs.writeFileSync(path.join(out, U + f + '.js'), ts.transpileModule(P1.text(U + f + '.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText); }
 /** One reader's page with the address (or without). Each has files, and so a list, of its own. */
 function page(dir, on = true) {
   const p = P1.open(dir, on), need = (f) => require(path.join(dir, 'backdrops', f)), [Q, C, K, D, O] = ['starfieldplus/shared-pace.js', 'cyclical/cycle.js', 'cyclical/sim.js', 'shared-universe/deeds.js', 'cyclical/one-hole-switch.js'].map(need);
@@ -44,6 +45,7 @@ function part(name, dir) {
     ok(KE.take(k, 'bob', { work: 'god' }, t).why === 'bad', 'refused: work that is none');
     t = 2.4e6; const k2 = KE.newKeeper('b'), put = (who, n) => KE.take(k2, who, { hole: { id: id(n), x: 0.3, y: 0.3 } }, t); put('ann', 1); ok(put('ann', 2).why === 'soon', 'one in five seconds'); t += 5; put('ann', 2); t += 5; put('ann', 3); t += 5; const fourth = put('ann', 4); ok(fourth.why === 'yours' && fourth.wait > 60, `the fourth of one person waits ${fourth.wait} s`);
     for (let n = 5; n < 14; n += 1) put(`p${n}`, n); ok(k2.holes.length === 12 && put('zoe', 20).why === 'full', 'twelve for all, the thirteenth waits'); ok(JSON.stringify(KE.newsOf(k2, t, 3)).includes('ann') === false && JSON.stringify(KE.newsOf(k2, t, 3)).length < 4000, `what is told names nobody, and is ${JSON.stringify(KE.newsOf(k2, t, 3)).length} letters with twelve holes`);
+    const KP = require(path.join(dir, U + 'kept.js')), text = KP.textOf(k2), again = KP.keeperFrom(text, 'z', t + 30); ok(!/ann|p5|who/.test(text) && JSON.stringify(KE.newsOf(again, t, 1).holes) === JSON.stringify(KE.newsOf(k2, t, 1).holes) && JSON.stringify(again.turns) === JSON.stringify(k2.turns), 'written down and read again after a restart: the same holes and the same pace, and nobody\'s name'); ok([null, '{', text.replace('"x":0.3', '"x":3'), text.replace('"rails":', '"rial":')].every((bad) => KP.keeperFrom(bad, 'z', t).holes.length === 0) && KP.keeperFrom(text, 'z', t + 9000).turns.length === 0, 'half a file, an odd one or an old one: an empty list');
     let over = 0; for (let s = 0; s < 900 && k2.holes.length > 0; s += 1) { t += 1; KE.tick(k2, t); over = s; } ok(k2.holes.length === 0 && over > 180 && over < 700, `all are over after ${over} s, and the universe runs quick again: ${k2.turns.at(-1).to}`); ok(D0.HOLE_LIVES * 1000 === require(path.join(dir, 'backdrops/cyclical/sim.js')).POKE.fade, 'as long as a hole of one\'s own lives');
   }
   if (name === 'purse') {
