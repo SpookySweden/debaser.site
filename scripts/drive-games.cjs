@@ -535,6 +535,13 @@ const parts = {
       await page.keyboard.press('Escape');
       await sleep(400);
       say(!(await look(page)).settings && (await page.evaluate(() => document.querySelector(':is([data-bars-foot], [data-foot-strip]) [aria-expanded="true"][aria-haspopup]') === null)), 'ESC shuts that list, and nothing else');
+      // Opened a second time it shuts a second time.
+      await bar(page);
+      await page.locator(keys).filter({ visible: true }).first().click({ timeout: 6000 });
+      await sleep(400);
+      await page.keyboard.press('Escape');
+      await sleep(600);
+      say(!(await look(page)).settings && (await page.locator(':is([data-bars-foot], [data-foot-strip]) [aria-expanded="true"][aria-haspopup]').count()) === 0, 'and the same a second time');
     }
     // OPTIONS opens a window over the page: it must not stand there unseen.
     await bar(page);

@@ -717,11 +717,12 @@ html[data-game-away] .dock-hide {
   visibility: hidden;
 }
 
-/* The line of keys as a game begins, in the lower part of the screen: the browser's own line about ESC stands at the top. */
+/* The line of keys as a game begins, in the lower part of the screen, clear of the dock and the bar when they rise: the browser's own line
+   about ESC stands at the top. */
 .game-line {
   position: fixed;
   left: 50%;
-  bottom: 18vh;
+  bottom: 28vh;
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - var(--spacing) * 8);

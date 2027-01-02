@@ -62,20 +62,20 @@ export function smallThingOpen(target: EventTarget | null): boolean {
   return pressed || MODES.some((mode) => document.documentElement.hasAttribute(mode)) || ownUse(target) || openNow().length > 0;
 }
 
-/** The key pressed for a list last time: pressed once without the list shutting, it is not pressed again for the same one. */
-let pressedFor: Element | null = null;
+/** A key pressed for its list without the list shutting: it is not pressed for it again. */
+let stuck: Element | null = null;
+const SHUT_BY_MS = 250;
 /**
  * Shuts the list or menu that is open by its own key, for one that hears ESC only while the keyboard is in it (a song's options on the
  * player bar). False: there is none, or its key did not shut it.
  */
 export function shutOpenList(): boolean {
   const key = [...document.querySelectorAll<HTMLElement>('[aria-expanded="true"]:is([aria-haspopup="menu"], [aria-haspopup="listbox"], [aria-haspopup="true"])')].findLast(inSight);
-  if (key === undefined || key === pressedFor) {
-    pressedFor = null;
-    return false;
-  }
+  if (key === undefined || key === stuck) return false;
   key.click();
-  pressedFor = key;
+  window.setTimeout(() => {
+    stuck = key.getAttribute('aria-expanded') === 'true' ? key : null;
+  }, SHUT_BY_MS);
   return true;
 }
 
