@@ -31,14 +31,14 @@ function places(git) {
 const STALE_MS = 10 * 60_000;
 
 /*
- * A NEW PLACE'S LIMIT CLIMBS (2027-01-02, counted job by job: 5 computers at once, then one more every ten minutes). So its
- * limit of the moment is the most seen running there in the last hour, never under the 5 it began with, and it is sent
- * at most that plus 2: it stays full, so that it climbs, and nobody stands in its line for half an hour.
- * WHAT WAS SEEN IS KEPT BETWEEN SENDERS and is good for 90 seconds: reading the jobs of every run of the last ten minutes
- * at each send used up the account's 5,000 GitHub requests an hour, the same day.
+ * A RUN GOES WHERE COMPUTERS ARE FREE NOW (2027-01-02, the coordinator: all three places give their full number, and 13 jobs
+ * stood in line at one while 16 computers sat free at the other two). Every place is read, this repository too.
+ * WHAT WAS SEEN IS KEPT BETWEEN SENDERS and is good for two minutes: reading every run's jobs at every send used up the
+ * account's 5,000 GitHub requests an hour, the same day.
  */
-const FIRST_LIMIT = 5;
-const FRESH_MS = 90_000;
+const FRESH_MS = 120_000;
+/** One run has at most this many computers at once (max-parallel in the workflow). */
+const PER_RUN = 16;
 const SEEN_MS = 60 * 60_000;
 
 /**
@@ -72,9 +72,6 @@ async function loadAt(ask, now = Date.now, seen = []) {
   return told();
 }
 
-/** The most jobs a further place is given at a time: never more than the plan's own. */
-const capOf = (place) => Math.min(place.limit, Math.max(FIRST_LIMIT, place.load.peak) + 2);
-
 /**
  * How many JOBS run there now (many asks: for counting by hand, `fleet.cjs --count`). Null when it cannot be told.
  * Runs GitHub calls "queued" are looked into as well: one may have jobs running while others wait (2027-01-02: counted
@@ -97,14 +94,24 @@ async function jobsRunning(ask) {
 }
 
 /**
- * Which place gets a run of `need` jobs. `found`: [{ ...place, load }], this repository first. A further place takes it
- * while it fits under its limit of the moment and nothing there has stood over ten minutes: the one with most room. Else
- * it stays here. One that could not be asked is not chosen.
+ * Where a run of `need` jobs goes: [{ place, count }], one place or two. `found`: [{ ...place, load }], this repository
+ * first. The place with most free takes it whole; a run larger than that is shared with the next, each by what it has free.
+ * With nothing free anywhere: the shortest line for its size. A place that could not be asked, or where something has
+ * stood over ten minutes, gets nothing; with none left it stays here.
  */
-function choose(found, need) {
-  const room = (p) => capOf(p) - p.load.jobs - need;
-  const fits = found.slice(1).filter((p) => p.load && !p.load.stale && room(p) >= 0);
-  return fits.length ? fits.reduce((best, p) => (room(p) > room(best) ? p : best)) : found[0];
+function share(found, need) {
+  const open = found.filter((p) => p.load && !p.load.stale).map((p) => ({ p, free: Math.max(0, Math.min(PER_RUN, p.limit - p.load.jobs)) }));
+  if (!open.length) return [{ place: found[0], count: need }];
+  open.sort((a, b) => b.free - a.free);
+  const [a, b] = open;
+  if (need <= a.free) return [{ place: a.p, count: need }];
+  if (b && b.free >= 2 && need >= 4) {
+    const first = Math.min(need - 2, Math.max(2, Math.round((need * a.free) / (a.free + b.free))));
+    return [{ place: a.p, count: first }, { place: b.p, count: need - first }];
+  }
+  if (a.free > 0) return [{ place: a.p, count: need }];
+  const line = (x) => x.p.load.jobs / x.p.limit;
+  return [{ place: open.reduce((best, x) => (line(x) < line(best) ? x : best)).p, count: need }];
 }
 
-module.exports = { FIRST_LIMIT, LIMITS, SPARE_REMOTES, capOf, choose, jobsRunning, loadAt, places, repoOf };
+module.exports = { LIMITS, PER_RUN, SPARE_REMOTES, jobsRunning, loadAt, places, repoOf, share };

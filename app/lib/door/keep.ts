@@ -35,7 +35,7 @@ export function meOf(profile: PublicProfile, name: string): Me {
 
 const KINDS = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 /** The picture itself, to keep here. One from GIPHY stays where it is, as in the chats: its makers ask for that. */
-async function copyOf(picture: Picture): Promise<File | null> {
+export async function copyOf(picture: Picture): Promise<File | null> {
   if (chatImageUrl(picture.src) !== null) return null;
   const answer = await fetch(picture.src, { signal: AbortSignal.timeout(20000) }).catch(() => null);
   const body = answer?.ok === true ? await answer.blob() : null;
