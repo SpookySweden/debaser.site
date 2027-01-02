@@ -4,8 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { DiscHomeContext } from '../../../disc/DiscFoot';
 
-/** The one line that gives the room as it is laid out here (RoomSeat.tsx) to everybody with a phone; `false` keeps it to `?try=b`. */
-const FOR_ALL: boolean = false;
+/** The way back is this one line: `false` gives everybody the older layout of a room again, and keeps this one (RoomSeat.tsx) to `?try=b`. */
+const FOR_ALL: boolean = true;
 
 /** Which room this tab asked for (`?try=a|b`, kept for the tab; `?try=off` ends it). MEDIA's sketches keep theirs under another name. */
 export type RoomAsked = 'a' | 'b';
