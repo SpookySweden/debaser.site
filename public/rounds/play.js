@@ -447,7 +447,7 @@ async function beginFar(side, passes) {
 }
 
 try {
-  const answer = await fetch('/rounds/rounds.wasm');
+  const answer = await fetch(`/rounds/rounds.wasm${new URL(import.meta.url).search}`);
   if (!answer.ok) throw new Error(`the game's file: ${answer.status}`);
   game = (await WebAssembly.instantiate(await answer.arrayBuffer())).instance.exports;
   const asked = new URLSearchParams(location.search);
