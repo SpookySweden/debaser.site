@@ -248,7 +248,7 @@ const sheet = (page, x = 0.5, y = 0.5) =>
       const frame = document.querySelector('[data-floating-player] :is(iframe, video)') ?? document.querySelector('[data-room-picture] [data-watch-video]');
       const outer = document.querySelector('[data-video-notes-sheet]');
       const four = (each) => { const r = each.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
-      if (outer === null || outer.style.visibility === 'hidden') return null;
+      if (outer === null || outer.style.visibility === 'hidden' || outer.dataset.videoNotesSheet === 'empty') return null;
       const canvas = outer.querySelector('canvas');
       const wide = Math.min(canvas.clientWidth, (canvas.clientHeight * 16) / 9);
       const at = (part, whole, size) => Math.round(((whole - size) / 2 + part * size) * (canvas.width / canvas.clientWidth));
@@ -290,6 +290,7 @@ async function stroke(page, from, to) {
 
 /** Who was touched, pressed and sent back, written down in the page: what a red line of QUICK is explained by. */
 const LOOKOUT = () => {
+  if (window.top !== window) return;
   const seen = (window.__seen = []);
   const name = (each) => (each instanceof Element ? `${each.tagName.toLowerCase()}${[...each.attributes].filter((a) => a.name.startsWith('data-video')).map((a) => `[${a.name}]`).join('')}.${String(each.className).slice(0, 18)}` : 'the page');
   const note = (what) => seen.push({ what, at: Math.round(performance.now()) });
@@ -329,21 +330,22 @@ async function quick(page, what) {
   await told();
   const wrong = [];
   const gaps = [];
-  for (let n = 0; n < QUICK && (await shown()) === 1; n += 1) {
+  for (let n = args.includes('--done-only') ? QUICK : 0; n < QUICK && (await shown()) === 1; n += 1) {
     const from = [[box.width * 0.2, high], [3, high], [30, high - 40], [box.width * 0.9, high], [14, high + 30]][n % 5];
     await hand.tap(draw);
+    await sleep(10);
     await hand.line(from, [n % 5 === 3 ? 30 : box.width * 0.85, high + 10]);
     await sleep(250);
     const times = await page.evaluate(() => ({ click: window.__seen.find((each) => each.what.startsWith('click'))?.at, down: window.__seen.filter((each) => each.what.startsWith('touchstart'))[1]?.at }));
     gaps.push(times.down - times.click);
-    const drawn = await page.locator('[data-video-drawing-done]:not([disabled])').count();
+    const drawn = await page.locator('[data-video-drawing-undo]:not([disabled])').count();
     const log = await told();
     if ((await shown()) !== 1 || drawn !== 1) wrong.push(`stroke ${n + 1} from x ${Math.round(from[0])}: ${(await shown()) === 1 ? 'not drawn' : 'THE FILM IS SHUT'} (${log})`);
     if ((await page.locator('[data-video-drawing-cancel]').count()) === 1) await hand.tap(await hand.middle('[data-video-drawing-cancel]'));
     await sleep(250);
     await told();
   }
-  ok(`QUICK ${what}: ${QUICK} strokes begun right after DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0, `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
+  ok(`QUICK ${what}: ${QUICK} strokes begun right after DRAW, from the left edge too, are all drawn and close nothing`, wrong.length === 0 && gaps.every((each) => each < 50), `begun ${gaps.map((each) => `${each}`).join(', ')} ms after it${wrong.length === 0 ? '' : `; ${wrong.join(' ;; ')}`}`);
   if ((await shown()) !== 1) return;
 
   const drawings = async () => (await mine(page)).notes.filter((each) => each.drawing !== undefined).length;
@@ -353,10 +355,21 @@ async function quick(page, what) {
     await hand.tap(draw);
     await until(async () => (await sheet(page))?.state === 'drawing', 3000);
     const done = await hand.middle('[data-video-drawing-done]');
-    await sleep(n % 2 === 0 ? 60 : 300);
+    await sleep(args.includes('--done-only') ? 500 : n % 2 === 0 ? 60 : 300);
     await told();
-    await hand.line([box.width * 0.2, high - 50], [box.width * 0.8, high + 40]);
-    await hand.tap(done);
+    if (args.includes('--old-finger')) {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+      await touch('touchStart', [[80, high - 50]]);
+      for (let k = 1; k <= 20; k += 1) { await sleep(16); await touch('touchMove', [[80 + 10 * k, high - 50 + 4 * k]]); }
+      await touch('touchEnd', []);
+      await cdp.detach();
+      await sleep(150);
+      await page.locator('[data-video-drawing-done]').tap();
+    } else {
+      await hand.line([box.width * 0.2, high - 50], [box.width * 0.8, high + 40]);
+      await hand.tap(done);
+    }
     const gone = await until(async () => (await page.locator('[data-video-drawing-done]').count()) === 0, 1500);
     const log = await told();
     if (gone !== true) {
@@ -434,6 +447,7 @@ async function pen(page) {
   const small = await until(() => sheet(page), 3000);
   // (The pink line too: the yellow one goes through the middle at any size.)
   const low = await sheet(page, 0.5, 0.9);
+  await clear(page, 'on a narrow screen');
   await shot(page, 'c-smaller');
   ok('DRAW: a press on its note shows it, on the same spot of a picture of another size', small !== null && lies(small) && Math.abs(small.frame[2] - open.frame[2]) > 30 && isYellow(small.ink) && low !== null && isPink(low.ink), `${open.frame[2]} wide, then ${small?.frame[2]}: picture ${small?.frame}, sheet ${small?.canvas}, ${small?.ink} / ${low?.ink}`);
   await page.setViewportSize(size);
@@ -625,8 +639,6 @@ async function run(browser) {
     await press(page.locator('[data-video-notes-open]'));
     await press(page.locator('[data-video-draw]'));
     await until(async () => (await sheet(page))?.state === 'drawing');
-    // (No hand is down within a twentieth of a second, before the browser knows the sheet is not for swiping.)
-    await sleep(500);
     await stroke(page, [0.2, 0.5], [0.8, 0.5]);
     await press(page.locator('[data-video-drawing-done]'));
     const over2 = await until(async () => (await mine(page)).notes.find((each) => each.drawing !== undefined && each.video === filmNote.video));

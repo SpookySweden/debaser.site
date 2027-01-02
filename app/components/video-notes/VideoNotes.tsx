@@ -1,21 +1,26 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { keptAccountOf } from '../../lib/kept/kept';
 import { explain } from '../../lib/ui/explain';
 import { momentOf, notesOf, type Taken } from '../../lib/video-notes/book';
 import { INKS, type Drawing, type Stroke } from '../../lib/video-notes/drawing';
 import { keepNote, keepPutOn, notebook, openNotebook, readAgain, subscribeToNotebook } from '../../lib/video-notes/store';
 import { useAuth } from '../AuthProvider';
+import { atLift } from './at-lift';
 import { NOTE_KEY, NOTE_KEY_MAIN } from './keys';
 import NotesPage, { DrawingKeys, type View } from './NotesPage';
 import type { Draft } from './NoteField';
-import Sheet from './Sheet';
+import Sheet, { type Line } from './Sheet';
 import { useBegun } from './use-begun';
 import { useKeeping } from './use-keeping';
 import { useOnNow, type OnNow } from './use-on-now';
 import { usePassing } from './use-passing';
 import { usePlaces } from './use-places';
+
+/** Longer than a press takes. */
+const READY_MS = 1000;
 
 /** A drawing being made, on the video it was begun on. */
 type Pen = { mark: string; pressed: number | null; goOn: boolean; ink: number; strokes: Stroke[]; shape: number };
@@ -60,6 +65,20 @@ export default function VideoNotes() {
   const more = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLCanvasElement>(null);
+  /** The line still under the hand. */
+  const line = useRef<Line | null>(null);
+  // While a video is on with its keys beside it, a swipe over its picture is not the browser's way back: it shut the film.
+  const beside = begun !== null;
+  useEffect(() => {
+    if (!beside) return;
+    const { style } = document.documentElement;
+    const was = style.overscrollBehaviorX;
+    style.overscrollBehaviorX = 'none';
+    return () => {
+      style.overscrollBehaviorX = was;
+    };
+  }, [beside]);
   usePlaces(keys, more, page, on?.entry.id ?? null, on?.inRoom === true, begun !== null, view !== null);
 
   const open = (next: View) => {
@@ -84,19 +103,34 @@ export default function VideoNotes() {
     const { pressed, ran } = stop(on);
     setDraft({ id: crypto.randomUUID(), video: on.key, title: on.entry.title, pressed, text: '', old: null, goOn: ran ? on.mark : null });
   };
+  /** The sheet takes touches from the moment DRAW is touched, before the finger has left it; for a moment, should it slide off. */
+  const ready = () => {
+    const element = sheet.current;
+    if (element === null) return;
+    element.style.pointerEvents = 'auto';
+    window.setTimeout(() => (element.style.pointerEvents = ''), READY_MS);
+  };
   const draw = () => {
-    if (on === null) return;
-    setView(null);
+    if (on === null || pen !== null) return;
     const { pressed, ran } = stop(on);
-    setPen({ mark: on.mark, pressed, goOn: ran, ink: 0, strokes: [], shape: 1 });
+    line.current = null;
+    // At once, and not when there is time: the hand may be on the picture already.
+    flushSync(() => {
+      setView(null);
+      setPen({ mark: on.mark, pressed, goOn: ran, ink: 0, strokes: [], shape: 1 });
+    });
   };
   const undo = () => setPen((held) => (held === null ? null : { ...held, strokes: held.strokes.slice(0, -1) }));
   const lay = (keep: boolean) => {
     if (on === null || pen === null) return;
-    if (keep) {
+    // (A line the hand has not left yet is a line.)
+    const open = line.current;
+    line.current = null;
+    const strokes = open === null || open.stroke.points.length === 0 ? pen.strokes : [...pen.strokes, open.stroke];
+    if (keep && strokes.length > 0) {
       const seconds = momentOf(pen.pressed, pen.goOn ? on.clock() : null);
       if (seconds !== null) passing.drawnAt(on.mark, seconds);
-      keepNote({ id: crypto.randomUUID(), video: on.key, seconds, text: '', at: Date.now(), drawing: { shape: pen.shape, strokes: pen.strokes } });
+      keepNote({ id: crypto.randomUUID(), video: on.key, seconds, text: '', at: Date.now(), drawing: { shape: open?.shape ?? pen.shape, strokes } });
     }
     setPen(null);
     if (pen.goOn) on.order('play');
@@ -105,8 +139,10 @@ export default function VideoNotes() {
 
   return (
     <>
-      {on === null || (pen === null && shown.length === 0) ? null : (
+      {begun === null || on === null ? null : (
         <Sheet
+          canvasRef={sheet}
+          lineRef={line}
           id={on.entry.id}
           inRoom={on.inRoom}
           shown={shown}
@@ -117,16 +153,16 @@ export default function VideoNotes() {
           onCancel={() => lay(false)}
         />
       )}
-      <div ref={keys} role="group" aria-label="Notes on this video" className="frame fixed z-float flex w-max items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-keys>
+      <div ref={keys} role="group" aria-label="Notes on this video" className="frame fixed z-float flex w-max max-w-full flex-wrap items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-keys>
         {pen === null ? null : (
           <>
-            <button type="button" disabled={pen.strokes.length === 0} onClick={() => lay(true)} className={NOTE_KEY_MAIN} data-video-drawing-done {...explain('Keeps this drawing at its moment of the video.', 'In this browser only. If the video ran before, it goes on.')}>
+            <button type="button" {...atLift(() => lay(true))} className={NOTE_KEY_MAIN} data-video-drawing-done {...explain('Keeps this drawing at its moment of the video; with nothing drawn it only closes the sheet.', 'In this browser only. If the video ran before, it goes on.')}>
               [ DONE ]
             </button>
-            <button type="button" disabled={pen.strokes.length === 0} onClick={undo} className={NOTE_KEY} data-video-drawing-undo {...explain('Takes away the last line you drew.')}>
+            <button type="button" disabled={pen.strokes.length === 0} {...atLift(undo)} className={NOTE_KEY} data-video-drawing-undo {...explain('Takes away the last line you drew.')}>
               [ UNDO ]
             </button>
-            <button type="button" onClick={() => lay(false)} className={NOTE_KEY} data-video-drawing-cancel {...explain('Throws this drawing away and closes the sheet.', 'If the video ran before, it goes on.')}>
+            <button type="button" {...atLift(() => lay(false))} className={NOTE_KEY} data-video-drawing-cancel {...explain('Throws this drawing away and closes the sheet.', 'If the video ran before, it goes on.')}>
               [ CANCEL ]
             </button>
           </>
@@ -136,7 +172,7 @@ export default function VideoNotes() {
             <button type="button" onClick={write} className={NOTE_KEY} data-video-note-new {...explain('Opens a field for a note at this moment of the video.', 'The video waits while you write, where its player can be paused from here.')}>
               [ WRITE ]
             </button>
-            <button type="button" onClick={draw} className={NOTE_KEY} data-video-draw {...explain('Lays a clear sheet over the picture, to draw on with a finger, a pen or the mouse.', 'The video waits meanwhile. The drawing comes back when the video runs over this moment again.')}>
+            <button type="button" onPointerDown={ready} {...atLift(draw)} className={NOTE_KEY} data-video-draw {...explain('Lays a clear sheet over the picture, to draw on with a finger, a pen or the mouse.', 'The video waits meanwhile. The drawing comes back when the video runs over this moment again.')}>
               [ DRAW ]
             </button>
           </>
@@ -155,10 +191,10 @@ export default function VideoNotes() {
         </button>
       </div>
       {pen !== null || (shown.length > 0 && view === null) ? (
-        <div ref={more} role="group" aria-label={pen !== null ? 'Ink' : 'The drawing over the picture'} className="frame fixed z-float flex w-max items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-more>
+        <div ref={more} role="group" aria-label={pen !== null ? 'Ink' : 'The drawing over the picture'} className="frame fixed z-float flex w-max max-w-full flex-wrap items-center gap-1 bg-paper px-1 font-mono text-ink" data-video-notes-more>
           {pen !== null ? (
             INKS.map(({ name, dye }, n) => (
-              <button key={name} type="button" aria-pressed={pen.ink === n} onClick={() => setPen({ ...pen, ink: n })} className={`${NOTE_KEY} flex items-center gap-1 aria-pressed:bg-ink! aria-pressed:text-paper!`} data-video-drawing-ink={n} {...explain(`Draws the next lines in ${name.toLowerCase()}.`)}>
+              <button key={name} type="button" aria-pressed={pen.ink === n} {...atLift(() => setPen({ ...pen, ink: n }))} className={`${NOTE_KEY} flex items-center gap-1 aria-pressed:bg-ink! aria-pressed:text-paper!`} data-video-drawing-ink={n} {...explain(`Draws the next lines in ${name.toLowerCase()}.`)}>
                 <span aria-hidden="true" className="h-6 w-6 border-line border-ink-plate" style={{ background: `var(${dye})` }} />
                 {name}
               </button>
