@@ -33,7 +33,7 @@ import { VEIL } from './nebula/kept';
 import { dustShares, dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
-import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, keepLight, lightKept, newBand, seamAt, skiesOf } from './sky-band';
+import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, keepLight, lightKept, newBand, seamAt, skiesOf, GIVES_WAY } from './sky-band';
 import { dustPassing } from './dust-passing';
 import { dustSpecks } from './dust-specks';
 import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, grainedOf } from './system-dust';
@@ -221,9 +221,9 @@ export function drawLast(f: DrawBodies): void {
     if (banded > 0 && airy > 0) drawBandLight(f, pixels, banded, airy, marks);
     if (nearly('dust')) drawSystemDust(f, pixels, farNow.along * airy, marks);
     // (Nor where the arms' own suns still stand, nor where the galaxy's real ones do: nothing is there twice.)
-    if (nearly('pass')) drawPassing(f, pixels, Math.max(bandNow.seam ** 2, Math.min(1, farNow.along * 5)) * airy * (ARMS.on && kindOf(f) !== 'giant' ? 1 - f.hearth : 1) * (1 - bandNow.real), marks);
-    // (EVERY SPECK A SUN: the painted points give way to the real ones. The soft light of those too many to tell apart, and the dust before it, stay.)
-    if (banded > 0 && airy > 0 && bandNow.real < 1) drawBandSuns(f, pixels, banded * airy * (1 - bandNow.real), marks);
+    if (nearly('pass')) drawPassing(f, pixels, Math.max(bandNow.seam ** 2, Math.min(1, farNow.along * 5)) * airy * (ARMS.on && kindOf(f) !== 'giant' ? 1 - f.hearth : 1) * (GIVES_WAY.passing ? 1 - bandNow.real : 1), marks);
+    const points = GIVES_WAY.bandPoints ? 1 - bandNow.real : 1;
+    if (banded > 0 && airy > 0 && points > 0) drawBandSuns(f, pixels, banded * airy * points, marks);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, POSTS.on ? airy * (1 - f.hearth) : airy, terrainNow === null, clouded ? 1 : farNow.along);

@@ -10,6 +10,11 @@ import { BYTE, HEARTS, type Heart } from './hearth';
 import type { Camera } from './universe';
 
 /** How much of the band is there in the picture drawn last: so much less of the galaxy's old body is drawn (the same suns, twice). */
+/**
+ * EVERY SPECK A SUN (`?suns=1`): which of what is painted on the way in stands back where the galaxy's real suns are. The passing suns do: they are the real ones' own job. The arms' suns and the band's points do not: they are
+ * the light of the many too faint to be told apart, which the real ones do not carry, and with them gone the way was all but black from 18,000 light-years in.
+ */
+export const GIVES_WAY = { armSuns: false as boolean, bandPoints: false as boolean, passing: true as boolean };
 export const bandNow = { share: 0, /** ...and how far one is over the seam: from the galaxy's own drawing (0) into its night sky (1). */ seam: 0, /** The sun that is the one light ahead, before any is one's own by nearness; and how much it is that. */ goal: -1, lit: 0, /** How much of what is painted here the galaxy's real suns stand in for (`?suns=1`; else none). */ real: 0 };
 /** THE SEAM: so far from the sun one goes to (in the galaxy's radii) its sky begins to come, and so near it is whole: some five rolls, over which the galaxy's own drawing goes. (Till then there were four dark rolls.) */
 const SEAM = { from: 0.21, whole: 0.065 };

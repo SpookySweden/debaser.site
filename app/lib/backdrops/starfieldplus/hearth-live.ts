@@ -21,6 +21,7 @@ import { SUNS as SUNS_REAL } from '../cyclical/suns-switch';
 import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
+import { GIVES_WAY } from './sky-band';
 import { SUNS, type ArmsLook } from './arms-seam';
 import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
 import { sunsIn, sunsReady } from './arms-suns';
@@ -722,8 +723,9 @@ function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, uni
   drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, clouds * cloudsNow(camera, unit), ask.ground);
   if (share <= 0) return false;
   if (SUNS.in === null) return false;
-  // (EVERY SPECK A SUN: where the galaxy's real suns are, these give way.)
-  if (real < 1) SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share * (1 - real));
+  // (EVERY SPECK A SUN: whether these give way to the galaxy's real ones, `GIVES_WAY`.)
+  const own = GIVES_WAY.armSuns ? 1 - real : 1;
+  if (own > 0) SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share * own);
   return true;
 }
 // (The two lanes joined: who draws the suns, and who makes them ahead.)

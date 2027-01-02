@@ -2,7 +2,7 @@
  * THE WHOLE WAY IN, roll by roll, from a galaxy whole to one sun, the pointer kept on that sun: what light and colour each roll has, which fall by more than a fifth, what a picture takes, and the five places as pictures.
  * Run: node Temp/galaxies-alive/way.cjs <out folder> --f 0.6 [--sides on,bare,suns,twice] [--kind spiral] [--nth 3] [--w 600 --h 323 --by 4] [--most 52]
  * `--parts`: is every part joined? The same ride with one part taken away at a time, dot for dot, and a line for each.
- * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `twice`: the same with nothing painted giving way.
+ * `on`: the way in (GALAXY ARMS and NEAR WAYS). `bare`: GALAXIES THAT LIVE without them. `suns`: `on` with every speck a sun. `back`: the same with all that is painted giving way.
  */
 'use strict';
 const path = require('node:path'), fs = require('node:fs'), { side, into, png } = require('../hearth/kit.cjs'), { dotBy } = require('./stills.cjs');
@@ -10,10 +10,6 @@ const ROOT = path.join(__dirname, '..', '..'), argv = process.argv.slice(2), opt
 const out = argv[0], f = Number(opt('--f', 0.45)), kind = opt('--kind', 'spiral'), nth = Number(opt('--nth', 3)), [w, h, by, most] = [Number(opt('--w', 600)), Number(opt('--h', 323)), Number(opt('--by', 4)), Number(opt('--most', 52))];
 /** (The five places, by how far off the sun gone to is, in light-years; `whole`: where the galaxy is seven tenths of the picture wide.) */
 const PLACES = [['1-whole', null], ['2-coast', 40000], ['3-between', 12000], ['4-neighbourhood', 4000], ['5-one-sun', 900]];
-const TWICE = [
-  ['starfieldplus/draw-behind.ts', 'bandNow.real = SUNS.on ? crowd : 0;', 'bandNow.real = 0;'],
-  ['starfieldplus/hearth-live.ts', 'const real = SUNS_REAL.on && way.there > 0 ? crowdShare(state, camera, plain) : 0;', 'const real = 0;'],
-];
 fs.mkdirSync(out, { recursive: true });
 
 /** A part, and how it alone is taken away: by its own flag where it has one, else its one call is not made. */
@@ -21,7 +17,7 @@ const HL = 'starfieldplus/hearth-live.ts';
 const PARTS = {
   'arms-clouds': { plant: [HL, '  drawClouds(pixels, w, h, camera,', '  if (w < 0) drawClouds(pixels, w, h, camera,'] },
   'arms-march': { plant: [HL, '      hazeNow(pixels, w, h, seen,', '      if (w < 0) hazeNow(pixels, w, h, seen,'] },
-  'suns': { plant: [HL, 'if (real < 1) SUNS.in(', 'if (real < 0) SUNS.in('] },
+  'suns': { plant: [HL, 'if (own > 0) SUNS.in(', 'if (own < 0) SUNS.in('] },
   'band': { flag: 'band' },
   'light-ahead': { flag: 'light' },
   'dust': { flag: 'dust' },
@@ -34,11 +30,13 @@ if (PARTS_RUN) performance.now = () => (tick += 0.01);
 function ride(which, sunAt) {
   tick = 1000;
   const part = PARTS[which];
-  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: which === 'twice' ? TWICE : part?.plant ? [part.plant] : [] });
+  const me = side(ROOT, { f, hour: 900, w, h, hearth: true, plants: part?.plant ? [part.plant] : [] });
+  // (`back`: all that is painted standing back, to set beside what is kept.)
+  if (which === 'back') Object.assign(me.L('starfieldplus/sky-band.ts').GIVES_WAY, { armSuns: true, bandPoints: true, passing: true });
   if (part?.flag) me.L('starfieldplus/near-ways.ts').NEAR_WAYS[part.flag] = false;
   me.L('cyclical/galaxies-switch.ts').GALAXIES_LIVE.on = true;
   if (which === 'bare') { me.L('starfieldplus/arms.ts').ARMS.way = false; me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = false; }
-  if (which === 'suns' || which === 'twice') me.L('cyclical/suns-switch.ts').SUNS.on = true;
+  if (which === 'suns' || which === 'back') me.L('cyclical/suns-switch.ts').SUNS.on = true;
   // (The band's sky is made on a thread of its own on the page: here in this one, and it answers as late as a real one would.)
   const late = [];
   const BH = me.L('starfieldplus/band-helper.ts'), make = me.L('starfieldplus/band-make.ts').skySteps, field = me.L('cyclical/field.ts').fieldFor;
