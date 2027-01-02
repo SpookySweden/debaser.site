@@ -5,6 +5,7 @@
  *   3 all burn on the same frame: in the first picture of it that shows anything, and at its peak, every ring on the picture is brighter, the tiny ones of the whole map and the large ones near by
  *   4 it is the ring that burns: far from every hole not a cell is another
  *   5 from POINT B on, and for who asks for less motion, there is none
+ *   6 in the middle of it whoever has watched from its beginning and whoever has only just come see one picture (what is kept of the rings is kept unlit)
  * Run: node Temp/check-omega-pulse-rings.cjs [--only 1,3] [--plants]
  */
 'use strict';
@@ -15,7 +16,7 @@ const MAP = 'cyclical/one-hole-map.ts', SIM = 'cyclical/sim.ts';
 const PLANTS = {
   never: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = 0;', '3'],
   stays: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = Math.max(0.1, pulse) * PULSE;', '1'],
-  kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '1'],
+  kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '6'],
   tiny: [MAP, 'const list = pulsedList(dots, a, c, discs, w);', 'const list = dots;', '3'],
   darker: [MAP, 'return brightOf(to) > brightOf(ink) ? to : ink;', 'return mix(ink, 0xff000000, much);', '2'],
   flood: [MAP, '1 - soft((away - out) / out)', '1', '4'],
@@ -119,6 +120,18 @@ const claims = {
     return 'none from POINT B on, none for who asks for less motion';
   },
 };
+claims[6] = () => {
+  let pictures = 0;
+  own.lib('cyclical/deepfield.ts').DEEP.from = Infinity;
+  for (const on of [false, true]) for (const s of SCENES.slice(0, 3)) for (const when of [217, 900]) {
+    const seen = [];
+    for (const times of [[...RISE.filter((ms) => ms < when), ...Array.from({ length: Math.floor((when - 100) / 50) }, (_, n) => 50 * (n + 1) + 7).filter((ms) => ms > 330 && ms < when), when], [when]]) ride(...s, times, (ms, a) => { if (ms === when) seen.push(a.slice()); }, false, [on, false]);
+    const other = seen[0].reduce((sum, p, k) => sum + (p !== seen[1][k] ? 1 : 0), 0);
+    assert.equal(other, 0, `${said(s, when)}${on ? '' : ' (and no pulse: the control)'}: who has watched and who has just come see ${other} cells otherwise`);
+    pictures += 1;
+  }
+  return `${pictures} pictures, with the pulse and without, the same for who has watched and who has just come`;
+};
 if (argv.includes('--plants')) {
   let missed = 0;
   for (const [name, [, , , claim]] of Object.entries(PLANTS)) {
@@ -131,7 +144,7 @@ if (argv.includes('--plants')) {
   process.exit(missed ? 1 : 0);
 }
 let red = 0;
-for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '0,1,2,3,4,5').split(',')) {
+for (const n of (argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : '0,1,2,3,4,5,6').split(',')) {
   try { console.log(`ok  ${n}: ${claims[n]()}`); } catch (e) { red += 1; console.log(`RED ${n}: ${e.code === 'ERR_ASSERTION' ? e.message.split('\n')[0] : `crashed: ${e.stack}`}`); }
 }
 console.log(red ? 'RED' : 'GREEN');
