@@ -48,11 +48,18 @@ const say = (right, text, more = '') => {
 };
 const VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm';
 const BACKDROP = 'debaser.site.backdrop.v3';
+const SOUND = 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3';
+/** Two silent minutes (8 kHz, 8 bit, mono): a song that is still playing when it is looked at. */
+function silence(seconds = 120) {
+  const n = 8000 * seconds, b = Buffer.alloc(44 + n, 128);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  return b;
+}
 
 async function open(browser, { path = '/forum?games=1', backdrop = 'cyclical', ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, ...options });
   await context.addInitScript(
-    ([key, backdrop, video]) => {
+    ([key, backdrop, video, sound]) => {
       if (window !== top) return;
       localStorage.setItem(key, localStorage.getItem(key) ?? backdrop);
       localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'low', cell: 6 }));
@@ -62,13 +69,15 @@ async function open(browser, { path = '/forum?games=1', backdrop = 'cyclical', .
         const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
         localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []), user], sessionUserId: user.id }));
       }
-      const items = JSON.parse(localStorage.getItem('debaser.media.items.v1') ?? '[]').filter((held) => held.id !== 'drive-video');
+      const items = JSON.parse(localStorage.getItem('debaser.media.items.v1') ?? '[]').filter((held) => !/^drive-/.test(held.id));
       items.push({ id: 'drive-video', kind: 'video', bucket: '', path: '', src: video, sha256: 'drive-video', bytes: 1, mime: 'video/webm', length: '0:05', title: 'DRIVE VIDEO', credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
+      items.push({ id: 'drive-sound', kind: 'audio', bucket: '', path: '', src: sound, sha256: 'drive-sound', bytes: 1, mime: 'audio/mpeg', length: '2:00', title: 'DRIVE SONG', credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
       localStorage.setItem('debaser.media.items.v1', JSON.stringify(items));
     },
-    [BACKDROP, backdrop, VIDEO],
+    [BACKDROP, backdrop, VIDEO, SOUND],
   );
   await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
+  await context.route(`${SOUND}*`, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: silence() }));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -494,28 +503,46 @@ const parts = {
   },
 
   async 'bar-list'(browser) {
-    const { page, errors } = await open(browser, { path: '/files?kind=video&games=1', viewport: { width: 1180, height: HEIGHT } });
-    console.log('A SMALL LIST OF THE BAR\'S OWN');
-    await playFilm(page);
+    const { page, errors } = await open(browser, { path: '/files?kind=audio&games=1' });
+    console.log('WHAT THE BAR OPENS FROM INSIDE A GAME');
+    // A song on the bar: its [ ⋯ ] opens a small list over the bar.
+    const send = 'li:has-text("DRIVE SONG") [data-bar-send]';
+    await page.waitForFunction(() => {
+      if ([...document.querySelectorAll('li')].some((row) => row.textContent.includes('DRIVE SONG') && row.querySelector('[data-bar-send]') !== null)) return true;
+      const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
+      (shut.find((button) => button.textContent.includes('DRIVE SONG')) ?? shut.find((button) => button.textContent.includes('[+]')))?.click();
+      return false;
+    }, null, { timeout: 60_000, polling: 800 });
+    await page.locator(send).first().evaluate((key) => key.click());
+    await page.waitForSelector('[data-bar-prompt]', { timeout: 15_000 });
+    await page.locator('[data-bar-prompt] [data-bar-prompt-key="play-now"]').click();
+    await sleep(1500);
     await begin(page, 'cyclical');
     await until(page, 'away');
     await bar(page);
-    const keys = '[data-bars-foot] :is([aria-haspopup="true"], [aria-haspopup="menu"]), [data-foot-strip] :is([aria-haspopup="true"], [aria-haspopup="menu"])';
-    const named = await page.evaluate((keys) => [...document.querySelectorAll(keys)].filter((key) => key.getClientRects().length > 0).map((key) => key.getAttribute('aria-label') ?? key.textContent), keys);
-    if (!say(named.length > 0, `the bar has a key with a small list (${named.join('; ')})`, await page.evaluate(() => [...document.querySelectorAll('[data-bars-foot] button, [data-foot-strip] button')].map((key) => key.textContent.trim() || key.getAttribute('aria-label')).join(' ')))) return;
-    await page.locator(keys).filter({ visible: true }).first().click({ timeout: 6000 });
-    await sleep(500);
-    const box = await page.evaluate(() => {
-      const open = document.querySelector('[aria-expanded="true"][aria-haspopup]');
-      if (open === null) return 'none opened';
-      const list = document.getElementById(open.getAttribute('aria-controls') ?? '') ?? [...document.body.children].findLast((each) => each.classList.contains('z-popout') && each.getClientRects().length > 0) ?? open.parentElement.querySelector('[role="menu"]');
-      return list == null ? 'no list' : getComputedStyle(list).visibility;
-    });
-    say(box === 'visible', 'the bar\'s own small list is in sight', box);
-    say((await look(page)).away, 'and the site stays out of the way');
-    await page.keyboard.press('Escape');
-    await sleep(400);
-    say(!(await look(page)).settings && (await page.evaluate(() => document.querySelector('[data-bars-foot] [aria-expanded="true"][aria-haspopup], [data-foot-strip] [aria-expanded="true"][aria-haspopup]') === null)), 'ESC shuts that list, and nothing else');
+    const keys = ':is([data-bars-foot], [data-foot-strip]) :is([aria-haspopup="true"], [aria-haspopup="menu"])';
+    if (say((await page.locator(keys).filter({ visible: true }).count()) > 0, 'the bar has a key with a small list', await page.evaluate(() => [...document.querySelectorAll('[data-bars-foot] button, [data-foot-strip] button')].map((key) => key.textContent.trim() || key.getAttribute('aria-label')).join(' ')))) {
+      await page.locator(keys).filter({ visible: true }).first().click({ timeout: 6000 });
+      await sleep(500);
+      const box = await page.evaluate(() => {
+        const open = document.querySelector(':is([data-bars-foot], [data-foot-strip]) [aria-expanded="true"][aria-haspopup]');
+        if (open === null) return 'none opened';
+        const list = [...document.body.children].findLast((each) => each.classList.contains('z-popout') && each.getClientRects().length > 0);
+        return list === undefined ? 'no list' : getComputedStyle(list).visibility;
+      });
+      say(box === 'visible' && (await look(page)).away, 'the bar\'s own small list is in sight, the site stays out of the way', box);
+      await page.screenshot({ path: join(SHOTS, '8-bar-list.png') });
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      say(!(await look(page)).settings && (await page.evaluate(() => document.querySelector(':is([data-bars-foot], [data-foot-strip]) [aria-expanded="true"][aria-haspopup]') === null)), 'ESC shuts that list, and nothing else');
+    }
+    // OPTIONS opens a window over the page: it must not stand there unseen.
+    await bar(page);
+    const before = await page.evaluate(() => document.body.children.length);
+    await page.locator(':is([data-bar-options], [data-stream-bar-options])').filter({ visible: true }).first().click({ timeout: 6000 });
+    await sleep(900);
+    const opened = await page.evaluate((before) => [...document.body.children].slice(before).concat([...document.querySelectorAll('[role="dialog"]')]).filter((each) => each.id !== 'debaser-gate' && each.getClientRects().length > 0).map((each) => getComputedStyle(each).visibility), before);
+    say(opened.length > 0 && opened.every((how) => how === 'visible'), 'what OPTIONS opens is in sight', opened);
     say(errors.length === 0, 'no error on the page', errors.slice(0, 3));
   },
 

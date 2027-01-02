@@ -61,6 +61,11 @@ const say = (right, text, more = '') => { if (!right) bad += 1; console.log(`  $
     await sleep(2500);
     await run("document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal{display:none!important}' })); for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]', '[ SKIP ]']) [...document.querySelectorAll('button')].find((key) => key.textContent.includes(words) && key.getClientRects().length > 0)?.click(); 1");
     await sleep(1200);
+    // (This browser began as a first visitor, and keeps the simple desktop: FULL DESKTOP, as anybody would press it.)
+    await run("document.querySelector('[data-visitor-full]')?.click(); 1");
+    await sleep(1500);
+    await run("[...document.querySelectorAll('button')].find((key) => key.textContent.includes('[ SKIP ]') && key.getClientRects().length > 0)?.click(); 1");
+    await sleep(900);
     /** The middle of something on the page, on the screen. (In full screen the page begins at the screen's corner.) */
     const press = async (key) => {
       const at = await run(`(() => { const el = ${key}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); const bars = outerHeight - innerHeight, side = (outerWidth - innerWidth) / 2; const full = innerHeight === screen.height; return [Math.round((full ? 0 : screenX + side) + b.x + b.width / 2), Math.round((full ? 0 : screenY + bars - side) + b.y + b.height / 2)]; })()`);
