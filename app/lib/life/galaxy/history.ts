@@ -256,8 +256,10 @@ function press(s: State, c: Campaign): void {
   open.sort((p, q) => q.n - p.n || p.way - q.way);
   for (const { way } of open.slice(0, WAR.fronts - c.fronts.length)) {
     const fronts = s.out.wars[c.row].fronts;
-    c.fronts.push({ way, tide: 0, open: fronts.length });
-    fronts.push({ from: s.year, to: Infinity, a: s.realm.ways[way].a, b: s.realm.ways[way].b });
+    // (Out in the dark there is no lane to draw a front on: that fight is told by the suns that fall.)
+    const dark = s.realm.ways[way].kind === DARK;
+    c.fronts.push({ way, tide: 0, open: dark ? -1 : fronts.length });
+    if (!dark) fronts.push({ from: s.year, to: Infinity, a: s.realm.ways[way].a, b: s.realm.ways[way].b });
   }
 }
 

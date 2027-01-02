@@ -391,7 +391,7 @@ export function makeWar(s: State, a: Folk, d: Folk, cause: number, aim: number):
   deed(s, 'war', a, d, cause);
 }
 export function endFront(s: State, c: Campaign, i: number): void {
-  s.out.wars[c.row].fronts[c.fronts[i].open].to = s.year;
+  if (c.fronts[i].open >= 0) s.out.wars[c.row].fronts[c.fronts[i].open].to = s.year;
   c.fronts.splice(i, 1);
 }
 export function endWar(s: State, war: number, cause: number): void {
