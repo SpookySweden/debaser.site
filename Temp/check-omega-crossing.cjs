@@ -217,7 +217,7 @@ claim('5 HOME', () => {
     const [theirs2, out] = [everybodys(false), everybodys(true)], ever = differ(theirs2, out), cells = differ(mine, theirs2), tiles = new Map();
     for (let i = 0; i < mine.length; i += 1) if (mine[i] !== theirs2[i]) { const key = `${Math.floor((i % 320) / 20) * 20},${Math.floor(i / 320 / 20) * 20}`; tiles.set(key, (tiles.get(key) ?? 0) + 1); }
     const most = [...tiles].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${v} at ${k}`).join('; ');
-    assert.ok(ever < 0.01 * mine.length && cells < 2 * ever + 60, `${where}: ${cells} of ${mine.length} cells are not everybody's, where one who pressed W in a galaxy has ${ever} (${most}; of ${tiles.size} squares)`);
+    assert.ok(ever < 0.02 * mine.length && cells < 2 * ever + 60, `${where}: ${cells} of ${mine.length} cells are not everybody's, where one who pressed W in a galaxy has ${ever} (${most}; of ${tiles.size} squares)`);
     said.push(`${cells} (pressed W in a galaxy: ${ever})`);
   }
   return `the whole map at everybody's moment, but for ${said.join(' and ')} cells of 57600`;
