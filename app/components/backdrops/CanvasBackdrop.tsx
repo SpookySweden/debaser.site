@@ -153,7 +153,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       void fetchTables().then(() => void (gone || setTabled(true)));
       return () => void (gone = true);
     }
-    // THE ONE CENTRE, by `?ending=1`: the tab is pinned to a moment just before the turn.
+    // THE ENDING, by `?ending=1` (the new black holes with it): the tab is pinned to a moment just before the turn.
     const byEnding = engine.id === 'cyclical' && endingHere(window.location.search);
     // ANOTHER LINE OF CAUSES, by `?through=1`: the tab is pinned to the start of the universe there is now.
     const byThrough = engine.id === 'cyclical' && throughHere(window.location.search);
