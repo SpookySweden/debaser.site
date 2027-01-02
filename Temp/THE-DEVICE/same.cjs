@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('node:fs');
 const at = process.argv[process.argv.indexOf('--main') + 1];
-const FILES = ['cyclical/dive.ts', 'starfieldplus/draw-behind.ts', 'starfieldplus/state.ts'];
+const FILES = ['cyclical/dive.ts', 'starfieldplus/draw-behind.ts', 'starfieldplus/state.ts', 'starfieldplus/body.ts'];
 const load = require('../SOUP-2/load.cjs');
 const { bench } = require('../OPENING-INSIDE/bench.cjs');
 const ride = (old) => {

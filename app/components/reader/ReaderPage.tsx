@@ -1441,6 +1441,8 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
   const shownFraction = dragging ?? location.fraction;
   const percent = percentOf(shownFraction);
   const ready = phase === 'ready';
+  /** Nothing of ours to read in: the Archive's own viewer, or no copy at all. */
+  const bare = phase === 'viewer' || phase === 'no-free-copy';
 
   const commitDrag = () => {
     // The bar spans the book itself: its end is where a Gutenberg book's licence starts.
@@ -1448,8 +1450,9 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
     setDragging(null);
   };
 
-  const topKey = (name: PanelName, label: string) => (
-    <button type="button" onClick={() => toggle(name)} aria-pressed={panel === name} disabled={!ready} className={panel === name ? PLATE_PRESSED : PLATE} {...explainFrom(PANEL_WORDS[name])}>
+  /** `room`: a book without this key keeps its place on a phone, quiet, where its going would push the book and the other keys up. */
+  const topKey = (name: PanelName, label: string, room = false) => (
+    <button type="button" onClick={() => toggle(name)} aria-pressed={panel === name} disabled={!ready || room} className={room ? `${PLATE} sm:hidden` : panel === name ? PLATE_PRESSED : PLATE} {...explainFrom(PANEL_WORDS[name])}>
       {panel === name ? label : `[ ${label} ]`}
     </button>
   );
@@ -1468,13 +1471,13 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
             {/* The Archive's viewer has its own contents and search: only FOCUS is ours there. Bookmarks belong to a book the
                 site knows (not a reader's own file); highlights to any book with words, your own file and PDFs included
                 (2026-11-13), but not a scan's page pictures. */}
-            {phase !== 'viewer' && phase !== 'choose' && phase !== 'no-free-copy' ? (
+            {phase !== 'choose' ? (
               <>
-                {topKey('contents', 'CONTENTS')}
-                {topKey('search', 'SEARCH')}
-                {own ? null : topKey('bookmarks', `BOOKMARKS${bookmarks.length ? ` ${bookmarks.length}` : ''}`)}
-                {pictures ? null : topKey('highlights', `HIGHLIGHTS${highlights.length ? ` ${highlights.length}` : ''}`)}
-                {topKey('look', 'LOOK')}
+                {topKey('contents', 'CONTENTS', bare)}
+                {topKey('search', 'SEARCH', bare)}
+                {own ? null : topKey('bookmarks', `BOOKMARKS${bookmarks.length ? ` ${bookmarks.length}` : ''}`, bare)}
+                {topKey('highlights', `HIGHLIGHTS${highlights.length ? ` ${highlights.length}` : ''}`, bare || pictures)}
+                {topKey('look', 'LOOK', bare)}
               </>
             ) : null}
             {own && phase !== 'choose' ? ownPicker('[ ANOTHER FILE ]', PLATE) : null}
@@ -1830,9 +1833,10 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
           >
             [ ▶ ]
           </button>
-          <p className="flex w-full min-w-0 flex-wrap justify-between gap-x-2 text-label text-ink-quiet">
-            <span className="min-w-0 truncate">{location.chapter.toUpperCase()}</span>
-            <span data-reader-left>{location.timeLeft}</span>
+          <p className="flex w-full min-w-0 flex-wrap justify-between gap-x-2 text-label text-ink-quiet max-sm:flex-nowrap">
+            {/* (On a phone one line, and its room before there is a chapter to name: the keys above it stand still.) */}
+            <span className="min-w-0 truncate max-sm:min-h-[1lh]">{location.chapter.toUpperCase()}</span>
+            <span className="max-sm:shrink-0" data-reader-left>{location.timeLeft}</span>
           </p>
         </footer>
       ) : null}

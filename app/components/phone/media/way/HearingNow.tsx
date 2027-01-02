@@ -13,25 +13,16 @@ import Sideways, { noMore, type Aside, type Way } from './Sideways';
 import type { Sound } from './sounds';
 
 const NONE: readonly AudioTrack[] = [];
-/** The song after the one that is on, or before it, in the list it was touched in. */
-function songAside(hearing: Hearing, way: Way, then?: (sound: Sound) => void): Aside | null {
-  if (hearing.on === null) return null;
-  const to = hearing.shelf[hearing.shelf.indexOf(hearing.on) + way];
-  if (to === undefined) return noMore(way);
-  return {
-    name: to.title,
-    go: () => {
-      void hearing.press(to, hearing.shelf);
-      then?.(to);
-    },
-  };
+/** What lies to one side of what is on: the very one that NEXT brings, and the end of a song. */
+function besideOn(hearing: Hearing, way: Way): Aside {
+  const name = hearing.beside(way);
+  return name === null ? noMore(way) : { name: name ?? (way === 1 ? 'The next one' : 'The one before'), go: () => hearing.step(way) };
 }
 
 /** What is on, in one line above the foot: pause and the next are always under the thumb, a touch on its name opens it. */
 export function NowLine({ hearing, onOpen }: { hearing: Hearing; onOpen: () => void }) {
   const player = useMusicPlayer();
   const name = useRef<HTMLButtonElement>(null);
-  const aim = (way: Way): Aside => songAside(hearing, way) ?? { name: way === 1 ? 'The next one' : 'The one before', go: way === 1 ? player.next : player.previous };
   if (player.track === undefined) return null;
   const comes = hearing.shelf.find((each) => each.id === hearing.coming);
   return (
@@ -42,16 +33,16 @@ export function NowLine({ hearing, onOpen }: { hearing: Hearing; onOpen: () => v
       <button type="button" onClick={player.toggle} aria-label={player.playing ? 'Pause' : 'Play'} data-explain={player.playing ? 'Pauses what is on. Another touch, and it goes on from there.' : 'Plays on.'}>
         {player.playing ? '❚❚' : '▶'}
       </button>
-      <button type="button" onClick={player.next} aria-label="Next" data-explain="Goes on to the next.">
+      <button type="button" disabled={hearing.beside(1) === null} onClick={() => hearing.step(1)} aria-label="Next" data-explain="Goes on to the next one in the list you see.">
         ▶▶
       </button>
-      <Sideways slides={name} within=".way-now" aim={aim} />
+      <Sideways slides={name} within=".way-now" aim={(way) => besideOn(hearing, way)} />
     </div>
   );
 }
 
 /** What is on, whole: its picture, how far it is, back and forward by half a minute, and every part of a book or a programme. */
-export default function HearingNow({ sound, hearing, onSound }: { /** Gone on to another. */ onSound: (sound: Sound) => void; /** What was touched; null for something put on elsewhere. */ sound: Sound | null; hearing: Hearing }) {
+export default function HearingNow({ sound, hearing }: { /** What was touched; null for something put on elsewhere. */ sound: Sound | null; hearing: Hearing }) {
   const player = useMusicPlayer();
   const [known, setKnown] = useState<{ of: string; parts: AudioTrack[] } | null>(null);
   const parts = known !== null && known.of === sound?.id ? known.parts : NONE;
@@ -75,13 +66,13 @@ export default function HearingNow({ sound, hearing, onSound }: { /** Gone on to
   useLayoutEffect(() => {
     under.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [of]);
-  /** Sideways: a book and a radio show by their parts, songs by the list they were touched in. */
+  /** Sideways: what the player goes on to. What was begun before this visit it has no list of: then by its parts. */
   const aim = (way: Way): Aside | null => {
-    if (sound === null) return { name: way === 1 ? 'The next one' : 'The one before', go: way === 1 ? player.next : player.previous };
+    if (sound === null || (mine && hearing.beside(way) !== undefined)) return besideOn(hearing, way);
     if (!mine) return null;
     const to = parts[hearing.index + way];
     if (to !== undefined) return { name: to.title, go: () => void hearing.press(sound, hearing.shelf, { index: hearing.index + way, at: 0 }) };
-    return (sound.kind === 'song' ? songAside(hearing, way, onSound) : null) ?? noMore(way);
+    return noMore(way);
   };
   return (
     <section className="way-show way-hear" aria-label={`Hearing ${title}`}>
@@ -124,7 +115,7 @@ export default function HearingNow({ sound, hearing, onSound }: { /** Gone on to
             <ol className="way-hear-parts">
               {list.map((each, n) => (
                 <li key={each.id}>
-                  <button type="button" aria-pressed={mine && hearing.index === n} onClick={() => void hearing.press(sound, [], { index: n, at: 0 })} data-explain="Plays this part, and then the ones after it.">
+                  <button type="button" aria-pressed={mine && hearing.index === n} onClick={() => void hearing.press(sound, hearing.shelf, { index: n, at: 0 })} data-explain="Plays this part, and then the ones after it.">
                     <span>{each.title}</span>
                     <i>{each.length === '--:--' ? '' : each.length}</i>
                   </button>

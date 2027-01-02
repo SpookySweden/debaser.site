@@ -35,13 +35,14 @@ setTimeout(() => { console.error('drive-rounds-far: stopped at its 4-minute limi
     pages.push(page);
   };
   // The first one presses the button and sends the link; the second one opens it.
-  await open(0, `${BASE}/arcade/rounds`);
+  // (Plain shapes: two looks at once are too much for a computer without a graphics card.)
+  await open(0, `${BASE}/arcade/rounds?plain`);
   await pages[0].waitForFunction(() => globalThis.ROUNDS, null, { timeout: 60_000 });
   await pages[0].click('#online');
   const link = await pages[0].inputValue('#link');
   ask(`a link to send: ${link.replace(/[0-9a-f]{28}$/, '...')}`, /\/arcade\/rounds\?meet=[0-9a-f]{32}$/.test(link));
   await pages[0].screenshot({ path: `${OUT}/far-link.png` });
-  await open(1, link);
+  await open(1, `${link}&plain`);
   await Promise.all(pages.map((page) => page.waitForFunction(() => globalThis.ROUNDS?.far, null, { timeout: 60_000 })));
   ask('they found each other', true);
   const state = (page) => page.evaluate(() => {

@@ -2,7 +2,8 @@ import { searchText } from '../../../lib/web/search';
 import { cachedFetch } from '../../../lib/web/search/cached-fetch';
 import { clientAddress, makeRateLimiter } from '../../../lib/web/search/rate-limit';
 import { BOOK_SORTS, isBookSort, isPaperDay, isSoundShelf, isSoundSort, MAGAZINE_DECADES, SOUND_SORTS } from '../../../lib/web/shelf';
-import { readShelf, SHELF_PAGES } from '../../../lib/web/shelf-read';
+import { shelfKeep } from '../../../lib/web/shelf-keep';
+import { SHELF_PAGES } from '../../../lib/web/shelf-read';
 
 /**
  * The shelves the phone's MEDIA shows before anybody has searched (lib/web/shelf.ts, shelf-read.ts):
@@ -14,8 +15,8 @@ import { readShelf, SHELF_PAGES } from '../../../lib/web/shelf-read';
  *   GET /api/web/shelf?of=songs|aloud|radio&sort=<jazz|...>    what one hears; with &q=<words> by name or maker instead
  *     -> { items, next, problem }
  *
- * Open to signed-out visitors, like all of MEDIA. The sources' answers rest in the server's day-long cache, so a shelf everybody sees is
- * asked for once a day. Nothing about who asks is sent, kept or logged.
+ * Open to signed-out visitors, like all of MEDIA. The last good answer of a shelf everybody sees is kept and given at once, and
+ * renewed behind it once a day (shelf-keep.ts); a search's rests in the server's day-long cache. Nothing about who asks is sent, kept or logged.
  */
 
 export const runtime = 'nodejs';
@@ -43,5 +44,5 @@ export async function GET(request: Request): Promise<Response> {
     Number.isInteger(page) && page >= 1 && page <= SHELF_PAGES &&
     ((of === 'books' && isBookSort(sort)) || (of === 'day' && isPaperDay(day)) || (of === 'magazines' && MAGAZINE_DECADES.includes(decade)) || (of === 'papers' && words !== '') || (isSoundShelf(of) && (words !== '' || (q === '' && isSoundSort(of, sort)))));
   if (!known) return json({ error: 'There is no such shelf.' }, 400);
-  return json(await readShelf({ of, sort, day, decade, words, page }, { fetch: cachedFetch }), 200);
+  return json(await shelfKeep(cachedFetch).answer({ of, sort, day, decade, words, page }), 200);
 }
