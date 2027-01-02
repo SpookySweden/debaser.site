@@ -40,6 +40,7 @@ export const DEFAULT_VISIBILITY: ProfileVisibility = {
   showOnline: true,
   // On by default, Luke's choice (2026-11-16, SPEC-room-chat-discuss.md): room chat shows on the DISCUSS page of what played.
   roomChatOnDiscuss: true,
+  showNameToVisitors: false,
 };
 
 export function withVisibilityDefaults(visibility: Partial<ProfileVisibility> | undefined): ProfileVisibility {

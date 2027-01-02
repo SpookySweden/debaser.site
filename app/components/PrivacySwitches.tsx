@@ -14,6 +14,7 @@ import {
 import { MADE_KINDS } from '../lib/settings/settings-rules';
 import type { ProfileVisibility } from '../lib/profile/types';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
+import { VISITOR_NAME_KEY } from '../lib/profile/visitor-name';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { RECOMMEND_NOTE } from '../lib/web/recommendations';
 import { explain } from '../lib/ui/explain';
@@ -28,6 +29,7 @@ export const PRIVACY_SWITCHES: { key: keyof ProfileVisibility; label: string; no
   { key: 'showTags', label: 'TAGS', note: 'TAGS PEOPLE GAVE YOU SHOW ON YOUR PROFILE. EACH TAG ALSO HAS ITS OWN SWITCH.' },
   // SPEC-room-chat-discuss.md (Luke, 2026-11-16): on by default.
   { key: 'roomChatOnDiscuss', label: 'MY ROOM CHAT ON DISCUSSION PAGES', note: 'WHAT YOU SAY IN A ROOM WHILE SOMETHING PLAYS SHOWS ON ITS DISCUSS PAGE. FROM A PRIVATE ROOM, ONLY PEOPLE WHO WERE IN IT SEE YOUR NAME. OFF TAKES YOUR PAST LINES AWAY TOO.' },
+  ...(VISITOR_NAME_KEY.on ? [{ key: 'showNameToVisitors' as const, label: 'MY NAME TO VISITORS', note: 'SOMEBODY NOT SIGNED IN SEES YOUR NAME IN ROOM CHAT ON DISCUSSION PAGES, AND ON PROJECTS AND THEIR DOCUMENTS. OFF: THEY SEE ANON THERE. THE BOARD SHOWS IT EITHER WAY.' }] : []),
 ];
 
 /** The owner's half of the profile song playing by itself (SPEC-profile-pages.md part 3; Luke, 2026-12-05: "Owner off, visitor on"). */

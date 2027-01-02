@@ -48,6 +48,8 @@ export type ProfileVisibility = {
    * plays shows on that thing's DISCUSS page. On by default; off takes your past lines away too.
    */
   roomChatOnDiscuss: boolean;
+  /** MY NAME TO VISITORS (`visitor-name.ts`): somebody signed out sees your name in the places that file lists; off, ANON. Off unless you turn it on. */
+  showNameToVisitors: boolean;
 };
 
 /**
