@@ -169,7 +169,8 @@ function said(list) {
 /** EVEN WHEEL off, in a tree that has it: for a claim that holds pictures along a rolled way to those of a commit from before the wheel was even (2026-12-26). It says nothing about the wheel: `check-even-wheel.cjs` does. */
 const wheelOff = (L) => { try { L('even-wheel.ts').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
 /** ONE BLACK HOLE (on since 1 January 2027) off: for a picture held to a commit from before it, where what is asked is of another switch. Its own pictures are `check-omega-one-hole.cjs`'s and `check-omega-black-holes.cjs`'s. */
-const holesOff = (L) => { try { L('cyclical/one-hole.ts').ONE_HOLE.on = false; } catch { /* code from before it */ } };
+/** What is held to main's pictures in a check of another switch: today's black holes, and today's sky inside a galaxy (EVERY SPECK A SUN off). */
+const holesOff = (L) => { for (const [file, name] of [['one-hole', 'ONE_HOLE'], ['suns-switch', 'SUNS']]) try { L(`cyclical/${file}.ts`)[name].on = false; } catch { /* code from before it */ } };
 /** ONE GRID FOR EVERYBODY off (`darkmatter.ts` LADDER, 2 January 2027): what is asked to be as it was before it. */
 const gridOff = (L) => { try { L('cyclical/darkmatter.ts').LADDER.on = false; } catch { /* code from before it */ } };
 module.exports = { ROADS, fly, loader, side, markAt, said, wheelOff, holesOff, gridOff, HOUR, MINUTES };

@@ -7,7 +7,8 @@ import type { ScenePart } from './scene-live';
 
 /** Asks the sky for what it holds, to save: it answers with the next step (`Engine.scene`). */
 export const SCENE_SAVE = 'scene-save';
-const LOAD = 'scene-load|';
+export const SCENE_LOAD = 'scene-load|';
+const LOAD = SCENE_LOAD;
 
 /** Puts a saved scene's galaxy on the sky. */
 export const sceneAction = (part: ScenePart): string => LOAD + JSON.stringify(part);

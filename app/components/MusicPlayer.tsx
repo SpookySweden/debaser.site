@@ -6,7 +6,8 @@ import type { AudioTrack } from '../lib/audio/tracks';
 import { lookClass } from '../lib/cytube/looks';
 import { useOpenRoomLook } from '../lib/cytube/room-look';
 import { followState, subscribeToFollow, type FollowState } from '../lib/audio/follow';
-import { isProjectSong } from '../lib/audio/project-song';
+import { isAppleSound } from '../lib/audio/apple-song';
+import { isBarOnlySong } from '../lib/audio/project-song';
 import {
   musicAddressSpentByClose,
   musicScreenForHref,
@@ -28,6 +29,8 @@ import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
 import { ACCENT_COLOUR, PLATE, PLATE_HARDWARE, PLATE_PRESSED, PLATE_TAP } from '../lib/ui/controls';
+import AppleBox from './AppleBox';
+import SongName from './SongName';
 import { useCompactViewport } from '../lib/ui/use-compact-viewport';
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
@@ -272,6 +275,7 @@ export default function MusicPlayer() {
       {/* Folded, the player is put away to THE DOCK's PLAYER button (SPEC-dock.md, step 1; it was a framed tile in the corner):
           BARR's question stands over that button, or over the dock while PLAYER is hidden. */}
       <BarrNotice key={dockAnchor} anchor={dockPlayerAnchor} />
+      <FoldedApple key={`apple ${dockAnchor}`} anchor={dockPlayerAnchor} />
       </>
     );
   }
@@ -673,10 +677,10 @@ function PlayerSongKeys({ plate, side, anchor }: { plate: string; side: 'left' |
         </button>
       ) : null}
 
-      {/* A project's song has no menu: attaching it to a post or listing it would publish a private project's file. */}
-      {isProjectSong(track.src) ? null : <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />}
+      {/* A project's song has no menu: attaching it to a post or listing it would publish a private project's file. Nor has one from Apple. */}
+      {isBarOnlySong(track.src) ? null : <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />}
 
-      {open && !isProjectSong(track.src) ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
+      {open && !isBarOnlySong(track.src) ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
     </span>
   );
 }
@@ -740,6 +744,19 @@ function BarrNotice({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
   }
 
   return null;
+}
+
+/** The player folded away while half a minute from Apple plays on: the way to the song stands over the button it is folded to. */
+function FoldedApple({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
+  const { track, playing, barrAsk } = useMusicPlayer();
+  if (track === undefined || !playing || barrAsk !== null || !isAppleSound(track.src)) return null;
+  return (
+    <AboveAnchor anchor={anchor} side="left" className="w-fit frame bg-hardware p-1 text-label text-ink-bar">
+      <p className="max-w-56 text-key font-bold text-acid" data-bar-apple>
+        <SongName title={track.title} src={track.src} cut />
+      </p>
+    </AboveAnchor>
+  );
 }
 
 /**
@@ -872,7 +889,13 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             graph={<SoundGraph />}
             picture={personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : <UploaderPicture src={track?.src ?? null} size={30} />}
             tip={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
-            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />}
+            first={
+              <span className="flex min-w-0 flex-1 items-center text-key font-bold text-acid">
+                {/* (As wide as its words where the box to the song at Apple stands after them.) */}
+                <MarqueeText className={`min-w-0 ${!videoOn && isAppleSound(track?.src ?? '') ? '' : 'flex-1'}`} text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />
+                {videoOn ? null : <AppleBox src={track?.src} title={title} />}
+              </span>
+            }
             second={
               videoOn ? (
                 <span className="truncate" data-bar-screen={screen.shape}>{screenNote(screen, obeys)}</span>

@@ -121,7 +121,8 @@ function loadEnv(file = '.env.local') {
 }
 
 function findChrome() {
-  const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+  // DRIVE_BROWSER names one: GitHub's newest Chrome loads no extension from a folder (2 January 2027), its Edge does, as at home.
+  const chrome = [process.env.DRIVE_BROWSER, ...CHROME_CANDIDATES].find((candidate) => candidate && existsSync(candidate));
 
   if (!chrome) {
     console.log(`NO BROWSER: tried ${CHROME_CANDIDATES.join(', ')}`);

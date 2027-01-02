@@ -3,6 +3,8 @@
 @import "./theme/tokens.css";
 /* CONSTITUTION, what the surfaces are made of (SPEC-constitution.md): a second axis beside the theme. */
 @import "./theme/constitution.css";
+/* The tiny box after the name of a song heard from Apple. */
+@import "./theme/apple-song.css";
 /* The beat box (/beatbox). Scoped to its own class and its own bb- names, and only those names reach Tailwind. */
 @import "./features/beatbox/theme/tokens.css";
 @import "./features/beatbox/theme/beatbox.css";
@@ -1103,6 +1105,15 @@ html[data-sandbox] .home-arrival {
   color: var(--color-hardware);
 }
 
+/* THE DEVICE (`?device=1`): where everybody's universe is now, on a strip that is somewhere else. */
+.sandbox-shared {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: var(--border-width-line) solid var(--dye-amber);
+  pointer-events: none;
+}
+
 .sandbox-mark {
   position: absolute;
   left: 0;
@@ -1153,6 +1164,15 @@ html[data-sandbox] .home-arrival {
   width: calc(var(--stage-wide) * var(--stage-grow-x, 1));
   height: calc(var(--stage-wide) / var(--stage-ratio) * var(--stage-grow-y, 1));
   clip-path: inset(var(--stage-trim-y, 0%) var(--stage-trim-x, 0%));
+}
+
+/* Another site's player is taken to be 16:9 only by guess. Where the box is just a little wider than that (our bar under it
+   is what makes it so), the player has the whole width: no strips at the sides, and a wider film is drawn larger by it. */
+@container (min-aspect-ratio: 16/9) and (max-aspect-ratio: 19/10) {
+  .stage-fit.stage-guessed {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 /* A fish: put in place by the loop, out of sight until it has been. */

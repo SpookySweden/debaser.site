@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hear, hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, tidyName, type Person, type Said } from '../../lib/door/try-people';
+import SongName from '../SongName';
+import { SongCover } from './LookUp';
 import { goDeck } from '../../lib/disc/route';
 import { change, startAgain, useSketch, type Song } from '../../lib/door/try-store';
 
@@ -73,7 +75,8 @@ export function InPlace({ value, empty, label, max, className, big = false, onKe
 
 /** What was changed last, for a few seconds, with the way back. */
 export function useKept() {
-  const { me } = useSketch();
+  const { which, me } = useSketch();
+  const [fault, setFault] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ patch: Parameters<typeof change>[0]; n: number } | null>(null);
   useEffect(() => {
     if (undo === null) return;
@@ -83,11 +86,17 @@ export function useKept() {
   const keep = (patch: Parameters<typeof change>[0]) => {
     if (me === null) return;
     const before = Object.fromEntries(Object.keys(patch).map((key) => [key, me[key as keyof typeof me]]));
-    change(patch);
-    setUndo((was) => ({ patch: before, n: (was?.n ?? 0) + 1 }));
+    setFault(null);
+    void change(patch).then((wrong) => {
+      setFault(wrong);
+      // (A first picture or song can't be put back to none on the site, so there is no way back to offer.)
+      const back = wrong === null && !(which === 'real' && Object.values(before).some((each) => each === null));
+      setUndo((was) => (back ? { patch: before, n: (was?.n ?? 0) + 1 } : null));
+    });
   };
   const note = (
     <div className="door-kept" role="status">
+      {fault === null ? null : <p data-door-fault>{fault}</p>}
       {undo === null ? null : (
         <p key={undo.n}>
           KEPT.{' '}
@@ -95,7 +104,7 @@ export function useKept() {
             type="button"
             className="door-word"
             onClick={() => {
-              change(undo.patch);
+              void change(undo.patch).then(setFault);
               setUndo(null);
             }}
             data-door-undo
@@ -123,13 +132,14 @@ export function SongOf({ song }: { song: Song }) {
   };
   return (
     <div className="door-song">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {song.cover === null ? null : <img src={song.cover} alt="" draggable={false} referrerPolicy="no-referrer" />}
+      <SongCover of={song} />
       <button type="button" className="door-play" aria-pressed={on} onClick={press} aria-label={`${on ? 'Pause' : 'Play'} ${song.title}`} data-door-play data-explain="Plays or pauses the song on this page.">
         {on ? 'PAUSE' : 'PLAY'}
       </button>
       <p>
-        <strong>{song.title}</strong>
+        <strong>
+          <SongName title={song.title} src={song.hear} />
+        </strong>
         <span>{song.credit}</span>
       </p>
     </div>
@@ -138,7 +148,7 @@ export function SongOf({ song }: { song: Song }) {
 
 /** What somebody has written here, and what was written to them; a name leads to the person. */
 export function Lately({ person, own }: { person: Person; own: boolean }) {
-  const { me, which } = useSketch();
+  const { me } = useSketch();
   const address = usePersonAddress();
   const phone = usePathname().startsWith('/m');
   const router = useRouter();
@@ -177,6 +187,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
             return (
               <li key={index}>
                 {who === undefined ? <strong>{each.who}</strong> : <Link href={address(who.id)}>{each.who}</Link>}
+                {who === undefined ? null : <em className="door-example">EXAMPLE</em>}
                 <span>{each.words}</span>
               </li>
             );
@@ -203,7 +214,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           {reached === '' ? null : <p role="status">{reached} (Not in the sketch.)</p>}
         </div>
       )}
-      {own ? (
+      {own && !person.real ? (
         <button
           type="button"
           className="door-again"
@@ -215,7 +226,7 @@ export function Lately({ person, own }: { person: Person; own: boolean }) {
           data-door-again
           data-explain="For this sketch only: forgets you and shows the door again."
         >
-          Sketch {which?.toUpperCase()}: start again at the door
+          Sketch: start again at the door
         </button>
       ) : null}
     </div>
