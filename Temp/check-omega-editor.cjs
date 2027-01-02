@@ -27,7 +27,7 @@ const PLANTS = {
   'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
   'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'the path forgets the others': ['edit-ahead.ts', '      if (d2 < o.r * o.r) hit = o.b;', '', /AHEAD/],
-  'the path falls slower': ['edit-ahead.ts', '  const mu = G * ((moon', '  const mu = 0.9 * G * ((moon', /AHEAD/],
+  'the path falls slower': ['edit-ahead.ts', '  const mu = G * ((moon', '  const mu = 0.8 * G * ((moon', /AHEAD/],
   'a try is done': ['edit-live.ts', '  live.trying = { key, value, es,', '  editLive(live, galaxy, key, value); live.trying = { key, value, es,', /AHEAD/],
   'the blown sun keeps its worlds': ['edit-model.ts', 'export const NOVA_KICK = 7;', 'export const NOVA_KICK = 0;', /KEYS/],
   'what is removed stays away': ['edit-live.ts', '        if (away.includes(one) && p !== undefined) {', '        if (false) {', /NUMBERS|KEYS/],
@@ -305,7 +305,7 @@ function run(plant) {
       step(1);
       t += h;
     }
-    assert.ok(Math.abs(t - ahead.seconds) < 0.06 * ahead.seconds + 2 * h, `it fell in after ${t.toFixed(2)} s, ${ahead.seconds.toFixed(2)} said`);
+    assert.ok(Math.abs(t - ahead.seconds) < 0.03 * ahead.seconds + 2 * h, `it fell in after ${t.toFixed(2)} s, ${ahead.seconds.toFixed(2)} said`);
     const start = Math.hypot(...way[0]);
     for (let n = 0; n < ahead.path.length; n += 3) {
       const q = ahead.path.slice(n, n + 3);
