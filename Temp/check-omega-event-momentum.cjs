@@ -181,7 +181,9 @@ const PEAK = AFTER.rise / 2;
   // (GL6b, 2026-12-18: the resting view is the middle third of a universe spread three times apart, and at this pulse no hole
   // is in it. The camera goes to the biggest hole there, in all three copies alike, as a drag would take it.)
   // (Which one: of the twelve largest the one with the most lit cells round it, in a picture of well before the pulse, by a fourth copy that is not looked at again.)
-  const before = harness(rel(glowOut), CYCLE, SIZE);
+  const scoutOut = path.join(TMP, 'scout-out');
+  fs.cpSync(glowOut, scoutOut, { recursive: true });
+  const before = harness(rel(scoutOut), CYCLE, SIZE);
   let [big, most] = [-1, -1];
   before.atMs(first - 3000);
   const masses = Array.from(before.state.cosmos.rails.holeMass);
