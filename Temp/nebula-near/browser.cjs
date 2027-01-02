@@ -27,6 +27,8 @@ const out = path.join(arg('--out', 'Temp/shots'), arg('--as', name)), PORT = 458
 const CELL = Number(arg('--cell', 4)), [W, H] = arg('--cells', '600x323').split('x').map(Number), [MINUTES, CYCLE] = [180, 253];
 if (R === undefined) throw new Error(`no ride ${name}`);
 const LIB = 'app/lib/backdrops/';
+/** A file of the site, where there is one (a page that is built already has none beside it, and nothing is changed there). */
+const text_ = (f) => (BUILT ? "import { bodiesOf } from './x';\n" : fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
 const change = (f, from, to) => { if (BUILT) return; const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
 // (The size of the dots stays as it is set: a slow computer would change it on the way, and the pointer's places with it: 2026, a ride that went past its cloud.)
 change(`${LIB}cyclical/sim.ts`, 'export const AUTO = { on: true, level: 0', 'export const AUTO = { on: false as boolean, level: 0');
@@ -55,7 +57,7 @@ change(`${LIB}cyclical/dive.ts`, 'function renderWeb(state: OmegaState, values: 
   }
 `);
 { // (And the map centred on the one gone for, as `ride.cjs` has it: what is ridden here is the way into a cloud, and that begins in its galaxy.)
-  const dive = `${LIB}cyclical/dive.ts`, first = /^import [^\n]*\n/m.exec(fs.readFileSync(dive, 'utf8').replace(/\r\n/g, '\n'))[0];
+  const dive = `${LIB}cyclical/dive.ts`, first = /^import [^\n]*\n/m.exec(text_(dive))[0];
   change(dive, first, `${first}import { centreOnDot as probeCentre, ZOOM as probeZoom } from './sim';\n`);
   change(dive, '    const at = G.__want === undefined ? null', '    if (G.__centre !== undefined) { probeCentre(cos, G.__centre, probeZoom.most); G.__centre = undefined; }\n    const at = G.__want === undefined ? null');
 }
@@ -64,7 +66,7 @@ change(`${LIB}starfieldplus/draw-behind.ts`, "import { hearthNow } from './heart
 import { bodiesOf as probeBodies } from '@@BODIES@@';
 import { worldBasics as probeBasics } from './terrain/planet';
 import { terrainAway as probeAway } from './step-ground';
-`.replace('@@BODIES@@', (() => { const m = /import \{[^}]*\bbodiesOf\b[^}]*\} from '([^']+)'/.exec(fs.readFileSync(`${LIB}starfieldplus/terrain/globe.ts`, 'utf8')); if (m === null) throw new Error('bodiesOf has moved'); return m[1].startsWith('../') ? './' + m[1].slice(3) : './terrain/' + m[1].slice(2); })()));
+`.replace('@@BODIES@@', (() => { const m = /import \{[^}]*\bbodiesOf\b[^}]*\} from '([^']+)'/.exec(text_(`${LIB}starfieldplus/terrain/globe.ts`)); if (m === null) throw new Error('bodiesOf has moved'); return m[1].startsWith('../') ? './' + m[1].slice(3) : './terrain/' + m[1].slice(2); })()));
 change(`${LIB}starfieldplus/draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky", `  {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const G = globalThis as any;
