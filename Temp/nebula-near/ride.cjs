@@ -15,7 +15,7 @@ function ride(opt, see, each = null) {
   const [w, h] = (opt.size ?? '600x323').split('x').map(Number), kind = opt.kind ?? 'birth', slow = Number(opt.slow ?? 1);
   if (opt.watch_ === true) globalThis.__timing = true;
   // (A tree from before the near clouds says nowhere which clouds stand: told here, and nothing else of it touched.)
-  const root = opt.tree ?? ROOT, LIVE = 'starfieldplus/nebula/live.ts', lacks = !fs.readFileSync(path.join(root, 'app/lib/backdrops', LIVE), 'utf8').includes('export const standingNow'), held_ = 'let held: Held | null = null;';
+  const root = path.resolve(opt.tree ?? ROOT), LIVE = 'starfieldplus/nebula/live.ts', lacks = !fs.readFileSync(path.join(root, 'app/lib/backdrops', LIVE), 'utf8').includes('export const standingNow'), held_ = 'let held: Held | null = null;';
   const L = loader(root, [...(opt.swaps ?? []), ...(lacks ? [[LIVE, held_, `${held_} export const standingNow = (): Stood[] => (held === null ? [] : [...held.clouds.values()].filter((c) => c.view.here).map((c) => c.stood));`]] : [])]);
   // (`even=0`: the wheel without its glide.)
   if (opt.even === '0') L.of('even-wheel.ts').EVEN_WHEEL.on = false;
