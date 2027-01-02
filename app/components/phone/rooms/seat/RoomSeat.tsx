@@ -153,6 +153,24 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
 
   const page = () => seat.current?.closest('.disc-page');
   const large = () => page()?.scrollTo({ top: 0, behavior: softly() });
+  /** Who begins to write with the picture large has it large while they write, and after: the newest line is right under it. */
+  const wasLarge = useRef(true);
+  const startToSay = () => {
+    wasLarge.current = (page()?.scrollTop ?? 0) < 20;
+    setOpen('say');
+  };
+  useEffect(() => {
+    const held = seat.current?.closest('.disc-page');
+    if (open !== 'say' || held === null || held === undefined || !wasLarge.current) return;
+    // The keyboard comes and goes: the page is another height each time.
+    const sized = new ResizeObserver(() => held.scrollTo({ top: 0, behavior: 'instant' }));
+    sized.observe(held);
+    return () => {
+      sized.disconnect();
+      // (Once more when the keyboard has gone.)
+      window.setTimeout(() => held.scrollTo({ top: 0, behavior: 'instant' }), 350);
+    };
+  }, [open]);
   const go = useSteady(room.onSeek);
   const person = useSteady((line: Spoken) => setOpen({ person: line }));
   const visit = (id: string) => router.push(`/m/profile/${encodeURIComponent(id)}`);
@@ -164,12 +182,14 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
       setDraft('');
       setMeant(null);
       setOpen(null);
-      toNewest();
+      if (!wasLarge.current) toNewest();
     });
   };
 
   const next = upcoming(read.queue)[0];
-  const name = title ?? (read.room.name ?? (mine ? 'Your room' : 'Nothing is on'));
+  const name = title ?? read.room.name ?? (mine ? 'Your room' : 'Nothing is on');
+  /** The name above says already whose it is. */
+  const said = mine && blank && read.room.name === null;
   const clocked = entry !== undefined && room.time.has && !room.time.live;
 
   return (
@@ -177,14 +197,14 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
       <div className="rt-top">
         <h2 className="rt-title">{name}</h2>
         <p className="rt-people" data-rt-people>
-          {mine ? (
+          {said ? null : mine ? (
             'YOUR ROOM'
           ) : (
             <button type="button" className="rt-name" onClick={() => visit(read.room.hostId)} data-explain="Goes to this person's page.">
               {room.hostName}’S ROOM
             </button>
           )}
-          {withHost.length === 0 ? (mine ? ', only you' : '') : withHost.length > 2 ? ': ' : ', with '}
+          {withHost.length === 0 ? (said ? 'Only you' : mine ? ', only you' : '') : said ? 'With ' : withHost.length > 2 ? ': ' : ', with '}
           {withHost.slice(0, shown).map((one, n) => (
             <Fragment key={one.id ?? one.name}>
               {n === 0 ? '' : ' and '}
@@ -310,7 +330,7 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
                 </p>
               )}
               {canSay ? (
-                <button type="button" className="disc-foot-word disc-foot-wide" onClick={() => setOpen('say')} data-rt-say data-explain="Says something to everybody in the room.">
+                <button type="button" className="disc-foot-word disc-foot-wide" onClick={startToSay} data-rt-say data-explain="Says something to everybody in the room.">
                   {draft.trim() === '' ? 'Say something' : draft}
                 </button>
               ) : guest && !visitorRoom && live ? (
@@ -332,7 +352,7 @@ export default function RoomSeat({ videoRef, stageRef, ...room }: RoomPieces) {
 
       {open === 'more' ? (
         <RoomSheet key="more" label="MORE" onClose={() => setOpen(null)}>
-          {(shut) => <More room={room} shut={shut} full={!blank} onNext={() => setOpen('next')} onPictures={canSay ? () => setOpen('pictures') : null} onLeave={leave} />}
+          {(shut) => <More room={room} shut={shut} full={!blank} onNext={() => setOpen('next')} onPictures={canSay ? () => setOpen('pictures') : null} onLarge={large} onLeave={leave} />}
         </RoomSheet>
       ) : null}
       {open === 'next' ? (

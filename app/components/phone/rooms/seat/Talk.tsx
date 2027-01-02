@@ -40,7 +40,7 @@ export const Talk = memo(function Talk({
         const name = each.play === null ? 'nothing' : (names.get(each.play) ?? null);
         return (
           <Fragment key={each.key}>
-            {turned ? <li className="rt-while">{name === null ? 'Before that' : `While ${name} was on`}</li> : n === 1 ? <li className="rt-while">EARLIER</li> : null}
+            {turned ? <li className="rt-while">{name === null ? 'Before that' : `While ${name} was on`}</li> : n === 1 && lines[0].play === play ? <li className="rt-while">EARLIER</li> : null}
             <li data-rt-line={each.at === null ? 'chat' : 'comment'} data-rt-remark={each.at ?? undefined} data-rt-again={each.again || undefined} data-watch-message={each.message?.id}>
               <p className="rt-who">
                 {each.at === null ? null : onGo !== null && each.play === play ? (

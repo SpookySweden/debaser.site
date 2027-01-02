@@ -1,14 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { recallSpeechSound, setSpeechSound, speechSoundOn, subscribeToSpeechSound } from '../../../../lib/speech/blip';
 import { orderSubtitles, subtitleName } from '../../../../lib/web/subtitles';
 import { chooseScreen } from '../../../../lib/watch/canvas-view';
 import { AUTO_QUALITY } from '../../../../lib/watch/playable';
 import { setVisualiserOn, useVisualiserOn } from '../../../../lib/watch/visualiser';
 import { upcomingUnits } from '../../../../lib/watch/rules';
 import type { WatchQueueEntry } from '../../../../lib/watch/types';
-import SpeechAudioKey from '../../../SpeechAudioKey';
 import { pickQuality, pickSubtitle } from '../../../StreamBarKeys';
 import type { RoomPieces, RoomWords } from './room-pieces';
 
@@ -98,6 +98,13 @@ function Quality({ source }: { source: NonNullable<RoomPieces['quality']> }) {
   );
 }
 
+/** Each person's character says what they write, in little sounds (SpeechAudioKey.tsx is the same switch on a computer). */
+function Voices() {
+  const on = useSyncExternalStore(subscribeToSpeechSound, speechSoundOn, () => false);
+  useEffect(() => recallSpeechSound(), []);
+  return <Line word="CHARACTERS SPEAK" value={on ? 'ON' : 'OFF'} onPress={() => setSpeechSound(!on)} explain="The little sounds the characters make when somebody writes. On this phone only." />;
+}
+
 /** What comes next, and what was on: in a room one runs, one touch plays it. */
 export function NextList({ room, shut, empty = false }: { room: RoomWords; /** Runs what was chosen, the sheet gone first. */ shut: (then?: () => void) => void; /** Nothing is on: PUT SOMETHING ON stands where the picture would be. */ empty?: boolean }) {
   const router = useRouter();
@@ -142,7 +149,7 @@ export function NextList({ room, shut, empty = false }: { room: RoomWords; /** R
 }
 
 /** Everything else a room can do, in plain words; what belongs to whoever runs it is only there for them. */
-export function More({ room, shut, onNext, onPictures, onLeave, full }: { room: RoomWords; shut: (then?: () => void) => void; onNext: () => void; onPictures: (() => void) | null; /** Null in one's own room. */ onLeave: (() => void) | null; full: boolean }) {
+export function More({ room, shut, onNext, onPictures, onLarge, onLeave, full }: { room: RoomWords; shut: (then?: () => void) => void; onNext: () => void; onPictures: (() => void) | null; /** What one turns on stands where the picture is: one wants to see it. */ onLarge: () => void; /** Null in one's own room. */ onLeave: (() => void) | null; full: boolean }) {
   const router = useRouter();
   const roomId = room.read.room.id;
   const pattern = useVisualiserOn(roomId);
@@ -172,15 +179,19 @@ export function More({ room, shut, onNext, onPictures, onLeave, full }: { room: 
               // The pattern lies over the board: choosing the board puts it away (CanvasToggle.tsx).
               if (room.screen !== 'canvas') setVisualiserOn(roomId, false);
               chooseScreen(roomId, room.screen === 'canvas' ? 'picture' : 'canvas', false);
+              onLarge();
             })
           }
           explain="The board everybody in the room can draw on, where the picture is. Only your own screen changes."
         />
       )}
-      <Line word="MOVING PATTERN" value={pattern ? 'ON' : 'OFF'} onPress={() => shut(() => setVisualiserOn(roomId, !pattern))} explain="A pattern that moves with the music, where the picture is. Only your own screen changes." />
-      <div className="rt-given" data-rt-given="voices">
-        CHARACTERS SPEAK <SpeechAudioKey />
-      </div>
+      <Line word="MOVING PATTERN" value={pattern ? 'ON' : 'OFF'} onPress={() =>
+          shut(() => {
+            setVisualiserOn(roomId, !pattern);
+            onLarge();
+          })
+        } explain="A pattern that moves with the music, where the picture is. Only your own screen changes." />
+      <Voices />
       {room.askLive === null ? null : <Line word="WHO MAY COME IN" value={who} onPress={() => shut(() => room.askLive?.())} explain="Opens your room, closes it again, or gives it a password. Its link is there too." />}
       {room.openSettings === null ? null : <Line word="NAME, LINK AND RULES" onPress={() => shut(() => room.openSettings?.())} explain="The room's name, its link, who may put things on, and the way to end it." />}
       {room.openDevices === null ? null : <Line word="YOUR OTHER DEVICES" onPress={() => shut(() => room.openDevices?.())} explain="Your own other devices in this room: which one leads, and which is silent." />}

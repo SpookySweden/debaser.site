@@ -23,13 +23,13 @@ const MINE = `/m/disc/room${ASK}`;
 const THEIRS = `/m/disc/room/${ROOM}${ASK}`;
 
 /** The rooms as practice data keeps them: mine, with a film on and three waiting, and one of another evening with a comment in the same film. */
-function tables({ blank = false, alone = false, people = 0 } = {}) {
+function tables({ blank = false, alone = false, people = 0, on = 'film' } = {}) {
   const at = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
   const room = (id, host, label, more) => ({ id, originalHostId: host, originalHostLabel: label, hostId: host, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: at(90), updatedAt: at(0), endedAt: null, origin: 'music', isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true, chatOnDiscuss: true, ...more });
   const film = (tube, title) => ({ url: `https://www.youtube.com/watch?v=${tube}`, kind: 'youtube', title });
   const entry = (id, roomId, n, link, played, series = null) => ({ id, roomId, position: n, inQueue: true, mediaItemId: null, link, series, webRef: null, addedBy: ME, addedAt: at(80), playedAt: played === null ? null : at(60 - n), playIndex: played });
   const line = (id, roomId, play, who, name, body, minutes, seconds) => ({ id, roomId, queueEntryId: play, mediaItemId: null, authorId: who, authorLabel: name, body, mediaSeconds: seconds, createdAt: at(minutes) });
-  const now = film('aqz-KE-bpKQ', 'Big Buck Bunny');
+  const now = { film: film('aqz-KE-bpKQ', 'Big Buck Bunny'), song: { url: '/drive-audio/song-1.wav', kind: 'audio', title: 'A SONG OF THE DRIVE' }, theirs: { url: 'https://vidlink.pro/movie/10378', kind: 'embed', title: 'A film with a player of its own' }, still: { url: '/assets/concepts/concept-sheet-01.png', kind: 'picture', title: 'A drawing' } }[on];
   const show = (n) => ({ id: 'seat-show', title: 'The Lamp', episode: n });
   return {
     rooms: [room(ROOM, ME, 'DRIVE C', { currentEntryId: blank ? null : 'e-now', isPlaying: !blank }), room('seat-other', FRIEND, 'DRIVE B', { origin: 'stream', endedAt: at(5000), startedAt: at(5100), updatedAt: at(5000) })],
@@ -220,6 +220,8 @@ const PARTS = {
     ok('BACK, the moment and SEND stand in one row', Math.max(...row) - Math.min(...row) < 3, row.join(' '));
     await page.locator('[data-rt-back]').tap();
     await keyboard(page, UP, false);
+    await sleep(400);
+    ok('who wrote with the picture large has it large again', (await onPicture(page)).h === large.h, `${(await onPicture(page)).h} of ${large.h}`);
     ok('BACK keeps what was written', /Look at the snow/.test(await page.locator('[data-rt-say]').innerText()));
     await read(page, 700);
     await page.locator('[data-rt-say]').tap();
@@ -326,8 +328,8 @@ const PARTS = {
     await sleep(1500);
     await look(friend, 'theirs');
     await context.close();
-    for (const [name, given] of [['empty', { rooms: { blank: true } }], ['alone', { rooms: { alone: true } }], ['guest', { address: THEIRS, signedIn: false }], ['visitors-own', { signedIn: false, own: true }]]) {
-      const other = given.own ? null : await ready(browser, given);
+    for (const [name, given] of [['empty', { rooms: { blank: true } }], ['alone', { rooms: { alone: true } }], ['guest', { address: THEIRS, signedIn: false }], ['song', { rooms: { on: 'song' } }], ['theirs', { rooms: { on: 'theirs' } }], ['still', { rooms: { on: 'still' } }], ['visitors-own', { signedIn: false }]]) {
+      const other = await ready(browser, given).catch((error) => { ok(`${name}: the room opens`, false, error.message.split('\n')[0]); return null; });
       if (other === null) continue;
       await sleep(2500);
       await look(other.page, name);
