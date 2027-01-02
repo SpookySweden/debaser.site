@@ -82,7 +82,7 @@ export const MOON_FLOOR = 1.6;
  * worked out for all three, and a kind that is off gives its slots back to the old kinds, so turning one on never moves
  * another's slots (V4b and V4c land in either order). All off, every list is the one it always was, to the bit.
  */
-export const BRIEF: Record<BriefKind, boolean> = { pass: false, caught: false, spike: true };
+export const BRIEF: Record<BriefKind, boolean> = { pass: true, caught: true, spike: true };
 /** How many a cycle (section 22.3): wanderers (of which `caught` are held; a dwarf's one is caught 1 cycle in 2) and spikes. */
 export const BRIEF_PER_CYCLE: Readonly<Record<KindId | 'home', { wanderers: number; caught: number; spikes: number }>> = {
   dwarf: { wanderers: 1, caught: 0.5, spikes: 1 },
