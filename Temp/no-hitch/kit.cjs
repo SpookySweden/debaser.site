@@ -170,4 +170,6 @@ function said(list) {
 const wheelOff = (L) => { try { L('even-wheel.ts').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
 /** ONE BLACK HOLE (on since 1 January 2027) off: for a picture held to a commit from before it, where what is asked is of another switch. Its own pictures are `check-omega-one-hole.cjs`'s and `check-omega-black-holes.cjs`'s. */
 const holesOff = (L) => { try { L('cyclical/one-hole.ts').ONE_HOLE.on = false; } catch { /* code from before it */ } };
-module.exports = { ROADS, fly, loader, side, markAt, said, wheelOff, holesOff, HOUR, MINUTES };
+/** ONE GRID FOR EVERYBODY off (`darkmatter.ts` LADDER, 2 January 2027): what is asked to be as it was before it. */
+const gridOff = (L) => { try { L('cyclical/darkmatter.ts').LADDER.on = false; } catch { /* code from before it */ } };
+module.exports = { ROADS, fly, loader, side, markAt, said, wheelOff, holesOff, gridOff, HOUR, MINUTES };
