@@ -70,7 +70,7 @@ import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
-import { cardLive, copyLive, drawGoes, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, letTry, openEdit, pasteLive, resetLive, standFrom, tryLive, undoLive, type EditLive } from './edit-live';
+import { cardLive, copyLive, drawGoes, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, leftEmpty, letCameraGo, letTry, openEdit, pasteLive, resetLive, standFrom, tryLive, undoLive, type EditLive } from './edit-live';
 import { keepRails } from './keep-rails';
 import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
@@ -2706,6 +2706,8 @@ function actEdit(state: OmegaState, action: string, values: Values): void {
   } else {
     const word = readEditAction(action);
     if (word !== null && word.id === live.id) standFast(galaxy, galaxyValues(state, values), () => editLive(live, galaxy, word.key, word.value));
+    // (A world blown up or taken away: back to its sun, its end seen on the way.)
+    if (word?.key === 'end' && leftEmpty(live, galaxy)) goTo(galaxy, live.k, galaxyValues(state, values), -1);
   }
 }
 

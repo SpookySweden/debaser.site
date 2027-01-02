@@ -338,6 +338,13 @@ async function main() {
       await until(like(made), '[ RESET ]: as made');
       await until(async () => undo.isDisabled(), 'and nothing to undo');
       console.log('  ok  [ COPY ], [ PASTE ], and one [ UNDO ] for all of it');
+      await page.locator('[data-inspect-does="nova"]').click();
+      for (const n of [1, 2, 3]) { await shot(`b9-sun-${n}`); await sleep(250); }
+      await until(async () => /DWARF/.test((await card()).line), '[ BLOW UP ] on a sun: a white dwarf');
+      await undo.click();
+      await until(like(made), 'taken back: as made');
+      await sleep(6500);
+      console.log('  ok  a sun blown up, and taken back');
     };
 
     /** BODY EDITOR B7 and B9 on a world's card: a speed and a distance tried with the slider held, where that would take it drawn and said; let go, taken back; then the keys that end it. */
@@ -390,9 +397,11 @@ async function main() {
       await page.locator('[data-inspect-tab="body"]').click();
       for (const what of ['remove', 'nova']) {
         await does(what).click();
-        await until(async () => /GONE/.test((await card())?.text ?? ''), `${what}: its card says GONE`);
-        await sleep(300);
+        if (what === 'nova') for (const n of [1, 2, 3]) { await shot(`b9-nova-${n}`); await sleep(200); }
+        await until(async () => /GONE · YOU (TOOK IT AWAY|BLEW IT UP)/.test((await card())?.text ?? ''), `${what}: its card says GONE`);
+        await sleep(5000);
         await shot(`b9-${what}`);
+        assert.match(await title(), / · SYSTEM$/, `${what}: back at its sun (${await title()})`);
         await undo.click();
         await until(async () => /ON RAILS/.test((await card())?.line ?? ''), `${what} taken back: on its rails`);
         await sleep(1500);

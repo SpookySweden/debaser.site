@@ -341,7 +341,11 @@ function run(plant) {
       set(live, key, value);
       assert.ok(live.taken, `${value}: off its rails`);
       const f = live.bound.get(id);
-      if (key === 'end') assert.ok(f === undefined && worlds() === many - 1, `${value}: gone, the others there`);
+      if (key === 'end') {
+        assert.ok(f === undefined && worlds() === many - 1, `${value}: gone, the others there`);
+        assert.equal(sent(live).card.line, value === 'nova' ? 'GONE · YOU BLEW IT UP' : 'GONE · YOU TOOK IT AWAY');
+        assert.ok(EL.leftEmpty(live, sky), 'nothing left to look at there');
+      }
       else assert.ok(f.rail === undefined, `${value}: on no orbit`);
       if (value === 'nova') assert.ok(sky.sb.flashes.length > 0, 'with a flash');
       step(20);

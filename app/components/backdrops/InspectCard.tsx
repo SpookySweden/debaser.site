@@ -464,7 +464,7 @@ export default function InspectCard({ card, onEdit, onReset, onTry, onLet, ahead
       )}
       {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
-          {word !== null && word.card === card.id ? <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span> : said !== undefined && <span className="w-fit bg-bubble-pale px-1 text-ink-bar" data-inspect-said="">{said}</span>}
+          {word !== null && word.card === card.id ? <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span> : said !== undefined && !trying && <span className="w-fit bg-bubble-pale px-1 text-ink-bar" data-inspect-said="">{said}</span>}
         </div>
       )}
     </section>

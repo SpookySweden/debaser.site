@@ -50,6 +50,8 @@ export type EditLive = {
   said?: string;
   /** BODY EDITOR B9: the edit under way is `[ BLOW UP ]`. */
   blows?: boolean;
+  /** ...and the last body ended so, for its card. */
+  ended?: { id: string; blown: boolean };
   /** BODY EDITOR B7: a row's value tried while its slider is held, the card's bodies as they would be, and where this one would go. */
   trying?: { key: RowKey; value: number; es: EditState; ahead: Ahead | null };
   /** ...and where a loose one goes as it is, worked out again every so many cards. */
@@ -712,7 +714,9 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     run();
   } else {
     const { rows = [], name = '' } = cardOf(live.es, live.id) ?? {};
-    record(live, galaxy, value === AS_MADE ? `${key} as made` : key, `${rows.find((r) => r.key === key)?.label ?? 'CHANGE'} OF ${name}`, run);
+    const what = key === 'end' ? name : `${key === 'rails' ? 'ORBIT' : (rows.find((r) => r.key === key)?.label ?? 'CHANGE')} OF ${name}`;
+    record(live, galaxy, value === AS_MADE ? `${key} as made` : key, what, run);
+    live.ended = key === 'end' ? { id: live.id, blown: value === 'nova' } : live.ended;
   }
 }
 
@@ -907,6 +911,12 @@ function goesTo(live: EditLive): Ahead | null {
 }
 /** Cards between two workings-out of a loose body's way (about a second). */
 const GOES_EVERY = 10;
+/** Whether the card's world has just been ended by hand: nothing is left to look at there. The camera is let go of for a flight to its sun. */
+export function leftEmpty(live: EditLive, galaxy: StarState): boolean {
+  if (live.k < 0 || live.ended?.id !== live.id || live.bound.has(live.id) || !canVisit(galaxy.sb, live.k, -1)) return false;
+  live.hold = live.visit = live.seen = null;
+  return true;
+}
 /** That way drawn over the sky, dot by dot. */
 export function drawGoes(live: EditLive, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
   const ahead = live.trying !== undefined ? live.trying.ahead : live.goes?.id === live.id ? live.goes.ahead : null;
@@ -918,12 +928,13 @@ export function drawGoes(live: EditLive, galaxy: StarState, pixels: Uint32Array,
 /** `[ BLOW UP ]`: the flash and the sparks where `f` was (a world's the smaller). */
 function blast(galaxy: StarState, f: Free): void {
   const sun = f.kind !== PLANET;
-  burst(galaxy.sb, f, { x: f.vx, y: f.vy, z: f.vz }, sun ? 420 : 160, sun ? 26 : 8, sun ? f.heat * 0.4 : 0.1, () => dice(galaxy));
-  flash(galaxy.sb, f, sun ? 14 : 3, sun ? f.heat : 0.2);
+  // (A world's goes by its size: seen from beside it, and no more than a spark from its sun.)
+  burst(galaxy.sb, f, { x: f.vx, y: f.vy, z: f.vz }, sun ? 420 : 260, sun ? 26 : f.r * 4, sun ? f.heat * 0.4 : 0.1, dice);
+  flash(galaxy.sb, f, sun ? 14 : f.r * 5, sun ? f.heat : 0.2);
 }
 /** (Its own dice, so a blast is no draw of the universe's.) */
 const DICE = { at: 1 };
-function dice(_: StarState): number {
+function dice(): number {
   DICE.at = (Math.imul(DICE.at, 1664525) + 1013904223) >>> 0;
   return DICE.at / 4294967296;
 }
@@ -1086,6 +1097,7 @@ export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | u
   const card = cardOf(live.trying?.es ?? live.es, live.id);
   // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
   if (card === null) return null;
+  if (card.gone === true && live.ended?.id === live.id) card.line = live.ended.blown ? 'GONE · YOU BLEW IT UP' : 'GONE · YOU TOOK IT AWAY';
   const undo = lastStep(live, galaxy)?.what;
   const sun = live.es.bodies.find((b) => b.id === live.es.bodies.find((one) => one.id === live.id)?.parent)?.name ?? 'ITS SUN';
   return { card, follow: live.k >= 0, ...(goes === null ? {} : { ahead: aheadWords(goes, sun) }), ...(undo === undefined ? {} : { undo }), ...(live.said === undefined ? {} : { said: live.said }), ...(copied === null || card.gone === true ? {} : { copied: copied.name, fits: canPaste(live.es, live.id, copied) }) };
