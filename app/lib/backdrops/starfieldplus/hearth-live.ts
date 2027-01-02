@@ -330,7 +330,7 @@ const SHINES = 0.85;
  * ...and its arms stay lit longer than its light as a whole does: with less gas suns are born only where it is still pressed, and that is in the arms, so there it thins later. The share of a whole one's young light its arms show
  * is its own share to this power (while it has arms; with none, its own share). An ESTIMATE, by the bench's grown one.
  */
-const ARMS_LIT = 0.5;
+const ARMS_LIT = 0.3;
 /** How white its greatest births burn in their middle. */
 const HOT = 0.35;
 const youngIn = (look: Look, ask: HearthAsk): number => (GALAXIES_LIVE.on && look.kind === 'spiral' && ask.form ? Math.max(0, ask.young) ** (1 - (1 - ARMS_LIT) * ask.form.arms) : ask.young);
