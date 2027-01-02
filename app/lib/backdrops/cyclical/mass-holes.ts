@@ -127,7 +127,9 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
       const over = drew + ex - (line.length === h ? line[row] : ex);
       return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
     };
-    return { x: real(x), y, r, near, bend, pull, still: drawn <= 0, shown: 1 };
+    // (THE EMBERS, `EMBER` in one-hole.ts: a tide goes by the cube of how far off it comes from, here against the edge's own.)
+    const off = Math.max(edge, fallen(X, t));
+    return { x: real(x), y, r, near, bend, pull, still: drawn <= 0, shown: 1, tide: (edge / off) ** 3 };
   };
   const ask: HolesAsk = { ...given, near: false, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
   const shown = shownNow(cycle, ask);

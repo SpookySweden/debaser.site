@@ -61,7 +61,7 @@ export type Nebula = {
 };
 
 /** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. */
-export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 };
+export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 }; /* REAL C19 */
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
@@ -118,7 +118,7 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
         // Its cloud is the gas it stands in: as big as that reaches, its middle up the slope from the sun, toward the thick of it.
         const shape = shapeAt(gas, s.x, s.z, life.born);
         const reach = Math.sqrt(shape.long * shape.wide);
-        const size = kind === 'birth' ? BIRTH.wide * hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100);
+        const size = kind === 'birth' ? BIRTH.wide * hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100); /* REAL C16 */
         const middle = uphill(gas, s.x, s.z, life.born, size * 0.4);
         const thick = Math.min(1, gas.cold(middle.x, 0, middle.z, life.born));
         // (A sun that dies first leaves off: nothing lights its cloud any more.) How long it takes to eat: all the gas there is, by the light there is to eat it.
@@ -132,7 +132,7 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
       const heavy = ends === undefined ? s.mass >= HEAVY : ends === END.blast || ends === END.bare;
       const thin = gas.cold(s.x, s.y, s.z, life.dies);
       // (A blast runs the farther the thinner the gas; a sun breathes out the more the heavier it was.)
-      const size = heavy ? hold(56 * (0.3 / (0.04 + thin)) ** 0.25, 48, 100) : 20 + 20 * hold((s.mass - 0.6) / 2.1, 0, 1);
+      const size = heavy ? hold(56 * (0.3 / (0.04 + thin)) ** 0.25, 48, 100) : 20 + 20 * hold((s.mass - 0.6) / 2.1, 0, 1); /* REAL C17 C18 */
       const lasts = heavy ? STANDS.remnant : STANDS.planetary;
       made.push({ kind: heavy ? 'remnant' : 'planetary', seed: own(k, n + 64), sun: k, x: s.x, y: s.y, z: s.z, size, along: 0, long: 1, thick: thin, ...(heavy ? plain : waistOf(s)), from: life.dies, to: life.dies + lasts, lasts });
     });

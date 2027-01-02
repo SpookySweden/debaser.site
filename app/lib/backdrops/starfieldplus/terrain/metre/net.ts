@@ -6,7 +6,7 @@ import { FA, faceOf, facePoint } from '../tiles';
 import { ACROSS, CORE, DEEPEST, EDGE, KEEPS, ON, SIZE, WHO, onFace, whereIs, whoAt } from '../grown/ball';
 import { RADIUS } from '../grown/deep';
 
-export const METRE = DEEPEST + 1;
+export const METRE = DEEPEST + 1; /* REAL E10 */
 /** Samples along a face's side; FIELD's samples along it. */
 export const SAMPLES = ACROSS[METRE] * CORE;
 export const NODES = SAMPLES / 4;

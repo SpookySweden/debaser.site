@@ -12,7 +12,7 @@ const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 const opt = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const BASE = opt('--base', 'http://localhost:3000'), SHOTS = opt('--shots', null), sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-setTimeout(() => { console.error('stopped at its 9-minute limit'); process.exit(3); }, 9 * 60_000).unref();
+setTimeout(() => { console.error('stopped at its 11-minute limit'); process.exit(3); }, 11 * 60_000).unref();
 // (Universe 3950 at a cycle of ten minutes, two fifths through: galaxies alight everywhere.)
 const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
 (async () => {
@@ -61,11 +61,12 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
     await press(page, 'device-find');
     await sleep(6000);
     await shot(page, '2-found');
-    const found = await read(page);
+    const found = await read(page), heart = () => page.evaluate(() => document.body.innerText.match(/([\d,.]+) LY TO THE HEART/)?.[1] ?? null), before = await heart();
     await press(page, 'device-seal');
     const now = await until(page, (r) => r.state === 'sealed' && r.where === 1);
     await shot(page, '3-sealed');
     assert.equal(now.state, 'sealed', `${found.word} ${now.word}`);
+    assert.ok(before !== null && (await heart()) === before, `another sun stands in the middle: ${before} light-years from the heart, then ${await heart()}`);
     assert.ok(now.where === 1 && now.energy > 0 && now.energy <= 1, JSON.stringify(now));
     return now.says;
   });
@@ -130,6 +131,15 @@ const MOMENT = Date.UTC(2026, 11, 5) + 3950.4 * 600_000;
     assert.match(word, /THE STRIP WENT TO MINUTE 4/);
     await press(late, 'device-seal');
     assert.equal((await until(late, (r) => r.state === 'sealed')).state, 'sealed');
+    await late.close();
+    // (And one where suns might still have shone by its minute, and none did: universe 4135 at 5:59, as it was met on the live page.)
+    const dim = await open('?device=1', await contextAt(Date.UTC(2026, 11, 5) + 4135.599 * 600_000));
+    await press(dim, 'device-find');
+    const second = (await until(dim, (r) => /MINUTE|ANSWER|DRAG/.test(r.word ?? ''), 45_000)).word;
+    assert.match(second, /THE STRIP WENT TO MINUTE 4/, 'universe 4135 at 5:59');
+    await sleep(2000);
+    await press(dim, 'device-seal');
+    assert.equal((await until(dim, (r) => r.state === 'sealed')).state, 'sealed', 'universe 4135 at 5:59');
     return word;
   });
   await claim('10 nothing broke', () => { assert.deepEqual(errors, []); return 'no page error'; });

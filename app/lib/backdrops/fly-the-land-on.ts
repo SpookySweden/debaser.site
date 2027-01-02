@@ -135,6 +135,8 @@ export class Files implements Source {
     for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
     return this.made.set(name, S);
   }
+  /** Whether a square can be had, without opening it. */
+  there(l: number, f: number, i: number, j: number): boolean { const name = nameOf(l, f, i, j); return this.packed.has(name) || this.deep?.has(name) === true; }
   get(l: number, f: number, i: number, j: number): Square | null {
     const name = nameOf(l, f, i, j); if (l <= 8) return this.deep === null || this.packed.has(name) ? this.filed(name) : this.deep.get(l, f, i, j);
     const had = this.made.get(name); if (had !== null) return had;

@@ -13,6 +13,7 @@ import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
+import { SUN_FACE } from './sun-face-switch';
 import { placeOnOrbit } from './universe';
 import { isBanded } from './edits';
 import { gone } from './loose';
@@ -66,7 +67,9 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // MIX's RAINBOW SYSTEMS (`./mix.ts`): one system in 50 keeps rainbow suns and planets. A sun or planet is asked with its
   // system's number `k`; without one it is SKY's.
   const skyFor = (k: number | undefined) => bodies === 'sky' && !(picked === 'mix' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]));
-  const sunColour = (heat: number, tone: number, k?: number) => (layer !== null ? sunInk(layer, palette, heat * cool) : skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
+  // SUNS UP CLOSE: in NATURAL too, one system in 50 keeps the colours of the universe before.
+  const strange = (k: number | undefined): boolean => SUN_FACE.on && layer === 'natural' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]);
+  const sunColour = (heat: number, tone: number, k?: number) => (strange(k) ? fromSet(tone) : layer !== null ? sunInk(layer, palette, heat * cool) : skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
   // (`a`: how far from its sun, where it is known: HEAT goes by it, a moon's by its planet's.)
   const planetColour = (tone: number, k?: number, a?: number) => (layer === 'heat' && a !== undefined && k !== undefined && k >= 0 && k < state.systems.length ? worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, a)) : layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   // WORLDS BY THEIR SUN (`terrain/by-sun.ts`): how hot system `k`'s sun is as it is drawn now; null with that off, and where a sun's colour is not its heat's (a chosen set, another layer).

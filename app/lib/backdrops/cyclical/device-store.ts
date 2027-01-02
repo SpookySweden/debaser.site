@@ -184,14 +184,19 @@ function newer(said: Held | null): void {
   const { held } = page;
   if (said !== null && held !== null && held.state === 'sealed') keep({ ...held, kept: said.kept, place: said.place, pattern: said.pattern });
 }
-/** When suns shine all over the map; and where the strip is put to find one, if it stands anywhere else. */
+/** When suns may shine on the map; and where the strip is put to find one, if it stands anywhere else or none is found there (past the middle it goes by the universe: one is dark by minute 6, another not). */
 const SUNS = { from: 0.28, to: 0.7, at: 0.4 } as const;
 export const find = (): Promise<void> =>
   one(async () => {
     const { n, f } = universeAt(simHere());
-    const other = f < SUNS.from || f > SUNS.to;
+    let other = f < SUNS.from || f > SUNS.to;
     if (other) await moveTo(n, SUNS.at);
-    const { why } = await ask(DEVICE_SAYS.find);
+    let { why } = await ask(DEVICE_SAYS.find);
+    if (why !== '' && !other) {
+      other = true;
+      await moveTo(n, SUNS.at);
+      ({ why } = await ask(DEVICE_SAYS.find));
+    }
     change({ word: why !== '' || !other ? why : `NO SUNS SHONE AT THAT MOMENT, SO THE STRIP WENT TO MINUTE ${Math.floor(SUNS.at * minutes)}` });
   });
 export const seal = (): Promise<void> =>

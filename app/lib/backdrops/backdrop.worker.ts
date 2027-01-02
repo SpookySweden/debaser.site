@@ -1,5 +1,5 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
-import { wholeDoor } from './cyclical/whole-door';
+import { throughDoor } from './cyclical/through-door';
 import { CYCLE_EPOCH, keepPin } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
@@ -8,7 +8,7 @@ import { heardBy, saysAll, toldAll, type Told } from './addresses/address';
 import { rollMoment, wheelTime } from './even-wheel';
 import { sendForLand } from './fly-the-land-send';
 import { LAND_FOR_ALL, LAND_WATCH } from './land-for-all';
-import { watchForLand } from './land-for-all-send';
+import { watchForLand, watchLiving } from './land-for-all-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -84,7 +84,7 @@ if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).Work
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: wholeDoor as Engine<unknown>,
+  cyclical: throughDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -175,7 +175,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
-      // LAND FOR EVERYBODY (nothing while its switch is off; with the key the prepared world has the page).
+      // THE NEW LAND on any living world (`addresses/living.ts` says whether); and the hour's world (nothing while its switch is off; with the key the prepared world has the page).
+      else if (LAND_WATCH.key !== null) watchLiving(LAND_WATCH.key);
       else if (LAND_FOR_ALL.on && message.engine === 'cyclical') watchForLand();
       else LAND_WATCH.now?.end();
       return;

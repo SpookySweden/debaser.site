@@ -21,8 +21,8 @@ import { thickOf } from './true-map';
 export const PATCHES_HIGH: readonly [number, number] = LATTICES.high.matter;
 
 /** The growth a patch must fold by (the whole web's, 1; a thread's, tuned on 20 cycles of 18,050 patches to about 12 / 40 / 48 per cent: the design's one reference growth (0.6 of the cycle) landed 10 / 52 / 37). */
-export const KNOT_GROWTH = 1;
-export const THREAD_GROWTH = 0.58;
+export const KNOT_GROWTH = 1; /* REAL A11 */
+export const THREAD_GROWTH = 0.58; /* REAL A11 */
 
 export type PlaceId = 'void' | 'thread' | 'knot';
 export type KindId = 'dwarf' | 'spiral' | 'giant';
@@ -33,9 +33,9 @@ export const KIND_OF_PLACE: Record<PlaceId, KindId> = { void: 'dwarf', thread: '
 
 /** What each kind holds, and its width (light-years, the readout's words). */
 export const KINDS: Record<KindId, { systems: number; ly: number }> = {
-  dwarf: { systems: 96, ly: 32_000 },
-  spiral: { systems: 224, ly: 100_000 },
-  giant: { systems: 320, ly: 138_000 },
+  dwarf: { systems: 96, ly: 32_000 }, /* REAL A12 C1 */
+  spiral: { systems: 224, ly: 100_000 }, /* REAL A12 C1 */
+  giant: { systems: 320, ly: 138_000 }, /* REAL A12 C1 */
 };
 
 export type Places = {
@@ -198,19 +198,19 @@ export function castOf(kind: KindId, patch: number, home = false): Cast {
 }
 
 /** A cosmos hole's mass in suns, per unit of its mass (the figures run 0.3 to 40 billion and more). */
-export const SUNS_PER_MASS = 1_000_000_000;
+export const SUNS_PER_MASS = 1_000_000_000; /* REAL A8 A9 */
 
 /** A heart: its black disc's radius in the galaxy's own units, and its mass in suns. */
 export type Heart = { r: number; suns: number };
 
 /** A black hole's own radius for one sun's mass, in light-years (2.953 km); and its dark disc's, as it is seen, in those. */
-const LY_PER_SUN = 3.1215e-13;
+const LY_PER_SUN = 3.1215e-13; /* REAL C6 */
 const DARK = Math.sqrt(27) / 2;
 /** THE HOLE IS FAR: how big the dark disc of a hole of so many suns truly is, its radius in the galaxy's units (`lyPerUnit` light-years each). */
 export const darkOfSuns = (suns: number, lyPerUnit: number): number => (DARK * LY_PER_SUN * suns) / lyPerUnit;
 
 /** Home's own heart: radius 10, 4 million suns, as our own galaxy's. */
-export const HOME_HEART: Heart = { r: 10, suns: 4_000_000 };
+export const HOME_HEART: Heart = { r: 10, suns: 4_000_000 }; /* REAL C5 */
 
 /** A heart's mass in suns from its radius: `4,000,000 x (r / 10)^4.3`. */
 export function sunsOfRadius(r: number): number {
@@ -218,7 +218,7 @@ export function sunsOfRadius(r: number): number {
 }
 
 /** Radius ranges (galaxy units) by kind: a spiral's 6 to 14, a giant's 16 to 36. */
-const RADIUS: Record<'spiral' | 'giant', [number, number]> = { spiral: [6, 14], giant: [16, 36] };
+const RADIUS: Record<'spiral' | 'giant', [number, number]> = { spiral: [6, 14], giant: [16, 36] }; /* REAL C5 */
 
 /** A seat's radius runs 36 to 60 over this range of its cosmos hole's mass in suns (log scale). */
 export const SEAT = { from: 5e8, to: 1e11, least: 36, most: 60 };

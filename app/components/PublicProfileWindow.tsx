@@ -563,7 +563,7 @@ type CommentsSectionProps = {
  * already pinned wears the same `PINNED` plate the wire draws, so the list and the strip agree
  * about which remarks have been lifted.
  */
-function CommentsSection({
+export function CommentsSection({
   owner,
   visibility,
   comments,

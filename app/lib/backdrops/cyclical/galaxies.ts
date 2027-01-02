@@ -3,7 +3,7 @@ import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/univ
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
-import { sizeStepOf, traitsOf } from './sim';
+import { lieOf, sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
 import { inLine } from './through';
 import { THROUGH } from './through-switch';
@@ -102,7 +102,8 @@ export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number,
   const size = sizeStepOf(trait);
   if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
-  return { kind, heart: heartOf(kind, seed), tilt, size };
+  const lie = lieOf(trait);
+  return { kind, heart: heartOf(kind, seed), tilt, size, ...(lie > 0 ? { lie } : {}) };
 }
 
 /** Say what galaxy `seed` is before it is made or entered. */

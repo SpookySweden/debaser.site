@@ -47,21 +47,21 @@ export const UNITS = {
   /** A universe distance in astronomical units (Earth to the Sun): the nearest planets sit about 1 AU out. */
   auPerUnit: AU,
   /** A planet's or moon's size in Earths: the gas line (0.36) is 4.5 Earths, the biggest (0.89) Jupiter's 11. */
-  earthsPerRadius: 12.5,
+  earthsPerRadius: 12.5, /* REAL D3 D5 E9 */
   /** A sun's or black hole's size in the Sun's: a sun of mass 1 is 0.97 of the Sun's. */
   sunRadiiPerRadius: 1,
   /** A sun's or black hole's mass in Suns: the universe's mass unit is the Sun's. */
   sunsPerMass: 1,
   /** A planet's or moon's mass in Earths, on the simulation's own scale (its pull on its moons). */
-  earthsPerMass: 100,
+  earthsPerMass: 100, /* REAL D4 */
   /** Years per second of simulation time at TIME 1 (from Kepler with the distance scale): about 11.3 seconds a year. */
-  yearsPerSecond: (AU ** 1.5 * KEPLER) / (2 * Math.PI),
+  yearsPerSecond: (AU ** 1.5 * KEPLER) / (2 * Math.PI), /* REAL D7 */
   /** Kilometres a second per universe distance a second (1 AU a year is 4.74 km/s). */
   kmsPerSpeed: (AU / ((AU ** 1.5 * KEPLER) / (2 * Math.PI))) * 4.740_47,
 } as const;
 
 /** A sun's surface temperature in kelvin from the sky's heat (0 cool red, 1 hot blue): 3,200 K to 14,080 K. */
-export const kelvinOf = (heat: number): number => Math.round(3200 * 4.4 ** heat * 1e6) / 1e6; // rounded so the hottest is 14080, not a hair over
+export const kelvinOf = (heat: number): number => Math.round(3200 * 4.4 ** heat * 1e6) / 1e6; // rounded so the hottest is 14080, not a hair over /* REAL D15 */
 export const heatOfKelvin = (kelvin: number): number => Math.log(kelvin / 3200) / Math.log(4.4);
 /** The Sun's surface, for brightness. */
 const SUN_KELVIN = 5772;
@@ -84,7 +84,7 @@ export const MASS_PER_RADIUS = 4;
 /** A black hole's reach when it swallows, times its size (`nbody.ts`'s default). */
 export const HOLE_REACH = 2.2;
 /** A black hole's size from its mass: STARFIELDPLUS's own hole (mass 25, size 1.2), by the cube root. */
-export const holeRadiusOf = (mass: number): number => Math.max(0.2, Math.min(6, 1.2 * Math.cbrt(mass / 25)));
+export const holeRadiusOf = (mass: number): number => Math.max(0.2, Math.min(6, 1.2 * Math.cbrt(mass / 25))); /* REAL D14 */
 /** A sun gone white dwarf keeps this share of its mass and this share of its size (`powers.ts`, `massOf`, `sunRadiusOf`). */
 const DWARF_MASS = 0.6;
 const DWARF_SIZE = 0.3;
@@ -1331,7 +1331,7 @@ function reachesTo(state: EditState, b: EditBody): number {
 /** How far from `host` world `b` is set to go round it: clear of the moons and rings of both. */
 const standOff = (state: EditState, b: EditBody, host: EditBody): number => 1.2 * (reachesTo(state, host) + reachesTo(state, b));
 /** The share of the space round a world where it outpulls its sun (its Hill radius) that what goes round it the way it goes itself can keep to for good. */
-const KEEPS = 0.49;
+const KEEPS = 0.49; /* REAL D17 */
 /** How many times as heavy a world has to be to hold another: nearer alike, neither goes round the other. */
 const HEAVIER = 2;
 /** How many heavier worlds are offered. */

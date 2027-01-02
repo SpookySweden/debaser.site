@@ -35,7 +35,7 @@ const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
 const { signIn } = require('./fleet-token.cjs');
-const { capOf, choose, jobsRunning, loadAt, places } = require('./fleet-places.cjs');
+const { jobsRunning, loadAt, places, share } = require('./fleet-places.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
 const { testedNothing, whose, why } = require('./fleet-main.cjs');
@@ -139,6 +139,9 @@ if (adopt === null && !count) {
   if (jobs.length === 0) refuse('no command after -- and no --checks');
   if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
   plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+  // (--slice a-b: this sender's part of a run that went to two places. The other part's sender makes the same plan.)
+  const slice = String(opt('--slice', '')).match(/^(\d+)-(\d+)$/);
+  if (slice) plan = plan.slice(Number(slice[1]), Number(slice[2]));
 }
 
 // Read once, kept in memory, never printed (scripts/fleet-wait.cjs asks with it).
@@ -220,18 +223,17 @@ async function send() {
     goTo(named);
   } else if (PLACES.length > 1) {
     const found = [];
-    // (This repository is the fallback and is not asked about: only the further places have a limit that moves.)
     const SEEN = require('node:path').join(require('node:os').tmpdir(), 'debaser-fleet-seen.json');
     let seen = {};
     try { seen = JSON.parse(require('node:fs').readFileSync(SEEN, 'utf8')); } catch { /* none kept yet */ }
-    for (const p of PLACES) found.push({ ...p, load: p === PLACES[0] ? null : await loadAt((path) => hubs.get(p.remote).ask(path), Date.now, (seen[p.repo] ||= [])) });
-    for (const p of found.slice(1)) console.log(`fleet: ${p.repo}: ${p.load ? `${p.load.jobs} job(s) there, takes ${capOf(p)} for now${p.load.stale ? ', but something has stood over ten minutes' : ''}` : 'could not be asked'}`);
-    const to = choose(found, plan.length);
+    for (const p of PLACES) found.push({ ...p, load: await loadAt((path) => hubs.get(p.remote).ask(path), Date.now, (seen[p.repo] ||= [])) });
+    for (const p of found) console.log(`fleet: ${p.repo}: ${p.load ? `${p.load.jobs} job(s) there, ${p.limit} computers${p.load.stale ? ', and something has stood over ten minutes' : ''}` : 'could not be asked'}`);
+    const parts = share(found, plan.length);
     // (What is sent now counts for the next sender, who may be handed the same reading.)
-    const kept = seen[to.repo];
-    if (kept?.length) kept[kept.length - 1].jobs += plan.length;
+    for (const part of parts) { const kept = seen[part.place.repo]; if (kept?.length) kept[kept.length - 1].jobs += part.count; }
     try { require('node:fs').writeFileSync(SEEN, JSON.stringify(seen)); } catch { /* the next one asks for itself */ }
-    goTo(PLACES.find((p) => p.remote === to.remote));
+    if (parts.length > 1) { twoParts = parts; return 'two'; }
+    goTo(PLACES.find((p) => p.remote === parts[0].place.remote));
   }
   if (dry) return '';
   const push = () => spawnSync('git', ['push', '-q', place.remote, `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
@@ -242,6 +244,31 @@ async function send() {
     pushed = push();
   }
   return pushed.status === 0 ? '' : `the push was refused: ${pushed.stderr.trim().slice(0, 400)}`;
+}
+
+let twoParts = null;
+/**
+ * A run too large for what is free in one place: a sender of this same tool for each part, with its own run and waiter.
+ * Red anywhere is red; else not run anywhere is not run. Their --result files are put together into the one asked for.
+ */
+async function inTwo(resultTo) {
+  if (dry) return console.log(`fleet: DRY RUN, nothing sent: ${twoParts.map((p) => `${p.count} job(s) would go to ${p.place.repo}`).join(', ')}`);
+  const own = flags.filter((flag, i) => flag !== '--result' && flags[i - 1] !== '--result');
+  let from = 0;
+  const ends = await Promise.all(twoParts.map(({ place: p, count }, n) => {
+    const range = `${from}-${from += count}`;
+    const file = resultTo ? `${resultTo}.part${n + 1}` : '';
+    console.log(`fleet: ${count} job(s) of ${plan.length} go to ${p.repo} (more is free than in one place)`);
+    const argv = [__filename, ...own, '--where', p.remote, '--slice', range, ...(file ? ['--result', file] : []), ...(dash === -1 ? [] : ['--', ...commands])];
+    return new Promise((done) => require('node:child_process').spawn(process.execPath, argv, { stdio: 'inherit', windowsHide: true }).on('exit', (code) => done({ code: code ?? 2, file })));
+  }));
+  if (resultTo) {
+    const got = ends.map((end) => { try { return JSON.parse(readFileSync(end.file, 'utf8')); } catch { return null; } }).filter(Boolean);
+    if (got.length === ends.length) writeFileSync(resultTo, JSON.stringify({ ...got[0], jobs: got.flatMap((one) => one.jobs) }, null, 1));
+    for (const end of ends) rmSync(end.file, { force: true });
+  }
+  process.exitCode = ends.some((end) => end.code === 1) ? 1 : Math.max(...ends.map((end) => end.code));
+  console.log(`fleet: both parts are in: ${process.exitCode === 0 ? 'all green' : process.exitCode === 1 ? 'RED' : 'NOT RUN in part'}`);
 }
 
 /** The run named by --adopt, made this waiter's own: what the sender knew comes from its note, the jobs from what was sent. */
@@ -336,6 +363,7 @@ const noMain = flags.includes('--no-main') || Boolean(before?.noMain);
 const kept = { head, steps: [...stepsOf], changed, atHome, suite, result: resultTo, learn, noMain };
 if (adopt === null) {
   const no = await send();
+  if (no === 'two') return inTwo(resultTo);
   if (no) return giveUp(no);
   if (dry) return console.log(`fleet: DRY RUN, nothing sent: ${plan.length} job(s) would go to ${place.repo} (${place.remote}) as refs/heads/${branch}; ${changed.length} changed file(s) with HEAD ${head.slice(0, 9)}`);
 }

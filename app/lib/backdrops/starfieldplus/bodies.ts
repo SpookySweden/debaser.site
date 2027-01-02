@@ -141,7 +141,7 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
         radius: planet.radius,
         air: airOf(planet.radius, planet.tone),
         rings: planet.ring,
-        spin: gas ? 0.12 + turn * 0.25 : 0.03 + turn * 0.12,
+        spin: gas ? 0.12 + turn * 0.25 : 0.03 + turn * 0.12, /* REAL D8 */
         axis: axisOf(planet.tone),
         starDistance: planet.a,
         pattern: -1,

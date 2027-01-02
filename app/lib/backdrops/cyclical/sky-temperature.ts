@@ -18,7 +18,7 @@
 import { measuresAt, NO_MEASURE, WIDTH, widthAt, yearsAt } from './cosmology';
 import { YEAR_S } from '../shared/time-scale';
 
-export const SKY_NOW_K = 2.7255;
+export const SKY_NOW_K = 2.7255; /* REAL B6 B7 */
 const H0 = 67.66 / 3.0857e19; // per second
 const OMEGA_R = 9.18e-5;
 const OMEGA_M = 0.3111;

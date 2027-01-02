@@ -14,7 +14,7 @@ const ROOT = rest.find((r) => r.startsWith('root='))?.slice(5), LAY = [...(is('h
 const T = stand(which, { ...(ROOT === undefined ? {} : { root: path.resolve(ROOT) }), on: !is('today'), lay: LAY, dials: is('noglow') ? { afterglow: 0 } : {} }), law = T.K.at('cyclical/suns-by-address'), tables = T.A.tablesFor(T.g.portrait.field), goal = num('to', 0) || T.far();
 // (`point`: a glow keeps its size on the screen only as far as the crowd is not there; among the crowd it is as large as it is from there.)
 let crowd = 0; if (is('point')) { const W0 = T.K.at('starfieldplus/whereabouts'), was0 = W0.bloomStretch, share = T.A.crowdShare; T.A.crowdShare = (...a) => (crowd = share(...a)); W0.bloomStretch = (...a) => was0(...a) ** (1 - crowd); }
-for (const k of ['open', 'most', 'dulls']) if (rest.some((r) => r.startsWith(`${k}=`))) T.A.ANY_SUN.turning[k] = num(k, 0);
+for (const k of ['open', 'most', 'dulls', 'spares']) if (rest.some((r) => r.startsWith(`${k}=`))) T.A.ANY_SUN.turning[k] = num(k, 0);
 if (rest.some((r) => r.startsWith('pass='))) T.A.ANY_SUN.passes = num('pass', 0.3);
 const ALSO = (rest.find((r) => r.startsWith('also=')) ?? 'also=').slice(5).split(',').filter(Boolean).map(Number), AT = num('at', 0), TURN = num('turn', 0), JERK = num('jerk', 1), yawOf = (n) => { const m = Math.floor(n / JERK) * JERK; return (TURN * 6) / (2 * Math.PI) * Math.sin((2 * Math.PI * m) / 360); };
 const way = (n) => { if (AT > 0) return AT; const run = N - 1 - EASE, at = n < EASE ? (n * n) / (2 * EASE) : n < N - 1 - EASE ? n - EASE / 2 : run - (N - 1 - n) ** 2 / (2 * EASE); return FROM * (goal / FROM) ** (at / run); };

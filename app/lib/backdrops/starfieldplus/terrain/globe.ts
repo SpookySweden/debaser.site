@@ -511,7 +511,7 @@ const STAR_FULL = 1.08;
 export const BAKE_MS = 1.5;
 /** The relief made this much taller from orbit (so ranges read), down to none at the ground. */
 const RELIEF_FAR = 14;
-const RELIEF_NEAR = 5;
+const RELIEF_NEAR = 5; /* REAL E2 */
 // ROUND EIGHT (finish.ts, behind its switch): from far out the relief twice as tall (its ground has lower ridges).
 const RELIEF_FAR_EIGHT = 28;
 /** How much more the relief's slopes turn the light than the sphere's curve does. */
@@ -1130,7 +1130,7 @@ const CLOUD_COARSE = 0.12;
  * T7 CLOUDS: the cloud deck's height over the sea (radii); under it, it is drawn overhead (from below), all of it by
  * DECK_FADE lower. Its finer shapes, as the world's detail map read that many times finer, and how strong each is.
  */
-const DECK = 0.022;
+const DECK = 0.022; /* REAL E4 */
 const DECK_FADE = 0.005;
 const DECK_FINE = 7;
 const DECK_FINER = 31;

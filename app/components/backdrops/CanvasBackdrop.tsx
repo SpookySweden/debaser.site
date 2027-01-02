@@ -252,7 +252,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (!rest.fresh(id)) return;
       setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
     };
-    // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
+    // FLY THE LAND: `?land=show` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
     const even = omega && EVEN_WHEEL.on;
     let line: HTMLElement | null = null;
@@ -262,6 +262,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (land !== null) tellHour();
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
+      if (words === '') {
+        line?.remove();
+        line = null;
+        return;
+      }
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
@@ -397,11 +402,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     build();
     sayDots();
     // What the corner says of the addresses that are on, looked at again as one universe follows another.
+    let cornerSaid = false;
     const cornerLine = () => {
       const words = omega ? cornerOf(lives) : '';
-      if (words !== '') landLine(words);
+      // (What they said may be over; the line may also be FLY THE LAND's.)
+      if (words !== '' || cornerSaid) landLine(words);
+      cornerSaid = words !== '';
     };
-    if (omega) lives = beginLives((key) => ({ tell: (what) => (thread !== null ? tell({ type: 'address', key, what }) : heardBy(key, what)), say: cornerLine }));
+    if (omega) lives = beginLives((key) => ({ tell: (what) => (thread !== null ? tell({ type: 'address', key, what }) : heardBy(key, what)), say: cornerLine, apart: thread !== null }));
     cornerLine();
     const cornerTimer = omega && cornerOf(lives) !== '' ? setInterval(cornerLine, 2000) : null;
     // (And the next universe's table, asked for while this one runs, goes to the thread as it comes. The page's own engine has it from the same hand that took it.)
