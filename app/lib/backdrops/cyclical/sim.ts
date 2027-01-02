@@ -21,7 +21,7 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, centreAt, massFrom } from './drawing-in';
-import { slidAt } from './ending';
+import { nearerAt, slidAt } from './ending';
 import { drawGreatDark, inGreatDark } from './ending-draw';
 import { BANDED, gatherBand, paintBand } from './ending-band';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
@@ -3026,11 +3026,11 @@ export function follow(state: CyclicalState, was: Followed): void {
 }
 
 /** THE ONE CENTRE: the view of who has not moved it goes along (`slidAt`): at once where it is there already, else a little a step. Home again once all is dark. */
-const SLID = new WeakSet<Root>();
+const SLID = new WeakMap<Root, number>();
 function slideView({ root, cycle, rails }: CyclicalState): void {
   const centre = centreAt(cycle, rails.f);
   if (centre === null && !SLID.has(root)) return;
-  if ((root.roamed && root.slides !== true) || root.camTo.z > HOME_CAM.z + 1e-6) return;
+  if ((root.roamed && root.slides !== true) || root.camTo.z > (SLID.get(root) ?? HOME_CAM.z) + 1e-6) return;
   const by = centre === null ? { x: 0, y: 0 } : slidAt(rails.f, centre.x, centre.y);
   const fresh = !SLID.has(root) || centre === null;
   const to = (cam: Cam): Cam => {
@@ -3042,13 +3042,17 @@ function slideView({ root, cycle, rails }: CyclicalState): void {
     SLID.delete(root);
     // (The whole map's own middle is a hair off: `MIDDLE`, survey.ts.)
     const x = HOME_CAM.x + (root.slides === true ? 1e-9 : 0);
-    root.cam = { ...root.cam, x, y: HOME_CAM.y };
-    root.camTo = { ...root.camTo, x, y: HOME_CAM.y };
+    const z = Math.min(root.camTo.z, HOME_CAM.z);
+    root.cam = { ...root.cam, x, y: HOME_CAM.y, z };
+    root.camTo = { ...root.camTo, x, y: HOME_CAM.y, z };
     return;
   }
-  SLID.add(root);
-  root.cam = to(root.cam);
-  root.camTo = to(root.camTo);
+  // (The resting view goes in to the last light as well; the whole map stays whole. Rolled out from it, it is let be.)
+  const rests = root.slides !== true && root.camTo.z >= (SLID.get(root) ?? HOME_CAM.z) - 1e-6;
+  const z = rests ? HOME_CAM.z * nearerAt(rails.f) : HOME_CAM.z;
+  SLID.set(root, z);
+  root.cam = { ...to(root.cam), ...(rests ? { z } : {}) };
+  root.camTo = { ...to(root.camTo), ...(rests ? { z } : {}) };
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */

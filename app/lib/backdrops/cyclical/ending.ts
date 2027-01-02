@@ -31,6 +31,8 @@ type Law = {
   /** By even steps from the turn to POINT B: how much pull there has been, and how far the dark reaches. */
   drawn: Float64Array;
   reach: Float64Array;
+  /** And how much of everything is in it, 0 to 1. */
+  taken: Float64Array;
   /** When the dark is at each place, a share of the cycle after the turn. */
   date: Float64Array;
 };
@@ -96,7 +98,7 @@ function lawNow(): Law {
       }
     }
   }
-  const made: Law = { of, off, turn, drawn: new Float64Array(SERIES + 1), reach: new Float64Array(SERIES + 1), date: new Float64Array(NODES) };
+  const made: Law = { of, off, turn, drawn: new Float64Array(SERIES + 1), reach: new Float64Array(SERIES + 1), taken: new Float64Array(SERIES + 1), date: new Float64Array(NODES) };
   // How much has gone in, by places spread evenly.
   const [wide, tall] = [48, 24];
   const start = Float64Array.from({ length: wide * tall * 2 }, (_, j) => ((j % 2 === 0 ? ((j >> 1) % wide) + 0.5 : Math.floor((j >> 1) / wide) + 0.5) / (j % 2 === 0 ? wide : tall)) * (j % 2 === 0 ? W / 2 : H / 2));
@@ -120,6 +122,7 @@ function lawNow(): Law {
     if (k % 3 === 0) taken = Math.max(taken, inside(drawn, reach));
     made.drawn[k] = drawn;
     made.reach[k] = reach;
+    made.taken[k] = taken;
   }
   for (let i = 0; i < NODES; i += 1) {
     const [x, y] = [((i % COLS) / (COLS - 1)) * (W / 2), (Math.floor(i / COLS) / (ROWS - 1)) * (H / 2)];
@@ -151,6 +154,8 @@ const along = (series: Float64Array, f: number): number => {
 export const falling = (f: number): boolean => f > WIDTH.turn && f < STILL_FROM;
 /** How far the dark reaches from the centre at `f`, in map widths: 0 to the turn. */
 export const reachAt = (f: number): number => (f <= WIDTH.turn ? 0 : along(lawNow().reach, f));
+/** How much of everything is in the dark at `f`, 0 to 1. */
+export const takenAt = (f: number): number => (f <= WIDTH.turn ? 0 : along(lawNow().taken, f));
 /** When the dark is at what stood (`dx`, `dy`) off the centre at the turn, the short way round: a share of the cycle. */
 export const centreDate = (dx: number, dy: number): number => WIDTH.turn + readAt(lawNow().date, 0, Math.abs(dx), Math.abs(dy));
 
@@ -240,6 +245,11 @@ const gentle = (u: number): number => {
   const v = Math.min(1, Math.max(0, u));
   return v * v * (3 - 2 * v);
 };
+/**
+ * INTO THE LAST LIGHT: who rests is also brought nearer to that place as it is all that is left, so that it does not shrink to a speck: how many times nearer at `f`. (The map itself draws in all the while, and the resting view with it.)
+ */
+const NEARER = { from: 46 / 60, to: 49.6 / 60, by: 1.9 };
+export const nearerAt = (f: number): number => (falling(f) ? 1 + (NEARER.by - 1) * gentle((f - NEARER.from) / (NEARER.to - NEARER.from)) : 1);
 /** How far the view's middle has gone at `f` from the map's own, with the centre at (`cx`, `cy`). */
 export function slidAt(f: number, cx: number, cy: number): { x: number; y: number } {
   if (!falling(f)) return { x: 0, y: 0 };

@@ -78,9 +78,3 @@ function layDark(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
     }
   }
 }
-
-/** How far the dark reaches at `f` against the map's width and height, for whoever draws the universe from outside: the centre, and the place it closes round last. */
-export function endingAt(cycle: Cycle & HolePlaces, f: number): { x: number; y: number; reach: number; last: { x: number; y: number } } | null {
-  const centre = centreAt(cycle, f);
-  return centre === null ? null : { x: centre.x, y: centre.y, reach: reachAt(f), last: { x: (centre.x + W / 2) % W, y: (centre.y + H / 2) % H } };
-}

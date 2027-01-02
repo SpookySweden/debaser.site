@@ -1,6 +1,6 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
-import { centreDate, falling } from './ending';
+import { centreDate, falling, reachAt, takenAt } from './ending';
 import { ONE_CENTRE } from './ending-switch';
 import { CYCLICAL_SEED, FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, hash, patchesAt, type Ripples } from './rails';
 
@@ -224,6 +224,17 @@ export function centreAt(cycle: Ripples, f: number): { x: number; y: number; hol
   if (!falling(f) || !centreFrom(cycle.n) || cycle.holes.length === 0) return null;
   const { coast, heaviest } = drawnIn(cycle);
   return { x: coast.x[heaviest], y: coast.y[heaviest], hole: heaviest };
+}
+
+/**
+ * THE ONE DARK, for whoever shows it, from inside the map or from outside all of it: one centre, one size at one minute. `hole`, `x`, `y`: the heaviest hole (`heaviestOf`) and where it is on the map; `reach`: how far
+ * the dark is out from there, in map widths; `inside`: how much of everything is in it, 0 to 1 (what a whole of another shape goes by: its dark holds the same share at the same minute); `last`: the place it closes
+ * round. Null: there is none (before the turn, from POINT B on, and where the switch is off).
+ */
+export type OneDark = { hole: number; x: number; y: number; reach: number; inside: number; last: { x: number; y: number } };
+export function darkAt(cycle: Ripples, f: number): OneDark | null {
+  const centre = centreAt(cycle, f);
+  return centre === null ? null : { ...centre, reach: reachAt(f), inside: takenAt(f), last: { x: (centre.x + W / 2) % W, y: (centre.y + H / 2) % H } };
 }
 
 /** The drawing in's moments: the first other hole joins the heaviest, half of the galaxies are inside, 97 in 100 are. Infinity: never. */
