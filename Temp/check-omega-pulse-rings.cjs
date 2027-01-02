@@ -18,7 +18,7 @@ const PLANTS = {
   never: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = 0;', '3'],
   stays: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = Math.max(0.1, pulse) * PULSE;', '1'],
   kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '6'],
-  tiny: [MAP, 'const list = pulsedList(dots, a, c, ground);', 'const list = dots;', '3'],
+  tiny: [MAP, 'const list = pulsedList(dots, a, c, goes, ground);', 'const list = dots;', '3'],
   darker: [MAP, 'return brightOf(to) > brightOf(ink) ? to : ink;', 'return mix(ink, 0xff000000, much);', '2'],
   flood: [MAP, '1 - soft((away - out) / (out * PULSED.edge))', '1', '4'],
   // (As it was for an hour: galaxies on their way in, a dozen half widths off, lit up with the ring.)
