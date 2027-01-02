@@ -1,5 +1,5 @@
 // THE RIDE IN A REAL BROWSER, after `Temp/WAYS/ride.cjs` (claude/the-ways-survey): the built page rolled by the wheel into a cloud and out again, a still for every roll. It puts a probe into the files it stands in and throws its build away, so it runs in a THROWAWAY COPY only (a folder with no history of its own, `git archive HEAD | tar -x`), marked by a file `THROWAWAY`:
-//   node Temp/nebula-near/browser.cjs --ride nebula-birth|nebula [--new: with this lane's switches on] [--out Temp/shots] [--minutes 14] [--memory: no stills, but what the page holds: before the cloud, in it, and two minutes after]
+//   node Temp/nebula-near/browser.cjs --ride nebula-birth|nebula [--new: with `?nebulae=1` in the address, as a visitor asks for it] [--out Temp/shots] [--minutes 14] [--memory: no stills, but what the page holds: before the cloud, in it, and two minutes after]
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 if (!fs.existsSync('THROWAWAY')) { console.log('only in a throwaway copy, with a file THROWAWAY in it: it changes the files it stands in'); process.exit(1); }
@@ -94,7 +94,6 @@ change(`${LIB}starfieldplus/draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's
 change(`${LIB}starfieldplus/nebula/live.ts`, '  if (standing === null) return true;\n', "  if (standing === null) return true;\n  (globalThis as { __clouds?: object[] }).__clouds = standing.clouds.map(({ name, x, y, z, size }) => ({ name, x, y, z, size }));\n");
 
 if (process.argv.includes('--new')) {
-  change(`${LIB}cyclical/clouds-switch.ts`, 'const SHIPPED = false', 'const SHIPPED = true');
   // (What it holds and whether it rests, for `--memory`.)
   change(`${LIB}starfieldplus/nebula/live.ts`, 'let held: Held | null = null;\n', "let held: Held | null = null;\n(globalThis as Record<string, unknown>).__heldNow = (): string => (held === null ? 'none' : `far since ${(held.at - held.farFrom).toFixed(0)} s, rolled ${(held.at - held.rolls).toFixed(0)} s ago, nearing ${held.nears}, looks out ${helper?.looks()} makes ${helper?.makes()} of all ${NEBULAE_SEEN.looks}; off ${[...held.clouds.values()].map((c) => c.off).sort((a, b) => a - b).slice(0, 4).map((q) => q.toFixed(1)).join(' ')}; stages ${[...held.clouds.values()].reduce((s, c) => s + c.stages.length, 0)}, airs ${[...held.clouds.values()].filter((c) => c.air !== null || c.soft !== null).length}`);\n");
 }
@@ -193,7 +192,7 @@ function count(px, was, soon) {
   page.on('pageerror', (e) => errors.push(String(e)));
   let thread = null;
   page.on('worker', (w) => { w.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})); });
-  await page.goto(`http://localhost:${PORT}/forum`, { waitUntil: 'load', timeout: 120_000 });
+  await page.goto(`http://localhost:${PORT}/forum${process.argv.includes('--new') ? '?nebulae=1' : ''}`, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
   await page.addStyleTag({ content: '.bars-foot, .dock { visibility: hidden !important }' });
