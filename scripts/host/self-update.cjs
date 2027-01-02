@@ -260,11 +260,24 @@ function main() {
     const other = COPIES.find((c) => c !== served);
 
     git(served, 'fetch', '-q', 'origin', 'main');
-    const target = git(served, 'rev-parse', 'origin/main');
+    let target = git(served, 'rev-parse', 'origin/main');
     const current = git(served, 'rev-parse', 'HEAD');
     const status = readJson(STATUS, {});
     if (!force && target === current) return;
     if (!force && status.failed === target) return; // this commit already failed; wait for a newer one
+
+    // IN BUNDLES (2027-01-02, bundle-wait.cjs beside this file): at most one switch every 30 minutes, then the newest main.
+    if (!force) {
+      try {
+        const bundle = require(join(HOST, 'bundle-wait.cjs'));
+        if (bundle.waitForBundle({ host: HOST, lastAt: status.failed ? 0 : Date.parse(status.at), log, touch: () => writeFileSync(LOCK, String(process.pid)) })) {
+          git(served, 'fetch', '-q', 'origin', 'main');
+          target = git(served, 'rev-parse', 'origin/main');
+        }
+      } catch (error) {
+        log(`bundle wait skipped: ${error.message}`);
+      }
+    }
 
     // R1206-02: not while the last switch is still settling (the new site answering and warmed, or 5 min after it).
     waitForSettle({ status, touch: () => writeFileSync(LOCK, String(process.pid)) });

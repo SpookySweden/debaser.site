@@ -275,6 +275,13 @@ each brief says: push your branch within 20 minutes and after every step, prove 
 (`npm ci`, then the checks by name), never push `main`. The coordinator looks at the branch once, at 30 minutes: nothing
 there means it is stopped and given to someone else.
 
+## Updates go live in bundles (2027-01-02; Luke's rule of 22 December)
+The site is switched at most every 30 minutes (`scripts/host/bundle-wait.cjs`, beside the update on SERVER): each switch
+is a few seconds of no answer, and there were 47 in one day. A push waits its turn and then goes with everything else;
+`npm run deploy-status` waits 45 minutes and says when it builds (rebase on `main` to have that longer wait). **A mend of
+something broken on the live site, on the coordinator's word:** make an empty file `G:\DEBASER-HOST\bundle.now`; the next
+build goes at once and uses it up. Bundling off: `bundle.off` beside it.
+
 ## Speed tests: never on SERVER (Luke, 2026-12-22: "tbh im pretty sure the laptop can also do speedtests, we should keep them off the server entirely")
 There are two kinds of speed question, and each has its machines:
 
@@ -714,6 +721,9 @@ does what" below.
    back only for errors in files you touched or in
    committed files: an error in a committed file that comes from the machine (a missing package on a clone) still
    sends back a turn that touched code, so fix the machine, not the file.
+11. Before a picture or film goes to Luke (`.claude/hooks/keeper.cjs`, 2027-01-02): the send is held back until the picture has been laid beside
+    those he judged before, nearest in cycle, minute, width and place. The refusal prints the one command to run; a picture of something other
+    than the universe passes with a word saying what it is. It fails open, and says so when it could not look.
 
 ## REMOTE: looking at and moving the gaming PC from a session (live 2026-12-02 06:55Z)
 Luke, 2026-12-02: "Now, walk me through" (go live), "Yes, copy it (Recommended)" (the key for other sessions), and after

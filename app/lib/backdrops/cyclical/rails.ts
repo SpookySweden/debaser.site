@@ -4,7 +4,8 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
-import { BY_HOLE, byEdgeOrHole, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
+import { BY_HOLE, byEdgeOrHole, centreAt, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
+import { fallMany, flowAt } from './ending';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -1191,6 +1192,14 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
     state.matterY[i] = y < 0 || y >= H ? wrapY(y) : y;
   }
+  // THE ONE CENTRE: from the turn all of it falls to one place, whatever else it does.
+  const centre = centreAt(cycle, t);
+  if (centre !== null) {
+    const flow = flowAt(t);
+    fallMany(flow, centre.x, centre.y, gooX, gooY, part, parts);
+    fallMany(flow, centre.x, centre.y, state.matterX, state.matterY, 0, 1);
+    fallMany(flow, centre.x, centre.y, state.holeX, state.holeY, 0, 1);
+  }
   state.potentialLeft = potential / matter.n;
   // A dot outside hides the share it has burned, a dot inside a hole all of it: what is not left.
   state.entropy = 1 - state.potentialLeft;
@@ -1467,7 +1476,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
 export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
 
-export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' | 'hy' | 'true'>, rails: PatchRails, f: number): PatchPlaces {
+export function patchesAt(cycle: Ripples, rails: PatchRails, f: number): PatchPlaces {
   const t = universeTime(f);
   const gm = wentAt(cycle.true?.table, cycle.n, Math.max(0, t - LAG));
   const holes = cycle.holes;
@@ -1509,6 +1518,12 @@ export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' |
     }
     out.x[i] = wrapX(x);
     out.y[i] = wrapY(y);
+  }
+  const centre = centreAt(cycle, t);
+  if (centre !== null) {
+    const flow = flowAt(t);
+    fallMany(flow, centre.x, centre.y, out.x, out.y, 0, 1);
+    fallMany(flow, centre.x, centre.y, out.holeX, out.holeY, 0, 1);
   }
   for (let h = 0; h < holes.length; h += 1) out.holeMass[h] = t < holes[h].born ? 0 : holes[h].mass0 + taken[h] * rails.unit;
   return out;

@@ -18,6 +18,7 @@ import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { pickerWanted, putWorldsAway, subscribeToWorldsAway, worldsAway } from '../../lib/backdrops/system-away';
+import { ON_LINE, WHOLE_ACROSS, WHOLE_ON, WHOLE_STEP, WHOLE_WAITS, wholeLine } from '../../lib/backdrops/cyclical/whole-words';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -81,6 +82,20 @@ const pressWorlds = (event: MouseEvent<HTMLButtonElement>): void => {
 };
 
 /** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
+/** The chart's words for a galaxy (`?chart=1`) on a row of their own: put after the rest they ran the corner off a 1366 pixel page. With no chart the line is as it was. */
+function whereRows(where: string) {
+  const cut = where.search(/ · [\d,]+ CHARTED SUNS? /);
+  return cut < 0 ? (
+    where
+  ) : (
+    <>
+      {where.slice(0, cut)}
+      <br />
+      {where.slice(cut + 3)}
+    </>
+  );
+}
+
 const LEAVE_MS = 6_000;
 function LeaveLine() {
   const [said, setSaid] = useState(true);
@@ -204,11 +219,18 @@ export default function CyclicalReadout() {
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
-  const mark = measured.size ? rulerMark(meters) : null;
+  const ruled = measured.size ? rulerMark(meters) : null;
   // Inside a galaxy its worlds' pace and the universe's, each named.
   const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), slowed?.speed ?? NO_EASE(Infinity)), slowed?.years);
   // WHOLE (`survey.ts`): the words say so, and how to get back.
   const survey = meters.some((meter) => meter.id === 'survey' && meter.value === 1);
+  // THE WHOLE (`whole-journey.ts`): past the map, how much of everything is in the window (its readings come only out there). What the map says of itself is not so there.
+  const across = meters.find((meter) => meter.id === WHOLE_ACROSS);
+  const waits = meters.some((meter) => meter.id === WHOLE_WAITS && meter.value === 1);
+  const wayOn = meters.some((meter) => meter.id === WHOLE_ON);
+  // (Its own step stands at the ruler's top, over the widest there was.)
+  const mark = ruled !== null && across !== undefined ? { ...ruled, at: 0, band: WHOLE_STEP.name } : ruled;
+  const steps = across !== undefined || wayOn ? [WHOLE_STEP, ...RULER_NAMES] : RULER_NAMES;
   return (
     <>
       {extras}
@@ -227,7 +249,11 @@ export default function CyclicalReadout() {
         ) : (
         <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
-        {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
+        {across !== undefined ? (
+          <div className="font-strong" data-cyclical-whole="">{wholeLine(across.value / 100, waits)}</div>
+        ) : survey ? (
+          <div className="font-strong" data-cyclical-survey="">{wayOn ? ON_LINE : 'THE WHOLE UNIVERSE. W TAKES YOU BACK'}</div>
+        ) : null}
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">
             {said.line}
@@ -246,11 +272,11 @@ export default function CyclicalReadout() {
           )}
         </div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
-        {where === null ? null : <div data-cyclical-where="">{where}</div>}
-        {width === null ? null : <div data-cyclical-width="">{width}</div>}
+        {where === null || across !== undefined ? null : <div data-cyclical-where="">{whereRows(where)}</div>}
+        {width === null || across !== undefined ? null : <div data-cyclical-width="">{width}</div>}
         <div data-cyclical-sky="">{skyLine(f)}</div>
         {oldest === null ? null : <div data-cyclical-oldest="">{oldest}</div>}
-        {way === null ? null : <div data-cyclical-way="">{way}</div>}
+        {way === null || across !== undefined ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
           {pace}
@@ -283,7 +309,7 @@ export default function CyclicalReadout() {
           {RULER_TICKS.map((at, k) => (
             <span key={k} className="cyclical-ruler-tick" style={{ '--at': at } as CSSProperties} />
           ))}
-          {RULER_NAMES.map((name) => (
+          {steps.map((name) => (
             <span key={name.name} className={`cyclical-ruler-name text-label ${name.name === mark.band ? 'cyclical-ruler-here' : ''}`} style={{ '--at': name.at } as CSSProperties}>
               {name.name}
             </span>

@@ -2,12 +2,16 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
-import { MAP_ON, mapAsked, placeNames, POST_ACTION, type PostSays } from '../../lib/backdrops/post-names';
+import { CHART_ON, chartAsked, MAP_ON, mapAsked, placeNames, POST_ACTION, type PostSays } from '../../lib/backdrops/post-names';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
-/** Once asked for in the address it stays, whatever a window does to the address. */
+/** Once asked for in the address it stays, whatever a window does to the address. The chart asks for the map it is drawn on. */
 let wantedOnce = false;
-const asked = () => (wantedOnce ||= mapAsked(window.location.search));
+let chartOnce = false;
+const asked = () => {
+  chartOnce ||= chartAsked(window.location.search);
+  return (wantedOnce ||= chartOnce || mapAsked(window.location.search));
+};
 /** What of the page's own stands over the sky: no word goes under it. */
 const KEPT = '[data-cyclical-readout], [data-dock], .cyclical-ruler-name';
 /** How often that is said again until the sky answers (its thread may still be starting). */
@@ -25,8 +29,16 @@ export default function PostNames() {
   const now = marks?.posts;
   const answered = now !== undefined;
   useEffect(() => {
-    if (answered || !asked()) return;
-    const say = () => fireBackdropAction('cyclical', MAP_ON);
+    if (!asked()) return;
+    // (The map may be on already, by the settings: the sky has answered, and is told of the chart this once.)
+    if (answered) {
+      if (chartOnce) fireBackdropAction('cyclical', CHART_ON);
+      return;
+    }
+    const say = () => {
+      if (chartOnce) fireBackdropAction('cyclical', CHART_ON);
+      fireBackdropAction('cyclical', MAP_ON);
+    };
     say();
     const timer = window.setInterval(say, AGAIN_MS);
     return () => window.clearInterval(timer);
