@@ -6,7 +6,6 @@ import { forgetGo, goOf } from './click-go';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { shownScale, type Round, type Thing } from './darkmatter';
-import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
@@ -15,7 +14,7 @@ import { H, W } from './rails';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
 import { pageTells } from '../system-list';
-import { AUTO, camForDot, comesOver, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, comesOver, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -727,9 +726,7 @@ export const surveyEngine: Engine<OmegaState> = {
   meters: (state, values, env) => {
     if (!SURVEYS.has(state)) return omegaEngine.meters?.(state, values, env) ?? [];
     const web = onWeb(state, () => omegaEngine.meters?.(state, values, env) ?? []);
-    // (AUTO's bigger dots are the place's you left: not the chart's, and asked for again once you are back, not on the way. The way out keeps them.)
-    const own = SURVEYS.get(state)?.mode === 'out' ? web : web.filter((each) => each.id !== AUTO_DOTS || AUTO.dots);
-    return [...own, { id: SURVEY_ACTION, label: 'SURVEY', value: surveying(state) ? 1 : 0, most: 1, quiet: true }];
+    return [...web, { id: SURVEY_ACTION, label: 'SURVEY', value: surveying(state) ? 1 : 0, most: 1, quiet: true }];
   },
   marks: (state, values, env) => {
     const survey = SURVEYS.get(state);

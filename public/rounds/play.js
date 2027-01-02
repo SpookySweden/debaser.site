@@ -1,9 +1,11 @@
 /*
  * The page of ROUNDS: it listens to the keys, the mouse and the gamepads, keeps the game's clock and draws what the game
- * says. What happens in the game is decided in rounds.wasm alone (built from rounds/, see its README). Plain shapes for
- * now, no art.
+ * says. What happens in the game is decided in rounds.wasm alone (built from rounds/, see its README). How it looks is in
+ * look.js; where that can't run, plain shapes are drawn here instead.
  */
+import { makeEffects, PER_MARK } from './effects.js';
 import { call, messenger } from './far.js';
+import { makeLook } from './look.js';
 import { meet } from './meet.js';
 
 /** The game counts 180 frames a second, whatever this screen does. */
@@ -14,7 +16,7 @@ const MOST_AT_ONCE = FRAMES / 10;
 const VIEW = { x: 35.56, y: 20 };
 const COLOURS = ['#ff8a3c', '#4aa8ff', '#ff5470', '#53d06a'];
 const NAMES = ['ORANGE', 'BLUE', 'RED', 'GREEN'];
-const [HEAD, PER_PLAYER, PER_BULLET, PER_FIELD, PER_THING, PER_ROPE] = [15, 24, 6, 4, 6, 4];
+const [HEAD, PER_PLAYER, PER_BULLET, PER_FIELD, PER_THING, PER_ROPE] = [15, 24, 6, 4, 6, 5];
 /** What moves on the maps, by the number the game gives it (`THINGS`): a colour each. Saws cut, the last but two break, those behind are passed. */
 const THING_COLOURS = { 6: '#c98f5a', 7: '#c98f5a', 8: '#2c2938', 9: '#2c2938', 10: '#d8434e', 11: '#d8434e', 12: '#d8434e', 13: '#d8434e', 100: '#a7a2b8', 101: '#d8434e' };
 const THING_COLOUR = '#b3adc2';
@@ -29,9 +31,14 @@ const DELAY = 3;
 const SEND_EVERY = 14;
 /** Waiting for the other side is said after this long, ms. */
 const PATIENCE = 400;
+/** Who asked their computer for less movement gets no shaking picture. */
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const canvas = document.getElementById('game');
-const pen = canvas.getContext('2d', { alpha: false });
+let canvas = document.getElementById('game');
+/** One of the two draws: the game's own look, or else plain shapes with this pen. */
+let scene;
+let pen;
+const effects = makeEffects();
 const says = document.getElementById('says');
 const score = document.getElementById('score');
 const help = document.getElementById('help');
@@ -64,6 +71,10 @@ let rounds;
 let far = null;
 let owed = 0;
 let last = 0;
+/** How fine the picture is drawn, 1 as fine as the screen. It goes down when the computer can't keep up and that helps. */
+let fine = 1;
+const pace = { since: 0, frames: 0, slow: 0, before: 0, settled: false };
+const dotsPerPixel = () => (devicePixelRatio || 1) * fine;
 const aims = [0, Math.PI, 0, Math.PI];
 /** The card the mouse is on, while cards are laid out. */
 let pointed = -1;
@@ -131,7 +142,7 @@ addEventListener('keyup', (event) => held.delete(event.code));
 addEventListener('blur', () => held.clear());
 addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('pointermove', (event) => {
-  const scale = devicePixelRatio || 1;
+  const scale = dotsPerPixel();
   mouse.x = (event.clientX * scale - canvas.width / 2) / unit;
   mouse.y = (canvas.height / 2 - event.clientY * scale) / unit;
 });
@@ -158,6 +169,7 @@ function look() {
 /** The keys as they go to whoever is choosing a card: along the cards, or to the one the mouse is on. */
 function choosing(seen) {
   let x = pressing('right') - pressing('left');
+  if (x) pointed = -1;
   const take = pressing('jump') || (pointed >= 0 && tapped.has('shoot') && pointed === seen.chosen);
   stepped = !stepped;
   if (!x && pointed >= 0 && stepped) x = Math.sign(pointed - seen.chosen);
@@ -262,8 +274,31 @@ function drawRopes(seen) {
   pen.stroke();
 }
 
-function draw() {
-  const scale = devicePixelRatio || 1;
+/** Where the middle of the card before who chooses is, in the game's units. */
+function chosenPlace(seen) {
+  const box = hand.querySelectorAll('.card')[Math.max(seen.chosen, 0)]?.getBoundingClientRect();
+  const scale = dotsPerPixel();
+  return box ? [((box.left + box.width / 2) * scale - canvas.width / 2) / unit, (canvas.height / 2 - (box.bottom - box.height * 0.1) * scale) / unit] : [20, 4];
+}
+
+let drawnAt = 0;
+/** Three seconds running with under 45 pictures, and it is drawn less finely. If two seconds later there aren't more of
+ *  them, it was slow for another reason (a tab nobody looks at, a slow screen): then as before, and no more tries. */
+function keepPace(now) {
+  pace.frames += 1;
+  if (now - pace.since < 1000) return;
+  const { frames, before, settled } = pace, watched = scene && !settled && !document.hidden && now - pace.since < 1500;
+  Object.assign(pace, { since: now, frames: 0, slow: watched && frames < 45 ? pace.slow + 1 : 0 });
+  if (!watched || (before ? pace.slow < 2 && frames < 45 : pace.slow < 3)) return;
+  if (before && frames < before * 1.15) { fine /= 0.8; pace.settled = true; return; }
+  pace.before = frames < 45 && fine > 0.45 ? frames : 0;
+  if (pace.before) fine *= 0.8;
+  pace.slow = 0;
+}
+
+function draw(now) {
+  keepPace(now);
+  const scale = dotsPerPixel();
   const [wide, high] = [Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale)];
   if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
   unit = Math.min(wide / VIEW.x, high / VIEW.y) / 2;
@@ -272,7 +307,22 @@ function draw() {
     drawnMap = seen.map;
     ground = numbersAt(game.ground(drawnMap), game.ground_boxes(drawnMap) * 8).slice();
     rounds = numbersAt(game.rounds(drawnMap), game.ground_rounds(drawnMap) * 3).slice();
+    effects.clear();
+    scene?.setMap(ground, rounds);
   }
+  const time = Math.min(Math.max(now - drawnAt, 0) / 1000, 0.1);
+  drawnAt = now;
+  effects.step(time);
+  if (scene) scene.draw(seen, time, { effects: seen.picker < 0 ? effects.draw : null, jolt: STILL ? [0, 0] : [effects.jolt.x, effects.jolt.y], choosing: seen.picker < 0 ? null : chosenPlace(seen) });
+  else drawPlain(seen, wide, high);
+  drawScore(seen);
+  drawHand(seen);
+  const won = far?.says || (seen.winner < 0 ? '' : `${NAMES[seen.winner]} WINS`);
+  if (says.textContent !== won) says.textContent = won;
+}
+
+/** The way back: plain shapes, where the browser can't do the rest. */
+function drawPlain(seen, wide, high) {
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#0b0a0f';
   pen.fillRect(0, 0, wide, high);
@@ -321,11 +371,6 @@ function draw() {
     pen.fill();
   }
   pen.restore();
-
-  drawScore(seen);
-  drawHand(seen);
-  const won = far?.says || (seen.winner < 0 ? '' : `${NAMES[seen.winner]} WINS`);
-  if (says.textContent !== won) says.textContent = won;
 }
 
 /** What stands on a card, asked of the game once. */
@@ -369,6 +414,7 @@ function drawHand(seen) {
     laid = now;
     pointed = -1;
     hand.hidden = now === '';
+    document.body.classList.toggle('choosing', now !== '');
     if (now !== '') {
       const title = document.createElement('h2');
       title.textContent = `${seen.count < 2 ? '' : `${NAMES[seen.picker]}: `}CHOOSE A CARD`;
@@ -378,12 +424,21 @@ function drawHand(seen) {
         const box = document.createElement('div');
         box.className = `card ${rare}`;
         box.style.setProperty('--card', `rgb(${colour})`);
+        const picture = Object.assign(document.createElement('img'), { src: `/rounds/art/cards/${card}.webp`, alt: '', width: 480, height: 377 });
+        box.append(picture);
         const add = (tag, words, kind = '') => { if (words) box.append(Object.assign(document.createElement(tag), { textContent: words, className: kind })); };
         add('h3', name);
         add('p', text);
-        for (const line of lines) add('p', line.slice(1), line[0] === '+' ? 'good' : 'bad');
+        for (const line of lines) {
+          // How much, in green or red, and then of what.
+          const [, much, what] = /^(\S+)\s*(.*)$/.exec(line.slice(1)) ?? ['', line.slice(1), ''];
+          const row = Object.assign(document.createElement('p'), { className: 'stat' });
+          row.append(Object.assign(document.createElement('b'), { textContent: much, className: line[0] === '+' ? 'good' : 'bad' }), ` ${what}`);
+          box.append(row);
+        }
         add('small', rare);
-        box.addEventListener('pointerenter', () => { pointed = place; });
+        // (Only when the mouse moves: a card that is laid under a mouse at rest isn't pointed at.)
+        box.addEventListener('pointermove', (event) => { if (event.movementX || event.movementY) pointed = place; });
         box.addEventListener('pointerleave', () => { if (pointed === place) pointed = -1; });
         return box;
       }));
@@ -406,11 +461,13 @@ function frame(now) {
     owed -= 1;
     input();
     if (!game.advance()) { owed = 0; break; }
+    const many = game.noted();
+    if (many) effects.note(numbersAt(game.marks(), many * PER_MARK), many, scene?.skins ?? []);
     tapped.clear();
     if (far) far.moved = now;
   }
   if (far) talk(now);
-  draw();
+  draw(now);
 }
 
 /** Tells the other side what was pressed here, and the reader how the line is. */
@@ -436,7 +493,7 @@ async function beginFar(side, passes) {
   menu.hidden = true;
   game.start_far(line.terms.map, line.terms.seed, players, side, DELAY);
   far = { side, channel: line.channel, lead: 0, sent: 0, moved: performance.now(), says: '', over: false };
-  globalThis.ROUNDS = { game, look, far };
+  globalThis.ROUNDS = { game, look, far, drawn: scene ? 'look' : 'plain' };
   says.textContent = '';
   line.channel.onmessage = (event) => {
     const packet = new Uint8Array(event.data);
@@ -452,6 +509,11 @@ try {
   game = (await WebAssembly.instantiate(await answer.arrayBuffer())).instance.exports;
   const asked = new URLSearchParams(location.search);
   const link = asked.get('meet');
+  // (`?plain`: the plain shapes, for a slow computer or to compare.)
+  if (!asked.has('plain')) { try { scene = await makeLook(canvas); canvas.addEventListener('webglcontextlost', () => { if (!far) location.reload(); }); } catch (error) { console.warn('ROUNDS in plain shapes:', error); } }
+  // A canvas that has been asked for WebGL gives no pen any more.
+  pen = scene ? null : canvas.getContext('2d', { alpha: false });
+  if (!scene && !pen) { const plain = canvas.cloneNode(); canvas.replaceWith(plain); canvas = plain; pen = canvas.getContext('2d', { alpha: false }); }
   begin(0);
   if (link || asked.has('far')) {
     // Who follows a link comes second; `?far=` is for the page this one is framed in, which says who is who.
@@ -464,7 +526,7 @@ try {
   last = performance.now();
   requestAnimationFrame(frame);
   // For the drive (scripts/drive-rounds.cjs): the game as it is running.
-  globalThis.ROUNDS ??= { game, look, far };
+  globalThis.ROUNDS ??= { game, look, far, drawn: scene ? 'look' : 'plain' };
 } catch (error) {
   says.textContent = `The game did not load (${error.message}). Reload the page to try again.`;
 }

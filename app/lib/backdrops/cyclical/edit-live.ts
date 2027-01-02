@@ -15,7 +15,7 @@ import { TRIED } from './edit-words';
 import type { Palette } from '../engine';
 import { aheadOf, aheadWords, drawAhead, type Ahead } from './edit-ahead';
 import { keepOn, letGo } from './keep-rails';
-import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
+import { heldMoons, linkMoon, moonLinkOf, unlinkMoon } from './moon-links';
 import { whySun } from './why';
 
 /**
@@ -367,13 +367,29 @@ function refresh(live: EditLive, galaxy: StarState): void {
       bodies.push(b);
       continue;
     }
+    const parent = b.role === 'planet' ? roundOf(live, f, b) : b.parent;
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
     // (One kept on its orbit is on its rails to the card too.)
     if (f.rail !== undefined) time = f.railAt as number;
-    bodies.push({ ...b, loose: f.rail === undefined, orbit: f.rail ?? null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    bodies.push({ ...b, parent, loose: f.rail === undefined, orbit: f.rail ?? null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
   live.es = { ...live.es, time, bodies };
+}
+
+/** BODY EDITOR B9: what world `b`, as free body `f`, goes round now: whose orbit it is kept on, else the world that holds it (a rewind's copy and a loaded scene have no more to say it by); that one gone, its sun. */
+function roundOf(live: EditLive, f: Free, b: EditBody): string | null {
+  const held = moonLinkOf(f)?.planet;
+  for (const [id, g] of live.bound) if (g.alive && (f.rail !== undefined ? g.id === f.railOf : g === held)) return id;
+  const sun = `s${live.k}`;
+  return b.parent !== null && live.bound.get(b.parent)?.alive === true ? (held === undefined && f.rail === undefined ? b.parent : sun) : sun;
+}
+/** World `b` held by the world it goes round, as a moon is (`holdMoons`), or by none. */
+function holdBy(live: EditLive, sb: Sandbox, b: EditBody): void {
+  const [f, host] = [live.bound.get(b.id), b.parent === null ? undefined : live.bound.get(b.parent)];
+  if (f === undefined) return;
+  if (host?.kind === PLANET) linkMoon(sb, f, { planet: host, system: [...live.bound.values()], k: live.k });
+  else unlinkMoon(sb, f);
 }
 
 /** Each body of a system off its rails kept on the orbit its card has it on, or let go (`keep-rails.ts`). */
@@ -419,6 +435,7 @@ function take(live: EditLive, galaxy: StarState): void {
     const planet = b.parent ? live.bound.get(b.parent) : undefined;
     if (f !== undefined && planet !== undefined) linkMoon(sb, f, { planet, system: bodies, k });
   }
+  for (const b of live.es.bodies) if (b.role === 'planet' && b.parent !== null && b.parent !== `s${k}`) holdBy(live, sb, b);
   keepOrbits(live);
   live.taken = true;
   const kept = standings.get(sb) ?? new Map<number, EditLive>();
@@ -655,7 +672,7 @@ function railEdits(galaxy: StarState, k: number, before: EditState, next: EditSt
 }
 
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
-const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year', 'round']);
+const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year', 'round', 'circles']);
 
 /** What an edit off the rails changed of how a world looks (AIR, RINGS, SPIN, AXIS, TYPE), set on its system as on its rails: that is what draws it. */
 function looks(live: EditLive, galaxy: StarState, before: EditState): void {
@@ -755,7 +772,7 @@ function record(live: EditLive, galaxy: StarState, key: string, what: string, ru
   const now = UNDO.now();
   // (A moon more or less is a step of its own, each.)
   const same = last !== undefined && last.id === live.id && last.key === key && key !== 'moons' && now - last.at < UNDO.same;
-  const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey) || key === 'end', key === 'end') : onRails(live, galaxy)) };
+  const step = same ? last : { id: live.id, key, what, at: now, ...(live.taken ? offRails(live, galaxy, MOVES.has(key.split(' ')[0] as RowKey) || key === 'end', key === 'end', key.startsWith('circles')) : onRails(live, galaxy)) };
   delete live.trying;
   delete live.goes;
   if (!run()) return;
@@ -789,7 +806,7 @@ function onRails(live: EditLive, galaxy: StarState): Way {
 type Was = { b: EditBody; rail?: Free['rail']; railM?: number; railBy?: number; kind: number; m: number; r: number; heat: number; look?: Look; held: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
 /** The way back for a body off its rails: its numbers as they were (and, where the edit moved it, its place and speed against what it goes round), a moon taken away there again, one added gone. What fell into it meanwhile stays fallen. */
-function offRails(live: EditLive, galaxy: StarState, moved: boolean, all = false): Way {
+function offRails(live: EditLive, galaxy: StarState, moved: boolean, all = false, along = false): Way {
   const { id } = live;
   const had = new Set(live.bound.keys());
   const book = bookNow(live.es);
@@ -834,6 +851,12 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean, all = false
           Object.assign(f, { railM: o.railM, railBy: o.railBy });
         } else if (f !== undefined && one === id) letGo(f);
         if (f !== undefined && all && one !== id) Object.assign(f, { vx: v.x, vy: v.y, vz: v.z });
+        // (`along`: what the edit took along with it, and who held it.)
+        if (f !== undefined && along && one !== id) Object.assign(f, { ...at, vx: v.x, vy: v.y, vz: v.z });
+        if (f !== undefined && along && one === id && o.b.role === 'planet') {
+          if (o.held && p !== undefined) linkMoon(sb, f, { planet: p, system: [...to.bound.values()], k: to.k });
+          else unlinkMoon(sb, f);
+        }
         if (one !== id || f === undefined) continue;
         Object.assign(f, { kind: o.kind, m: o.m, r: o.r, heat: o.heat });
         if (o.look === undefined) delete f.look;
@@ -949,7 +972,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
   // its rails: set on the system in place (starfieldplus/edits.ts), the system kept WHOLE and visited, nothing set loose.
   // BODY EDITOR B2: so does a mass or motion edit whose rails re-fit (`edit-model.ts`'s `refit`): the new rails and mass set
   // the same way. One body the edit set loose (no rail fits) takes the system, as before.
-  if (!live.taken && live.k >= 0 && next.bodies.length === before.bodies.length && next.bodies.every((b) => !b.loose)) {
+  if (!live.taken && live.k >= 0 && next.bodies.length === before.bodies.length && next.bodies.every((b, n) => !b.loose && b.parent === before.bodies[n].parent)) {
     const edits = railEdits(galaxy, live.k, before, next);
     if (edits !== null) {
       for (const [id, look] of edits) setLook(galaxy.systems, live.k, id, look);
@@ -988,6 +1011,8 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
       put(live, galaxy, b, { x: pf.x + b.x - parent.x, y: pf.y + b.y - parent.y, z: pf.z + b.z - parent.z }, { x: pf.vx + (b.vx - parent.vx) * s, y: pf.vy + (b.vy - parent.vy) * s, z: pf.vz + (b.vz - parent.vz) * s });
       continue;
     }
+    // (A world set going round another takes its moons along.)
+    if (key === 'circles' && b.parent === live.id && parent !== undefined && pf !== undefined) Object.assign(f, { x: pf.x + b.x - parent.x, y: pf.y + b.y - parent.y, z: pf.z + b.z - parent.z, vx: pf.vx + b.vx - parent.vx, vy: pf.vy + b.vy - parent.vy, vz: pf.vz + b.vz - parent.vz });
     if (key === 'end' && frame(live, galaxy)) [f.vx, f.vy, f.vz] = [originV.x + b.vx, originV.y + b.vy, originV.z + b.vz];
     // Only the edited body's numbers change (what goes round it was loosened by the edit and keeps moving as it was).
     if (b.id !== live.id) continue;
@@ -1010,6 +1035,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
     }
   }
   looks(live, galaxy, before);
+  for (const b of next.bodies) if (live.k >= 0 && b.role === 'planet' && b.parent !== before.bodies.find((one) => one.id === b.id)?.parent) holdBy(live, sb, b);
   if (live.k >= 0) keepOrbits(live);
   if (live.k >= 0) {
     const changed = typeIn(next, live.id) !== typeIn(before, live.id);

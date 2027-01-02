@@ -270,8 +270,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (engine.id === 'cyclical' && oneTimeAsked(window.location.search)) ONE_TIME.on = true;
     // THE SHARED PACE, by `?pace=1`: ONE TIME's one clock, quick until somebody is at work.
     if (engine.id === 'cyclical' && paceAsked(window.location.search)) PACE.on = ONE_TIME.on = true;
-    // EVERY SPECK A SUN, by `?suns=1`, the same way.
-    if (engine.id === 'cyclical' && sunsAsked(window.location.search)) SUNS.on = true;
+    // EVERY SPECK A SUN, by `?suns=1` or `?suns=0`, the same way.
+    if (engine.id === 'cyclical') SUNS.on = sunsAsked(window.location.search) ?? SUNS.on;
     // ONE BLACK HOLE: on for everybody; for a week the old ones by `?holes=0`, for that tab.
     if (engine.id === 'cyclical' && oldHolesAsked(window.location.search)) OLD_HOLES.tab = true;
     const byHoles = engine.id === 'cyclical' && !OLD_HOLES.tab;

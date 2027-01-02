@@ -17,6 +17,12 @@ export function linkMoon(sb: Sandbox, moon: Free, link: MoonLink): void {
   HELD.set(sb, (HELD.get(sb) ?? new Set()).add(moon));
 }
 
+/** `moon` held by nothing any more (a world that goes round its sun again). */
+export function unlinkMoon(sb: Sandbox, moon: Free): void {
+  LINKS.delete(moon);
+  HELD.get(sb)?.delete(moon);
+}
+
 /** The moon's link, if it is a held moon. */
 export const moonLinkOf = (f: Free): MoonLink | undefined => LINKS.get(f);
 
