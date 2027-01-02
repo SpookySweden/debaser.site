@@ -85,7 +85,7 @@ if (asked(4)) {
   say(state, SW.LIFE_SAYS.marked);
   const on = over(true), off = over(false), living = new Set(), dark = new Set();
   const years = C.yearsAt(state.cosmos.rails.f), { cycle } = state.cosmos, kindOf = (dot) => G.specOfDot(cycle, cycle.matter, dot, G.galaxySeed(0, N, cycle.matter, dot)).kind;
-  S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y); if (px < 0 || py < 0 || px >= w || py >= h) return; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); if (fate.ignite < 0.85 && state.cosmos.rails.f < fate.swallow && GA.greenAbout(kindOf(dot), years - C.yearsAt(fate.ignite)) >= 0.5) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) living.add((py + dy) * w + px + dx); else dark.add(py * w + px); });
+  S.eachGalaxySeen(state.cosmos, s.env, (dot, x, y) => { const px = Math.round(x), py = Math.round(y), inside = (cx, cy) => cx >= 0 && cy >= 0 && cx < w && cy < h; const fate = F.fateOf(O.lifeOf(state.cosmos, dot).fate); if (fate.ignite < 0.85 && state.cosmos.rails.f < fate.swallow && GA.greenAbout(kindOf(dot), years - C.yearsAt(fate.ignite)) >= 0.5) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { if (inside(px + dx, py + dy)) living.add((py + dy) * w + px + dx); } else if (inside(px, py)) dark.add(py * w + px); });
   const changed = on.reduce((list, c, i) => (c !== plain[i] ? [...list, i] : list), []);
   ok(changed.length > 50 && changed.every((i) => living.has(i)), `${changed.length} cells are marked, every one at a galaxy with green worlds (${changed.filter((i) => !living.has(i)).length} astray; ${dark.size} cells hold one without)`);
   ok(off.every((c, i) => c === plain[i]), 'the key puts them away: the map of today');
