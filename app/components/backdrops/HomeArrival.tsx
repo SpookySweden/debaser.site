@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { cycleAt, universeMs } from '../../lib/backdrops/cyclical/cycle';
+import { cycleAt, realNow, universeMs } from '../../lib/backdrops/cyclical/cycle';
 import {
   actWord,
   cleanName,
@@ -122,7 +122,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   // The moment shown, five times a second while inside HOME.
   useEffect(() => {
     if (!here) return;
-    const tick = () => setReal(pictureAt() ?? universeMs(Date.now()));
+    const tick = () => setReal(pictureAt() ?? universeMs(realNow()));
     tick();
     const timer = window.setInterval(tick, 200);
     return () => window.clearInterval(timer);
@@ -148,11 +148,11 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
     const at = along.at((event.clientX - rect.left) / rect.width);
     setPreview(at);
     const clock = sandboxNow().clock;
-    setSandbox({ ...sandboxNow(), clock: scrubTo(clock, universeMs(Date.now()), momentAt(clock, universeMs(Date.now()), minutes, at)) });
+    setSandbox({ ...sandboxNow(), clock: scrubTo(clock, universeMs(realNow()), momentAt(clock, universeMs(realNow()), minutes, at)) });
   };
   const letGo = () => {
     setPreview(null);
-    setSandbox({ ...sandboxNow(), clock: backToNow(sandboxNow().clock, universeMs(Date.now()), minutes) });
+    setSandbox({ ...sandboxNow(), clock: backToNow(sandboxNow().clock, universeMs(realNow()), minutes) });
   };
 
   const lines = homeLines(meters, shownF);

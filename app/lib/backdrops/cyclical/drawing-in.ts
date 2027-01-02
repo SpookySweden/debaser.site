@@ -172,13 +172,20 @@ export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: 
 /** THE ONE CENTRE: from how long before its joining till how long before it a hole has its last meal, in shares of the cycle (72 seconds and 7 of the hour). */
 const LAST_MEAL = { from: 0.02, to: 0.002 };
 
-/** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
-export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
-  const edge = edgeDateAt(coast, x, y);
-  // Past a hole's reach it has no hold, and a hole that has joined takes no more.
-  let own = distance < coast.spacing ? byClock(start, share) : Infinity;
+/** When its hole has a thing, whatever the edge does (Infinity: never); as `byEdgeOrHole` is asked. */
+export function holeDate({ coast, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): number {
+  // Past a hole's reach it has no hold.
+  const own = distance < coast.spacing ? byClock(start, share) : Infinity;
   // (THE DRAWING OUT: what a hole has now that the edge had before sets out for it at the turn, not in the moments before: until then every picture is as it was.)
-  if (before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE) own = WIDTH.turn + FALL_IN;
+  return before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE ? WIDTH.turn + FALL_IN : own;
+}
+
+/** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
+export function byEdgeOrHole(drawn: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
+  const { coast, joins } = drawn;
+  const edge = edgeDateAt(coast, x, y);
+  // (A hole that has joined takes no more.)
+  let own = holeDate(drawn, h, x, y, distance, start, share);
   if (coast.centre === true) {
     // (What was setting out as the turn came goes as it would have: until then every picture is as it was.)
     const was = edgeDate(edgeWay(coast, x, y));

@@ -12,6 +12,7 @@
  * dyes, a little of the sun's colour); how much light there is fades it toward the night.
  */
 import { mix, type Palette } from '../../engine';
+import { airUnder, litBySun } from './by-sun';
 import type { WorldKind } from './planet';
 
 /** Bins over the sun's height (the cosine of its angle from overhead), from AIR_LOW to 1. */
@@ -60,26 +61,28 @@ export const KIND_AIR: Partial<Record<WorldKind, { day: [string, string, number]
 
 /**
  * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
- * world's own colour and its sun's, and (T4b) the kind of world it is; or (CLIMATE FIRST) what is in its air besides, each by its share (`by-cause.ts` `airOfWorld`).
+ * world's own colour and its sun's (`heat`: how hot that sun is, where its light colours the air: by-sun.ts), and (T4b) the kind of world it is; or (CLIMATE FIRST) what is in its air besides, each by its share (`by-cause.ts` `airOfWorld`).
  */
-export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, of?: WorldKind | readonly (readonly [WorldKind, number])[]): Air {
+export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, of?: WorldKind | readonly (readonly [WorldKind, number])[], heat?: number): Air {
   const kind = typeof of === 'string' ? of : undefined;
   const besides = typeof of === 'object' ? of : [];
   const dye = (name: string) => palette[name] ?? 0;
   const own = kind === undefined ? undefined : KIND_AIR[kind];
   const day = own?.day ?? ['royal-blue', 'light-blue', 0.55];
   const low = own?.low ?? ['flavine', 'rose', 0.45];
-  let above = mix(dye(day[0]), dye(day[1]), day[2]);
+  // (Air that is full of dust has a low sun's colour of its own, `low`.)
+  const byDay = (ink: number, dusty: boolean): number => (heat === undefined ? ink : airUnder(ink, heat, dusty));
+  let above = byDay(mix(dye(day[0]), dye(day[1]), day[2]), own?.low !== undefined);
   let toward = mix(dye(low[0]), dye(low[1]), low[2]);
   for (const [one, part] of besides) {
     const its = KIND_AIR[one];
     if (its === undefined || part <= 0) continue;
-    above = mix(above, mix(dye(its.day[0]), dye(its.day[1]), its.day[2]), part);
+    above = mix(above, byDay(mix(dye(its.day[0]), dye(its.day[1]), its.day[2]), its.low !== undefined), part);
     if (its.low !== undefined) toward = mix(toward, mix(dye(its.low[0]), dye(its.low[1]), its.low[2]), part);
   }
-  const blue = mix(above, world, 0.2);
-  const warm = mix(toward, sun, 0.2);
-  const red = mix(dye('rose'), dye('deep-red'), 0.4);
+  const blue = mix(above, litBySun(world, heat), 0.2);
+  const warm = mix(litBySun(toward, heat), sun, 0.2);
+  const red = litBySun(mix(dye('rose'), dye('deep-red'), 0.4), heat);
   const night = mix(dye('nigrosine'), dye('royal-blue'), 0.25);
   const colour = new Uint32Array(AIR_BINS);
   const light = new Float32Array(AIR_BINS);

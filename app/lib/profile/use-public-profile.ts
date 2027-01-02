@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { canBeAccount } from './account-id';
 import { emptyProfile } from './mock-profile-repository';
 import { profileRecord, readProfile, rememberProfile, subscribeToProfile } from './profile-cache';
 import type { CachedProfile } from './profile-cache';
@@ -42,8 +43,8 @@ const EMPTY_RECORD: CachedProfile = { profile: null, status: 'unread' };
  */
 export function usePublicProfile(asked: string | null): UsePublicProfileResult {
   // A signed-out visitor's browser id (`visitor:<uuid>`, their own room's host; SPEC-rooms-perpetual.md) is no account:
-  // nothing to read, and it never goes to the site's database.
-  const userId = asked !== null && asked.startsWith('visitor:') ? null : asked;
+  // nothing to read, and it never goes to the site's database. Nor does any other name that is no account's (`canBeAccount`).
+  const userId = asked !== null && (asked.startsWith('visitor:') || !canBeAccount(asked)) ? null : asked;
   const repository = useMemo(() => getProfileRepository(), []);
 
   const subscribe = useCallback(

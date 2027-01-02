@@ -175,7 +175,9 @@ step('the page puts the script first, before the window, and hands the window th
   const page = code('app/profile/[userId]/page.tsx');
   const script = page.indexOf('dangerouslySetInnerHTML={{ __html: boot }}');
   assert.ok(script > 0 && script < page.indexOf('<SiteWindow'), 'the script comes before <SiteWindow>');
-  assert.match(page, /<PublicProfileWindow userId=\{id\} firstLook=\{look\} \/>/);
+  assert.match(page, /<ProfileAt userId=\{id\} firstLook=\{look\} \/>/);
+  // (Through ProfileAt, which hands on all it is given: app/components/ProfileAt.tsx.)
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app/components/ProfileAt.tsx'), 'utf8'), /<PublicProfileWindow \{\.\.\.props\} \/>/);
   assert.match(page, /test seam for the\s*\n?\s*\/\/\s*mock data source only, IGNORED on supabase|IGNORED on supabase/);
 });
 

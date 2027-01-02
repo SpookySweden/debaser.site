@@ -19,7 +19,7 @@ import { FLIGHT_TO, measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './c
  * widest it is `WIDTH.widest` times that, 93 billion. NOTE: `sim.ts`'s `UNIVERSE_LY` (93e9) is the box's size, the widest
  * the universe gets; the two are different numbers and this file keeps its own.
  */
-export const POINT_B_LY = 31e9;
+export const POINT_B_LY = 31e9; /* REAL A1 B4 */
 
 /** Within this of THE TURN the universe is "AT ITS WIDEST" (Luke's spec: +-0.02 of 0.6). */
 export const WIDEST_HALF = 0.02;

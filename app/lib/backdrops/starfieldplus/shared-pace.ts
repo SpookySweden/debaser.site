@@ -122,6 +122,7 @@ export function paceWords(real: number): string | null {
   if (t === undefined || depth < 0.01) return null;
   if (t.to < t.from) return 'THE UNIVERSE GATHERS PACE AGAIN';
   if (t.why === 'lingers') return 'THE UNIVERSE RUNS SLOW A WHILE LONGER';
-  const why = t.why === 'storm' ? 'YOU RIDE A STORM' : t.why === 'deed' ? 'YOU CHANGED SOMETHING' : 'YOU ARE ON A WORLD';
+  // (Written by this page, it is the reader's own doing; told by SERVER, somebody's.)
+  const why = PACE.writes ? (t.why === 'storm' ? 'YOU RIDE A STORM' : t.why === 'deed' ? 'YOU CHANGED SOMETHING' : 'YOU ARE ON A WORLD') : t.why === 'storm' ? 'SOMEBODY RIDES A STORM' : t.why === 'deed' ? 'SOMEBODY CHANGED SOMETHING' : 'SOMEBODY IS ON A WORLD';
   return `THE UNIVERSE ${real < t.at + t.over ? 'SLOWS' : 'RUNS SLOW'}: ${why}`;
 }

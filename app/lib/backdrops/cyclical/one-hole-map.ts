@@ -338,7 +338,7 @@ export type HolesAsk = {
   /** The map is open in depth: how many times as far from the picture's middle a galaxy is seen as it would be at its hole's own depth (and `size` is as it is seen there). */
   deep?: (i: number) => number;
   /** The edge of the dark's hold on a body: where it is drawn and how it is pulled (`mass-draw.ts`). Null: it is not to be drawn. */
-  edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; bend: number; pull: Hole['pull']; still: boolean; shown: number } | null;
+  edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; bend: number; pull: Hole['pull']; still: boolean; shown: number; tide?: number } | null;
   /** THE SHARED PULSE (`sim.ts` REALM): how much brighter every ring burns in this picture, 0 to 1. Not of `look`: what is kept of the rings is kept unlit, and lit as it is laid, so that all burn on the same frame. */
   glow?: number;
 };
@@ -383,7 +383,7 @@ export function shownNow(cycle: Cycle & HolePlaces, now: HolesAsk): Shown[] {
       if (held === null) return null;
       place = held;
       ({ near, bend, r } = held);
-      Object.assign(hole, { r, pull: held.pull, still: held.still, shown: held.shown });
+      Object.assign(hole, { r, pull: held.pull, still: held.still, shown: held.shown, tide: held.tide });
     }
     Object.assign(hole, { x: place.x, y: place.y });
     return { hole, at, near, bend, fold };

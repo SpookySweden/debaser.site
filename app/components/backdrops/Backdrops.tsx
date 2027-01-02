@@ -5,7 +5,7 @@ import { landAsked } from '../../lib/backdrops/fly-the-land';
 import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
-import { wholeDoor } from '../../lib/backdrops/cyclical/whole-door';
+import { throughDoor } from '../../lib/backdrops/cyclical/through-door';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
@@ -45,7 +45,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldEngine} stage />
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
-      <CanvasBackdrop engine={wholeDoor} stage />
+      <CanvasBackdrop engine={throughDoor} stage />
     </Contained>
   );
 }
@@ -62,7 +62,7 @@ export default function Backdrops() {
       <Contained name="the STARFIELD background"><CanvasBackdrop engine={starfieldEngine} /></Contained>
       <Contained name="the STARFIELDPLUS background"><CanvasBackdrop engine={starfieldplusEngine} /></Contained>
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
-      <Contained name="the OMEGA background"><CanvasBackdrop engine={wholeDoor} /></Contained>
+      <Contained name="the OMEGA background"><CanvasBackdrop engine={throughDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="a galaxy's map"><PostNames /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>

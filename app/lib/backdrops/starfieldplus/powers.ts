@@ -287,7 +287,7 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
         y: sb.vel[k * 3 + 1] + (ahead.y - oy) / 0.01 + (oy / out) * kick,
         z: sb.vel[k * 3 + 2] + (ahead.z - oz) / 0.01 + (oz / out) * kick,
       },
-      0.04 + planet.radius * 0.1,
+      0.04 + planet.radius * 0.1, /* REAL D4 */
       planet.radius,
       planet.tone,
       0,

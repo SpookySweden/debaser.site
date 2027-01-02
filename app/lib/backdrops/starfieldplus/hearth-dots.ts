@@ -28,7 +28,7 @@ export const DOTS = {
   /** What an age of 1 takes of a sun's heat: the galaxy's body's own (`draw-behind.ts` ARMS.cool). */
   cool: 0.5,
 };
-export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; /** How many of the others in its small place come before it; and what share of the dots is so far down. */ readonly round: Uint8Array; readonly rounds: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
+export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; /** How many of the others in its small place come before it; and what share of the dots is so far down. */ readonly round: Uint8Array; readonly rounds: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array; /** GALAXIES THAT LIVE: those that stand on an arm (1). */ readonly onArm: Uint8Array };
 /** What each dot wears with a dress: its ink, and how much of it there is on this side of the disc and beyond it (0 to 255). */
 export type Sown = {
   readonly ink: Uint32Array; readonly near: Uint8Array; readonly past: Uint8Array;
@@ -93,12 +93,14 @@ export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, u
   const round = Uint8Array.from(of, (i) => Math.min(ROUNDS - 1, roundOf.get(i) as number));
   const rounds = new Float32Array(ROUNDS);
   for (const r of round) rounds[r] += 1 / of.length;
-  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
+  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf), onArm: Uint8Array.from(of, (i) => (far !== undefined && far[i] === 3 ? 1 : 0)) };
 }
 
 /** The suns' inks by their heat, in so many steps, from the coolest. */
 const HEATS = 64;
 const SCALE = ['light-red', 'tangerine', 'vellum', 'white', 'light-blue'] as const;
+/** GALAXIES THAT LIVE: an old one's suns are from tangerine half way to vellum, by their heat. */
+const OLD = { from: 0.2, by: 0.22 } as const;
 export function sunInks(palette: Palette): Uint32Array {
   const out = new Uint32Array(HEATS);
   for (let i = 0; i < HEATS; i += 1) {
@@ -118,8 +120,8 @@ export function leftInks(left: Float32Array): Uint32Array {
   return out;
 }
 
-/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns.) */
-export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown): void {
+/** Each dot's ink and how much of it comes, for a dress, an age and a glow, into `out`. (`dwarf`: with its glow it thins out, and so do its suns. GALAXIES THAT LIVE: `there`, how much of its suns is there yet; `spent`, how far its hot suns have burnt out: what is left is amber and gold; `stays`, how much of each is left.) */
+export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown, there = 1, spent = 0, stays: ((n: number, far: number) => number) | null = null): void {
   const { cells, n: side } = d;
   const k = side / box;
   const { gives } = out;
@@ -135,9 +137,11 @@ export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: n
     // The less glow, the fewer sorts of dot: a few great suns, some bright ones, and the rest.
     const soft = 0.32 + 0.6 * luck * luck * luck;
     const bold = luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.6 : 0.4;
-    const thins = dwarf ? 1 - glow * (1 - Math.min(1, Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) / 40)) : 1;
+    const top = dwarf ? Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) : 255;
+    const thins = (dwarf ? 1 - glow * (1 - Math.min(1, top / 40)) : 1) * there * (stays === null ? 1 : stays(n, Math.sqrt(dots.at[n * 3] ** 2 + dots.at[n * 3 + 2] ** 2)));
     const much = 255 * thins * (soft + (bold - soft) * (1 - glow));
-    const ink = inks[(dots.heat[n] * cools + 0.5) | 0];
+    const hot = dots.heat[n] * cools;
+    const ink = inks[((spent > 0 ? hot + ((OLD.from + OLD.by * dots.heat[n]) * (HEATS - 1) - hot) * spent : hot) + 0.5) | 0];
     out.ink[n] = ink;
     out.near[n] = much * (0.5 + 0.5 * comes);
     out.past[n] = much * comes;
@@ -175,12 +179,14 @@ function gainFor(gives: Float32Array, wanted: number, n: number): number {
   return hi;
 }
 
-/** The dots over the picture so far, `by` of them. `glow`: as it is now (not a dress's step of it): so many of them are there, and the next are on their way in. */
-export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, dots: Dots, sown: Sown, glow: number, by: number, ground: number): void {
+/** GALAXIES THAT LIVE: with more dots than its glow leaves, each is at least so bright against its own ink. */
+const FAINT = 0.5;
+/** The dots over the picture so far, `by` of them. `glow`: as it is now (not a dress's step of it): so many of them are there, and the next are on their way in. (`many`, GALAXIES THAT LIVE: so many are there whatever its glow is, as if that share of it were gone.) */
+export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, dots: Dots, sown: Sown, glow: number, by: number, ground: number, many = 0): void {
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const wide = focal / Math.max(1e-6, Math.sqrt(ox * ox + oy * oy + oz * oz));
-  const [bare, clear] = [1 - glow, DOTS.fades];
+  const [bare, clear] = [Math.max(1 - glow, many), DOTS.fades];
   // (A small galaxy has fewer suns to begin with: the same share of them.)
   const least = Math.min(DOTS.least, dots.n);
   const more = dots.n - least;
@@ -202,7 +208,7 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
   }
   const seen = Math.max(1, standing * Math.min(least + (whole + ends) / 2, room * (1 - DOTS.edge / 2), dots.n));
   const own = given(sown.gives, 1) * Math.min(least, room * (1 - DOTS.edge / 2));
-  const gain = gainFor(sown.gives, own + DOTS.over * sown.lost * bare * wide * wide, seen);
+  const gain = Math.max(many > 0 ? FAINT : 0, gainFor(sown.gives, own + DOTS.over * sown.lost * (1 - glow) * wide * wide, seen));
   const part = Math.round(by * 256 * gain);
   const top = Math.round(by * 65280);
   // (Where each stands on the screen: the camera's own sums, laid out once so that a dot takes nine products and one division.)
