@@ -214,6 +214,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   galaxy kept (f5dc5b26), and its browser remembers it for a week by the window's size (49e2c8b3); only what is late even so loses galaxies, and WHAT IS REAL says both. DETAIL HIGH is never touched. The galaxy under the mouse is found at once (a33e8b94).
   On the laptop (a real browser, 2400 x 1292, AUTO, at the sky's heavy minute) some 4 to 8 of 100 beats still show nothing new at rest, 13 to 20 turning; on HIGH more. Tried and not landed, for a real browser showed no gain: a finer warm-up, one
   picture in hand, who meets whom asked once, galaxies placed by turns. Open: the new black holes (`ONE_HOLE.on`, off; branch `claude/holes-on`). Rides: `Temp/map-at-rest/`; `scripts/drive-omega-dots-kept.cjs`.
+- OMEGA, THE TRUE MAP (5902f2921, off): `?truemap=1` (or `=674`, `=678`, `=679`) opens one of three universes kept for looking, with galaxies, holes
+  and threads where a table of gravity puts them (`public/truemap/`); without the address, today's map. `scripts/drive-omega-true-map.cjs`.
 - KINO SUBTITLES (LIVE 2027-01-01, b1b876a8; SPEC-language-picker.md "Built"): a SUBTITLES picker under WATCH, kept in
   the browser; VidSrc opens in that language (seen on the real service), VidLink is listed first when English is wanted,
   NontonGo takes none. Not tried: a room with two people. supabase/pending/language_prefs.sql is not run (owner's OK).
