@@ -281,7 +281,7 @@ function run(plant) {
     const SPEED = row(live, 'speed').value;
     EL.tryLive(live, sky, 'speed', SPEED * 1.1);
     const wide = sent(live);
-    assert.match(wide.ahead, /^ONCE ROUND .+ IN .+ YEARS|DAYS/, `an orbit: ${wide.ahead}`);
+    assert.match(wide.ahead, /^GOES ONCE ROUND .+ IN .+ (YEARS|DAYS), .+ AU OUT$/, `an orbit: ${wide.ahead}`);
     assert.ok(Math.abs(wide.card.rows.find((r) => r.key === 'speed').value / SPEED - 1.1) < 1e-6, 'the card reads as it would');
     EL.tryLive(live, sky, 'speed', SPEED * 3);
     assert.match(sent(live).ahead, /^LEAVES .+ FOR GOOD$/);

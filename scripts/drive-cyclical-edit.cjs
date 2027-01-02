@@ -2,7 +2,7 @@
 /**
  * CYCLICAL OMEGA's EDIT card and saved scenes in a real browser (SPEC-starfield-3 pushes 5 and 7), at 1366 x 768.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>] [--only undo: the sun's card, and UNDO, COPY and PASTE on it]
+ *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>] [--only undo: UNDO, COPY and PASTE on the sun's card, the path ahead and the keys that end a body on a world's]
  *
  * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
@@ -340,6 +340,62 @@ async function main() {
       console.log('  ok  [ COPY ], [ PASTE ], and one [ UNDO ] for all of it');
     };
 
+    /** BODY EDITOR B7 and B9 on a world's card: a speed and a distance tried with the slider held, where that would take it drawn and said; let go, taken back; then the keys that end it. */
+    const theAhead = async (at) => {
+      await page.locator('[data-inspect-tab="motion"]').click();
+      const undo = page.locator('[data-inspect-undo]');
+      const ahead = async () => ((await page.locator('[data-inspect-ahead]').count()) === 0 ? '' : (await page.locator('[data-inspect-ahead]').innerText()).trim());
+      const does = (what) => page.locator(`[data-inspect-does="${what}"]`);
+      const made = { speed: num(await rowText('speed')), distance: num(await rowText('distance')) };
+      const same = (key) => async () => near(num(await rowText(key)), made[key]);
+      const hold = async (key, to) => {
+        const box = await slide(key).boundingBox();
+        const [low, high, now] = await slide(key).evaluate((el) => [Number(el.min), Number(el.max), Number(el.value)]);
+        const px = (value) => box.x + 8 + ((value - low) / (high - low)) * (box.width - 16);
+        const y = box.y + box.height / 2;
+        await page.mouse.move(px(now), y);
+        await page.mouse.down();
+        for (let n = 1; n <= 6; n += 1) { await page.mouse.move(px(now) + ((px(to(low, high, now)) - px(now)) * n) / 6, y); await sleep(120); }
+        await sleep(900);
+      };
+      assert.equal(await ahead(), '', 'on its orbit and nothing tried: nothing said');
+      const calm = await lit(at);
+      await hold('distance', (low, high, now) => now + (high - low) * 0.06);
+      const round = await ahead();
+      assert.match(round, /^LET GO AND IT ONCE ROUND|^LET GO AND IT GOES ONCE ROUND/, `DISTANCE held: ${round}`);
+      await shot('b7-round');
+      await page.mouse.up();
+      await until(async () => num(await rowText('distance')) > made.distance * 1.15, 'let go: kept, farther out');
+      await undo.click();
+      await until(same('distance'), '[ UNDO ]: as far out as it was');
+      await hold('speed', (low) => low);
+      const falls = await ahead();
+      assert.match(falls, /^LET GO AND IT FALLS INTO .+ IN .+/, `SPEED held at nought: ${falls}`);
+      await shot('b7-falls');
+      await picture('b7-card-falls');
+      await page.mouse.up();
+      await until(async () => /^IT FALLS INTO /.test(await ahead()), 'let go: it falls, and the card goes on saying so');
+      await undo.click();
+      await until(same('speed'), '[ UNDO ]: as fast as it was');
+      console.log(`  ok  the path ahead: "${round}"; "${falls}"; each kept and taken back (${calm} lit cells before)`);
+      await does('stop').click();
+      await until(async () => /^IT FALLS INTO /.test(await ahead()), '[ STOP ]: it falls');
+      await undo.click();
+      await until(same('speed'), '[ UNDO ]');
+      await page.locator('[data-inspect-tab="body"]').click();
+      for (const what of ['remove', 'nova']) {
+        await does(what).click();
+        await until(async () => /GONE/.test((await card())?.text ?? ''), `${what}: its card says GONE`);
+        await sleep(300);
+        await shot(`b9-${what}`);
+        await undo.click();
+        await until(async () => /ON RAILS/.test((await card())?.line ?? ''), `${what} taken back: on its rails`);
+        await sleep(1500);
+      }
+      await shot('b9-back');
+      console.log('  ok  [ STOP ], [ REMOVE ] and [ BLOW UP ], each taken back');
+    };
+
     /** BODY EDITOR B6 on a world's card: of gas, over 0.08 suns and back. */
     const theStar = async () => {
       const id = (await card()).id;
@@ -581,12 +637,9 @@ async function main() {
     console.log(`      ${sun.id}: ${sun.line} (${sun.rows.join(', ')})`);
     await shot('card-sun');
     await whole(sun, "the sun's card");
-    if (arg('--only', '') === 'undo') {
-      await theUndo();
-      assert.deepEqual(errors, [], 'no error on the page');
-      console.log('drive-cyclical-edit: UNDO, COPY and PASTE do what they say');
-      return;
-    }
+    const quick = arg('--only', '') === 'undo';
+    if (quick) await theUndo();
+    else {
     const suns = await heavier("the sun's card");
     await shot('card-sun-heavier');
     console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
@@ -610,6 +663,7 @@ async function main() {
     // (RESET flies back to the system: the sky is still again after about five seconds.)
     await sleep(6500);
     await theDrag();
+    }
     await page.setViewportSize({ width: W, height: H });
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
     await sleep(6500);
@@ -644,6 +698,12 @@ async function main() {
     console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
     await shot('card-1');
     await whole(planet, 'the first card');
+    if (quick) {
+      await theAhead(planet.at);
+      assert.deepEqual(errors, [], 'no error on the page');
+      console.log('drive-cyclical-edit: UNDO, COPY, PASTE, the path ahead and the keys that end a body do what they say');
+      return;
+    }
     // BODY EDITOR F1: the planet stays where it was pressed through its mass edit and after (the camera held on it, not its sun).
     const litBefore = await lit(planet.at);
     const one = await heavier('the first card');

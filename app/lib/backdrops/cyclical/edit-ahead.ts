@@ -148,7 +148,7 @@ export function aheadWords(a: Ahead, sun: string): string {
   if (a.end === 'leaves') return `LEAVES ${sun} FOR GOOD`;
   if (a.end === 'goes') return `STAYS WITH ${sun}, ON NO FIXED ORBIT`;
   const [low, high] = [far(a.near), far(a.far)];
-  return `ONCE ROUND ${sun} IN ${timeIn(a.seconds)}, ${low === high ? `${low} AU OUT` : `${low} TO ${high} AU OUT`}`;
+  return `GOES ONCE ROUND ${sun} IN ${timeIn(a.seconds)}, ${low === high ? `${low} AU OUT` : `${low} TO ${high} AU OUT`}`;
 }
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
