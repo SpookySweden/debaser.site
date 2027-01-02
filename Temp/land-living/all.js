@@ -1,4 +1,4 @@
-// The bench's worker (go.cjs): the site's own thread file as everybody has it, with the new land on every living world told by its first message (`living`); flown as a visitor flies: a galaxy, a click on a world, the wheel.
+// The bench's worker (go.cjs): the site's own thread file as everybody has it, with the new land on every living world told by its first message (`asked`, addresses/living.ts); flown as a visitor flies: a galaxy, a click on a world, the wheel.
 self.process = { env: { NODE_ENV: 'production' } };
 const tell = self.postMessage.bind(self), out = { failed: [] }; self.postMessage = (m) => { if (m.type === 'failed') out.failed.push(m.message); };
 const first = await new Promise((yes) => { self.onmessage = (e) => yes(e.data); }), { canvas, w, h } = first, now = () => performance.now(), rest = (ms) => new Promise((r) => setTimeout(r, ms)), R = 6371000;
@@ -9,7 +9,7 @@ const { CARE } = await import('./backdrops/last-hand.js'), { LAND } = await impo
 await import('./backdrops/backdrop.worker.js'); const thread = self.onmessage, send = (m) => thread({ data: m });
 const { parseValues } = await import('./backdrops/knobs.js'), { CYCLICAL_DEF } = await import('./backdrops/cyclical/def.js'), { DYES, pixelFromHex } = await import('./backdrops/engine.js'), themes = await import('./ui/themes.js');
 const palette = {}; for (const [n, hex] of Object.entries(themes.DYES)) { const name = n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (DYES.includes(name)) palette[name] = pixelFromHex(hex); }
-const values = parseValues(CYCLICAL_DEF, { minutes: 60, detail: 'high', cell: 2, ...(first.values ?? {}) }); send({ type: 'init', engine: 'cyclical', canvas, w, h, values, solids: [], palette, ground: 0, ...(first.living ? { living: first.living } : {}) });
+const values = parseValues(CYCLICAL_DEF, { minutes: 60, detail: 'high', cell: 2, ...(first.values ?? {}) }); send({ type: 'init', engine: 'cyclical', canvas, w, h, values, solids: [], palette, ground: 0, ...(first.living ? { asked: { pin: null, what: { living: first.living } } } : {}) });
 const step = (act = null, pointer = { x: w / 2, y: h * 0.55, down: false }) => { if (act) send({ type: 'action', name: act }); send({ type: 'step', steps: 1, pointer, meters: false }); };
 /* (A computer without a card goes at a real one's pace if nothing is drawn: for what is asked for and grown, never for a picture.) */ const nothing = () => { const P = WebGL2RenderingContext.prototype; for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer']) P[n] = () => {}; }; if (first.undrawn) nothing();
 const on = async () => (LAND.hand === null ? null : (await import('./backdrops/fly-the-land-on.js')).SEEN); let SEEN = null, log = [], t0 = 0;

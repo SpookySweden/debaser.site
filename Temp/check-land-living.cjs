@@ -38,7 +38,7 @@ function rig(plants, { navigator = DESK(), canvas = true, card = true, big = tru
     env.hands.push(hand); return hand;
   };
   const stand = {
-    './last-hand': { CARE }, './fly-the-land': { LAND: env.LAND },
+    './land-for-all': { LAND_WATCH: { now: null, key: null } }, './last-hand': { CARE }, './fly-the-land': { LAND: env.LAND },
     './land-for-all-on': { makeAllHand, dressed: (g) => env.dressed.has(`${g.galaxy}/${g.system}/${g.planet}`) },
     './land-for-all-memory': { MEMORY: { least: 8 }, holds: (gl) => gl.big },
     './starfieldplus/layers': { bodiesOf: (systems) => systems },

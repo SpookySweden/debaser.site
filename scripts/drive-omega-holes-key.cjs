@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * THE NEW BLACK HOLES BY THEIR ADDRESS (`?holes=1`, `app/lib/backdrops/cyclical/one-hole-switch.ts`), in a real browser. Nothing live.
+ * THE NEW BLACK HOLES FOR EVERYBODY, and the old ones for a week by `?holes=0` (`app/lib/backdrops/cyclical/one-hole-switch.ts`), in a real browser. Nothing live.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-holes-key.cjs --built [--shots Temp/shots]
  *
- * Four visits to the whole map: without an address, with `?holes=1`, with `?truemap=674`, and with both. By the solid rings on the picture (cells close by one another, where the web's specks stand loose) and by the corner's line:
- *   1 without the address no ring and no line   2 with it rings, and a line that says so   3 the true map alone: its line, and no ring   4 both: rings, and one line, the true map first
- *   5 the address let go within the page, the tab keeps them; a new tab without it has none
+ * Five visits to the whole map. By the solid rings on the picture (cells close by one another, where the web's specks stand loose) and by the corner's line:
+ *   1 without an address: rings, and no line   2 `?holes=0`: none, and a line that says so   3 the true map: its line alone, and rings   4 the true map with `?holes=0`: none, and one line, the true map first
+ *   5 the address let go within the page, the tab keeps the old ones
  */
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright-core');
@@ -48,13 +48,14 @@ const MOMENT = Date.UTC(2026, 11, 5) + (3950 + 34 / 60) * 600_000;
     await context.close();
     return { solid, line };
   };
-  const none = await visit(''), holes = await visit('?holes=1'), map = await visit('?truemap=674'), both = await visit('?truemap=674&holes=1'), kept = await visit('?holes=1', { let_go: true });
-  console.log(`    solid cells: without ${none.solid}, holes ${holes.solid}, true map ${map.solid}, both ${both.solid}, let go ${kept.solid}`);
-  await claim('1 without the address', () => { assert.equal(none.line, null, `the corner says: ${none.line}`); return `${none.solid} solid cells, no line`; });
-  await claim('2 with ?holes=1', () => { assert.ok(holes.solid > 2 * none.solid, `${holes.solid} solid cells against ${none.solid} without: no rings`); assert.ok(holes.line?.startsWith('NEW BLACK HOLES'), `the corner says: ${holes.line}`); return `${holes.solid} solid cells; ${holes.line}`; });
-  await claim('3 the true map alone', () => { assert.ok(map.line?.startsWith('TRUE MAP') && !map.line.includes('NEW BLACK HOLES'), `the corner says: ${map.line}`); return `${map.solid} solid cells, its own line`; });
-  await claim('4 both', () => { assert.ok(both.solid > 2 * map.solid, `${both.solid} solid cells against ${map.solid} with the true map alone: no rings`); assert.ok(both.line?.startsWith('TRUE MAP') && both.line.includes('NEW BLACK HOLES'), `the corner says: ${both.line}`); return `${both.solid} solid cells, one line, the true map first`; });
-  await claim('5 the address let go', () => { assert.ok(kept.solid > 2 * none.solid && kept.line !== null, `${kept.solid} solid cells, line ${kept.line}`); return 'the tab keeps them'; });
+  const now = await visit(''), old = await visit('?holes=0'), map = await visit('?truemap=674'), both = await visit('?truemap=674&holes=0'), kept = await visit('?holes=0', { let_go: true });
+  console.log(`    solid cells: without an address ${now.solid}, old ${old.solid}, true map ${map.solid}, true map with the old ${both.solid}, let go ${kept.solid}`);
+  const OLD = 'THE BLACK HOLES AS THEY WERE';
+  await claim('1 without an address', () => { assert.ok(now.solid > 2 * old.solid, `${now.solid} solid cells against ${old.solid} with the old ones: no rings`); assert.equal(now.line, null, `the corner says: ${now.line}`); return `${now.solid} solid cells, no line`; });
+  await claim('2 with ?holes=0', () => { assert.ok(old.line?.startsWith(OLD), `the corner says: ${old.line}`); return `${old.solid} solid cells; ${old.line}`; });
+  await claim('3 the true map', () => { assert.ok(map.solid > 2 * both.solid, `${map.solid} solid cells against ${both.solid} with the old ones: no rings`); assert.ok(map.line?.startsWith('TRUE MAP') && !map.line.includes(OLD), `the corner says: ${map.line}`); return `${map.solid} solid cells, its own line`; });
+  await claim('4 the true map with ?holes=0', () => { assert.ok(both.line?.startsWith('TRUE MAP') && both.line.includes(OLD), `the corner says: ${both.line}`); return `${both.solid} solid cells, one line, the true map first`; });
+  await claim('5 the address let go', () => { assert.ok(now.solid > 2 * kept.solid && kept.line?.startsWith(OLD), `${kept.solid} solid cells, line ${kept.line}`); return 'the tab keeps the old ones'; });
   await browser.close();
   if (errors.length) { red += 1; console.log(`RED the page threw: ${errors[0]}`); }
   console.log(red ? 'RED' : 'GREEN');

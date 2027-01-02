@@ -111,7 +111,7 @@ export function lay(): void {
     let light = k.light[q];
     SPOT.x = k.x[q];
     SPOT.y = k.y[q];
-    if (hole.pull != null && !rim) {
+    if (hole.pull != null) {
       light *= hole.pull(SPOT);
       if (!(light > 0.03)) continue;
     }

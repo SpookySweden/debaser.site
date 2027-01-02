@@ -8,7 +8,7 @@
 import type { OmegaState } from './cyclical/dive';
 import { CARE } from './last-hand';
 import { LAND } from './fly-the-land';
-import type { LandWatch } from './land-for-all';
+import { LAND_WATCH, type LandWatch } from './land-for-all';
 import { MEMORY, holds } from './land-for-all-memory';
 import type { AllHand, Goal } from './land-for-all-on';
 import { GROWS, type LivingKey } from './land-living';
@@ -60,7 +60,7 @@ export function makeLivingWatch(key: LivingKey): LandWatch {
     );
   };
   return {
-    end() { letGo(); none = true; },
+    end() { letGo(); none = true; LAND_WATCH.now = null; /* (who comes back to this sky begins anew) */ },
     step(given) {
       if (none) { if (hand !== null) letGo(); return; }
       const state = given as OmegaState, galaxy = state.rung === 'cosmos' ? null : state.galaxy, now = performance.now(), v = galaxy?.visit ?? null;

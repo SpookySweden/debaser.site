@@ -31,7 +31,7 @@ const { execFile, execFileSync } = require('node:child_process');
 const { engine, random, REPO } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
-  'on when it is off': ['one-hole-switch.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { get on() { return true; }, set on(_) {} };', /SAME/],
+  'on when it is off': ['one-hole-switch.ts', 'export const ONE_HOLE = { on: true };', 'export const ONE_HOLE = { get on() { return true; }, set on(_) {} };', /SAME/],
   'a dot by chance': ['one-hole-fast.ts', 'k.dx[n] = dx;', 'k.dx[n] = dx + Math.random() * 0.01;', /TWICE/],
   'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
   'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
