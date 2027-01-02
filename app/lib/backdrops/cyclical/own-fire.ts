@@ -8,14 +8,13 @@ import { HEATED } from './one-hole';
  */
 export const FIRE = {
   /** How far up the run (0 to 1) at the most; less for who is at its end already. */
-  climb: 0.67,
+  climb: 0.8,
   /** How much of what is missing to its full light comes back. */
-  lift: 0.8,
-  /** How much lighter all else is: so many times as bright, less one. */
-  gain: 1.6,
-  /** What is past the brightest a colour can be lets it pale: by so much for every time over, and never by more than `most`. */
+  lift: 1,
+  /** How much lighter all else is, were it ever so dark: so many times as bright, less one. What is bright already has less room, and grows by less, so that two inks never become one. */
+  gain: 2.4,
+  /** The brightest pales by this share toward white at the most; what is darker by less. */
   pales: 0.3,
-  most: 0.35,
   /** How far off the run's own colours (its blue against its red) an ink may be and still be counted to it. */
   off: 0.3,
 };
@@ -44,14 +43,15 @@ function onRun(run: Uint32Array, s: number, by: number): number {
 }
 const held = (v: number): number => Math.round(Math.min(255, Math.max(0, v)));
 
-/** An ink of its own, lighter by `much` (0 to 1): its colour stays, and where it can be no brighter it pales a little. */
+/** An ink of its own, lighter by `much` (0 to 1): its colour stays, and the brighter it is the more it pales a little instead. */
 export function lighter(ink: number, much: number): number {
   if (!(much > 0)) return ink;
-  const by = 1 + FIRE.gain * much;
   const [r, g, b] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
-  const room = 255 / Math.max(1, r, g, b);
-  const pale = Math.min(FIRE.most, FIRE.pales * Math.max(0, by / room - 1));
-  const to = (v: number): number => { const up = v * Math.min(by, room); return held(up + (255 - up) * pale); };
+  const full = Math.max(r, g, b) / 255;
+  const more = FIRE.gain * much;
+  const by = (1 + more) / (1 + more * full);
+  const pale = FIRE.pales * much * full;
+  const to = (v: number): number => held(v * by + (255 - v * by) * pale);
   return pixel(to(r), to(g), to(b));
 }
 /** An ink of a ring as it burns hotter by `much` (0 to 1). (`ground`: what a dim dot lets through is not its fire.) */
