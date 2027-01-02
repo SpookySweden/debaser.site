@@ -314,7 +314,7 @@ export const edited = (state: EditState): boolean => state.bodies.length !== sta
 // The rails
 
 /** A rail's place and speed at a time, relative to what it goes round (the place exactly as `placeOnOrbit` has it). */
-function railMotion(orbit: Orbit, time: number, out: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+export function railMotion(orbit: Orbit, time: number, out: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
   const at: Vec = { x: 0, y: 0, z: 0 };
   placeOnOrbit(orbit, time, at);
   const turn = Math.PI * 2;

@@ -11,6 +11,7 @@ import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfie
 import { leaveVisit } from '../starfieldplus/flights';
 import type { Visit } from '../starfieldplus/state';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
+import { keepOn, letGo } from './keep-rails';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /**
@@ -339,6 +340,7 @@ function refresh(live: EditLive, galaxy: StarState): void {
     if (copy !== undefined) live.bound.set(id, copy);
   }
   const there = frame(live, galaxy);
+  let { time } = live.es;
   const bodies: EditBody[] = [];
   for (const was of live.es.bodies) {
     const f = live.bound.get(was.id);
@@ -353,9 +355,22 @@ function refresh(live: EditLive, galaxy: StarState): void {
     }
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
-    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    // (One kept on its orbit is on its rails to the card too.)
+    if (f.rail !== undefined) time = f.railAt as number;
+    bodies.push({ ...b, loose: f.rail === undefined, orbit: f.rail ?? null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
-  live.es = { ...live.es, bodies };
+  live.es = { ...live.es, time, bodies };
+}
+
+/** Each body of a system off its rails kept on the orbit its card has it on, or let go (`keep-rails.ts`). */
+function keepOrbits(live: EditLive): void {
+  for (const b of live.es.bodies) {
+    const f = live.bound.get(b.id);
+    if (f === undefined) continue;
+    const round = b.parent === null ? undefined : live.bound.get(b.parent);
+    if (b.loose || b.orbit === null || round === undefined || f.kind !== PLANET) letGo(f);
+    else if (f.rail !== b.orbit || f.railM !== f.m || f.railBy !== round.m) keepOn(f, b.orbit, live.es.time, round.m);
+  }
 }
 
 /** The tone a body of system `k` is drawn in, the one the sky drew it in on its rails (renderStars): a sun's, a planet's, a moon's. */
@@ -390,6 +405,7 @@ function take(live: EditLive, galaxy: StarState): void {
     const planet = b.parent ? live.bound.get(b.parent) : undefined;
     if (f !== undefined && planet !== undefined) linkMoon(sb, f, { planet, system: bodies, k });
   }
+  keepOrbits(live);
   live.taken = true;
   const kept = standings.get(sb) ?? new Map<number, EditLive>();
   standings.set(sb, kept.set(k, live));
@@ -739,7 +755,7 @@ function onRails(live: EditLive, galaxy: StarState): Way {
 }
 
 /** A loose body as it was: its own numbers, and where it was against what it goes round. */
-type Was = { b: EditBody; kind: number; m: number; r: number; heat: number; look?: Look; held: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number };
+type Was = { b: EditBody; rail?: Free['rail']; railM?: number; railBy?: number; kind: number; m: number; r: number; heat: number; look?: Look; held: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
 /** The way back for a body off its rails: its numbers as they were (and, where the edit moved it, its place and speed against what it goes round), a moon taken away there again, one added gone. What fell into it meanwhile stays fallen. */
 function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
@@ -752,7 +768,7 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
     const f = live.bound.get(b.id);
     if (f === undefined || (b.id !== id && b.parent !== id)) continue;
     const p = round(b);
-    was.set(b.id, { b, kind: f.kind, m: f.m, r: f.r, heat: f.heat, look: f.look, held: moonLinkOf(f) !== undefined, x: f.x - (p?.x ?? 0), y: f.y - (p?.y ?? 0), z: f.z - (p?.z ?? 0), vx: f.vx - (p?.vx ?? 0), vy: f.vy - (p?.vy ?? 0), vz: f.vz - (p?.vz ?? 0) });
+    was.set(b.id, { b, rail: f.rail, railM: f.railM, railBy: f.railBy, kind: f.kind, m: f.m, r: f.r, heat: f.heat, look: f.look, held: moonLinkOf(f) !== undefined, x: f.x - (p?.x ?? 0), y: f.y - (p?.y ?? 0), z: f.z - (p?.z ?? 0), vx: f.vx - (p?.vx ?? 0), vy: f.vy - (p?.vy ?? 0), vz: f.vz - (p?.vz ?? 0) });
   }
   // (Which bodies the edit itself took away: those alone come back.)
   let away: string[] = [];
@@ -779,6 +795,10 @@ function offRails(live: EditLive, galaxy: StarState, moved: boolean): Way {
           continue;
         }
         const f = to.bound.get(one);
+        if (f !== undefined && o.rail !== undefined && p !== undefined && (one === id || f.rail !== undefined)) {
+          keepOn(f, o.rail, to.es.time, p.m);
+          Object.assign(f, { railM: o.railM, railBy: o.railBy });
+        } else if (f !== undefined && one === id) letGo(f);
         if (one !== id || f === undefined) continue;
         Object.assign(f, { kind: o.kind, m: o.m, r: o.r, heat: o.heat });
         if (o.look === undefined) delete f.look;
@@ -895,6 +915,7 @@ function change(live: EditLive, galaxy: StarState, key: RowKey, make: (state: Ed
     }
   }
   looks(live, galaxy, before);
+  if (live.k >= 0) keepOrbits(live);
   if (live.k >= 0) {
     const changed = typeIn(next, live.id) !== typeIn(before, live.id);
     if (changed) keepView(live, galaxy, true);

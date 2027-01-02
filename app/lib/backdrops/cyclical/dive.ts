@@ -71,6 +71,7 @@ import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath 
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, copyLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, pasteLive, resetLive, standFrom, undoLive, type EditLive } from './edit-live';
+import { keepRails } from './keep-rails';
 import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
@@ -1113,6 +1114,7 @@ function live(galaxy: StarState, seed: number): StarState {
     holdMoons(sb, h / 2);
     gravity(sb, systems, count, h, strength);
     holdMoons(sb, h / 2);
+    keepRails(sb, h);
     crowdSub(crowd, galaxy, h);
     fatedAfter(galaxy); // FATED (F3): a guided comet back on its path
   };

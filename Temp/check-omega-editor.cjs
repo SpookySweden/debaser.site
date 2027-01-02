@@ -6,6 +6,7 @@
  *   DRAG     a slider dragged is one step; twenty steps are kept; RESET still goes all the way after an undo, and leaves nothing to undo
  *   PASTE    a body made another: its card reads the same, its orbit stays; one undo takes all of it back; a sun can't be made of rock
  *   GONE     a step on a body swallowed since is passed over
+ *   ONE FREE an edit that sets one body loose: the rest of its system goes on round its sun on its own orbits, to a hair, and the card says so; its moons stay with it; a heavy body dropped among them, and they let go
  * node Temp/check-omega-editor.cjs [--plants]
  */
 'use strict';
@@ -20,6 +21,9 @@ const PLANTS = {
   'each notch a step': ['edit-live.ts', ' && now - last.at < UNDO.same', ' && false', /DRAG/],
   'what was held is forgotten': ['edit-model.ts', '    for (const [id, one] of was.held) held.set(id, one);', '', /RAILS|DRAG|PASTE/],
   'heavy before big': ['edit-model.ts', "  for (let n = 0; n < 4 && (differs(", "  for (let n = 4; n < 4 && (differs(", /PASTE/],
+  'all of them free': ['edit-live.ts', '  keepOrbits(live);\n  live.taken = true;', '  live.taken = true;', /ONE FREE/],
+  'nothing lets go': ['keep-rails.ts', ' || torn(sb, f, round)', '', /ONE FREE/],
+  'time stands still': ['keep-rails.ts', '(f.railAt as number) + h;', '(f.railAt as number);', /ONE FREE/],
   'a dead body is asked': ['edit-live.ts', '    there: (to) => to.taken && to.bound.has(id),', '    there: () => true,', /GONE/],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -208,6 +212,54 @@ function run(plant) {
     step(1);
     assert.equal(numbers(k), made, "the sun's paste taken back");
     return `a gas world on ${live.id}, a sun of ${row(other, 'mass').text} SUNS on s${k}, each taken back in one`;
+  });
+  named('ONE FREE', () => {
+    const at3 = own.lib('starfieldplus/universe.ts').placeOnOrbit;
+    const many = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE && sky.systems[a.k].planets.length >= 4);
+    const { k, p } = many[0];
+    const id = `s${k}p${p}`;
+    const rails = sky.systems[k].planets.map((planet) => ({ ...planet }));
+    const moons = sky.systems[k].planets[p].moons.length;
+    const live = openOn(k, id);
+    set(live, 'speed', 400);
+    assert.ok(live.taken, 'too fast for any orbit: its system is off its rails');
+    const off = () => {
+      const sun = live.bound.get(`s${k}`);
+      let most = 0;
+      rails.forEach((rail, q) => {
+        const f = live.bound.get(`s${k}p${q}`);
+        if (q === p || f === undefined || !f.alive) return;
+        const want = at3(rail, ST.orbitTime(sky, k), { x: 0, y: 0, z: 0 });
+        most = Math.max(most, Math.hypot(f.x - sun.x - want.x, f.y - sun.y - want.y, f.z - sun.z - want.z) / rail.a);
+      });
+      return most;
+    };
+    const kept = () => rails.filter((_, q) => live.bound.get(`s${k}p${q}`)?.rail !== undefined).length;
+    assert.equal(kept(), rails.length - 1, 'every other world is kept');
+    const gap = () => { const [f, sun] = [live.bound.get(id), live.bound.get(`s${k}`)]; return Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z); };
+    const from = gap();
+    step(600);
+    const drift = off();
+    assert.ok(drift < 1e-3, `ten seconds on, the others are where their orbits have them (${drift.toExponential(1)} of their orbit off)`);
+    assert.ok(gap() > from * 1.2 || !live.bound.get(id).alive, 'and the one goes its own way');
+    const line = (q) => { live.id = `s${k}p${q}`; return sent(live).card.loose; };
+    assert.equal(line(p), true, 'its card says LOOSE');
+    const other = rails.findIndex((_, q) => q !== p && live.bound.get(`s${k}p${q}`)?.alive);
+    assert.equal(line(other), false, "another's does not");
+    live.id = id;
+    const near = [...live.bound.entries()].filter(([name, f]) => name.startsWith(`${id}m`) && f.alive).length;
+    assert.ok(near >= Math.min(1, moons), `its moons go with it (${near} of ${moons})`);
+    // A sun's worth of hole beside another world.
+    const f = live.bound.get(`s${k}p${other}`);
+    P.addFree(sky.sb, P.HOLE, { x: f.x + rails[other].a * 0.6, y: f.y + rails[other].a * 0.6, z: f.z }, { x: f.vx, y: f.vy, z: f.vz }, 20, 0.2, 0, 0);
+    step(2);
+    assert.equal(f.rail, undefined, 'a heavy hole beside it, and it lets go');
+    EL.resetLive(live, sky);
+    step(2);
+    assert.ok(!live.taken && sky.sb.how[k] === P.WHOLE, 'RESET');
+    for (const g of sky.sb.free) g.alive = false;
+    step(1);
+    return `${id} thrown out; ${rails.length - 1} others on their orbits ten seconds on, ${drift.toExponential(1)} off; one lets go beside a hole`;
   });
   named('GONE', () => {
     const { k, p } = airy.filter((a) => sky.sb.how[a.k] === P.WHOLE)[5];
