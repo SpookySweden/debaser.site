@@ -416,7 +416,7 @@ function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, v
     askRings(cycle, key, {
       u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
       size: holes.size(0), one: Int32Array.from(one), heats: HEATED.now,
-    });
+    }, cycle.true?.table ?? null);
   }
   const ready = ringsReady(cycle, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, shown);
   if (ready !== null) RINGS.shown = ringsMoment();
