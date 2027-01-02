@@ -3,7 +3,7 @@
 // (stand.cjs, the threads' stand-in for the films, takes its two numbers from the last line). Under a minute.
 'use strict';
 setTimeout(() => process.exit(3), 120_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright'), { put } = require('./real.cjs');
+const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('./chrome.cjs'), { put } = require('./real.cjs');
 const [size = '600x323', k = '7', p = '3'] = process.argv.slice(2);
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 async function inPage({ dyes, size, k, p }) {

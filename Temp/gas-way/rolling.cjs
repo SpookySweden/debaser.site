@@ -2,7 +2,7 @@
 //   node Temp/gas-way/rolling.cjs [600x323] [from 0.04] [to 0.01] [rounds 4] [--old <another copy's folder>] [k p]        off (today's), on, and on as the other copy has it, in turns. Under a minute.
 'use strict';
 setTimeout(() => process.exit(3), 150_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright'), { put } = require('./real.cjs');
+const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('./chrome.cjs'), { put } = require('./real.cjs');
 const args = process.argv.slice(2), at = args.indexOf('--old'), old = at >= 0 ? args.splice(at, 2)[1] : null, [size = '600x323', from = '0.04', to = '0.01', rounds = '4', k = '7', p = '3'] = args;
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 async function inPage({ dyes, size, from, to, rounds, k, p, names }) {

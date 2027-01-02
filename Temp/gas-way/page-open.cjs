@@ -1,6 +1,6 @@
 // The real page of a copy made by built.cjs, served on this machine and opened in Chromium: mock data, the live address shut. For page-drive.cjs and page-memory.cjs.
 'use strict';
-const { spawn } = require('node:child_process'), net = require('node:net'), path = require('node:path'), { env } = require('./built.cjs'), { chromium } = require('playwright');
+const { spawn } = require('node:child_process'), net = require('node:net'), path = require('node:path'), { env } = require('./built.cjs'), { chromium } = require('./chrome.cjs');
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /** `minute`: the site's clock set to that minute of this hour, page and threads (it says how old the galaxy is). `address`: what stands behind the host. Gives the page, `sky(fn, arg)` (asked of the sky's own thread, where `__gas` is), `errors`, and `end()`. */
 async function open(folder, { wide = 1920, tall = 1040, address = '/forum', server = false, minute = null } = {}) {

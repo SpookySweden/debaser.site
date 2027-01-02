@@ -3,7 +3,7 @@
 // ms a picture (step and drawing), middle / one in twenty / worst, and how many took over 35: of every picture; and by the work: each picture of the ride by its middle over the rounds (what else the machine did falls out). Under a minute.
 'use strict';
 setTimeout(() => process.exit(3), 170_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
+const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('./chrome.cjs');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, flag = (name) => { const at = args.indexOf(name); if (at >= 0) args.splice(at, 1); return at >= 0; };
 const old = take('--old', null), rounds = +take('--rounds', '3'), size = take('--size', '600x323'), profile = flag('--profile'), [what = 'belts', k = '7', p = '3'] = args;
 const [from, to] = ({ ball: '0.8-0.3', belts: '0.3-0.1', streets: '0.1-0.03', towers: '0.03-0.006' }[what] ?? what).split('-').map(Number);
