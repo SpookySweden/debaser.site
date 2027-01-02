@@ -2810,7 +2810,7 @@ export function cyclicalMeters(state: CyclicalState): Reading[] {
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
     // (Fewer galaxies than there are: WHAT IS REAL says so.)
-    ...(state.detail === 'high' ? [] : [{ id: 'one-in', label: 'ONE GALAXY IN', value: Math.round((LATTICES.high.matter[0] * LATTICES.high.matter[1]) / state.cycle.matter.n), most: 4, quiet: true }]),
+    ...(state.detail === 'high' ? [] : [{ id: 'one-in', label: 'ONE GALAXY IN', value: Math.round((LATTICES.high.matter[0] * LATTICES.high.matter[1]) / state.cycle.matter.n), most: 4, quiet: true as const }]),
     ...whereReadings(state),
   ];
 }
