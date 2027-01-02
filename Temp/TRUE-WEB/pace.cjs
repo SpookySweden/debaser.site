@@ -1,0 +1,4 @@
+/* The map's time a picture, today's against the true one, on a computer that has no table: it makes one first. node Temp/TRUE-WEB/pace.cjs [--n 674] [--minutes 12,27,40] */
+'use strict';
+const { spawnSync } = require('node:child_process'), path = require('node:path'), fs = require('node:fs'), os = require('node:os'), i = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'truemap-')), run = (f, ...a) => spawnSync(process.execPath, ['--max-old-space-size=4000', path.join(__dirname, f), ...a], { stdio: 'inherit' }).status;
+let code = run('make.cjs', '--n', i('--n', '674'), '--out', dir); if (code === 0) code = run('stills.cjs', '--cost', '1', '--tables', dir, '--out', dir, '--n', i('--n', '674'), '--minutes', i('--minutes', '12,27,40')); fs.rmSync(dir, { recursive: true, force: true }); process.exit(code ?? 1);
