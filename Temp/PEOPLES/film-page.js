@@ -131,12 +131,13 @@ function draw(t) {
     const wide = g.measureText(n[3]).width, left = x + 18 + wide > MAP - 8 ? x - 18 - wide : x + 18;
     // (Two names never lie on each other: the later one goes under.)
     for (const q of put) if (Math.abs(q[1] - z) < 42 && left < q[0] + q[2] + 12 && q[0] < left + wide + 12) z = q[1] + 42;
-    put.push([left, z, wide]);
+    put.push([left, z, wide, n[3]]);
     g.fillStyle = 'rgba(7,7,13,0.72)';
     g.fillRect(left - 6, z - 20, wide + 12, 40);
     g.fillStyle = inkOf(n[4]);
     g.fillText(n[3], left, z + 11);
   }
+  window.NAMES = put;
   // Fronts: two inks press on one lane, and a white spark between them.
   for (const r of DATA.fronts) if (on(r, y)) {
     const [a, b] = [px(DATA.suns[r[2]]), px(DATA.suns[r[3]])];

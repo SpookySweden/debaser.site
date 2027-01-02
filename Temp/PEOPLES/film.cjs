@@ -44,7 +44,7 @@ if (pairs.length === 0) throw new Error('no such story in this galaxy');
 const { old, young, wars } = pairs[Number(opt('--story', 0))];
 const INK = { [old]: '#ffcf4a', [young]: '#ff6a5c' };
 const more = ['#5cc8ff', '#b99aff'];
-const WHY = { 'rich-lane': 'They want the goods that pass along this lane.', choke: 'A lane they live by has been shut to them.', 'penned-in': 'They are hungry, and there is room nowhere else.', hunger: 'They are hungry.', 'old-wrong': 'They have not forgotten an old wrong.', fear: 'They are afraid, and strike first.', 'word-kept': 'They gave an ally their word.', freedom: 'They will not live under them any longer.' };
+const WHY = { 'rich-lane': 'They want the goods on this lane.', choke: 'A lane they live by has been shut to them.', 'penned-in': 'They are hungry, and there is room nowhere else.', hunger: 'They are hungry.', 'old-wrong': 'They have not forgotten an old wrong.', fear: 'They are afraid, and strike first.', 'word-kept': 'They gave an ally their word.', freedom: 'They will not live under them any longer.' };
 const beats = [];
 const beat = (from, to, secs, big, small, p, near, ring) => beats.push({ from, to: Math.max(to, from + 200), seconds: secs, big, small, ink: INK[p], near, ring });
 const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
@@ -53,19 +53,20 @@ const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
   beat(o.from, o.from + 1_000, 3, `${the(old)} wake.`, h.peoples.every((p) => p.from >= o.from) ? 'The first people of this galaxy.' : `One people among ${h.peoples.filter((p) => p.from <= o.from && p.to > o.from).length}.`, old, [], o.home);
   let [best, when] = [0, o.from];
   for (const r of h.holds) if (r.people === old && r.from < y.from) { const n = sunsOf(old, r.from).length; if (n > best) [best, when] = [n, r.from]; }
-  beat(Math.max(o.from + 1_100, when - 1_200), when, 2.6, `${the(old)} hold ${many(best)}.`, 'They went out along the lanes, sun by sun.', old, []);
+  beat(Math.max(o.from + 1_100, when - 1_200), when, 2.6, `${the(old)} hold ${many(best)}.`, 'Sun by sun, along the lanes.', old, []);
   const first = h.within.find((w) => w.people === young);
-  const does = { teach: `${the(old)} go down and teach them.`, shield: `${the(old)} keep everybody away, and wait.`, use: `${the(old)} put them to work.`, overlook: `${the(old)} take no notice.` }[first.stance];
-  beat(y.from, y.from + 1_500, 4.2, `In their ground somebody young wakes: the ${short(young)}.`, does, young, [...sunsOf(old, y.from), y.home], y.home);
+  const does = { teach: `${the(old)} teach them.`, shield: `${the(old)} keep them safe.`, use: `${the(old)} put them to work.`, overlook: `${the(old)} take no notice.` }[first.stance];
+  beat(y.from, y.from + 1_500, 4.2, `Somebody young wakes among them: the ${short(young)}.`, does, young, [...sunsOf(old, y.from), y.home], y.home);
   const grown = h.within.findLast((w) => w.people === young);
-  if (grown.end >= 0 && h.causes[grown.end].kind === 'let-go') beat(grown.to, grown.to + 2_000, 2.6, `${the(young)} are grown.`, grown.under === old ? 'They are given a sun of their own.' : `${the(grown.under)}, who hold it by now, give them their sun.`, young, []);
-  const told = [...wars].sort((a, b) => won(b, young).length - won(a, young).length || a.from - b.from).slice(0, 3).sort((a, b) => a.from - b.from);
+  if (grown.end >= 0 && h.causes[grown.end].kind === 'let-go') beat(grown.to, grown.to + 2_000, 2.6, `${the(young)} are grown.`, 'They are given their own sun.', young, []);
+  // (Two of the wars are shown, the first and the last in which suns fell: a film has no time to say one thing four times.)
+  const told = [...new Set([[...wars].sort((a, b) => a.from - b.from)[0], [...wars].filter((w) => won(w, young).length > 1).sort((a, b) => b.from - a.from)[0]].filter(Boolean))];
   told.forEach((w, i) => {
     const [a] = w.sides, suns = won(w, young), fronts = w.fronts.flatMap((f) => [f.a, f.b]);
     // (The years in which the suns fall, no more than the pace bears: some hundreds of years a second.)
     const fell = h.causes.filter((c) => c.kind === 'taken' && suns.includes(c.sun) && c.who === young && c.year >= w.from && c.year <= w.to).map((c) => c.year);
     const begins = Math.max(w.from, Math.min(...fell) - 1_200), ends = Math.min(begins + (i === 0 ? 2_600 : 2_000), Math.max(...fell) + 400);
-    beat(begins, ends, i === 0 ? 6.4 : 4.4, a === young ? `${the(young)} go to war${i === 0 ? ' with their teachers' : ' again'}.`.replace('their teachers', first.stance === 'teach' ? 'those who taught them' : `the ${short(old)}`) : `${the(old)} strike back.`, `${WHY[h.causes[w.cause].kind]} They take ${many(suns.length)}.`.replace('They take', a === young ? 'They take' : `${the(young)} take`), a, [...new Set([...fronts, ...suns])]);
+    beat(begins, ends, i === 0 ? 6.4 : 4.4, a !== young ? `${the(old)} strike back.` : i > 0 ? `${the(young)} attack again${wars.length > 2 ? ', and again' : ''}.` : first.stance === 'teach' ? `${the(young)} attack those who taught them.` : `${the(young)} attack the ${short(old)}.`, i === 0 ? WHY[h.causes[w.cause].kind] : `${the(old)} lose sun after sun.`, a, [...new Set([...fronts, ...suns])]);
   });
   beat(o.to, o.to + 3_000, 3.2, `${the(old)} are gone.`, `They lasted ${(Math.round((o.to - o.from) / 1000) * 1000).toLocaleString('en-GB')} years.`, old, []);
   // What becomes of the young one: does it come apart in its turn, and does somebody new wake by what is left?
@@ -74,7 +75,7 @@ const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
   if (split >= 0) {
     INK[split] = more[0];
     cast.push(split);
-    beat(h.peoples[split].from, h.peoples[split].from + 2_000, 3.6, `${the(young)} come apart.`, `No foe was left, and nothing new. ${many(sunsOf(split, h.peoples[split].from).length)} call themselves the ${short(split)}.`, young, [], h.peoples[split].home);
+    beat(h.peoples[split].from, h.peoples[split].from + 2_000, 3.6, `${the(young)} come apart.`, `No foe was left. ${many(sunsOf(split, h.peoples[split].from).length)} go their own way.`, young, [], h.peoples[split].home);
   }
   const after = split >= 0 ? h.peoples[split].from : o.to;
   const heirs = h.peoples.map((p, i) => i).filter((i) => h.peoples[i].from > after + 5_000 && h.causes[h.peoples[i].cause].kind === 'woke-by-works' && end(h.peoples[i]) - h.peoples[i].from > 40_000);
@@ -83,15 +84,17 @@ const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
     INK[heir] = more[1];
     cast.push(heir);
     const makers = h.causes[h.peoples[heir].cause].whom;
-    beat(h.peoples[heir].from, h.peoples[heir].from + 2_000, 3.8, `And somebody new wakes: the ${short(heir)}.`, `Dark works of the ${short(makers)} stand over their world.`, heir, [], h.peoples[heir].home);
+    beat(h.peoples[heir].from, h.peoples[heir].from + 2_000, 3.8, `Somebody new wakes: the ${short(heir)}.`, `Old dark works of the ${short(makers)} stand over them.`, heir, [], h.peoples[heir].home);
   }
   beats.sort((a, b) => a.from - b.from);
   // (Two beats never overlap: the later one waits for the earlier.)
   for (let i = 1; i < beats.length; i += 1) if (beats[i].from < beats[i - 1].to) beats[i].from = beats[i - 1].to, beats[i].to = Math.max(beats[i].to, beats[i].from + 200);
   const until = Math.min(h.years, beats.at(-1).to + 30_000);
   beats.push({ from: until - 1_000, to: until, seconds: 2.4, big: 'It goes on.', small: `${h.peoples.filter((p) => p.from <= until && until < p.to).length} peoples live here now.`, ink: '#f2f0e6', near: [] });
-  const sum = beats.reduce((a, b) => a + b.seconds, 0);
-  if (sum > seconds * 0.86) for (const b of beats) b.seconds *= (seconds * 0.86) / sum;
+  // Each line stands as long as it takes to read it slowly: time is shared out by the words.
+  const words = (b) => `${b.big} ${b.small}`.split(' ').length + 2;
+  const sum = beats.reduce((a, b) => a + words(b), 0);
+  for (const b of beats) b.seconds = (seconds * 0.9 * words(b)) / sum;
   const cut = (rows) => rows.filter((r) => r.from <= until);
   const to = (r) => (r.to === Infinity ? null : r.to);
   const grains = built.portrait.grains;
