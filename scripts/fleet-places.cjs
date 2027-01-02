@@ -1,25 +1,28 @@
 /*
- * WHERE A RUN OF THE FLEET GOES (2027-01-02: a second place may lend more computers: a fork of this repository under an
- * organisation the same sign-in owns). ONE setting names it, on the machine and in no file of the code:
+ * WHERE A RUN OF THE FLEET GOES (2027-01-02: further places may lend more computers: forks of this repository that the
+ * same sign-in may write to). A setting each names them, on the machine and in no file of the code:
  *     git remote add fleet2 https://github.com/<organisation>/debaser.site.git
- * Without that remote everything is as before. The second place is only ever given fleet/* branches, and nothing that would
- * not go to this public repository as well.
+ *     git remote add fleet3 https://github.com/<account>/debaser.site.git
+ * Without those remotes everything is as before. A further place is only ever given fleet/* branches, and nothing that would
+ * not go to this public repository as well. No more than these two (the coordinator, 2027-01-02: for the main account's sake).
  */
-const SPARE_REMOTE = 'fleet2';
-const LIMITS = { origin: 40, [SPARE_REMOTE]: 20 }; // computers at once: GitHub's table for Pro and for Free (docs, limits)
+const SPARE_REMOTES = ['fleet2', 'fleet3'];
+const LIMITS = { origin: 40, fleet2: 20, fleet3: 20 }; // computers at once: GitHub's table for Pro and for Free (docs, limits)
 
 const repoOf = (url) => String(url).trim().replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
 
 /** The places there are. `git(list)` returns the words, or throws. */
 function places(git) {
   const out = [{ remote: 'origin', repo: repoOf(git(['remote', 'get-url', 'origin'])), limit: LIMITS.origin }];
-  try {
-    // (Read as a setting: `git remote get-url` does not see one given on the command line or in the environment.)
-    const repo = repoOf(git(['config', '--get', `remote.${SPARE_REMOTE}.url`]));
-    // (A second name for the same repository is no second place.)
-    if (/^[\w.-]+\/[\w.-]+$/.test(repo) && repo.toLowerCase() !== out[0].repo.toLowerCase()) out.push({ remote: SPARE_REMOTE, repo, limit: LIMITS[SPARE_REMOTE] });
-  } catch {
-    // no second place
+  for (const remote of SPARE_REMOTES) {
+    try {
+      // (Read as a setting: `git remote get-url` does not see one given on the command line or in the environment.)
+      const repo = repoOf(git(['config', '--get', `remote.${remote}.url`]));
+      // (A second name for a repository already listed is no further place.)
+      if (/^[\w.-]+\/[\w.-]+$/.test(repo) && out.every((p) => p.repo.toLowerCase() !== repo.toLowerCase())) out.push({ remote, repo, limit: LIMITS[remote] });
+    } catch {
+      // no such place
+    }
   }
   return out;
 }
@@ -64,4 +67,4 @@ function choose(found) {
   return found.reduce((best, p) => (weight(p) < weight(best) ? p : best), found[0]);
 }
 
-module.exports = { LIMITS, SPARE_REMOTE, choose, jobsRunning, places, repoOf, waiting };
+module.exports = { LIMITS, SPARE_REMOTES, choose, jobsRunning, places, repoOf, waiting };

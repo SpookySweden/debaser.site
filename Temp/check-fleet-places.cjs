@@ -21,6 +21,11 @@ const here = 'https://github.com/owner/debaser.site.git';
   ok('an ssh address is read the same', places(remotes({ origin: here, fleet2: 'git@github.com:some-org/debaser.site.git' }))[1].repo === 'some-org/debaser.site');
   ok('the same repository under a second name is no second place', places(remotes({ origin: here, fleet2: here.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com').replace('.GIT', '.git') })).length === 1);
 
+  const three = places(remotes({ origin: here, fleet2: 'https://github.com/some-org/debaser.site.git', fleet3: 'https://github.com/another/debaser.site.git' }));
+  ok('with two settings there are three, 80 computers', three.map((p) => p.remote).join() === 'origin,fleet2,fleet3' && three.reduce((n, p) => n + p.limit, 0) === 80);
+  ok('the third named like the second is not counted twice, and a fourth setting is never read', places(remotes({ origin: here, fleet2: 'https://github.com/some-org/debaser.site.git', fleet3: 'https://github.com/SOME-ORG/debaser.site.git', fleet4: 'https://github.com/x/debaser.site.git' })).length === 2);
+  const of3 = (a, b, c) => choose([{ ...three[0], load: a }, { ...three[1], load: b }, { ...three[2], load: c }]).remote;
+  ok('of three, the one where least waits for its computers', of3({ queued: 9, running: 9 }, { queued: 3, running: 9 }, { queued: 0, running: 2 }) === 'fleet3' && of3({ queued: 9, running: 9 }, { queued: 0, running: 1 }, { queued: 0, running: 2 }) === 'fleet2');
   const load = (a, b) => [{ ...two[0], load: a }, { ...two[1], load: b }];
   const pick = (a, b) => choose(load(a, b)).remote;
   ok('nothing waits here: the run stays here, whatever is free there', pick({ queued: 0, running: 12 }, { queued: 0, running: 0 }) === 'origin');
