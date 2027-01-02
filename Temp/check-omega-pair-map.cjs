@@ -47,7 +47,8 @@ const PLANTS = {
   circle: [SIM, 'const mark = again ? null : under;', 'const mark = under;', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
   never: [MAP, '!holds.has(meet) && !over.has(meet) &&', '!holds.has(meet) &&', '9'],
-  flat: [SIM, 'const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;', 'const met = null as { x: number; y: number } | null;', '3'],
+  flat: [SIM, '      const met = dotAt(state, i, env);\n      d = met', '      const met = null as { x: number; y: number } | null;\n      d = met', '3'],
+  stale: [MAP, '  if (cycle === askedOf) return asked;', '  if (askedOf !== null) return asked;', '7'],
   bare: [MAP, '    if (part > 0) jobs.push({ ...job, part });', '    if (part > 2) jobs.push({ ...job, part });', '10'],
 };
 const argv = process.argv.slice(2);
