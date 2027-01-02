@@ -35,7 +35,7 @@ const PLANTS = {
   back: ['one-dark.ts', 'return d - ONE.box * Math.round(d / ONE.box);', 'return d;', 'one'],
   over: ['one-dark.ts', 'return off - gap * ONE.pull * t * t;', 'return off - gap * 3 * ONE.pull * t * t;', 'one'],
   keeps: ['whole-journey.ts', 'Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails,', 'Object.assign(cosmos, { rails: visit.first.rails,', 'into'],
-  bald: ['whole-journey.ts', 'light: light * left * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
+  bald: ['whole-journey.ts', 'light: shines * threads, sheet: facing', 'light: 0, sheet: facing', 'into'],
   passed: ['whole-grains.ts', 'if (away < LAW.passed * far) continue;', 'if (away < 0.12) continue;', 'into'],
   undark: ['whole-journey.ts', 'usedTo(road.wide), dark: swallowed, light: shines', 'usedTo(road.wide), light: shines', 'into'],
   side: ['whole-near.ts', 'seen[2] = Z * cp + y * sp;', 'seen[2] = Z * cp - y * sp;', 'near'],
@@ -343,7 +343,7 @@ claim('into', () => {
   // THE ONE DARK is told to the card, where the page has asked for it: one of it from outside, as large as the law says; and of its copies none that only stands before the cut.
   const O = e.lib('cyclical/one-dark.ts'), { ONE_CENTRE } = e.lib('cyclical/ending-switch.ts'), had = O.CENTRES[cosmos.n];
   assert.equal(asked.dark ?? null, null, 'there is a dark that nobody asked for');
-  O.CENTRES[cosmos.n] = [0.1, -0.2, 0.3];
+  O.CENTRES[cosmos.n] = [0, 0, 0];
   ONE_CENTRE.on = true;
   const eyeWas = asked;
   for (let i = 0; i < 12; i += 1) s.act('wheel-out');

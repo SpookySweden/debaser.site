@@ -24,11 +24,11 @@ export function thereOf(x: number, y: number, z: number): number {
 export function readTable(file: ArrayBuffer): Table | null {
   if (file.byteLength < 64) return null;
   const head = new DataView(file);
-  if (head.getUint32(0) !== 0x57484f4c || ![1, 2].includes(head.getUint32(4, true)) || head.getUint16(14, true) !== MOMENTS) return null;
+  if (head.getUint32(0) !== 0x57484f4c || ![1, 2, 3].includes(head.getUint32(4, true)) || head.getUint16(14, true) !== MOMENTS) return null;
   const [n, side, count, unit] = [head.getUint32(8, true), head.getUint16(12, true), head.getUint32(16, true), head.getUint16(20, true)];
   const all = count * (MOMENTS * 3 + 1);
-  // (The first files held a ball cut out of the box; since the second it is the whole box, which closes on itself.)
-  const whole = head.getUint32(4, true) === 2;
+  // (The first files held a ball cut out of the box; since the second it is the whole box, which closes on itself; since the third the lines of its lattice wander: `whole-wander.ts`.)
+  const whole = head.getUint32(4, true) >= 2;
   if (count === 0 || file.byteLength !== 64 + all * 2) return null;
   const which = new Int32Array(side ** 3).fill(-1);
   const d = BODY.box / side;

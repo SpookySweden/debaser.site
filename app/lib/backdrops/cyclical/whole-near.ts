@@ -7,7 +7,7 @@ import { CENTRES, minuteAt, ONE, wayTo, type Spot } from './one-dark';
 import { carriedAt, H, LAG, movesAt, W } from './rails';
 import { betweenOf } from './whole-grains';
 import { ASKS, galaxiesIn, keyOf, massOf, mixed, shareOf } from './whole-laws';
-import { foldsOf, lifeOf } from './whole-lives';
+import { foldsOf, lifeOf, ownWay } from './whole-lives';
 import type { Matter } from './whole-matter';
 import type { Eye } from './whole-view';
 
@@ -111,7 +111,10 @@ export function sliceRound(matter: Matter, eye: Eye, f: number, most: number, bu
     let folds: { first: number; second: number } | null = null;
     for (let g = 0; g < mine; g += 1) {
       if (!place(ASKS.galaxies + g * ASKS.each)) continue;
-      folds ??= foldsOf(first, side, 1 / step, grow[0]);
+      if (folds === null) {
+        ownWay(first, X, Y, Z, side, 1 / step);
+        folds = foldsOf(first, side, 1 / step, grow[0]);
+      }
       found.push({ x: q[0], v: q[1], w: q[2], goX: q[3], goV: q[4], cell: cellOf(X, Y, Z, g), ...folds, off: q[0] * q[0] + q[1] * q[1] });
     }
     for (let s = 0; s < DUST; s += 1) if (place(0x20000 + s * 3)) dust.push(q[0], q[1], q[3], q[4], goneAt(q[0], q[1], q[2]));

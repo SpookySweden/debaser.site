@@ -3,6 +3,7 @@ import { KNOT_GROWTH, THREAD_GROWTH } from './places';
 import { CYCLICAL_SEED, hash, IGNITE, LAG } from './rails';
 import { ASKS, keyOf, mixed, shareOf } from './whole-laws';
 import { BODY, MOMENTS, type Table } from './whole-points';
+import { wanderAt } from './whole-wander';
 
 /**
  * THE WHOLE (`whole-words.ts`), ITS GALAXIES, one at a time: every one is a grain of the one cloth. It begins at a place in a piece of it, between eight dots, and goes where they go; so it stands where matter is, at every hour and from every side.
@@ -53,9 +54,18 @@ export function grainAt(table: Table, address: Address): Grain | null {
     at[k * 3 + q] = began([x, y, z][q] + by[q], side) + sum / unit;
   }
   for (let c = 0; c < 8; c += 1) for (let q = 0; q < 3; q += 1) EIGHT[c * 3 + q] = gone[0][corners[c] * 3 + q];
+  ownWay(EIGHT, x, y, z, side, unit);
   return { at, ...foldsOf(EIGHT, side, unit, table.grow[0]) };
 }
 const EIGHT = new Float64Array(24);
+const CARRIED = new Float64Array(3);
+/** Of how far the eight dots of a piece have gone (`unit`s): without what they were carried before anything began (`whole-wander.ts`), for that is none of matter's own doing. */
+export function ownWay(eight: Float64Array, x: number, y: number, z: number, side: number, unit: number): void {
+  for (let c = 0; c < 8; c += 1) {
+    wanderAt(began((x + (c & 1)) % side, side), began((y + ((c >> 1) & 1)) % side, side), began((z + (c >> 2)) % side, side), CARRIED);
+    for (let q = 0; q < 3; q += 1) eight[c * 3 + q] -= CARRIED[q] * unit;
+  }
+}
 /** When the cloth folds in a piece (`eight`: how far each of its dots had gone by the file's first moment, x, y, z, in `unit`s): how unevenly it was drawn by then says at which growth two of its faces meet. */
 export function foldsOf(eight: ArrayLike<number>, side: number, unit: number, grown: number): { first: number; second: number } {
   const over = side / BODY.box / unit / 4 / grown;

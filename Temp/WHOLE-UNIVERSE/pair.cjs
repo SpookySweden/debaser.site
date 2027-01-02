@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { site, opt, say } = require('../TRUE-WEB/kit.cjs'), O = require('./room.cjs');
 const P = site('whole-points'), M = site('whole-matter'), L = site('whole-laws'), G = site('whole-grains'), V = site('whole-road'), E = site('one-dark'), R = site('rails'), I = site('whole-ink'), [W, H] = opt('size', '590x332').split('x').map(Number), out = opt('out', path.join(__dirname, 'pair')); fs.mkdirSync(out, { recursive: true });
-const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/3/674.whole')))), table = P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), matter = M.matterOf(table), { count, n } = matter; say('matter', count, 'dots');
+const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/4/674.whole')))), table = P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), matter = M.matterOf(table), { count, n } = matter; say('matter', count, 'dots');
 const png = (name, px) => { const sharp = require('sharp'), b = Buffer.alloc(W * H * 3); let lit = 0; for (let i = 0; i < W * H; i++) { const v = px[i], [r, g, c] = [v & 255, (v >>> 8) & 255, (v >>> 16) & 255]; b[i * 3] = r; b[i * 3 + 1] = g; b[i * 3 + 2] = c; if (r + g + c > 60) lit++; } return sharp(b, { raw: { width: W, height: H, channels: 3 } }).resize(W * 3, H * 3, { kernel: 'nearest' }).png().toFile(path.join(out, name)).then(() => ((100 * lit) / (W * H)).toFixed(1)); };
 const told = [], tell = (line) => { told.push(line); console.log('PAIR  ' + line); };
 const clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;

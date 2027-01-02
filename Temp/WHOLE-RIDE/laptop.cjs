@@ -24,8 +24,8 @@ function send([made, home, ...rest]) {
   if (!made || !home || !fs.existsSync(made)) { console.log('NOT BEGUN: no built page (next.tgz)'); process.exitCode = 2; return; }
   const dir = `${LAPTOP}\\speed\\whole-ride-${Date.now().toString(36)}`, to = `${HOST}:/${dir.replace(/\\/g, '/')}`, SCP = 'C:\\Windows\\System32\\OpenSSH\\scp.exe', root = path.join(__dirname, '../..');
   const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { encoding: 'utf8', windowsHide: true, timeout: 120000 }), copy = (from, at) => spawnSync(SCP, ['-q', ...from, `${to}/${at}`], { windowsHide: true, timeout: 300000 }).status === 0;
-  if (ssh(`mkdir "${dir}\\scripts" & mkdir "${dir}\\Temp" & mkdir "${dir}\\shelf\\3" & mkdir "${dir}\\out"`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); process.exitCode = 2; return; }
-  const sent = copy([made], 'next.tgz') && copy([path.join(__dirname, 'ride.cjs'), path.join(root, 'scripts/browser.cjs')], 'scripts/') && copy([path.join(root, 'Temp/WHOLE-UNIVERSE/shelf/3/674.whole')], 'shelf/3/') && copy([__filename], 'Temp/');
+  if (ssh(`mkdir "${dir}\\scripts" & mkdir "${dir}\\Temp" & mkdir "${dir}\\shelf\\4" & mkdir "${dir}\\out"`).status !== 0) { console.log('NOT MEASURED: the laptop does not answer'); process.exitCode = 2; return; }
+  const sent = copy([made], 'next.tgz') && copy([path.join(__dirname, 'ride.cjs'), path.join(root, 'scripts/browser.cjs')], 'scripts/') && copy([path.join(root, 'Temp/WHOLE-UNIVERSE/shelf/4/674.whole')], 'shelf/4/') && copy([__filename], 'Temp/');
   const away = () => { ssh(`if exist "${dir}\\node_modules" rmdir "${dir}\\node_modules"`); ssh(`if not exist "${dir}\\node_modules" rmdir /s /q "${dir}"`); console.log(`left there: ${ssh(`dir /b "${LAPTOP}\\speed"`).stdout.trim().split(/\s+/).join(', ') || 'nothing'}`); };
   console.log(`sent to ${dir}`);
   if (!sent) { console.log('NOT MEASURED: the page did not get there'); away(); process.exitCode = 2; return; }

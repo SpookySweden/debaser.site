@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { site, opt, say } = require('../TRUE-WEB/kit.cjs'), sharp = require('sharp');
 const P = site('whole-points'), M = site('whole-matter'), L = site('whole-laws'), G = site('whole-grains'), R = site('rails'), I = site('whole-ink'), W = 600, H = 323, out = opt('out', path.join(__dirname, 'bright')); fs.mkdirSync(out, { recursive: true });
-const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/3/674.whole')))), matter = M.matterOf(P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))), minute = +opt('minute', 24);
+const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/4/674.whole')))), matter = M.matterOf(P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))), minute = +opt('minute', 24);
 (async () => {
   for (const wide of opt('views', '4,3,2,1.4').split(',').map(Number)) {
     const row = [];

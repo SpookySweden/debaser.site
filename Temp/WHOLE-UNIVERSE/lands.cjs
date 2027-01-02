@@ -1,13 +1,13 @@
 /* eslint-disable */
 /* DOES THE CARD'S PICTURE LAND? The site's own drawer (whole-drawer.ts, whole-card.ts) and its own laying-down (whole-hand.ts) in a worker, on a canvas of the page's, with universe 674;
    then the sky's canvas is read and held against what the card itself holds (`card.read()`), cell for cell.
-   node Temp/WHOLE-UNIVERSE/lands.cjs [--soft 1] [--file Temp/WHOLE-UNIVERSE/shelf/3/674.whole] [--plant 1: the laying-down left out, which has to be seen] */
+   node Temp/WHOLE-UNIVERSE/lands.cjs [--soft 1] [--file Temp/WHOLE-UNIVERSE/shelf/4/674.whole] [--plant 1: the laying-down left out, which has to be seen] */
 'use strict';
 const http = require('node:http'), path = require('node:path'), fs = require('node:fs'), zlib = require('node:zlib');
 const { chromium } = require('playwright-core');
 const { bundle, CHROME } = require('../WHOLE-CARD/bundle.cjs');
 const opt = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
-const soft = opt('soft', '0') === '1', raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/3/674.whole'))));
+const soft = opt('soft', '0') === '1', raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/4/674.whole'))));
 const swap = (file, from, to) => (name, text) => { if (name !== file) return text; if (!text.includes(from)) throw Error(`"${from}" is not in ${file} any more`); return text.replace(from, () => to); };
 const WAYS = { 'as the site does it': opt('plant', '0') === '1' ? swap('whole-hand', 'onto.putImageData(', 'void (') : undefined };
 const WORKER = (code) => `${code}

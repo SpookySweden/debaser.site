@@ -14,7 +14,7 @@ export const newBodies = (): Bodies => ({ here: null, cloth: null, wants: 'point
 export type WholeAsked = { n: number; url: string; wants: Wants };
 export type WholeMade = { n: number; body: Points | null; cloth: Matter | null };
 /** (Another number whenever the files are made anew: browsers keep one for a year.) */
-const VERSION = 3;
+const VERSION = 4;
 export const fileOf = (n: number): string => `/api/omega/whole/${VERSION}/${n}.whole`;
 
 function end(bodies: Bodies): void {

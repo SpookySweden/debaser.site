@@ -4,5 +4,5 @@ const { spawnSync } = require('node:child_process'), fs = require('node:fs'), pa
 const n = opt('n', '674'), out = path.join(__dirname, 'out'), run = (file, ...args) => { const r = spawnSync(process.execPath, ['--max-old-space-size=12000', path.join(__dirname, file), '--n', n, ...args], { stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status ?? 1); };
 if (![1, 3, 5, 7].every((k) => fs.existsSync(path.join(out, `${n}-${k}.sheet`)))) run('make.cjs', '--side', opt('side', '256'), '--out', out);
 run('pack.cjs', '--in', out); if (opt('look', '1') === '1') run('see.cjs', '--file', path.join(out, `${n}.whole`));
-if (opt('public', '0') === '1') { const to = path.join(__dirname, 'shelf/3'); fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(path.join(out, `${n}.whole`), path.join(to, `${n}.whole`)); }
+if (opt('public', '0') === '1') { const to = path.join(__dirname, 'shelf/4'); fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(path.join(out, `${n}.whole`), path.join(to, `${n}.whole`)); }
 if (opt('keep', '0') !== '1') for (const f of fs.readdirSync(out)) if (/\.(sheet|hot|dots)$/.test(f)) fs.rmSync(path.join(out, f));

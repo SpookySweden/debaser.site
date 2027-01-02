@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path'), zlib = require('node
 const { site, opt, say } = require('../TRUE-WEB/kit.cjs');
 const P = site('whole-points'), M = site('whole-matter'), L = site('whole-laws'), G = site('whole-grains'), R = site('rails'), WW = site('width-words');
 const minute = Number(opt('minute', 24)), N = Number(opt('side', 384)), BOX = 2, CELL = BOX / N;
-const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/3/674.whole')))), table = P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+const raw = zlib.gunzipSync(fs.readFileSync(opt('file', path.join(__dirname, 'shelf/4/674.whole')))), table = P.readTable(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 const matter = M.matterOf(table), { n, side, gap, step, grow, count, home, which, dots, pieces } = matter;
 const part = L.partOf ?? ((place, c) => (place >>> (c * 8)) & 255), low = (v) => (v << 16) >> 16, wrap = (d) => d - BOX * Math.round(d / BOX);
 const { k, f } = G.betweenOf(grow, 2 * R.movesAt(n, minute / 60));
