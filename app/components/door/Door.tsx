@@ -6,7 +6,7 @@ import { Vinyl, type Ink } from '../../lib/disc/vinyl';
 import { hush, useHeard } from '../../lib/door/hear';
 import { NAME_MAX, PEOPLE, personCalled } from '../../lib/door/try-people';
 import { comeIn, dyeFor, useSketch, walk, type Step } from '../../lib/door/try-store';
-import { SongName } from '../AppleSong';
+import SongName from '../SongName';
 import Face, { dyeOf } from './Face';
 import BackSheet from './BackSheet';
 import { FaceLookUp, SongLookUp } from './LookUp';

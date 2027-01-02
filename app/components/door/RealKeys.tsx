@@ -73,7 +73,7 @@ export default function RealKeys({ way }: { way: 'new' | 'back' }) {
           <button type="button" className="door-word" aria-pressed={seen} onClick={() => setSeen(!seen)} data-door-see data-explain="Shows or hides the letters of your password.">
             {seen ? 'HIDE IT' : 'SHOW IT'}
           </button>
-          <button type="submit" className="door-go" aria-disabled={waiting} data-door-ask-go data-explain={way === 'new' ? 'Makes your account.' : 'Logs you in.'}>
+          <button type="submit" className="door-go" aria-disabled={waiting} data-door-ask-go data-explain={way === 'new' ? 'Makes your account with this address and password.' : 'Logs you in.'}>
             {waiting ? 'ONE MOMENT' : 'COME IN'}
           </button>
           <button type="button" className="door-word" disabled={waiting} onClick={() => setMail(false)} data-door-another data-explain="Shows all the ways again.">

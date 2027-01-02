@@ -95,12 +95,13 @@ export function WalkHead({ at }: { at: number }) {
 
 /** The one thing to press at the foot of a step. */
 export function WalkKey({ step, name, taken, ready, onOn, onBack }: { step: Step; name: string; taken: string | null; ready: boolean; onOn: () => void; onBack: () => void }) {
+  const real = useSketch().which === 'real';
   const words = step === 'name' ? (name === '' ? 'GO ON' : `I AM ${name}`) : step === 'face' ? (ready ? 'THIS IS ME' : 'TOUCH ONE') : ready ? 'THIS IS MY SONG' : 'TOUCH ONE';
   if (step === 'name' && taken !== null)
     return (
       <>
         <p className="door-note" role="alert">
-          {taken} is somebody here already. Is that you?
+          {real ? null : <em className="door-example">EXAMPLE</em>} {taken} is somebody here already. Is that you?
         </p>
         <button type="button" className="door-go" onClick={onBack} data-door-thats-me data-explain="Shows the ways to come back as yourself.">
           YES, THAT IS ME

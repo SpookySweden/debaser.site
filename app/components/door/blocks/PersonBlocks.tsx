@@ -136,7 +136,12 @@ function MadeUpBlocks({ person }: { person: Person }) {
       pictures={[]}
       onPicture={async () => ''}
       song="none"
-      visitor={look === null ? null : <div className="door-blocks-tools"><LookSwitch look={look} /></div>}
+      visitor={
+        <div className="door-blocks-tools">
+          <p className="door-example">EXAMPLE. NOBODY WROTE THIS.</p>
+          <LookSwitch look={look} />
+        </div>
+      }
     />
   );
 }

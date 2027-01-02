@@ -363,6 +363,7 @@ const PARTS = {
     await here(page);
     const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
     ok('their page is in their look', (await theme()) === 'marmalade-nectarine', await theme());
+    ok('that they are made up is said at their blocks too', /EXAMPLE/.test(await page.locator('.door-blocks .door-example').innerText()));
     await into(page, 'bio');
     await look(page, 'sol');
     await page.click('[data-look-choice="mine"]');

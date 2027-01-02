@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { formatClock } from '../../../lib/audio/format';
 import { keepableSong } from '../../../lib/audio/up-next';
 import type { MusicTab } from '../../../lib/phone/music/tabs';
-import { SongName } from '../../AppleSong';
+import SongName from '../../SongName';
 import { useMusicLibrary } from '../../MusicLibraryProvider';
 import { useMusicPlayer } from '../../MusicPlayerProvider';
 import PhoneArtSlot from '../PhoneArtSlot';

@@ -15,7 +15,7 @@ import type { ProfileCommentKind, ProfileRepository, PublicProfile } from '../li
 import { canCommentOnProfile } from '../lib/profile/visibility';
 import { HYPER_LABEL, HYPER_MARK, HYPER_STRIP, HYPER_TEXT } from '../lib/ui/hypertext';
 import { PLATE_MEDIUM } from '../lib/ui/controls';
-import { SongName } from './AppleSong';
+import SongName from './SongName';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import PopoutWindow from './PopoutWindow';
 import ProfileAvatar from './ProfileAvatar';

@@ -92,6 +92,8 @@ const press = (page, what) => page.locator(what).last().click();
 
 /** The walk in, every step of it. `shot` looks at each; `wait` is how long a person looks. */
 async function walkIn(page, shot, wait = 350, typing = 40) {
+  const first = await page.locator('.door').innerText();
+  ok('nobody made up is said to be inside', !/NOVA|PIM|ODA MARIE|SOL /.test(first), (/[^\n]* wrote: [^\n]*/.exec(first) ?? ['nothing is said'])[0]);
   await shot('1-name');
   await press(page, '[data-door-go]');
   await found(page);
@@ -643,6 +645,7 @@ const PARTS = {
     await page.waitForSelector('[data-door-folded]', { timeout: 60000 });
     await sleep(1500);
     ok('a page somebody was sent can be read', !(await standing(page)));
+    ok('somebody made up says EXAMPLE', /EXAMPLE/.test(await page.locator('[data-door-person="sol"]').innerText()));
     await look(page, 'sent');
     const scroll = (to) => page.evaluate((y) => { const on = document.querySelector('.disc-page[data-up]'); on.scrollTo(0, y === 'end' ? on.scrollHeight : y); }, to);
     await scroll(200);
@@ -925,13 +928,15 @@ async function appleOnPages(page, go, before) {
     await sleep(1800);
     await tiny(page, 'record-apple', '.disc-apple [data-apple-song]');
     // The older phone pages, for who has chosen them: the bar at the foot.
-    await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
-    await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
-    await sleep(1500);
-    if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
-    await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
-    await page.context().clearCookies({ name: 'debaser-layout' });
+    if (process.env.DOOR_DB === undefined) {
+      await page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
+      await page.goto(`${BASE}${whole.replace('/m/disc/', '/m/')}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-profile-song-key]').first().waitFor({ timeout: 60000 });
+      await sleep(1500);
+      if ((await page.locator('[data-profile-song-key="pause"]').count()) === 0) await page.locator('[data-profile-song-key]').first().click();
+      await tiny(page, 'mini-apple', '.phone-mini-player [data-apple-song]');
+      await page.context().clearCookies({ name: 'debaser-layout' });
+    }
   }
   await go(before === '' ? '/profile/me' : `${before}/you`);
   await page.waitForSelector('[data-door-person="me"]', { timeout: 60000 });

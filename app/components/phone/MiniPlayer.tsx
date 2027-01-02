@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { isAppleSound } from '../../lib/audio/apple-song';
-import AppleBox from '../AppleSong';
+import AppleBox from '../AppleBox';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { destination, placeHref } from '../../lib/phone/destinations';
 
