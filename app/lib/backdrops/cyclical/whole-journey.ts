@@ -1,0 +1,257 @@
+import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
+import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-wheel';
+import type { Values } from '../knobs';
+import { omegaDoor } from './block-door';
+import type { OmegaState } from './dive';
+import { H, W } from './rails';
+import { charted, fitBox, SURVEY_ACTION } from './survey';
+import { askBody, endBody, newBodies, type Bodies } from './whole-body';
+import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
+import { ease, eyeOf, farOf, layerAt, mapAt, newPose, rolledIn, turned, VIEW, webAt, type Chart, type Pose } from './whole-view';
+import { WHOLE, WHOLE_ACROSS, WHOLE_WAITS } from './whole-words';
+
+/**
+ * THE WHOLE (`whole-words.ts`): OMEGA with a way on past the whole map. The chart (`survey.ts`) stands beneath it all the while, untouched. One roll out more and its picture shrinks away from the window's edges, and the body it is a
+ * sheet of comes in about it, before it and behind it; at last all of it hangs in the dark, and the hand turns it. Rolled in again, or by W or ESC, one is home, and the chart stands as it was left. At the map itself this is OMEGA as it was:
+ * its picture, its hand, its words.
+ */
+const PACE = {
+  /** The chart is drawn anew for the way out at most once in so many pictures; the body, where nothing moves, grows finer picture by picture and then stands so long. */
+  chart: 20, stands: 90,
+  /** The most a step may go (without EVEN WHEEL: how soon, and how fast). */
+  most: 0.05, soft: 0.09,
+  /** Steps for the whole way home by W; how a turn let go of glides on, and how fast at most. */
+  home: 66, glide: 0.94, spin: 0.05,
+  /** Still on its way: so far the map gives. */
+  gives: Math.log(1.06),
+  /** Steps the body takes to come up once it is here. */
+  comes: 40,
+  /** Steps at the map after which what was made is let go of. */
+  rests: 7200,
+};
+/** The minutes of the hour there is a whole to be seen: from the web's first threads till all has stopped. */
+export const SEEN = { from: 4.8, to: 50 };
+
+type Out = {
+  bodies: Bodies;
+  pose: Pose;
+  /** Where the rolls send it; how fast it goes. */
+  to: number;
+  goes: number;
+  home: { from: number; at: number; steps: number } | null;
+  spin: { turn: number; tip: number } | null;
+  hand: { x: number; y: number } | null;
+  come: number;
+  rests: number;
+  sheet: Sheet | null;
+  sheetAge: number;
+  picture: Picture;
+  /** What the last picture showed, and how many pictures it has stood. */
+  of: string;
+  stood: number;
+};
+const OUTS = new WeakMap<OmegaState, Out>();
+const newOut = (): Out => ({ bodies: newBodies(), pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, picture: newPicture(), of: '', stood: 0 });
+/** For the checks. */
+export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
+const away = (out: Out): boolean => out.pose.k > 0 || out.to > 0;
+const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
+const inHour = (minute: number): boolean => minute >= SEEN.from && minute <= SEEN.to;
+
+export function chartOf(state: OmegaState, env: EngineEnv): Chart {
+  const { x0, y0, bw, bh } = fitBox(env.w, env.h, env.solids);
+  const { cam } = state.cosmos.root;
+  const per = Math.max(bw / W, bh / H);
+  const near = (d: number, size: number): number => d - size * Math.round(d / size);
+  return { x: near(cam.x - W / 2, W) + (env.w / 2 - x0 - bw / 2) / per, y: near(cam.y - H / 2, H) + (env.h / 2 - y0 - bh / 2) / per, per };
+}
+
+function atHome(out: Out): void {
+  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, rests: 0, sheet: null, of: '', stood: 0 });
+}
+function goHome(out: Out, still: boolean, far: number): void {
+  if (still) return atHome(out);
+  if (out.home !== null) return;
+  Object.assign(out, { home: { from: out.pose.k, at: 0, steps: Math.max(14, Math.round(PACE.home * Math.sqrt(Math.min(1, out.pose.k / far)))) }, to: 0, goes: 0, spin: null, hand: null });
+}
+
+/** The hand on the sky turns the whole as if it held it: pulled across the whole window, half a round. */
+function turnByHand(out: Out, env: EngineEnv): void {
+  const at = env.pointer;
+  if (at === null || !at.down) {
+    out.hand = null;
+    return;
+  }
+  const was = out.hand;
+  out.hand = { x: at.x, y: at.y };
+  if (was === null) {
+    out.spin = null;
+    return;
+  }
+  const turn = (-(at.x - was.x) / env.w) * Math.PI;
+  const tip = (-(at.y - was.y) / env.w) * Math.PI;
+  if (turn === 0 && tip === 0) {
+    out.spin = out.spin === null ? null : { turn: out.spin.turn * 0.7, tip: out.spin.tip * 0.7 };
+    return;
+  }
+  out.pose = turned(out.pose, turn, tip);
+  const fast = Math.max(1, Math.hypot(turn, tip) / PACE.spin);
+  out.spin = { turn: turn / fast, tip: tip / fast };
+}
+
+function step(state: OmegaState, values: Values, env: EngineEnv): void {
+  let out = OUTS.get(state);
+  if (out === undefined) OUTS.set(state, (out = newOut()));
+  const still = env.still === true;
+  const past = away(out);
+  // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`.)
+  if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
+  omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
+  const minute = minuteOf(state);
+  if (!charted(state) || !inHour(minute)) {
+    if (past && !charted(state)) atHome(out);
+    else if (past) goHome(out, still, farOf(chartOf(state, env).per, env.h));
+    else out.rests += 1;
+    if (out.rests > PACE.rests) endBody(out.bodies);
+    if (!past || !charted(state)) return;
+  } else {
+    // (Fetched as one comes to the whole map, so it is there by the time one rolls on.)
+    askBody(out.bodies, state.cosmos.n, minute, still);
+    if (!past) return;
+  }
+  const chart = chartOf(state, env);
+  const far = farOf(chart.per, env.h);
+  const ready = out.bodies.here?.n === state.cosmos.n;
+  out.come = !ready ? 0 : still ? 1 : Math.min(1, out.come + 1 / PACE.comes);
+  let { k } = out.pose;
+  if (out.home !== null) {
+    out.home.at += 1;
+    k = out.home.from * (1 - ease(out.home.at / out.home.steps));
+    if (out.home.at >= out.home.steps) return atHome(out);
+  } else {
+    const goal = ready ? Math.min(far, out.to) : Math.min(Math.max(k, PACE.gives), PACE.gives * (1 - Math.exp(-out.to / PACE.gives / 2)));
+    // (It counts how NEAR one is, so the way out has the sign turned. Null: no roll sent it there.)
+    const by = EVEN_WHEEL.on && !still ? glide(out, 'near', -k, -goal, PACE.most * 60) : null;
+    if (by !== null) {
+      out.goes = -by - k;
+      k = Math.max(0, Math.min(far, -by));
+    } else {
+      const was = k;
+      const left = goal - k;
+      const goes = Math.max(-PACE.most, Math.min(PACE.most, out.goes + PACE.soft * PACE.soft * left - 2 * PACE.soft * out.goes));
+      const there = still || (Math.abs(left) < 2e-4 && Math.abs(goes) < 2e-4);
+      out.goes = there ? 0 : goes;
+      k = there ? goal : Math.max(0, Math.min(far, k + goes));
+      if (EVEN_WHEEL.on) glideSeen(out, 'near', -was, -k, -goal);
+    }
+    if (k <= 2e-4 && out.to <= 0) return atHome(out);
+  }
+  out.pose = k < out.pose.k ? rolledIn(out.pose, k) : { ...out.pose, k };
+  if (out.home !== null) return;
+  turnByHand(out, env);
+  if (out.hand !== null || out.spin === null) return;
+  out.pose = turned(out.pose, out.spin.turn, out.spin.tip);
+  out.spin = still || Math.hypot(out.spin.turn, out.spin.tip) < 2e-4 ? null : { turn: out.spin.turn * PACE.glide, tip: out.spin.tip * PACE.glide };
+}
+
+/** What the whole hangs in: the dark of the site's darkest ground. */
+const DARK = [3, 7, 5] as const;
+function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  const out = OUTS.get(state);
+  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(state, values, pixels, palette, env);
+  const { w, h } = env;
+  const { k } = out.pose;
+  const still = env.still === true;
+  const chart = chartOf(state, env);
+  const maps = mapAt(k);
+  out.sheetAge += 1;
+  const of = `${k} ${out.pose.turn} ${out.pose.tip} ${chart.x} ${chart.y} ${chart.per} ${w} ${h} ${out.come} ${env.ground} ${palette.orchid}`;
+  const same = of === out.of;
+  out.stood = same ? out.stood + 1 : 0;
+  // (The map's own picture, which the way out carries along: as it was when one left, drawn anew only where one stands and it can still be seen.)
+  if (maps > 0 && (out.sheet === null || out.sheet.w !== w || out.sheet.h !== h || still || (same && out.sheetAge > PACE.chart))) {
+    const drawn = out.sheet?.w === w && out.sheet.h === h ? out.sheet.pixels : new Uint32Array(w * h);
+    drawn.fill(0);
+    omegaDoor.render(state, values, drawn, palette, { ...env, pointer: null });
+    out.sheet = sheetOf(drawn, chart, w, h, env.ground ?? 0);
+    out.sheetAge = 0;
+    out.stood = 0;
+  }
+  if (maps <= 0) out.sheet = null;
+  out.of = of;
+  // (Where nothing moves the web is as it was; the universe goes on, so after a while it is laid anew.)
+  if (out.stood >= PACE.stands) out.stood = 0;
+  const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
+  const dark = ease(k / Math.log(1.35));
+  const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
+  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, minute: minuteOf(state), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, pass: still ? -1 : out.stood });
+}
+
+const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);
+const INWARD: ReadonlySet<string> = new Set(['wheel-in', 'zoom-in']);
+const TURNS: Readonly<Record<string, readonly [number, number]>> = { left: [0.03, 0], right: [-0.03, 0], up: [0, 0.03], down: [0, -0.03] };
+function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
+  let out = OUTS.get(state);
+  if (out === undefined) OUTS.set(state, (out = newOut()));
+  if (name === WHOLE.on) return;
+  const still = env.still === true;
+  if (!away(out)) {
+    if (!OUTWARD.has(name) || !charted(state) || !inHour(minuteOf(state)) || out.bodies.failed) return omegaDoor.action?.(state, name, values, env);
+    if (EVEN_WHEEL.on) {
+      // (What was rolled before this one is none of its business.)
+      wheelStep();
+      wheelHeard(name);
+    }
+    Object.assign(out, { to: VIEW.notch, rests: 0, home: null, spin: null, hand: null });
+    if (still) step(state, values, env);
+    return;
+  }
+  const far = farOf(chartOf(state, env).per, env.h);
+  if (EVEN_WHEEL.on && (OUTWARD.has(name) || INWARD.has(name) || name === 'wide')) wheelHeard(name);
+  if (OUTWARD.has(name)) {
+    if (out.home !== null) Object.assign(out, { home: null, to: out.pose.k });
+    out.to = Math.min(far, out.to + VIEW.notch);
+  } else if (INWARD.has(name)) {
+    // (The last notch in goes all the way.)
+    out.to = out.home !== null ? 0 : Math.max(0, out.to - VIEW.notch);
+    if (out.to < VIEW.notch * 0.6) out.to = 0;
+  } else if (name === SURVEY_ACTION || name === 'wide') goHome(out, still, far);
+  else if (TURNS[name] !== undefined) out.spin = { turn: TURNS[name][0], tip: TURNS[name][1] };
+  else return omegaDoor.action?.(state, name, values, env);
+  if (still) step(state, values, env);
+}
+
+const isAway = (state: OmegaState): boolean => {
+  const out = OUTS.get(state);
+  return out !== undefined && away(out);
+};
+/** OMEGA with the way on past the whole map. */
+export const wholeEngine: Engine<OmegaState> = {
+  ...omegaDoor,
+  step,
+  render,
+  action,
+  press: (state, x, y, values, env, move) => {
+    if (!isAway(state)) omegaDoor.press?.(state, x, y, values, env, move);
+  },
+  probe: (state, x, y, values, env) => (isAway(state) ? null : (omegaDoor.probe?.(state, x, y, values, env) ?? null)),
+  meters: (state, values, env) => {
+    const had = omegaDoor.meters?.(state, values, env) ?? [];
+    const out = OUTS.get(state);
+    if (out === undefined || !away(out)) return had;
+    const { per } = chartOf(state, env);
+    const across = (env.h / per) * Math.exp(out.pose.k);
+    return [...had, { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(across * 100)), most: 1000, quiet: true }, { id: WHOLE_WAITS, label: 'WAITS', value: out.bodies.here?.n === state.cosmos.n ? 0 : 1, most: 1, quiet: true }];
+  },
+  marks: (state, values, env) => {
+    const marks = omegaDoor.marks?.(state, values, env);
+    // (None of the map's marks out there.)
+    return isAway(state) ? { mode: 'smart', now: 0, rate: 1, marks: [] } : marks;
+  },
+};
+/** The helper's end, with the page. */
+export function endWholeHere(state: OmegaState): void {
+  const out = OUTS.get(state);
+  if (out !== undefined) endBody(out.bodies);
+  OUTS.delete(state);
+}
