@@ -211,15 +211,22 @@ export class LandHelpers implements Source {
   private by: string[][] = [];
   private lack: string[] = [];
   private gifts = 0;
-  begin(): void { this.placed.clear(); this.due = this.many = 0; this.by = this.threads.map(() => []); this.lack.length = 0; this.gifts = GIFTS; this.told.out = 0; }
+  /** The grown squares last told as lacking, and which of them this picture still wants. */
+  private readonly lacked = new Set<string>();
+  private readonly still = new Set<string>();
+  /** This piece is wanted in this picture, whether there is room on its lists or not. */
+  keep(name: string): void { if (this.lacked.size > 0) for (const r of this.of(name).roots) if (this.lacked.has(r)) this.still.add(r); }
+  begin(): void { this.placed.clear(); this.due = this.many = 0; this.by = this.threads.map(() => []); this.lack.length = 0; this.gifts = GIFTS; this.still.clear(); this.told.out = 0; }
   wish(name: string, skin = true): boolean {
-    const { hand, roots } = this.of(name); if (skin && !(name.charCodeAt(0) === 67 ? this.placeRow(name) : this.place(name, weighs(placeOf(name)[0])))) return false; let all = true;
+    const { hand, roots } = this.of(name); this.keep(name); if (skin && !(name.charCodeAt(0) === 67 ? this.placeRow(name) : this.place(name, weighs(placeOf(name)[0])))) return false; let all = true;
     for (const r of roots) if (!this.has[hand].has(r)) { const [l, f, i, j] = placeOf(r), S = this.gifts > 0 ? this.grown.get(l, f, i, j) : null; if (S !== null) { this.gifts -= 1; this.threads[hand].postMessage({ give: S }); this.has[hand].add(r); } else { all = false; if (this.gifts > 0 && this.lack.length < 24 && !this.lack.includes(r)) this.lack.push(r); } }
     if (all) { this.by[hand].push(name); this.told.out += 1; } return all;
   }
   send(): void {
     for (const n of this.others) if (!this.lent.has(n) && !this.squares.has(n)) this.wish(n, false);
-    if (this.lack.length > 0) this.grown.ask(this.lack);
+    // (WHAT NOBODY WANTS ANY MORE IS GROWN NO FURTHER: the list is told again without it, once. Else the last list stood for good, and who stood still and then turned had the helpers grow land behind him through the whole turn: 37.7 ms in one picture of twenty for 28.8.)
+    if (this.lack.length > 0) { this.grown.ask(this.lack); this.lacked.clear(); for (const n of this.lack) this.lacked.add(n); }
+    else if (this.still.size < this.lacked.size) { this.grown.ask([...this.still]); this.lacked.clear(); for (const n of this.still) this.lacked.add(n); }
     // (Nothing came and nothing else is wanted: it has the list already.)
     for (let k = 0; k < this.by.length; k += 1) { const said = this.by[k].join(); if (said === this.said[k] && !this.news) continue; this.said[k] = said; this.threads[k].postMessage({ want: this.by[k], got: this.got[k] }); } this.news = false;
   }

@@ -33,6 +33,8 @@ export class RecordLand implements Source {
   private last: string[] = [];
   private news = true;
   private want: string[] = [];
+  /** What the last list that wasn't empty still lacked: after an empty one the same rule holds for what has come by then. */
+  private lacked: string[] = [];
   private said = '';
   /** How many squares have come from each helper (one that is gone sends no more). */
   private readonly got = [0, 0];
@@ -120,10 +122,11 @@ export class RecordLand implements Source {
       asked.add(name); if (this.squares.has(name) || this.held.has(name) || want.has(name)) continue;
       want.add(name); least = Math.min(least, l);
     }
+    if (names.length > 0) this.lacked = [...want]; else for (const n of this.lacked) if (!this.squares.has(n) && !this.held.has(n)) least = Math.min(least, Number.parseInt(n, 10));
     this.asked = asked; for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.squares.set(n, S); }
     if (over.length > 0) this.coarse.ask(over);
     this.want = [...want]; this.told.want = want.size; if (want.size > 0 && this.asleep) this.begin(); const say = this.want.join(); if (say === this.said) return;
     this.said = say; for (const t of this.threads) t?.postMessage({ type: 'record-want', names: this.want, got: this.got });
   }
-  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.asleep = false; this.want = []; this.asked.clear(); this.squares.clear(); this.held.clear(); }
+  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.asleep = false; this.want = []; this.lacked = []; this.asked.clear(); this.squares.clear(); this.held.clear(); }
 }
