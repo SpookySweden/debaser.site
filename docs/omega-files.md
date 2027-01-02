@@ -340,6 +340,18 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 Its times beside today's page: `Temp/holes-times.cjs`; cell for cell beside a commit: `holes-same.cjs`; the tick `holes-tick.cjs`; as the wheel stops `holes-stop.cjs`; what is held `holes-memory.cjs` (all in `Temp/`).
 Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; with today's ending (`MASS.on` off), the first landing: `Temp/check-omega-holes-first.cjs`, its cost and memory `Temp/one-hole/cost-holes.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
 
+## Another line of causes (`?through=1`, `?through=-1`; off without the address)
+
+The same universe again from its start, with one cause changed: the same web, and every galaxy made from another number. Without the address every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `cyclical/through-switch.ts` | the switch (`THROUGH.line`, 0: everybody's), what the address asks for, and the words of the corner and of the page's top line |
+| `cyclical/through.ts` | the law: the one cause of a line (`causeOf`; below everybody's: the last galaxy the line above takes in, `lastTaken`) and a galaxy's number in it (`inLine`), which `galaxies.ts` `patchSeed` asks for |
+| `through-here.ts` | on a page: pins the tab to the universe's start, at the reader's own CYCLE |
+
+Proof: `Temp/check-omega-through.cjs`; in a browser `scripts/drive-omega-through-key.cjs`. The six stills of the whole road, not built: `Temp/THROUGH/`.
+
 ## Worlds grown old and young, and what a dried sea left
 
 DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).
