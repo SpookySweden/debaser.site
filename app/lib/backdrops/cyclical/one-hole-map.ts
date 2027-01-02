@@ -951,18 +951,18 @@ const grown = <T extends Int32Array | Float64Array>(from: T, to: T): T => {
 
 /**
  * THE SHARED PULSE on a ring (Luke, "Yes, always": every black hole brightens on the same frame, now and then): its own dots burn brighter, toward the hottest its heat can be in this way of seeing; nothing is added.
- * All of the ring alike, as far out as it goes (`PULSED`), and less and less over as far again: what is still on its way to it is not of it. `much`: how much in this picture; `top`: the hottest ink. `on`: for the check.
+ * All of the ring alike, as far out as it goes, and none of what is still on its way to it: over `edge` of its reach it is less and less. `much`: how much in this picture; `top`: the hottest ink. `on`: for the check.
  */
-export const PULSED = { on: true, much: 0, top: 0 };
-/** What of it a dot at (`x`, `y`) has, by the nearest of the hole's discs (two becoming one are two). */
-function pulsedAt(discs: readonly Disc[], x: number, y: number): number {
+export const PULSED = { on: true, edge: 0.25, much: 0, top: 0 };
+/** How much of it is a dot's at (`x`, `y`), 0 to 1, by the nearest of the hole's discs (two becoming one are two): by where the dot is, not its cell, so that it is the same however the ring is laid. */
+function ofRing(discs: readonly Disc[], x: number, y: number): number {
   let all = 0;
   for (const d of discs) {
     const out = d.r * roomAt(d.r) * (RING.ring + RING.uneven);
     const away = Math.sqrt((x - d.x) * (x - d.x) + (y - d.y) * (y - d.y));
-    all = Math.max(all, away <= out ? 1 : 1 - soft((away - out) / out));
+    all = Math.max(all, 1 - soft((away - out) / (out * PULSED.edge)));
   }
-  return all * PULSED.much;
+  return all;
 }
 /** (Never darker: an ink brighter than the hottest stays as it is.) */
 function pulsed(ink: number, much: number): number {
@@ -973,17 +973,15 @@ function pulsed(ink: number, much: number): number {
 /** The dots in `DOTS`, about to be laid round `discs`. */
 function pulseDots(discs: readonly Disc[]): void {
   if (!(PULSED.much > 0)) return;
-  for (let n = 0; n < DOTS.n; n += 1) DOTS.ink[n] = pulsed(DOTS.ink[n], pulsedAt(discs, DOTS.x[n], DOTS.y[n]));
+  for (let n = 0; n < DOTS.n; n += 1) DOTS.ink[n] = pulsed(DOTS.ink[n], PULSED.much * ofRing(discs, DOTS.x[n], DOTS.y[n]));
 }
 /** A tiny ring's list, whose inks are kept for the next pictures: those from `a` to `c`, lit, in a list of their own. */
 let lit = { ink: new Uint32Array(0), luma: new Int32Array(0) };
-function pulsedList(dots: Laid, a: number, c: number, discs: readonly Disc[], w: number): Laid {
+function pulsedList(dots: TinyLaid['dots'], a: number, c: number): Laid {
   if (!(PULSED.much > 0)) return dots;
   if (lit.ink.length < dots.ink.length) lit = { ink: new Uint32Array(dots.ink.length * 2), luma: new Int32Array(dots.ink.length * 2) };
   for (let k = a; k < c; k += 1) {
-    const cell = dots.cell[k];
-    const x = cell % w;
-    lit.ink[k] = pulsed(dots.ink[k], pulsedAt(discs, x + 0.5, (cell - x) / w + 0.5));
+    lit.ink[k] = pulsed(dots.ink[k], PULSED.much * dots.near[k]);
     lit.luma[k] = brightOf(lit.ink[k]);
   }
   return { ...dots, ink: lit.ink, luma: lit.luma };
@@ -1103,7 +1101,8 @@ type From = { x: number; y: number; r: number; s: number; part: boolean };
 /** `is`, `next`: this step and the next (null: not asked for yet); `goes`: how far from one to the other the universe is, 0 to 1; `leaves`, `comes`: when each dot of this one goes and each of the next one comes. `laid`: all of it in the picture's cells (null: not known yet). `long`: from when to when it is known how long its steps are, and that. */
 type Tiny = { is: Step; next: Step | null; goes: number; leaves: Float32Array; comes: Float32Array; laid: TinyLaid | null; long: { from: number; is: boolean } };
 /** Both steps' dots at every copy of the hole that shows: of each copy those behind its disc from `a` to `b`, those before it on to `c`; the discs between. */
-type TinyLaid = { dots: Laid; copies: { a: number; b: number; c: number; discs: Disc[] }[] };
+/** (`near`: how much each is of the ring, for THE SHARED PULSE.) */
+type TinyLaid = { dots: Laid & { near: Float32Array }; copies: { a: number; b: number; c: number; discs: Disc[] }[] };
 /** `worked`: how many tiny rings were worked out in the last picture (for the check). */
 /** `moved`: the last picture's view was another than the one's before it, a little earlier; `before`: what that one had of them, where this one's is another again (else null). */
 type Tinies = { worked: number; look: readonly unknown[]; all: Map<number, Tiny>; f: number; moved: boolean; before: Map<number, Tiny> | null };
@@ -1236,7 +1235,7 @@ function laidOf(ask: HolesAsk, one: Shown, is: Dots, next: Dots, { leaves, comes
   const spots: number[] = [];
   eachWay(x, y, reach, ask, (dx, dy) => void spots.push(dx, dy));
   const most = (spots.length / 2) * (is.n + next.n);
-  const dots: Laid = { cell: new Int32Array(most), ink: new Uint32Array(most), luma: new Int32Array(most), comes: new Float32Array(most), leaves: new Float32Array(most) };
+  const dots: TinyLaid['dots'] = { near: new Float32Array(most), cell: new Int32Array(most), ink: new Uint32Array(most), luma: new Int32Array(most), comes: new Float32Array(most), leaves: new Float32Array(most) };
   let k = 0;
   const side = (from: Dots, front: boolean, dx: number, dy: number, when: Float32Array, first: boolean): void => {
     for (let n = 0; n < from.n; n += 1) {
@@ -1249,6 +1248,7 @@ function laidOf(ask: HolesAsk, one: Shown, is: Dots, next: Dots, { leaves, comes
       dots.luma[k] = brightOf(ink);
       dots.comes[k] = first ? -1 : when[n];
       dots.leaves[k] = first ? when[n] : 2;
+      dots.near[k] = ofRing(one.discs, from.x[n], from.y[n]);
       k += 1;
     }
   };
@@ -1266,7 +1266,7 @@ function laidOf(ask: HolesAsk, one: Shown, is: Dots, next: Dots, { leaves, comes
 }
 function layTiny(pixels: Uint32Array, { w, h }: HolesAsk, { goes }: Tiny, { dots, copies }: TinyLaid): void {
   for (const { a, b, c, discs } of copies) {
-    const list = pulsedList(dots, a, c, discs, w);
+    const list = pulsedList(dots, a, c);
     layList(pixels, list, a, b, goes);
     layDiscs(pixels, w, h, discs);
     layList(pixels, list, b, c, goes);

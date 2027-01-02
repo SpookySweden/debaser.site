@@ -17,9 +17,11 @@ const PLANTS = {
   never: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = 0;', '3'],
   stays: [SIM, 'holes.glow = pulse * PULSE;', 'holes.glow = Math.max(0.1, pulse) * PULSE;', '1'],
   kept: [MAP, 'if (lit.ink.length < dots.ink.length) lit =', 'lit = { ink: dots.ink, luma: dots.luma }; if (false) lit =', '6'],
-  tiny: [MAP, 'const list = pulsedList(dots, a, c, discs, w);', 'const list = dots;', '3'],
+  tiny: [MAP, 'const list = pulsedList(dots, a, c);', 'const list = dots;', '3'],
   darker: [MAP, 'return brightOf(to) > brightOf(ink) ? to : ink;', 'return mix(ink, 0xff000000, much);', '2'],
-  flood: [MAP, '1 - soft((away - out) / out)', '1', '4'],
+  flood: [MAP, '1 - soft((away - out) / (out * PULSED.edge))', '1', '4'],
+  // (As it was for an hour: galaxies on their way in, a dozen half widths off, lit up with the ring.)
+  wide: [MAP, 'edge: 0.25,', 'edge: 1.5,', '4'],
   still: [SIM, 'const pulse = env.still === true ? 0 : realmGlow(real);', 'const pulse = realmGlow(real);', '5'],
 };
 const edit = plant === null ? null : (file, text) => {
@@ -30,6 +32,8 @@ const edit = plant === null ? null : (file, text) => {
 };
 const own = L.engine(edit), O = own.lib('cyclical/one-hole.ts'), B = own.lib(MAP), [w, h] = [600, 323];
 O.ONE_HOLE.on = true;
+// (How far past its edge a ring's light may be seen: a quarter of its reach, whatever a plant says.)
+B.PULSED.edge0 = 0.25;
 // (The map's marks lie over the rings, and a mark's dots have a dark edge where it is bright under them: another where a ring burns. They are not the pulse's.)
 own.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
 const luma = (p) => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
@@ -104,7 +108,7 @@ const claims = {
     let far = 0;
     for (const s of SCENES) ride(...s, [100, 167, 800], (ms, a, b, shown, ask) => {
       const near = new Uint8Array(w * h);
-      for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const out = Math.max(2 * reach(d), d.r * (1 + own.lib('cyclical/momentum.ts').AFTER.reach) + Math.max(1.5, d.r / 2)) + 2; for (let y = Math.max(0, Math.floor(d.y - out)); y <= Math.min(h - 1, d.y + out); y += 1) for (let x = Math.max(0, Math.floor(d.x - out)); x <= Math.min(w - 1, d.x + out); x += 1) near[y * w + x] = 1; }
+      for (const one of shown) for (const discs of copies(one, ask)) for (const d of discs) { const out = Math.max((1 + B.PULSED.edge0) * reach(d), d.r * (1 + own.lib('cyclical/momentum.ts').AFTER.reach) + Math.max(1.5, d.r / 2)) + 2; for (let y = Math.max(0, Math.floor(d.y - out)); y <= Math.min(h - 1, d.y + out); y += 1) for (let x = Math.max(0, Math.floor(d.x - out)); x <= Math.min(w - 1, d.x + out); x += 1) near[y * w + x] = 1; }
       let other = 0; for (let k = 0; k < a.length; k += 1) if (near[k] === 0) { far += 1; if (a[k] !== b[k]) other += 1; }
       assert.equal(other, 0, `${said(s, ms)}: ${other} cells far from every hole are another`);
     });
