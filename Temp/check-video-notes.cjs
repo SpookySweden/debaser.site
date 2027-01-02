@@ -112,6 +112,7 @@ for (const [name, player, screen, floor, inPage] of [
   ['a float at the top', { left: 0, top: 0, right: 440, bottom: 322 }, { w: 1366, h: 768 }, 98, false],
   ['a row of the page', { left: 200, top: 150, right: 900, bottom: 544 }, { w: 1366, h: 768 }, 98, true],
   ['a row whose foot is below the screen', { left: 200, top: 300, right: 1100, bottom: 806 }, { w: 1366, h: 768 }, 98, true],
+  ['a window with hardly room under it', { left: 0, top: 10, right: 1000, bottom: 430 }, { w: 1000, h: 660 }, 180, false],
   ['the phone', { left: 0, top: 96, right: 390, bottom: 315 }, { w: 390, h: 844 }, 64, true],
   ['the phone with its keyboard', { left: 0, top: 96, right: 390, bottom: 315 }, { w: 390, h: 560 }, 0, true],
   ["the phone's tile at the foot", { left: 0, top: 640, right: 390, bottom: 740 }, { w: 390, h: 844 }, 204, false],
