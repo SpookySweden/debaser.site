@@ -1,0 +1,9 @@
+[package]
+name = "rounds-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rounds-data.workspace = true
+libm.workspace = true
