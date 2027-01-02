@@ -70,7 +70,8 @@ export default function NoteField({ draft, on, onDraft }: { draft: Draft; on: On
           className={NOTE_FIELD}
         />
       </label>
-      <p className="mt-1 flex flex-wrap gap-2">
+      {/* (Always in sight, in the little a phone's keyboard leaves too.) */}
+      <p className="sticky bottom-0 mt-1 flex flex-wrap gap-2 bg-paper">
         <button type="submit" disabled={empty} className={NOTE_KEY_MAIN} data-video-note-keep {...explain('Keeps this note at its moment of the video.', 'In this browser only. If the video ran before, it goes on.')}>
           [ KEEP ]
         </button>

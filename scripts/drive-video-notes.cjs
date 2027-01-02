@@ -307,6 +307,11 @@ async function run(browser) {
   await page.locator('[data-video-notes-find]').fill('WHEEL mend');
   ok('RELOAD: the note is there, found by a word of it and one of the title', none && (await until(() => row.count())) === 1 && (await row.innerText()).includes('Here he takes the wheel off'));
   await shot(page, '7-found');
+  // (Its window shut, so that the press has to open the room at that second, and not only to go there in it.)
+  if (!phone()) {
+    await page.getByRole('button', { name: /^Close .*ROOM/i }).first().click({ timeout: 15000 });
+    await sleep(1500);
+  }
   await press(row.getByRole('button', { name: /^Play from / }));
   await plays(page);
   const again = (await player(page)).at;
