@@ -283,6 +283,9 @@ There are two kinds of speed question, and each has its machines:
 | **Old against new** ("did my change make it slower?") | `heavy-step <GROUP> --old-new -- <command>` | the Google computer, then the gaming PC, then the laptop |
 | **Fast enough?** ("is it under N ms?", "which DOT SIZE?") | `node scripts/omega-fast-enough.cjs <sha>`, or `--alone` | the laptop first, then the gaming PC; never the Google computer |
 
+- **Is OMEGA smooth on the laptop? BEATS WITH NOTHING NEW, IN A REAL BROWSER, one sky open (the coordinator, 2027-01-02).** Node says only what makes them: a picture took 12 ms there and 16 in the browser, and "19 in 20 under
+  18.5 ms in Node" was kept by a map that showed nothing new at 31 of 100 beats. How: `Temp/one-in-hand/laptop.cjs` with a page built at GitHub (the laptop can't build it). Counted where the picture is put on the canvas, in its own thread,
+  against the screen's even beats. One page open at a time: a browser without a window hides none, and every open sky is worked out. GitHub's screens beat 64 times a second: 6 in 100 have nothing new there whatever one does.
 - A speed step (`--alone`, `--old-new`, or a name heavy-step's words match: fps, frame, speed, warm, fast, timing...) goes to
   a worker or waits for one. It never falls back to SERVER: `--server`, `--force-server`, `--live` and a speed `--claim`
   are refused. Words matched but nothing is timed: `--not-speed`.
