@@ -1,21 +1,25 @@
 import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import { EVEN_WHEEL, glide, glideSeen, wheelHeard, wheelStep } from '../even-wheel';
 import type { Values } from '../knobs';
+import { makeCut, type CutMap } from './block-cut';
 import { omegaDoor } from './block-door';
 import { WIDTH, widthAt } from './cosmology';
+import { mapSpread } from './drawing-out';
 import { shownScale } from './darkmatter';
 import { darkAt } from './drawing-in';
 import { ONE_CENTRE } from './ending-switch';
 import type { OmegaState } from './dive';
-import { H, movesAt, W } from './rails';
+import { trueRails } from './drawing-out';
+import { advance, constantsOf, H, movesAt, W } from './rails';
 import { CENTRES } from './one-dark';
-import { charted, fitBox, SURVEY_ACTION } from './survey';
+import { chartAgain, charted, fitBox, letGalaxyGo, SURVEY_ACTION, webInstead } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import type { Points } from './whole-points';
 import { ballOf, type Ball } from './whole-dark';
 import { drawnByCard, endDrawer, newDrawer, type Drawer } from './whole-drawer';
 import { fogAt, layFog } from './whole-fog';
 import { gainAt } from './whole-laws';
+import { sliceRound } from './whole-near';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
 import { eyeOn, fullOf, outward, pickAt, placeAt, ROAD, toward, type Place, type Road } from './whole-road';
 import { ease, farOf, VIEW, type Chart, type Eye, type Free } from './whole-view';
@@ -41,6 +45,8 @@ const PACE = {
   opens: Math.log(1.9),
   /** The processor's points are enough to go in so far (map widths across the window). */
   nearest: 1 / 2,
+  /** At the road's near end a map of the place takes over, and gives back (`whole-near.ts`): so many galaxies at most, over so many steps; and back on the road once one is so much farther out again than where it began. */
+  near: 17_500, over: 36, back: 0.85,
   /** What the pointer is on is looked for anew once it has moved so many cells, or one has come so much nearer. */
   aside: 3, nearer: 0.6,
   /** Steps the body takes to come up once it is here. */
@@ -56,6 +62,8 @@ const GROWS = 2;
  */
 export const SEEN = { web: 4.6, fades: 49.5, gone: 51 };
 
+/** INTO ONE GALAXY: the universe stepped aside for a map of its own about the place, in the plane the eye looked at it; the web runs on that, and goes into what is pointed at, as ever. `base`: the middle of that map, and how it was seen; `shown`: 0 the road, 1 the web. */
+type Visit = { cut: CutMap; first: Pick<OmegaState['cosmos'], 'cycle' | 'rails'>; base: Road; zoom: number; chart: { x: number; y: number }; shown: number; to: 0 | 1; sheet: Sheet | null };
 type Out = {
   bodies: Bodies;
   drawer: Drawer | null;
@@ -72,6 +80,7 @@ type Out = {
   /** The place one goes in to; and the cell and the width it was looked for from. */
   goal: { place: Place; x: number; y: number; wide: number } | null;
   home: { from: Road; open: number; at: number; steps: number } | null;
+  visit: Visit | null;
   spin: { turn: number; tip: number } | null;
   hand: { x: number; y: number } | null;
   come: number;
@@ -85,7 +94,7 @@ type Out = {
   of: string;
 };
 const OUTS = new WeakMap<OmegaState, Out>();
-const newOut = (): Out => ({ bodies: newBodies(), drawer: null, road: null, from: [0, 0, 0], open: 0, lean: 0, to: 0, goes: 0, goal: null, home: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, skin: new Uint32Array(0), picture: newPicture(), of: '' });
+const newOut = (): Out => ({ bodies: newBodies(), drawer: null, road: null, from: [0, 0, 0], open: 0, lean: 0, to: 0, goes: 0, goal: null, home: null, visit: null, spin: null, hand: null, come: 0, rests: 0, sheet: null, sheetAge: 0, skin: new Uint32Array(0), picture: newPicture(), of: '' });
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
@@ -194,6 +203,73 @@ function turnByHand(out: Out, road: Road, env: EngineEnv): Road {
   return turned(turn, tip);
 }
 
+/** How many cells a map width has in the web's picture. */
+const perOf = (state: OmegaState, env: EngineEnv, z: number): number => Math.max(env.w / W, env.h / H) * z * mapSpread(state.cosmos.n, state.cosmos.rails.f);
+/** What the web's camera shows, as a place on the road: the map of the place lies square to how the eye stood. */
+function roadOf(state: OmegaState, env: EngineEnv, { base }: Visit): Road {
+  const { cam } = state.cosmos.root;
+  const [x, v] = [cam.x - W / 2, cam.y - H / 2].map((d, c) => d - [W, H][c] * Math.round(d / [W, H][c]));
+  const [ct, st, cp, sp] = [Math.cos(base.turn), Math.sin(base.turn), Math.cos(base.tip), Math.sin(base.tip)];
+  return { ...base, wide: env.w / perOf(state, env, cam.z), at: [base.at[0] + x * ct + v * sp * st, base.at[1] + v * cp, base.at[2] + x * st - v * sp * ct] };
+}
+/** From the road's near end: the map of the place is made and put in the universe's place, and the web stands over it as the eye stood. */
+function visitFrom(state: OmegaState, values: Values, env: EngineEnv, out: Out, road: Road): void {
+  const { cosmos } = state;
+  const { cloth } = out.bodies;
+  if (cloth?.n !== cosmos.n) return;
+  const eye = eyeNow(state, env, moved(road, offOf(state, out), -1));
+  const slice = sliceRound(cloth, eye, cosmos.rails.f, PACE.near, constantsOf(cosmos.u, cosmos.n).burn);
+  const first = { cycle: cosmos.cycle, rails: cosmos.rails };
+  const cut = makeCut({ ...first, rails: trueRails(cosmos.rails) }, slice);
+  const zoom = eye.per / perOf(state, env, 1);
+  const { x, y } = cosmos.root.cam;
+  Object.assign(cosmos, { cycle: cut.cycle, rails: cut.rails, gooCell: new Int32Array(cut.cycle.goo.n) });
+  webInstead(state, values, env, { x: W / 2, y: H / 2, z: zoom });
+  // (Its middle is the window's own, whatever the bars leave.)
+  out.visit = { cut, first, base: { ...road, at: eye.at, wide: env.w / eye.per }, zoom, chart: { x, y }, shown: env.still === true ? 1 : 0, to: 1, sheet: null };
+  Object.assign(out, { spin: null, hand: null, goal: null });
+}
+/** The universe's own put back, moved on to now, and the chart beneath the road again; one stands on the road where the web stood, or, sent home, at the map. */
+function visitEnds(state: OmegaState, values: Values, env: EngineEnv, out: Out, home: boolean): void {
+  const { visit } = out;
+  if (visit === null) return;
+  const { cosmos } = state;
+  const road = roadOf(state, env, visit);
+  if (state.rung !== 'cosmos') letGalaxyGo(state, values, env);
+  out.visit = null;
+  // (The cycle turned meanwhile: the universe there is now is its own.)
+  if (cosmos.cycle === visit.cut.cycle) {
+    advance(visit.first.cycle, visit.first.rails, cosmos.rails.f);
+    Object.assign(cosmos, { cycle: visit.first.cycle, rails: visit.first.rails, gooCell: new Int32Array(visit.first.cycle.goo.n) });
+  } else home = true;
+  chartAgain(state, values, env, visit.chart);
+  if (home) return atHome(out);
+  // (Its place was the window's middle: the road counts from the middle of what the bars leave.)
+  const down = (env.h / 2 - freeOf(env).mid) / (env.w / road.wide);
+  const at: Place = [road.at[0] - down * Math.sin(road.tip) * Math.sin(road.turn), road.at[1] - down * Math.cos(road.tip), road.at[2] + down * Math.sin(road.tip) * Math.cos(road.turn)];
+  Object.assign(out, { road: { ...road, at }, to: Math.log(road.wide) + VIEW.notch, goes: 0, open: 1, of: '' });
+}
+/** One step while the map of a place is there. */
+function visiting(state: OmegaState, values: Values, env: EngineEnv, out: Out, visit: Visit): void {
+  const whole = visit.shown >= 1;
+  omegaDoor.step(state, values, whole ? env : { ...env, pointer: null, trail: undefined });
+  const { cosmos } = state;
+  if (cosmos.cycle !== visit.cut.cycle && state.rung === 'cosmos') return visitEnds(state, values, env, out, true);
+  if (visit.to === 1 && state.rung === 'cosmos' && cosmos.root.camTo.z < visit.zoom * PACE.back) visit.to = 0;
+  if (visit.to === 0 && cosmos.root.camTo.z >= visit.zoom) visit.to = 1;
+  const by = env.still === true ? 1 : 1 / PACE.over;
+  visit.shown = Math.max(0, Math.min(1, visit.shown + (visit.to === 1 ? by : -by)));
+  out.road = roadOf(state, env, visit);
+  if (visit.to === 0 && visit.shown <= 0) visitEnds(state, values, env, out, false);
+}
+/** Whether one stands where all of it is in the window and no roll is still on its way: from there another goes on past the whole (`through-door.ts`). */
+export function standsWhole(state: OmegaState, env: EngineEnv): boolean {
+  const out = OUTS.get(state);
+  if (out === undefined || out.road === null || out.open < 1 || out.home !== null || out.visit !== null) return false;
+  const all = Math.log(allOf(state, env));
+  return out.to >= all - 1e-6 && Math.abs(Math.log(out.road.wide) - all) < 1e-3;
+}
+
 /** The nearest one may come: as near as whoever draws has matter for; and in the hours without a web, when the fog lets nobody look in, no nearer than from outside. */
 function leastOf(state: OmegaState, env: EngineEnv, out: Out): number {
   if (!inHour(minuteOf(state))) return allOf(state, env);
@@ -202,6 +278,7 @@ function leastOf(state: OmegaState, env: EngineEnv, out: Out): number {
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
   let out = OUTS.get(state);
   if (out === undefined) OUTS.set(state, (out = newOut()));
+  if (out.visit !== null) return visiting(state, values, env, out, out.visit);
   const still = env.still === true;
   const past = out.road !== null;
   // (While the whole map stands OMEGA's own step isn't taken, and with it the wheel's clock would stand: `survey.ts`.)
@@ -306,6 +383,8 @@ const layerAt = (open: number): number => VIEW.thin * (2 / VIEW.thin) ** ease((o
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const out = OUTS.get(state);
   if (out === undefined || out.road === null) return omegaDoor.render(state, values, pixels, palette, env);
+  const { visit } = out;
+  if (visit !== null && (visit.shown >= 1 || out.drawer?.state !== 'card')) return omegaDoor.render(state, values, pixels, palette, env);
   const { w, h } = env;
   const { road, open } = out;
   const still = env.still === true;
@@ -339,6 +418,16 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const { cloth } = out.bodies;
   const sheet = maps > 0 ? out.sheet : null;
   const burns = { lit: litAt(state), left: rails.potentialLeft };
+  if (visit !== null && cloth?.n === n && out.drawer !== null) {
+    // (As the map opened: the web's own picture of the place as dots on its plane, in the one picture, while the light of the threads goes; square to the eye, which does not turn meanwhile.)
+    const drawn = visit.sheet?.w === w && visit.sheet.h === h ? visit.sheet.pixels : new Uint32Array(w * h);
+    drawn.fill(0);
+    omegaDoor.render(state, values, drawn, palette, { ...env, pointer: null });
+    visit.sheet = sheetOf(drawn, { x: 0, y: 0, per: perOf(state, env, state.cosmos.root.cam.z) }, w, h, env.ground ?? 0);
+    const facing = { its: visit.sheet, off: [0, 0], faces: true };
+    const near = ease(visit.shown);
+    if (drawnByCard(out.drawer, cloth, { ...burns, grown, eye: eyeOn({ ...road, at: moved(road, off, -1).at }, w, h), w, h, ground: to, light: light * left * (1 - ease((visit.shown - 0.3) / 0.7)), sheet: facing, maps: near })) return;
+  }
   if (out.drawer !== null && cloth?.n === n && fog <= 0 && drawnByCard(out.drawer, cloth, { ...burns, grown, eye, w, h, ground: to, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * left, sheet: sheet === null ? null : { its: sheet, off }, maps })) return;
   const body = out.bodies.here?.n === n ? out.bodies.here : null;
   laidOn(out.picture, pixels, w, h, { ...burns, body, grown, dark: body === null ? null : darkNow(state, body, grown), eye: { ...eye, at: [0, 1, 2].map((c) => eye.at[c] + off[c]) as unknown as Place }, layer: layerAt(open), gain: gainAt(layerAt(open)), light: light * (ONE_CENTRE.on ? 1 : left), sheet, maps, ground: to, still });
@@ -379,6 +468,12 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     if (still) step(state, values, env);
     return;
   }
+  if (out.visit !== null) {
+    // (W is the whole map, from wherever one is; all else is the web's.)
+    if (name === SURVEY_ACTION) visitEnds(state, values, env, out, true);
+    else omegaDoor.action?.(state, name, values, env);
+    return;
+  }
   if (EVEN_WHEEL.on && (OUTWARD.has(name) || INWARD.has(name) || name === 'wide')) wheelHeard(name);
   // (Sent home one goes home.)
   if (out.home !== null && (OUTWARD.has(name) || INWARD.has(name))) return;
@@ -391,6 +486,13 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
       // (Still opening: the last notch in goes all the way back to the map.)
       out.to = out.to - VIEW.notch < map + VIEW.notch * 0.6 ? map : out.to - VIEW.notch;
     } else {
+      // (As near as the road goes: on into a map of the place itself, and from there into one of its galaxies.)
+      const least = Math.log(leastOf(state, env, out));
+      if (out.drawer?.state === 'card' && inHour(minuteOf(state)) && out.to <= least + 1e-6 && Math.log(out.road.wide) < least + 0.02) {
+        visitFrom(state, values, env, out, out.road);
+        if (OUTS.get(state)?.visit !== null) omegaDoor.action?.(state, name, values, env);
+        return;
+      }
       goalNow(state, env, out, out.road);
       out.to = Math.max(Math.log(leastOf(state, env, out)), out.to - VIEW.notch);
     }
@@ -402,7 +504,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
 
 const isAway = (state: OmegaState): boolean => {
   const out = OUTS.get(state);
-  return out !== undefined && out.road !== null;
+  return out !== undefined && out.road !== null && (out.visit === null || out.visit.shown < 1);
 };
 /** OMEGA with the way on past the whole map. */
 export const wholeEngine: Engine<OmegaState> = {
@@ -417,7 +519,7 @@ export const wholeEngine: Engine<OmegaState> = {
   meters: (state, values, env) => {
     const had = omegaDoor.meters?.(state, values, env) ?? [];
     const out = OUTS.get(state);
-    if (out === undefined) return had;
+    if (out === undefined || (out.visit !== null && out.visit.shown >= 1)) return had;
     // (At the whole map: that there is a way on, where there is one now.)
     if (out.road === null) return charted(state) && stands(state, out) ? [...had, { id: WHOLE_ON, label: 'ON', value: 1, most: 1, quiet: true }] : had;
     const { wide } = out.road;
