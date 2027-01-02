@@ -2552,6 +2552,8 @@ let tornHere = false;
 /** Those on their way in to a hole, kept back by `drawDeep` till the sky is bent; and the crowd they are drawn as. */
 const tornHeld: TornHeld[] = [];
 const tornCrowd = newCrowd();
+/** (By the new holes a galaxy in front of one is not bent: it leaves its place from where the web has it.) */
+const NO_BENDS: ReadonlySet<number> = new Set();
 function drawTornHeld(state: CyclicalState, pixels: Uint32Array, w: number, h: number, floor: number, bends: ReadonlySet<number>): void {
   const traits = traitsOf(state.cycle);
   tornCrowd.n = 0;
@@ -2752,6 +2754,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     // (The realm's pulse: every ring burns brighter, all on this frame.)
     holes.glow = pulse * PULSE;
     drawBodies(pixels, cycle, holes, shown);
+    // A GALAXY TORN BY A HOLE: on its way in, and then its own stars, over the ring they fall into (what is behind the hole goes round it).
+    if (main && TORN.on) {
+      const torn = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+      if (tornHeld.length > 0) drawTornHeld(state, pixels, w, h, torn, NO_BENDS);
+      drawFalls(state, pixels, liftView(w, h, { ...cam, lift: cam.lift ?? view.lift }, seen, view.k), torn);
+    }
     pulseOutward(pixels, holes, shown, AFTER.reach, wave.run, wave.strength);
     drawTheEnding(state, pixels, w, h, low);
     if (SEEING.layer !== 'weight') return;
