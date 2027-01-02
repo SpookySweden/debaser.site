@@ -11,7 +11,7 @@ working sessions' status notes.
 - **SERVER** (HP ProDesk 600 G4, Win 11 Pro, i5-8500 with 6 threads, 32 GB since 2026-12-04 (16 GB before), 192.168.0.154) hosts debaser.site since 2026-11-22 and runs every
   Claude session: repo `G:\debaser.site` (G: = `C:\DRIVES\G`), host `G:\DEBASER-HOST`, external drive `I:` (backups
   `I:\DEBASER\backups`, 04:00, 30 kept). Rebuilds from `main` every 5 hours and at once after `npm run deploy-status`
-  (2026-11-27). Whole setup and its traps: `SPEC-self-hosting.md`. Rebuilds run at above normal priority (Luke,
+  (2026-11-27), but switches at most every 30 minutes (updates in bundles, 2027-01-02). Whole setup and its traps: `SPEC-self-hosting.md`. Rebuilds run at above normal priority (Luke,
   2026-12-06, in the box: site rebuild priority "Above normal"): the updater raises itself to above normal (su1,
   self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
