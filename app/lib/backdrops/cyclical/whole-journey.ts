@@ -7,8 +7,8 @@ import { H, movesAt, W } from './rails';
 import { charted, fitBox, SURVEY_ACTION } from './survey';
 import { askBody, endBody, newBodies, type Bodies } from './whole-body';
 import { laidOn, newPicture, sheetOf, type Picture, type Sheet } from './whole-paint';
-import { ease, eyeOf, farOf, layerAt, mapAt, newPose, rolledIn, turned, VIEW, webAt, type Chart, type Pose } from './whole-view';
-import { WHOLE, WHOLE_ACROSS, WHOLE_WAITS } from './whole-words';
+import { ease, eyeOf, farOf, layerAt, mapAt, newPose, rolledIn, turned, VIEW, webAt, type Chart, type Free, type Pose } from './whole-view';
+import { WHOLE, WHOLE_ACROSS, WHOLE_ON, WHOLE_WAITS } from './whole-words';
 
 /**
  * THE WHOLE (`whole-words.ts`): OMEGA with a way on past the whole map. The chart (`survey.ts`) stands beneath it all the while, untouched. One roll out more and its picture shrinks away from the window's edges, and the body it is a
@@ -67,6 +67,17 @@ export function chartOf(state: OmegaState, env: EngineEnv): Chart {
   return { x: near(cam.x - W / 2, W) + (env.w / 2 - x0 - bw / 2) / per, y: near(cam.y - H / 2, H) + (env.h / 2 - y0 - bh / 2) / per, per };
 }
 
+/** What the bars right across the window leave of its height (as `fitBox` has it). */
+function freeOf({ w, h, solids }: EngineEnv): Free {
+  let [top, foot] = [0, h];
+  for (const each of solids) {
+    if (each.x0 > 0 || each.x1 < w) continue;
+    if (each.y0 <= 0 && each.y1 < h / 4) top = Math.max(top, each.y1);
+    else if (each.y1 >= h && each.y0 > (h * 3) / 4) foot = Math.min(foot, each.y0);
+  }
+  return { mid: (top + foot) / 2, high: foot - top };
+}
+
 function atHome(out: Out): void {
   Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, spin: null, hand: null, rests: 0, sheet: null, of: '' });
 }
@@ -109,19 +120,21 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (EVEN_WHEEL.on && past && charted(state)) wheelStep();
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
   const minute = minuteOf(state);
+  // (The address asks for it, so it is fetched at once, and is there by the time one has rolled so far.)
+  if (out.bodies.asked < 0 && out.rests <= PACE.rests) askBody(out.bodies, state.cosmos.n);
   if (!charted(state) || !inHour(minute)) {
     if (past && !charted(state)) atHome(out);
-    else if (past) goHome(out, still, farOf(chartOf(state, env).per, env.h));
+    else if (past) goHome(out, still, farOf(chartOf(state, env).per, freeOf(env).high));
     else out.rests += 1;
     if (out.rests > PACE.rests) endBody(out.bodies);
     if (!past || !charted(state)) return;
   } else {
-    // (Fetched as one comes to the whole map, so it is there by the time one rolls on.)
+    out.rests = past ? 0 : out.rests;
     askBody(out.bodies, state.cosmos.n);
     if (!past) return;
   }
   const chart = chartOf(state, env);
-  const far = farOf(chart.per, env.h);
+  const far = farOf(chart.per, freeOf(env).high);
   const ready = out.bodies.here?.n === state.cosmos.n;
   out.come = !ready ? 0 : still ? 1 : Math.min(1, out.come + 1 / PACE.comes);
   let { k } = out.pose;
@@ -185,7 +198,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const dark = ease(k / Math.log(1.35));
   const to = [0, 1, 2].map((c) => ((ground >>> (c * 8)) & 255) * (1 - dark) + DARK[c] * dark);
-  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h), layer: layerAt(k), lit: litAt(state), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
+  laidOn(out.picture, pixels, w, h, { body: out.bodies.here?.n === state.cosmos.n ? out.bodies.here : null, grown: GROWS * movesAt(state.cosmos.n, state.cosmos.rails.f), eye: eyeOf(chart, out.pose, h, freeOf(env)), layer: layerAt(k), lit: litAt(state), light: webAt(k) * ease(out.come), sheet: maps > 0 ? out.sheet : null, maps, ground: to, still });
 }
 
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);
@@ -207,7 +220,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     if (still) step(state, values, env);
     return;
   }
-  const far = farOf(chartOf(state, env).per, env.h);
+  const far = farOf(chartOf(state, env).per, freeOf(env).high);
   if (EVEN_WHEEL.on && (OUTWARD.has(name) || INWARD.has(name) || name === 'wide')) wheelHeard(name);
   if (OUTWARD.has(name)) {
     if (out.home !== null) Object.assign(out, { home: null, to: out.pose.k });
@@ -239,9 +252,11 @@ export const wholeEngine: Engine<OmegaState> = {
   meters: (state, values, env) => {
     const had = omegaDoor.meters?.(state, values, env) ?? [];
     const out = OUTS.get(state);
-    if (out === undefined || !away(out)) return had;
+    if (out === undefined) return had;
+    // (At the whole map: that there is a way on, where there is one now.)
+    if (!away(out)) return charted(state) && !out.bodies.failed && inHour(minuteOf(state)) ? [...had, { id: WHOLE_ON, label: 'ON', value: 1, most: 1, quiet: true }] : had;
     const { per } = chartOf(state, env);
-    const across = (env.h / per) * Math.exp(out.pose.k);
+    const across = (freeOf(env).high / per) * Math.exp(out.pose.k);
     return [...had, { id: WHOLE_ACROSS, label: 'ACROSS', value: Math.max(1, Math.round(across * 100)), most: 1000, quiet: true }, { id: WHOLE_WAITS, label: 'WAITS', value: out.bodies.here?.n === state.cosmos.n ? 0 : 1, most: 1, quiet: true }];
   },
   marks: (state, values, env) => {

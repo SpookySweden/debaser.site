@@ -8,6 +8,9 @@ export const wholeAsked = (search: string): boolean => new URLSearchParams(searc
 /** Its readings for the corner (`Engine.meters`): how many maps high the view is, in hundredths (0: one is at the map), and whether the body is still on its way. */
 export const WHOLE_ACROSS = 'whole-across';
 export const WHOLE_WAITS = 'whole-waits';
+/** At the whole map: one can roll on. */
+export const WHOLE_ON = 'whole-on-from-here';
+export const ON_LINE = 'THE WHOLE MAP. ROLL OUT ONCE MORE FOR THE ENTIRE UNIVERSE. W TAKES YOU BACK';
 
 /** So many maps high the view is where all of it stands in the window. */
 const ALL = 2;

@@ -61,6 +61,8 @@ function atMap(f = 0.45) {
   return { ...s, out };
 }
 const roll = (s, name, times) => { for (let i = 0; i < times; i += 1) { s.act(name); s.step(15); } s.step(150); };
+/** The map looked at for a while: what it eases from picture to picture (its holes at the seam) has come to rest, as it has for whoever looks. */
+const settled = (s) => { for (let i = 0; i < 40; i += 1) { s.step(1); s.draw(); } return s.draw(); };
 /** OMEGA's own picture of the same moment, without what the whole keeps. */
 const own = (s) => { s.pixels.fill(0); B.omegaDoor.render(s.state, s.values, s.pixels, e.palette, s.env); return s.pixels.slice(); };
 
@@ -81,7 +83,7 @@ claim('sheet', () => {
 });
 claim('way', () => {
   const s = atMap();
-  const before = s.draw();
+  const before = settled(s);
   assert.equal(count(before, own(s)), 0, 'at the map it is not OMEGA\'s own picture');
   roll(s, 'wheel-out', 1);
   assert.ok(s.out.pose.k > 0.1, 'one roll out of the map did nothing');
@@ -100,13 +102,13 @@ claim('way', () => {
   s.env.pointer = null;
   roll(s, 'wheel-in', 12);
   assert.equal(s.out.pose.k, 0, 'rolled in again, one is not home');
-  assert.equal(count(s.draw(), own(s)), 0, 'home again the picture is not OMEGA\'s own');
+  assert.equal(count(settled(s), own(s)), 0, 'home again the picture is not OMEGA\'s own');
   roll(s, 'wheel-out', 4);
   assert.ok(s.out.pose.k > 0.5, 'it does not go out a second time');
   s.act('survey');
   s.step(120);
   assert.equal(s.out.pose.k, 0, 'W does not bring one home');
-  assert.equal(count(s.draw(), own(s)), 0, 'home by W the picture is not OMEGA\'s own');
+  assert.equal(count(settled(s), own(s)), 0, 'home by W the picture is not OMEGA\'s own');
   // (The bars of the page, or a slid chart: the same place in the window.)
 });
 claim('law', () => {

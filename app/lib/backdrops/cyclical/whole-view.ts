@@ -34,17 +34,19 @@ export const webAt = (k: number): number => by(k, VIEW.web);
 /** How far before and behind the map's sheet the web shows (map widths; over 1.5: all of it). */
 export const layerAt = (k: number): number => VIEW.thin * (2 / VIEW.thin) ** by(k, VIEW.deep);
 
+export type Free = { mid: number; high: number };
 /** What the painter needs: a place `p` stands `d = far + (p - at)·ahead` before the eye, and `per * far / d` cells to a map width across. */
 export type Eye = { at: readonly [number, number]; cosTurn: number; sinTurn: number; cosTip: number; sinTip: number; far: number; per: number };
-export function eyeOf(chart: Chart, pose: Pose, h: number): Eye {
-  const far = farOf(chart.per, h);
+/** `free`: what the bars right across the window leave of its height: the shape hangs in the middle of that, and fills it. */
+export function eyeOf(chart: Chart, pose: Pose, h: number, free: Free = { mid: h / 2, high: h }): Eye {
+  const far = farOf(chart.per, free.high);
   const per = chart.per * Math.exp(-pose.k);
   const t = ease((pose.k / far - 0.3) / 0.7);
   const turn = pose.turn + VIEW.turn * t;
   const tip = Math.max(-1.45, Math.min(1.45, pose.tip + VIEW.tip * t));
   // (What one looks at goes from the window's own middle to the body's.)
   const left = 1 - ease(pose.k / far);
-  return { at: [chart.x * left, chart.y * left], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
+  return { at: [chart.x * left, chart.y * left + ((h / 2 - free.mid) / per) * (1 - left)], cosTurn: Math.cos(turn), sinTurn: Math.sin(turn), cosTip: Math.cos(tip), sinTip: Math.sin(tip), far: (VIEW.lens * h) / per, per };
 }
 /** The hand's own turning on the way in: less and less of it, and none at the map. */
 export function rolledIn(pose: Pose, k: number): Pose {
