@@ -5,10 +5,10 @@
  *   2. ONE MAP FOR ONE UNIVERSE: one made without its table stays without, however late it comes; the next one takes its own;
  *   3. THE SHELF: only a version there has been and a whole number of now lead to a file; a folder without the shelf's mark is neither written in nor cleared; only a whole table of its own universe is put there; what is over a day past goes, and nothing else does, nor ever a universe kept for looking;
  *   4. WHICH ARE WANTED: every universe of the next two days at the CYCLEs in `TABLED`, the running ones first;
- *   5. THE PAGE: waits under a second for the universe of now; asks for the next ahead; and for a CYCLE without tables, or without an address, for nothing;
+ *   5. THE PAGE: waits under a second for the universe of now; asks for the next ahead; and for a CYCLE without tables, or without an address, for nothing; nor does a tab of THE ENDING's, whoever else has the true map and whatever its address says later;
  *   6. SANDBOX in another universe: one seen live and gone back to has the same places; a drag over fifty asks for no more than two; a table that isn't there holds the sky for a second at most, and one that comes late is kept for the next visit; fast time asks for nothing;
  *   7. THE DAY (`scripts/host/omega-tables-daily.cjs`): one line in the log each day; tried again while nobody can make them, and no more than so often; a day missed, or one on which nothing ran, is told.
- * Run: node Temp/check-omega-tables.cjs [--plant <name>]  (a plant has to be red: ripples, maker, late, cleared, waits, next, folder, kept, leapt, back, drag, held, told)
+ * Run: node Temp/check-omega-tables.cjs [--plant <name>]  (a plant has to be red: ripples, maker, late, cleared, waits, next, folder, kept, leapt, back, drag, held, told, ending)
  */
 'use strict';
 const assert = require('node:assert/strict'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -75,7 +75,7 @@ const main = async () => {
   assert.deepEqual([...list].sort((a, b) => a - b), [...new Set(T.TABLED.flatMap(of))].sort((a, b) => a - b));
   assert.deepEqual(new Set(list.slice(0, 2)), new Set(T.TABLED.map((m) => of(m)[0])), 'the running ones first');
   // 5
-  const code = K.compile(path.join(K.SITE, '..', 'true-map-files.ts')).replace(plant === 'waits' ? 'const WAIT_MS = 900' : '\0', 'const WAIT_MS = 8000').replace(plant === 'drag' ? 'const REST_MS = 200' : '\0', 'const REST_MS = 0').replace(plant === 'held' ? 'const LEAP_MS = 1000' : '\0', 'const LEAP_MS = 4000').replace(plant === 'back' ? /if \(files\.has\(to\)\)\s*tables\.give\(to\);/ : '\0', ''), real = [Date.now, globalThis.fetch];
+  const code = K.compile(path.join(K.SITE, '..', 'true-map-files.ts')).replace(plant === 'waits' ? 'const WAIT_MS = 900' : '\0', 'const WAIT_MS = 8000').replace(plant === 'drag' ? 'const REST_MS = 200' : '\0', 'const REST_MS = 0').replace(plant === 'held' ? 'const LEAP_MS = 1000' : '\0', 'const LEAP_MS = 4000').replace(plant === 'ending' ? /\(0, ending_switch_1\.endingAsked\)\(search\) \|\| ending_switch_1\.MASS\.on/ : '\0', 'false').replace(plant === 'back' ? /if \(files\.has\(to\)\)\s*tables\.give\(to\);/ : '\0', ''), real = [Date.now, globalThis.fetch];
   // (The limits by their own numbers; the times below have room, for a busy computer.)
   for (const name of ['WAIT_MS', 'LEAP_MS']) { const is = Number(new RegExp(`const ${name} = (\\d+)`).exec(code)[1]); assert.ok(is > 0 && is <= 1000, `${name} is ${is}: the sky waits for a second at most`); }
   let minutes = 60;
@@ -97,7 +97,10 @@ const main = async () => {
   globalThis.fetch = nextSlow(20); p = page(); p.trueMapHere('?truemap=now'); await p.fetchTables(); assert.deepEqual(here(p), plant === 'next' ? [681] : [681, 682], 'the next one is here as the world is made');
   globalThis.fetch = nextSlow(3000); p = page(); p.trueMapHere('?truemap=now'); const then = performance.now(); await p.fetchTables(); assert.ok(performance.now() - then < 2600); Date.now = () => now;
   asked = []; minutes = 90; p = page(); p.trueMapHere('?truemap=now'); await p.fetchTables(); p.tablesAhead(); assert.deepEqual(asked, [], 'a CYCLE without tables asks for none'); assert.match(p.trueMapWords(), /^TRUE MAP · ONLY AT A CYCLE OF 10 OR 60 MINUTES/);
-  minutes = 60; T.TRUE_FOR_ALL.on = true; globalThis.fetch = answer(5); p = page(); assert.equal(p.trueMapHere('?truemap=off'), false); C.PINNED.by = { at: 681.7, from: now, minutes: 60 }; p.trueMapHere('?truemap=off'); assert.notEqual(C.PINNED.by, null, 'a moment something else pinned stays'); C.PINNED.by = null; assert.equal(p.trueMapHere(''), true); await p.fetchTables(); assert.equal(p.trueMapWords(), null, 'on for everybody, nobody is told of tables'); assert.equal(T.TRUE_MAP.here, true); T.TRUE_FOR_ALL.on = false;
+  minutes = 60; T.TRUE_FOR_ALL.on = true; globalThis.fetch = answer(5); p = page(); assert.equal(p.trueMapHere('?truemap=off'), false); C.PINNED.by = { at: 681.7, from: now, minutes: 60 }; p.trueMapHere('?truemap=off'); assert.notEqual(C.PINNED.by, null, 'a moment something else pinned stays'); C.PINNED.by = null; assert.equal(p.trueMapHere(''), true); await p.fetchTables(); assert.equal(p.trueMapWords(), null, 'on for everybody, nobody is told of tables'); assert.equal(T.TRUE_MAP.here, true);
+  // (THE ENDING was chosen on the older map: its address never has a table, also where everybody has one, where one is asked for beside it, and once its address is gone.)
+  const { MASS } = site('ending-switch'); asked = []; for (const [address, on] of [['?ending=1', false], ['?ending=1&truemap=now', false], ['?truemap=1&ending=1', false], ['', true]]) { p = page(); MASS.on = on; const has = p.trueMapHere(address); if (has) await p.fetchTables(); MASS.on = false; assert.equal(has, false, `a tab of THE ENDING's has a table: ${address || 'its address gone'}`); assert.equal(T.TRUE_MAP.on, false); }
+  assert.deepEqual(asked, [], 'and asks for none'); p = page(); assert.equal(p.trueMapHere(''), true, 'everybody else has it'); T.TRUE_FOR_ALL.on = false;
   // 7
   { const D = require('../scripts/host/omega-tables-daily.cjs'), host = fs.mkdtempSync(path.join(os.tmpdir(), 'omega-day-')), post = path.join(host, 'post.md'), said = () => (fs.existsSync(post) ? fs.readFileSync(post, 'utf8') : ''), lines = () => fs.readFileSync(path.join(host, 'logs', 'omega-tables.log'), 'utf8').trim().split('\n');
     fs.writeFileSync(path.join(host, 'omega-tables.json'), JSON.stringify({ home: 'x', tell: plant === 'told' ? [] : [post] }));
