@@ -5,7 +5,7 @@ import { languageName } from '../../../../lib/web/language';
 import { useLanguagePrefs } from '../../../../lib/web/use-language-prefs';
 import type { PlayerId } from './player';
 
-const named = (name: string) => `${name[0]}${name.slice(1).toLowerCase()}`;
+const named = (name: string) => `${name[0].toUpperCase()}${name.slice(1).toLowerCase()}`;
 /** The desktop's own words, set as one reads them: small letters, but for a beginning and the name of a language. */
 const calm = (note: string) =>
   note

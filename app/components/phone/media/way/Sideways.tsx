@@ -80,7 +80,8 @@ export default function Sideways({ slides, within, but, aim }: { slides: RefObje
       const { clientX: x, clientY: y } = event.touches[0];
       if (x < EDGE_PX || x > window.innerWidth - EDGE_PX) return;
       const on = event.target instanceof Element ? event.target : null;
-      if ((but !== undefined && on?.closest(but)) || edgeSwipeBlocked(on)) return;
+      // (A list to choose from opens at a touch only: a finger may pass over it.)
+      if ((but !== undefined && on?.closest(but)) || edgeSwipeBlocked(on instanceof HTMLSelectElement ? on.parentElement : on)) return;
       start = { x, y, t: event.timeStamp };
       listen(event.target);
     };
