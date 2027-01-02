@@ -123,9 +123,18 @@ fn galaxy(key: u32, m: u32) {
   let old = min(1.0, 0.1 + 0.5 * share(mixed(key, b + 4u)) + T[${TABLES.old}u + thick] + 0.7 * u.late); let ink = u32(T[${TABLES.star}u + u32(floor(old * 255.0 + 0.5))]);
   atomicAdd(&cells[o + 4], u32(f32(ink & 255u) * lit + 0.5)); atomicAdd(&cells[o + 5], u32(f32((ink >> 8u) & 255u) * lit + 0.5)); atomicAdd(&cells[o + 6], u32(f32((ink >> 16u) & 255u) * lit + 0.5));
 }
+/* whether a thread that can be told apart shows nowhere in this piece: no room for it even at its thinnest, or nothing folded at its thickest, or all of it beside the picture or too near. (Never one that shows: the processor asks every point, and the pictures have to be the same.) */
+fn hides(h: Thread, long: f32, thinnest: f32, thickest: f32, close: f32) -> bool {
+  if (T[${TABLES.fold}u + u32(min(255.0, thickest + 16.0))] <= 0.0) { return true; }
+  let e0 = mix(mix(D[4], D[5], h.p), mix(D[6], D[7], h.p), h.r); let e1 = mix(mix(D[8], D[9], h.p), mix(D[10], D[11], h.p), h.r); let run = distance(e0, e1);
+  let w0 = mix(mix(E[4].x, E[5].x, h.p), mix(E[6].x, E[7].x, h.p), h.r); let w1 = mix(mix(E[8].x, E[9].x, h.p), mix(E[10].x, E[11].x, h.p), h.r); var least = max(0.0, min(w0, w1) - 16.0); let strays = T[${TABLES.tight}u + u32(least)] < 1.0; if (strays) { least = max(0.0, thinnest - 16.0); }
+  if (roomFor(u32(least), u.scale / close, close, 2.5 * run / u.gap + 0.3) <= h.rank) { return true; }
+  let mid = (e0 + e1) * 0.5; let reach = run * 0.9 + select(0.0, long, strays); let deep = mid.z + reach; if (deep < ${f(LAW.near)} * u.far) { return true; }
+  let half = u.size * 0.5 * deep / u.scale; return abs(mid.x) - reach > half.x || abs(mid.y) - reach > half.y;
+}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= arrayLength(&pieces)) { return; } let piece = pieces[id.x]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
-  for (var c = 0u; c < 8u; c++) { let d = now[slotAt(corner + vec3i(i32(c & 1u), i32((c >> 1u) & 1u), i32(c >> 2u)))]; P[c] = placeOf(d); Q[c] = whatOf(d); thin = min(thin, Q[c].x); }
+  if (id.x >= arrayLength(&pieces)) { return; } let piece = pieces[id.x]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0; var most8 = 0.0;
+  for (var c = 0u; c < 8u; c++) { let d = now[slotAt(corner + vec3i(i32(c & 1u), i32((c >> 1u) & 1u), i32(c >> 2u)))]; P[c] = placeOf(d); Q[c] = whatOf(d); thin = min(thin, Q[c].x); most8 = max(most8, Q[c].x); }
   let long = max(max(distance(P[1], P[0]), distance(P[2], P[0])), max(distance(P[4], P[0]), distance(P[7], P[0]))); let middle = (P[0].z + P[7].z) * 0.5; let nearest = ${f(LAW.passed)} * u.far; if (long > ${f(LAW.torn)} || middle + long < nearest) { return; }
   let close = max(middle - long, nearest); let wide = long * u.scale / close; let g = u.scale / max(middle, nearest); let at = u.size * 0.5 + (P[0].xy + P[7].xy) * 0.5 * g;
   if (at.x < -wide || at.y < -wide || at.x > u.size.x + wide || at.y > u.size.y + wide) { return; }
@@ -134,7 +143,7 @@ fn galaxy(key: u32, m: u32) {
     for (var c = 0u; c < 8u; c++) { let its = ((c >> 2u) << way) | ((c & 1u) << ((way + 1u) % 3u)) | (((c >> 1u) & 1u) << ((way + 2u) % 3u)); D[4u + c] = P[its]; E[4u + c] = Q[its]; }
     let column = columnOf(piece, way); var fetched = false;
     for (var s = 0u; f32(s) < many; s++) {
-      if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s); if (h.many < 1.0 && h.many <= h.luck) { continue; }
+      if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s); if (h.many < 1.0 && h.many <= h.luck) { continue; } if (wholly && hides(h, long, thin, most8, close)) { continue; }
       let n = u32(ceil(max(1.0, h.many))); atomicAdd(&listed[1], n);
       if (n <= ${ATONCE}u) { if (!fetched && h.told > 0.0) { fetched = true; for (var k = 0u; k < 4u; k++) { sixteen(piece, way, k); sixteen(piece, way, 12u + k); } } for (var i = 0u; i < n; i++) { point(h, i); } }
       else { let parts = (n + ${PART - 1}u) / ${PART}u; let first = atomicAdd(&listed[0], parts); for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id.x | (way << 21u) | (s << 23u), i * ${PART}u); } } }
