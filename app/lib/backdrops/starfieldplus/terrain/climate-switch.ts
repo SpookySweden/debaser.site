@@ -5,7 +5,7 @@
 export const CLIMATE_FIRST = {
   /** The weather knows each world's own seas (`../climate.ts`): water comes off where the ball shows open water. */
   seas: false,
-  /** Cloud lies as the winds blow (`globe.ts` `detailRows`, `cloudOver`): drawn out along them, as large as the world's turning makes weather. How much of it a world's warmth gives, and a shut sky, come only with `on` (`../climate.ts` `seaSteps`). */
+  /** Cloud lies as the winds blow (`globe.ts` `detailRows`, `cloudOver`): drawn out along them, as large as the world's turning makes weather. How much of it there is comes of a world's warmth and its sea, and a sky may be shut (`../climate.ts` `seaSteps`). */
   winds: false,
   /** One great storm on a world whose sea, warmth, light and turning keep one alive (`greatOf`); asks for `seas` and `on`. */
   storm: false,
