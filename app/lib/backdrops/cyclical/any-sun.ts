@@ -37,8 +37,8 @@ export const ANY_SUN = {
   near: 9,
   /** ...and nearer than this share of the way to the sun one is nearest to: out there one goes so fast that they would only flash by. */
   passes: 0.3,
-  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread, from how many dots a picture on it is wholly so, and in how many seconds that goes again when the turn ends (to about a third): all the light back in one picture was a flash. */
-  turning: { open: 0.25, most: 3, dulls: 1, from: 1.5, ends: 0.25 },
+  /** While the hand turns the view: how much of a picture's time the eye is open, the longest line (dots), how much of the light is lost that its way across the picture would spread (of a bright sun: one that shows with `spares` of a dot's light loses half as much, a fainter one hardly any: dimmed alike the many faint ones went out, and the sky was empty while it turned), from how many dots a picture on it is wholly so, and in how many seconds that goes again when the turn ends (to about a third): all the light back in one picture was a flash. */
+  turning: { open: 0.25, most: 3, dulls: 1, spares: 0.8, from: 1.5, ends: 0.25 },
   /** It comes in as one comes among the suns: none so far from the nearest of today's (light-years), all of it so near. */
   from: 9000,
   whole: 3500,
@@ -130,9 +130,9 @@ function risen(field: Field, at: number): number {
   return t * t * (3 - 2 * t);
 }
 /** How bright suns are to the eye by their weight (the Sun 1): absolute magnitudes of Allen's table, between them by the weight's logarithm. */
-const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const;
+const MAGNITUDES = [[0.1, 16], [0.2, 13.4], [0.5, 9.5], [0.8, 6], [1, 4.8], [1.5, 2.9], [2, 1.6], [3, 0], [5, -1.1], [8, -2.2], [12, -3.1], [18, -4], [25, -4.6], [40, -5.3], [60, -5.7]] as const; /* REAL C25 */
 /** What a swollen sun's light loses to the eye by being red (its heat in kelvin: bolometric corrections of giants, as measured): most of it is heat. */
-const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const;
+const REDDER = [[2900, 5], [3200, 3.3], [3500, 2.05], [3750, 1.5], [4000, 1.05], [4250, 0.75], [4500, 0.5], [5000, 0.28], [5800, 0.08]] as const; /* REAL C26 */
 const between = (list: ReadonlyArray<readonly [number, number]>, at: number, by: (v: number) => number): number => {
   let n = 1;
   while (n < list.length - 1 && list[n][0] < at) n += 1;
@@ -193,15 +193,17 @@ export function inksNow(): Float32Array {
  * WHERE THE EYE WAS A PICTURE AGO, kept by each galaxy's own state: a quick sun's light lies along the way it went since (the kernel's `deal`). None after a leap, or where the crowd was not there a moment ago: then suns are dots.
  * (The same moment drawn twice has the same way.)
  */
-/** (`kept`: how quick the turn was before this picture, in dots a picture, going down since; `left`: the same after it.) */
-type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array; kept: number; left: number };
+/** (`kept`: how quick the turn was before this picture, in dots a sixtieth of a second, going down since; `left`: the same after it; `pace`: how much of the way since the last picture falls in one sixtieth, so that a slow computer, which draws fewer, loses no more light in a turn than a quick one.) */
+type Way = { at: number; has: boolean; now: Float64Array; was: Float64Array; kept: number; left: number; pace: number };
 const WAYS = new WeakMap<object, Way>();
 /** Farther than so many light-years in one picture is a leap; longer ago than so many seconds was another flight. */
 const LEAP = 600, AGO = 0.25;
+/** (A view thrown round at a stroke is as a quick turn to what comes after it.) */
+const MOST_KEPT = 12;
 /** ...into the kernel's numbers, from 17 on. */
 function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
   let way = WAYS.get(state);
-  if (way === undefined) WAYS.set(state, (way = { at: Number.NaN, has: false, now: new Float64Array(13), was: new Float64Array(13), kept: 0, left: 0 }));
+  if (way === undefined) WAYS.set(state, (way = { at: Number.NaN, has: false, now: new Float64Array(13), was: new Float64Array(13), kept: 0, left: 0, pace: 1 }));
   const at = state.t + state.heldT;
   if (at !== way.at) {
     const then = way.now;
@@ -211,6 +213,7 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
     way.kept = way.has ? way.left * Math.exp((way.at - at) / ANY_SUN.turning.ends) : 0;
     if (way.kept < 0.05) way.kept = 0;
     way.left = way.kept;
+    way.pace = way.has ? Math.min(1, 1 / (60 * (at - way.at))) : 1;
     way.at = at;
     const e = way.now;
     [e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]] = [camera.x, camera.y, camera.z, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal];
@@ -232,10 +235,11 @@ function cameSince(state: StarState, camera: Camera, D: Float64Array): void {
     if (a !== b) turned = Math.max(turned, Math.abs(v));
   }
   D[30] = o[12];
-  const dots = Math.max(turned * e[12], way.kept), much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
-  way.left = dots;
+  const dots = Math.max(turned * e[12] * way.pace, way.kept), much = Math.min(1, Math.max(0, dots - 0.05) / ANY_SUN.turning.from);
+  way.left = Math.min(MOST_KEPT, dots);
   D[31] = much * much * (3 - 2 * much);
   D[32] = way.kept;
+  D[33] = way.pace;
   D[20] = dots > 0.05 ? 2 : 1;
 }
 
@@ -268,7 +272,8 @@ export function drawCrowd(state: StarState, pixels: Uint32Array, w: number, h: n
   P[28] = ANY_SUN.turning.open;
   P[29] = ANY_SUN.turning.most;
   P[30] = ANY_SUN.turning.dulls;
-  const D = longs(k, 1, 33);
+  P[31] = ANY_SUN.turning.spares;
+  const D = longs(k, 1, 34);
   D.set([camera.x * LY_PER_UNIT, camera.y * LY_PER_UNIT, camera.z * LY_PER_UNIT, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, lived.f * STEPS, ANY_SUN.shines, t.seed, Math.max(ANY_SUN.near, state.systems.length === 0 ? 0 : ANY_SUN.passes * nearestLy(state, camera))]);
   cameSince(state, camera, D);
   k.begin();
