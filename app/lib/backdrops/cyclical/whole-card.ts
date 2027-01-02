@@ -118,7 +118,7 @@ fn point(h: Thread, i: u32) {
   let fine = 24u - level; let along = ((i & ((1u << level) - 1u)) << fine) | (((h.begins >> 8u) + select(0u, 1u << (fine - 1u), (i >> level) > 0u)) & ((1u << fine) - 1u)); let x = f32(along) / 16777216.0; let x2 = x * x; let x3 = x2 * x; let bends = mix(vec4f(0.0, 1.0 - x, x, 0.0), vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5, h.told);
   let goes = mix(vec4f(0.0, -1.0, 1.0, 0.0), vec4f(-3.0 * x2 + 4.0 * x - 1.0, 9.0 * x2 - 10.0 * x, -9.0 * x2 + 8.0 * x + 1.0, 3.0 * x2 - 2.0 * x) * 0.5, h.told);
   var a = vec2f(h.p, h.r); var w = holds(bends, a); let drawn = length(lies(goes, a)) / u.gap; let own = u32(w.x); let tight = T[${TABLES.tight}u + own];
-  if (tight < 1.0) { let where = mixed(h.begins, along); a = a * tight + vec2f(share(where), share(mixed(where, 1u))) * (1.0 - tight); w = holds(bends, a); }
+  if (tight < 1.0) { let spot = mixed(h.begins, along); a = a * tight + vec2f(share(spot), share(mixed(spot, 1u))) * (1.0 - tight); w = holds(bends, a); }
   var q = lies(bends, a); let through = darkened(&q, share(mixed(h.begins, ${ASKS.long}u + along))); if (through == ${f(GONE)}) { return; } let come = comes(q) * lightIn(through); if (come <= 0.0) { return; } let g = u.scale / q.z; let o = cellOf(q, g); if (o < 0) { return; }
   let thick = u32(w.x); let R = toldAt(g); let may = roomFor(own, g, q.z, drawn); let seen = R * ease((may - h.rank) / (0.4 * min(1.0, may)));
   let shows = select(1.0 - R + seen, seen, h.s > 0u) * (1.0 - R * (1.0 - T[${TABLES.fold}u + own])); if (shows <= 0.0) { return; }
