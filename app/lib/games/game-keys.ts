@@ -10,7 +10,7 @@
  * coming up: then they shut again.
  */
 import { fullscreenBox, screenIsTheBrowsers, siteIsFullscreen, toggleSiteFullscreen } from '../ui/whole-site-fullscreen';
-import { smallThingOpen, smallThingsNow, watchHeldPointer, writingIn } from '../ui/small-things';
+import { shutOpenList, smallThingOpen, smallThingsNow, watchHeldPointer, writingIn } from '../ui/small-things';
 import {
   closeGameSettings,
   gameNow,
@@ -188,7 +188,7 @@ export function startGameKeys(): () => void {
       const was = smallThingsNow();
       const settings = gameSettingsOpen();
       window.setTimeout(() => {
-        if (!gameRunning() || event.defaultPrevented || smallThingsNow() !== was || gameSettingsOpen() !== settings) return;
+        if (!gameRunning() || event.defaultPrevented || smallThingsNow() !== was || gameSettingsOpen() !== settings || shutOpenList()) return;
         if (settings) closeGameSettings();
         else openGameSettings();
       }, DID_IT_MS);

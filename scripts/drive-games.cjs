@@ -539,7 +539,7 @@ const parts = {
     // OPTIONS opens a window over the page: it must not stand there unseen.
     await bar(page);
     const before = await page.evaluate(() => document.body.children.length);
-    await page.locator(':is([data-bar-options], [data-stream-bar-options])').filter({ visible: true }).first().click({ timeout: 6000 });
+    await page.locator(':is([data-bars-foot], [data-foot-strip]) button').filter({ hasText: /OPTIONS|⚙/, visible: true }).first().click({ timeout: 6000 });
     await sleep(900);
     const opened = await page.evaluate((before) => [...document.body.children].slice(before).concat([...document.querySelectorAll('[role="dialog"]')]).filter((each) => each.id !== 'debaser-gate' && each.getClientRects().length > 0).map((each) => getComputedStyle(each).visibility), before);
     say(opened.length > 0 && opened.every((how) => how === 'visible'), 'what OPTIONS opens is in sight', opened);

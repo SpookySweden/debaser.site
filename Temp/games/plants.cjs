@@ -40,6 +40,7 @@ const PLANTS = {
   'frame-keys': ['rounds', 'ESC from inside the frame', [FRAME, `if (said.rounds === 'key' && typeof said.key === 'string') {`, `if (said.rounds === 'never') {`]],
   'says-nothing': ['rounds-not', 'the site is back by itself', [FRAME, `if (said.rounds === 'cannot')`, `if (said.rounds === 'never')`]],
   'queue-unseen': ['foot', 'its window open: the site comes back', [KEYS, `if (event.target.closest('[aria-expanded="true"]:not([aria-haspopup])') !== null && event.target.closest('[data-dock]') === null) {`, `if (footAt < 0) {`]],
+  'list-stays': ['bar-list', 'ESC shuts that list', [KEYS, ` || shutOpenList()`, ``]],
   'bar-list-unseen': ['bar-list', 'the bar\'s own small list is in sight', ['app/components/AboveAnchor.tsx', `data-game-keep={place.ofFoot ? '' : undefined}`, `data-planted=""`], [KEYS, `getComputedStyle(each).visibility === 'hidden')) showSite();`, `false)) showSite();`]],
   'swap-keeps': ['swap', 'the frame is gone', [GAME, `    if (now.frame === frame && now.id !== 'rounds') set({ frame: null });`, ``]],
   'site-hears': ['deaf', 'opens no DOWNLOADS unseen', [KEYS, `      if (siteLifted() && fullscreenBox() === null) keepFromSite(event);`, ``]],
