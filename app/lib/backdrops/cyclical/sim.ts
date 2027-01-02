@@ -2844,12 +2844,20 @@ function whereReadings(state: CyclicalState): Reading[] {
   return out;
 }
 
+/** How much of all matter nothing can be seen of any more, 0 to 1: inside a hole or behind the edge. (The rest of ENTROPY is only burned out.) */
+function hiddenShare(inside: Uint8Array): number {
+  let n = 0;
+  for (let i = 0; i < inside.length; i += 1) n += inside[i];
+  return inside.length === 0 ? 0 : n / inside.length;
+}
+
 export function cyclicalMeters(state: CyclicalState): Reading[] {
   const rails = state.rails;
   return [
     { id: 'entropy', label: 'ENTROPY', value: Math.round(rails.entropy * 100), most: 100 },
     { id: 'potential', label: 'POTENTIAL', value: Math.round(rails.potentialLeft * 100), most: 100 },
     { id: 'friction', label: 'FRICTION', value: Math.round(rails.frictionNow * 100), most: 100 },
+    { id: 'hidden', label: 'HIDDEN', value: Math.round(hiddenShare(rails.matterIn) * 100), most: 100, quiet: true },
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
