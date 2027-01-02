@@ -76,7 +76,8 @@ import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, s
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, copyLive, drawGoes, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, leftEmpty, letCameraGo, letTry, openEdit, pasteLive, resetLive, standFrom, tryLive, undoLive, type EditLive } from './edit-live';
 import { keepRails } from './keep-rails';
-import { EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
+import { CARD_OVER } from './edit-ahead';
+import { CARD_AT, readCardAt, EDIT_CLOSE, EDIT_COPY, EDIT_FOLLOW, EDIT_LET, EDIT_PASTE, EDIT_RESET, EDIT_UNDO, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
 import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
@@ -118,7 +119,7 @@ import { SOUP } from './soup';
 import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
-import { aloneValues, clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, noSoup, ownSun, rollsOut, standBefore, type DeviceSky } from './device-live';
+import { aloneValues, clockHere, deviceHears, deviceReadings, deviceSays, deviceStep, isAlone, isWithin, laidHere, noSoup, ownSun, rollsOut, seatsIn, standBefore, type DeviceSky } from './device-live';
 import { DEVICE_WORD } from './device-switch';
 
 /**
@@ -874,9 +875,10 @@ export function nearPlace(state: OmegaState): NearPlace | 'web' | null {
 }
 function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
-  // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
-  if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
-  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, mayGrow(values) && !AUTO.dots, timeHeld(state.cosmos.root.sandbox.clock));
+  // (A DETAIL picked is kept to: nothing it had learnt is left on, and at the most the dots are watched.)
+  const auto = values.detail === 'auto';
+  if (!AUTO.on || !(auto || mayGrow(values))) resetNear(NEAR_WATCH);
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, mayGrow(values) && !AUTO.dots, timeHeld(state.cosmos.root.sandbox.clock), auto);
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     BESIDE.own = Math.max(0, cost - BESIDE.took);
@@ -908,7 +910,7 @@ function frameDone(state: OmegaState, values: Values): void {
 /** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
 function paceReadings(values: Values): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
-  // AUTO's last step near something, and its first on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
+  // AUTO's first step, near something and on the whole map: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
   if (mayGrow(values) && (NEAR_WATCH.dot || AUTO.dots)) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: AUTO.dots ? MAP_DOTS : 1, most: MAP_DOTS, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
@@ -940,7 +942,7 @@ const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
 /** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
   const { sb } = galaxy;
-  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving);
+  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : seatsIn(seed), sb.how, WHOLE, sb.moving);
   let same = top === sb.pinTop;
   for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
   if (!same) {
@@ -2058,6 +2060,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (takeShow(state, action)) return;
   // (The page's word on the dots: no touch either.)
   if (action.startsWith(DOTS_TOLD)) return tellDots(action === dotsTold(true));
+  // (Nor is where its EDIT card stands.)
+  if (action.startsWith(CARD_AT)) return void (CARD_OVER.at = readCardAt(action));
   // THE CHART asked for in the address (`?chart=1`, `chart.ts`): on from here for this tab. The map it is drawn on is asked for just after.
   if (action === CHART_ON) {
     CHART.on = true;

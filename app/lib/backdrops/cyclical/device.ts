@@ -17,6 +17,9 @@ import { END, type End } from './sun-fate';
  * ITS CLOCK runs on while the universe's does, `rate` times as fast, and never back: dragging the universe to another moment moves nothing within, and while SANDBOX is shut it stands. Out there no years
  * pass from POINT B to the turn; within they do, at the pace of a universe's long middle (`YEARS_PER_CYCLE` to a cycle).
  *
+ * LET INTO A UNIVERSE (`open`), its own or any after it, at whatever moment of it: from then on it is a part of it, as old as it had become, and ages by that universe's time; before then it is not there. So it has been there
+ * ever since, and THE PRICE of an early moment is its own sun: let in so much earlier, it has burnt so much longer by now. Nothing else is asked.
+ *
  * WHAT COMES THROUGH AN END is place and pattern, never size (`patternOf`, `grownFrom`): which world is next to which, how many times farther and larger, how each way round leans. In the next universe it is
  * laid at the same place; the sun there as heavy among its neighbours as this one was among its own is the one that gathers along it, and gives it its size.
  *
@@ -29,7 +32,7 @@ export type HeldSun = { born: number; dies: number; end: End; mass: number; meta
 /** What is protected, as this browser keeps it. */
 export type Held = {
   v: 1;
-  /** `sealed`: cut off. `open`: let go of in its own universe, which it is a part of again, as old as it has become. `laid`: its pattern laid down in universe `into`; the shell is no more. */
+  /** `sealed`: cut off. `open`: let into universe `into` at its moment `at`, in galaxy `to.seed` as its system `to.slot`. `laid`: its pattern laid down in universe `into`; the shell is no more. */
   state: 'sealed' | 'open' | 'laid';
   name: string;
   /** Its galaxy (its number, and what it is), which of its systems, and the universe (its number, in which line, at how many minutes to a cycle). */
@@ -54,6 +57,7 @@ export type Held = {
   /** What of it comes through an end, as it was last seen. */
   pattern: Pattern;
   into?: number;
+  to?: { seed: number; slot: number };
 };
 
 export const STEP_YEARS = YEARS_PER_CYCLE / STEPS;
@@ -101,9 +105,10 @@ export function sunOfBook(book: Book, k: number): HeldSun {
 }
 
 /** Its galaxy's book with its own sun's lines in columns that can be moved (`readAt`). No `book`: its galaxy is no more, its sun is the only one there is, and the book is read at its own moment as it stands. */
-export type OwnBook = Book & { readonly own: Held; readonly of: Book | null };
-export function bookFor(held: Held, book: Book | null): OwnBook {
-  const { k, sun } = held;
+export type OwnBook = Book & { readonly own: Held; readonly of: Book | null; readonly k: number };
+/** `k`: which system it is there (its own number, but where it was let in as another). */
+export function bookFor(held: Held, book: Book | null, k = held.k): OwnBook {
+  const { sun } = held;
   const n = Math.max(k + 1, book?.born.length ?? 0);
   // (Columns of fractions where the book has whole numbers: its clock need not stand on a step of the universe's.)
   const column = (from: ArrayLike<number> | undefined, rest: number, mine: number): Float64Array => {
@@ -115,6 +120,7 @@ export function bookFor(held: Held, book: Book | null): OwnBook {
   return {
     own: held,
     of: book,
+    k,
     lines: book?.lines ?? [],
     from: book?.from ?? sun.from,
     until: book?.until ?? STEPS,
@@ -132,7 +138,7 @@ export function bookFor(held: Held, book: Book | null): OwnBook {
 }
 /** Its own sun's lines moved along, so that read at the universe's share `f` they say what they say at `own` by the shell's clock: all that reads a sun reads one moment for a whole sky. */
 export function readAt(book: OwnBook, own: number, f: number): Book {
-  const { k, sun } = book.own;
+  const { k, own: { sun } } = book;
   const by = (f - own) * STEPS;
   // (Under nought would read as never born; only a clock quicker than the universe's comes there, with a sun all but burnt.)
   book.born[k] = Math.max(0, sun.born + by);
@@ -241,7 +247,9 @@ export function readHeld(raw: unknown): Held | null {
   if (!isPlain(kept) || !Array.isArray(kept.bodies) || !isPlain(kept.sky)) return null;
   if (spec !== null && (!isPlain(spec) || (spec.kind !== 'dwarf' && spec.kind !== 'spiral' && spec.kind !== 'giant'))) return null;
   const pattern = readPattern(raw.pattern);
-  if (pattern === null || (raw.state === 'laid' && !isNum(raw.into))) return null;
+  if (pattern === null || (raw.state !== 'sealed' && !isNum(raw.into))) return null;
+  const { to } = raw;
+  if (raw.state === 'open' && (!isPlain(to) || !whole(to.seed) || !whole(to.slot))) return null;
   return {
     v: 1,
     state: raw.state,
@@ -262,6 +270,7 @@ export function readHeld(raw: unknown): Held | null {
     kept: kept as unknown as ScenePart,
     pattern,
     ...(isNum(raw.into) ? { into: raw.into } : {}),
+    ...(isPlain(to) ? { to: { seed: to.seed as number, slot: to.slot as number } } : {}),
   };
 }
 

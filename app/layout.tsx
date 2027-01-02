@@ -310,6 +310,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="the REPORT window"><ReportWindow /></Contained>
                       <Contained name="the REPORTS window"><ReportsWindow /></Contained>
                       </DesktopOnly>
+                      {/* THE DOOR: draws nothing without `?try=` in the address (`app/lib/door/try-store.ts`). In here, as it asks who is signed in. */}
+                      <Contained name="the door"><DoorHost /></Contained>
                     </MusicLibraryProvider>
                   </MusicPlayerProvider>
                 </NotificationsProvider>
@@ -318,8 +320,6 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </PresenceProvider>
           </ModerationProvider>
         </AuthProvider>
-        {/* THE DOOR, two sketches of it: draws nothing without `?try=` in the address (`app/lib/door/try-store.ts`). */}
-        <Contained name="the door"><DoorHost /></Contained>
       </body>
     </html>
   );

@@ -4,6 +4,7 @@
 use crate::{
     checksum::Checksum,
     land::{Land, Thing},
+    marks::What,
     math::V2,
     player::Player,
     solid::Place,
@@ -394,6 +395,9 @@ impl Field {
         }
         if until > 0.0 && self.age >= until {
             if self.what == Does::Supernova {
+                let (what, reach) = (self.what.number() as i32, NOVA_THROWS.range * self.size);
+                land.marks
+                    .note(What::Blast, what, place, reach, self.by as f32);
                 NOVA_STUNS.go(place, self.size, self.by, land, players);
                 NOVA_THROWS.go(place, self.size, self.by, land, players);
             }
@@ -408,6 +412,11 @@ impl Field {
                 self.size
             };
             blast.go(place, size, self.by, land, players);
+            if every == 0.0 {
+                let (what, reach) = (self.what.number() as i32, blast.range * size);
+                land.marks
+                    .note(What::Blast, what, place, reach, self.by as f32);
+            }
             if every == 0.0 {
                 return false;
             }
