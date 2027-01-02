@@ -891,11 +891,20 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       }
     }
     const gooEnds = wentAt(table, n, STILL_FROM);
+    const ragged = massFrom(n);
+    const strays = seeded(hash(CYCLICAL_SEED, 66, u, n));
     for (let i = 0; i < goo.n; i += 1) {
       webAt(goo, i, gooEnds);
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
-      const h = map[r * OWN_W + c];
+      let h = map[r * OWN_W + c];
+      // (THE DRAWING OUT: the map is drawn out long there, and where a hole has long emptied its own part beside one that is still full, the coarse map's steps and the straight border between the two would stand in the haze as a ruled line. So
+      // a grain near such a border is asked for by itself, at a place a little off its own: there the two parts run into each other.)
+      if (ragged && [-1, 1].some((d) => map[r * OWN_W + ((c + d + OWN_W) % OWN_W)] !== h || map[((r + d + OWN_H) % OWN_H) * OWN_W + c] !== h)) {
+        const [far, turn] = [RAGGED * strays(), 2 * Math.PI * strays()];
+        pick(atX + far * Math.cos(turn), atY + far * Math.sin(turn));
+        h = picked;
+      }
       gooOwner[i] = h;
       const start = startOf(h, 0.6);
       const distance = distanceTo(h, atX, atY);
@@ -987,6 +996,8 @@ function listsOf(holes: number, kinds: [owner: Int16Array, swallow: Float32Array
 /** When what the edge takes at `date` comes to the weight of its hole, which joins at `joins` (the heaviest never does: the edge is its own). */
 const weighedAt = (date: number, joins: number): number => (joins < Infinity ? Math.max(date, joins) : date);
 
+/** THE DRAWING OUT: how far off its own place a grain of dust near the border between two holes' parts of the map asks whose it is, at most, in widths of the map. */
+const RAGGED = 0.016;
 /** How many times through the cycle FRICTION's top is sampled (every 1% of it). */
 const METER_SAMPLES = 85;
 
