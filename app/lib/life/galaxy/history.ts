@@ -6,7 +6,7 @@ import { think, regard, prize } from './choose';
 import { CENTURIES, FOOD, GOODS, GROUND, GROW, HEART, KNOW, ONE, PART, ROOM, SWING, TEMPER, TIME, WAKE, WAR, WORKS } from './laws';
 import { across, DARK, realmOf, type GalaxyFacts } from './realm';
 import {
-  arms, because, begin, clamp01, deed, end, endFront, endWar, HARD, layWaste, leaveWithin, makeWar, meet, opinion, reachOf, remember, setHolder, setLight, swingAt, VALUES, type Campaign, type Folk, type State,
+  arms, because, begin, clamp01, deed, end, endFront, endWar, HARD, layWaste, leaveWithin, makeWar, meet, opinion, reachOf, remember, setHolder, setLight, shareOf, swingAt, VALUES, type Campaign, type Folk, type State,
 } from './state';
 import type { CauseKind, Light, PeoplesHistory } from './facts';
 
@@ -65,11 +65,12 @@ function wakings(s: State, mean: number, turns: Int32Array): void {
     const p = s.realm.places[k];
     if (p.green <= 0 || s.youngAt[k] >= 0 || s.burnt[k] >= 0) continue;
     const holder = s.owner[k] < 0 ? null : s.folk[s.owner[k]];
-    // Nobody wakes where somebody lives who woke there.
-    if (holder !== null && holder.row.home === k) continue;
+    // (Where somebody lives who woke there, another wakes only if the world has room for more than one way of living.)
+    const beside = holder !== null && holder.home === k;
+    if (beside && p.variety < 0.5) continue;
     const relic = relicBy(s, k);
-    const sooner = (relic >= 0 ? WAKE.works : 1) * (s.passes[k] > 0 ? WAKE.traffic : 1) * (holder !== null ? WAKE.held : 1);
-    s.ripe[k] += (WAKE.every / mean) * p.green * sooner;
+    const sooner = (relic >= 0 ? WAKE.works : 1) * (s.passes[k] > 0 ? WAKE.traffic : 1) * (beside ? WAKE.beside : holder !== null ? WAKE.held : 1);
+    s.ripe[k] += (WAKE.every / mean) * p.ready * p.time * sooner;
     if (s.ripe[k] < s.wants[k]) continue;
     s.ripe[k] = 0;
     turns[k] += 1;
@@ -92,8 +93,7 @@ function wakings(s: State, mean: number, turns: Int32Array): void {
 
 const roomAt = (s: State, f: Folk, k: number): number => {
   let room = s.realm.bare[k] * f.know;
-  const y = s.youngAt[k];
-  if (s.realm.green[k] > 0) room += s.realm.green[k] * (1 + ROOM.built * f.know) * (y < 0 ? 1 : s.out.within[s.folk[y].within].stance === 'use' ? 0.55 : 0.12);
+  if (s.realm.green[k] > 0) room += s.realm.green[k] * (1 + ROOM.built * f.know) * shareOf(s, k);
   for (const w of s.works[k]) room += s.out.works[w].kind === 'ring' ? WORKS.ring.room * f.know : s.out.works[w].kind === 'swarm' ? WORKS.swarm.room * f.know : 0;
   return Math.max(0.02, room);
 };
@@ -111,10 +111,10 @@ function living(s: State): void {
     const y = s.youngAt[k];
     if (y >= 0) {
       const t = s.folk[y];
-      const used = s.out.within[t.within].stance === 'use';
+      const part = 1 - shareOf(s, k);
       t.numbers = t.young;
-      t.room = s.realm.green[k] * (used ? 0.45 : 0.88);
-      t.food = bears(s, k, t.know) * (used ? 0.4 : 0.85);
+      t.room = s.realm.green[k] * part;
+      t.food = bears(s, k, t.know) * part;
     }
     if (o < 0) {
       // (Left alone the ground heals.)
@@ -125,7 +125,7 @@ function living(s: State): void {
     const room = roomAt(s, f, k);
     f.numbers += s.numbers[k];
     f.room += room;
-    const green = bears(s, k, f.know) * (y < 0 ? 1 : s.out.within[s.folk[y].within].stance === 'use' ? 0.6 : 0.15);
+    const green = bears(s, k, f.know) * shareOf(s, k);
     s.room[k] = room;
     f.food += green + s.realm.bare[k] * f.know * FOOD.domes;
     for (const w of s.works[k]) if (s.out.works[w].kind !== 'mark') f.food += f.know * (s.out.works[w].kind === 'ring' ? WORKS.ring.food : WORKS.swarm.food);
@@ -192,10 +192,11 @@ function growing(s: State): void {
     if (f.within >= 0) {
       f.young = Math.max(0, f.young * (1 + births * (1 - f.young / Math.max(0.02, f.room)) - deaths));
     } else {
-      for (const k of f.suns) s.numbers[k] = Math.max(0, s.numbers[k] * (1 + births * (1 - s.numbers[k] / s.room[k]) - deaths));
+      // (Where time goes slower, all of it goes slower.)
+      for (const k of f.suns) s.numbers[k] = Math.max(0, s.numbers[k] * (1 + s.realm.places[k].time * (births * (1 - s.numbers[k] / s.room[k]) - deaths)));
     }
     // KNOWING: many heads, and full ones; those one deals with; those who teach.
-    const gain = CENTURIES * KNOW.gain * (0.4 + 0.6 * Math.min(1, f.numbers)) * (f.heart > HARD.below ? 1 : 0.2);
+    const gain = s.realm.places[f.seat >= 0 ? f.seat : f.home].time * CENTURIES * KNOW.gain * (0.4 + 0.6 * Math.min(1, f.numbers)) * (f.heart > HARD.below ? 1 : 0.2);
     const taught = f.within >= 0 && s.out.within[f.within].stance === 'teach' ? KNOW.taught : f.within >= 0 && s.out.within[f.within].stance === 'use' ? 0.5 : 1;
     f.know = Math.min(1, f.know + gain * taught);
     for (const r of f.bonds) {
@@ -224,6 +225,8 @@ function arrivals(s: State): void {
       continue;
     }
     setHolder(s, p.sun, f, p.cause, p.numbers);
+    // (Who had lost every sun is at home where they come to land.)
+    if (s.owner[f.home] !== f.id) f.home = p.sun;
     // Somebody may hold the suns next to it.
     for (const w of s.realm.near[p.sun]) {
       const way = s.realm.ways[w];
@@ -274,7 +277,7 @@ function lose(s: State, c: Campaign, sun: number, to: Folk, from: Folk): void {
   const wasHome = from.home === sun;
   from.lostSuns = { cause: ev, year: s.year, much: lived / Math.max(0.05, from.numbers) };
   from.weary = Math.min(1, from.weary + WAR.perSun);
-  remember(s, from, to, 'tookMySun', ev, wasHome ? 1.6 : 1);
+  remember(s, from, to, wasHome ? 'tookMyHome' : 'tookMySun', ev);
   if (wasHome) from.know = Math.max(KNOW.start, from.know - 0.08);
   // Some of those who lived there get away to their own.
   const safe = from.suns.filter((k) => k !== sun);
@@ -456,10 +459,10 @@ export function historyOf(galaxy: GalaxyFacts, ask: Ask = {}): PeoplesHistory {
   for (let k = 0; k < n; k += 1) {
     if (realm.places[k].green <= 0) continue;
     s.wants[k] = patience(s, k, 0);
-    first = Math.min(first, s.wants[k] / realm.places[k].green);
+    first = Math.min(first, s.wants[k] / realm.places[k].ready);
   }
   const head = Math.max(0, first - WAKE.first / mean);
-  for (let k = 0; k < n; k += 1) if (realm.places[k].green > 0) s.ripe[k] = head * realm.places[k].green;
+  for (let k = 0; k < n; k += 1) if (realm.places[k].green > 0) s.ripe[k] = head * realm.places[k].ready;
   const steps = Math.floor(years / TIME.step);
   for (let i = 0; i < steps; i += 1) {
     s.year = i * TIME.step;

@@ -444,6 +444,13 @@ export function takeIn(s: State, young: Folk, sun: number, under: Folk, stance: 
   s.out.within.push({ from: s.year, to: Infinity, sun, people: young.id, under: under.id, stance, cause, end: -1 });
 }
 
+/** The holder's share of a green world on which a young people lives too: most of it where they are put to work, little where they are left in peace, and half and a little more where it is the holder's own home. */
+export function shareOf(s: State, k: number): number {
+  const y = s.youngAt[k];
+  if (y < 0) return 1;
+  return s.out.within[s.folk[y].within].stance === 'use' ? 0.58 : s.folk[s.owner[k]]?.home === k ? 0.6 : 0.13;
+}
+
 /** How desperate a people is, by its heart (the characters' own curve); 0: not in hard times. */
 export const desperate = (f: Folk): number => curve(HARD.desperation as [number, number][], f.heart);
 /** What it can bring to bear: many help, but not as many times as they are; knowing, hearts and a liking for it count; war tires. */

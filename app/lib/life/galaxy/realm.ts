@@ -1,5 +1,5 @@
-import { LIGHT_YEARS_A_UNIT, PACE, ROOM } from './laws';
-import { habitability, lifeAt, type WorldFacts } from '../where';
+import { LIGHT_YEARS_A_UNIT, PACE, ROOM, WAKE } from './laws';
+import { greenAt, habitability, lifeAt, type WorldFacts } from '../where';
 
 /**
  * THE REALM a history plays in: a galaxy's suns, what their worlds can bear, and the ways between them. Pure; it knows nothing of how
@@ -19,6 +19,8 @@ export type SunFacts = {
   /** Giants: no ground, but room in their skies. Moons: all of the system's. */
   giants: number;
   moons: number;
+  /** How fast time goes there against the universe's own (1: as fast). Near a great weight it goes slower: whoever knows that law says so here; unset, 1. */
+  time?: number;
 };
 export type GalaxyFacts = {
   seed: number;
@@ -43,6 +45,11 @@ export type Place = {
   sea: number;
   twin: boolean;
   dim: boolean;
+  /** How many ways of living the green world offers, 0 to 1 (its coasts), and how ready it is for minds (`WAKE`). */
+  variety: number;
+  ready: number;
+  /** How fast time goes there (1: the universe's own pace). */
+  time: number;
   /** Room under domes and in giants' skies, for a people that knows all. */
   bare: number;
   seed: number;
@@ -62,7 +69,11 @@ export function realmOf(galaxy: GalaxyFacts, years: number): Realm {
     }
     for (const w of sun.worlds) if (w !== best) bare += ROOM.rocky;
     if (best !== null) [light, sea, mooned, seed] = [round(best.light, 100), round(best.facts.water, 100), best.moons > 0, best.facts.seed];
-    return { name: sun.name, x: Math.round(sun.x), y: Math.round(sun.y), z: Math.round(sun.z), green, light, sea, mooned, twin: sun.twin, dim: sun.heat < 0.3, bare: round(bare, 100), seed };
+    const green_ = best === null ? null : greenAt(best.facts);
+    const variety = best === null ? 0 : round(Math.max(0, 1 - Math.abs(sea - 0.6) / 0.4), 100);
+    const long = green_ === null ? 0 : Math.min(1, Math.max(0, (years - green_) / WAKE.settled));
+    const ready = round(green * (1 - WAKE.coasts + WAKE.coasts * variety) * (mooned ? WAKE.moon : 1) * (0.25 + 0.75 * long), 1000);
+    return { variety, ready, time: round(sun.time ?? 1, 1000), name: sun.name, x: Math.round(sun.x), y: Math.round(sun.y), z: Math.round(sun.z), green, light, sea, mooned, twin: sun.twin, dim: sun.heat < 0.3, bare: round(bare, 100), seed };
   });
   const gap = (a: number, b: number): number => {
     const [p, q] = [places[a], places[b]];

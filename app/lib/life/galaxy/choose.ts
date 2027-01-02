@@ -257,8 +257,9 @@ function force(s: State, f: Folk, des: number, crowd: number, good: number, opti
       ['hunger', des * gain * 1.2, f.hunger],
       ['choke', shut === undefined ? 0 : shut.much * (s.year - shut.year < 12_000 ? 1 : 0.5), shut?.cause ?? -1],
       ['penned-in', good > 0 ? 0 : clamp01(0.25 + (crowd - CROWD.plain) / CROWD.full) * (crowd > CROWD.plain ? 1 : 0) * gain * 1.1, f.hunger >= 0 ? f.hunger : f.pressed.has(q) ? -2 : -1],
-      ['old-wrong', like > LIKES.hate ? 0 : -like / 10, grudge(f, o)],
-      ['fear', clamp01((arms(o) / Math.max(0.01, arms(f)) - 1.1) / 1.2) * clamp01(-like / 8), grudge(f, o)],
+      ['old-wrong', like > LIKES.hate ? 0 : clamp01(-like / 8), grudge(f, o)],
+      // (A neighbour that has grown past them: feared the more, the less it is liked, and not at all by friends.)
+      ['fear', clamp01((arms(o) / Math.max(0.01, arms(f)) - 1) / 1.2) * clamp01(0.35 - like / 9), f.pressed.has(q) ? -2 : grudge(f, o)],
     ];
     for (const a of f.bonds) {
       const bond = s.out.bonds[a];
@@ -267,8 +268,10 @@ function force(s: State, f: Folk, des: number, crowd: number, good: number, opti
       const war = warWith(s, friend, q);
       if (war >= 0) reasons.push(['word-kept', clamp01(0.25 + tip(f, 'repay', 'LOYALTY') * 0.8), s.out.wars[war].cause]);
     }
-    const [kind, much, behind] = reasons.reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (much <= 0) continue;
+    // The strongest reason names the war; the others lend it weight.
+    const [kind, top, behind] = reasons.reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (top <= 0) continue;
+    const much = clamp01(top + 0.3 * (reasons.reduce((a, r) => a + Math.max(0, r[1]), 0) - top));
     options.push({
       kind: 'war', on: q, score: hardScore(CHOICE.war, [much, chance, 1 - f.weary], guilt(f, 'war', o) * (kind === 'word-kept' ? 0.6 : 1), des) * tip(f, 'armour'),
       do: () => {
@@ -416,12 +419,50 @@ export function regard(s: State, f: Folk, young: Folk, sun: number): void {
   pickBest(options, BRAIN.topWindow, BRAIN.topMost, roll(s, f))?.do();
 }
 
+/** Two peoples on one world, and it is the other's home: the grown one goes out to a sun of its own if there is one; if not, and it is ill used or ill liked, they fight for the world. */
+function oneWorld(s: State, f: Folk, old: Folk, sun: number, like: number): void {
+  const out = s.realm.near[sun].map((w) => ({ w, to: across(s.realm.ways[w], sun) })).filter(({ w, to }) => s.owner[to] < 0 && (s.realm.ways[w].kind !== DARK || f.know >= 0.5));
+  if (out.length > 0) {
+    const { w, to } = out.reduce((a, b) => (worth(s, f, b.to) > worth(s, f, a.to) ? b : a));
+    const ev = because(s, 'outgrew', { who: f.id, whom: old.id, sun: to, ...alongWay(s, w), because: s.out.within[f.within].cause });
+    leaveWithin(s, f, ev);
+    s.parties.push({ who: f.id, sun: to, from: sun, way: w, at: s.year + Math.max(1, Math.round(yearsAlong(s.realm.ways[w], f.know))), numbers: Math.max(0.05, f.young * 0.6), know: f.know, cause: ev });
+    s.numbers[sun] += f.young * 0.4;
+    [f.young, f.seat] = [0, -1];
+    return;
+  }
+  const used = s.out.within[f.within].stance === 'use';
+  const odds = (arms(f) * 1.5) / Math.max(0.01, arms(old) / (1 + old.suns.length / 4) / (1 + old.wars.length));
+  const n = hardScore(CHOICE.war, [clamp01((used ? 0.9 : 0.3) - like / 15), odds / (1 + odds)], guilt(f, 'war', old), Math.max(desperate(f), used ? 0.6 : 0));
+  if (n < CHOICE.tend || lately(s, f, TRIED.war + old.id, WAR.again * 4)) return;
+  f.tried.set(TRIED.war + old.id, s.year);
+  const ev = because(s, 'freedom', { who: f.id, whom: old.id, sun, value: loudest(f, 'war'), much: n, because: s.out.within[f.within].cause });
+  const wins = roll(s, f) < odds / (1 + odds);
+  const [won, lost] = wins ? [f, old] : [old, f];
+  const over = because(s, 'taken', { who: won.id, whom: lost.id, sun, much: 1, because: ev });
+  s.out.causes[over].year = s.year + WAR.oneWorld;
+  s.campaigns.push({ row: s.out.wars.length, sides: [f.id, old.id], fronts: [], last: s.year, aim: sun, taken: wins ? [1, 0] : [0, 1], done: true });
+  s.out.wars.push({ from: s.year, to: s.year + WAR.oneWorld, sides: [f.id, old.id], cause: ev, end: over, fronts: [] });
+  for (const [x, y] of [[f, old], [old, f]]) remember(s, x, y, 'madeWarOnMe', ev);
+  f.young *= 0.6;
+  s.numbers[sun] *= 0.6;
+  if (!wins) return;
+  remember(s, old, f, 'tookMyHome', over);
+  old.lostSuns = { cause: over, year: s.year, much: 1 };
+  leaveWithin(s, f, over);
+  setHolder(s, sun, f, over, 0);
+}
+
 /** A young people on a world in another's ground has grown enough to hold its own sky: does the old one let it, or must it be taken? */
 function comingOfAge(s: State, f: Folk): void {
   const row = s.out.within[f.within];
   const old = s.folk[row.under];
   const like = opinion(f, old);
   const kindly = row.stance === 'shield' || row.stance === 'teach';
+  if (old.home === row.sun) {
+    oneWorld(s, f, old, row.sun, like);
+    return;
+  }
   // The more the old one lives at that very sun, the harder to give up.
   const clings = clamp01(s.numbers[row.sun] / 0.5) * 0.6 + (old.home === row.sun ? 1 : 0);
   if (score(1, [clamp01((kindly ? 0.9 : 0.35) + old.values.LIFE / 300 - clings)]) > 0.35) {

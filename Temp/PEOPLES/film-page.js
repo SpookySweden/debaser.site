@@ -152,7 +152,7 @@ function draw(t) {
   const pace = (yearAt(Math.min(TOTAL, t + 0.05)) - yearAt(Math.max(0, t - 0.05))) / (Math.min(TOTAL, t + 0.05) - Math.max(0, t - 0.05));
   g.fillStyle = DIM;
   g.font = `400 28px ${FONT}`;
-  g.fillText(`one second here: ${(Math.round(pace / 100) * 100).toLocaleString('en-GB')} years`, X, 212);
+  g.fillText(pace > 2_500 ? 'the years rush by' : `one second here: ${Math.max(10, Math.round(pace / 10) * 10).toLocaleString('en-GB')} years`, X, 212);
   if (k >= 0) {
     g.globalAlpha = Math.min(1, Math.max(0, (t - beats[k].at + 0.15) / 0.4));
     const end = wrap(beats[k].big, X, 350, WIDE, 52, 62, beats[k].ink, true);

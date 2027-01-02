@@ -10,6 +10,21 @@ const of = Number(opt('--of', 100));
 const ask = { years: Number(opt('--years', 1e6)), wake: process.argv.includes('--wake') ? Number(opt('--wake')) : undefined };
 const mid = (l) => (l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0);
 const tally = (rows, key) => { const o = {}; for (const r of rows) o[key(r)] = (o[key(r)] ?? 0) + 1; return o; };
+/** What the coordinator asked: moons over the cradles, two peoples on one world, the uncharted as refuge, grudges and broken words that came to something. */
+function asked(h, realm) {
+  const green = realm.places.filter((p) => p.green > 0), woke = h.peoples.filter((p) => p.parent < 0);
+  const wild = (k) => realm.near[k].every((w) => realm.ways[w].kind === 3);
+  const home = (w) => { const u = h.peoples[w.under]; return u.home === w.sun && u.parent < 0; };
+  const behind = (c, kind) => { for (let k = h.causes[c].because; k >= 0; k = h.causes[k].because) if (h.causes[k].kind === kind) return true; return false; };
+  const fled = h.causes.filter((c) => c.kind === 'refuge');
+  return {
+    moonOfGreen: green.filter((p) => p.mooned).length / Math.max(1, green.length), moonOfCradles: woke.filter((p) => realm.places[p.home].mooned).length / Math.max(1, woke.length),
+    oneWorld: new Set(h.within.filter(home).map((w) => w.people)).size, worldWars: h.wars.filter((w) => w.fronts.length === 0 && h.causes[w.cause].kind === 'freedom').length,
+    wildSuns: realm.places.filter((_, k) => wild(k)).length, fled: fled.length, fledWild: fled.filter((c) => wild(c.sun)).length, wokeWild: woke.filter((p) => wild(p.home)).length, darkWars: h.wars.filter((w) => w.fronts.length === 0 && h.causes[w.cause].kind !== 'freedom').length,
+    broken: h.causes.filter((c) => c.kind === 'word-broken').length, brokenRemembered: h.causes.filter((c, k) => c.because >= 0 && h.causes[c.because].kind === 'word-broken').length, warsFromWrong: h.wars.filter((w) => h.causes[w.cause].kind === 'old-wrong' || behind(w.cause, 'taken') || behind(w.cause, 'word-broken') || behind(w.cause, 'shut-out')).length,
+    fearPacts: h.causes.filter((c) => c.kind === 'common-foe').length,
+  };
+}
 const out = [];
 for (let i = part - 1; i < of; i += parts) {
   const kind = i % 5 < 3 ? 'spiral' : i % 5 === 3 ? 'giant' : 'dwarf';
@@ -40,6 +55,7 @@ for (let i = part - 1; i < of; i += parts) {
     oftenest: Math.max(0, ...Object.values(pairs)), stance: tally(h.within.filter((w, k) => h.within.findIndex((x) => x.people === w.people) === k), (w) => w.stance), within: new Set(h.within.map((w) => w.people)).size, left: tally(h.within.filter((w) => w.end >= 0 && ['let-go', 'freedom', 'outgrew'].includes(kindOf(w.end))), (w) => kindOf(w.end)),
     works: tally(h.works, (w) => w.kind), woken: tally(h.peoples.filter((p) => p.parent < 0), (p) => kindOf(p.cause)), trade: h.bonds.filter((b) => b.kind === 'trade').length, ally: h.bonds.filter((b) => b.kind === 'ally').length, closed: new Set(h.closed.map((c) => c.cause)).size, burnt: h.burnt.length,
     lifeOfAttackers: h.wars.reduce((a, w) => a + LIFE(w.sides[0]), 0) / Math.max(1, h.wars.length), lifeOfAll: h.peoples.reduce((a, _, k) => a + LIFE(k), 0) / Math.max(1, h.peoples.length), first: h.wars[0]?.from ?? null, marks,
+    ...asked(h, realm),
     chains: mid(h.wars.map((w) => { let n = 0; for (let k = w.cause; k >= 0; k = h.causes[k].because) n += 1; return n; })),
   });
   const o = out.at(-1);

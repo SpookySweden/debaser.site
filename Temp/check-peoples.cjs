@@ -88,14 +88,19 @@ claim(2, 'the rows are what was promised', () => {
 });
 
 claim(3, 'fronts lie on lanes, and wars are between neighbours', () => {
-  let [fronts, wars] = [0, 0];
+  let [fronts, wars, oneWorld] = [0, 0, 0];
   told.forEach((h, i) => {
     const lanes = new Set(galaxies[i].lanes.map((l) => Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b)));
     const realm = R.realmOf(galaxies[i], 450e6);
     const holder = (sun, year) => h.holds.find((r) => r.sun === sun && F.holdsAt(r, year))?.people ?? -1;
     for (const w of h.wars) {
       wars += 1;
-      assert.ok(realm.ways.some((x) => { const [p, q] = [holder(x.a, w.from), holder(x.b, w.from)]; return (p === w.sides[0] && q === w.sides[1]) || (p === w.sides[1] && q === w.sides[0]); }), 'a war begins between two who touch');
+      // (Or they share a world: the one lives in the other's ground until that very year.)
+      const shared = h.within.some((x) => x.people === w.sides[0] && x.under === w.sides[1] && x.from <= w.from && x.to >= w.from);
+      oneWorld += shared && w.fronts.length === 0 ? 1 : 0;
+      // (In that year, or as it stood the year before: a sun may change hands twice in one year.)
+      const touch = (year) => realm.ways.some((x) => { const [p, q] = [holder(x.a, year), holder(x.b, year)]; return (p === w.sides[0] && q === w.sides[1]) || (p === w.sides[1] && q === w.sides[0]); });
+      assert.ok(shared || touch(w.from) || touch(w.from - 1), 'a war begins between two who touch');
       for (const f of w.fronts) {
         fronts += 1;
         assert.ok(lanes.has(f.a * 4096 + f.b), 'a front lies on a lane of the chart');
@@ -104,7 +109,7 @@ claim(3, 'fronts lie on lanes, and wars are between neighbours', () => {
     }
   });
   assert.ok(wars > 20, `there were wars to look at (${wars})`);
-  return `${wars} wars, ${fronts} fronts`;
+  return `${wars} wars, ${fronts} fronts, ${oneWorld} for a world both live on`;
 });
 
 const mean = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);

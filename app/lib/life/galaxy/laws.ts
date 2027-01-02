@@ -10,11 +10,13 @@ export const TIME = { step: 200, years: 1_000_000, from: 450e6 } as const;
 export const CENTURIES = TIME.step / 100;
 
 /**
- * WAKING. CHOSEN, not known: `mean`, the years a green world needs before somebody wakes on it. `where.ts` lets worlds go green over
- * 150 million years, and a people lasts some hundred thousand: with a wait as long as that no two peoples would ever meet. `first`: the
- * year the first of them wakes. Dark works within two lanes and goods passing through wake a world sooner (`works`, `traffic` times).
+ * WAKING. What brings minds about on a green world: how long it has been green (`settled` years are enough), how many ways of living it
+ * offers (coasts: neither all land nor all sea), a moon that keeps its seasons steady; and old works near by, or the goods of others
+ * passing in its sky, wake it sooner (`works`, `traffic` times). On a world with many ways of living a second people may wake beside the first
+ * (`beside`). CHOSEN, not known, is the one number `mean`: the years the best of worlds needs. `where.ts` lets worlds go green over 150 million
+ * years; with a wait as long as that, hardly two peoples would ever meet. `first`: the year the first of them wakes.
  */
-export const WAKE = { mean: 700_000, first: 1_000, works: 2.5, traffic: 2.5, held: 0.5, numbers: 0.02, every: 1_000 } as const;
+export const WAKE = { mean: 450_000, settled: 100e6, moon: 1.5, coasts: 0.65, first: 1_000, works: 2.5, traffic: 2, held: 0.5, beside: 0.5, numbers: 0.02, every: 1_000 } as const;
 
 /** Light years one travels in a year on a lane: at first, and how much more at its height; a trunk, a trace, the dark beside them. */
 export const PACE = { least: 10, more: 30, trunk: 1.5, trace: 0.5, dark: 0.2, darkReach: 900, darkWays: 3, darkFrom: 0.5 } as const;
@@ -54,7 +56,7 @@ export const GOODS = { gain: 0.16, toll: 0.3, /** What the goods that pass a sun
 export const WAR = {
   tide: 0.035, chance: 0.04, home: 1.35, supply: 900, fronts: 3, dies: 0.006, taken: 0.45, weary: 0.0035, perSun: 0.06, rests: 0.004, noFront: 2_500,
   /** Years before the same two fight again, more for each war that brought nothing. */
-  again: 4_000, burnBelow: 10, burnHate: -6, surprise: 1.35,
+  again: 4_000, burnBelow: 10, burnHate: -6, surprise: 1.35, /** How long two peoples fight for the one world they both live on. */ oneWorld: 1_600,
 } as const;
 /** A RAID takes this much of what the other side grows, for so many years. */
 export const RAID = { share: 0.12, years: 800, dies: 0.03, again: 1_500 } as const;
@@ -80,8 +82,9 @@ export const MEMORY = {
   refusedMe: { value: -2, lastsMs: 9_000, stack: 3 },
   shutMeOut: { value: -3.5, lastsMs: 16_000, stack: 2 },
   raidedMe: { value: -3, lastsMs: 18_000, stack: 3 },
-  madeWarOnMe: { value: -3.5, lastsMs: 30_000, stack: 3 },
-  tookMySun: { value: -2, lastsMs: 40_000, stack: 5 },
+  madeWarOnMe: { value: -3.5, lastsMs: 60_000, stack: 3 },
+  tookMySun: { value: -2, lastsMs: 90_000, stack: 5 },
+  tookMyHome: { value: -5 },
   burntMyWorld: { value: -6 },
   madePeace: { value: 1.5, lastsMs: 12_000, stack: 2 },
   stoodByMe: { value: 4, lastsMs: 30_000, stack: 2 },

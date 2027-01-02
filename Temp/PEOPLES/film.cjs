@@ -17,7 +17,9 @@ if (process.argv.includes('--find')) {
 }
 const built = ST.buildGalaxy(seed, { kind, heart: null });
 const galaxy = W.galaxyFacts(seed, built);
-const h = H.historyOf(galaxy);
+// --frozen file: a history made once by the laws of its day (freeze.cjs), for a story already told.
+const thaw = (v) => (Array.isArray(v) ? v.map(thaw) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (k === 'to' || k === 'dark') && x === null ? Infinity : thaw(x)])) : v);
+const h = process.argv.includes('--frozen') ? thaw(JSON.parse(fs.readFileSync(opt('--frozen'), 'utf8')).history) : H.historyOf(galaxy);
 const names = { history: h, suns: galaxy.suns.map((s) => s.name) };
 const short = (p) => N.peopleName(names, p).slice(4);
 const the = (p) => `The ${short(p)}`;
@@ -48,10 +50,10 @@ const beat = (from, to, secs, big, small, p, near, ring) => beats.push({ from, t
 const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
 {
   const [o, y] = [h.peoples[old], h.peoples[young]];
-  beat(o.from, o.from + 2_000, 3, `${the(old)} wake.`, h.peoples.every((p) => p.from >= o.from) ? 'The first people of this galaxy.' : `One people among ${h.peoples.filter((p) => p.from <= o.from && p.to > o.from).length}.`, old, [], o.home);
+  beat(o.from, o.from + 1_000, 3, `${the(old)} wake.`, h.peoples.every((p) => p.from >= o.from) ? 'The first people of this galaxy.' : `One people among ${h.peoples.filter((p) => p.from <= o.from && p.to > o.from).length}.`, old, [], o.home);
   let [best, when] = [0, o.from];
   for (const r of h.holds) if (r.people === old && r.from < y.from) { const n = sunsOf(old, r.from).length; if (n > best) [best, when] = [n, r.from]; }
-  beat(Math.max(o.from + 2_100, when - 3_000), when, 2.6, `${the(old)} hold ${many(best)}.`, 'They went out along the lanes, sun by sun.', old, []);
+  beat(Math.max(o.from + 1_100, when - 1_200), when, 2.6, `${the(old)} hold ${many(best)}.`, 'They went out along the lanes, sun by sun.', old, []);
   const first = h.within.find((w) => w.people === young);
   const does = { teach: `${the(old)} go down and teach them.`, shield: `${the(old)} keep everybody away, and wait.`, use: `${the(old)} put them to work.`, overlook: `${the(old)} take no notice.` }[first.stance];
   beat(y.from, y.from + 1_500, 4.2, `In their ground somebody young wakes: the ${short(young)}.`, does, young, [...sunsOf(old, y.from), y.home], y.home);
@@ -60,7 +62,10 @@ const many = (n) => `${n} sun${n === 1 ? '' : 's'}`;
   const told = [...wars].sort((a, b) => won(b, young).length - won(a, young).length || a.from - b.from).slice(0, 3).sort((a, b) => a.from - b.from);
   told.forEach((w, i) => {
     const [a] = w.sides, suns = won(w, young), fronts = w.fronts.flatMap((f) => [f.a, f.b]);
-    beat(w.from, Math.min(w.to, o.to) + 400, i === 0 ? 5.4 : 4.2, a === young ? `${the(young)} go to war${i === 0 ? ' with their teachers' : ' again'}.`.replace('their teachers', first.stance === 'teach' ? 'those who taught them' : `the ${short(old)}`) : `${the(old)} strike back.`, `${WHY[h.causes[w.cause].kind]} They take ${many(suns.length)}.`.replace('They take', a === young ? 'They take' : `${the(young)} take`), a, [...new Set([...fronts, ...suns])]);
+    // (The years in which the suns fall, no more than the pace bears: some hundreds of years a second.)
+    const fell = h.causes.filter((c) => c.kind === 'taken' && suns.includes(c.sun) && c.who === young && c.year >= w.from && c.year <= w.to).map((c) => c.year);
+    const begins = Math.max(w.from, Math.min(...fell) - 1_200), ends = Math.min(begins + (i === 0 ? 2_600 : 2_000), Math.max(...fell) + 400);
+    beat(begins, ends, i === 0 ? 6.4 : 4.4, a === young ? `${the(young)} go to war${i === 0 ? ' with their teachers' : ' again'}.`.replace('their teachers', first.stance === 'teach' ? 'those who taught them' : `the ${short(old)}`) : `${the(old)} strike back.`, `${WHY[h.causes[w.cause].kind]} They take ${many(suns.length)}.`.replace('They take', a === young ? 'They take' : `${the(young)} take`), a, [...new Set([...fronts, ...suns])]);
   });
   beat(o.to, o.to + 3_000, 3.2, `${the(old)} are gone.`, `They lasted ${(Math.round((o.to - o.from) / 1000) * 1000).toLocaleString('en-GB')} years.`, old, []);
   // What becomes of the young one: does it come apart in its turn, and does somebody new wake by what is left?

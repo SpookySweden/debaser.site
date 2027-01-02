@@ -24,7 +24,7 @@ function take(base) {
 }
 const ids = Object.fromEntries([['ST', 'app/lib/backdrops/cyclical/structure'], ['W', 'app/lib/life/galaxy/worlds'], ['H', 'app/lib/life/galaxy/history']].map(([k, f]) => [k, take(path.join(ROOT, f))]));
 const body = `
-const kept={};const require=(id)=>{if(kept[id])return kept[id].exports;const module={exports:{}};kept[id]=module;MODS[id](module,module.exports,require);return module.exports};
+const process={env:{NODE_ENV:'production'}};const kept={};const require=(id)=>{if(kept[id])return kept[id].exports;const module={exports:{}};kept[id]=module;MODS[id](module,module.exports,require);return module.exports};
 const MODS={${Object.entries(mods).map(([id, js]) => `${JSON.stringify(id)}:(module,exports,require)=>{${js}\n}`).join(',\n')}};
 function printsOf(){const {ST,W,H}=Object.fromEntries(Object.entries(${JSON.stringify(ids)}).map(([k,id])=>[k,require(id)]));
 return [['spiral',16838],['spiral',1000],['giant',50000],['dwarf',90000]].map(([kind,seed])=>{const g=W.galaxyFacts(seed,ST.buildGalaxy(seed,{kind,heart:null}));const t=performance.now();const h=H.historyOf(g);const ms=performance.now()-t;
