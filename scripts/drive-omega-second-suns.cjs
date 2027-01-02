@@ -115,6 +115,31 @@ function where() {
   ENV.w = view.w;
   ENV.h = view.h;
   const now = Date.now();
+  // (`--caught`: every galaxy a visitor can point at, in `--universes` universes from the `--skip`th after now on, and every CAUGHT sun in them: one stays far longer than a pass, and there are far fewer.)
+  if (process.argv.includes('--caught')) {
+    const first = C.cycleAt(now, minutes).n + 1 + opt('--skip', 0);
+    for (let m = first; m < first + opt('--universes', 6); m += 1) {
+      const ms = C.CYCLE_EPOCH + (m + 0.45) * len;
+      const { matter, state } = into(ms, -1);
+      let looked = 0;
+      for (let dot = 0; dot < matter.n; dot += 1) {
+        const p = state.cosmos.rails.matterIn[dot] === 1 ? null : S.dotAt(state.cosmos, dot, view);
+        if (p === null || p.x < view.w * 0.1 || p.x > view.w * 0.9 || p.y < view.h * 0.15 || p.y > view.h * 0.8) continue;
+        const g = into(ms, dot);
+        if (g === null) continue;
+        looked += 1;
+        for (const e of g.live.events) {
+          if (e.kind !== 'caught' || g.galaxy.sb.how[e.system] !== 0 || e.at < g.live.lives[0] + 0.02) continue;
+          const system = g.galaxy.systems[e.system];
+          const near = Array.from({ length: matter.n }, (_, k) => (k === dot || state.cosmos.rails.matterIn[k] === 1 ? null : S.dotAt(state.cosmos, k, view))).reduce((least, q) => (q === null ? least : Math.min(least, Math.hypot(p.x - q.x, p.y - q.y))), 999);
+          const ends = Math.min(e.at + (e.minutes ?? 0) / minutes, g.live.lives[1], 1);
+          console.log(`CAUGHT ${new Date(C.CYCLE_EPOCH + (m + e.at) * len).toISOString().slice(11, 19)}Z to ${new Date(C.CYCLE_EPOCH + (m + ends) * len).toISOString().slice(11, 19)}Z · universe ${m} · dot ${dot} · ${Math.round((100 * p.x) / view.w)}% across, ${Math.round((100 * p.y) / view.h)}% down · nearest other galaxy ${near.toFixed(0)} dots · ${F.targetWords(e, g.galaxy.systems)} · ${W.wanderOf(e, system, system.companions).end} · ${((ends - e.at) * minutes).toFixed(1)} min`);
+        }
+      }
+      console.log(`UNIVERSE ${m} (${new Date(C.CYCLE_EPOCH + m * len).toISOString().slice(11, 16)}Z): ${looked} galaxies looked through`);
+    }
+    return;
+  }
   for (let hour = 0; hour < opt('--hours', 8); hour += 1) {
     const from = now + 5 * 60_000 + hour * 3_600_000;
     let found = null;
