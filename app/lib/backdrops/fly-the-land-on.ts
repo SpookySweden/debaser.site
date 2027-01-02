@@ -210,7 +210,8 @@ export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'seco
   const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z));
 }
 
-export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
+export function makeHand(key: LandKey, tell: (words: string) => void): LandHand {
+  /** How much of THE VALLEY is there, until all of it is; then nothing. */ let way = '', last_ = ''; const say = (words: string): void => { last_ = words; tell(way === '' ? words : `${way} · ${words}`); }, far_ = (now: string): void => { way = now; say(last_); };
   CARE.soft = key.endsWith('soft'); /* THE VALLEY's files have names of their own. */ const valley = isValley(key), named = (name: string): string => (valley ? ofValley(name) : name);
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
@@ -242,13 +243,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let coming = false;
   const fetchLand = async (): Promise<void> => { coming = true; try { await bring(); } finally { coming = false; } };
   const bring = async (): Promise<void> => {
-    const [first, inks, onMap] = await Promise.all([file(named('ball.bin')), file(named('paper.bin')), file(named('map.bin'))]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; /** What stands at the landing, packed... */ things?: string; /** ...or METRE's trees and great stones of every square of level 8 (THE VALLEY: some of them burnt), out of which the helpers make the near things wherever one stands. */ stands?: string; shares: string };
+    const [first, inks, onMap] = await Promise.all([file(named('ball.bin')), file(named('paper.bin')), file(named('map.bin'))]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; /** What stands at the landing, packed... */ things?: string; /** ...or METRE's trees and great stones of every square of level 8 (THE VALLEY: some of them burnt), out of which the helpers make the near things wherever one stands. */ stands?: string; shares: string; /** ...THE VALLEY's squares in the order of who begins on foot, and how many bytes each file has. */ onFoot?: string[]; weighs?: Record<string, number> };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
-    if (told.stands !== undefined) { const s = await file(named(told.stands)), { squares, ...its } = JSON.parse(s.head) as { life: number; dry: number; seed: number; squares: [name: string, stones: number, trees: number][] }, at = new Map<string, [number, number, number]>(); let o = 0; for (const [n, a, b] of squares) { at.set(n, [o, a, b]); o += (a + b) * 8; } all.map((n) => { const w = at.get(n); return w === undefined ? null : { stands: { stones: new Float64Array(s.body.slice(w[0], w[0] + w[1] * 8)), trees: new Float64Array(s.body.slice(w[0] + w[1] * 8, w[0] + (w[1] + w[2]) * 8)), ...its } }; }); }
+    const list = key.startsWith('valley-brook') ? (told.onFoot ?? told.more) : told.more, MB = (names: readonly string[]): number => Math.round(names.reduce((n, f) => n + (told.weighs?.[f] ?? 0), 0) / 1e6); if (told.weighs !== undefined) far_(`THE VALLEY IS COMING, 0 OF ${MB(list)} MB`);
+    /* (METRE's trees and stones: before the first finest square is opened.) */ const standing = async (): Promise<void> => { if (told.stands === undefined) return; const s = await file(named(told.stands)), { squares, ...its } = JSON.parse(s.head) as { life: number; dry: number; seed: number; squares: [name: string, stones: number, trees: number][] }, at = new Map<string, [number, number, number]>(); let o = 0; for (const [n, a, b] of squares) { at.set(n, [o, a, b]); o += (a + b) * 8; } all.map((n) => { const w = at.get(n); return w === undefined ? null : { stands: { stones: new Float64Array(s.body.slice(w[0], w[0] + w[1] * 8)), trees: new Float64Array(s.body.slice(w[0] + w[1] * 8, w[0] + (w[1] + w[2]) * 8)), ...its } }; }); };
     all.add(told.heads, first);
     void bootUp();
-    for (const name of told.more) { const f = await file(named(name)); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
+    let stood = false; for (const [k, name] of list.entries()) { if (!stood && name.startsWith('near')) { stood = true; await standing(); } const f = await file(named(name)); if (dead) return; all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); if (told.weighs !== undefined) far_(k + 1 < list.length ? `THE VALLEY IS COMING, ${MB(list.slice(0, k + 1))} OF ${MB(list)} MB` : ''); }
     const s = await file(named(told.shares)); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     const packed = told.things; if (packed === undefined) return;
     // (Made ready in a thread of its own; where there is none, here.)

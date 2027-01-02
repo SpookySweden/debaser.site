@@ -9,15 +9,17 @@ export const ofValley = (name: string): string => `valley:${name}`;
 /** FLY THE LAND: how its files lie (`public/land/`): a number (how long the head is), the head as text, a gzipped body. */
 export async function file(name: string): Promise<Opened> {
   // (By what is in it: browsers and Cloudflare keep a file for hours under its name, and an old one beside new ones is no land.)
-  if (name.startsWith('valley:')) {
-    const own = name.slice(7), sum = VALLEY_FILES[own]; if (sum === undefined) throw new Error(`${own}: not one of this build's files`);
-    const came = await fetch(`/api/omega/land/${VALLEY_AT}/${own}?v=${sum}`); if (!came.ok) throw new Error(`${own}: ${came.status}`); return opened(await came.arrayBuffer());
-  }
+  if (name.startsWith('valley:')) return valleyFile(name.slice(7));
   const sha = LAND_FILES[name];
   if (sha === undefined) throw new Error(`${name}: not one of this build's files`);
   const got = await fetch(`/land/${name}?v=${sha}`);
   if (!got.ok) throw new Error(`${name}: ${got.status}`);
   return opened(await got.arrayBuffer());
+}
+/** ...and one of THE VALLEY's. */
+async function valleyFile(name: string): Promise<Opened> {
+  const sum = VALLEY_FILES[name]; if (sum === undefined) throw new Error(`${name}: not one of this build's files`);
+  const came = await fetch(`/api/omega/land/${VALLEY_AT}/${name}?v=${sum}`); if (!came.ok) throw new Error(`${name}: ${came.status}`); return opened(await came.arrayBuffer());
 }
 export type Opened = { head: string; body: ArrayBuffer; /** Its body once more. */ unpack: () => Promise<ArrayBuffer> };
 /** One of them out of its bytes. */
