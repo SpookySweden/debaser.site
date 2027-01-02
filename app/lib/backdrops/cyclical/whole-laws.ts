@@ -29,7 +29,7 @@ export const LAW = {
   /** Light is counted against so many cells to a map width, so it is the same in every window. */
   per: SCALE.per,
   /** By distance, against how far off what one looks at is: nearer than `passed` nothing; coming in from `near` over `soft`; behind it, fainter by a fall of `fades`. */
-  passed: 0.2, near: 0.3, soft: 0.35, fades: 0.9,
+  passed: 0.2, near: 0.3, soft: 0.35, fades: 0.9, /** So many times as far, and no light comes any more (there it is under half a hundredth, and goes out over two more of them). */ ends: 8,
   /** So far apart on the screen (cells) galaxies begin to be told apart, and over so much more they are wholly so; and so much of a thread's glow is its galaxies', and goes over to the dots. */
   apart: 1.2, over: 2.2, theirs: 0.5,
   /** A galaxy's dot: how bright the least is, and how much by its greatness. */
@@ -51,23 +51,33 @@ export function mixed(a: number, b: number): number {
   v = Math.imul(v ^ (v >>> 13), 0xc2b2ae35);
   return (v ^ (v >>> 16)) >>> 0;
 }
+/** WHERE IN THE LATTICE a dot began, and a piece lies: one whole number, ten bits for each of its three ways, so that a cloth up to sixteen times as fine as the widest one has room in it. */
+export const packed = (x: number, y: number, z: number): number => x | (y << 10) | (z << 20);
+export const partOf = (place: number, c: number): number => (place >>> (c * 10)) & 1023;
 /** A piece's own number: its place in the lattice, and its universe's. */
 export const keyOf = (x: number, y: number, z: number, n: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(n, 0x5bd1e995)) >>> 0;
 /**
  * WHERE A THREAD'S POINTS LIE ALONG IT, of 2 ** 24: evenly, 2 ** `level` of them, and as one comes nearer the next ones halfway between, all coming in together by a fraction. None ever moves: who is there at one level is there at every finer one. So they lie in order, and
- * the card can leave out the stretches nobody sees. `begins`: the thread's own number in this piece; `i`: under 2 ** level those that are there, from there on the ones that come in.
+ * the card can leave out the stretches nobody sees. `shift`: the whole row moved on by this share of a step, for a picture that is gathered from several (`GrainAsk.shift`). `begins`: the thread's own number in this piece; `i`: under 2 ** level those that are there, from there on the ones that come in.
  */
 export const levelOfRow = (many: number): number => 31 - Math.clz32(Math.max(1, Math.floor(many)));
-export function alongOf(begins: number, i: number, level: number): number {
+export function alongOf(begins: number, i: number, level: number, shift = 0): number {
   const step = 24 - level;
   const comes = i >>> level;
-  return (((i & ((1 << level) - 1)) << step) | (((begins >>> 8) + (comes > 0 ? 1 << (step - 1) : 0)) & ((1 << step) - 1))) >>> 0;
+  return (((i & ((1 << level) - 1)) << step) | (((begins >>> 8) + (comes > 0 ? 1 << (step - 1) : 0) + Math.floor(shift * 2 ** step)) & ((1 << step) - 1))) >>> 0;
 }
 /** What is asked of `mixed`. For a piece: 3 whether a part of a galaxy is one; from 16 on, eight to a galaxy: three places, how great, how old, and three more (`whole-lives.ts`). For a column of them and a thread of it: its number, its two places in the column,
  * its greatness. For a piece and a way and a thread: where its row begins. And for a point of it, by its place along: where it lies while there is no thread; from `long` on, how far the dark draws it long. */
 export const ASKS = { part: 3, galaxies: 16, each: 8, rank: 100, across: 1000, along: 3000, like: 7000, luck: 500, /** (beyond every place along a thread) */ long: 0x1000000 } as const;
-/** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (255: no piece is there.) */
-export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 255 : x, way === 1 ? 255 : y, way === 2 ? 255 : z, n + way);
+/** The number of a piece's column along one of the three ways: the same for every piece in it, so a thread runs on. (1023: no piece is there.) */
+export const columnOf = (x: number, y: number, z: number, n: number, way: number): number => keyOf(way === 0 ? 1023 : x, way === 1 ? 1023 : y, way === 2 ? 1023 : z, n + way);
+/** A PICTURE AT REST is gathered from several, each with other points of the same rows: how far they are moved on in the n-th, a share of their step. Evenly however many there are: 0, a half, a quarter, three quarters, an eighth ... */
+export const SHIFTS = 64;
+export function shiftOf(n: number): number {
+  let shift = 0;
+  for (let rest = n % SHIFTS, by = 0.5; rest > 0; rest >>= 1, by /= 2) shift += (rest & 1) * by;
+  return shift;
+}
 /** Of 2 ** 32, a share that both can count with exactly. */
 export const shareOf = (v: number): number => (v >>> 8) / 16777216;
 
@@ -88,7 +98,7 @@ export function sheetShare(inside: number, maps: number): number {
 export function comesFrom(away: number, far: number): number {
   const t = away / far;
   if (t < LAW.passed) return 0;
-  return ease((t - LAW.near) / LAW.soft) * (t > 1 ? Math.exp(-(t - 1) / LAW.fades) : 1);
+  return ease((t - LAW.near) / LAW.soft) * (t > 1 ? Math.exp(-(t - 1) / LAW.fades) * ease((LAW.ends - t) / 2) : 1);
 }
 /** What is further than this before or behind the map's sheet is there too: all of it. */
 export const ALL = 1.4;

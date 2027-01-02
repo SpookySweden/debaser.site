@@ -242,7 +242,7 @@ claim('road', () => {
   }
   // A thread before and a knot behind it under one pointer: the knot has the most light, and its depth is found.
   const side = 32, gap = 2 / side, home = [], places = [], thick = [], random = dice(5);
-  const put = (x, y, z, b) => { const at = [x, y, z], own = at.map((v) => Math.max(0, Math.min(side - 1, Math.round((v + 1) / gap - 0.25)))); home.push(own[0] | (own[1] << 8) | (own[2] << 16)); places.push(at.map((v, c) => Math.round((v - ((own[c] + 0.25) * gap - 1)) * 1024))); thick.push(b); };
+  const put = (x, y, z, b) => { const at = [x, y, z], own = at.map((v) => Math.max(0, Math.min(side - 1, Math.round((v + 1) / gap - 0.25)))); home.push(own[0] | (own[1] << 10) | (own[2] << 20)); places.push(at.map((v, c) => Math.round((v - ((own[c] + 0.25) * gap - 1)) * 1024))); thick.push(b); };
   for (let i = 0; i < 4000; i += 1) put(random() * 1.2 - 0.6, 0.1 + random() * 0.01, -0.35, 70);
   for (let i = 0; i < 4000; i += 1) put(0.1 + random() * 0.02, 0.1 + random() * 0.02, 0.3 + random() * 0.02, 130);
   const count = home.length, dots = new Uint32Array(count * 2 * P.MOMENTS);
@@ -310,7 +310,7 @@ claim('into', () => {
   const s = atMap(), { cosmos } = s.state, M = e.lib('cyclical/whole-matter.ts'), R = e.lib('cyclical/whole-road.ts'), SV = e.lib('cyclical/survey.ts'), its = cosmos.cycle;
   // (A card that draws nothing, and keeps what it was asked for last.)
   let asked = null;
-  const card = { lost: false, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
+  const card = { lost: false, ms: () => 0, put() {}, size() {}, dispose() {}, draw: (ask) => { asked = ask; }, picture: () => ({ then: () => ({ catch: () => ({ finally: (then) => then() }) }) }) };
   Object.assign(s.out, { drawer: { state: 'card', why: '', card, matter: null, at: 0, of: '', sheet: null } });
   Object.assign(s.out.bodies, { here: null, cloth: M.matterOf(boxOf(128, 0, cosmos.n)), wants: 'cloth', asked: cosmos.n });
   roll(s, 'wheel-out', 9);

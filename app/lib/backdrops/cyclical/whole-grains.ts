@@ -1,7 +1,7 @@
 import { BELTS } from './one-dark';
 import { EATS, lightIn, longIn, nearOf } from './whole-dark';
 import { dotOver, SCALE } from './whole-ink';
-import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
+import { ALL, alongOf, ASKS, bendOf, columnOf, comesFrom, deepOf, ease, galaxiesIn, inLayer, keyOf, LAW, levelOfRow, massOf, mixed, partOf, pointsOf, roomFor, rowOf, shareOf, sheetShare, TABLES, tablesOf, toldAt, type GrainEye } from './whole-laws';
 import type { Matter } from './whole-matter';
 import { tonePlain, type Sheet } from './whole-paint';
 import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
@@ -10,7 +10,7 @@ import { MOMENTS, momentOf, thereOf, thickOf } from './whole-points';
  * THE WHOLE ROAD, drawn by the processor straight from its laws (`whole-laws.ts`): what the card's drawing (`whole-card.ts`) is held against, cell by cell, and written in the same order as its code. One picture takes it a second or so; it is
  * for stills and checks, and for the day a computer without a card needs the near stages too.
  */
-export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
+export type GrainAsk = { /** The growth of this moment (`Table.grow`). */ grown: number; eye: GrainEye; w: number; h: number; /** How strongly the universe burns, and what it has left (`inksAt`). */ lit: number; left: number; ground: readonly number[]; /** More or fewer points. */ fine?: number; /** Other points of the same rows, for a picture gathered from several (`shiftOf`): each row moved on by this share of a step. */ shift?: number; /** Of so many pictures before it, from the same place, this one is to hold the mean (the card's: `WholeCard`; none told: none). */ kept?: number; /** Without its galaxies as dots (a bench). */ noDots?: boolean;
   /** How far before and behind the map's sheet matter shows, map widths (none said, or `ALL` and over: all of it). */ layer?: number;
   /** How much there is of the web at all, 0 to 1 (none said: all). */ light?: number;
   /** So many times its own light it is shown with (`gainAt`; none said: once): what was gathered, before it becomes ink. */ gain?: number;
@@ -45,7 +45,7 @@ export function eyeDots({ count, home, dots, gap, step, grow }: Matter, grown: n
     const b = a + count * 2;
     const begun = home[i];
     const way = (one: number, two: number, c: number): number => {
-      const from = (((begun >>> (c * 8)) & 255) + 0.25) * gap - 1 - at[c];
+      const from = (partOf(begun, c) + 0.25) * gap - 1 - at[c];
       return from - BOX * Math.round(from / BOX) + (one + (two - one) * f) * step;
     };
     const x = way(low(dots[a]), low(dots[b]), 0);
@@ -63,7 +63,7 @@ export function eyeDots({ count, home, dots, gap, step, grow }: Matter, grown: n
 }
 
 export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
-  const { w, h, eye: { far, per, at, cosTurn, sinTurn, cosTip, sinTip }, fine = 1, layer = ALL, light = 1 } = ask;
+  const { w, h, eye: { far, per, at, cosTurn, sinTurn, cosTip, sinTip }, fine = 1, layer = ALL, light = 1, shift = 0 } = ask;
   const { n, side, gap, which, pieces } = matter;
   const now = eyeDots(matter, ask.grown, ask.eye);
   const sums = new Uint32Array(w * h * 4);
@@ -126,7 +126,7 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
   /** (Its galaxies grow old with it: red and dim when next to nothing is left to burn.) */
   const late = ease((0.34 - ask.left) / 0.29);
   for (const piece of pieces) {
-    const [X, Y, Z] = [piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255];
+    const [X, Y, Z] = [partOf(piece, 0), partOf(piece, 1), partOf(piece, 2)];
     for (let c = 0; c < 8; c += 1) {
       const from = which[corner(X, Y, Z, c)] * 5;
       for (let j = 0; j < 5; j += 1) own[c * 5 + j] = now[from + j];
@@ -174,14 +174,14 @@ export function layGrains(matter: Matter, ask: GrainAsk): GrainCells {
         const ends = [1, 2].map((j) => [0, 1, 2].map((k) => now[four[j * 4] + k] * (1 - p) * (1 - r) + now[four[j * 4 + 1] + k] * p * (1 - r) + now[four[j * 4 + 2] + k] * (1 - p) * r + now[four[j * 4 + 3] + k] * p * r));
         const many = rowOf(few, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]) * g0, told);
         const begins = mixed(mine, ASKS.luck + s);
-        const luck = shareOf(begins);
+        const luck = shareOf((begins + shift * 4294967296) >>> 0);
         const each = (mass * there) / 3 / (many < 1 ? 0.85 * many : many);
         const great = Math.max(0.15, 1 + LAW.ranks * told * TABLE[TABLES.like + (mixed(column, ASKS.like + s) >>> 24)]);
         const level = levelOfRow(many);
         for (let i = 0; i < (many < 1 ? 1 : 2 << level); i += 1) {
           const part = many < 1 ? Math.min(1, (many - luck) / (0.3 * many)) : i < 1 << level ? 1 : many / (1 << level) - 1;
           if (part <= 0) break;
-          const along = alongOf(begins, i, level);
+          const along = alongOf(begins, i, level, shift);
           const bends = bendOf(along / 16777216, told);
           const lies = (u: number, v: number): void => {
             const by = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];

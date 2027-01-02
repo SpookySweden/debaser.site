@@ -1,5 +1,6 @@
 import { BUFFER, device, TEXTURE, type GpuBuffer, type GpuCanvas, type GpuDevice, type GpuPass, type GpuPipeline } from './cloth-compute';
 import { BELTS } from './one-dark';
+import { BUNCH, bunchesSeen } from './whole-blocks';
 import { EATS } from './whole-dark';
 import { betweenOf, GONE, type GrainAsk } from './whole-grains';
 import { BAYER, DOTS, DOUBLINGS, FINE, inksAt, LEVELS, LITS, NEARS, SCALE, shadesAt, STEP, WARM } from './whole-ink';
@@ -17,7 +18,7 @@ const AT = TABLES.size + 257 * NEARS;
 const T = { ink: TABLES.size, levels: AT, shades: AT + LEVELS.length, all: AT + LEVELS.length + SCALE.tones + 1 };
 /** A thread with no more points in a piece than this lays them at once; the others go on the list, for which there is this much room. */
 const ATONCE = 6;
-const LIST = 1 << 20;
+const LIST = 1 << 21;
 /** Points to a place on the list, and places that are laid together: a card works sixty-four at a time, and a thread seldom has so many in one piece. Sixteen dots to a thread as well, so that the sixty-four fetch them together. */
 const PART = 16;
 const TOGETHER = 64 / PART;
@@ -28,10 +29,10 @@ export const CELL = 12;
 /** So many middles of the one dark at most. */
 const MIDDLES = 8;
 /** The words of `U`, in bytes. */
-const WORDS = 144 + MIDDLES * 16;
+const WORDS = 160 + MIDDLES * 16;
 
 const HEAD = `
-struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, gain: f32, faces: f32, reach: f32, band: f32, darks: u32, spare: u32, mids: array<vec4f, ${MIDDLES}> };
+struct U { at: vec3f, far: f32, turn: vec4f, size: vec2f, scale: f32, f: f32, gap: f32, step: f32, mass: f32, fine: f32, count: u32, side: u32, k: u32, n: u32, ground: vec3f, dots: f32, layer: f32, light: f32, zAt: f32, maps: f32, sheets: u32, late: f32, gain: f32, faces: f32, reach: f32, band: f32, darks: u32, kept: f32, shift: f32, spare0: f32, spare1: f32, spare2: f32, mids: array<vec4f, ${MIDDLES}> };
 @group(0) @binding(0) var<uniform> u: U;
 fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn ease(x: f32) -> f32 { let t = clamp01(x); return t * t * (3.0 - 2.0 * t); }
@@ -47,7 +48,7 @@ fn hi(v: u32) -> f32 { return f32(i32(v) >> 16u); }
 @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= u.count) { return; }
   let a = dots[u.k * u.count + i]; let b = dots[(u.k + 1u) * u.count + i]; let h = home[i];
-  let from0 = (vec3f(f32(h & 255u), f32((h >> 8u) & 255u), f32((h >> 16u) & 255u)) + 0.25) * u.gap - 1.0 - u.at; let began = from0 - 2.0 * floor(from0 * 0.5 + 0.5);
+  let from0 = (vec3f(f32(h & 1023u), f32((h >> 10u) & 1023u), f32((h >> 20u) & 1023u)) + 0.25) * u.gap - 1.0 - u.at; let began = from0 - 2.0 * floor(from0 * 0.5 + 0.5);
   let p = began + mix(vec3f(lo(a.x), hi(a.x), lo(a.y)), vec3f(lo(b.x), hi(b.x), lo(b.y)), u.f) * u.step;
   let Z = p.z * u.turn.x - p.x * u.turn.y; let ta = f32((a.y >> 16u) & 255u); let tb = f32((b.y >> 16u) & 255u);
   let e = vec3f(p.x * u.turn.x + p.z * u.turn.y, p.y * u.turn.z - Z * u.turn.w, u.far + Z * u.turn.z + p.y * u.turn.w);
@@ -64,7 +65,7 @@ const LAYS = (kept: string, many: number) => `${HEAD}
 var<${kept}> D: array<vec3f, ${16 * many}>; var<${kept}> E: array<vec2f, ${16 * many}>; /* (where this one's sixteen begin) */ var<private> b0: u32;
 struct Thread { mine: u32, begins: u32, s: u32, rank: f32, p: f32, r: f32, told: f32, many: f32, luck: f32, each: f32, great: f32 };
 fn keyOf(c: vec3u, n: u32) -> u32 { return (c.x * 73856093u) ^ (c.y * 19349663u) ^ (c.z * 83492791u) ^ (n * 0x5bd1e995u); }
-fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 255u, (piece >> 8u) & 255u, (piece >> 16u) & 255u); }
+fn cornerOf(piece: u32) -> vec3u { return vec3u(piece & 1023u, (piece >> 10u) & 1023u, (piece >> 20u) & 1023u); }
 fn axis(way: u32) -> vec3i { return vec3i(select(0, 1, way == 0u), select(0, 1, way == 1u), select(0, 1, way == 2u)); }
 /* (the box closes on itself) */
 fn slotAt(v: vec3i) -> u32 { let s = i32(u.side); let w = (v + s) % s; return which[u32((w.z * s + w.y) * s + w.x)]; }
@@ -84,14 +85,14 @@ fn toldAt(g: f32) -> f32 { return ease((log2(g * u.gap) - ${f(LAW.told)}) / ${f(
 fn roomFor(thick: u32, g: f32, away: f32, drawn: f32) -> f32 { return g * u.gap * u.gap * clamp(drawn, 0.3, 3.0) / (${f(3 * LAW.stand)} * away * T[${TABLES.root}u + thick]); }
 fn pointsOf(long: f32, g: f32, away: f32) -> f32 { return clamp(${f(LAW.fine)} * u.fine * pow(long * g, ${f(LAW.bend)}) * (u.gap / away), ${f(LAW.least)}, ${f(LAW.most)}); }
 fn rankOf(column: u32, s: u32) -> f32 { return f32(s) + share(mixed(column, ${ASKS.rank}u + s)); }
-fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(255u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
+fn columnOf(piece: u32, way: u32) -> u32 { return keyOf(select(cornerOf(piece), vec3u(1023u), vec3<bool>(way == 0u, way == 1u, way == 2u)), u.n + way); }
 /* what a thread is in this piece, from the eight of its dots that are the piece's own corners */
 fn threadOf(piece: u32, way: u32, s: u32) -> Thread {
   let o = D[b0 + 4u]; let z = D[b0 + 11u]; let long = max(max(distance(D[b0 + 8u], o), distance(D[b0 + 5u], o)), max(distance(D[b0 + 6u], o), distance(z, o))); let away = max((o.z + z.z) * 0.5, ${f(LAW.passed)} * u.far); let g = u.scale / away;
   let column = columnOf(piece, way); let mine = keyOf(cornerOf(piece), u.n + way); let p = share(mixed(column, ${ASKS.across}u + s)); let r = share(mixed(column, ${ASKS.along}u + s)); let told = toldAt(g); let few = pointsOf(long, g, away) / 3.0;
   let run = distance(mix(mix(D[b0 + 8u], D[b0 + 9u], p), mix(D[b0 + 10u], D[b0 + 11u], p), r), mix(mix(D[b0 + 4u], D[b0 + 5u], p), mix(D[b0 + 6u], D[b0 + 7u], p), r)) * g;
   let many = clamp(few + (max(1.0, run / ${f(LAW.step)}) - few) * told, 0.02, ${f(LAW.row)}); let begins = mixed(mine, ${ASKS.luck}u + s);
-  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins), u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
+  return Thread(mine, begins, s, rankOf(column, s), p, r, told, many, share(begins + u32(u.shift * 64.0) * 67108864u), u.mass * hereOf(piece) / 255.0 / 3.0 / select(many, 0.85 * many, many < 1.0), max(0.15, 1.0 + ${f(LAW.ranks)} * told * T[${TABLES.like}u + (mixed(column, ${ASKS.like}u + s) >> 24u)]));
 }
 /* how much of a thing there is in the layer about the map's sheet */
 fn inLayer(q: vec3f) -> f32 { if (u.layer >= ${f(ALL)}) { return 1.0; } let z = u.zAt + ((q.z - u.far) * u.turn.z - q.y * u.turn.w) * u.turn.x + q.x * u.turn.y; return max(0.0, 1.0 - abs(z) / u.layer); }
@@ -105,7 +106,7 @@ fn darkened(q: ptr<function, vec3f>, luck: f32) -> f32 {
   let pp = dot(*q, *q); for (var m = 0u; m < u.darks; m++) { let c = u.mids[m].xyz; let pc = dot(*q, c); if (pc > 0.0 && pc < pp && dot(c, c) - pc * pc / pp < u.reach * u.reach) { return ${f(GONE)}; } }
   return max(${f(BELTS.gold)}, 1.0 - gap / u.band);
 }
-fn comes(q: vec3f) -> f32 { let t = q.z / u.far; if (t < ${f(LAW.passed)}) { return 0.0; } return inLayer(q) * ease((t - ${f(LAW.near)}) / ${f(LAW.soft)}) * select(1.0, exp(-(t - 1.0) / ${f(LAW.fades)}), t > 1.0); }
+fn comes(q: vec3f) -> f32 { let t = q.z / u.far; if (t < ${f(LAW.passed)}) { return 0.0; } return inLayer(q) * ease((t - ${f(LAW.near)}) / ${f(LAW.soft)}) * select(1.0, exp(-(t - 1.0) / ${f(LAW.fades)}) * ease((${f(LAW.ends)} - t) * 0.5), t > 1.0); }
 fn clear(thick: u32, g: f32, away: f32) -> f32 { return ease((g * T[${TABLES.gap}u + thick] / sqrt(away) - ${f(LAW.apart)}) / ${f(LAW.over)}); }
 /* the cell a place falls in, or none */
 fn cellOf(q: vec3f, g: f32) -> i32 { let at = u.size * 0.5 + q.xy * g; if (at.x < 0.0 || at.y < 0.0 || at.x >= u.size.x || at.y >= u.size.y) { return -1; } return (i32(at.y) * i32(u.size.x) + i32(at.x)) * ${CELL}; }
@@ -115,7 +116,7 @@ fn holds(bends: vec4f, a: vec2f) -> vec2f { var q = vec2f(0.0); for (var j = 0u;
 fn levelOf(h: Thread) -> u32 { return 31u - countLeadingZeros(max(1u, u32(h.many))); }
 fn point(h: Thread, i: u32) {
   let level = levelOf(h); let few = h.many < 1.0; let part = select(select(h.many / f32(1u << level) - 1.0, 1.0, i < (1u << level)), min(1.0, (h.many - h.luck) / (0.3 * h.many)), few); if (part <= 0.0) { return; }
-  let fine = 24u - level; let along = ((i & ((1u << level) - 1u)) << fine) | (((h.begins >> 8u) + select(0u, 1u << (fine - 1u), (i >> level) > 0u)) & ((1u << fine) - 1u)); let x = f32(along) / 16777216.0; let x2 = x * x; let x3 = x2 * x; let bends = mix(vec4f(0.0, 1.0 - x, x, 0.0), vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5, h.told);
+  let fine = 24u - level; let along = ((i & ((1u << level) - 1u)) << fine) | (((h.begins >> 8u) + select(0u, 1u << (fine - 1u), (i >> level) > 0u) + u32(u.shift * f32(1u << fine))) & ((1u << fine) - 1u)); let x = f32(along) / 16777216.0; let x2 = x * x; let x3 = x2 * x; let bends = mix(vec4f(0.0, 1.0 - x, x, 0.0), vec4f(-x3 + 2.0 * x2 - x, 3.0 * x3 - 5.0 * x2 + 2.0, -3.0 * x3 + 4.0 * x2 + x, x3 - x2) * 0.5, h.told);
   let goes = mix(vec4f(0.0, -1.0, 1.0, 0.0), vec4f(-3.0 * x2 + 4.0 * x - 1.0, 9.0 * x2 - 10.0 * x, -9.0 * x2 + 8.0 * x + 1.0, 3.0 * x2 - 2.0 * x) * 0.5, h.told);
   var a = vec2f(h.p, h.r); var w = holds(bends, a); let drawn = length(lies(goes, a)) / u.gap; let own = u32(w.x); let tight = T[${TABLES.tight}u + own];
   if (tight < 1.0) { let spot = mixed(h.begins, along); a = a * tight + vec2f(share(spot), share(mixed(spot, 1u))) * (1.0 - tight); w = holds(bends, a); }
@@ -131,6 +132,8 @@ fn point(h: Thread, i: u32) {
 const DEAL = `${LAYS('private', 1)}
 @group(0) @binding(6) var<storage, read_write> list: array<vec2u>;
 @group(0) @binding(7) var<storage, read_write> listed: array<atomic<u32>, 4>;
+/* the bunches of pieces that may be in the window (whole-blocks.ts) */
+@group(0) @binding(8) var<storage, read> bunches: array<u32>;
 /* the piece's own eight corners: x, y, z by the three bits */
 var<private> P: array<vec3f, 8>; var<private> Q: array<vec2f, 8>;
 fn place(s: vec3f) -> vec3f { return mix(mix(mix(P[0], P[1], s.x), mix(P[2], P[3], s.x), s.y), mix(mix(P[4], P[5], s.x), mix(P[6], P[7], s.x), s.y), s.z); }
@@ -168,23 +171,23 @@ fn listed_(id: u32, way: u32, s: u32, from0: u32, n: u32) {
   atomicAdd(&listed[1], n); let parts = (n + ${PART - 1}u) / ${PART}u; let first = atomicAdd(&listed[0], parts);
   for (var i = 0u; i < parts; i++) { if (first + i < ${LIST}u) { list[first + i] = vec2u(id | (way << 21u) | (s << 23u), (from0 + i * ${PART}u) | (min(${PART}u, n - i * ${PART}u) << 16u)); } }
 }
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= arrayLength(&pieces)) { return; } let piece = pieces[id.x]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) bunch: vec3u, @builtin(local_invocation_index) own: u32) {
+  let its = bunches[bunch.x / ${BUNCH / 64}u] * ${BUNCH}u + (bunch.x % ${BUNCH / 64}u) * 64u + own; if (its >= arrayLength(&pieces)) { return; } let piece = pieces[its]; let here = hereOf(piece); if (here <= 5.0) { return; } let corner = vec3i(cornerOf(piece)); var thin = 255.0;
   for (var c = 0u; c < 8u; c++) { let d = now[slotAt(corner + vec3i(i32(c & 1u), i32((c >> 1u) & 1u), i32(c >> 2u)))]; P[c] = placeOf(d); Q[c] = whatOf(d); thin = min(thin, Q[c].x); }
   let long = max(max(distance(P[1], P[0]), distance(P[2], P[0])), max(distance(P[4], P[0]), distance(P[7], P[0]))); let middle = (P[0].z + P[7].z) * 0.5; let nearest = ${f(LAW.passed)} * u.far; if (long > ${f(LAW.torn)} || middle + long < nearest) { return; }
   let close = max(middle - long, nearest); let wide = long * u.scale / close; let g = u.scale / max(middle, nearest); let at = u.size * 0.5 + (P[0].xy + P[7].xy) * 0.5 * g;
   if (at.x < -wide || at.y < -wide || at.x > u.size.x + wide || at.y > u.size.y + wide) { return; }
   let most = roomFor(u32(thin), u.scale / close, close, 3.0); let wholly = toldAt(u.scale / close) >= 1.0; let many = min(${f(LAW.threads)}, max(1.0, most));
   for (var way = 0u; way < 3u; way++) {
-    for (var c = 0u; c < 8u; c++) { let its = ((c >> 2u) << way) | ((c & 1u) << ((way + 1u) % 3u)) | (((c >> 1u) & 1u) << ((way + 2u) % 3u)); D[4u + c] = P[its]; E[4u + c] = Q[its]; }
+    for (var c = 0u; c < 8u; c++) { let j = ((c >> 2u) << way) | ((c & 1u) << ((way + 1u) % 3u)) | (((c >> 1u) & 1u) << ((way + 2u) % 3u)); D[4u + c] = P[j]; E[4u + c] = Q[j]; }
     let column = columnOf(piece, way); var fetched = false;
     for (var s = 0u; f32(s) < many; s++) {
       if (wholly && most < rankOf(column, s)) { break; } let h = threadOf(piece, way, s); if (h.many < 1.0 && h.many <= h.luck) { continue; }
       let level = levelOf(h); let more = h.many > f32(1u << level); let n = select(1u << level, select(1u << level, 2u << level, more), h.many >= 1.0); if (!fetched && h.told > 0.0) { fetched = true; for (var k = 0u; k < 4u; k++) { sixteen(piece, way, k); sixteen(piece, way, 12u + k); } }
       if (n <= ${ATONCE}u) { atomicAdd(&listed[1], n); for (var i = 0u; i < n; i++) { point(h, i); } continue; }
-      if (!wholly || level < ${Math.log2(STRETCHES)}u) { listed_(id.x, way, s, 0u, n); continue; }
+      if (!wholly || level < ${Math.log2(STRETCHES)}u) { listed_(its, way, s, 0u, n); continue; }
       let seen = seenOf(h); let size = (1u << level) / ${STRETCHES}u; var k = 0u;
-      while (k < ${STRETCHES}u) { if ((seen & (1u << k)) == 0u) { k++; continue; } var e = k; while (e < ${STRETCHES}u && (seen & (1u << e)) != 0u) { e++; } listed_(id.x, way, s, k * size, (e - k) * size); if (more) { listed_(id.x, way, s, (1u << level) + k * size, (e - k) * size); } k = e; }
+      while (k < ${STRETCHES}u) { if ((seen & (1u << k)) == 0u) { k++; continue; } var e = k; while (e < ${STRETCHES}u && (seen & (1u << e)) != 0u) { e++; } listed_(its, way, s, k * size, (e - k) * size); if (more) { listed_(its, way, s, (1u << level) + k * size, (e - k) * size); } k = e; }
     }
   }
   /* (a whole piece none of whose galaxies can stand clear: not asked one by one) */
@@ -213,19 +216,26 @@ const SHEET = `${HEAD}
   let o = (u32(at.y) * u32(u.size.x) + u32(at.x)) * ${CELL}u + 8u; let ink = u32(d.w);
   for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[o + c], u32(f32((ink >> (c * 8u)) & 255u) * l * ${f(LAW.wholeDots)} + 0.5)); } atomicAdd(&cells[o + 3u], u32(l * ${f(LAW.covers)} + 0.5));
 }`;
+/** What the cells have gathered of light, goes into what is kept of them: the mean of this picture and of `kept` before it, all of one place. With none before it that is the picture itself. */
+const STAY = `${HEAD}
+@group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read_write> held: array<vec4f>;
+@compute @workgroup_size(256) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= arrayLength(&held)) { return; } let o = i * ${CELL}u; let new4 = vec4f(f32(cells[o]), f32(cells[o + 1u]), f32(cells[o + 2u]), f32(cells[o + 3u]));
+  if (u.kept < 1.0) { held[i] = new4; } else { held[i] += (new4 - held[i]) / (u.kept + 1.0); }
+}`;
 /** `inkOf` and `dotOver` of `whole-ink.ts`, line for line: from equal sums the same colours. */
 const INK = `${HEAD}
-@group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read> T: array<f32>; @group(0) @binding(3) var<storage, read_write> shown: array<u32>;
+@group(0) @binding(1) var<storage, read> cells: array<u32>; @group(0) @binding(2) var<storage, read> T: array<f32>; @group(0) @binding(3) var<storage, read_write> shown: array<u32>; @group(0) @binding(4) var<storage, read> held: array<vec4f>;
 const BAYER = array<i32, 16>(${[...BAYER].join(', ')});
 fn level(v: f32) -> u32 { return ${T.levels}u + 4u * u32(clamp((bitcast<i32>(v) >> 18u) - ${127 * STEP}, 0, ${STEP * DOUBLINGS - 1})); }
-fn byteOf(sum: u32, units: f32) -> i32 { return i32(min(255.0, f32(sum) * 256.0 / units) + 0.5); }
+fn byteOf(sum: f32, units: f32) -> i32 { return i32(min(255.0, sum * 256.0 / units) + 0.5); }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
-  let w = vec2i(u.size); let p = vec2i(id.xy); if (p.x >= w.x || p.y >= w.y) { return; } let n = p.y * w.x + p.x; let o = n * ${CELL}; let l = cells[o]; let ground = vec3u(u.ground); var c = ground;
-  if (l > 0u) {
-    /* (broken numbers: of 25 heavy cells the sum can be over 32 bits) */ var s = 0.0; for (var y = max(p.y - 2, 0); y <= min(p.y + 2, w.y - 1); y++) { for (var x = max(p.x - 2, 0); x <= min(p.x + 2, w.x - 1); x++) { s += f32(cells[(y * w.x + x) * ${CELL}]); } }
-    let units = f32(l); let own = level(units * u.gain); let about = level(s * 0.04 * u.gain); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
+  let w = vec2i(u.size); let p = vec2i(id.xy); if (p.x >= w.x || p.y >= w.y) { return; } let n = p.y * w.x + p.x; let o = n * ${CELL}; let own4 = held[n]; let ground = vec3u(u.ground); var c = ground;
+  if (own4.x > 0.0) {
+    /* (broken numbers: of 25 heavy cells the sum can be over 32 bits) */ var s = 0.0; for (var y = max(p.y - 2, 0); y <= min(p.y + 2, w.y - 1); y++) { for (var x = max(p.x - 2, 0); x <= min(p.x + 2, w.x - 1); x++) { s += held[y * w.x + x].x; } }
+    let units = own4.x; let own = level(units * u.gain); let about = level(s * 0.04 * u.gain); let fine = clamp(((i32(T[own]) - i32(T[about])) * ${FINE}) >> 2u, 0, 4096);
     let part = min(4096, i32(T[own + 1u]) + ((i32(T[own + 2u]) * fine) >> 12u)); var B = BAYER; let shade = u32(T[${T.shades}u + u32(min(${SCALE.tones}, (part * ${SCALE.tones} + B[(p.y & 3) * 4 + (p.x & 3)]) >> 12u))]);
-    let near = (byteOf(cells[o + 3], units) * ${NEARS - 1} + 127) / 255; let step = clamp((i32(T[own + 3u]) + ((${WARM.heat} * byteOf(cells[o + 1], units)) >> 8u) - ((${WARM.cold} * byteOf(cells[o + 2], units)) >> 8u) + 32) >> 6u, 0, 256);
+    let near = (byteOf(own4.w, units) * ${NEARS - 1} + 127) / 255; let step = clamp((i32(T[own + 3u]) + ((${WARM.heat} * byteOf(own4.y, units)) >> 8u) - ((${WARM.cold} * byteOf(own4.z, units)) >> 8u) + 32) >> 6u, 0, 256);
     let ink = u32(T[${T.ink}u + u32(near * 257 + step)]); let own3 = (vec3u(ink & 255u, (ink >> 8u) & 255u, (ink >> 16u) & 255u) * shade) >> vec3u(8u); let bare = (255u - max(max(own3.x, own3.y), own3.z)) * 257u;
     c = own3 + ((ground * bare + 32896u) >> vec3u(16u));
   }
@@ -240,18 +250,24 @@ const SHOW = `${HEAD}
 @vertex fn v(@builtin(vertex_index) k: u32) -> @builtin(position) vec4f { return vec4f(vec2f(f32(k & 1u), f32(k >> 1u)) * 4.0 - 1.0, 0.0, 1.0); }
 @fragment fn f(@builtin(position) at: vec4f) -> @location(0) vec4f { return unpack4x8unorm(shown[u32(at.y) * u32(u.size.x) + u32(at.x)]); }`;
 
-const PASSES = ['eye', 'deal', 'room', 'lay', 'sheet', 'ink'] as const;
+const PASSES = ['eye', 'deal', 'room', 'lay', 'sheet', 'stay', 'ink'] as const;
 type Name = (typeof PASSES)[number];
-type Sized = { w: number; h: number; cells: GpuBuffer; shown: GpuBuffer };
+type Sized = { w: number; h: number; cells: GpuBuffer; held: GpuBuffer; shown: GpuBuffer };
 
 export class WholeCard {
   /** What each part of the last picture took the card, in ms, where the browser tells and `timed` asks. */
   timed = false;
   took: [string, number][] = [];
+  /** How many bunches of pieces the last picture asked about (`whole-blocks.ts`). */
+  bunches = 0;
+  /** And how many points it laid, and how full its list was: over 1, and a part of the web is missing. */
+  points = 0;
+  full = 0;
+  private away = 0;
   private gone = false;
   private paper: GpuCanvas | null = null;
   private canvas: OffscreenCanvas | HTMLCanvasElement | null = null;
-  private matter: { its: Matter; home: GpuBuffer; dots: GpuBuffer; pieces: GpuBuffer; which: GpuBuffer; now: GpuBuffer } | null = null;
+  private matter: { its: Matter; home: GpuBuffer; dots: GpuBuffer; pieces: GpuBuffer; which: GpuBuffer; now: GpuBuffer; bunches: GpuBuffer; list: Uint32Array<ArrayBuffer> } | null = null;
   private sized: Sized | null = null;
   /** The map's own dots as they lie at the card, and room for how many. */
   private sheet: { of: Sheet | null; off: string; room: number; at: GpuBuffer };
@@ -271,8 +287,8 @@ export class WholeCard {
     const mod = (label: string, code: string) => on.createShaderModule({ label, code });
     const sum = (label: string, code: string) => on.createComputePipelineAsync({ label, layout: 'auto', compute: { module: mod(label, code) } });
     const show = mod('show', SHOW);
-    const [eye, deal, room, lay, sheet, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('sheet', SHEET), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
-    return new WholeCard(on, { eye, deal, room, lay, sheet, ink, show: shows }, clock);
+    const [eye, deal, room, lay, sheet, stay, ink, shows] = await Promise.all([sum('eye', EYE), sum('deal', DEAL), sum('room', ROOM), sum('lay', LAY), sum('sheet', SHEET), sum('stay', STAY), sum('ink', INK), on.createRenderPipelineAsync({ label: 'show', layout: 'auto', vertex: { module: show }, fragment: { module: show, targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list' } })]);
+    return new WholeCard(on, { eye, deal, room, lay, sheet, stay, ink, show: shows }, clock);
   }
   private constructor(private readonly on: GpuDevice, private readonly lines: Record<Name | 'show', GpuPipeline>, clock: boolean) {
     const B = BUFFER;
@@ -288,6 +304,8 @@ export class WholeCard {
   }
   private buffer(size: number, usage: number): GpuBuffer { return this.on.createBuffer({ size: Math.max(16, Math.ceil(size / 4) * 4), usage }); }
   get lost(): boolean { return this.gone; }
+  /** What the last picture that is known of took the card, ms: by its own clock, or where it has none by how long it was away. 0: none yet. */
+  ms(): number { return this.queries === null ? this.away : this.took.reduce((sum, [, ms]) => sum + ms, 0); }
 
   /** From now on it draws onto this canvas. */
   onto(canvas: OffscreenCanvas | HTMLCanvasElement): void {
@@ -299,28 +317,29 @@ export class WholeCard {
   }
   /** Another universe's matter. */
   put(its: Matter): void {
-    for (const old of this.matter === null ? [] : [this.matter.home, this.matter.dots, this.matter.pieces, this.matter.which, this.matter.now]) old.destroy();
+    for (const old of this.matter === null ? [] : [this.matter.home, this.matter.dots, this.matter.pieces, this.matter.which, this.matter.now, this.matter.bunches]) old.destroy();
     const filled = (data: Uint32Array | Int32Array): GpuBuffer => {
       const to = this.buffer(data.byteLength, BUFFER.STORAGE | BUFFER.TO);
       this.on.queue.writeBuffer(to, 0, data);
       return to;
     };
-    this.matter = { its, home: filled(its.home), dots: filled(its.dots), pieces: filled(its.pieces), which: filled(its.which), now: this.buffer(its.count * 16, BUFFER.STORAGE) };
+    this.matter = { its, home: filled(its.home), dots: filled(its.dots), pieces: filled(its.pieces), which: filled(its.which), now: this.buffer(its.count * 16, BUFFER.STORAGE), bunches: this.buffer(Math.ceil(its.pieces.length / BUNCH) * 4, BUFFER.STORAGE | BUFFER.TO), list: new Uint32Array(Math.ceil(its.pieces.length / BUNCH)) };
     this.groups = null;
   }
   size(w: number, h: number): void {
     if (this.sized?.w === w && this.sized.h === h) return;
     this.sized?.cells.destroy();
+    this.sized?.held.destroy();
     this.sized?.shown.destroy();
     for (const cart of this.carts.splice(0)) cart.destroy();
-    this.sized = { w, h, cells: this.buffer(w * h * CELL * 4, BUFFER.STORAGE | BUFFER.TO), shown: this.buffer(w * h * 4, BUFFER.STORAGE | BUFFER.FROM) };
+    this.sized = { w, h, cells: this.buffer(w * h * CELL * 4, BUFFER.STORAGE | BUFFER.TO), held: this.buffer(w * h * 16, BUFFER.STORAGE), shown: this.buffer(w * h * 4, BUFFER.STORAGE | BUFFER.FROM) };
     this.groups = null;
     if (this.canvas !== null) Object.assign(this.canvas, { width: w, height: h });
   }
   private bind(s: Sized, m: NonNullable<WholeCard['matter']>): NonNullable<WholeCard['groups']> {
     const { u, tables, list, listed, much } = this.fixed;
     const group = (name: Name | 'show', ...what: GpuBuffer[]) => this.on.createBindGroup({ layout: this.lines[name].getBindGroupLayout(0), entries: what.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), sheet: group('sheet', u, this.sheet.at, s.cells), ink: group('ink', u, s.cells, tables, s.shown), show: group('show', u, s.shown) };
+    return { eye: group('eye', u, m.home, m.dots, m.now), deal: group('deal', u, m.pieces, m.which, m.now, tables, s.cells, list, listed, m.bunches), room: group('room', listed, much), lay: group('lay', u, m.pieces, m.which, m.now, tables, s.cells, list, listed), sheet: group('sheet', u, this.sheet.at, s.cells), stay: group('stay', u, s.cells, s.held), ink: group('ink', u, s.cells, tables, s.shown, s.held), show: group('show', u, s.shown) };
   }
 
   /** What the card has to know of this picture. */
@@ -343,10 +362,11 @@ export class WholeCard {
     new Float32Array(this.words, 116).set([ease((0.34 - ask.left) / 0.29), ask.gain ?? 1, ask.sheet?.faces ? 1 : 0, ask.dark?.r ?? 0, ask.dark?.band ?? 1]);
     const darks = (ask.dark?.at ?? []).slice(0, MIDDLES);
     new Uint32Array(this.words, 136).set([darks.length]);
+    new Float32Array(this.words, 140).set([ask.kept ?? 0, ask.shift ?? 0]);
     darks.forEach((p, i) => {
       const [x, y, z] = [0, 1, 2].map((c) => p[c] - at[c]);
       const Z = z * cosTurn - x * sinTurn;
-      new Float32Array(this.words, 144 + i * 16).set([x * cosTurn + z * sinTurn, y * cosTip - Z * sinTip, far + Z * cosTip + y * sinTip]);
+      new Float32Array(this.words, 160 + i * 16).set([x * cosTurn + z * sinTurn, y * cosTip - Z * sinTip, far + Z * cosTip + y * sinTip]);
     });
     queue.writeBuffer(this.fixed.u, 0, new Uint8Array(this.words));
   }
@@ -374,6 +394,9 @@ export class WholeCard {
     this.tell(ask, its, s);
     this.putSheet(ask);
     this.groups ??= this.bind(s, m);
+    const bunches = bunchesSeen(its, ask, m.list);
+    this.on.queue.writeBuffer(m.bunches, 0, m.list);
+    this.bunches = bunches;
     const { groups } = this;
     const e = this.on.createCommandEncoder();
     const clock = this.timed ? this.queries : null;
@@ -388,12 +411,13 @@ export class WholeCard {
     e.clearBuffer(s.cells);
     e.clearBuffer(this.fixed.listed);
     go('eye', (c) => c.dispatchWorkgroups(Math.ceil(its.count / 256)));
-    go('deal', (c) => c.dispatchWorkgroups(Math.ceil(its.pieces.length / 64)));
+    go('deal', (c) => bunches > 0 && c.dispatchWorkgroups(bunches * (BUNCH / 64)));
     go('room', (c) => c.dispatchWorkgroups(1));
     go('lay', (c) => c.dispatchWorkgroupsIndirect(this.fixed.much, 0));
     const { sheet } = ask;
     // (Asked even where there is none of it, so that the clock has all its parts.)
     go('sheet', (c) => sheet && (ask.maps ?? 0) > 0 && c.dispatchWorkgroups(Math.ceil(sheet.its.count / 256)));
+    go('stay', (c) => c.dispatchWorkgroups(Math.ceil((s.w * s.h) / 256)));
     go('ink', (c) => c.dispatchWorkgroups(Math.ceil(s.w / 8), Math.ceil(s.h / 8)));
     if (show && this.paper !== null) {
       const c = e.beginRenderPass({ colorAttachments: [{ view: this.paper.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
@@ -424,12 +448,18 @@ export class WholeCard {
     const s = this.sized;
     if (s === null) throw new Error('no room made');
     const size = s.w * s.h * 4;
-    const cart = this.carts.pop() ?? this.buffer(size, BUFFER.TO | BUFFER.READ);
+    const asked = performance.now();
+    const cart = this.carts.pop() ?? this.buffer(size + 16, BUFFER.TO | BUFFER.READ);
     const e = this.on.createCommandEncoder();
     e.copyBufferToBuffer(s.shown, 0, cart, 0, size);
+    e.copyBufferToBuffer(this.fixed.listed, 0, cart, size, 16);
     this.on.queue.submit([e.finish()]);
     await cart.mapAsync(BUFFER.READ);
-    const cells = new Uint32Array(cart.getMappedRange().slice(0, size));
+    this.away = performance.now() - asked;
+    const all = cart.getMappedRange();
+    const cells = new Uint32Array(all.slice(0, size));
+    const [listed, points] = new Uint32Array(all, size, 4);
+    Object.assign(this, { points, full: listed / LIST });
     cart.unmap();
     if (this.sized === s) this.carts.push(cart);
     else cart.destroy();

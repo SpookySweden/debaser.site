@@ -64,6 +64,10 @@ const p = N / 2, q = new Int32Array(p ** 3 * 3); for (let z = 0, i = 0; z < p; z
 const d = SIDE / N, grow = MINUTES.map(C.movesAt), gs = [0.06 * grow[0]], ends = [];
 for (const g of grow) { const a = gs[gs.length - 1], parts = Math.max(1, Math.ceil(Math.log(g / a) / 0.09)); for (let i = 1; i <= parts; i++) gs.push(i === parts ? g : a * (g / a) ** (i / parts)); ends.push(gs.length); }
 fs.mkdirSync(out, { recursive: true });
+/** The steps to the trial's minute (--minute, else 24): those to 24, then on by the same small steps. */
+function trialSteps() { const list = gs.slice(0, ends[5]), to = C.movesAt(+opt('minute', 24)), a = list[list.length - 1]; if (to <= a) return list; const parts = Math.max(1, Math.ceil(Math.log(to / a) / 0.09)); for (let i = 1; i <= parts; i++) list.push(i === parts ? to : a * (to / a) ** (i / parts)); return list; }
+// (A trial by somebody else, who needs the ripples and the law: a file that is handed all of it.)
+if (opt('trial', '')) { require(path.resolve(opt('trial')))({ Z, law, q, d, N, n, gs: trialSteps(), opt, say, site, out }); process.exit(0); }
 /* ONE PIECE OF FINER CLOTH, kept as a file: --piece 4 [--ball 0.1] [--at x,y,z from the map's middle; none: the heaviest knot near it]. Minute 24, falling with the whole's own pull and finer ripples of its own. <n>-x4.piece (4 times as fine as the page's own file): a line of JSON (n, minute, d: from dot to dot in map widths,
    r: dots each way in a parcel, parcels, sure: the first so many are wholly inside, middle: from the map's middle), filled to 1,024 bytes; then for each parcel its place in the whole's lattice (3 x Int32); then for each its r*r*r dots, x fastest, as x, y, z from `middle` (Float32, map widths). */
 if (+opt('piece', 0) > 1) { const O = require('./room.cjs'), finer = +opt('piece'), r = finer / 2, list = gs.slice(0, ends[5]), whole = Z.fall(law, { q, d, r: 2, middle: [1, 1, 1], dim: [N, N, N], sure: 0 }, null, list, true), place = opt('at', '') ? opt('at').split(',').map((v) => +v + 1) : O.knot(O.thickness(whole)); say('the whole at minute 24; the piece about', place.map((v) => (v - 1).toFixed(3)).join(', '));

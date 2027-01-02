@@ -6,7 +6,7 @@ import { BY_EDGE } from './drawing-in';
 import { CENTRES, minuteAt, ONE, wayTo, type Spot } from './one-dark';
 import { carriedAt, H, LAG, movesAt, W } from './rails';
 import { betweenOf } from './whole-grains';
-import { ASKS, galaxiesIn, keyOf, massOf, mixed, shareOf } from './whole-laws';
+import { ASKS, galaxiesIn, keyOf, massOf, mixed, partOf, shareOf } from './whole-laws';
 import { foldsOf, lifeOf, ownWay } from './whole-lives';
 import type { Matter } from './whole-matter';
 import type { Eye } from './whole-view';
@@ -54,7 +54,7 @@ export function sliceRound(matter: Matter, eye: Eye, f: number, most: number, bu
   const see = (i: number): void => {
     const begun = home[i];
     const [a, b] = [(k * count + i) * 2, ((k + 1) * count + i) * 2];
-    const of = (c: number, one: number, two: number): number => round((((begun >>> (c * 8)) & 255) + 0.25) * gap - 1 - at[c]) + (one + (two - one) * part) * step;
+    const of = (c: number, one: number, two: number): number => round((partOf(begun, c) + 0.25) * gap - 1 - at[c]) + (one + (two - one) * part) * step;
     const [x1, y1, z1] = [low(dots[a]), dots[a] >> 16, low(dots[a + 1])];
     const [x2, y2, z2] = [low(dots[b]), dots[b] >> 16, low(dots[b + 1])];
     const [x, y, z] = [of(0, x1, x2), of(1, y1, y2), of(2, z1, z2)];
@@ -77,7 +77,7 @@ export function sliceRound(matter: Matter, eye: Eye, f: number, most: number, bu
   const mass = massOf(gap);
   const centre = CENTRES[n];
   for (const piece of pieces) {
-    const [X, Y, Z] = [piece & 255, (piece >>> 8) & 255, (piece >>> 16) & 255];
+    const [X, Y, Z] = [partOf(piece, 0), partOf(piece, 1), partOf(piece, 2)];
     // (By where it began alone, first: nothing goes farther than `GONE` in an hour, and nine in ten are too far off for that.)
     const [bx, by0, bz] = [round((X + 0.75) * gap - 1 - at[0]), round((Y + 0.75) * gap - 1 - at[1]), round((Z + 0.75) * gap - 1 - at[2])];
     const bZ = bz * ct - bx * st;
