@@ -5,7 +5,7 @@
 const kit = require('../black-holes/kit.cjs');
 const MAP = 'one-hole-map.ts', AFTER = '      if (t < LIT_FROM || ask.one(i)) continue;\n';
 const CALL = `${AFTER}      // (A galaxy that is large against its hole falls with its whole body: more stars of it, which keep their width.)
-      if (own.r >= WHOLE_FALL.least[0] && f - t < WHOLE_FALL.life + WHOLE_FALL.longer + RING.lag * FALL) {
+      if (own.r >= WHOLE_FALL.least[0] && f - t < WHOLE_FALL.life + WHOLE_FALL.longer + RING.lag * 3 * FALL) {
         const wide = ask.size(i);
         if (wide > WHOLE_FALL.size[0] * own.r) {
           if (Number.isNaN(fell[q * 2])) {

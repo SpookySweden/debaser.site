@@ -26,6 +26,8 @@ export const WHOLE_FALL = {
   /** How much farther out or in a star settles by the side it stood on, and how far off round its ring goes, each by its galaxy's size. */
   wide: 1.5,
   flung: 1.3,
+  /** How much more than a thread's stars its near side runs ahead and its far side stays behind, by its size: the bridge and the tail. */
+  tail: 1.5,
   /** How long it is seen in the ring, the shortest and as much as its luck adds (shares of a cycle). */
   life: 0.012,
   longer: 0.028,
@@ -55,8 +57,9 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
   const u = (now - meal.at) / meal.fall + 1;
   const all = starsIn(meal.size, share * wholeAt(r));
   const longest = (WHOLE_FALL.life + WHOLE_FALL.longer) * cycle;
-  if (!(r > 0) || u < 0 || !(all > 0.5) || (u - 1 - RING.lag) * meal.fall > longest) return;
+  if (!(r > 0) || u < 0 || !(all > 0.5) || (u - 1 - RING.lag * (1.2 + 1.2 * WHOLE_FALL.tail)) * meal.fall > longest) return;
   const S = Math.min(1.2, meal.size / r);
+  const drawn = 0.8 + WHOLE_FALL.tail * S;
   const sheet = meal.own === true ? plane : sheetOf(plane);
   const D = Math.max(0.3, Math.sqrt(meal.dx * meal.dx + meal.dy * meal.dy) / r);
   const [c0, s0] = [meal.dx / r / D, (meal.dy / r / D) * (meal.own === true ? 1 : sheet.by)];
@@ -92,7 +95,7 @@ export function layWhole(hole: Hole, meal: Meal, now: number, share: number, cyc
     const [ox, oy] = [(gx * lc - gy * ls) * meal.size, (gx * ls + gy * lc) * meal.size];
     const ahead = -(ox * meal.dx + oy * meal.dy) / (Math.max(1e-6, meal.size) * D * r);
     const side = (ox * nx + oy * ny) / Math.max(1e-6, meal.size);
-    const own = u + stretch * RING.lag * (0.8 * ahead + 0.25 * (l2 + l3 - 1));
+    const own = u + stretch * RING.lag * (drawn * ahead + 0.25 * (l2 + l3 - 1));
     // Where it settles: the near side nearer, the far side farther, by how large it was.
     const rest = Math.max(inner + 0.25, RING.ring + WHOLE_FALL.wide * S * (0.75 * side - 0.55 * ahead) + 0.35 * S * (l4 - 0.5));
     let rho: number;
